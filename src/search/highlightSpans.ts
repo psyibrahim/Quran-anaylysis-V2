@@ -228,3 +228,112 @@ export function getInlineHighlightClass(termIndex = 0): string {
   const safeIdx = Math.abs(termIndex) % INLINE_TERM_HIGHLIGHT_CLASSES.length;
   return INLINE_TERM_HIGHLIGHT_CLASSES[safeIdx];
 }
+
+/**
+ * Resolves spans into non-overlapping UTF-16 highlight segments while preserving
+ * separate term colors (even when terms from a "/" query overlap or nest).
+ * Shorter/inner spans take precedence in overlapping sub-intervals so neither query erases the other.
+ */
+export function buildLayeredHighlightSpans(
+  rawText: string,
+  spans: HighlightSpanInput[]
+): TextHighlightSegment[] {
+  if (!rawText || !spans || spans.length === 0) return [];
+
+  // 1. Group by termIndex and merge overlaps within each individual term
+  const byTerm = new Map<number, HighlightSpanInput[]>();
+  for (const sp of spans) {
+    const tIdx = typeof sp.termIndex === 'number' ? sp.termIndex : 0;
+    const arr = byTerm.get(tIdx);
+    if (arr) arr.push(sp);
+    else byTerm.set(tIdx, [sp]);
+  }
+
+  interface LayerSpan {
+    start: number;
+    end: number;
+    termIndex: number;
+    terms: string[];
+  }
+
+  const termMerged: LayerSpan[] = [];
+  for (const [tIdx, list] of byTerm.entries()) {
+    const merged = mergeHighlightSpans(rawText, list);
+    for (const m of merged) {
+      termMerged.push({
+        start: m.rawStart,
+        end: m.rawEnd,
+        termIndex: tIdx,
+        terms: m.terms,
+      });
+    }
+  }
+
+  if (termMerged.length === 0) return [];
+  if (termMerged.length === 1) {
+    const s = termMerged[0];
+    return [
+      {
+        text: rawText.slice(s.start, s.end),
+        start: s.start,
+        end: s.end,
+        isMatch: true,
+        termIndex: s.termIndex,
+        termIndices: [s.termIndex],
+        terms: s.terms,
+      },
+    ];
+  }
+
+  // 2. Collect sorted unique boundary points (already surrogate-safe from sanitizeHighlightSpan)
+  const boundarySet = new Set<number>();
+  for (const sp of termMerged) {
+    boundarySet.add(sp.start);
+    boundarySet.add(sp.end);
+  }
+  const boundaries = Array.from(boundarySet).sort((a, b) => a - b);
+
+  const pieces: TextHighlightSegment[] = [];
+  for (let i = 0; i < boundaries.length - 1; i++) {
+    const segStart = boundaries[i];
+    const segEnd = boundaries[i + 1];
+    if (segEnd <= segStart) continue;
+
+    const covering = termMerged.filter(sp => sp.start <= segStart && sp.end >= segEnd);
+    if (covering.length === 0) continue;
+
+    // Give narrower span highest priority so an outer term never erases an inner term;
+    // break ties deterministically by later termIndex.
+    covering.sort(
+      (a, b) => (a.end - a.start) - (b.end - b.start) || b.termIndex - a.termIndex
+    );
+    const winner = covering[0];
+    const allTermIndices = Array.from(new Set(covering.map(c => c.termIndex))).sort((a, b) => a - b);
+    const allTerms = Array.from(new Set(covering.flatMap(c => c.terms)));
+
+    const prev = pieces[pieces.length - 1];
+    if (
+      prev &&
+      prev.end === segStart &&
+      prev.termIndex === winner.termIndex &&
+      prev.terms?.join('|') === allTerms.join('|')
+    ) {
+      prev.end = segEnd;
+      prev.text = rawText.slice(prev.start, prev.end);
+      prev.termIndices = Array.from(new Set([...(prev.termIndices ?? []), ...allTermIndices])).sort((a, b) => a - b);
+    } else {
+      pieces.push({
+        text: rawText.slice(segStart, segEnd),
+        start: segStart,
+        end: segEnd,
+        isMatch: true,
+        termIndex: winner.termIndex,
+        termIndices: allTermIndices,
+        terms: allTerms,
+      });
+    }
+  }
+
+  return pieces;
+}
+

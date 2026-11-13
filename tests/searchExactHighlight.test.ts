@@ -6,11 +6,13 @@ import path from 'node:path';
 import {
   buildContextualSnippet,
   buildHighlightSegments,
+  buildLayeredHighlightSpans,
   computeUnifiedWordComparison,
   DEFAULT_ORTHOGRAPHIC_RULES,
   getSharedSearchEngine,
   groupAndClassifyMatches,
   mergeHighlightSpans,
+  resolveHighlightBucket,
   sanitizeHighlightSpan,
 } from '../src/search';
 
@@ -244,13 +246,24 @@ test('7. Multi-term "/" queries merge overlaps, preserve separate term colors, a
   assert.ok(muhammadItem.matchSpans && muhammadItem.matchSpans.length === 2, 'Expected both م spans in مُحَمَّد');
 });
 
-test('8. Shared HighlightedQuranText component and all search UI views enforce exact-span inline highlighting', () => {
+test('8. Shared HighlightedQuranText component and all search UI views enforce unbroken TextNode + CSS Highlight + Fallback', () => {
   const sharedSource = fs.readFileSync(
     path.resolve(process.cwd(), 'src/components/search/HighlightedQuranText.tsx'),
     'utf8'
   );
   assert.match(sharedSource, /buildHighlightSegments/);
-  assert.match(sharedSource, /data-testid="exact-search-highlight"/);
+  assert.match(sharedSource, /buildLayeredHighlightSpans/);
+  assert.match(sharedSource, /cssHighlightRegistry/);
+  assert.match(sharedSource, /computeFallbackClientRects/);
+  assert.match(sharedSource, /exact-search-highlight/);
+  const codeWithoutComments = sharedSource
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/.*$/gm, '');
+  assert.doesNotMatch(
+    codeWithoutComments,
+    /<mark[\s>]/,
+    'HighlightedQuranText must never split Quranic text with <mark> elements'
+  );
 
   const highlightHelperSource = fs.readFileSync(
     path.resolve(process.cwd(), 'src/search/highlightSpans.ts'),
@@ -282,3 +295,87 @@ test('8. Shared HighlightedQuranText component and all search UI views enforce e
     );
   }
 });
+
+test('9. buildLayeredHighlightSpans preserves overlapping "/" term colors and exact Hafs/Warsh ligature UTF-16 ranges', () => {
+  const rahmanWord = 'ٱلرَّحْمَٰنِ';
+  const spansA = engine.findMatchesInText(rahmanWord, 'الرحمن / رحم', {
+    mode: 'orthographic',
+    reading: 'hafs',
+    orthographicRules: DEFAULT_ORTHOGRAPHIC_RULES,
+  });
+  const layeredA = buildLayeredHighlightSpans(rahmanWord, spansA);
+  assert.equal(layeredA.length, 3, 'Outer term + inner term + outer tail must stay distinct');
+  assert.deepEqual(
+    layeredA.map(s => ({ start: s.start, end: s.end, termIndex: s.termIndex })),
+    [
+      { start: 0, end: 2, termIndex: 0 },
+      { start: 2, end: 10, termIndex: 1 },
+      { start: 10, end: 12, termIndex: 0 },
+    ]
+  );
+
+  // Reverse term order must still preserve inner narrower span color
+  const spansB = engine.findMatchesInText(rahmanWord, 'رحم / الرحمن', {
+    mode: 'orthographic',
+    reading: 'hafs',
+    orthographicRules: DEFAULT_ORTHOGRAPHIC_RULES,
+  });
+  const layeredB = buildLayeredHighlightSpans(rahmanWord, spansB);
+  assert.deepEqual(
+    layeredB.map(s => ({ start: s.start, end: s.end, termIndex: s.termIndex })),
+    [
+      { start: 0, end: 2, termIndex: 1 },
+      { start: 2, end: 10, termIndex: 0 },
+      { start: 10, end: 12, termIndex: 1 },
+    ]
+  );
+
+  // Required Hafs & Warsh ligature cases produce exact sub-word UTF-16 slices
+  const ligatureChecks: Array<{
+    reading: 'hafs' | 'warsh';
+    text: string;
+    query: string;
+    expectedSlices: string[];
+  }> = [
+    { reading: 'hafs', text: 'ٱللَّهِ', query: 'ال', expectedSlices: ['ٱل'] },
+    { reading: 'hafs', text: 'لِلَّهِ', query: 'ل', expectedSlices: ['لِلَّ'] },
+    { reading: 'hafs', text: 'بِٱللَّهِ', query: 'بال', expectedSlices: ['بِٱل'] },
+    { reading: 'hafs', text: 'بِـَٔايَٰتِنَآ', query: 'ب', expectedSlices: ['بِ'] },
+    { reading: 'hafs', text: 'عَلَىٰ', query: 'ل', expectedSlices: ['لَ'] },
+    { reading: 'hafs', text: 'يُؤْمِنُونَ', query: 'ي', expectedSlices: ['يُ'] },
+    { reading: 'hafs', text: 'ٱلرَّحْمَٰنِ', query: 'حم', expectedSlices: ['حْمَٰ'] },
+    { reading: 'warsh', text: 'عَلَىٰ', query: 'ع', expectedSlices: ['عَ'] },
+    { reading: 'warsh', text: 'فِے', query: 'ف', expectedSlices: ['فِ'] },
+    { reading: 'warsh', text: 'بِسْمِ', query: 'ب', expectedSlices: ['بِ'] },
+    { reading: 'warsh', text: 'اَ۬لرَّحْمَٰنِ', query: 'رحم', expectedSlices: ['رَّحْمَٰ'] },
+  ];
+
+  for (const c of ligatureChecks) {
+    const spans = engine.findMatchesInText(c.text, c.query, {
+      mode: 'orthographic',
+      reading: c.reading,
+      orthographicRules: DEFAULT_ORTHOGRAPHIC_RULES,
+    });
+    const layered = buildLayeredHighlightSpans(c.text, spans);
+    assert.deepEqual(
+      layered.map(s => c.text.slice(s.start, s.end)),
+      c.expectedSlices,
+      `Failed sub-word range for ${c.reading} "${c.query}" in "${c.text}"`
+    );
+  }
+
+  // Middle ligature letter span [2, 5) ("لَّ") inside "لِلَّهِ" stays exact and non-empty
+  const middleLam = buildLayeredHighlightSpans('لِلَّهِ', [
+    { rawStart: 2, rawEnd: 5, term: 'ل', termIndex: 0 },
+  ]);
+  assert.deepEqual(
+    middleLam.map(s => ({ start: s.start, end: s.end, slice: 'لِلَّهِ'.slice(s.start, s.end) })),
+    [{ start: 2, end: 5, slice: 'لَّ' }]
+  );
+
+  // Bucket resolver checks static and custom Tailwind arbitrary classes cleanly
+  assert.equal(resolveHighlightBucket(undefined, 0).bucketName, 'quran-hl-0');
+  assert.equal(resolveHighlightBucket('bg-[#B8935F]/15 text-inherit', 0).bucketName, 'quran-hl-muted');
+  assert.equal(resolveHighlightBucket('bg-emerald-300/70', 0).bucketName, 'quran-hl-emerald');
+});
+

@@ -13,4 +13,4 @@ export * from './searchEngine';
 export * from './wordComparisonUnified';
 export * from './searchResultGrouping';
 export * from './highlightSpans';
-
+export * from './cssHighlightRegistry';
