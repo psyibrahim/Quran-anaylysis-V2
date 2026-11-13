@@ -1203,54 +1203,6 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
             </form>
           </div>
 
-          {/* المجموعة الثانية: البحث في ألفاظ السورة */}
-          <div className="w-full pt-1.5 border-t border-[#DED8C9]/60 dark:border-[#33433F]/60">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                handleExecuteSearch();
-              }}
-              className="flex items-center gap-2 w-full min-w-0"
-            >
-              <div className="relative flex-1 min-w-0">
-                <Search className="w-3.5 h-3.5 text-[#7B8885] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      handleExecuteSearch();
-                    }
-                  }}
-                  placeholder="بحث في ألفاظ السورة..."
-                  title="بحث بكلمة مفردة، عبارة متتابعة، أو كلمات مستقلة مفصولة بـ /"
-                  className="w-full py-2 pr-9 pl-7 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470] transition-colors"
-                  dir="rtl"
-                />
-                {searchInput && (
-                  <button
-                    type="button"
-                    onClick={handleClearSearch}
-                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] p-0.5 cursor-pointer"
-                    title="مسح حقل البحث"
-                  >
-                    ✕
-                  </button>
-                )}
-              </div>
-              <button
-                type="submit"
-                className="py-2 px-3.5 sm:px-4 rounded-[6px] bg-[#1A5C5C] dark:bg-[#2B7470] hover:bg-[#144848] dark:hover:bg-[#235F5B] text-white text-xs font-bold font-sans-arabic shrink-0 min-w-fit whitespace-nowrap cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs transition-colors"
-                title="تنفيذ البحث"
-              >
-                <Search className="w-3.5 h-3.5 shrink-0" />
-                <span>بحث</span>
-              </button>
-            </form>
-          </div>
-
           {/* المجموعة الثالثة: طريقة العرض (المصحف المتصل / الآيات المفصلة) */}
           <div className="w-full pt-1.5 border-t border-[#DED8C9]/60 dark:border-[#33433F]/60">
             <div className="grid grid-cols-2 gap-1.5 p-1 rounded-[6px] bg-[#EFECE2] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] w-full text-xs font-sans-arabic">
@@ -1347,11 +1299,11 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
             ========================================================================= */}
         <div className="hidden md:flex xl:hidden flex-col gap-2.5 w-full">
           
-          {/* Tablet Row 1: المجموعة الأولى (التنقل) + المجموعة الثانية (البحث) */}
+          {/* Tablet Row 1: المجموعة الأولى (التنقل) */}
           <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5 w-full">
             
             {/* المجموعة الأولى: التنقل */}
-            <div className="flex items-center gap-2 min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2 min-w-0 w-full">
               {/* اختيار السورة مع زري السابقة والتالية */}
               <div className="flex items-center gap-1 min-w-0">
                 <button
@@ -1370,7 +1322,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                     setSelectedReaderSurah(Number(e.target.value));
                     handleClearSearch();
                   }}
-                  className="py-2 px-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470] min-w-0 max-w-[210px] truncate"
+                  className="py-2 px-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470] min-w-0 max-w-[260px] truncate"
                 >
                   {corpus.map((s) => (
                     <option key={s.number} value={s.number}>
@@ -1409,53 +1361,6 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                 </button>
               </form>
             </div>
-
-            {/* المجموعة الثانية: البحث */}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                handleExecuteSearch();
-              }}
-              className="flex items-center gap-2 min-w-0 flex-1 sm:flex-initial sm:w-60 lg:w-64 max-w-full"
-            >
-              <div className="relative flex-1 min-w-0">
-                <Search className="w-3.5 h-3.5 text-[#7B8885] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      handleExecuteSearch();
-                    }
-                  }}
-                  placeholder="بحث في ألفاظ السورة..."
-                  title="بحث بكلمة مفردة، عبارة متتابعة، أو كلمات مستقلة مفصولة بـ /"
-                  className="w-full py-2 pr-8 pl-6 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470] transition-colors"
-                  dir="rtl"
-                />
-                {searchInput && (
-                  <button
-                    type="button"
-                    onClick={handleClearSearch}
-                    title="مسح حقل البحث"
-                    className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
-                  >
-                    ✕
-                  </button>
-                )}
-              </div>
-
-              <button
-                type="submit"
-                className="py-2 px-3.5 rounded-[6px] border border-[#1A5C5C] bg-[#1A5C5C] hover:bg-[#144848] text-[#F4F0E7] dark:bg-[#2B7470] dark:border-[#2B7470] dark:hover:bg-[#225F5C] text-xs font-bold font-sans-arabic transition-all cursor-pointer shrink-0 min-w-fit whitespace-nowrap flex items-center gap-1 shadow-2xs active:scale-95"
-                title="تنفيذ البحث داخل السورة"
-              >
-                <Search className="w-3 h-3 shrink-0" />
-                <span>بحث</span>
-              </button>
-            </form>
 
           </div>
 
@@ -1598,55 +1503,8 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
             </form>
           </div>
 
-          {/* Group 2 / End: Search, Reading Mode, Font Adjusters & Analysis */}
+          {/* Group 2 / End: Reading Mode, Font Adjusters & Analysis */}
           <div className="flex items-center gap-2 justify-end min-w-0">
-            
-            {/* Search Form inside Surah */}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                handleExecuteSearch();
-              }}
-              className="flex items-center gap-1.5 min-w-0"
-            >
-              <div className="relative w-44 min-w-[130px]">
-                <Search className="w-3.5 h-3.5 text-[#7B8885] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      handleExecuteSearch();
-                    }
-                  }}
-                  placeholder="بحث في ألفاظ السورة..."
-                  title="بحث بكلمة مفردة، عبارة متتابعة، أو كلمات مستقلة مفصولة بـ /"
-                  className="w-full py-1.5 pr-8 pl-6 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470] transition-colors"
-                  dir="rtl"
-                />
-                {searchInput && (
-                  <button
-                    type="button"
-                    onClick={handleClearSearch}
-                    title="مسح حقل البحث"
-                    className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
-                  >
-                    ✕
-                  </button>
-                )}
-              </div>
-
-              <button
-                type="submit"
-                className="py-1.5 px-3 rounded-[6px] border border-[#1A5C5C] bg-[#1A5C5C] hover:bg-[#144848] text-[#F4F0E7] dark:bg-[#2B7470] dark:border-[#2B7470] dark:hover:bg-[#225F5C] text-xs font-bold font-sans-arabic transition-all cursor-pointer shrink-0 flex items-center gap-1 shadow-2xs active:scale-95"
-                title="تنفيذ البحث داخل السورة (Enter)"
-              >
-                <Search className="w-3 h-3" />
-                <span>بحث</span>
-              </button>
-            </form>
 
             {/* Reading Mode Segmented Control */}
             <div className="shrink-0">
@@ -1705,8 +1563,57 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
         </div>
       </div>
 
-      {/* Unified Two-Mode Search Control & Advanced Orthographic Rules Panel */}
+      {/* Unified Two-Mode Search Input, Mode Control & Advanced Normalization Rules Panel */}
       <div className="p-3 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] space-y-2.5">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleExecuteSearch();
+          }}
+          className="w-full"
+        >
+          <div
+            dir="rtl"
+            className="flex items-center w-full min-w-0 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] focus-within:border-[#1A5C5C] dark:focus-within:border-[#2B7470] transition-colors overflow-hidden"
+          >
+            <Search className="w-3.5 h-3.5 text-[#7B8885] mr-3 shrink-0 pointer-events-none" />
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleExecuteSearch();
+                }
+              }}
+              placeholder="بحث في ألفاظ السورة (مثال: محمد / عيسى / ذلك الكتاب)"
+              title="بحث بكلمة مفردة، عبارة متتابعة، أو كلمات مستقلة مفصولة بـ /"
+              className="flex-1 min-w-0 bg-transparent py-2 px-2 text-xs text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] focus:outline-none"
+              dir="rtl"
+            />
+            {searchInput && (
+              <button
+                type="button"
+                onClick={handleClearSearch}
+                title="مسح حقل البحث"
+                aria-label="مسح حقل البحث"
+                className="px-2 py-1 text-xs text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer shrink-0 transition-colors"
+              >
+                ✕
+              </button>
+            )}
+            <button
+              type="submit"
+              className="my-1 ml-1 px-3 sm:px-3.5 py-1.5 rounded-[4px] bg-[#1A5C5C] hover:bg-[#144848] dark:bg-[#2B7470] dark:hover:bg-[#225F5C] text-[#F4F0E7] text-xs font-bold font-sans-arabic transition-all cursor-pointer shrink-0 whitespace-nowrap flex items-center gap-1.5 shadow-2xs active:scale-95"
+              title="تنفيذ البحث (Enter)"
+            >
+              <Search className="w-3.5 h-3.5 shrink-0" />
+              <span>بحث</span>
+            </button>
+          </div>
+        </form>
+
         <SearchModeControl
           mode={unifiedSearch.searchMode}
           onModeChange={unifiedSearch.setSearchMode}

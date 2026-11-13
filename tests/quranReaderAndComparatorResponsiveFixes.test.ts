@@ -26,15 +26,21 @@ test('Quran Reader and Word Comparator Layout & Responsiveness Verification Suit
     );
   });
 
-  await t.test('2. QuranReader toolbar implements 4 distinct functional groups for Mobile (<768px)', () => {
+  await t.test('2. QuranReader moves Surah words input as a single unified box into the SearchModeControl bar (zero duplicates)', () => {
     // Group 1: Navigation (Surah selector, prev, next, ayah jump input, jump button)
     assert.ok(quranReaderCode.includes('TIER 1: MOBILE VIEW (< 768px)'));
     assert.ok(quranReaderCode.includes('handlePrevSurah'));
     assert.ok(quranReaderCode.includes('handleNextSurah'));
     assert.ok(quranReaderCode.includes('handleJumpToAyah'));
 
-    // Group 2: Search in Surah
-    assert.ok(quranReaderCode.includes('بحث في ألفاظ السورة...'));
+    // Unified single Search in Surah input moved alongside SearchModeControl
+    const searchInputMatches = quranReaderCode.match(/placeholder="بحث في ألفاظ السورة[^"]*"/g) || [];
+    assert.strictEqual(
+      searchInputMatches.length,
+      1,
+      'Surah words search input must exist exactly once (moved without duplicates)'
+    );
+    assert.ok(quranReaderCode.includes('مثال: محمد / عيسى / ذلك الكتاب'));
     assert.ok(quranReaderCode.includes('handleExecuteSearch'));
 
     // Group 3: Reading Mode (Verses vs Mushaf)
@@ -54,14 +60,14 @@ test('Quran Reader and Word Comparator Layout & Responsiveness Verification Suit
     assert.ok(quranReaderCode.includes('TIER 2: TABLET VIEW (768px <= width < 1280px)'));
     assert.ok(quranReaderCode.includes('hidden md:flex xl:hidden flex-col gap-2.5 w-full'));
     
-    // Tablet Row 1 has Navigation and Search
-    assert.ok(quranReaderCode.includes('Tablet Row 1: المجموعة الأولى (التنقل) + المجموعة الثانية (البحث)'));
+    // Tablet Row 1 has Navigation
+    assert.ok(quranReaderCode.includes('Tablet Row 1: المجموعة الأولى (التنقل)'));
     
     // Tablet Row 2 has Reading Mode and Tools & Settings
     assert.ok(quranReaderCode.includes('Tablet Row 2: المجموعة الثالثة (طريقة العرض) + المجموعة الرابعة (الأدوات والإعدادات)'));
   });
 
-  await t.test('4. QuranReader Desktop view (>= 1280px) is preserved untouched', () => {
+  await t.test('4. QuranReader Desktop view (>= 1280px) is preserved cleanly', () => {
     assert.ok(quranReaderCode.includes('TIER 3: DESKTOP VIEW (>= 1280px)'));
     assert.ok(quranReaderCode.includes('hidden xl:flex flex-row items-center justify-between gap-3 w-full'));
   });
