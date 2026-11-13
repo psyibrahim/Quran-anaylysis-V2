@@ -253,6 +253,7 @@ export interface WordOccurItem {
   wordIndex: number;
   tokenRaw: string;
   tokenClean: string;
+  occurrenceId?: string;
   isExcluded?: boolean;
   exclusionType?: 'instance' | 'variant';
 }

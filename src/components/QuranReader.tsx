@@ -21,7 +21,10 @@ import { SurahData } from '../types';
 import {
   getSharedSearchEngine,
   mapWhitespaceTokens,
+  parseSearchQuery,
+  ParsedSearchQuery,
   QuranReading,
+  TermSearchResult,
 } from '../search';
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
 import { SearchModeControl } from './search/SearchModeControl';
@@ -80,14 +83,20 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
   // فصل نص الإدخال في الحقل عن استعلام البحث المعتمد لتفادي التجميد وتكرار البحث أثناء الكتابة
   const [searchInput, setSearchInput] = useState('');
   const [activeSearchQuery, setActiveSearchQuery] = useState('');
+  const [excludedReaderTerms, setExcludedReaderTerms] = useState<string[]>([]);
+  const [focusedReaderTerm, setFocusedReaderTerm] = useState<string | null>(null);
 
   const handleExecuteSearch = useCallback(() => {
+    setExcludedReaderTerms([]);
+    setFocusedReaderTerm(null);
     setActiveSearchQuery(searchInput.trim());
   }, [searchInput]);
 
   const handleClearSearch = useCallback(() => {
     setSearchInput('');
     setActiveSearchQuery('');
+    setExcludedReaderTerms([]);
+    setFocusedReaderTerm(null);
   }, []);
 
   const unifiedSearch = useUnifiedSearchState('orthographic');
@@ -206,25 +215,81 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     return currentCorpusSurah.ayahs;
   }, [activeMushaf, currentCorpusSurah, includeBasmalahInFatihah]);
 
-  // Unified two-mode search spans per ayah number
-  const ayahMatchSpansMap = useMemo(() => {
-    const map = new Map<number, Array<{ rawStart: number; rawEnd: number }>>();
+  // Unified Two-Mode Search spans & per-term metadata per ayah number
+  const readerSearchData = useMemo(() => {
+    const map = new Map<number, Array<{ rawStart: number; rawEnd: number; term: string }>>();
     const rawQ = activeSearchQuery.trim();
-    if (!rawQ || /^\d+$/.test(rawQ)) return map;
+    if (!rawQ || /^\d+$/.test(rawQ)) {
+      return {
+        parsedQuery: null as ParsedSearchQuery | null,
+        termResults: [] as TermSearchResult[],
+        spansMap: map,
+      };
+    }
 
+    const parsed = parseSearchQuery(rawQ);
+    if (parsed.kind === 'empty' || parsed.kind === 'invalid') {
+      return {
+        parsedQuery: parsed,
+        termResults: [] as TermSearchResult[],
+        spansMap: map,
+      };
+    }
+
+    const excludedSet = new Set(excludedReaderTerms);
     const isCustomFatihah = activeMushaf === 'kufi' && currentCorpusSurah.number === 1 && !includeBasmalahInFatihah;
+
     if (isCustomFatihah) {
+      const termBuckets = new Map<string, { matches: any[]; ayahs: Set<number>; variants: Map<string, number> }>();
+      for (const t of parsed.terms) {
+        termBuckets.set(t, { matches: [], ayahs: new Set(), variants: new Map() });
+      }
       for (const ayah of baseSurahAyahs) {
         const text = ayah.textUthmani || ayah.textSimple || '';
         const spans = searchEngine.findMatchesInText(text, rawQ, {
           mode: unifiedSearch.searchMode,
           orthographicRules: unifiedSearch.orthographicRules,
+          rasmSensitiveToHarakat: unifiedSearch.rasmSensitiveToHarakat,
         });
-        if (spans.length > 0) {
-          map.set(ayah.numberInSurah, spans.map(s => ({ rawStart: s.rawStart, rawEnd: s.rawEnd })));
+        for (const sp of spans) {
+          const b = termBuckets.get(sp.term);
+          if (b) {
+            b.ayahs.add(ayah.numberInSurah);
+            b.matches.push({
+              reading: activeReading,
+              surahNumber: currentCorpusSurah.number,
+              ayahNumber: ayah.numberInSurah,
+              rawAyahText: text,
+              rawMatchStart: sp.rawStart,
+              rawMatchEnd: sp.rawEnd,
+              matchedSlice: sp.matchedSlice,
+              matchedWordIndices: [],
+              tokenIndices: [],
+              mode: unifiedSearch.searchMode,
+              query: sp.term,
+            });
+            b.variants.set(sp.matchedSlice, (b.variants.get(sp.matchedSlice) || 0) + 1);
+          }
+          const termVisible = !excludedSet.has(sp.term) && (!focusedReaderTerm || focusedReaderTerm === sp.term);
+          if (termVisible) {
+            const existing = map.get(ayah.numberInSurah) || [];
+            existing.push({ rawStart: sp.rawStart, rawEnd: sp.rawEnd, term: sp.term });
+            map.set(ayah.numberInSurah, existing);
+          }
         }
       }
-      return map;
+      const termResults: TermSearchResult[] = parsed.terms.map(t => {
+        const b = termBuckets.get(t)!;
+        return {
+          term: t,
+          kind: t.includes(' ') ? 'phrase' : 'single_word',
+          totalMatches: b.matches.length,
+          uniqueAyahsCount: b.ayahs.size,
+          matches: b.matches,
+          variants: Array.from(b.variants.entries()).map(([surface, count]) => ({ surface, count })).sort((a, c) => c.count - a.count),
+        };
+      });
+      return { parsedQuery: parsed, termResults, spansMap: map };
     }
 
     const res = searchEngine.search(rawQ, {
@@ -232,14 +297,22 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       reading: activeReading,
       surahFilter: [selectedReaderSurah],
       orthographicRules: unifiedSearch.orthographicRules,
+      rasmSensitiveToHarakat: unifiedSearch.rasmSensitiveToHarakat,
     });
 
     for (const m of res.matches) {
+      const termVisible = !excludedSet.has(m.query) && (!focusedReaderTerm || focusedReaderTerm === m.query);
+      if (!termVisible) continue;
       const existing = map.get(m.ayahNumber) || [];
-      existing.push({ rawStart: m.rawMatchStart, rawEnd: m.rawMatchEnd });
+      existing.push({ rawStart: m.rawMatchStart, rawEnd: m.rawMatchEnd, term: m.query });
       map.set(m.ayahNumber, existing);
     }
-    return map;
+
+    return {
+      parsedQuery: res.parsedQuery,
+      termResults: res.termResults,
+      spansMap: map,
+    };
   }, [
     searchEngine,
     activeSearchQuery,
@@ -249,9 +322,14 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     baseSurahAyahs,
     unifiedSearch.searchMode,
     unifiedSearch.orthographicRules,
+    unifiedSearch.rasmSensitiveToHarakat,
     activeReading,
     selectedReaderSurah,
+    excludedReaderTerms,
+    focusedReaderTerm,
   ]);
+
+  const ayahMatchSpansMap = readerSearchData.spansMap;
 
   // Filtered ayahs based on search query and Fatihah Basmalah setting
   const filteredAyahs = useMemo(() => {
@@ -261,8 +339,11 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       const targetNum = parseInt(rawQ, 10);
       return baseSurahAyahs.filter(a => a.numberInSurah === targetNum);
     }
+    if (readerSearchData.parsedQuery?.kind === 'invalid') {
+      return [];
+    }
     return baseSurahAyahs.filter(a => ayahMatchSpansMap.has(a.numberInSurah));
-  }, [baseSurahAyahs, activeSearchQuery, ayahMatchSpansMap]);
+  }, [baseSurahAyahs, activeSearchQuery, ayahMatchSpansMap, readerSearchData.parsedQuery]);
 
   // إحصائيات الآيات المحسوبة بدقة وفق معيار العد الإحصائي النشط
   const ayahStatsMap = useMemo(() => {
@@ -734,6 +815,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                     }
                   }}
                   placeholder="بحث في ألفاظ السورة..."
+                  title="بحث بكلمة مفردة، عبارة متتابعة، أو كلمات مستقلة مفصولة بـ /"
                   className="w-full py-2 pr-9 pl-7 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470] transition-colors"
                   dir="rtl"
                 />
@@ -939,6 +1021,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                     }
                   }}
                   placeholder="بحث في ألفاظ السورة..."
+                  title="بحث بكلمة مفردة، عبارة متتابعة، أو كلمات مستقلة مفصولة بـ /"
                   className="w-full py-2 pr-8 pl-6 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470] transition-colors"
                   dir="rtl"
                 />
@@ -1129,6 +1212,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                     }
                   }}
                   placeholder="بحث في ألفاظ السورة..."
+                  title="بحث بكلمة مفردة، عبارة متتابعة، أو كلمات مستقلة مفصولة بـ /"
                   className="w-full py-1.5 pr-8 pl-6 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470] transition-colors"
                   dir="rtl"
                 />
@@ -1227,26 +1311,108 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
           onSavePreset={unifiedSearch.savePreset}
           onDeletePreset={unifiedSearch.deletePreset}
           onResetDefaults={unifiedSearch.resetDefaultRules}
+          rasmSensitiveToHarakat={unifiedSearch.rasmSensitiveToHarakat}
+          onToggleRasmHarakat={unifiedSearch.setRasmSensitiveToHarakat}
           onInsertRasmChar={(ch) => setSearchInput(prev => prev + ch)}
           compact={true}
         />
 
         {activeSearchQuery.trim() && (
-          <div className="pt-2 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 flex flex-wrap items-center justify-between gap-2 text-xs text-[#0F1419] dark:text-[#F4F0E7]">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#B8935F]" />
-              <span>
-                عثر على <strong className="font-bold tabular-nums text-[#1A5C5C] dark:text-[#C5A16A]">{filteredAyahs.length}</strong> آية مطابقة للفظ «{activeSearchQuery.trim()}» في {formatSurahName(currentCorpusSurah.name)}
-              </span>
-            </div>
+          <div className="pt-2 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 space-y-2 text-xs text-[#0F1419] dark:text-[#F4F0E7]">
+            {readerSearchData.parsedQuery?.kind === 'invalid' ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-amber-700 dark:text-amber-300 font-bold">
+                <span>{readerSearchData.parsedQuery.error}</span>
+                <button
+                  type="button"
+                  onClick={handleClearSearch}
+                  className="text-xs underline cursor-pointer"
+                >
+                  مسح البحث
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#B8935F]" />
+                    {readerSearchData.parsedQuery?.kind === 'phrase' && (
+                      <span className="px-2 py-0.5 rounded-[4px] bg-[#1A5C5C]/12 dark:bg-[#2B7470]/25 text-[#1A5C5C] dark:text-[#C5A16A] border border-[#1A5C5C]/25 text-[10px] font-bold">
+                        عبارة متتابعة
+                      </span>
+                    )}
+                    {readerSearchData.parsedQuery?.kind === 'multi_word' && (
+                      <span className="px-2 py-0.5 rounded-[4px] bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] border border-[#B8935F]/30 text-[10px] font-bold">
+                        بحث متعدد ({readerSearchData.termResults.length} كلمات مستقلة)
+                      </span>
+                    )}
+                    <span>
+                      عثر على <strong className="font-bold tabular-nums text-[#1A5C5C] dark:text-[#C5A16A]">{filteredAyahs.length}</strong> آية مطابقة
+                      {readerSearchData.termResults.length === 1 && (
+                        <>
+                          {' '}(<strong className="font-bold tabular-nums text-[#1A5C5C] dark:text-[#C5A16A]">{readerSearchData.termResults[0].totalMatches}</strong> موضع)
+                        </>
+                      )}
+                      {' '}لـ «{activeSearchQuery.trim()}» في {formatSurahName(currentCorpusSurah.name)}
+                    </span>
+                  </div>
 
-            <button
-              type="button"
-              onClick={handleClearSearch}
-              className="text-xs text-[#8C6B37] dark:text-[#C5A16A] underline font-bold cursor-pointer"
-            >
-              إلغاء التصفية
-            </button>
+                  <button
+                    type="button"
+                    onClick={handleClearSearch}
+                    className="text-xs text-[#8C6B37] dark:text-[#C5A16A] underline font-bold cursor-pointer"
+                  >
+                    إلغاء التصفية
+                  </button>
+                </div>
+
+                {readerSearchData.termResults.length > 1 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {readerSearchData.termResults.map((tr) => {
+                      const isExcluded = excludedReaderTerms.includes(tr.term);
+                      const isFocused = focusedReaderTerm === tr.term;
+                      return (
+                        <div
+                          key={tr.term}
+                          className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-[4px] border text-[11px] transition-colors ${
+                            isExcluded
+                              ? 'opacity-50 line-through bg-[#F1ECE0] dark:bg-[#121C1B] border-[#DED8C9] dark:border-[#33433F]'
+                              : isFocused
+                              ? 'bg-[#1A5C5C] text-[#F4F0E7] border-[#1A5C5C] dark:bg-[#2B7470]'
+                              : 'bg-white dark:bg-[#121C1B] border-[#DED8C9] dark:border-[#33433F]'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isExcluded) return;
+                              setFocusedReaderTerm(prev => (prev === tr.term ? null : tr.term));
+                            }}
+                            title={isFocused ? 'إظهار جميع الكلمات' : `تصفية آيات «${tr.term}» فقط`}
+                            className="font-bold cursor-pointer flex items-center gap-1"
+                          >
+                            <span>{tr.term}</span>
+                            <span className="font-mono text-[10px] opacity-80">({tr.totalMatches})</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setExcludedReaderTerms(prev =>
+                                prev.includes(tr.term) ? prev.filter(x => x !== tr.term) : [...prev, tr.term]
+                              );
+                              if (focusedReaderTerm === tr.term) setFocusedReaderTerm(null);
+                            }}
+                            title={isExcluded ? `استرجاع «${tr.term}»` : `إقصاء «${tr.term}»`}
+                            className="text-[10px] px-1 rounded hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
+                          >
+                            {isExcluded ? '↺' : '×'}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            )}
           </div>
         )}
       </div>

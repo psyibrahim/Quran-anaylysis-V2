@@ -18,6 +18,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
+import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import {
   SlidersHorizontal,
   RotateCcw,
@@ -219,12 +220,21 @@ export const StatisticalStandardsLab: React.FC = () => {
       if (filterModifiedOnly && !isModified) return false;
 
       if (letterSearchQuery.trim()) {
-        const q = letterSearchQuery.trim().toLowerCase();
-        const matchChar = item.code.includes(q);
-        const matchName = item.name.toLowerCase().includes(q);
-        const matchHex = item.hex.toLowerCase().includes(q);
-        const matchCat = currentCatId.toLowerCase().includes(q);
-        return matchChar || matchName || matchHex || matchCat;
+        const parsed = parseSearchQuery(letterSearchQuery);
+        if (parsed.kind === 'invalid') return false;
+        const engine = getSharedSearchEngine();
+        const matchArabic =
+          engine.isTextMatch(item.code, letterSearchQuery, { mode: 'orthographic' }) ||
+          engine.isTextMatch(item.name, letterSearchQuery, { mode: 'orthographic' });
+        if (matchArabic) return true;
+        return parsed.terms.some(term => {
+          const t = term.toLowerCase();
+          return (
+            item.code.includes(term) ||
+            item.hex.toLowerCase().includes(t) ||
+            currentCatId.toLowerCase().includes(t)
+          );
+        });
       }
       return true;
     });
@@ -486,8 +496,14 @@ export const StatisticalStandardsLab: React.FC = () => {
     });
 
     if (resultsSearchQuery.trim()) {
-      const q = resultsSearchQuery.trim().toLowerCase();
-      return list.filter(i => i.symbol.includes(q) || i.name.toLowerCase().includes(q));
+      const parsed = parseSearchQuery(resultsSearchQuery);
+      if (parsed.kind === 'invalid') return [];
+      const engine = getSharedSearchEngine();
+      return list.filter(i =>
+        engine.isTextMatch(i.symbol, resultsSearchQuery, { mode: 'orthographic' }) ||
+        engine.isTextMatch(i.name, resultsSearchQuery, { mode: 'orthographic' }) ||
+        parsed.terms.some(term => i.symbol.includes(term) || i.name.toLowerCase().includes(term.toLowerCase()))
+      );
     }
     return list.sort((a, b) => b.count - a.count);
   }, [effectiveResult.letterStats.globalStats, availableCategories, resultsSearchQuery]);

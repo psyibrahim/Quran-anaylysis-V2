@@ -24,6 +24,7 @@ import {
   exportComparisonReportToCSV,
   getSharedSearchEngine,
   mapWhitespaceTokens,
+  parseSearchQuery,
   POPULAR_WORD_COMPARISON_PRESETS,
 } from '../search';
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
@@ -143,6 +144,8 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
   const {
     searchMode,
     setSearchMode,
+    rasmSensitiveToHarakat,
+    setRasmSensitiveToHarakat,
     orthographicRules,
     presets: orthoPresets,
     activePresetId,
@@ -383,9 +386,10 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
       activeReading,
       scope,
       excludedVariants,
-      excludedInstanceKeys
+      excludedInstanceKeys,
+      rasmSensitiveToHarakat
     );
-  }, [corpus, evaluatedWords, searchMode, orthographicRules, activeReading, scope, excludedVariants, excludedInstanceKeys]);
+  }, [corpus, evaluatedWords, searchMode, orthographicRules, activeReading, scope, excludedVariants, excludedInstanceKeys, rasmSensitiveToHarakat]);
 
   // تعيين الثيم اللوني لكل كلمة
   const wordColorMap = useMemo(() => {
@@ -816,7 +820,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
         {/* Word Inputs Row */}
         <div>
           <label className="block text-xs font-bold text-[#53605E] dark:text-[#A8BCB9] mb-2">
-            الألفاظ المطلوب مقارنتها (أدخل كلمتين أو أكثر):
+            الألفاظ أو العبارات المطلوب مقارنتها (يدعم الكلمة المفردة، العبارة المتتابعة، أو الفصل بـ /):
           </label>
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 flex-wrap">
             {/* Input Pills + Add Button */}
@@ -839,8 +843,8 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                             handleImmediateApply();
                           }
                         }}
-                        placeholder={`الكلمة ${idx + 1}...`}
-                        className="px-3 py-1.5 text-xs font-bold font-sans-arabic bg-transparent outline-none w-28 sm:w-36 text-[#0F1419] dark:text-[#F4F0E7]"
+                        placeholder={`الكلمة أو العبارة ${idx + 1} (أو / للفصل)...`}
+                        className="px-3 py-1.5 text-xs font-bold font-sans-arabic bg-transparent outline-none w-32 sm:w-44 text-[#0F1419] dark:text-[#F4F0E7]"
                       />
                     </div>
                     {wordInputs.length > 1 && (
@@ -903,6 +907,19 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
               )}
             </div>
           </div>
+
+          {(() => {
+            const invalidInputs = wordInputs
+              .map(w => ({ raw: w, parsed: parseSearchQuery(w) }))
+              .filter(item => item.raw.trim().length > 0 && item.parsed.kind === 'invalid');
+            if (invalidInputs.length === 0) return null;
+            return (
+              <div className="mt-2 px-3 py-2 rounded-[6px] border border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200 text-xs font-sans-arabic flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <span>{invalidInputs[0].parsed.error}</span>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Matching Mode & Scope Controls */}
@@ -929,6 +946,8 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
               onSavePreset={savePreset}
               onDeletePreset={deletePreset}
               onResetDefaults={resetDefaultRules}
+              rasmSensitiveToHarakat={rasmSensitiveToHarakat}
+              onToggleRasmHarakat={setRasmSensitiveToHarakat}
               onInsertRasmChar={(ch) => {
                 const targetIdx = Math.min(focusedWordIndex, Math.max(0, wordInputs.length - 1));
                 handleUpdateWord(targetIdx, (wordInputs[targetIdx] || '') + ch);
@@ -2104,7 +2123,10 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                           <div className="flex items-center gap-1">
                             {matchedQueries.map(mq => {
                               const themeCol = wordColorMap[mq] || WORD_COLOR_THEMES[0];
-                              const occurCount = ayah.matchedWords[mq]?.length || 0;
+                              const occurItems = ayah.matchedWords[mq] || [];
+                              const occurCount = occurItems.length === 0
+                                ? 0
+                                : new Set(occurItems.map((it, i) => it.occurrenceId || `${it.wordIndex}-${i}`)).size;
                               return (
                                 <span 
                                   key={mq}

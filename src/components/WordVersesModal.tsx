@@ -27,7 +27,9 @@ import { formatSurahName } from '../utils/arabic';
 import {
   DEFAULT_ORTHOGRAPHIC_RULES,
   getSharedSearchEngine,
+  mapWhitespaceTokens,
   normalizeOrthographicText,
+  parseSearchQuery,
 } from '../search';
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
 import { SearchModeControl } from './search/SearchModeControl';
@@ -155,6 +157,10 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
       const num = parseInt(rawQ, 10);
       return list.filter(item => item?.ayah?.numberInSurah === num);
     }
+    const parsedInternal = parseSearchQuery(rawQ);
+    if (parsedInternal.kind === 'invalid') {
+      return [];
+    }
     return list.filter(item => {
       if (!item || !item.ayah) return false;
       const textUthmani = item.ayah.textUthmani || '';
@@ -162,9 +168,16 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
       return searchEngine.isTextMatch(textUthmani || textSimple, rawQ, {
         mode: unifiedSearch.searchMode,
         orthographicRules: unifiedSearch.orthographicRules,
+        rasmSensitiveToHarakat: unifiedSearch.rasmSensitiveToHarakat,
       });
     });
-  }, [matchingAyahs, activeInternalSearch, selectedVariantFilter, searchEngine, unifiedSearch.searchMode, unifiedSearch.orthographicRules]);
+  }, [matchingAyahs, activeInternalSearch, selectedVariantFilter, searchEngine, unifiedSearch.searchMode, unifiedSearch.orthographicRules, unifiedSearch.rasmSensitiveToHarakat]);
+
+  const internalSearchParsed = useMemo(() => {
+    const rawQ = internalSearch.trim();
+    if (!rawQ || /^\d+$/.test(rawQ)) return null;
+    return parseSearchQuery(rawQ);
+  }, [internalSearch]);
 
   const handleCopyAyah = (ayah: QuranAyah) => {
     const sName = ayah.surahName || surahName;
@@ -522,7 +535,7 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
                     type="text"
                     value={internalSearch}
                     onChange={(e) => setInternalSearch(e.target.value)}
-                    placeholder={`بحث برقم الآية أو بكلمة داخل الآيات الـ ${matchingAyahs.length}...`}
+                    placeholder={`بحث برقم الآية، كلمة، عبارة، أو (/) داخل الآيات الـ ${matchingAyahs.length}...`}
                     className={`w-full pr-8 pl-7 py-1.5 rounded-lg text-xs font-mono border focus:outline-none transition-all ${
                       isLight 
                         ? 'bg-ink-50 border-ink-300 focus:border-emerald-500 text-ink-900' 
@@ -548,6 +561,12 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
                   )}
                 </div>
 
+                {internalSearchParsed?.kind === 'invalid' && (
+                  <p className="text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded px-2.5 py-1">
+                    {internalSearchParsed.error}
+                  </p>
+                )}
+
                 <SearchModeControl
                   compact
                   mode={unifiedSearch.searchMode}
@@ -563,6 +582,8 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
                   onSavePreset={unifiedSearch.savePreset}
                   onDeletePreset={unifiedSearch.deletePreset}
                   onResetDefaults={unifiedSearch.resetDefaultRules}
+                  rasmSensitiveToHarakat={unifiedSearch.rasmSensitiveToHarakat}
+                  onToggleRasmHarakat={unifiedSearch.setRasmSensitiveToHarakat}
                   onInsertRasmChar={(ch) => setInternalSearch(prev => prev + ch)}
                 />
               </div>
@@ -592,8 +613,23 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
               displayedAyahs.map((item, idx) => {
                 const { ayah, occurrencesCount, matchedTokenIndices } = item;
                 const isCopied = copiedAyahNum === ayah.numberInSurah;
-                const tokens = (ayah.textUthmani || ayah.textSimple || '').trim().split(/\s+/);
+                const ayahRawText = ayah.textUthmani || ayah.textSimple || '';
+                const mappedTokens = mapWhitespaceTokens(ayahRawText);
+                const tokens = mappedTokens.map(t => t.text);
                 const matchedSet = new Set(matchedTokenIndices);
+                const internalMatchedTokenSet = new Set<number>();
+                if (activeInternalSearch.trim() && !/^\d+$/.test(activeInternalSearch.trim())) {
+                  const internalSpans = searchEngine.findMatchesInText(ayahRawText, activeInternalSearch, {
+                    mode: unifiedSearch.searchMode,
+                    orthographicRules: unifiedSearch.orthographicRules,
+                    rasmSensitiveToHarakat: unifiedSearch.rasmSensitiveToHarakat,
+                  });
+                  for (const tokSpan of mappedTokens) {
+                    if (internalSpans.some(sp => Math.max(sp.rawStart, tokSpan.startOffset) < Math.min(sp.rawEnd, tokSpan.endOffset))) {
+                      internalMatchedTokenSet.add(tokSpan.index);
+                    }
+                  }
+                }
 
                 return (
                   <div
@@ -695,7 +731,8 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
                     >
                       {tokens.map((tok, tIdx) => {
                         const isTokenMatched = matchedSet.has(tIdx);
-                        const isMatch = isTokenMatched && (
+                        const isInternalMatch = internalMatchedTokenSet.has(tIdx);
+                        const isPrimaryMatch = isTokenMatched && (
                           !selectedVariantFilter ||
                           (() => {
                             const std = cleanArabicWord(tok);
@@ -713,14 +750,18 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
                           })()
                         );
 
-                        if (isMatch) {
+                        if (isPrimaryMatch || isInternalMatch) {
                           return (
                             <React.Fragment key={tIdx}>
                               <mark 
                                 className={`inline-block px-1 sm:px-1.5 py-0.5 mx-0.5 rounded-md font-bold transition-all shadow-xs ${
-                                  isLight 
-                                    ? 'bg-amber-200 text-amber-950 border border-amber-400' 
-                                    : 'bg-amber-400/25 text-amber-200 border border-amber-400/40'
+                                  isPrimaryMatch
+                                    ? isLight 
+                                      ? 'bg-amber-200 text-amber-950 border border-amber-400' 
+                                      : 'bg-amber-400/25 text-amber-200 border border-amber-400/40'
+                                    : isLight
+                                      ? 'bg-emerald-200 text-emerald-950 border border-emerald-400'
+                                      : 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/40'
                                 }`}
                               >
                                 {tok}

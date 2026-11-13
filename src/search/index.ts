@@ -8,5 +8,6 @@ export * from './offsetMapping';
 export * from './presetsStorage';
 export * from './orthographicNormalizer';
 export * from './mushafRasmMatcher';
+export * from './queryParser';
 export * from './searchEngine';
 export * from './wordComparisonUnified';

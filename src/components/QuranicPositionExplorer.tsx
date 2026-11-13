@@ -27,7 +27,7 @@ import {
   IndexedVerse
 } from '../utils/quranicPositionIndex';
 import { formatSurahName } from '../utils/arabic';
-import { getSharedSearchEngine, QuranReading } from '../search';
+import { getSharedSearchEngine, parseSearchQuery, ParsedSearchQuery, QuranReading, TermSearchResult } from '../search';
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
 import { SearchModeControl } from './search/SearchModeControl';
 import { ResearchCard } from './ui/ResearchCard';
@@ -110,13 +110,15 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
   const [wordTextPage, setWordTextPage] = useState<number>(1);
   const [selectedOccurrenceIndex, setSelectedOccurrenceIndex] = useState<number>(0);
   const [directPageInput, setDirectPageInput] = useState<string>('');
+  const [excludedPositionTerms, setExcludedPositionTerms] = useState<string[]>([]);
+  const [focusedPositionTerm, setFocusedPositionTerm] = useState<string | null>(null);
   const wordTextPageSize = 6;
   const occurrencesListRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setWordTextPage(1);
     setSelectedOccurrenceIndex(0);
-  }, [unifiedSearch.searchMode, unifiedSearch.orthographicRules, activeMushaf]);
+  }, [unifiedSearch.searchMode, unifiedSearch.orthographicRules, unifiedSearch.rasmSensitiveToHarakat, activeMushaf, excludedPositionTerms, focusedPositionTerm]);
 
   // Reset occurrences list scroll position when navigating pages
   useEffect(() => {
@@ -168,46 +170,74 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
   }, [index]);
 
   // Word Text Search derived result via Unified Two-Mode Search Engine
-  const rawWordSearchResult: WordSearchQueryResult | null = useMemo(() => {
+  type ExplorerWordItem = WordSearchResultItem & {
+    matchedTerm: string;
+    matchedSlice: string;
+    matchedWordIndices: number[];
+    rawMatchStart: number;
+    rawMatchEnd: number;
+  };
+  type ExplorerWordQueryResult = Omit<WordSearchQueryResult, 'items' | 'pagedItems'> & {
+    items: ExplorerWordItem[];
+    pagedItems: ExplorerWordItem[];
+    allScopeItems: ExplorerWordItem[];
+    parsedQuery: ParsedSearchQuery;
+    termResults: Array<{ term: string; kind: 'single_word' | 'phrase'; count: number }>;
+  };
+
+  const rawWordSearchResult: {
+    parsedQuery: ParsedSearchQuery;
+    termOrder: string[];
+    termKindMap: Record<string, 'single_word' | 'phrase'>;
+    items: ExplorerWordItem[];
+  } | null = useMemo(() => {
     if (mode !== 'word-text' || !committedWordTextQuery) return null;
     const reading: QuranReading = activeMushaf === 'madani' ? 'warsh' : 'hafs';
     const res = searchEngine.search(committedWordTextQuery, {
       mode: unifiedSearch.searchMode,
       reading,
       orthographicRules: unifiedSearch.orthographicRules,
+      rasmSensitiveToHarakat: unifiedSearch.rasmSensitiveToHarakat,
     });
 
-    const items: WordSearchResultItem[] = [];
-    const seenWordGlobalIds = new Set<number>();
+    const items: ExplorerWordItem[] = [];
+    const seenKeys = new Set<string>();
 
     for (const m of res.matches) {
       const verse = verseLookupMap.get(`${m.surahNumber}:${m.ayahNumber}`);
       if (!verse || verse.words.length === 0) continue;
 
-      const targetWordIndices = m.matchedWordIndices.length > 0 ? [m.matchedWordIndices[0]] : [1];
-      for (const wIdx of targetWordIndices) {
-        const wordObj = verse.words[wIdx - 1] || verse.words[0];
-        if (!wordObj || seenWordGlobalIds.has(wordObj.globalIndex)) continue;
-        seenWordGlobalIds.add(wordObj.globalIndex);
-        items.push({
-          word: wordObj,
-          verse,
-          matchType: unifiedSearch.searchMode === 'mushaf_rasm' ? 'exact' : 'normalized',
-        });
-      }
+      const targetIndices = m.matchedWordIndices.length > 0 ? m.matchedWordIndices : [1];
+      const firstIdx = targetIndices[0];
+      const wordObj = verse.words[firstIdx - 1] || verse.words[0];
+      if (!wordObj) continue;
+
+      const dedupeKey = `${m.query}::${wordObj.globalIndex}::${m.rawMatchStart}`;
+      if (seenKeys.has(dedupeKey)) continue;
+      seenKeys.add(dedupeKey);
+
+      items.push({
+        word: wordObj,
+        verse,
+        matchType: unifiedSearch.searchMode === 'mushaf_rasm' ? 'mushaf_rasm' : 'orthographic',
+        matchedTerm: m.query,
+        matchedSlice: m.matchedSlice,
+        matchedWordIndices: targetIndices,
+        rawMatchStart: m.rawMatchStart,
+        rawMatchEnd: m.rawMatchEnd,
+      });
+    }
+
+    const termKindMap: Record<string, 'single_word' | 'phrase'> = {};
+    for (const tr of res.termResults) {
+      termKindMap[tr.term] = tr.kind;
     }
 
     return {
-      query: committedWordTextQuery,
-      normalizedQuery: committedWordTextQuery,
-      matchType: unifiedSearch.searchMode === 'mushaf_rasm' ? 'exact' : 'normalized',
-      totalOccurrences: items.length,
+      parsedQuery: res.parsedQuery,
+      termOrder: res.termResults.map(t => t.term),
+      termKindMap,
       items,
-      mushafType: activeMushaf,
-      page: 1,
-      pageSize: wordTextPageSize,
-      totalPages: Math.max(1, Math.ceil(items.length / wordTextPageSize)),
-      pagedItems: items.slice(0, wordTextPageSize),
     };
   }, [
     mode,
@@ -216,45 +246,72 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
     searchEngine,
     unifiedSearch.searchMode,
     unifiedSearch.orthographicRules,
+    unifiedSearch.rasmSensitiveToHarakat,
     verseLookupMap,
-    wordTextPageSize,
   ]);
 
-  // Filter word text search by surah if in surah scope
-  const wordSearchResult: WordSearchQueryResult | null = useMemo(() => {
-    if (!rawWordSearchResult) return null;
-    if (searchScope === 'quran') {
-      const total = rawWordSearchResult.items.length;
-      const totalPages = Math.ceil(total / wordTextPageSize) || 1;
-      const safePage = Math.max(1, Math.min(wordTextPage, totalPages));
-      const start = (safePage - 1) * wordTextPageSize;
-      return {
-        ...rawWordSearchResult,
-        page: safePage,
-        pageSize: wordTextPageSize,
-        totalPages,
-        pagedItems: rawWordSearchResult.items.slice(start, start + wordTextPageSize)
-      };
-    } else {
-      const filtered = rawWordSearchResult.items.filter(item => item.word.surahNumber === selectedSurahNumber);
-      const total = filtered.length;
-      const totalPages = Math.ceil(total / wordTextPageSize) || 1;
-      const safePage = Math.max(1, Math.min(wordTextPage, totalPages));
-      const start = (safePage - 1) * wordTextPageSize;
-      return {
-        ...rawWordSearchResult,
-        totalOccurrences: total,
-        items: filtered,
-        page: safePage,
-        pageSize: wordTextPageSize,
-        totalPages,
-        pagedItems: filtered.slice(start, start + wordTextPageSize)
-      };
+  // Filter word text search by scope + per-term exclusion/focus
+  const wordSearchResult: ExplorerWordQueryResult | null = useMemo(() => {
+    if (!rawWordSearchResult || !committedWordTextQuery) return null;
+    const scopedItems =
+      searchScope === 'quran'
+        ? rawWordSearchResult.items
+        : rawWordSearchResult.items.filter(item => item.word.surahNumber === selectedSurahNumber);
+
+    const perTermCounts: Record<string, number> = {};
+    for (const t of rawWordSearchResult.termOrder) perTermCounts[t] = 0;
+    for (const item of scopedItems) {
+      perTermCounts[item.matchedTerm] = (perTermCounts[item.matchedTerm] || 0) + 1;
     }
-  }, [rawWordSearchResult, searchScope, selectedSurahNumber, wordTextPage, wordTextPageSize]);
+
+    const termResults = rawWordSearchResult.termOrder.map(t => ({
+      term: t,
+      kind: rawWordSearchResult.termKindMap[t] || 'single_word',
+      count: perTermCounts[t] || 0,
+    }));
+
+    const excludedSet = new Set(excludedPositionTerms);
+    const visibleItems = scopedItems.filter(item => {
+      if (excludedSet.has(item.matchedTerm)) return false;
+      if (focusedPositionTerm && item.matchedTerm !== focusedPositionTerm) return false;
+      return true;
+    });
+
+    const total = visibleItems.length;
+    const totalPages = Math.ceil(total / wordTextPageSize) || 1;
+    const safePage = Math.max(1, Math.min(wordTextPage, totalPages));
+    const start = (safePage - 1) * wordTextPageSize;
+
+    return {
+      query: committedWordTextQuery,
+      normalizedQuery: committedWordTextQuery,
+      matchType: unifiedSearch.searchMode === 'mushaf_rasm' ? 'mushaf_rasm' : 'orthographic',
+      totalOccurrences: total,
+      items: visibleItems,
+      allScopeItems: scopedItems,
+      parsedQuery: rawWordSearchResult.parsedQuery,
+      termResults,
+      mushafType: activeMushaf,
+      page: safePage,
+      pageSize: wordTextPageSize,
+      totalPages,
+      pagedItems: visibleItems.slice(start, start + wordTextPageSize),
+    };
+  }, [
+    rawWordSearchResult,
+    committedWordTextQuery,
+    searchScope,
+    selectedSurahNumber,
+    excludedPositionTerms,
+    focusedPositionTerm,
+    wordTextPage,
+    wordTextPageSize,
+    unifiedSearch.searchMode,
+    activeMushaf,
+  ]);
 
   // Selected occurrence from text search
-  const selectedOccurrenceItem: WordSearchResultItem | null = useMemo(() => {
+  const selectedOccurrenceItem: ExplorerWordItem | null = useMemo(() => {
     if (!wordSearchResult || wordSearchResult.items.length === 0) return null;
     const safeIdx = Math.max(0, Math.min(selectedOccurrenceIndex, wordSearchResult.items.length - 1));
     return wordSearchResult.items[safeIdx] || null;
@@ -300,9 +357,10 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
       return searchEngine.isTextMatch(v.textUthmani, q, {
         mode: unifiedSearch.searchMode,
         orthographicRules: unifiedSearch.orthographicRules,
+        rasmSensitiveToHarakat: unifiedSearch.rasmSensitiveToHarakat,
       });
     });
-  }, [surahVersesList, surahVerseFilter, searchEngine, unifiedSearch.searchMode, unifiedSearch.orthographicRules]);
+  }, [surahVersesList, surahVerseFilter, searchEngine, unifiedSearch.searchMode, unifiedSearch.orthographicRules, unifiedSearch.rasmSensitiveToHarakat]);
 
   // Copy helper
   const handleCopy = useCallback((text: string, label: string) => {
@@ -496,11 +554,20 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
     const cleanQ = rawVal.trim();
 
     if (!cleanQ) {
-      setValidationError('يرجى كتابة كلمة قرآنية للبحث عنها');
+      setValidationError('يرجى كتابة كلمة أو عبارة قرآنية للبحث عنها');
+      return;
+    }
+
+    const parsed = parseSearchQuery(cleanQ);
+    if (parsed.kind === 'invalid') {
+      setValidationError(parsed.error || 'صيغة البحث غير صالحة');
+      setCommittedWordTextQuery(null);
       return;
     }
 
     setValidationError(null);
+    setExcludedPositionTerms([]);
+    setFocusedPositionTerm(null);
     setCommittedWordTextQuery(cleanQ);
     setWordTextInput(cleanQ);
     setWordTextPage(1);
@@ -1214,8 +1281,8 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                   onKeyDown={(e) => { if (e.key === 'Enter') handleSearchWordText(); }}
                   placeholder={
                     searchScope === 'surah' && activeSurahBounds
-                      ? `ادخل كلمة للبحث عنها داخل ${formatSurahName(activeSurahBounds.surahName)}...`
-                      : "ادخل كلمة قرآنية (مثال: الرحمن، الله، علم، الصلاة، إبراهيم...)"
+                      ? `ابحث داخل ${formatSurahName(activeSurahBounds.surahName)} (كلمة، عبارة، أو ك1 / ك2)...`
+                      : "ابحث بكلمة أو عبارة متتابعة أو كلمات مستقلة بـ ( / ) مثل: محمد / عيسى / موسى"
                   }
                   className="w-full px-3.5 py-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] text-sm font-sans-arabic focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470] transition-colors"
                   dir="rtl"
@@ -1229,7 +1296,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                   className="flex-1 sm:flex-initial px-4 sm:px-5 py-2.5 rounded-[6px] bg-[#1A5C5C] hover:bg-[#144848] text-[#F4F0E7] dark:bg-[#2B7470] dark:hover:bg-[#358A85] font-bold font-sans-arabic text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors shadow-xs cursor-pointer"
                 >
                   <Search className="w-4 h-4" />
-                  <span>بحث عن الكلمة</span>
+                  <span>تنفيذ البحث</span>
                 </button>
 
                 <div className="flex items-center gap-1">
@@ -1271,13 +1338,15 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                 onSavePreset={unifiedSearch.savePreset}
                 onDeletePreset={unifiedSearch.deletePreset}
                 onResetDefaults={unifiedSearch.resetDefaultRules}
+                rasmSensitiveToHarakat={unifiedSearch.rasmSensitiveToHarakat}
+                onToggleRasmHarakat={unifiedSearch.setRasmSensitiveToHarakat}
                 onInsertRasmChar={(ch) => setWordTextInput(prev => prev + ch)}
               />
 
               {/* Quick suggestion chips */}
               <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#7B8885] dark:text-[#8B9B96]">
                 <span className="font-sans-arabic">أمثلة:</span>
-                {['الرحمن', 'الصلاة', 'علم', 'الله', 'مالك', 'إبراهيم'].map((exampleWord) => (
+                {['الرحمن', 'الحمد لله رب العالمين', 'محمد / عيسى / موسى', 'مالك', 'إبراهيم'].map((exampleWord) => (
                   <button
                     key={exampleWord}
                     type="button"
@@ -1673,8 +1742,16 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
           options?: {
             titlePrefix?: string;
             occurrenceBadge?: React.ReactNode;
+            matchedWordIndices?: number[];
+            matchedSlice?: string;
+            matchedTerm?: string;
           }
         ) => {
+          const highlightedIndicesSet = new Set(
+            options?.matchedWordIndices && options.matchedWordIndices.length > 0
+              ? options.matchedWordIndices
+              : [wRes.word.indexInVerse]
+          );
           return (
             <div className="space-y-5 animate-in fade-in duration-200">
               
@@ -1687,12 +1764,12 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                     <span>{options?.titlePrefix || 'الكلمة المستهدفة'}</span>
                     {options?.occurrenceBadge}
                   </div>
-                  <div className="flex items-baseline justify-between">
-                    <span className="text-2xl sm:text-3xl font-bold font-quran text-[#1A5C5C] dark:text-[#79A9A0]">
-                      {wRes.word.token}
+                  <div className="flex items-baseline justify-between gap-2 flex-wrap">
+                    <span className="text-xl sm:text-2xl font-bold font-quran text-[#1A5C5C] dark:text-[#79A9A0]">
+                      {options?.matchedSlice || wRes.word.token}
                     </span>
                     <span className="text-xs font-sans-arabic text-[#7B8885] dark:text-[#8B9B96] bg-[#F1ECE0] dark:bg-[#121C1B] px-2 py-0.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F]" title="الكلمة بعد التطبيع الإملائي المعتمد">
-                      تطبيع: {wRes.word.normalizedText || wRes.word.canonicalText}
+                      {options?.matchedTerm ? `الاستعلام: ${options.matchedTerm}` : `تطبيع: ${wRes.word.normalizedText || wRes.word.canonicalText}`}
                     </span>
                   </div>
                   <div className="mt-2 text-xs font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
@@ -1849,7 +1926,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                 >
                   <span className="opacity-60 select-none">« </span>
                   {wRes.verse.words.map((w, idx) => {
-                    const isTarget = w.globalIndex === wRes.word.globalIndex;
+                    const isTarget = highlightedIndicesSet.has(w.indexInVerse);
                     return (
                       <span 
                         key={idx}
@@ -1905,14 +1982,14 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
             );
           }
 
-          if (!wordSearchResult || wordSearchResult.totalOccurrences === 0) {
+          if (!wordSearchResult || wordSearchResult.allScopeItems.length === 0) {
             return (
               <ResearchCard padding="lg" className="text-center shadow-xs">
                 <div className="w-12 h-12 mx-auto mb-3 rounded-[6px] bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] border border-[#B8935F]/30 flex items-center justify-center">
                   <AlertCircle className="w-6 h-6" />
                 </div>
                 <h3 className="text-base font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] mb-1">
-                  لم يتم العثور على أي موضع لكلمة «{committedWordTextQuery}» {searchScope === 'surah' && activeSurahBounds ? `في ${formatSurahName(activeSurahBounds.surahName)}` : `في ${activeMeta.name}`}
+                  لم يتم العثور على أي موضع لـ «{committedWordTextQuery}» {searchScope === 'surah' && activeSurahBounds ? `في ${formatSurahName(activeSurahBounds.surahName)}` : `في ${activeMeta.name}`}
                 </h3>
                 {searchScope === 'surah' && (
                   <p className="text-xs text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic mt-1">
@@ -1926,26 +2003,85 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
           return (
             <div className="space-y-6">
               {/* Results Summary Bar */}
-              <ResearchCard padding="sm" className="flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-xs">
-                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                  <span className="text-xs font-sans-arabic text-[#7B8885] dark:text-[#8B9B96]">نتائج البحث عن:</span>
-                  <span className="text-base font-bold font-sans-arabic text-[#1A5C5C] dark:text-[#79A9A0] bg-[#FFFFFF] dark:bg-[#121C1B] px-2.5 py-0.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F]">
-                    «{committedWordTextQuery}»
-                  </span>
-                  <span className="text-xs font-mono px-2 py-0.5 rounded-[4px] bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] border border-[#B8935F]/30 font-sans-arabic">
-                    {searchScope === 'surah' && activeSurahBounds ? `في سورة ${formatSurahName(activeSurahBounds.surahName)}` : `في عموم ${activeMeta.name}`}
-                  </span>
+              <ResearchCard padding="sm" className="space-y-3 shadow-xs">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <span className="text-xs font-sans-arabic text-[#7B8885] dark:text-[#8B9B96]">نتائج البحث عن:</span>
+                    {wordSearchResult.parsedQuery.kind === 'phrase' && (
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-[4px] bg-[#1A5C5C]/12 text-[#1A5C5C] dark:text-[#C5A16A] border border-[#1A5C5C]/25">
+                        عبارة متتابعة
+                      </span>
+                    )}
+                    {wordSearchResult.parsedQuery.kind === 'multi_word' && (
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-[4px] bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] border border-[#B8935F]/30">
+                        بحث متعدد ({wordSearchResult.termResults.length} كلمات مستقلة)
+                      </span>
+                    )}
+                    <span className="text-base font-bold font-sans-arabic text-[#1A5C5C] dark:text-[#79A9A0] bg-[#FFFFFF] dark:bg-[#121C1B] px-2.5 py-0.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F]">
+                      «{committedWordTextQuery}»
+                    </span>
+                    <span className="text-xs font-mono px-2 py-0.5 rounded-[4px] bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] border border-[#B8935F]/30 font-sans-arabic">
+                      {searchScope === 'surah' && activeSurahBounds ? `في سورة ${formatSurahName(activeSurahBounds.surahName)}` : `في عموم ${activeMeta.name}`}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <div className="text-xs font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
+                      عدد مرات الورود: <strong className="text-sm font-bold text-[#1A5C5C] dark:text-[#79A9A0]">{wordSearchResult.totalOccurrences.toLocaleString()}</strong> موضعاً
+                    </div>
+                    <span className="text-[#8C6B37] dark:text-[#C5A16A]">·</span>
+                    <div className="text-xs font-mono tabular-nums text-[#8C6B37] dark:text-[#C5A16A]">
+                      الموضع المحدد: {wordSearchResult.totalOccurrences > 0 ? selectedOccurrenceIndex + 1 : 0} / {wordSearchResult.totalOccurrences}
+                    </div>
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-3">
-                  <div className="text-xs font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
-                    عدد مرات الورود: <strong className="text-sm font-bold text-[#1A5C5C] dark:text-[#79A9A0]">{wordSearchResult.totalOccurrences.toLocaleString()}</strong> موضعاً
+                {wordSearchResult.termResults.length > 1 && (
+                  <div className="pt-2 border-t border-[#DED8C9]/60 dark:border-[#33433F]/60 flex flex-wrap items-center gap-1.5 text-xs">
+                    {wordSearchResult.termResults.map(tr => {
+                      const isExcluded = excludedPositionTerms.includes(tr.term);
+                      const isFocused = focusedPositionTerm === tr.term;
+                      return (
+                        <div
+                          key={tr.term}
+                          className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-[4px] border text-[11px] transition-colors ${
+                            isExcluded
+                              ? 'opacity-50 line-through bg-[#F1ECE0] dark:bg-[#121C1B] border-[#DED8C9] dark:border-[#33433F]'
+                              : isFocused
+                              ? 'bg-[#1A5C5C] text-[#F4F0E7] border-[#1A5C5C] dark:bg-[#2B7470]'
+                              : 'bg-[#FFFFFF] dark:bg-[#121C1B] border-[#DED8C9] dark:border-[#33433F]'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isExcluded) return;
+                              setFocusedPositionTerm(prev => (prev === tr.term ? null : tr.term));
+                            }}
+                            title={isFocused ? 'إظهار جميع الكلمات' : `تصفية مواضع «${tr.term}» فقط`}
+                            className="font-bold cursor-pointer flex items-center gap-1"
+                          >
+                            <span>{tr.term}</span>
+                            <span className="font-mono text-[10px] opacity-80">({tr.count})</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setExcludedPositionTerms(prev =>
+                                prev.includes(tr.term) ? prev.filter(x => x !== tr.term) : [...prev, tr.term]
+                              );
+                              if (focusedPositionTerm === tr.term) setFocusedPositionTerm(null);
+                            }}
+                            title={isExcluded ? `استرجاع «${tr.term}»` : `إقصاء «${tr.term}»`}
+                            className="text-[10px] px-1 rounded hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
+                          >
+                            {isExcluded ? '↺' : '×'}
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
-                  <span className="text-[#8C6B37] dark:text-[#C5A16A]">·</span>
-                  <div className="text-xs font-mono tabular-nums text-[#8C6B37] dark:text-[#C5A16A]">
-                    الموضع المحدد: {selectedOccurrenceIndex + 1} / {wordSearchResult.totalOccurrences}
-                  </div>
-                </div>
+                )}
               </ResearchCard>
 
               {/* Occurrences List - True 6-item Pagination without internal scrolling */}
@@ -1954,13 +2090,17 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                   ref={occurrencesListRef}
                   className="divide-y divide-[#DED8C9]/40 dark:divide-[#33433F]/40"
                 >
-                  {wordSearchResult.pagedItems.map((item, pIdx) => {
+                  {wordSearchResult.pagedItems.length === 0 ? (
+                    <div className="p-6 text-center text-xs font-sans-arabic text-[#7B8885] dark:text-[#8B9B96]">
+                      جميع الكلمات المحددة مستبعدة حالياً. استخدم زر الاسترجاع (↺) أعلاه لعرض نتائجها.
+                    </div>
+                  ) : wordSearchResult.pagedItems.map((item, pIdx) => {
                     const globalListIndex = (wordSearchResult.page - 1) * wordSearchResult.pageSize + pIdx;
                     const isSelected = globalListIndex === selectedOccurrenceIndex;
 
                     return (
                       <div
-                        key={`${item.word.globalIndex}-${globalListIndex}`}
+                        key={`${item.matchedTerm}-${item.word.globalIndex}-${item.rawMatchStart}-${globalListIndex}`}
                         onClick={() => handleSelectOccurrence(globalListIndex)}
                         className={`p-3 sm:px-4 flex items-center justify-between gap-3 cursor-pointer transition-colors ${
                           isSelected
@@ -1972,11 +2112,16 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                           <span className="font-mono text-xs text-[#7B8885] dark:text-[#8B9B96] shrink-0">
                             #{globalListIndex + 1}
                           </span>
+                          {wordSearchResult.termResults.length > 1 && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded-[4px] bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#79A9A0] border border-[#1A5C5C]/20 font-sans-arabic shrink-0">
+                              {item.matchedTerm}
+                            </span>
+                          )}
                           <span className="font-sans-arabic text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] shrink-0">
                             {formatSurahName(item.verse.surahName)}: {item.verse.verseNumberInSurah}
                           </span>
                           <span className="font-quran text-base text-[#1A5C5C] dark:text-[#79A9A0] truncate">
-                            {item.word.token}
+                            {item.matchedSlice || item.word.token}
                           </span>
                         </div>
 
@@ -2068,8 +2213,11 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
               </ResearchCard>
 
               {/* Unified Card for selected occurrence */}
-              {selectedOccurrenceWordResult && renderUnifiedWordCard(selectedOccurrenceWordResult, {
-                titlePrefix: `الموضع المحدد (#${selectedOccurrenceIndex + 1} من ${wordSearchResult.totalOccurrences})`
+              {selectedOccurrenceWordResult && selectedOccurrenceItem && renderUnifiedWordCard(selectedOccurrenceWordResult, {
+                titlePrefix: `الموضع المحدد (#${selectedOccurrenceIndex + 1} من ${wordSearchResult.totalOccurrences})`,
+                matchedWordIndices: selectedOccurrenceItem.matchedWordIndices,
+                matchedSlice: selectedOccurrenceItem.matchedSlice,
+                matchedTerm: selectedOccurrenceItem.matchedTerm,
               })}
             </div>
           );

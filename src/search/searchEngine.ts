@@ -7,11 +7,13 @@ import {
   MatchProvenance,
   NormalizedResult,
   OrthographicRulesConfig,
+  ParsedSearchQuery,
   QuranReading,
   QuranToken,
   RawSurahData,
   SearchOptions,
   SearchResultSet,
+  TermSearchResult,
 } from './types';
 import { tokenizeAyah } from './tokenizer';
 import { OffsetProvenanceBuilder } from './offsetMapping';
@@ -26,6 +28,7 @@ import {
   matchRasmClusters,
   RasmCluster,
 } from './mushafRasmMatcher';
+import { parseSearchQuery } from './queryParser';
 import hafsCorpusRaw from '../data/quranCorpus.json';
 import warshCorpusRaw from '../data/madani/quranCorpus_madani.json';
 
@@ -41,6 +44,13 @@ interface AyahRasmEntry {
   ayahNumber: number;
   rawText: string;
   clusters: RasmCluster[];
+}
+
+function cleanVariantSurface(slice: string): string {
+  return slice
+    .replace(/[\u06D6-\u06DC\u06DE\u06DF\u06E0\u06E9\uFEFF\u200E\u200F]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export class UnifiedQuranSearchEngine {
@@ -62,6 +72,10 @@ export class UnifiedQuranSearchEngine {
 
   public getCorpus(reading: QuranReading): RawSurahData[] {
     return reading === 'warsh' ? this.warshCorpus : this.hafsCorpus;
+  }
+
+  public parseQuery(rawQuery: string): ParsedSearchQuery {
+    return parseSearchQuery(rawQuery);
   }
 
   public getVerseTokens(
@@ -138,22 +152,25 @@ export class UnifiedQuranSearchEngine {
     return entries;
   }
 
-  public findMatchesInText(
+  private findSingleTermMatchesInText(
     targetText: string,
-    query: string,
+    term: string,
     options: {
       mode: SearchOptions['mode'];
       orthographicRules?: Partial<OrthographicRulesConfig>;
+      rasmSensitiveToHarakat?: boolean;
     }
   ): Array<{ rawStart: number; rawEnd: number; matchedSlice: string }> {
-    const trimmed = query.trim();
+    const trimmed = term.trim();
     if (!trimmed || !targetText) return [];
 
     if (options.mode === 'mushaf_rasm') {
       const qClusters = decomposeRasmClusters(trimmed);
       if (qClusters.length === 0) return [];
       const tClusters = decomposeRasmClusters(targetText);
-      return matchRasmClusters(tClusters, qClusters).map(sp => ({
+      return matchRasmClusters(tClusters, qClusters, {
+        sensitiveToHarakat: options.rasmSensitiveToHarakat ?? true,
+      }).map(sp => ({
         rawStart: sp.rawStart,
         rawEnd: sp.rawEnd,
         matchedSlice: targetText.slice(sp.rawStart, sp.rawEnd),
@@ -187,18 +204,49 @@ export class UnifiedQuranSearchEngine {
     });
   }
 
+  public findMatchesInText(
+    targetText: string,
+    query: string,
+    options: {
+      mode: SearchOptions['mode'];
+      orthographicRules?: Partial<OrthographicRulesConfig>;
+      rasmSensitiveToHarakat?: boolean;
+    }
+  ): Array<{ rawStart: number; rawEnd: number; matchedSlice: string; term: string }> {
+    if (!targetText) return [];
+    const parsed = parseSearchQuery(query);
+    if (parsed.kind === 'empty' || parsed.kind === 'invalid') return [];
+
+    const spans: Array<{ rawStart: number; rawEnd: number; matchedSlice: string; term: string }> = [];
+    for (const term of parsed.terms) {
+      const termSpans = this.findSingleTermMatchesInText(targetText, term, options);
+      for (const sp of termSpans) {
+        spans.push({ ...sp, term });
+      }
+    }
+
+    if (parsed.terms.length > 1 && spans.length > 1) {
+      spans.sort((a, b) => a.rawStart - b.rawStart || b.rawEnd - a.rawEnd);
+    }
+    return spans;
+  }
+
   public isTextMatch(
     targetText: string,
     query: string,
     options: {
       mode: SearchOptions['mode'];
       orthographicRules?: Partial<OrthographicRulesConfig>;
+      rasmSensitiveToHarakat?: boolean;
     }
   ): boolean {
-    const trimmed = query.trim();
-    if (!trimmed) return true;
+    const parsed = parseSearchQuery(query);
+    if (parsed.kind === 'empty') return true;
+    if (parsed.kind === 'invalid') return false;
     if (!targetText) return false;
-    return this.findMatchesInText(targetText, trimmed, options).length > 0;
+    return parsed.terms.some(
+      term => this.findSingleTermMatchesInText(targetText, term, options).length > 0
+    );
   }
 
   private findNormalizedMatches(
@@ -230,54 +278,42 @@ export class UnifiedQuranSearchEngine {
     return ranges;
   }
 
-  public search(query: string, options: SearchOptions): SearchResultSet {
-    const t0 = performance.now();
+  private searchSingleTerm(
+    term: string,
+    options: SearchOptions,
+    surahFilterSet: Set<number> | null
+  ): { result: TermSearchResult; ayahKeys: Set<string> } {
     const reading: QuranReading = options.reading || 'hafs';
     const mode = options.mode;
-    const trimmed = query.trim();
-    const surahFilterSet = options.surahFilter ? new Set(options.surahFilter) : null;
-    const maxReturned = options.maxReturnedMatches;
-
-    if (!trimmed) {
-      return {
-        query,
-        mode,
-        reading,
-        totalMatches: 0,
-        uniqueAyahsCount: 0,
-        matches: [],
-        executionTimeMs: 0,
-      };
-    }
+    const termKind: 'single_word' | 'phrase' = term.includes(' ') ? 'phrase' : 'single_word';
 
     const matches: MatchProvenance[] = [];
     let totalMatches = 0;
     const uniqueAyahs = new Set<string>();
+    const variantCounts = new Map<string, number>();
+
+    const recordVariant = (slice: string) => {
+      const surface = cleanVariantSurface(slice) || slice;
+      if (!surface) return;
+      variantCounts.set(surface, (variantCounts.get(surface) || 0) + 1);
+    };
 
     if (mode === 'mushaf_rasm') {
-      const qClusters = decomposeRasmClusters(trimmed);
-      if (qClusters.length === 0) {
-        return {
-          query,
-          mode,
-          reading,
-          totalMatches: 0,
-          uniqueAyahsCount: 0,
-          matches: [],
-          executionTimeMs: performance.now() - t0,
-        };
-      }
+      const qClusters = decomposeRasmClusters(term);
+      if (qClusters.length > 0) {
+        const entries = this.getRasmEntries(reading);
+        const rasmOptions = { sensitiveToHarakat: options.rasmSensitiveToHarakat ?? true };
+        for (const entry of entries) {
+          if (surahFilterSet && !surahFilterSet.has(entry.surahNumber)) continue;
+          const spans = matchRasmClusters(entry.clusters, qClusters, rasmOptions);
+          if (spans.length === 0) continue;
 
-      const entries = this.getRasmEntries(reading);
-      for (const entry of entries) {
-        if (surahFilterSet && !surahFilterSet.has(entry.surahNumber)) continue;
-        const spans = matchRasmClusters(entry.clusters, qClusters);
-        if (spans.length === 0) continue;
-
-        uniqueAyahs.add(`${entry.surahNumber}:${entry.ayahNumber}`);
-        for (const sp of spans) {
-          totalMatches++;
-          if (maxReturned === undefined || matches.length < maxReturned) {
+          const ayahKey = `${entry.surahNumber}:${entry.ayahNumber}`;
+          uniqueAyahs.add(ayahKey);
+          for (const sp of spans) {
+            totalMatches++;
+            const slice = entry.rawText.slice(sp.rawStart, sp.rawEnd);
+            recordVariant(slice);
             matches.push({
               reading,
               surahNumber: entry.surahNumber,
@@ -285,91 +321,144 @@ export class UnifiedQuranSearchEngine {
               rawAyahText: entry.rawText,
               rawMatchStart: sp.rawStart,
               rawMatchEnd: sp.rawEnd,
-              matchedSlice: entry.rawText.slice(sp.rawStart, sp.rawEnd),
+              matchedSlice: slice,
               matchedWordIndices: sp.wordIndices,
               tokenIndices: sp.tokenIndices,
               mode,
-              query,
+              query: term,
             });
           }
         }
       }
     } else {
       const rules = resolveOrthographicRules(options.orthographicRules ?? DEFAULT_ORTHOGRAPHIC_RULES);
-      const normQuery = normalizeOrthographicText(trimmed, rules).text;
-      if (!normQuery) {
-        return {
-          query,
-          mode,
-          reading,
-          totalMatches: 0,
-          uniqueAyahsCount: 0,
-          matches: [],
-          executionTimeMs: performance.now() - t0,
-        };
-      }
+      const normQuery = normalizeOrthographicText(term, rules).text;
+      if (normQuery) {
+        const wholeWordOnly = rules.matchScope === 'whole_word';
+        const entries = this.getOrthoEntries(reading, rules);
 
-      const wholeWordOnly = rules.matchScope === 'whole_word';
-      const entries = this.getOrthoEntries(reading, rules);
+        for (const entry of entries) {
+          if (surahFilterSet && !surahFilterSet.has(entry.surahNumber)) continue;
+          const normText = entry.normalized.text;
+          if (!normText.includes(normQuery)) continue;
 
-      for (const entry of entries) {
-        if (surahFilterSet && !surahFilterSet.has(entry.surahNumber)) continue;
-        const normText = entry.normalized.text;
-        if (!normText.includes(normQuery)) continue;
+          const normRanges = this.findNormalizedMatches(normText, normQuery, wholeWordOnly);
+          if (normRanges.length === 0) continue;
 
-        const normRanges = this.findNormalizedMatches(normText, normQuery, wholeWordOnly);
-        if (normRanges.length === 0) continue;
+          const ayahKey = `${entry.surahNumber}:${entry.ayahNumber}`;
+          uniqueAyahs.add(ayahKey);
 
-        uniqueAyahs.add(`${entry.surahNumber}:${entry.ayahNumber}`);
+          const tokens = this.getVerseTokens(entry.surahNumber, entry.ayahNumber, reading);
+          for (const r of normRanges) {
+            totalMatches++;
+            const { rawStart, rawEnd } = OffsetProvenanceBuilder.mapRangeToRaw(
+              r.start,
+              r.end,
+              entry.normalized,
+              entry.rawText
+            );
+            const intersecting = tokens.filter(
+              tok => tok.type !== 'control' && tok.type !== 'standalone_mark' &&
+                tok.startOffset < rawEnd && tok.endOffset > rawStart
+            );
+            const slice = entry.rawText.slice(rawStart, rawEnd);
+            recordVariant(slice);
 
-        const needFullProvenance = maxReturned === undefined || matches.length < maxReturned;
-        if (!needFullProvenance) {
-          totalMatches += normRanges.length;
-          continue;
-        }
-
-        const tokens = this.getVerseTokens(entry.surahNumber, entry.ayahNumber, reading);
-        for (const r of normRanges) {
-          totalMatches++;
-          if (maxReturned !== undefined && matches.length >= maxReturned) continue;
-
-          const { rawStart, rawEnd } = OffsetProvenanceBuilder.mapRangeToRaw(
-            r.start,
-            r.end,
-            entry.normalized,
-            entry.rawText
-          );
-          const intersecting = tokens.filter(
-            tok => tok.type !== 'control' && tok.type !== 'standalone_mark' &&
-              tok.startOffset < rawEnd && tok.endOffset > rawStart
-          );
-
-          matches.push({
-            reading,
-            surahNumber: entry.surahNumber,
-            ayahNumber: entry.ayahNumber,
-            rawAyahText: entry.rawText,
-            rawMatchStart: rawStart,
-            rawMatchEnd: rawEnd,
-            matchedSlice: entry.rawText.slice(rawStart, rawEnd),
-            matchedWordIndices: intersecting
-              .map(tok => tok.wordIndex)
-              .filter((idx): idx is number => idx !== null),
-            tokenIndices: intersecting.map(tok => tok.rawTokenIndex),
-            mode,
-            query,
-          });
+            matches.push({
+              reading,
+              surahNumber: entry.surahNumber,
+              ayahNumber: entry.ayahNumber,
+              rawAyahText: entry.rawText,
+              rawMatchStart: rawStart,
+              rawMatchEnd: rawEnd,
+              matchedSlice: slice,
+              matchedWordIndices: intersecting
+                .map(tok => tok.wordIndex)
+                .filter((idx): idx is number => idx !== null),
+              tokenIndices: intersecting.map(tok => tok.rawTokenIndex),
+              mode,
+              query: term,
+            });
+          }
         }
       }
     }
 
+    const variants = Array.from(variantCounts.entries())
+      .map(([surface, count]) => ({ surface, count }))
+      .sort((a, b) => b.count - a.count);
+
+    return {
+      result: {
+        term,
+        kind: termKind,
+        totalMatches,
+        uniqueAyahsCount: uniqueAyahs.size,
+        matches,
+        variants,
+      },
+      ayahKeys: uniqueAyahs,
+    };
+  }
+
+  public search(query: string, options: SearchOptions): SearchResultSet {
+    const t0 = performance.now();
+    const reading: QuranReading = options.reading || 'hafs';
+    const mode = options.mode;
+    const parsedQuery = parseSearchQuery(query);
+    const surahFilterSet = options.surahFilter ? new Set(options.surahFilter) : null;
+    const maxReturned = options.maxReturnedMatches;
+
+    if (parsedQuery.kind === 'empty' || parsedQuery.kind === 'invalid') {
+      return {
+        query,
+        parsedQuery,
+        mode,
+        reading,
+        totalMatches: 0,
+        uniqueAyahsCount: 0,
+        matches: [],
+        termResults: [],
+        executionTimeMs: performance.now() - t0,
+      };
+    }
+
+    const termResults: TermSearchResult[] = [];
+    const allMatches: MatchProvenance[] = [];
+    const unionAyahs = new Set<string>();
+    let totalMatches = 0;
+
+    for (const term of parsedQuery.terms) {
+      const { result, ayahKeys } = this.searchSingleTerm(term, options, surahFilterSet);
+      termResults.push(result);
+      totalMatches += result.totalMatches;
+      ayahKeys.forEach(k => unionAyahs.add(k));
+      for (const m of result.matches) {
+        allMatches.push(m);
+      }
+    }
+
+    if (parsedQuery.terms.length > 1 && allMatches.length > 1) {
+      allMatches.sort(
+        (a, b) =>
+          a.surahNumber - b.surahNumber ||
+          a.ayahNumber - b.ayahNumber ||
+          a.rawMatchStart - b.rawMatchStart
+      );
+    }
+
+    const returnedMatches =
+      maxReturned !== undefined ? allMatches.slice(0, maxReturned) : allMatches;
+
     return {
       query,
+      parsedQuery,
       mode,
       reading,
       totalMatches,
-      uniqueAyahsCount: uniqueAyahs.size,
-      matches,
+      uniqueAyahsCount: unionAyahs.size,
+      matches: returnedMatches,
+      termResults,
       executionTimeMs: performance.now() - t0,
     };
   }

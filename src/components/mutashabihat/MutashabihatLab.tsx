@@ -184,6 +184,7 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
       const verseOpts = {
         mode: unifiedSearch.searchMode,
         orthographicRules: unifiedSearch.orthographicRules,
+        rasmSensitiveToHarakat: unifiedSearch.rasmSensitiveToHarakat,
       };
       const metaOpts = {
         mode: 'orthographic' as const,
@@ -237,7 +238,7 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
       }
       return 0;
     });
-  }, [manualAndCuratedGroups, searchQuery, unifiedSearch.searchMode, unifiedSearch.orthographicRules, searchEngine, categoryFilter, surahFilter, juzFilter, statusFilter, sourceFilter, sortOrder, reviewRecords]);
+  }, [manualAndCuratedGroups, searchQuery, unifiedSearch.searchMode, unifiedSearch.orthographicRules, unifiedSearch.rasmSensitiveToHarakat, searchEngine, categoryFilter, surahFilter, juzFilter, statusFilter, sourceFilter, sortOrder, reviewRecords]);
 
   // Summary statistics
   const overviewStats = useMemo(() => {
@@ -561,6 +562,8 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
               onSavePreset={unifiedSearch.savePreset}
               onDeletePreset={unifiedSearch.deletePreset}
               onResetDefaults={unifiedSearch.resetDefaultRules}
+              rasmSensitiveToHarakat={unifiedSearch.rasmSensitiveToHarakat}
+              onToggleRasmHarakat={unifiedSearch.setRasmSensitiveToHarakat}
               onInsertRasmChar={(ch) => setSearchQuery(prev => prev + ch)}
             />
 

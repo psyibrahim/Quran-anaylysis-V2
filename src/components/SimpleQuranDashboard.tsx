@@ -24,6 +24,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { SurahData } from '../types';
 import { formatSurahName, cleanQuranicWord } from '../utils/arabic';
+import { getSharedSearchEngine, parseSearchQuery } from '../search';
 
 interface SimpleQuranDashboardProps {
   onSwitchToAdvanced: () => void;
@@ -61,14 +62,18 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
     return surahs.find(s => s.number === compareSurahNumber) || surahs[1] || surahs[0];
   }, [surahs, compareSurahNumber]);
 
-  // Filtered surah list for search dropdown
+  // Filtered surah list for search dropdown via central UnifiedQuranSearchEngine
   const filteredSurahs = useMemo(() => {
+    const engine = getSharedSearchEngine();
+    const parsed = parseSearchQuery(searchQuery);
+    if (searchQuery.trim() && parsed.kind === 'invalid') return [];
     return surahs.filter(s => {
       const matchesFilter = filterType === 'all' || s.revelationType === filterType;
       const cleanName = formatSurahName(s.name);
       const matchesSearch = !searchQuery.trim() || 
-        cleanName.includes(searchQuery.trim()) || 
-        s.number.toString() === searchQuery.trim();
+        engine.isTextMatch(s.name, searchQuery, { mode: 'orthographic' }) ||
+        engine.isTextMatch(cleanName, searchQuery, { mode: 'orthographic' }) ||
+        parsed.terms.some(term => s.number.toString() === term);
       return matchesFilter && matchesSearch;
     });
   }, [surahs, filterType, searchQuery]);

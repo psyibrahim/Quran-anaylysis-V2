@@ -15,6 +15,7 @@ import {
 
 export function useUnifiedSearchState(initialMode: SearchMode = 'orthographic') {
   const [searchMode, setSearchMode] = useState<SearchMode>(initialMode);
+  const [rasmSensitiveToHarakat, setRasmSensitiveToHarakat] = useState<boolean>(false);
   const [orthographicRules, setOrthographicRules] = useState<OrthographicRulesConfig>(() =>
     loadActiveOrthographicRules()
   );
@@ -87,6 +88,8 @@ export function useUnifiedSearchState(initialMode: SearchMode = 'orthographic') 
   return {
     searchMode,
     setSearchMode,
+    rasmSensitiveToHarakat,
+    setRasmSensitiveToHarakat,
     orthographicRules,
     presets,
     activePresetId,

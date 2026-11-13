@@ -36,7 +36,7 @@ import {
   extractDiacritics,
   DiacriticsCountResult
 } from '../utils/arabic';
-import { getSharedSearchEngine } from '../search';
+import { getSharedSearchEngine, mapWhitespaceTokens, parseSearchQuery } from '../search';
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
 import { SearchModeControl } from './search/SearchModeControl';
 import { exportDiacriticsMatrixToCSV } from '../utils/exportData';
@@ -310,12 +310,18 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
 
     // Filter by text search
     if (verseSearch.trim()) {
-      list = list.filter(v =>
-        searchEngine.isTextMatch(v.textUthmani || v.textSimple, verseSearch, {
-          mode: unifiedSearch.searchMode,
-          orthographicRules: unifiedSearch.orthographicRules,
-        })
-      );
+      const parsed = parseSearchQuery(verseSearch);
+      if (parsed.kind === 'invalid') {
+        list = [];
+      } else {
+        list = list.filter(v =>
+          searchEngine.isTextMatch(v.textUthmani || v.textSimple, verseSearch, {
+            mode: unifiedSearch.searchMode,
+            orthographicRules: unifiedSearch.orthographicRules,
+            rasmSensitiveToHarakat: unifiedSearch.rasmSensitiveToHarakat,
+          })
+        );
+      }
     }
 
     // Filter by specific diacritic (> 0)
@@ -339,7 +345,9 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
     });
 
     return list;
-  }, [verseAnalysisData, verseSearch, selectedDiacriticFilter, verseSortBy, verseSortDirection, searchEngine, unifiedSearch.searchMode, unifiedSearch.orthographicRules]);
+  }, [verseAnalysisData, verseSearch, selectedDiacriticFilter, verseSortBy, verseSortDirection, searchEngine, unifiedSearch.searchMode, unifiedSearch.orthographicRules, unifiedSearch.rasmSensitiveToHarakat]);
+
+  const verseSearchParsed = useMemo(() => parseSearchQuery(verseSearch), [verseSearch]);
 
   // Max values across all 114 surahs for heatmap normalization in Section 3
   const maxDiacriticValues = useMemo(() => {
@@ -1365,7 +1373,7 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
                   type="text"
                   value={verseSearch}
                   onChange={(e) => setVerseSearch(e.target.value)}
-                  placeholder="ابحث بكلمة في آيات السورة..."
+                  placeholder="ابحث بكلمة أو عبارة أو ( / ) في آيات السورة..."
                   className={`w-full px-3 py-1 pr-7 pl-6 rounded-[6px] border text-xs font-sans transition-colors focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470] ${
                     isLight ? 'bg-[#FBF9F2] border-[#DED8C9] text-[#0F1419]' : 'bg-[#101817] border-[#33433F] text-[#F4F0E7]'
                   }`}
@@ -1445,6 +1453,12 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
             </div>
             </div>
 
+            {verseSearch.trim() && verseSearchParsed.kind === 'invalid' && (
+              <div className="px-2.5 py-1.5 rounded-[6px] border border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300 text-[11px] font-sans-arabic">
+                {verseSearchParsed.error}
+              </div>
+            )}
+
             <SearchModeControl
               compact
               mode={unifiedSearch.searchMode}
@@ -1460,6 +1474,8 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
               onSavePreset={unifiedSearch.savePreset}
               onDeletePreset={unifiedSearch.deletePreset}
               onResetDefaults={unifiedSearch.resetDefaultRules}
+              rasmSensitiveToHarakat={unifiedSearch.rasmSensitiveToHarakat}
+              onToggleRasmHarakat={unifiedSearch.setRasmSensitiveToHarakat}
               onInsertRasmChar={(ch) => setVerseSearch(prev => prev + ch)}
             />
           </div>
@@ -1590,7 +1606,36 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
                         <td className={`p-3 text-right border-l ${isLight ? 'border-[#DED8C9]' : 'border-[#33433F]'}`}>
                           <div className="flex items-start justify-between gap-3">
                             <span className="font-quran text-base sm:text-lg leading-loose text-[#0F1419] dark:text-[#F4F0E7] selection:bg-emerald-100 dark:selection:bg-emerald-950">
-                              {v.textUthmani}
+                              {(() => {
+                                const rawVerseText = v.textUthmani || v.textSimple || '';
+                                if (!verseSearch.trim() || verseSearchParsed.kind === 'invalid') {
+                                  return v.textUthmani;
+                                }
+                                const spans = searchEngine.findMatchesInText(rawVerseText, verseSearch, {
+                                  mode: unifiedSearch.searchMode,
+                                  orthographicRules: unifiedSearch.orthographicRules,
+                                  rasmSensitiveToHarakat: unifiedSearch.rasmSensitiveToHarakat,
+                                });
+                                if (spans.length === 0) return v.textUthmani;
+                                const mapped = mapWhitespaceTokens(rawVerseText);
+                                return mapped.map((tok, tIdx) => {
+                                  const isHit = spans.some(sp => Math.max(sp.rawStart, tok.startOffset) < Math.min(sp.rawEnd, tok.endOffset));
+                                  return isHit ? (
+                                    <React.Fragment key={tIdx}>
+                                      <mark className={`inline-block px-1 py-0.5 rounded font-bold ${
+                                        isLight
+                                          ? 'bg-amber-200 text-amber-950 border border-amber-400'
+                                          : 'bg-amber-400/25 text-amber-200 border border-amber-400/40'
+                                      }`}>
+                                        {tok.text}
+                                      </mark>
+                                      {' '}
+                                    </React.Fragment>
+                                  ) : (
+                                    <React.Fragment key={tIdx}>{tok.text} </React.Fragment>
+                                  );
+                                });
+                              })()}
                             </span>
                             <button
                               type="button"

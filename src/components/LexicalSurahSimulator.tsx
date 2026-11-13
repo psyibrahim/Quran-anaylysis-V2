@@ -30,6 +30,7 @@ import {
   SurahComparisonSummary 
 } from '../utils/surahFrequencyCalculator';
 import { Modal } from './overlay/Modal';
+import { getSharedSearchEngine, parseSearchQuery } from '../search';
 
 interface LexicalSurahSimulatorProps {
   report: WordComparisonReport;
@@ -241,17 +242,25 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
       list = list.filter(ay => Boolean(ay.matchedWords?.[modalWordFilter]?.length));
     }
 
-    // Filter by search query
+    // Filter by search query via central UnifiedQuranSearchEngine
     if (modalSearchQuery.trim()) {
       const q = modalSearchQuery.trim();
-      list = list.filter(ay => 
-        ay.textUthmani.includes(q) || 
-        ay.verseNumber.toString() === q
+      const parsed = parseSearchQuery(q);
+      if (parsed.kind === 'invalid') {
+        return [];
+      }
+      const engine = getSharedSearchEngine();
+      const numericTerms = parsed.terms.filter(t => /^\d+$/.test(t));
+      list = list.filter(ay =>
+        engine.isTextMatch(ay.textUthmani, q, { mode: 'orthographic' }) ||
+        numericTerms.some(numStr => ay.verseNumber.toString() === numStr)
       );
     }
 
     return list;
   }, [inspectedSurahData, modalWordFilter, modalSearchQuery]);
+
+  const modalSearchParsed = useMemo(() => parseSearchQuery(modalSearchQuery), [modalSearchQuery]);
 
   // Copy citation handler
   const handleCopyCitation = useCallback((ayah: WordAyahMatch) => {
@@ -874,8 +883,8 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
                     type="text"
                     value={modalSearchQuery}
                     onChange={(e) => setModalSearchQuery(e.target.value)}
-                    placeholder="بحث في آيات السورة..."
-                    className="w-36 sm:w-44 px-2.5 py-1 pr-7 text-xs rounded-[4px] bg-[#FAF8F2] dark:bg-[#162725] border border-[#DED8C9] dark:border-[#2E4542] text-[#0F1419] dark:text-[#F4F0E7] placeholder-[#7B8885] focus:outline-none focus:ring-1 focus:ring-[#1A5C5C]"
+                    placeholder="بحث بكلمة أو عبارة أو (/)..."
+                    className="w-40 sm:w-48 px-2.5 py-1 pr-7 text-xs rounded-[4px] bg-[#FAF8F2] dark:bg-[#162725] border border-[#DED8C9] dark:border-[#2E4542] text-[#0F1419] dark:text-[#F4F0E7] placeholder-[#7B8885] focus:outline-none focus:ring-1 focus:ring-[#1A5C5C]"
                   />
                   <Search className="w-3 h-3 absolute right-2 top-2 text-[#7B8885]" />
                   {modalSearchQuery && (
@@ -921,6 +930,12 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
                 </div>
               </div>
             </div>
+
+            {modalSearchQuery.trim() && modalSearchParsed.kind === 'invalid' && (
+              <div className="px-3 py-1.5 rounded-[6px] border border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300 text-xs font-sans-arabic">
+                {modalSearchParsed.error}
+              </div>
+            )}
 
             {/* Verses Container */}
             <div className="space-y-3.5 max-h-[58vh] overflow-y-auto pr-1">

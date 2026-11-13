@@ -73,15 +73,40 @@ export interface SearchOptions {
   orthographicRules?: Partial<OrthographicRulesConfig>;
   /** Optional pagination limit on returned matches array (totalMatches/uniqueAyahsCount remain exact) */
   maxReturnedMatches?: number;
+  /** In mushaf_rasm mode: if true, typed harakat must match; if false, harakat are ignored while Rasm letters stay strict (default: true) */
+  rasmSensitiveToHarakat?: boolean;
+}
+
+export type SearchQueryKind = 'empty' | 'invalid' | 'single_word' | 'phrase' | 'multi_word';
+
+export interface ParsedSearchQuery {
+  raw: string;
+  trimmed: string;
+  kind: SearchQueryKind;
+  terms: string[];
+  hasSlashSeparator: boolean;
+  hasEmptySegments?: boolean;
+  error?: string;
+}
+
+export interface TermSearchResult {
+  term: string;
+  kind: 'single_word' | 'phrase';
+  totalMatches: number;
+  uniqueAyahsCount: number;
+  matches: MatchProvenance[];
+  variants: Array<{ surface: string; count: number }>;
 }
 
 export interface SearchResultSet {
   query: string;
+  parsedQuery: ParsedSearchQuery;
   mode: SearchMode;
   reading: QuranReading;
   totalMatches: number;
   uniqueAyahsCount: number;
   matches: MatchProvenance[];
+  termResults: TermSearchResult[];
   executionTimeMs: number;
 }
 

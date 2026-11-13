@@ -44,6 +44,7 @@ import {
 } from '../utils/arabic';
 import { MathTooltip } from './MathTooltip';
 import { ToolGuideButton } from './toolGuide/ToolGuideButton';
+import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import {
   RadarChart,
   PolarGrid,
@@ -195,13 +196,22 @@ const ComparatorSurahPicker: React.FC<ComparatorSurahPickerProps> = ({
     if (filterType === 'meccan') list = list.filter(s => s.isMeccan);
     if (filterType === 'medinan') list = list.filter(s => !s.isMeccan);
     if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase();
-      list = list.filter(s => 
-        s.number.toString() === q ||
-        s.name.includes(q) ||
-        formatSurahName(s.name).includes(q) ||
-        (s.englishName && s.englishName.toLowerCase().includes(q))
-      );
+      const parsed = parseSearchQuery(searchQuery);
+      if (parsed.kind === 'invalid') return [];
+      const engine = getSharedSearchEngine();
+      list = list.filter(s => {
+        const matchArabic =
+          engine.isTextMatch(s.name, searchQuery, { mode: 'orthographic' }) ||
+          engine.isTextMatch(formatSurahName(s.name), searchQuery, { mode: 'orthographic' });
+        const matchNumOrEng = parsed.terms.some(term => {
+          const t = term.toLowerCase();
+          return (
+            s.number.toString() === t ||
+            (s.englishName && s.englishName.toLowerCase().includes(t))
+          );
+        });
+        return matchArabic || matchNumOrEng;
+      });
     }
     return list;
   }, [allSurahs, filterType, searchQuery]);

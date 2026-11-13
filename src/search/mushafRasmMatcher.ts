@@ -13,6 +13,8 @@ export interface RasmCluster {
   rasmBase: string;
   /** Canonicalized diacritics string (sorted UTF-16 harakat/shaddah/tanween/sukun/madani marks) */
   diacritics: string;
+  /** Whether a superscript dagger alif (\u0670) is attached to this cluster */
+  hasDaggerAlif: boolean;
   isSpace: boolean;
   rawStart: number;
   rawEnd: number;
@@ -60,6 +62,7 @@ export function decomposeRasmClusters(
       clusters.push({
         rasmBase: ' ',
         diacritics: '',
+        hasDaggerAlif: false,
         isSpace: true,
         rawStart: tok.startOffset,
         rawEnd: tok.startOffset,
@@ -71,6 +74,7 @@ export function decomposeRasmClusters(
     let currentCluster: {
       rasmBase: string;
       marks: string[];
+      hasDaggerAlif: boolean;
       rawStart: number;
       rawEnd: number;
     } | null = null;
@@ -84,6 +88,25 @@ export function decomposeRasmClusters(
         continue;
       }
 
+      if (ch === '\u0670') {
+        if (currentCluster) {
+          currentCluster.hasDaggerAlif = true;
+          currentCluster.rawEnd = i + 1;
+        } else {
+          clusters.push({
+            rasmBase: '\u0670',
+            diacritics: '',
+            hasDaggerAlif: true,
+            isSpace: false,
+            rawStart: i,
+            rawEnd: i + 1,
+            tokenIndex: tok.rawTokenIndex,
+            wordIndex: tok.wordIndex,
+          });
+        }
+        continue;
+      }
+
       if (DIACRITIC_SET.has(ch)) {
         if (currentCluster) {
           currentCluster.marks.push(ch);
@@ -93,6 +116,7 @@ export function decomposeRasmClusters(
           clusters.push({
             rasmBase: '',
             diacritics: ch,
+            hasDaggerAlif: false,
             isSpace: false,
             rawStart: i,
             rawEnd: i + 1,
@@ -107,6 +131,7 @@ export function decomposeRasmClusters(
         clusters.push({
           rasmBase: currentCluster.rasmBase,
           diacritics: canonicalizeDiacritics(currentCluster.marks),
+          hasDaggerAlif: currentCluster.hasDaggerAlif,
           isSpace: false,
           rawStart: currentCluster.rawStart,
           rawEnd: currentCluster.rawEnd,
@@ -118,6 +143,7 @@ export function decomposeRasmClusters(
       currentCluster = {
         rasmBase: ch,
         marks: [],
+        hasDaggerAlif: false,
         rawStart: i,
         rawEnd: i + 1,
       };
@@ -127,6 +153,7 @@ export function decomposeRasmClusters(
       clusters.push({
         rasmBase: currentCluster.rasmBase,
         diacritics: canonicalizeDiacritics(currentCluster.marks),
+        hasDaggerAlif: currentCluster.hasDaggerAlif,
         isSpace: false,
         rawStart: currentCluster.rawStart,
         rawEnd: currentCluster.rawEnd,
@@ -146,10 +173,16 @@ export interface RasmMatchSpan {
   wordIndices: number[];
 }
 
+export interface RasmMatchOptions {
+  sensitiveToHarakat?: boolean;
+}
+
 export function matchRasmClusters(
   targetClusters: RasmCluster[],
-  queryClusters: RasmCluster[]
+  queryClusters: RasmCluster[],
+  options: RasmMatchOptions = {}
 ): RasmMatchSpan[] {
+  const sensitiveToHarakat = options.sensitiveToHarakat ?? true;
   const qLen = queryClusters.length;
   const tLen = targetClusters.length;
   if (qLen === 0 || tLen < qLen) return [];
@@ -179,9 +212,16 @@ export function matchRasmClusters(
         break;
       }
 
-      // Contextual diacritic sensitivity:
+      // Dagger Alif (\u0670): optional when omitted in query (e.g. "سليمن" matches "سُلَيْمَٰنَ");
+      // strictly required when explicitly written in query (e.g. "سليمٰن" or "مٰلك").
+      if (qc.hasDaggerAlif && !tc.hasDaggerAlif) {
+        matched = false;
+        break;
+      }
+
+      // Harakat sensitivity (when enabled):
       // If user supplied diacritics on this cluster, target MUST match them; if omitted, ignore target diacritics.
-      if (qc.diacritics.length > 0 && qc.diacritics !== tc.diacritics) {
+      if (sensitiveToHarakat && qc.diacritics.length > 0 && qc.diacritics !== tc.diacritics) {
         matched = false;
         break;
       }

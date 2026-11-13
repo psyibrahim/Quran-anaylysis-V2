@@ -16,6 +16,7 @@ import {
   matchRasmClusters,
   normalizeOrthographicText,
   OffsetProvenanceBuilder,
+  parseSearchQuery,
   resolveOrthographicRules,
   saveCustomOrthographicPreset,
   serializeRulesSignature,
@@ -365,6 +366,37 @@ test('True Mushaf Rasm mode: strict Rasm distinction + contextual harakat sensit
     matchRasmClusters(sampleClusters, decomposeRasmClusters('ٱلْكِتَٰبَ أَفَلَا')).length,
     1
   );
+
+  // 8. Dagger Alif (\u0670) is optional when omitted in query (Rasm letters only, e.g. سليمن -> سُلَيْمَٰنَ)
+  const sulaymanRasmLettersOnly = engine.search('سليمن', { mode: 'mushaf_rasm', reading: 'hafs' });
+  const sulaymanWithDagger = engine.search('سليمٰن', { mode: 'mushaf_rasm', reading: 'hafs' });
+  assert.equal(sulaymanRasmLettersOnly.totalMatches, 17, 'سليمن without dagger alif must match all 17 سُلَيْمَٰنَ tokens');
+  assert.equal(sulaymanWithDagger.totalMatches, 17, 'سليمٰن with explicit dagger alif must still match all 17');
+
+  // 9. rasmSensitiveToHarakat toggle: false ignores typed harakat while preserving Rasm letters; true enforces typed harakat
+  const qulKasrahHarakatOff = engine.search('قُلِ', {
+    mode: 'mushaf_rasm',
+    reading: 'hafs',
+    surahFilter: [112],
+    rasmSensitiveToHarakat: false,
+  });
+  assert.equal(qulKasrahHarakatOff.totalMatches, 1, 'When rasmSensitiveToHarakat=false, typed harakat are ignored');
+
+  const plainAlifHarakatOff = engine.search('الْحَمْدُ', {
+    mode: 'mushaf_rasm',
+    reading: 'hafs',
+    surahFilter: [1],
+    rasmSensitiveToHarakat: false,
+  });
+  assert.equal(plainAlifHarakatOff.totalMatches, 0, 'Even with rasmSensitiveToHarakat=false, Rasm letters (ٱ vs ا) remain strict');
+
+  const qulKasrahHarakatOn = engine.search('قُلِ', {
+    mode: 'mushaf_rasm',
+    reading: 'hafs',
+    surahFilter: [112],
+    rasmSensitiveToHarakat: true,
+  });
+  assert.equal(qulKasrahHarakatOn.totalMatches, 0, 'When rasmSensitiveToHarakat=true, typed harakat must match');
 });
 
 test('Zero silent 10,000 truncation & exact pagination counts', () => {
@@ -619,5 +651,223 @@ test('Phase 4 Architecture Guardrail: legacy search files removed and zero legac
 
   assert.deepEqual(violations, [], `Architecture guardrail violations:\n${violations.join('\n')}`);
 });
+
+test('Query Parser & Case 1-4: single word, multi-word with /, without spaces, empty segments, and invalid slash-only rejection', () => {
+  // 1. Single word
+  const singleParsed = parseSearchQuery('محمد');
+  assert.equal(singleParsed.kind, 'single_word');
+  assert.deepEqual(singleParsed.terms, ['محمد']);
+
+  // Single word search
+  const singleRes = engine.search('محمد', { reading: 'hafs', mode: 'orthographic' });
+  assert.equal(singleRes.parsedQuery.kind, 'single_word');
+  assert.equal(singleRes.termResults.length, 1);
+  assert.equal(singleRes.termResults[0].term, 'محمد');
+  assert.equal(singleRes.totalMatches, 4);
+  assert.equal(singleRes.termResults[0].totalMatches, 4);
+
+  // 2. Two independent words via /
+  const twoSlashRes = engine.search('محمد / عيسى', { reading: 'hafs', mode: 'orthographic' });
+  assert.equal(twoSlashRes.parsedQuery.kind, 'multi_word');
+  assert.deepEqual(twoSlashRes.parsedQuery.terms, ['محمد', 'عيسى']);
+  assert.equal(twoSlashRes.termResults.length, 2);
+  assert.equal(twoSlashRes.termResults[0].totalMatches, 4);
+  assert.ok(twoSlashRes.termResults[1].totalMatches >= 25);
+  assert.equal(
+    twoSlashRes.totalMatches,
+    twoSlashRes.termResults[0].totalMatches + twoSlashRes.termResults[1].totalMatches
+  );
+
+  // 3. Three independent words via /
+  const threeSlashRes = engine.search('محمد / عيسى / موسى', { reading: 'hafs', mode: 'orthographic' });
+  assert.equal(threeSlashRes.parsedQuery.kind, 'multi_word');
+  assert.equal(threeSlashRes.termResults.length, 3);
+  assert.equal(
+    threeSlashRes.totalMatches,
+    threeSlashRes.termResults.reduce((acc, t) => acc + t.totalMatches, 0)
+  );
+  // None of these verses require all 3 words in the same verse
+  assert.ok(threeSlashRes.uniqueAyahsCount > 100);
+
+  // 4. Without spaces, extra spaces, empty segments, and invalid slash-only
+  const noSpaceRes = engine.search('محمد/عيسى/موسى', { reading: 'hafs', mode: 'orthographic' });
+  assert.equal(noSpaceRes.parsedQuery.kind, 'multi_word');
+  assert.deepEqual(noSpaceRes.parsedQuery.terms, ['محمد', 'عيسى', 'موسى']);
+  assert.equal(noSpaceRes.totalMatches, threeSlashRes.totalMatches);
+
+  const messySlash = parseSearchQuery('/  محمد //  عيسى  /');
+  assert.equal(messySlash.kind, 'multi_word');
+  assert.deepEqual(messySlash.terms, ['محمد', 'عيسى']);
+
+  for (const bad of ['/', '///', ' / / ']) {
+    const invalidParsed = parseSearchQuery(bad);
+    assert.equal(invalidParsed.kind, 'invalid');
+    assert.ok(invalidParsed.error && invalidParsed.error.length > 0);
+    const badRes = engine.search(bad, { reading: 'hafs', mode: 'orthographic' });
+    assert.equal(badRes.totalMatches, 0);
+    assert.equal(engine.isTextMatch('الحمد لله رب العالمين', bad, { mode: 'orthographic' }), false);
+  }
+});
+
+test('Case 5-8: 2-word, 3-word, long phrases (10+ words), waqf pause tolerance, and strict order/adjacency', () => {
+  // 5. Two-word consecutive phrase
+  const twoWordPhrase = engine.search('الحمد لله', { reading: 'hafs', mode: 'orthographic' });
+  assert.equal(twoWordPhrase.parsedQuery.kind, 'phrase');
+  assert.equal(twoWordPhrase.termResults.length, 1);
+  assert.equal(twoWordPhrase.termResults[0].kind, 'phrase');
+  assert.ok(twoWordPhrase.totalMatches >= 20);
+  for (const m of twoWordPhrase.matches) {
+    assert.equal(m.matchedWordIndices.length, 2);
+    assert.equal(m.matchedWordIndices[1], m.matchedWordIndices[0] + 1);
+  }
+
+  // 6. Three-word consecutive phrase + waqf mark tolerance inside phrase (real 2:255 text with ۚ between القيوم and لا)
+  const threeWordPhrase = engine.search('قل هو الله', { reading: 'hafs', mode: 'orthographic' });
+  assert.equal(threeWordPhrase.parsedQuery.kind, 'phrase');
+  assert.ok(threeWordPhrase.matches.some(m => m.surahNumber === 112 && m.ayahNumber === 1));
+
+  const realWaqfPhrase = engine.search('القيوم لا تأخذه سنة ولا نوم', {
+    reading: 'hafs',
+    mode: 'orthographic',
+  });
+  assert.equal(realWaqfPhrase.totalMatches, 1);
+  assert.equal(realWaqfPhrase.matches[0].surahNumber, 2);
+  assert.equal(realWaqfPhrase.matches[0].ayahNumber, 255);
+  assert.ok(realWaqfPhrase.matches[0].matchedSlice.includes('ۚ'));
+
+  // 7. Long consecutive phrase (12 words from Ayat al-Kursi 2:255 with Alif Maqsura/Yaa rule)
+  const longPhrase = 'الله لا إله إلا هو الحي القيوم لا تأخذه سنة ولا نوم';
+  const longRes = engine.search(longPhrase, {
+    reading: 'hafs',
+    mode: 'orthographic',
+    orthographicRules: { unifyAlifMaqsuraAndYaa: true },
+  });
+  assert.equal(longRes.parsedQuery.kind, 'phrase');
+  assert.equal(longRes.totalMatches, 1);
+  assert.equal(longRes.matches[0].surahNumber, 2);
+  assert.equal(longRes.matches[0].ayahNumber, 255);
+  assert.equal(longRes.matches[0].matchedWordIndices.length, 12);
+
+  // 8. Non-consecutive or wrong-order words must NOT match a phrase
+  assert.equal(engine.search('إله لا الله', { reading: 'hafs', mode: 'orthographic' }).totalMatches, 0);
+  assert.equal(engine.search('الحمد العالمين', { reading: 'hafs', mode: 'orthographic' }).totalMatches, 0);
+  assert.equal(engine.search('محمد عيسى موسى', { reading: 'hafs', mode: 'orthographic' }).totalMatches, 0);
+});
+
+test('Case 9: strict independence of / results and unified comparison phrase/multi-word handling', () => {
+  const hafsCorpus = engine.getCorpus('hafs');
+
+  // Compare phrase + slash-separated multi-word inside computeUnifiedWordComparison
+  const report = computeUnifiedWordComparison(
+    hafsCorpus,
+    ['الحمد لله', 'محمد / عيسى'],
+    'orthographic',
+    DEFAULT_ORTHOGRAPHIC_RULES,
+    'hafs',
+    'all'
+  );
+
+  // '/' is split into independent queries, while phrase stays one query
+  assert.deepEqual(report.words, ['الحمد لله', 'محمد', 'عيسى']);
+  assert.equal(report.singleStats.length, 3);
+
+  const phraseStat = report.singleStats.find(s => s.query === 'الحمد لله')!;
+  const muhammadStat = report.singleStats.find(s => s.query === 'محمد')!;
+  const isaStat = report.singleStats.find(s => s.query === 'عيسى')!;
+
+  assert.equal(muhammadStat.totalOccurrences, 4);
+  assert.ok(isaStat.totalOccurrences >= 25);
+  // Phrase count equals number of phrase occurrences (NOT multiplied by 2 words)
+  const fatihaTwo = report.matchingAyahs.find(a => a.surahNumber === 1 && a.verseNumber === 2)!;
+  const occIds = new Set(fatihaTwo.matchedWords['الحمد لله'].map(it => it.occurrenceId));
+  assert.equal(occIds.size, 1);
+  assert.equal(fatihaTwo.matchedWords['الحمد لله'].length, 2);
+  assert.equal(
+    phraseStat.totalOccurrences,
+    report.matchingAyahs.reduce((sum, ay) => {
+      const items = ay.matchedWords['الحمد لله'] || [];
+      return sum + new Set(items.map(it => it.occurrenceId || String(it.wordIndex))).size;
+    }, 0)
+  );
+});
+
+test('Case 10 & 11: Hafs & Warsh support across orthographic and mushaf_rasm modes', () => {
+  // Orthographic phrase in Hafs & Warsh
+  const hafsPhrase = engine.search('الحمد لله رب العالمين', { reading: 'hafs', mode: 'orthographic' });
+  const warshPhrase = engine.search('الحمد لله رب العالمين', { reading: 'warsh', mode: 'orthographic' });
+  assert.ok(hafsPhrase.totalMatches >= 6);
+  assert.ok(warshPhrase.totalMatches >= 6);
+  // In Warsh Fatiha 1:1 is الحمد لله رب العالمين, whereas in Hafs it is 1:2
+  assert.ok(warshPhrase.matches.some(m => m.surahNumber === 1 && m.ayahNumber === 1));
+  assert.ok(hafsPhrase.matches.some(m => m.surahNumber === 1 && m.ayahNumber === 2));
+
+  // Orthographic multi-word / in Hafs & Warsh
+  const warshSlash = engine.search('محمد / موسى', { reading: 'warsh', mode: 'orthographic' });
+  assert.equal(warshSlash.termResults[0].totalMatches, 4);
+  assert.ok(warshSlash.termResults[1].totalMatches > 100);
+
+  // Mushaf Rasm phrase & multi-word / (with optional dagger alif \u0670 and harakat toggle)
+  const rasmSlash = engine.search('سليمن / موسى', {
+    reading: 'hafs',
+    mode: 'mushaf_rasm',
+    rasmSensitiveToHarakat: false,
+  });
+  assert.equal(rasmSlash.termResults.length, 2);
+  assert.ok(rasmSlash.termResults[0].totalMatches >= 15);
+  assert.ok(rasmSlash.termResults[1].totalMatches > 100);
+
+  // Fatiha 1:4 uses Alif Wasl (ٱلدِّينِ); optional \u0670 allows 'ملك' to match 'مَٰلِكِ' while preserving ٱ vs ا
+  const rasmPhrase = engine.search('ملك يوم ٱلدين', {
+    reading: 'hafs',
+    mode: 'mushaf_rasm',
+    rasmSensitiveToHarakat: false,
+  });
+  assert.equal(rasmPhrase.totalMatches, 1);
+  assert.equal(rasmPhrase.matches[0].surahNumber, 1);
+  assert.equal(rasmPhrase.matches[0].ayahNumber, 4);
+
+  // Replacing genuine Rasm ٱ with bare ا must not match in mushaf_rasm
+  assert.equal(
+    engine.search('ملك يوم الدين', {
+      reading: 'hafs',
+      mode: 'mushaf_rasm',
+      rasmSensitiveToHarakat: false,
+    }).totalMatches,
+    0
+  );
+
+  // Sensitive to harakat distinguishes diacritic variants in rasm mode
+  const rasmStrictMiss = engine.search('مُلِكِ يَوْمِ ٱلدِّينِ', {
+    reading: 'hafs',
+    mode: 'mushaf_rasm',
+    rasmSensitiveToHarakat: true,
+  });
+  assert.equal(rasmStrictMiss.totalMatches, 0);
+});
+
+test('Case 12: exact UTF-16 highlighting spans, word indices, and term attribution for UI navigation', () => {
+  const hafsFatiha2 = engine.getCorpus('hafs')[0].ayahs[1].textUthmani;
+  const spans = engine.findMatchesInText(hafsFatiha2, 'الحمد لله / العالمين', {
+    mode: 'orthographic',
+  });
+
+  assert.equal(spans.length, 2);
+  assert.equal(spans[0].term, 'الحمد لله');
+  assert.equal(spans[1].term, 'العالمين');
+  for (const sp of spans) {
+    assert.equal(hafsFatiha2.slice(sp.rawStart, sp.rawEnd), sp.matchedSlice);
+  }
+
+  // Full provenance offsets across search()
+  const searchRes = engine.search('الحمد لله رب العالمين', {
+    reading: 'hafs',
+    mode: 'orthographic',
+  });
+  for (const m of searchRes.matches) {
+    assert.equal(m.rawAyahText.slice(m.rawMatchStart, m.rawMatchEnd), m.matchedSlice);
+    assert.equal(m.matchedWordIndices.length, 4);
+  }
+});
+
 
 

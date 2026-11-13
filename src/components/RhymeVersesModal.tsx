@@ -15,7 +15,7 @@ import {
 import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useTheme } from '../context/ThemeContext';
 import { formatSurahName } from '../utils/arabic';
-import { getSharedSearchEngine } from '../search';
+import { getSharedSearchEngine, mapWhitespaceTokens, parseSearchQuery } from '../search';
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
 import { SearchModeControl } from './search/SearchModeControl';
 import { 
@@ -107,14 +107,26 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
       return matchedAyahs.filter(item => String(item.ayah.numberInSurah).includes(q));
     }
 
+    const parsedInternal = parseSearchQuery(q);
+    if (parsedInternal.kind === 'invalid') {
+      return [];
+    }
+
     return matchedAyahs.filter(item => {
       const text = item.ayah.textUthmani || item.ayah.textSimple || '';
       return searchEngine.isTextMatch(text, q, {
         mode: unifiedSearch.searchMode,
         orthographicRules: unifiedSearch.orthographicRules,
+        rasmSensitiveToHarakat: unifiedSearch.rasmSensitiveToHarakat,
       });
     });
-  }, [matchedAyahs, activeInternalSearch, searchEngine, unifiedSearch.searchMode, unifiedSearch.orthographicRules]);
+  }, [matchedAyahs, activeInternalSearch, searchEngine, unifiedSearch.searchMode, unifiedSearch.orthographicRules, unifiedSearch.rasmSensitiveToHarakat]);
+
+  const internalSearchParsed = useMemo(() => {
+    const q = internalSearch.trim();
+    if (!q || /^\d+$/.test(q)) return null;
+    return parseSearchQuery(q);
+  }, [internalSearch]);
 
   const matchCount = matchedAyahs.length;
   const matchPercentage = totalVerses > 0 
@@ -251,12 +263,12 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
                 </div>
 
                 {/* Quick Search in Filtered Verses */}
-                <div className="relative min-w-[200px]">
+                <div className="relative min-w-[220px]">
                   <input
                     type="text"
                     value={internalSearch}
                     onChange={(e) => setInternalSearch(e.target.value)}
-                    placeholder="ابحث بكلمة أو برقم الآية..."
+                    placeholder="ابحث بكلمة أو عبارة أو ( / ) أو رقم الآية..."
                     className={`w-full px-3 py-1.5 pl-8 rounded-lg text-xs border outline-none font-sans-arabic transition-colors ${
                       isLight
                         ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] placeholder-[#7B8885] focus:border-[#1A5C5C]'
@@ -266,6 +278,12 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
                   <Search className="w-3.5 h-3.5 text-[#8C9895] absolute left-2.5 top-2.5" />
                 </div>
               </div>
+
+              {internalSearchParsed?.kind === 'invalid' && (
+                <p className="mt-2 text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded px-2.5 py-1">
+                  {internalSearchParsed.error}
+                </p>
+              )}
 
               <div className="mt-2.5">
                 <SearchModeControl
@@ -283,6 +301,8 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
                   onSavePreset={unifiedSearch.savePreset}
                   onDeletePreset={unifiedSearch.deletePreset}
                   onResetDefaults={unifiedSearch.resetDefaultRules}
+                  rasmSensitiveToHarakat={unifiedSearch.rasmSensitiveToHarakat}
+                  onToggleRasmHarakat={unifiedSearch.setRasmSensitiveToHarakat}
                   onInsertRasmChar={(ch) => setInternalSearch(prev => prev + ch)}
                 />
               </div>
@@ -308,9 +328,23 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
                   const isCopied = copiedAyahNum === ayah.numberInSurah;
                   const textUthmani = ayah.textUthmani || ayah.textSimple || '';
                   
-                  // Split into words so we can visually highlight the last rhyming word safely
-                  const tokens = textUthmani.trim().split(/\s+/);
+                  // Split into words with exact UTF-16 spans so we can highlight both search hits & final rhyming word
+                  const mappedTokens = mapWhitespaceTokens(textUthmani);
+                  const tokens = mappedTokens.map(t => t.text);
                   const lastTokenIdx = tokens.length - 1;
+                  const internalMatchedTokenSet = new Set<number>();
+                  if (activeInternalSearch.trim() && !/^\d+$/.test(activeInternalSearch.trim())) {
+                    const internalSpans = searchEngine.findMatchesInText(textUthmani, activeInternalSearch, {
+                      mode: unifiedSearch.searchMode,
+                      orthographicRules: unifiedSearch.orthographicRules,
+                      rasmSensitiveToHarakat: unifiedSearch.rasmSensitiveToHarakat,
+                    });
+                    for (const tokSpan of mappedTokens) {
+                      if (internalSpans.some(sp => Math.max(sp.rawStart, tokSpan.startOffset) < Math.min(sp.rawEnd, tokSpan.endOffset))) {
+                        internalMatchedTokenSet.add(tokSpan.index);
+                      }
+                    }
+                  }
 
                   return (
                     <div
@@ -379,13 +413,31 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
                         </div>
                       </div>
 
-                      {/* Full Quranic Text with safe visual highlight on the final rhyming word */}
+                      {/* Full Quranic Text with safe visual highlight on the final rhyming word & search hits */}
                       <div 
                         className="font-quran leading-[2.2] sm:leading-[2.4] text-right select-text"
                         style={{ fontSize: `${fontSize}px` }}
                       >
                         {tokens.map((word, wIdx) => {
                           const isLastWord = wIdx === lastTokenIdx;
+                          const isSearchHit = internalMatchedTokenSet.has(wIdx);
+                          if (isSearchHit) {
+                            return (
+                              <React.Fragment key={wIdx}>
+                                <mark
+                                  className={`inline-block px-1.5 py-0.5 mx-0.5 rounded-md font-bold transition-all shadow-2xs ${
+                                    isLight
+                                      ? 'bg-amber-200 text-amber-950 border border-amber-400'
+                                      : 'bg-amber-400/25 text-amber-200 border border-amber-400/40'
+                                  }`}
+                                  title={isLastWord ? `مطابقة البحث • نهاية الفاصلة: ${item.rhymeEnding || rhymeValue}` : 'مطابقة البحث'}
+                                >
+                                  {word}
+                                </mark>
+                                {' '}
+                              </React.Fragment>
+                            );
+                          }
                           if (isLastWord) {
                             return (
                               <mark

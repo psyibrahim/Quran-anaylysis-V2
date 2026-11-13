@@ -22,6 +22,7 @@ import { getSharedSearchEngine } from './searchEngine';
 import { normalizeOrthographicText } from './orthographicNormalizer';
 import { DEFAULT_ORTHOGRAPHIC_RULES } from './presetsStorage';
 import { mapWhitespaceTokens } from './tokenizer';
+import { parseSearchQuery } from './queryParser';
 
 function formatSurahTitle(rawName: string): string {
   return rawName.replace(/^سُورَةُ\s+/, '').trim() || rawName;
@@ -129,11 +130,17 @@ export function computeUnifiedWordComparison(
   reading: QuranReading,
   scope: 'all' | 'meccan' | 'medinan' = 'all',
   excludedVariants: string[] = [],
-  excludedInstances: string[] = []
+  excludedInstances: string[] = [],
+  rasmSensitiveToHarakat: boolean = true
 ): WordComparisonReport {
-  const sanitizedWords = Array.from(
-    new Set(queries.map(q => q.trim()).filter(q => q.length > 0))
-  );
+  const sanitizedWords: string[] = [];
+  for (const rawQ of queries) {
+    const parsed = parseSearchQuery(rawQ);
+    if (parsed.kind === 'empty' || parsed.kind === 'invalid') continue;
+    for (const t of parsed.terms) {
+      if (!sanitizedWords.includes(t)) sanitizedWords.push(t);
+    }
+  }
 
   if (sanitizedWords.length === 0 || !corpus || corpus.length === 0) {
     return {
@@ -235,10 +242,12 @@ export function computeUnifiedWordComparison(
       reading,
       surahFilter,
       orthographicRules,
+      rasmSensitiveToHarakat,
     });
 
     const acc = accumulators[qWord];
     const seenTokIdxPerAyah = new Map<string, Set<number>>();
+    const isPhraseQuery = qWord.includes(' ');
 
     for (const m of res.matches) {
       const ayahKey = `${m.surahNumber}:${m.ayahNumber}`;
@@ -262,6 +271,102 @@ export function computeUnifiedWordComparison(
       const overlappingTokens = wsTokens.filter(
         t => t.startOffset < m.rawMatchEnd && t.endOffset > m.rawMatchStart
       );
+      if (overlappingTokens.length === 0) continue;
+
+      if (isPhraseQuery) {
+        const firstTok = overlappingTokens[0];
+        if (seenSet.has(firstTok.index)) continue;
+        seenSet.add(firstTok.index);
+
+        const vClean = variantKeyForToken(m.matchedSlice);
+        const phraseRaw = cleanSurfaceDisplay(m.matchedSlice) || m.matchedSlice;
+        const occurrenceId = `${m.surahNumber}:${m.ayahNumber}:${firstTok.index}`;
+
+        if (!acc.variantMap[vClean]) {
+          acc.variantMap[vClean] = {
+            count: 0,
+            vocalizedSample: phraseRaw,
+          };
+        }
+
+        const isVariantExcluded = excludedVariantSet.has(vClean);
+        const isInstanceExcluded = overlappingTokens.some(t =>
+          excludedInstanceSet.has(`${m.surahNumber}:${m.ayahNumber}:${t.index}`)
+        );
+
+        let bucket = ayahBuckets.get(ayahKey);
+        if (!bucket) {
+          bucket = {
+            surahNumber: m.surahNumber,
+            verseNumber: m.ayahNumber,
+            matchedWords: {},
+            excludedWords: {},
+          };
+          ayahBuckets.set(ayahKey, bucket);
+        }
+
+        if (isVariantExcluded || isInstanceExcluded) {
+          if (!bucket.excludedWords[qWord]) bucket.excludedWords[qWord] = [];
+          for (const tok of overlappingTokens) {
+            bucket.excludedWords[qWord].push({
+              wordIndex: tok.index,
+              tokenRaw: phraseRaw,
+              tokenClean: vClean,
+              occurrenceId,
+              isExcluded: true,
+              exclusionType: isInstanceExcluded ? 'instance' : 'variant',
+            });
+          }
+          if (isVariantExcluded) {
+            acc.variantMap[vClean].count++;
+          }
+          continue;
+        }
+
+        acc.variantMap[vClean].count++;
+
+        if (!bucket.matchedWords[qWord]) bucket.matchedWords[qWord] = [];
+        for (const tok of overlappingTokens) {
+          bucket.matchedWords[qWord].push({
+            wordIndex: tok.index,
+            tokenRaw: phraseRaw,
+            tokenClean: vClean,
+            occurrenceId,
+          });
+        }
+
+        acc.totalOccurrences++;
+        acc.ayahNumbers.add(ayahKey);
+        acc.surahNumbers.add(m.surahNumber);
+
+        const { prefix, suffix } = classifyAffixes(firstTok.text, qWord.split(' ')[0] || qWord);
+        acc.prefixes[prefix] = (acc.prefixes[prefix] || 0) + 1;
+        acc.suffixes[suffix] = (acc.suffixes[suffix] || 0) + 1;
+
+        if (surahMeta.isMeccan) {
+          acc.meccanCount++;
+        } else {
+          acc.medinanCount++;
+        }
+
+        const occLoc = {
+          surah: m.surahNumber,
+          surahName: formatSurahTitle(surahMeta.name),
+          ayah: m.ayahNumber,
+        };
+        if (!acc.firstOccurrence) acc.firstOccurrence = occLoc;
+        acc.lastOccurrence = occLoc;
+
+        if (!surahWordCounts[m.surahNumber]) {
+          surahWordCounts[m.surahNumber] = { counts: {}, total: 0 };
+          for (const sw of sanitizedWords) {
+            surahWordCounts[m.surahNumber].counts[sw] = 0;
+          }
+        }
+        surahWordCounts[m.surahNumber].counts[qWord]++;
+        surahWordCounts[m.surahNumber].total++;
+        continue;
+      }
 
       for (const tok of overlappingTokens) {
         if (seenSet.has(tok.index)) continue;
@@ -297,6 +402,7 @@ export function computeUnifiedWordComparison(
             wordIndex: tok.index,
             tokenRaw: tok.text,
             tokenClean: vClean,
+            occurrenceId: instanceKey,
             isExcluded: true,
             exclusionType: isInstanceExcluded ? 'instance' : 'variant',
           });
@@ -313,6 +419,7 @@ export function computeUnifiedWordComparison(
           wordIndex: tok.index,
           tokenRaw: tok.text,
           tokenClean: vClean,
+          occurrenceId: instanceKey,
         });
 
         acc.totalOccurrences++;
@@ -454,7 +561,7 @@ export function computeUnifiedWordComparison(
 
         for (const itemA of occA) {
           for (const itemB of occB) {
-            const dist = Math.abs(itemA.wordIndex - itemB.wordIndex) - 1;
+            const dist = Math.max(0, Math.abs(itemA.wordIndex - itemB.wordIndex) - 1);
             if (ayahMinDist === null || dist < ayahMinDist) {
               ayahMinDist = dist;
             }

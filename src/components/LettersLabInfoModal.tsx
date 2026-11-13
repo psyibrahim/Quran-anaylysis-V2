@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { Modal } from './overlay/Modal';
+import { getSharedSearchEngine, parseSearchQuery } from '../search';
 
 interface LettersLabInfoModalProps {
   isOpen: boolean;
@@ -163,16 +164,31 @@ export const LettersLabInfoModal: React.FC<LettersLabInfoModalProps> = ({ isOpen
     }
   ];
 
-  // Filtered glossary
+  // Filtered glossary via central UnifiedQuranSearchEngine
   const filteredGlossary = useMemo(() => {
     if (!searchQuery.trim()) return glossaryItems;
-    const q = searchQuery.toLowerCase().trim();
-    return glossaryItems.filter(item => 
-      item.term.toLowerCase().includes(q) ||
-      item.category.toLowerCase().includes(q) ||
-      item.definition.toLowerCase().includes(q) ||
-      item.example.toLowerCase().includes(q)
-    );
+    const parsed = parseSearchQuery(searchQuery);
+    if (parsed.kind === 'invalid') return [];
+    const engine = getSharedSearchEngine();
+    return glossaryItems.filter(item => {
+      const matchCentral =
+        engine.isTextMatch(item.term, searchQuery, { mode: 'orthographic' }) ||
+        engine.isTextMatch(item.category, searchQuery, { mode: 'orthographic' }) ||
+        engine.isTextMatch(item.definition, searchQuery, { mode: 'orthographic' }) ||
+        engine.isTextMatch(item.example, searchQuery, { mode: 'orthographic' });
+      if (matchCentral) return true;
+      // Preserve Latin/technical code matching across `/` terms
+      return parsed.terms.some(term => {
+        const lower = term.toLowerCase();
+        return (
+          /[a-z0-9]/i.test(lower) &&
+          (item.term.toLowerCase().includes(lower) ||
+            item.category.toLowerCase().includes(lower) ||
+            item.definition.toLowerCase().includes(lower) ||
+            item.example.toLowerCase().includes(lower))
+        );
+      });
+    });
   }, [searchQuery, glossaryItems]);
 
   return (
