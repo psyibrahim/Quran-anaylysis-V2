@@ -17,6 +17,8 @@ import { formatSurahName } from '../../utils/arabic';
 import { QuranVerseColorWorkbench } from './QuranVerseColorWorkbench';
 import { ColorPaletteManager } from './ColorPaletteManager';
 import { MushafPositionsSlot } from './MushafPositionsSlot';
+import { ResearchCard } from '../ui/ResearchCard';
+import { SegmentedControl } from '../ui/SegmentedControl';
 import {
   Rows3,
   Columns2,
@@ -43,9 +45,9 @@ interface ComparisonStudioCanvasProps {
   palette: ColorPaletteItem[];
   selectedColorId: string | null;
   onSelectColor: (id: string) => void;
-  onAddColor: (item: { name: string; color: string }) => void;
-  onUpdateColor: (colorId: string, patch: { name?: string; color?: string }) => void;
-  onDeleteColor: (colorId: string) => void;
+  onAddColor?: (item: { name: string; color: string }) => void;
+  onUpdateColor?: (colorId: string, patch: { name?: string; color?: string }) => void;
+  onDeleteColor?: (colorId: string) => void;
   onUpdateGroup: (patch: Partial<MutashabihatGroup>) => void;
   onRemoveOccurrence: (index: number) => void;
   onReorderOccurrences: (fromIndex: number, toIndex: number) => void;
@@ -58,12 +60,14 @@ interface ComparisonStudioCanvasProps {
   onToggleCollector: () => void;
   isMapOpen: boolean;
   onToggleMap: () => void;
+  initialShowDiff?: boolean;
+  initialColoringMode?: boolean;
 }
 
 const DiffLegendSwatch: React.FC<{ role: VisualDiffRole; dark: boolean }> = ({ role, dark }) => (
   <span
     aria-hidden="true"
-    className="inline-block w-4 h-3.5 rounded-[3px] border border-[#DED8C9] dark:border-[#33433F] shrink-0"
+    className="inline-block w-5 h-4 rounded-[3px] border border-[#C9BFA9] dark:border-[#3E524D] shrink-0"
     style={getDiffRoleVisualStyle(role, dark)}
   />
 );
@@ -88,11 +92,13 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
   onToggleCollector,
   isMapOpen,
   onToggleMap,
+  initialShowDiff = false,
+  initialColoringMode = false,
 }) => {
   // Default: Pure Uthmani text first (no diff, no manual coloring active until toggled)
   const [viewMode, setViewMode] = useState<'parallel' | 'pair'>('parallel');
-  const [showDiff, setShowDiff] = useState<boolean>(false);
-  const [isColoringMode, setIsColoringMode] = useState<boolean>(false);
+  const [showDiff, setShowDiff] = useState<boolean>(initialShowDiff);
+  const [isColoringMode, setIsColoringMode] = useState<boolean>(initialColoringMode);
   const [fontSize, setFontSize] = useState<number>(24);
 
   // Pairwise selection indices
@@ -193,7 +199,7 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
   return (
     <div className="space-y-3 min-w-0">
       {/* 1. Quiet Archival Group Header */}
-      <div className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] px-4 py-3 space-y-2">
+      <ResearchCard padding="none" withCorners className="px-4 py-3 space-y-2.5">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 flex-1 space-y-1">
             {isEditingTitle ? (
@@ -223,6 +229,7 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
               </div>
             ) : (
               <div className="flex items-center gap-2 min-w-0">
+                <span className="w-1 h-4 bg-[#B8935F] dark:bg-[#C5A16A] rounded-xs shrink-0" />
                 <h2 className="text-lg font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] truncate">
                   {group.title}
                 </h2>
@@ -241,7 +248,7 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
             )}
 
             {/* Unboxed Metadata Line (Zero-Pill) */}
-            <div className="flex flex-wrap items-center gap-2 text-xs text-[#53605E] dark:text-[#B7C1BC]">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[#53605E] dark:text-[#B7C1BC] pr-3">
               <select
                 aria-label="تصنيف التشابه"
                 value={group.category}
@@ -255,7 +262,7 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                 ))}
               </select>
               <span className="text-[#B8935F] dark:text-[#C5A16A]" aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums">{occurrences.length} مواضع</span>
+              <span className="tabular-nums">{occurrences.length} مواضع</span>
               <span className="text-[#B8935F] dark:text-[#C5A16A]" aria-hidden="true">·</span>
               <span>{group.source === 'user' ? 'مجموعة شخصية' : 'مرجع تراثي'}</span>
             </div>
@@ -268,14 +275,14 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                 setDraftSummary(group.differencesSummary || '');
                 setIsEditingSummary((v) => !v);
               }}
-              className="px-2.5 py-1 rounded-[6px] text-xs text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#F1ECE0] dark:hover:bg-[#121C1B] transition-colors cursor-pointer"
+              className="px-2.5 py-1 rounded-[6px] text-xs text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#F1ECE0] dark:hover:bg-[#142825] transition-colors cursor-pointer"
             >
               {group.differencesSummary ? 'تعديل الضابط' : '+ ضابط'}
             </button>
             <button
               type="button"
               onClick={onDuplicateGroup}
-              className="p-1.5 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#F1ECE0] dark:hover:bg-[#121C1B] transition-colors cursor-pointer"
+              className="p-1.5 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#F1ECE0] dark:hover:bg-[#142825] transition-colors cursor-pointer"
               title="نسخ المجموعة"
             >
               <Copy className="w-3.5 h-3.5" />
@@ -293,7 +300,7 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
           </div>
         </div>
 
-        {/* Scholarly Rule / Note (quiet line) */}
+        {/* Scholarly Rule / Note */}
         {isEditingSummary ? (
           <div className="pt-2 border-t border-[#E8E2D6] dark:border-[#23302D] flex items-center gap-2">
             <input
@@ -316,43 +323,27 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
             </button>
           </div>
         ) : group.differencesSummary ? (
-          <p className="pt-2 border-t border-[#E8E2D6] dark:border-[#23302D] text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+          <p className="px-3 py-2 rounded-[6px] bg-[#F7F2E8]/85 dark:bg-[#262118]/85 border border-[#B8935F]/30 dark:border-[#C5A16A]/30 text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
             <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">ضابط التمييز: </span>
             {group.differencesSummary}
           </p>
         ) : null}
-      </div>
+      </ResearchCard>
 
       {/* 2. Slim Comparison Toolbar */}
-      <div className="sticky top-1 z-20 bg-[#FBF9F2]/95 dark:bg-[#172322]/95 backdrop-blur-sm rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+      <div className="sticky top-1 z-20 bg-[#F1ECE0]/95 dark:bg-[#142825]/95 backdrop-blur-sm rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] px-3 py-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           {/* View Mode Segmented Control */}
-          <div className="flex items-center gap-0.5 p-0.5 bg-[#F1ECE0] dark:bg-[#121C1B] rounded-[6px] border border-[#DED8C9] dark:border-[#33433F]">
-            <button
-              type="button"
-              onClick={() => setViewMode('parallel')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] text-xs transition-colors cursor-pointer whitespace-nowrap ${
-                viewMode === 'parallel'
-                  ? 'bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] font-bold'
-                  : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
-              }`}
-            >
-              <Rows3 className="w-3.5 h-3.5" />
-              <span>متوازية</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('pair')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] text-xs transition-colors cursor-pointer whitespace-nowrap ${
-                viewMode === 'pair'
-                  ? 'bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] font-bold'
-                  : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
-              }`}
-            >
-              <Columns2 className="w-3.5 h-3.5" />
-              <span>ثنائية</span>
-            </button>
-          </div>
+          <SegmentedControl
+            size="sm"
+            value={viewMode}
+            onChange={setViewMode}
+            className="bg-[#E8E2D6]/85 dark:bg-[#101817]"
+            options={[
+              { value: 'parallel', label: 'متوازية', icon: <Rows3 className="w-3.5 h-3.5" /> },
+              { value: 'pair', label: 'ثنائية', icon: <Columns2 className="w-3.5 h-3.5" /> },
+            ]}
+          />
 
           {/* Toggle Diff Highlighting */}
           <button
@@ -361,8 +352,8 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
             disabled={occurrences.length < 2}
             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] text-xs border transition-colors cursor-pointer whitespace-nowrap disabled:opacity-40 ${
               showDiff
-                ? 'bg-[#E8F1EF] dark:bg-[#183130] text-[#1A5C5C] dark:text-[#C5A16A] border-[#1A5C5C]/40 dark:border-[#2B7470] font-bold'
-                : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                ? 'bg-[#E8F1EF] dark:bg-[#183130] text-[#1A5C5C] dark:text-[#C5A16A] border-[#1A5C5C]/45 dark:border-[#2B7470] font-bold'
+                : 'border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
             }`}
             title="إبراز أوجه الاختلاف والزيادة بين الآيات"
           >
@@ -377,7 +368,7 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] text-xs border transition-colors cursor-pointer whitespace-nowrap ${
               isColoringMode
                 ? 'bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] border-[#B8935F]/60 font-bold'
-                : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                : 'border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
             }`}
             title="تلوين الكلمات يدوياً وحفظ التلوينات"
           >
@@ -390,7 +381,7 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
 
         <div className="flex flex-wrap items-center gap-1.5">
           {/* Font Zoom */}
-          <div className="flex items-center gap-0.5 bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] p-0.5 rounded-[6px]">
+          <div className="flex items-center gap-0.5 bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] p-0.5 rounded-[6px]">
             <button
               type="button"
               onClick={() => setFontSize((p) => Math.max(18, p - 2))}
@@ -419,7 +410,7 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] text-xs border transition-colors cursor-pointer whitespace-nowrap ${
               isMapOpen
                 ? 'bg-[#E8F1EF] dark:bg-[#183130] text-[#1A5C5C] dark:text-[#C5A16A] border-[#1A5C5C]/40 font-bold'
-                : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                : 'border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
             }`}
           >
             <MapPin className="w-3.5 h-3.5" />
@@ -440,57 +431,62 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
         </div>
       </div>
 
-      {/* Optional Manual Palette Bar (Only when Coloring Mode is ON) */}
+      {/* Unified 3-Criteria Palette Bar (Only when Coloring Mode is ON) */}
       {isColoringMode && (
-        <ColorPaletteManager
-          palette={palette}
-          selectedColorId={selectedColorId}
-          onSelectColor={onSelectColor}
-          onAddColor={onAddColor}
-          onUpdateColor={onUpdateColor}
-          onDeleteColor={onDeleteColor}
-          compact={true}
-        />
+        <div className="space-y-1.5">
+          <ColorPaletteManager
+            palette={palette}
+            selectedColorId={selectedColorId}
+            onSelectColor={onSelectColor}
+            compact={true}
+          />
+          <p className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] px-1">
+            الأولوية للتلوين اليدوي حالياً (يُعلّق إبراز الفروق الآلي تلقائياً لمنع التداخل).
+          </p>
+        </div>
       )}
 
-      {/* Quiet Diff Key (Only when Show Diff is ON) */}
+      {/* Unified Diff Key (Only when Show Diff is ON) */}
       {showDiff && !isColoringMode && occurrences.length >= 2 && (
-        <div className="px-3 py-2 rounded-[6px] bg-[#F1ECE0] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-xs text-[#53605E] dark:text-[#B7C1BC]">
+        <div className="px-3.5 py-2.5 rounded-[6px] bg-[#F1ECE0]/85 dark:bg-[#142825]/85 border border-[#DED8C9] dark:border-[#33433F] flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-xs text-[#53605E] dark:text-[#B7C1BC]">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-            <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">دليل الفروق:</span>
+            <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">دليل التمييز الموحد:</span>
             <span className="inline-flex items-center gap-1.5">
               <DiffLegendSwatch role="shared" dark={isDark} />
-              <span>مشترك</span>
+              <span>المتشابهات (مشترك)</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
               <DiffLegendSwatch role="deleted" dark={isDark} />
-              <span>محذوف من المرجعية</span>
+              <span>المحذوف من المرجعية</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
               <DiffLegendSwatch role="added" dark={isDark} />
-              <span>زائد عن المرجعية</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <DiffLegendSwatch role="substituted" dark={isDark} />
-              <span>مستبدل</span>
+              <span>الزائد عن المرجعية</span>
             </span>
           </div>
-          <span className="text-[11px] font-medium text-[#1A5C5C] dark:text-[#C5A16A]">
-            الآية المرجعية للاتجاه: {viewMode === 'parallel' ? 'الموضع الأول' : formatSurahName((locA || occurrences[0]).surahName) + ' · الآية ' + (locA || occurrences[0]).verseNumber}
-          </span>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+            <span className="font-medium text-[#1A5C5C] dark:text-[#C5A16A]">
+              الآية المرجعية للاتجاه: {viewMode === 'parallel' ? 'الموضع الأول' : formatSurahName((locA || occurrences[0]).surahName) + ' · الآية ' + (locA || occurrences[0]).verseNumber}
+            </span>
+            {totalSavedRangesCount > 0 && (
+              <span className="text-[#7B8885] dark:text-[#8B9B96]">
+                · التلوين اليدوي محفوظ ومعلّق أثناء العرض الآلي
+              </span>
+            )}
+          </div>
         </div>
       )}
 
       {/* 3. Main Comparison Viewport */}
       {occurrences.length === 0 ? (
-        <div className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] p-10 text-center space-y-2">
+        <ResearchCard padding="lg" withCorners className="p-10 text-center space-y-2">
           <h3 className="font-heading font-bold text-base text-[#0F1419] dark:text-[#F4F0E7]">
             مساحة المقارنة جاهزة لجمع الآيات
           </h3>
           <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] max-w-md mx-auto leading-relaxed">
             ابحث في «جامع الآيات» عن اللفظ المشترك، أو اختر السورة والآية مباشرة لإضافة الآيات ومقارنتها هنا.
           </p>
-        </div>
+        </ResearchCard>
       ) : viewMode === 'parallel' ? (
         /* PARALLEL STACKED COMPARISON */
         <div className="space-y-2.5">
@@ -503,12 +499,12 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
             return (
               <article
                 key={`${loc.surahNumber}:${loc.verseNumber}:${idx}`}
-                className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] p-3.5 sm:p-4 space-y-2.5"
+                className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] overflow-hidden"
               >
-                {/* Slim Single-Row Verse Header */}
-                <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#E8E2D6] dark:border-[#23302D] text-xs">
+                {/* Slim Single-Row Verse Header Band */}
+                <div className="flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2 bg-[#F1ECE0]/75 dark:bg-[#142825]/85 border-b border-[#DED8C9]/80 dark:border-[#33433F]/80 text-xs">
                   <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                    <span className="font-mono tabular-nums font-bold text-[#B8935F] dark:text-[#C5A16A]">
+                    <span className="font-mono tabular-nums font-bold text-[#8C6B37] dark:text-[#C5A16A]">
                       {idx + 1}.
                     </span>
                     <h3 className="font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7]">
@@ -523,7 +519,7 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                       </span>
                     )}
                     <span className="text-[#B8935F] dark:text-[#C5A16A] hidden sm:inline" aria-hidden="true">·</span>
-                    <span className="hidden sm:inline text-[#53605E] dark:text-[#B7C1BC] font-mono tabular-nums">
+                    <span className="hidden sm:inline text-[#53605E] dark:text-[#B7C1BC] tabular-nums">
                       ص {loc.page} · ج {loc.juz} · ح {loc.hizb}
                     </span>
                   </div>
@@ -533,7 +529,7 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                       type="button"
                       disabled={isFirst}
                       onClick={() => onReorderOccurrences(idx, idx - 1)}
-                      className="p-1 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#F1ECE0] dark:hover:bg-[#121C1B] disabled:opacity-25 cursor-pointer"
+                      className="p-1 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#DED8C9]/45 dark:hover:bg-[#1D3531] disabled:opacity-25 cursor-pointer"
                       title="تقديم للأعلى"
                     >
                       <ArrowUp className="w-3.5 h-3.5" />
@@ -542,7 +538,7 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                       type="button"
                       disabled={isLast}
                       onClick={() => onReorderOccurrences(idx, idx + 1)}
-                      className="p-1 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#F1ECE0] dark:hover:bg-[#121C1B] disabled:opacity-25 cursor-pointer"
+                      className="p-1 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#DED8C9]/45 dark:hover:bg-[#1D3531] disabled:opacity-25 cursor-pointer"
                       title="تأخير للأسفل"
                     >
                       <ArrowDown className="w-3.5 h-3.5" />
@@ -557,7 +553,7 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                           setEditingNoteIdx(idx);
                         }
                       }}
-                      className="px-2 py-1 rounded-[6px] text-[11px] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#F1ECE0] dark:hover:bg-[#121C1B] cursor-pointer"
+                      className="px-2 py-1 rounded-[6px] text-[11px] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#DED8C9]/45 dark:hover:bg-[#1D3531] cursor-pointer"
                       title="إضافة أو تعديل ملاحظة على هذه الآية"
                     >
                       ملاحظة
@@ -584,37 +580,39 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                 </div>
 
                 {/* Verse Body */}
-                {isColoringMode ? (
-                  <QuranVerseColorWorkbench
-                    textUthmani={loc.textUthmani}
-                    ranges={loc.ranges || []}
-                    palette={palette}
-                    selectedColorId={selectedColorId}
-                    onRangesChange={(newRanges) => onUpdateOccurrenceRanges(idx, newRanges)}
-                    onSelectColor={onSelectColor}
-                    readOnly={false}
-                    fontSize={fontSize}
-                    compact={true}
-                  />
-                ) : diffWords ? (
-                  <DiffHighlightedQuranText
-                    textUthmani={loc.textUthmani}
-                    words={diffWords}
-                    fontSize={fontSize}
-                  />
-                ) : (
-                  <p
-                    className="font-quran text-[#0F1419] dark:text-[#F4F0E7] text-right leading-[2.2] select-text"
-                    style={{ fontSize: `calc(${fontSize}px * var(--app-font-scale, 1.2) / 1.2)` }}
-                    dir="rtl"
-                  >
-                    {loc.textUthmani}
-                  </p>
-                )}
+                <div className="px-3.5 sm:px-4 py-3">
+                  {isColoringMode ? (
+                    <QuranVerseColorWorkbench
+                      textUthmani={loc.textUthmani}
+                      ranges={loc.ranges || []}
+                      palette={palette}
+                      selectedColorId={selectedColorId}
+                      onRangesChange={(newRanges) => onUpdateOccurrenceRanges(idx, newRanges)}
+                      onSelectColor={onSelectColor}
+                      readOnly={false}
+                      fontSize={fontSize}
+                      compact={true}
+                    />
+                  ) : diffWords ? (
+                    <DiffHighlightedQuranText
+                      textUthmani={loc.textUthmani}
+                      words={diffWords}
+                      fontSize={fontSize}
+                    />
+                  ) : (
+                    <p
+                      className="font-quran text-[#0F1419] dark:text-[#F4F0E7] text-right leading-[2.2] select-text"
+                      style={{ fontSize: `calc(${fontSize}px * var(--app-font-scale, 1.2) / 1.2)` }}
+                      dir="rtl"
+                    >
+                      {loc.textUthmani}
+                    </p>
+                  )}
+                </div>
 
                 {/* Per-occurrence Note (view or inline edit) */}
                 {editingNoteIdx === idx ? (
-                  <div className="pt-2 border-t border-[#E8E2D6] dark:border-[#23302D] flex items-center gap-2">
+                  <div className="px-3.5 sm:px-4 py-2 bg-[#F7F4EA] dark:bg-[#121C1B] border-t border-[#E8E2D6] dark:border-[#23302D] flex items-center gap-2">
                     <input
                       type="text"
                       value={draftOccNote}
@@ -627,7 +625,7 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                         if (e.key === 'Escape') setEditingNoteIdx(null);
                       }}
                       placeholder="ملاحظة موجزة حول هذا الموضع..."
-                      className="flex-1 px-2.5 py-1 rounded-[6px] text-xs border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] outline-none"
+                      className="flex-1 px-2.5 py-1 rounded-[6px] text-xs border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#0F1419] dark:text-[#F4F0E7] outline-none"
                     />
                     <button
                       type="button"
@@ -641,7 +639,7 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                     </button>
                   </div>
                 ) : loc.notes ? (
-                  <p className="pt-1.5 border-t border-[#E8E2D6] dark:border-[#23302D] text-xs text-[#53605E] dark:text-[#B7C1BC]">
+                  <p className="px-3.5 sm:px-4 py-2 bg-[#F7F2E8]/65 dark:bg-[#262118]/70 border-t border-[#E8E2D6] dark:border-[#23302D] text-xs text-[#53605E] dark:text-[#B7C1BC]">
                     <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">توجيه: </span>
                     {loc.notes}
                   </p>
@@ -654,14 +652,14 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
         /* PAIRWISE SIDE-BY-SIDE COMPARISON */
         <div className="space-y-3">
           {occurrences.length > 2 && (
-            <div className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="bg-[#F1ECE0]/90 dark:bg-[#142825] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-1.5">
                 <span className="font-bold text-[#53605E] dark:text-[#B7C1BC]">أ:</span>
                 <select
                   aria-label="الموضع الأول للمقارنة الثنائية"
                   value={safeIdxA}
                   onChange={(e) => setPairIdxA(Number(e.target.value))}
-                  className="px-2 py-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] font-medium outline-none"
+                  className="px-2 py-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#0F1419] dark:text-[#F4F0E7] font-medium outline-none"
                 >
                   {occurrences.map((loc, idx) => (
                     <option key={idx} value={idx}>
@@ -675,18 +673,18 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                 <button
                   type="button"
                   onClick={handlePrevPair}
-                  className="p-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] cursor-pointer"
+                  className="p-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
                   title="الموضعان السابقان"
                 >
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
-                <span className="font-mono tabular-nums text-[11px] text-[#7B8885] dark:text-[#7D8C87]">
+                <span className="tabular-nums text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
                   {safeIdxA + 1} / {safeIdxB + 1} من {occurrences.length}
                 </span>
                 <button
                   type="button"
                   onClick={handleNextPair}
-                  className="p-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] cursor-pointer"
+                  className="p-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
                   title="الموضعان التاليان"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
@@ -699,7 +697,7 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                   aria-label="الموضع الثاني للمقارنة الثنائية"
                   value={safeIdxB}
                   onChange={(e) => setPairIdxB(Number(e.target.value))}
-                  className="px-2 py-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] font-medium outline-none"
+                  className="px-2 py-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#0F1419] dark:text-[#F4F0E7] font-medium outline-none"
                 >
                   {occurrences.map((loc, idx) => (
                     <option key={idx} value={idx}>
@@ -719,10 +717,10 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
               entry.loc ? (
                 <article
                   key={`${cardIdx}-${entry.idx}`}
-                  className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] p-4 flex flex-col justify-between space-y-3"
+                  className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] overflow-hidden flex flex-col justify-between"
                 >
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#E8E2D6] dark:border-[#23302D] text-xs">
+                  <div className="flex-1 flex flex-col">
+                    <div className="flex items-center justify-between gap-2 px-4 py-2 bg-[#F1ECE0]/75 dark:bg-[#142825]/85 border-b border-[#DED8C9]/80 dark:border-[#33433F]/80 text-xs">
                       <div className="flex items-center gap-2 min-w-0 flex-wrap">
                         <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
                           {formatSurahName(entry.loc.surahName)} · الآية {entry.loc.verseNumber}
@@ -736,41 +734,43 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                           </span>
                         )}
                       </div>
-                      <span className="text-[#53605E] dark:text-[#B7C1BC] font-mono tabular-nums shrink-0">
+                      <span className="text-[#53605E] dark:text-[#B7C1BC] tabular-nums shrink-0">
                         ص {entry.loc.page} · ج {entry.loc.juz}
                       </span>
                     </div>
 
-                    {isColoringMode ? (
-                      <QuranVerseColorWorkbench
-                        textUthmani={entry.loc.textUthmani}
-                        ranges={entry.loc.ranges || []}
-                        palette={palette}
-                        selectedColorId={selectedColorId}
-                        onRangesChange={(newRanges) => onUpdateOccurrenceRanges(entry.idx, newRanges)}
-                        onSelectColor={onSelectColor}
-                        readOnly={false}
-                        fontSize={fontSize}
-                        compact={true}
-                      />
-                    ) : entry.words ? (
-                      <DiffHighlightedQuranText
-                        textUthmani={entry.loc.textUthmani}
-                        words={entry.words}
-                        fontSize={fontSize}
-                      />
-                    ) : (
-                      <p
-                        className="font-quran text-[#0F1419] dark:text-[#F4F0E7] text-right leading-[2.2] select-text"
-                        style={{ fontSize: `calc(${fontSize}px * var(--app-font-scale, 1.2) / 1.2)` }}
-                        dir="rtl"
-                      >
-                        {entry.loc.textUthmani}
-                      </p>
-                    )}
+                    <div className="p-4 flex-1">
+                      {isColoringMode ? (
+                        <QuranVerseColorWorkbench
+                          textUthmani={entry.loc.textUthmani}
+                          ranges={entry.loc.ranges || []}
+                          palette={palette}
+                          selectedColorId={selectedColorId}
+                          onRangesChange={(newRanges) => onUpdateOccurrenceRanges(entry.idx, newRanges)}
+                          onSelectColor={onSelectColor}
+                          readOnly={false}
+                          fontSize={fontSize}
+                          compact={true}
+                        />
+                      ) : entry.words ? (
+                        <DiffHighlightedQuranText
+                          textUthmani={entry.loc.textUthmani}
+                          words={entry.words}
+                          fontSize={fontSize}
+                        />
+                      ) : (
+                        <p
+                          className="font-quran text-[#0F1419] dark:text-[#F4F0E7] text-right leading-[2.2] select-text"
+                          style={{ fontSize: `calc(${fontSize}px * var(--app-font-scale, 1.2) / 1.2)` }}
+                          dir="rtl"
+                        >
+                          {entry.loc.textUthmani}
+                        </p>
+                      )}
+                    </div>
 
                     {entry.loc.notes && (
-                      <p className="pt-2 border-t border-[#E8E2D6] dark:border-[#23302D] text-xs text-[#53605E] dark:text-[#B7C1BC]">
+                      <p className="px-4 py-2 bg-[#F7F2E8]/65 dark:bg-[#262118]/70 border-t border-[#E8E2D6] dark:border-[#23302D] text-xs text-[#53605E] dark:text-[#B7C1BC]">
                         <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">توجيه: </span>
                         {entry.loc.notes}
                       </p>
@@ -778,7 +778,7 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                   </div>
 
                   {onOpenInReader && (
-                    <div className="pt-2 border-t border-[#E8E2D6] dark:border-[#23302D] flex justify-end">
+                    <div className="px-4 py-2 bg-[#F7F4EA]/75 dark:bg-[#121C1B]/65 border-t border-[#E8E2D6] dark:border-[#23302D] flex justify-end">
                       <button
                         type="button"
                         onClick={() => onOpenInReader(entry.loc.surahNumber, entry.loc.verseNumber)}
@@ -795,35 +795,47 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
           </div>
 
           {pairVisualDiff && pairVisualDiff.pairDiff.differences.length > 0 && (
-            <div className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] p-3.5 space-y-2 text-xs">
-              <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7] block">
-                مواضع الاختلاف بين الآيتين ({pairVisualDiff.pairDiff.differences.length}):
-              </span>
-              <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[#53605E] dark:text-[#B7C1BC]">
+            <div className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] overflow-hidden text-xs">
+              <div className="px-3.5 py-2 bg-[#F1ECE0]/75 dark:bg-[#142825] border-b border-[#E8E2D6] dark:border-[#23302D]">
+                <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                  مواضع الاختلاف بين الآيتين ({pairVisualDiff.pairDiff.differences.length}):
+                </span>
+              </div>
+              <div className="p-3.5 flex flex-wrap gap-x-4 gap-y-1.5 text-[#53605E] dark:text-[#B7C1BC]">
                 {pairVisualDiff.pairDiff.differences.map((d, i) => {
-                  const isSub = d.type === 'substituted';
-                  const isDeletedFromRef = !isSub && Boolean(d.wordA) && !d.wordB;
+                  const isDirectionalPair = d.type === 'substituted' && Boolean(d.wordA) && Boolean(d.wordB);
+                  if (isDirectionalPair) {
+                    return (
+                      <span key={i} className="inline-flex items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1">
+                          <span className="font-bold text-[#DC2626] dark:text-[#F87171]">−</span>
+                          <span className="font-quran text-[#0F1419] dark:text-[#F4F0E7]">{d.wordA}</span>
+                        </span>
+                        <span className="text-[#B8935F] dark:text-[#C5A16A]" aria-hidden="true">/</span>
+                        <span className="inline-flex items-center gap-1">
+                          <span className="font-bold text-[#1D4ED8] dark:text-[#60A5FA]">+</span>
+                          <span className="font-quran text-[#0F1419] dark:text-[#F4F0E7]">{d.wordB}</span>
+                        </span>
+                      </span>
+                    );
+                  }
+                  const isDeletedFromRef = Boolean(d.wordA) && !d.wordB;
                   return (
                     <span key={i} className="inline-flex items-center gap-1">
                       <span
                         className={`font-bold ${
-                          isSub
-                            ? 'text-[#B45309] dark:text-[#F59E0B]'
-                            : isDeletedFromRef
+                          isDeletedFromRef
                             ? 'text-[#DC2626] dark:text-[#F87171]'
-                            : 'text-[#2563EB] dark:text-[#60A5FA]'
+                            : 'text-[#1D4ED8] dark:text-[#60A5FA]'
                         }`}
                       >
-                        {isSub ? '≠' : isDeletedFromRef ? '−' : '+'}
+                        {isDeletedFromRef ? '−' : '+'}
                       </span>
                       {d.wordA && <span className="font-quran text-[#0F1419] dark:text-[#F4F0E7]">{d.wordA}</span>}
-                      {d.wordA && d.wordB && <span>مقابل</span>}
                       {d.wordB && <span className="font-quran text-[#0F1419] dark:text-[#F4F0E7]">{d.wordB}</span>}
-                      {!isSub && (
-                        <span className="text-[10px]">
-                          ({isDeletedFromRef ? 'محذوف من المرجعية' : 'زائد عن المرجعية'})
-                        </span>
-                      )}
+                      <span className="text-[10px]">
+                        ({isDeletedFromRef ? 'محذوف من المرجعية' : 'زائد عن المرجعية'})
+                      </span>
                     </span>
                   );
                 })}

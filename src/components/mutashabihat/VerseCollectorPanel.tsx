@@ -199,9 +199,9 @@ export const VerseCollectorPanel: React.FC<VerseCollectorPanelProps> = ({
       className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] flex flex-col overflow-hidden"
     >
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[#DED8C9] dark:border-[#33433F]">
+      <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-[#F1ECE0]/85 dark:bg-[#142825] border-b border-[#DED8C9] dark:border-[#33433F]">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="w-1 h-4 bg-[#1A5C5C] dark:bg-[#2B7470] rounded-xs shrink-0" />
+          <span className="w-1.5 h-4 bg-[#1A5C5C] dark:bg-[#2B7470] rounded-xs shrink-0" />
           <h2 className="font-heading font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7] truncate">
             جامع الآيات بالبحث
           </h2>
@@ -210,7 +210,7 @@ export const VerseCollectorPanel: React.FC<VerseCollectorPanelProps> = ({
           <button
             type="button"
             onClick={onCollapse}
-            className="hidden lg:inline-flex items-center gap-1 px-2 py-1 rounded-[6px] text-xs text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#F1ECE0] dark:hover:bg-[#121C1B] transition-colors cursor-pointer shrink-0"
+            className="hidden lg:inline-flex items-center gap-1 px-2 py-1 rounded-[6px] text-xs text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#DED8C9]/40 dark:hover:bg-[#1D3531] transition-colors cursor-pointer shrink-0"
             title="طي لوحة الجمع لتوسيع مساحة المقارنة"
           >
             <PanelRightClose className="w-3.5 h-3.5" />
@@ -220,7 +220,7 @@ export const VerseCollectorPanel: React.FC<VerseCollectorPanelProps> = ({
       </div>
 
       {/* Search Input & Mode Control */}
-      <div className="p-3.5 border-b border-[#E8E2D6] dark:border-[#23302D] space-y-2.5">
+      <div className="p-3.5 bg-[#F7F4EA]/75 dark:bg-[#121C1B]/70 border-b border-[#E8E2D6] dark:border-[#23302D] space-y-2.5">
         <div className="relative">
           <Search className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-[#7B8885] dark:text-[#7D8C87] pointer-events-none" />
           <input
@@ -229,7 +229,7 @@ export const VerseCollectorPanel: React.FC<VerseCollectorPanelProps> = ({
             value={searchQuery}
             onChange={(e) => onSearchQueryChange(e.target.value)}
             placeholder="ابحث بلفظ أو عبارة قرآنية لجمع الآيات..."
-            className="w-full pr-9 pl-8 py-2 text-xs sm:text-sm rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] dark:placeholder:text-[#7D8C87] focus:outline-none focus:ring-1 focus:ring-[#1A5C5C] dark:focus:ring-[#2B7470]"
+            className="w-full pr-9 pl-8 py-2 text-xs sm:text-sm rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] dark:placeholder:text-[#7D8C87] focus:outline-none focus:ring-1 focus:ring-[#1A5C5C] dark:focus:ring-[#2B7470]"
           />
           {searchQuery && (
             <button
@@ -277,12 +277,19 @@ export const VerseCollectorPanel: React.FC<VerseCollectorPanelProps> = ({
       {/* Results List */}
       <div className="flex-1 overflow-y-auto max-h-[460px] lg:max-h-[540px] divide-y divide-[#E8E2D6] dark:divide-[#23302D]">
         {!debouncedQuery.trim() ? (
-          <div className="p-5 text-center space-y-2">
+          <div className="m-3.5 p-4 rounded-[6px] bg-[#F1ECE0]/60 dark:bg-[#142825]/65 border border-[#E8E2D6] dark:border-[#23302D] text-center space-y-2">
             <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
               اكتب كلمة أو عبارة قرآنية لعرض الآيات المطابقة، ثم انقر على «أضف» لضمّها مباشرة إلى المقارنة الحالية.
             </p>
             <p className="text-[11px] text-[#7B8885] dark:text-[#7D8C87]">
-              مثال: <button type="button" onClick={() => onSearchQueryChange('بغير حق / بغير الحق')} className="underline hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] cursor-pointer">بغير حق / بغير الحق</button>
+              مثال:{' '}
+              <button
+                type="button"
+                onClick={() => onSearchQueryChange('بغير حق / بغير الحق')}
+                className="font-medium text-[#1A5C5C] dark:text-[#C5A16A] underline hover:opacity-80 cursor-pointer"
+              >
+                بغير حق / بغير الحق
+              </button>
             </p>
           </div>
         ) : searchResults.totalVerses === 0 ? (
@@ -291,8 +298,8 @@ export const VerseCollectorPanel: React.FC<VerseCollectorPanelProps> = ({
           </div>
         ) : (
           <>
-            <div className="px-3.5 py-2 bg-[#F7F4EA] dark:bg-[#121C1B] flex items-center justify-between text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
-              <span className="font-mono tabular-nums">
+            <div className="px-3.5 py-2 bg-[#F1ECE0]/85 dark:bg-[#142825] flex items-center justify-between text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
+              <span className="tabular-nums">
                 {searchResults.totalVerses} آية مطابقة
               </span>
               <span>انقر للإضافة إلى المجموعة</span>
@@ -304,7 +311,9 @@ export const VerseCollectorPanel: React.FC<VerseCollectorPanelProps> = ({
                 <div
                   key={item.key}
                   className={`p-3 transition-colors space-y-2 ${
-                    isAdded ? 'bg-[#E8F1EF]/50 dark:bg-[#183130]/40' : 'hover:bg-[#F7F4EA]/70 dark:hover:bg-[#121C1B]/60'
+                    isAdded
+                      ? 'bg-[#E8F1EF]/65 dark:bg-[#183130]/55'
+                      : 'hover:bg-[#F7F4EA] dark:hover:bg-[#121C1B]/70'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -313,7 +322,7 @@ export const VerseCollectorPanel: React.FC<VerseCollectorPanelProps> = ({
                         {formatSurahName(item.surahName)}
                       </span>
                       <span className="text-[#B8935F] dark:text-[#C5A16A]" aria-hidden="true">·</span>
-                      <span className="text-[#53605E] dark:text-[#B7C1BC] font-mono tabular-nums shrink-0">
+                      <span className="text-[#53605E] dark:text-[#B7C1BC] tabular-nums shrink-0">
                         الآية {item.ayahNumber}
                       </span>
                     </div>
@@ -366,7 +375,7 @@ export const VerseCollectorPanel: React.FC<VerseCollectorPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => setVisibleLimit((prev) => prev + PAGE_SIZE)}
-                  className="px-3 py-1.5 rounded-[6px] text-xs font-medium border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#F1ECE0] dark:hover:bg-[#183130] transition-colors cursor-pointer"
+                  className="px-3 py-1.5 rounded-[6px] text-xs font-medium border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0] dark:bg-[#142825] text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#EDE8D8] dark:hover:bg-[#183130] transition-colors cursor-pointer"
                 >
                   عرض المزيد ({searchResults.items.length - displayedResults.length} آية متبقية)
                 </button>
@@ -377,7 +386,7 @@ export const VerseCollectorPanel: React.FC<VerseCollectorPanelProps> = ({
       </div>
 
       {/* Direct Surah + Ayah Quick Picker */}
-      <div className="p-3.5 border-t border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] space-y-2">
+      <div className="p-3.5 border-t border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0]/85 dark:bg-[#142825] space-y-2">
         <span className="block text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC]">
           إضافة مباشرة بالسورة والآية
         </span>

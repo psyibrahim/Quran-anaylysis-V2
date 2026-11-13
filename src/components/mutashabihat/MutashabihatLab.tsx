@@ -16,14 +16,15 @@ import {
   deleteUserGroup,
   duplicateUserGroup,
   loadColorPalette,
-  addColorPaletteItem,
-  updateColorPaletteItem,
-  deleteColorPaletteItem,
   exportMutashabihatData,
   importMutashabihatData,
 } from '../../utils/mutashabihatStorage';
 import { VerseCollectorPanel } from './VerseCollectorPanel';
 import { ComparisonStudioCanvas } from './ComparisonStudioCanvas';
+import { ResearchCard } from '../ui/ResearchCard';
+import { ResearchButton } from '../ui/ResearchButton';
+import { SegmentedControl } from '../ui/SegmentedControl';
+import { ManuscriptCorner } from '../ui/ManuscriptCorner';
 import {
   Plus,
   Download,
@@ -315,25 +316,7 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
     }
   };
 
-  // Palette handlers
-  const handleAddColor = (item: { name: string; color: string }) => {
-    const updated = addColorPaletteItem(item);
-    setPalette(updated);
-    setSelectedColorId(updated[updated.length - 1]?.id || null);
-  };
-
-  const handleUpdateColor = (colorId: string, patch: { name?: string; color?: string }) => {
-    setPalette(updateColorPaletteItem(colorId, patch));
-  };
-
-  const handleDeleteColor = (colorId: string) => {
-    const res = deleteColorPaletteItem(colorId);
-    setPalette(res.newPalette);
-    setUserGroups(loadUserGroups());
-    if (selectedColorId === colorId) {
-      setSelectedColorId(res.newPalette[0]?.id || null);
-    }
-  };
+  // Palette is fixed to the 3 unified criteria (shared green, deleted red hatch, added blue hatch)
 
   // Backup handlers
   const handleExportData = () => {
@@ -387,7 +370,7 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
   return (
     <div className="w-full space-y-3 font-sans-arabic min-w-0" dir="rtl">
       {/* 1. Slim Studio Top Bar */}
-      <div className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <ResearchCard padding="none" withCorners className="px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3 min-w-0">
           <div className="flex items-center gap-2 shrink-0">
             <span className="w-1.5 h-5 bg-[#1A5C5C] dark:bg-[#2B7470] rounded-xs" />
@@ -401,19 +384,19 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
             <button
               type="button"
               onClick={() => setIsGroupMenuOpen((v) => !v)}
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[6px] text-xs font-medium border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#F1ECE0] dark:hover:bg-[#183130] transition-colors cursor-pointer max-w-[280px] sm:max-w-[360px]"
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[6px] text-xs font-medium border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0] dark:bg-[#142825] text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#EDE8D8] dark:hover:bg-[#1B3330] transition-colors cursor-pointer max-w-[280px] sm:max-w-[360px]"
             >
               <span className="truncate font-bold">{activeGroup.title}</span>
               <span className="text-[#B8935F] dark:text-[#C5A16A]" aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC] shrink-0">
+              <span className="tabular-nums text-[#53605E] dark:text-[#B7C1BC] shrink-0">
                 {activeGroup.occurrences.length} مواضع
               </span>
               <ChevronDown className="w-3.5 h-3.5 text-[#7B8885] shrink-0" />
             </button>
 
             {isGroupMenuOpen && (
-              <div className="absolute right-0 mt-1.5 w-80 sm:w-96 z-40 bg-[#FFFFFF] dark:bg-[#162C29] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] shadow-lg overflow-hidden">
-                <div className="p-2.5 border-b border-[#E8E2D6] dark:border-[#23302D]">
+              <div className="absolute right-0 mt-1.5 w-80 sm:w-96 z-40 bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] shadow-lg overflow-hidden">
+                <div className="p-2.5 bg-[#F1ECE0]/85 dark:bg-[#142825] border-b border-[#DED8C9] dark:border-[#33433F]">
                   <div className="relative">
                     <Search className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7B8885]" />
                     <input
@@ -422,7 +405,7 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
                       onChange={(e) => setGroupFilterQuery(e.target.value)}
                       placeholder="تصفية المجموعات..."
                       autoFocus
-                      className="w-full pr-8 pl-2.5 py-1.5 rounded-[6px] text-xs border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] outline-none"
+                      className="w-full pr-8 pl-2.5 py-1.5 rounded-[6px] text-xs border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] outline-none focus:border-[#1A5C5C]"
                     />
                   </div>
                 </div>
@@ -430,7 +413,7 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
                 <div className="max-h-72 overflow-y-auto divide-y divide-[#E8E2D6] dark:divide-[#23302D]">
                   {userList.length > 0 && (
                     <div>
-                      <div className="px-3 py-1.5 text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC] bg-[#F7F4EA] dark:bg-[#121C1B]">
+                      <div className="px-3 py-1.5 text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC] bg-[#F1ECE0] dark:bg-[#142825]">
                         مجموعاتي ({userList.length})
                       </div>
                       {userList.map((g) => {
@@ -463,7 +446,7 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
 
                   {curatedList.length > 0 && (
                     <div>
-                      <div className="px-3 py-1.5 text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC] bg-[#F7F4EA] dark:bg-[#121C1B]">
+                      <div className="px-3 py-1.5 text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC] bg-[#F1ECE0] dark:bg-[#142825]">
                         المراجع التراثية ({curatedList.length})
                       </div>
                       {curatedList.map((g) => {
@@ -507,51 +490,43 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
 
         {/* Studio Primary Actions */}
         <div className="flex items-center gap-2 shrink-0">
-          <button
+          <ResearchButton
             type="button"
+            variant="primary"
+            size="sm"
             onClick={handleCreateNewGroup}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-bold bg-[#1A5C5C] text-[#F4F0E7] hover:bg-[#134747] dark:bg-[#2B7470] dark:hover:bg-[#358A85] transition-colors cursor-pointer whitespace-nowrap"
+            icon={<Plus className="w-3.5 h-3.5" />}
+            className="font-bold"
           >
-            <Plus className="w-3.5 h-3.5" />
             <span>مجموعة جديدة</span>
-          </button>
+          </ResearchButton>
 
-          <button
+          <ResearchButton
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={() => setIsBackupModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] text-xs font-medium border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] transition-colors cursor-pointer whitespace-nowrap"
+            icon={<Download className="w-3.5 h-3.5" />}
             title="تصدير واستيراد المجموعات والتلوينات"
+            className="bg-[#F1ECE0] dark:bg-[#142825] hover:bg-[#EDE8D8] dark:hover:bg-[#1B3330]"
           >
-            <Download className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">تصدير / استيراد</span>
-          </button>
+          </ResearchButton>
         </div>
-      </div>
+      </ResearchCard>
 
       {/* Mobile Pane Switcher (keeps context unified on small screens) */}
-      <div className="lg:hidden flex items-center gap-1 p-1 bg-[#F1ECE0] dark:bg-[#121C1B] rounded-[6px] border border-[#DED8C9] dark:border-[#33433F]">
-        <button
-          type="button"
-          onClick={() => setMobilePane('compare')}
-          className={`flex-1 py-1.5 rounded-[4px] text-xs font-bold transition-colors cursor-pointer ${
-            mobilePane === 'compare'
-              ? 'bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470]'
-              : 'text-[#53605E] dark:text-[#B7C1BC]'
-          }`}
-        >
-          المقارنة ({activeGroup.occurrences.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setMobilePane('collect')}
-          className={`flex-1 py-1.5 rounded-[4px] text-xs font-bold transition-colors cursor-pointer ${
-            mobilePane === 'collect'
-              ? 'bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470]'
-              : 'text-[#53605E] dark:text-[#B7C1BC]'
-          }`}
-        >
-          جامع الآيات بالبحث
-        </button>
+      <div className="lg:hidden">
+        <SegmentedControl
+          size="sm"
+          fullWidth
+          value={mobilePane}
+          onChange={setMobilePane}
+          options={[
+            { value: 'compare', label: `المقارنة (${activeGroup.occurrences.length})` },
+            { value: 'collect', label: 'جامع الآيات بالبحث' },
+          ]}
+        />
       </div>
 
       {/* 2. Unified Split Workspace: Collector Sidebar (28%) + Central Comparison Studio (72% or 100%) */}
@@ -591,9 +566,6 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
             palette={palette}
             selectedColorId={selectedColorId}
             onSelectColor={(id) => setSelectedColorId(id)}
-            onAddColor={handleAddColor}
-            onUpdateColor={handleUpdateColor}
-            onDeleteColor={handleDeleteColor}
             onUpdateGroup={(patch) => persistGroupUpdate({ ...activeGroup, ...patch })}
             onRemoveOccurrence={handleRemoveOccurrence}
             onReorderOccurrences={handleReorderOccurrences}
@@ -615,29 +587,31 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
       {/* Delete Group Confirmation Modal */}
       {confirmDeleteOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs font-sans-arabic">
-          <div className="w-full max-w-sm bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] p-4 shadow-xl space-y-3 text-xs">
-            <div className="flex items-center gap-2 text-[#BE123C] dark:text-[#F43F5E]">
+          <div className="relative w-full max-w-sm bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] overflow-hidden shadow-xl text-xs">
+            <div className="px-4 py-2.5 bg-[#F1ECE0]/85 dark:bg-[#142825] border-b border-[#DED8C9] dark:border-[#33433F] flex items-center gap-2 text-[#BE123C] dark:text-[#F43F5E]">
               <Trash2 className="w-4 h-4" />
               <h3 className="font-bold text-sm">حذف المجموعة</h3>
             </div>
-            <p className="text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
-              هل تريد حذف المجموعة «{activeGroup.title}» نهائياً من مجموعاتك المحفوظة؟
-            </p>
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E8E2D6] dark:border-[#23302D]">
-              <button
-                type="button"
-                onClick={() => setConfirmDeleteOpen(false)}
-                className="px-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] cursor-pointer"
-              >
-                إلغاء
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmDeleteGroup}
-                className="px-3 py-1.5 rounded-[6px] font-bold bg-[#BE123C] text-white hover:bg-rose-800 cursor-pointer"
-              >
-                حذف المجموعة
-              </button>
+            <div className="p-4 space-y-3">
+              <p className="text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+                هل تريد حذف المجموعة «{activeGroup.title}» نهائياً من مجموعاتك المحفوظة؟
+              </p>
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E8E2D6] dark:border-[#23302D]">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteOpen(false)}
+                  className="px-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0] dark:bg-[#142825] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
+                >
+                  إلغاء
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmDeleteGroup}
+                  className="px-3 py-1.5 rounded-[6px] font-bold bg-[#BE123C] text-[#F4F0E7] hover:bg-rose-800 cursor-pointer"
+                >
+                  حذف المجموعة
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -646,8 +620,10 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
       {/* Backup & Export/Import Modal */}
       {isBackupModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs font-sans-arabic">
-          <div className="w-full max-w-lg bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] p-5 shadow-xl space-y-3.5">
-            <div className="flex items-center justify-between pb-3 border-b border-[#DED8C9] dark:border-[#33433F]">
+          <div className="relative w-full max-w-lg bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] overflow-hidden shadow-xl">
+            <ManuscriptCorner position="top-right" />
+            <ManuscriptCorner position="bottom-left" />
+            <div className="flex items-center justify-between px-5 py-3 bg-[#F1ECE0]/85 dark:bg-[#142825] border-b border-[#DED8C9] dark:border-[#33433F]">
               <h3 className="font-bold text-base font-heading text-[#0F1419] dark:text-[#F4F0E7]">
                 تصدير واستيراد المجموعات والتلوينات
               </h3>
@@ -657,68 +633,72 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
                   setIsBackupModalOpen(false);
                   setBackupMessage(null);
                 }}
-                className="text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
+                className="text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {backupMessage && (
-              <div
-                className={`p-2.5 rounded-[6px] text-xs ${
-                  backupMessage.type === 'success'
-                    ? 'bg-emerald-500/15 text-[#15803D] dark:text-[#22C55E] border border-emerald-600/30'
-                    : 'bg-rose-500/15 text-[#BE123C] dark:text-[#F43F5E] border border-rose-600/30'
-                }`}
-              >
-                {backupMessage.text}
+            <div className="p-5 space-y-3.5">
+              {backupMessage && (
+                <div
+                  className={`p-2.5 rounded-[6px] text-xs ${
+                    backupMessage.type === 'success'
+                      ? 'bg-[#E8F1EF] dark:bg-[#183130] text-[#15803D] dark:text-[#22C55E] border border-[#15803D]/30'
+                      : 'bg-rose-500/15 text-[#BE123C] dark:text-[#F43F5E] border border-rose-600/30'
+                  }`}
+                >
+                  {backupMessage.text}
+                </div>
+              )}
+
+              <div className="p-3.5 rounded-[6px] bg-[#F1ECE0]/75 dark:bg-[#142825] border border-[#DED8C9] dark:border-[#33433F] space-y-2">
+                <span className="font-bold text-xs text-[#0F1419] dark:text-[#F4F0E7] block">
+                  تصدير نسخة احتياطية (JSON)
+                </span>
+                <p className="text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
+                  يشمل جميع مجموعاتك المحفوظة وتلويناتها ولوحة المعايير المعتمدة.
+                </p>
+                <ResearchButton
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={handleExportData}
+                  icon={<Download className="w-3.5 h-3.5" />}
+                  className="font-bold"
+                >
+                  <span>تحميل ملف النسخة</span>
+                </ResearchButton>
               </div>
-            )}
 
-            <div className="p-3 rounded-[6px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] space-y-2">
-              <span className="font-bold text-xs text-[#0F1419] dark:text-[#F4F0E7] block">
-                تصدير نسخة احتياطية (JSON)
-              </span>
-              <p className="text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
-                يشمل جميع مجموعاتك المحفوظة وتلويناتها ولوحة الألوان المخصصة.
-              </p>
-              <button
-                type="button"
-                onClick={handleExportData}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-bold bg-[#1A5C5C] text-[#F4F0E7] hover:bg-[#134747] dark:bg-[#2B7470] dark:hover:bg-[#358A85] cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>تحميل ملف النسخة</span>
-              </button>
-            </div>
-
-            <div className="space-y-2 text-xs">
-              <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7] block">
-                استيراد نسخة احتياطية سابقة
-              </span>
-              <textarea
-                value={importJsonText}
-                onChange={(e) => setImportJsonText(e.target.value)}
-                placeholder="الصق محتوى ملف JSON هنا للاستيراد..."
-                rows={4}
-                className="w-full p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] font-mono text-[11px] outline-none focus:ring-1 focus:ring-[#1A5C5C]"
-              />
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsBackupModalOpen(false)}
-                  className="px-3 py-1.5 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#F1ECE0] dark:hover:bg-[#121C1B] cursor-pointer"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="button"
-                  disabled={!importJsonText.trim()}
-                  onClick={handleImportSubmit}
-                  className="px-4 py-1.5 rounded-[6px] font-bold bg-[#1A5C5C] text-[#F4F0E7] hover:bg-[#134747] dark:bg-[#2B7470] disabled:opacity-40 cursor-pointer"
-                >
-                  استيراد البيانات
-                </button>
+              <div className="space-y-2 text-xs">
+                <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7] block">
+                  استيراد نسخة احتياطية سابقة
+                </span>
+                <textarea
+                  value={importJsonText}
+                  onChange={(e) => setImportJsonText(e.target.value)}
+                  placeholder="الصق محتوى ملف JSON هنا للاستيراد..."
+                  rows={4}
+                  className="w-full p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] font-mono text-[11px] outline-none focus:ring-1 focus:ring-[#1A5C5C]"
+                />
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsBackupModalOpen(false)}
+                    className="px-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0] dark:bg-[#142825] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
+                  >
+                    إلغاء
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!importJsonText.trim()}
+                    onClick={handleImportSubmit}
+                    className="px-4 py-1.5 rounded-[6px] font-bold bg-[#1A5C5C] text-[#F4F0E7] hover:bg-[#134747] dark:bg-[#2B7470] disabled:opacity-40 cursor-pointer"
+                  >
+                    استيراد البيانات
+                  </button>
+                </div>
               </div>
             </div>
           </div>

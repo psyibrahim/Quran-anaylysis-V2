@@ -11,6 +11,7 @@ import {
   subscribeHighlightLayoutChange,
 } from '../../search/cssHighlightRegistry';
 import { VisualDiffRole, VisualDiffWord } from '../../utils/mutashabihatDiffVisual';
+import { getUnifiedHighlightStyle } from '../../utils/mutashabihatColorEngine';
 
 interface DiffHighlightedQuranTextProps {
   textUthmani: string;
@@ -28,42 +29,18 @@ interface DiffVisualRect {
   isDark: boolean;
 }
 
-const HATCH_ANGLE = '45deg';
-const HATCH_STROKE_PX = '1.35px';
-const HATCH_PERIOD_PX = '7.5px';
-
 /**
- * Shared single source of truth for the four diff visual styles
- * in both light and dark modes.
+ * Shared single source of truth for the three unified diff visual styles
+ * in both light and dark modes:
  * - shared: light transparent green background
  * - deleted: thin transparent red 45° diagonal hatching (no solid fill)
  * - added: thin transparent blue 45° diagonal hatching (same angle & spacing as deleted)
- * - substituted: light transparent amber background
  */
 export function getDiffRoleVisualStyle(
   role: VisualDiffRole,
   dark: boolean
 ): React.CSSProperties {
-  if (role === 'shared') {
-    return {
-      backgroundColor: dark ? 'rgba(74, 222, 128, 0.14)' : 'rgba(22, 163, 74, 0.11)',
-    };
-  }
-  if (role === 'deleted') {
-    const stroke = dark ? 'rgba(248, 113, 113, 0.34)' : 'rgba(220, 38, 38, 0.30)';
-    return {
-      backgroundImage: `repeating-linear-gradient(${HATCH_ANGLE}, ${stroke} 0px, ${stroke} ${HATCH_STROKE_PX}, transparent ${HATCH_STROKE_PX}, transparent ${HATCH_PERIOD_PX})`,
-    };
-  }
-  if (role === 'added') {
-    const stroke = dark ? 'rgba(96, 165, 250, 0.34)' : 'rgba(37, 99, 235, 0.30)';
-    return {
-      backgroundImage: `repeating-linear-gradient(${HATCH_ANGLE}, ${stroke} 0px, ${stroke} ${HATCH_STROKE_PX}, transparent ${HATCH_STROKE_PX}, transparent ${HATCH_PERIOD_PX})`,
-    };
-  }
-  return {
-    backgroundColor: dark ? 'rgba(245, 158, 11, 0.17)' : 'rgba(217, 119, 6, 0.14)',
-  };
+  return getUnifiedHighlightStyle(role, dark);
 }
 
 function areDiffRectsEqual(a: DiffVisualRect[], b: DiffVisualRect[]): boolean {

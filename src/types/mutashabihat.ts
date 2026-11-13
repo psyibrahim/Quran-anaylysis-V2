@@ -30,17 +30,24 @@ export interface ColorPaletteItem {
   order?: number;      // ترتيب العرض
 }
 
+export type UnifiedHighlightRole = 'shared' | 'deleted' | 'added';
+
+export const UNIFIED_COLOR_IDS = {
+  SHARED: 'color_shared',
+  DELETED: 'color_del',
+  ADDED: 'color_add',
+} as const;
+
 /**
- * الألوان الافتراضية المعتمدة لتدوين المتشابهات ودراسة الفروق
+ * المعايير البصرية الموحدة الثلاثة لتلوين ومقارنة المتشابهات القرآنية:
+ * 1. الأخضر — المتشابهات (خلفية خضراء فاتحة وشفافة)
+ * 2. الأحمر — المحذوف (تهشير قطري أحمر خفيف 45°)
+ * 3. الأزرق — الزائد (تهشير قطري أزرق خفيف 45°)
  */
 export const DEFAULT_COLOR_PALETTE: ColorPaletteItem[] = [
-  { id: 'color_shared', name: 'المشترك', color: '#B8935F', isGlobal: true, order: 1 },
-  { id: 'color_diff', name: 'الاختلاف / الإبدال', color: '#D97706', isGlobal: true, order: 2 },
-  { id: 'color_add', name: 'الزيادة', color: '#059669', isGlobal: true, order: 3 },
-  { id: 'color_del', name: 'الحذف / الإثبات', color: '#E11D48', isGlobal: true, order: 4 },
-  { id: 'color_order', name: 'التقديم والتأخير', color: '#0284C7', isGlobal: true, order: 5 },
-  { id: 'color_ending', name: 'الفاصلة', color: '#7C3AED', isGlobal: true, order: 6 },
-  { id: 'color_note', name: 'توجيه / بلاغة', color: '#0D9488', isGlobal: true, order: 7 }
+  { id: UNIFIED_COLOR_IDS.SHARED, name: 'المتشابهات', color: '#16A34A', isGlobal: true, order: 1 },
+  { id: UNIFIED_COLOR_IDS.DELETED, name: 'المحذوف', color: '#DC2626', isGlobal: true, order: 2 },
+  { id: UNIFIED_COLOR_IDS.ADDED, name: 'الزائد', color: '#2563EB', isGlobal: true, order: 3 }
 ];
 
 /**
@@ -94,34 +101,34 @@ export const REVIEW_STATUS_LABELS: Record<ReviewStatus, string> = {
 
 export const REVIEW_STATUS_COLORS: Record<ReviewStatus, { bg: string; text: string; border: string; dot: string }> = {
   'not_started': {
-    bg: 'bg-zinc-100 dark:bg-zinc-800/60',
-    text: 'text-zinc-700 dark:text-zinc-300',
-    border: 'border-zinc-300 dark:border-zinc-700',
-    dot: 'bg-zinc-400'
+    bg: 'bg-[#F1ECE0] dark:bg-[#142825]',
+    text: 'text-[#53605E] dark:text-[#B7C1BC]',
+    border: 'border-[#DED8C9] dark:border-[#33433F]',
+    dot: 'bg-[#7B8885]'
   },
   'in_progress': {
-    bg: 'bg-amber-50 dark:bg-amber-950/40',
-    text: 'text-amber-800 dark:text-amber-300',
-    border: 'border-amber-300 dark:border-amber-700/60',
-    dot: 'bg-amber-500'
+    bg: 'bg-[#F7F2E8] dark:bg-[#262118]',
+    text: 'text-[#8C6B37] dark:text-[#C5A16A]',
+    border: 'border-[#B8935F]/45 dark:border-[#C5A16A]/45',
+    dot: 'bg-[#B8935F]'
   },
   'needs_reinforcement': {
-    bg: 'bg-rose-50 dark:bg-rose-950/40',
-    text: 'text-rose-800 dark:text-rose-300',
-    border: 'border-rose-300 dark:border-rose-700/60',
-    dot: 'bg-rose-500'
+    bg: 'bg-rose-500/10 dark:bg-rose-950/35',
+    text: 'text-[#BE123C] dark:text-[#F43F5E]',
+    border: 'border-[#BE123C]/35 dark:border-[#F43F5E]/40',
+    dot: 'bg-[#BE123C]'
   },
   'mastered': {
-    bg: 'bg-emerald-50 dark:bg-emerald-950/40',
-    text: 'text-emerald-800 dark:text-emerald-300',
-    border: 'border-emerald-300 dark:border-emerald-700/60',
-    dot: 'bg-emerald-500'
+    bg: 'bg-[#E8F1EF] dark:bg-[#183130]',
+    text: 'text-[#15803D] dark:text-[#4ADE80]',
+    border: 'border-[#1A5C5C]/35 dark:border-[#2B7470]/60',
+    dot: 'bg-[#15803D]'
   },
   'review_later': {
-    bg: 'bg-blue-50 dark:bg-blue-950/40',
-    text: 'text-blue-800 dark:text-blue-300',
-    border: 'border-blue-300 dark:border-blue-700/60',
-    dot: 'bg-blue-500'
+    bg: 'bg-[#E8F1EF] dark:bg-[#183130]',
+    text: 'text-[#1A5C5C] dark:text-[#C5A16A]',
+    border: 'border-[#1A5C5C]/30 dark:border-[#2B7470]/50',
+    dot: 'bg-[#1A5C5C]'
   }
 };
 

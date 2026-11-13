@@ -2,10 +2,10 @@ import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert';
 import { 
   WordHighlightRange, 
-  ColorPaletteItem, 
   QuranLocation, 
   MutashabihatGroup,
-  DEFAULT_COLOR_PALETTE 
+  DEFAULT_COLOR_PALETTE,
+  UNIFIED_COLOR_IDS
 } from '../src/types/mutashabihat';
 import { 
   getUthmaniWords, 
@@ -16,14 +16,12 @@ import {
   removeHighlightRange, 
   sanitizeRanges, 
   migrateLegacyRanges,
-  resolveColorItem 
+  resolveColorItem,
+  resolveUnifiedRoleFromColorId
 } from '../src/utils/mutashabihatColorEngine';
 import { 
   loadColorPalette, 
   saveColorPalette, 
-  addColorPaletteItem, 
-  updateColorPaletteItem, 
-  deleteColorPaletteItem, 
   loadUserGroups, 
   saveUserGroup, 
   deleteUserGroup, 
@@ -37,6 +35,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { QuranVerseColorWorkbench } from '../src/components/mutashabihat/QuranVerseColorWorkbench';
 import { ColorPaletteManager } from '../src/components/mutashabihat/ColorPaletteManager';
 import { MutashabihatComparisonWorkspace } from '../src/components/mutashabihat/MutashabihatComparisonWorkspace';
+import { ComparisonStudioCanvas } from '../src/components/mutashabihat/ComparisonStudioCanvas';
 
 // In-memory mock for localStorage in Node test runner
 const memoryStore: Record<string, string> = {};
@@ -92,7 +91,7 @@ describe('اختبار القبول الوظيفي الشامل لنظام ال�
       // تلوين «لَن نَّصْبِرَ عَلَىٰ طَعَامٍ» (الفهارس 3 إلى 6)
       const range: WordHighlightRange = {
         id: 'rng_multi_words',
-        colorId: 'color_diff',
+        colorId: 'color_del',
         startIndex: 3,
         endIndex: 6,
         note: 'مقطع متصل من 4 كلمات'
@@ -129,17 +128,18 @@ describe('اختبار القبول الوظيفي الشامل لنظام ال�
       assert.strictEqual(loc2Ranges[0].colorId, 'color_shared');
     });
 
-    test('1.4: إنشاء لون جديد وتسميته وتعديل اسمه ولونه وحذفه مع حماية النطاقات المرتبطة به', () => {
-      // إنشاء لون جديد
-      const added = addColorPaletteItem({ name: 'التأخير البلاغي', color: '#8844AA' });
-      const customColor = added.find(c => c.name === 'التأخير البلاغي');
-      assert.ok(customColor, 'New color must be present in palette');
-      assert.strictEqual(customColor?.color, '#8844AA');
+    test('1.4: التزام لوحة التمييز بالمعايير الثلاثة الموحدة فقط مع ترحيل اللوحات القديمة وحماية النطاقات المحفوظة', () => {
+      // تخزين لوحة قديمة تحتوي البرتقالي والألوان الملغاة
+      localStorage.setItem('quran_mutashabihat_color_palette', JSON.stringify([
+        { id: 'color_shared', name: 'المشترك', color: '#10B981' },
+        { id: 'color_diff', name: 'الاختلاف / الإبدال', color: '#D97706' },
+        { id: 'color_custom', name: 'التأخير البلاغي', color: '#8844AA' }
+      ]));
 
-      // ربط نطاق باللون الجديد
+      // حفظ مجموعة تحتوي نطاقاً موحداً ونطاقاً قديماً غير مصنف
       const group: MutashabihatGroup = {
         id: 'grp_palette_test',
-        title: 'مجموعة اختبار لوحة الألوان',
+        title: 'مجموعة اختبار توحيد المعايير',
         commonPhrase: 'اختبار',
         category: 'order_variation',
         source: 'user',
@@ -154,7 +154,10 @@ describe('اختبار القبول الوظيفي الشامل لنظام ال�
             hizb: 1,
             page: 1,
             textUthmani: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
-            ranges: [{ id: 'rng_c', colorId: customColor!.id, startIndex: 0, endIndex: 1 }]
+            ranges: [
+              { id: 'rng_c_shared', colorId: UNIFIED_COLOR_IDS.SHARED, startIndex: 0, endIndex: 1 },
+              { id: 'rng_c_legacy', colorId: 'color_diff', startIndex: 2, endIndex: 2, note: 'ملاحظة قديمة محفوظة' }
+            ]
           }
         ],
         createdAt: new Date().toISOString(),
@@ -162,25 +165,22 @@ describe('اختبار القبول الوظيفي الشامل لنظام ال�
       };
       saveUserGroup(group);
 
-      // تعديل اسم ولون العنصر
-      const updatedPalette = updateColorPaletteItem(customColor!.id, {
-        name: 'التقديم المحكم',
-        color: '#9933CC'
-      });
-      const resolvedUpdated = resolveColorItem(updatedPalette, customColor!.id);
-      assert.strictEqual(resolvedUpdated.name, 'التقديم المحكم');
-      assert.strictEqual(resolvedUpdated.color, '#9933CC');
+      // عند القراءة، تتحول اللوحة تلقائياً إلى المعايير الثلاثة الموحدة فقط
+      const normalizedPalette = loadColorPalette();
+      assert.deepStrictEqual(normalizedPalette, DEFAULT_COLOR_PALETTE);
+      assert.strictEqual(normalizedPalette.length, 3);
+      assert.strictEqual(normalizedPalette.some(c => c.id === 'color_diff' || c.color === '#D97706'), false);
 
-      // حذف اللون والتحقق من إعادة التعيين الآمنة للنطاقات المرتبطة
-      const deleteResult = deleteColorPaletteItem(customColor!.id);
-      assert.strictEqual(deleteResult.newPalette.some(c => c.id === customColor!.id), false);
-
+      // بينما تبقى النطاقات المحفوظة وملاحظاتها سليمة تماماً دون حذف
       const reloadedGroups = loadUserGroups();
       const updatedGroup = reloadedGroups.find(g => g.id === 'grp_palette_test');
       assert.ok(updatedGroup);
-      assert.strictEqual(updatedGroup?.occurrences[0].ranges?.length, 1);
-      // لم يُحذف النطاق، بل أُعيد ربطه بلون بديل آمن لمنع فقدان العمل البحثي
-      assert.notStrictEqual(updatedGroup?.occurrences[0].ranges?.[0].colorId, customColor!.id);
+      assert.strictEqual(updatedGroup?.occurrences[0].ranges?.length, 2);
+      assert.strictEqual(updatedGroup?.occurrences[0].ranges?.[1].note, 'ملاحظة قديمة محفوظة');
+
+      // والنطاق القديم غير المصنف يُترك دون تمييز بصري (null)
+      assert.strictEqual(resolveUnifiedRoleFromColorId('color_diff'), null);
+      assert.strictEqual(resolveColorItem(normalizedPalette, 'color_diff'), null);
     });
 
     test('1.5: إزالة تلوين كلمة أو نطاق محدد', () => {
@@ -217,7 +217,7 @@ describe('اختبار القبول الوظيفي الشامل لنظام ال�
 
       // العملية 2: إضافة نطاق ب
       undoStack.push(currentRanges);
-      currentRanges = applyHighlightRange(currentRanges, { id: 'r2', colorId: 'color_diff', startIndex: 3, endIndex: 4 }, 6);
+      currentRanges = applyHighlightRange(currentRanges, { id: 'r2', colorId: 'color_add', startIndex: 3, endIndex: 4 }, 6);
       assert.strictEqual(currentRanges.length, 2);
 
       // تراجع (Undo) -> يعود إلى نطاق واحد
@@ -415,7 +415,7 @@ describe('اختبار القبول الوظيفي الشامل لنظام ال�
       const prevToken = tokens[tokens.indexOf(tokens.find(t => t.text === '۩')!) - 1];
       const range: WordHighlightRange = {
         id: 'r_sajdah_color',
-        colorId: 'color_diff',
+        colorId: 'color_del',
         startIndex: prevToken.wordIndex,
         endIndex: prevToken.wordIndex
       };
@@ -495,19 +495,16 @@ describe('اختبار القبول الوظيفي الشامل لنظام ال�
       const ayah2Words = getUthmaniWords((hafsCorpus as any)[0].ayahs[1].textUthmani);
 
       const ayah1Ranges = applyHighlightRange([], { id: 'r_f1', colorId: 'color_shared', startIndex: 0, endIndex: 1 }, ayah1Words.length);
-      const ayah2Ranges = applyHighlightRange([], { id: 'r_f2', colorId: 'color_diff', startIndex: 2, endIndex: 3 }, ayah2Words.length);
+      const ayah2Ranges = applyHighlightRange([], { id: 'r_f2', colorId: 'color_del', startIndex: 2, endIndex: 3 }, ayah2Words.length);
 
       // كل آية تحتفظ بنطاقاتها المستقلة
       assert.strictEqual(ayah1Ranges[0].id, 'r_f1');
       assert.strictEqual(ayah1Ranges[0].colorId, 'color_shared');
       assert.strictEqual(ayah2Ranges[0].id, 'r_f2');
-      assert.strictEqual(ayah2Ranges[0].colorId, 'color_diff');
+      assert.strictEqual(ayah2Ranges[0].colorId, 'color_del');
     });
 
     test('3.4: تصدير واستيراد البيانات الكاملة (JSON Roundtrip)', () => {
-      const customColor = addColorPaletteItem({ name: 'زيادة موضعية', color: '#10B981' });
-      const newColorId = customColor[customColor.length - 1].id;
-
       const group: MutashabihatGroup = {
         id: 'export_test_grp',
         title: 'مجموعة التصدير والاستيراد',
@@ -526,7 +523,7 @@ describe('اختبار القبول الوظيفي الشامل لنظام ال�
             page: 604,
             textUthmani: 'قُلْ هُوَ ٱللَّهُ أَحَدٌ',
             ranges: [
-              { id: 'rng_exp', colorId: newColorId, startIndex: 2, endIndex: 3, note: 'لفظ الجلالة وأحد' }
+              { id: 'rng_exp', colorId: 'color_add', startIndex: 2, endIndex: 3, note: 'لفظ الجلالة وأحد' }
             ]
           }
         ],
@@ -551,8 +548,9 @@ describe('اختبار القبول الوظيفي الشامل لنظام ال�
       const reloaded = loadUserGroups();
       assert.strictEqual(reloaded.length, 1);
       assert.strictEqual(reloaded[0].id, 'export_test_grp');
-      assert.strictEqual(reloaded[0].occurrences[0].ranges?.[0].colorId, newColorId);
+      assert.strictEqual(reloaded[0].occurrences[0].ranges?.[0].colorId, 'color_add');
       assert.strictEqual(reloaded[0].occurrences[0].ranges?.[0].note, 'لفظ الجلالة وأحد');
+      assert.deepStrictEqual(loadColorPalette(), DEFAULT_COLOR_PALETTE);
     });
   });
 
@@ -586,7 +584,7 @@ describe('اختبار القبول الوظيفي الشامل لنظام ال�
       // الفهرس 4 القديم كان علامة الوقف ۛ وحدها
       const waqfOnly: WordHighlightRange = {
         id: 'r_waqf_only',
-        colorId: 'color_diff',
+        colorId: 'color_del',
         startIndex: 4,
         endIndex: 4,
         note: 'وقف فقط'
@@ -618,7 +616,7 @@ describe('اختبار القبول الوظيفي الشامل لنظام ال�
     test('4.4: عدم فقدان التلوينات الصحيحة الموجودة مسبقاً', () => {
       const modernRanges: WordHighlightRange[] = [
         { id: 'v1', colorId: 'color_shared', startIndex: 0, endIndex: 1, indexedBy: 'word' },
-        { id: 'v2', colorId: 'color_diff', startIndex: 3, endIndex: 4, indexedBy: 'word' }
+        { id: 'v2', colorId: 'color_add', startIndex: 3, endIndex: 4, indexedBy: 'word' }
       ];
 
       const result = migrateLegacyRanges(modernRanges, verseText);
@@ -659,9 +657,9 @@ describe('اختبار القبول الوظيفي الشامل لنظام ال�
       const html = renderToStaticMarkup(
         React.createElement(QuranVerseColorWorkbench, {
           textUthmani: warshAyah206,
-          ranges: [{ id: 'r_sajdah', colorId: 'color_diff', startIndex: 9, endIndex: 9 }],
+          ranges: [{ id: 'r_sajdah', colorId: 'color_del', startIndex: 9, endIndex: 9 }],
           palette: DEFAULT_COLOR_PALETTE,
-          selectedColorId: 'color_diff',
+          selectedColorId: 'color_del',
           onRangesChange: () => {},
           onSelectColor: () => {}
         })
@@ -673,24 +671,156 @@ describe('اختبار القبول الوظيفي الشامل لنظام ال�
 
       // الكلمات الأخرى مفصولة بمسافة عادية
       assert.ok(html.includes('إِنَّ</span> <span'));
+      // التهشير القطري الأحمر على طبقة خلفية مستقلة
+      assert.ok(html.includes('data-testid="manual-bg-deleted"'));
+      assert.ok(html.includes('repeating-linear-gradient(45deg,'));
     });
 
-    test('5.3: تصيير مكوّن ColorPaletteManager مع أزرار الإضافة والتعديل والحذف', () => {
+    test('5.3: تصيير مكوّن ColorPaletteManager بالمعايير الثلاثة الموحدة فقط دون أي ألوان أو أزرار قديمة', () => {
       const html = renderToStaticMarkup(
         React.createElement(ColorPaletteManager, {
           palette: DEFAULT_COLOR_PALETTE,
           selectedColorId: 'color_shared',
-          onSelectColor: () => {},
-          onAddColor: () => {},
-          onUpdateColor: () => {},
-          onDeleteColor: () => {}
+          onSelectColor: () => {}
         })
       );
 
-      assert.ok(html.includes('لوحة الألوان'));
-      assert.ok(html.includes('إضافة لون جديد'));
-      assert.ok(html.includes('المشترك'));
-      assert.ok(html.includes('الاختلاف / الإبدال'));
+      assert.ok(html.includes('معايير التمييز الموحدة (3)'));
+      assert.ok(html.includes('المتشابهات'));
+      assert.ok(html.includes('المحذوف'));
+      assert.ok(html.includes('الزائد'));
+      // التحقق من خلوّه التام من الألوان والمفاتيح القديمة
+      assert.strictEqual(html.includes('إضافة لون جديد'), false);
+      assert.strictEqual(html.includes('الاختلاف / الإبدال'), false);
+      assert.strictEqual(html.includes('التقديم والتأخير'), false);
+      assert.strictEqual(html.includes('#D97706'), false);
+      assert.strictEqual(html.includes('#B8935F'), false);
+      assert.strictEqual(html.includes('<input'), false);
+    });
+
+    test('5.4: التلوين اليدوي يعرض المعايير الثلاثة على طبقة خلفية مستقلة ويترك الحالات القديمة غير المصنفة دون تمييز', () => {
+      const verse = 'قَالَ رَبِّ ٱغْفِرْ لِي';
+      const html = renderToStaticMarkup(
+        React.createElement(QuranVerseColorWorkbench, {
+          textUthmani: verse,
+          ranges: [
+            { id: 'r_s', colorId: 'color_shared', startIndex: 0, endIndex: 0 },
+            { id: 'r_d', colorId: 'color_del', startIndex: 1, endIndex: 1 },
+            { id: 'r_a', colorId: 'color_add', startIndex: 2, endIndex: 2 },
+            { id: 'r_legacy', colorId: 'color_diff', startIndex: 3, endIndex: 3, note: 'حالة قديمة' }
+          ],
+          palette: DEFAULT_COLOR_PALETTE,
+          selectedColorId: 'color_shared',
+          onRangesChange: () => {},
+          onSelectColor: () => {}
+        })
+      );
+
+      assert.ok(html.includes('data-testid="manual-bg-shared"'));
+      assert.ok(html.includes('data-testid="manual-bg-deleted"'));
+      assert.ok(html.includes('data-testid="manual-bg-added"'));
+      assert.ok(html.includes('z-index:-1'));
+      assert.ok(html.includes('repeating-linear-gradient(45deg,'));
+      // الكلمة الرابعة ذات التلوين القديم غير المصنف تُحفظ ملاحظتها ولا تحصل على طبقة لون رابع
+      assert.ok(html.includes('نطاق محفوظ غير مصنف ضمن المعايير الثلاثة (حالة قديمة)'));
+      assert.strictEqual((html.match(/data-testid="manual-bg-/g) || []).length, 3);
+      assert.strictEqual(html.includes('#D97706'), false);
+      assert.strictEqual(html.includes('#B8935F'), false);
+    });
+
+    test('5.5: مساحة المقارنة ComparisonStudioCanvas تعرض دليل التمييز الثلاثي الموحد وقواعد الأولوية دون أي لون رابع للمستبدلات', () => {
+      const sampleGroup: MutashabihatGroup = {
+        id: 'studio_unified_test',
+        title: 'اختبار مساحة المقارنة الموحدة',
+        commonPhrase: 'بغير حق',
+        category: 'word_substitution',
+        source: 'curated',
+        isApproved: true,
+        surahs: [2, 3],
+        occurrences: [
+          {
+            surahNumber: 2,
+            surahName: 'البقرة',
+            verseNumber: 61,
+            juz: 1,
+            hizb: 2,
+            page: 9,
+            textUthmani: 'وَيَقْتُلُونَ ٱلْأَنۢبِيَآءَ بِغَيْرِ حَقٍّ',
+            ranges: [{ id: 'r_manual', colorId: 'color_shared', startIndex: 0, endIndex: 0 }]
+          },
+          {
+            surahNumber: 3,
+            surahName: 'آل عمران',
+            verseNumber: 112,
+            juz: 4,
+            hizb: 7,
+            page: 64,
+            textUthmani: 'وَيَقْتُلُونَ ٱلنَّبِيِّـۧنَ بِغَيْرِ ٱلْحَقِّ'
+          }
+        ],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+
+      const diffHtml = renderToStaticMarkup(
+        React.createElement(ComparisonStudioCanvas, {
+          group: sampleGroup,
+          palette: DEFAULT_COLOR_PALETTE,
+          selectedColorId: 'color_shared',
+          onSelectColor: () => {},
+          onUpdateOccurrenceRanges: () => {},
+          onRemoveOccurrence: () => {},
+          onReorderOccurrences: () => {},
+          onOpenCollector: () => {},
+          isMapOpen: false,
+          onToggleMap: () => {},
+          isCollectorOpen: true,
+          onToggleCollector: () => {},
+          initialShowDiff: true
+        })
+      );
+
+      // التحقق من دليل التمييز الثلاثي الموحد في وضع إبراز الفروق
+      assert.ok(diffHtml.includes('دليل التمييز الموحد:'));
+      assert.ok(diffHtml.includes('المتشابهات (مشترك)'));
+      assert.ok(diffHtml.includes('المحذوف من المرجعية'));
+      assert.ok(diffHtml.includes('الزائد عن المرجعية'));
+      assert.ok(diffHtml.includes('التلوين اليدوي محفوظ ومعلّق أثناء العرض الآلي'));
+      assert.ok(diffHtml.includes('data-testid="diff-highlighted-quran-text"'));
+      assert.ok(diffHtml.includes('repeating-linear-gradient(45deg,'));
+
+      // التحقق من خلو واجهة المقارنة من المستبدلات والبرتقالي وأي ألوان قديمة
+      assert.strictEqual(diffHtml.includes('مستبدل'), false);
+      assert.strictEqual(diffHtml.includes('الاختلاف / الإبدال'), false);
+      assert.strictEqual(diffHtml.includes('data-diff-role="substituted"'), false);
+      assert.strictEqual(diffHtml.includes('#D97706'), false);
+      assert.strictEqual(diffHtml.includes('#F59E0B'), false);
+      assert.strictEqual(diffHtml.includes('#B45309'), false);
+
+      // التحقق من وضع التلوين اليدوي وقواعد الأولوية
+      const manualHtml = renderToStaticMarkup(
+        React.createElement(ComparisonStudioCanvas, {
+          group: sampleGroup,
+          palette: DEFAULT_COLOR_PALETTE,
+          selectedColorId: 'color_shared',
+          onSelectColor: () => {},
+          onUpdateOccurrenceRanges: () => {},
+          onRemoveOccurrence: () => {},
+          onReorderOccurrences: () => {},
+          onOpenCollector: () => {},
+          isMapOpen: false,
+          onToggleMap: () => {},
+          isCollectorOpen: true,
+          onToggleCollector: () => {},
+          initialColoringMode: true
+        })
+      );
+
+      assert.ok(manualHtml.includes('معايير التمييز الموحدة (3)'));
+      assert.ok(manualHtml.includes('الأولوية للتلوين اليدوي حالياً'));
+      assert.ok(manualHtml.includes('data-testid="manual-bg-shared"'));
+      assert.strictEqual(manualHtml.includes('إضافة لون جديد'), false);
+      assert.strictEqual(manualHtml.includes('#D97706'), false);
     });
   });
 

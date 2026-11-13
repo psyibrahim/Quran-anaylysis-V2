@@ -1,15 +1,22 @@
 import React, { useState, useMemo, useCallback } from 'react';
-import { WordHighlightRange, ColorPaletteItem } from '../../types/mutashabihat';
-import { 
-  getUthmaniWords, 
+import {
+  WordHighlightRange,
+  ColorPaletteItem,
+  DEFAULT_COLOR_PALETTE,
+  UnifiedHighlightRole,
+} from '../../types/mutashabihat';
+import {
+  getUthmaniWords,
   parseVerseTokens,
   VerseDisplayToken,
-  findRangeForWord, 
-  applyHighlightRange, 
-  removeHighlightRange, 
+  findRangeForWord,
+  applyHighlightRange,
+  removeHighlightRange,
   resolveColorItem,
-  getRgbaFromHex 
+  resolveUnifiedRoleFromColorId,
+  getUnifiedHighlightStyle,
 } from '../../utils/mutashabihatColorEngine';
+import { isDarkThemeActive } from '../../search/cssHighlightRegistry';
 import { 
   RotateCcw, 
   RotateCw, 
@@ -77,11 +84,29 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
     }
   }, [tokens]);
 
+  // Theme state for accurate light/dark hatching & green fill
+  const [isDark, setIsDark] = useState<boolean>(() => isDarkThemeActive());
+
+  React.useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    const observer = new MutationObserver(() => {
+      setIsDark(isDarkThemeActive());
+    });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'data-theme'],
+    });
+    return () => observer.disconnect();
+  }, []);
+
+  // Always restrict interactive choices to the 3 unified criteria only
+  const unifiedPalette = DEFAULT_COLOR_PALETTE;
+
   // Active color item
   const activeColor = useMemo(() => {
-    if (!selectedColorId) return palette[0] || null;
-    return palette.find(c => c.id === selectedColorId) || palette[0] || null;
-  }, [selectedColorId, palette]);
+    if (!selectedColorId) return unifiedPalette[0] || null;
+    return unifiedPalette.find(c => c.id === selectedColorId) || unifiedPalette[0] || null;
+  }, [selectedColorId, unifiedPalette]);
 
   // Push new state to undo stack
   const pushState = useCallback((newRanges: WordHighlightRange[]) => {
@@ -129,7 +154,9 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
     if (existingRange && (selection === null || selection[0] !== existingRange.startIndex || selection[1] !== existingRange.endIndex)) {
       setSelection([existingRange.startIndex, existingRange.endIndex]);
       setRangeNoteInput(existingRange.note || '');
-      onSelectColor(existingRange.colorId);
+      if (resolveUnifiedRoleFromColorId(existingRange.colorId)) {
+        onSelectColor(existingRange.colorId);
+      }
       return;
     }
 
@@ -208,20 +235,20 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
   return (
     <div className={`w-full font-sans-arabic ${
       compact 
-        ? 'space-y-1' 
+        ? 'space-y-2' 
         : 'bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] p-4 sm:p-5 shadow-xs space-y-3'
     }`}>
       {/* Top Toolbar: Rendered in standard mode or when actively editing in compact mode */}
       {compact ? (
         // In compact mode: only show interactive actions when editing OR a minimal copy link
         (!readOnly && (
-          <div className="flex items-center justify-between text-xs py-1 px-1 bg-[#F7F4EA] dark:bg-[#121C1B] rounded-[6px] border border-[#DED8C9]/70 dark:border-[#33433F]/70">
+          <div className="flex items-center justify-between text-xs py-1 px-2 bg-[#F1ECE0]/75 dark:bg-[#142825]/80 rounded-[6px] border border-[#DED8C9]/80 dark:border-[#33433F]/80">
             <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={handleUndo}
                 disabled={undoStack.length === 0}
-                className="p-1 rounded-[4px] hover:bg-[#F1ECE0] dark:hover:bg-[#1A2625] text-[#53605E] dark:text-[#B7C1BC] disabled:opacity-30 cursor-pointer"
+                className="p-1 rounded-[4px] hover:bg-[#DED8C9]/45 dark:hover:bg-[#1D3531] text-[#53605E] dark:text-[#B7C1BC] disabled:opacity-30 cursor-pointer"
                 title="تراجع عن آخر تلوين (Ctrl+Z)"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -313,7 +340,7 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
               onClick={() => setHideHighlights(!hideHighlights)}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[4px] border transition-colors cursor-pointer text-xs ${
                 hideHighlights
-                  ? 'bg-amber-500/15 text-amber-900 dark:text-amber-200 border-amber-600/30 font-bold'
+                  ? 'bg-[#1A5C5C]/15 text-[#1A5C5C] dark:bg-[#2B7470]/25 dark:text-[#F4F0E7] border-[#1A5C5C]/40 font-bold'
                   : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#F1ECE0]'
               }`}
               title="إخفاء التلوينات مؤقتاً لقراءة النص القرآني المجرّد"
@@ -357,13 +384,13 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
       <div 
         className={`${
           compact 
-            ? 'p-2.5 sm:p-3 rounded-[6px] bg-[#FAF8F2] dark:bg-[#101A19] border border-[#DED8C9] dark:border-[#2A3B37] shadow-2xs select-text transition-all'
-            : 'p-4 sm:p-5 rounded-[8px] bg-[#FAF8F2] dark:bg-[#101A19] border border-[#DED8C9] dark:border-[#2A3B37] shadow-inner select-text transition-all'
+            ? 'py-1 select-text transition-all'
+            : 'p-4 sm:p-5 rounded-[8px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] select-text transition-all'
         }`}
         dir="rtl"
       >
         <div 
-          className={`font-quran text-[#0F1419] dark:text-[#F4F0E7] text-right flex flex-wrap items-center select-text ${
+          className={`font-quran text-[#0F1419] dark:text-[#F4F0E7] text-right flex flex-wrap items-center select-text isolate ${
             compact ? 'leading-[2.1] gap-y-1' : 'leading-[2.4] gap-y-2'
           }`}
           style={{ fontSize: `calc(${currentFontSize}px * var(--app-font-scale, 1.2) / 1.2)` }}
@@ -387,18 +414,13 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
                 }
               }
 
-              // Check if both previous and next words share the same highlight range
-              let waqfHighlightStyle: React.CSSProperties = {};
+              // Check if both previous and next words share the same unified highlight range
+              let waqfRole: UnifiedHighlightRole | null = null;
               if (!hideHighlights && prevWordIdx >= 0 && nextWordIdx >= 0) {
                 const prevRange = findRangeForWord(ranges, prevWordIdx);
                 const nextRange = findRangeForWord(ranges, nextWordIdx);
                 if (prevRange && nextRange && prevRange.id === nextRange.id) {
-                  const colorItem = resolveColorItem(palette, prevRange.colorId);
-                  waqfHighlightStyle = {
-                    backgroundColor: getRgbaFromHex(colorItem.color, 0.22),
-                    borderBottom: `3px solid ${colorItem.color}`,
-                    borderRadius: '0px'
-                  };
+                  waqfRole = resolveUnifiedRoleFromColorId(prevRange.colorId);
                 }
               }
 
@@ -407,11 +429,22 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
               return (
                 <React.Fragment key={`token_frag_${tIdx}`}>
                   <span
-                    style={waqfHighlightStyle}
-                    className={`inline-block pointer-events-none cursor-default text-[#7B8885] dark:text-[#8B9B96] font-normal ${
+                    className={`relative isolate inline-block pointer-events-none cursor-default text-[#7B8885] dark:text-[#8B9B96] font-normal ${
                       isGluedToPrev ? 'ms-0 pe-0.5 ps-0' : 'px-1'
                     }`}
                   >
+                    {waqfRole && (
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          position: 'absolute',
+                          inset: '3px 0px',
+                          zIndex: -1,
+                          pointerEvents: 'none',
+                          ...getUnifiedHighlightStyle(waqfRole, isDark),
+                        }}
+                      />
+                    )}
                     {token.text}
                   </span>
                   {token.separatorAfter}
@@ -424,19 +457,11 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
             const range = findRangeForWord(ranges, wIdx);
             const isWordSelected = selection !== null && wIdx >= selection[0] && wIdx <= selection[1];
 
-            // Resolve color if highlighted and not hidden
-            let highlightStyle: React.CSSProperties = {};
-            let colorItem: ColorPaletteItem | null = null;
-
-            if (range && !hideHighlights) {
-              colorItem = resolveColorItem(palette, range.colorId);
-              const bgRgba = getRgbaFromHex(colorItem.color, 0.22);
-              highlightStyle = {
-                backgroundColor: bgRgba,
-                borderBottom: `3px solid ${colorItem.color}`,
-                borderRadius: '4px'
-              };
-            }
+            // Resolve unified role ONLY; unclassifiable legacy ranges remain unhighlighted
+            const role: UnifiedHighlightRole | null =
+              range && !hideHighlights ? resolveUnifiedRoleFromColorId(range.colorId) : null;
+            const colorItem: ColorPaletteItem | null =
+              range && role ? resolveColorItem(unifiedPalette, range.colorId) : null;
 
             const isGluedToNext = token.separatorAfter === '';
             const isGluedToPrev = tIdx > 0 && tokens[tIdx - 1]?.separatorAfter === '';
@@ -451,17 +476,34 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
                 <span
                   onClick={(e) => handleWordClick(wIdx, e)}
                   title={
-                    range 
-                      ? `«${token.text}» (كلمة ${wIdx + 1} من ${words.length}) — دلالة: ${colorItem?.name || ''}${range.note ? ` (${range.note})` : ''}` 
+                    range
+                      ? role && colorItem
+                        ? `«${token.text}» (كلمة ${wIdx + 1} من ${words.length}) — المعيار: ${colorItem.name}${range.note ? ` (${range.note})` : ''}`
+                        : `«${token.text}» (كلمة ${wIdx + 1} من ${words.length}) — نطاق محفوظ غير مصنف ضمن المعايير الثلاثة${range.note ? ` (${range.note})` : ''}`
                       : `«${token.text}» (كلمة ${wIdx + 1} من ${words.length}) — انقر للتحديد، أو مع Shift لتحديد مقطع`
                   }
-                  style={highlightStyle}
-                  className={`relative inline-block ${spacingClasses} py-0.5 rounded-[4px] cursor-pointer transition-colors duration-150 ${
-                    isWordSelected 
-                      ? 'ring-2 ring-[#1A5C5C] dark:ring-[#C5A16A] bg-[#1A5C5C]/20 dark:bg-[#C5A16A]/25 font-bold z-10' 
+                  className={`relative isolate inline-block ${spacingClasses} py-0.5 rounded-[4px] cursor-pointer transition-colors duration-150 ${
+                    isWordSelected
+                      ? 'ring-2 ring-[#1A5C5C] dark:ring-[#C5A16A] bg-[#1A5C5C]/20 dark:bg-[#C5A16A]/25 font-bold z-10'
                       : 'hover:bg-[#DED8C9]/35 dark:hover:bg-[#33433F]/40'
                   }`}
                 >
+                  {/* Independent background layer so hatching/fill never obscures letters, dots, or harakat */}
+                  {role && (
+                    <span
+                      aria-hidden="true"
+                      data-testid={`manual-bg-${role}`}
+                      data-highlight-role={role}
+                      style={{
+                        position: 'absolute',
+                        inset: '3px 0px',
+                        zIndex: -1,
+                        borderRadius: '3px',
+                        pointerEvents: 'none',
+                        ...getUnifiedHighlightStyle(role, isDark),
+                      }}
+                    />
+                  )}
                   {/* The Pure Authentic Quranic Word (Tashkeel & Glyphs preserved 100%) */}
                   {token.text}
                 </span>
@@ -474,10 +516,10 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
 
       {/* Interactive Selection Action Toolbar */}
       {!readOnly && selection !== null && (
-        <div className="p-3 sm:p-3.5 rounded-[8px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] shadow-2xs space-y-2.5 animate-in fade-in slide-in-from-top-1 duration-150">
+        <div className="p-3 sm:p-3.5 rounded-[8px] bg-[#F1ECE0]/85 dark:bg-[#142825]/90 border border-[#DED8C9] dark:border-[#33433F] space-y-2.5">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 pb-2 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70">
             <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-[#1A5C5C] dark:bg-[#C5A16A] animate-pulse" />
+              <span className="w-1.5 h-3.5 rounded-xs bg-[#1A5C5C] dark:bg-[#C5A16A] shrink-0" />
               <span className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
                 المقطع المحدد: ({selectionInfo?.count} {selectionInfo?.count === 1 ? 'كلمة' : 'كلمات'})
               </span>
@@ -498,40 +540,40 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
             </div>
           </div>
 
-          {/* Palette Colors Row for 1-Click Coloring */}
+          {/* Unified 3-Criteria Palette Row for 1-Click Coloring */}
           <div className="space-y-1.5">
             <span className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC] block">
-              اختر اللون لتلوين هذا المقطع:
+              اختر المعيار لتمييز هذا المقطع:
             </span>
             <div className="flex flex-wrap items-center gap-2">
-              {palette.map((colorItem) => (
-                <button
-                  key={colorItem.id}
-                  type="button"
-                  onClick={() => handleApplyColor(colorItem.id)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-xs font-bold hover:scale-[1.02] transition-all cursor-pointer shadow-2xs"
-                  style={{
-                    borderLeftColor: colorItem.color,
-                    borderLeftWidth: '5px'
-                  }}
-                >
-                  <span
-                    className="w-3.5 h-3.5 rounded-full"
-                    style={{ backgroundColor: colorItem.color }}
-                  />
-                  <span className="text-[#0F1419] dark:text-[#F4F0E7]">{colorItem.name}</span>
-                </button>
-              ))}
+              {unifiedPalette.map((colorItem) => {
+                const role = resolveUnifiedRoleFromColorId(colorItem.id) || 'shared';
+                return (
+                  <button
+                    key={colorItem.id}
+                    type="button"
+                    onClick={() => handleApplyColor(colorItem.id)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-xs font-bold hover:border-[#1A5C5C] dark:hover:border-[#C5A16A] transition-colors cursor-pointer"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="w-5 h-4 rounded-[3px] border border-[#C9BFA9] dark:border-[#3E524D] shrink-0"
+                      style={getUnifiedHighlightStyle(role, isDark)}
+                    />
+                    <span className="text-[#0F1419] dark:text-[#F4F0E7]">{colorItem.name}</span>
+                  </button>
+                );
+              })}
 
               {/* Remove Color Action */}
               <button
                 type="button"
                 onClick={handleRemoveColor}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] border border-rose-500/30 dark:border-rose-900/40 bg-rose-500/10 dark:bg-rose-950/30 text-xs font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-500/20 transition-colors cursor-pointer"
-                title="إزالة أي تلوين عن هذا المقطع المحدد"
+                title="إزالة أي تمييز عن هذا المقطع المحدد"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span>إزالة التلوين</span>
+                <span>إزالة التمييز</span>
               </button>
             </div>
           </div>
@@ -542,7 +584,7 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
               type="text"
               value={rangeNoteInput}
               onChange={(e) => setRangeNoteInput(e.target.value)}
-              placeholder="ملاحظة اختيارية على هذا المقطع (مثلاً: تقديم المفعول، زيادة حرف الجر)..."
+              placeholder="ملاحظة اختيارية على هذا المقطع..."
               className="w-full px-3 py-1.5 text-xs rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#0F1419] dark:text-[#F4F0E7] outline-none focus:ring-1 focus:ring-[#1A5C5C]"
             />
           </div>
@@ -551,7 +593,7 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
 
       {/* Guide notice if no selection */}
       {!readOnly && selection === null && (
-        <div className="flex items-center justify-between text-[11px] text-[#53605E] dark:text-[#B7C1BC] bg-[#F7F4EA] dark:bg-[#121C1B] p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F]">
+        <div className="flex items-center justify-between text-[11px] text-[#53605E] dark:text-[#B7C1BC] bg-[#F1ECE0]/65 dark:bg-[#142825]/70 p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F]">
           <div className="flex items-center gap-2">
             <HelpCircle className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A]" />
             <span>

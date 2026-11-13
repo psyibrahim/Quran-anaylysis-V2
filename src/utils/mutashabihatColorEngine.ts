@@ -1,4 +1,10 @@
-import { ColorPaletteItem, WordHighlightRange, DEFAULT_COLOR_PALETTE } from '../types/mutashabihat';
+import {
+  ColorPaletteItem,
+  WordHighlightRange,
+  DEFAULT_COLOR_PALETTE,
+  UnifiedHighlightRole,
+  UNIFIED_COLOR_IDS
+} from '../types/mutashabihat';
 
 /**
  * تعبير نمطي دقيق للحروف العربية المعجمية (الهجائية) الأساسية
@@ -377,25 +383,68 @@ export function migrateLegacyRanges(
   return sanitizeRanges(migrated, totalWords);
 }
 
+const UNIFIED_HATCH_ANGLE = '45deg';
+const UNIFIED_HATCH_STROKE_PX = '1.75px';
+const UNIFIED_HATCH_PERIOD_PX = '6.5px';
+
+export interface UnifiedVisualStyle {
+  backgroundColor?: string;
+  backgroundImage?: string;
+}
+
 /**
- * الحصول على عنصر اللون من اللائحة المتاحة أو الافتراضية
+ * مصدر الحقيقة الوحيد للأنماط البصرية الثلاثة المعتمدة في الوضعين الفاتح والداكن:
+ * 1. shared (الأخضر — المتشابهات): خلفية خضراء فاتحة وشفافة
+ * 2. deleted (الأحمر — المحذوف): تهشير قطري أحمر واضح بزاوية 45° دون تعبئة مصمتة أو خلفية بيضاء
+ * 3. added (الأزرق — الزائد): تهشير قطري أزرق واضح بالزاوية والتباعد نفسيهما
+ */
+export function getUnifiedHighlightStyle(
+  role: UnifiedHighlightRole,
+  dark: boolean
+): UnifiedVisualStyle {
+  if (role === 'shared') {
+    return {
+      backgroundColor: dark ? 'rgba(34, 197, 94, 0.17)' : 'rgba(21, 128, 61, 0.13)',
+    };
+  }
+  if (role === 'deleted') {
+    const stroke = dark ? 'rgba(248, 113, 113, 0.50)' : 'rgba(220, 38, 38, 0.48)';
+    return {
+      backgroundImage: `repeating-linear-gradient(${UNIFIED_HATCH_ANGLE}, ${stroke} 0px, ${stroke} ${UNIFIED_HATCH_STROKE_PX}, transparent ${UNIFIED_HATCH_STROKE_PX}, transparent ${UNIFIED_HATCH_PERIOD_PX})`,
+    };
+  }
+  const stroke = dark ? 'rgba(96, 165, 250, 0.54)' : 'rgba(29, 78, 216, 0.48)';
+  return {
+    backgroundImage: `repeating-linear-gradient(${UNIFIED_HATCH_ANGLE}, ${stroke} 0px, ${stroke} ${UNIFIED_HATCH_STROKE_PX}, transparent ${UNIFIED_HATCH_STROKE_PX}, transparent ${UNIFIED_HATCH_PERIOD_PX})`,
+  };
+}
+
+/**
+ * التحويل الآمن لمعرّف التلوين إلى أحد المعايير البصرية الثلاثة المعتمدة فقط.
+ * أي معرّف قديم غير قابل للتصنيف الآمن (مثل الإبدال/التقديم/الفاصلة/الألوان المخصصة)
+ * يُرجع null ليُترك دون تمييز بصري بدلاً من اختراع لون أو تصنيف جديد.
+ */
+export function resolveUnifiedRoleFromColorId(
+  colorId: string | undefined
+): UnifiedHighlightRole | null {
+  if (!colorId) return null;
+  if (colorId === UNIFIED_COLOR_IDS.SHARED) return 'shared';
+  if (colorId === UNIFIED_COLOR_IDS.DELETED) return 'deleted';
+  if (colorId === UNIFIED_COLOR_IDS.ADDED) return 'added';
+  return null;
+}
+
+/**
+ * الحصول على عنصر المعيار الموحد إذا كان colorId ضمن المعايير الثلاثة المعتمدة فقط.
+ * يعيد null للحالات القديمة غير المصنفة حتى لا تظهر أي ألوان قديمة في الواجهة.
  */
 export function resolveColorItem(
-  palette: ColorPaletteItem[],
+  _palette: ColorPaletteItem[],
   colorId: string
-): ColorPaletteItem {
-  const found = palette.find(c => c.id === colorId);
-  if (found) return found;
-
-  const def = DEFAULT_COLOR_PALETTE.find(c => c.id === colorId);
-  if (def) return def;
-
-  return {
-    id: colorId,
-    name: 'مخصص',
-    color: '#B8935F',
-    isGlobal: true
-  };
+): ColorPaletteItem | null {
+  const role = resolveUnifiedRoleFromColorId(colorId);
+  if (!role) return null;
+  return DEFAULT_COLOR_PALETTE.find(c => c.id === colorId) || null;
 }
 
 /**
@@ -406,9 +455,8 @@ export function getRgbaFromHex(hex: string, alpha: number): string {
   if (clean.length === 3) {
     clean = clean.split('').map(c => c + c).join('');
   }
-  const r = parseInt(clean.substring(0, 2), 16) || 184;
-  const g = parseInt(clean.substring(2, 4), 16) || 147;
-  const b = parseInt(clean.substring(4, 6), 16) || 95;
+  const r = parseInt(clean.substring(0, 2), 16) || 22;
+  const g = parseInt(clean.substring(2, 4), 16) || 163;
+  const b = parseInt(clean.substring(4, 6), 16) || 74;
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
-

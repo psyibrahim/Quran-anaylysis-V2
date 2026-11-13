@@ -2,10 +2,10 @@ import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert';
 import { 
   WordHighlightRange, 
-  ColorPaletteItem, 
   QuranLocation, 
   MutashabihatGroup,
-  DEFAULT_COLOR_PALETTE 
+  DEFAULT_COLOR_PALETTE,
+  UNIFIED_COLOR_IDS
 } from '../src/types/mutashabihat';
 import { 
   getUthmaniWords, 
@@ -16,14 +16,13 @@ import {
   removeHighlightRange, 
   sanitizeRanges, 
   migrateLegacyRanges,
-  resolveColorItem 
+  resolveColorItem,
+  resolveUnifiedRoleFromColorId,
+  getUnifiedHighlightStyle
 } from '../src/utils/mutashabihatColorEngine';
 import { 
   loadColorPalette, 
   saveColorPalette, 
-  addColorPaletteItem, 
-  updateColorPaletteItem, 
-  deleteColorPaletteItem, 
   loadUserGroups, 
   saveUserGroup, 
   deleteUserGroup, 
@@ -56,10 +55,10 @@ describe('Quranic Mutashabihat Manual Coloring & Analysis Test Suite (18 Critica
     const words = getUthmaniWords(verseText);
     assert.strictEqual(words.length, 4);
 
-    // تلوين كلمة "نَعْبُدُ" (فهرس 1)
+    // تلوين كلمة "نَعْبُدُ" (فهرس 1) بمعيار المحذوف الموحد
     const range: WordHighlightRange = {
       id: 'rng_1',
-      colorId: 'color_diff',
+      colorId: UNIFIED_COLOR_IDS.DELETED,
       startIndex: 1,
       endIndex: 1
     };
@@ -68,11 +67,11 @@ describe('Quranic Mutashabihat Manual Coloring & Analysis Test Suite (18 Critica
     assert.strictEqual(ranges.length, 1);
     assert.strictEqual(ranges[0].startIndex, 1);
     assert.strictEqual(ranges[0].endIndex, 1);
-    assert.strictEqual(ranges[0].colorId, 'color_diff');
+    assert.strictEqual(ranges[0].colorId, 'color_del');
 
     const matched = findRangeForWord(ranges, 1);
     assert.ok(matched);
-    assert.strictEqual(matched?.colorId, 'color_diff');
+    assert.strictEqual(matched?.colorId, 'color_del');
   });
 
   // 2. اختيار مقطع متصل من عدة كلمات وتلوينه
@@ -121,7 +120,7 @@ describe('Quranic Mutashabihat Manual Coloring & Analysis Test Suite (18 Critica
     // نطاق ثانٍ: 4..5
     ranges = applyHighlightRange(ranges, {
       id: 'r2',
-      colorId: 'color_diff',
+      colorId: 'color_del',
       startIndex: 4,
       endIndex: 5
     }, wordsCount);
@@ -140,19 +139,19 @@ describe('Quranic Mutashabihat Manual Coloring & Analysis Test Suite (18 Critica
     assert.strictEqual(ranges[2].startIndex, 8);
   });
 
-  // 4. استخدام ألوان مختلفة في الآية نفسها
-  test('4. Using different colors within the same verse', () => {
+  // 4. استخدام المعايير الثلاثة الموحدة في الآية نفسها
+  test('4. Using all three unified criteria within the same verse', () => {
     const wordsCount = 6;
     let ranges: WordHighlightRange[] = [];
 
     ranges = applyHighlightRange(ranges, { id: 'r1', colorId: 'color_shared', startIndex: 0, endIndex: 1 }, wordsCount);
-    ranges = applyHighlightRange(ranges, { id: 'r2', colorId: 'color_diff', startIndex: 2, endIndex: 3 }, wordsCount);
+    ranges = applyHighlightRange(ranges, { id: 'r2', colorId: 'color_add', startIndex: 2, endIndex: 3 }, wordsCount);
     ranges = applyHighlightRange(ranges, { id: 'r3', colorId: 'color_del', startIndex: 4, endIndex: 5 }, wordsCount);
 
     const usedColors = new Set(ranges.map(r => r.colorId));
     assert.strictEqual(usedColors.size, 3);
     assert.ok(usedColors.has('color_shared'));
-    assert.ok(usedColors.has('color_diff'));
+    assert.ok(usedColors.has('color_add'));
     assert.ok(usedColors.has('color_del'));
   });
 
@@ -165,43 +164,35 @@ describe('Quranic Mutashabihat Manual Coloring & Analysis Test Suite (18 Critica
     assert.strictEqual(loc2Ranges[0].colorId, 'color_shared');
   });
 
-  // 6. تعديل لون موجود دون فقدان النطاقات المرتبطة به
-  test('6. Updating existing color name/HEX without breaking linked ranges', () => {
-    const initialPalette = loadColorPalette();
-    const targetColor = initialPalette[0]; // e.g. color_shared
+  // 6. فرض المعايير الثلاثة الموحدة ومنع تسرّب اللوحات القديمة من التخزين
+  test('6. Enforces unified 3-criteria palette and migrates legacy stored palettes safely', () => {
+    // محاكاة وجود لوحة قديمة من جلسة سابقة تحتوي البرتقالي والألوان القديمة
+    const legacyPalette = [
+      { id: 'color_shared', name: 'المشترك', color: '#10B981', isDefault: true },
+      { id: 'color_diff', name: 'الاختلاف / الإبدال', color: '#D97706', isDefault: true },
+      { id: 'color_custom', name: 'لون مخصص قديم', color: '#AA3377', isDefault: false }
+    ];
+    localStorage.setItem('quran_mutashabihat_color_palette', JSON.stringify(legacyPalette));
 
-    // أنشئ نطاقاً يستخدم هذا اللون
-    const range: WordHighlightRange = {
-      id: 'rng_edit_color',
-      colorId: targetColor.id,
-      startIndex: 2,
-      endIndex: 4
-    };
+    const loaded = loadColorPalette();
+    assert.strictEqual(loaded.length, 3);
+    assert.deepStrictEqual(
+      loaded.map(c => c.id),
+      ['color_shared', 'color_del', 'color_add']
+    );
+    assert.strictEqual(loaded.some(c => c.color === '#D97706' || c.color === '#AA3377' || c.id === 'color_diff'), false);
 
-    // عدل اسم اللون والدرجة
-    const updatedPalette = updateColorPaletteItem(targetColor.id, {
-      name: 'المشترك المنقح',
-      color: '#C5A059'
-    });
-
-    const resolved = resolveColorItem(updatedPalette, targetColor.id);
-    assert.strictEqual(resolved.name, 'المشترك المنقح');
-    assert.strictEqual(resolved.color, '#C5A059');
-
-    // النطاق لا زال يرتبط به بصورة سليمة تماماً
-    assert.strictEqual(range.colorId, targetColor.id);
+    // محاولة حفظ لوحة قديمة تُطبع تلقائياً إلى المعايير الثلاثة فقط
+    saveColorPalette(legacyPalette as any);
+    const afterSave = loadColorPalette();
+    assert.deepStrictEqual(afterSave, DEFAULT_COLOR_PALETTE);
   });
 
-  // 7. حذف لون مع معالجة النطاقات التابعة له دون فقدان البيانات
-  test('7. Deleting a color with safe fallback remapping for linked ranges', () => {
-    // أضف لوناً مؤقتاً
-    const paletteWithNew = addColorPaletteItem({ name: 'لون تجريبي', color: '#123456' });
-    const tempColor = paletteWithNew[paletteWithNew.length - 1];
-
-    // أنشئ مجموعة تستخدم هذا اللون
+  // 7. الحفاظ على بيانات التلوين القديمة غير القابلة للتصنيف وتركها دون تمييز بصري
+  test('7. Preserves legacy unclassifiable ranges in storage without deleting user data and renders them unhighlighted', () => {
     const group: MutashabihatGroup = {
-      id: 'group_test_del_color',
-      title: 'مجموعة اختبار حذف اللون',
+      id: 'group_legacy_unclassifiable',
+      title: 'مجموعة تحوي تلويناً قديماً غير مصنف',
       commonPhrase: 'اختبار',
       category: 'word_substitution',
       source: 'user',
@@ -217,7 +208,7 @@ describe('Quranic Mutashabihat Manual Coloring & Analysis Test Suite (18 Critica
           page: 2,
           textUthmani: 'الم',
           ranges: [
-            { id: 'rng_temp', colorId: tempColor.id, startIndex: 0, endIndex: 0 }
+            { id: 'rng_legacy_diff', colorId: 'color_diff', startIndex: 0, endIndex: 0, note: 'ملاحظة قديمة محفوظة' }
           ]
         }
       ],
@@ -226,16 +217,19 @@ describe('Quranic Mutashabihat Manual Coloring & Analysis Test Suite (18 Critica
     };
     saveUserGroup(group);
 
-    // احذف اللون
-    const result = deleteColorPaletteItem(tempColor.id);
-    assert.strictEqual(result.newPalette.some(c => c.id === tempColor.id), false);
-
-    // تحقق من أن المجموعة لم تُفقد وأن النطاق تم تحويله إلى لون بديل آمن
+    // البيانات والملاحظة محفوظة دون حذف
     const reloadedGroups = loadUserGroups();
-    const updatedGroup = reloadedGroups.find(g => g.id === group.id);
-    assert.ok(updatedGroup);
-    assert.strictEqual(updatedGroup?.occurrences[0].ranges?.length, 1);
-    assert.notStrictEqual(updatedGroup?.occurrences[0].ranges?.[0].colorId, tempColor.id);
+    const savedGroup = reloadedGroups.find(g => g.id === group.id);
+    assert.ok(savedGroup);
+    assert.strictEqual(savedGroup?.occurrences[0].ranges?.length, 1);
+    assert.strictEqual(savedGroup?.occurrences[0].ranges?.[0].colorId, 'color_diff');
+    assert.strictEqual(savedGroup?.occurrences[0].ranges?.[0].note, 'ملاحظة قديمة محفوظة');
+
+    // لكن محرك العرض يتركها دون تمييز (null) ولا يخترع لوناً رابعاً
+    assert.strictEqual(resolveUnifiedRoleFromColorId('color_diff'), null);
+    assert.strictEqual(resolveUnifiedRoleFromColorId('color_order'), null);
+    assert.strictEqual(resolveUnifiedRoleFromColorId('color_ending'), null);
+    assert.strictEqual(resolveColorItem(DEFAULT_COLOR_PALETTE, 'color_diff'), null);
   });
 
   // 8. إزالة تلوين كلمة أو مقطع
@@ -275,7 +269,7 @@ describe('Quranic Mutashabihat Manual Coloring & Analysis Test Suite (18 Critica
 
     // Action 2: Add second range
     undoStack.push(currentRanges);
-    currentRanges = applyHighlightRange(currentRanges, { id: 'r2', colorId: 'color_diff', startIndex: 3, endIndex: 4 }, 5);
+    currentRanges = applyHighlightRange(currentRanges, { id: 'r2', colorId: 'color_del', startIndex: 3, endIndex: 4 }, 5);
     assert.strictEqual(currentRanges.length, 2);
 
     // Undo 1 -> should revert to having 1 range
@@ -397,11 +391,8 @@ describe('Quranic Mutashabihat Manual Coloring & Analysis Test Suite (18 Critica
     assert.strictEqual(reloaded[0].occurrences[0].customHighlight, 'ٱللَّهِ');
   });
 
-  // 12. تصدير واستيراد مجموعة بتلويناتها
-  test('12. Full JSON export and import with palettes and ranges', () => {
-    const customPalette = addColorPaletteItem({ name: 'لون خاص جداً', color: '#AA3377' });
-    const newColor = customPalette[customPalette.length - 1];
-
+  // 12. تصدير واستيراد مجموعة بتلويناتها مع توحيد لوحة الألوان تلقائياً
+  test('12. Full JSON export and import with unified palette enforcement and range preservation', () => {
     const group: MutashabihatGroup = {
       id: 'grp_export_test',
       title: 'مجموعة للاختبار التصديري',
@@ -420,7 +411,7 @@ describe('Quranic Mutashabihat Manual Coloring & Analysis Test Suite (18 Critica
           page: 604,
           textUthmani: 'قُلْ هُوَ ٱللَّهُ أَحَدٌ',
           ranges: [
-            { id: 'rng_exp', colorId: newColor.id, startIndex: 2, endIndex: 3 }
+            { id: 'rng_exp', colorId: 'color_add', startIndex: 2, endIndex: 3, note: 'زيادة' }
           ]
         }
       ],
@@ -432,24 +423,31 @@ describe('Quranic Mutashabihat Manual Coloring & Analysis Test Suite (18 Critica
     // Export
     const exportedJSON = exportMutashabihatData();
     assert.ok(exportedJSON.includes('grp_export_test'));
-    assert.ok(exportedJSON.includes('#AA3377'));
 
-    // Clear local storage to simulate importing on a fresh device
+    // Clear local storage and import a legacy backup payload containing custom colors
     localStorage.clear();
     assert.strictEqual(loadUserGroups().length, 0);
 
+    const parsedExport = JSON.parse(exportedJSON);
+    parsedExport.colorPalette = [
+      { id: 'color_diff', name: 'الاختلاف / الإبدال', color: '#D97706' },
+      { id: 'color_legacy_custom', name: 'لون قديم', color: '#AA3377' }
+    ];
+
     // Import
-    const importResult = importMutashabihatData(exportedJSON);
+    const importResult = importMutashabihatData(JSON.stringify(parsedExport));
     assert.strictEqual(importResult.success, true);
     assert.strictEqual(importResult.importedGroupsCount, 1);
 
     const reloaded = loadUserGroups();
     assert.strictEqual(reloaded.length, 1);
     assert.strictEqual(reloaded[0].id, 'grp_export_test');
-    assert.strictEqual(reloaded[0].occurrences[0].ranges?.[0].colorId, newColor.id);
+    assert.strictEqual(reloaded[0].occurrences[0].ranges?.[0].colorId, 'color_add');
+    assert.strictEqual(reloaded[0].occurrences[0].ranges?.[0].note, 'زيادة');
 
     const reloadedPalette = loadColorPalette();
-    assert.ok(reloadedPalette.some(c => c.color === '#AA3377'));
+    assert.deepStrictEqual(reloadedPalette, DEFAULT_COLOR_PALETTE);
+    assert.strictEqual(reloadedPalette.some(c => c.color === '#AA3377' || c.color === '#D97706'), false);
   });
 
   // 13. عرض النص العثماني دون أي تغيير
@@ -525,10 +523,10 @@ describe('Quranic Mutashabihat Manual Coloring & Analysis Test Suite (18 Critica
 
     // Both can be highlighted independently without interference
     const hafsRange = applyHighlightRange([], { id: 'h1', colorId: 'color_shared', startIndex: 0, endIndex: 1 }, hafsWords.length);
-    const warshRange = applyHighlightRange([], { id: 'w1', colorId: 'color_diff', startIndex: 0, endIndex: 1 }, warshWords.length);
+    const warshRange = applyHighlightRange([], { id: 'w1', colorId: 'color_del', startIndex: 0, endIndex: 1 }, warshWords.length);
 
     assert.strictEqual(hafsRange[0].colorId, 'color_shared');
-    assert.strictEqual(warshRange[0].colorId, 'color_diff');
+    assert.strictEqual(warshRange[0].colorId, 'color_del');
   });
 
   // 17. الموضع القرآني الذي ينتمي إلى عدة مجموعات
@@ -576,7 +574,7 @@ describe('Quranic Mutashabihat Manual Coloring & Analysis Test Suite (18 Critica
           hizb: 2,
           page: 9,
           textUthmani: 'وَإِذْ قُلْتُمْ يَٰمُوسَىٰ لَن نَّصْبِرَ عَلَىٰ طَعَامٍ وَٰحِدٍ',
-          ranges: [{ id: 'rb', colorId: 'color_diff', startIndex: 5, endIndex: 7 }]
+          ranges: [{ id: 'rb', colorId: 'color_add', startIndex: 5, endIndex: 7 }]
         }
       ],
       createdAt: new Date().toISOString(),
@@ -594,7 +592,7 @@ describe('Quranic Mutashabihat Manual Coloring & Analysis Test Suite (18 Critica
     const grpA = matchesFor2_61.find(g => g.id === 'grp_a');
     const grpB = matchesFor2_61.find(g => g.id === 'grp_b');
     assert.strictEqual(grpA?.occurrences[0].ranges?.[0].colorId, 'color_shared');
-    assert.strictEqual(grpB?.occurrences[0].ranges?.[0].colorId, 'color_diff');
+    assert.strictEqual(grpB?.occurrences[0].ranges?.[0].colorId, 'color_add');
   });
 
   // 18. اختبار التكبير والشاشات المختلفة (Zoom Invariance)
@@ -730,7 +728,7 @@ describe('Quranic Mutashabihat Manual Coloring & Analysis Test Suite (18 Critica
           page: 2,
           textUthmani: 'ذَٰلِكَ ٱلْكِتَٰبُ لَا رَيْبَ ۛ فِيهِ ۛ هُدًى لِّلْمُتَّقِينَ',
           ranges: [
-            { id: 'r_audit_7', colorId: 'color_diff', startIndex: 3, endIndex: 4, indexedBy: 'word' }
+            { id: 'r_audit_7', colorId: 'color_del', startIndex: 3, endIndex: 4, indexedBy: 'word' }
           ]
         }
       ],
@@ -814,7 +812,7 @@ describe('Quranic Mutashabihat Manual Coloring & Analysis Test Suite (18 Critica
     // تطبيق نطاق متداخل في الوسط
     ranges = applyHighlightRange(ranges, {
       id: 'r_overlap',
-      colorId: 'color_diff',
+      colorId: 'color_del',
       startIndex: 3,
       endIndex: 4
     }, totalWords);
@@ -826,7 +824,7 @@ describe('Quranic Mutashabihat Manual Coloring & Analysis Test Suite (18 Critica
 
     assert.strictEqual(ranges[1].startIndex, 3);
     assert.strictEqual(ranges[1].endIndex, 4);
-    assert.strictEqual(ranges[1].colorId, 'color_diff');
+    assert.strictEqual(ranges[1].colorId, 'color_del');
 
     assert.strictEqual(ranges[2].startIndex, 5);
     assert.strictEqual(ranges[2].endIndex, 6);
@@ -956,7 +954,7 @@ describe('Quranic Mutashabihat Manual Coloring & Analysis Test Suite (18 Critica
       // الفهرس القديم 4 كان علامة الوقف ۛ وحدها
       const waqfOnlyRange: WordHighlightRange = {
         id: 'r_waqf_only',
-        colorId: 'color_diff',
+        colorId: 'color_del',
         startIndex: 4,
         endIndex: 4,
         note: 'تلوين على علامة الوقف بالخطأ'
@@ -989,7 +987,7 @@ describe('Quranic Mutashabihat Manual Coloring & Analysis Test Suite (18 Critica
       // من 3 (رَيْبَ) إلى 4 (ۛ)
       const range: WordHighlightRange = {
         id: 'r_word_to_waqf',
-        colorId: 'color_diff',
+        colorId: 'color_add',
         startIndex: 3,
         endIndex: 4,
         note: 'يبدأ بكلمة وينتهي بوقف'
@@ -1000,7 +998,7 @@ describe('Quranic Mutashabihat Manual Coloring & Analysis Test Suite (18 Critica
       // يجب أن يبدأ من كلمة «رَيْبَ» (فهرس 3) وينتهي عند «رَيْبَ» (فهرس 3) دون أن يمتد لـ «فِيهِ»
       assert.strictEqual(result[0].startIndex, 3);
       assert.strictEqual(result[0].endIndex, 3);
-      assert.strictEqual(result[0].colorId, 'color_diff');
+      assert.strictEqual(result[0].colorId, 'color_add');
     });
 
     test('1.d: Range spanning multiple waqf marks and words', () => {

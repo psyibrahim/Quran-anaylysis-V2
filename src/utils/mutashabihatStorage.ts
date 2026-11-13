@@ -44,115 +44,44 @@ function safeSetItem<T>(key: string, value: T): void {
   }
 }
 
+function isUnifiedPaletteExact(palette: unknown): palette is ColorPaletteItem[] {
+  if (!Array.isArray(palette) || palette.length !== DEFAULT_COLOR_PALETTE.length) return false;
+  return DEFAULT_COLOR_PALETTE.every((def, idx) => {
+    const item = palette[idx];
+    return (
+      item &&
+      item.id === def.id &&
+      item.name === def.name &&
+      item.color === def.color &&
+      item.order === def.order
+    );
+  });
+}
+
 /**
- * تحميل لوحة الألوان العامة
- * تعيد الألوان المحفوظة أو الألوان الافتراضية التراثية
+ * تحميل لوحة المعايير الموحدة الثلاثة فقط:
+ * الأخضر (المتشابهات)، الأحمر (المحذوف)، الأزرق (الزائد).
+ * يرحّل أي لوحة ألوان قديمة مخزنة من جلسات سابقة تلقائياً إلى المعايير الثلاثة المعتمدة.
  */
 export function loadColorPalette(): ColorPaletteItem[] {
   const saved = safeGetItem<ColorPaletteItem[] | null>(STORAGE_KEYS.COLOR_PALETTE, null);
-  if (!saved || !Array.isArray(saved) || saved.length === 0) {
-    return [...DEFAULT_COLOR_PALETTE];
-  }
-  return saved;
-}
-
-/**
- * حفظ لوحة الألوان العامة
- */
-export function saveColorPalette(palette: ColorPaletteItem[]): ColorPaletteItem[] {
-  safeSetItem(STORAGE_KEYS.COLOR_PALETTE, palette);
-  return palette;
-}
-
-/**
- * إضافة لون جديد إلى لوحة الألوان
- */
-export function addColorPaletteItem(
-  item: { name: string; color: string; isGlobal?: boolean }
-): ColorPaletteItem[] {
-  const current = loadColorPalette();
-  const newItem: ColorPaletteItem = {
-    id: `color_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-    name: item.name.trim(),
-    color: item.color.toUpperCase(),
-    isGlobal: item.isGlobal !== false,
-    order: current.length + 1
-  };
-  const updated = [...current, newItem];
-  saveColorPalette(updated);
-  return updated;
-}
-
-/**
- * تعديل اسم أو درجة لون موجود دون فقدان النطاقات المرتبطة به
- */
-export function updateColorPaletteItem(
-  colorId: string,
-  patch: Partial<Pick<ColorPaletteItem, 'name' | 'color' | 'order'>>
-): ColorPaletteItem[] {
-  const current = loadColorPalette();
-  const updated = current.map(c => {
-    if (c.id === colorId) {
-      return {
-        ...c,
-        ...(patch.name ? { name: patch.name.trim() } : {}),
-        ...(patch.color ? { color: patch.color.toUpperCase() } : {}),
-        ...(patch.order !== undefined ? { order: patch.order } : {})
-      };
+  if (!isUnifiedPaletteExact(saved)) {
+    const unified = DEFAULT_COLOR_PALETTE.map(item => ({ ...item }));
+    if (saved !== null) {
+      safeSetItem(STORAGE_KEYS.COLOR_PALETTE, unified);
     }
-    return c;
-  });
-  saveColorPalette(updated);
-  return updated;
+    return unified;
+  }
+  return saved.map(item => ({ ...item }));
 }
 
 /**
- * حذف لون من لوحة الألوان مع معالجة آمنة للنطاقات المرتبطة به دون ضياع بيانات الآيات
+ * حفظ لوحة المعايير الموحدة (يضمن عدم تسرب ألوان أو تصنيفات قديمة)
  */
-export function deleteColorPaletteItem(colorId: string): {
-  newPalette: ColorPaletteItem[];
-  affectedGroupsCount: number;
-} {
-  const current = loadColorPalette();
-  const filtered = current.filter(c => c.id !== colorId);
-  saveColorPalette(filtered);
-
-  // تحديث المجموعات: النطاقات التي تستخدم اللون المحذوف تُحوّل إلى لون افتراضي بديل أو تُحفظ دون تكسير
-  const fallbackColor = filtered[0] || DEFAULT_COLOR_PALETTE[0];
-  const groups = loadUserGroups();
-  let affectedGroupsCount = 0;
-
-  const updatedGroups = groups.map(g => {
-    let groupModified = false;
-    const newOccurrences = g.occurrences.map(loc => {
-      if (!loc.ranges || loc.ranges.length === 0) return loc;
-      const hasDeletedColor = loc.ranges.some(r => r.colorId === colorId);
-      if (hasDeletedColor) {
-        groupModified = true;
-        return {
-          ...loc,
-          ranges: loc.ranges.map(r => r.colorId === colorId ? { ...r, colorId: fallbackColor.id } : r)
-        };
-      }
-      return loc;
-    });
-
-    if (groupModified) {
-      affectedGroupsCount++;
-      return {
-        ...g,
-        occurrences: newOccurrences,
-        updatedAt: new Date().toISOString()
-      };
-    }
-    return g;
-  });
-
-  if (affectedGroupsCount > 0) {
-    safeSetItem(STORAGE_KEYS.USER_GROUPS, updatedGroups);
-  }
-
-  return { newPalette: filtered, affectedGroupsCount };
+export function saveColorPalette(_palette: ColorPaletteItem[]): ColorPaletteItem[] {
+  const unified = DEFAULT_COLOR_PALETTE.map(item => ({ ...item }));
+  safeSetItem(STORAGE_KEYS.COLOR_PALETTE, unified);
+  return unified;
 }
 
 /**
@@ -405,15 +334,8 @@ export function importMutashabihatData(jsonString: string): {
       importedGroupsCount = validGroups.length;
     }
 
-    // 2. استيراد لوحة الألوان
-    if (parsed.colorPalette && Array.isArray(parsed.colorPalette)) {
-      const validPalette = parsed.colorPalette.filter((c: any) => {
-        return c && typeof c.id === 'string' && typeof c.name === 'string' && typeof c.color === 'string';
-      });
-      if (validPalette.length > 0) {
-        saveColorPalette(validPalette);
-      }
-    }
+    // 2. توحيد لوحة الألوان المستوردة إلى المعايير الثلاثة المعتمدة فقط
+    saveColorPalette([...DEFAULT_COLOR_PALETTE]);
 
     // 3. استيراد المفضلة
     if (parsed.favorites && Array.isArray(parsed.favorites)) {

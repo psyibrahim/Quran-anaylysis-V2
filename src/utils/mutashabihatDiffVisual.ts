@@ -1,8 +1,13 @@
-import { DiffToken, DiffTokenStatus, QuranLocation } from '../types/mutashabihat';
+import {
+  DiffToken,
+  DiffTokenStatus,
+  QuranLocation,
+  UnifiedHighlightRole,
+} from '../types/mutashabihat';
 import { comparePairLocations } from './mutashabihatDiff';
 import { formatSurahName } from './arabic';
 
-export type VisualDiffRole = 'shared' | 'deleted' | 'added' | 'substituted';
+export type VisualDiffRole = UnifiedHighlightRole;
 
 export interface VisualDiffWord {
   tokenIndex: number;
@@ -69,30 +74,46 @@ function mapComparedTokensToVisualWords(
     const range = utf16Ranges[tok.tokenIndex];
     if (!range) continue;
 
-    let role: VisualDiffRole;
-    let title: string;
+    let role: VisualDiffRole | null = null;
+    let title = '';
 
     if (tok.status === 'shared') {
       role = 'shared';
       title = 'لفظ مشترك مطابق';
-    } else if (tok.status === 'substituted') {
-      role = 'substituted';
-      title = tok.partnerWord
-        ? `لفظ مستبدل مقابل: «${tok.partnerWord}»${partnerLabel ? ` (${partnerLabel})` : ''}`
-        : 'لفظ مستبدل بين الموضعين';
-    } else if (isReference) {
-      // Unmatched token in the reference verse => deleted/omitted in the compared verse
+    } else if (tok.status === 'deleted') {
       role = 'deleted';
       title = partnerLabel
         ? `موجود في الآية المرجعية ومحذوف من ${partnerLabel}`
-        : 'موجود في الآية المرجعية ومحذوف من الموضع المقابِل';
-    } else {
-      // Unmatched token in the compared verse => added relative to the reference verse
-      role = 'added';
-      title = partnerLabel
-        ? `لفظ زائد عن الآية المرجعية (${partnerLabel})`
-        : 'لفظ زائد عن الآية المرجعية';
+        : 'موجود في الآية المرجعية ومحذوف من الآية المقارنة';
+    } else if (tok.status === 'added' || tok.status === 'substituted') {
+      if (isReference) {
+        // Word in reference verse that is absent from compared verse (omitted or replaced) => deleted
+        role = 'deleted';
+        if (tok.status === 'substituted' && tok.partnerWord) {
+          title = partnerLabel
+            ? `موجود في الآية المرجعية وغائب عن ${partnerLabel} (ورد بدله: «${tok.partnerWord}»)`
+            : `موجود في الآية المرجعية وغائب عن الآية المقارنة (ورد بدله: «${tok.partnerWord}»)`;
+        } else {
+          title = partnerLabel
+            ? `موجود في الآية المرجعية ومحذوف من ${partnerLabel}`
+            : 'موجود في الآية المرجعية ومحذوف من الآية المقارنة';
+        }
+      } else {
+        // Word in compared verse that is absent from reference verse (extra or replacing) => added
+        role = 'added';
+        if (tok.status === 'substituted' && tok.partnerWord) {
+          title = partnerLabel
+            ? `زائد في الآية المقارنة وغائب عن ${partnerLabel} (ورد بدل: «${tok.partnerWord}»)`
+            : `زائد في الآية المقارنة وغائب عن الآية المرجعية (ورد بدل: «${tok.partnerWord}»)`;
+        } else {
+          title = partnerLabel
+            ? `زائد عن الآية المرجعية (${partnerLabel})`
+            : 'زائد عن الآية المرجعية';
+        }
+      }
     }
+
+    if (!role) continue;
 
     results.push({
       tokenIndex: tok.tokenIndex,
@@ -128,13 +149,12 @@ export function buildPairVisualDiff(
 }
 
 /**
- * Parallel visual diff mapping anchored to Verse 1 (occurrences[0]) — Path 2:
+ * Parallel visual diff mapping anchored to Verse 1 (occurrences[0]):
  * - Each subsequent verse (idx >= 1) is compared pairwise against occurrences[0].
  * - For occurrences[0], per-word statuses across all pairwise comparisons are merged
- *   deterministically into a SINGLE non-overlapping role per word (no duplicate or stacked hatching):
- *     1) 'deleted' if omitted in at least one subsequent verse
- *     2) else 'substituted' if substituted in at least one subsequent verse
- *     3) else 'shared' if matched across all subsequent verses
+ *   deterministically into a SINGLE non-overlapping role within the 3 unified criteria:
+ *     1) 'deleted' if absent from at least one subsequent verse (omitted or replaced)
+ *     2) else 'shared' if matched across all subsequent verses
  */
 export function buildAnchoredParallelVisualDiff(
   occurrences: QuranLocation[]
@@ -150,13 +170,13 @@ export function buildAnchoredParallelVisualDiff(
   // Track per-word statuses for the reference verse across comparisons 1..n-1
   interface RefWordAccumulator {
     deletedIn: string[];
-    substitutions: Array<{ partnerWord: string; verseLabel: string }>;
+    replacedIn: Array<{ partnerWord: string; verseLabel: string }>;
     statuses: DiffTokenStatus[];
   }
 
   const refAccumulators: RefWordAccumulator[] = refRanges.map(() => ({
     deletedIn: [],
-    substitutions: [],
+    replacedIn: [],
     statuses: [],
   }));
 
@@ -180,11 +200,12 @@ export function buildAnchoredParallelVisualDiff(
       const acc = refAccumulators[tokA.tokenIndex];
       if (!acc) continue;
       acc.statuses.push(tokA.status);
-      if (tokA.status === 'added') {
-        // 'added' on tokensA from comparePairLocations means omitted in targetLoc
+      if (tokA.status === 'added' || tokA.status === 'deleted') {
+        // Unmatched token in reference verse => omitted in targetLoc
         acc.deletedIn.push(targetLabel);
       } else if (tokA.status === 'substituted') {
-        acc.substitutions.push({
+        // Reference word absent from targetLoc (replaced by partnerWord)
+        acc.replacedIn.push({
           partnerWord: tokA.partnerWord || '',
           verseLabel: targetLabel,
         });
@@ -192,39 +213,29 @@ export function buildAnchoredParallelVisualDiff(
     }
   }
 
-  // Deterministically resolve each word of occurrences[0] to exactly ONE role
+  // Deterministically resolve each word of occurrences[0] to exactly ONE role ('deleted' or 'shared')
   perLocationWords[0] = refRanges.map((range, wIdx) => {
     const acc = refAccumulators[wIdx];
 
-    if (acc.deletedIn.length > 0) {
-      const deletedPart = `محذوف من: ${acc.deletedIn.join('، ')}`;
-      const subPart =
-        acc.substitutions.length > 0
-          ? ` · مستبدل في: ${acc.substitutions
-              .map((s) => `${s.verseLabel} («${s.partnerWord}»)`)
-              .join('، ')}`
-          : '';
+    if (acc.deletedIn.length > 0 || acc.replacedIn.length > 0) {
+      const parts: string[] = [];
+      if (acc.deletedIn.length > 0) {
+        parts.push(`محذوف من: ${acc.deletedIn.join('، ')}`);
+      }
+      if (acc.replacedIn.length > 0) {
+        parts.push(
+          `غائب عن: ${acc.replacedIn
+            .map((s) => (s.partnerWord ? `${s.verseLabel} (ورد بدله: «${s.partnerWord}»)` : s.verseLabel))
+            .join('، ')}`
+        );
+      }
       return {
         tokenIndex: range.tokenIndex,
         text: range.text,
         role: 'deleted',
         start: range.start,
         end: range.end,
-        title: `${deletedPart}${subPart}`,
-      };
-    }
-
-    if (acc.substitutions.length > 0) {
-      const uniquePairs = acc.substitutions
-        .map((s) => (s.partnerWord ? `«${s.partnerWord}» (${s.verseLabel})` : s.verseLabel))
-        .join('، ');
-      return {
-        tokenIndex: range.tokenIndex,
-        text: range.text,
-        role: 'substituted',
-        start: range.start,
-        end: range.end,
-        title: `لفظ مستبدل مقابل: ${uniquePairs}`,
+        title: parts.join(' · '),
       };
     }
 

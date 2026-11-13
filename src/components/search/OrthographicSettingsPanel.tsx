@@ -152,7 +152,7 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
             value={newPresetName}
             onChange={(e) => setNewPresetName(e.target.value)}
             placeholder="اسم مجموعة إعدادات جديدة لحفظها..."
-            className="flex-1 min-w-[180px] max-w-xs px-2.5 py-1 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-white dark:bg-[#172322] text-[11px] text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] focus:outline-none focus:border-[#1A5C5C]"
+            className="flex-1 min-w-[180px] max-w-xs px-2.5 py-1 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[11px] text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] focus:outline-none focus:border-[#1A5C5C]"
           />
           <button
             type="submit"

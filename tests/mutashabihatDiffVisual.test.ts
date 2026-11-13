@@ -79,23 +79,38 @@ describe('Mutashabihat Visual Diff Mapping & Integrity', () => {
     assert.strictEqual(visual.wordsB.find((w) => w.text === 'أَبَدًا')?.role, 'added');
   });
 
-  test('3. Adjacent differences and proven substitutions stay distinct (no invented delete+add)', () => {
+  test('3. Adjacent differences and engine substitutions map cleanly into deleted (ref) and added (compared) without a 4th visual role', () => {
     const locA = makeFakeLoc(2, 61, 'وَيَقْتُلُونَ ٱلْأَنۢبِيَآءَ بِغَيْرِ حَقٍّ');
     const locB = makeFakeLoc(3, 112, 'وَيَقْتُلُونَ ٱلنَّبِيِّـۧنَ بِغَيْرِ ٱلْحَقِّ');
+
+    const rawPair = comparePairLocations(locA, locB);
+    assert.ok(
+      rawPair.tokensA.some((t) => t.status === 'substituted'),
+      'mutashabihatDiff.ts engine remains untouched and still classifies substitutions internally'
+    );
 
     const visual = buildPairVisualDiff(locA, locB);
 
     assert.strictEqual(visual.wordsA[0].role, 'shared');
     assert.strictEqual(visual.wordsB[0].role, 'shared');
 
-    // Proven LCS substitution stays 'substituted' on both sides
-    assert.strictEqual(visual.wordsA[1].role, 'substituted');
-    assert.strictEqual(visual.wordsB[1].role, 'substituted');
-    assert.strictEqual(visual.wordsA[3].role, 'substituted');
-    assert.strictEqual(visual.wordsB[3].role, 'substituted');
+    // Unified 3-criteria visual mapping: reference side -> deleted, compared side -> added
+    assert.strictEqual(visual.wordsA[1].role, 'deleted');
+    assert.strictEqual(visual.wordsB[1].role, 'added');
+    assert.strictEqual(visual.wordsA[3].role, 'deleted');
+    assert.strictEqual(visual.wordsB[3].role, 'added');
+
+    assert.ok(
+      visual.wordsA.every((w) => w.role === 'shared' || w.role === 'deleted' || w.role === 'added'),
+      'Reference words must only use the 3 unified roles'
+    );
+    assert.ok(
+      visual.wordsB.every((w) => w.role === 'shared' || w.role === 'deleted' || w.role === 'added'),
+      'Compared words must only use the 3 unified roles'
+    );
   });
 
-  test('4. Anchored Parallel Diff (Path 2 across 4 verses) merges reference verse conflicts deterministically with zero duplicates or overlaps', () => {
+  test('4. Anchored Parallel Diff (Path 2 across 4 verses) merges reference verse conflicts deterministically into the 3 unified roles', () => {
     const ref = makeFakeLoc(1, 1, 'قَالَ رَبِّ ٱغْفِرْ لِي وَلِأَخِي');
     const v2 = makeFakeLoc(2, 1, 'قَالَ رَبِّ ٱغْفِرْ وَلِأَخِي'); // omits لِي
     const v3 = makeFakeLoc(3, 1, 'قَالَ رَبِّ ٱرْحَمْ لِي وَلِأَخِي'); // substitutes ٱغْفِرْ -> ٱرْحَمْ
@@ -113,10 +128,12 @@ describe('Mutashabihat Visual Diff Mapping & Integrity', () => {
 
     assert.strictEqual(refWords[0].role, 'shared', 'قَالَ shared in all');
     assert.strictEqual(refWords[1].role, 'shared', 'رَبِّ shared in all');
-    assert.strictEqual(refWords[2].role, 'substituted', 'ٱغْفِرْ substituted in v3');
+    assert.strictEqual(refWords[2].role, 'deleted', 'ٱغْفِرْ replaced in v3 -> deleted from reference side');
     assert.strictEqual(refWords[3].role, 'deleted', 'لِي omitted in v2 & v4 -> single deleted role');
     assert.strictEqual(refWords[4].role, 'shared', 'وَلِأَخِي shared in all');
 
+    // Subsequent verse v3 replaced word => added on compared side
+    assert.strictEqual(parallel[2].find((w) => w.text === 'ٱرْحَمْ')?.role, 'added');
     // Subsequent verse v4 extra word => added
     assert.strictEqual(parallel[3].find((w) => w.text === 'وَأَدْخِلْنَا')?.role, 'added');
   });
@@ -140,17 +157,16 @@ describe('Mutashabihat Visual Diff Mapping & Integrity', () => {
     }
   });
 
-  test('6. Visual styles use identical 45deg angle for deleted/added, no solid red fill, and tuned light/dark opacity', () => {
+  test('6. Visual styles use ONLY the 3 unified criteria (green fill for shared, identical 45deg red/blue hatching for deleted/added)', () => {
     for (const dark of [false, true]) {
       const shared = getDiffRoleVisualStyle('shared', dark);
       const deleted = getDiffRoleVisualStyle('deleted', dark);
       const added = getDiffRoleVisualStyle('added', dark);
-      const substituted = getDiffRoleVisualStyle('substituted', dark);
 
       assert.ok(shared.backgroundColor, 'shared uses transparent green backgroundColor');
+      assert.ok(!shared.backgroundImage, 'shared must NOT use diagonal hatching');
       assert.ok(!deleted.backgroundColor, 'deleted must NOT have solid backgroundColor');
       assert.ok(!added.backgroundColor, 'added must NOT have solid backgroundColor');
-      assert.ok(substituted.backgroundColor, 'substituted uses transparent amber backgroundColor');
 
       assert.ok(
         deleted.backgroundImage?.includes('repeating-linear-gradient(45deg,'),

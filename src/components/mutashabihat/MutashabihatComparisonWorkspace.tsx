@@ -52,6 +52,13 @@ import { createQuranLocation } from '../../utils/mutashabihatEngine';
 import { useSafeQuranCorpus } from '../../context/QuranCorpusContext';
 import hafsCorpusRaw from '../../data/quranCorpus.json';
 import { QuranVerseColorWorkbench } from './QuranVerseColorWorkbench';
+import {
+  getUnifiedHighlightStyle,
+  resolveUnifiedRoleFromColorId,
+} from '../../utils/mutashabihatColorEngine';
+import { isDarkThemeActive } from '../../search/cssHighlightRegistry';
+import { ResearchCard } from '../ui/ResearchCard';
+import { ManuscriptCorner } from '../ui/ManuscriptCorner';
 
 interface MutashabihatComparisonWorkspaceProps {
   group: MutashabihatGroup;
@@ -106,9 +113,22 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
     return hafsCorpusRaw as any as QuranSurahCorpus[];
   }, [corpusContext]);
 
-  // Color Palette state
+  // Color Palette state (fixed to the 3 unified criteria)
   const [palette] = useState<ColorPaletteItem[]>(() => loadColorPalette());
   const [selectedColorId, setSelectedColorId] = useState<string | null>(() => palette[0]?.id || null);
+  const [isDark, setIsDark] = useState<boolean>(() => isDarkThemeActive());
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    const observer = new MutationObserver(() => {
+      setIsDark(isDarkThemeActive());
+    });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'data-theme'],
+    });
+    return () => observer.disconnect();
+  }, []);
 
   // Local review state
   const [reviewRecord, setReviewRecord] = useState(() => getOrCreateReviewRecord(group.id));
@@ -301,18 +321,18 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
   return (
     <div className="w-full space-y-2.5 font-sans-arabic" dir="rtl">
       {/* 1. Workspace Header Banner (Collapsible to maximize vertical reading area) */}
-      <div className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] p-3 sm:p-4 shadow-2xs transition-all">
+      <ResearchCard padding="none" withCorners className="p-3 sm:p-4 transition-all">
         {isHeaderCollapsed ? (
           /* Slim Single-Line Header when Collapsed */
           <div className="flex items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="text-[11px] px-2 py-0.5 rounded-[4px] font-bold bg-[#1A5C5C]/15 text-[#1A5C5C] dark:bg-[#B8935F]/20 dark:text-[#C5A16A] shrink-0">
+              <span className="text-[11px] px-2 py-0.5 rounded-[4px] font-bold bg-[#E8F1EF] text-[#1A5C5C] dark:bg-[#183130] dark:text-[#C5A16A] border border-[#1A5C5C]/25 dark:border-[#2B7470] shrink-0">
                 {SIMILARITY_CATEGORY_LABELS[currentGroup.category] || 'متشابه لفظي'}
               </span>
               <h2 className="text-base font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] truncate">
                 {currentGroup.title}
               </h2>
-              <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-mono shrink-0">
+              <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] tabular-nums shrink-0">
                 ({currentGroup.occurrences.length} مواضع)
               </span>
             </div>
@@ -330,7 +350,7 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
               <button
                 type="button"
                 onClick={() => setIsHeaderCollapsed(false)}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#F1ECE0] cursor-pointer text-[11px]"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#F1ECE0] dark:hover:bg-[#142825] cursor-pointer text-[11px]"
                 title="عرض تفاصيل المجموعة وضوابط الحفظ"
               >
                 <span>تفاصيل المجموعة</span>
@@ -344,24 +364,24 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
             <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
               <div className="space-y-1.5 flex-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] px-2 py-0.5 rounded-[4px] font-bold bg-[#1A5C5C]/15 text-[#1A5C5C] dark:bg-[#B8935F]/20 dark:text-[#C5A16A]">
+                  <span className="text-[11px] px-2 py-0.5 rounded-[4px] font-bold bg-[#E8F1EF] text-[#1A5C5C] dark:bg-[#183130] dark:text-[#C5A16A] border border-[#1A5C5C]/25 dark:border-[#2B7470]">
                     {SIMILARITY_CATEGORY_LABELS[currentGroup.category] || 'متشابه لفظي'}
                   </span>
                   <span className={`text-[11px] px-2 py-0.5 rounded-[4px] font-bold border ${REVIEW_STATUS_COLORS[reviewRecord.status].bg} ${REVIEW_STATUS_COLORS[reviewRecord.status].text} ${REVIEW_STATUS_COLORS[reviewRecord.status].border}`}>
                     {REVIEW_STATUS_LABELS[reviewRecord.status]}
                   </span>
                   {currentGroup.source === 'user' && (
-                    <span className="text-[11px] px-1.5 py-0.5 rounded-[4px] font-bold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-600/30">
+                    <span className="text-[11px] px-1.5 py-0.5 rounded-[4px] font-bold bg-[#E8F1EF] text-[#15803D] dark:bg-[#183130] dark:text-[#4ADE80] border border-[#1A5C5C]/30 dark:border-[#2B7470]/60">
                       مجموعة يدوية
                     </span>
                   )}
                   {currentGroup.documentationLevel && (
-                    <span className="text-[11px] px-2 py-0.5 rounded-[4px] font-bold bg-amber-500/15 text-amber-900 dark:text-amber-200 border border-amber-600/30 flex items-center gap-1">
+                    <span className="text-[11px] px-2 py-0.5 rounded-[4px] font-bold bg-[#F7F2E8] text-[#8C6B37] dark:bg-[#262118] dark:text-[#C5A16A] border border-[#B8935F]/40 dark:border-[#C5A16A]/40 flex items-center gap-1">
                       <ShieldCheck className="w-3 h-3" />
                       <span>{DOCUMENTATION_LEVEL_CONFIG[currentGroup.documentationLevel].badge}</span>
                     </span>
                   )}
-                  <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-mono">
+                  <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] tabular-nums">
                     {currentGroup.occurrences.length} مواضع
                   </span>
                 </div>
@@ -379,8 +399,8 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
                 )}
 
                 {currentGroup.differencesSummary && (
-                  <p className="text-xs text-[#0F1419] dark:text-[#F4F0E7] bg-[#F7F4EA] dark:bg-[#121C1B] p-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] leading-relaxed">
-                    💡 <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">ضابط الحفظ والتمييز:</span> {currentGroup.differencesSummary}
+                  <p className="text-xs text-[#0F1419] dark:text-[#F4F0E7] bg-[#F7F2E8]/85 dark:bg-[#262118]/85 p-2 rounded-[6px] border border-[#B8935F]/30 dark:border-[#C5A16A]/30 leading-relaxed">
+                    <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">ضابط الحفظ والتمييز:</span> {currentGroup.differencesSummary}
                   </p>
                 )}
               </div>
@@ -392,7 +412,7 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
                     <button
                       type="button"
                       onClick={() => onEditGroup(currentGroup)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] text-xs font-bold bg-[#1A5C5C] text-[#F4F0E7] hover:bg-[#144848] dark:bg-[#2B7470] dark:hover:bg-[#358A85] dark:text-[#F4F0E7] border border-[#144848] dark:border-[#24615E] transition-colors cursor-pointer shadow-2xs"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] text-xs font-bold bg-[#1A5C5C] text-[#F4F0E7] hover:bg-[#134747] dark:bg-[#2B7470] dark:hover:bg-[#358A85] dark:text-[#F4F0E7] border border-[#134747] dark:border-[#24615E] transition-colors cursor-pointer shadow-2xs"
                     >
                       <FileEdit className="w-3.5 h-3.5" />
                       <span>تعديل المجموعة وتلويناتها</span>
@@ -401,7 +421,7 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
                   <button
                     type="button"
                     onClick={() => setIsHeaderCollapsed(true)}
-                    className="p-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:bg-[#F1ECE0] text-[#53605E] dark:text-[#B7C1BC] cursor-pointer"
+                    className="p-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:bg-[#F1ECE0] dark:hover:bg-[#142825] text-[#53605E] dark:text-[#B7C1BC] cursor-pointer"
                     title="طي ترويسة المجموعة لتوفير مساحة رأسية أكبر للآيات"
                   >
                     <ChevronUp className="w-3.5 h-3.5" />
@@ -420,7 +440,7 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
                         className={`text-[11px] px-2 py-0.5 rounded-[4px] border font-medium transition-colors cursor-pointer ${
                           isActive
                             ? `${REVIEW_STATUS_COLORS[status].bg} ${REVIEW_STATUS_COLORS[status].text} ${REVIEW_STATUS_COLORS[status].border} ring-1 ring-[#1A5C5C]/30 font-bold shadow-2xs`
-                            : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#F1ECE0]'
+                            : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#F1ECE0] dark:hover:bg-[#142825]'
                         }`}
                       >
                         {REVIEW_STATUS_LABELS[status]}
@@ -432,13 +452,13 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
             </div>
           </div>
         )}
-      </div>
+      </ResearchCard>
 
       {/* 2. UNIFIED STICKY TOOLBAR (شريط الأدوات الموحد المثبت الرشيق) */}
-      <div className="sticky top-1 z-30 bg-[#FBF9F2]/95 dark:bg-[#172322]/95 backdrop-blur-md rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] px-3 py-1.5 shadow-2xs space-y-1.5">
+      <div className="sticky top-1 z-30 bg-[#F1ECE0]/95 dark:bg-[#142825]/95 backdrop-blur-md rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] px-3 py-1.5 shadow-2xs space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           {/* View Modes Switcher: Parallel, Pair, All */}
-          <div className="flex items-center gap-0.5 p-0.5 bg-[#F1ECE0] dark:bg-[#121C1B] rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] text-xs font-medium">
+          <div className="flex items-center gap-0.5 p-0.5 bg-[#E8E2D6]/85 dark:bg-[#101817] rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] text-xs font-medium">
             <button
               type="button"
               onClick={() => setViewMode('parallel')}
@@ -522,8 +542,8 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
               onClick={() => setHideHighlights(!hideHighlights)}
               className={`inline-flex items-center gap-1 px-2 py-1 rounded-[6px] border transition-colors cursor-pointer text-xs ${
                 hideHighlights
-                  ? 'bg-amber-500/15 text-amber-900 dark:text-amber-200 border-amber-600/30 font-bold'
-                  : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#F1ECE0]'
+                  ? 'bg-[#E8F1EF] text-[#1A5C5C] dark:bg-[#183130] dark:text-[#C5A16A] border-[#1A5C5C]/45 dark:border-[#2B7470] font-bold'
+                  : 'border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#F7F4EA] dark:hover:bg-[#121C1B]'
               }`}
               title="إخفاء التلوينات لرؤية النص القرآني المجرّد"
             >
@@ -537,8 +557,8 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
               onClick={() => setShowAutomatedLCS(!showAutomatedLCS)}
               className={`inline-flex items-center gap-1 px-2 py-1 rounded-[6px] border transition-colors cursor-pointer text-xs ${
                 showAutomatedLCS
-                  ? 'bg-[#1A5C5C]/15 text-[#1A5C5C] dark:bg-[#B8935F]/20 dark:text-[#C5A16A] border-[#1A5C5C]/40 font-bold'
-                  : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#F1ECE0]'
+                  ? 'bg-[#E8F1EF] text-[#1A5C5C] dark:bg-[#183130] dark:text-[#C5A16A] border-[#1A5C5C]/45 dark:border-[#2B7470] font-bold'
+                  : 'border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#F7F4EA] dark:hover:bg-[#121C1B]'
               }`}
               title="تفعيل المقارنة النصية الآلية كأداة اقتراح مساعدة"
             >
@@ -562,39 +582,41 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
                   key={idx}
                   type="button"
                   onClick={() => handleScrollToOccurrence(idx)}
-                  className="shrink-0 px-2 py-0.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#1A5C5C]/10 hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:border-[#1A5C5C]/40 transition-colors cursor-pointer font-medium text-[10px]"
+                  className="shrink-0 px-2 py-0.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#E8F1EF] dark:hover:bg-[#183130] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:border-[#1A5C5C]/40 transition-colors cursor-pointer font-medium text-[10px]"
                   title={`انتقال مباشر إلى الموضع ${idx + 1}`}
                 >
-                  <span className="font-bold text-[#1A5C5C] dark:text-[#C5A16A] ml-0.5">{idx + 1}.</span>
+                  <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A] ml-0.5">{idx + 1}.</span>
                   <span>{formatSurahName(loc.surahName)} {loc.verseNumber}</span>
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Color Legend Strip */}
-          <div className="flex flex-wrap items-center gap-1 shrink-0 text-xs">
-            <span className="font-bold text-[#53605E] dark:text-[#B7C1BC] text-[10px]">الألوان:</span>
+          {/* Unified 3-Criteria Legend Strip */}
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0 text-xs">
+            <span className="font-bold text-[#53605E] dark:text-[#B7C1BC] text-[10px]">المعايير:</span>
             {palette.map((colorItem) => {
               const isUsedInThisGroup = usedColorIds.has(colorItem.id);
               const isSelected = selectedColorId === colorItem.id;
+              const role = resolveUnifiedRoleFromColorId(colorItem.id) || 'shared';
               return (
                 <button
                   key={colorItem.id}
                   type="button"
                   onClick={() => setSelectedColorId(colorItem.id)}
-                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] border text-[10px] cursor-pointer transition-colors ${
+                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] border text-[11px] cursor-pointer transition-colors ${
                     isSelected
-                      ? 'ring-1 ring-[#1A5C5C] dark:ring-[#C5A16A] bg-[#FBF9F2] dark:bg-[#172322] border-[#1A5C5C] dark:border-[#C5A16A] text-[#0F1419] dark:text-[#F4F0E7] font-bold'
+                      ? 'ring-1 ring-[#1A5C5C] dark:ring-[#C5A16A] bg-[#E8F1EF] dark:bg-[#183130] border-[#1A5C5C] dark:border-[#C5A16A] text-[#0F1419] dark:text-[#F4F0E7] font-bold'
                       : isUsedInThisGroup
                         ? 'bg-[#FBF9F2] dark:bg-[#172322] border-[#DED8C9] dark:border-[#33433F] text-[#0F1419] dark:text-[#F4F0E7]'
-                        : 'bg-[#F7F4EA]/80 dark:bg-[#121C1B]/80 border-[#DED8C9]/60 dark:border-[#33433F]/60 text-[#7B8885] opacity-70'
+                        : 'bg-[#F7F4EA]/85 dark:bg-[#121C1B]/85 border-[#DED8C9]/70 dark:border-[#33433F]/70 text-[#53605E] dark:text-[#B7C1BC]'
                   }`}
-                  title={`اختيار اللون النشط: ${colorItem.name}`}
+                  title={`اختيار المعيار النشط: ${colorItem.name}`}
                 >
                   <span
-                    className="w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: colorItem.color }}
+                    aria-hidden="true"
+                    className="w-5 h-4 rounded-[3px] border border-[#C9BFA9] dark:border-[#3E524D] shrink-0"
+                    style={getUnifiedHighlightStyle(role, isDark)}
                   />
                   <span>{colorItem.name}</span>
                 </button>
@@ -616,27 +638,27 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
               <div
                 key={idx}
                 id={`occ-row-${idx}`}
-                className={`w-full rounded-[8px] border transition-colors duration-150 p-2.5 sm:p-3 shadow-2xs ${
+                className={`w-full rounded-[8px] border transition-colors duration-150 overflow-hidden shadow-2xs ${
                   isEditing
-                    ? 'border-[#1A5C5C] dark:border-[#C5A16A] ring-1 ring-[#1A5C5C]/30 dark:ring-[#C5A16A]/30 bg-[#F1ECE0] dark:bg-[#1A2826]'
+                    ? 'border-[#1A5C5C] dark:border-[#C5A16A] ring-1 ring-[#1A5C5C]/30 dark:ring-[#C5A16A]/30 bg-[#FBF9F2] dark:bg-[#172322]'
                     : 'bg-[#FBF9F2] dark:bg-[#172322] border-[#DED8C9] dark:border-[#33433F] hover:border-[#1A5C5C]/40 dark:hover:border-[#2B7470]/60'
                 }`}
               >
                 {/* Ultra-Slim Single-Row Occurrence Header */}
-                <div className="flex items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70 text-xs">
+                <div className="flex items-center justify-between gap-2 px-3 sm:px-3.5 py-2 bg-[#F1ECE0]/75 dark:bg-[#142825]/85 border-b border-[#DED8C9]/80 dark:border-[#33433F]/80 text-xs">
                   {/* Location Title & Badges */}
                   <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-                    <span className="px-1.5 py-0.5 rounded-[4px] font-bold text-[11px] bg-[#1A5C5C]/15 text-[#1A5C5C] dark:bg-[#B8935F]/20 dark:text-[#C5A16A] shrink-0">
+                    <span className="px-1.5 py-0.5 rounded-[4px] font-bold text-[11px] bg-[#E8F1EF] text-[#1A5C5C] dark:bg-[#183130] dark:text-[#C5A16A] border border-[#1A5C5C]/25 dark:border-[#2B7470] shrink-0">
                       الموضع {idx + 1} من {currentGroup.occurrences.length}
                     </span>
                     <h3 className="font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7] font-sans-arabic shrink-0">
                       سورة {formatSurahName(loc.surahName)} · الآية {loc.verseNumber}
                     </h3>
-                    <span className="hidden md:inline-block text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-mono shrink-0">
+                    <span className="hidden md:inline-block text-[11px] text-[#7B8885] dark:text-[#8B9B96] tabular-nums shrink-0">
                       ج{loc.juz} · ح{loc.hizb} · ص{loc.page}
                     </span>
                     {isEditing && (
-                      <span className="px-1.5 py-0.2 rounded-[4px] text-[10px] font-bold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-600/30">
+                      <span className="px-1.5 py-0.2 rounded-[4px] text-[10px] font-bold bg-[#E8F1EF] text-[#15803D] dark:bg-[#183130] dark:text-[#4ADE80] border border-[#1A5C5C]/30 dark:border-[#2B7470]/60">
                         قيد التلوين
                       </span>
                     )}
@@ -719,7 +741,7 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
                 </div>
 
                 {/* Occurrence Body: Full Width Compact Verse Canvas */}
-                <div className="w-full">
+                <div className="w-full p-2.5 sm:p-3">
                   <QuranVerseColorWorkbench
                     textUthmani={loc.textUthmani}
                     ranges={hideHighlights ? [] : (loc.ranges || [])}
@@ -733,8 +755,8 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
                   />
 
                   {loc.notes && (
-                    <div className="mt-1.5 px-2.5 py-1 text-[11px] text-[#0F1419] dark:text-[#F4F0E7] bg-[#F7F4EA] dark:bg-[#121C1B] rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] flex items-center gap-1.5">
-                      <span className="text-[#8C6B37] dark:text-[#C5A16A] shrink-0 font-bold">💡 توجيه:</span>
+                    <div className="mt-2 px-2.5 py-1.5 text-[11px] text-[#0F1419] dark:text-[#F4F0E7] bg-[#F7F2E8]/75 dark:bg-[#262118]/75 rounded-[6px] border border-[#B8935F]/30 dark:border-[#C5A16A]/30 flex items-center gap-1.5">
+                      <span className="text-[#8C6B37] dark:text-[#C5A16A] shrink-0 font-bold">توجيه:</span>
                       <p className="leading-snug truncate hover:whitespace-normal">{loc.notes}</p>
                     </div>
                   )}
@@ -750,7 +772,7 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
         <div className="space-y-2.5">
           {/* Pair Selectors & Navigation if more than 2 locations */}
           {currentGroup.occurrences.length > 2 && (
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-2 p-2 bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] text-xs">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-2 p-2 bg-[#F1ECE0]/90 dark:bg-[#142825] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] text-xs">
               <div className="flex items-center gap-1.5 w-full sm:w-auto">
                 <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">الموضع (أ):</span>
                 <select
@@ -775,7 +797,7 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
                 >
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
-                <span className="text-[#7B8885] dark:text-[#8B9B96] font-mono text-[11px]">
+                <span className="text-[#7B8885] dark:text-[#8B9B96] tabular-nums text-[11px]">
                   {safeIdxA + 1} مقابل {safeIdxB + 1} من {currentGroup.occurrences.length}
                 </span>
                 <button
@@ -808,9 +830,9 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
           {/* Side by Side Verse Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {/* Location A Card */}
-            <div className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] p-3 shadow-2xs flex flex-col justify-between space-y-2">
+            <div className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] overflow-hidden shadow-2xs flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70 text-xs">
+                <div className="flex items-center justify-between px-3 py-2 bg-[#F1ECE0]/75 dark:bg-[#142825]/85 border-b border-[#DED8C9]/80 dark:border-[#33433F]/80 text-xs">
                   <div>
                     <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96]">الموضع الأول</span>
                     <h3 className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A]">
@@ -818,44 +840,46 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
                     </h3>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-[4px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9]/70 dark:border-[#33433F]/70 text-[#53605E] dark:text-[#B7C1BC] font-mono">
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-[4px] bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9]/70 dark:border-[#33433F]/70 text-[#53605E] dark:text-[#B7C1BC] tabular-nums">
                       ج{locA.juz} · ح{locA.hizb}
                     </span>
                     <button
                       type="button"
                       onClick={() => setInlineEditingIndex(inlineEditingIndex === safeIdxA ? null : safeIdxA)}
-                      className="px-2 py-0.5 rounded-[4px] text-[11px] font-bold border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:bg-[#F1ECE0] text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer"
+                      className="px-2 py-0.5 rounded-[4px] text-[11px] font-bold border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] hover:bg-[#F7F4EA] dark:hover:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer"
                     >
                       {inlineEditingIndex === safeIdxA ? 'إغلاق التعديل' : 'تعديل التلوين'}
                     </button>
                   </div>
                 </div>
 
-                <QuranVerseColorWorkbench
-                  textUthmani={locA.textUthmani}
-                  ranges={hideHighlights ? [] : (locA.ranges || [])}
-                  palette={palette}
-                  selectedColorId={selectedColorId}
-                  onRangesChange={(newRanges) => handleUpdateLocationRanges(safeIdxA, newRanges)}
-                  onSelectColor={(id) => setSelectedColorId(id)}
-                  readOnly={inlineEditingIndex !== safeIdxA}
-                  fontSize={fontSize}
-                  compact={true}
-                />
+                <div className="p-3">
+                  <QuranVerseColorWorkbench
+                    textUthmani={locA.textUthmani}
+                    ranges={hideHighlights ? [] : (locA.ranges || [])}
+                    palette={palette}
+                    selectedColorId={selectedColorId}
+                    onRangesChange={(newRanges) => handleUpdateLocationRanges(safeIdxA, newRanges)}
+                    onSelectColor={(id) => setSelectedColorId(id)}
+                    readOnly={inlineEditingIndex !== safeIdxA}
+                    fontSize={fontSize}
+                    compact={true}
+                  />
 
-                {locA.notes && (
-                  <p className="mt-2 text-[11px] text-[#0F1419] dark:text-[#F4F0E7] bg-[#F7F4EA] dark:bg-[#121C1B] p-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F]">
-                    💡 {locA.notes}
-                  </p>
-                )}
+                  {locA.notes && (
+                    <p className="mt-2 text-[11px] text-[#0F1419] dark:text-[#F4F0E7] bg-[#F7F2E8]/75 dark:bg-[#262118]/75 p-2 rounded-[6px] border border-[#B8935F]/30 dark:border-[#C5A16A]/30">
+                      <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">توجيه: </span>{locA.notes}
+                    </p>
+                  )}
+                </div>
               </div>
 
               {onOpenInReader && (
-                <div className="pt-1.5 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 flex justify-end">
+                <div className="px-3 py-2 bg-[#F7F4EA]/75 dark:bg-[#121C1B]/65 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 flex justify-end">
                   <button
                     type="button"
                     onClick={() => onOpenInReader(locA.surahNumber, locA.verseNumber)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] text-xs font-bold bg-[#1A5C5C]/10 text-[#1A5C5C] dark:bg-[#B8935F]/20 dark:text-[#C5A16A] hover:bg-[#1A5C5C]/20 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] text-xs font-bold bg-[#E8F1EF] text-[#1A5C5C] dark:bg-[#183130] dark:text-[#C5A16A] hover:bg-[#1A5C5C]/20 transition-colors cursor-pointer"
                   >
                     <BookOpen className="w-3.5 h-3.5" />
                     <span>عرض الآية في المصحف</span>
@@ -865,9 +889,9 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
             </div>
 
             {/* Location B Card */}
-            <div className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] p-3 shadow-2xs flex flex-col justify-between space-y-2">
+            <div className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] overflow-hidden shadow-2xs flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70 text-xs">
+                <div className="flex items-center justify-between px-3 py-2 bg-[#F1ECE0]/75 dark:bg-[#142825]/85 border-b border-[#DED8C9]/80 dark:border-[#33433F]/80 text-xs">
                   <div>
                     <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96]">الموضع الثاني</span>
                     <h3 className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A]">
@@ -875,44 +899,46 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
                     </h3>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-[4px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9]/70 dark:border-[#33433F]/70 text-[#53605E] dark:text-[#B7C1BC] font-mono">
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-[4px] bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9]/70 dark:border-[#33433F]/70 text-[#53605E] dark:text-[#B7C1BC] tabular-nums">
                       ج{locB.juz} · ح{locB.hizb}
                     </span>
                     <button
                       type="button"
                       onClick={() => setInlineEditingIndex(inlineEditingIndex === safeIdxB ? null : safeIdxB)}
-                      className="px-2 py-0.5 rounded-[4px] text-[11px] font-bold border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:bg-[#F1ECE0] text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer"
+                      className="px-2 py-0.5 rounded-[4px] text-[11px] font-bold border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] hover:bg-[#F7F4EA] dark:hover:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer"
                     >
                       {inlineEditingIndex === safeIdxB ? 'إغلاق التعديل' : 'تعديل التلوين'}
                     </button>
                   </div>
                 </div>
 
-                <QuranVerseColorWorkbench
-                  textUthmani={locB.textUthmani}
-                  ranges={hideHighlights ? [] : (locB.ranges || [])}
-                  palette={palette}
-                  selectedColorId={selectedColorId}
-                  onRangesChange={(newRanges) => handleUpdateLocationRanges(safeIdxB, newRanges)}
-                  onSelectColor={(id) => setSelectedColorId(id)}
-                  readOnly={inlineEditingIndex !== safeIdxB}
-                  fontSize={fontSize}
-                  compact={true}
-                />
+                <div className="p-3">
+                  <QuranVerseColorWorkbench
+                    textUthmani={locB.textUthmani}
+                    ranges={hideHighlights ? [] : (locB.ranges || [])}
+                    palette={palette}
+                    selectedColorId={selectedColorId}
+                    onRangesChange={(newRanges) => handleUpdateLocationRanges(safeIdxB, newRanges)}
+                    onSelectColor={(id) => setSelectedColorId(id)}
+                    readOnly={inlineEditingIndex !== safeIdxB}
+                    fontSize={fontSize}
+                    compact={true}
+                  />
 
-                {locB.notes && (
-                  <p className="mt-2 text-[11px] text-[#0F1419] dark:text-[#F4F0E7] bg-[#F7F4EA] dark:bg-[#121C1B] p-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F]">
-                    💡 {locB.notes}
-                  </p>
-                )}
+                  {locB.notes && (
+                    <p className="mt-2 text-[11px] text-[#0F1419] dark:text-[#F4F0E7] bg-[#F7F2E8]/75 dark:bg-[#262118]/75 p-2 rounded-[6px] border border-[#B8935F]/30 dark:border-[#C5A16A]/30">
+                      <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">توجيه: </span>{locB.notes}
+                    </p>
+                  )}
+                </div>
               </div>
 
               {onOpenInReader && (
-                <div className="pt-1.5 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 flex justify-end">
+                <div className="px-3 py-2 bg-[#F7F4EA]/75 dark:bg-[#121C1B]/65 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 flex justify-end">
                   <button
                     type="button"
                     onClick={() => onOpenInReader(locB.surahNumber, locB.verseNumber)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] text-xs font-bold bg-[#1A5C5C]/10 text-[#1A5C5C] dark:bg-[#B8935F]/20 dark:text-[#C5A16A] hover:bg-[#1A5C5C]/20 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] text-xs font-bold bg-[#E8F1EF] text-[#1A5C5C] dark:bg-[#183130] dark:text-[#C5A16A] hover:bg-[#1A5C5C]/20 transition-colors cursor-pointer"
                   >
                     <BookOpen className="w-3.5 h-3.5" />
                     <span>عرض الآية في المصحف</span>
@@ -924,21 +950,28 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
 
           {/* Optional Automated LCS Diff Suggestions */}
           {showAutomatedLCS && pairDiff && pairDiff.differences.length > 0 && (
-            <div className="p-3 rounded-[8px] bg-[#1A5C5C]/10 dark:bg-[#B8935F]/15 border border-[#1A5C5C]/30 dark:border-[#B8935F]/30 text-xs">
+            <div className="p-3 rounded-[8px] bg-[#E8F1EF]/70 dark:bg-[#183130]/70 border border-[#1A5C5C]/30 dark:border-[#2B7470]/60 text-xs">
               <div className="flex items-center gap-1.5 mb-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A]" />
                 <h4 className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                  اقتراحات المحرك الآلي للمقارنة النصية:
+                  نتائج المقارنة النصية الآلية (وفق المعايير الثلاثة):
                 </h4>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-1.5">
                 {pairDiff.differences.map((d, idx) => (
-                  <div key={idx} className="p-1.5 rounded-[4px] bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] text-[11px]">
-                    <span className="font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
-                      {d.type === 'substituted' ? 'استبدال: ' : 'زيادة: '}
-                    </span>
-                    {d.wordA && <span className="font-quran font-bold text-[#0F1419] dark:text-[#F4F0E7]">«{d.wordA}»</span>}
-                    {d.wordB && <span className="font-quran font-bold text-[#0F1419] dark:text-[#F4F0E7]"> مقابل «{d.wordB}»</span>}
+                  <div key={idx} className="p-1.5 rounded-[4px] bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] text-[11px] flex flex-wrap items-center gap-1.5">
+                    {d.wordA && (
+                      <span className="inline-flex items-center gap-1">
+                        <span className="font-bold text-[#DC2626] dark:text-[#F87171]">محذوف من المرجعية:</span>
+                        <span className="font-quran font-bold text-[#0F1419] dark:text-[#F4F0E7]">«{d.wordA}»</span>
+                      </span>
+                    )}
+                    {d.wordB && (
+                      <span className="inline-flex items-center gap-1">
+                        <span className="font-bold text-[#1D4ED8] dark:text-[#60A5FA]">زائد عن المرجعية:</span>
+                        <span className="font-quran font-bold text-[#0F1419] dark:text-[#F4F0E7]">«{d.wordB}»</span>
+                      </span>
+                    )}
                   </div>
                 ))}
               </div>
@@ -958,41 +991,43 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
                 <div
                   key={idx}
                   id={`occ-row-${idx}`}
-                  className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] p-3 shadow-2xs flex flex-col justify-between space-y-2"
+                  className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] overflow-hidden shadow-2xs flex flex-col justify-between"
                 >
                   <div>
-                    <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70 text-xs">
+                    <div className="flex items-center justify-between px-3 py-2 bg-[#F1ECE0]/75 dark:bg-[#142825]/85 border-b border-[#DED8C9]/80 dark:border-[#33433F]/80 text-xs">
                       <div>
                         <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96]">موضع {idx + 1}</span>
                         <h4 className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A]">
                           {surah} · الآية {loc.verseNumber}
                         </h4>
                       </div>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded-[4px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9]/70 dark:border-[#33433F]/70 text-[#53605E] dark:text-[#B7C1BC] font-mono">
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-[4px] bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9]/70 dark:border-[#33433F]/70 text-[#53605E] dark:text-[#B7C1BC] tabular-nums">
                         ج{loc.juz}
                       </span>
                     </div>
 
-                    <QuranVerseColorWorkbench
-                      textUthmani={loc.textUthmani}
-                      ranges={hideHighlights ? [] : (loc.ranges || [])}
-                      palette={palette}
-                      selectedColorId={selectedColorId}
-                      onRangesChange={(newRanges) => handleUpdateLocationRanges(idx, newRanges)}
-                      onSelectColor={(id) => setSelectedColorId(id)}
-                      readOnly={inlineEditingIndex !== idx}
-                      fontSize={fontSize}
-                      compact={true}
-                    />
+                    <div className="p-3">
+                      <QuranVerseColorWorkbench
+                        textUthmani={loc.textUthmani}
+                        ranges={hideHighlights ? [] : (loc.ranges || [])}
+                        palette={palette}
+                        selectedColorId={selectedColorId}
+                        onRangesChange={(newRanges) => handleUpdateLocationRanges(idx, newRanges)}
+                        onSelectColor={(id) => setSelectedColorId(id)}
+                        readOnly={inlineEditingIndex !== idx}
+                        fontSize={fontSize}
+                        compact={true}
+                      />
 
-                    {loc.notes && (
-                      <p className="mt-1.5 text-[11px] text-[#0F1419] dark:text-[#F4F0E7] bg-[#F7F4EA] dark:bg-[#121C1B] p-1.5 rounded-[4px] border border-[#DED8C9]/70 dark:border-[#33433F]/70">
-                        💡 {loc.notes}
-                      </p>
-                    )}
+                      {loc.notes && (
+                        <p className="mt-2 text-[11px] text-[#0F1419] dark:text-[#F4F0E7] bg-[#F7F2E8]/75 dark:bg-[#262118]/75 p-1.5 rounded-[4px] border border-[#B8935F]/30 dark:border-[#C5A16A]/30">
+                          <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">توجيه: </span>{loc.notes}
+                        </p>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="pt-1.5 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 flex items-center justify-between text-xs">
+                  <div className="px-3 py-2 bg-[#F7F4EA]/75 dark:bg-[#121C1B]/65 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 flex items-center justify-between text-xs">
                     <button
                       type="button"
                       onClick={() => setInlineEditingIndex(inlineEditingIndex === idx ? null : idx)}
@@ -1020,8 +1055,8 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
       )}
 
       {/* 6. REVIEW NOTES CARD */}
-      <div className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] p-3 shadow-2xs text-xs">
-        <div className="flex items-center justify-between pb-1.5 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70">
+      <div className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] overflow-hidden shadow-2xs text-xs">
+        <div className="flex items-center justify-between px-3 py-2 bg-[#F1ECE0]/75 dark:bg-[#142825]/85 border-b border-[#DED8C9]/80 dark:border-[#33433F]/80">
           <div className="flex items-center gap-1.5">
             <FileEdit className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A]" />
             <h4 className="font-bold text-[#0F1419] dark:text-[#F4F0E7] text-xs">
@@ -1037,37 +1072,41 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
           </button>
         </div>
 
-        {showNotesEditor ? (
-          <div className="mt-2 space-y-1.5">
-            <textarea
-              value={tempNotes}
-              onChange={(e) => setTempNotes(e.target.value)}
-              placeholder="اكتب ضابطاً لحفظ هذا المتشابه أو بيتاً شعرياً أو ملاحظة إعرابية..."
-              rows={2}
-              className="w-full p-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] outline-none focus:ring-1 focus:ring-[#1A5C5C] text-xs"
-            />
-            <div className="flex justify-end gap-1.5">
-              <button
-                type="button"
-                onClick={handleSaveNotes}
-                className="px-2.5 py-1 rounded-[6px] font-bold bg-[#1A5C5C] text-[#F4F0E7] hover:bg-[#144848] dark:bg-[#2B7470] dark:hover:bg-[#358A85] dark:text-[#F4F0E7] border border-[#144848] dark:border-[#24615E] cursor-pointer text-xs shadow-2xs"
-              >
-                حفظ الملاحظة
-              </button>
+        <div className="p-3">
+          {showNotesEditor ? (
+            <div className="space-y-1.5">
+              <textarea
+                value={tempNotes}
+                onChange={(e) => setTempNotes(e.target.value)}
+                placeholder="اكتب ضابطاً لحفظ هذا المتشابه أو بيتاً شعرياً أو ملاحظة إعرابية..."
+                rows={2}
+                className="w-full p-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] outline-none focus:ring-1 focus:ring-[#1A5C5C] text-xs"
+              />
+              <div className="flex justify-end gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleSaveNotes}
+                  className="px-2.5 py-1 rounded-[6px] font-bold bg-[#1A5C5C] text-[#F4F0E7] hover:bg-[#134747] dark:bg-[#2B7470] dark:hover:bg-[#358A85] dark:text-[#F4F0E7] border border-[#134747] dark:border-[#24615E] cursor-pointer text-xs shadow-2xs"
+                >
+                  حفظ الملاحظة
+                </button>
+              </div>
             </div>
-          </div>
-        ) : (
-          <p className="mt-1.5 text-[11px] text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
-            {reviewRecord.notes || 'لا توجد ملاحظات مسجلة بعد. يمكنك إضافة ضابط للحفظ أو توجيه المتشابه هنا.'}
-          </p>
-        )}
+          ) : (
+            <p className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+              {reviewRecord.notes || 'لا توجد ملاحظات مسجلة بعد. يمكنك إضافة ضابط للحفظ أو توجيه المتشابه هنا.'}
+            </p>
+          )}
+        </div>
       </div>
 
       {/* 7. IN-PLACE ADD OCCURRENCE MODAL */}
       {isAddModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs font-sans-arabic">
-          <div className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] max-w-lg w-full p-4 sm:p-5 shadow-xl space-y-3">
-            <div className="flex items-center justify-between pb-2.5 border-b border-[#DED8C9] dark:border-[#33433F]">
+          <div className="relative bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] max-w-lg w-full overflow-hidden shadow-xl">
+            <ManuscriptCorner position="top-right" className="text-[#B8935F]/45 dark:text-[#C5A16A]/35 z-10" />
+            <ManuscriptCorner position="bottom-left" className="text-[#B8935F]/45 dark:text-[#C5A16A]/35 z-10" />
+            <div className="flex items-center justify-between px-4 py-3 bg-[#F1ECE0]/85 dark:bg-[#142825] border-b border-[#DED8C9] dark:border-[#33433F]">
               <div className="flex items-center gap-1.5">
                 <Plus className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A]" />
                 <h3 className="font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7]">
@@ -1082,6 +1121,7 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
                 <X className="w-4 h-4" />
               </button>
             </div>
+            <div className="p-4 sm:p-5 space-y-3">
 
             <div className="space-y-2.5 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1161,6 +1201,7 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
                 إضافة الموضع إلى المقارنة
               </button>
             </div>
+            </div>
           </div>
         </div>
       )}
@@ -1168,33 +1209,36 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
       {/* 8. DELETE CONFIRMATION MODAL */}
       {deletingIndex !== null && currentGroup.occurrences[deletingIndex] && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs font-sans-arabic">
-          <div className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-rose-500/40 dark:border-rose-900/60 max-w-sm w-full p-4 shadow-xl space-y-2.5 text-xs">
-            <div className="flex items-center gap-1.5 text-rose-700 dark:text-rose-400">
+          <div className="relative bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-rose-500/40 dark:border-rose-900/60 max-w-sm w-full overflow-hidden shadow-xl text-xs">
+            <ManuscriptCorner position="top-right" className="text-[#B8935F]/45 dark:text-[#C5A16A]/35 z-10" />
+            <div className="flex items-center gap-1.5 px-4 py-3 bg-[#F1ECE0]/85 dark:bg-[#142825] border-b border-[#DED8C9] dark:border-[#33433F] text-rose-700 dark:text-rose-400">
               <Trash2 className="w-4 h-4" />
               <h3 className="font-bold text-sm">تأكيد حذف الموضع</h3>
             </div>
-            <p className="text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
-              هل أنت متأكد من حذف الموضع ({deletingIndex + 1}) من هذه المقارنة؟
-              <br />
-              <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                سورة {formatSurahName(currentGroup.occurrences[deletingIndex].surahName)} - الآية {currentGroup.occurrences[deletingIndex].verseNumber}
-              </span>
-            </p>
-            <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-[#DED8C9] dark:border-[#33433F]">
-              <button
-                type="button"
-                onClick={() => setDeletingIndex(null)}
-                className="px-2.5 py-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] cursor-pointer"
-              >
-                تراجع
-              </button>
-              <button
-                type="button"
-                onClick={() => handleConfirmDeleteOccurrence(deletingIndex)}
-                className="px-3 py-1 rounded-[6px] font-bold bg-rose-700 text-white hover:bg-rose-800 transition-colors cursor-pointer shadow-2xs"
-              >
-                تأكيد الحذف
-              </button>
+            <div className="p-4 space-y-3">
+              <p className="text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+                هل أنت متأكد من حذف الموضع ({deletingIndex + 1}) من هذه المقارنة؟
+                <br />
+                <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                  سورة {formatSurahName(currentGroup.occurrences[deletingIndex].surahName)} - الآية {currentGroup.occurrences[deletingIndex].verseNumber}
+                </span>
+              </p>
+              <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-[#DED8C9] dark:border-[#33433F]">
+                <button
+                  type="button"
+                  onClick={() => setDeletingIndex(null)}
+                  className="px-2.5 py-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] cursor-pointer"
+                >
+                  تراجع
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleConfirmDeleteOccurrence(deletingIndex)}
+                  className="px-3 py-1 rounded-[6px] font-bold bg-rose-700 text-[#F4F0E7] hover:bg-rose-800 transition-colors cursor-pointer shadow-2xs"
+                >
+                  تأكيد الحذف
+                </button>
+              </div>
             </div>
           </div>
         </div>
