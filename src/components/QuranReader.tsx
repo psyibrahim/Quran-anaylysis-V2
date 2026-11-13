@@ -107,11 +107,50 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [customSidebarWidth, setCustomSidebarWidth] = useState<number | null>(null);
   const [resultsDrawerOpen, setResultsDrawerOpen] = useState(false);
+  const [isDesktopXl, setIsDesktopXl] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(min-width: 1280px)').matches
+      : false
+  );
   const [panelJumpTarget, setPanelJumpTarget] = useState<{
     surahNumber: number;
     ayahNumber: number;
     nonce: number;
   } | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(min-width: 1280px)');
+    const syncDesktop = (matches: boolean) => {
+      setIsDesktopXl(matches);
+      if (matches) {
+        setResultsDrawerOpen(false);
+      }
+    };
+    syncDesktop(mq.matches);
+    const handler = (e: MediaQueryListEvent) => syncDesktop(e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
+
+  useEffect(() => {
+    if (!resultsDrawerOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setResultsDrawerOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [resultsDrawerOpen]);
+
+  const handleToggleOrOpenResultsPanel = useCallback(() => {
+    if (isDesktopXl) {
+      setSidebarCollapsed(prev => !prev);
+    } else {
+      setResultsDrawerOpen(prev => !prev);
+    }
+  }, [isDesktopXl]);
 
   const resetPanelSelectionsAndExclusions = useCallback(() => {
     setExcludedForms(new Set());
@@ -1728,11 +1767,17 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                     {hasActiveTextSearch && (
                       <button
                         type="button"
-                        onClick={() => setResultsDrawerOpen(true)}
-                        className="xl:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-[5px] bg-[#1A5C5C] dark:bg-[#2B7470] text-white text-[11px] font-bold cursor-pointer"
+                        data-testid="results-panel-toggle-btn"
+                        onClick={handleToggleOrOpenResultsPanel}
+                        aria-expanded={isDesktopXl ? !sidebarCollapsed : resultsDrawerOpen}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[5px] bg-[#1A5C5C] dark:bg-[#2B7470] hover:bg-[#144848] dark:hover:bg-[#235F5B] text-white text-[11px] font-bold cursor-pointer transition-colors"
                       >
-                        <ListFilter className="w-3 h-3" />
-                        <span>إدارة النتائج ({readerSearchData.groupedSummary.stats.totalFormsAfter})</span>
+                        <ListFilter className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          {isDesktopXl && !sidebarCollapsed
+                            ? `إخفاء لوحة النتائج (${readerSearchData.groupedSummary.stats.totalFormsAfter})`
+                            : `فتح لوحة النتائج (${readerSearchData.groupedSummary.stats.totalFormsAfter})`}
+                        </span>
                       </button>
                     )}
                     <button
@@ -1811,33 +1856,24 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
         
         {/* Right Sidebar (Desktop xl+): Collapsible & Resizable — Surah Info before search, Search Results Management Panel during search */}
         {sidebarCollapsed ? (
-          <aside className="hidden xl:flex flex-col items-center w-11 shrink-0 sticky top-20 self-start bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] py-2.5 gap-2.5">
-            <button
-              type="button"
-              onClick={() => setSidebarCollapsed(false)}
-              className="p-1.5 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#1A5C5C] dark:text-[#C5A16A] hover:bg-[#EFECE2] dark:hover:bg-[#1B2A28] cursor-pointer transition-colors"
-              title={hasActiveTextSearch ? 'فتح لوحة نتائج البحث' : 'فتح اللوحة الجانبية'}
-              aria-label={hasActiveTextSearch ? 'فتح لوحة نتائج البحث' : 'فتح اللوحة الجانبية'}
-            >
-              <PanelRightOpen className="w-4 h-4" />
-            </button>
-            {hasActiveTextSearch && (
-              <div className="text-center space-y-0.5 px-1">
-                <div
-                  className="text-xs font-mono font-bold tabular-nums text-[#1A5C5C] dark:text-[#4FB7B2]"
-                  title="عدد الصيغ اللفظية النشطة"
-                >
-                  {readerSearchData.groupedSummary.stats.totalFormsAfter}
-                </div>
-                <div className="text-[9px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96]">
-                  صيغة
-                </div>
-              </div>
-            )}
-          </aside>
+          !hasActiveTextSearch ? (
+            <aside className="hidden xl:flex flex-col items-center w-11 shrink-0 sticky top-20 self-start bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] py-2.5 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed(false)}
+                className="p-1.5 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#1A5C5C] dark:text-[#C5A16A] hover:bg-[#EFECE2] dark:hover:bg-[#1B2A28] cursor-pointer transition-colors"
+                title="فتح اللوحة الجانبية"
+                aria-label="فتح اللوحة الجانبية"
+              >
+                <PanelRightOpen className="w-4 h-4" />
+              </button>
+            </aside>
+          ) : null
         ) : (
           <aside
-            className="hidden xl:block shrink-0 sticky top-20 self-start relative min-w-0 max-w-[46vw]"
+            className={`hidden xl:block shrink-0 self-start relative min-w-0 max-w-[46vw] [overflow-anchor:none] ${
+              hasActiveTextSearch ? '' : 'sticky top-20'
+            }`}
             style={{ width: `${activeSidebarWidth}px` }}
           >
             {/* RTL Left-edge Drag Handle for Resizing Panel Width */}
@@ -1854,6 +1890,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
 
             {hasActiveTextSearch ? (
               <SearchResultsSidebarPanel
+                variant="sidebar"
                 query={activeSearchQuery}
                 parsedQuery={readerSearchData.parsedQuery}
                 searchMode={unifiedSearch.searchMode}
@@ -1892,8 +1929,8 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
         {/* Left Column: Quran Reading Canvas (Occupies full width on screens < 1280px and flexible remaining width on xl+) */}
         <main className="flex-1 w-full max-w-full min-w-0 space-y-4">
           
-          {/* On screens < 1280px: show Surah Information Card ONLY before search; during search show Adaptive Results Panel Entry */}
-          {!hasActiveTextSearch ? (
+          {/* On screens < 1280px: show Surah Information Card ONLY before search */}
+          {!hasActiveTextSearch && (
             <div className="xl:hidden bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] p-3.5 sm:p-4 space-y-3.5 shadow-xs w-full max-w-full min-w-0">
               {/* 1. Header Row: Surah Name, Classification, Index & English Translation */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70 pb-2.5">
@@ -1964,30 +2001,6 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                 </div>
               )}
             </div>
-          ) : (
-            <div className="xl:hidden bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] p-3 flex flex-wrap items-center justify-between gap-2.5 w-full">
-              <div className="min-w-0 space-y-0.5">
-                <div className="text-xs font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
-                  إدارة نتائج البحث وتصنيف الصيغ
-                </div>
-                <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#A8BCB9] tabular-nums">
-                  {readerSearchData.groupedSummary.stats.totalFormsAfter} صيغة لفظية ·{' '}
-                  {readerSearchData.groupedSummary.stats.totalMatchesAfter} موضع نشط
-                  {readerSearchData.groupedSummary.stats.excludedOccurrencesCount > 0 && (
-                    <> · {readerSearchData.groupedSummary.stats.excludedOccurrencesCount} مستبعد</>
-                  )}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setResultsDrawerOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[#1A5C5C] dark:bg-[#2B7470] hover:bg-[#144848] text-white text-xs font-bold font-sans-arabic cursor-pointer transition-colors shrink-0"
-              >
-                <ListFilter className="w-3.5 h-3.5" />
-                <span>فتح لوحة النتائج</span>
-              </button>
-            </div>
           )}
           <div
             ref={containerRef}
@@ -2040,17 +2053,6 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                           <span>البحث في القرآن كاملًا</span>
                         </button>
                       )}
-                      {searchScope === 'quran' &&
-                        readerSearchData.groupedSummary.stats.totalMatchesAfter > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setResultsDrawerOpen(true)}
-                            className="xl:hidden inline-flex items-center gap-1.5 px-4 py-1.5 rounded-[6px] bg-[#1A5C5C] dark:bg-[#2B7470] text-white text-xs font-bold cursor-pointer"
-                          >
-                            <ListFilter className="w-3.5 h-3.5" />
-                            <span>استعراض النتائج في السور الأخرى</span>
-                          </button>
-                        )}
                       <button
                         type="button"
                         onClick={handleClearSearch}
@@ -2290,9 +2292,10 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label="لوحة نتائج البحث وإدارتها"
-            className="fixed inset-x-0 bottom-0 h-[88vh] bg-[#FBF9F2] dark:bg-[#172322] border-t border-[#DED8C9] dark:border-[#33433F] rounded-t-[12px] shadow-2xl flex flex-col overflow-hidden p-2 sm:p-3"
+            className="fixed inset-x-0 top-2 bottom-0 sm:top-4 md:inset-4 bg-[#FBF9F2] dark:bg-[#172322] border-t md:border border-[#DED8C9] dark:border-[#33433F] rounded-t-[12px] md:rounded-[12px] shadow-2xl flex flex-col overflow-hidden p-0"
           >
             <SearchResultsSidebarPanel
+              variant="drawer"
               query={activeSearchQuery}
               parsedQuery={readerSearchData.parsedQuery}
               searchMode={unifiedSearch.searchMode}

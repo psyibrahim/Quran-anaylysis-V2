@@ -14,6 +14,10 @@ import {
   OrthographicRulesConfig,
   RawSurahData,
 } from '../src/search';
+import {
+  getOccurrencePaginationState,
+  OCCURRENCE_PAGE_SIZE_OPTIONS,
+} from '../src/components/search/SearchResultsSidebarPanel';
 
 const engine = getSharedSearchEngine();
 
@@ -298,7 +302,166 @@ test('QuranReader wires SearchResultsSidebarPanel cleanly without parallel searc
   assert.match(readerSource, /sidebarCollapsed/);
   assert.match(readerSource, /handleStartSidebarResize/);
   assert.match(readerSource, /resultsDrawerOpen/);
+  assert.match(readerSource, /data-testid="results-panel-toggle-btn"/);
+  assert.ok(
+    !readerSource.includes('إدارة نتائج البحث وتصنيف الصيغ'),
+    'Duplicate mobile results card must stay removed'
+  );
+  assert.ok(
+    !readerSource.includes('استعراض النتائج في السور الأخرى'),
+    'Duplicate empty-state results button must stay removed'
+  );
   assert.match(panelSource, /onSearchScopeChange/);
   assert.match(panelSource, /onJumpToOccurrence/);
   assert.match(panelSource, /onRestoreAllExclusions/);
+  assert.match(panelSource, /variant = 'sidebar'/);
+  assert.ok(
+    !panelSource.includes('max-h-[calc(100vh-6rem)]'),
+    'SearchResultsSidebarPanel must not enforce a fixed viewport max-height by default'
+  );
+  assert.match(panelSource, /pageByForm/);
+  assert.match(panelSource, /pageSizeByForm/);
+  assert.match(panelSource, /infoOpenByForm/);
+  assert.match(panelSource, /\?\? 5/);
+  assert.match(panelSource, /getOccurrencePaginationState/);
+  assert.match(panelSource, /OCCURRENCE_PAGE_SIZE_OPTIONS/);
+  assert.match(panelSource, /occurrence-context-line/);
+  assert.match(panelSource, /whitespace-nowrap/);
+  assert.match(panelSource, /\[overflow-anchor:none\]/);
+  assert.match(readerSource, /\[overflow-anchor:none\]/);
 });
+
+test('Per-form occurrence pagination math handles 1, 5, 10, 50, >100 items and clamps cleanly on exclusions', () => {
+  assert.deepEqual([...OCCURRENCE_PAGE_SIZE_OPTIONS], [5, 10, 15, 20]);
+
+  // 0 items edge case (default 5)
+  const zero = getOccurrencePaginationState(0, 3, 5);
+  assert.equal(zero.totalPages, 1);
+  assert.equal(zero.currentPage, 1);
+  assert.equal(zero.startIndex, 0);
+  assert.equal(zero.endIndex, 0);
+  assert.equal(zero.displayStart, 0);
+  assert.equal(zero.displayEnd, 0);
+
+  // 1 occurrence (default 5)
+  const one = getOccurrencePaginationState(1, 1, 5);
+  assert.equal(one.totalPages, 1);
+  assert.equal(one.currentPage, 1);
+  assert.equal(one.displayStart, 1);
+  assert.equal(one.displayEnd, 1);
+
+  // 10 occurrences at default 5 (2 pages) and at 10 (1 page)
+  const tenAt5 = getOccurrencePaginationState(10, 2, 5);
+  assert.equal(tenAt5.totalPages, 2);
+  assert.equal(tenAt5.displayStart, 6);
+  assert.equal(tenAt5.displayEnd, 10);
+
+  const tenAt10 = getOccurrencePaginationState(10, 1, 10);
+  assert.equal(tenAt10.totalPages, 1);
+  assert.equal(tenAt10.displayStart, 1);
+  assert.equal(tenAt10.displayEnd, 10);
+
+  // 50 occurrences across 5, 10, 15, 20 page sizes
+  const fiftyP5 = getOccurrencePaginationState(50, 1, 5);
+  assert.equal(fiftyP5.totalPages, 10);
+  assert.equal(fiftyP5.displayStart, 1);
+  assert.equal(fiftyP5.displayEnd, 5);
+
+  const fiftyP10 = getOccurrencePaginationState(50, 1, 10);
+  assert.equal(fiftyP10.totalPages, 5);
+  assert.equal(fiftyP10.displayStart, 1);
+  assert.equal(fiftyP10.displayEnd, 10);
+
+  const fiftyP15 = getOccurrencePaginationState(50, 4, 15);
+  assert.equal(fiftyP15.totalPages, 4);
+  assert.equal(fiftyP15.currentPage, 4);
+  assert.equal(fiftyP15.displayStart, 46);
+  assert.equal(fiftyP15.displayEnd, 50);
+
+  const fiftyP20 = getOccurrencePaginationState(50, 3, 20);
+  assert.equal(fiftyP20.totalPages, 3);
+  assert.equal(fiftyP20.displayStart, 41);
+  assert.equal(fiftyP20.displayEnd, 50);
+
+  // >100 occurrences (e.g. 123 occurrences at default 5 -> 25 pages)
+  const manyP5 = getOccurrencePaginationState(123, 25, 5);
+  assert.equal(manyP5.totalPages, 25);
+  assert.equal(manyP5.currentPage, 25);
+  assert.equal(manyP5.displayStart, 121);
+  assert.equal(manyP5.displayEnd, 123);
+
+  // Clamping when exclusion drops total from 6 -> 5 while user was on page 2 at default 5
+  const clampedAfterExclude = getOccurrencePaginationState(5, 2, 5);
+  assert.equal(clampedAfterExclude.totalPages, 1);
+  assert.equal(clampedAfterExclude.currentPage, 1);
+  assert.equal(clampedAfterExclude.displayStart, 1);
+  assert.equal(clampedAfterExclude.displayEnd, 5);
+});
+
+test('Real corpus occurrence pagination slices activeOccurrences without duplicates or omissions', () => {
+  const queryConfigs = ['رحمة', 'رب', 'قال'];
+  const pickedForms = [];
+
+  for (const q of queryConfigs) {
+    const res = engine.search(q, {
+      mode: 'orthographic',
+      reading: 'hafs',
+      orthographicRules: DEFAULT_ORTHOGRAPHIC_RULES,
+    });
+
+    const summary = groupAndClassifyMatches({
+      matches: res.matches,
+      mode: 'orthographic',
+      orthographicRules: DEFAULT_ORTHOGRAPHIC_RULES,
+      reading: 'hafs',
+      ayahMetaMap: hafsMeta,
+      sortBy: 'frequency_desc',
+    });
+
+    if (q === 'رحمة') {
+      const oneOcc = summary.forms.find(f => f.activeCount === 1);
+      const tenOcc = summary.forms.find(f => f.activeCount === 10);
+      assert.ok(oneOcc, 'Expected 1-occurrence form in رحمة');
+      assert.ok(tenOcc, 'Expected 10-occurrence form in رحمة');
+      pickedForms.push(oneOcc!, tenOcc!);
+    } else if (q === 'رب') {
+      const fiftyPlusOcc = summary.forms.find(f => f.activeCount >= 50 && f.activeCount < 60);
+      assert.ok(fiftyPlusOcc, 'Expected 50..59-occurrence form in رب');
+      pickedForms.push(fiftyPlusOcc!);
+    } else if (q === 'قال') {
+      const hundredPlusOcc = summary.forms.find(f => f.activeCount > 100);
+      assert.ok(hundredPlusOcc, 'Expected >100-occurrence form in قال');
+      pickedForms.push(hundredPlusOcc!);
+    }
+  }
+
+  for (const group of pickedForms) {
+    for (const pageSize of OCCURRENCE_PAGE_SIZE_OPTIONS) {
+      const firstPage = getOccurrencePaginationState(group.activeOccurrences.length, 1, pageSize);
+      const collectedIds: string[] = [];
+      for (let p = 1; p <= firstPage.totalPages; p++) {
+        const pageState = getOccurrencePaginationState(group.activeOccurrences.length, p, pageSize);
+        const slice = group.activeOccurrences.slice(pageState.startIndex, pageState.endIndex);
+        assert.equal(slice.length, pageState.displayEnd - pageState.displayStart + 1);
+        for (const item of slice) {
+          collectedIds.push(item.id);
+        }
+      }
+      assert.equal(
+        collectedIds.length,
+        group.activeOccurrences.length,
+        `All occurrences must be visited across pages for ${group.surfaceForm} (pageSize=${pageSize})`
+      );
+      assert.equal(
+        new Set(collectedIds).size,
+        collectedIds.length,
+        `Zero duplicate occurrences across pages for ${group.surfaceForm} (pageSize=${pageSize})`
+      );
+      assert.deepEqual(
+        collectedIds,
+        group.activeOccurrences.map(o => o.id)
+      );
+    }
+  }
+});
+

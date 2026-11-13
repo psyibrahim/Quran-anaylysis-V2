@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ChevronDown,
   ChevronLeft,
@@ -13,6 +13,7 @@ import {
   BookOpen,
   Globe,
   ArrowUpDown,
+  Info,
 } from 'lucide-react';
 import {
   buildContextualSnippet,
@@ -24,6 +25,31 @@ import { ParsedSearchQuery, QuranReading, SearchMode } from '../../search/types'
 import { formatSurahName } from '../../utils/arabic';
 
 export type SearchScopeMode = 'surah' | 'quran';
+
+export const OCCURRENCE_PAGE_SIZE_OPTIONS = [5, 10, 15, 20] as const;
+export type OccurrencePageSize = (typeof OCCURRENCE_PAGE_SIZE_OPTIONS)[number];
+
+export function getOccurrencePaginationState(
+  totalItems: number,
+  requestedPage: number,
+  pageSize: OccurrencePageSize
+) {
+  const safeTotal = Math.max(0, totalItems);
+  const totalPages = Math.max(1, Math.ceil(safeTotal / pageSize));
+  const currentPage = Math.min(Math.max(1, requestedPage), totalPages);
+  const startIndex = safeTotal === 0 ? 0 : (currentPage - 1) * pageSize;
+  const endIndex = safeTotal === 0 ? 0 : Math.min(startIndex + pageSize, safeTotal);
+  return {
+    totalItems: safeTotal,
+    totalPages,
+    currentPage,
+    pageSize,
+    startIndex,
+    endIndex,
+    displayStart: safeTotal === 0 ? 0 : startIndex + 1,
+    displayEnd: endIndex,
+  };
+}
 
 interface SearchResultsSidebarPanelProps {
   query: string;
@@ -56,6 +82,7 @@ interface SearchResultsSidebarPanelProps {
   onCollapsePanel?: () => void;
   onCloseDrawer?: () => void;
   maxHeightClassName?: string;
+  variant?: 'sidebar' | 'drawer';
 }
 
 export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps> = ({
@@ -88,9 +115,20 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
   onClearSearch,
   onCollapsePanel,
   onCloseDrawer,
-  maxHeightClassName = 'max-h-[calc(100vh-6rem)]',
+  maxHeightClassName = '',
+  variant = 'sidebar',
 }) => {
+  const isDrawer = variant === 'drawer';
   const [excludedSectionOpen, setExcludedSectionOpen] = useState(true);
+  const [pageByForm, setPageByForm] = useState<Record<string, number>>({});
+  const [pageSizeByForm, setPageSizeByForm] = useState<Record<string, OccurrencePageSize>>({});
+  const [infoOpenByForm, setInfoOpenByForm] = useState<Record<string, boolean>>({});
+
+  // إعادة ضبط صفحات المواضع وحالة تفاصيل الصيغ عند تغيّر الاستعلام أو النمط أو الرواية أو النطاق
+  useEffect(() => {
+    setPageByForm({});
+    setInfoOpenByForm({});
+  }, [query, searchMode, reading, searchScope]);
 
   const visibleSurfaceKeys = useMemo(
     () => summary.forms.map(f => f.surfaceForm),
@@ -118,23 +156,25 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
   const renderFormRow = (group: GroupedSurfaceForm) => {
     const isExpanded = expandedForms.has(group.surfaceForm);
     const isSelected = selectedForms.has(group.surfaceForm);
+    const isInfoOpen = Boolean(infoOpenByForm[group.surfaceForm]);
 
     return (
       <div
         key={group.surfaceForm}
+        data-testid={`form-card-${group.surfaceForm}`}
         className={`transition-colors ${
           isSelected
             ? 'bg-[#1A5C5C]/[0.06] dark:bg-[#2B7470]/15'
-            : 'hover:bg-[#F7F4EA]/80 dark:hover:bg-[#121C1B]/70'
+            : 'bg-[#FBF9F2] dark:bg-[#172322] hover:bg-[#F7F4EA]/75 dark:hover:bg-[#1B2A28]/70'
         }`}
       >
-        {/* Row Header */}
-        <div className="px-3 py-2.5 flex items-start gap-2">
+        {/* Row Header: Concise Surface Form + Total Count + Essential Controls */}
+        <div className="px-3 py-2 flex items-center gap-2">
           {/* Multi-select checkbox */}
           <button
             type="button"
             onClick={() => onToggleSelectForm(group.surfaceForm)}
-            className="mt-1 p-0.5 text-[#53605E] dark:text-[#A8BCB9] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] cursor-pointer shrink-0"
+            className="p-0.5 text-[#53605E] dark:text-[#A8BCB9] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] cursor-pointer shrink-0"
             aria-label={`تحديد الصيغة ${group.surfaceForm}`}
             title={isSelected ? 'إلغاء تحديد الصيغة' : 'تحديد الصيغة للإقصاء الجماعي'}
           >
@@ -152,12 +192,10 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
             className="flex-1 min-w-0 text-right cursor-pointer group focus:outline-none"
             aria-expanded={isExpanded}
           >
-            <div className="flex items-baseline justify-between gap-2">
-              <div className="flex items-baseline gap-1.5 min-w-0">
-                <span className="font-quran text-[19px] leading-snug text-[#0F1419] dark:text-[#F4F0E7] group-hover:text-[#1A5C5C] dark:group-hover:text-[#C5A16A] transition-colors truncate">
-                  {group.surfaceForm}
-                </span>
-              </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-quran text-[19px] leading-snug text-[#0F1419] dark:text-[#F4F0E7] group-hover:text-[#1A5C5C] dark:group-hover:text-[#C5A16A] transition-colors truncate">
+                {group.surfaceForm}
+              </span>
 
               <div className="flex items-center gap-1.5 shrink-0 font-mono tabular-nums">
                 <span className="text-sm font-bold text-[#1A5C5C] dark:text-[#4FB7B2]">
@@ -181,41 +219,34 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
                 )}
               </div>
             </div>
+          </button>
 
-            {/* Quiet Academic Metadata Line */}
-            <div
-              className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-sans-arabic text-[#53605E] dark:text-[#A8BCB9]"
-              title={group.reasonSummaryLabels.join(' · ')}
-            >
-              <span className="font-medium text-[#8C6B37] dark:text-[#C5A16A]">
-                {group.scopeSummaryLabel}
-              </span>
-              {group.reasonSummaryLabels.slice(0, 2).map((reason, idx) => (
-                <React.Fragment key={idx}>
-                  <span className="text-[#B8935F]/70">·</span>
-                  <span>{reason}</span>
-                </React.Fragment>
-              ))}
-              {group.reasonSummaryLabels.length > 2 && (
-                <>
-                  <span className="text-[#B8935F]/70">·</span>
-                  <span className="tabular-nums">+{group.reasonSummaryLabels.length - 2}</span>
-                </>
-              )}
-              {(searchScope === 'quran' || group.activeSurahCount > 1) && (
-                <>
-                  <span className="text-[#B8935F]/70">·</span>
-                  <span className="tabular-nums">{group.activeSurahCount} سورة</span>
-                </>
-              )}
-            </div>
+          {/* Optional Technical Match Details Toggle */}
+          <button
+            type="button"
+            onClick={() =>
+              setInfoOpenByForm(prev => ({
+                ...prev,
+                [group.surfaceForm]: !prev[group.surfaceForm],
+              }))
+            }
+            aria-expanded={isInfoOpen}
+            aria-label={`تفاصيل مطابقة صيغة ${group.surfaceForm}`}
+            title="عرض تفاصيل المطابقة والتطبيع"
+            className={`p-1 rounded-[4px] cursor-pointer shrink-0 transition-colors ${
+              isInfoOpen
+                ? 'bg-[#1A5C5C]/12 dark:bg-[#2B7470]/30 text-[#1A5C5C] dark:text-[#4FB7B2]'
+                : 'text-[#7B8885] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:bg-[#DED8C9]/40 dark:hover:bg-[#33433F]/50'
+            }`}
+          >
+            <Info className="w-3.5 h-3.5" />
           </button>
 
           {/* Exclude Form Action */}
           <button
             type="button"
             onClick={() => onExcludeForm(group.surfaceForm)}
-            className="mt-1 p-1 rounded-[4px] text-[#7B8885] hover:text-amber-700 dark:hover:text-amber-300 hover:bg-[#DED8C9]/40 dark:hover:bg-[#33433F]/50 cursor-pointer shrink-0 transition-colors"
+            className="p-1 rounded-[4px] text-[#7B8885] hover:text-amber-700 dark:hover:text-amber-300 hover:bg-[#DED8C9]/40 dark:hover:bg-[#33433F]/50 cursor-pointer shrink-0 transition-colors"
             title={`إقصاء صيغة «${group.surfaceForm}» بجميع مواضعها`}
             aria-label={`إقصاء صيغة ${group.surfaceForm}`}
           >
@@ -223,100 +254,275 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
           </button>
         </div>
 
-        {/* Expanded Occurrences List */}
-        {isExpanded && (
-          <div className="bg-[#F7F4EA]/70 dark:bg-[#121C1B]/70 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 divide-y divide-[#DED8C9]/50 dark:divide-[#33433F]/50">
-            {group.activeOccurrences.map(occ => {
-              const snippet = buildContextualSnippet(
-                occ.provenance.rawAyahText,
-                occ.tokenSpanStart,
-                occ.tokenSpanEnd,
-                6
-              );
-
-              return (
-                <div key={occ.id} className="px-3 py-2 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2 text-[11px] font-sans-arabic text-[#53605E] dark:text-[#A8BCB9]">
-                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0 tabular-nums">
-                      <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                        {formatSurahName(occ.surahName)} ({occ.surahNumber})
-                      </span>
-                      <span className="text-[#B8935F]/70">·</span>
-                      <span className="font-bold text-[#1A5C5C] dark:text-[#4FB7B2]">
-                        الآية {occ.ayahNumber}
-                      </span>
-                      <span className="text-[#B8935F]/70">·</span>
-                      <span>جزء {occ.juz ?? '—'}</span>
-                      <span className="text-[#B8935F]/70">·</span>
-                      <span>صفحة {occ.page ?? '—'}</span>
-                    </div>
-
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => onExcludeOccurrence(occ.id)}
-                        className="p-1 rounded-[4px] text-[#7B8885] hover:text-amber-700 dark:hover:text-amber-300 hover:bg-[#DED8C9]/40 dark:hover:bg-[#33433F]/50 cursor-pointer transition-colors"
-                        title="إقصاء هذا الموضع فقط"
-                        aria-label={`إقصاء موضع سورة ${occ.surahNumber} آية ${occ.ayahNumber}`}
-                      >
-                        <EyeOff className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onJumpToOccurrence(occ.surahNumber, occ.ayahNumber)}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] border border-[#1A5C5C]/40 dark:border-[#2B7470]/60 bg-[#1A5C5C]/10 dark:bg-[#2B7470]/25 text-[#1A5C5C] dark:text-[#C5A16A] hover:bg-[#1A5C5C] hover:text-white dark:hover:bg-[#2B7470] dark:hover:text-white text-[10.5px] font-bold cursor-pointer transition-colors"
-                        title={`الانتقال إلى ${formatSurahName(occ.surahName)} الآية ${occ.ayahNumber}`}
-                      >
-                        <LocateFixed className="w-3 h-3" />
-                        <span>انتقال</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Contextual Ayah Snippet with UTF-16 Word Highlighting */}
-                  <p
-                    className="font-quran text-[16px] leading-[2.1] text-right text-[#0F1419] dark:text-[#F4F0E7] select-text"
-                    dir="rtl"
-                  >
-                    {snippet.prefixEllipsis && (
-                      <span className="text-[#7B8885] dark:text-[#8B9B96]">… </span>
-                    )}
-                    {snippet.beforeText && <span>{snippet.beforeText} </span>}
-                    <mark className="bg-[#B8935F]/25 dark:bg-[#C5A16A]/25 text-[#0F1419] dark:text-[#F4F0E7] px-1 py-0.5 rounded-[3px] border-b border-[#B8935F]">
-                      {snippet.matchedText}
-                    </mark>
-                    {snippet.afterText && <span> {snippet.afterText}</span>}
-                    {snippet.suffixEllipsis && (
-                      <span className="text-[#7B8885] dark:text-[#8B9B96]"> …</span>
-                    )}
-                  </p>
-                </div>
-              );
-            })}
+        {/* Optional Technical Details Popover Strip (shown only on demand) */}
+        {isInfoOpen && (
+          <div
+            data-testid={`form-tech-details-${group.surfaceForm}`}
+            className="mx-3 mb-2 px-2.5 py-1.5 rounded-[5px] border border-[#DED8C9]/80 dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] font-sans-arabic text-[#53605E] dark:text-[#A8BCB9]"
+          >
+            <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">
+              {group.scopeSummaryLabel}
+            </span>
+            {group.reasonSummaryLabels.map((reason, idx) => (
+              <React.Fragment key={idx}>
+                <span className="text-[#B8935F]/70">·</span>
+                <span>{reason}</span>
+              </React.Fragment>
+            ))}
+            <span className="text-[#B8935F]/70">·</span>
+            <span className="tabular-nums">{group.activeSurahCount} سورة</span>
           </div>
         )}
+
+        {/* Expanded Occurrences Sub-section: Visually Distinct Calm Sage-Grey Nested Group */}
+        {isExpanded && (() => {
+          const pageSize: OccurrencePageSize = pageSizeByForm[group.surfaceForm] ?? 5;
+          const requestedPage = pageByForm[group.surfaceForm] ?? 1;
+          const pagination = getOccurrencePaginationState(
+            group.activeOccurrences.length,
+            requestedPage,
+            pageSize
+          );
+          const pagedOccurrences = group.activeOccurrences.slice(
+            pagination.startIndex,
+            pagination.endIndex
+          );
+
+          const setFormPage = (nextPage: number) => {
+            setPageByForm(prev => ({
+              ...prev,
+              [group.surfaceForm]: Math.min(Math.max(1, nextPage), pagination.totalPages),
+            }));
+          };
+
+          const setFormPageSize = (nextSize: OccurrencePageSize) => {
+            setPageSizeByForm(prev => ({
+              ...prev,
+              [group.surfaceForm]: nextSize,
+            }));
+            setPageByForm(prev => ({
+              ...prev,
+              [group.surfaceForm]: 1,
+            }));
+          };
+
+          return (
+            <div
+              data-testid={`form-occurrences-section-${group.surfaceForm}`}
+              className="mx-2 mb-2 mt-0.5 rounded-[6px] border border-[#C9D6D2] dark:border-[#2A3F3D] border-r-[3px] border-r-[#1A5C5C]/65 dark:border-r-[#4FB7B2]/65 bg-[#EDF2EF] dark:bg-[#0F1918] overflow-hidden"
+            >
+              {/* Pagination Header: Total Count Range + Page Size (5/10/15/20) + Prev/Next */}
+              <div className="px-2.5 py-1 border-b border-[#D2DFDB] dark:border-[#233533] bg-[#E3EBE7] dark:bg-[#13201F] flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-sans-arabic text-[#465653] dark:text-[#A0B6B2]">
+                <span data-testid="occurrences-range-label" className="tabular-nums font-medium">
+                  عرض{' '}
+                  <strong className="font-mono text-[#0F1419] dark:text-[#F4F0E7]">
+                    {pagination.displayStart}–{pagination.displayEnd}
+                  </strong>{' '}
+                  من أصل{' '}
+                  <strong className="font-mono text-[#1A5C5C] dark:text-[#4FB7B2]">
+                    {pagination.totalItems}
+                  </strong>{' '}
+                  {pagination.totalItems >= 3 && pagination.totalItems <= 10 ? 'مواضع' : 'موضعًا'}
+                </span>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <label className="inline-flex items-center gap-1">
+                    <span className="text-[10px] text-[#5F6F6C] dark:text-[#899E9A]">لكل صفحة:</span>
+                    <select
+                      value={pageSize}
+                      onChange={e => setFormPageSize(Number(e.target.value) as OccurrencePageSize)}
+                      aria-label={`عدد المواضع في الصفحة لصيغة ${group.surfaceForm}`}
+                      className="py-0.5 px-1 rounded-[4px] border border-[#C2D0CB] dark:border-[#2C4240] bg-[#F7FAF8] dark:bg-[#172524] text-[10px] font-mono font-bold text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#4FB7B2]"
+                    >
+                      {OCCURRENCE_PAGE_SIZE_OPTIONS.map(opt => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <div className="inline-flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setFormPage(pagination.currentPage - 1)}
+                      disabled={pagination.currentPage <= 1}
+                      aria-label={`الصفحة السابقة لمواضع ${group.surfaceForm}`}
+                      className="px-1.5 py-0.5 rounded-[4px] border border-[#C2D0CB] dark:border-[#2C4240] bg-[#F7FAF8] dark:bg-[#172524] text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#DCE6E2] dark:hover:bg-[#223533] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer font-bold transition-colors"
+                    >
+                      السابق
+                    </button>
+                    <span
+                      data-testid="occurrences-page-indicator"
+                      className="px-1 font-mono tabular-nums text-[10px] text-[#0F1419] dark:text-[#F4F0E7]"
+                    >
+                      صفحة {pagination.currentPage} من {pagination.totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setFormPage(pagination.currentPage + 1)}
+                      disabled={pagination.currentPage >= pagination.totalPages}
+                      aria-label={`الصفحة التالية لمواضع ${group.surfaceForm}`}
+                      className="px-1.5 py-0.5 rounded-[4px] border border-[#C2D0CB] dark:border-[#2C4240] bg-[#F7FAF8] dark:bg-[#172524] text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#DCE6E2] dark:hover:bg-[#223533] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer font-bold transition-colors"
+                    >
+                      التالي
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div
+                data-testid="occurrences-page-items"
+                className="divide-y divide-[#D2DFDB] dark:divide-[#233533]"
+              >
+                {pagedOccurrences.map(occ => {
+                  const snippet = buildContextualSnippet(
+                    occ.provenance.rawAyahText,
+                    occ.tokenSpanStart,
+                    occ.tokenSpanEnd,
+                    3
+                  );
+
+                  const fullSnippetTitle = [
+                    snippet.prefixEllipsis ? '…' : '',
+                    snippet.beforeText,
+                    snippet.matchedText,
+                    snippet.afterText,
+                    snippet.suffixEllipsis ? '…' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ');
+
+                  return (
+                    <div key={occ.id} className="px-2.5 py-1.5 space-y-1 min-w-0 overflow-hidden">
+                      <div className="flex items-center justify-between gap-1.5 text-[10.5px] leading-tight font-sans-arabic text-[#4D5D5A] dark:text-[#9CB2AE] min-w-0">
+                        <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 min-w-0 tabular-nums">
+                          <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                            {formatSurahName(occ.surahName)} ({occ.surahNumber})
+                          </span>
+                          <span className="text-[#8CA09B] dark:text-[#4F6B66]">·</span>
+                          <span className="font-bold text-[#1A5C5C] dark:text-[#4FB7B2]">
+                            الآية {occ.ayahNumber}
+                          </span>
+                          <span className="text-[#8CA09B] dark:text-[#4F6B66]">·</span>
+                          <span>ج {occ.juz ?? '—'}</span>
+                          <span className="text-[#8CA09B] dark:text-[#4F6B66]">·</span>
+                          <span>ص {occ.page ?? '—'}</span>
+                        </div>
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => onExcludeOccurrence(occ.id)}
+                            className="p-0.5 rounded-[4px] text-[#667774] hover:text-amber-700 dark:hover:text-amber-300 hover:bg-[#DCE6E2] dark:hover:bg-[#223533] cursor-pointer transition-colors"
+                            title="إقصاء هذا الموضع فقط"
+                            aria-label={`إقصاء موضع سورة ${occ.surahNumber} آية ${occ.ayahNumber}`}
+                          >
+                            <EyeOff className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onJumpToOccurrence(occ.surahNumber, occ.ayahNumber)}
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] border border-[#1A5C5C]/40 dark:border-[#2B7470]/60 bg-[#F7FAF8] dark:bg-[#172524] text-[#1A5C5C] dark:text-[#C5A16A] hover:bg-[#1A5C5C] hover:text-white dark:hover:bg-[#2B7470] dark:hover:text-white text-[10px] font-bold cursor-pointer transition-colors"
+                            title={`الانتقال إلى ${formatSurahName(occ.surahName)} الآية ${occ.ayahNumber}`}
+                          >
+                            <LocateFixed className="w-3 h-3" />
+                            <span>انتقال</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Single-Line Contextual Ayah Snippet keeping Matched Word Visible */}
+                      <p
+                        data-testid="occurrence-context-line"
+                        title={fullSnippetTitle}
+                        className="flex items-baseline flex-nowrap gap-1 min-w-0 w-full overflow-hidden whitespace-nowrap font-quran text-[15.5px] leading-[1.7] text-right text-[#0F1419] dark:text-[#F4F0E7] select-text"
+                        dir="rtl"
+                      >
+                        {(snippet.prefixEllipsis || snippet.beforeText) && (
+                          <span className="min-w-0 shrink truncate whitespace-nowrap">
+                            {snippet.prefixEllipsis && (
+                              <span className="text-[#667774] dark:text-[#899E9A]">… </span>
+                            )}
+                            {snippet.beforeText}
+                          </span>
+                        )}
+                        <mark className="shrink-0 max-w-full truncate whitespace-nowrap bg-[#B8935F]/25 dark:bg-[#C5A16A]/25 text-[#0F1419] dark:text-[#F4F0E7] px-1 py-0.5 rounded-[3px] border-b border-[#B8935F]">
+                          {snippet.matchedText}
+                        </mark>
+                        {(snippet.afterText || snippet.suffixEllipsis) && (
+                          <span className="min-w-0 shrink truncate whitespace-nowrap">
+                            {snippet.afterText}
+                            {snippet.suffixEllipsis && (
+                              <span className="text-[#667774] dark:text-[#899E9A]"> …</span>
+                            )}
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {pagination.totalPages > 1 && (
+                <div className="px-2.5 py-1 border-t border-[#D2DFDB] dark:border-[#233533] bg-[#E3EBE7]/80 dark:bg-[#13201F]/80 flex items-center justify-between gap-2 text-[10px] font-sans-arabic">
+                  <button
+                    type="button"
+                    onClick={() => setFormPage(pagination.currentPage - 1)}
+                    disabled={pagination.currentPage <= 1}
+                    className="px-1.5 py-0.5 rounded-[4px] border border-[#C2D0CB] dark:border-[#2C4240] bg-[#F7FAF8] dark:bg-[#172524] text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#DCE6E2] dark:hover:bg-[#223533] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer font-bold transition-colors"
+                  >
+                    السابق
+                  </button>
+                  <span className="font-mono tabular-nums text-[#465653] dark:text-[#A0B6B2]">
+                    صفحة {pagination.currentPage} من {pagination.totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setFormPage(pagination.currentPage + 1)}
+                    disabled={pagination.currentPage >= pagination.totalPages}
+                    className="px-1.5 py-0.5 rounded-[4px] border border-[#C2D0CB] dark:border-[#2C4240] bg-[#F7FAF8] dark:bg-[#172524] text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#DCE6E2] dark:hover:bg-[#223533] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer font-bold transition-colors"
+                  >
+                    التالي
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </div>
     );
   };
 
   return (
     <div
-      className={`bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] flex flex-col overflow-hidden ${maxHeightClassName}`}
+      data-testid="search-results-panel"
+      data-panel-variant={variant}
+      className={
+        isDrawer
+          ? `bg-[#FBF9F2] dark:bg-[#172322] flex flex-col overflow-hidden h-full [overflow-anchor:none] ${maxHeightClassName}`
+          : `bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] flex flex-col [overflow-anchor:none] ${maxHeightClassName}`
+      }
       dir="rtl"
     >
       {/* 1. Panel Header */}
-      <div className="px-3 py-2.5 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] flex items-center justify-between gap-2 shrink-0">
+      <div
+        data-testid="search-results-panel-header"
+        className={`px-2.5 py-1.5 sm:px-3 sm:py-2 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] flex items-center justify-between gap-2 shrink-0 ${
+          isDrawer ? '' : 'rounded-t-[8px]'
+        }`}
+      >
         <div className="min-w-0">
-          <div className="flex items-center gap-1.5">
-            <h3 className="text-xs font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] truncate">
-              نتائج البحث اللغوي
+          <div className="flex items-center gap-1.5 leading-tight">
+            <h3 className="text-xs font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] shrink-0">
+              نتائج البحث
             </h3>
             <span className="text-[#B8935F]">·</span>
             <span className="text-[11px] font-sans-arabic text-[#1A5C5C] dark:text-[#C5A16A] font-medium truncate">
               «{query.trim()}»
             </span>
           </div>
-          <p className="text-[10.5px] font-sans-arabic text-[#53605E] dark:text-[#A8BCB9] mt-0.5">
+          <p className="text-[10px] font-sans-arabic text-[#53605E] dark:text-[#A8BCB9] leading-tight mt-0.5 truncate">
             {modeLabel} <span className="text-[#B8935F]">·</span> {readingLabel}
           </p>
         </div>
@@ -325,7 +531,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
           <button
             type="button"
             onClick={onClearSearch}
-            className="px-2 py-1 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] text-[10.5px] font-sans-arabic text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#EFECE2] dark:hover:bg-[#1B2A28] cursor-pointer transition-colors"
+            className="px-2 py-0.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] text-[10.5px] font-sans-arabic text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#EFECE2] dark:hover:bg-[#1B2A28] cursor-pointer transition-colors"
             title="إنهاء البحث وإعادة عرض معلومات السورة"
           >
             إغلاق البحث
@@ -334,9 +540,9 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
             <button
               type="button"
               onClick={onCollapsePanel}
-              className="p-1.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#EFECE2] dark:hover:bg-[#1B2A28] cursor-pointer transition-colors"
-              title="طي اللوحة الجانبية"
-              aria-label="طي اللوحة الجانبية"
+              className="p-1 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#EFECE2] dark:hover:bg-[#1B2A28] cursor-pointer transition-colors"
+              title="طي لوحة النتائج"
+              aria-label="طي لوحة النتائج"
             >
               <PanelRightClose className="w-3.5 h-3.5" />
             </button>
@@ -345,7 +551,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
             <button
               type="button"
               onClick={onCloseDrawer}
-              className="p-1.5 rounded-[4px] text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
+              className="p-1 rounded-[4px] text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
               aria-label="إغلاق لوحة النتائج"
             >
               <X className="w-4 h-4" />
@@ -354,13 +560,16 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
         </div>
       </div>
 
-      {/* 2. Scope Switcher: Current Surah vs Full Quran */}
-      <div className="px-3 py-2 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70 bg-[#FBF9F2] dark:bg-[#172322] shrink-0 space-y-2">
+      {/* 2. Scope Switcher & Compact Inline Statistics */}
+      <div
+        data-testid="search-results-panel-scope"
+        className="px-2.5 py-1.5 sm:px-3 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70 bg-[#FBF9F2] dark:bg-[#172322] shrink-0 space-y-1.5"
+      >
         <div className="grid grid-cols-2 gap-1 p-0.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#EFECE2] dark:bg-[#121C1B] text-[11px] font-sans-arabic">
           <button
             type="button"
             onClick={() => onSearchScopeChange('surah')}
-            className={`py-1.5 px-2 rounded-[4px] flex items-center justify-center gap-1.5 font-bold cursor-pointer transition-colors truncate ${
+            className={`py-1 px-2 rounded-[4px] flex items-center justify-center gap-1.5 font-bold cursor-pointer transition-colors truncate ${
               searchScope === 'surah'
                 ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-white'
                 : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
@@ -374,7 +583,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
           <button
             type="button"
             onClick={() => onSearchScopeChange('quran')}
-            className={`py-1.5 px-2 rounded-[4px] flex items-center justify-center gap-1.5 font-bold cursor-pointer transition-colors ${
+            className={`py-1 px-2 rounded-[4px] flex items-center justify-center gap-1.5 font-bold cursor-pointer transition-colors ${
               searchScope === 'quran'
                 ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-white'
                 : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
@@ -386,54 +595,51 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
           </button>
         </div>
 
-        {/* Before / After Exclusion Statistics */}
+        {/* Compact Single-Line Before / After Exclusion Statistics */}
         {parsedQuery?.kind !== 'invalid' && (
-          <div className="grid grid-cols-3 divide-x divide-x-reverse divide-[#DED8C9]/80 dark:divide-[#33433F] border border-[#DED8C9]/80 dark:border-[#33433F] rounded-[6px] bg-[#F7F4EA]/70 dark:bg-[#121C1B]/70 text-center">
-            <div className="py-1.5 px-1.5">
-              <div className="text-sm font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
+          <div className="grid grid-cols-3 divide-x divide-x-reverse divide-[#DED8C9]/80 dark:divide-[#33433F] border border-[#DED8C9]/80 dark:border-[#33433F] rounded-[5px] bg-[#F7F4EA]/70 dark:bg-[#121C1B]/70 text-center">
+            <div className="py-1 px-1 flex items-baseline justify-center gap-1 flex-wrap leading-tight">
+              <span className="text-xs font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
                 {summary.stats.totalFormsAfter}
                 {summary.stats.totalFormsAfter !== summary.stats.totalFormsBefore && (
-                  <span className="text-[10.5px] font-normal text-[#7B8885] dark:text-[#8B9B96]">
-                    {' '}
-                    / {summary.stats.totalFormsBefore}
+                  <span className="text-[10px] font-normal text-[#7B8885] dark:text-[#8B9B96]">
+                    /{summary.stats.totalFormsBefore}
                   </span>
                 )}
-              </div>
-              <div className="text-[10px] font-sans-arabic text-[#53605E] dark:text-[#A8BCB9]">
-                صيغة لفظية
-              </div>
+              </span>
+              <span className="text-[10px] font-sans-arabic text-[#53605E] dark:text-[#A8BCB9]">
+                صيغة
+              </span>
             </div>
 
-            <div className="py-1.5 px-1.5">
-              <div className="text-sm font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#4FB7B2]">
+            <div className="py-1 px-1 flex items-baseline justify-center gap-1 flex-wrap leading-tight">
+              <span className="text-xs font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#4FB7B2]">
                 {summary.stats.totalMatchesAfter}
                 {summary.stats.totalMatchesAfter !== summary.stats.totalMatchesBefore && (
-                  <span className="text-[10.5px] font-normal text-[#7B8885] dark:text-[#8B9B96]">
-                    {' '}
-                    / {summary.stats.totalMatchesBefore}
+                  <span className="text-[10px] font-normal text-[#7B8885] dark:text-[#8B9B96]">
+                    /{summary.stats.totalMatchesBefore}
                   </span>
                 )}
-              </div>
-              <div className="text-[10px] font-sans-arabic text-[#53605E] dark:text-[#A8BCB9]">
-                موضع مطابق
-              </div>
+              </span>
+              <span className="text-[10px] font-sans-arabic text-[#53605E] dark:text-[#A8BCB9]">
+                موضع
+              </span>
             </div>
 
-            <div className="py-1.5 px-1.5">
-              <div className="text-sm font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
+            <div className="py-1 px-1 flex items-baseline justify-center gap-1 flex-wrap leading-tight">
+              <span className="text-xs font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
                 {summary.stats.totalAyahsAfter}
                 {summary.stats.totalAyahsAfter !== summary.stats.totalAyahsBefore && (
-                  <span className="text-[10.5px] font-normal text-[#7B8885] dark:text-[#8B9B96]">
-                    {' '}
-                    / {summary.stats.totalAyahsBefore}
+                  <span className="text-[10px] font-normal text-[#7B8885] dark:text-[#8B9B96]">
+                    /{summary.stats.totalAyahsBefore}
                   </span>
                 )}
-              </div>
-              <div className="text-[10px] font-sans-arabic text-[#53605E] dark:text-[#A8BCB9]">
+              </span>
+              <span className="text-[10px] font-sans-arabic text-[#53605E] dark:text-[#A8BCB9]">
                 {searchScope === 'quran'
                   ? `آية · ${summary.stats.totalSurahsAfter} سورة`
-                  : `آية (سورة ${currentSurahNumber})`}
-              </div>
+                  : `آية (${currentSurahNumber})`}
+              </span>
             </div>
           </div>
         )}
@@ -441,7 +647,10 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
 
       {/* 3. Organization Controls (Filter, Sort, Select-All, Batch Exclude) */}
       {parsedQuery?.kind !== 'invalid' && summary.stats.totalMatchesBefore > 0 && (
-        <div className="px-3 py-2 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70 space-y-2 shrink-0 bg-[#FBF9F2] dark:bg-[#172322]">
+        <div
+          data-testid="search-results-panel-controls"
+          className="px-2.5 py-1.5 sm:px-3 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70 space-y-1 shrink-0 bg-[#FBF9F2] dark:bg-[#172322]"
+        >
           <div className="flex items-center gap-1.5">
             {/* Internal filter */}
             <div className="relative flex-1 min-w-0">
@@ -451,7 +660,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
                 value={filterText}
                 onChange={e => onFilterTextChange(e.target.value)}
                 placeholder="تصفية الصيغ..."
-                className="w-full py-1 pr-7 pl-6 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[11.5px] font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470]"
+                className="w-full py-1 pr-7 pl-6 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[11px] font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470]"
                 dir="rtl"
               />
               {filterText && (
@@ -485,7 +694,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
 
           {/* Selection & Batch Exclude Row */}
           {summary.forms.length > 0 && (
-            <div className="flex items-center justify-between gap-2 text-[11px] font-sans-arabic">
+            <div className="flex items-center justify-between gap-2 text-[10.5px] font-sans-arabic leading-tight pt-0.5">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -529,8 +738,15 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
         </div>
       )}
 
-      {/* 4. Scrollable Results Body */}
-      <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-[#DED8C9]/70 dark:divide-[#33433F]/70">
+      {/* 4. Results Body (Scrollable ONLY inside small/medium drawer; full natural height on desktop sidebar) */}
+      <div
+        data-testid="search-results-list-body"
+        className={
+          isDrawer
+            ? 'flex-1 min-h-0 overflow-y-auto [overflow-anchor:none] divide-y divide-[#DED8C9]/70 dark:divide-[#33433F]/70 pb-2'
+            : `divide-y divide-[#DED8C9]/70 dark:divide-[#33433F]/70 [overflow-anchor:none] ${!hasExclusions ? 'rounded-b-[8px]' : ''}`
+        }
+      >
         {parsedQuery?.kind === 'invalid' ? (
           <div className="p-4 text-center space-y-2.5">
             <p className="text-xs font-bold text-amber-700 dark:text-amber-300 font-sans-arabic">
@@ -596,12 +812,16 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
 
       {/* 5. Dedicated Excluded Items & Restoration Section */}
       {hasExclusions && (
-        <div className="border-t border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] shrink-0">
-          <div className="px-3 py-2 flex items-center justify-between gap-2">
+        <div
+          className={`border-t border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] shrink-0 ${
+            isDrawer ? '' : 'rounded-b-[8px]'
+          }`}
+        >
+          <div className="px-2.5 py-1.5 sm:px-3 flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => setExcludedSectionOpen(prev => !prev)}
-              className="flex items-center gap-1.5 text-[11.5px] font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer"
+              className="flex items-center gap-1.5 text-[11px] font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer"
             >
               {excludedSectionOpen ? (
                 <ChevronDown className="w-3.5 h-3.5 text-[#7B8885]" />
@@ -625,7 +845,13 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
           </div>
 
           {excludedSectionOpen && (
-            <div className="max-h-40 overflow-y-auto border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 divide-y divide-[#DED8C9]/50 dark:divide-[#33433F]/50 px-3">
+            <div
+              className={
+                isDrawer
+                  ? 'max-h-28 overflow-y-auto border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 divide-y divide-[#DED8C9]/50 dark:divide-[#33433F]/50 px-2.5 sm:px-3'
+                  : 'border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 divide-y divide-[#DED8C9]/50 dark:divide-[#33433F]/50 px-3'
+              }
+            >
               {summary.excludedFormsList.map(exForm => (
                 <div
                   key={`ex-form-${exForm.surfaceForm}`}
