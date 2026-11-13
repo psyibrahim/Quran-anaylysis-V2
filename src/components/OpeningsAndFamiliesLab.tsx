@@ -17,7 +17,7 @@ import {
   Info
 } from 'lucide-react';
 import { ARABIC_LETTER_NAMES, formatSurahName } from '../utils/arabic';
-import { getSharedSearchEngine } from '../search';
+import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { ToolGuideButton } from './toolGuide/ToolGuideButton';
 
 interface OpeningsAndFamiliesLabProps {
@@ -118,18 +118,21 @@ const OpeningsAndFamiliesLabComponent: React.FC<OpeningsAndFamiliesLabProps> = (
     });
   }, [currentSurahData, currentMuqattaat, letterStats]);
 
+  const muqattaatSearchParsed = useMemo(() => parseSearchQuery(muqattaatSearch), [muqattaatSearch]);
+
   // Filtered 29 Muqatta'at Surahs
   const filteredMuqattaat = useMemo(() => {
     const search = muqattaatSearch.trim();
     if (!search) return MUQATTAAT_SURAHS;
+    if (muqattaatSearchParsed.kind === 'invalid') return [];
     const engine = getSharedSearchEngine();
     const ortho = { mode: 'orthographic' as const };
     return MUQATTAAT_SURAHS.filter(m => {
-      return engine.isTextMatch(m.surahName, search, ortho) || 
-        engine.isTextMatch(m.openingText, search, ortho) || 
-        m.surahNumber.toString() === search;
+      return engine.isTextMatch(m.surahName, search, ortho) ||
+        engine.isTextMatch(m.openingText, search, ortho) ||
+        muqattaatSearchParsed.terms.some(t => m.surahNumber.toString() === t);
     });
-  }, [muqattaatSearch]);
+  }, [muqattaatSearch, muqattaatSearchParsed]);
 
   return (
     <div className="w-full space-y-5 animate-fadeIn">
@@ -221,19 +224,26 @@ const OpeningsAndFamiliesLabComponent: React.FC<OpeningsAndFamiliesLabProps> = (
               </h2>
             </div>
 
-            <div className="relative mb-3">
-              <input
-                type="text"
-                placeholder="ابحث بالاسم أو الفاتحة (مثل: الر، حم)..."
-                value={muqattaatSearch}
-                onChange={(e) => setMuqattaatSearch(e.target.value)}
-                className={`w-full px-3 py-1.5 pl-8 rounded-[6px] text-xs border outline-none ${
-                  isLight 
-                    ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] placeholder-[#7B8885] focus:border-[#1A5C5C]' 
-                    : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] placeholder-[#7D8C87] focus:border-[#2B7470]'
-                }`}
-              />
-              <Search className={`w-3.5 h-3.5 absolute left-2.5 top-2.5 ${isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}`} />
+            <div className="mb-3 space-y-1">
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="ابحث بالاسم أو الفاتحة (مثل: الر، حم)..."
+                  value={muqattaatSearch}
+                  onChange={(e) => setMuqattaatSearch(e.target.value)}
+                  className={`w-full px-3 py-1.5 pl-8 rounded-[6px] text-xs border outline-none ${
+                    isLight 
+                      ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] placeholder-[#7B8885] focus:border-[#1A5C5C]' 
+                      : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] placeholder-[#7D8C87] focus:border-[#2B7470]'
+                  }`}
+                />
+                <Search className={`w-3.5 h-3.5 absolute left-2.5 top-2.5 ${isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}`} />
+              </div>
+              {muqattaatSearch.trim() && muqattaatSearchParsed.kind === 'invalid' && (
+                <p className="text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300">
+                  {muqattaatSearchParsed.error}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5 max-h-[560px] overflow-y-auto pr-1">

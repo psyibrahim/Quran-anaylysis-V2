@@ -2,7 +2,7 @@
  * True Mushaf Rasm Matcher
  * - Operates strictly on authentic textUthmani (Hafs or Warsh independently)
  * - Strictly preserves every Rasm letter distinction (ٱ vs ا, ة vs ه, ى vs ي, صلوة vs صلاة, رحمت vs رحمة, \u0670, \u06D2, \u06E5, \u06E6, \u0654, \u0655, لله vs لِلهِ)
- * - Contextually sensitive to harakat: required where typed in query, ignored where omitted
+ * - Harakat are ignored by default; when sensitiveToHarakat is explicitly enabled, typed harakat must match while omitted harakat are ignored
  */
 
 import { QuranToken } from './types';
@@ -182,7 +182,7 @@ export function matchRasmClusters(
   queryClusters: RasmCluster[],
   options: RasmMatchOptions = {}
 ): RasmMatchSpan[] {
-  const sensitiveToHarakat = options.sensitiveToHarakat ?? true;
+  const sensitiveToHarakat = options.sensitiveToHarakat ?? false;
   const qLen = queryClusters.length;
   const tLen = targetClusters.length;
   if (qLen === 0 || tLen < qLen) return [];

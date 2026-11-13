@@ -31,7 +31,7 @@ import { SurahData, LetterStatsData } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
 import { ARABIC_LETTERS, ABJAD_HAWWAZ_LETTERS, formatSurahName, formatStatValue } from '../utils/arabic';
-import { getSharedSearchEngine } from '../search';
+import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { ChartMidpointMarker } from './ChartMidpointMarker';
 import { ResearchCard } from './ui/ResearchCard';
 import { SegmentedControl, SegmentOption } from './ui/SegmentedControl';
@@ -460,14 +460,16 @@ export const CumulativeLetterDistribution: React.FC<CumulativeLetterDistribution
     return [...mushafAccumulationData].sort((a, b) => b.countInSurah - a.countInSurah)[0];
   }, [mushafAccumulationData]);
 
+  const surahSearchParsed = useMemo(() => parseSearchQuery(surahSearchQuery), [surahSearchQuery]);
+
   // Filtered list of surahs for the 114 interactive list
   const filteredMushafSurahs = useMemo(() => {
+    if (surahSearchQuery.trim() && surahSearchParsed.kind === 'invalid') return [];
     const engine = getSharedSearchEngine();
     return mushafAccumulationData.filter(item => {
       if (surahSearchQuery.trim()) {
-        const q = surahSearchQuery.trim().toLowerCase();
         const matchName = engine.isTextMatch(item.rawName, surahSearchQuery, { mode: 'orthographic' });
-        const matchNum = String(item.number).includes(q);
+        const matchNum = surahSearchParsed.terms.some(t => String(item.number) === t);
         if (!matchName && !matchNum) return false;
       }
       if (surahCategoryFilter === 'top') return item.countInSurah > 0;
@@ -476,7 +478,7 @@ export const CumulativeLetterDistribution: React.FC<CumulativeLetterDistribution
       if (surahCategoryFilter === 'medinan') return item.type === 'مدنية';
       return true;
     });
-  }, [mushafAccumulationData, surahSearchQuery, surahCategoryFilter]);
+  }, [mushafAccumulationData, surahSearchQuery, surahSearchParsed, surahCategoryFilter]);
 
   // Letter Concentration Statistics (P50 & P80)
   const concentrationStats = useMemo(() => {
@@ -1304,6 +1306,11 @@ export const CumulativeLetterDistribution: React.FC<CumulativeLetterDistribution
                     placeholder="ابحث باسم السورة أو رقمها..."
                     sizeVariant="sm"
                   />
+                  {surahSearchQuery.trim() && surahSearchParsed.kind === 'invalid' && (
+                    <p className="text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300">
+                      {surahSearchParsed.error}
+                    </p>
+                  )}
 
                   {/* Filter Chips */}
                   <div className="flex flex-wrap gap-1 text-[10px] font-sans">

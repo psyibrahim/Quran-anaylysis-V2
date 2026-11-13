@@ -21,7 +21,7 @@ import { SahabaClustersCharts } from './SahabaClustersCharts';
 import { SahabaLetterHeatmap } from './SahabaLetterHeatmap';
 import { SahabaClusterWordsAnalysis } from './SahabaClusterWordsAnalysis';
 import { formatSurahName } from '../utils/arabic';
-import { getSharedSearchEngine } from '../search';
+import { getSharedSearchEngine, parseSearchQuery } from '../search';
 
 interface SahabaClustersViewProps {
   surahs: SurahData[];
@@ -64,12 +64,12 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
   // Filtered surahs when user searches
   const searchResults = useMemo(() => {
     if (!searchQuery.trim()) return null;
-    const q = searchQuery.trim().toLowerCase();
+    const parsed = parseSearchQuery(searchQuery);
+    if (parsed.kind === 'invalid') return [];
     const engine = getSharedSearchEngine();
-    return surahs.filter(s => 
-      engine.isTextMatch(s.name, searchQuery, { mode: 'orthographic' }) || 
-      s.englishName.toLowerCase().includes(q) || 
-      s.number.toString() === q
+    return surahs.filter(s =>
+      engine.isTextMatch(s.name, searchQuery, { mode: 'orthographic' }) ||
+      parsed.terms.some(t => s.englishName.toLowerCase().includes(t.toLowerCase()) || s.number.toString() === t)
     );
   }, [surahs, searchQuery]);
 

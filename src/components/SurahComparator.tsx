@@ -315,6 +315,12 @@ const ComparatorSurahPicker: React.FC<ComparatorSurahPickerProps> = ({
             </button>
           )}
         </div>
+        {searchQuery.trim() && (() => {
+          const p = parseSearchQuery(searchQuery);
+          return p.kind === 'invalid' ? (
+            <p className="mb-2 text-[11px] font-bold text-rose-600 dark:text-rose-400">{p.error}</p>
+          ) : null;
+        })()}
 
         {/* Filter Type Tabs */}
         <div className="flex items-center gap-1 mb-2 font-mono text-[10px]">

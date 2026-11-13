@@ -15,6 +15,7 @@ export interface SurahDataPoint {
 
 export interface WordSurahProfile {
   word: string;
+  slotIndex?: number;
   points: SurahDataPoint[]; // Exactly 114 points (Surahs 1 to 114)
   totalOccurrences: number;
   surahsPresentCount: number;
@@ -111,30 +112,27 @@ export function computeSurahFrequencyProfile(
 ): SurahComparisonSummary {
   const surahsMeta = getSurahsMetadata(corpus);
 
-  // Pre-index occurrences per word and surah
-  // map: word -> surahNumber -> { count: number, ayahs: WordAyahMatch[] }
-  const wordSurahMap = new Map<string, Map<number, { count: number; ayahs: WordAyahMatch[] }>>();
-
-  for (const word of words) {
-    wordSurahMap.set(word, new Map());
-  }
+  // Pre-index occurrences per slot index and surah
+  const slotSurahMaps: Array<Map<number, { count: number; ayahs: WordAyahMatch[] }>> = words.map(
+    () => new Map()
+  );
 
   for (const ayah of matchingAyahs) {
-    for (const word of words) {
-      const activeOccurs = ayah.matchedWords[word];
+    words.forEach((word, slotIdx) => {
+      const activeOccurs = ayah.matchedSlots?.[slotIdx] ?? ayah.matchedWords[word];
       if (activeOccurs && activeOccurs.length > 0) {
-        const wordMap = wordSurahMap.get(word)!;
-        const entry = wordMap.get(ayah.surahNumber) || { count: 0, ayahs: [] };
+        const slotMap = slotSurahMaps[slotIdx];
+        const entry = slotMap.get(ayah.surahNumber) || { count: 0, ayahs: [] };
         entry.count += activeOccurs.length;
         entry.ayahs.push(ayah);
-        wordMap.set(ayah.surahNumber, entry);
+        slotMap.set(ayah.surahNumber, entry);
       }
-    }
+    });
   }
 
-  // Build 114 points for each word
-  const wordProfiles: WordSurahProfile[] = words.map((word) => {
-    const wordMap = wordSurahMap.get(word)!;
+  // Build 114 points for each slot
+  const wordProfiles: WordSurahProfile[] = words.map((word, slotIdx) => {
+    const wordMap = slotSurahMaps[slotIdx];
 
     const points: SurahDataPoint[] = surahsMeta.map((meta) => {
       const entry = wordMap.get(meta.number);
@@ -143,12 +141,12 @@ export function computeSurahFrequencyProfile(
 
       // Collect counts of other active words in this surah
       const otherWordsCounts: Record<string, number> = {};
-      for (const otherWord of words) {
-        if (otherWord !== word) {
-          const otherEntry = wordSurahMap.get(otherWord)?.get(meta.number);
+      words.forEach((otherWord, otherIdx) => {
+        if (otherIdx !== slotIdx) {
+          const otherEntry = slotSurahMaps[otherIdx]?.get(meta.number);
           otherWordsCounts[otherWord] = otherEntry ? otherEntry.count : 0;
         }
-      }
+      });
 
       return {
         surahNumber: meta.number,
@@ -217,6 +215,7 @@ export function computeSurahFrequencyProfile(
 
     return {
       word,
+      slotIndex: slotIdx,
       points,
       totalOccurrences,
       surahsPresentCount,

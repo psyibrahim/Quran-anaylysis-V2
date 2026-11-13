@@ -20,7 +20,7 @@ import { useQueryDrawer } from '../context/QueryDrawerContext';
 import { useTheme } from '../context/ThemeContext';
 import { GUIDE_CATEGORIES, SECTION_GUIDES } from '../data/sectionGuides';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
-import { getSharedSearchEngine } from '../search';
+import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { Drawer } from './overlay/Drawer';
 
 export const QueryDrawer: React.FC = () => {
@@ -40,25 +40,28 @@ export const QueryDrawer: React.FC = () => {
   const debouncedSearch = useDebouncedValue(localSearch, 250);
   const activeSearch = localSearch ? debouncedSearch : '';
 
+  const localSearchParsed = useMemo(() => parseSearchQuery(localSearch), [localSearch]);
+
   // Filtered guides based on local search and selected category
   const filteredGuides = useMemo(() => {
+    const activeParsed = activeSearch.trim() ? parseSearchQuery(activeSearch) : null;
+    if (activeParsed && activeParsed.kind === 'invalid') return [];
     return allGuides.filter(g => {
       const matchesCategory = selectedCategory === 'الكل' || g.category === selectedCategory;
       if (!matchesCategory) return false;
 
       if (!activeSearch.trim()) return true;
-      const q = activeSearch.trim().toLowerCase();
       const engine = getSharedSearchEngine();
       const ortho = { mode: 'orthographic' as const };
       return (
-        engine.isTextMatch(g.title, q, ortho) ||
-        engine.isTextMatch(g.badge, q, ortho) ||
-        engine.isTextMatch(g.subtitle, q, ortho) ||
-        engine.isTextMatch(g.category, q, ortho) ||
-        engine.isTextMatch(g.whatIsIt, q, ortho) ||
-        engine.isTextMatch(g.whyDoINeedIt, q, ortho) ||
-        engine.isTextMatch(g.howAreResultsCalculated, q, ortho) ||
-        (g.limitationsAndCaveats && engine.isTextMatch(g.limitationsAndCaveats, q, ortho))
+        engine.isTextMatch(g.title, activeSearch, ortho) ||
+        engine.isTextMatch(g.badge, activeSearch, ortho) ||
+        engine.isTextMatch(g.subtitle, activeSearch, ortho) ||
+        engine.isTextMatch(g.category, activeSearch, ortho) ||
+        engine.isTextMatch(g.whatIsIt, activeSearch, ortho) ||
+        engine.isTextMatch(g.whyDoINeedIt, activeSearch, ortho) ||
+        engine.isTextMatch(g.howAreResultsCalculated, activeSearch, ortho) ||
+        (g.limitationsAndCaveats && engine.isTextMatch(g.limitationsAndCaveats, activeSearch, ortho))
       );
     });
   }, [allGuides, activeSearch, selectedCategory]);
@@ -160,23 +163,30 @@ export const QueryDrawer: React.FC = () => {
 
       {/* Search & Category Filter Toolbar */}
       <div className="p-3 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] flex flex-col gap-2 shrink-0">
-        <div className="relative">
-          <Search className="w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-[#7B8885]" />
-          <input
-            type="text"
-            value={localSearch}
-            onChange={(e) => setLocalSearch(e.target.value)}
-            placeholder="ابحث في المفاهيم، المعادلات، التطبيع، الحروف، المصاحف، زيف، سبيرمان..."
-            className="w-full pr-8.5 pl-8 py-1.5 rounded-[6px] text-xs border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C] transition-colors"
-          />
-          {localSearch && (
-            <button
-              type="button"
-              onClick={() => setLocalSearch('')}
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] text-xs"
-            >
-              ✕
-            </button>
+        <div className="space-y-1">
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-[#7B8885]" />
+            <input
+              type="text"
+              value={localSearch}
+              onChange={(e) => setLocalSearch(e.target.value)}
+              placeholder="ابحث في المفاهيم، المعادلات، التطبيع، الحروف، المصاحف، زيف، سبيرمان..."
+              className="w-full pr-8.5 pl-8 py-1.5 rounded-[6px] text-xs border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C] transition-colors"
+            />
+            {localSearch && (
+              <button
+                type="button"
+                onClick={() => setLocalSearch('')}
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] text-xs"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+          {localSearch.trim() && localSearchParsed.kind === 'invalid' && (
+            <p className="text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300">
+              {localSearchParsed.error}
+            </p>
           )}
         </div>
 

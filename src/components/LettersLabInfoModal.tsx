@@ -284,19 +284,27 @@ export const LettersLabInfoModal: React.FC<LettersLabInfoModalProps> = ({ isOpen
 
           {/* Quick Search */}
           {activeTab === 'glossary' && (
-            <div className="relative min-w-[200px] sm:w-64">
-              <Search className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                placeholder="بحث في المصطلحات والمفاهيم..."
-                className={`w-full pr-8 pl-3 py-1.5 rounded-lg text-xs font-mono border transition-all ${
-                  isLight 
-                    ? 'bg-white border-ink-300 text-ink-900 focus:border-[#1A5C5C]' 
-                    : 'bg-ink-900 border-ink-700 text-ink-200 focus:border-teal-500'
-                }`}
-              />
+            <div className="space-y-1 min-w-[200px] sm:w-64">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-400" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  placeholder="بحث في المصطلحات والمفاهيم..."
+                  className={`w-full pr-8 pl-3 py-1.5 rounded-lg text-xs font-mono border transition-all ${
+                    isLight 
+                      ? 'bg-white border-ink-300 text-ink-900 focus:border-[#1A5C5C]' 
+                      : 'bg-ink-900 border-ink-700 text-ink-200 focus:border-teal-500'
+                  }`}
+                />
+              </div>
+              {searchQuery.trim() && (() => {
+                const p = parseSearchQuery(searchQuery);
+                return p.kind === 'invalid' ? (
+                  <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400 font-sans-arabic">{p.error}</p>
+                ) : null;
+              })()}
             </div>
           )}
         </div>

@@ -12,7 +12,7 @@ import {
   getCuratedMutashabihatGroups, 
   discoverCorpusMutashabihat 
 } from '../../utils/mutashabihatEngine';
-import { getSharedSearchEngine } from '../../search';
+import { getSharedSearchEngine, parseSearchQuery } from '../../search';
 import { useUnifiedSearchState } from '../../hooks/useUnifiedSearchState';
 import { SearchModeControl } from '../search/SearchModeControl';
 import { 
@@ -173,6 +173,8 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
     }
   }, [manualAndCuratedGroups, selectedGroup]);
 
+  const parsedSearchQuery = useMemo(() => parseSearchQuery(searchQuery), [searchQuery]);
+
   // Filtered & Sorted groups for library
   const filteredGroups = useMemo(() => {
     const query = searchQuery.trim();
@@ -181,6 +183,9 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
 
     // Search query filter (Unified Two-Mode Quranic Search Engine)
     if (query) {
+      if (parsedSearchQuery.kind === 'invalid') {
+        return [];
+      }
       const verseOpts = {
         mode: unifiedSearch.searchMode,
         orthographicRules: unifiedSearch.orthographicRules,
@@ -536,15 +541,22 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
           {/* Search & Filter Toolbar */}
           <div className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] p-3 sm:p-4 shadow-2xs space-y-2.5">
             {/* Search Input */}
-            <div className="relative">
-              <Search className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-[#7B8885] dark:text-[#8B9B96]" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="ابحث بكلمة أو عبارة أو سورة أو عنوان مجموعة (مثلاً: بغير الحق، هدى وبشرى، البقرة)..."
-                className="w-full pr-9 pl-3 py-2 text-xs sm:text-sm rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] focus:outline-none focus:ring-1 focus:ring-[#1A5C5C]"
-              />
+            <div className="space-y-1">
+              <div className="relative">
+                <Search className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-[#7B8885] dark:text-[#8B9B96]" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="ابحث بكلمة أو عبارة أو سورة أو عنوان مجموعة (مثلاً: بغير الحق، هدى وبشرى، البقرة)..."
+                  className="w-full pr-9 pl-3 py-2 text-xs sm:text-sm rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] focus:outline-none focus:ring-1 focus:ring-[#1A5C5C]"
+                />
+              </div>
+              {searchQuery.trim() && parsedSearchQuery.kind === 'invalid' && (
+                <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400 font-sans-arabic">
+                  {parsedSearchQuery.error}
+                </p>
+              )}
             </div>
 
             <SearchModeControl

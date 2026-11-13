@@ -43,7 +43,7 @@ import {
 } from '../utils/phonetics';
 import { downloadFile } from '../utils/exportData';
 import { formatSurahName, getCleanSurahName } from '../utils/arabic';
-import { getSharedSearchEngine } from '../search';
+import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { ManuscriptCorner } from './ui/ManuscriptCorner';
 import { SegmentedControl } from './ui/SegmentedControl';
 
@@ -120,6 +120,8 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
     return analyzeSurahTajweed(currentSurahAyahs, activeSurahNum, { pauseMode });
   }, [currentSurahAyahs, activeSurahNum, pauseMode]);
 
+  const eventSearchParsed = useMemo(() => parseSearchQuery(eventSearchQuery), [eventSearchQuery]);
+
   // Filtered Tajweed Events for interactive explorer
   const filteredEvents = useMemo(() => {
     let list = tajweedAnalysis.allEvents;
@@ -127,19 +129,19 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
       list = list.filter(e => e.category === selectedEventCategory);
     }
     if (eventSearchQuery.trim()) {
-      const q = eventSearchQuery.trim().toLowerCase();
+      if (eventSearchParsed.kind === 'invalid') return [];
       const engine = getSharedSearchEngine();
       const ortho = { mode: 'orthographic' as const };
       list = list.filter(
         e =>
-          engine.isTextMatch(e.word, q, ortho) ||
-          engine.isTextMatch(e.nameArabic, q, ortho) ||
-          engine.isTextMatch(e.description, q, ortho) ||
-          String(e.verseNumber) === q
+          engine.isTextMatch(e.word, eventSearchQuery, ortho) ||
+          engine.isTextMatch(e.nameArabic, eventSearchQuery, ortho) ||
+          engine.isTextMatch(e.description, eventSearchQuery, ortho) ||
+          eventSearchParsed.terms.some(t => String(e.verseNumber) === t)
       );
     }
     return list;
-  }, [tajweedAnalysis, selectedEventCategory, eventSearchQuery]);
+  }, [tajweedAnalysis, selectedEventCategory, eventSearchQuery, eventSearchParsed]);
 
   // Radar Chart Data comparing Selected Surah vs Quran Average
   const radarData = useMemo(() => {
@@ -1080,15 +1082,22 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
 
               {/* Filter controls */}
               <div className="flex flex-wrap items-center gap-2">
-                <div className="relative">
-                  <Search className="w-3.5 h-3.5 absolute right-2.5 top-2.5 text-[#7B8885]" />
-                  <input
-                    type="text"
-                    placeholder="ابحث بكلمة أو آية..."
-                    value={eventSearchQuery}
-                    onChange={(e) => setEventSearchQuery(e.target.value)}
-                    className="pr-8 pl-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] text-xs font-sans-arabic focus:outline-none focus:border-[#1A5C5C]"
-                  />
+                <div className="flex flex-col gap-1">
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 absolute right-2.5 top-2.5 text-[#7B8885]" />
+                    <input
+                      type="text"
+                      placeholder="ابحث بكلمة أو آية..."
+                      value={eventSearchQuery}
+                      onChange={(e) => setEventSearchQuery(e.target.value)}
+                      className="pr-8 pl-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] text-xs font-sans-arabic focus:outline-none focus:border-[#1A5C5C]"
+                    />
+                  </div>
+                  {eventSearchQuery.trim() && eventSearchParsed.kind === 'invalid' && (
+                    <p className="text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300">
+                      {eventSearchParsed.error}
+                    </p>
+                  )}
                 </div>
 
                 <select

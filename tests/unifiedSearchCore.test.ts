@@ -22,6 +22,8 @@ import {
   serializeRulesSignature,
   tokenizeAyah,
 } from '../src/search';
+import { computeSurahFrequencyProfile } from '../src/utils/surahFrequencyCalculator';
+import { computeHizbFrequencyProfile } from '../src/utils/hizbFrequencyCalculator';
 
 const engine = getSharedSearchEngine();
 
@@ -291,23 +293,34 @@ test('Orthographic presets storage: built-in presets, signatures, and safe custo
   }
 });
 
-test('True Mushaf Rasm mode: strict Rasm distinction + contextual harakat sensitivity + partial word search', () => {
+test('True Mushaf Rasm mode: strict Rasm distinction + default harakat-insensitive + optional harakat sensitivity + partial word search', () => {
   // 1. ٱ (Alif Wasla) vs ا (Plain Alif): strictly preserved
   const waslaHamd = engine.search('ٱلْحَمْدُ', { mode: 'mushaf_rasm', reading: 'hafs', surahFilter: [1] });
   const plainHamd = engine.search('الْحَمْدُ', { mode: 'mushaf_rasm', reading: 'hafs', surahFilter: [1] });
   assert.equal(waslaHamd.totalMatches, 1);
   assert.equal(plainHamd.totalMatches, 0, 'Plain Alef must NOT match Alif Wasla in Mushaf Rasm mode');
 
-  // 2. Contextual harakat: with diacritics restricts; without diacritics ignores
+  // 2. Default behavior: harakat ignored in mushaf_rasm while Rasm stays strict; rasmSensitiveToHarakat=true enforces typed harakat
   const qulSukun = engine.search('قُلْ', { mode: 'mushaf_rasm', reading: 'hafs', surahFilter: [112] });
-  const qulKasrah = engine.search('قُلِ', { mode: 'mushaf_rasm', reading: 'hafs', surahFilter: [112] });
+  const qulKasrahDefault = engine.search('قُلِ', { mode: 'mushaf_rasm', reading: 'hafs', surahFilter: [112] });
+  const qulKasrahStrict = engine.search('قُلِ', {
+    mode: 'mushaf_rasm',
+    reading: 'hafs',
+    surahFilter: [112],
+    rasmSensitiveToHarakat: true,
+  });
   const qulUnvocalized = engine.search('قل', { mode: 'mushaf_rasm', reading: 'hafs', surahFilter: [112] });
   assert.equal(qulSukun.totalMatches, 1);
-  assert.equal(qulKasrah.totalMatches, 0);
+  assert.equal(qulKasrahDefault.totalMatches, 1, 'Default rasmSensitiveToHarakat=false ignores typed harakat');
+  assert.equal(qulKasrahStrict.totalMatches, 0, 'When rasmSensitiveToHarakat=true, mismatched harakat must fail');
   assert.equal(qulUnvocalized.totalMatches, 1);
 
-  // Cluster-level partial diacritics: "قُل" (damma on ق only, ل unvocalized) matches both قُلْ and قُلِ
-  const qulDammaOnly = engine.search('قُل', { mode: 'mushaf_rasm', reading: 'hafs' });
+  // Cluster-level partial diacritics with rasmSensitiveToHarakat=true: "قُل" matches both قُلْ and قُلِ
+  const qulDammaOnly = engine.search('قُل', {
+    mode: 'mushaf_rasm',
+    reading: 'hafs',
+    rasmSensitiveToHarakat: true,
+  });
   assert.ok(qulDammaOnly.totalMatches > 300);
   // Ensure it matches both قُلْ (112:1) and قُلِ (3:26)
   assert.ok(qulDammaOnly.matches.some(m => m.surahNumber === 112 && m.ayahNumber === 1));
@@ -508,8 +521,9 @@ test('Phase 2 helpers: mapWhitespaceTokens skips \\uFEFF with exact UTF-16 offse
 
   const rasmMatchesStrict = engine.findMatchesInText(customSlice, 'صِرَٰطَ', {
     mode: 'mushaf_rasm',
+    rasmSensitiveToHarakat: true,
   });
-  assert.equal(rasmMatchesStrict.length, 1, 'صِرَٰطَ without shaddah matches only the unshaddahed صِرَٰطَ');
+  assert.equal(rasmMatchesStrict.length, 1, 'صِرَٰطَ with rasmSensitiveToHarakat=true matches only the unshaddahed صِرَٰطَ');
   assert.equal(
     customSlice.slice(rasmMatchesStrict[0].rawStart, rasmMatchesStrict[0].rawEnd),
     rasmMatchesStrict[0].matchedSlice
@@ -689,23 +703,35 @@ test('Query Parser & Case 1-4: single word, multi-word with /, without spaces, e
   // None of these verses require all 3 words in the same verse
   assert.ok(threeSlashRes.uniqueAyahsCount > 100);
 
-  // 4. Without spaces, extra spaces, empty segments, and invalid slash-only
+  // 4. Without spaces, extra spaces, strict rejection of empty segments (/ at start/end or //), and duplicate preservation
   const noSpaceRes = engine.search('محمد/عيسى/موسى', { reading: 'hafs', mode: 'orthographic' });
   assert.equal(noSpaceRes.parsedQuery.kind, 'multi_word');
   assert.deepEqual(noSpaceRes.parsedQuery.terms, ['محمد', 'عيسى', 'موسى']);
   assert.equal(noSpaceRes.totalMatches, threeSlashRes.totalMatches);
 
-  const messySlash = parseSearchQuery('/  محمد //  عيسى  /');
-  assert.equal(messySlash.kind, 'multi_word');
-  assert.deepEqual(messySlash.terms, ['محمد', 'عيسى']);
+  const duplicateParsed = parseSearchQuery('محمد / عيسى / محمد');
+  assert.equal(duplicateParsed.kind, 'multi_word');
+  assert.deepEqual(duplicateParsed.terms, ['محمد', 'عيسى', 'محمد']);
 
-  for (const bad of ['/', '///', ' / / ']) {
+  for (const bad of [
+    '/محمد',
+    'محمد/',
+    'محمد//عيسى',
+    'محمد///موسى',
+    '/  محمد //  عيسى  /',
+    '/',
+    '///',
+    ' / / ',
+  ]) {
     const invalidParsed = parseSearchQuery(bad);
-    assert.equal(invalidParsed.kind, 'invalid');
-    assert.ok(invalidParsed.error && invalidParsed.error.length > 0);
+    assert.equal(invalidParsed.kind, 'invalid', `Query "${bad}" MUST be strictly rejected as invalid`);
+    assert.ok(invalidParsed.error && invalidParsed.error.length > 0, `Query "${bad}" must expose a clear Arabic error`);
     const badRes = engine.search(bad, { reading: 'hafs', mode: 'orthographic' });
+    assert.equal(badRes.parsedQuery.kind, 'invalid');
     assert.equal(badRes.totalMatches, 0);
+    assert.equal(badRes.termResults.length, 0);
     assert.equal(engine.isTextMatch('الحمد لله رب العالمين', bad, { mode: 'orthographic' }), false);
+    assert.equal(engine.findMatchesInText('محمد وعيسى', bad, { mode: 'orthographic' }).length, 0);
   }
 });
 
@@ -868,6 +894,123 @@ test('Case 12: exact UTF-16 highlighting spans, word indices, and term attributi
     assert.equal(m.matchedWordIndices.length, 4);
   }
 });
+
+test('Final Audit: duplicate slots independence across search, highlighting, Word Comparison, Surah & Hizb simulators (Hafs & Warsh)', () => {
+  const hafsCorpus = engine.getCorpus('hafs');
+  const warshCorpus = engine.getCorpus('warsh');
+
+  // 1. Engine search preserves order and identity of all slots including duplicates
+  for (const reading of ['hafs', 'warsh'] as const) {
+    for (const mode of ['orthographic', 'mushaf_rasm'] as const) {
+      const q = mode === 'orthographic' ? 'محمد / عيسى / محمد' : 'مُحَمَّدٌ / عِيسَى / مُحَمَّد';
+      const res = engine.search(q, { reading, mode });
+      assert.equal(res.parsedQuery.kind, 'multi_word');
+      assert.equal(res.parsedQuery.terms.length, 3);
+      assert.equal(res.termResults.length, 3);
+      assert.equal(res.termResults[0].termIndex, 0);
+      assert.equal(res.termResults[1].termIndex, 1);
+      assert.equal(res.termResults[2].termIndex, 2);
+      assert.ok(res.termResults[0].totalMatches >= 1);
+      assert.ok(res.termResults[2].totalMatches >= res.termResults[0].totalMatches);
+      for (const m of res.matches) {
+        assert.ok(m.termIndex === 0 || m.termIndex === 1 || m.termIndex === 2);
+        assert.equal(m.rawAyahText.slice(m.rawMatchStart, m.rawMatchEnd), m.matchedSlice);
+      }
+    }
+  }
+
+  // 2. Highlighting spans include termIndex for every slot
+  const ahzab40 = hafsCorpus[32].ayahs[39].textUthmani; // 33:40 contains مُحَمَّدٌ
+  const dupSpans = engine.findMatchesInText(ahzab40, 'محمد / رسول / محمد', { mode: 'orthographic' });
+  const slot0Spans = dupSpans.filter(s => s.termIndex === 0);
+  const slot2Spans = dupSpans.filter(s => s.termIndex === 2);
+  assert.equal(slot0Spans.length, 1);
+  assert.equal(slot2Spans.length, 1);
+  assert.equal(ahzab40.slice(slot0Spans[0].rawStart, slot0Spans[0].rawEnd), slot0Spans[0].matchedSlice);
+
+  // 3. computeUnifiedWordComparison preserves duplicate slots independently & isolates slot-scoped exclusions
+  const dupReport = computeUnifiedWordComparison(
+    hafsCorpus,
+    ['محمد', 'عيسى', 'محمد'],
+    'orthographic',
+    DEFAULT_ORTHOGRAPHIC_RULES,
+    'hafs',
+    'all'
+  );
+  assert.deepEqual(dupReport.words, ['محمد', 'عيسى', 'محمد']);
+  assert.equal(dupReport.singleStats.length, 3);
+  assert.equal(dupReport.singleStats[0].slotIndex, 0);
+  assert.equal(dupReport.singleStats[1].slotIndex, 1);
+  assert.equal(dupReport.singleStats[2].slotIndex, 2);
+  assert.equal(dupReport.singleStats[0].totalOccurrences, 4);
+  assert.equal(dupReport.singleStats[2].totalOccurrences, 4);
+
+  // Exclude an instance ONLY from slot 0 via "slot:0::..." and verify slot 2 stays intact
+  const firstMuhammadMatch = dupReport.matchingAyahs.find(a => a.matchedSlots?.[0]?.length);
+  assert.ok(firstMuhammadMatch);
+  const firstTok = firstMuhammadMatch.matchedSlots![0][0];
+  const scopedInstanceKey = `slot:0::${firstMuhammadMatch.surahNumber}:${firstMuhammadMatch.verseNumber}:${firstTok.wordIndex}`;
+  const slotExcludedReport = computeUnifiedWordComparison(
+    hafsCorpus,
+    ['محمد', 'عيسى', 'محمد'],
+    'orthographic',
+    DEFAULT_ORTHOGRAPHIC_RULES,
+    'hafs',
+    'all',
+    [],
+    [scopedInstanceKey]
+  );
+  assert.equal(slotExcludedReport.singleStats[0].totalOccurrences, 3, 'Slot 0 exclusion must decrement only slot 0');
+  assert.equal(slotExcludedReport.singleStats[2].totalOccurrences, 4, 'Slot 2 duplicate must remain completely independent');
+
+  // Exclude a surface variant ONLY from slot 2 via "slot:2::..."
+  const slotVariantKey = `slot:2::${firstTok.tokenClean}`;
+  const slotVariantExcluded = computeUnifiedWordComparison(
+    hafsCorpus,
+    ['محمد', 'عيسى', 'محمد'],
+    'orthographic',
+    DEFAULT_ORTHOGRAPHIC_RULES,
+    'hafs',
+    'all',
+    [slotVariantKey],
+    []
+  );
+  assert.equal(slotVariantExcluded.singleStats[0].totalOccurrences, 4);
+  assert.ok(slotVariantExcluded.singleStats[2].totalOccurrences < 4);
+
+  // 4. Surah & Hizb frequency calculators preserve duplicate slots cleanly in Warsh & Hafs
+  const surahSummary = computeSurahFrequencyProfile(slotExcludedReport.matchingAyahs, dupReport.words, hafsCorpus);
+  assert.equal(surahSummary.wordProfiles.length, 3);
+  assert.equal(surahSummary.wordProfiles[0].totalOccurrences, 3);
+  assert.equal(surahSummary.wordProfiles[2].totalOccurrences, 4);
+
+  const warshDupReport = computeUnifiedWordComparison(
+    warshCorpus,
+    ['موسى', 'عيسى', 'موسى'],
+    'mushaf_rasm',
+    DEFAULT_ORTHOGRAPHIC_RULES,
+    'warsh',
+    'all'
+  );
+  const warshHizbSummary = computeHizbFrequencyProfile(warshDupReport.matchingAyahs, warshDupReport.words, warshCorpus);
+  assert.equal(warshHizbSummary.wordProfiles.length, 3);
+  assert.equal(warshHizbSummary.wordProfiles[0].totalOccurrences, warshHizbSummary.wordProfiles[2].totalOccurrences);
+  assert.ok(warshHizbSummary.wordProfiles[0].totalOccurrences > 50);
+
+  // 5. Invalid slash queries inside computeUnifiedWordComparison are rejected cleanly (0 occurrences, invalidQueries recorded)
+  const invalidCompReport = computeUnifiedWordComparison(
+    hafsCorpus,
+    ['/محمد', 'محمد//عيسى', 'محمد/'],
+    'orthographic',
+    DEFAULT_ORTHOGRAPHIC_RULES,
+    'hafs',
+    'all'
+  );
+  assert.equal(invalidCompReport.words.length, 0);
+  assert.equal(invalidCompReport.invalidQueries?.length, 3);
+  assert.equal(invalidCompReport.matchingAyahs.length, 0);
+});
+
 
 
 

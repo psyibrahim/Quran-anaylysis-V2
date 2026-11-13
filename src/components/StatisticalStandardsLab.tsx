@@ -798,19 +798,20 @@ export const StatisticalStandardsLab: React.FC = () => {
           </div>
 
           {/* Quick Filter & Search Bar */}
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="relative min-w-[180px]">
-              <Search className="w-3.5 h-3.5 absolute right-2.5 top-2.5 text-[#7B8885]" />
-              <input
-                type="text"
-                value={letterSearchQuery}
-                onChange={(e) => setLetterSearchQuery(e.target.value)}
-                placeholder="ابحث بالحرف أو الاسم..."
-                className={`w-full pr-8 pl-3 py-1.5 rounded-lg border text-xs ${
-                  isDark ? 'bg-[#182321] border-[#235251] text-[#F4F0E7]' : 'bg-white border-[#DED8C9] text-[#0F1419]'
-                }`}
-              />
-            </div>
+          <div className="flex flex-col items-end gap-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="relative min-w-[180px]">
+                <Search className="w-3.5 h-3.5 absolute right-2.5 top-2.5 text-[#7B8885]" />
+                <input
+                  type="text"
+                  value={letterSearchQuery}
+                  onChange={(e) => setLetterSearchQuery(e.target.value)}
+                  placeholder="ابحث بالحرف أو الاسم..."
+                  className={`w-full pr-8 pl-3 py-1.5 rounded-lg border text-xs ${
+                    isDark ? 'bg-[#182321] border-[#235251] text-[#F4F0E7]' : 'bg-white border-[#DED8C9] text-[#0F1419]'
+                  }`}
+                />
+              </div>
 
             <button
               type="button"
@@ -825,6 +826,13 @@ export const StatisticalStandardsLab: React.FC = () => {
             >
               {filterModifiedOnly ? '✓ الحروف المعدلة فقط' : 'عرض الكل'}
             </button>
+            </div>
+            {letterSearchQuery.trim() && (() => {
+              const p = parseSearchQuery(letterSearchQuery);
+              return p.kind === 'invalid' ? (
+                <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400">{p.error}</p>
+              ) : null;
+            })()}
           </div>
         </div>
 
@@ -1146,18 +1154,25 @@ export const StatisticalStandardsLab: React.FC = () => {
           </div>
 
           {/* View Mode Switcher */}
-          <div className="flex items-center gap-2">
-            <div className="relative min-w-[160px]">
-              <Search className="w-3.5 h-3.5 absolute right-2.5 top-2.5 text-[#7B8885]" />
-              <input
-                type="text"
-                value={resultsSearchQuery}
-                onChange={(e) => setResultsSearchQuery(e.target.value)}
-                placeholder="تصفية النتائج..."
-                className={`w-full pr-8 pl-3 py-1.5 rounded-lg border text-xs ${
-                  isDark ? 'bg-[#182321] border-[#235251] text-[#F4F0E7]' : 'bg-[#FAF8F2] border-[#DED8C9] text-[#0F1419]'
-                }`}
-              />
+          <div className="flex flex-col items-end gap-1">
+            <div className="flex items-center gap-2">
+              <div className="relative min-w-[160px]">
+                <Search className="w-3.5 h-3.5 absolute right-2.5 top-2.5 text-[#7B8885]" />
+                <input
+                  type="text"
+                  value={resultsSearchQuery}
+                  onChange={(e) => setResultsSearchQuery(e.target.value)}
+                  placeholder="تصفية النتائج..."
+                  className={`w-full pr-8 pl-3 py-1.5 rounded-lg border text-xs ${
+                    isDark ? 'bg-[#182321] border-[#235251] text-[#F4F0E7]' : 'bg-[#FAF8F2] border-[#DED8C9] text-[#0F1419]'
+                  }`}
+                />
+              </div>
+              {resultsSearchQuery.trim() && parseSearchQuery(resultsSearchQuery).kind === 'invalid' && (
+                <p className="text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300">
+                  {parseSearchQuery(resultsSearchQuery).error}
+                </p>
+              )}
             </div>
 
             <div className="flex items-center p-0.5 rounded-lg border border-[#DED8C9] dark:border-[#235251] bg-[#FAF8F2] dark:bg-[#122B2A]">

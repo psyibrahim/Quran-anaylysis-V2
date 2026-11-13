@@ -11,7 +11,7 @@ import {
 import { useTheme } from '../context/ThemeContext';
 import { QuranSurahCorpus, IndependentMushafDataset } from '../types';
 import { formatSurahName } from '../utils/arabic';
-import { getSharedSearchEngine } from '../search';
+import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { analyzeSurahDivergence } from '../utils/mushafVerseDiff';
 import { exportMushafDiffsToCSV, printFormattedReport, DiffExportRow } from '../utils/exportData';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
@@ -180,9 +180,13 @@ export const MushafGlobalDiffModal: React.FC<MushafGlobalDiffModalProps> = ({
     return () => clearTimeout(timer);
   }, [isOpen, cachedDiffs, actualKufiCorpus, actualMadaniCorpus, onDiffsComputed]);
 
+  const searchParsed = useMemo(() => parseSearchQuery(searchQuery), [searchQuery]);
+
   // Filtered Items
   const filteredItems = useMemo(() => {
     if (isComputing) return [];
+    const activeParsed = activeSearchQuery.trim() ? parseSearchQuery(activeSearchQuery) : null;
+    if (activeParsed && activeParsed.kind === 'invalid') return [];
     return allGlobalDiffs.filter(item => {
       // Type filter
       if (selectedType !== 'all' && item.type !== selectedType) {
@@ -193,13 +197,13 @@ export const MushafGlobalDiffModal: React.FC<MushafGlobalDiffModalProps> = ({
         return false;
       }
       // Search Query
-      if (activeSearchQuery.trim()) {
+      if (activeSearchQuery.trim() && activeParsed) {
         const q = activeSearchQuery.trim();
         const engine = getSharedSearchEngine();
         const ortho = { mode: 'orthographic' as const };
         const inKufi = engine.isTextMatch(item.kufiFullText, q, ortho) || engine.isTextMatch(item.kufiSnippet, q, ortho);
         const inMadani = engine.isTextMatch(item.madaniFullText, q, ortho) || engine.isTextMatch(item.madaniSnippet, q, ortho);
-        const inSurah = engine.isTextMatch(item.surahName, q, ortho) || item.surahNumber.toString() === q;
+        const inSurah = engine.isTextMatch(item.surahName, q, ortho) || activeParsed.terms.some(t => item.surahNumber.toString() === t);
         const inExp = engine.isTextMatch(item.explanation, q, ortho);
         return inKufi || inMadani || inSurah || inExp;
       }
@@ -342,26 +346,33 @@ export const MushafGlobalDiffModal: React.FC<MushafGlobalDiffModalProps> = ({
           isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
         }`}>
           {/* Search Input */}
-          <div className="relative w-full md:w-80">
-            <Search className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-[#7B8885]" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="ابحث بكلمة أو جزء آية (مثل: سارعوا، ملك، ووصى)..."
-              className={`w-full pr-9 pl-3 py-2 text-xs font-bold rounded-[8px] border transition-all ${
-                isLight 
-                  ? 'bg-[#FBF9F2] border-[#DED8C9] text-[#0F1419] placeholder-[#7B8885] focus:border-[#1A5C5C] shadow-2xs' 
-                  : 'bg-[#163330] border-[#33433F] text-[#C5A16A] placeholder-[#7B8885] focus:border-[#2B7470]'
-              }`}
-            />
-            {searchQuery && (
-              <button 
-                onClick={() => setSearchQuery('')}
-                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-400 hover:text-ink-600"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
+          <div className="flex flex-col gap-1 w-full md:w-80">
+            <div className="relative w-full">
+              <Search className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-[#7B8885]" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="ابحث بكلمة أو جزء آية (مثل: سارعوا، ملك، ووصى)..."
+                className={`w-full pr-9 pl-3 py-2 text-xs font-bold rounded-[8px] border transition-all ${
+                  isLight 
+                    ? 'bg-[#FBF9F2] border-[#DED8C9] text-[#0F1419] placeholder-[#7B8885] focus:border-[#1A5C5C] shadow-2xs' 
+                    : 'bg-[#163330] border-[#33433F] text-[#C5A16A] placeholder-[#7B8885] focus:border-[#2B7470]'
+                }`}
+              />
+              {searchQuery && (
+                <button 
+                  onClick={() => setSearchQuery('')}
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-400 hover:text-ink-600"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+            {searchQuery.trim() && searchParsed.kind === 'invalid' && (
+              <p className="text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300">
+                {searchParsed.error}
+              </p>
             )}
           </div>
 

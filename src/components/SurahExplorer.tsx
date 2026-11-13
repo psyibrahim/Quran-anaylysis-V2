@@ -26,6 +26,7 @@ import {
   DEFAULT_ORTHOGRAPHIC_RULES,
   getSharedSearchEngine,
   normalizeOrthographicText,
+  parseSearchQuery,
 } from '../search';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { SAHABA_CLUSTERS, getSurahClusterDisplayInfo } from '../data/sahabaClusters';
@@ -148,7 +149,7 @@ const SurahExplorerComponent: React.FC<SurahExplorerProps> = ({
   const filteredSurahs = useMemo(() => {
     const rawSearch = activeSearchTerm.trim();
     const normSearch = normalizeArabic(rawSearch);
-    const searchNumber = parseInt(normSearch.replace(/[^0-9]/g, ''), 10);
+    const parsedSearch = rawSearch ? parseSearchQuery(rawSearch) : null;
 
     const isMeccanSearch = normSearch === 'مكي' || normSearch === 'مكيه' || normSearch === 'meccan';
     const isMedinanSearch = normSearch === 'مدني' || normSearch === 'مدنيه' || normSearch === 'medinan';
@@ -156,20 +157,22 @@ const SurahExplorerComponent: React.FC<SurahExplorerProps> = ({
     return surahs.filter(s => {
       let matchSearch = true;
       if (rawSearch) {
-        if (isMeccanSearch) {
+        if (parsedSearch && parsedSearch.kind === 'invalid') {
+          matchSearch = false;
+        } else if (isMeccanSearch) {
           matchSearch = s.isMeccan;
         } else if (isMedinanSearch) {
           matchSearch = !s.isMeccan;
         } else {
           const normEnglish = s.englishName.toLowerCase();
-          const matchNumber = !isNaN(searchNumber) && (
-            s.number === searchNumber || 
-            normSearch === s.number.toString() ||
-            normSearch === `#${s.number}` ||
-            normSearch === `سوره ${s.number}`
-          );
+          const terms = parsedSearch?.terms || [rawSearch];
+          const matchNumber = terms.some(t => {
+            const cleaned = t.trim().replace(/^#/, '').replace(/^سورة\s+/i, '');
+            if (!/^\d+$/.test(cleaned)) return false;
+            return s.number === parseInt(cleaned, 10);
+          });
           const matchName = getSharedSearchEngine().isTextMatch(s.name, rawSearch, { mode: 'orthographic' });
-          const matchEnglish = normEnglish.includes(rawSearch.toLowerCase());
+          const matchEnglish = terms.some(t => normEnglish.includes(t.toLowerCase()));
 
           matchSearch = matchNumber || matchName || matchEnglish;
         }
@@ -566,25 +569,35 @@ const SurahExplorerComponent: React.FC<SurahExplorerProps> = ({
         <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3 justify-between">
           
           {/* حقل البحث الأبرز */}
-          <div className="relative flex-1 min-w-[220px]">
-            <Search className="w-4 h-4 text-[#7B8885] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              id="search-surah-input"
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="ابحث باسم السورة، رقمها (#2)، أو نوعها (مكي/مدني)..."
-              className="w-full bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] rounded-[6px] pr-9 pl-9 py-2 text-xs sm:text-sm text-[#0F1419] dark:text-[#F4F0E7] placeholder-[#7B8885] focus:outline-none focus:border-[#1A5C5C] transition-colors font-sans-arabic"
-            />
-            {searchTerm && (
-              <button 
-                onClick={() => setSearchTerm('')}
-                className="p-1 rounded text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] absolute left-2.5 top-1/2 -translate-y-1/2 transition-colors cursor-pointer"
-                title="مسح البحث"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
+          <div className="flex-1 min-w-[220px] space-y-1">
+            <div className="relative">
+              <Search className="w-4 h-4 text-[#7B8885] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                id="search-surah-input"
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="ابحث باسم السورة، رقمها (#2)، أو نوعها (مكي/مدني)..."
+                className="w-full bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] rounded-[6px] pr-9 pl-9 py-2 text-xs sm:text-sm text-[#0F1419] dark:text-[#F4F0E7] placeholder-[#7B8885] focus:outline-none focus:border-[#1A5C5C] transition-colors font-sans-arabic"
+              />
+              {searchTerm && (
+                <button 
+                  onClick={() => setSearchTerm('')}
+                  className="p-1 rounded text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] absolute left-2.5 top-1/2 -translate-y-1/2 transition-colors cursor-pointer"
+                  title="مسح البحث"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+            {searchTerm.trim() && (() => {
+              const p = parseSearchQuery(searchTerm);
+              return p.kind === 'invalid' ? (
+                <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400 font-sans-arabic">
+                  {p.error}
+                </p>
+              ) : null;
+            })()}
           </div>
 
           {/* عدد النتائج، نمط العرض، لوحة الإحصاءات، زر المساعدة */}

@@ -35,7 +35,7 @@ import {
   AdvancedControlItem 
 } from '../../types/toolGuides';
 import { ADVANCED_SECTIONS_ORDER } from '../../context/ToolGuideContext';
-import { getSharedSearchEngine } from '../../search';
+import { getSharedSearchEngine, parseSearchQuery } from '../../search';
 
 interface AdvancedGuideViewProps {
   guide: AdvancedToolGuideContent;
@@ -84,17 +84,19 @@ export const AdvancedGuideView: React.FC<AdvancedGuideViewProps> = ({
     setTimeout(() => setCopiedTourId(null), 2500);
   };
 
+  const glossaryParsed = useMemo(() => parseSearchQuery(glossaryQuery), [glossaryQuery]);
+
   const filteredGlossary = useMemo(() => {
     if (!glossaryQuery.trim()) return guide.glossary.terms;
-    const q = glossaryQuery.trim().toLowerCase();
+    if (glossaryParsed.kind === 'invalid') return [];
     const engine = getSharedSearchEngine();
     const ortho = { mode: 'orthographic' as const };
-    return guide.glossary.terms.filter(t => 
-      engine.isTextMatch(t.termArabic, q, ortho) ||
-      (t.termEnglish && t.termEnglish.toLowerCase().includes(q)) ||
-      engine.isTextMatch(t.simpleDefinition, q, ortho)
+    return guide.glossary.terms.filter(t =>
+      engine.isTextMatch(t.termArabic, glossaryQuery, ortho) ||
+      (t.termEnglish && glossaryParsed.terms.some(term => t.termEnglish!.toLowerCase().includes(term.toLowerCase()))) ||
+      engine.isTextMatch(t.simpleDefinition, glossaryQuery, ortho)
     );
-  }, [guide.glossary.terms, glossaryQuery]);
+  }, [guide.glossary.terms, glossaryQuery, glossaryParsed]);
 
   const filteredControls = useMemo(() => {
     if (controlTypeFilter === 'all') return guide.interfaceAnatomy.controls;
@@ -666,15 +668,22 @@ export const AdvancedGuideView: React.FC<AdvancedGuideViewProps> = ({
         {activeSection === 'glossary' && (
           <div className="space-y-6 max-w-4xl mx-auto">
             {/* Search Bar */}
-            <div className="relative">
-              <Search className="w-4 h-4 text-[#7B8885] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={glossaryQuery}
-                onChange={(e) => setGlossaryQuery(e.target.value)}
-                placeholder="ابحث في قاموس مصطلحات هذه الأداة..."
-                className="w-full pr-10 pl-4 py-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#263532] bg-[#FBF9F2] dark:bg-[#141E1C] text-xs sm:text-sm font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] placeholder-[#7B8885] focus:outline-none focus:border-[#1A5C5C]"
-              />
+            <div className="space-y-1">
+              <div className="relative">
+                <Search className="w-4 h-4 text-[#7B8885] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={glossaryQuery}
+                  onChange={(e) => setGlossaryQuery(e.target.value)}
+                  placeholder="ابحث في قاموس مصطلحات هذه الأداة..."
+                  className="w-full pr-10 pl-4 py-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#263532] bg-[#FBF9F2] dark:bg-[#141E1C] text-xs sm:text-sm font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] placeholder-[#7B8885] focus:outline-none focus:border-[#1A5C5C]"
+                />
+              </div>
+              {glossaryQuery.trim() && glossaryParsed.kind === 'invalid' && (
+                <p className="text-xs font-sans-arabic text-amber-700 dark:text-amber-300">
+                  {glossaryParsed.error}
+                </p>
+              )}
             </div>
 
             {/* Glossary Term Cards */}

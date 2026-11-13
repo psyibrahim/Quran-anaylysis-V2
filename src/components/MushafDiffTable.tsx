@@ -10,7 +10,7 @@ import { getEffectiveSurahsAndStats } from '../utils/statisticalStandardsIntegra
 import { useTheme } from '../context/ThemeContext';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { formatSurahName } from '../utils/arabic';
-import { getSharedSearchEngine } from '../search';
+import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { ToolGuideButton } from './toolGuide/ToolGuideButton';
 
 export interface MushafDiffTableProps {
@@ -77,14 +77,16 @@ export const MushafDiffTable: React.FC<MushafDiffTableProps> = ({ onOpenSurah })
     return comparisonList.filter(c => c.diff.isDifferent);
   }, [comparisonList]);
 
+  const tableSearchParsed = useMemo(() => parseSearchQuery(tableSearch), [tableSearch]);
+
   const filteredSurahs = useMemo(() => {
     if (!activeTableSearch.trim()) return differingSurahs;
-    const q = activeTableSearch.trim();
+    const parsed = parseSearchQuery(activeTableSearch);
+    if (parsed.kind === 'invalid') return [];
     const engine = getSharedSearchEngine();
-    return differingSurahs.filter(c => 
-      engine.isTextMatch(c.name, q, { mode: 'orthographic' }) || 
-      c.number.toString() === q ||
-      c.englishName.toLowerCase().includes(q.toLowerCase())
+    return differingSurahs.filter(c =>
+      engine.isTextMatch(c.name, activeTableSearch, { mode: 'orthographic' }) ||
+      parsed.terms.some(t => c.number.toString() === t || c.englishName.toLowerCase().includes(t.toLowerCase()))
     );
   }, [differingSurahs, activeTableSearch]);
 
@@ -153,15 +155,22 @@ export const MushafDiffTable: React.FC<MushafDiffTableProps> = ({ onOpenSurah })
             </p>
           </div>
 
-          <div className="relative w-full sm:w-64">
-            <Search className="w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-[#7B8885]" />
-            <input
-              type="text"
-              placeholder="تصفية السور الخمسين..."
-              value={tableSearch}
-              onChange={(e) => setTableSearch(e.target.value)}
-              className="w-full rounded-[6px] pr-8 pl-3 py-1.5 text-xs border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] outline-none focus:border-[#1A5C5C]"
-            />
+          <div className="flex flex-col gap-1 w-full sm:w-64">
+            <div className="relative w-full">
+              <Search className="w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-[#7B8885]" />
+              <input
+                type="text"
+                placeholder="تصفية السور الخمسين..."
+                value={tableSearch}
+                onChange={(e) => setTableSearch(e.target.value)}
+                className="w-full rounded-[6px] pr-8 pl-3 py-1.5 text-xs border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] outline-none focus:border-[#1A5C5C]"
+              />
+            </div>
+            {tableSearch.trim() && tableSearchParsed.kind === 'invalid' && (
+              <p className="text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300">
+                {tableSearchParsed.error}
+              </p>
+            )}
           </div>
         </div>
 

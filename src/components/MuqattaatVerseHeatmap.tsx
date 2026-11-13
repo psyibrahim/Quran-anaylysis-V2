@@ -3,7 +3,7 @@ import { useTheme } from '../context/ThemeContext';
 import { SurahData, QuranAyah, LetterStatsData } from '../types';
 import { MuqattaatSurahMeta } from '../utils/surahFamilies';
 import { ARABIC_LETTER_NAMES, formatSurahName } from '../utils/arabic';
-import { getSharedSearchEngine } from '../search';
+import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { normalizeArabicChar } from '../utils/verseLetterAnalysis';
 import { getHeatmapColorByRatio, getHeatmapStops } from '../design/heatmapPalette';
 
@@ -285,14 +285,17 @@ export const MuqattaatVerseHeatmap: React.FC<MuqattaatVerseHeatmapProps> = ({
     return verseMetricsSummary.peakAyah || versesData[0];
   }, [versesData, activeAyahNumber, verseMetricsSummary]);
 
+  const listSearchParsed = useMemo(() => parseSearchQuery(listSearch), [listSearch]);
+
   // Filtered & sorted verse list
   const filteredVerseList = useMemo(() => {
     let list = [...versesData];
     const q = listSearch.trim();
     if (q) {
+      if (listSearchParsed.kind === 'invalid') return [];
       const engine = getSharedSearchEngine();
-      list = list.filter(v => 
-        v.ayahNumber.toString() === q || 
+      list = list.filter(v =>
+        listSearchParsed.terms.some(t => v.ayahNumber.toString() === t) ||
         engine.isTextMatch(v.textUthmani || v.textSimple, q, { mode: 'orthographic' })
       );
     }
@@ -726,19 +729,26 @@ export const MuqattaatVerseHeatmap: React.FC<MuqattaatVerseHeatmapProps> = ({
         <div className="mt-4 space-y-3">
           {/* List Search & Sorting Toolbar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div className="relative flex-1 max-w-xs">
-              <input
-                type="text"
-                placeholder="ابحث برقم الآية أو كلماتها..."
-                value={listSearch}
-                onChange={(e) => setListSearch(e.target.value)}
-                className={`w-full px-3 py-1.5 pl-8 rounded-[6px] text-xs border outline-none ${
-                  isLight 
-                    ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] placeholder-[#7B8885] focus:border-[#1A5C5C]' 
-                    : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] placeholder-[#7D8C87] focus:border-[#2B7470]'
-                }`}
-              />
-              <Search className={`w-3.5 h-3.5 absolute left-2.5 top-2.5 ${isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}`} />
+            <div className="flex flex-col gap-1 flex-1 max-w-xs">
+              <div className="relative w-full">
+                <input
+                  type="text"
+                  placeholder="ابحث برقم الآية أو كلماتها..."
+                  value={listSearch}
+                  onChange={(e) => setListSearch(e.target.value)}
+                  className={`w-full px-3 py-1.5 pl-8 rounded-[6px] text-xs border outline-none ${
+                    isLight 
+                      ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] placeholder-[#7B8885] focus:border-[#1A5C5C]' 
+                      : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] placeholder-[#7D8C87] focus:border-[#2B7470]'
+                  }`}
+                />
+                <Search className={`w-3.5 h-3.5 absolute left-2.5 top-2.5 ${isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}`} />
+              </div>
+              {listSearch.trim() && listSearchParsed.kind === 'invalid' && (
+                <p className="text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300">
+                  {listSearchParsed.error}
+                </p>
+              )}
             </div>
 
             <div className="flex items-center gap-2 text-xs">

@@ -168,7 +168,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
 
   // تصفية شواهد الآيات
   const [verseFilterWord, setVerseFilterWord] = useState<string>('all');
-  const [variantFilter, setVariantFilter] = useState<string | null>(null);
+  const [variantFilter, setVariantFilter] = useState<{ surfaceClean: string; slotIndex?: number } | null>(null);
   const [excludedVariants, setExcludedVariants] = useState<string[]>([]);
   const [excludedInstances, setExcludedInstances] = useState<Record<string, ExcludedWordInstance>>({});
   const [isExclusionManagerOpen, setIsExclusionManagerOpen] = useState<boolean>(false);
@@ -179,6 +179,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
     tokenRaw: string;
     tokenClean: string;
     queryWord: string;
+    slotIndex: number;
     surahNumber: number;
     surahName: string;
     verseNumber: number;
@@ -211,10 +212,23 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
     return wordInputs.some((w, idx) => w.trim() !== (evaluatedWords[idx] || '').trim());
   }, [wordInputs, evaluatedWords]);
 
-  // تطبيق الفحص حصراً عند الضغط الصريح على الزر أو الضغط على مفتاح Enter
+  // تطبيق الفحص حصراً عند الضغط الصريح على الزر أو الضغط على مفتاح Enter (مع منع التنفيذ الجزئي عند وجود فاصل غير صالح)
+  const hasInvalidWordInput = useMemo(
+    () =>
+      wordInputs.some(
+        w => w.trim().length > 0 && parseSearchQuery(w).kind === 'invalid'
+      ),
+    [wordInputs]
+  );
+
   const handleImmediateApply = useCallback(() => {
+    if (hasInvalidWordInput) {
+      setIsComputing(false);
+      return;
+    }
     setIsComputing(true);
     setVariantFilter(null);
+    setVerseFilterWord('all');
     setExcludedVariants([]);
     setExcludedInstances({});
     setActiveTokenPopover(null);
@@ -222,7 +236,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
       setEvaluatedWords([...wordInputs]);
       setIsComputing(false);
     }, 15);
-  }, [wordInputs]);
+  }, [wordInputs, hasInvalidWordInput]);
 
   // تحديث كلمة
   const handleUpdateWord = (index: number, val: string) => {
@@ -245,8 +259,16 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
     if (wordInputs.length > 1) {
       const next = wordInputs.filter((_, i) => i !== index);
       setWordInputs(next);
-      setEvaluatedWords(next);
+      const nextHasInvalid = next.some(
+        w => w.trim().length > 0 && parseSearchQuery(w).kind === 'invalid'
+      );
+      if (!nextHasInvalid) {
+        setEvaluatedWords(next);
+      }
       setExcludedInstances({});
+      setExcludedVariants([]);
+      setVariantFilter(null);
+      setVerseFilterWord('all');
       setActiveTokenPopover(null);
       setIsComputing(false);
     }
@@ -257,23 +279,33 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
     setWordInputs([...presetWords]);
     setEvaluatedWords([...presetWords]);
     setVariantFilter(null);
+    setVerseFilterWord('all');
     setExcludedVariants([]);
     setExcludedInstances({});
     setActiveTokenPopover(null);
     setIsComputing(false);
   };
 
-  // تبديل إقصاء صيغة معينة
-  const handleToggleExcludeVariant = useCallback((surfaceClean: string) => {
+  const makeSlotVariantKey = (surfaceClean: string, slotIndex?: number) =>
+    slotIndex !== undefined ? `slot:${slotIndex}::${surfaceClean}` : surfaceClean;
+
+  // تبديل إقصاء صيغة معينة (مستقل لكل خانة بحث)
+  const handleToggleExcludeVariant = useCallback((surfaceClean: string, slotIndex?: number) => {
+    const key = makeSlotVariantKey(surfaceClean, slotIndex);
     setExcludedVariants(prev => {
-      if (prev.includes(surfaceClean)) {
-        return prev.filter(v => v !== surfaceClean);
+      if (prev.includes(key)) {
+        return prev.filter(v => v !== key);
       } else {
-        return [...prev, surfaceClean];
+        return [...prev, key];
       }
     });
-    // إذا كانت الصيغة المقصاة هي ذاتها المحددة في تصفية الآيات، يتم إلغاء تصفيتها
-    setVariantFilter(current => (current === surfaceClean ? null : current));
+    setVariantFilter(current =>
+      current &&
+      current.surfaceClean === surfaceClean &&
+      (slotIndex === undefined || current.slotIndex === undefined || current.slotIndex === slotIndex)
+        ? null
+        : current
+    );
   }, []);
 
   // استعادة كافة الصيغ المقصاة
@@ -281,14 +313,18 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
     setExcludedVariants([]);
   }, []);
 
-  // إقصاء شاهد فردي محدد في آية وموضع محدد
-  const handleExcludeSingleInstance = useCallback((inst: ExcludedWordInstance) => {
-    setExcludedInstances(prev => ({
-      ...prev,
-      [inst.instanceKey]: inst
-    }));
-    setActiveTokenPopover(null);
-  }, []);
+  // إقصاء شاهد فردي محدد في آية وموضع محدد (مستقل لكل خانة)
+  const handleExcludeSingleInstance = useCallback(
+    (inst: ExcludedWordInstance, slotIndex: number) => {
+      const scopedKey = `slot:${slotIndex}::${inst.instanceKey}`;
+      setExcludedInstances(prev => ({
+        ...prev,
+        [scopedKey]: { ...inst, instanceKey: scopedKey },
+      }));
+      setActiveTokenPopover(null);
+    },
+    []
+  );
 
   // استرجاع شاهد فردي محدد
   const handleRestoreSingleInstance = useCallback((instanceKey: string) => {
@@ -300,21 +336,23 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
     setActiveTokenPopover(null);
   }, []);
 
-  // إقصاء لفظة سطحية من عموم الشواهد
-  const handleExcludeSurfaceAcrossAll = useCallback((surfaceClean: string) => {
-    setExcludedVariants(prev => {
-      if (!prev.includes(surfaceClean)) {
-        return [...prev, surfaceClean];
-      }
-      return prev;
-    });
-    setVariantFilter(current => (current === surfaceClean ? null : current));
+  // إقصاء لفظة سطحية من عموم الشواهد لخانة محددة
+  const handleExcludeSurfaceAcrossAll = useCallback((surfaceClean: string, slotIndex?: number) => {
+    const key = makeSlotVariantKey(surfaceClean, slotIndex);
+    setExcludedVariants(prev => (prev.includes(key) ? prev : [...prev, key]));
+    setVariantFilter(current =>
+      current &&
+      current.surfaceClean === surfaceClean &&
+      (slotIndex === undefined || current.slotIndex === undefined || current.slotIndex === slotIndex)
+        ? null
+        : current
+    );
     setActiveTokenPopover(null);
   }, []);
 
   // استرجاع صيغة سطحية معجمية
-  const handleRestoreSurfaceVariant = useCallback((surfaceClean: string) => {
-    setExcludedVariants(prev => prev.filter(v => v !== surfaceClean));
+  const handleRestoreSurfaceVariant = useCallback((variantKey: string) => {
+    setExcludedVariants(prev => prev.filter(v => v !== variantKey));
     setActiveTokenPopover(null);
   }, []);
 
@@ -326,13 +364,13 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
   }, []);
 
   // الانتقال إلى شواهد الآيات مع تفعيل سياق العودة الفورية
-  const handleInspectVariantVerses = useCallback((variantClean: string) => {
+  const handleInspectVariantVerses = useCallback((surfaceClean: string, slotIndex?: number) => {
     setReturnContext({
       tab: activeTab === 'verses' ? 'overview' : activeTab,
       anchorId: 'form-breakdown-card',
       label: 'التفصيل الرياضي لصيغ اللفظ'
     });
-    setVariantFilter(variantClean);
+    setVariantFilter({ surfaceClean, slotIndex });
     setActiveTab('verses');
   }, [activeTab]);
 
@@ -391,14 +429,43 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
     );
   }, [corpus, evaluatedWords, searchMode, orthographicRules, activeReading, scope, excludedVariants, excludedInstanceKeys, rasmSensitiveToHarakat]);
 
-  // تعيين الثيم اللوني لكل كلمة
+  // تعيين الثيم اللوني لكل خانة ولكل كلمة
   const wordColorMap = useMemo(() => {
     const map: Record<string, typeof WORD_COLOR_THEMES[0]> = {};
     report.words.forEach((w, idx) => {
-      map[w] = WORD_COLOR_THEMES[idx % WORD_COLOR_THEMES.length];
+      const themeItem = WORD_COLOR_THEMES[idx % WORD_COLOR_THEMES.length];
+      map[`slot:${idx}`] = themeItem;
+      if (!map[w]) map[w] = themeItem;
     });
     return map;
   }, [report.words]);
+
+  const isDuplicateWord = useCallback(
+    (w: string) => report.words.filter(x => x === w).length > 1,
+    [report.words]
+  );
+
+  const formatSlotWordLabel = useCallback(
+    (w: string, idx: number) => (isDuplicateWord(w) ? `${w} (ك${idx + 1})` : w),
+    [isDuplicateWord]
+  );
+
+  const formatVariantKeyLabel = useCallback(
+    (rawKey: string) => {
+      const match = /^slot:(\d+)::(.*)$/.exec(rawKey);
+      if (!match) return rawKey;
+      const idx = Number(match[1]);
+      const clean = match[2];
+      const w = report.words[idx];
+      return w && isDuplicateWord(w) ? `${clean} (ك${idx + 1})` : clean;
+    },
+    [report.words, isDuplicateWord]
+  );
+
+  const surahSearchParsed = useMemo(
+    () => parseSearchQuery(surahSearchQuery),
+    [surahSearchQuery]
+  );
 
   // فرز وتصفية جدول السور
   const filteredSurahRows = useMemo(() => {
@@ -409,11 +476,15 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
     }
 
     if (surahSearchQuery.trim()) {
+      if (surahSearchParsed.kind === 'invalid') {
+        return [];
+      }
       const q = surahSearchQuery.trim();
       const engine = getSharedSearchEngine();
+      const numericTerms = surahSearchParsed.terms.filter(t => /^\d+$/.test(t));
       rows = rows.filter(r =>
         engine.isTextMatch(r.surahName, q, { mode: 'orthographic' }) ||
-        r.surahNumber.toString() === q
+        numericTerms.some(numStr => r.surahNumber.toString() === numStr)
       );
     }
 
@@ -425,22 +496,35 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
     }
 
     return sorted;
-  }, [report.surahRows, surahTableFilter, surahSearchQuery, surahSortBy, report.words.length]);
+  }, [report.surahRows, surahTableFilter, surahSearchQuery, surahSearchParsed, surahSortBy, report.words.length]);
 
   // تصفية قائمة الآيات والشواهد
   const filteredAyahs = useMemo(() => {
     let list = report.matchingAyahs;
     if (verseFilterWord !== 'all') {
       if (verseFilterWord === 'shared_only') {
-        list = list.filter(ay => Object.keys(ay.matchedWords).length > 1);
+        list = list.filter(ay =>
+          ay.matchedSlots
+            ? ay.matchedSlots.filter(items => items.length > 0).length > 1
+            : Object.keys(ay.matchedWords).length > 1
+        );
+      } else if (verseFilterWord.startsWith('slot:')) {
+        const slotIdx = Number(verseFilterWord.slice(5));
+        list = list.filter(ay => Boolean(ay.matchedSlots?.[slotIdx]?.length));
       } else {
         list = list.filter(ay => Boolean(ay.matchedWords[verseFilterWord]));
       }
     }
     if (variantFilter) {
       list = list.filter(ay => {
-        return Object.values(ay.matchedWords).some(items => 
-          items.some(it => it.tokenClean === variantFilter || it.tokenRaw.includes(variantFilter))
+        if (variantFilter.slotIndex !== undefined && ay.matchedSlots) {
+          const items = ay.matchedSlots[variantFilter.slotIndex] || [];
+          return items.some(
+            it => it.tokenClean === variantFilter.surfaceClean || it.tokenRaw.includes(variantFilter.surfaceClean)
+          );
+        }
+        return Object.values(ay.matchedWords).some(items =>
+          items.some(it => it.tokenClean === variantFilter.surfaceClean || it.tokenRaw.includes(variantFilter.surfaceClean))
         );
       });
     }
@@ -474,8 +558,8 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
         isShared: s.isShared,
         totalMatched: s.totalMatched
       };
-      report.words.forEach(w => {
-        item[w] = s.wordCounts[w] || 0;
+      report.words.forEach((w, idx) => {
+        item[`slot_${idx}`] = s.slotCounts?.[idx] ?? s.wordCounts[w] ?? 0;
       });
       return item;
     });
@@ -485,7 +569,8 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
   const renderTokenPopover = () => {
     if (!activeTokenPopover) return null;
     const pop = activeTokenPopover;
-    const colorTheme = wordColorMap[pop.queryWord] || WORD_COLOR_THEMES[0];
+    const colorTheme =
+      WORD_COLOR_THEMES[pop.slotIndex % WORD_COLOR_THEMES.length] || WORD_COLOR_THEMES[0];
 
     return (
       <Popover
@@ -505,7 +590,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                 التحكم باللفظ القرآني
               </span>
               <span className={`text-[10px] px-1.5 py-0.2 rounded-[3px] border font-bold ${colorTheme.badge}`}>
-                {pop.queryWord}
+                {formatSlotWordLabel(pop.queryWord, pop.slotIndex)}
               </span>
             </div>
             <div className="text-[11px] font-mono text-[#7B8885]">
@@ -542,16 +627,19 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  handleExcludeSingleInstance({
-                    instanceKey: pop.instanceKey,
-                    surahNumber: pop.surahNumber,
-                    surahName: pop.surahName,
-                    verseNumber: pop.verseNumber,
-                    wordIndex: pop.wordIndex,
-                    tokenRaw: pop.tokenRaw,
-                    tokenClean: pop.tokenClean,
-                    queryWord: pop.queryWord
-                  });
+                  handleExcludeSingleInstance(
+                    {
+                      instanceKey: `${pop.surahNumber}:${pop.verseNumber}:${pop.wordIndex}`,
+                      surahNumber: pop.surahNumber,
+                      surahName: pop.surahName,
+                      verseNumber: pop.verseNumber,
+                      wordIndex: pop.wordIndex,
+                      tokenRaw: pop.tokenRaw,
+                      tokenClean: pop.tokenClean,
+                      queryWord: formatSlotWordLabel(pop.queryWord, pop.slotIndex),
+                    },
+                    pop.slotIndex
+                  );
                 }}
                 className="w-full flex items-start gap-2 p-2 rounded-[5px] bg-red-500/10 hover:bg-red-500/20 text-red-700 dark:text-red-300 transition-colors cursor-pointer text-right group border border-red-500/20"
               >
@@ -561,7 +649,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                     إقصاء هذا الشاهد فقط من هذه الآية
                   </div>
                   <div className="text-[10px] text-red-600/80 dark:text-red-400/80 leading-tight">
-                    يُخصم هذا الموضع تحديداً دون استبعاد الكلمة في المواضع الأخرى
+                    يُخصم هذا الموضع تحديداً لهذه الخانة دون المساس بالخانات الأخرى
                   </div>
                 </div>
               </button>
@@ -569,7 +657,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
               {/* Option B: Exclude this surface word across all verses */}
               <button
                 type="button"
-                onClick={() => handleExcludeSurfaceAcrossAll(pop.tokenClean)}
+                onClick={() => handleExcludeSurfaceAcrossAll(pop.tokenClean, pop.slotIndex)}
                 className="w-full flex items-start gap-2 p-2 rounded-[5px] bg-amber-500/10 hover:bg-amber-500/20 text-[#8C6B37] dark:text-[#C5A16A] transition-colors cursor-pointer text-right group border border-amber-500/20"
               >
                 <Layers className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
@@ -578,7 +666,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                     إقصاء لفظة «{pop.tokenClean}» من جميع الشواهد
                   </div>
                   <div className="text-[10px] text-[#8C6B37]/80 dark:text-[#C5A16A]/80 leading-tight">
-                    يُستبعد هذا اللفظ أينما ورد في عموم المصحف الشريف
+                    يُستبعد هذا اللفظ ضمن هذه الخانة في عموم المصحف الشريف
                   </div>
                 </div>
               </button>
@@ -588,8 +676,8 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
               <div className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1.5 p-1.5 rounded-[4px] bg-amber-500/10">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                 <span>
-                  {pop.exclusionType === 'instance' 
-                    ? 'هذا الشاهد الفردي مستبعد حالياً' 
+                  {pop.exclusionType === 'instance'
+                    ? 'هذا الشاهد الفردي مستبعد حالياً'
                     : `صيغة «${pop.tokenClean}» مستبعدة عاماً`}
                 </span>
               </div>
@@ -606,7 +694,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
               ) : (
                 <button
                   type="button"
-                  onClick={() => handleRestoreSurfaceVariant(pop.tokenClean)}
+                  onClick={() => handleRestoreSurfaceVariant(makeSlotVariantKey(pop.tokenClean, pop.slotIndex))}
                   className="w-full flex items-center justify-center gap-1.5 p-2 rounded-[5px] bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer shadow-xs"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
@@ -623,21 +711,48 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
   // دالة تظليل التوكنات داخل نص الآية بدقة حتمية
   const renderHighlightedAyah = (ayah: WordAyahMatch) => {
     const tokens = mapWhitespaceTokens(ayah.textUthmani).map(t => t.text);
+    const preferredSlot = verseFilterWord.startsWith('slot:')
+      ? Number(verseFilterWord.slice(5))
+      : null;
 
-    // خريطة التوكنات النشطة: wordIndex -> { queryWord, item }
-    const activeTokenMap: Record<number, { queryWord: string; item: WordOccurItem }> = {};
-    Object.entries(ayah.matchedWords).forEach(([queryWord, items]) => {
-      items.forEach(it => {
-        activeTokenMap[it.wordIndex] = { queryWord, item: it };
-      });
-    });
-
-    // خريطة التوكنات المستبعدة في هذه الآية: wordIndex -> { queryWord, item }
-    const excludedTokenMap: Record<number, { queryWord: string; item: WordOccurItem }> = {};
-    if (ayah.excludedWords) {
-      Object.entries(ayah.excludedWords).forEach(([queryWord, items]) => {
+    // خريطة التوكنات النشطة: wordIndex -> { slotIndex, queryWord, item }
+    const activeTokenMap: Record<number, { slotIndex: number; queryWord: string; item: WordOccurItem }> = {};
+    if (ayah.matchedSlots) {
+      ayah.matchedSlots.forEach((items, slotIdx) => {
+        const queryWord = report.words[slotIdx] || '';
         items.forEach(it => {
-          excludedTokenMap[it.wordIndex] = { queryWord, item: it };
+          const existing = activeTokenMap[it.wordIndex];
+          if (!existing || preferredSlot === slotIdx) {
+            activeTokenMap[it.wordIndex] = { slotIndex: slotIdx, queryWord, item: it };
+          }
+        });
+      });
+    } else {
+      Object.entries(ayah.matchedWords).forEach(([queryWord, items]) => {
+        const slotIndex = Math.max(0, report.words.indexOf(queryWord));
+        items.forEach(it => {
+          activeTokenMap[it.wordIndex] = { slotIndex, queryWord, item: it };
+        });
+      });
+    }
+
+    // خريطة التوكنات المستبعدة في هذه الآية: wordIndex -> { slotIndex, queryWord, item }
+    const excludedTokenMap: Record<number, { slotIndex: number; queryWord: string; item: WordOccurItem }> = {};
+    if (ayah.excludedSlots) {
+      ayah.excludedSlots.forEach((items, slotIdx) => {
+        const queryWord = report.words[slotIdx] || '';
+        items.forEach(it => {
+          const existing = excludedTokenMap[it.wordIndex];
+          if (!existing || preferredSlot === slotIdx) {
+            excludedTokenMap[it.wordIndex] = { slotIndex: slotIdx, queryWord, item: it };
+          }
+        });
+      });
+    } else if (ayah.excludedWords) {
+      Object.entries(ayah.excludedWords).forEach(([queryWord, items]) => {
+        const slotIndex = Math.max(0, report.words.indexOf(queryWord));
+        items.forEach(it => {
+          excludedTokenMap[it.wordIndex] = { slotIndex, queryWord, item: it };
         });
       });
     }
@@ -648,12 +763,14 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
           {tokens.map((tok, idx) => {
             const activeMatch = activeTokenMap[idx];
             const excludedMatch = excludedTokenMap[idx];
-            const instanceKey = `${ayah.surahNumber}:${ayah.verseNumber}:${idx}`;
-            const isPopoverOpen = activeTokenPopover?.instanceKey === instanceKey;
+            const showExcluded =
+              excludedMatch && (preferredSlot === excludedMatch.slotIndex || !activeMatch);
 
-            if (activeMatch) {
-              const { queryWord, item } = activeMatch;
-              const colorTheme = wordColorMap[queryWord] || WORD_COLOR_THEMES[0];
+            if (activeMatch && !showExcluded) {
+              const { slotIndex, queryWord, item } = activeMatch;
+              const instanceKey = `slot:${slotIndex}::${ayah.surahNumber}:${ayah.verseNumber}:${idx}`;
+              const isPopoverOpen = activeTokenPopover?.instanceKey === instanceKey;
+              const colorTheme = WORD_COLOR_THEMES[slotIndex % WORD_COLOR_THEMES.length] || WORD_COLOR_THEMES[0];
               return (
                 <span key={idx} className="relative inline-block mx-0.5">
                   <mark
@@ -667,6 +784,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                         tokenRaw: item.tokenRaw,
                         tokenClean: item.tokenClean,
                         queryWord,
+                        slotIndex,
                         surahNumber: ayah.surahNumber,
                         surahName: ayah.surahName,
                         verseNumber: ayah.verseNumber,
@@ -685,7 +803,9 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
             }
 
             if (excludedMatch) {
-              const { queryWord, item } = excludedMatch;
+              const { slotIndex, queryWord, item } = excludedMatch;
+              const instanceKey = `slot:${slotIndex}::${ayah.surahNumber}:${ayah.verseNumber}:${idx}`;
+              const isPopoverOpen = activeTokenPopover?.instanceKey === instanceKey;
               const isInstance = item.exclusionType === 'instance';
               return (
                 <span key={idx} className="relative inline-block mx-0.5">
@@ -700,6 +820,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                         tokenRaw: item.tokenRaw,
                         tokenClean: item.tokenClean,
                         queryWord,
+                        slotIndex,
                         surahNumber: ayah.surahNumber,
                         surahName: ayah.surahName,
                         verseNumber: ayah.verseNumber,
@@ -1112,7 +1233,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                     {report.singleStats.map((st, idx) => {
                       const colorTheme = WORD_COLOR_THEMES[idx % WORD_COLOR_THEMES.length];
                       return (
-                        <tr key={st.query} className="hover:bg-[#F7F4EA] dark:hover:bg-[#0E201E] transition-colors">
+                        <tr key={`${idx}-${st.query}`} className="hover:bg-[#F7F4EA] dark:hover:bg-[#0E201E] transition-colors">
                           <td className="py-3 px-3">
                             <div className="flex items-center gap-2">
                               <span className={`w-2 h-2 rounded-full ${colorTheme.dot}`}></span>
@@ -1218,7 +1339,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                       className="flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[#B8935F]/20 text-[#8C6B37] dark:text-[#C5A16A] text-[11px] font-bold hover:bg-[#B8935F]/30 transition-colors cursor-pointer"
                     >
                       <RotateCcw className="w-3 h-3" />
-                      <span>إلغاء التصفية («{variantFilter}»)</span>
+                      <span>إلغاء التصفية («{variantFilter.surfaceClean}»)</span>
                     </button>
                   )}
                   <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96]">
@@ -1233,8 +1354,8 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                   <div className="flex items-center gap-2 text-[#8C6B37] dark:text-[#C5A16A]">
                     <EyeOff className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
                     <span>
-                      تم إقصاء <strong className="font-mono font-bold text-amber-700 dark:text-amber-300">{excludedVariants.length}</strong> صيغة من الحساب الرياضي وشواهد الآيات: 
-                      <span className="font-bold mr-1"> «{excludedVariants.join('»، «')}»</span>
+                      تم إقصاء <strong className="font-mono font-bold text-amber-700 dark:text-amber-300">{excludedVariants.length}</strong> صيغة من الحساب الرياضي وشواهد الآيات:
+                      <span className="font-bold mr-1"> «{excludedVariants.map(formatVariantKeyLabel).join('»، «')}»</span>
                     </span>
                   </div>
                   <button
@@ -1257,8 +1378,8 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                   if (variants.length === 0) return null;
 
                   return (
-                    <div 
-                      key={st.query}
+                    <div
+                      key={`${idx}-${st.query}`}
                       className={`p-3.5 rounded-[6px] border ${
                         isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#0E201E] border-[#33433F]'
                       } space-y-3`}
@@ -1267,7 +1388,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                         <div className="flex items-center gap-2">
                           <span className={`w-2.5 h-2.5 rounded-full ${colorTheme.dot}`}></span>
                           <span className="font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7]">
-                            {st.query}
+                            {formatSlotWordLabel(st.query, idx)}
                           </span>
                           <span className="text-xs font-mono font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
                             المجموع الفعلي: {st.totalOccurrences.toLocaleString('en-US')} تكراراً
@@ -1283,7 +1404,9 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                       <div className="space-y-1">
                         <div className="w-full h-3 rounded-[3px] overflow-hidden flex bg-[#DED8C9]/40 dark:bg-[#122B2A]">
                           {activeVariants.map((v, vIdx) => {
-                            const isFiltered = variantFilter === v.surfaceClean;
+                            const isFiltered =
+                              variantFilter?.surfaceClean === v.surfaceClean &&
+                              (variantFilter.slotIndex === undefined || variantFilter.slotIndex === idx);
                             const barOpacities = ['opacity-100', 'opacity-85', 'opacity-70', 'opacity-60', 'opacity-50'];
                             const opacityClass = barOpacities[vIdx % barOpacities.length];
                             return (
@@ -1294,7 +1417,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                                   isFiltered ? 'ring-2 ring-[#B8935F] z-10' : ''
                                 }`}
                                 title={`${v.surfaceClean}: ${v.count} (${v.percentage}%) - انقر للانتقال لشواهدها`}
-                                onClick={() => handleInspectVariantVerses(v.surfaceClean)}
+                                onClick={() => handleInspectVariantVerses(v.surfaceClean, idx)}
                               />
                             );
                           })}
@@ -1314,7 +1437,9 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                       {/* Interactive Variant Chips with Exclusion Controls */}
                       <div className="flex flex-wrap gap-1.5 pt-1">
                         {variants.map((v) => {
-                          const isFiltered = variantFilter === v.surfaceClean;
+                          const isFiltered =
+                            variantFilter?.surfaceClean === v.surfaceClean &&
+                            (variantFilter.slotIndex === undefined || variantFilter.slotIndex === idx);
                           const isExcluded = Boolean(v.isExcluded);
 
                           return (
@@ -1335,7 +1460,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                                   if (isFiltered) {
                                     setVariantFilter(null);
                                   } else {
-                                    handleInspectVariantVerses(v.surfaceClean);
+                                    handleInspectVariantVerses(v.surfaceClean, idx);
                                   }
                                 }}
                                 disabled={isExcluded}
@@ -1365,7 +1490,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                                   type="button"
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    handleToggleExcludeVariant(v.surfaceClean);
+                                    handleToggleExcludeVariant(v.surfaceClean, idx);
                                   }}
                                   className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[3px] bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold cursor-pointer transition-colors"
                                   title={`إلغاء إقصاء صيغة (${v.surfaceClean}) وإعادتها للحساب`}
@@ -1378,7 +1503,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                                   type="button"
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    handleToggleExcludeVariant(v.surfaceClean);
+                                    handleToggleExcludeVariant(v.surfaceClean, idx);
                                   }}
                                   className={`p-0.5 rounded-[2px] opacity-70 group-hover:opacity-100 hover:text-red-600 hover:bg-red-500/10 dark:hover:text-red-400 transition-colors cursor-pointer ${
                                     isFiltered ? 'text-white/80 hover:text-white' : 'text-[#7B8885]'
@@ -1402,7 +1527,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
 
           {/* Co-occurrence Matrix & Proximity */}
           {report.cooccurrences.length > 0 && (
-            <div 
+            <div
               id="cooccurrence-matrix-card"
               className={`p-4 sm:p-5 rounded-[8px] border space-y-3 ${
                 isLight ? 'bg-[#FAF8F2] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
@@ -1422,10 +1547,12 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {report.cooccurrences.map((pair, idx) => {
-                  const colorA = wordColorMap[pair.wordA] || WORD_COLOR_THEMES[0];
-                  const colorB = wordColorMap[pair.wordB] || WORD_COLOR_THEMES[1];
+                  const sA = pair.slotA ?? 0;
+                  const sB = pair.slotB ?? 1;
+                  const colorA = WORD_COLOR_THEMES[sA % WORD_COLOR_THEMES.length];
+                  const colorB = WORD_COLOR_THEMES[sB % WORD_COLOR_THEMES.length];
                   return (
-                    <div 
+                    <div
                       key={idx}
                       className={`p-3.5 rounded-[6px] border ${
                         isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#0E201E] border-[#33433F]'
@@ -1434,11 +1561,11 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                       <div className="flex items-center justify-between border-b border-[#DED8C9] dark:border-[#33433F] pb-2">
                         <div className="flex items-center gap-2 text-xs font-bold">
                           <span className={`px-2 py-0.5 rounded-[4px] border ${colorA.badge}`}>
-                            {pair.wordA}
+                            {formatSlotWordLabel(pair.wordA, sA)}
                           </span>
                           <span className="text-[#7B8885]">×</span>
                           <span className={`px-2 py-0.5 rounded-[4px] border ${colorB.badge}`}>
-                            {pair.wordB}
+                            {formatSlotWordLabel(pair.wordB, sB)}
                           </span>
                         </div>
 
@@ -1524,11 +1651,11 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
               {/* Legend */}
               <div className="flex items-center gap-3 text-xs font-mono">
                 {report.words.map((w, idx) => {
-                  const themeCol = wordColorMap[w] || WORD_COLOR_THEMES[idx % WORD_COLOR_THEMES.length];
+                  const themeCol = WORD_COLOR_THEMES[idx % WORD_COLOR_THEMES.length];
                   return (
-                    <div key={w} className="flex items-center gap-1.5">
+                    <div key={`${idx}-${w}`} className="flex items-center gap-1.5">
                       <span className="w-3 h-3 rounded-[2px]" style={{ backgroundColor: isLight ? themeCol.hex : themeCol.darkHex }}></span>
-                      <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">{w}</span>
+                      <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">{formatSlotWordLabel(w, idx)}</span>
                     </div>
                   );
                 })}
@@ -1547,18 +1674,18 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                     margin={{ top: 20, right: 10, left: -10, bottom: 25 }}
                   >
                     <CartesianGrid strokeDasharray="3 3" opacity={isLight ? 0.25 : 0.08} stroke={isLight ? '#DED8C9' : '#33433F'} />
-                    <XAxis 
-                      dataKey="name" 
-                      tick={{ fill: isLight ? '#0F1419' : '#D1D5DB', fontSize: 11, fontFamily: 'Amiri, serif' }} 
+                    <XAxis
+                      dataKey="name"
+                      tick={{ fill: isLight ? '#0F1419' : '#D1D5DB', fontSize: 11, fontFamily: 'Amiri, serif' }}
                       dy={5}
                       interval={0}
                       angle={-35}
                       textAnchor="end"
                     />
-                    <YAxis 
+                    <YAxis
                       tick={{ fill: isLight ? '#53605E' : '#9CA3AF', fontSize: 11, fontFamily: 'IBM Plex Mono, monospace' }}
                     />
-                    <RechartsTooltip 
+                    <RechartsTooltip
                       contentStyle={{
                         backgroundColor: isLight ? '#FAF8F2' : '#121C1B',
                         borderColor: isLight ? '#DED8C9' : '#33433F',
@@ -1568,14 +1695,14 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                       }}
                     />
                     {report.words.map((w, idx) => {
-                      const themeCol = wordColorMap[w] || WORD_COLOR_THEMES[idx % WORD_COLOR_THEMES.length];
+                      const themeCol = WORD_COLOR_THEMES[idx % WORD_COLOR_THEMES.length];
                       return (
-                        <Bar 
-                          key={w} 
-                          dataKey={w} 
-                          name={w} 
-                          fill={isLight ? themeCol.hex : themeCol.darkHex} 
-                          radius={[2, 2, 0, 0]} 
+                        <Bar
+                          key={`${idx}-${w}`}
+                          dataKey={`slot_${idx}`}
+                          name={formatSlotWordLabel(w, idx)}
+                          fill={isLight ? themeCol.hex : themeCol.darkHex}
+                          radius={[2, 2, 0, 0]}
                         />
                       );
                     })}
@@ -1607,14 +1734,14 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {report.affixStats.map((af, idx) => {
-                const colorTheme = wordColorMap[af.query] || WORD_COLOR_THEMES[idx % WORD_COLOR_THEMES.length];
+                const colorTheme = WORD_COLOR_THEMES[idx % WORD_COLOR_THEMES.length];
                 const p = af.prefixes;
                 const s = af.suffixes;
                 const total = af.totalTokens || 1;
 
                 return (
-                  <div 
-                    key={af.query}
+                  <div
+                    key={`${idx}-${af.query}`}
                     className={`p-4 rounded-[6px] border ${
                       isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#0E201E] border-[#33433F]'
                     } space-y-3`}
@@ -1624,7 +1751,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                       <div className="flex items-center gap-2">
                         <span className={`w-2.5 h-2.5 rounded-full ${colorTheme.dot}`}></span>
                         <h4 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                          اللفظ: «{af.query}»
+                          اللفظ: «{formatSlotWordLabel(af.query, idx)}»
                         </h4>
                       </div>
                       <span className="text-xs font-mono font-bold text-[#1A5C5C] dark:text-[#79A9A0] tabular-nums">
@@ -1775,15 +1902,22 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                 </button>
 
                 {/* Surah quick search */}
-                <div className="relative">
-                  <input
-                    type="text"
-                    value={surahSearchQuery}
-                    onChange={(e) => setSurahSearchQuery(e.target.value)}
-                    placeholder="بحث في السور..."
-                    className="pr-7 pl-2 py-1 text-xs rounded-[4px] bg-[#F7F4EA] dark:bg-[#101817] border border-[#DED8C9] dark:border-[#235251] text-[#0F1419] dark:text-[#F4F0E7] w-28 sm:w-36 outline-none"
-                  />
-                  <Search className="w-3.5 h-3.5 text-[#7B8885] absolute right-2 top-1.5 pointer-events-none" />
+                <div className="flex flex-col gap-1">
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value={surahSearchQuery}
+                      onChange={(e) => setSurahSearchQuery(e.target.value)}
+                      placeholder="بحث في السور..."
+                      className="pr-7 pl-2 py-1 text-xs rounded-[4px] bg-[#F7F4EA] dark:bg-[#101817] border border-[#DED8C9] dark:border-[#235251] text-[#0F1419] dark:text-[#F4F0E7] w-28 sm:w-36 outline-none"
+                    />
+                    <Search className="w-3.5 h-3.5 text-[#7B8885] absolute right-2 top-1.5 pointer-events-none" />
+                  </div>
+                  {surahSearchQuery.trim() && surahSearchParsed.kind === 'invalid' && (
+                    <span className="text-[10px] font-sans-arabic text-amber-700 dark:text-amber-300">
+                      {surahSearchParsed.error}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -1804,8 +1938,8 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                       {report.words.map((w, idx) => {
                         const colorTheme = WORD_COLOR_THEMES[idx % WORD_COLOR_THEMES.length];
                         return (
-                          <th key={w} className={`py-2 px-3 font-bold text-center font-mono ${colorTheme.text}`}>
-                            {w}
+                          <th key={`${idx}-${w}`} className={`py-2 px-3 font-bold text-center font-mono ${colorTheme.text}`}>
+                            {formatSlotWordLabel(w, idx)}
                           </th>
                         );
                       })}
@@ -1817,7 +1951,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                   </thead>
                   <tbody className="divide-y divide-[#DED8C9]/60 dark:divide-[#33433F]/60">
                     {filteredSurahRows.map((row) => (
-                      <tr 
+                      <tr
                         key={row.surahNumber}
                         className="hover:bg-[#F7F4EA] dark:hover:bg-[#0E201E] transition-colors"
                       >
@@ -1833,14 +1967,14 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                         <td className="py-2 px-3 text-center font-mono tabular-nums text-[#7B8885]">
                           {row.totalAyahs}
                         </td>
-                        {report.words.map((w) => {
-                          const count = row.counts[w] || 0;
+                        {report.words.map((w, idx) => {
+                          const count = row.slotCounts?.[idx] ?? row.counts[w] ?? 0;
                           return (
-                            <td 
-                              key={w} 
+                            <td
+                              key={`${idx}-${w}`}
                               className={`py-2 px-3 text-center font-mono tabular-nums ${
-                                count > 0 
-                                  ? 'font-bold text-[#0F1419] dark:text-[#F4F0E7]' 
+                                count > 0
+                                  ? 'font-bold text-[#0F1419] dark:text-[#F4F0E7]'
                                   : 'text-[#7B8885]/40'
                               }`}
                             >
@@ -1922,25 +2056,28 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                         : 'bg-[#EFECE2] text-[#8C6B37] border-[#DED8C9] dark:bg-[#122B2A] dark:text-[#C5A16A] dark:border-[#235251]'
                     }`}
                   >
-                    الآيات المشتركة فقط ({report.matchingAyahs.filter(ay => Object.keys(ay.matchedWords).length > 1).length})
+                    الآيات المشتركة فقط ({report.matchingAyahs.filter(ay => ay.matchedSlots ? ay.matchedSlots.filter(items => items.length > 0).length > 1 : Object.keys(ay.matchedWords).length > 1).length})
                   </button>
                 )}
 
                 {report.words.map((w, idx) => {
                   const colorTheme = WORD_COLOR_THEMES[idx % WORD_COLOR_THEMES.length];
-                  const countForWord = report.matchingAyahs.filter(ay => Boolean(ay.matchedWords[w])).length;
+                  const slotKey = `slot:${idx}`;
+                  const countForWord = report.matchingAyahs.filter(ay =>
+                    ay.matchedSlots ? Boolean(ay.matchedSlots[idx]?.length) : Boolean(ay.matchedWords[w])
+                  ).length;
                   return (
                     <button
-                      key={w}
+                      key={`${idx}-${w}`}
                       type="button"
-                      onClick={() => setVerseFilterWord(w)}
+                      onClick={() => setVerseFilterWord(slotKey)}
                       className={`px-2.5 py-1 rounded-[4px] border font-bold transition-colors cursor-pointer ${
-                        verseFilterWord === w
+                        verseFilterWord === slotKey
                           ? `${colorTheme.badge} ring-1 ring-[#1A5C5C]`
                           : 'bg-[#EFECE2] text-[#53605E] border-[#DED8C9] dark:bg-[#122B2A] dark:text-[#A8BCB9] dark:border-[#235251]'
                       }`}
                     >
-                      {w} ({countForWord})
+                      {formatSlotWordLabel(w, idx)} ({countForWord})
                     </button>
                   );
                 })}
@@ -1952,7 +2089,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                 <div className="flex items-center gap-2 text-[#8C6B37] dark:text-[#C5A16A]">
                   <Filter className="w-3.5 h-3.5 shrink-0" />
                   <span>
-                    تصفية نشطة حالياً بالصيغة المحددة: <strong className="font-bold underline decoration-[#B8935F]">«{variantFilter}»</strong> ({filteredAyahs.length} آية)
+                    تصفية نشطة حالياً بالصيغة المحددة: <strong className="font-bold underline decoration-[#B8935F]">«{variantFilter.surfaceClean}»</strong> ({filteredAyahs.length} آية)
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -2121,18 +2258,26 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                         <div className="flex items-center gap-1.5">
                           {/* Matched Words Badges */}
                           <div className="flex items-center gap-1">
-                            {matchedQueries.map(mq => {
-                              const themeCol = wordColorMap[mq] || WORD_COLOR_THEMES[0];
-                              const occurItems = ayah.matchedWords[mq] || [];
+                            {(ayah.matchedSlots
+                              ? ayah.matchedSlots
+                                  .map((items, slotIdx) => ({ slotIdx, mq: report.words[slotIdx] || '', occurItems: items }))
+                                  .filter(entry => entry.occurItems.length > 0)
+                              : matchedQueries.map(mq => ({
+                                  slotIdx: Math.max(0, report.words.indexOf(mq)),
+                                  mq,
+                                  occurItems: ayah.matchedWords[mq] || [],
+                                }))
+                            ).map(({ slotIdx, mq, occurItems }) => {
+                              const themeCol = WORD_COLOR_THEMES[slotIdx % WORD_COLOR_THEMES.length] || WORD_COLOR_THEMES[0];
                               const occurCount = occurItems.length === 0
                                 ? 0
                                 : new Set(occurItems.map((it, i) => it.occurrenceId || `${it.wordIndex}-${i}`)).size;
                               return (
-                                <span 
-                                  key={mq}
+                                <span
+                                  key={`${slotIdx}-${mq}`}
                                   className={`text-[10px] px-1.5 py-0.5 rounded-[3px] font-bold border ${themeCol.badge}`}
                                 >
-                                  {mq} ({occurCount})
+                                  {formatSlotWordLabel(mq, slotIdx)} ({occurCount})
                                 </span>
                               );
                             })}
@@ -2250,7 +2395,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
             <span>الرجوع إلى {returnContext?.label || 'التفصيل الرياضي'}</span>
             {variantFilter && (
               <span className="font-heading px-2 py-0.5 rounded-full bg-white/20 text-[11px] font-bold">
-                «{variantFilter}»
+                «{variantFilter.surfaceClean}»
               </span>
             )}
           </button>

@@ -20,7 +20,7 @@ import {
 import { SurahData } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { formatSurahName, formatStatValue } from '../utils/arabic';
-import { getSharedSearchEngine } from '../search';
+import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { Modal } from './overlay/Modal';
 
 
@@ -200,12 +200,13 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
 
     // Search query filter
     if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase();
+      const parsed = parseSearchQuery(searchQuery);
+      if (parsed.kind === 'invalid') return [];
       const engine = getSharedSearchEngine();
-      list = list.filter(item => 
-        engine.isTextMatch(item.surah.name, q, { mode: 'orthographic' }) ||
-        item.surah.number.toString().includes(q) ||
-        (item.surah.englishName && item.surah.englishName.toLowerCase().includes(q))
+      list = list.filter(item =>
+        engine.isTextMatch(item.surah.name, searchQuery, { mode: 'orthographic' }) ||
+        parsed.terms.some(t => item.surah.number.toString() === t) ||
+        (item.surah.englishName && parsed.terms.some(t => item.surah.englishName.toLowerCase().includes(t.toLowerCase())))
       );
     }
 
@@ -498,29 +499,36 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
               {/* Quick Search & Direct Jump Buttons (Always reachable) */}
               <div className="flex items-center gap-1.5 flex-1 justify-end max-w-sm">
                 {/* Search Input */}
-                <div className="relative flex-1 min-w-[100px] max-w-[180px] sm:max-w-[200px]">
-                  <Search className={`w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${
-                    isLight ? 'text-ink-600' : 'text-ink-400'
-                  }`} />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="ابحث بالسورة..."
-                    className={`w-full rounded-lg pr-7 pl-2 py-1 text-[11px] sm:text-xs focus:outline-none focus:border-[#1A5C5C] transition-colors ${
-                      isLight 
-                        ? 'bg-white border border-ink-300 text-ink-900 placeholder-ink-400' 
-                        : 'bg-ink-950 border border-ink-700 text-ink-100 placeholder-ink-500'
-                    }`}
-                  />
-                  {searchQuery && (
-                    <button
-                      onClick={() => setSearchQuery('')}
-                      className="absolute left-1.5 top-1/2 -translate-y-1/2 text-ink-400 hover:text-ink-600 p-0.5"
-                      title="مسح البحث"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
+                <div className="flex flex-col gap-1 flex-1 min-w-[100px] max-w-[180px] sm:max-w-[200px]">
+                  <div className="relative w-full">
+                    <Search className={`w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${
+                      isLight ? 'text-ink-600' : 'text-ink-400'
+                    }`} />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="ابحث بالسورة..."
+                      className={`w-full rounded-lg pr-7 pl-2 py-1 text-[11px] sm:text-xs focus:outline-none focus:border-[#1A5C5C] transition-colors ${
+                        isLight 
+                          ? 'bg-white border border-ink-300 text-ink-900 placeholder-ink-400' 
+                          : 'bg-ink-950 border border-ink-700 text-ink-100 placeholder-ink-500'
+                      }`}
+                    />
+                    {searchQuery && (
+                      <button
+                        onClick={() => setSearchQuery('')}
+                        className="absolute left-1.5 top-1/2 -translate-y-1/2 text-ink-400 hover:text-ink-600 p-0.5"
+                        title="مسح البحث"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                  {searchQuery.trim() && parseSearchQuery(searchQuery).kind === 'invalid' && (
+                    <p className="text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300">
+                      {parseSearchQuery(searchQuery).error}
+                    </p>
                   )}
                 </div>
 

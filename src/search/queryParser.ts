@@ -3,8 +3,8 @@
  * Fixed deterministic rules:
  * - Single token without '/'        -> 'single_word'
  * - Multiple words without '/'      -> 'phrase' (consecutive word sequence)
- * - Separated by '/'                -> 'multi_word' (independent queries; each segment may be a word or phrase)
- * - Empty segments around '/'       -> ignored if valid terms exist; rejected with clear error if zero valid terms remain
+ * - Separated by '/'                -> 'multi_word' (independent queries; order & duplicates preserved)
+ * - Empty segments around '/'       -> strictly rejected ('invalid') with clear Arabic error; zero partial search
  */
 
 import { ParsedSearchQuery } from './types';
@@ -26,9 +26,8 @@ export function parseSearchQuery(rawInput: string): ParsedSearchQuery {
   if (trimmed.includes('/')) {
     const rawParts = trimmed.split('/').map(part => part.replace(/\s+/g, ' ').trim());
     const hasEmptySegments = rawParts.some(part => part.length === 0);
-    const nonEmpty = rawParts.filter(part => part.length > 0);
 
-    if (nonEmpty.length === 0) {
+    if (hasEmptySegments) {
       return {
         raw,
         trimmed,
@@ -36,15 +35,14 @@ export function parseSearchQuery(rawInput: string): ParsedSearchQuery {
         terms: [],
         hasSlashSeparator: true,
         hasEmptySegments: true,
-        error: 'صيغة البحث غير مكتملة: أدخل كلمة أو عبارة صالحة بجانب الفاصل ( / ).',
+        error: 'صيغة البحث غير صالحة: لا يُسمح بوجود أجزاء فارغة في بداية الاستعلام أو نهايته أو بين الفواصل ( / ).',
       };
     }
 
-    const uniqueTerms = Array.from(new Set(nonEmpty));
     const kind =
-      uniqueTerms.length >= 2
+      rawParts.length >= 2
         ? 'multi_word'
-        : uniqueTerms[0].includes(' ')
+        : rawParts[0].includes(' ')
         ? 'phrase'
         : 'single_word';
 
@@ -52,9 +50,9 @@ export function parseSearchQuery(rawInput: string): ParsedSearchQuery {
       raw,
       trimmed,
       kind,
-      terms: uniqueTerms,
+      terms: rawParts,
       hasSlashSeparator: true,
-      hasEmptySegments,
+      hasEmptySegments: false,
     };
   }
 

@@ -62,25 +62,34 @@ const HighlightedAyahText: React.FC<{
     return ayah.textUthmani.trim().split(/\s+/).filter(Boolean);
   }, [ayah.textUthmani]);
 
-  // Map wordIndex to matched query word
+  // Map wordIndex to matched query word & slot
   const activeTokenMap = useMemo(() => {
-    const map: Record<number, { queryWord: string; item: WordOccurItem }> = {};
-    Object.entries(ayah.matchedWords || {}).forEach(([queryWord, items]) => {
-      (items as WordOccurItem[])?.forEach(it => {
-        map[it.wordIndex] = { queryWord, item: it };
+    const map: Record<number, { queryWord: string; slotIdx: number; item: WordOccurItem }> = {};
+    if (ayah.matchedSlots) {
+      ayah.matchedSlots.forEach((items, slotIdx) => {
+        const queryWord = items[0]?.tokenClean || '';
+        items.forEach(it => {
+          map[it.wordIndex] = { queryWord, slotIdx, item: it };
+        });
       });
-    });
+    } else {
+      Object.entries(ayah.matchedWords || {}).forEach(([queryWord, items], slotIdx) => {
+        (items as WordOccurItem[])?.forEach(it => {
+          map[it.wordIndex] = { queryWord, slotIdx, item: it };
+        });
+      });
+    }
     return map;
-  }, [ayah.matchedWords]);
+  }, [ayah.matchedWords, ayah.matchedSlots]);
 
   return (
     <p className="font-mushaf text-base sm:text-lg leading-[2.3] text-[#0F1419] dark:text-[#F4F0E7] select-text">
       {tokens.map((tok, idx) => {
         const match = activeTokenMap[idx];
         if (match) {
-          const { queryWord } = match;
-          const themeCol = wordColorMap[queryWord];
-          const isTarget = !targetWord || targetWord === queryWord;
+          const { queryWord, slotIdx } = match;
+          const themeCol = wordColorMap[`slot:${slotIdx}`] || wordColorMap[queryWord];
+          const isTarget = !targetWord || targetWord === queryWord || targetWord === `slot:${slotIdx}`;
 
           return (
             <span key={idx} className="relative inline-block mx-0.5">
@@ -137,30 +146,32 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
   // Copied ayah citation state
   const [copiedAyahKey, setCopiedAyahKey] = useState<string | null>(null);
 
-  // Words visibility filter in chart (if user wants to isolate one word)
-  const [visibleWords, setVisibleWords] = useState<Record<string, boolean>>(() => {
-    const init: Record<string, boolean> = {};
-    for (const w of report.words) init[w] = true;
+  // Words visibility filter in chart (keyed by slotIdx to keep duplicates independent)
+  const [visibleWords, setVisibleWords] = useState<Record<number, boolean>>(() => {
+    const init: Record<number, boolean> = {};
+    report.words.forEach((_, idx) => {
+      init[idx] = true;
+    });
     return init;
   });
 
   // Keep visibleWords synced if report words change
   React.useEffect(() => {
     setVisibleWords(prev => {
-      const next: Record<string, boolean> = {};
-      for (const w of report.words) {
-        next[w] = prev[w] !== undefined ? prev[w] : true;
-      }
+      const next: Record<number, boolean> = {};
+      report.words.forEach((_, idx) => {
+        next[idx] = prev[idx] !== undefined ? prev[idx] : true;
+      });
       return next;
     });
   }, [report.words]);
 
-  const toggleWordVisibility = (word: string) => {
+  const toggleWordVisibility = (slotIdx: number) => {
     setVisibleWords(prev => {
-      const current = prev[word] ?? true;
+      const current = prev[slotIdx] ?? true;
       const activeCount = Object.values(prev).filter(Boolean).length;
       if (activeCount <= 1 && current) return prev;
-      return { ...prev, [word]: !current };
+      return { ...prev, [slotIdx]: !current };
     });
   };
 
@@ -197,14 +208,15 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
 
     const allAyahs = Array.from(ayahsMap.values()).sort((a, b) => a.verseNumber - b.verseNumber);
 
-    const countsPerWord = summary.wordProfiles.map(prof => {
+    const countsPerWord = summary.wordProfiles.map((prof, slotIdx) => {
       const pt = prof.points[inspectingSurah - 1];
       const count = pt?.totalCount || 0;
-      const percentageOfWord = prof.totalOccurrences > 0 
+      const percentageOfWord = prof.totalOccurrences > 0
         ? ((count / prof.totalOccurrences) * 100).toFixed(1)
         : '0.0';
       return {
         word: prof.word,
+        slotIndex: slotIdx,
         count,
         totalOccurrences: prof.totalOccurrences,
         percentageOfWord
@@ -213,8 +225,12 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
 
     const totalWordsInSurah = countsPerWord.reduce((sum, item) => sum + item.count, 0);
 
-    // Verses containing 2+ words
-    const cooccurringAyahs = allAyahs.filter(ay => Object.keys(ay.matchedWords || {}).length > 1);
+    // Verses containing 2+ slots
+    const cooccurringAyahs = allAyahs.filter(ay =>
+      ay.matchedSlots
+        ? ay.matchedSlots.filter(items => items.length > 0).length > 1
+        : Object.keys(ay.matchedWords || {}).length > 1
+    );
 
     return {
       surahNumber: inspectingSurah,
@@ -237,7 +253,14 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
 
     // Filter by word selection
     if (modalWordFilter === 'shared_only') {
-      list = list.filter(ay => Object.keys(ay.matchedWords || {}).length > 1);
+      list = list.filter(ay =>
+        ay.matchedSlots
+          ? ay.matchedSlots.filter(items => items.length > 0).length > 1
+          : Object.keys(ay.matchedWords || {}).length > 1
+      );
+    } else if (modalWordFilter.startsWith('slot:')) {
+      const sIdx = Number(modalWordFilter.slice(5));
+      list = list.filter(ay => Boolean(ay.matchedSlots?.[sIdx]?.length));
     } else if (modalWordFilter !== 'all') {
       list = list.filter(ay => Boolean(ay.matchedWords?.[modalWordFilter]?.length));
     }
@@ -333,23 +356,25 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
           {/* Words Toggles */}
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[#7B8885] dark:text-[#7D8C87] font-mono text-[10px]">الألفاظ:</span>
-            {summary.wordProfiles.map((prof) => {
-              const isVis = visibleWords[prof.word] !== false;
-              const colorTheme = wordColorMap[prof.word];
+            {summary.wordProfiles.map((prof, idx) => {
+              const isVis = visibleWords[idx] !== false;
+              const colorTheme = wordColorMap[`slot:${idx}`] || wordColorMap[prof.word];
+              const isDup = summary.wordProfiles.filter(p => p.word === prof.word).length > 1;
+              const label = isDup ? `${prof.word} (ك${idx + 1})` : prof.word;
               return (
                 <button
-                  key={prof.word}
+                  key={`${idx}-${prof.word}`}
                   type="button"
-                  onClick={() => toggleWordVisibility(prof.word)}
+                  onClick={() => toggleWordVisibility(idx)}
                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] border font-bold font-heading text-xs transition-all cursor-pointer ${
-                    isVis 
+                    isVis
                       ? `${colorTheme?.badge || 'bg-[#1A5C5C]/15 text-[#1A5C5C]'} ring-1 ring-current`
                       : 'opacity-40 line-through bg-[#EFECE2]/70 dark:bg-[#121C1B]/70 text-[#7B8885] dark:text-[#7D8C87] border-[#DED8C9] dark:border-[#2A3E3B]'
                   }`}
-                  title={`انقر لإظهار أو إخفاء «${prof.word}»`}
+                  title={`انقر لإظهار أو إخفاء «${label}»`}
                 >
                   <span className={`w-2 h-2 rounded-full ${colorTheme?.dot || 'bg-[#1A5C5C]'}`} />
-                  <span>{prof.word}</span>
+                  <span>{label}</span>
                   <span className="font-mono text-[10px] tabular-nums">({prof.totalOccurrences})</span>
                 </button>
               );
@@ -385,10 +410,12 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
           </div>
         </div>
 
-        {summary.wordProfiles.map((prof) => {
-          if (visibleWords[prof.word] === false) return null;
-          const colorTheme = wordColorMap[prof.word];
+        {summary.wordProfiles.map((prof, idx) => {
+          if (visibleWords[idx] === false) return null;
+          const colorTheme = wordColorMap[`slot:${idx}`] || wordColorMap[prof.word];
           const strokeColor = isLight ? (colorTheme?.hex || '#1A5C5C') : (colorTheme?.darkHex || '#C5A16A');
+          const isDup = summary.wordProfiles.filter(p => p.word === prof.word).length > 1;
+          const label = isDup ? `${prof.word} (ك${idx + 1})` : prof.word;
 
           // Generate polyline path
           const pathPoints = prof.points.map((pt) => `${getX(pt.surahNumber)},${getY(pt.totalCount)}`).join(' ');
@@ -397,8 +424,8 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
           const hoveredPoint = hoveredSurah ? prof.points[hoveredSurah - 1] : null;
 
           return (
-            <div 
-              key={prof.word}
+            <div
+              key={`${idx}-${prof.word}`}
               className={`p-3.5 sm:p-4 rounded-[10px] border shadow-xs transition-colors ${
                 isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
               }`}
@@ -408,7 +435,7 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
                 <div className="flex items-center gap-2">
                   <span className={`w-3 h-3 rounded-full ${colorTheme?.dot || 'bg-[#1A5C5C]'}`} />
                   <span className="font-bold font-heading text-sm text-[#0F1419] dark:text-[#F4F0E7]">
-                    توزيع «{prof.word}» عبر السور الـ114
+                    توزيع «{label}» عبر السور الـ114
                   </span>
                   <span className="text-[11px] font-mono text-[#53605E] dark:text-[#A8BCB9]">
                     ({prof.totalOccurrences} موضع في {prof.surahsPresentCount} سورة)
@@ -592,17 +619,19 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
 
       {/* 3. Supporting KPI Statistical Cards per Word */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
-        {summary.wordProfiles.map((prof) => {
-          const colorTheme = wordColorMap[prof.word];
+        {summary.wordProfiles.map((prof, idx) => {
+          const colorTheme = wordColorMap[`slot:${idx}`] || wordColorMap[prof.word];
           const peakSurah = prof.peakSurahs[0];
           const minSurah = prof.minNonZeroSurahs[0];
+          const isDup = summary.wordProfiles.filter(p => p.word === prof.word).length > 1;
+          const label = isDup ? `${prof.word} (ك${idx + 1})` : prof.word;
 
           return (
-            <div 
-              key={prof.word}
+            <div
+              key={`${idx}-${prof.word}`}
               className={`p-3.5 sm:p-4 rounded-[8px] border shadow-xs transition-all ${
-                isLight 
-                  ? 'bg-gradient-to-br from-[#FAF8F2] to-[#F5EFE4] border-[#DED8C9]' 
+                isLight
+                  ? 'bg-gradient-to-br from-[#FAF8F2] to-[#F5EFE4] border-[#DED8C9]'
                   : 'bg-gradient-to-br from-[#162725] to-[#121F1E] border-[#2E4542]'
               }`}
             >
@@ -610,7 +639,7 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
                 <div className="flex items-center gap-2">
                   <span className={`w-3 h-3 rounded-full ${colorTheme?.dot || 'bg-[#1A5C5C]'}`} />
                   <h4 className="font-bold font-heading text-base text-[#0F1419] dark:text-[#F4F0E7]">
-                    {prof.word}
+                    {label}
                   </h4>
                 </div>
                 <span className={`text-xs font-mono font-bold px-2 py-0.5 rounded-[4px] border tabular-nums ${
@@ -787,25 +816,27 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
 
             {/* Counts Breakdown per Word Banner */}
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5">
-              {inspectedSurahData.countsPerWord.map(item => {
-                const colorTheme = wordColorMap[item.word];
+              {inspectedSurahData.countsPerWord.map((item, idx) => {
+                const colorTheme = wordColorMap[`slot:${idx}`] || wordColorMap[item.word];
+                const isDup = inspectedSurahData.countsPerWord.filter(c => c.word === item.word).length > 1;
+                const label = isDup ? `${item.word} (ك${idx + 1})` : item.word;
                 return (
-                  <div 
-                    key={item.word}
+                  <div
+                    key={`${idx}-${item.word}`}
                     className={`p-2.5 rounded-[6px] border flex flex-col justify-between gap-1 transition-colors ${
-                      isLight 
-                        ? 'bg-gradient-to-br from-[#FAF8F2] to-[#F1ECE0] border-[#DED8C9]' 
+                      isLight
+                        ? 'bg-gradient-to-br from-[#FAF8F2] to-[#F1ECE0] border-[#DED8C9]'
                         : 'bg-gradient-to-br from-[#142825] to-[#101F1E] border-[#2A423E]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1">
                       <span className="flex items-center gap-1.5 font-bold font-heading text-xs text-[#0F1419] dark:text-[#F4F0E7]">
                         <span className={`w-2.5 h-2.5 rounded-full ${colorTheme?.dot || 'bg-[#1A5C5C]'}`} />
-                        <span>{item.word}</span>
+                        <span>{label}</span>
                       </span>
                       <strong className={`font-mono text-sm tabular-nums px-1.5 py-0.2 rounded-[4px] ${
-                        item.count > 0 
-                          ? 'bg-[#1A5C5C]/15 text-[#1A5C5C] dark:text-[#C5A16A] font-bold' 
+                        item.count > 0
+                          ? 'bg-[#1A5C5C]/15 text-[#1A5C5C] dark:text-[#C5A16A] font-bold'
                           : 'text-[#7B8885]'
                       }`}>
                         {item.count}
@@ -826,7 +857,7 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
               {/* Word Filters */}
               <div className="flex flex-wrap items-center gap-1.5 text-xs">
                 <span className="text-[11px] font-mono text-[#53605E] dark:text-[#B7C1BC] ml-1">تصفية العرض:</span>
-                
+
                 <button
                   type="button"
                   onClick={() => setModalWordFilter('all')}
@@ -854,25 +885,30 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
                   </button>
                 )}
 
-                {inspectedSurahData.countsPerWord.map(w => (
-                  <button
-                    key={w.word}
-                    type="button"
-                    onClick={() => setModalWordFilter(w.word)}
-                    disabled={w.count === 0}
-                    className={`px-2.5 py-1 rounded-[4px] font-bold transition-colors text-xs flex items-center gap-1 ${
-                      w.count === 0 
-                        ? 'opacity-40 cursor-not-allowed bg-transparent text-[#7B8885]' 
-                        : modalWordFilter === w.word
-                          ? 'bg-[#1A5C5C] text-white shadow-2xs dark:bg-[#2B7470] cursor-pointer'
-                          : 'bg-[#FAF8F2] dark:bg-[#162725] border border-[#DED8C9] dark:border-[#2E4542] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] cursor-pointer'
-                    }`}
-                  >
-                    <span className={`w-2 h-2 rounded-full ${wordColorMap[w.word]?.dot || 'bg-[#1A5C5C]'}`} />
-                    <span>{w.word}</span>
-                    <span className="font-mono text-[10px] tabular-nums">({w.count})</span>
-                  </button>
-                ))}
+                {inspectedSurahData.countsPerWord.map((w, idx) => {
+                  const slotKey = `slot:${idx}`;
+                  const isDup = inspectedSurahData.countsPerWord.filter(c => c.word === w.word).length > 1;
+                  const label = isDup ? `${w.word} (ك${idx + 1})` : w.word;
+                  return (
+                    <button
+                      key={`${idx}-${w.word}`}
+                      type="button"
+                      onClick={() => setModalWordFilter(slotKey)}
+                      disabled={w.count === 0}
+                      className={`px-2.5 py-1 rounded-[4px] font-bold transition-colors text-xs flex items-center gap-1 ${
+                        w.count === 0
+                          ? 'opacity-40 cursor-not-allowed bg-transparent text-[#7B8885]'
+                          : modalWordFilter === slotKey
+                            ? 'bg-[#1A5C5C] text-white shadow-2xs dark:bg-[#2B7470] cursor-pointer'
+                            : 'bg-[#FAF8F2] dark:bg-[#162725] border border-[#DED8C9] dark:border-[#2E4542] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] cursor-pointer'
+                      }`}
+                    >
+                      <span className={`w-2 h-2 rounded-full ${(wordColorMap[slotKey] || wordColorMap[w.word])?.dot || 'bg-[#1A5C5C]'}`} />
+                      <span>{label}</span>
+                      <span className="font-mono text-[10px] tabular-nums">({w.count})</span>
+                    </button>
+                  );
+                })}
               </div>
 
               {/* View Layout Toggle & Search Bar */}
@@ -967,21 +1003,23 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
                 <div className="space-y-4">
                   {/* Table Column Headers (Pinned Legend for compared words) */}
                   <div className="hidden sm:grid grid-cols-2 gap-3.5 px-1 font-mono text-xs">
-                    {report.words.slice(0, 2).map((w) => {
-                      const colorTheme = wordColorMap[w];
-                      const wordCount = inspectedSurahData.countsPerWord.find(item => item.word === w)?.count || 0;
+                    {report.words.slice(0, 2).map((w, idx) => {
+                      const colorTheme = wordColorMap[`slot:${idx}`] || wordColorMap[w];
+                      const wordCount = inspectedSurahData.countsPerWord[idx]?.count || 0;
+                      const isDup = report.words.filter(x => x === w).length > 1;
+                      const label = isDup ? `${w} (ك${idx + 1})` : w;
                       return (
-                        <div 
-                          key={`col-head-${w}`}
+                        <div
+                          key={`col-head-${idx}-${w}`}
                           className={`p-2 rounded-[6px] border flex items-center justify-between font-bold ${
-                            isLight 
-                              ? 'bg-[#FAF8F2] border-[#DED8C9]' 
+                            isLight
+                              ? 'bg-[#FAF8F2] border-[#DED8C9]'
                               : 'bg-[#142825] border-[#2A423E]'
                           }`}
                         >
                           <span className="flex items-center gap-1.5 font-heading text-sm text-[#0F1419] dark:text-[#F4F0E7]">
                             <span className={`w-3 h-3 rounded-full ${colorTheme?.dot || 'bg-[#1A5C5C]'}`} />
-                            <span>مساق «{w}»</span>
+                            <span>مساق «{label}»</span>
                           </span>
                           <span className={`text-[11px] px-2 py-0.5 rounded-[4px] border tabular-nums ${colorTheme?.badge}`}>
                             {wordCount} تكرار في السورة

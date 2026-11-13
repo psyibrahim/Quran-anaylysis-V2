@@ -52,7 +52,7 @@ import { Modal } from '../overlay/Modal';
 import { getToolGuide, TOOL_GUIDES_DATA } from '../../data/toolGuidesData';
 import { AdvancedGuideSectionId, ToolGuideData } from '../../types/toolGuides';
 import { AdvancedGuideView } from './AdvancedGuideView';
-import { getSharedSearchEngine } from '../../search';
+import { getSharedSearchEngine, parseSearchQuery } from '../../search';
 
 const TOOL_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   'dashboard': LayoutDashboard,
@@ -132,19 +132,21 @@ export const ToolGuideModal: React.FC = () => {
     }));
   }, []);
 
+  const toolSearchParsed = useMemo(() => parseSearchQuery(toolSearchQuery), [toolSearchQuery]);
+
   // Filtered tools in switcher
   const filteredTools = useMemo(() => {
     if (!toolSearchQuery.trim()) return allAvailableTools;
-    const q = toolSearchQuery.trim().toLowerCase();
+    if (toolSearchParsed.kind === 'invalid') return [];
     const engine = getSharedSearchEngine();
     const ortho = { mode: 'orthographic' as const };
-    return allAvailableTools.filter(t => 
-      engine.isTextMatch(t.title, q, ortho) ||
-      engine.isTextMatch(t.category, q, ortho) ||
-      engine.isTextMatch(t.subtitle, q, ortho) ||
-      (t.badgeText && engine.isTextMatch(t.badgeText, q, ortho))
+    return allAvailableTools.filter(t =>
+      engine.isTextMatch(t.title, toolSearchQuery, ortho) ||
+      engine.isTextMatch(t.category, toolSearchQuery, ortho) ||
+      engine.isTextMatch(t.subtitle, toolSearchQuery, ortho) ||
+      (t.badgeText && engine.isTextMatch(t.badgeText, toolSearchQuery, ortho))
     );
-  }, [allAvailableTools, toolSearchQuery]);
+  }, [allAvailableTools, toolSearchQuery, toolSearchParsed]);
 
   useEffect(() => {
     if (isOpen) {
@@ -297,16 +299,23 @@ export const ToolGuideModal: React.FC = () => {
               </button>
             </div>
 
-            <div className="relative shrink-0">
-              <Search className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7B8885]" />
-              <input
-                type="text"
-                value={toolSearchQuery}
-                onChange={(e) => setToolSearchQuery(e.target.value)}
-                placeholder="ابحث عن أداة أو مختبر..."
-                className="w-full pr-8 pl-3 py-1.5 rounded-[6px] text-xs border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] focus:outline-hidden focus:border-[#1A5C5C]"
-                autoFocus
-              />
+            <div className="space-y-1 shrink-0">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7B8885]" />
+                <input
+                  type="text"
+                  value={toolSearchQuery}
+                  onChange={(e) => setToolSearchQuery(e.target.value)}
+                  placeholder="ابحث عن أداة أو مختبر..."
+                  className="w-full pr-8 pl-3 py-1.5 rounded-[6px] text-xs border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] focus:outline-hidden focus:border-[#1A5C5C]"
+                  autoFocus
+                />
+              </div>
+              {toolSearchQuery.trim() && toolSearchParsed.kind === 'invalid' && (
+                <p className="text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300">
+                  {toolSearchParsed.error}
+                </p>
+              )}
             </div>
 
             <div className="max-h-48 sm:max-h-56 overflow-y-auto divide-y divide-[#DED8C9]/60 dark:divide-[#33433F]/60 scrollbar-thin">

@@ -32,7 +32,7 @@ import { LetterComparisonBarChart } from './LetterComparisonBarChart';
 import { exportLetterMatrixToCSV, exportDiacriticsMatrixToCSV } from '../utils/exportData';
 import { DiacriticsLab } from './DiacriticsLab';
 import { formatSurahName, NOORANI_LETTERS_SET, formatStatValue } from '../utils/arabic';
-import { getSharedSearchEngine } from '../search';
+import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { getHeatmapColorByPercentage, getHeatmapColorByRatio, getHeatmapStops } from '../design/heatmapPalette';
 import { ToolGuideButton } from './toolGuide/ToolGuideButton';
 import { getTerminalCategories } from '../utils/statisticalStandardsEngine';
@@ -1399,28 +1399,35 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
               {/* Search & Presence Filter Chips */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
                 {/* Search input */}
-                <div className="relative w-full sm:w-64">
-                  <Search className={`w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 ${isLight ? 'text-[#1A5C5C]' : 'text-[#2B7470]'}`} />
-                  <input
-                    type="text"
-                    value={alphabetSearch}
-                    onChange={(e) => setAlphabetSearch(e.target.value)}
-                    placeholder="ابحث بالحرف أو اسمه (ن، نون)..."
-                    className={`w-full rounded-[6px] pr-8 pl-7 py-1.5 text-xs font-sans outline-none transition-colors border ${
-                      isLight 
-                        ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] placeholder-[#7B8885] focus:border-[#1A5C5C]' 
-                        : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] placeholder-[#7D8C87] focus:border-[#2B7470]'
-                    }`}
-                  />
-                  {alphabetSearch && (
-                    <button
-                      type="button"
-                      onClick={() => setAlphabetSearch('')}
-                      className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
-                      title="مسح البحث"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
+                <div className="flex flex-col gap-1 w-full sm:w-64">
+                  <div className="relative w-full">
+                    <Search className={`w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 ${isLight ? 'text-[#1A5C5C]' : 'text-[#2B7470]'}`} />
+                    <input
+                      type="text"
+                      value={alphabetSearch}
+                      onChange={(e) => setAlphabetSearch(e.target.value)}
+                      placeholder="ابحث بالحرف أو اسمه (ن، نون)..."
+                      className={`w-full rounded-[6px] pr-8 pl-7 py-1.5 text-xs font-sans outline-none transition-colors border ${
+                        isLight 
+                          ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] placeholder-[#7B8885] focus:border-[#1A5C5C]' 
+                          : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] placeholder-[#7D8C87] focus:border-[#2B7470]'
+                      }`}
+                    />
+                    {alphabetSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setAlphabetSearch('')}
+                        className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
+                        title="مسح البحث"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  {alphabetSearch.trim() && parseSearchQuery(alphabetSearch).kind === 'invalid' && (
+                    <p className="text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300">
+                      {parseSearchQuery(alphabetSearch).error}
+                    </p>
                   )}
                 </div>
 
@@ -1560,7 +1567,10 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
                 عدد الحروف المطابقة حالياً: <strong className="font-mono text-[#0F1419] dark:text-[#F4F0E7]">{
                   sortedLetters.filter(l => {
                     const name = letterStats.letterNames[l] || l;
-                    if (alphabetSearch && !getSharedSearchEngine().isTextMatch(l, alphabetSearch, { mode: 'orthographic' }) && !getSharedSearchEngine().isTextMatch(name, alphabetSearch, { mode: 'orthographic' })) return false;
+                    if (alphabetSearch.trim()) {
+                      if (parseSearchQuery(alphabetSearch).kind === 'invalid') return false;
+                      if (!getSharedSearchEngine().isTextMatch(l, alphabetSearch, { mode: 'orthographic' }) && !getSharedSearchEngine().isTextMatch(name, alphabetSearch, { mode: 'orthographic' })) return false;
+                    }
                     if (alphabetQuickLetter && l !== alphabetQuickLetter) return false;
                     const stat = dynamicLetterStats[l];
                     if (!stat) return false;
@@ -1636,7 +1646,11 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
               {sortedLetters
                 .filter(l => {
                   const name = letterStats.letterNames[l] || l;
-                  const matchesSearch = !alphabetSearch || getSharedSearchEngine().isTextMatch(l, alphabetSearch, { mode: 'orthographic' }) || getSharedSearchEngine().isTextMatch(name, alphabetSearch, { mode: 'orthographic' });
+                  const trimmedSearch = alphabetSearch.trim();
+                  const matchesSearch = !trimmedSearch || (
+                    parseSearchQuery(trimmedSearch).kind !== 'invalid' &&
+                    (getSharedSearchEngine().isTextMatch(l, trimmedSearch, { mode: 'orthographic' }) || getSharedSearchEngine().isTextMatch(name, trimmedSearch, { mode: 'orthographic' }))
+                  );
                   if (!matchesSearch) return false;
                   if (alphabetQuickLetter && l !== alphabetQuickLetter) return false;
 
@@ -1922,7 +1936,11 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
                     {sortedLetters
                       .filter(l => {
                         const name = letterStats.letterNames[l] || l;
-                        const matchesSearch = !alphabetSearch || getSharedSearchEngine().isTextMatch(l, alphabetSearch, { mode: 'orthographic' }) || getSharedSearchEngine().isTextMatch(name, alphabetSearch, { mode: 'orthographic' });
+                        const trimmedSearch = alphabetSearch.trim();
+                        const matchesSearch = !trimmedSearch || (
+                          parseSearchQuery(trimmedSearch).kind !== 'invalid' &&
+                          (getSharedSearchEngine().isTextMatch(l, trimmedSearch, { mode: 'orthographic' }) || getSharedSearchEngine().isTextMatch(name, trimmedSearch, { mode: 'orthographic' }))
+                        );
                         if (!matchesSearch) return false;
                         if (alphabetQuickLetter && l !== alphabetQuickLetter) return false;
 

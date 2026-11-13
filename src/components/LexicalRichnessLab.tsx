@@ -6,7 +6,7 @@ import {
   ZipfTierPoint
 } from '../utils/lexicalMetrics';
 import { formatSurahName } from '../utils/arabic';
-import { getSharedSearchEngine } from '../search';
+import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { WordVersesModal } from './WordVersesModal';
 import { useLexicalWorker } from '../hooks/useLexicalWorker';
 import { ToolGuideButton } from './toolGuide/ToolGuideButton';
@@ -78,16 +78,19 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
     corpusId: activeMushaf
   });
 
+  const atlasSearchParsed = useMemo(() => parseSearchQuery(atlasSearch), [atlasSearch]);
+
   // Filtered rankings
   const filteredRankings = useMemo(() => {
     if (!globalLexicon) return [];
+    if (atlasSearch.trim() && atlasSearchParsed.kind === 'invalid') return [];
     const engine = getSharedSearchEngine();
     return globalLexicon.surahRankings.filter(item => {
-      return atlasSearch.trim() === '' || 
-        engine.isTextMatch(item.surahName, atlasSearch, { mode: 'orthographic' }) || 
-        item.surahNumber.toString() === atlasSearch.trim();
+      return atlasSearch.trim() === '' ||
+        engine.isTextMatch(item.surahName, atlasSearch, { mode: 'orthographic' }) ||
+        atlasSearchParsed.terms.some(t => item.surahNumber.toString() === t);
     });
-  }, [globalLexicon, atlasSearch]);
+  }, [globalLexicon, atlasSearch, atlasSearchParsed]);
 
   // Distinct frequency tiers (guaranteed strictly unique average ranks across all display modes)
   const distinctTiers = useMemo<ZipfTierPoint[]>(() => {
@@ -901,19 +904,26 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
               </p>
             </div>
 
-            <div className="relative">
-              <input
-                type="text"
-                placeholder="ابحث عن سورة..."
-                value={atlasSearch}
-                onChange={(e) => setAtlasSearch(e.target.value)}
-                className={`px-3 py-1.5 pl-8 rounded-lg text-xs border outline-none ${
-                  isLight 
-                    ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] placeholder-[#7C8B89] focus:border-[#1A5C5C]' 
-                    : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] placeholder-[#6B8580] focus:border-[#2B7470]'
-                }`}
-              />
-              <Search className={`w-3.5 h-3.5 absolute left-2.5 top-2.5 ${isLight ? 'text-[#7C8B89]' : 'text-[#6B8580]'}`} />
+            <div className="flex flex-col gap-1">
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="ابحث عن سورة..."
+                  value={atlasSearch}
+                  onChange={(e) => setAtlasSearch(e.target.value)}
+                  className={`px-3 py-1.5 pl-8 rounded-lg text-xs border outline-none ${
+                    isLight 
+                      ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] placeholder-[#7C8B89] focus:border-[#1A5C5C]' 
+                      : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] placeholder-[#6B8580] focus:border-[#2B7470]'
+                  }`}
+                />
+                <Search className={`w-3.5 h-3.5 absolute left-2.5 top-2.5 ${isLight ? 'text-[#7C8B89]' : 'text-[#6B8580]'}`} />
+              </div>
+              {atlasSearch.trim() && atlasSearchParsed.kind === 'invalid' && (
+                <p className="text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300">
+                  {atlasSearchParsed.error}
+                </p>
+              )}
             </div>
           </div>
 

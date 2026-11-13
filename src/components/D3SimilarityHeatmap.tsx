@@ -40,7 +40,7 @@ import {
 } from 'lucide-react';
 import { useToolGuide } from '../context/ToolGuideContext';
 import { formatSurahName } from '../utils/arabic';
-import { getSharedSearchEngine } from '../search';
+import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { useSafeQuranCorpus } from '../context/QuranCorpusContext';
 import { 
   SimilarityCriterionId, 
@@ -329,16 +329,19 @@ export const D3SimilarityHeatmap: React.FC<D3SimilarityHeatmapProps> = ({
     };
   }, []);
 
+  const surahSearchParsed = useMemo(() => parseSearchQuery(surahSearchText), [surahSearchText]);
+
   // Filtered surahs for the quick search combobox
   const filteredSearchSurahs = useMemo(() => {
     if (!surahSearchText.trim()) return [];
-    const num = parseInt(surahSearchText.trim(), 10);
+    if (surahSearchParsed.kind === 'invalid') return [];
     const engine = getSharedSearchEngine();
     return surahs.filter(s => {
-      if (!isNaN(num) && s.number === num) return true;
-      return engine.isTextMatch(s.name, surahSearchText, { mode: 'orthographic' }) || s.englishName.toLowerCase().includes(surahSearchText.toLowerCase());
+      if (surahSearchParsed.terms.some(t => /^\d+$/.test(t) && s.number === Number(t))) return true;
+      return engine.isTextMatch(s.name, surahSearchText, { mode: 'orthographic' }) ||
+        surahSearchParsed.terms.some(t => s.englishName.toLowerCase().includes(t.toLowerCase()));
     }).slice(0, 6);
-  }, [surahs, surahSearchText]);
+  }, [surahs, surahSearchText, surahSearchParsed]);
 
   // Layout constants
   const viewBoxWidth = 680;
@@ -881,23 +884,30 @@ export const D3SimilarityHeatmap: React.FC<D3SimilarityHeatmapProps> = ({
             
             {/* حقل البحث السريع */}
             <div className="relative">
-              <div className="relative flex items-center">
-                <Search className="w-3.5 h-3.5 absolute right-2.5 text-[#7B8885] pointer-events-none" />
-                <input
-                  type="text"
-                  value={surahSearchText}
-                  onChange={(e) => setSurahSearchText(e.target.value)}
-                  placeholder="ابحث عن سورة بالاسم أو الرقم..."
-                  className="w-48 sm:w-56 pr-8 pl-6 py-1.5 bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] text-xs text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] rounded-[6px] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470]"
-                />
-                {surahSearchText && (
-                  <button
-                    type="button"
-                    onClick={() => setSurahSearchText('')}
-                    className="absolute left-1.5 text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] p-0.5"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
+              <div className="flex flex-col gap-1">
+                <div className="relative flex items-center">
+                  <Search className="w-3.5 h-3.5 absolute right-2.5 text-[#7B8885] pointer-events-none" />
+                  <input
+                    type="text"
+                    value={surahSearchText}
+                    onChange={(e) => setSurahSearchText(e.target.value)}
+                    placeholder="ابحث عن سورة بالاسم أو الرقم..."
+                    className="w-48 sm:w-56 pr-8 pl-6 py-1.5 bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] text-xs text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] rounded-[6px] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470]"
+                  />
+                  {surahSearchText && (
+                    <button
+                      type="button"
+                      onClick={() => setSurahSearchText('')}
+                      className="absolute left-1.5 text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] p-0.5"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+                {surahSearchText.trim() && surahSearchParsed.kind === 'invalid' && (
+                  <p className="text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300">
+                    {surahSearchParsed.error}
+                  </p>
                 )}
               </div>
 

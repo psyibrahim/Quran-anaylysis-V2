@@ -32,7 +32,7 @@ import { MushafVerseAnalysisCard } from './MushafVerseAnalysisCard';
 import { MushafGlobalDiffModal, GlobalDiffItem } from './MushafGlobalDiffModal';
 import { exportMushafDiffsToCSV, printFormattedReport, DiffExportRow } from '../utils/exportData';
 import { formatSurahName } from '../utils/arabic';
-import { getSharedSearchEngine } from '../search';
+import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { ToolGuideButton } from './toolGuide/ToolGuideButton';
 import { MushafAyahCard, WordClickInfo } from './MushafAyahCard';
 
@@ -175,16 +175,20 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
     });
   }, [kufiEffective, madaniEffective]);
 
+  const searchParsed = useMemo(() => parseSearchQuery(searchQuery), [searchQuery]);
+
   // Filtered comparison items for dropdown
   const filteredList = useMemo(() => {
     return comparisonList.filter(item => {
       if (filterMode === 'diff' && !item.diff.isDifferent) return false;
       if (filterMode === 'same' && item.diff.isDifferent) return false;
       if (activeSearchQuery.trim()) {
-        const q = activeSearchQuery.trim().toLowerCase();
-        const numMatch = item.number.toString() === q;
-        const nameMatch = getSharedSearchEngine().isTextMatch(item.name, q, { mode: 'orthographic' });
-        const enMatch = item.englishName.toLowerCase().includes(q);
+        const parsed = parseSearchQuery(activeSearchQuery);
+        if (parsed.kind === 'invalid') return false;
+        const engine = getSharedSearchEngine();
+        const numMatch = parsed.terms.some(t => item.number.toString() === t);
+        const nameMatch = engine.isTextMatch(item.name, activeSearchQuery, { mode: 'orthographic' });
+        const enMatch = parsed.terms.some(t => item.englishName.toLowerCase().includes(t.toLowerCase()));
         return numMatch || nameMatch || enMatch;
       }
       return true;
@@ -793,23 +797,30 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
               </div>
 
               {/* Quick Surah Search Input */}
-              <div className="relative w-full md:w-52">
-                <Search className="w-3.5 h-3.5 text-[#7B8885] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  placeholder="بحث باسم السورة أو رقمها..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full py-1 pr-8 pl-6 text-xs rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] focus:outline-none focus:border-[#1A5C5C]"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-[#7B8885]"
-                  >
-                    ✕
-                  </button>
+              <div className="flex flex-col gap-1 w-full md:w-52">
+                <div className="relative w-full">
+                  <Search className="w-3.5 h-3.5 text-[#7B8885] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    placeholder="بحث باسم السورة أو رقمها..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full py-1 pr-8 pl-6 text-xs rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] focus:outline-none focus:border-[#1A5C5C]"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-[#7B8885]"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+                {searchQuery.trim() && searchParsed.kind === 'invalid' && (
+                  <p className="text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300">
+                    {searchParsed.error}
+                  </p>
                 )}
               </div>
 

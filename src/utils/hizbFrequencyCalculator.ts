@@ -28,6 +28,7 @@ export interface HizbDataPoint {
 
 export interface WordHizbProfile {
   word: string;
+  slotIndex?: number;
   points: HizbDataPoint[];
   totalOccurrences: number;
   ahzabPresentCount: number;
@@ -72,7 +73,7 @@ export function computeHizbFrequencyProfile(
   words: string[],
   _corpus?: QuranSurahCorpus[]
 ): HizbComparisonSummary {
-  const wordProfiles: WordHizbProfile[] = words.map((word) => {
+  const wordProfiles: WordHizbProfile[] = words.map((word, slotIdx) => {
     // Initialize 60 data points for Ahzab 1 to 60
     const points: HizbDataPoint[] = Array.from({ length: 60 }, (_, idx) => {
       const hizbNumber = idx + 1;
@@ -96,7 +97,7 @@ export function computeHizbFrequencyProfile(
 
     // Process all matching ayahs
     for (const ayah of matchingAyahs) {
-      const activeOccurrences = ayah.matchedWords[word];
+      const activeOccurrences = ayah.matchedSlots?.[slotIdx] ?? ayah.matchedWords[word];
       if (!activeOccurrences || activeOccurrences.length === 0) {
         continue;
       }
@@ -170,6 +171,7 @@ export function computeHizbFrequencyProfile(
 
     return {
       word,
+      slotIndex: slotIdx,
       points,
       totalOccurrences: wordTotalOccurrences,
       ahzabPresentCount,

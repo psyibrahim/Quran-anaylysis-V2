@@ -6,7 +6,7 @@ import {
   SurahVerseEndingsAnalysis
 } from '../utils/verseEndings';
 import { formatSurahName } from '../utils/arabic';
-import { getSharedSearchEngine } from '../search';
+import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { RhymeVersesModal } from './RhymeVersesModal';
 import { ToolGuideButton } from './toolGuide/ToolGuideButton';
 import {
@@ -145,16 +145,19 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
     };
   }, [globalAtlas]);
 
+  const atlasSearchParsed = useMemo(() => parseSearchQuery(atlasSearch), [atlasSearch]);
+
   // Filtered and sorted atlas
   const filteredAtlas = useMemo(() => {
+    if (atlasSearch.trim() && atlasSearchParsed.kind === 'invalid') return [];
     const engine = getSharedSearchEngine();
     const ortho = { mode: 'orthographic' as const };
     const list = globalAtlas.filter(item => {
-      const matchSearch = atlasSearch.trim() === '' || 
-        engine.isTextMatch(item.surahName, atlasSearch, ortho) || 
+      const matchSearch = atlasSearch.trim() === '' ||
+        engine.isTextMatch(item.surahName, atlasSearch, ortho) ||
         engine.isTextMatch(item.dominantLetter, atlasSearch, ortho) ||
-        item.surahNumber.toString() === atlasSearch.trim();
-      
+        atlasSearchParsed.terms.some(t => item.surahNumber.toString() === t);
+
       const matchFilter = atlasFilter === 'all' || item.rhymeType === atlasFilter;
       return matchSearch && matchFilter;
     });
@@ -170,7 +173,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
       sorted.sort((a, b) => b.totalVerses - a.totalVerses);
     }
     return sorted;
-  }, [globalAtlas, atlasSearch, atlasFilter, atlasSort]);
+  }, [globalAtlas, atlasSearch, atlasSearchParsed, atlasFilter, atlasSort]);
 
   const isDark = theme === 'dark';
 
@@ -609,19 +612,26 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
             {/* Filters Toolbar */}
             <div className="flex items-center gap-2 flex-wrap text-xs">
               {/* Search */}
-              <div className="relative">
-                <input
-                  type="text"
-                  placeholder="ابحث بسورة أو حرف..."
-                  value={atlasSearch}
-                  onChange={(e) => setAtlasSearch(e.target.value)}
-                  className={`px-3 py-1.5 pl-8 rounded-[6px] text-xs border outline-none font-sans-arabic transition-colors ${
-                    !isDark 
-                      ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] placeholder-[#7B8885] focus:border-[#1A5C5C]' 
-                      : 'bg-[#101817] border-[#33433F] text-[#F4F0E7] placeholder-[#8B9B96] focus:border-[#79A9A0]'
-                  }`}
-                />
-                <Search className="w-3.5 h-3.5 text-[#7B8885] dark:text-[#8B9B96] absolute left-2.5 top-2.5" />
+              <div className="flex flex-col gap-1">
+                <div className="relative">
+                  <input
+                    type="text"
+                    placeholder="ابحث بسورة أو حرف..."
+                    value={atlasSearch}
+                    onChange={(e) => setAtlasSearch(e.target.value)}
+                    className={`px-3 py-1.5 pl-8 rounded-[6px] text-xs border outline-none font-sans-arabic transition-colors ${
+                      !isDark 
+                        ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] placeholder-[#7B8885] focus:border-[#1A5C5C]' 
+                        : 'bg-[#101817] border-[#33433F] text-[#F4F0E7] placeholder-[#8B9B96] focus:border-[#79A9A0]'
+                    }`}
+                  />
+                  <Search className="w-3.5 h-3.5 text-[#7B8885] dark:text-[#8B9B96] absolute left-2.5 top-2.5" />
+                </div>
+                {atlasSearch.trim() && atlasSearchParsed.kind === 'invalid' && (
+                  <p className="text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300">
+                    {atlasSearchParsed.error}
+                  </p>
+                )}
               </div>
 
               {/* Type filter */}

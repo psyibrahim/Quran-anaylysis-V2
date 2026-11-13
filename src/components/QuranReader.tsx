@@ -83,20 +83,20 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
   // فصل نص الإدخال في الحقل عن استعلام البحث المعتمد لتفادي التجميد وتكرار البحث أثناء الكتابة
   const [searchInput, setSearchInput] = useState('');
   const [activeSearchQuery, setActiveSearchQuery] = useState('');
-  const [excludedReaderTerms, setExcludedReaderTerms] = useState<string[]>([]);
-  const [focusedReaderTerm, setFocusedReaderTerm] = useState<string | null>(null);
+  const [excludedReaderTermIndices, setExcludedReaderTermIndices] = useState<number[]>([]);
+  const [focusedReaderTermIndex, setFocusedReaderTermIndex] = useState<number | null>(null);
 
   const handleExecuteSearch = useCallback(() => {
-    setExcludedReaderTerms([]);
-    setFocusedReaderTerm(null);
+    setExcludedReaderTermIndices([]);
+    setFocusedReaderTermIndex(null);
     setActiveSearchQuery(searchInput.trim());
   }, [searchInput]);
 
   const handleClearSearch = useCallback(() => {
     setSearchInput('');
     setActiveSearchQuery('');
-    setExcludedReaderTerms([]);
-    setFocusedReaderTerm(null);
+    setExcludedReaderTermIndices([]);
+    setFocusedReaderTermIndex(null);
   }, []);
 
   const unifiedSearch = useUnifiedSearchState('orthographic');
@@ -217,7 +217,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
 
   // Unified Two-Mode Search spans & per-term metadata per ayah number
   const readerSearchData = useMemo(() => {
-    const map = new Map<number, Array<{ rawStart: number; rawEnd: number; term: string }>>();
+    const map = new Map<number, Array<{ rawStart: number; rawEnd: number; term: string; termIndex: number }>>();
     const rawQ = activeSearchQuery.trim();
     if (!rawQ || /^\d+$/.test(rawQ)) {
       return {
@@ -236,14 +236,16 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       };
     }
 
-    const excludedSet = new Set(excludedReaderTerms);
+    const excludedSet = new Set(excludedReaderTermIndices);
     const isCustomFatihah = activeMushaf === 'kufi' && currentCorpusSurah.number === 1 && !includeBasmalahInFatihah;
 
     if (isCustomFatihah) {
-      const termBuckets = new Map<string, { matches: any[]; ayahs: Set<number>; variants: Map<string, number> }>();
-      for (const t of parsed.terms) {
-        termBuckets.set(t, { matches: [], ayahs: new Set(), variants: new Map() });
-      }
+      const termBuckets = parsed.terms.map((t) => ({
+        term: t,
+        matches: [] as any[],
+        ayahs: new Set<number>(),
+        variants: new Map<string, number>(),
+      }));
       for (const ayah of baseSurahAyahs) {
         const text = ayah.textUthmani || ayah.textSimple || '';
         const spans = searchEngine.findMatchesInText(text, rawQ, {
@@ -252,7 +254,8 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
           rasmSensitiveToHarakat: unifiedSearch.rasmSensitiveToHarakat,
         });
         for (const sp of spans) {
-          const b = termBuckets.get(sp.term);
+          const slotIdx = typeof sp.termIndex === 'number' ? sp.termIndex : parsed.terms.indexOf(sp.term);
+          const b = termBuckets[slotIdx];
           if (b) {
             b.ayahs.add(ayah.numberInSurah);
             b.matches.push({
@@ -267,28 +270,27 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
               tokenIndices: [],
               mode: unifiedSearch.searchMode,
               query: sp.term,
+              termIndex: slotIdx,
             });
             b.variants.set(sp.matchedSlice, (b.variants.get(sp.matchedSlice) || 0) + 1);
           }
-          const termVisible = !excludedSet.has(sp.term) && (!focusedReaderTerm || focusedReaderTerm === sp.term);
+          const termVisible = !excludedSet.has(slotIdx) && (focusedReaderTermIndex === null || focusedReaderTermIndex === slotIdx);
           if (termVisible) {
             const existing = map.get(ayah.numberInSurah) || [];
-            existing.push({ rawStart: sp.rawStart, rawEnd: sp.rawEnd, term: sp.term });
+            existing.push({ rawStart: sp.rawStart, rawEnd: sp.rawEnd, term: sp.term, termIndex: slotIdx });
             map.set(ayah.numberInSurah, existing);
           }
         }
       }
-      const termResults: TermSearchResult[] = parsed.terms.map(t => {
-        const b = termBuckets.get(t)!;
-        return {
-          term: t,
-          kind: t.includes(' ') ? 'phrase' : 'single_word',
-          totalMatches: b.matches.length,
-          uniqueAyahsCount: b.ayahs.size,
-          matches: b.matches,
-          variants: Array.from(b.variants.entries()).map(([surface, count]) => ({ surface, count })).sort((a, c) => c.count - a.count),
-        };
-      });
+      const termResults: TermSearchResult[] = termBuckets.map((b, slotIdx) => ({
+        term: b.term,
+        termIndex: slotIdx,
+        kind: b.term.includes(' ') ? 'phrase' : 'single_word',
+        totalMatches: b.matches.length,
+        uniqueAyahsCount: b.ayahs.size,
+        matches: b.matches,
+        variants: Array.from(b.variants.entries()).map(([surface, count]) => ({ surface, count })).sort((a, c) => c.count - a.count),
+      }));
       return { parsedQuery: parsed, termResults, spansMap: map };
     }
 
@@ -301,10 +303,11 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     });
 
     for (const m of res.matches) {
-      const termVisible = !excludedSet.has(m.query) && (!focusedReaderTerm || focusedReaderTerm === m.query);
+      const slotIdx = typeof m.termIndex === 'number' ? m.termIndex : parsed.terms.indexOf(m.query);
+      const termVisible = !excludedSet.has(slotIdx) && (focusedReaderTermIndex === null || focusedReaderTermIndex === slotIdx);
       if (!termVisible) continue;
       const existing = map.get(m.ayahNumber) || [];
-      existing.push({ rawStart: m.rawMatchStart, rawEnd: m.rawMatchEnd, term: m.query });
+      existing.push({ rawStart: m.rawMatchStart, rawEnd: m.rawMatchEnd, term: m.query, termIndex: slotIdx });
       map.set(m.ayahNumber, existing);
     }
 
@@ -325,8 +328,8 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     unifiedSearch.rasmSensitiveToHarakat,
     activeReading,
     selectedReaderSurah,
-    excludedReaderTerms,
-    focusedReaderTerm,
+    excludedReaderTermIndices,
+    focusedReaderTermIndex,
   ]);
 
   const ayahMatchSpansMap = readerSearchData.spansMap;
@@ -1365,52 +1368,61 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                   </button>
                 </div>
 
-                {readerSearchData.termResults.length > 1 && (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {readerSearchData.termResults.map((tr) => {
-                      const isExcluded = excludedReaderTerms.includes(tr.term);
-                      const isFocused = focusedReaderTerm === tr.term;
-                      return (
-                        <div
-                          key={tr.term}
-                          className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-[4px] border text-[11px] transition-colors ${
-                            isExcluded
-                              ? 'opacity-50 line-through bg-[#F1ECE0] dark:bg-[#121C1B] border-[#DED8C9] dark:border-[#33433F]'
-                              : isFocused
-                              ? 'bg-[#1A5C5C] text-[#F4F0E7] border-[#1A5C5C] dark:bg-[#2B7470]'
-                              : 'bg-white dark:bg-[#121C1B] border-[#DED8C9] dark:border-[#33433F]'
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (isExcluded) return;
-                              setFocusedReaderTerm(prev => (prev === tr.term ? null : tr.term));
-                            }}
-                            title={isFocused ? 'إظهار جميع الكلمات' : `تصفية آيات «${tr.term}» فقط`}
-                            className="font-bold cursor-pointer flex items-center gap-1"
+                {readerSearchData.termResults.length > 1 && (() => {
+                  const termFreq = new Map<string, number>();
+                  for (const item of readerSearchData.termResults) {
+                    termFreq.set(item.term, (termFreq.get(item.term) || 0) + 1);
+                  }
+                  return (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {readerSearchData.termResults.map((tr, idx) => {
+                        const slotIdx = typeof tr.termIndex === 'number' ? tr.termIndex : idx;
+                        const isExcluded = excludedReaderTermIndices.includes(slotIdx);
+                        const isFocused = focusedReaderTermIndex === slotIdx;
+                        const isDup = (termFreq.get(tr.term) || 0) > 1;
+                        const label = isDup ? `${tr.term} (${slotIdx + 1})` : tr.term;
+                        return (
+                          <div
+                            key={`${slotIdx}-${tr.term}`}
+                            className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-[4px] border text-[11px] transition-colors ${
+                              isExcluded
+                                ? 'opacity-50 line-through bg-[#F1ECE0] dark:bg-[#121C1B] border-[#DED8C9] dark:border-[#33433F]'
+                                : isFocused
+                                ? 'bg-[#1A5C5C] text-[#F4F0E7] border-[#1A5C5C] dark:bg-[#2B7470]'
+                                : 'bg-white dark:bg-[#121C1B] border-[#DED8C9] dark:border-[#33433F]'
+                            }`}
                           >
-                            <span>{tr.term}</span>
-                            <span className="font-mono text-[10px] opacity-80">({tr.totalMatches})</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setExcludedReaderTerms(prev =>
-                                prev.includes(tr.term) ? prev.filter(x => x !== tr.term) : [...prev, tr.term]
-                              );
-                              if (focusedReaderTerm === tr.term) setFocusedReaderTerm(null);
-                            }}
-                            title={isExcluded ? `استرجاع «${tr.term}»` : `إقصاء «${tr.term}»`}
-                            className="text-[10px] px-1 rounded hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
-                          >
-                            {isExcluded ? '↺' : '×'}
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (isExcluded) return;
+                                setFocusedReaderTermIndex(prev => (prev === slotIdx ? null : slotIdx));
+                              }}
+                              title={isFocused ? 'إظهار جميع الكلمات' : `تصفية آيات «${label}» فقط`}
+                              className="font-bold cursor-pointer flex items-center gap-1"
+                            >
+                              <span>{label}</span>
+                              <span className="font-mono text-[10px] opacity-80">({tr.totalMatches})</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setExcludedReaderTermIndices(prev =>
+                                  prev.includes(slotIdx) ? prev.filter(x => x !== slotIdx) : [...prev, slotIdx]
+                                );
+                                if (focusedReaderTermIndex === slotIdx) setFocusedReaderTermIndex(null);
+                              }}
+                              title={isExcluded ? `استرجاع «${label}»` : `إقصاء «${label}»`}
+                              className="text-[10px] px-1 rounded hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
+                            >
+                              {isExcluded ? '↺' : '×'}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
               </>
             )}
           </div>

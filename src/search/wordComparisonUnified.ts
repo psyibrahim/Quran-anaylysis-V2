@@ -131,14 +131,22 @@ export function computeUnifiedWordComparison(
   scope: 'all' | 'meccan' | 'medinan' = 'all',
   excludedVariants: string[] = [],
   excludedInstances: string[] = [],
-  rasmSensitiveToHarakat: boolean = true
+  rasmSensitiveToHarakat: boolean = false
 ): WordComparisonReport {
   const sanitizedWords: string[] = [];
+  const invalidQueries: Array<{ query: string; error: string }> = [];
   for (const rawQ of queries) {
     const parsed = parseSearchQuery(rawQ);
-    if (parsed.kind === 'empty' || parsed.kind === 'invalid') continue;
+    if (parsed.kind === 'empty') continue;
+    if (parsed.kind === 'invalid') {
+      invalidQueries.push({
+        query: rawQ,
+        error: parsed.error || 'استعلام غير صالح',
+      });
+      continue;
+    }
     for (const t of parsed.terms) {
-      if (!sanitizedWords.includes(t)) sanitizedWords.push(t);
+      sanitizedWords.push(t);
     }
   }
 
@@ -153,6 +161,7 @@ export function computeUnifiedWordComparison(
       dispersionSurahs: [],
       surahRows: [],
       matchingAyahs: [],
+      ...(invalidQueries.length > 0 ? { invalidQueries } : {}),
     };
   }
 
@@ -175,6 +184,12 @@ export function computeUnifiedWordComparison(
 
   const excludedVariantSet = new Set(excludedVariants);
   const excludedInstanceSet = new Set(excludedInstances);
+
+  const isVariantExcludedForSlot = (slotIdx: number, vClean: string): boolean =>
+    excludedVariantSet.has(`slot:${slotIdx}::${vClean}`) || excludedVariantSet.has(vClean);
+
+  const isInstanceExcludedForSlot = (slotIdx: number, instanceKey: string): boolean =>
+    excludedInstanceSet.has(`slot:${slotIdx}::${instanceKey}`) || excludedInstanceSet.has(instanceKey);
 
   const variantKeyForToken = (tok: string): string => {
     if (searchMode === 'mushaf_rasm') {
@@ -200,52 +215,55 @@ export function computeUnifiedWordComparison(
     variantMap: Record<string, { count: number; vocalizedSample: string }>;
   };
 
-  const accumulators: Record<string, QueryAccumulator> = {};
-  for (const w of sanitizedWords) {
-    accumulators[w] = {
-      totalOccurrences: 0,
-      ayahNumbers: new Set(),
-      surahNumbers: new Set(),
-      meccanCount: 0,
-      medinanCount: 0,
-      firstOccurrence: null,
-      lastOccurrence: null,
-      prefixes: {
-        bare: 0, al: 0, wa: 0, fa: 0, bi: 0, li: 0, ka: 0, sa: 0, compound: 0, other: 0,
-      },
-      suffixes: {
-        bare: 0, pronounHa: 0, pronounKa: 0, pronounYa: 0, pluralNun: 0, tanween: 0, other: 0,
-      },
-      variantMap: {},
-    };
-  }
+  const accumulators: QueryAccumulator[] = sanitizedWords.map(() => ({
+    totalOccurrences: 0,
+    ayahNumbers: new Set(),
+    surahNumbers: new Set(),
+    meccanCount: 0,
+    medinanCount: 0,
+    firstOccurrence: null,
+    lastOccurrence: null,
+    prefixes: {
+      bare: 0, al: 0, wa: 0, fa: 0, bi: 0, li: 0, ka: 0, sa: 0, compound: 0, other: 0,
+    },
+    suffixes: {
+      bare: 0, pronounHa: 0, pronounKa: 0, pronounYa: 0, pluralNun: 0, tanween: 0, other: 0,
+    },
+    variantMap: {},
+  }));
 
-  const surahWordCounts: Record<number, { counts: Record<string, number>; total: number }> = {};
+  const surahWordCounts: Record<number, { counts: Record<string, number>; slotCounts: number[]; total: number }> = {};
 
-  // Per-ayah aggregation: ayahKey -> matched & excluded tokens by queryWord
+  // Per-ayah aggregation: ayahKey -> matched & excluded tokens by slotIndex
   const ayahBuckets = new Map<
     string,
     {
       surahNumber: number;
       verseNumber: number;
-      matchedWords: Record<string, WordOccurItem[]>;
-      excludedWords: Record<string, WordOccurItem[]>;
+      matchedSlots: WordOccurItem[][];
+      excludedSlots: WordOccurItem[][];
     }
   >();
 
-  // Whitespace-token cache per ayah so multi-word comparison parses each matching ayah once
+  // Whitespace-token cache per ayah and search-result cache per unique query word
   const wsTokensCache = new Map<string, ReturnType<typeof mapWhitespaceTokens>>();
+  const searchResultCache = new Map<string, ReturnType<typeof engine.search>>();
 
-  for (const qWord of sanitizedWords) {
-    const res = engine.search(qWord, {
-      mode: searchMode,
-      reading,
-      surahFilter,
-      orthographicRules,
-      rasmSensitiveToHarakat,
-    });
+  for (let slotIdx = 0; slotIdx < sanitizedWords.length; slotIdx++) {
+    const qWord = sanitizedWords[slotIdx];
+    let res = searchResultCache.get(qWord);
+    if (!res) {
+      res = engine.search(qWord, {
+        mode: searchMode,
+        reading,
+        surahFilter,
+        orthographicRules,
+        rasmSensitiveToHarakat,
+      });
+      searchResultCache.set(qWord, res);
+    }
 
-    const acc = accumulators[qWord];
+    const acc = accumulators[slotIdx];
     const seenTokIdxPerAyah = new Map<string, Set<number>>();
     const isPhraseQuery = qWord.includes(' ');
 
@@ -289,9 +307,9 @@ export function computeUnifiedWordComparison(
           };
         }
 
-        const isVariantExcluded = excludedVariantSet.has(vClean);
+        const isVariantExcluded = isVariantExcludedForSlot(slotIdx, vClean);
         const isInstanceExcluded = overlappingTokens.some(t =>
-          excludedInstanceSet.has(`${m.surahNumber}:${m.ayahNumber}:${t.index}`)
+          isInstanceExcludedForSlot(slotIdx, `${m.surahNumber}:${m.ayahNumber}:${t.index}`)
         );
 
         let bucket = ayahBuckets.get(ayahKey);
@@ -299,20 +317,20 @@ export function computeUnifiedWordComparison(
           bucket = {
             surahNumber: m.surahNumber,
             verseNumber: m.ayahNumber,
-            matchedWords: {},
-            excludedWords: {},
+            matchedSlots: Array.from({ length: sanitizedWords.length }, () => []),
+            excludedSlots: Array.from({ length: sanitizedWords.length }, () => []),
           };
           ayahBuckets.set(ayahKey, bucket);
         }
 
         if (isVariantExcluded || isInstanceExcluded) {
-          if (!bucket.excludedWords[qWord]) bucket.excludedWords[qWord] = [];
           for (const tok of overlappingTokens) {
-            bucket.excludedWords[qWord].push({
+            bucket.excludedSlots[slotIdx].push({
               wordIndex: tok.index,
               tokenRaw: phraseRaw,
               tokenClean: vClean,
               occurrenceId,
+              slotIndex: slotIdx,
               isExcluded: true,
               exclusionType: isInstanceExcluded ? 'instance' : 'variant',
             });
@@ -325,13 +343,13 @@ export function computeUnifiedWordComparison(
 
         acc.variantMap[vClean].count++;
 
-        if (!bucket.matchedWords[qWord]) bucket.matchedWords[qWord] = [];
         for (const tok of overlappingTokens) {
-          bucket.matchedWords[qWord].push({
+          bucket.matchedSlots[slotIdx].push({
             wordIndex: tok.index,
             tokenRaw: phraseRaw,
             tokenClean: vClean,
             occurrenceId,
+            slotIndex: slotIdx,
           });
         }
 
@@ -358,12 +376,18 @@ export function computeUnifiedWordComparison(
         acc.lastOccurrence = occLoc;
 
         if (!surahWordCounts[m.surahNumber]) {
-          surahWordCounts[m.surahNumber] = { counts: {}, total: 0 };
+          surahWordCounts[m.surahNumber] = {
+            counts: {},
+            slotCounts: new Array(sanitizedWords.length).fill(0),
+            total: 0,
+          };
           for (const sw of sanitizedWords) {
             surahWordCounts[m.surahNumber].counts[sw] = 0;
           }
         }
-        surahWordCounts[m.surahNumber].counts[qWord]++;
+        surahWordCounts[m.surahNumber].slotCounts[slotIdx]++;
+        surahWordCounts[m.surahNumber].counts[qWord] =
+          surahWordCounts[m.surahNumber].slotCounts[slotIdx];
         surahWordCounts[m.surahNumber].total++;
         continue;
       }
@@ -382,27 +406,27 @@ export function computeUnifiedWordComparison(
           };
         }
 
-        const isVariantExcluded = excludedVariantSet.has(vClean);
-        const isInstanceExcluded = excludedInstanceSet.has(instanceKey);
+        const isVariantExcluded = isVariantExcludedForSlot(slotIdx, vClean);
+        const isInstanceExcluded = isInstanceExcludedForSlot(slotIdx, instanceKey);
 
         let bucket = ayahBuckets.get(ayahKey);
         if (!bucket) {
           bucket = {
             surahNumber: m.surahNumber,
             verseNumber: m.ayahNumber,
-            matchedWords: {},
-            excludedWords: {},
+            matchedSlots: Array.from({ length: sanitizedWords.length }, () => []),
+            excludedSlots: Array.from({ length: sanitizedWords.length }, () => []),
           };
           ayahBuckets.set(ayahKey, bucket);
         }
 
         if (isVariantExcluded || isInstanceExcluded) {
-          if (!bucket.excludedWords[qWord]) bucket.excludedWords[qWord] = [];
-          bucket.excludedWords[qWord].push({
+          bucket.excludedSlots[slotIdx].push({
             wordIndex: tok.index,
             tokenRaw: tok.text,
             tokenClean: vClean,
             occurrenceId: instanceKey,
+            slotIndex: slotIdx,
             isExcluded: true,
             exclusionType: isInstanceExcluded ? 'instance' : 'variant',
           });
@@ -414,12 +438,12 @@ export function computeUnifiedWordComparison(
 
         acc.variantMap[vClean].count++;
 
-        if (!bucket.matchedWords[qWord]) bucket.matchedWords[qWord] = [];
-        bucket.matchedWords[qWord].push({
+        bucket.matchedSlots[slotIdx].push({
           wordIndex: tok.index,
           tokenRaw: tok.text,
           tokenClean: vClean,
           occurrenceId: instanceKey,
+          slotIndex: slotIdx,
         });
 
         acc.totalOccurrences++;
@@ -445,12 +469,18 @@ export function computeUnifiedWordComparison(
         acc.lastOccurrence = occLoc;
 
         if (!surahWordCounts[m.surahNumber]) {
-          surahWordCounts[m.surahNumber] = { counts: {}, total: 0 };
+          surahWordCounts[m.surahNumber] = {
+            counts: {},
+            slotCounts: new Array(sanitizedWords.length).fill(0),
+            total: 0,
+          };
           for (const sw of sanitizedWords) {
             surahWordCounts[m.surahNumber].counts[sw] = 0;
           }
         }
-        surahWordCounts[m.surahNumber].counts[qWord]++;
+        surahWordCounts[m.surahNumber].slotCounts[slotIdx]++;
+        surahWordCounts[m.surahNumber].counts[qWord] =
+          surahWordCounts[m.surahNumber].slotCounts[slotIdx];
         surahWordCounts[m.surahNumber].total++;
       }
     }
@@ -463,9 +493,28 @@ export function computeUnifiedWordComparison(
   );
 
   for (const b of sortedBuckets) {
-    if (Object.keys(b.matchedWords).length === 0) continue;
+    if (!b.matchedSlots.some(items => items.length > 0)) continue;
     const surahMeta = surahMetaMap.get(b.surahNumber)!;
     const ayahMeta = ayahMetaMap.get(`${b.surahNumber}:${b.verseNumber}`)!;
+
+    const matchedWords: Record<string, WordOccurItem[]> = {};
+    b.matchedSlots.forEach((items, slotIdx) => {
+      if (items.length > 0) {
+        const w = sanitizedWords[slotIdx];
+        if (!matchedWords[w]) matchedWords[w] = items;
+      }
+    });
+
+    const hasExcluded = b.excludedSlots.some(items => items.length > 0);
+    const excludedWords: Record<string, WordOccurItem[]> = {};
+    if (hasExcluded) {
+      b.excludedSlots.forEach((items, slotIdx) => {
+        if (items.length > 0) {
+          const w = sanitizedWords[slotIdx];
+          if (!excludedWords[w]) excludedWords[w] = items;
+        }
+      });
+    }
 
     matchingAyahs.push({
       surahNumber: b.surahNumber,
@@ -476,17 +525,19 @@ export function computeUnifiedWordComparison(
       juz: ayahMeta.juz,
       page: ayahMeta.page,
       textUthmani: ayahMeta.textUthmani,
-      matchedWords: b.matchedWords,
-      excludedWords: Object.keys(b.excludedWords).length > 0 ? b.excludedWords : undefined,
+      matchedWords,
+      excludedWords: hasExcluded ? excludedWords : undefined,
+      matchedSlots: b.matchedSlots,
+      excludedSlots: hasExcluded ? b.excludedSlots : undefined,
     });
   }
 
-  // Single-word stats
-  const singleStats: WordSingleStats[] = sanitizedWords.map(w => {
-    const acc = accumulators[w];
+  // Single-word stats (slot-independent)
+  const singleStats: WordSingleStats[] = sanitizedWords.map((w, slotIdx) => {
+    const acc = accumulators[slotIdx];
     const variants: WordFormVariant[] = Object.entries(acc.variantMap)
       .map(([surfaceClean, data]) => {
-        const isExc = excludedVariantSet.has(surfaceClean);
+        const isExc = isVariantExcludedForSlot(slotIdx, surfaceClean);
         return {
           surfaceClean,
           surfaceVocalizedSample: data.vocalizedSample,
@@ -507,6 +558,7 @@ export function computeUnifiedWordComparison(
 
     return {
       query: w,
+      slotIndex: slotIdx,
       totalOccurrences: acc.totalOccurrences,
       ayahCount: acc.ayahNumbers.size,
       surahCount: acc.surahNumbers.size,
@@ -518,34 +570,37 @@ export function computeUnifiedWordComparison(
     };
   });
 
-  // Affix stats
-  const affixStats: WordAffixStats[] = sanitizedWords.map(w => ({
+  // Affix stats (slot-independent)
+  const affixStats: WordAffixStats[] = sanitizedWords.map((w, slotIdx) => ({
     query: w,
-    totalTokens: accumulators[w].totalOccurrences,
-    prefixes: accumulators[w].prefixes as WordAffixStats['prefixes'],
-    suffixes: accumulators[w].suffixes as WordAffixStats['suffixes'],
+    slotIndex: slotIdx,
+    totalTokens: accumulators[slotIdx].totalOccurrences,
+    prefixes: accumulators[slotIdx].prefixes as WordAffixStats['prefixes'],
+    suffixes: accumulators[slotIdx].suffixes as WordAffixStats['suffixes'],
   }));
 
-  // Co-occurrences & distances
+  // Co-occurrences & distances (slot-independent)
   const cooccurrences: WordPairCooccurrence[] = [];
   for (let i = 0; i < sanitizedWords.length; i++) {
     for (let j = i + 1; j < sanitizedWords.length; j++) {
       const wA = sanitizedWords[i];
       const wB = sanitizedWords[j];
-      const sharedAyahs = matchingAyahs.filter(
-        ay => ay.matchedWords[wA] && ay.matchedWords[wB]
+      const sharedAyahs = matchingAyahs.filter(ay =>
+        ay.matchedSlots
+          ? ay.matchedSlots[i]?.length > 0 && ay.matchedSlots[j]?.length > 0
+          : Boolean(ay.matchedWords[wA] && ay.matchedWords[wB])
       );
 
-      const surahsA = accumulators[wA].surahNumbers;
-      const surahsB = accumulators[wB].surahNumbers;
+      const surahsA = accumulators[i].surahNumbers;
+      const surahsB = accumulators[j].surahNumbers;
       let sharedSurahCount = 0;
       surahsA.forEach(sNum => {
         if (surahsB.has(sNum)) sharedSurahCount++;
       });
 
       const unionAyahs =
-        accumulators[wA].ayahNumbers.size +
-        accumulators[wB].ayahNumbers.size -
+        accumulators[i].ayahNumbers.size +
+        accumulators[j].ayahNumbers.size -
         sharedAyahs.length;
       const jaccard = unionAyahs > 0 ? sharedAyahs.length / unionAyahs : 0;
 
@@ -555,8 +610,8 @@ export function computeUnifiedWordComparison(
       let adjacentCount = 0;
 
       for (const ay of sharedAyahs) {
-        const occA = ay.matchedWords[wA] || [];
-        const occB = ay.matchedWords[wB] || [];
+        const occA = ay.matchedSlots?.[i] ?? ay.matchedWords[wA] ?? [];
+        const occB = ay.matchedSlots?.[j] ?? ay.matchedWords[wB] ?? [];
         let ayahMinDist: number | null = null;
 
         for (const itemA of occA) {
@@ -579,6 +634,8 @@ export function computeUnifiedWordComparison(
       cooccurrences.push({
         wordA: wA,
         wordB: wB,
+        slotA: i,
+        slotB: j,
         sharedAyahCount: sharedAyahs.length,
         sharedSurahCount,
         jaccardSimilarity: Number(jaccard.toFixed(4)),
@@ -594,15 +651,17 @@ export function computeUnifiedWordComparison(
   const dispersionSurahs: WordDispersionSurahItem[] = targetSurahs.map(surah => {
     const data = surahWordCounts[surah.number];
     const wordCounts: Record<string, number> = {};
+    const slotCounts: number[] = [];
     let totalMatched = 0;
     let allPresent = sanitizedWords.length > 0;
 
-    for (const w of sanitizedWords) {
-      const c = data ? data.counts[w] || 0 : 0;
+    sanitizedWords.forEach((w, slotIdx) => {
+      const c = data ? data.slotCounts[slotIdx] || 0 : 0;
+      slotCounts.push(c);
       wordCounts[w] = c;
       totalMatched += c;
       if (c === 0) allPresent = false;
-    }
+    });
 
     return {
       surahNumber: surah.number,
@@ -610,6 +669,7 @@ export function computeUnifiedWordComparison(
       isMeccan: surah.isMeccan,
       totalAyahs: surah.totalAyahs,
       wordCounts,
+      slotCounts,
       totalMatched,
       isShared: allPresent && totalMatched > 0,
     };
@@ -621,12 +681,14 @@ export function computeUnifiedWordComparison(
     const data = surahWordCounts[surah.number];
     if (data && data.total > 0) {
       const counts: Record<string, number> = {};
+      const slotCounts: number[] = [];
       let hasAll = true;
-      for (const w of sanitizedWords) {
-        const c = data.counts[w] || 0;
+      sanitizedWords.forEach((w, slotIdx) => {
+        const c = data.slotCounts[slotIdx] || 0;
+        slotCounts.push(c);
         counts[w] = c;
         if (c === 0) hasAll = false;
-      }
+      });
 
       surahRows.push({
         surahNumber: surah.number,
@@ -638,6 +700,7 @@ export function computeUnifiedWordComparison(
           0
         ),
         counts,
+        slotCounts,
         totalMatchedWords: data.total,
         hasAllWords: sanitizedWords.length > 1 ? hasAll : true,
       });
@@ -655,6 +718,7 @@ export function computeUnifiedWordComparison(
     dispersionSurahs,
     surahRows,
     matchingAyahs,
+    ...(invalidQueries.length > 0 ? { invalidQueries } : {}),
   };
 }
 
@@ -709,7 +773,7 @@ export function exportComparisonReportToCSV(report: WordComparisonReport): strin
   const wordCols = report.words.map(w => `"${w}"`).join(',');
   lines.push(`"رقم السورة","اسم السورة","النزول","عدد الآيات","إجمالي الألفاظ",${wordCols}`);
   report.surahRows.forEach(sr => {
-    const countsStr = report.words.map(w => sr.counts[w] || 0).join(',');
+    const countsStr = report.words.map((w, idx) => sr.slotCounts?.[idx] ?? sr.counts[w] ?? 0).join(',');
     lines.push(`${sr.surahNumber},"${sr.surahName}",${sr.isMeccan ? 'مكية' : 'مدنية'},${sr.totalAyahs},${sr.totalMatchedWords},${countsStr}`);
   });
   lines.push('');
@@ -717,7 +781,9 @@ export function exportComparisonReportToCSV(report: WordComparisonReport): strin
   lines.push(`"=== 5. شواهد الآيات القرآنية ==="`);
   lines.push(`"السورة","رقم الآية","الجزء","الصفحة","الألفاظ الحاضرة","نص الآية الكريمة"`);
   report.matchingAyahs.forEach(ay => {
-    const present = Object.keys(ay.matchedWords).join(' + ');
+    const present = ay.matchedSlots
+      ? report.words.filter((_, idx) => (ay.matchedSlots?.[idx]?.length || 0) > 0).join(' + ')
+      : Object.keys(ay.matchedWords).join(' + ');
     const cleanText = ay.textUthmani.replace(/"/g, '""');
     lines.push(`"${ay.surahName}",${ay.verseNumber},${ay.juz},${ay.page},"${present}","${cleanText}"`);
   });

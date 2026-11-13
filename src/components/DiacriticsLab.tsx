@@ -204,14 +204,19 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
     }
   };
 
+  const matrixSearchParsed = useMemo(() => parseSearchQuery(search), [search]);
+
   // Filter and sort surahs for the table
   const filteredSurahs = useMemo(() => {
+    if (search.trim() && matrixSearchParsed.kind === 'invalid') {
+      return [];
+    }
     let list = surahs.filter(s => {
       if (filterType !== 'all' && s.revelationType !== filterType) return false;
       if (search.trim()) {
         const query = search.trim().toLowerCase();
-        const matchesName = searchEngine.isTextMatch(s.name, search, { mode: 'orthographic' }) || (s.englishName && s.englishName.toLowerCase().includes(query));
-        const matchesNum = s.number.toString() === query;
+        const matchesName = searchEngine.isTextMatch(s.name, search, { mode: 'orthographic' }) || (s.englishName && matrixSearchParsed.terms.some(t => s.englishName!.toLowerCase().includes(t.toLowerCase())));
+        const matchesNum = matrixSearchParsed.terms.some(t => s.number.toString() === t.trim());
         if (!matchesName && !matchesNum) return false;
       }
       return true;
@@ -249,7 +254,7 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
     });
 
     return list;
-  }, [surahs, filterType, search, sortBy, sortDirection, metricMode, searchEngine]);
+  }, [surahs, filterType, search, matrixSearchParsed, sortBy, sortDirection, metricMode, searchEngine]);
 
   const handleExportCSV = () => {
     exportDiacriticsMatrixToCSV(surahs);
@@ -773,27 +778,34 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
             
             <div className="flex flex-wrap items-center gap-2.5">
               {/* Search Input */}
-              <div className="relative min-w-[190px] sm:min-w-[220px]">
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="ابحث برقم أو اسم السورة..."
-                  className={`w-full px-3 py-1 pr-7 pl-6 rounded-[6px] border text-xs font-sans transition-colors focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470] ${
-                    isLight 
-                      ? 'bg-[#FBF9F2] border-[#DED8C9] text-[#0F1419]' 
-                      : 'bg-[#101817] border-[#33433F] text-[#F4F0E7]'
-                  }`}
-                />
-                <Search className="w-3.5 h-3.5 absolute right-2 top-2 text-[#7B8885] pointer-events-none" />
-                {search && (
-                  <button
-                    type="button"
-                    onClick={() => setSearch('')}
-                    className="absolute left-2 top-1.5 text-xs text-[#7B8885] hover:text-[#0F1419] dark:hover:text-white cursor-pointer"
-                  >
-                    ×
-                  </button>
+              <div className="space-y-1">
+                <div className="relative min-w-[190px] sm:min-w-[220px]">
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="ابحث برقم أو اسم السورة..."
+                    className={`w-full px-3 py-1 pr-7 pl-6 rounded-[6px] border text-xs font-sans transition-colors focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470] ${
+                      isLight 
+                        ? 'bg-[#FBF9F2] border-[#DED8C9] text-[#0F1419]' 
+                        : 'bg-[#101817] border-[#33433F] text-[#F4F0E7]'
+                    }`}
+                  />
+                  <Search className="w-3.5 h-3.5 absolute right-2 top-2 text-[#7B8885] pointer-events-none" />
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => setSearch('')}
+                      className="absolute left-2 top-1.5 text-xs text-[#7B8885] hover:text-[#0F1419] dark:hover:text-white cursor-pointer"
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
+                {search.trim() && matrixSearchParsed.kind === 'invalid' && (
+                  <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400 font-sans-arabic">
+                    {matrixSearchParsed.error}
+                  </p>
                 )}
               </div>
 

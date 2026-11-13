@@ -58,7 +58,7 @@ export const LexicalHizbSimulator: React.FC<LexicalHizbSimulatorProps> = ({
 
   // Selected Hizb for deep inspection modal/drawer
   const [inspectingHizb, setInspectingHizb] = useState<number | null>(null);
-  const [inspectingWord, setInspectingWord] = useState<string>(report.words[0] || '');
+  const [inspectingSlotIdx, setInspectingSlotIdx] = useState<number>(0);
 
   // Calculate nice Y-axis ticks for the unified vertical scale of Ahzab charts
   const yAxisTicks = useMemo(() => {
@@ -94,7 +94,7 @@ export const LexicalHizbSimulator: React.FC<LexicalHizbSimulatorProps> = ({
   // Inspecting Hizb data for modal
   const activeInspectionData = useMemo(() => {
     if (!inspectingHizb) return null;
-    const profile = summary.wordProfiles.find(p => p.word === inspectingWord) || summary.wordProfiles[0];
+    const profile = summary.wordProfiles[inspectingSlotIdx] || summary.wordProfiles[0];
     if (!profile) return null;
     const point = profile.points[inspectingHizb - 1];
     return {
@@ -105,7 +105,7 @@ export const LexicalHizbSimulator: React.FC<LexicalHizbSimulatorProps> = ({
         point: p.points[inspectingHizb - 1]
       }))
     };
-  }, [inspectingHizb, inspectingWord, summary]);
+  }, [inspectingHizb, inspectingSlotIdx, summary]);
 
   return (
     <div className="space-y-6" dir="rtl">
@@ -200,9 +200,11 @@ export const LexicalHizbSimulator: React.FC<LexicalHizbSimulatorProps> = ({
           </div>
         </div>
 
-        {summary.wordProfiles.map((prof) => {
-          const colorTheme = wordColorMap[prof.word];
+        {summary.wordProfiles.map((prof, slotIdx) => {
+          const colorTheme = wordColorMap[`slot:${slotIdx}`] || wordColorMap[prof.word];
           const strokeColor = isLight ? (colorTheme?.hex || '#1A5C5C') : (colorTheme?.darkHex || '#C5A16A');
+          const isDup = summary.wordProfiles.filter(p => p.word === prof.word).length > 1;
+          const label = isDup ? `${prof.word} (ك${slotIdx + 1})` : prof.word;
 
           // Generate polyline path
           const pathPoints = prof.points.map((pt) => `${getX(pt.hizbNumber)},${getY(pt.totalCount)}`).join(' ');
@@ -211,8 +213,8 @@ export const LexicalHizbSimulator: React.FC<LexicalHizbSimulatorProps> = ({
           const hoveredPoint = hoveredHizb ? prof.points[hoveredHizb - 1] : null;
 
           return (
-            <div 
-              key={prof.word}
+            <div
+              key={`${slotIdx}-${prof.word}`}
               className={`p-3.5 sm:p-4 rounded-[10px] border shadow-xs transition-colors ${
                 isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
               }`}
@@ -222,7 +224,7 @@ export const LexicalHizbSimulator: React.FC<LexicalHizbSimulatorProps> = ({
                 <div className="flex items-center gap-2">
                   <span className={`w-3 h-3 rounded-full ${colorTheme?.dot || 'bg-[#1A5C5C]'}`} />
                   <span className="font-bold font-heading text-sm text-[#0F1419] dark:text-[#F4F0E7]">
-                    توزيع «{prof.word}» عبر الأحزاب
+                    توزيع «{label}» عبر الأحزاب
                   </span>
                   <span className="text-[11px] font-mono text-[#53605E] dark:text-[#A8BCB9]">
                     ({prof.totalOccurrences} موضع)
@@ -361,7 +363,7 @@ export const LexicalHizbSimulator: React.FC<LexicalHizbSimulatorProps> = ({
                           onMouseEnter={() => setHoveredHizb(pt.hizbNumber)}
                           onClick={() => {
                             setInspectingHizb(pt.hizbNumber);
-                            setInspectingWord(prof.word);
+                            setInspectingSlotIdx(slotIdx);
                           }}
                         >
                           <rect 
@@ -408,11 +410,13 @@ export const LexicalHizbSimulator: React.FC<LexicalHizbSimulatorProps> = ({
 
       {/* 3. Supporting KPI Statistical Cards per Word */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
-        {summary.wordProfiles.map((prof) => {
-          const colorTheme = wordColorMap[prof.word];
+        {summary.wordProfiles.map((prof, slotIdx) => {
+          const colorTheme = wordColorMap[`slot:${slotIdx}`] || wordColorMap[prof.word];
+          const isDup = summary.wordProfiles.filter(p => p.word === prof.word).length > 1;
+          const label = isDup ? `${prof.word} (ك${slotIdx + 1})` : prof.word;
           return (
-            <div 
-              key={prof.word}
+            <div
+              key={`${slotIdx}-${prof.word}`}
               className={`p-3.5 sm:p-4 rounded-[10px] border shadow-xs transition-all ${
                 isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
               }`}
@@ -421,7 +425,7 @@ export const LexicalHizbSimulator: React.FC<LexicalHizbSimulatorProps> = ({
                 <div className="flex items-center gap-2">
                   <span className={`w-3 h-3 rounded-full ${colorTheme?.dot || 'bg-[#1A5C5C]'}`} />
                   <h4 className="font-bold font-heading text-base text-[#0F1419] dark:text-[#F4F0E7]">
-                    {prof.word}
+                    {label}
                   </h4>
                 </div>
                 <span className={`text-xs font-mono font-bold px-2 py-0.5 rounded-[4px] border ${
@@ -496,20 +500,21 @@ export const LexicalHizbSimulator: React.FC<LexicalHizbSimulatorProps> = ({
 
               {/* Word Switcher Tabs inside this Hizb */}
               <div className="flex items-center gap-1 shrink-0 p-1 rounded-[6px] bg-[#EFECE2] dark:bg-[#0E1B1A]">
-                {summary.activeWords.map((w) => {
-                  const isCurrent = w === inspectingWord;
+                {summary.activeWords.map((w, idx) => {
+                  const isCurrent = idx === inspectingSlotIdx;
+                  const isDup = summary.activeWords.filter(x => x === w).length > 1;
                   return (
                     <button
-                      key={w}
+                      key={`${idx}-${w}`}
                       type="button"
-                      onClick={() => setInspectingWord(w)}
+                      onClick={() => setInspectingSlotIdx(idx)}
                       className={`px-2.5 py-1 rounded-[4px] text-xs font-bold transition-colors cursor-pointer ${
-                        isCurrent 
-                          ? 'bg-[#1A5C5C] text-white shadow-xs' 
+                        isCurrent
+                          ? 'bg-[#1A5C5C] text-white shadow-xs'
                           : 'text-[#53605E] hover:text-[#0F1419] dark:text-[#A8BCB9]'
                       }`}
                     >
-                      {w}
+                      {isDup ? `${w} (ك${idx + 1})` : w}
                     </button>
                   );
                 })}
@@ -613,7 +618,7 @@ export const LexicalHizbSimulator: React.FC<LexicalHizbSimulatorProps> = ({
               </div>
             ) : (
               <div className="p-6 text-center text-xs text-[#7B8885] dark:text-[#8B9B96] border border-dashed rounded-[8px]">
-                لم ترد لفظة «{inspectingWord}» في الحزب {inspectingHizb}.
+                لم ترد لفظة «{activeInspectionData.profile.word}» في الحزب {inspectingHizb}.
               </div>
             )}
           </div>

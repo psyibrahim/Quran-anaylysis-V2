@@ -64,6 +64,7 @@ export interface MatchProvenance {
   tokenIndices: number[];
   mode: SearchMode;
   query: string;
+  termIndex?: number;
 }
 
 export interface SearchOptions {
@@ -73,7 +74,7 @@ export interface SearchOptions {
   orthographicRules?: Partial<OrthographicRulesConfig>;
   /** Optional pagination limit on returned matches array (totalMatches/uniqueAyahsCount remain exact) */
   maxReturnedMatches?: number;
-  /** In mushaf_rasm mode: if true, typed harakat must match; if false, harakat are ignored while Rasm letters stay strict (default: true) */
+  /** In mushaf_rasm mode: if true, typed harakat must match; if false, harakat are ignored while Rasm letters stay strict (default: false) */
   rasmSensitiveToHarakat?: boolean;
 }
 
@@ -91,6 +92,7 @@ export interface ParsedSearchQuery {
 
 export interface TermSearchResult {
   term: string;
+  termIndex?: number;
   kind: 'single_word' | 'phrase';
   totalMatches: number;
   uniqueAyahsCount: number;

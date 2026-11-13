@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { SurahData } from '../types';
 import { formatSurahName } from '../utils/arabic';
-import { getSharedSearchEngine } from '../search';
+import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { 
   SCATTER_METRICS, 
   METRIC_CATEGORIES, 
@@ -139,8 +139,11 @@ export const SurahGoldenRatioScatterPlot: React.FC<SurahGoldenRatioScatterPlotPr
   const TOWAL_SURAHS = useMemo(() => new Set([2, 3, 4, 5, 6, 7, 9]), []);
   const HAWAMEEM_SURAHS = useMemo(() => new Set([40, 41, 42, 43, 44, 45, 46]), []);
 
+  const searchParsed = useMemo(() => parseSearchQuery(searchQuery), [searchQuery]);
+
   // Filtered points
   const filteredPoints: PointData[] = useMemo(() => {
+    if (searchQuery.trim() && searchParsed.kind === 'invalid') return [];
     return allPoints.filter((pt) => {
       if (revelationFilter !== 'all' && pt.revelationType !== revelationFilter) {
         return false;
@@ -163,15 +166,14 @@ export const SurahGoldenRatioScatterPlot: React.FC<SurahGoldenRatioScatterPlotPr
         if (Math.abs(ratio - 0.618) / 0.618 > 0.25) return false;
       }
       if (searchQuery.trim() !== '') {
-        const q = searchQuery.trim().toLowerCase();
         const matchName = getSharedSearchEngine().isTextMatch(pt.surahName, searchQuery, { mode: 'orthographic' });
-        const matchEng = pt.englishName.toLowerCase().includes(q);
-        const matchNum = pt.surahNumber.toString() === q;
+        const matchEng = searchParsed.terms.some(t => pt.englishName.toLowerCase().includes(t.toLowerCase()));
+        const matchNum = searchParsed.terms.some(t => pt.surahNumber.toString() === t);
         if (!matchName && !matchEng && !matchNum) return false;
       }
       return true;
     });
-  }, [allPoints, revelationFilter, presetFilter, searchQuery, TOWAL_SURAHS, HAWAMEEM_SURAHS, globalMeanWords]);
+  }, [allPoints, revelationFilter, presetFilter, searchQuery, searchParsed, TOWAL_SURAHS, HAWAMEEM_SURAHS, globalMeanWords]);
 
   // Active selected Surah Point
   const selectedPoint = useMemo(() => {
@@ -363,19 +365,26 @@ export const SurahGoldenRatioScatterPlot: React.FC<SurahGoldenRatioScatterPlotPr
           </div>
 
           {/* Quick Search */}
-          <div className="relative min-w-[200px]">
-            <input
-              type="text"
-              placeholder="ابحث باسم السورة أو رقمها..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className={`w-full px-3 py-1.5 pl-8 rounded-[6px] text-xs border outline-none transition-all ${
-                isLight 
-                  ? 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419] placeholder-[#7B8885] focus:border-[#1A5C5C]' 
-                  : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] placeholder-[#7D8C87] focus:border-[#2B7470]'
-              }`}
-            />
-            <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-[#7B8885] dark:text-[#7D8C87]" />
+          <div className="flex flex-col gap-1 min-w-[200px]">
+            <div className="relative w-full">
+              <input
+                type="text"
+                placeholder="ابحث باسم السورة أو رقمها..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className={`w-full px-3 py-1.5 pl-8 rounded-[6px] text-xs border outline-none transition-all ${
+                  isLight 
+                    ? 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419] placeholder-[#7B8885] focus:border-[#1A5C5C]' 
+                    : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] placeholder-[#7D8C87] focus:border-[#2B7470]'
+                }`}
+              />
+              <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-[#7B8885] dark:text-[#7D8C87]" />
+            </div>
+            {searchQuery.trim() && searchParsed.kind === 'invalid' && (
+              <p className="text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300">
+                {searchParsed.error}
+              </p>
+            )}
           </div>
         </div>
 

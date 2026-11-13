@@ -254,6 +254,7 @@ export interface WordOccurItem {
   tokenRaw: string;
   tokenClean: string;
   occurrenceId?: string;
+  slotIndex?: number;
   isExcluded?: boolean;
   exclusionType?: 'instance' | 'variant';
 }
@@ -267,6 +268,7 @@ export interface ExcludedWordInstance {
   tokenRaw: string;
   tokenClean: string;
   queryWord: string;
+  slotIndex?: number;
 }
 
 export interface WordAyahMatch {
@@ -279,11 +281,14 @@ export interface WordAyahMatch {
   textUthmani: string;
   matchedWords: Record<string, WordOccurItem[]>; // active matches: wordQuery -> occurrences
   excludedWords?: Record<string, WordOccurItem[]>; // excluded occurrences in this verse
+  matchedSlots?: WordOccurItem[][]; // active matches indexed by query slot
+  excludedSlots?: WordOccurItem[][]; // excluded matches indexed by query slot
   numberInHafs?: number[]; // Hafs verse numbers mapping for non-Hafs corpora (Warsh/Madani)
 }
 
 export interface WordSingleStats {
   query: string;
+  slotIndex?: number;
   totalOccurrences: number;
   ayahCount: number;
   surahCount: number;
@@ -297,6 +302,8 @@ export interface WordSingleStats {
 export interface WordPairCooccurrence {
   wordA: string;
   wordB: string;
+  slotA?: number;
+  slotB?: number;
   sharedAyahCount: number;
   sharedSurahCount: number;
   jaccardSimilarity: number;
@@ -308,6 +315,7 @@ export interface WordPairCooccurrence {
 
 export interface WordAffixStats {
   query: string;
+  slotIndex?: number;
   totalTokens: number;
   prefixes: {
     bare: number;
@@ -338,6 +346,7 @@ export interface WordDispersionSurahItem {
   isMeccan: boolean;
   totalAyahs: number;
   wordCounts: Record<string, number>;
+  slotCounts?: number[];
   totalMatched: number;
   isShared: boolean;
 }
@@ -349,6 +358,7 @@ export interface SurahWordBreakdownRow {
   totalAyahs: number;
   totalWords: number;
   counts: Record<string, number>;
+  slotCounts?: number[];
   totalMatchedWords: number;
   hasAllWords: boolean;
 }
@@ -363,6 +373,7 @@ export interface WordComparisonReport {
   dispersionSurahs: WordDispersionSurahItem[];
   surahRows: SurahWordBreakdownRow[];
   matchingAyahs: WordAyahMatch[];
+  invalidQueries?: Array<{ query: string; error: string }>;
 }
 
 
