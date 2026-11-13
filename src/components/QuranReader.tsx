@@ -9,7 +9,12 @@ import {
   Flame,
   SlidersHorizontal,
   X,
-  ArrowUp
+  ArrowUp,
+  PanelRightOpen,
+  PanelRightClose,
+  Globe,
+  RotateCcw,
+  ListFilter
 } from 'lucide-react';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useTheme } from '../context/ThemeContext';
@@ -19,15 +24,20 @@ import { analyzeTextWithStandard, tokenizeWordsWithStandard, BASELINE_28_CATEGOR
 import { formatSurahName } from '../utils/arabic';
 import { SurahData } from '../types';
 import {
+  AyahMetaLookupEntry,
   getSharedSearchEngine,
+  groupAndClassifyMatches,
   mapWhitespaceTokens,
+  MatchProvenance,
   parseSearchQuery,
   ParsedSearchQuery,
   QuranReading,
+  ResultsSortBy,
   TermSearchResult,
 } from '../search';
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
 import { SearchModeControl } from './search/SearchModeControl';
+import { SearchResultsSidebarPanel, SearchScopeMode } from './search/SearchResultsSidebarPanel';
 import { VerseNumberMedallion } from './ui/VerseNumberMedallion';
 import { ManuscriptCorner } from './ui/ManuscriptCorner';
 import { SegmentedControl } from './ui/SegmentedControl';
@@ -86,18 +96,48 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
   const [excludedReaderTermIndices, setExcludedReaderTermIndices] = useState<number[]>([]);
   const [focusedReaderTermIndex, setFocusedReaderTermIndex] = useState<number | null>(null);
 
+  // حالة لوحة نتائج البحث الجانبية (النطاق، الإقصاءات، الفرز، التوسيع، الطي وتغيير العرض)
+  const [searchScope, setSearchScope] = useState<SearchScopeMode>('surah');
+  const [excludedForms, setExcludedForms] = useState<Set<string>>(() => new Set());
+  const [excludedOccurrenceIds, setExcludedOccurrenceIds] = useState<Set<string>>(() => new Set());
+  const [expandedForms, setExpandedForms] = useState<Set<string>>(() => new Set());
+  const [selectedForms, setSelectedForms] = useState<Set<string>>(() => new Set());
+  const [resultsSortBy, setResultsSortBy] = useState<ResultsSortBy>('frequency_desc');
+  const [resultsFilterText, setResultsFilterText] = useState('');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [customSidebarWidth, setCustomSidebarWidth] = useState<number | null>(null);
+  const [resultsDrawerOpen, setResultsDrawerOpen] = useState(false);
+  const [panelJumpTarget, setPanelJumpTarget] = useState<{
+    surahNumber: number;
+    ayahNumber: number;
+    nonce: number;
+  } | null>(null);
+
+  const resetPanelSelectionsAndExclusions = useCallback(() => {
+    setExcludedForms(new Set());
+    setExcludedOccurrenceIds(new Set());
+    setExpandedForms(new Set());
+    setSelectedForms(new Set());
+    setResultsFilterText('');
+  }, []);
+
   const handleExecuteSearch = useCallback(() => {
     setExcludedReaderTermIndices([]);
     setFocusedReaderTermIndex(null);
+    resetPanelSelectionsAndExclusions();
+    setSidebarCollapsed(false);
     setActiveSearchQuery(searchInput.trim());
-  }, [searchInput]);
+  }, [searchInput, resetPanelSelectionsAndExclusions]);
 
   const handleClearSearch = useCallback(() => {
     setSearchInput('');
     setActiveSearchQuery('');
     setExcludedReaderTermIndices([]);
     setFocusedReaderTermIndex(null);
-  }, []);
+    resetPanelSelectionsAndExclusions();
+    setResultsDrawerOpen(false);
+    setPanelJumpTarget(null);
+  }, [resetPanelSelectionsAndExclusions]);
 
   const unifiedSearch = useUnifiedSearchState('orthographic');
   const activeReading: QuranReading = activeMushaf === 'madani' ? 'warsh' : 'hafs';
@@ -107,6 +147,11 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
   const [targetAyahInput, setTargetAyahInput] = useState('');
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [showScrollTop, setShowScrollTop] = useState(false);
+
+  // إعادة ضبط الإقصاءات عند تبديل الرواية (حفص / ورش) لاختلاف الصيغ اللفظية والرسم
+  useEffect(() => {
+    resetPanelSelectionsAndExclusions();
+  }, [activeMushaf, resetPanelSelectionsAndExclusions]);
 
   const topTargetRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -215,15 +260,62 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     return currentCorpusSurah.ayahs;
   }, [activeMushaf, currentCorpusSurah, includeBasmalahInFatihah]);
 
-  // Unified Two-Mode Search spans & per-term metadata per ayah number
+  // فهرس بيانات الآيات (اسم السورة، الجزء، الصفحة) عبر المصحف النشط لتزويد لوحة النتائج بها بدقة
+  const ayahMetaMap = useMemo(() => {
+    const map = new Map<string, AyahMetaLookupEntry>();
+    for (const surah of corpus) {
+      for (const ayah of surah.ayahs) {
+        map.set(`${surah.number}:${ayah.numberInSurah}`, {
+          surahNumber: surah.number,
+          surahName: surah.name,
+          ayahNumber: ayah.numberInSurah,
+          juz: ayah.juz,
+          page: ayah.page,
+        });
+      }
+    }
+    if (activeMushaf === 'kufi' && !includeBasmalahInFatihah) {
+      for (const ayah of baseSurahAyahs) {
+        map.set(`1:${ayah.numberInSurah}`, {
+          surahNumber: 1,
+          surahName: currentCorpusSurah.name,
+          ayahNumber: ayah.numberInSurah,
+          juz: ayah.juz,
+          page: ayah.page,
+        });
+      }
+    }
+    return map;
+  }, [corpus, activeMushaf, includeBasmalahInFatihah, baseSurahAyahs, currentCorpusSurah.name]);
+
+  const hasActiveTextSearch = Boolean(
+    activeSearchQuery.trim() && !/^\d+$/.test(activeSearchQuery.trim())
+  );
+
+  // Unified Two-Mode Search spans, grouped surface forms, and exclusion-aware verse filtering
   const readerSearchData = useMemo(() => {
     const map = new Map<number, Array<{ rawStart: number; rawEnd: number; term: string; termIndex: number }>>();
     const rawQ = activeSearchQuery.trim();
+    const emptySummary = groupAndClassifyMatches({
+      matches: [],
+      mode: unifiedSearch.searchMode,
+      orthographicRules: unifiedSearch.orthographicRules,
+      reading: activeReading,
+      ayahMetaMap,
+      excludedForms,
+      excludedOccurrenceIds,
+      sortBy: resultsSortBy,
+      filterText: resultsFilterText,
+    });
+
     if (!rawQ || /^\d+$/.test(rawQ)) {
       return {
         parsedQuery: null as ParsedSearchQuery | null,
         termResults: [] as TermSearchResult[],
         spansMap: map,
+        groupedSummary: emptySummary,
+        currentSurahRawMatchesCount: 0,
+        currentSurahActiveMatchesCount: 0,
       };
     }
 
@@ -233,16 +325,26 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
         parsedQuery: parsed,
         termResults: [] as TermSearchResult[],
         spansMap: map,
+        groupedSummary: emptySummary,
+        currentSurahRawMatchesCount: 0,
+        currentSurahActiveMatchesCount: 0,
       };
     }
 
     const excludedSet = new Set(excludedReaderTermIndices);
-    const isCustomFatihah = activeMushaf === 'kufi' && currentCorpusSurah.number === 1 && !includeBasmalahInFatihah;
+    const isCustomFatihahSingleSurah =
+      searchScope === 'surah' &&
+      activeMushaf === 'kufi' &&
+      currentCorpusSurah.number === 1 &&
+      !includeBasmalahInFatihah;
 
-    if (isCustomFatihah) {
+    let termResults: TermSearchResult[] = [];
+    let rawMatches: MatchProvenance[] = [];
+
+    if (isCustomFatihahSingleSurah) {
       const termBuckets = parsed.terms.map((t) => ({
         term: t,
-        matches: [] as any[],
+        matches: [] as MatchProvenance[],
         ayahs: new Set<number>(),
         variants: new Map<string, number>(),
       }));
@@ -257,7 +359,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
           const b = termBuckets[slotIdx];
           if (b) {
             b.ayahs.add(ayah.numberInSurah);
-            b.matches.push({
+            const provenance: MatchProvenance = {
               reading: activeReading,
               surahNumber: currentCorpusSurah.number,
               ayahNumber: ayah.numberInSurah,
@@ -270,18 +372,14 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
               mode: unifiedSearch.searchMode,
               query: sp.term,
               termIndex: slotIdx,
-            });
+            };
+            b.matches.push(provenance);
             b.variants.set(sp.matchedSlice, (b.variants.get(sp.matchedSlice) || 0) + 1);
-          }
-          const termVisible = !excludedSet.has(slotIdx) && (focusedReaderTermIndex === null || focusedReaderTermIndex === slotIdx);
-          if (termVisible) {
-            const existing = map.get(ayah.numberInSurah) || [];
-            existing.push({ rawStart: sp.rawStart, rawEnd: sp.rawEnd, term: sp.term, termIndex: slotIdx });
-            map.set(ayah.numberInSurah, existing);
+            rawMatches.push(provenance);
           }
         }
       }
-      const termResults: TermSearchResult[] = termBuckets.map((b, slotIdx) => ({
+      termResults = termBuckets.map((b, slotIdx) => ({
         term: b.term,
         termIndex: slotIdx,
         kind: b.term.includes(' ') ? 'phrase' : 'single_word',
@@ -290,33 +388,106 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
         matches: b.matches,
         variants: Array.from(b.variants.entries()).map(([surface, count]) => ({ surface, count })).sort((a, c) => c.count - a.count),
       }));
-      return { parsedQuery: parsed, termResults, spansMap: map };
+    } else {
+      const res = searchEngine.search(rawQ, {
+        mode: unifiedSearch.searchMode,
+        reading: activeReading,
+        surahFilter: searchScope === 'surah' ? [selectedReaderSurah] : undefined,
+        orthographicRules: unifiedSearch.orthographicRules,
+      });
+      termResults = res.termResults;
+      rawMatches = res.matches;
     }
 
-    const res = searchEngine.search(rawQ, {
-      mode: unifiedSearch.searchMode,
-      reading: activeReading,
-      surahFilter: [selectedReaderSurah],
-      orthographicRules: unifiedSearch.orthographicRules,
+    // Apply multi-term (/) slot focus/exclusion first
+    const termVisibleMatches = rawMatches.filter(m => {
+      const slotIdx = typeof m.termIndex === 'number' ? m.termIndex : parsed.terms.indexOf(m.query);
+      return !excludedSet.has(slotIdx) && (focusedReaderTermIndex === null || focusedReaderTermIndex === slotIdx);
     });
 
-    for (const m of res.matches) {
-      const slotIdx = typeof m.termIndex === 'number' ? m.termIndex : parsed.terms.indexOf(m.query);
-      const termVisible = !excludedSet.has(slotIdx) && (focusedReaderTermIndex === null || focusedReaderTermIndex === slotIdx);
-      if (!termVisible) continue;
-      const existing = map.get(m.ayahNumber) || [];
-      existing.push({ rawStart: m.rawMatchStart, rawEnd: m.rawMatchEnd, term: m.query, termIndex: slotIdx });
-      map.set(m.ayahNumber, existing);
+    const groupedSummary = groupAndClassifyMatches({
+      matches: termVisibleMatches,
+      mode: unifiedSearch.searchMode,
+      orthographicRules: unifiedSearch.orthographicRules,
+      reading: activeReading,
+      ayahMetaMap,
+      excludedForms,
+      excludedOccurrenceIds,
+      sortBy: resultsSortBy,
+      filterText: resultsFilterText,
+    });
+
+    // Build active verse highlight spans strictly for the currently displayed surah,
+    // honoring both form-level and single-occurrence exclusions
+    let currentSurahRawMatchesCount = 0;
+    for (const m of termVisibleMatches) {
+      if (m.surahNumber === selectedReaderSurah) {
+        currentSurahRawMatchesCount++;
+      }
+    }
+
+    let currentSurahActiveMatchesCount = 0;
+    for (const group of groupedSummary.forms) {
+      for (const occ of group.activeOccurrences) {
+        if (occ.surahNumber === selectedReaderSurah) {
+          currentSurahActiveMatchesCount++;
+          const existing = map.get(occ.ayahNumber) || [];
+          existing.push({
+            rawStart: occ.provenance.rawMatchStart,
+            rawEnd: occ.provenance.rawMatchEnd,
+            term: occ.queryTerm,
+            termIndex: occ.termIndex,
+          });
+          map.set(occ.ayahNumber, existing);
+        }
+      }
+    }
+
+    // Notice: if resultsFilterText narrows the sidebar list, the main reading canvas should still show
+    // all non-excluded matches in the current surah unless actually excluded. Compute spansMap from ALL non-excluded occurrences!
+    if (resultsFilterText.trim()) {
+      map.clear();
+      currentSurahActiveMatchesCount = 0;
+      const unfilteredSummary = groupAndClassifyMatches({
+        matches: termVisibleMatches,
+        mode: unifiedSearch.searchMode,
+        orthographicRules: unifiedSearch.orthographicRules,
+        reading: activeReading,
+        ayahMetaMap,
+        excludedForms,
+        excludedOccurrenceIds,
+        sortBy: resultsSortBy,
+        filterText: '',
+      });
+      for (const group of unfilteredSummary.forms) {
+        for (const occ of group.activeOccurrences) {
+          if (occ.surahNumber === selectedReaderSurah) {
+            currentSurahActiveMatchesCount++;
+            const existing = map.get(occ.ayahNumber) || [];
+            existing.push({
+              rawStart: occ.provenance.rawMatchStart,
+              rawEnd: occ.provenance.rawMatchEnd,
+              term: occ.queryTerm,
+              termIndex: occ.termIndex,
+            });
+            map.set(occ.ayahNumber, existing);
+          }
+        }
+      }
     }
 
     return {
-      parsedQuery: res.parsedQuery,
-      termResults: res.termResults,
+      parsedQuery: parsed,
+      termResults,
       spansMap: map,
+      groupedSummary,
+      currentSurahRawMatchesCount,
+      currentSurahActiveMatchesCount,
     };
   }, [
     searchEngine,
     activeSearchQuery,
+    searchScope,
     activeMushaf,
     currentCorpusSurah.number,
     includeBasmalahInFatihah,
@@ -327,6 +498,11 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     selectedReaderSurah,
     excludedReaderTermIndices,
     focusedReaderTermIndex,
+    ayahMetaMap,
+    excludedForms,
+    excludedOccurrenceIds,
+    resultsSortBy,
+    resultsFilterText,
   ]);
 
   const ayahMatchSpansMap = readerSearchData.spansMap;
@@ -446,6 +622,182 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     };
   }, [selectedReaderSurah, targetAyah, targetReaderAyah, targetReaderAyahNonce, filteredAyahs, setTargetReaderAyah, onClearTargetAyah, activeSearchQuery, searchInput, handleClearSearch]);
 
+  // الانتقال المباشر من لوحة نتائج البحث إلى السورة والآية المستهدفة دون إلغاء البحث أو فقدان حالة الإقصاءات
+  useEffect(() => {
+    if (!panelJumpTarget) return;
+    if (panelJumpTarget.surahNumber !== selectedReaderSurah) return;
+
+    let cancelled = false;
+    let attempts = 0;
+    const maxAttempts = 20;
+
+    const attemptPanelScroll = () => {
+      if (cancelled) return;
+      const el = document.getElementById(`ayah-${panelJumpTarget.ayahNumber}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setHighlightedAyah(panelJumpTarget.ayahNumber);
+        setActiveAyahHover(panelJumpTarget.ayahNumber);
+        if (highlightTimerRef.current) {
+          clearTimeout(highlightTimerRef.current);
+        }
+        highlightTimerRef.current = setTimeout(() => {
+          setHighlightedAyah(null);
+        }, 3500);
+        setPanelJumpTarget(null);
+      } else if (attempts < maxAttempts) {
+        attempts++;
+        scrollTimeoutRef.current = setTimeout(attemptPanelScroll, attempts <= 4 ? 50 : 100);
+      }
+    };
+
+    const rAF = requestAnimationFrame(attemptPanelScroll);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rAF);
+      if (scrollTimeoutRef.current) {
+        clearTimeout(scrollTimeoutRef.current);
+      }
+    };
+  }, [panelJumpTarget, selectedReaderSurah, filteredAyahs]);
+
+  // معالجات تفاعل لوحة نتائج البحث (التوسيع، التحديد الجماعي، الإقصاء، الاسترجاع، الانتقال، وتغيير العرض)
+  const handleToggleExpandForm = useCallback((surfaceForm: string) => {
+    setExpandedForms(prev => {
+      const next = new Set(prev);
+      if (next.has(surfaceForm)) {
+        next.delete(surfaceForm);
+      } else {
+        next.add(surfaceForm);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleToggleSelectForm = useCallback((surfaceForm: string) => {
+    setSelectedForms(prev => {
+      const next = new Set(prev);
+      if (next.has(surfaceForm)) {
+        next.delete(surfaceForm);
+      } else {
+        next.add(surfaceForm);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleSelectAllVisibleForms = useCallback((surfaceForms: string[]) => {
+    setSelectedForms(new Set(surfaceForms));
+  }, []);
+
+  const handleClearSelectedForms = useCallback(() => {
+    setSelectedForms(new Set());
+  }, []);
+
+  const handleExcludeForm = useCallback((surfaceForm: string) => {
+    setExcludedForms(prev => {
+      const next = new Set(prev);
+      next.add(surfaceForm);
+      return next;
+    });
+    setSelectedForms(prev => {
+      if (!prev.has(surfaceForm)) return prev;
+      const next = new Set(prev);
+      next.delete(surfaceForm);
+      return next;
+    });
+    setExpandedForms(prev => {
+      if (!prev.has(surfaceForm)) return prev;
+      const next = new Set(prev);
+      next.delete(surfaceForm);
+      return next;
+    });
+  }, []);
+
+  const handleExcludeSelectedForms = useCallback(() => {
+    if (selectedForms.size === 0) return;
+    setExcludedForms(prev => {
+      const next = new Set(prev);
+      selectedForms.forEach(form => next.add(form));
+      return next;
+    });
+    setExpandedForms(prev => {
+      const next = new Set(prev);
+      selectedForms.forEach(form => next.delete(form));
+      return next;
+    });
+    setSelectedForms(new Set());
+  }, [selectedForms]);
+
+  const handleExcludeOccurrence = useCallback((occurrenceId: string) => {
+    setExcludedOccurrenceIds(prev => {
+      const next = new Set(prev);
+      next.add(occurrenceId);
+      return next;
+    });
+  }, []);
+
+  const handleRestoreForm = useCallback((surfaceForm: string) => {
+    setExcludedForms(prev => {
+      const next = new Set(prev);
+      next.delete(surfaceForm);
+      return next;
+    });
+  }, []);
+
+  const handleRestoreOccurrence = useCallback((occurrenceId: string) => {
+    setExcludedOccurrenceIds(prev => {
+      const next = new Set(prev);
+      next.delete(occurrenceId);
+      return next;
+    });
+  }, []);
+
+  const handleRestoreAllExclusions = useCallback(() => {
+    setExcludedForms(new Set());
+    setExcludedOccurrenceIds(new Set());
+  }, []);
+
+  const handleJumpFromResultsPanel = useCallback(
+    (surahNumber: number, ayahNumber: number) => {
+      if (surahNumber !== selectedReaderSurah) {
+        setSelectedReaderSurah(surahNumber);
+      }
+      setResultsDrawerOpen(false);
+      setPanelJumpTarget({
+        surahNumber,
+        ayahNumber,
+        nonce: Date.now(),
+      });
+    },
+    [selectedReaderSurah, setSelectedReaderSurah]
+  );
+
+  const activeSidebarWidth = customSidebarWidth ?? (hasActiveTextSearch ? 360 : 300);
+
+  const handleStartSidebarResize = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      const startX = e.clientX;
+      const startWidth = activeSidebarWidth;
+
+      const onPointerMove = (moveEvent: PointerEvent) => {
+        const delta = startX - moveEvent.clientX;
+        const clamped = Math.min(560, Math.max(280, startWidth + delta));
+        setCustomSidebarWidth(clamped);
+      };
+
+      const onPointerUp = () => {
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerUp);
+      };
+
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+    },
+    [activeSidebarWidth]
+  );
+
   // Navigate to prev/next surah
   const handlePrevSurah = () => {
     if (selectedReaderSurah > 1) {
@@ -484,21 +836,34 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
   };
 
   // Reusable Sidebar & Drawer Content for Contextual Analysis (Compact & Scroll-Free)
-  const renderSidebarContent = () => (
+  const renderSidebarContent = (showCollapseButton = false) => (
     <div className="space-y-2.5">
       {/* Card 1: بطاقة هوية السورة والبسملة والمعلومات الأساسية */}
       <ResearchCard padding="sm" className="relative space-y-2 overflow-hidden shadow-xs">
         <ManuscriptCorner position="top-right" />
         <ManuscriptCorner position="top-left" />
 
-        {/* Top Meta Line: Number + Classification */}
-        <div className="flex items-center justify-between border-b border-[#DED8C9] dark:border-[#33433F] pb-1.5 text-xs font-sans-arabic">
+        {/* Top Meta Line: Number + Classification + Optional Collapse */}
+        <div className="flex items-center justify-between gap-2 border-b border-[#DED8C9] dark:border-[#33433F] pb-1.5 text-xs font-sans-arabic">
           <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
             السورة رقم {currentCorpusSurah.number}
           </span>
-          <span className="px-2 py-0.5 rounded-[4px] bg-[#B8935F]/15 text-[#B8935F] dark:text-[#C5A16A] text-[11px] font-bold">
-            {currentCorpusSurah.isMeccan ? 'مكية' : 'مدنية'}
-          </span>
+          <div className="flex items-center gap-1.5">
+            <span className="px-2 py-0.5 rounded-[4px] bg-[#B8935F]/15 text-[#B8935F] dark:text-[#C5A16A] text-[11px] font-bold">
+              {currentCorpusSurah.isMeccan ? 'مكية' : 'مدنية'}
+            </span>
+            {showCollapseButton && (
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed(true)}
+                className="p-1 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer transition-colors"
+                title="طي الشريط الجانبي"
+                aria-label="طي الشريط الجانبي"
+              >
+                <PanelRightClose className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Surah Name in Arabic + English */}
@@ -1344,23 +1709,40 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                       </span>
                     )}
                     <span>
-                      عثر على <strong className="font-bold tabular-nums text-[#1A5C5C] dark:text-[#C5A16A]">{filteredAyahs.length}</strong> آية مطابقة
-                      {readerSearchData.termResults.length === 1 && (
+                      عرض <strong className="font-bold tabular-nums text-[#1A5C5C] dark:text-[#C5A16A]">{filteredAyahs.length}</strong> آية في {formatSurahName(currentCorpusSurah.name)}
+                      {readerSearchData.currentSurahActiveMatchesCount > 0 && (
                         <>
-                          {' '}(<strong className="font-bold tabular-nums text-[#1A5C5C] dark:text-[#C5A16A]">{readerSearchData.termResults[0].totalMatches}</strong> موضع)
+                          {' '}(<strong className="font-bold tabular-nums text-[#1A5C5C] dark:text-[#C5A16A]">{readerSearchData.currentSurahActiveMatchesCount}</strong> موضع نشط)
                         </>
                       )}
-                      {' '}لـ «{activeSearchQuery.trim()}» في {formatSurahName(currentCorpusSurah.name)}
+                      {searchScope === 'quran' && (
+                        <>
+                          {' '}· إجمالي المصحف: <strong className="font-bold tabular-nums text-[#1A5C5C] dark:text-[#C5A16A]">{readerSearchData.groupedSummary.stats.totalMatchesAfter}</strong> موضع في <strong className="font-bold tabular-nums">{readerSearchData.groupedSummary.stats.totalSurahsAfter}</strong> سورة
+                        </>
+                      )}
+                      {' '}لـ «{activeSearchQuery.trim()}»
                     </span>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={handleClearSearch}
-                    className="text-xs text-[#8C6B37] dark:text-[#C5A16A] underline font-bold cursor-pointer"
-                  >
-                    إلغاء التصفية
-                  </button>
+                  <div className="flex items-center gap-3 shrink-0">
+                    {hasActiveTextSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setResultsDrawerOpen(true)}
+                        className="xl:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-[5px] bg-[#1A5C5C] dark:bg-[#2B7470] text-white text-[11px] font-bold cursor-pointer"
+                      >
+                        <ListFilter className="w-3 h-3" />
+                        <span>إدارة النتائج ({readerSearchData.groupedSummary.stats.totalFormsAfter})</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleClearSearch}
+                      className="text-xs text-[#8C6B37] dark:text-[#C5A16A] underline font-bold cursor-pointer"
+                    >
+                      إلغاء التصفية
+                    </button>
+                  </div>
                 </div>
 
                 {readerSearchData.termResults.length > 1 && (() => {
@@ -1427,89 +1809,261 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       {/* 2. Main Two-Column Reading Layout: Right Sidebar (Desktop xl+) + Left Reading Canvas */}
       <div className="flex flex-col xl:flex-row items-start gap-4 sm:gap-5 w-full max-w-full min-w-0">
         
-        {/* Right Sidebar: Surah Information Panel (Persistent on Right in RTL Desktop - Compact & Scroll-Free) */}
-        <aside className="hidden xl:block w-[280px] 2xl:w-[320px] max-w-[26%] shrink-0 sticky top-20 self-start space-y-2.5 pr-0.5 min-w-0">
-          {renderSidebarContent()}
-        </aside>
-
-        {/* Left Column: Quran Reading Canvas (Occupies full width on screens < 1280px and >= 74% on wide screens) */}
-        <main className="flex-1 w-full max-w-full min-w-0 space-y-4">
-          
-          {/* Surah Information Card (< 1280px) */}
-          <div className="xl:hidden bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] p-3.5 sm:p-4 space-y-3.5 shadow-xs w-full max-w-full min-w-0">
-            {/* 1. Header Row: Surah Name, Classification, Index & English Translation */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70 pb-2.5">
-              <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap min-w-0">
-                <h2 className="font-heading text-xl sm:text-2xl font-bold text-[#0F1419] dark:text-[#F4F0E7] leading-tight">
-                  {formatSurahName(currentCorpusSurah.name)}
-                </h2>
-                <span className="text-[11px] px-2.5 py-0.5 rounded-[4px] bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] border border-[#B8935F]/30 font-bold shrink-0">
-                  {currentCorpusSurah.isMeccan ? 'مكية' : 'مدنية'}
-                </span>
-                <span className="text-[11px] font-mono font-bold text-[#1A5C5C] dark:text-[#4FB7B2] bg-[#1A5C5C]/10 dark:bg-[#1A5C5C]/20 border border-[#1A5C5C]/25 px-2 py-0.5 rounded-[4px] shrink-0">
-                  #{currentCorpusSurah.number}
-                </span>
-              </div>
-
-              <div className="text-xs text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic flex items-center gap-1.5 shrink-0">
-                <span>{currentCorpusSurah.englishName}</span>
-                <span className="opacity-50">·</span>
-                <span>{currentCorpusSurah.englishNameTranslation}</span>
-              </div>
-            </div>
-
-            {/* 2. The Three Statistics: Equally Divided (3 Columns), Bold Hero Numbers, Separated Labels */}
-            <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
-              {/* Stat 1: عدد الآيات */}
-              <div className="p-2 sm:p-2.5 rounded-[6px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9]/80 dark:border-[#33433F] text-center flex flex-col items-center justify-center transition-colors">
-                <span className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] leading-none">
-                  {currentCorpusSurah.totalAyahs}
-                </span>
-                <span className="text-[10px] sm:text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic mt-1 font-medium">
-                  عدد الآيات
-                </span>
-              </div>
-
-              {/* Stat 2: عدد الكلمات */}
-              <div className="p-2 sm:p-2.5 rounded-[6px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9]/80 dark:border-[#33433F] text-center flex flex-col items-center justify-center transition-colors">
-                <span className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] leading-none">
-                  {currentStatsSurah.totalWords?.toLocaleString() || 0}
-                </span>
-                <span className="text-[10px] sm:text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic mt-1 font-medium">
-                  عدد الكلمات
-                </span>
-              </div>
-
-              {/* Stat 3: عدد الحروف */}
-              <div className="p-2 sm:p-2.5 rounded-[6px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9]/80 dark:border-[#33433F] text-center flex flex-col items-center justify-center transition-colors">
-                <span className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] leading-none">
-                  {currentStatsSurah.totalChars?.toLocaleString() || 0}
-                </span>
-                <span className="text-[10px] sm:text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic mt-1 font-medium">
-                  عدد الحروف
-                </span>
-              </div>
-            </div>
-
-            {/* 3. Basmalah Section: Quiet & Comfortable Separation */}
-            {currentCorpusSurah.number === 9 ? (
-              <div className="pt-2 text-center border-t border-[#DED8C9]/60 dark:border-[#33433F]/60">
-                <p className="text-xs text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic">
-                  سورة براءة (التوبة) أُنزلت بلا بسملة
-                </p>
-              </div>
-            ) : (
-              <div className="pt-2.5 sm:pt-3 text-center border-t border-[#DED8C9]/60 dark:border-[#33433F]/60">
-                <p className="font-quran text-lg sm:text-xl text-[#1A5C5C] dark:text-[#C5A16A] leading-relaxed select-text">
-                  بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
-                </p>
+        {/* Right Sidebar (Desktop xl+): Collapsible & Resizable — Surah Info before search, Search Results Management Panel during search */}
+        {sidebarCollapsed ? (
+          <aside className="hidden xl:flex flex-col items-center w-11 shrink-0 sticky top-20 self-start bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] py-2.5 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(false)}
+              className="p-1.5 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#1A5C5C] dark:text-[#C5A16A] hover:bg-[#EFECE2] dark:hover:bg-[#1B2A28] cursor-pointer transition-colors"
+              title={hasActiveTextSearch ? 'فتح لوحة نتائج البحث' : 'فتح اللوحة الجانبية'}
+              aria-label={hasActiveTextSearch ? 'فتح لوحة نتائج البحث' : 'فتح اللوحة الجانبية'}
+            >
+              <PanelRightOpen className="w-4 h-4" />
+            </button>
+            {hasActiveTextSearch && (
+              <div className="text-center space-y-0.5 px-1">
+                <div
+                  className="text-xs font-mono font-bold tabular-nums text-[#1A5C5C] dark:text-[#4FB7B2]"
+                  title="عدد الصيغ اللفظية النشطة"
+                >
+                  {readerSearchData.groupedSummary.stats.totalFormsAfter}
+                </div>
+                <div className="text-[9px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96]">
+                  صيغة
+                </div>
               </div>
             )}
-          </div>
+          </aside>
+        ) : (
+          <aside
+            className="hidden xl:block shrink-0 sticky top-20 self-start relative min-w-0 max-w-[46vw]"
+            style={{ width: `${activeSidebarWidth}px` }}
+          >
+            {/* RTL Left-edge Drag Handle for Resizing Panel Width */}
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="تغيير عرض اللوحة الجانبية"
+              onPointerDown={handleStartSidebarResize}
+              title="اسحب لتغيير عرض اللوحة"
+              className="group absolute top-2 bottom-2 -left-2.5 w-3 cursor-col-resize z-20 flex items-center justify-center select-none"
+            >
+              <div className="w-[3px] h-12 rounded-full bg-[#DED8C9] dark:bg-[#33433F] group-hover:bg-[#1A5C5C] dark:group-hover:bg-[#C5A16A] transition-colors" />
+            </div>
+
+            {hasActiveTextSearch ? (
+              <SearchResultsSidebarPanel
+                query={activeSearchQuery}
+                parsedQuery={readerSearchData.parsedQuery}
+                searchMode={unifiedSearch.searchMode}
+                reading={activeReading}
+                searchScope={searchScope}
+                onSearchScopeChange={setSearchScope}
+                currentSurahNumber={currentCorpusSurah.number}
+                currentSurahName={currentCorpusSurah.name}
+                summary={readerSearchData.groupedSummary}
+                sortBy={resultsSortBy}
+                onSortByChange={setResultsSortBy}
+                filterText={resultsFilterText}
+                onFilterTextChange={setResultsFilterText}
+                expandedForms={expandedForms}
+                onToggleExpandForm={handleToggleExpandForm}
+                selectedForms={selectedForms}
+                onToggleSelectForm={handleToggleSelectForm}
+                onSelectAllVisibleForms={handleSelectAllVisibleForms}
+                onClearSelectedForms={handleClearSelectedForms}
+                onExcludeForm={handleExcludeForm}
+                onExcludeSelectedForms={handleExcludeSelectedForms}
+                onExcludeOccurrence={handleExcludeOccurrence}
+                onRestoreForm={handleRestoreForm}
+                onRestoreOccurrence={handleRestoreOccurrence}
+                onRestoreAllExclusions={handleRestoreAllExclusions}
+                onJumpToOccurrence={handleJumpFromResultsPanel}
+                onClearSearch={handleClearSearch}
+                onCollapsePanel={() => setSidebarCollapsed(true)}
+              />
+            ) : (
+              renderSidebarContent(true)
+            )}
+          </aside>
+        )}
+
+        {/* Left Column: Quran Reading Canvas (Occupies full width on screens < 1280px and flexible remaining width on xl+) */}
+        <main className="flex-1 w-full max-w-full min-w-0 space-y-4">
+          
+          {/* On screens < 1280px: show Surah Information Card ONLY before search; during search show Adaptive Results Panel Entry */}
+          {!hasActiveTextSearch ? (
+            <div className="xl:hidden bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] p-3.5 sm:p-4 space-y-3.5 shadow-xs w-full max-w-full min-w-0">
+              {/* 1. Header Row: Surah Name, Classification, Index & English Translation */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70 pb-2.5">
+                <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap min-w-0">
+                  <h2 className="font-heading text-xl sm:text-2xl font-bold text-[#0F1419] dark:text-[#F4F0E7] leading-tight">
+                    {formatSurahName(currentCorpusSurah.name)}
+                  </h2>
+                  <span className="text-[11px] px-2.5 py-0.5 rounded-[4px] bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] border border-[#B8935F]/30 font-bold shrink-0">
+                    {currentCorpusSurah.isMeccan ? 'مكية' : 'مدنية'}
+                  </span>
+                  <span className="text-[11px] font-mono font-bold text-[#1A5C5C] dark:text-[#4FB7B2] bg-[#1A5C5C]/10 dark:bg-[#1A5C5C]/20 border border-[#1A5C5C]/25 px-2 py-0.5 rounded-[4px] shrink-0">
+                    #{currentCorpusSurah.number}
+                  </span>
+                </div>
+
+                <div className="text-xs text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic flex items-center gap-1.5 shrink-0">
+                  <span>{currentCorpusSurah.englishName}</span>
+                  <span className="opacity-50">·</span>
+                  <span>{currentCorpusSurah.englishNameTranslation}</span>
+                </div>
+              </div>
+
+              {/* 2. The Three Statistics: Equally Divided (3 Columns), Bold Hero Numbers, Separated Labels */}
+              <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
+                {/* Stat 1: عدد الآيات */}
+                <div className="p-2 sm:p-2.5 rounded-[6px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9]/80 dark:border-[#33433F] text-center flex flex-col items-center justify-center transition-colors">
+                  <span className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] leading-none">
+                    {currentCorpusSurah.totalAyahs}
+                  </span>
+                  <span className="text-[10px] sm:text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic mt-1 font-medium">
+                    عدد الآيات
+                  </span>
+                </div>
+
+                {/* Stat 2: عدد الكلمات */}
+                <div className="p-2 sm:p-2.5 rounded-[6px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9]/80 dark:border-[#33433F] text-center flex flex-col items-center justify-center transition-colors">
+                  <span className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] leading-none">
+                    {currentStatsSurah.totalWords?.toLocaleString() || 0}
+                  </span>
+                  <span className="text-[10px] sm:text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic mt-1 font-medium">
+                    عدد الكلمات
+                  </span>
+                </div>
+
+                {/* Stat 3: عدد الحروف */}
+                <div className="p-2 sm:p-2.5 rounded-[6px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9]/80 dark:border-[#33433F] text-center flex flex-col items-center justify-center transition-colors">
+                  <span className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] leading-none">
+                    {currentStatsSurah.totalChars?.toLocaleString() || 0}
+                  </span>
+                  <span className="text-[10px] sm:text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic mt-1 font-medium">
+                    عدد الحروف
+                  </span>
+                </div>
+              </div>
+
+              {/* 3. Basmalah Section: Quiet & Comfortable Separation */}
+              {currentCorpusSurah.number === 9 ? (
+                <div className="pt-2 text-center border-t border-[#DED8C9]/60 dark:border-[#33433F]/60">
+                  <p className="text-xs text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic">
+                    سورة براءة (التوبة) أُنزلت بلا بسملة
+                  </p>
+                </div>
+              ) : (
+                <div className="pt-2.5 sm:pt-3 text-center border-t border-[#DED8C9]/60 dark:border-[#33433F]/60">
+                  <p className="font-quran text-lg sm:text-xl text-[#1A5C5C] dark:text-[#C5A16A] leading-relaxed select-text">
+                    بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
+                  </p>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="xl:hidden bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] p-3 flex flex-wrap items-center justify-between gap-2.5 w-full">
+              <div className="min-w-0 space-y-0.5">
+                <div className="text-xs font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+                  إدارة نتائج البحث وتصنيف الصيغ
+                </div>
+                <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#A8BCB9] tabular-nums">
+                  {readerSearchData.groupedSummary.stats.totalFormsAfter} صيغة لفظية ·{' '}
+                  {readerSearchData.groupedSummary.stats.totalMatchesAfter} موضع نشط
+                  {readerSearchData.groupedSummary.stats.excludedOccurrencesCount > 0 && (
+                    <> · {readerSearchData.groupedSummary.stats.excludedOccurrencesCount} مستبعد</>
+                  )}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setResultsDrawerOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[#1A5C5C] dark:bg-[#2B7470] hover:bg-[#144848] text-white text-xs font-bold font-sans-arabic cursor-pointer transition-colors shrink-0"
+              >
+                <ListFilter className="w-3.5 h-3.5" />
+                <span>فتح لوحة النتائج</span>
+              </button>
+            </div>
+          )}
           <div
             ref={containerRef}
             className="bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] overflow-hidden"
           >
+            {filteredAyahs.length === 0 ? (
+              <div className="p-8 text-center space-y-3 font-sans-arabic">
+                {readerSearchData.parsedQuery?.kind === 'invalid' ? (
+                  <>
+                    <p className="text-sm font-bold text-amber-700 dark:text-amber-300">
+                      {readerSearchData.parsedQuery.error}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleClearSearch}
+                      className="px-4 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer"
+                    >
+                      مسح الاستعلام
+                    </button>
+                  </>
+                ) : hasActiveTextSearch &&
+                  readerSearchData.currentSurahRawMatchesCount > 0 &&
+                  readerSearchData.currentSurahActiveMatchesCount === 0 ? (
+                  <>
+                    <p className="text-sm text-[#53605E] dark:text-[#A8BCB9]">
+                      تم إقصاء جميع المواضع المطابقة في {formatSurahName(currentCorpusSurah.name)} حاليًا.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleRestoreAllExclusions}
+                      className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-[6px] bg-[#1A5C5C] dark:bg-[#2B7470] text-white text-xs font-bold cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>استرجاع النتائج المقصاة</span>
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-sm text-[#53605E] dark:text-[#A8BCB9]">
+                      لا توجد آيات مطابقة لـ «{activeSearchQuery.trim()}» في {formatSurahName(currentCorpusSurah.name)}.
+                    </p>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      {searchScope === 'surah' && (
+                        <button
+                          type="button"
+                          onClick={() => setSearchScope('quran')}
+                          className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-[6px] bg-[#1A5C5C] dark:bg-[#2B7470] text-white text-xs font-bold cursor-pointer"
+                        >
+                          <Globe className="w-3.5 h-3.5" />
+                          <span>البحث في القرآن كاملًا</span>
+                        </button>
+                      )}
+                      {searchScope === 'quran' &&
+                        readerSearchData.groupedSummary.stats.totalMatchesAfter > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setResultsDrawerOpen(true)}
+                            className="xl:hidden inline-flex items-center gap-1.5 px-4 py-1.5 rounded-[6px] bg-[#1A5C5C] dark:bg-[#2B7470] text-white text-xs font-bold cursor-pointer"
+                          >
+                            <ListFilter className="w-3.5 h-3.5" />
+                            <span>استعراض النتائج في السور الأخرى</span>
+                          </button>
+                        )}
+                      <button
+                        type="button"
+                        onClick={handleClearSearch}
+                        className="px-4 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] text-xs font-bold text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
+                      >
+                        إلغاء البحث
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            ) : (
+              <>
             {/* MODE 1: VERSE BY VERSE DETAILED INSPECTION */}
             {readingMode === 'verses' && (
               <div className="divide-y divide-[#DED8C9]/70 dark:divide-[#33433F]">
@@ -1620,6 +2174,8 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                 </div>
               </div>
             )}
+              </>
+            )}
           </div>
 
           {/* Bottom Surah Paging Bar */}
@@ -1716,8 +2272,57 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
 
             {/* Drawer Scrollable Content */}
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
-              {renderSidebarContent()}
+              {renderSidebarContent(false)}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Adaptive Search Results Management Sheet for Screens < 1280px */}
+      {resultsDrawerOpen && hasActiveTextSearch && (
+        <div className="fixed inset-0 z-50 xl:hidden">
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
+            onClick={() => setResultsDrawerOpen(false)}
+            aria-hidden="true"
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="لوحة نتائج البحث وإدارتها"
+            className="fixed inset-x-0 bottom-0 h-[88vh] bg-[#FBF9F2] dark:bg-[#172322] border-t border-[#DED8C9] dark:border-[#33433F] rounded-t-[12px] shadow-2xl flex flex-col overflow-hidden p-2 sm:p-3"
+          >
+            <SearchResultsSidebarPanel
+              query={activeSearchQuery}
+              parsedQuery={readerSearchData.parsedQuery}
+              searchMode={unifiedSearch.searchMode}
+              reading={activeReading}
+              searchScope={searchScope}
+              onSearchScopeChange={setSearchScope}
+              currentSurahNumber={currentCorpusSurah.number}
+              currentSurahName={currentCorpusSurah.name}
+              summary={readerSearchData.groupedSummary}
+              sortBy={resultsSortBy}
+              onSortByChange={setResultsSortBy}
+              filterText={resultsFilterText}
+              onFilterTextChange={setResultsFilterText}
+              expandedForms={expandedForms}
+              onToggleExpandForm={handleToggleExpandForm}
+              selectedForms={selectedForms}
+              onToggleSelectForm={handleToggleSelectForm}
+              onSelectAllVisibleForms={handleSelectAllVisibleForms}
+              onClearSelectedForms={handleClearSelectedForms}
+              onExcludeForm={handleExcludeForm}
+              onExcludeSelectedForms={handleExcludeSelectedForms}
+              onExcludeOccurrence={handleExcludeOccurrence}
+              onRestoreForm={handleRestoreForm}
+              onRestoreOccurrence={handleRestoreOccurrence}
+              onRestoreAllExclusions={handleRestoreAllExclusions}
+              onJumpToOccurrence={handleJumpFromResultsPanel}
+              onClearSearch={handleClearSearch}
+              onCloseDrawer={() => setResultsDrawerOpen(false)}
+              maxHeightClassName="h-full"
+            />
           </div>
         </div>
       )}

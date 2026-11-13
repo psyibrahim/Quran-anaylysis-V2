@@ -1,0 +1,556 @@
+/**
+ * Central Engine Search Result Grouping, Provenance Classification & Exclusion Layer
+ * - Derives all lexical surface forms and match reasons strictly from UnifiedQuranSearchEngine outputs
+ * - Preserves independent identity of every original Quranic surface form (zero orthographic collapsing)
+ * - Performs analytical filtering/exclusions in-memory without mutating corpus or engine state
+ */
+
+import {
+  MatchProvenance,
+  OrthographicRulesConfig,
+  QuranReading,
+  SearchMode,
+} from './types';
+import { mapWhitespaceTokens } from './tokenizer';
+import { normalizeOrthographicText } from './orthographicNormalizer';
+import { DEFAULT_ORTHOGRAPHIC_RULES, resolveOrthographicRules } from './presetsStorage';
+import { decomposeRasmClusters } from './mushafRasmMatcher';
+
+export type MatchReasonId =
+  | 'literal_exact'
+  | 'unify_alef'
+  | 'unify_hamza_seats'
+  | 'unify_taa_haa'
+  | 'unify_yaa_maqsura'
+  | 'ignore_diacritics_and_marks'
+  | 'rasm_literal_exact'
+  | 'rasm_harakat_ignored'
+  | 'rasm_dagger_alif';
+
+export interface MatchClassification {
+  scope: 'whole_word' | 'partial_word';
+  scopeLabel: string;
+  reasonIds: MatchReasonId[];
+  reasonLabels: string[];
+}
+
+export interface AyahMetaLookupEntry {
+  surahNumber: number;
+  surahName: string;
+  ayahNumber: number;
+  juz?: number;
+  page?: number;
+}
+
+export interface ClassifiedOccurrence {
+  id: string;
+  provenance: MatchProvenance;
+  surfaceForm: string;
+  tokenSpanStart: number;
+  tokenSpanEnd: number;
+  surahNumber: number;
+  surahName: string;
+  ayahNumber: number;
+  juz?: number;
+  page?: number;
+  termIndex: number;
+  queryTerm: string;
+  classification: MatchClassification;
+}
+
+export interface GroupedSurfaceForm {
+  surfaceForm: string;
+  totalCount: number;
+  activeCount: number;
+  excludedOccurrenceCount: number;
+  isFormExcluded: boolean;
+  occurrences: ClassifiedOccurrence[];
+  activeOccurrences: ClassifiedOccurrence[];
+  surahCount: number;
+  activeSurahCount: number;
+  primaryScope: 'whole_word' | 'partial_word' | 'mixed';
+  scopeSummaryLabel: string;
+  reasonSummaryLabels: string[];
+  firstCanonicalOrder: {
+    surahNumber: number;
+    ayahNumber: number;
+    rawMatchStart: number;
+  };
+}
+
+export type ResultsSortBy =
+  | 'frequency_desc'
+  | 'frequency_asc'
+  | 'mushaf_order'
+  | 'arabic_alpha';
+
+export interface GroupedResultsSummary {
+  forms: GroupedSurfaceForm[];
+  excludedFormsList: GroupedSurfaceForm[];
+  excludedIndividualOccurrences: ClassifiedOccurrence[];
+  stats: {
+    totalFormsBefore: number;
+    totalFormsAfter: number;
+    totalMatchesBefore: number;
+    totalMatchesAfter: number;
+    totalAyahsBefore: number;
+    totalAyahsAfter: number;
+    totalSurahsBefore: number;
+    totalSurahsAfter: number;
+    excludedFormsCount: number;
+    excludedOccurrencesCount: number;
+  };
+}
+
+const WAQF_AND_CONTROL_REGEX = /[\u06D6-\u06DC\u06DE-\u06E0\u06E9\uFEFF\u200E\u200F]/g;
+
+export function stripWaqfAndControlMarks(text: string): string {
+  return text.replace(WAQF_AND_CONTROL_REGEX, '').replace(/\s+/g, ' ').trim();
+}
+
+export function buildOccurrenceId(match: MatchProvenance): string {
+  const termIdx = typeof match.termIndex === 'number' ? match.termIndex : 0;
+  return `${match.surahNumber}:${match.ayahNumber}:${match.rawMatchStart}:${match.rawMatchEnd}:${termIdx}`;
+}
+
+export interface LexicalSurfaceSpan {
+  surfaceForm: string;
+  tokenSpanStart: number;
+  tokenSpanEnd: number;
+}
+
+/**
+ * Extracts the complete original lexical word(s) intersecting [rawMatchStart, rawMatchEnd)
+ * using UTF-16 whitespace tokens, stripping only standalone waqf/control marks so original
+ * spelling, hamza seats, letters, and harakat remain strictly distinct.
+ */
+export function extractLexicalSurfaceSpan(
+  rawAyahText: string,
+  rawMatchStart: number,
+  rawMatchEnd: number
+): LexicalSurfaceSpan {
+  const wsTokens = mapWhitespaceTokens(rawAyahText);
+  const overlapping = wsTokens.filter(
+    tok =>
+      tok.startOffset < rawMatchEnd &&
+      tok.endOffset > rawMatchStart &&
+      stripWaqfAndControlMarks(tok.text).length > 0
+  );
+
+  if (overlapping.length === 0) {
+    const fallback = stripWaqfAndControlMarks(rawAyahText.slice(rawMatchStart, rawMatchEnd));
+    return {
+      surfaceForm: fallback || rawAyahText.slice(rawMatchStart, rawMatchEnd).trim(),
+      tokenSpanStart: rawMatchStart,
+      tokenSpanEnd: rawMatchEnd,
+    };
+  }
+
+  return {
+    surfaceForm: overlapping.map(tok => stripWaqfAndControlMarks(tok.text)).join(' '),
+    tokenSpanStart: overlapping[0].startOffset,
+    tokenSpanEnd: overlapping[overlapping.length - 1].endOffset,
+  };
+}
+
+const REASON_LABELS: Record<MatchReasonId, string> = {
+  literal_exact: 'تطابق حرفي مباشر',
+  unify_alef: 'توحيد الألفات (أ إ آ ٱ)',
+  unify_hamza_seats: 'توحيد كراسي الهمزة',
+  unify_taa_haa: 'توحيد التاء المربوطة والهاء',
+  unify_yaa_maqsura: 'توحيد الألف المقصورة والياء',
+  ignore_diacritics_and_marks: 'تجاهل التشكيل والضبط',
+  rasm_literal_exact: 'تطابق الرسم والشكل حرفيًا',
+  rasm_harakat_ignored: 'رسم المصحف (مع تجاهل الحركات)',
+  rasm_dagger_alif: 'رسم المصحف (تضمن ألفًا خنجرية)',
+};
+
+const ORTHO_ABLATABLE_RULES: Array<{
+  key: keyof Omit<OrthographicRulesConfig, 'matchScope'>;
+  reasonId: MatchReasonId;
+}> = [
+  { key: 'unifyAlef', reasonId: 'unify_alef' },
+  { key: 'unifyHamzaSeats', reasonId: 'unify_hamza_seats' },
+  { key: 'unifyTaaMarbutaAndHaa', reasonId: 'unify_taa_haa' },
+  { key: 'unifyAlifMaqsuraAndYaa', reasonId: 'unify_yaa_maqsura' },
+  { key: 'ignoreDiacriticsAndMarks', reasonId: 'ignore_diacritics_and_marks' },
+];
+
+/**
+ * Classifies WHY a match succeeded by directly probing the central engine's normalizer
+ * and Rasm cluster rules against the actual matched slice and full lexical token.
+ */
+export function classifyMatchWithEngine(
+  match: MatchProvenance,
+  surfaceSpan: LexicalSurfaceSpan,
+  mode: SearchMode,
+  orthographicRules?: Partial<OrthographicRulesConfig>
+): MatchClassification {
+  const cleanMatched = stripWaqfAndControlMarks(match.matchedSlice);
+  const cleanQuery = stripWaqfAndControlMarks(match.query);
+
+  if (mode === 'mushaf_rasm') {
+    const fullClusters = decomposeRasmClusters(surfaceSpan.surfaceForm);
+    const matchedClusters = decomposeRasmClusters(cleanMatched);
+    const isWholeWord =
+      fullClusters.length > 0 && matchedClusters.length === fullClusters.length;
+
+    const reasonIds: MatchReasonId[] = [];
+    const queryClusters = decomposeRasmClusters(cleanQuery);
+    const queryHasDagger = queryClusters.some(c => c.hasDaggerAlif);
+    const matchedHasDagger = matchedClusters.some(c => c.hasDaggerAlif);
+
+    if (matchedHasDagger && !queryHasDagger) {
+      reasonIds.push('rasm_dagger_alif');
+    }
+
+    if (cleanMatched === cleanQuery) {
+      reasonIds.push('rasm_literal_exact');
+    } else if (!reasonIds.includes('rasm_dagger_alif') || cleanMatched !== cleanQuery) {
+      reasonIds.push('rasm_harakat_ignored');
+    }
+
+    return {
+      scope: isWholeWord ? 'whole_word' : 'partial_word',
+      scopeLabel: isWholeWord ? 'رسم المصحف · كلمة كاملة' : 'رسم المصحف · جزء من كلمة',
+      reasonIds,
+      reasonLabels: reasonIds.map(id => REASON_LABELS[id]),
+    };
+  }
+
+  const rules = resolveOrthographicRules(orthographicRules ?? DEFAULT_ORTHOGRAPHIC_RULES);
+  const normFull = normalizeOrthographicText(surfaceSpan.surfaceForm, rules).text;
+  const normMatched = normalizeOrthographicText(cleanMatched, rules).text;
+  const isWholeWord =
+    rules.matchScope === 'whole_word' ||
+    (normFull.length > 0 && normFull === normMatched);
+
+  const reasonIds: MatchReasonId[] = [];
+
+  if (cleanMatched === cleanQuery) {
+    reasonIds.push('literal_exact');
+  } else {
+    for (const ruleEntry of ORTHO_ABLATABLE_RULES) {
+      if (!rules[ruleEntry.key]) continue;
+      const ablatedRules: OrthographicRulesConfig = {
+        ...rules,
+        [ruleEntry.key]: false,
+      };
+      const normMatchedWithout = normalizeOrthographicText(cleanMatched, ablatedRules).text;
+      const normQueryWithout = normalizeOrthographicText(cleanQuery, ablatedRules).text;
+      if (normMatchedWithout !== normQueryWithout) {
+        reasonIds.push(ruleEntry.reasonId);
+      }
+    }
+
+    if (reasonIds.length === 0) {
+      reasonIds.push('literal_exact');
+    }
+  }
+
+  return {
+    scope: isWholeWord ? 'whole_word' : 'partial_word',
+    scopeLabel: isWholeWord ? 'تطابق كامل' : 'تطابق جزئي داخل الكلمة',
+    reasonIds,
+    reasonLabels: reasonIds.map(id => REASON_LABELS[id]),
+  };
+}
+
+export interface ContextualSnippet {
+  prefixEllipsis: boolean;
+  beforeText: string;
+  matchedText: string;
+  afterText: string;
+  suffixEllipsis: boolean;
+}
+
+/**
+ * Builds a clean Arabic-ligature-safe contextual snippet around [tokenSpanStart, tokenSpanEnd)
+ * aligned strictly to whitespace token boundaries.
+ */
+export function buildContextualSnippet(
+  rawAyahText: string,
+  tokenSpanStart: number,
+  tokenSpanEnd: number,
+  contextWordsRadius = 6
+): ContextualSnippet {
+  const wsTokens = mapWhitespaceTokens(rawAyahText);
+  if (wsTokens.length === 0) {
+    return {
+      prefixEllipsis: false,
+      beforeText: '',
+      matchedText: rawAyahText.slice(tokenSpanStart, tokenSpanEnd),
+      afterText: '',
+      suffixEllipsis: false,
+    };
+  }
+
+  let firstMatchIdx = wsTokens.findIndex(
+    tok => tok.startOffset < tokenSpanEnd && tok.endOffset > tokenSpanStart
+  );
+  if (firstMatchIdx === -1) firstMatchIdx = 0;
+
+  let lastMatchIdx = firstMatchIdx;
+  for (let i = firstMatchIdx; i < wsTokens.length; i++) {
+    if (wsTokens[i].startOffset < tokenSpanEnd && wsTokens[i].endOffset > tokenSpanStart) {
+      lastMatchIdx = i;
+    }
+  }
+
+  const windowStartIdx = Math.max(0, firstMatchIdx - contextWordsRadius);
+  const windowEndIdx = Math.min(wsTokens.length - 1, lastMatchIdx + contextWordsRadius);
+
+  const beforeTokens = wsTokens.slice(windowStartIdx, firstMatchIdx);
+  const matchedTokens = wsTokens.slice(firstMatchIdx, lastMatchIdx + 1);
+  const afterTokens = wsTokens.slice(lastMatchIdx + 1, windowEndIdx + 1);
+
+  return {
+    prefixEllipsis: windowStartIdx > 0,
+    beforeText: beforeTokens.map(t => t.text).join(' '),
+    matchedText: matchedTokens.map(t => t.text).join(' '),
+    afterText: afterTokens.map(t => t.text).join(' '),
+    suffixEllipsis: windowEndIdx < wsTokens.length - 1,
+  };
+}
+
+export interface GroupAndClassifyInput {
+  matches: MatchProvenance[];
+  mode: SearchMode;
+  orthographicRules?: Partial<OrthographicRulesConfig>;
+  reading?: QuranReading;
+  ayahMetaMap?: Map<string, AyahMetaLookupEntry>;
+  excludedForms?: Set<string>;
+  excludedOccurrenceIds?: Set<string>;
+  sortBy?: ResultsSortBy;
+  filterText?: string;
+}
+
+const ARABIC_COLLATOR = new Intl.Collator('ar', { sensitivity: 'base' });
+
+/**
+ * Classifies, groups, filters, and computes before/after exclusion counts
+ * from UnifiedQuranSearchEngine matches.
+ */
+export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedResultsSummary {
+  const {
+    matches,
+    mode,
+    orthographicRules,
+    ayahMetaMap,
+    excludedForms = new Set<string>(),
+    excludedOccurrenceIds = new Set<string>(),
+    sortBy = 'frequency_desc',
+    filterText = '',
+  } = input;
+
+  const classificationCache = new Map<string, MatchClassification>();
+  const formBuckets = new Map<string, ClassifiedOccurrence[]>();
+
+  const totalAyahsBeforeSet = new Set<string>();
+  const totalSurahsBeforeSet = new Set<number>();
+  const totalAyahsAfterSet = new Set<string>();
+  const totalSurahsAfterSet = new Set<number>();
+
+  for (const match of matches) {
+    const surfaceSpan = extractLexicalSurfaceSpan(
+      match.rawAyahText,
+      match.rawMatchStart,
+      match.rawMatchEnd
+    );
+    const cacheKey = `${surfaceSpan.surfaceForm}|${match.matchedSlice}|${match.query}`;
+    let classification = classificationCache.get(cacheKey);
+    if (!classification) {
+      classification = classifyMatchWithEngine(match, surfaceSpan, mode, orthographicRules);
+      classificationCache.set(cacheKey, classification);
+    }
+
+    const metaKey = `${match.surahNumber}:${match.ayahNumber}`;
+    const meta = ayahMetaMap?.get(metaKey);
+    const termIndex = typeof match.termIndex === 'number' ? match.termIndex : 0;
+
+    const classified: ClassifiedOccurrence = {
+      id: buildOccurrenceId(match),
+      provenance: match,
+      surfaceForm: surfaceSpan.surfaceForm,
+      tokenSpanStart: surfaceSpan.tokenSpanStart,
+      tokenSpanEnd: surfaceSpan.tokenSpanEnd,
+      surahNumber: match.surahNumber,
+      surahName: meta?.surahName || `سورة ${match.surahNumber}`,
+      ayahNumber: match.ayahNumber,
+      juz: meta?.juz,
+      page: meta?.page,
+      termIndex,
+      queryTerm: match.query,
+      classification,
+    };
+
+    totalAyahsBeforeSet.add(metaKey);
+    totalSurahsBeforeSet.add(match.surahNumber);
+
+    const bucket = formBuckets.get(surfaceSpan.surfaceForm) || [];
+    bucket.push(classified);
+    formBuckets.set(surfaceSpan.surfaceForm, bucket);
+  }
+
+  const allGroups: GroupedSurfaceForm[] = [];
+  const excludedFormsList: GroupedSurfaceForm[] = [];
+  const excludedIndividualOccurrences: ClassifiedOccurrence[] = [];
+
+  let totalMatchesAfter = 0;
+  let totalFormsAfter = 0;
+  let excludedFormsCount = 0;
+  let excludedOccurrencesCount = 0;
+
+  for (const [surfaceForm, rawOccurrences] of formBuckets.entries()) {
+    const occurrences = [...rawOccurrences].sort(
+      (a, b) =>
+        a.surahNumber - b.surahNumber ||
+        a.ayahNumber - b.ayahNumber ||
+        a.provenance.rawMatchStart - b.provenance.rawMatchStart ||
+        a.termIndex - b.termIndex
+    );
+
+    const isFormExcluded = excludedForms.has(surfaceForm);
+    const activeOccurrences: ClassifiedOccurrence[] = [];
+
+    for (const occ of occurrences) {
+      const isIndividuallyExcluded = excludedOccurrenceIds.has(occ.id);
+      if (isFormExcluded || isIndividuallyExcluded) {
+        excludedOccurrencesCount++;
+        if (!isFormExcluded && isIndividuallyExcluded) {
+          excludedIndividualOccurrences.push(occ);
+        }
+      } else {
+        activeOccurrences.push(occ);
+        totalMatchesAfter++;
+        totalAyahsAfterSet.add(`${occ.surahNumber}:${occ.ayahNumber}`);
+        totalSurahsAfterSet.add(occ.surahNumber);
+      }
+    }
+
+    const allSurahs = new Set(occurrences.map(o => o.surahNumber));
+    const activeSurahs = new Set(activeOccurrences.map(o => o.surahNumber));
+    const wholeCount = occurrences.filter(o => o.classification.scope === 'whole_word').length;
+    const partialCount = occurrences.length - wholeCount;
+
+    let primaryScope: 'whole_word' | 'partial_word' | 'mixed' = 'whole_word';
+    let scopeSummaryLabel = occurrences[0].classification.scopeLabel;
+    if (wholeCount > 0 && partialCount > 0) {
+      primaryScope = 'mixed';
+      scopeSummaryLabel =
+        mode === 'mushaf_rasm' ? 'رسم المصحف · كامل وجزئي' : 'تطابق كامل وجزئي';
+    } else if (partialCount > 0) {
+      primaryScope = 'partial_word';
+    }
+
+    const reasonSet = new Set<string>();
+    for (const occ of occurrences) {
+      for (const lbl of occ.classification.reasonLabels) {
+        reasonSet.add(lbl);
+      }
+    }
+
+    const group: GroupedSurfaceForm = {
+      surfaceForm,
+      totalCount: occurrences.length,
+      activeCount: activeOccurrences.length,
+      excludedOccurrenceCount: occurrences.length - activeOccurrences.length,
+      isFormExcluded,
+      occurrences,
+      activeOccurrences,
+      surahCount: allSurahs.size,
+      activeSurahCount: activeSurahs.size,
+      primaryScope,
+      scopeSummaryLabel,
+      reasonSummaryLabels: Array.from(reasonSet),
+      firstCanonicalOrder: {
+        surahNumber: occurrences[0].surahNumber,
+        ayahNumber: occurrences[0].ayahNumber,
+        rawMatchStart: occurrences[0].provenance.rawMatchStart,
+      },
+    };
+
+    if (isFormExcluded) {
+      excludedFormsCount++;
+      excludedFormsList.push(group);
+    } else if (activeOccurrences.length > 0) {
+      totalFormsAfter++;
+      allGroups.push(group);
+    }
+  }
+
+  // Optional internal filter inside the results list (matches literal or normalized form)
+  const trimmedFilter = filterText.trim();
+  let visibleForms = allGroups;
+  if (trimmedFilter) {
+    const looseRules: OrthographicRulesConfig = {
+      unifyAlef: true,
+      unifyHamzaSeats: true,
+      unifyTaaMarbutaAndHaa: true,
+      unifyAlifMaqsuraAndYaa: true,
+      ignoreDiacriticsAndMarks: true,
+      matchScope: 'partial',
+    };
+    const normFilter = normalizeOrthographicText(trimmedFilter, looseRules).text;
+    visibleForms = allGroups.filter(group => {
+      if (group.surfaceForm.includes(trimmedFilter)) return true;
+      if (normFilter) {
+        const normForm = normalizeOrthographicText(group.surfaceForm, looseRules).text;
+        if (normForm.includes(normFilter)) return true;
+      }
+      return false;
+    });
+  }
+
+  const sortedForms = [...visibleForms].sort((a, b) => {
+    switch (sortBy) {
+      case 'frequency_asc':
+        return (
+          a.activeCount - b.activeCount ||
+          a.firstCanonicalOrder.surahNumber - b.firstCanonicalOrder.surahNumber ||
+          a.firstCanonicalOrder.ayahNumber - b.firstCanonicalOrder.ayahNumber
+        );
+      case 'mushaf_order':
+        return (
+          a.firstCanonicalOrder.surahNumber - b.firstCanonicalOrder.surahNumber ||
+          a.firstCanonicalOrder.ayahNumber - b.firstCanonicalOrder.ayahNumber ||
+          a.firstCanonicalOrder.rawMatchStart - b.firstCanonicalOrder.rawMatchStart
+        );
+      case 'arabic_alpha':
+        return ARABIC_COLLATOR.compare(a.surfaceForm, b.surfaceForm);
+      case 'frequency_desc':
+      default:
+        return (
+          b.activeCount - a.activeCount ||
+          a.firstCanonicalOrder.surahNumber - b.firstCanonicalOrder.surahNumber ||
+          a.firstCanonicalOrder.ayahNumber - b.firstCanonicalOrder.ayahNumber
+        );
+    }
+  });
+
+  excludedFormsList.sort((a, b) => b.totalCount - a.totalCount);
+  excludedIndividualOccurrences.sort(
+    (a, b) =>
+      a.surahNumber - b.surahNumber ||
+      a.ayahNumber - b.ayahNumber ||
+      a.provenance.rawMatchStart - b.provenance.rawMatchStart
+  );
+
+  return {
+    forms: sortedForms,
+    excludedFormsList,
+    excludedIndividualOccurrences,
+    stats: {
+      totalFormsBefore: formBuckets.size,
+      totalFormsAfter,
+      totalMatchesBefore: matches.length,
+      totalMatchesAfter,
+      totalAyahsBefore: totalAyahsBeforeSet.size,
+      totalAyahsAfter: totalAyahsAfterSet.size,
+      totalSurahsBefore: totalSurahsBeforeSet.size,
+      totalSurahsAfter: totalSurahsAfterSet.size,
+      excludedFormsCount,
+      excludedOccurrencesCount,
+    },
+  };
+}
