@@ -144,8 +144,6 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
   const {
     searchMode,
     setSearchMode,
-    rasmSensitiveToHarakat,
-    setRasmSensitiveToHarakat,
     orthographicRules,
     presets: orthoPresets,
     activePresetId,
@@ -424,10 +422,9 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
       activeReading,
       scope,
       excludedVariants,
-      excludedInstanceKeys,
-      rasmSensitiveToHarakat
+      excludedInstanceKeys
     );
-  }, [corpus, evaluatedWords, searchMode, orthographicRules, activeReading, scope, excludedVariants, excludedInstanceKeys, rasmSensitiveToHarakat]);
+  }, [corpus, evaluatedWords, searchMode, orthographicRules, activeReading, scope, excludedVariants, excludedInstanceKeys]);
 
   // تعيين الثيم اللوني لكل خانة ولكل كلمة
   const wordColorMap = useMemo(() => {
@@ -1067,8 +1064,6 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
               onSavePreset={savePreset}
               onDeletePreset={deletePreset}
               onResetDefaults={resetDefaultRules}
-              rasmSensitiveToHarakat={rasmSensitiveToHarakat}
-              onToggleRasmHarakat={setRasmSensitiveToHarakat}
               onInsertRasmChar={(ch) => {
                 const targetIdx = Math.min(focusedWordIndex, Math.max(0, wordInputs.length - 1));
                 handleUpdateWord(targetIdx, (wordInputs[targetIdx] || '') + ch);

@@ -323,7 +323,6 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
           searchEngine.isTextMatch(v.textUthmani || v.textSimple, verseSearch, {
             mode: unifiedSearch.searchMode,
             orthographicRules: unifiedSearch.orthographicRules,
-            rasmSensitiveToHarakat: unifiedSearch.rasmSensitiveToHarakat,
           })
         );
       }
@@ -350,7 +349,7 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
     });
 
     return list;
-  }, [verseAnalysisData, verseSearch, selectedDiacriticFilter, verseSortBy, verseSortDirection, searchEngine, unifiedSearch.searchMode, unifiedSearch.orthographicRules, unifiedSearch.rasmSensitiveToHarakat]);
+  }, [verseAnalysisData, verseSearch, selectedDiacriticFilter, verseSortBy, verseSortDirection, searchEngine, unifiedSearch.searchMode, unifiedSearch.orthographicRules]);
 
   const verseSearchParsed = useMemo(() => parseSearchQuery(verseSearch), [verseSearch]);
 
@@ -1486,8 +1485,6 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
               onSavePreset={unifiedSearch.savePreset}
               onDeletePreset={unifiedSearch.deletePreset}
               onResetDefaults={unifiedSearch.resetDefaultRules}
-              rasmSensitiveToHarakat={unifiedSearch.rasmSensitiveToHarakat}
-              onToggleRasmHarakat={unifiedSearch.setRasmSensitiveToHarakat}
               onInsertRasmChar={(ch) => setVerseSearch(prev => prev + ch)}
             />
           </div>
@@ -1626,7 +1623,6 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
                                 const spans = searchEngine.findMatchesInText(rawVerseText, verseSearch, {
                                   mode: unifiedSearch.searchMode,
                                   orthographicRules: unifiedSearch.orthographicRules,
-                                  rasmSensitiveToHarakat: unifiedSearch.rasmSensitiveToHarakat,
                                 });
                                 if (spans.length === 0) return v.textUthmani;
                                 const mapped = mapWhitespaceTokens(rawVerseText);

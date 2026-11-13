@@ -293,44 +293,39 @@ test('Orthographic presets storage: built-in presets, signatures, and safe custo
   }
 });
 
-test('True Mushaf Rasm mode: strict Rasm distinction + default harakat-insensitive + optional harakat sensitivity + partial word search', () => {
+test('True Mushaf Rasm mode: strict Rasm distinction + permanent harakat insensitivity + partial word search', () => {
   // 1. ٱ (Alif Wasla) vs ا (Plain Alif): strictly preserved
   const waslaHamd = engine.search('ٱلْحَمْدُ', { mode: 'mushaf_rasm', reading: 'hafs', surahFilter: [1] });
   const plainHamd = engine.search('الْحَمْدُ', { mode: 'mushaf_rasm', reading: 'hafs', surahFilter: [1] });
   assert.equal(waslaHamd.totalMatches, 1);
   assert.equal(plainHamd.totalMatches, 0, 'Plain Alef must NOT match Alif Wasla in Mushaf Rasm mode');
 
-  // 2. Default behavior: harakat ignored in mushaf_rasm while Rasm stays strict; rasmSensitiveToHarakat=true enforces typed harakat
+  // 2. Permanent harakat insensitivity: vocalized, differently vocalized, and unvocalized queries give identical results
   const qulSukun = engine.search('قُلْ', { mode: 'mushaf_rasm', reading: 'hafs', surahFilter: [112] });
-  const qulKasrahDefault = engine.search('قُلِ', { mode: 'mushaf_rasm', reading: 'hafs', surahFilter: [112] });
-  const qulKasrahStrict = engine.search('قُلِ', {
-    mode: 'mushaf_rasm',
-    reading: 'hafs',
-    surahFilter: [112],
-    rasmSensitiveToHarakat: true,
-  });
+  const qulKasrah = engine.search('قُلِ', { mode: 'mushaf_rasm', reading: 'hafs', surahFilter: [112] });
   const qulUnvocalized = engine.search('قل', { mode: 'mushaf_rasm', reading: 'hafs', surahFilter: [112] });
   assert.equal(qulSukun.totalMatches, 1);
-  assert.equal(qulKasrahDefault.totalMatches, 1, 'Default rasmSensitiveToHarakat=false ignores typed harakat');
-  assert.equal(qulKasrahStrict.totalMatches, 0, 'When rasmSensitiveToHarakat=true, mismatched harakat must fail');
+  assert.equal(qulKasrah.totalMatches, 1, 'Harakat difference alone must never prevent a match in mushaf_rasm');
   assert.equal(qulUnvocalized.totalMatches, 1);
 
-  // Cluster-level partial diacritics with rasmSensitiveToHarakat=true: "قُل" matches both قُلْ and قُلِ
-  const qulDammaOnly = engine.search('قُل', {
-    mode: 'mushaf_rasm',
-    reading: 'hafs',
-    rasmSensitiveToHarakat: true,
-  });
-  assert.ok(qulDammaOnly.totalMatches > 300);
-  // Ensure it matches both قُلْ (112:1) and قُلِ (3:26)
-  assert.ok(qulDammaOnly.matches.some(m => m.surahNumber === 112 && m.ayahNumber === 1));
-  assert.ok(qulDammaOnly.matches.some(m => m.surahNumber === 3 && m.ayahNumber === 26));
+  const qulCorpusSukun = engine.search('قُلْ', { mode: 'mushaf_rasm', reading: 'hafs' });
+  const qulCorpusKasrah = engine.search('قُلِ', { mode: 'mushaf_rasm', reading: 'hafs' });
+  const qulCorpusBare = engine.search('قل', { mode: 'mushaf_rasm', reading: 'hafs' });
+  assert.equal(qulCorpusSukun.totalMatches, qulCorpusBare.totalMatches, 'Vocalized and unvocalized query counts must match identically');
+  assert.equal(qulCorpusKasrah.totalMatches, qulCorpusBare.totalMatches);
+  assert.equal(qulCorpusSukun.uniqueAyahsCount, qulCorpusBare.uniqueAyahsCount);
+  assert.deepEqual(
+    qulCorpusSukun.matches.map(m => `${m.surahNumber}:${m.ayahNumber}:${m.rawMatchStart}`),
+    qulCorpusBare.matches.map(m => `${m.surahNumber}:${m.ayahNumber}:${m.rawMatchStart}`)
+  );
 
   // 3. Dagger Alif distinction between Hafs مَٰلِكِ (1:4) and Warsh مَلِكِ (1:3)
   const hafsMalik = engine.search('مَٰلِكِ', { mode: 'mushaf_rasm', reading: 'hafs', surahFilter: [1] });
+  const hafsMalikDiffHarakat = engine.search('مُٰلُكُ', { mode: 'mushaf_rasm', reading: 'hafs', surahFilter: [1] });
   const warshMalikDagger = engine.search('مَٰلِكِ', { mode: 'mushaf_rasm', reading: 'warsh', surahFilter: [1] });
   const warshMalikNoDagger = engine.search('مَلِكِ', { mode: 'mushaf_rasm', reading: 'warsh', surahFilter: [1] });
   assert.equal(hafsMalik.totalMatches, 1);
+  assert.equal(hafsMalikDiffHarakat.totalMatches, 1);
   assert.equal(warshMalikDagger.totalMatches, 0, 'Warsh Fatiha uses مَلِكِ without dagger alif');
   assert.equal(warshMalikNoDagger.totalMatches, 1);
 
@@ -386,30 +381,29 @@ test('True Mushaf Rasm mode: strict Rasm distinction + default harakat-insensiti
   assert.equal(sulaymanRasmLettersOnly.totalMatches, 17, 'سليمن without dagger alif must match all 17 سُلَيْمَٰنَ tokens');
   assert.equal(sulaymanWithDagger.totalMatches, 17, 'سليمٰن with explicit dagger alif must still match all 17');
 
-  // 9. rasmSensitiveToHarakat toggle: false ignores typed harakat while preserving Rasm letters; true enforces typed harakat
-  const qulKasrahHarakatOff = engine.search('قُلِ', {
-    mode: 'mushaf_rasm',
-    reading: 'hafs',
-    surahFilter: [112],
-    rasmSensitiveToHarakat: false,
-  });
-  assert.equal(qulKasrahHarakatOff.totalMatches, 1, 'When rasmSensitiveToHarakat=false, typed harakat are ignored');
-
-  const plainAlifHarakatOff = engine.search('الْحَمْدُ', {
-    mode: 'mushaf_rasm',
-    reading: 'hafs',
-    surahFilter: [1],
-    rasmSensitiveToHarakat: false,
-  });
-  assert.equal(plainAlifHarakatOff.totalMatches, 0, 'Even with rasmSensitiveToHarakat=false, Rasm letters (ٱ vs ا) remain strict');
-
-  const qulKasrahHarakatOn = engine.search('قُلِ', {
-    mode: 'mushaf_rasm',
-    reading: 'hafs',
-    surahFilter: [112],
-    rasmSensitiveToHarakat: true,
-  });
-  assert.equal(qulKasrahHarakatOn.totalMatches, 0, 'When rasmSensitiveToHarakat=true, typed harakat must match');
+  // 9. Comprehensive Rasm letter & script differences preserved while harakat remain permanently ignored
+  // Alef forms: أ vs إ vs آ vs ا vs ٱ
+  assert.ok(engine.search('إِنَّا', { mode: 'mushaf_rasm', reading: 'hafs', surahFilter: [97] }).totalMatches >= 1);
+  assert.equal(engine.search('انّا', { mode: 'mushaf_rasm', reading: 'hafs', surahFilter: [97] }).totalMatches, 0);
+  assert.equal(engine.search('أَنَّا', { mode: 'mushaf_rasm', reading: 'hafs', surahFilter: [97] }).totalMatches, 0);
+  assert.equal(engine.search('أَنزَلْنَا', { mode: 'mushaf_rasm', reading: 'hafs' }).totalMatches, 40);
+  assert.equal(engine.search('انزلنا', { mode: 'mushaf_rasm', reading: 'hafs' }).totalMatches, 0);
+  // Hamza seats: ؤ vs و (Hafs ٱلْمُؤْمِنُونَ vs Warsh ٱلْمُومِنُونَ / اَ۬لْمُومِنُونَ)
+  assert.ok(engine.search('ٱلْمُؤْمِنُونَ', { mode: 'mushaf_rasm', reading: 'hafs', surahFilter: [23] }).totalMatches >= 1);
+  assert.equal(engine.search('ٱلْمُومِنُونَ', { mode: 'mushaf_rasm', reading: 'hafs', surahFilter: [23] }).totalMatches, 0);
+  // Yeh forms: ي vs ى vs ے (Warsh فِے vs Hafs فِى)
+  assert.ok(engine.search('فِى', { mode: 'mushaf_rasm', reading: 'hafs', surahFilter: [2] }).totalMatches > 10);
+  assert.equal(engine.search('فِے', { mode: 'mushaf_rasm', reading: 'hafs', surahFilter: [2] }).totalMatches, 0);
+  assert.ok(engine.search('فِے', { mode: 'mushaf_rasm', reading: 'warsh', surahFilter: [2] }).totalMatches > 10);
+  // Vocalized vs unvocalized equivalence in Warsh (including Warsh tanween diacritics U+0656/U+0657/U+065E & reading dot U+06EC)
+  const warshVocalized = engine.search('اِ۬لْحَمْدُ', { mode: 'mushaf_rasm', reading: 'warsh', surahFilter: [1] });
+  const warshUnvocalized = engine.search('الحمد', { mode: 'mushaf_rasm', reading: 'warsh', surahFilter: [1] });
+  assert.equal(warshVocalized.totalMatches, warshUnvocalized.totalMatches);
+  assert.ok(warshVocalized.totalMatches >= 1);
+  assert.equal(
+    engine.search('غِشَٰوَةٌ', { mode: 'mushaf_rasm', reading: 'warsh', surahFilter: [2] }).totalMatches,
+    engine.search('غشٰوة', { mode: 'mushaf_rasm', reading: 'warsh', surahFilter: [2] }).totalMatches
+  );
 });
 
 test('Zero silent 10,000 truncation & exact pagination counts', () => {
@@ -519,20 +513,18 @@ test('Phase 2 helpers: mapWhitespaceTokens skips \\uFEFF with exact UTF-16 offse
     orthoMatches[0].matchedSlice
   );
 
-  const rasmMatchesStrict = engine.findMatchesInText(customSlice, 'صِرَٰطَ', {
+  const rasmMatchesVocalized = engine.findMatchesInText(customSlice, 'صِرَٰطَ', {
     mode: 'mushaf_rasm',
-    rasmSensitiveToHarakat: true,
   });
-  assert.equal(rasmMatchesStrict.length, 1, 'صِرَٰطَ with rasmSensitiveToHarakat=true matches only the unshaddahed صِرَٰطَ');
-  assert.equal(
-    customSlice.slice(rasmMatchesStrict[0].rawStart, rasmMatchesStrict[0].rawEnd),
-    rasmMatchesStrict[0].matchedSlice
-  );
-
   const rasmMatchesUnvocalized = engine.findMatchesInText(customSlice, 'صرٰط', {
     mode: 'mushaf_rasm',
   });
-  assert.equal(rasmMatchesUnvocalized.length, 2, 'Unvocalized صرٰط matches both ٱلصِّرَٰطَ and صِرَٰطَ');
+  assert.equal(rasmMatchesVocalized.length, 2, 'Vocalized صِرَٰطَ ignores harakat and matches both ٱلصِّرَٰطَ and صِرَٰطَ');
+  assert.equal(rasmMatchesUnvocalized.length, 2, 'Unvocalized صرٰط matches identically to vocalized صِرَٰطَ');
+  assert.deepEqual(
+    rasmMatchesVocalized.map(m => [m.rawStart, m.rawEnd, m.matchedSlice]),
+    rasmMatchesUnvocalized.map(m => [m.rawStart, m.rawEnd, m.matchedSlice])
+  );
   for (const m of rasmMatchesUnvocalized) {
     assert.equal(customSlice.slice(m.rawStart, m.rawEnd), m.matchedSlice);
   }
@@ -832,11 +824,10 @@ test('Case 10 & 11: Hafs & Warsh support across orthographic and mushaf_rasm mod
   assert.equal(warshSlash.termResults[0].totalMatches, 4);
   assert.ok(warshSlash.termResults[1].totalMatches > 100);
 
-  // Mushaf Rasm phrase & multi-word / (with optional dagger alif \u0670 and harakat toggle)
+  // Mushaf Rasm phrase & multi-word / (with optional dagger alif \u0670 and permanent harakat insensitivity)
   const rasmSlash = engine.search('سليمن / موسى', {
     reading: 'hafs',
     mode: 'mushaf_rasm',
-    rasmSensitiveToHarakat: false,
   });
   assert.equal(rasmSlash.termResults.length, 2);
   assert.ok(rasmSlash.termResults[0].totalMatches >= 15);
@@ -846,9 +837,13 @@ test('Case 10 & 11: Hafs & Warsh support across orthographic and mushaf_rasm mod
   const rasmPhrase = engine.search('ملك يوم ٱلدين', {
     reading: 'hafs',
     mode: 'mushaf_rasm',
-    rasmSensitiveToHarakat: false,
+  });
+  const rasmPhraseDiffHarakat = engine.search('مُلِكُ يَوْمُ ٱلدُّينَ', {
+    reading: 'hafs',
+    mode: 'mushaf_rasm',
   });
   assert.equal(rasmPhrase.totalMatches, 1);
+  assert.equal(rasmPhraseDiffHarakat.totalMatches, 1, 'Mismatched harakat alone must not prevent phrase match in mushaf_rasm');
   assert.equal(rasmPhrase.matches[0].surahNumber, 1);
   assert.equal(rasmPhrase.matches[0].ayahNumber, 4);
 
@@ -857,18 +852,9 @@ test('Case 10 & 11: Hafs & Warsh support across orthographic and mushaf_rasm mod
     engine.search('ملك يوم الدين', {
       reading: 'hafs',
       mode: 'mushaf_rasm',
-      rasmSensitiveToHarakat: false,
     }).totalMatches,
     0
   );
-
-  // Sensitive to harakat distinguishes diacritic variants in rasm mode
-  const rasmStrictMiss = engine.search('مُلِكِ يَوْمِ ٱلدِّينِ', {
-    reading: 'hafs',
-    mode: 'mushaf_rasm',
-    rasmSensitiveToHarakat: true,
-  });
-  assert.equal(rasmStrictMiss.totalMatches, 0);
 });
 
 test('Case 12: exact UTF-16 highlighting spans, word indices, and term attribution for UI navigation', () => {

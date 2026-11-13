@@ -20,9 +20,6 @@ interface SearchModeControlProps {
   onSavePreset: (name: string) => void;
   onDeletePreset: (id: string) => void;
   onResetDefaults: () => void;
-  /** In mushaf_rasm mode: toggle harakat sensitivity on/off */
-  rasmSensitiveToHarakat?: boolean;
-  onToggleRasmHarakat?: (sensitive: boolean) => void;
   /** Optional helper to insert authentic Mushaf Rasm glyphs (e.g. ٱ, \u0670, ے) into active search input */
   onInsertRasmChar?: (ch: string) => void;
   compact?: boolean;
@@ -49,8 +46,6 @@ export const SearchModeControl: React.FC<SearchModeControlProps> = ({
   onSavePreset,
   onDeletePreset,
   onResetDefaults,
-  rasmSensitiveToHarakat = false,
-  onToggleRasmHarakat,
   onInsertRasmChar,
   compact = false,
 }) => {
@@ -118,22 +113,7 @@ export const SearchModeControl: React.FC<SearchModeControlProps> = ({
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96]">
-            <label
-              title="عند التفعيل: يُشترط تطابق الحركات المكتوبة؛ وعند التعطيل: البحث بحروف رسم المصحف فقط دون اشتراط الحركات"
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] border text-[11px] font-bold cursor-pointer select-none transition-colors ${
-                rasmSensitiveToHarakat
-                  ? 'bg-[#1A5C5C]/12 dark:bg-[#2B7470]/25 border-[#1A5C5C]/50 dark:border-[#2B7470]/60 text-[#1A5C5C] dark:text-[#C5A16A]'
-                  : 'bg-[#FBF9F2] dark:bg-[#172322] border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] hover:border-[#1A5C5C]/40'
-              }`}
-            >
-              <input
-                type="checkbox"
-                checked={rasmSensitiveToHarakat}
-                onChange={(e) => onToggleRasmHarakat?.(e.target.checked)}
-                className="accent-[#1A5C5C] dark:accent-[#2B7470] w-3.5 h-3.5 cursor-pointer"
-              />
-              <span>حساس للحركات</span>
-            </label>
+            <span>رسم المصحف دون اشتراط الحركات</span>
             {onInsertRasmChar && (
               <div className="inline-flex items-center gap-1">
                 {RASM_QUICK_CHARS.map((item) => (

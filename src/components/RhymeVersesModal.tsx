@@ -117,10 +117,9 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
       return searchEngine.isTextMatch(text, q, {
         mode: unifiedSearch.searchMode,
         orthographicRules: unifiedSearch.orthographicRules,
-        rasmSensitiveToHarakat: unifiedSearch.rasmSensitiveToHarakat,
       });
     });
-  }, [matchedAyahs, activeInternalSearch, searchEngine, unifiedSearch.searchMode, unifiedSearch.orthographicRules, unifiedSearch.rasmSensitiveToHarakat]);
+  }, [matchedAyahs, activeInternalSearch, searchEngine, unifiedSearch.searchMode, unifiedSearch.orthographicRules]);
 
   const internalSearchParsed = useMemo(() => {
     const q = internalSearch.trim();
@@ -301,8 +300,6 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
                   onSavePreset={unifiedSearch.savePreset}
                   onDeletePreset={unifiedSearch.deletePreset}
                   onResetDefaults={unifiedSearch.resetDefaultRules}
-                  rasmSensitiveToHarakat={unifiedSearch.rasmSensitiveToHarakat}
-                  onToggleRasmHarakat={unifiedSearch.setRasmSensitiveToHarakat}
                   onInsertRasmChar={(ch) => setInternalSearch(prev => prev + ch)}
                 />
               </div>
@@ -337,7 +334,6 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
                     const internalSpans = searchEngine.findMatchesInText(textUthmani, activeInternalSearch, {
                       mode: unifiedSearch.searchMode,
                       orthographicRules: unifiedSearch.orthographicRules,
-                      rasmSensitiveToHarakat: unifiedSearch.rasmSensitiveToHarakat,
                     });
                     for (const tokSpan of mappedTokens) {
                       if (internalSpans.some(sp => Math.max(sp.rawStart, tokSpan.startOffset) < Math.min(sp.rawEnd, tokSpan.endOffset))) {

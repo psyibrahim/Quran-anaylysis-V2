@@ -158,7 +158,6 @@ export class UnifiedQuranSearchEngine {
     options: {
       mode: SearchOptions['mode'];
       orthographicRules?: Partial<OrthographicRulesConfig>;
-      rasmSensitiveToHarakat?: boolean;
     }
   ): Array<{ rawStart: number; rawEnd: number; matchedSlice: string }> {
     const trimmed = term.trim();
@@ -168,9 +167,7 @@ export class UnifiedQuranSearchEngine {
       const qClusters = decomposeRasmClusters(trimmed);
       if (qClusters.length === 0) return [];
       const tClusters = decomposeRasmClusters(targetText);
-      return matchRasmClusters(tClusters, qClusters, {
-        sensitiveToHarakat: options.rasmSensitiveToHarakat ?? false,
-      }).map(sp => ({
+      return matchRasmClusters(tClusters, qClusters).map(sp => ({
         rawStart: sp.rawStart,
         rawEnd: sp.rawEnd,
         matchedSlice: targetText.slice(sp.rawStart, sp.rawEnd),
@@ -210,7 +207,6 @@ export class UnifiedQuranSearchEngine {
     options: {
       mode: SearchOptions['mode'];
       orthographicRules?: Partial<OrthographicRulesConfig>;
-      rasmSensitiveToHarakat?: boolean;
     }
   ): Array<{ rawStart: number; rawEnd: number; matchedSlice: string; term: string; termIndex: number }> {
     if (!targetText) return [];
@@ -237,7 +233,6 @@ export class UnifiedQuranSearchEngine {
     options: {
       mode: SearchOptions['mode'];
       orthographicRules?: Partial<OrthographicRulesConfig>;
-      rasmSensitiveToHarakat?: boolean;
     }
   ): boolean {
     const parsed = parseSearchQuery(query);
@@ -303,10 +298,9 @@ export class UnifiedQuranSearchEngine {
       const qClusters = decomposeRasmClusters(term);
       if (qClusters.length > 0) {
         const entries = this.getRasmEntries(reading);
-        const rasmOptions = { sensitiveToHarakat: options.rasmSensitiveToHarakat ?? false };
         for (const entry of entries) {
           if (surahFilterSet && !surahFilterSet.has(entry.surahNumber)) continue;
-          const spans = matchRasmClusters(entry.clusters, qClusters, rasmOptions);
+          const spans = matchRasmClusters(entry.clusters, qClusters);
           if (spans.length === 0) continue;
 
           const ayahKey = `${entry.surahNumber}:${entry.ayahNumber}`;

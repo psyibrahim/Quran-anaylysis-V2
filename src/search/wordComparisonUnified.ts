@@ -130,8 +130,7 @@ export function computeUnifiedWordComparison(
   reading: QuranReading,
   scope: 'all' | 'meccan' | 'medinan' = 'all',
   excludedVariants: string[] = [],
-  excludedInstances: string[] = [],
-  rasmSensitiveToHarakat: boolean = false
+  excludedInstances: string[] = []
 ): WordComparisonReport {
   const sanitizedWords: string[] = [];
   const invalidQueries: Array<{ query: string; error: string }> = [];
@@ -258,7 +257,6 @@ export function computeUnifiedWordComparison(
         reading,
         surahFilter,
         orthographicRules,
-        rasmSensitiveToHarakat,
       });
       searchResultCache.set(qWord, res);
     }

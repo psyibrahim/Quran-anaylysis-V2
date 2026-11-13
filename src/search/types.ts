@@ -74,8 +74,6 @@ export interface SearchOptions {
   orthographicRules?: Partial<OrthographicRulesConfig>;
   /** Optional pagination limit on returned matches array (totalMatches/uniqueAyahsCount remain exact) */
   maxReturnedMatches?: number;
-  /** In mushaf_rasm mode: if true, typed harakat must match; if false, harakat are ignored while Rasm letters stay strict (default: false) */
-  rasmSensitiveToHarakat?: boolean;
 }
 
 export type SearchQueryKind = 'empty' | 'invalid' | 'single_word' | 'phrase' | 'multi_word';

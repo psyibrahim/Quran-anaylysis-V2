@@ -118,7 +118,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
   useEffect(() => {
     setWordTextPage(1);
     setSelectedOccurrenceIndex(0);
-  }, [unifiedSearch.searchMode, unifiedSearch.orthographicRules, unifiedSearch.rasmSensitiveToHarakat, activeMushaf, excludedPositionTermIndices, focusedPositionTermIndex]);
+  }, [unifiedSearch.searchMode, unifiedSearch.orthographicRules, activeMushaf, excludedPositionTermIndices, focusedPositionTermIndex]);
 
   // Reset occurrences list scroll position when navigating pages
   useEffect(() => {
@@ -197,7 +197,6 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
       mode: unifiedSearch.searchMode,
       reading,
       orthographicRules: unifiedSearch.orthographicRules,
-      rasmSensitiveToHarakat: unifiedSearch.rasmSensitiveToHarakat,
     });
 
     const items: ExplorerWordItem[] = [];
@@ -246,7 +245,6 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
     searchEngine,
     unifiedSearch.searchMode,
     unifiedSearch.orthographicRules,
-    unifiedSearch.rasmSensitiveToHarakat,
     verseLookupMap,
   ]);
 
@@ -366,10 +364,9 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
       return searchEngine.isTextMatch(v.textUthmani, q, {
         mode: unifiedSearch.searchMode,
         orthographicRules: unifiedSearch.orthographicRules,
-        rasmSensitiveToHarakat: unifiedSearch.rasmSensitiveToHarakat,
       });
     });
-  }, [surahVersesList, surahVerseFilter, surahVerseFilterParsed, searchEngine, unifiedSearch.searchMode, unifiedSearch.orthographicRules, unifiedSearch.rasmSensitiveToHarakat]);
+  }, [surahVersesList, surahVerseFilter, surahVerseFilterParsed, searchEngine, unifiedSearch.searchMode, unifiedSearch.orthographicRules]);
 
   // Copy helper
   const handleCopy = useCallback((text: string, label: string) => {
@@ -1354,8 +1351,6 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                 onSavePreset={unifiedSearch.savePreset}
                 onDeletePreset={unifiedSearch.deletePreset}
                 onResetDefaults={unifiedSearch.resetDefaultRules}
-                rasmSensitiveToHarakat={unifiedSearch.rasmSensitiveToHarakat}
-                onToggleRasmHarakat={unifiedSearch.setRasmSensitiveToHarakat}
                 onInsertRasmChar={(ch) => setWordTextInput(prev => prev + ch)}
               />
 

@@ -2,7 +2,7 @@
  * True Mushaf Rasm Matcher
  * - Operates strictly on authentic textUthmani (Hafs or Warsh independently)
  * - Strictly preserves every Rasm letter distinction (ٱ vs ا, ة vs ه, ى vs ي, صلوة vs صلاة, رحمت vs رحمة, \u0670, \u06D2, \u06E5, \u06E6, \u0654, \u0655, لله vs لِلهِ)
- * - Harakat are ignored by default; when sensitiveToHarakat is explicitly enabled, typed harakat must match while omitted harakat are ignored
+ * - Unconditionally ignores harakat and pronunciation diacritics while preserving all authentic Rasm graphemes
  */
 
 import { QuranToken } from './types';
@@ -11,8 +11,6 @@ import { CONTROL_CHARS, tokenizeAyah } from './tokenizer';
 export interface RasmCluster {
   /** Base Rasm glyph or space marker */
   rasmBase: string;
-  /** Canonicalized diacritics string (sorted UTF-16 harakat/shaddah/tanween/sukun/madani marks) */
-  diacritics: string;
   /** Whether a superscript dagger alif (\u0670) is attached to this cluster */
   hasDaggerAlif: boolean;
   isSpace: boolean;
@@ -39,12 +37,6 @@ const DIACRITIC_SET = new Set<string>([
   '\u06E2', '\u06E3', '\u06E7', '\u06E8', '\u06EA', '\u06EB', '\u06EC', '\u06ED',
 ]);
 
-function canonicalizeDiacritics(marks: string[]): string {
-  if (marks.length === 0) return '';
-  if (marks.length === 1) return marks[0];
-  return [...marks].sort().join('');
-}
-
 export function decomposeRasmClusters(
   rawText: string,
   precomputedTokens?: QuranToken[]
@@ -61,7 +53,6 @@ export function decomposeRasmClusters(
     if (clusters.length > 0) {
       clusters.push({
         rasmBase: ' ',
-        diacritics: '',
         hasDaggerAlif: false,
         isSpace: true,
         rawStart: tok.startOffset,
@@ -73,7 +64,6 @@ export function decomposeRasmClusters(
 
     let currentCluster: {
       rasmBase: string;
-      marks: string[];
       hasDaggerAlif: boolean;
       rawStart: number;
       rawEnd: number;
@@ -95,7 +85,6 @@ export function decomposeRasmClusters(
         } else {
           clusters.push({
             rasmBase: '\u0670',
-            diacritics: '',
             hasDaggerAlif: true,
             isSpace: false,
             rawStart: i,
@@ -109,20 +98,7 @@ export function decomposeRasmClusters(
 
       if (DIACRITIC_SET.has(ch)) {
         if (currentCluster) {
-          currentCluster.marks.push(ch);
           currentCluster.rawEnd = i + 1;
-        } else {
-          // Leading standalone diacritic (e.g. if user queried a bare harakah)
-          clusters.push({
-            rasmBase: '',
-            diacritics: ch,
-            hasDaggerAlif: false,
-            isSpace: false,
-            rawStart: i,
-            rawEnd: i + 1,
-            tokenIndex: tok.rawTokenIndex,
-            wordIndex: tok.wordIndex,
-          });
         }
         continue;
       }
@@ -130,7 +106,6 @@ export function decomposeRasmClusters(
       if (currentCluster) {
         clusters.push({
           rasmBase: currentCluster.rasmBase,
-          diacritics: canonicalizeDiacritics(currentCluster.marks),
           hasDaggerAlif: currentCluster.hasDaggerAlif,
           isSpace: false,
           rawStart: currentCluster.rawStart,
@@ -142,7 +117,6 @@ export function decomposeRasmClusters(
 
       currentCluster = {
         rasmBase: ch,
-        marks: [],
         hasDaggerAlif: false,
         rawStart: i,
         rawEnd: i + 1,
@@ -152,7 +126,6 @@ export function decomposeRasmClusters(
     if (currentCluster) {
       clusters.push({
         rasmBase: currentCluster.rasmBase,
-        diacritics: canonicalizeDiacritics(currentCluster.marks),
         hasDaggerAlif: currentCluster.hasDaggerAlif,
         isSpace: false,
         rawStart: currentCluster.rawStart,
@@ -173,16 +146,10 @@ export interface RasmMatchSpan {
   wordIndices: number[];
 }
 
-export interface RasmMatchOptions {
-  sensitiveToHarakat?: boolean;
-}
-
 export function matchRasmClusters(
   targetClusters: RasmCluster[],
-  queryClusters: RasmCluster[],
-  options: RasmMatchOptions = {}
+  queryClusters: RasmCluster[]
 ): RasmMatchSpan[] {
-  const sensitiveToHarakat = options.sensitiveToHarakat ?? false;
   const qLen = queryClusters.length;
   const tLen = targetClusters.length;
   if (qLen === 0 || tLen < qLen) return [];
@@ -215,13 +182,6 @@ export function matchRasmClusters(
       // Dagger Alif (\u0670): optional when omitted in query (e.g. "سليمن" matches "سُلَيْمَٰنَ");
       // strictly required when explicitly written in query (e.g. "سليمٰن" or "مٰلك").
       if (qc.hasDaggerAlif && !tc.hasDaggerAlif) {
-        matched = false;
-        break;
-      }
-
-      // Harakat sensitivity (when enabled):
-      // If user supplied diacritics on this cluster, target MUST match them; if omitted, ignore target diacritics.
-      if (sensitiveToHarakat && qc.diacritics.length > 0 && qc.diacritics !== tc.diacritics) {
         matched = false;
         break;
       }

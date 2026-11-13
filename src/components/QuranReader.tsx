@@ -251,7 +251,6 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
         const spans = searchEngine.findMatchesInText(text, rawQ, {
           mode: unifiedSearch.searchMode,
           orthographicRules: unifiedSearch.orthographicRules,
-          rasmSensitiveToHarakat: unifiedSearch.rasmSensitiveToHarakat,
         });
         for (const sp of spans) {
           const slotIdx = typeof sp.termIndex === 'number' ? sp.termIndex : parsed.terms.indexOf(sp.term);
@@ -299,7 +298,6 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       reading: activeReading,
       surahFilter: [selectedReaderSurah],
       orthographicRules: unifiedSearch.orthographicRules,
-      rasmSensitiveToHarakat: unifiedSearch.rasmSensitiveToHarakat,
     });
 
     for (const m of res.matches) {
@@ -325,7 +323,6 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     baseSurahAyahs,
     unifiedSearch.searchMode,
     unifiedSearch.orthographicRules,
-    unifiedSearch.rasmSensitiveToHarakat,
     activeReading,
     selectedReaderSurah,
     excludedReaderTermIndices,
@@ -1314,8 +1311,6 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
           onSavePreset={unifiedSearch.savePreset}
           onDeletePreset={unifiedSearch.deletePreset}
           onResetDefaults={unifiedSearch.resetDefaultRules}
-          rasmSensitiveToHarakat={unifiedSearch.rasmSensitiveToHarakat}
-          onToggleRasmHarakat={unifiedSearch.setRasmSensitiveToHarakat}
           onInsertRasmChar={(ch) => setSearchInput(prev => prev + ch)}
           compact={true}
         />
