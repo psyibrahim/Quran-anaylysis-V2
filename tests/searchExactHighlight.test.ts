@@ -12,7 +12,9 @@ import {
   getSharedSearchEngine,
   groupAndClassifyMatches,
   mergeHighlightSpans,
+  NARROW_HIGHLIGHT_MAX_CSS_WIDTH,
   resolveHighlightBucket,
+  resolveNarrowHighlightBg,
   sanitizeHighlightSpan,
 } from '../src/search';
 
@@ -384,4 +386,36 @@ test('9. buildLayeredHighlightSpans preserves overlapping "/" term colors and ex
   assert.equal(resolveHighlightBucket('bg-[#B8935F]/15 text-inherit', 0).bucketName, 'quran-hl-muted');
   assert.equal(resolveHighlightBucket('bg-emerald-300/70', 0).bucketName, 'quran-hl-emerald');
 });
+
+test('10. Narrow highlight rects (<= 4 CSS px) boost contrast and remove border-radius without altering geometry', () => {
+  assert.equal(NARROW_HIGHLIGHT_MAX_CSS_WIDTH, 4);
+
+  const primary = resolveHighlightBucket(undefined, 0);
+  const narrowLight = resolveNarrowHighlightBg(primary, false);
+  const narrowDark = resolveNarrowHighlightBg(primary, true);
+
+  assert.notEqual(narrowLight, primary.lightBg);
+  assert.notEqual(narrowDark, primary.darkBg);
+
+  const alphaLight = Number(narrowLight.match(/,\s*([0-9.]+)\s*\)$/)?.[1]);
+  const alphaDark = Number(narrowDark.match(/,\s*([0-9.]+)\s*\)$/)?.[1]);
+  assert.ok(alphaLight >= 0.6 && alphaLight <= 0.7, `Light narrow alpha ${alphaLight} should be in [0.60, 0.70]`);
+  assert.ok(alphaDark >= 0.6 && alphaDark <= 0.7, `Dark narrow alpha ${alphaDark} should be in [0.60, 0.70]`);
+
+  // Custom class buckets also boost alpha within [0.60, 0.70]
+  const custom = resolveHighlightBucket('bg-[#1A5C5C]/25 dark:bg-[#2B7470]/30', 1);
+  const customNarrowLight = resolveNarrowHighlightBg(custom, false);
+  const customAlpha = Number(customNarrowLight.match(/,\s*([0-9.]+)\s*\)$/)?.[1]);
+  assert.ok(customAlpha >= 0.6 && customAlpha <= 0.7);
+
+  // HighlightedQuranText enforces 0px borderRadius for <= 4 CSS px and preserves 2px for wider rects
+  const sharedSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/search/HighlightedQuranText.tsx'),
+    'utf8'
+  );
+  assert.match(sharedSource, /NARROW_HIGHLIGHT_MAX_CSS_WIDTH/);
+  assert.match(sharedSource, /resolveNarrowHighlightBg/);
+  assert.match(sharedSource, /borderRadius:\s*rect\.width\s*<=\s*NARROW_HIGHLIGHT_MAX_CSS_WIDTH\s*\?\s*'0px'\s*:\s*'2px'/);
+});
+
 

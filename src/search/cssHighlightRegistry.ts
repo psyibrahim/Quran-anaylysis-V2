@@ -132,6 +132,69 @@ export function resolveHighlightBucket(
   return BUCKET_BY_NAME.get(`quran-hl-${safeIdx}`)!;
 }
 
+/**
+ * Threshold in un-zoomed CSS pixels below/at which sub-glyph ligature rects
+ * need stronger fill contrast and square corners (0px radius) for visibility.
+ */
+export const NARROW_HIGHLIGHT_MAX_CSS_WIDTH = 4;
+
+const NARROW_HIGHLIGHT_BUCKET_OVERRIDES: Record<string, { lightBg: string; darkBg: string }> = {
+  'quran-hl-0': {
+    lightBg: 'rgba(184, 134, 59, 0.66)',
+    darkBg: 'rgba(176, 134, 68, 0.64)',
+  },
+  'quran-hl-1': {
+    lightBg: 'rgba(26, 92, 92, 0.60)',
+    darkBg: 'rgba(43, 116, 112, 0.66)',
+  },
+  'quran-hl-2': {
+    lightBg: 'rgba(58, 74, 71, 0.60)',
+    darkBg: 'rgba(92, 122, 116, 0.64)',
+  },
+  'quran-hl-3': {
+    lightBg: 'rgba(122, 74, 58, 0.60)',
+    darkBg: 'rgba(154, 100, 84, 0.64)',
+  },
+  'quran-hl-4': {
+    lightBg: 'rgba(19, 71, 71, 0.60)',
+    darkBg: 'rgba(58, 132, 116, 0.64)',
+  },
+  'quran-hl-muted': {
+    lightBg: 'rgba(184, 147, 95, 0.35)',
+    darkBg: 'rgba(184, 147, 95, 0.35)',
+  },
+  'quran-hl-emerald': {
+    lightBg: 'rgba(116, 184, 172, 0.68)',
+    darkBg: 'rgba(43, 116, 112, 0.66)',
+  },
+};
+
+/**
+ * Resolves a higher-contrast background fill for narrow (<= 4 CSS px) highlight rects
+ * without expanding geometry or obscuring foreground Quranic text.
+ */
+export function resolveNarrowHighlightBg(
+  bucket: HighlightBucketStyle,
+  dark: boolean
+): string {
+  const override = NARROW_HIGHLIGHT_BUCKET_OVERRIDES[bucket.bucketName];
+  if (override) {
+    return dark ? override.darkBg : override.lightBg;
+  }
+
+  const base = dark ? bucket.darkBg : bucket.lightBg;
+  const match = base.match(/^rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([0-9.]+)\s*\)$/i);
+  if (match) {
+    const alpha = Number(match[4]);
+    const boosted = Number.isFinite(alpha)
+      ? Math.min(0.7, Math.max(0.62, alpha))
+      : 0.65;
+    return `rgba(${match[1]}, ${match[2]}, ${match[3]}, ${Number(boosted.toFixed(3))})`;
+  }
+
+  return base;
+}
+
 export function isDarkThemeActive(): boolean {
   if (typeof document === 'undefined') return false;
   const root = document.documentElement;
@@ -268,7 +331,7 @@ export function computeFallbackClientRects(
   textHost: HTMLElement,
   probeEl: HTMLElement,
   segments: TextHighlightSegment[],
-  resolveBg: (seg: TextHighlightSegment) => string
+  resolveBg: (seg: TextHighlightSegment, cssWidth?: number) => string
 ): FallbackHighlightRect[] {
   const probeRect = probeEl.getBoundingClientRect();
   if (probeRect.width <= 0 || probeRect.height <= 0) {
@@ -290,7 +353,6 @@ export function computeFallbackClientRects(
     const range = createRangeFromUtf16Offsets(textHost, seg.start, seg.end);
     if (!range) continue;
 
-    const bg = resolveBg(seg);
     const rawRects = range.getClientRects();
     for (let i = 0; i < rawRects.length; i++) {
       const rect = rawRects[i];
@@ -314,6 +376,8 @@ export function computeFallbackClientRects(
       const dedupeKey = `${Math.round(relLeft * 2)}:${Math.round(relTop * 2)}:${Math.round(relWidth * 2)}:${Math.round(relHeight * 2)}:${seg.termIndex ?? 0}`;
       if (seenKeys.has(dedupeKey)) continue;
       seenKeys.add(dedupeKey);
+
+      const bg = resolveBg(seg, relWidth);
 
       results.push({
         left: relLeft,

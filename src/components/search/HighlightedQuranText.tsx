@@ -18,7 +18,9 @@ import {
   createRangeFromUtf16Offsets,
   FallbackHighlightRect,
   isDarkThemeActive,
+  NARROW_HIGHLIGHT_MAX_CSS_WIDTH,
   resolveHighlightBucket,
+  resolveNarrowHighlightBg,
   subscribeHighlightLayoutChange,
 } from '../../search/cssHighlightRegistry';
 
@@ -100,9 +102,12 @@ export const HighlightedQuranText: React.FC<HighlightedQuranTextProps> = ({
       textHostRef.current,
       probeRef.current,
       layeredSegments,
-      seg => {
+      (seg, cssWidth) => {
         const cls = resolveSegmentClass(seg);
         const bucket = resolveHighlightBucket(cls, seg.termIndex ?? 0);
+        if (typeof cssWidth === 'number' && cssWidth <= NARROW_HIGHLIGHT_MAX_CSS_WIDTH) {
+          return resolveNarrowHighlightBg(bucket, dark);
+        }
         return dark ? bucket.darkBg : bucket.lightBg;
       }
     );
@@ -235,7 +240,7 @@ export const HighlightedQuranText: React.FC<HighlightedQuranTextProps> = ({
                   width: `${rect.width}px`,
                   height: `${rect.height}px`,
                   backgroundColor: rect.backgroundColor,
-                  borderRadius: '2px',
+                  borderRadius: rect.width <= NARROW_HIGHLIGHT_MAX_CSS_WIDTH ? '0px' : '2px',
                   pointerEvents: 'none',
                 }}
               />

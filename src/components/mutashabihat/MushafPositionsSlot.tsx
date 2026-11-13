@@ -1,0 +1,101 @@
+import React, { useMemo } from 'react';
+import { MutashabihatGroup } from '../../types/mutashabihat';
+import { formatSurahName } from '../../utils/arabic';
+import { BookOpen, MapPin, X } from 'lucide-react';
+
+interface MushafPositionsSlotProps {
+  group: MutashabihatGroup;
+  onOpenInReader?: (surahNumber: number, verseNumber?: number) => void;
+  onClose: () => void;
+}
+
+/**
+ * منفذ مواضع المتشابهات في المصحف المرتبط مباشرة بالمجموعة النشطة.
+ * مهيأ لاستقبال طريقة العرض الخاصة بالمستخدم دون تزاحم مع مساحة المقارنة.
+ */
+export const MushafPositionsSlot: React.FC<MushafPositionsSlotProps> = ({
+  group,
+  onOpenInReader,
+  onClose,
+}) => {
+  const orderedLocations = useMemo(() => {
+    return [...group.occurrences].sort(
+      (a, b) => a.surahNumber - b.surahNumber || a.verseNumber - b.verseNumber
+    );
+  }, [group.occurrences]);
+
+  const uniqueSurahsCount = useMemo(() => {
+    return new Set(orderedLocations.map((o) => o.surahNumber)).size;
+  }, [orderedLocations]);
+
+  return (
+    <section
+      aria-label="مواضع المتشابهات في المصحف"
+      className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] p-4 space-y-3"
+    >
+      <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-[#E8E2D6] dark:border-[#23302D]">
+        <div className="flex items-center gap-2 min-w-0">
+          <MapPin className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A] shrink-0" />
+          <h3 className="font-heading font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7] truncate">
+            مواضع «{group.title}» في المصحف
+          </h3>
+          <span className="text-xs text-[#53605E] dark:text-[#B7C1BC] font-mono tabular-nums shrink-0">
+            {orderedLocations.length} مواضع · {uniqueSurahsCount} {uniqueSurahsCount === 1 ? 'سورة' : 'سور'}
+          </span>
+        </div>
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="p-1 rounded-[6px] text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#F1ECE0] dark:hover:bg-[#121C1B] transition-colors cursor-pointer"
+          title="إغلاق لوحة المواضع"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      {orderedLocations.length === 0 ? (
+        <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] py-2">
+          لا توجد مواضع مضافة في هذه المجموعة بعد.
+        </p>
+      ) : (
+        <div className="divide-y divide-[#E8E2D6] dark:divide-[#23302D] border border-[#E8E2D6] dark:border-[#23302D] rounded-[6px] bg-[#F7F4EA] dark:bg-[#121C1B]">
+          {orderedLocations.map((loc, idx) => (
+            <div
+              key={`${loc.surahNumber}:${loc.verseNumber}:${idx}`}
+              className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
+            >
+              <div className="flex items-center gap-2 text-[#0F1419] dark:text-[#F4F0E7]">
+                <span className="font-mono tabular-nums text-[#B8935F] dark:text-[#C5A16A] font-bold">
+                  {idx + 1}.
+                </span>
+                <span className="font-bold">
+                  سورة {formatSurahName(loc.surahName)} · الآية {loc.verseNumber}
+                </span>
+                <span className="text-[#B8935F] dark:text-[#C5A16A]" aria-hidden="true">·</span>
+                <span className="text-[#53605E] dark:text-[#B7C1BC] font-mono tabular-nums">
+                  ص {loc.page} · ج {loc.juz} · ح {loc.hizb}
+                </span>
+              </div>
+
+              {onOpenInReader && (
+                <button
+                  type="button"
+                  onClick={() => onOpenInReader(loc.surahNumber, loc.verseNumber)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] text-[11px] font-medium text-[#1A5C5C] dark:text-[#C5A16A] hover:bg-[#E8F1EF] dark:hover:bg-[#183130] transition-colors cursor-pointer"
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span>فتح بالمصحف</span>
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <p className="text-[11px] text-[#7B8885] dark:text-[#7D8C87]">
+        مرتبة وفق تسلسل المصحف الشريف؛ هذا المنفذ مرتبط مباشرة بالمجموعة النشطة وجاهز لتطبيق طريقتك الخاصة في عرض المواضع فور تحديدها.
+      </p>
+    </section>
+  );
+};
