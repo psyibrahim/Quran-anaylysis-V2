@@ -339,6 +339,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       matches: [],
       mode: unifiedSearch.searchMode,
       orthographicRules: unifiedSearch.orthographicRules,
+      mushafRasmRules: unifiedSearch.mushafRasmRules,
       reading: activeReading,
       ayahMetaMap,
       excludedForms,
@@ -392,6 +393,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
         const spans = searchEngine.findMatchesInText(text, rawQ, {
           mode: unifiedSearch.searchMode,
           orthographicRules: unifiedSearch.orthographicRules,
+          mushafRasmRules: unifiedSearch.mushafRasmRules,
         });
         for (const sp of spans) {
           const slotIdx = typeof sp.termIndex === 'number' ? sp.termIndex : parsed.terms.indexOf(sp.term);
@@ -433,6 +435,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
         reading: activeReading,
         surahFilter: searchScope === 'surah' ? [selectedReaderSurah] : undefined,
         orthographicRules: unifiedSearch.orthographicRules,
+        mushafRasmRules: unifiedSearch.mushafRasmRules,
       });
       termResults = res.termResults;
       rawMatches = res.matches;
@@ -448,6 +451,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       matches: termVisibleMatches,
       mode: unifiedSearch.searchMode,
       orthographicRules: unifiedSearch.orthographicRules,
+      mushafRasmRules: unifiedSearch.mushafRasmRules,
       reading: activeReading,
       ayahMetaMap,
       excludedForms,
@@ -491,6 +495,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
         matches: termVisibleMatches,
         mode: unifiedSearch.searchMode,
         orthographicRules: unifiedSearch.orthographicRules,
+        mushafRasmRules: unifiedSearch.mushafRasmRules,
         reading: activeReading,
         ayahMetaMap,
         excludedForms,
@@ -533,6 +538,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     baseSurahAyahs,
     unifiedSearch.searchMode,
     unifiedSearch.orthographicRules,
+    unifiedSearch.mushafRasmRules,
     activeReading,
     selectedReaderSurah,
     excludedReaderTermIndices,
@@ -1715,6 +1721,12 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
           onSavePreset={unifiedSearch.savePreset}
           onDeletePreset={unifiedSearch.deletePreset}
           onResetDefaults={unifiedSearch.resetDefaultRules}
+          mushafRasmRules={unifiedSearch.mushafRasmRules}
+          isRasmCustomModified={unifiedSearch.isRasmCustomModified}
+          isRasmSettingsOpen={unifiedSearch.isRasmSettingsOpen}
+          onToggleRasmSettings={() => unifiedSearch.setIsRasmSettingsOpen(prev => !prev)}
+          onUpdateMushafRasmRule={unifiedSearch.updateMushafRasmRule}
+          onResetMushafRasmDefaults={unifiedSearch.resetDefaultMushafRasmRules}
           onInsertRasmChar={(ch) => setSearchInput(prev => prev + ch)}
           compact={true}
         />

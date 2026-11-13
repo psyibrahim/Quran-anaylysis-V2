@@ -168,9 +168,10 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
       return searchEngine.isTextMatch(textUthmani || textSimple, rawQ, {
         mode: unifiedSearch.searchMode,
         orthographicRules: unifiedSearch.orthographicRules,
+        mushafRasmRules: unifiedSearch.mushafRasmRules,
       });
     });
-  }, [matchingAyahs, activeInternalSearch, selectedVariantFilter, searchEngine, unifiedSearch.searchMode, unifiedSearch.orthographicRules]);
+  }, [matchingAyahs, activeInternalSearch, selectedVariantFilter, searchEngine, unifiedSearch.searchMode, unifiedSearch.orthographicRules, unifiedSearch.mushafRasmRules]);
 
   const internalSearchParsed = useMemo(() => {
     const rawQ = internalSearch.trim();
@@ -581,6 +582,12 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
                   onSavePreset={unifiedSearch.savePreset}
                   onDeletePreset={unifiedSearch.deletePreset}
                   onResetDefaults={unifiedSearch.resetDefaultRules}
+                  mushafRasmRules={unifiedSearch.mushafRasmRules}
+                  isRasmCustomModified={unifiedSearch.isRasmCustomModified}
+                  isRasmSettingsOpen={unifiedSearch.isRasmSettingsOpen}
+                  onToggleRasmSettings={() => unifiedSearch.setIsRasmSettingsOpen(v => !v)}
+                  onUpdateMushafRasmRule={unifiedSearch.updateMushafRasmRule}
+                  onResetMushafRasmDefaults={unifiedSearch.resetDefaultMushafRasmRules}
                   onInsertRasmChar={(ch) => setInternalSearch(prev => prev + ch)}
                 />
               </div>
@@ -619,6 +626,7 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
                   const internalSpans = searchEngine.findMatchesInText(ayahRawText, activeInternalSearch, {
                     mode: unifiedSearch.searchMode,
                     orthographicRules: unifiedSearch.orthographicRules,
+                    mushafRasmRules: unifiedSearch.mushafRasmRules,
                   });
                   for (const tokSpan of mappedTokens) {
                     if (internalSpans.some(sp => Math.max(sp.rawStart, tokSpan.startOffset) < Math.min(sp.rawEnd, tokSpan.endOffset))) {

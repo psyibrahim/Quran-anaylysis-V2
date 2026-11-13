@@ -17,7 +17,7 @@ import {
   WordPairCooccurrence,
   WordSingleStats,
 } from '../types';
-import { OrthographicRulesConfig, QuranReading, SearchMode } from './types';
+import { MushafRasmRulesConfig, OrthographicRulesConfig, QuranReading, SearchMode } from './types';
 import { getSharedSearchEngine } from './searchEngine';
 import { normalizeOrthographicText } from './orthographicNormalizer';
 import { DEFAULT_ORTHOGRAPHIC_RULES } from './presetsStorage';
@@ -130,7 +130,8 @@ export function computeUnifiedWordComparison(
   reading: QuranReading,
   scope: 'all' | 'meccan' | 'medinan' = 'all',
   excludedVariants: string[] = [],
-  excludedInstances: string[] = []
+  excludedInstances: string[] = [],
+  mushafRasmRules?: Partial<MushafRasmRulesConfig>
 ): WordComparisonReport {
   const sanitizedWords: string[] = [];
   const invalidQueries: Array<{ query: string; error: string }> = [];
@@ -257,6 +258,7 @@ export function computeUnifiedWordComparison(
         reading,
         surahFilter,
         orthographicRules,
+        mushafRasmRules,
       });
       searchResultCache.set(qWord, res);
     }

@@ -323,6 +323,7 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
           searchEngine.isTextMatch(v.textUthmani || v.textSimple, verseSearch, {
             mode: unifiedSearch.searchMode,
             orthographicRules: unifiedSearch.orthographicRules,
+            mushafRasmRules: unifiedSearch.mushafRasmRules,
           })
         );
       }
@@ -349,7 +350,7 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
     });
 
     return list;
-  }, [verseAnalysisData, verseSearch, selectedDiacriticFilter, verseSortBy, verseSortDirection, searchEngine, unifiedSearch.searchMode, unifiedSearch.orthographicRules]);
+  }, [verseAnalysisData, verseSearch, selectedDiacriticFilter, verseSortBy, verseSortDirection, searchEngine, unifiedSearch.searchMode, unifiedSearch.orthographicRules, unifiedSearch.mushafRasmRules]);
 
   const verseSearchParsed = useMemo(() => parseSearchQuery(verseSearch), [verseSearch]);
 
@@ -1485,6 +1486,12 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
               onSavePreset={unifiedSearch.savePreset}
               onDeletePreset={unifiedSearch.deletePreset}
               onResetDefaults={unifiedSearch.resetDefaultRules}
+              mushafRasmRules={unifiedSearch.mushafRasmRules}
+              isRasmCustomModified={unifiedSearch.isRasmCustomModified}
+              isRasmSettingsOpen={unifiedSearch.isRasmSettingsOpen}
+              onToggleRasmSettings={() => unifiedSearch.setIsRasmSettingsOpen(v => !v)}
+              onUpdateMushafRasmRule={unifiedSearch.updateMushafRasmRule}
+              onResetMushafRasmDefaults={unifiedSearch.resetDefaultMushafRasmRules}
               onInsertRasmChar={(ch) => setVerseSearch(prev => prev + ch)}
             />
           </div>
@@ -1623,6 +1630,7 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
                                 const spans = searchEngine.findMatchesInText(rawVerseText, verseSearch, {
                                   mode: unifiedSearch.searchMode,
                                   orthographicRules: unifiedSearch.orthographicRules,
+                                  mushafRasmRules: unifiedSearch.mushafRasmRules,
                                 });
                                 if (spans.length === 0) return v.textUthmani;
                                 const mapped = mapWhitespaceTokens(rawVerseText);

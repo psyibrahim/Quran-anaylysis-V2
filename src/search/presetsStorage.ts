@@ -2,7 +2,11 @@
  * Orthographic Search Rules Presets & Local Persistence
  */
 
-import { OrthographicPreset, OrthographicRulesConfig } from './types';
+import {
+  MushafRasmRulesConfig,
+  OrthographicPreset,
+  OrthographicRulesConfig,
+} from './types';
 
 export const DEFAULT_ORTHOGRAPHIC_RULES: OrthographicRulesConfig = {
   unifyAlef: true,
@@ -11,6 +15,13 @@ export const DEFAULT_ORTHOGRAPHIC_RULES: OrthographicRulesConfig = {
   unifyAlifMaqsuraAndYaa: false,
   ignoreDiacriticsAndMarks: true,
   matchScope: 'partial',
+};
+
+export const DEFAULT_MUSHAF_RASM_RULES: MushafRasmRulesConfig = {
+  unifyAlef: false,
+  unifyHamzaSeats: false,
+  unifyAlifMaqsuraWithAlef: false,
+  unifyTaaMaftuhaAndMarbuta: false,
 };
 
 export const BUILTIN_ORTHOGRAPHIC_PRESETS: OrthographicPreset[] = [
@@ -45,6 +56,7 @@ export const BUILTIN_ORTHOGRAPHIC_PRESETS: OrthographicPreset[] = [
 
 const STORAGE_KEY_PRESETS = 'surah_lab_orthographic_presets_v1';
 const STORAGE_KEY_ACTIVE_RULES = 'surah_lab_active_orthographic_rules_v1';
+const STORAGE_KEY_ACTIVE_MUSHAF_RASM_RULES = 'surah_lab_active_mushaf_rasm_rules_v1';
 
 export function resolveOrthographicRules(
   partial?: Partial<OrthographicRulesConfig>
@@ -52,6 +64,21 @@ export function resolveOrthographicRules(
   return {
     ...DEFAULT_ORTHOGRAPHIC_RULES,
     ...(partial || {}),
+  };
+}
+
+export function resolveMushafRasmRules(
+  partial?: Partial<MushafRasmRulesConfig>
+): MushafRasmRulesConfig {
+  return {
+    unifyAlef: Boolean(partial?.unifyAlef ?? DEFAULT_MUSHAF_RASM_RULES.unifyAlef),
+    unifyHamzaSeats: Boolean(partial?.unifyHamzaSeats ?? DEFAULT_MUSHAF_RASM_RULES.unifyHamzaSeats),
+    unifyAlifMaqsuraWithAlef: Boolean(
+      partial?.unifyAlifMaqsuraWithAlef ?? DEFAULT_MUSHAF_RASM_RULES.unifyAlifMaqsuraWithAlef
+    ),
+    unifyTaaMaftuhaAndMarbuta: Boolean(
+      partial?.unifyTaaMaftuhaAndMarbuta ?? DEFAULT_MUSHAF_RASM_RULES.unifyTaaMaftuhaAndMarbuta
+    ),
   };
 }
 
@@ -63,6 +90,15 @@ export function serializeRulesSignature(rules: OrthographicRulesConfig): string 
     rules.unifyAlifMaqsuraAndYaa ? 'Y1' : 'Y0',
     rules.ignoreDiacriticsAndMarks ? 'D1' : 'D0',
     rules.matchScope === 'whole_word' ? 'W' : 'P',
+  ].join('|');
+}
+
+export function serializeMushafRasmRulesSignature(rules: MushafRasmRulesConfig): string {
+  return [
+    rules.unifyAlef ? 'RA1' : 'RA0',
+    rules.unifyHamzaSeats ? 'RH1' : 'RH0',
+    rules.unifyAlifMaqsuraWithAlef ? 'RM1' : 'RM0',
+    rules.unifyTaaMaftuhaAndMarbuta ? 'RT1' : 'RT0',
   ].join('|');
 }
 
@@ -147,6 +183,31 @@ export function saveActiveOrthographicRules(rules: OrthographicRulesConfig): voi
   if (!storage) return;
   try {
     storage.setItem(STORAGE_KEY_ACTIVE_RULES, JSON.stringify(resolveOrthographicRules(rules)));
+  } catch {
+    // ignore
+  }
+}
+
+export function loadActiveMushafRasmRules(): MushafRasmRulesConfig {
+  const storage = getSafeStorage();
+  if (!storage) return { ...DEFAULT_MUSHAF_RASM_RULES };
+  try {
+    const raw = storage.getItem(STORAGE_KEY_ACTIVE_MUSHAF_RASM_RULES);
+    if (!raw) return { ...DEFAULT_MUSHAF_RASM_RULES };
+    return resolveMushafRasmRules(JSON.parse(raw));
+  } catch {
+    return { ...DEFAULT_MUSHAF_RASM_RULES };
+  }
+}
+
+export function saveActiveMushafRasmRules(rules: MushafRasmRulesConfig): void {
+  const storage = getSafeStorage();
+  if (!storage) return;
+  try {
+    storage.setItem(
+      STORAGE_KEY_ACTIVE_MUSHAF_RASM_RULES,
+      JSON.stringify(resolveMushafRasmRules(rules))
+    );
   } catch {
     // ignore
   }

@@ -145,16 +145,22 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
     searchMode,
     setSearchMode,
     orthographicRules,
+    mushafRasmRules,
     presets: orthoPresets,
     activePresetId,
     isCustomModified,
+    isRasmCustomModified,
     isSettingsOpen,
     setIsSettingsOpen,
+    isRasmSettingsOpen,
+    setIsRasmSettingsOpen,
     updateRule,
+    updateMushafRasmRule,
     applyPreset,
     savePreset,
     deletePreset,
     resetDefaultRules,
+    resetDefaultMushafRasmRules,
   } = useUnifiedSearchState('orthographic');
   const [scope, setScope] = useState<'all' | 'meccan' | 'medinan'>('all');
 
@@ -422,9 +428,10 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
       activeReading,
       scope,
       excludedVariants,
-      excludedInstanceKeys
+      excludedInstanceKeys,
+      mushafRasmRules
     );
-  }, [corpus, evaluatedWords, searchMode, orthographicRules, activeReading, scope, excludedVariants, excludedInstanceKeys]);
+  }, [corpus, evaluatedWords, searchMode, orthographicRules, mushafRasmRules, activeReading, scope, excludedVariants, excludedInstanceKeys]);
 
   // تعيين الثيم اللوني لكل خانة ولكل كلمة
   const wordColorMap = useMemo(() => {
@@ -1064,6 +1071,12 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
               onSavePreset={savePreset}
               onDeletePreset={deletePreset}
               onResetDefaults={resetDefaultRules}
+              mushafRasmRules={mushafRasmRules}
+              isRasmCustomModified={isRasmCustomModified}
+              isRasmSettingsOpen={isRasmSettingsOpen}
+              onToggleRasmSettings={() => setIsRasmSettingsOpen(prev => !prev)}
+              onUpdateMushafRasmRule={updateMushafRasmRule}
+              onResetMushafRasmDefaults={resetDefaultMushafRasmRules}
               onInsertRasmChar={(ch) => {
                 const targetIdx = Math.min(focusedWordIndex, Math.max(0, wordInputs.length - 1));
                 handleUpdateWord(targetIdx, (wordInputs[targetIdx] || '') + ch);

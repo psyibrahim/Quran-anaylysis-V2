@@ -197,6 +197,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
       mode: unifiedSearch.searchMode,
       reading,
       orthographicRules: unifiedSearch.orthographicRules,
+      mushafRasmRules: unifiedSearch.mushafRasmRules,
     });
 
     const items: ExplorerWordItem[] = [];
@@ -245,6 +246,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
     searchEngine,
     unifiedSearch.searchMode,
     unifiedSearch.orthographicRules,
+    unifiedSearch.mushafRasmRules,
     verseLookupMap,
   ]);
 
@@ -364,9 +366,10 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
       return searchEngine.isTextMatch(v.textUthmani, q, {
         mode: unifiedSearch.searchMode,
         orthographicRules: unifiedSearch.orthographicRules,
+        mushafRasmRules: unifiedSearch.mushafRasmRules,
       });
     });
-  }, [surahVersesList, surahVerseFilter, surahVerseFilterParsed, searchEngine, unifiedSearch.searchMode, unifiedSearch.orthographicRules]);
+  }, [surahVersesList, surahVerseFilter, surahVerseFilterParsed, searchEngine, unifiedSearch.searchMode, unifiedSearch.orthographicRules, unifiedSearch.mushafRasmRules]);
 
   // Copy helper
   const handleCopy = useCallback((text: string, label: string) => {
@@ -1351,6 +1354,12 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                 onSavePreset={unifiedSearch.savePreset}
                 onDeletePreset={unifiedSearch.deletePreset}
                 onResetDefaults={unifiedSearch.resetDefaultRules}
+                mushafRasmRules={unifiedSearch.mushafRasmRules}
+                isRasmCustomModified={unifiedSearch.isRasmCustomModified}
+                isRasmSettingsOpen={unifiedSearch.isRasmSettingsOpen}
+                onToggleRasmSettings={() => unifiedSearch.setIsRasmSettingsOpen(prev => !prev)}
+                onUpdateMushafRasmRule={unifiedSearch.updateMushafRasmRule}
+                onResetMushafRasmDefaults={unifiedSearch.resetDefaultMushafRasmRules}
                 onInsertRasmChar={(ch) => setWordTextInput(prev => prev + ch)}
               />
 

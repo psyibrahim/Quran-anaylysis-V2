@@ -5,8 +5,82 @@
  * - Unconditionally ignores harakat and pronunciation diacritics while preserving all authentic Rasm graphemes
  */
 
-import { QuranToken } from './types';
+import { MushafRasmRulesConfig, QuranToken } from './types';
 import { CONTROL_CHARS, tokenizeAyah } from './tokenizer';
+import { resolveMushafRasmRules } from './presetsStorage';
+
+/**
+ * Explicit Unicode sets for optional True Mushaf Rasm normalization rules.
+ * - Dagger Alif (\u0670) and Quranic reading marks are intentionally excluded from these sets.
+ * - Each rule operates independently without implicitly activating any other rule.
+ */
+export const RASM_ALEF_CHARS = new Set<string>([
+  '\u0627', // ا ARABIC LETTER ALEF
+  '\u0671', // ٱ ARABIC LETTER ALEF WASLA
+  '\u0623', // أ ARABIC LETTER ALEF WITH HAMZA ABOVE
+  '\u0625', // إ ARABIC LETTER ALEF WITH HAMZA BELOW
+  '\u0622', // آ ARABIC LETTER ALEF WITH MADDA ABOVE
+]);
+
+export const RASM_HAMZA_SEAT_CHARS = new Set<string>([
+  '\u0621', // ء ARABIC LETTER HAMZA (on the line)
+  '\u0623', // أ ARABIC LETTER ALEF WITH HAMZA ABOVE
+  '\u0625', // إ ARABIC LETTER ALEF WITH HAMZA BELOW
+  '\u0624', // ؤ ARABIC LETTER WAW WITH HAMZA ABOVE
+  '\u0626', // ئ ARABIC LETTER YEH WITH HAMZA ABOVE
+  '\u0654', // ٔ ARABIC HAMZA ABOVE (combining/Uthmani seatless hamza)
+  '\u0655', // ٕ ARABIC HAMZA BELOW (Warsh/combining hamza below)
+]);
+
+export const RASM_ALIF_MAQSURA_ALEF_CHARS = new Set<string>([
+  '\u0649', // ى ARABIC LETTER ALEF MAKSURA
+  '\u0627', // ا ARABIC LETTER ALEF (bare)
+]);
+
+export const RASM_TAA_CHARS = new Set<string>([
+  '\u062A', // ت ARABIC LETTER TEH (مفتوحة)
+  '\u0629', // ة ARABIC LETTER TEH MARBUTA (مربوطة)
+]);
+
+const RASM_EQUIV_ALEF = 1;
+const RASM_EQUIV_HAMZA = 2;
+const RASM_EQUIV_TAA = 4;
+
+function getRasmEquivalenceMask(
+  ch: string,
+  rules: MushafRasmRulesConfig
+): number {
+  let mask = 0;
+
+  if (rules.unifyAlef && RASM_ALEF_CHARS.has(ch)) {
+    mask |= RASM_EQUIV_ALEF;
+  }
+  if (rules.unifyAlifMaqsuraWithAlef && RASM_ALIF_MAQSURA_ALEF_CHARS.has(ch)) {
+    mask |= RASM_EQUIV_ALEF;
+  }
+  if (rules.unifyHamzaSeats && RASM_HAMZA_SEAT_CHARS.has(ch)) {
+    mask |= RASM_EQUIV_HAMZA;
+  }
+  if (rules.unifyTaaMaftuhaAndMarbuta && RASM_TAA_CHARS.has(ch)) {
+    mask |= RASM_EQUIV_TAA;
+  }
+
+  return mask;
+}
+
+export function areRasmBasesEquivalent(
+  a: string,
+  b: string,
+  rules?: Partial<MushafRasmRulesConfig>
+): boolean {
+  if (a === b) return true;
+  if (!rules) return false;
+  const resolved = resolveMushafRasmRules(rules);
+  const maskA = getRasmEquivalenceMask(a, resolved);
+  if (maskA === 0) return false;
+  const maskB = getRasmEquivalenceMask(b, resolved);
+  return (maskA & maskB) !== 0;
+}
 
 export interface RasmCluster {
   /** Base Rasm glyph or space marker */
@@ -148,7 +222,8 @@ export interface RasmMatchSpan {
 
 export function matchRasmClusters(
   targetClusters: RasmCluster[],
-  queryClusters: RasmCluster[]
+  queryClusters: RasmCluster[],
+  rules?: Partial<MushafRasmRulesConfig>
 ): RasmMatchSpan[] {
   const qLen = queryClusters.length;
   const tLen = targetClusters.length;
@@ -157,6 +232,13 @@ export function matchRasmClusters(
   // Reject queries consisting solely of diacritics with zero base Rasm letters
   const hasAnyRasmBase = queryClusters.some(c => !c.isSpace && c.rasmBase.length > 0);
   if (!hasAnyRasmBase) return [];
+
+  const resolvedRules = resolveMushafRasmRules(rules);
+  const hasAnyEquivalenceRule =
+    resolvedRules.unifyAlef ||
+    resolvedRules.unifyHamzaSeats ||
+    resolvedRules.unifyAlifMaqsuraWithAlef ||
+    resolvedRules.unifyTaaMaftuhaAndMarbuta;
 
   const results: RasmMatchSpan[] = [];
   let i = 0;
@@ -175,8 +257,20 @@ export function matchRasmClusters(
       if (qc.isSpace) continue;
 
       if (qc.rasmBase !== tc.rasmBase) {
-        matched = false;
-        break;
+        if (!hasAnyEquivalenceRule) {
+          matched = false;
+          break;
+        }
+        const qMask = getRasmEquivalenceMask(qc.rasmBase, resolvedRules);
+        if (qMask === 0) {
+          matched = false;
+          break;
+        }
+        const tMask = getRasmEquivalenceMask(tc.rasmBase, resolvedRules);
+        if ((qMask & tMask) === 0) {
+          matched = false;
+          break;
+        }
       }
 
       // Dagger Alif (\u0670): optional when omitted in query (e.g. "سليمن" matches "سُلَيْمَٰنَ");

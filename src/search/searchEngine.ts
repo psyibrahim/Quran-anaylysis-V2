@@ -5,6 +5,7 @@
 
 import {
   MatchProvenance,
+  MushafRasmRulesConfig,
   NormalizedResult,
   OrthographicRulesConfig,
   ParsedSearchQuery,
@@ -158,6 +159,7 @@ export class UnifiedQuranSearchEngine {
     options: {
       mode: SearchOptions['mode'];
       orthographicRules?: Partial<OrthographicRulesConfig>;
+      mushafRasmRules?: Partial<MushafRasmRulesConfig>;
     }
   ): Array<{ rawStart: number; rawEnd: number; matchedSlice: string }> {
     const trimmed = term.trim();
@@ -167,7 +169,7 @@ export class UnifiedQuranSearchEngine {
       const qClusters = decomposeRasmClusters(trimmed);
       if (qClusters.length === 0) return [];
       const tClusters = decomposeRasmClusters(targetText);
-      return matchRasmClusters(tClusters, qClusters).map(sp => ({
+      return matchRasmClusters(tClusters, qClusters, options.mushafRasmRules).map(sp => ({
         rawStart: sp.rawStart,
         rawEnd: sp.rawEnd,
         matchedSlice: targetText.slice(sp.rawStart, sp.rawEnd),
@@ -207,6 +209,7 @@ export class UnifiedQuranSearchEngine {
     options: {
       mode: SearchOptions['mode'];
       orthographicRules?: Partial<OrthographicRulesConfig>;
+      mushafRasmRules?: Partial<MushafRasmRulesConfig>;
     }
   ): Array<{ rawStart: number; rawEnd: number; matchedSlice: string; term: string; termIndex: number }> {
     if (!targetText) return [];
@@ -233,6 +236,7 @@ export class UnifiedQuranSearchEngine {
     options: {
       mode: SearchOptions['mode'];
       orthographicRules?: Partial<OrthographicRulesConfig>;
+      mushafRasmRules?: Partial<MushafRasmRulesConfig>;
     }
   ): boolean {
     const parsed = parseSearchQuery(query);
@@ -300,7 +304,7 @@ export class UnifiedQuranSearchEngine {
         const entries = this.getRasmEntries(reading);
         for (const entry of entries) {
           if (surahFilterSet && !surahFilterSet.has(entry.surahNumber)) continue;
-          const spans = matchRasmClusters(entry.clusters, qClusters);
+          const spans = matchRasmClusters(entry.clusters, qClusters, options.mushafRasmRules);
           if (spans.length === 0) continue;
 
           const ayahKey = `${entry.surahNumber}:${entry.ayahNumber}`;

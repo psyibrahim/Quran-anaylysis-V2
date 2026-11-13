@@ -1,7 +1,14 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { BookOpen, SlidersHorizontal, Sparkles } from 'lucide-react';
-import { OrthographicPreset, OrthographicRulesConfig, SearchMode } from '../../search';
+import {
+  DEFAULT_MUSHAF_RASM_RULES,
+  MushafRasmRulesConfig,
+  OrthographicPreset,
+  OrthographicRulesConfig,
+  SearchMode,
+} from '../../search';
 import { OrthographicSettingsPanel } from './OrthographicSettingsPanel';
+import { MushafRasmSettingsPanel } from './MushafRasmSettingsPanel';
 
 interface SearchModeControlProps {
   mode: SearchMode;
@@ -20,6 +27,16 @@ interface SearchModeControlProps {
   onSavePreset: (name: string) => void;
   onDeletePreset: (id: string) => void;
   onResetDefaults: () => void;
+  /** Independent True Mushaf Rasm rules & controls */
+  mushafRasmRules?: MushafRasmRulesConfig;
+  isRasmCustomModified?: boolean;
+  isRasmSettingsOpen?: boolean;
+  onToggleRasmSettings?: () => void;
+  onUpdateMushafRasmRule?: <K extends keyof MushafRasmRulesConfig>(
+    key: K,
+    value: MushafRasmRulesConfig[K]
+  ) => void;
+  onResetMushafRasmDefaults?: () => void;
   /** Optional helper to insert authentic Mushaf Rasm glyphs (e.g. ٱ, \u0670, ے) into active search input */
   onInsertRasmChar?: (ch: string) => void;
   compact?: boolean;
@@ -31,6 +48,16 @@ const RASM_QUICK_CHARS = [
   { char: '\u0654', label: 'ـٔ', title: 'همزة فوقية تركيبية (U+0654)' },
   { char: '\u06D2', label: 'ے', title: 'ياء ورش الممالة (U+06D2)' },
 ];
+
+function summarizeActiveRasmRules(rules: MushafRasmRulesConfig): string {
+  const active: string[] = [];
+  if (rules.unifyAlef) active.push('الألفات');
+  if (rules.unifyHamzaSeats) active.push('كراسي الهمزة');
+  if (rules.unifyAlifMaqsuraWithAlef) active.push('الألف المقصورة');
+  if (rules.unifyTaaMaftuhaAndMarbuta) active.push('التاء');
+  if (active.length === 0) return 'الوضع المحافظ (دون تطبيع)';
+  return `مفعّل: ${active.join(' · ')}`;
+}
 
 export const SearchModeControl: React.FC<SearchModeControlProps> = ({
   mode,
@@ -46,10 +73,21 @@ export const SearchModeControl: React.FC<SearchModeControlProps> = ({
   onSavePreset,
   onDeletePreset,
   onResetDefaults,
+  mushafRasmRules = DEFAULT_MUSHAF_RASM_RULES,
+  isRasmCustomModified = false,
+  isRasmSettingsOpen,
+  onToggleRasmSettings,
+  onUpdateMushafRasmRule,
+  onResetMushafRasmDefaults,
   onInsertRasmChar,
   compact = false,
 }) => {
+  const [localRasmOpen, setLocalRasmOpen] = useState(false);
+  const resolvedRasmOpen = isRasmSettingsOpen ?? localRasmOpen;
+  const handleToggleRasm = onToggleRasmSettings ?? (() => setLocalRasmOpen(v => !v));
+
   const activePresetName = presets.find(p => p.id === activePresetId)?.name;
+  const rasmSummary = summarizeActiveRasmRules(mushafRasmRules);
 
   return (
     <div dir="rtl" className="space-y-2 w-full">
@@ -113,7 +151,24 @@ export const SearchModeControl: React.FC<SearchModeControlProps> = ({
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96]">
-            <span>رسم المصحف دون اشتراط الحركات</span>
+            <span className="hidden sm:inline">{rasmSummary}</span>
+            {onUpdateMushafRasmRule && (
+              <button
+                type="button"
+                onClick={handleToggleRasm}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] border text-[11px] font-bold font-sans-arabic transition-colors cursor-pointer ${
+                  resolvedRasmOpen
+                    ? 'bg-[#B8935F]/20 border-[#B8935F] text-[#8C6B37] dark:text-[#C5A16A]'
+                    : 'bg-[#FBF9F2] dark:bg-[#172322] border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] hover:border-[#1A5C5C]/50'
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>إعدادات رسم المصحف</span>
+                {isRasmCustomModified && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#B8935F] dark:bg-[#C5A16A]" />
+                )}
+              </button>
+            )}
             {onInsertRasmChar && (
               <div className="inline-flex items-center gap-1">
                 {RASM_QUICK_CHARS.map((item) => (
@@ -144,6 +199,15 @@ export const SearchModeControl: React.FC<SearchModeControlProps> = ({
           onSavePreset={onSavePreset}
           onDeletePreset={onDeletePreset}
           onResetDefaults={onResetDefaults}
+        />
+      )}
+
+      {/* Collapsible Independent True Mushaf Rasm Settings Panel */}
+      {mode === 'mushaf_rasm' && resolvedRasmOpen && onUpdateMushafRasmRule && (
+        <MushafRasmSettingsPanel
+          rules={mushafRasmRules}
+          onUpdateRule={onUpdateMushafRasmRule}
+          onResetDefaults={onResetMushafRasmDefaults ?? (() => {})}
         />
       )}
     </div>

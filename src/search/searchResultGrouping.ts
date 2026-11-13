@@ -7,14 +7,19 @@
 
 import {
   MatchProvenance,
+  MushafRasmRulesConfig,
   OrthographicRulesConfig,
   QuranReading,
   SearchMode,
 } from './types';
 import { mapWhitespaceTokens } from './tokenizer';
 import { normalizeOrthographicText } from './orthographicNormalizer';
-import { DEFAULT_ORTHOGRAPHIC_RULES, resolveOrthographicRules } from './presetsStorage';
-import { decomposeRasmClusters } from './mushafRasmMatcher';
+import {
+  DEFAULT_ORTHOGRAPHIC_RULES,
+  resolveMushafRasmRules,
+  resolveOrthographicRules,
+} from './presetsStorage';
+import { decomposeRasmClusters, matchRasmClusters } from './mushafRasmMatcher';
 
 export type MatchReasonId =
   | 'literal_exact'
@@ -25,7 +30,11 @@ export type MatchReasonId =
   | 'ignore_diacritics_and_marks'
   | 'rasm_literal_exact'
   | 'rasm_harakat_ignored'
-  | 'rasm_dagger_alif';
+  | 'rasm_dagger_alif'
+  | 'rasm_unify_alef'
+  | 'rasm_unify_hamza_seats'
+  | 'rasm_unify_alif_maqsura'
+  | 'rasm_unify_taa';
 
 export interface MatchClassification {
   scope: 'whole_word' | 'partial_word';
@@ -163,7 +172,21 @@ const REASON_LABELS: Record<MatchReasonId, string> = {
   rasm_literal_exact: 'تطابق الرسم والشكل حرفيًا',
   rasm_harakat_ignored: 'رسم المصحف (مع تجاهل الحركات)',
   rasm_dagger_alif: 'رسم المصحف (تضمن ألفًا خنجرية)',
+  rasm_unify_alef: 'رسم المصحف: توحيد الألفات (ا ٱ أ إ آ)',
+  rasm_unify_hamza_seats: 'رسم المصحف: توحيد كراسي الهمزة',
+  rasm_unify_alif_maqsura: 'رسم المصحف: توحيد الألف المقصورة مع الألف (ى ↔ ا)',
+  rasm_unify_taa: 'رسم المصحف: توحيد التاء المفتوحة والمربوطة (ت ↔ ة)',
 };
+
+const RASM_ABLATABLE_RULES: Array<{
+  key: keyof MushafRasmRulesConfig;
+  reasonId: MatchReasonId;
+}> = [
+  { key: 'unifyAlef', reasonId: 'rasm_unify_alef' },
+  { key: 'unifyHamzaSeats', reasonId: 'rasm_unify_hamza_seats' },
+  { key: 'unifyAlifMaqsuraWithAlef', reasonId: 'rasm_unify_alif_maqsura' },
+  { key: 'unifyTaaMaftuhaAndMarbuta', reasonId: 'rasm_unify_taa' },
+];
 
 const ORTHO_ABLATABLE_RULES: Array<{
   key: keyof Omit<OrthographicRulesConfig, 'matchScope'>;
@@ -184,7 +207,8 @@ export function classifyMatchWithEngine(
   match: MatchProvenance,
   surfaceSpan: LexicalSurfaceSpan,
   mode: SearchMode,
-  orthographicRules?: Partial<OrthographicRulesConfig>
+  orthographicRules?: Partial<OrthographicRulesConfig>,
+  mushafRasmRules?: Partial<MushafRasmRulesConfig>
 ): MatchClassification {
   const cleanMatched = stripWaqfAndControlMarks(match.matchedSlice);
   const cleanQuery = stripWaqfAndControlMarks(match.query);
@@ -199,6 +223,7 @@ export function classifyMatchWithEngine(
     const queryClusters = decomposeRasmClusters(cleanQuery);
     const queryHasDagger = queryClusters.some(c => c.hasDaggerAlif);
     const matchedHasDagger = matchedClusters.some(c => c.hasDaggerAlif);
+    const resolvedRasm = resolveMushafRasmRules(mushafRasmRules);
 
     if (matchedHasDagger && !queryHasDagger) {
       reasonIds.push('rasm_dagger_alif');
@@ -206,8 +231,21 @@ export function classifyMatchWithEngine(
 
     if (cleanMatched === cleanQuery) {
       reasonIds.push('rasm_literal_exact');
-    } else if (!reasonIds.includes('rasm_dagger_alif') || cleanMatched !== cleanQuery) {
-      reasonIds.push('rasm_harakat_ignored');
+    } else {
+      for (const ruleEntry of RASM_ABLATABLE_RULES) {
+        if (!resolvedRasm[ruleEntry.key]) continue;
+        const ablatedRasm: MushafRasmRulesConfig = {
+          ...resolvedRasm,
+          [ruleEntry.key]: false,
+        };
+        if (matchRasmClusters(matchedClusters, queryClusters, ablatedRasm).length === 0) {
+          reasonIds.push(ruleEntry.reasonId);
+        }
+      }
+
+      if (reasonIds.length === 0 || (!reasonIds.includes('rasm_dagger_alif') && reasonIds.length === 0)) {
+        reasonIds.push('rasm_harakat_ignored');
+      }
     }
 
     return {
@@ -317,6 +355,7 @@ export interface GroupAndClassifyInput {
   matches: MatchProvenance[];
   mode: SearchMode;
   orthographicRules?: Partial<OrthographicRulesConfig>;
+  mushafRasmRules?: Partial<MushafRasmRulesConfig>;
   reading?: QuranReading;
   ayahMetaMap?: Map<string, AyahMetaLookupEntry>;
   excludedForms?: Set<string>;
@@ -336,6 +375,7 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
     matches,
     mode,
     orthographicRules,
+    mushafRasmRules,
     ayahMetaMap,
     excludedForms = new Set<string>(),
     excludedOccurrenceIds = new Set<string>(),
@@ -360,7 +400,13 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
     const cacheKey = `${surfaceSpan.surfaceForm}|${match.matchedSlice}|${match.query}`;
     let classification = classificationCache.get(cacheKey);
     if (!classification) {
-      classification = classifyMatchWithEngine(match, surfaceSpan, mode, orthographicRules);
+      classification = classifyMatchWithEngine(
+        match,
+        surfaceSpan,
+        mode,
+        orthographicRules,
+        mushafRasmRules
+      );
       classificationCache.set(cacheKey, classification);
     }
 

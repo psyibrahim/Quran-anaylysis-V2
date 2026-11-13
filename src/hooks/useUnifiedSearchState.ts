@@ -1,15 +1,20 @@
 import { useState, useCallback, useMemo } from 'react';
 import {
   BUILTIN_ORTHOGRAPHIC_PRESETS,
+  DEFAULT_MUSHAF_RASM_RULES,
   DEFAULT_ORTHOGRAPHIC_RULES,
   deleteCustomOrthographicPreset,
+  loadActiveMushafRasmRules,
   loadActiveOrthographicRules,
   loadOrthographicPresets,
+  MushafRasmRulesConfig,
   OrthographicPreset,
   OrthographicRulesConfig,
+  saveActiveMushafRasmRules,
   saveActiveOrthographicRules,
   saveCustomOrthographicPreset,
   SearchMode,
+  serializeMushafRasmRulesSignature,
   serializeRulesSignature,
 } from '../search';
 
@@ -18,10 +23,14 @@ export function useUnifiedSearchState(initialMode: SearchMode = 'orthographic') 
   const [orthographicRules, setOrthographicRules] = useState<OrthographicRulesConfig>(() =>
     loadActiveOrthographicRules()
   );
+  const [mushafRasmRules, setMushafRasmRules] = useState<MushafRasmRulesConfig>(() =>
+    loadActiveMushafRasmRules()
+  );
   const [presets, setPresets] = useState<OrthographicPreset[]>(() =>
     loadOrthographicPresets()
   );
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
+  const [isRasmSettingsOpen, setIsRasmSettingsOpen] = useState<boolean>(false);
 
   const activeSignature = useMemo(
     () => serializeRulesSignature(orthographicRules),
@@ -40,6 +49,13 @@ export function useUnifiedSearchState(initialMode: SearchMode = 'orthographic') 
     [activeSignature]
   );
 
+  const isRasmCustomModified = useMemo(
+    () =>
+      serializeMushafRasmRulesSignature(mushafRasmRules) !==
+      serializeMushafRasmRulesSignature(DEFAULT_MUSHAF_RASM_RULES),
+    [mushafRasmRules]
+  );
+
   const updateRule = useCallback(
     <K extends keyof OrthographicRulesConfig>(
       key: K,
@@ -48,6 +64,20 @@ export function useUnifiedSearchState(initialMode: SearchMode = 'orthographic') 
       setOrthographicRules(prev => {
         const next = { ...prev, [key]: value };
         saveActiveOrthographicRules(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const updateMushafRasmRule = useCallback(
+    <K extends keyof MushafRasmRulesConfig>(
+      key: K,
+      value: MushafRasmRulesConfig[K]
+    ) => {
+      setMushafRasmRules(prev => {
+        const next = { ...prev, [key]: value };
+        saveActiveMushafRasmRules(next);
         return next;
       });
     },
@@ -84,19 +114,31 @@ export function useUnifiedSearchState(initialMode: SearchMode = 'orthographic') 
     }
   }, [presets.length]);
 
+  const resetDefaultMushafRasmRules = useCallback(() => {
+    const next = { ...DEFAULT_MUSHAF_RASM_RULES };
+    setMushafRasmRules(next);
+    saveActiveMushafRasmRules(next);
+  }, []);
+
   return {
     searchMode,
     setSearchMode,
     orthographicRules,
+    mushafRasmRules,
     presets,
     activePresetId,
     isCustomModified,
+    isRasmCustomModified,
     isSettingsOpen,
     setIsSettingsOpen,
+    isRasmSettingsOpen,
+    setIsRasmSettingsOpen,
     updateRule,
+    updateMushafRasmRule,
     applyPreset,
     savePreset,
     deletePreset,
     resetDefaultRules,
+    resetDefaultMushafRasmRules,
   };
 }

@@ -24,6 +24,17 @@ export interface OrthographicRulesConfig {
   matchScope: OrthographicMatchScope;
 }
 
+export interface MushafRasmRulesConfig {
+  /** أ. توحيد الألفات (ا، ٱ، أ، إ، آ) دون المساس بالألف الخنجرية أو علامات الرسم */
+  unifyAlef: boolean;
+  /** ب. توحيد كراسي الهمزة (ء، أ، إ، ؤ، ئ، ـٔ، ـٕ) دون حذف الهمزة أو خلطها بحروف أخرى */
+  unifyHamzaSeats: boolean;
+  /** ج. توحيد الألف المقصورة (ى) مع الألف (ا) باستقلال تام */
+  unifyAlifMaqsuraWithAlef: boolean;
+  /** د. توحيد التاء المفتوحة والتاء المربوطة (ت ↔ ة) دون المساس بالهاء */
+  unifyTaaMaftuhaAndMarbuta: boolean;
+}
+
 export interface OrthographicPreset {
   id: string;
   name: string;
@@ -72,6 +83,7 @@ export interface SearchOptions {
   reading?: QuranReading;
   surahFilter?: number[];
   orthographicRules?: Partial<OrthographicRulesConfig>;
+  mushafRasmRules?: Partial<MushafRasmRulesConfig>;
   /** Optional pagination limit on returned matches array (totalMatches/uniqueAyahsCount remain exact) */
   maxReturnedMatches?: number;
 }
