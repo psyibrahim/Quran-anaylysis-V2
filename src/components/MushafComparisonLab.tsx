@@ -1,0 +1,1236 @@
+import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  ArrowRightLeft,
+  CheckCircle2,
+  Search,
+  ChevronLeft,
+  ChevronRight,
+  Split,
+  GitMerge,
+  Sparkles,
+  X
+} from 'lucide-react';
+import { useQuranCorpus } from '../context/QuranCorpusContext';
+import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
+import { getEffectiveSurahsAndStats } from '../utils/statisticalStandardsIntegration';
+import { useTheme } from '../context/ThemeContext';
+import { QuranAyah } from '../types';
+import { 
+  analyzeSurahDivergence, 
+  SurahDivergenceAnalysis
+} from '../utils/mushafVerseDiff';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import { MushafShiftRibbon } from './MushafShiftRibbon';
+import { 
+  MushafDifferenceToolbar, 
+  ColoringMode, 
+  WordDiffDepth, 
+  AyahFilterMode 
+} from './MushafDifferenceToolbar';
+import { MushafVerseAnalysisCard } from './MushafVerseAnalysisCard';
+import { MushafGlobalDiffModal, GlobalDiffItem } from './MushafGlobalDiffModal';
+import { exportMushafDiffsToCSV, printFormattedReport, DiffExportRow } from '../utils/exportData';
+import { formatSurahName } from '../utils/arabic';
+import { getSharedSearchEngine } from '../search';
+import { ToolGuideButton } from './toolGuide/ToolGuideButton';
+import { MushafAyahCard, WordClickInfo } from './MushafAyahCard';
+
+export interface MushafComparisonLabProps {
+  initialSurahNumber?: number;
+}
+
+const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
+  initialSurahNumber
+}) => {
+  const { theme } = useTheme();
+  const isLight = theme === 'light';
+
+  const {
+    kufiDataset,
+    madaniDataset,
+    selectedReaderSurah,
+    setSelectedReaderSurah
+  } = useQuranCorpus();
+
+  // C-01: Both mushafs must be compared under the SAME active statistical standard.
+  // We derive effective datasets for each mushaf from the same `activeProfile`, so a
+  // researcher's letter-assignment change is applied symmetrically to Kufi and Madani.
+  const { activeProfile, isBaselineActive } = useStatisticalStandards();
+
+  const kufiEffective = useMemo(
+    () => getEffectiveSurahsAndStats(
+      kufiDataset.corpus,
+      kufiDataset.surahs,
+      kufiDataset.letterStats,
+      activeProfile,
+      'kufi',
+      kufiDataset.macroStats
+    ),
+    [kufiDataset, activeProfile]
+  );
+
+  const madaniEffective = useMemo(
+    () => getEffectiveSurahsAndStats(
+      madaniDataset.corpus,
+      madaniDataset.surahs,
+      madaniDataset.letterStats,
+      activeProfile,
+      'madani',
+      madaniDataset.macroStats
+    ),
+    [madaniDataset, activeProfile]
+  );
+
+  // Selected state
+  const [selectedSurahNum, setSelectedSurahNum] = useState<number>(initialSurahNumber || selectedReaderSurah || 1);
+  const [filterMode, setFilterMode] = useState<'all' | 'diff' | 'same'>('diff');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const debouncedSearchQuery = useDebouncedValue(searchQuery, 280);
+  const activeSearchQuery = searchQuery ? debouncedSearchQuery : '';
+
+  // مزامنة السورة المحددة مع سياق المصحف
+  useEffect(() => {
+    if (selectedReaderSurah && selectedReaderSurah !== selectedSurahNum) {
+      setSelectedSurahNum(selectedReaderSurah);
+    }
+  }, [selectedReaderSurah]);
+  
+  // View mode: Simple vs Advanced
+  const [viewMode, setViewMode] = useState<'simplified' | 'advanced'>('advanced');
+
+  // Global Diff Search Modal & Local Session Cache
+  const [isGlobalSearchModalOpen, setIsGlobalSearchModalOpen] = useState<boolean>(false);
+  const [cachedGlobalDiffs, setCachedGlobalDiffs] = useState<GlobalDiffItem[] | null>(null);
+
+  // Invalidate cached diffs if dataset instances or the active standard change
+  useEffect(() => {
+    setCachedGlobalDiffs(null);
+  }, [kufiDataset, madaniDataset, activeProfile]);
+
+  // Synchronized scrolling state
+  const [isSyncLocked, setIsSyncLocked] = useState<boolean>(true);
+  const [highlightedAyah, setHighlightedAyah] = useState<number | null>(null);
+  const [analyzedAyahNum, setAnalyzedAyahNum] = useState<number | null>(null);
+  const [noDiffMessage, setNoDiffMessage] = useState<string | null>(null);
+  const [fontSize, setFontSize] = useState<'normal' | 'large' | 'xlarge'>('large');
+
+  // Shift & Divergence Highlighting State
+  const [coloringMode, setColoringMode] = useState<ColoringMode>('all');
+  const [wordDiffDepth, setWordDiffDepth] = useState<WordDiffDepth>('reading_only');
+  const [showCrossVerseStops, setShowCrossVerseStops] = useState<boolean>(true);
+  const [ayahFilter, setAyahFilter] = useState<AyahFilterMode>('all');
+  const [isRangeActive, setIsRangeActive] = useState<boolean>(false);
+  const [rangeStartAyah, setRangeStartAyah] = useState<number>(1);
+  const [rangeEndAyah, setRangeEndAyah] = useState<number>(7);
+  const [activeWordTooltip, setActiveWordTooltip] = useState<{
+    word: string;
+    partner?: string;
+    type: string;
+    explanation?: string;
+  } | null>(null);
+
+  const kufiScrollRef = useRef<HTMLDivElement | null>(null);
+  const madaniScrollRef = useRef<HTMLDivElement | null>(null);
+  const isProgrammaticScrollRef = useRef<boolean>(false);
+  const scrollSourceRef = useRef<'kufi' | 'madani' | null>(null);
+  const syncRafIdRef = useRef<number | null>(null);
+  const scrollResetTimeoutRef = useRef<number | null>(null);
+  const pendingSyncRef = useRef<{ target: 'kufi' | 'madani'; ratio: number } | null>(null);
+
+  // Compute 114 surah comparisons between Kufi and Madani under the same active standard
+  const comparisonList = useMemo(() => {
+    return kufiEffective.surahs.map((kSurah, idx) => {
+      const mSurah = madaniEffective.surahs[idx];
+      const ayahDiff = mSurah.totalAyahs - kSurah.totalAyahs;
+      const wordDiff = mSurah.totalWords - kSurah.totalWords;
+      const charDiff = mSurah.totalChars - kSurah.totalChars;
+      const isDifferent = ayahDiff !== 0;
+
+      return {
+        number: kSurah.number,
+        name: kSurah.name,
+        englishName: kSurah.englishName,
+        isMeccan: kSurah.isMeccan,
+        revelationType: kSurah.revelationType,
+        kufi: {
+          ayahs: kSurah.totalAyahs,
+          words: kSurah.totalWords,
+          chars: kSurah.totalChars,
+          diversity: kSurah.vocabularyDiversity
+        },
+        madani: {
+          ayahs: mSurah.totalAyahs,
+          words: mSurah.totalWords,
+          chars: mSurah.totalChars,
+          diversity: mSurah.vocabularyDiversity
+        },
+        diff: {
+          ayahs: ayahDiff,
+          words: wordDiff,
+          chars: charDiff,
+          isDifferent
+        }
+      };
+    });
+  }, [kufiEffective, madaniEffective]);
+
+  // Filtered comparison items for dropdown
+  const filteredList = useMemo(() => {
+    return comparisonList.filter(item => {
+      if (filterMode === 'diff' && !item.diff.isDifferent) return false;
+      if (filterMode === 'same' && item.diff.isDifferent) return false;
+      if (activeSearchQuery.trim()) {
+        const q = activeSearchQuery.trim().toLowerCase();
+        const numMatch = item.number.toString() === q;
+        const nameMatch = getSharedSearchEngine().isTextMatch(item.name, q, { mode: 'orthographic' });
+        const enMatch = item.englishName.toLowerCase().includes(q);
+        return numMatch || nameMatch || enMatch;
+      }
+      return true;
+    });
+  }, [comparisonList, filterMode, activeSearchQuery]);
+
+  // Auto-sync selectedSurahNum if current selection is not in filteredList
+  useEffect(() => {
+    if (filteredList.length > 0) {
+      const exists = filteredList.some(item => item.number === selectedSurahNum);
+      if (!exists) {
+        setSelectedSurahNum(filteredList[0].number);
+        setSelectedReaderSurah(filteredList[0].number);
+      }
+    }
+  }, [filteredList, selectedSurahNum, setSelectedReaderSurah]);
+
+  const currentFilteredIndex = useMemo(() => {
+    return filteredList.findIndex(item => item.number === selectedSurahNum);
+  }, [filteredList, selectedSurahNum]);
+
+  const handlePrevSurah = () => {
+    if (currentFilteredIndex > 0) {
+      const target = filteredList[currentFilteredIndex - 1];
+      setSelectedSurahNum(target.number);
+      setSelectedReaderSurah(target.number);
+    }
+  };
+
+  const handleNextSurah = () => {
+    if (currentFilteredIndex >= 0 && currentFilteredIndex < filteredList.length - 1) {
+      const target = filteredList[currentFilteredIndex + 1];
+      setSelectedSurahNum(target.number);
+      setSelectedReaderSurah(target.number);
+    }
+  };
+
+  // Selected surah records
+  const currentComparison = comparisonList[selectedSurahNum - 1] || comparisonList[0];
+  const kufiCorpusSurah = kufiDataset.corpus[selectedSurahNum - 1];
+  const madaniCorpusSurah = madaniDataset.corpus[selectedSurahNum - 1];
+
+  const displayedMadaniAyahs: QuranAyah[] = useMemo(() => {
+    return madaniCorpusSurah?.ayahs || [];
+  }, [madaniCorpusSurah]);
+
+  const totalDiffSurahs = comparisonList.filter(c => c.diff.isDifferent).length;
+  const totalSameSurahs = comparisonList.filter(c => !c.diff.isDifferent).length;
+  const totalAyahsInSurah = Math.max(kufiCorpusSurah?.ayahs.length || 0, displayedMadaniAyahs.length);
+
+  // Divergence analysis computed for current surah
+  const divergenceAnalysis: SurahDivergenceAnalysis = useMemo(() => {
+    return analyzeSurahDivergence(
+      selectedSurahNum,
+      kufiCorpusSurah?.ayahs || [],
+      displayedMadaniAyahs
+    );
+  }, [selectedSurahNum, kufiCorpusSurah, displayedMadaniAyahs]);
+
+  // Jump to next/previous divergent ayah
+  const handleJumpNextDiff = () => {
+    const diffs = divergenceAnalysis.divergentAyahNumbers;
+    if (diffs.length === 0) return;
+    const current = highlightedAyah || 0;
+    const next = diffs.find(n => n > current);
+    const target = next !== undefined ? next : diffs[0];
+    handleJumpToAyah(target);
+    if (analyzedAyahNum !== null) {
+      setAnalyzedAyahNum(target);
+    }
+  };
+
+  const handleJumpPrevDiff = () => {
+    const diffs = divergenceAnalysis.divergentAyahNumbers;
+    if (diffs.length === 0) return;
+    const current = highlightedAyah || (totalAyahsInSurah + 1);
+    const reversed = [...diffs].reverse();
+    const prev = reversed.find(n => n < current);
+    const target = prev !== undefined ? prev : diffs[diffs.length - 1];
+    handleJumpToAyah(target);
+    if (analyzedAyahNum !== null) {
+      setAnalyzedAyahNum(target);
+    }
+  };
+
+  useEffect(() => {
+    setRangeStartAyah(1);
+    setRangeEndAyah(totalAyahsInSurah);
+  }, [selectedSurahNum, totalAyahsInSurah]);
+
+  // Filtered ayahs according to user selection and custom range
+  const filteredKufiAyahs = useMemo(() => {
+    let ayahs = kufiCorpusSurah?.ayahs || [];
+    
+    if (isRangeActive) {
+      const min = Math.min(rangeStartAyah, rangeEndAyah);
+      const max = Math.max(rangeStartAyah, rangeEndAyah);
+      ayahs = ayahs.filter(a => a.numberInSurah >= min && a.numberInSurah <= max);
+    }
+
+    if (ayahFilter === 'all') return ayahs;
+    return ayahs.filter(a => {
+      const shift = divergenceAnalysis.kufiShiftMap.get(a.numberInSurah);
+      if (ayahFilter === 'diff_only') return shift && shift.type !== 'exact';
+      if (ayahFilter === 'words_only') return shift && shift.hasWordDiff;
+      if (ayahFilter === 'lexical_only') return shift && shift.hasLexicalDiff;
+      if (ayahFilter === 'farsh_only') return shift && shift.hasReadingDiff;
+      return true;
+    });
+  }, [kufiCorpusSurah, ayahFilter, isRangeActive, rangeStartAyah, rangeEndAyah, divergenceAnalysis]);
+
+  const filteredMadaniAyahs = useMemo(() => {
+    let ayahs = displayedMadaniAyahs;
+
+    if (isRangeActive) {
+      const min = Math.min(rangeStartAyah, rangeEndAyah);
+      const max = Math.max(rangeStartAyah, rangeEndAyah);
+      ayahs = ayahs.filter(a => a.numberInSurah >= min && a.numberInSurah <= max);
+    }
+
+    if (ayahFilter === 'all') return ayahs;
+    return ayahs.filter(a => {
+      const shift = divergenceAnalysis.madaniShiftMap.get(a.numberInSurah);
+      if (ayahFilter === 'diff_only') return shift && shift.type !== 'exact';
+      if (ayahFilter === 'words_only') return shift && shift.hasWordDiff;
+      if (ayahFilter === 'lexical_only') return shift && shift.hasLexicalDiff;
+      if (ayahFilter === 'farsh_only') return shift && shift.hasReadingDiff;
+      return true;
+    });
+  }, [displayedMadaniAyahs, ayahFilter, isRangeActive, rangeStartAyah, rangeEndAyah, divergenceAnalysis]);
+
+  const lexicalDiffAyahsCount = useMemo(() => {
+    return Array.from(divergenceAnalysis.kufiShiftMap.values()).filter(s => s.hasLexicalDiff).length;
+  }, [divergenceAnalysis]);
+
+  const farshDiffAyahsCount = useMemo(() => {
+    return Array.from(divergenceAnalysis.kufiShiftMap.values()).filter(s => s.hasReadingDiff).length;
+  }, [divergenceAnalysis]);
+
+  // Coalesced scroll sync execution inside single animation frame
+  const applyScrollSync = useCallback(() => {
+    syncRafIdRef.current = null;
+    if (!isSyncLocked || isProgrammaticScrollRef.current || !pendingSyncRef.current) return;
+
+    const { target, ratio } = pendingSyncRef.current;
+    pendingSyncRef.current = null;
+
+    if (target === 'madani' && madaniScrollRef.current) {
+      const mEl = madaniScrollRef.current;
+      const maxM = mEl.scrollHeight - mEl.clientHeight;
+      if (maxM > 0) {
+        const nextTop = Math.round(ratio * maxM);
+        if (Math.abs(mEl.scrollTop - nextTop) > 1) {
+          mEl.scrollTop = nextTop;
+        }
+      }
+    } else if (target === 'kufi' && kufiScrollRef.current) {
+      const kEl = kufiScrollRef.current;
+      const maxK = kEl.scrollHeight - kEl.clientHeight;
+      if (maxK > 0) {
+        const nextTop = Math.round(ratio * maxK);
+        if (Math.abs(kEl.scrollTop - nextTop) > 1) {
+          kEl.scrollTop = nextTop;
+        }
+      }
+    }
+  }, [isSyncLocked]);
+
+  // Synchronized scroll handlers with source isolation and rAF batching
+  const handleKufiScroll = () => {
+    if (!isSyncLocked || isProgrammaticScrollRef.current || !kufiScrollRef.current || !madaniScrollRef.current) return;
+    // Suppress echo events if Madani is the active scroll source
+    if (scrollSourceRef.current === 'madani') return;
+
+    scrollSourceRef.current = 'kufi';
+    const kEl = kufiScrollRef.current;
+    const maxK = kEl.scrollHeight - kEl.clientHeight;
+    const ratio = maxK > 0 ? Math.min(1, Math.max(0, kEl.scrollTop / maxK)) : 0;
+    pendingSyncRef.current = { target: 'madani', ratio };
+
+    if (syncRafIdRef.current === null) {
+      syncRafIdRef.current = requestAnimationFrame(applyScrollSync);
+    }
+
+    if (scrollResetTimeoutRef.current !== null) {
+      clearTimeout(scrollResetTimeoutRef.current);
+    }
+    scrollResetTimeoutRef.current = window.setTimeout(() => {
+      scrollSourceRef.current = null;
+      scrollResetTimeoutRef.current = null;
+    }, 50);
+  };
+
+  const handleMadaniScroll = () => {
+    if (!isSyncLocked || isProgrammaticScrollRef.current || !kufiScrollRef.current || !madaniScrollRef.current) return;
+    // Suppress echo events if Kufi is the active scroll source
+    if (scrollSourceRef.current === 'kufi') return;
+
+    scrollSourceRef.current = 'madani';
+    const mEl = madaniScrollRef.current;
+    const maxM = mEl.scrollHeight - mEl.clientHeight;
+    const ratio = maxM > 0 ? Math.min(1, Math.max(0, mEl.scrollTop / maxM)) : 0;
+    pendingSyncRef.current = { target: 'kufi', ratio };
+
+    if (syncRafIdRef.current === null) {
+      syncRafIdRef.current = requestAnimationFrame(applyScrollSync);
+    }
+
+    if (scrollResetTimeoutRef.current !== null) {
+      clearTimeout(scrollResetTimeoutRef.current);
+    }
+    scrollResetTimeoutRef.current = window.setTimeout(() => {
+      scrollSourceRef.current = null;
+      scrollResetTimeoutRef.current = null;
+    }, 50);
+  };
+
+  // Reset scroll state on Surah change and cancel pending sync frames
+  useEffect(() => {
+    if (syncRafIdRef.current !== null) {
+      cancelAnimationFrame(syncRafIdRef.current);
+      syncRafIdRef.current = null;
+    }
+    if (scrollResetTimeoutRef.current !== null) {
+      clearTimeout(scrollResetTimeoutRef.current);
+      scrollResetTimeoutRef.current = null;
+    }
+    scrollSourceRef.current = null;
+    pendingSyncRef.current = null;
+
+    if (kufiScrollRef.current) kufiScrollRef.current.scrollTop = 0;
+    if (madaniScrollRef.current) madaniScrollRef.current.scrollTop = 0;
+    setHighlightedAyah(null);
+    setAnalyzedAyahNum(null);
+    setNoDiffMessage(null);
+  }, [selectedSurahNum]);
+
+  // Clean unmount effect to prevent leaking rAF or timeout handles
+  useEffect(() => {
+    return () => {
+      if (syncRafIdRef.current !== null) {
+        cancelAnimationFrame(syncRafIdRef.current);
+      }
+      if (scrollResetTimeoutRef.current !== null) {
+        clearTimeout(scrollResetTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  // Jump to specific ayah smoothly in both panels without opening diffs card automatically
+  const handleJumpToAyah = useCallback((ayahNum: number) => {
+    setHighlightedAyah(ayahNum);
+    // When verse selection changes, close any previously opened difference card or message
+    setAnalyzedAyahNum(null);
+    setNoDiffMessage(null);
+
+    // Cancel any active sync frames before programmatic smooth scroll
+    if (syncRafIdRef.current !== null) {
+      cancelAnimationFrame(syncRafIdRef.current);
+      syncRafIdRef.current = null;
+    }
+    if (scrollResetTimeoutRef.current !== null) {
+      clearTimeout(scrollResetTimeoutRef.current);
+      scrollResetTimeoutRef.current = null;
+    }
+    scrollSourceRef.current = null;
+    pendingSyncRef.current = null;
+    isProgrammaticScrollRef.current = true;
+
+    // Scroll Kufi panel
+    const kTarget = document.getElementById(`kufi-ayah-${ayahNum}`);
+    if (kTarget && kufiScrollRef.current) {
+      const container = kufiScrollRef.current;
+      const kRect = kTarget.getBoundingClientRect();
+      const cRect = container.getBoundingClientRect();
+      const targetTop = container.scrollTop + (kRect.top - cRect.top) - 20;
+      container.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+    }
+
+    // Scroll Madani panel
+    let mTarget = document.getElementById(`madani-ayah-${ayahNum}`);
+    if (!mTarget && displayedMadaniAyahs.length > 0) {
+      const mAyah = displayedMadaniAyahs.find(a => a.numberInHafs?.includes(ayahNum));
+      if (mAyah) {
+        mTarget = document.getElementById(`madani-ayah-${mAyah.numberInSurah}`);
+      } else {
+        const clampedIndex = Math.min(ayahNum - 1, displayedMadaniAyahs.length - 1);
+        if (clampedIndex >= 0) {
+          mTarget = document.getElementById(`madani-ayah-${displayedMadaniAyahs[clampedIndex].numberInSurah}`);
+        }
+      }
+    }
+    if (mTarget && madaniScrollRef.current) {
+      const container = madaniScrollRef.current;
+      const mRect = mTarget.getBoundingClientRect();
+      const cRect = container.getBoundingClientRect();
+      const targetTop = container.scrollTop + (mRect.top - cRect.top) - 20;
+      container.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+    }
+
+    // Ensure the dual reading canvas is smoothly in view if below or outside viewport
+    const canvas = document.getElementById('mushaf-dual-reading-canvas');
+    if (canvas) {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.top > window.innerHeight - 100 || rect.bottom < 150) {
+        canvas.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    setTimeout(() => {
+      isProgrammaticScrollRef.current = false;
+    }, 600);
+  }, [displayedMadaniAyahs]);
+
+  // Stable word click callback to prevent card re-renders
+  const handleWordClick = useCallback((tooltipData: WordClickInfo) => {
+    setActiveWordTooltip(tooltipData);
+  }, []);
+
+  // Dedicated handler to toggle differences view on demand
+  const handleToggleShowDiffs = () => {
+    if (!highlightedAyah) {
+      setNoDiffMessage('يرجى تحديد آية من الخريطة أو المتن أولاً لعرض فروقها.');
+      return;
+    }
+
+    // Toggle off if already showing differences for this verse
+    if (analyzedAyahNum === highlightedAyah) {
+      setAnalyzedAyahNum(null);
+      setNoDiffMessage(null);
+      return;
+    }
+
+    const shift = divergenceAnalysis.kufiShiftMap.get(highlightedAyah);
+    const wordTokens = divergenceAnalysis.kufiWordDiffs.get(highlightedAyah) || [];
+    const hasWordDiffs = wordTokens.some(t => t.type !== 'identical');
+    const hasShiftDiffs = shift && shift.type !== 'exact';
+
+    if (!hasWordDiffs && !hasShiftDiffs) {
+      setAnalyzedAyahNum(null);
+      setNoDiffMessage(`الآية (${highlightedAyah}): لا توجد فروق لفظية أو قرائية أو فواصل بين المصحفين (تطابق تام).`);
+    } else {
+      setNoDiffMessage(null);
+      setAnalyzedAyahNum(highlightedAyah);
+    }
+  };
+
+  // Font size classes
+  const fontClasses = {
+    normal: 'text-base sm:text-lg leading-[2.2]',
+    large: 'text-lg sm:text-xl leading-[2.4]',
+    xlarge: 'text-xl sm:text-2xl leading-[2.6]'
+  };
+
+  // Active analyzed ayah (only populated when user clicks "عرض الفروق")
+  const activeKufiAyah = analyzedAyahNum ? kufiCorpusSurah?.ayahs[analyzedAyahNum - 1] : undefined;
+  const activeKufiShiftInfo = analyzedAyahNum ? divergenceAnalysis.kufiShiftMap.get(analyzedAyahNum) : undefined;
+  const activeMappedMadaniNums = activeKufiShiftInfo?.mappedNumbers || (analyzedAyahNum ? [analyzedAyahNum] : []);
+  const activeMadaniAyahs = activeMappedMadaniNums
+    .map(num => displayedMadaniAyahs.find(a => a.numberInSurah === num))
+    .filter(Boolean) as QuranAyah[];
+  const activeKufiTokens = analyzedAyahNum ? divergenceAnalysis.kufiWordDiffs.get(analyzedAyahNum) : undefined;
+  const activeMadaniTokens = activeMappedMadaniNums.length > 0 
+    ? divergenceAnalysis.madaniWordDiffs.get(activeMappedMadaniNums[0]) 
+    : undefined;
+
+  const highlightedShift = highlightedAyah ? divergenceAnalysis.kufiShiftMap.get(highlightedAyah) : undefined;
+  const highlightedWordTokens = highlightedAyah ? divergenceAnalysis.kufiWordDiffs.get(highlightedAyah) || [] : [];
+  const highlightedHasDiff = (highlightedShift && highlightedShift.type !== 'exact') || highlightedWordTokens.some(t => t.type !== 'identical');
+
+  // Export surah differences to CSV
+  const handleExportSurahDiffsCSV = () => {
+    const diffRows: DiffExportRow[] = [];
+    divergenceAnalysis.kufiWordDiffs.forEach((tokens, ayahNum) => {
+      const diffTokens = tokens.filter(t => t.type !== 'identical');
+      const shift = divergenceAnalysis.kufiShiftMap.get(ayahNum);
+      const mAyahNums = shift?.mappedNumbers || [ayahNum];
+      const kText = kufiCorpusSurah?.ayahs[ayahNum - 1]?.textUthmani || '';
+      const mText = mAyahNums.map(n => madaniCorpusSurah?.ayahs[n - 1]?.textUthmani || '').join(' ');
+      
+      if (diffTokens.length > 0 || (shift && shift.type !== 'exact')) {
+        diffRows.push({
+          surahNumber: selectedSurahNum,
+          surahName: currentComparison.name,
+          ayahNumber: ayahNum,
+          diffType: shift?.type === 'split' ? 'انقسام فواصل' : shift?.type === 'merged' ? 'دمج فواصل' : shift?.type === 'shifted' ? 'زحزحة ترقيم' : 'فروق فرش ورسم',
+          kufiText: kText,
+          madaniText: mText,
+          details: diffTokens.map(t => `${t.raw} ⟵ ${t.partner || ''} (${t.explanation || ''})`).join(' ؛ ') || shift?.description || ''
+        });
+      }
+    });
+
+    exportMushafDiffsToCSV(diffRows, `Surah_${selectedSurahNum}_${currentComparison.name}_Differences.csv`);
+  };
+
+  // Printable report
+  const handlePrintSurahComparison = () => {
+    const rowsHtml = divergenceAnalysis.divergentAyahNumbers.map((ayahNum, idx) => {
+      const kAyah = kufiCorpusSurah?.ayahs[ayahNum - 1];
+      const shift = divergenceAnalysis.kufiShiftMap.get(ayahNum);
+      const mAyahNums = shift?.mappedNumbers || [ayahNum];
+      const mText = mAyahNums.map(n => madaniCorpusSurah?.ayahs[n - 1]?.textUthmani || '').join(' ');
+      const tokens = divergenceAnalysis.kufiWordDiffs.get(ayahNum) || [];
+      const diffTokens = tokens.filter(t => t.type !== 'identical');
+
+      return `
+        <tr>
+          <td>${idx + 1}</td>
+          <td>آية ${ayahNum} (حفص)<br><span style="font-size:10px;color:#6F7F7B;">تقابل آية ${mAyahNums.join('، ')} (ورش)</span></td>
+          <td><span class="badge" style="background:#DCE9E5;color:#164B4B;">${shift?.badgeLabel || 'فروق فرش'}</span></td>
+          <td class="font-quran-hafs" style="color:#121C1B;">${kAyah?.textUthmani || ''}</td>
+          <td class="font-quran-warsh" style="color:#047857;">${mText}</td>
+          <td style="font-size:11px;color:#53605E;">${diffTokens.map(t => t.explanation).filter(Boolean).join(' ؛ ') || shift?.description || ''}</td>
+        </tr>
+      `;
+    }).join('');
+
+    const html = `
+      <div style="margin-bottom:15px;padding:12px;background:#F8F6EF;border-radius:8px;border:1px solid #E2DDCF;font-size:13px;line-height:1.6;">
+        <strong>تقرير مقارنة ${formatSurahName(currentComparison.name)} (${currentComparison.isMeccan ? 'مكية' : 'مدنية'}):</strong><br>
+        • عدد الآيات: الكوفي (حفص) ${currentComparison.kufi.ayahs} آية | المدني (ورش) ${currentComparison.madani.ayahs} آية (الفارق: ${currentComparison.diff.ayahs} آية).<br>
+        • مواضع الاختلاف الكلية بالسورة: ${divergenceAnalysis.divergentAyahNumbers.length} موضع | فروق الكلمات والفرش: ${divergenceAnalysis.totalWordDifferences} كلمة.
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:30px;">#</th>
+            <th style="width:130px;">الآية والترقيم</th>
+            <th style="width:130px;">نوع الاختلاف</th>
+            <th>نص مصحف الكوفة (حفص)</th>
+            <th>نص مصحف المدينة (ورش)</th>
+            <th style="width:180px;">البيان والإيضاح</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml || '<tr><td colspan="6" style="text-align:center;">لا توجد فروق في هذه السورة، تطابق تام في فواصل الآي والفرش.</td></tr>'}
+        </tbody>
+      </table>
+    `;
+
+    printFormattedReport(
+      `مقارنة ${formatSurahName(currentComparison.name)} بين مصحفي الكوفة والمدينة`,
+      `حفص عن عاصم مقابل ورش عن نافع`,
+      html
+    );
+  };
+
+  return (
+    <div className="space-y-4 pb-12 animate-in fade-in duration-200">
+      
+      {/* 1. Master Header: Dignified, Compact, Real Metrics */}
+      <div className="bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] p-4 sm:p-5 shadow-xs">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          
+          <div>
+            <div className="flex items-center gap-2 mb-1 flex-wrap">
+              <span className="w-1.5 h-4 bg-[#1A5C5C] dark:bg-[#C5A16A] rounded-xs" />
+              <h2 className="text-lg sm:text-xl font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+                مقارنة المصحفين الكوفي والمدني
+              </h2>
+              <ToolGuideButton toolId="mushaf-direct" size="sm" />
+              <span className="text-xs text-[#7B8885] dark:text-[#8B9B96] hidden sm:inline">
+                (مصحف الكوفة برواية حفص ↔ مصحف المدينة برواية ورش)
+              </span>
+            </div>
+            
+            <p className="text-xs text-[#53605E] dark:text-[#B7C1BC]">
+              مقارنة نصية ومحاذاة آلية دقيقة لفحص فواصل الآي وزحزحة الترقيم وفروق الرسم والفرش عبر القرآن الكريم.
+            </p>
+
+            {/* C-01: transparency badge — both mushafs use the same active statistical standard */}
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="text-[#7B8885] dark:text-[#8B9B96]">المعيار الإحصائي المطبّق على المصحفين:</span>
+              <span className="px-2 py-0.5 rounded-[4px] bg-[#1A5C5C]/10 dark:bg-[#C5A16A]/15 text-[#1A5C5C] dark:text-[#C5A16A] font-bold">
+                {activeProfile.name}
+              </span>
+              <span className="px-2 py-0.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC]">
+                {isBaselineActive ? 'المعيار الأساسي (تطبيق موحّد)' : 'تطبيق موحّد على المصحفين'}
+              </span>
+              {(kufiEffective.isDynamic || madaniEffective.isDynamic) && (
+                <span className="px-2 py-0.5 rounded-[4px] bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A]">
+                  محسوب ديناميكياً وفق الإسناد النشط
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <ToolGuideButton 
+              toolId="mushaf-direct" 
+              label="دليل الأداة" 
+              size="md" 
+              variant="outline" 
+              tooltipText="دليل وشرح أداة مقارنة المصاحف"
+            />
+            <div className="flex items-center gap-2 text-xs font-mono px-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
+              <span className="text-[#1A5C5C] dark:text-[#C5A16A] font-bold">الكوفي: 6,236</span>
+              <span className="text-[#B8935F]">·</span>
+              <span className="text-[#2E7D5A] dark:text-[#52B788] font-bold">المدني: 6,214</span>
+              <span className="text-[#B8935F]">·</span>
+              <span className="text-[#A84B4B] font-bold">فارق الآيات: -22 آية</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setIsGlobalSearchModalOpen(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[#B8935F]/40 bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] text-xs font-bold hover:bg-[#B8935F]/20 cursor-pointer transition-colors shadow-2xs"
+              title="استعراض سجل الفروق الشامل والبحث في مواضع الاختلاف في الـ 114 سورة"
+            >
+              <Search className="w-3.5 h-3.5" />
+              <span>سجل الفروق الشامل (114 سورة)</span>
+            </button>
+          </div>
+
+        </div>
+      </div>
+
+      {/* المقابلة المتزامنة المباشرة للسور والآيات */}
+      <div className="space-y-4">
+          
+          {/* Surah Selector & Overview Bar */}
+          <div className="bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] p-3 sm:p-3.5 shadow-xs space-y-3">
+            
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+              
+              {/* Surah Scope & Nav */}
+              <div className="flex flex-wrap items-center gap-2">
+                
+                {/* Prev / Selector / Next */}
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={handlePrevSurah}
+                    disabled={currentFilteredIndex <= 0}
+                    className="p-1.5 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] disabled:opacity-30 cursor-pointer"
+                    title="السورة السابقة"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+
+                  <select
+                    value={selectedSurahNum}
+                    onChange={(e) => {
+                      const num = Number(e.target.value);
+                      setSelectedSurahNum(num);
+                      setSelectedReaderSurah(num);
+                    }}
+                    className="py-1.5 px-3 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs sm:text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer focus:outline-none focus:border-[#1A5C5C]"
+                  >
+                    {filteredList.map((s) => (
+                      <option key={s.number} value={s.number}>
+                        {s.number}. {formatSurahName(s.name)} ({s.isMeccan ? 'مكية' : 'مدنية'} · {s.kufi.ayahs} كوفي / {s.madani.ayahs} مدني)
+                      </option>
+                    ))}
+                  </select>
+
+                  <button
+                    type="button"
+                    onClick={handleNextSurah}
+                    disabled={currentFilteredIndex >= filteredList.length - 1}
+                    className="p-1.5 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] disabled:opacity-30 cursor-pointer"
+                    title="السورة التالية"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* Filter Scope Pills */}
+                <div className="inline-flex p-0.5 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setFilterMode('diff')}
+                    className={`px-2 py-0.5 rounded-[4px] font-bold cursor-pointer transition-colors ${
+                      filterMode === 'diff'
+                        ? 'bg-[#B8935F]/20 text-[#8C6B37] dark:text-[#C5A16A]'
+                        : 'text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC]'
+                    }`}
+                  >
+                    المختلفة ({totalDiffSurahs})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFilterMode('same')}
+                    className={`px-2 py-0.5 rounded-[4px] font-bold cursor-pointer transition-colors ${
+                      filterMode === 'same'
+                        ? 'bg-[#2E7D5A]/20 text-[#2E7D5A] dark:text-[#52B788]'
+                        : 'text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC]'
+                    }`}
+                  >
+                    المتطابقة ({totalSameSurahs})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFilterMode('all')}
+                    className={`px-2 py-0.5 rounded-[4px] font-bold cursor-pointer transition-colors ${
+                      filterMode === 'all'
+                        ? 'bg-[#1A5C5C] text-white'
+                        : 'text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC]'
+                    }`}
+                  >
+                    الكل (114)
+                  </button>
+                </div>
+
+              </div>
+
+              {/* Quick Surah Search Input */}
+              <div className="relative w-full md:w-52">
+                <Search className="w-3.5 h-3.5 text-[#7B8885] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="بحث باسم السورة أو رقمها..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full py-1 pr-8 pl-6 text-xs rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] focus:outline-none focus:border-[#1A5C5C]"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-[#7B8885]"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+
+            </div>
+
+            {/* Concise Surah Comparison Tile */}
+            <div className="pt-2.5 border-t border-[#DED8C9]/60 dark:border-[#33433F]/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+              
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-heading text-base font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                  {formatSurahName(currentComparison.name)} ({currentComparison.isMeccan ? 'مكية' : 'مدنية'})
+                </span>
+
+                <div className="flex items-center gap-2 font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
+                  <span>الكوفي: <strong className="text-[#1A5C5C] dark:text-[#C5A16A]">{currentComparison.kufi.ayahs}</strong> آية</span>
+                  <span>·</span>
+                  <span>المدني: <strong className="text-[#2E7D5A] dark:text-[#52B788]">{currentComparison.madani.ayahs}</strong> آية</span>
+                </div>
+
+                <span className={`px-2 py-0.5 rounded-[4px] text-[11px] font-bold ${
+                  currentComparison.diff.isDifferent
+                    ? 'bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A]'
+                    : 'bg-[#2E7D5A]/15 text-[#2E7D5A] dark:text-[#52B788]'
+                }`}>
+                  {currentComparison.diff.isDifferent
+                    ? `فارق: ${currentComparison.diff.ayahs > 0 ? `+${currentComparison.diff.ayahs}` : currentComparison.diff.ayahs} آية`
+                    : 'تطابق في العد'}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-mono text-[#7B8885]">
+                  {divergenceAnalysis.divergentAyahNumbers.length} موضع فواصل · {divergenceAnalysis.totalWordDifferences} فرق لفظي
+                </span>
+
+                {divergenceAnalysis.divergentAyahNumbers.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleJumpNextDiff}
+                    className="px-2.5 py-1 rounded-[4px] border border-[#1A5C5C]/30 bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#C5A16A] text-xs font-bold hover:bg-[#1A5C5C]/20 cursor-pointer transition-colors"
+                  >
+                    استعراض أول اختلاف ↓
+                  </button>
+                )}
+              </div>
+
+            </div>
+
+          </div>
+
+          {/* Minimap Verse Shift Ribbon */}
+          <MushafShiftRibbon
+            analysis={divergenceAnalysis}
+            highlightedAyah={highlightedAyah}
+            onSelectAyah={handleJumpToAyah}
+            onJumpNextDiff={handleJumpNextDiff}
+            onJumpPrevDiff={handleJumpPrevDiff}
+          />
+
+          {/* Simplified Toolbar */}
+          <MushafDifferenceToolbar
+            coloringMode={coloringMode}
+            setColoringMode={setColoringMode}
+            wordDiffDepth={wordDiffDepth}
+            setWordDiffDepth={setWordDiffDepth}
+            showCrossVerseStops={showCrossVerseStops}
+            setShowCrossVerseStops={setShowCrossVerseStops}
+            ayahFilter={ayahFilter}
+            setAyahFilter={setAyahFilter}
+            isRangeActive={isRangeActive}
+            setIsRangeActive={setIsRangeActive}
+            rangeStartAyah={rangeStartAyah}
+            setRangeStartAyah={setRangeStartAyah}
+            rangeEndAyah={rangeEndAyah}
+            setRangeEndAyah={setRangeEndAyah}
+            divergentCount={divergenceAnalysis.divergentAyahNumbers.length}
+            wordDiffCount={divergenceAnalysis.totalWordDifferences}
+            lexicalDiffCount={divergenceAnalysis.totalLexicalDifferences}
+            readingDiffCount={divergenceAnalysis.totalReadingDifferences}
+            lexicalDiffAyahsCount={lexicalDiffAyahsCount}
+            farshDiffAyahsCount={farshDiffAyahsCount}
+            totalVersesCount={totalAyahsInSurah}
+            highlightedAyah={highlightedAyah}
+            onJumpToAyah={handleJumpToAyah}
+            onJumpNextDiff={handleJumpNextDiff}
+            onJumpPrevDiff={handleJumpPrevDiff}
+            divergentAyahNumbers={divergenceAnalysis.divergentAyahNumbers}
+            isSyncLocked={isSyncLocked}
+            setIsSyncLocked={setIsSyncLocked}
+            fontSize={fontSize}
+            setFontSize={setFontSize}
+            viewMode={viewMode}
+            setViewMode={setViewMode}
+            onOpenGlobalSearch={() => setIsGlobalSearchModalOpen(true)}
+            onExportCSV={handleExportSurahDiffsCSV}
+            onPrint={handlePrintSurahComparison}
+          />
+
+          {/* Active Selected Ayah Bar with Dedicated Differences Action Button */}
+          <div className="bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] p-2.5 sm:p-3 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs font-bold font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">
+                الآية المحددة:
+              </span>
+              {highlightedAyah ? (
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-[5px] bg-[#1A5C5C]/10 border border-[#1A5C5C]/30 text-[#1A5C5C] dark:text-[#C5A16A] text-xs font-mono font-bold">
+                    الآية {highlightedAyah}
+                  </span>
+                  {highlightedHasDiff ? (
+                    <span className="text-[11px] px-2 py-0.5 rounded-[4px] bg-[#B8935F]/15 border border-[#B8935F]/30 text-[#8C6B37] dark:text-[#C5A16A] font-medium">
+                      يوجد اختلاف فواصل أو فرش
+                    </span>
+                  ) : (
+                    <span className="text-[11px] px-2 py-0.5 rounded-[4px] bg-[#2E7D5A]/15 border border-[#2E7D5A]/30 text-[#2E7D5A] dark:text-[#52B788] font-medium">
+                      تطابق تام في الفواصل والرسم
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <span className="text-xs text-[#7B8885] italic">
+                  (انقر على أي آية في خريطة الفواصل أو المتن لتحديدها)
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleToggleShowDiffs}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-bold cursor-pointer transition-all ${
+                  analyzedAyahNum === highlightedAyah && analyzedAyahNum !== null
+                    ? 'bg-[#1A5C5C] text-white shadow-xs dark:bg-[#2B7470]'
+                    : highlightedAyah
+                    ? 'border border-[#1A5C5C]/40 bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#C5A16A] hover:bg-[#1A5C5C]/20'
+                    : 'border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#7B8885] hover:text-[#0F1419]'
+                }`}
+                title="عرض الفروق اللفظية والقرائية والفواصل للآية المحددة"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>
+                  {analyzedAyahNum === highlightedAyah && analyzedAyahNum !== null
+                    ? 'إخفاء الفروق'
+                    : 'عرض الفروق'}
+                </span>
+                {highlightedAyah ? (
+                  <span className="font-mono text-[11px] opacity-80">
+                    ({highlightedAyah})
+                  </span>
+                ) : null}
+              </button>
+
+              {highlightedAyah && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHighlightedAyah(null);
+                    setAnalyzedAyahNum(null);
+                    setNoDiffMessage(null);
+                  }}
+                  className="p-1.5 text-xs text-[#7B8885] hover:text-[#A84B4B] rounded-[4px] cursor-pointer"
+                  title="إلغاء تحديد الآية"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* No Difference / Guidance Alert Message */}
+          {noDiffMessage && (
+            <div className="flex items-center justify-between p-3 rounded-[6px] border border-[#B8935F]/30 bg-[#F7F2E8] dark:bg-[#1C2623] text-xs font-sans-arabic text-[#53605E] dark:text-[#D5DDD9]">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-[#2E7D5A] shrink-0" />
+                <span>{noDiffMessage}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNoDiffMessage(null)}
+                className="text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] p-1 cursor-pointer"
+                title="إغلاق الرسالة"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {/* Active Highlighted Ayah Analysis Card: ONLY shown on demand via 'عرض الفروق' button */}
+          {analyzedAyahNum && activeKufiAyah && (
+            <MushafVerseAnalysisCard
+              kufiAyahNum={analyzedAyahNum}
+              kufiAyah={activeKufiAyah}
+              madaniAyahs={activeMadaniAyahs}
+              kufiShiftInfo={activeKufiShiftInfo}
+              kufiWordTokens={activeKufiTokens}
+              madaniWordTokens={activeMadaniTokens}
+              onClose={() => {
+                setAnalyzedAyahNum(null);
+                setNoDiffMessage(null);
+              }}
+              onNextDiff={handleJumpNextDiff}
+              onPrevDiff={handleJumpPrevDiff}
+              hasDivergences={divergenceAnalysis.divergentAyahNumbers.length > 0}
+            />
+          )}
+
+          {/* Side-by-Side Dual Synchronized Reading Canvas */}
+          <div id="mushaf-dual-reading-canvas" className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            
+            {/* COLUMN 1 (Right in RTL): KUFI MUSHAF (HAFS) */}
+            <div className="bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] flex flex-col overflow-hidden shadow-xs">
+              
+              {/* Pinned Column Header */}
+              <div className="p-3 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] flex items-center justify-between sticky top-0 z-10">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#1A5C5C]" />
+                  <h3 className="text-xs sm:text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                    المصحف الكوفي (رواية حفص عن عاصم)
+                  </h3>
+                </div>
+                <span className="text-[11px] font-mono text-[#7B8885] tabular-nums">
+                  {filteredKufiAyahs.length} آية معروضة
+                </span>
+              </div>
+
+              {/* Scrollable Container */}
+              <div
+                ref={kufiScrollRef}
+                onScroll={handleKufiScroll}
+                className="p-3.5 space-y-2.5 overflow-y-auto max-h-[640px] scroll-smooth"
+              >
+                {filteredKufiAyahs.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-[#7B8885]">
+                    لا توجد آيات مطابقة لشرط التصفية في هذه السورة
+                  </div>
+                ) : (
+                  filteredKufiAyahs.map((ayah) => {
+                    const ayahNum = ayah.numberInSurah;
+                    const isSelected = highlightedAyah === ayahNum;
+                    const shiftInfo = divergenceAnalysis.kufiShiftMap.get(ayahNum);
+                    const wordTokens = divergenceAnalysis.kufiWordDiffs.get(ayahNum);
+
+                    return (
+                      <MushafAyahCard
+                        key={`kufi-${ayahNum}`}
+                        id={`kufi-ayah-${ayahNum}`}
+                        mushaf="kufi"
+                        ayah={ayah}
+                        ayahNum={ayahNum}
+                        isSelected={isSelected}
+                        shiftInfo={shiftInfo}
+                        wordTokens={wordTokens}
+                        coloringMode={coloringMode}
+                        wordDiffDepth={wordDiffDepth}
+                        showCrossVerseStops={showCrossVerseStops}
+                        fontSize={fontSize}
+                        onSelectAyah={handleJumpToAyah}
+                        onWordClick={handleWordClick}
+                      />
+                    );
+                  })
+                )}
+              </div>
+
+            </div>
+
+            {/* COLUMN 2 (Left in RTL): MADANI MUSHAF (WARSH) */}
+            <div className="bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] flex flex-col overflow-hidden shadow-xs">
+              
+              {/* Pinned Column Header */}
+              <div className="p-3 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] flex items-center justify-between sticky top-0 z-10">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#2E7D5A]" />
+                  <h3 className="text-xs sm:text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                    المصحف المدني (رواية ورش عن نافع)
+                  </h3>
+                </div>
+                <span className="text-[11px] font-mono text-[#7B8885] tabular-nums">
+                  {filteredMadaniAyahs.length} آية معروضة
+                </span>
+              </div>
+
+              {/* Scrollable Container */}
+              <div
+                ref={madaniScrollRef}
+                onScroll={handleMadaniScroll}
+                className="p-3.5 space-y-2.5 overflow-y-auto max-h-[640px] scroll-smooth"
+              >
+                {filteredMadaniAyahs.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-[#7B8885]">
+                    لا توجد آيات مطابقة لشرط التصفية في هذه السورة
+                  </div>
+                ) : (
+                  filteredMadaniAyahs.map((ayah, index) => {
+                    const ayahNum = ayah.numberInSurah ?? (index + 1);
+                    const isSelected = highlightedAyah === ayahNum || 
+                      (highlightedAyah !== null && ayah.numberInHafs?.includes(highlightedAyah));
+                    const shiftInfo = divergenceAnalysis.madaniShiftMap.get(ayahNum);
+                    const wordTokens = divergenceAnalysis.madaniWordDiffs.get(ayahNum);
+
+                    return (
+                      <MushafAyahCard
+                        key={`madani-${ayahNum}-${index}`}
+                        id={`madani-ayah-${ayahNum}`}
+                        mushaf="madani"
+                        ayah={ayah}
+                        ayahNum={ayahNum}
+                        isSelected={isSelected}
+                        shiftInfo={shiftInfo}
+                        wordTokens={wordTokens}
+                        coloringMode={coloringMode}
+                        wordDiffDepth={wordDiffDepth}
+                        showCrossVerseStops={showCrossVerseStops}
+                        fontSize={fontSize}
+                        onSelectAyah={handleJumpToAyah}
+                        onWordClick={handleWordClick}
+                      />
+                    );
+                  })
+                )}
+              </div>
+
+            </div>
+
+          </div>
+
+          {/* Word Difference Explanation Modal */}
+          {activeWordTooltip && createPortal(
+            <div 
+              className="fixed inset-0 z-[100] flex flex-col items-center justify-start p-3 sm:p-4 bg-black/60 backdrop-blur-xs overflow-y-auto overscroll-contain animate-in fade-in duration-150"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setActiveWordTooltip(null);
+              }}
+            >
+              <div className="max-w-md w-full bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] p-4 sm:p-5 shadow-2xl space-y-3.5 my-auto max-h-[calc(100vh-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto flex flex-col">
+                
+                <div className="flex items-center justify-between pb-2 border-b border-[#DED8C9]/80 dark:border-[#33433F] shrink-0">
+                  <div className="flex items-center gap-2 text-xs font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+                    <Sparkles className="w-4 h-4 text-[#B8935F]" />
+                    <span>تفصيل الفرق اللفظي والقرائي</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveWordTooltip(null)}
+                    className="p-1 rounded text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-around py-3 px-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] shrink-0">
+                  <div className="text-center">
+                    <div className="text-[10px] font-mono text-[#7B8885] mb-1 font-bold">المصحف الكوفي (حفص)</div>
+                    <div className="font-quran-hafs text-2xl font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                      {activeWordTooltip.word}
+                    </div>
+                  </div>
+
+                  <ArrowRightLeft className="w-4 h-4 text-[#B8935F] shrink-0" />
+
+                  <div className="text-center">
+                    <div className="text-[10px] font-mono text-[#7B8885] mb-1 font-bold">المصحف المدني (ورش)</div>
+                    <div className="font-quran-warsh text-2xl font-bold text-[#2E7D5A] dark:text-[#52B788]">
+                      {activeWordTooltip.partner || '—'}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 text-xs font-sans-arabic overflow-y-auto flex-1">
+                  <div>
+                    <span className="text-[#7B8885]">التصنيف: </span>
+                    <span className="px-2 py-0.5 rounded-[4px] bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] font-bold">
+                      {activeWordTooltip.type}
+                    </span>
+                  </div>
+                  {activeWordTooltip.explanation && (
+                    <p className="p-2.5 rounded-[6px] border border-[#DED8C9]/60 dark:border-[#33433F]/60 bg-[#F7F4EA]/60 dark:bg-[#121C1B]/60 leading-relaxed text-[#53605E] dark:text-[#B7C1BC]">
+                      <strong className="text-[#0F1419] dark:text-[#F4F0E7]">التوجيه: </strong>
+                      {activeWordTooltip.explanation}
+                    </p>
+                  )}
+                </div>
+
+                <div className="pt-2 flex justify-end shrink-0 border-t border-[#DED8C9]/60 dark:border-[#33433F]/60">
+                  <button
+                    type="button"
+                    onClick={() => setActiveWordTooltip(null)}
+                    className="px-4 py-1.5 rounded-[6px] text-xs font-bold border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#DED8C9]/40 cursor-pointer"
+                  >
+                    إغلاق
+                  </button>
+                </div>
+
+              </div>
+            </div>,
+            document.body
+          )}
+
+        </div>
+
+      {/* 6. GLOBAL MUSHAF DIFFS SEARCH MODAL (114 SURAHS) */}
+      {isGlobalSearchModalOpen && (
+        <MushafGlobalDiffModal
+          isOpen={isGlobalSearchModalOpen}
+          onClose={() => setIsGlobalSearchModalOpen(false)}
+          kufiDataset={kufiDataset}
+          madaniDataset={madaniDataset}
+          cachedDiffs={cachedGlobalDiffs}
+          onDiffsComputed={setCachedGlobalDiffs}
+          onJumpToSurahAyah={(surahNum, ayahNum) => {
+            setSearchQuery('');
+            setFilterMode('all');
+            setSelectedSurahNum(surahNum);
+            setSelectedReaderSurah(surahNum);
+            handleJumpToAyah(ayahNum);
+          }}
+        />
+      )}
+
+    </div>
+  );
+};
+
+export const MushafComparisonLab = React.memo(MushafComparisonLabComponent);

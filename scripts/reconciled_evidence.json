@@ -1,0 +1,3652 @@
+{
+  "metadata": {
+    "generatedAt": "2026-11-07T22:40:47.537Z",
+    "hafsSha256": "0de7a46dc4774545ec46cf8beb374bd336c7a48fd985561e05554f8ecf193ad7",
+    "warshSha256": "b15fb6c0ce32b37d2f4ca4cf50320d84047d5f0e9d65ccc46fd0e7e8d8411605"
+  },
+  "task1": {
+    "b282Allah": {
+      "count": 6,
+      "occurrences": [
+        {
+          "genuineWordIndex": 22,
+          "rawTokenIndex": 24,
+          "token": "ٱللَّهُ",
+          "clean": "ٱلله",
+          "case": "marfoo",
+          "hasWaw": false
+        },
+        {
+          "genuineWordIndex": 29,
+          "rawTokenIndex": 32,
+          "token": "ٱللَّهَ",
+          "clean": "ٱلله",
+          "case": "mansoob",
+          "hasWaw": false
+        },
+        {
+          "genuineWordIndex": 90,
+          "rawTokenIndex": 99,
+          "token": "ٱللَّهِ",
+          "clean": "ٱلله",
+          "case": "mansoob",
+          "hasWaw": false
+        },
+        {
+          "genuineWordIndex": 122,
+          "rawTokenIndex": 136,
+          "token": "ٱللَّهَ",
+          "clean": "ٱلله",
+          "case": "mansoob",
+          "hasWaw": false
+        },
+        {
+          "genuineWordIndex": 124,
+          "rawTokenIndex": 139,
+          "token": "ٱللَّهُ",
+          "clean": "ٱلله",
+          "case": "marfoo",
+          "hasWaw": false
+        },
+        {
+          "genuineWordIndex": 125,
+          "rawTokenIndex": 141,
+          "token": "وَٱللَّهُ",
+          "clean": "وٱلله",
+          "case": "marfoo",
+          "hasWaw": true
+        }
+      ]
+    },
+    "yaAyyuha": {
+      "totalFound": 153,
+      "bySubCategory": {
+        "merged_with_ya_with_alif": 142,
+        "isolated_ayyuha_without_ya": 7,
+        "relative_pronoun_non_vocative": 1,
+        "isolated_ayyuha_without_ya_without_alif": 2,
+        "merged_with_ya_without_alif": 1
+      },
+      "vocativeCount": 152,
+      "occurrences": [
+        {
+          "coordinate": "S2:V21:W1",
+          "surah": 2,
+          "verse": 21,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S2:V104:W1",
+          "surah": 2,
+          "verse": 104,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S2:V153:W1",
+          "surah": 2,
+          "verse": 153,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S2:V168:W1",
+          "surah": 2,
+          "verse": 168,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S2:V172:W1",
+          "surah": 2,
+          "verse": 172,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S2:V178:W1",
+          "surah": 2,
+          "verse": 178,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S2:V183:W1",
+          "surah": 2,
+          "verse": 183,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S2:V208:W1",
+          "surah": 2,
+          "verse": 208,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S2:V254:W1",
+          "surah": 2,
+          "verse": 254,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S2:V264:W1",
+          "surah": 2,
+          "verse": 264,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S2:V267:W1",
+          "surah": 2,
+          "verse": 267,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S2:V278:W1",
+          "surah": 2,
+          "verse": 278,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S2:V282:W1",
+          "surah": 2,
+          "verse": 282,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S3:V100:W1",
+          "surah": 3,
+          "verse": 100,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S3:V102:W1",
+          "surah": 3,
+          "verse": 102,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S3:V118:W1",
+          "surah": 3,
+          "verse": 118,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S3:V130:W1",
+          "surah": 3,
+          "verse": 130,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S3:V149:W1",
+          "surah": 3,
+          "verse": 149,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S3:V156:W1",
+          "surah": 3,
+          "verse": 156,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S3:V200:W1",
+          "surah": 3,
+          "verse": 200,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S4:V1:W1",
+          "surah": 4,
+          "verse": 1,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S4:V19:W1",
+          "surah": 4,
+          "verse": 19,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S4:V29:W1",
+          "surah": 4,
+          "verse": 29,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S4:V43:W1",
+          "surah": 4,
+          "verse": 43,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S4:V47:W1",
+          "surah": 4,
+          "verse": 47,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S4:V59:W1",
+          "surah": 4,
+          "verse": 59,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S4:V71:W1",
+          "surah": 4,
+          "verse": 71,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S4:V94:W1",
+          "surah": 4,
+          "verse": 94,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S4:V133:W4",
+          "surah": 4,
+          "verse": 133,
+          "genuineWordIndex": 4,
+          "rawTokenIndex": 4,
+          "token": "أَيُّهَا",
+          "clean": "أيها",
+          "subCategory": "isolated_ayyuha_without_ya",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S4:V135:W1",
+          "surah": 4,
+          "verse": 135,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 2,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S4:V136:W1",
+          "surah": 4,
+          "verse": 136,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S4:V144:W1",
+          "surah": 4,
+          "verse": 144,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S4:V170:W1",
+          "surah": 4,
+          "verse": 170,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S4:V174:W1",
+          "surah": 4,
+          "verse": 174,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S5:V1:W1",
+          "surah": 5,
+          "verse": 1,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S5:V2:W1",
+          "surah": 5,
+          "verse": 2,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S5:V6:W1",
+          "surah": 5,
+          "verse": 6,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S5:V8:W1",
+          "surah": 5,
+          "verse": 8,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S5:V11:W1",
+          "surah": 5,
+          "verse": 11,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S5:V35:W1",
+          "surah": 5,
+          "verse": 35,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S5:V41:W1",
+          "surah": 5,
+          "verse": 41,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 2,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S5:V51:W1",
+          "surah": 5,
+          "verse": 51,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 2,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S5:V54:W1",
+          "surah": 5,
+          "verse": 54,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S5:V57:W1",
+          "surah": 5,
+          "verse": 57,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S5:V67:W1",
+          "surah": 5,
+          "verse": 67,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 2,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S5:V87:W1",
+          "surah": 5,
+          "verse": 87,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S5:V90:W1",
+          "surah": 5,
+          "verse": 90,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S5:V94:W1",
+          "surah": 5,
+          "verse": 94,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S5:V95:W1",
+          "surah": 5,
+          "verse": 95,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S5:V101:W1",
+          "surah": 5,
+          "verse": 101,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S5:V105:W1",
+          "surah": 5,
+          "verse": 105,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S5:V106:W1",
+          "surah": 5,
+          "verse": 106,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S7:V158:W2",
+          "surah": 7,
+          "verse": 158,
+          "genuineWordIndex": 2,
+          "rawTokenIndex": 2,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S8:V15:W1",
+          "surah": 8,
+          "verse": 15,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S8:V20:W1",
+          "surah": 8,
+          "verse": 20,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S8:V24:W1",
+          "surah": 8,
+          "verse": 24,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S8:V27:W1",
+          "surah": 8,
+          "verse": 27,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S8:V29:W1",
+          "surah": 8,
+          "verse": 29,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S8:V45:W1",
+          "surah": 8,
+          "verse": 45,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S8:V64:W1",
+          "surah": 8,
+          "verse": 64,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S8:V65:W1",
+          "surah": 8,
+          "verse": 65,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S8:V70:W1",
+          "surah": 8,
+          "verse": 70,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S9:V23:W1",
+          "surah": 9,
+          "verse": 23,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S9:V28:W1",
+          "surah": 9,
+          "verse": 28,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S9:V34:W1",
+          "surah": 9,
+          "verse": 34,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 2,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S9:V38:W1",
+          "surah": 9,
+          "verse": 38,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S9:V73:W1",
+          "surah": 9,
+          "verse": 73,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S9:V119:W1",
+          "surah": 9,
+          "verse": 119,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S9:V123:W1",
+          "surah": 9,
+          "verse": 123,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S10:V23:W10",
+          "surah": 10,
+          "verse": 23,
+          "genuineWordIndex": 10,
+          "rawTokenIndex": 11,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S10:V57:W1",
+          "surah": 10,
+          "verse": 57,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S10:V104:W2",
+          "surah": 10,
+          "verse": 104,
+          "genuineWordIndex": 2,
+          "rawTokenIndex": 2,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S10:V108:W2",
+          "surah": 10,
+          "verse": 108,
+          "genuineWordIndex": 2,
+          "rawTokenIndex": 2,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S12:V43:W16",
+          "surah": 12,
+          "verse": 43,
+          "genuineWordIndex": 16,
+          "rawTokenIndex": 17,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S12:V46:W2",
+          "surah": 12,
+          "verse": 46,
+          "genuineWordIndex": 2,
+          "rawTokenIndex": 2,
+          "token": "أَيُّهَا",
+          "clean": "أيها",
+          "subCategory": "isolated_ayyuha_without_ya",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S12:V78:W2",
+          "surah": 12,
+          "verse": 78,
+          "genuineWordIndex": 2,
+          "rawTokenIndex": 2,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S12:V88:W5",
+          "surah": 12,
+          "verse": 88,
+          "genuineWordIndex": 5,
+          "rawTokenIndex": 5,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S15:V6:W2",
+          "surah": 15,
+          "verse": 6,
+          "genuineWordIndex": 2,
+          "rawTokenIndex": 2,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S15:V57:W4",
+          "surah": 15,
+          "verse": 57,
+          "genuineWordIndex": 4,
+          "rawTokenIndex": 4,
+          "token": "أَيُّهَا",
+          "clean": "أيها",
+          "subCategory": "isolated_ayyuha_without_ya",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S18:V19:W28",
+          "surah": 18,
+          "verse": 19,
+          "genuineWordIndex": 28,
+          "rawTokenIndex": 31,
+          "token": "أَيُّهَآ",
+          "clean": "أيها",
+          "subCategory": "relative_pronoun_non_vocative",
+          "isVocative": false
+        },
+        {
+          "coordinate": "S22:V1:W1",
+          "surah": 22,
+          "verse": 1,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S22:V5:W1",
+          "surah": 22,
+          "verse": 5,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S22:V49:W2",
+          "surah": 22,
+          "verse": 49,
+          "genuineWordIndex": 2,
+          "rawTokenIndex": 2,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S22:V73:W1",
+          "surah": 22,
+          "verse": 73,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S22:V77:W1",
+          "surah": 22,
+          "verse": 77,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S23:V51:W1",
+          "surah": 23,
+          "verse": 51,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S24:V21:W1",
+          "surah": 24,
+          "verse": 21,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 2,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S24:V27:W1",
+          "surah": 24,
+          "verse": 27,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S24:V31:W75",
+          "surah": 24,
+          "verse": 31,
+          "genuineWordIndex": 75,
+          "rawTokenIndex": 79,
+          "token": "أَيُّهَ",
+          "clean": "أيه",
+          "subCategory": "isolated_ayyuha_without_ya_without_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S24:V58:W1",
+          "surah": 24,
+          "verse": 58,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S27:V16:W5",
+          "surah": 27,
+          "verse": 16,
+          "genuineWordIndex": 5,
+          "rawTokenIndex": 6,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S27:V18:W9",
+          "surah": 27,
+          "verse": 18,
+          "genuineWordIndex": 9,
+          "rawTokenIndex": 9,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S27:V29:W2",
+          "surah": 27,
+          "verse": 29,
+          "genuineWordIndex": 2,
+          "rawTokenIndex": 2,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S27:V32:W2",
+          "surah": 27,
+          "verse": 32,
+          "genuineWordIndex": 2,
+          "rawTokenIndex": 2,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S27:V38:W2",
+          "surah": 27,
+          "verse": 38,
+          "genuineWordIndex": 2,
+          "rawTokenIndex": 2,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S28:V38:W3",
+          "surah": 28,
+          "verse": 38,
+          "genuineWordIndex": 3,
+          "rawTokenIndex": 3,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S31:V33:W1",
+          "surah": 31,
+          "verse": 33,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S33:V1:W1",
+          "surah": 33,
+          "verse": 1,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S33:V9:W1",
+          "surah": 33,
+          "verse": 9,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S33:V28:W1",
+          "surah": 33,
+          "verse": 28,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S33:V41:W1",
+          "surah": 33,
+          "verse": 41,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S33:V45:W1",
+          "surah": 33,
+          "verse": 45,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S33:V49:W1",
+          "surah": 33,
+          "verse": 49,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S33:V50:W1",
+          "surah": 33,
+          "verse": 50,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S33:V53:W1",
+          "surah": 33,
+          "verse": 53,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S33:V56:W7",
+          "surah": 33,
+          "verse": 56,
+          "genuineWordIndex": 7,
+          "rawTokenIndex": 8,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S33:V59:W1",
+          "surah": 33,
+          "verse": 59,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S33:V69:W1",
+          "surah": 33,
+          "verse": 69,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S33:V70:W1",
+          "surah": 33,
+          "verse": 70,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S35:V3:W1",
+          "surah": 35,
+          "verse": 3,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S35:V5:W1",
+          "surah": 35,
+          "verse": 5,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S35:V15:W1",
+          "surah": 35,
+          "verse": 15,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 2,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S36:V59:W3",
+          "surah": 36,
+          "verse": 59,
+          "genuineWordIndex": 3,
+          "rawTokenIndex": 3,
+          "token": "أَيُّهَا",
+          "clean": "أيها",
+          "subCategory": "isolated_ayyuha_without_ya",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S39:V64:W6",
+          "surah": 39,
+          "verse": 64,
+          "genuineWordIndex": 6,
+          "rawTokenIndex": 6,
+          "token": "أَيُّهَا",
+          "clean": "أيها",
+          "subCategory": "isolated_ayyuha_without_ya",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S43:V49:W2",
+          "surah": 43,
+          "verse": 49,
+          "genuineWordIndex": 2,
+          "rawTokenIndex": 2,
+          "token": "يَٰٓأَيُّهَ",
+          "clean": "يأيه",
+          "subCategory": "merged_with_ya_without_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S47:V7:W1",
+          "surah": 47,
+          "verse": 7,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S47:V33:W1",
+          "surah": 47,
+          "verse": 33,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 2,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S49:V1:W1",
+          "surah": 49,
+          "verse": 1,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S49:V2:W1",
+          "surah": 49,
+          "verse": 2,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S49:V6:W1",
+          "surah": 49,
+          "verse": 6,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S49:V11:W1",
+          "surah": 49,
+          "verse": 11,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S49:V12:W1",
+          "surah": 49,
+          "verse": 12,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S49:V13:W1",
+          "surah": 49,
+          "verse": 13,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S51:V31:W4",
+          "surah": 51,
+          "verse": 31,
+          "genuineWordIndex": 4,
+          "rawTokenIndex": 5,
+          "token": "أَيُّهَا",
+          "clean": "أيها",
+          "subCategory": "isolated_ayyuha_without_ya",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S55:V31:W3",
+          "surah": 55,
+          "verse": 31,
+          "genuineWordIndex": 3,
+          "rawTokenIndex": 3,
+          "token": "أَيُّهَ",
+          "clean": "أيه",
+          "subCategory": "isolated_ayyuha_without_ya_without_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S56:V51:W3",
+          "surah": 56,
+          "verse": 51,
+          "genuineWordIndex": 3,
+          "rawTokenIndex": 3,
+          "token": "أَيُّهَا",
+          "clean": "أيها",
+          "subCategory": "isolated_ayyuha_without_ya",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S57:V28:W1",
+          "surah": 57,
+          "verse": 28,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S58:V9:W1",
+          "surah": 58,
+          "verse": 9,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S58:V11:W1",
+          "surah": 58,
+          "verse": 11,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S58:V12:W1",
+          "surah": 58,
+          "verse": 12,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S59:V18:W1",
+          "surah": 59,
+          "verse": 18,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S60:V1:W1",
+          "surah": 60,
+          "verse": 1,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S60:V10:W1",
+          "surah": 60,
+          "verse": 10,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S60:V12:W1",
+          "surah": 60,
+          "verse": 12,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S60:V13:W1",
+          "surah": 60,
+          "verse": 13,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S61:V2:W1",
+          "surah": 61,
+          "verse": 2,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S61:V10:W1",
+          "surah": 61,
+          "verse": 10,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S61:V14:W1",
+          "surah": 61,
+          "verse": 14,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S62:V6:W2",
+          "surah": 62,
+          "verse": 6,
+          "genuineWordIndex": 2,
+          "rawTokenIndex": 2,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S62:V9:W1",
+          "surah": 62,
+          "verse": 9,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S63:V9:W1",
+          "surah": 63,
+          "verse": 9,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S64:V14:W1",
+          "surah": 64,
+          "verse": 14,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S65:V1:W1",
+          "surah": 65,
+          "verse": 1,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S66:V1:W1",
+          "surah": 66,
+          "verse": 1,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S66:V6:W1",
+          "surah": 66,
+          "verse": 6,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S66:V7:W1",
+          "surah": 66,
+          "verse": 7,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S66:V8:W1",
+          "surah": 66,
+          "verse": 8,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S66:V9:W1",
+          "surah": 66,
+          "verse": 9,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S73:V1:W1",
+          "surah": 73,
+          "verse": 1,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S74:V1:W1",
+          "surah": 74,
+          "verse": 1,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S82:V6:W1",
+          "surah": 82,
+          "verse": 6,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S84:V6:W1",
+          "surah": 84,
+          "verse": 6,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        },
+        {
+          "coordinate": "S109:V1:W2",
+          "surah": 109,
+          "verse": 1,
+          "genuineWordIndex": 2,
+          "rawTokenIndex": 2,
+          "token": "يَٰٓأَيُّهَا",
+          "clean": "يأيها",
+          "subCategory": "merged_with_ya_with_alif",
+          "isVocative": true
+        }
+      ]
+    },
+    "maa": {
+      "totalFound": 61,
+      "uniqueCoordinates": 61,
+      "byCategory": {
+        "bare": 35,
+        "with_al": 17,
+        "with_kaf": 2,
+        "with_pronoun": 2,
+        "with_ba": 4,
+        "with_waw": 1
+      },
+      "occurrences": [
+        {
+          "coordinate": "S2:V22:W11",
+          "surah": 2,
+          "verse": 22,
+          "genuineWordIndex": 11,
+          "rawTokenIndex": 11,
+          "token": "مَآءًۭ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S2:V74:W25",
+          "surah": 2,
+          "verse": 74,
+          "genuineWordIndex": 25,
+          "rawTokenIndex": 27,
+          "token": "ٱلْمَآءُ",
+          "clean": "ٱلماء",
+          "category": "with_al"
+        },
+        {
+          "coordinate": "S2:V164:W23",
+          "surah": 2,
+          "verse": 164,
+          "genuineWordIndex": 23,
+          "rawTokenIndex": 23,
+          "token": "مَّآءٍۢ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S4:V43:W37",
+          "surah": 4,
+          "verse": 43,
+          "genuineWordIndex": 37,
+          "rawTokenIndex": 38,
+          "token": "مَآءًۭ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S5:V6:W39",
+          "surah": 5,
+          "verse": 6,
+          "genuineWordIndex": 39,
+          "rawTokenIndex": 41,
+          "token": "مَآءًۭ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S6:V99:W6",
+          "surah": 6,
+          "verse": 99,
+          "genuineWordIndex": 6,
+          "rawTokenIndex": 6,
+          "token": "مَآءًۭ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S7:V50:W10",
+          "surah": 7,
+          "verse": 50,
+          "genuineWordIndex": 10,
+          "rawTokenIndex": 10,
+          "token": "ٱلْمَآءِ",
+          "clean": "ٱلماء",
+          "category": "with_al"
+        },
+        {
+          "coordinate": "S7:V57:W19",
+          "surah": 7,
+          "verse": 57,
+          "genuineWordIndex": 19,
+          "rawTokenIndex": 20,
+          "token": "ٱلْمَآءَ",
+          "clean": "ٱلماء",
+          "category": "with_al"
+        },
+        {
+          "coordinate": "S8:V11:W10",
+          "surah": 8,
+          "verse": 11,
+          "genuineWordIndex": 10,
+          "rawTokenIndex": 10,
+          "token": "مَآءًۭ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S10:V24:W5",
+          "surah": 10,
+          "verse": 24,
+          "genuineWordIndex": 5,
+          "rawTokenIndex": 5,
+          "token": "كَمَآءٍ",
+          "clean": "كماء",
+          "category": "with_kaf"
+        },
+        {
+          "coordinate": "S11:V7:W12",
+          "surah": 11,
+          "verse": 7,
+          "genuineWordIndex": 12,
+          "rawTokenIndex": 12,
+          "token": "ٱلْمَآءِ",
+          "clean": "ٱلماء",
+          "category": "with_al"
+        },
+        {
+          "coordinate": "S11:V43:W7",
+          "surah": 11,
+          "verse": 43,
+          "genuineWordIndex": 7,
+          "rawTokenIndex": 7,
+          "token": "ٱلْمَآءِ",
+          "clean": "ٱلماء",
+          "category": "with_al"
+        },
+        {
+          "coordinate": "S11:V44:W4",
+          "surah": 11,
+          "verse": 44,
+          "genuineWordIndex": 4,
+          "rawTokenIndex": 4,
+          "token": "مَآءَكِ",
+          "clean": "ماءك",
+          "category": "with_pronoun"
+        },
+        {
+          "coordinate": "S11:V44:W8",
+          "surah": 11,
+          "verse": 44,
+          "genuineWordIndex": 8,
+          "rawTokenIndex": 8,
+          "token": "ٱلْمَآءُ",
+          "clean": "ٱلماء",
+          "category": "with_al"
+        },
+        {
+          "coordinate": "S13:V4:W14",
+          "surah": 13,
+          "verse": 4,
+          "genuineWordIndex": 14,
+          "rawTokenIndex": 14,
+          "token": "بِمَآءٍۢ",
+          "clean": "بماء",
+          "category": "with_ba"
+        },
+        {
+          "coordinate": "S13:V14:W16",
+          "surah": 13,
+          "verse": 14,
+          "genuineWordIndex": 16,
+          "rawTokenIndex": 17,
+          "token": "ٱلْمَآءِ",
+          "clean": "ٱلماء",
+          "category": "with_al"
+        },
+        {
+          "coordinate": "S13:V17:W4",
+          "surah": 13,
+          "verse": 17,
+          "genuineWordIndex": 4,
+          "rawTokenIndex": 4,
+          "token": "مَآءًۭ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S14:V16:W6",
+          "surah": 14,
+          "verse": 16,
+          "genuineWordIndex": 6,
+          "rawTokenIndex": 6,
+          "token": "مَّآءٍۢ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S14:V32:W9",
+          "surah": 14,
+          "verse": 32,
+          "genuineWordIndex": 9,
+          "rawTokenIndex": 9,
+          "token": "مَآءًۭ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S15:V22:W7",
+          "surah": 15,
+          "verse": 22,
+          "genuineWordIndex": 7,
+          "rawTokenIndex": 7,
+          "token": "مَآءًۭ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S16:V10:W6",
+          "surah": 16,
+          "verse": 10,
+          "genuineWordIndex": 6,
+          "rawTokenIndex": 6,
+          "token": "مَآءًۭ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S16:V65:W5",
+          "surah": 16,
+          "verse": 65,
+          "genuineWordIndex": 5,
+          "rawTokenIndex": 5,
+          "token": "مَآءًۭ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S18:V29:W21",
+          "surah": 18,
+          "verse": 29,
+          "genuineWordIndex": 21,
+          "rawTokenIndex": 24,
+          "token": "بِمَآءٍۢ",
+          "clean": "بماء",
+          "category": "with_ba"
+        },
+        {
+          "coordinate": "S18:V45:W6",
+          "surah": 18,
+          "verse": 45,
+          "genuineWordIndex": 6,
+          "rawTokenIndex": 6,
+          "token": "كَمَآءٍ",
+          "clean": "كماء",
+          "category": "with_kaf"
+        },
+        {
+          "coordinate": "S20:V53:W13",
+          "surah": 20,
+          "verse": 53,
+          "genuineWordIndex": 13,
+          "rawTokenIndex": 13,
+          "token": "مَآءًۭ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S21:V30:W13",
+          "surah": 21,
+          "verse": 30,
+          "genuineWordIndex": 13,
+          "rawTokenIndex": 14,
+          "token": "ٱلْمَآءِ",
+          "clean": "ٱلماء",
+          "category": "with_al"
+        },
+        {
+          "coordinate": "S22:V5:W62",
+          "surah": 22,
+          "verse": 5,
+          "genuineWordIndex": 62,
+          "rawTokenIndex": 65,
+          "token": "ٱلْمَآءَ",
+          "clean": "ٱلماء",
+          "category": "with_al"
+        },
+        {
+          "coordinate": "S22:V63:W8",
+          "surah": 22,
+          "verse": 63,
+          "genuineWordIndex": 8,
+          "rawTokenIndex": 8,
+          "token": "مَآءًۭ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S23:V18:W4",
+          "surah": 23,
+          "verse": 18,
+          "genuineWordIndex": 4,
+          "rawTokenIndex": 4,
+          "token": "مَآءًۢ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S24:V39:W8",
+          "surah": 24,
+          "verse": 39,
+          "genuineWordIndex": 8,
+          "rawTokenIndex": 8,
+          "token": "مَآءً",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S24:V45:W6",
+          "surah": 24,
+          "verse": 45,
+          "genuineWordIndex": 6,
+          "rawTokenIndex": 6,
+          "token": "مَّآءٍۢ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S25:V48:W12",
+          "surah": 25,
+          "verse": 48,
+          "genuineWordIndex": 12,
+          "rawTokenIndex": 13,
+          "token": "مَآءًۭ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S25:V54:W5",
+          "surah": 25,
+          "verse": 54,
+          "genuineWordIndex": 5,
+          "rawTokenIndex": 5,
+          "token": "ٱلْمَآءِ",
+          "clean": "ٱلماء",
+          "category": "with_al"
+        },
+        {
+          "coordinate": "S27:V60:W9",
+          "surah": 27,
+          "verse": 60,
+          "genuineWordIndex": 9,
+          "rawTokenIndex": 9,
+          "token": "مَآءًۭ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S28:V23:W3",
+          "surah": 28,
+          "verse": 23,
+          "genuineWordIndex": 3,
+          "rawTokenIndex": 3,
+          "token": "مَآءَ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S29:V63:W7",
+          "surah": 29,
+          "verse": 63,
+          "genuineWordIndex": 7,
+          "rawTokenIndex": 7,
+          "token": "مَآءًۭ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S30:V24:W10",
+          "surah": 30,
+          "verse": 24,
+          "genuineWordIndex": 10,
+          "rawTokenIndex": 10,
+          "token": "مَآءًۭ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S31:V10:W21",
+          "surah": 31,
+          "verse": 10,
+          "genuineWordIndex": 21,
+          "rawTokenIndex": 23,
+          "token": "مَآءًۭ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S32:V8:W7",
+          "surah": 32,
+          "verse": 8,
+          "genuineWordIndex": 7,
+          "rawTokenIndex": 7,
+          "token": "مَّآءٍۢ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S32:V27:W5",
+          "surah": 32,
+          "verse": 27,
+          "genuineWordIndex": 5,
+          "rawTokenIndex": 5,
+          "token": "ٱلْمَآءَ",
+          "clean": "ٱلماء",
+          "category": "with_al"
+        },
+        {
+          "coordinate": "S35:V27:W8",
+          "surah": 35,
+          "verse": 27,
+          "genuineWordIndex": 8,
+          "rawTokenIndex": 8,
+          "token": "مَآءًۭ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S39:V21:W8",
+          "surah": 39,
+          "verse": 21,
+          "genuineWordIndex": 8,
+          "rawTokenIndex": 8,
+          "token": "مَآءًۭ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S41:V39:W10",
+          "surah": 41,
+          "verse": 39,
+          "genuineWordIndex": 10,
+          "rawTokenIndex": 10,
+          "token": "ٱلْمَآءَ",
+          "clean": "ٱلماء",
+          "category": "with_al"
+        },
+        {
+          "coordinate": "S43:V11:W5",
+          "surah": 43,
+          "verse": 11,
+          "genuineWordIndex": 5,
+          "rawTokenIndex": 5,
+          "token": "مَآءًۢ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S47:V15:W9",
+          "surah": 47,
+          "verse": 15,
+          "genuineWordIndex": 9,
+          "rawTokenIndex": 10,
+          "token": "مَّآءٍ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S47:V15:W41",
+          "surah": 47,
+          "verse": 15,
+          "genuineWordIndex": 41,
+          "rawTokenIndex": 44,
+          "token": "مَآءً",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S50:V9:W4",
+          "surah": 50,
+          "verse": 9,
+          "genuineWordIndex": 4,
+          "rawTokenIndex": 4,
+          "token": "مَآءًۭ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S54:V11:W4",
+          "surah": 54,
+          "verse": 11,
+          "genuineWordIndex": 4,
+          "rawTokenIndex": 4,
+          "token": "بِمَآءٍۢ",
+          "clean": "بماء",
+          "category": "with_ba"
+        },
+        {
+          "coordinate": "S54:V12:W5",
+          "surah": 54,
+          "verse": 12,
+          "genuineWordIndex": 5,
+          "rawTokenIndex": 5,
+          "token": "ٱلْمَآءُ",
+          "clean": "ٱلماء",
+          "category": "with_al"
+        },
+        {
+          "coordinate": "S54:V28:W3",
+          "surah": 54,
+          "verse": 28,
+          "genuineWordIndex": 3,
+          "rawTokenIndex": 3,
+          "token": "ٱلْمَآءَ",
+          "clean": "ٱلماء",
+          "category": "with_al"
+        },
+        {
+          "coordinate": "S56:V31:W1",
+          "surah": 56,
+          "verse": 31,
+          "genuineWordIndex": 1,
+          "rawTokenIndex": 1,
+          "token": "وَمَآءٍۢ",
+          "clean": "وماء",
+          "category": "with_waw"
+        },
+        {
+          "coordinate": "S56:V68:W2",
+          "surah": 56,
+          "verse": 68,
+          "genuineWordIndex": 2,
+          "rawTokenIndex": 2,
+          "token": "ٱلْمَآءَ",
+          "clean": "ٱلماء",
+          "category": "with_al"
+        },
+        {
+          "coordinate": "S67:V30:W9",
+          "surah": 67,
+          "verse": 30,
+          "genuineWordIndex": 9,
+          "rawTokenIndex": 9,
+          "token": "بِمَآءٍۢ",
+          "clean": "بماء",
+          "category": "with_ba"
+        },
+        {
+          "coordinate": "S69:V11:W4",
+          "surah": 69,
+          "verse": 11,
+          "genuineWordIndex": 4,
+          "rawTokenIndex": 4,
+          "token": "ٱلْمَآءُ",
+          "clean": "ٱلماء",
+          "category": "with_al"
+        },
+        {
+          "coordinate": "S72:V16:W6",
+          "surah": 72,
+          "verse": 16,
+          "genuineWordIndex": 6,
+          "rawTokenIndex": 6,
+          "token": "مَّآءً",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S77:V20:W4",
+          "surah": 77,
+          "verse": 20,
+          "genuineWordIndex": 4,
+          "rawTokenIndex": 4,
+          "token": "مَّآءٍۢ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S77:V27:W6",
+          "surah": 77,
+          "verse": 27,
+          "genuineWordIndex": 6,
+          "rawTokenIndex": 6,
+          "token": "مَّآءًۭ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S78:V14:W4",
+          "surah": 78,
+          "verse": 14,
+          "genuineWordIndex": 4,
+          "rawTokenIndex": 4,
+          "token": "مَآءًۭ",
+          "clean": "ماء",
+          "category": "bare"
+        },
+        {
+          "coordinate": "S79:V31:W3",
+          "surah": 79,
+          "verse": 31,
+          "genuineWordIndex": 3,
+          "rawTokenIndex": 3,
+          "token": "مَآءَهَا",
+          "clean": "ماءها",
+          "category": "with_pronoun"
+        },
+        {
+          "coordinate": "S80:V25:W3",
+          "surah": 80,
+          "verse": 25,
+          "genuineWordIndex": 3,
+          "rawTokenIndex": 3,
+          "token": "ٱلْمَآءَ",
+          "clean": "ٱلماء",
+          "category": "with_al"
+        },
+        {
+          "coordinate": "S86:V6:W3",
+          "surah": 86,
+          "verse": 6,
+          "genuineWordIndex": 3,
+          "rawTokenIndex": 3,
+          "token": "مَّآءٍۢ",
+          "clean": "ماء",
+          "category": "bare"
+        }
+      ]
+    },
+    "salah": {
+      "totalFound": 91,
+      "byCategory": {
+        "al_salah_singular_58": 58,
+        "prefixed_salah_7": 7,
+        "plural_and_pronouns_15": 24,
+        "bare_singular_2": 2
+      },
+      "occurrences": [
+        {
+          "coordinate": "S2:V3:W5",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S2:V43:W2",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S2:V45:W3",
+          "token": "وَٱلصَّلَوٰةِ",
+          "clean": "وٱلصلوة",
+          "category": "prefixed_salah_7"
+        },
+        {
+          "coordinate": "S2:V83:W20",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S2:V110:W2",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S2:V153:W6",
+          "token": "وَٱلصَّلَوٰةِ",
+          "clean": "وٱلصلوة",
+          "category": "prefixed_salah_7"
+        },
+        {
+          "coordinate": "S2:V157:W3",
+          "token": "صَلَوَٰتٌۭ",
+          "clean": "صلوت",
+          "category": "plural_and_pronouns_15"
+        },
+        {
+          "coordinate": "S2:V177:W33",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S2:V238:W3",
+          "token": "ٱلصَّلَوَٰتِ",
+          "clean": "ٱلصلوت",
+          "category": "plural_and_pronouns_15"
+        },
+        {
+          "coordinate": "S2:V238:W4",
+          "token": "وَٱلصَّلَوٰةِ",
+          "clean": "وٱلصلوة",
+          "category": "prefixed_salah_7"
+        },
+        {
+          "coordinate": "S2:V277:W7",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S4:V43:W6",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S4:V77:W10",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S4:V101:W11",
+          "token": "ٱلصَّلَوٰةِ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S4:V102:W6",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S4:V102:W22",
+          "token": "يُصَلُّوا۟",
+          "clean": "يصلوا",
+          "category": "plural_and_pronouns_15"
+        },
+        {
+          "coordinate": "S4:V102:W23",
+          "token": "فَلْيُصَلُّوا۟",
+          "clean": "فليصلوا",
+          "category": "plural_and_pronouns_15"
+        },
+        {
+          "coordinate": "S4:V103:W3",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S4:V103:W13",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S4:V103:W15",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S4:V142:W10",
+          "token": "ٱلصَّلَوٰةِ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S4:V162:W16",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S5:V6:W7",
+          "token": "ٱلصَّلَوٰةِ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S5:V12:W18",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S5:V55:W9",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S5:V58:W4",
+          "token": "ٱلصَّلَوٰةِ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S5:V91:W17",
+          "token": "ٱلصَّلَوٰةِ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S5:V106:W31",
+          "token": "ٱلصَّلَوٰةِ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S6:V72:W3",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S6:V92:W21",
+          "token": "صَلَاتِهِمْ",
+          "clean": "صلاتهم",
+          "category": "plural_and_pronouns_15"
+        },
+        {
+          "coordinate": "S6:V114:W10",
+          "token": "مُفَصَّلًۭا",
+          "clean": "مفصلا",
+          "category": "plural_and_pronouns_15"
+        },
+        {
+          "coordinate": "S6:V162:W3",
+          "token": "صَلَاتِى",
+          "clean": "صلاتى",
+          "category": "plural_and_pronouns_15"
+        },
+        {
+          "coordinate": "S7:V170:W5",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S8:V3:W3",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S8:V35:W3",
+          "token": "صَلَاتُهُمْ",
+          "clean": "صلاتهم",
+          "category": "plural_and_pronouns_15"
+        },
+        {
+          "coordinate": "S9:V5:W18",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S9:V11:W4",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S9:V18:W11",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S9:V54:W14",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S9:V71:W12",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S9:V99:W14",
+          "token": "وَصَلَوَٰتِ",
+          "clean": "وصلوت",
+          "category": "plural_and_pronouns_15"
+        },
+        {
+          "coordinate": "S9:V103:W11",
+          "token": "صَلَوٰتَكَ",
+          "clean": "صلوتك",
+          "category": "plural_and_pronouns_15"
+        },
+        {
+          "coordinate": "S10:V87:W14",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S11:V81:W7",
+          "token": "يَصِلُوٓا۟",
+          "clean": "يصلوا",
+          "category": "plural_and_pronouns_15"
+        },
+        {
+          "coordinate": "S11:V87:W3",
+          "token": "أَصَلَوٰتُكَ",
+          "clean": "أصلوتك",
+          "category": "plural_and_pronouns_15"
+        },
+        {
+          "coordinate": "S11:V114:W2",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S13:V22:W7",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S14:V31:W6",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S14:V37:W15",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S14:V40:W4",
+          "token": "ٱلصَّلَوٰةِ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S17:V78:W2",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S17:V110:W15",
+          "token": "بِصَلَاتِكَ",
+          "clean": "بصلاتك",
+          "category": "plural_and_pronouns_15"
+        },
+        {
+          "coordinate": "S19:V31:W7",
+          "token": "بِٱلصَّلَوٰةِ",
+          "clean": "بٱلصلوة",
+          "category": "prefixed_salah_7"
+        },
+        {
+          "coordinate": "S19:V55:W4",
+          "token": "بِٱلصَّلَوٰةِ",
+          "clean": "بٱلصلوة",
+          "category": "prefixed_salah_7"
+        },
+        {
+          "coordinate": "S19:V59:W6",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S20:V14:W10",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S20:V132:W3",
+          "token": "بِٱلصَّلَوٰةِ",
+          "clean": "بٱلصلوة",
+          "category": "prefixed_salah_7"
+        },
+        {
+          "coordinate": "S21:V73:W10",
+          "token": "ٱلصَّلَوٰةِ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S22:V35:W12",
+          "token": "ٱلصَّلَوٰةِ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S22:V40:W21",
+          "token": "وَصَلَوَٰتٌۭ",
+          "clean": "وصلوت",
+          "category": "plural_and_pronouns_15"
+        },
+        {
+          "coordinate": "S22:V41:W7",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S22:V78:W34",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S23:V2:W4",
+          "token": "صَلَاتِهِمْ",
+          "clean": "صلاتهم",
+          "category": "plural_and_pronouns_15"
+        },
+        {
+          "coordinate": "S23:V9:W4",
+          "token": "صَلَوَٰتِهِمْ",
+          "clean": "صلوتهم",
+          "category": "plural_and_pronouns_15"
+        },
+        {
+          "coordinate": "S24:V37:W11",
+          "token": "ٱلصَّلَوٰةِ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S24:V41:W16",
+          "token": "صَلَاتَهُۥ",
+          "clean": "صلاته",
+          "category": "plural_and_pronouns_15"
+        },
+        {
+          "coordinate": "S24:V56:W2",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S24:V58:W17",
+          "token": "صَلَوٰةِ",
+          "clean": "صلوة",
+          "category": "bare_singular_2"
+        },
+        {
+          "coordinate": "S24:V58:W26",
+          "token": "صَلَوٰةِ",
+          "clean": "صلوة",
+          "category": "bare_singular_2"
+        },
+        {
+          "coordinate": "S27:V3:W3",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S29:V45:W8",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S29:V45:W10",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S30:V31:W5",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S31:V4:W3",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S31:V17:W3",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S33:V33:W10",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S33:V56:W10",
+          "token": "صَلُّوا۟",
+          "clean": "صلوا",
+          "category": "plural_and_pronouns_15"
+        },
+        {
+          "coordinate": "S35:V18:W26",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S35:V29:W7",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S36:V64:W1",
+          "token": "ٱصْلَوْهَا",
+          "clean": "ٱصلوها",
+          "category": "plural_and_pronouns_15"
+        },
+        {
+          "coordinate": "S42:V38:W5",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S52:V16:W1",
+          "token": "ٱصْلَوْهَا",
+          "clean": "ٱصلوها",
+          "category": "plural_and_pronouns_15"
+        },
+        {
+          "coordinate": "S58:V13:W15",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S62:V9:W6",
+          "token": "لِلصَّلَوٰةِ",
+          "clean": "للصلوة",
+          "category": "prefixed_salah_7"
+        },
+        {
+          "coordinate": "S62:V10:W3",
+          "token": "ٱلصَّلَوٰةُ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S69:V31:W3",
+          "token": "صَلُّوهُ",
+          "clean": "صلوه",
+          "category": "plural_and_pronouns_15"
+        },
+        {
+          "coordinate": "S70:V23:W4",
+          "token": "صَلَاتِهِمْ",
+          "clean": "صلاتهم",
+          "category": "plural_and_pronouns_15"
+        },
+        {
+          "coordinate": "S70:V34:W4",
+          "token": "صَلَاتِهِمْ",
+          "clean": "صلاتهم",
+          "category": "plural_and_pronouns_15"
+        },
+        {
+          "coordinate": "S73:V20:W54",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S98:V5:W11",
+          "token": "ٱلصَّلَوٰةَ",
+          "clean": "ٱلصلوة",
+          "category": "al_salah_singular_58"
+        },
+        {
+          "coordinate": "S107:V5:W4",
+          "token": "صَلَاتِهِمْ",
+          "clean": "صلاتهم",
+          "category": "plural_and_pronouns_15"
+        }
+      ]
+    },
+    "rahmah": {
+      "totalFound": 117,
+      "byCategory": {
+        "noun_with_pronoun_35": 36,
+        "marbuta_singular_72": 72,
+        "open_taa_singular_7": 7,
+        "unknown": 2
+      },
+      "occurrences": [
+        {
+          "coordinate": "S2:V64:W10",
+          "token": "وَرَحْمَتُهُۥ",
+          "clean": "ورحمته",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S2:V105:W19",
+          "token": "بِرَحْمَتِهِۦ",
+          "clean": "برحمته",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S2:V157:W6",
+          "token": "وَرَحْمَةٌۭ",
+          "clean": "ورحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S2:V178:W30",
+          "token": "وَرَحْمَةٌۭ",
+          "clean": "ورحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S2:V218:W12",
+          "token": "رَحْمَتَ",
+          "clean": "رحمت",
+          "category": "open_taa_singular_7"
+        },
+        {
+          "coordinate": "S3:V8:W12",
+          "token": "رَحْمَةً",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S3:V74:W2",
+          "token": "بِرَحْمَتِهِۦ",
+          "clean": "برحمته",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S3:V107:W6",
+          "token": "رَحْمَةِ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S3:V157:W11",
+          "token": "وَرَحْمَةٌ",
+          "clean": "ورحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S3:V159:W2",
+          "token": "رَحْمَةٍۢ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S4:V83:W26",
+          "token": "وَرَحْمَتُهُۥ",
+          "clean": "ورحمته",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S4:V96:W4",
+          "token": "وَرَحْمَةًۭ",
+          "clean": "ورحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S4:V113:W5",
+          "token": "وَرَحْمَتُهُۥ",
+          "clean": "ورحمته",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S4:V175:W9",
+          "token": "رَحْمَةٍۢ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S6:V12:W12",
+          "token": "ٱلرَّحْمَةَ",
+          "clean": "ٱلرحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S6:V16:W6",
+          "token": "رَحِمَهُۥ",
+          "clean": "رحمه",
+          "category": "unknown"
+        },
+        {
+          "coordinate": "S6:V54:W13",
+          "token": "ٱلرَّحْمَةَ",
+          "clean": "ٱلرحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S6:V133:W4",
+          "token": "ٱلرَّحْمَةِ",
+          "clean": "ٱلرحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S6:V147:W6",
+          "token": "رَحْمَةٍۢ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S6:V154:W13",
+          "token": "وَرَحْمَةًۭ",
+          "clean": "ورحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S6:V157:W17",
+          "token": "وَرَحْمَةٌۭ",
+          "clean": "ورحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S7:V49:W7",
+          "token": "بِرَحْمَةٍ",
+          "clean": "برحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S7:V52:W8",
+          "token": "وَرَحْمَةًۭ",
+          "clean": "ورحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S7:V56:W11",
+          "token": "رَحْمَتَ",
+          "clean": "رحمت",
+          "category": "open_taa_singular_7"
+        },
+        {
+          "coordinate": "S7:V57:W8",
+          "token": "رَحْمَتِهِۦ",
+          "clean": "رحمته",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S7:V72:W4",
+          "token": "بِرَحْمَةٍۢ",
+          "clean": "برحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S7:V151:W8",
+          "token": "رَحْمَتِكَ",
+          "clean": "رحمتك",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S7:V154:W11",
+          "token": "وَرَحْمَةٌۭ",
+          "clean": "ورحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S7:V156:W18",
+          "token": "وَرَحْمَتِى",
+          "clean": "ورحمتى",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S7:V203:W21",
+          "token": "وَرَحْمَةٌۭ",
+          "clean": "ورحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S9:V21:W3",
+          "token": "بِرَحْمَةٍۢ",
+          "clean": "برحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S9:V61:W16",
+          "token": "وَرَحْمَةٌۭ",
+          "clean": "ورحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S9:V99:W23",
+          "token": "رَحْمَتِهِۦٓ",
+          "clean": "رحمته",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S10:V21:W4",
+          "token": "رَحْمَةًۭ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S10:V57:W13",
+          "token": "وَرَحْمَةٌۭ",
+          "clean": "ورحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S10:V58:W4",
+          "token": "وَبِرَحْمَتِهِۦ",
+          "clean": "وبرحمته",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S10:V86:W2",
+          "token": "بِرَحْمَتِكَ",
+          "clean": "برحمتك",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S11:V9:W5",
+          "token": "رَحْمَةًۭ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S11:V17:W15",
+          "token": "وَرَحْمَةً",
+          "clean": "ورحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S11:V28:W11",
+          "token": "رَحْمَةًۭ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S11:V58:W9",
+          "token": "بِرَحْمَةٍۢ",
+          "clean": "برحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S11:V63:W12",
+          "token": "رَحْمَةًۭ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S11:V66:W9",
+          "token": "بِرَحْمَةٍۢ",
+          "clean": "برحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S11:V73:W6",
+          "token": "رَحْمَتُ",
+          "clean": "رحمت",
+          "category": "open_taa_singular_7"
+        },
+        {
+          "coordinate": "S11:V94:W9",
+          "token": "بِرَحْمَةٍۢ",
+          "clean": "برحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S12:V56:W11",
+          "token": "بِرَحْمَتِنَا",
+          "clean": "برحمتنا",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S12:V111:W21",
+          "token": "وَرَحْمَةًۭ",
+          "clean": "ورحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S15:V56:W5",
+          "token": "رَّحْمَةِ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S16:V64:W12",
+          "token": "وَرَحْمَةًۭ",
+          "clean": "ورحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S16:V89:W22",
+          "token": "وَرَحْمَةًۭ",
+          "clean": "ورحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S17:V24:W6",
+          "token": "ٱلرَّحْمَةِ",
+          "clean": "ٱلرحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S17:V24:W9",
+          "token": "ٱرْحَمْهُمَا",
+          "clean": "ٱرحمهما",
+          "category": "unknown"
+        },
+        {
+          "coordinate": "S17:V28:W5",
+          "token": "رَحْمَةٍۢ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S17:V57:W11",
+          "token": "رَحْمَتَهُۥ",
+          "clean": "رحمته",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S17:V82:W7",
+          "token": "وَرَحْمَةٌۭ",
+          "clean": "ورحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S17:V87:W2",
+          "token": "رَحْمَةًۭ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S17:V100:W6",
+          "token": "رَحْمَةِ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S18:V10:W11",
+          "token": "رَحْمَةًۭ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S18:V16:W14",
+          "token": "رَّحْمَتِهِۦ",
+          "clean": "رحمته",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S18:V58:W4",
+          "token": "ٱلرَّحْمَةِ",
+          "clean": "ٱلرحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S18:V65:W6",
+          "token": "رَحْمَةًۭ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S18:V82:W22",
+          "token": "رَحْمَةًۭ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S18:V98:W3",
+          "token": "رَحْمَةٌۭ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S19:V2:W2",
+          "token": "رَحْمَتِ",
+          "clean": "رحمت",
+          "category": "open_taa_singular_7"
+        },
+        {
+          "coordinate": "S19:V21:W11",
+          "token": "وَرَحْمَةًۭ",
+          "clean": "ورحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S19:V50:W4",
+          "token": "رَّحْمَتِنَا",
+          "clean": "رحمتنا",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S19:V53:W4",
+          "token": "رَّحْمَتِنَآ",
+          "clean": "رحمتنا",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S21:V75:W3",
+          "token": "رَحْمَتِنَآ",
+          "clean": "رحمتنا",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S21:V84:W12",
+          "token": "رَحْمَةًۭ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S21:V86:W3",
+          "token": "رَحْمَتِنَآ",
+          "clean": "رحمتنا",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S21:V107:W4",
+          "token": "رَحْمَةًۭ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S24:V10:W5",
+          "token": "وَرَحْمَتُهُۥ",
+          "clean": "ورحمته",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S24:V14:W5",
+          "token": "وَرَحْمَتُهُۥ",
+          "clean": "ورحمته",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S24:V20:W5",
+          "token": "وَرَحْمَتُهُۥ",
+          "clean": "ورحمته",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S24:V21:W20",
+          "token": "وَرَحْمَتُهُۥ",
+          "clean": "ورحمته",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S25:V48:W8",
+          "token": "رَحْمَتِهِۦ",
+          "clean": "رحمته",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S27:V19:W21",
+          "token": "بِرَحْمَتِكَ",
+          "clean": "برحمتك",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S27:V63:W13",
+          "token": "رَحْمَتِهِۦٓ",
+          "clean": "رحمته",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S27:V77:W3",
+          "token": "وَرَحْمَةٌۭ",
+          "clean": "ورحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S28:V43:W14",
+          "token": "وَرَحْمَةًۭ",
+          "clean": "ورحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S28:V46:W8",
+          "token": "رَّحْمَةًۭ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S28:V73:W2",
+          "token": "رَّحْمَتِهِۦ",
+          "clean": "رحمته",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S28:V86:W9",
+          "token": "رَحْمَةًۭ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S29:V23:W9",
+          "token": "رَّحْمَتِى",
+          "clean": "رحمتى",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S29:V51:W12",
+          "token": "لَرَحْمَةًۭ",
+          "clean": "لرحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S30:V21:W14",
+          "token": "وَرَحْمَةً",
+          "clean": "ورحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S30:V33:W13",
+          "token": "رَحْمَةً",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S30:V36:W4",
+          "token": "رَحْمَةًۭ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S30:V46:W9",
+          "token": "رَّحْمَتِهِۦ",
+          "clean": "رحمته",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S30:V50:W4",
+          "token": "رَحْمَتِ",
+          "clean": "رحمت",
+          "category": "open_taa_singular_7"
+        },
+        {
+          "coordinate": "S31:V3:W2",
+          "token": "وَرَحْمَةًۭ",
+          "clean": "ورحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S33:V17:W15",
+          "token": "رَحْمَةًۭ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S35:V2:W6",
+          "token": "رَّحْمَةٍۢ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S36:V44:W2",
+          "token": "رَحْمَةًۭ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S38:V9:W4",
+          "token": "رَحْمَةِ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S38:V43:W6",
+          "token": "رَحْمَةًۭ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S39:V9:W11",
+          "token": "رَحْمَةَ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S39:V38:W26",
+          "token": "بِرَحْمَةٍ",
+          "clean": "برحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S39:V38:W30",
+          "token": "رَحْمَتِهِۦ",
+          "clean": "رحمته",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S39:V53:W10",
+          "token": "رَّحْمَةِ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S40:V7:W18",
+          "token": "رَّحْمَةًۭ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S40:V9:W8",
+          "token": "رَحِمْتَهُۥ",
+          "clean": "رحمته",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S41:V50:W3",
+          "token": "رَحْمَةًۭ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S42:V8:W12",
+          "token": "رَحْمَتِهِۦ",
+          "clean": "رحمته",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S42:V28:W10",
+          "token": "رَحْمَتَهُۥ",
+          "clean": "رحمته",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S42:V48:W16",
+          "token": "رَحْمَةًۭ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S43:V32:W3",
+          "token": "رَحْمَتَ",
+          "clean": "رحمت",
+          "category": "open_taa_singular_7"
+        },
+        {
+          "coordinate": "S43:V32:W21",
+          "token": "وَرَحْمَتُ",
+          "clean": "ورحمت",
+          "category": "open_taa_singular_7"
+        },
+        {
+          "coordinate": "S44:V6:W1",
+          "token": "رَحْمَةًۭ",
+          "clean": "رحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S45:V20:W5",
+          "token": "وَرَحْمَةٌۭ",
+          "clean": "ورحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S45:V30:W9",
+          "token": "رَحْمَتِهِۦ",
+          "clean": "رحمته",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S46:V12:W6",
+          "token": "وَرَحْمَةًۭ",
+          "clean": "ورحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S48:V25:W30",
+          "token": "رَحْمَتِهِۦ",
+          "clean": "رحمته",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S57:V13:W23",
+          "token": "ٱلرَّحْمَةُ",
+          "clean": "ٱلرحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S57:V27:W18",
+          "token": "وَرَحْمَةًۭ",
+          "clean": "ورحمة",
+          "category": "marbuta_singular_72"
+        },
+        {
+          "coordinate": "S57:V28:W11",
+          "token": "رَّحْمَتِهِۦ",
+          "clean": "رحمته",
+          "category": "noun_with_pronoun_35"
+        },
+        {
+          "coordinate": "S76:V31:W5",
+          "token": "رَحْمَتِهِۦ",
+          "clean": "رحمته",
+          "category": "noun_with_pronoun_35"
+        }
+      ]
+    }
+  }
+}

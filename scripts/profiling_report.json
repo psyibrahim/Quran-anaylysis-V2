@@ -1,0 +1,556 @@
+{
+  "totalRuns": 5,
+  "medianClickToSyncMs": "0.50",
+  "medianClickToFirstMutationMs": "523.50",
+  "medianClickToLastMutationMs": "1710.40",
+  "medianClickToFirstPaintMs": "564.10",
+  "medianClickToSecondPaintMs": "1712.50",
+  "medianClickToInteractiveMs": "3562.50",
+  "medianTotalCardsCount": 571,
+  "medianTotalDomElements": 38212,
+  "medianTotalSvgElements": 1533,
+  "medianTotalTextNodes": 30141,
+  "medianDiffTableChildElements": 757,
+  "runs": [
+    {
+      "run": 1,
+      "preClickState": {
+        "isMushafLabMounted": false,
+        "isDiffTableMounted": false,
+        "totalDomNodes": 8311
+      },
+      "timing": {
+        "clickToSyncMs": 0.5,
+        "clickToFirstMutationMs": 596.2000000001863,
+        "clickToLastMutationMs": 1841.1000000005588,
+        "clickToFirstPaintMs": 624.7000000001863,
+        "clickToSecondPaintMs": 1843.7999999998137,
+        "clickToInteractiveMs": 3562.5
+      },
+      "postCensus": {
+        "currentSurahNum": "2",
+        "surahTitle": "سورة البَقَرَةِ (مدنية)",
+        "kufiCardsCount": 286,
+        "madaniCardsCount": 285,
+        "totalCardsCount": 571,
+        "totalDomElements": 38212,
+        "totalSvgElements": 1533,
+        "totalTextNodes": 30141,
+        "isDiffTableMounted": true,
+        "diffTableDisplayStyle": "none",
+        "diffTableElementsCount": 757,
+        "containerScrollTop": 0,
+        "containerScrollHeight": 0,
+        "longTasks": [
+          {
+            "name": "self",
+            "startTime": 1095.4000000003725,
+            "duration": 193
+          },
+          {
+            "name": "self",
+            "startTime": 1292.2999999998137,
+            "duration": 2473
+          },
+          {
+            "name": "self",
+            "startTime": 3765.9000000003725,
+            "duration": 251
+          },
+          {
+            "name": "self",
+            "startTime": 4022,
+            "duration": 162
+          },
+          {
+            "name": "self",
+            "startTime": 4184.200000000186,
+            "duration": 93
+          },
+          {
+            "name": "self",
+            "startTime": 4379,
+            "duration": 486
+          },
+          {
+            "name": "self",
+            "startTime": 5690,
+            "duration": 598
+          },
+          {
+            "name": "self",
+            "startTime": 6336.299999999814,
+            "duration": 1196
+          },
+          {
+            "name": "self",
+            "startTime": 7534.700000000186,
+            "duration": 1044
+          },
+          {
+            "name": "self",
+            "startTime": 8580.200000000186,
+            "duration": 166
+          },
+          {
+            "name": "self",
+            "startTime": 8891.100000000559,
+            "duration": 360
+          },
+          {
+            "name": "self",
+            "startTime": 9254.400000000373,
+            "duration": 92
+          }
+        ]
+      },
+      "cdp": {
+        "jsExecutionDurationMs": 5400.128,
+        "layoutDurationMs": 1179.381,
+        "recalcStyleDurationMs": 501.20200000000006,
+        "jsHeapUsedMB": 148.77777481079102
+      }
+    },
+    {
+      "run": 2,
+      "preClickState": {
+        "isMushafLabMounted": false,
+        "isDiffTableMounted": false,
+        "totalDomNodes": 8311
+      },
+      "timing": {
+        "clickToSyncMs": 0.6000000005587935,
+        "clickToFirstMutationMs": 568.2000000001863,
+        "clickToLastMutationMs": 1758.1000000005588,
+        "clickToFirstPaintMs": 642.6000000005588,
+        "clickToSecondPaintMs": 1759.9000000003725,
+        "clickToInteractiveMs": 3510.600000000559
+      },
+      "postCensus": {
+        "currentSurahNum": "2",
+        "surahTitle": "سورة البَقَرَةِ (مدنية)",
+        "kufiCardsCount": 286,
+        "madaniCardsCount": 285,
+        "totalCardsCount": 571,
+        "totalDomElements": 38212,
+        "totalSvgElements": 1533,
+        "totalTextNodes": 30141,
+        "isDiffTableMounted": true,
+        "diffTableDisplayStyle": "none",
+        "diffTableElementsCount": 757,
+        "containerScrollTop": 0,
+        "containerScrollHeight": 0,
+        "longTasks": [
+          {
+            "name": "self",
+            "startTime": 1139.199999999255,
+            "duration": 207
+          },
+          {
+            "name": "self",
+            "startTime": 1351.5,
+            "duration": 2459
+          },
+          {
+            "name": "self",
+            "startTime": 3811.2999999998137,
+            "duration": 207
+          },
+          {
+            "name": "self",
+            "startTime": 4021.0999999996275,
+            "duration": 176
+          },
+          {
+            "name": "self",
+            "startTime": 4320.5999999996275,
+            "duration": 462
+          },
+          {
+            "name": "self",
+            "startTime": 4804.5,
+            "duration": 54
+          },
+          {
+            "name": "self",
+            "startTime": 5651.5999999996275,
+            "duration": 570
+          },
+          {
+            "name": "self",
+            "startTime": 6301.699999999255,
+            "duration": 1110
+          },
+          {
+            "name": "self",
+            "startTime": 7413.0999999996275,
+            "duration": 1039
+          },
+          {
+            "name": "self",
+            "startTime": 8453,
+            "duration": 190
+          },
+          {
+            "name": "self",
+            "startTime": 8643.099999999627,
+            "duration": 170
+          },
+          {
+            "name": "self",
+            "startTime": 8813.899999999441,
+            "duration": 347
+          },
+          {
+            "name": "self",
+            "startTime": 9164.5,
+            "duration": 96
+          }
+        ]
+      },
+      "cdp": {
+        "jsExecutionDurationMs": 5339.035,
+        "layoutDurationMs": 1128.3719999999998,
+        "recalcStyleDurationMs": 479.88,
+        "jsHeapUsedMB": 148.6821060180664
+      }
+    },
+    {
+      "run": 3,
+      "preClickState": {
+        "isMushafLabMounted": false,
+        "isDiffTableMounted": false,
+        "totalDomNodes": 8311
+      },
+      "timing": {
+        "clickToSyncMs": 0.5,
+        "clickToFirstMutationMs": 522.7000000001863,
+        "clickToLastMutationMs": 1710.4000000003725,
+        "clickToFirstPaintMs": 564.1000000005588,
+        "clickToSecondPaintMs": 1712.5,
+        "clickToInteractiveMs": 3650
+      },
+      "postCensus": {
+        "currentSurahNum": "2",
+        "surahTitle": "سورة البَقَرَةِ (مدنية)",
+        "kufiCardsCount": 286,
+        "madaniCardsCount": 285,
+        "totalCardsCount": 571,
+        "totalDomElements": 38212,
+        "totalSvgElements": 1533,
+        "totalTextNodes": 30141,
+        "isDiffTableMounted": true,
+        "diffTableDisplayStyle": "none",
+        "diffTableElementsCount": 757,
+        "containerScrollTop": 0,
+        "containerScrollHeight": 0,
+        "longTasks": [
+          {
+            "name": "self",
+            "startTime": 246.3999999994412,
+            "duration": 53
+          },
+          {
+            "name": "self",
+            "startTime": 350.09999999962747,
+            "duration": 51
+          },
+          {
+            "name": "self",
+            "startTime": 1342.199999999255,
+            "duration": 190
+          },
+          {
+            "name": "self",
+            "startTime": 1538,
+            "duration": 2519
+          },
+          {
+            "name": "self",
+            "startTime": 4057.7999999998137,
+            "duration": 241
+          },
+          {
+            "name": "self",
+            "startTime": 4302.799999999814,
+            "duration": 177
+          },
+          {
+            "name": "self",
+            "startTime": 4614.399999999441,
+            "duration": 541
+          },
+          {
+            "name": "self",
+            "startTime": 5570,
+            "duration": 63
+          },
+          {
+            "name": "self",
+            "startTime": 6006.5999999996275,
+            "duration": 524
+          },
+          {
+            "name": "self",
+            "startTime": 6603.5,
+            "duration": 1115
+          },
+          {
+            "name": "self",
+            "startTime": 7720.399999999441,
+            "duration": 1307
+          },
+          {
+            "name": "self",
+            "startTime": 9048.899999999441,
+            "duration": 355
+          },
+          {
+            "name": "self",
+            "startTime": 9548.199999999255,
+            "duration": 108
+          },
+          {
+            "name": "self",
+            "startTime": 9659.699999999255,
+            "duration": 186
+          },
+          {
+            "name": "self",
+            "startTime": 9845.899999999441,
+            "duration": 66
+          }
+        ]
+      },
+      "cdp": {
+        "jsExecutionDurationMs": 5605.028,
+        "layoutDurationMs": 927.8720000000001,
+        "recalcStyleDurationMs": 490.643,
+        "jsHeapUsedMB": 143.66043853759766
+      }
+    },
+    {
+      "run": 4,
+      "preClickState": {
+        "isMushafLabMounted": false,
+        "isDiffTableMounted": false,
+        "totalDomNodes": 8311
+      },
+      "timing": {
+        "clickToSyncMs": 0.5,
+        "clickToFirstMutationMs": 523.5,
+        "clickToLastMutationMs": 1650.9000000003725,
+        "clickToFirstPaintMs": 555.3000000007451,
+        "clickToSecondPaintMs": 1652.7000000001863,
+        "clickToInteractiveMs": 3249.9000000003725
+      },
+      "postCensus": {
+        "currentSurahNum": "2",
+        "surahTitle": "سورة البَقَرَةِ (مدنية)",
+        "kufiCardsCount": 286,
+        "madaniCardsCount": 285,
+        "totalCardsCount": 571,
+        "totalDomElements": 38212,
+        "totalSvgElements": 1533,
+        "totalTextNodes": 30141,
+        "isDiffTableMounted": true,
+        "diffTableDisplayStyle": "none",
+        "diffTableElementsCount": 757,
+        "containerScrollTop": 0,
+        "containerScrollHeight": 0,
+        "longTasks": [
+          {
+            "name": "self",
+            "startTime": 1111.8999999994412,
+            "duration": 190
+          },
+          {
+            "name": "self",
+            "startTime": 1307.699999999255,
+            "duration": 2503
+          },
+          {
+            "name": "self",
+            "startTime": 3810.899999999441,
+            "duration": 171
+          },
+          {
+            "name": "self",
+            "startTime": 3985.7999999998137,
+            "duration": 178
+          },
+          {
+            "name": "self",
+            "startTime": 4164.699999999255,
+            "duration": 108
+          },
+          {
+            "name": "self",
+            "startTime": 4323,
+            "duration": 456
+          },
+          {
+            "name": "self",
+            "startTime": 5170.299999999814,
+            "duration": 57
+          },
+          {
+            "name": "self",
+            "startTime": 5603.0999999996275,
+            "duration": 525
+          },
+          {
+            "name": "self",
+            "startTime": 6165.899999999441,
+            "duration": 1090
+          },
+          {
+            "name": "self",
+            "startTime": 7257.299999999814,
+            "duration": 969
+          },
+          {
+            "name": "self",
+            "startTime": 8227.399999999441,
+            "duration": 184
+          },
+          {
+            "name": "self",
+            "startTime": 8412.199999999255,
+            "duration": 170
+          },
+          {
+            "name": "self",
+            "startTime": 8583,
+            "duration": 269
+          },
+          {
+            "name": "self",
+            "startTime": 8855.199999999255,
+            "duration": 91
+          }
+        ]
+      },
+      "cdp": {
+        "jsExecutionDurationMs": 5291.537,
+        "layoutDurationMs": 907.443,
+        "recalcStyleDurationMs": 479.99199999999996,
+        "jsHeapUsedMB": 148.5183982849121
+      }
+    },
+    {
+      "run": 5,
+      "preClickState": {
+        "isMushafLabMounted": false,
+        "isDiffTableMounted": false,
+        "totalDomNodes": 8311
+      },
+      "timing": {
+        "clickToSyncMs": 0.5,
+        "clickToFirstMutationMs": 495.30000000074506,
+        "clickToLastMutationMs": 1638.5,
+        "clickToFirstPaintMs": 532.1000000005588,
+        "clickToSecondPaintMs": 1640.300000000745,
+        "clickToInteractiveMs": 3606.100000000559
+      },
+      "postCensus": {
+        "currentSurahNum": "2",
+        "surahTitle": "سورة البَقَرَةِ (مدنية)",
+        "kufiCardsCount": 286,
+        "madaniCardsCount": 285,
+        "totalCardsCount": 571,
+        "totalDomElements": 38212,
+        "totalSvgElements": 1533,
+        "totalTextNodes": 30141,
+        "isDiffTableMounted": true,
+        "diffTableDisplayStyle": "none",
+        "diffTableElementsCount": 757,
+        "containerScrollTop": 0,
+        "containerScrollHeight": 0,
+        "longTasks": [
+          {
+            "name": "self",
+            "startTime": 1193.0999999996275,
+            "duration": 184
+          },
+          {
+            "name": "self",
+            "startTime": 1382.5999999996275,
+            "duration": 2458
+          },
+          {
+            "name": "self",
+            "startTime": 3841.0999999996275,
+            "duration": 201
+          },
+          {
+            "name": "self",
+            "startTime": 4047.2000000001863,
+            "duration": 144
+          },
+          {
+            "name": "self",
+            "startTime": 4191.799999999814,
+            "duration": 70
+          },
+          {
+            "name": "self",
+            "startTime": 4352.700000000186,
+            "duration": 461
+          },
+          {
+            "name": "self",
+            "startTime": 4829.5,
+            "duration": 50
+          },
+          {
+            "name": "self",
+            "startTime": 5222.700000000186,
+            "duration": 68
+          },
+          {
+            "name": "self",
+            "startTime": 5656.899999999441,
+            "duration": 497
+          },
+          {
+            "name": "self",
+            "startTime": 6195.299999999814,
+            "duration": 1102
+          },
+          {
+            "name": "self",
+            "startTime": 7298.5,
+            "duration": 1282
+          },
+          {
+            "name": "self",
+            "startTime": 8603.5,
+            "duration": 370
+          },
+          {
+            "name": "self",
+            "startTime": 9101.599999999627,
+            "duration": 160
+          },
+          {
+            "name": "self",
+            "startTime": 9265.299999999814,
+            "duration": 133
+          },
+          {
+            "name": "self",
+            "startTime": 9398.899999999441,
+            "duration": 106
+          }
+        ]
+      },
+      "cdp": {
+        "jsExecutionDurationMs": 5363.789,
+        "layoutDurationMs": 929.198,
+        "recalcStyleDurationMs": 468.508,
+        "jsHeapUsedMB": 143.69083786010742
+      }
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>بصمة السور - Surah Fingerprint Lab | التحليل الإحصائي والرياضي للقرآن الكريم</title>
+    <meta name="description" content="منصة تحليلية إحصائية متقدمة للقرآن الكريم تتيح مقارنة المصحفين، ومختبر مقارنة سور الحواميم السبع (آل حم) بخريطة حرارية ومعالم بيانية، مع تحليل الأبجدية والتشابه الرياضي." />
+    <meta property="og:title" content="بصمة السور - Surah Fingerprint Lab" />
+    <meta property="og:description" content="منصة تحليلية إحصائية متقدمة للقرآن الكريم تتيح مقارنة المصحفين، ومختبر مقارنة سور الحواميم السبع (آل حم) بخريطة حرارية ومعالم بيانية، مع تحليل الأبجدية والتشابه الرياضي." />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Markazi+Text:wght@400;500;600;700&family=Scheherazade+New:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Noto+Sans+Arabic:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="preload" href="/fonts/KFGQPC-Uthmanic-Hafs.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/KFGQPC-Warsh.woff2" as="font" type="font/woff2" crossorigin>
+    <script>
+      (function() {
+        try {
+          var savedTheme = localStorage.getItem('quran_theme');
+          if (savedTheme === 'dark') {
+            document.documentElement.classList.add('dark');
+            document.documentElement.setAttribute('data-theme', 'dark');
+          } else {
+            document.documentElement.classList.add('light');
+            document.documentElement.setAttribute('data-theme', 'light');
+          }
+
+          var savedUi = localStorage.getItem('quran_ui_scale');
+          var effectiveUiRatio = 1.2;
+          if (savedUi) {
+            var uiNum = parseFloat(savedUi);
+            if (!isNaN(uiNum) && uiNum >= 75 && uiNum <= 400) {
+              effectiveUiRatio = uiNum / 100;
+            }
+          }
+          document.documentElement.style.setProperty('--app-ui-scale', effectiveUiRatio.toString());
+          
+          // Environment-specific early zoom application:
+          // If running in Electron with electronAPI available, use Chromium native zoom and do not set style.zoom.
+          // Otherwise, apply standard CSS zoom for browsers.
+          if (window.electronAPI && typeof window.electronAPI.setZoomFactor === 'function') {
+            try {
+              window.electronAPI.setZoomFactor(effectiveUiRatio);
+              document.documentElement.style.zoom = '';
+            } catch (err) {}
+          } else {
+            document.documentElement.style.zoom = effectiveUiRatio.toString();
+          }
+
+          var savedFont = localStorage.getItem('quran_font_scale');
+          var effectiveFontRatio = 1.2;
+          if (savedFont) {
+            var fontNum = parseFloat(savedFont);
+            if (!isNaN(fontNum) && fontNum >= 75 && fontNum <= 400) {
+              effectiveFontRatio = fontNum / 100;
+            }
+          }
+          document.documentElement.style.setProperty('--app-font-scale', effectiveFontRatio.toString());
+
+          var savedSmallFont = localStorage.getItem('quran_small_font_scale');
+          var effectiveSmallFontRatio = 1.2;
+          if (savedSmallFont) {
+            var smallFontNum = parseFloat(savedSmallFont);
+            if (!isNaN(smallFontNum) && smallFontNum >= 75 && smallFontNum <= 400) {
+              effectiveSmallFontRatio = smallFontNum / 100;
+            }
+          }
+          document.documentElement.style.setProperty('--app-small-font-scale', effectiveSmallFontRatio.toString());
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="font-sans antialiased selection:bg-[#1A5C5C]/20 selection:text-[#1A5C5C] dark:selection:bg-[#2B7470]/30 dark:selection:text-[#F4F0E7] transition-colors duration-200">
+    <div id="root"></div>
+    <div id="overlay-root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

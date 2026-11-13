@@ -1,0 +1,1647 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ * 
+ * Central Statistical Standards Engine - Surah Fingerprint Lab
+ * Pure, deterministic mathematical engine for Quranic statistical standards.
+ * Guaranteed to never mutate raw corpora or original Quranic texts.
+ */
+
+export type {
+  StatisticalCategory,
+  StatisticalMappingRule,
+  ContextualRule,
+  ExcludedSymbolsPolicy,
+  WordStatisticalRules,
+  StatisticalStandardProfile,
+  ProducedUnitDetail,
+  ExcludedGraphemeDetail,
+  StandardUnitAnalysisResult,
+  StatisticalStandardsStorage,
+  TransitiveMappingResolution,
+  TransitiveMappingValidation
+} from '../types/statisticalStandards';
+
+import {
+  StatisticalCategory,
+  StatisticalMappingRule,
+  ContextualRule,
+  ExcludedSymbolsPolicy,
+  WordStatisticalRules,
+  StatisticalStandardProfile,
+  ProducedUnitDetail,
+  ExcludedGraphemeDetail,
+  StandardUnitAnalysisResult,
+  StatisticalStandardsStorage,
+  TransitiveMappingResolution,
+  TransitiveMappingValidation
+} from '../types/statisticalStandards';
+
+// ============================================================================
+// 1. STANDARD BASELINE CATEGORIES (28 Letters of Arabic Alphabet)
+// ============================================================================
+
+export const BASELINE_28_CATEGORIES: StatisticalCategory[] = [
+  { id: 'alif', label: 'ألف', symbol: 'ا', orderIndex: 1, description: 'الألف بجميع صورها وهمزاتها في المعيار الكانوني' },
+  { id: 'baa', label: 'باء', symbol: 'ب', orderIndex: 2 },
+  { id: 'taa', label: 'تاء', symbol: 'ت', orderIndex: 3 },
+  { id: 'thaa', label: 'ثاء', symbol: 'ث', orderIndex: 4 },
+  { id: 'jeem', label: 'جيم', symbol: 'ج', orderIndex: 5 },
+  { id: 'haa_pure', label: 'حاء', symbol: 'ح', orderIndex: 6 },
+  { id: 'khaa', label: 'خاء', symbol: 'خ', orderIndex: 7 },
+  { id: 'daal', label: 'دال', symbol: 'د', orderIndex: 8 },
+  { id: 'thaal', label: 'ذال', symbol: 'ذ', orderIndex: 9 },
+  { id: 'raa', label: 'راء', symbol: 'ر', orderIndex: 10 },
+  { id: 'zay', label: 'زاي', symbol: 'ز', orderIndex: 11 },
+  { id: 'seen', label: 'سين', symbol: 'س', orderIndex: 12 },
+  { id: 'sheen', label: 'شين', symbol: 'ش', orderIndex: 13 },
+  { id: 'saad', label: 'صاد', symbol: 'ص', orderIndex: 14 },
+  { id: 'daad', label: 'ضاد', symbol: 'ض', orderIndex: 15 },
+  { id: 'taa_heavy', label: 'طاء', symbol: 'ط', orderIndex: 16 },
+  { id: 'zaa_heavy', label: 'ظاء', symbol: 'ظ', orderIndex: 17 },
+  { id: 'ayn', label: 'عين', symbol: 'ع', orderIndex: 18 },
+  { id: 'ghayn', label: 'غين', symbol: 'غ', orderIndex: 19 },
+  { id: 'faa', label: 'فاء', symbol: 'ف', orderIndex: 20 },
+  { id: 'qaaf', label: 'قاف', symbol: 'ق', orderIndex: 21 },
+  { id: 'kaaf', label: 'كاف', symbol: 'ك', orderIndex: 22 },
+  { id: 'laam', label: 'لام', symbol: 'ل', orderIndex: 23 },
+  { id: 'meem', label: 'ميم', symbol: 'م', orderIndex: 24 },
+  { id: 'noon', label: 'نون', symbol: 'ن', orderIndex: 25 },
+  { id: 'haa', label: 'هاء', symbol: 'ه', orderIndex: 26 },
+  { id: 'waw', label: 'واو', symbol: 'و', orderIndex: 27 },
+  { id: 'yaa', label: 'ياء', symbol: 'ي', orderIndex: 28 },
+];
+
+export const INDEPENDENT_HAMZA_CATEGORY: StatisticalCategory = {
+  id: 'hamza',
+  label: 'همزة مستقلة',
+  symbol: 'ء',
+  orderIndex: 0,
+  description: 'الهمزة كوحدة إحصائية مستقلة عن الألف',
+};
+
+export const DAGGER_ALIF_CATEGORY: StatisticalCategory = {
+  id: 'dagger_alif',
+  label: 'ألف خنجرية',
+  symbol: 'ٰ',
+  orderIndex: 1.5,
+  description: 'الألف الخنجرية كوحدة إحصائية منفصلة',
+};
+
+export const TAA_MARBUTA_INDEPENDENT_CATEGORY: StatisticalCategory = {
+  id: 'taa_marbuta',
+  label: 'تاء مربوطة',
+  symbol: 'ة',
+  orderIndex: 3.5,
+  description: 'التاء المربوطة كفئة إحصائية مستقلة عن التاء والهاء',
+};
+
+export const ALIF_MAQSURA_CATEGORY: StatisticalCategory = {
+  id: 'alif_maqsura',
+  label: 'الألف المقصورة',
+  symbol: 'ى',
+  orderIndex: 28.1,
+  description: 'فئة الألف المقصورة (ى) كفئة إحصائية مستقلة قابلة لإسناد الحروف',
+};
+
+export const FAA_DOTLESS_CATEGORY: StatisticalCategory = {
+  id: 'faa_dotless',
+  label: 'الفاء بلا نقطة',
+  symbol: 'ڡ',
+  orderIndex: 20.5,
+  description: 'فئة الفاء بلا نقطة (ڡ) كفئة إحصائية مستقلة قابلة لإسناد الحروف',
+};
+
+export const DOTLESS_BAA_CATEGORY: StatisticalCategory = {
+  id: 'baa_dotless',
+  label: 'الباء بلا نقطة',
+  symbol: 'ٮ',
+  orderIndex: 2.1,
+  description: 'فئة الباء بلا نقطة (ٮ) كفئة إحصائية مستقلة قابلة لإسناد الحروف',
+};
+
+export const LAAM_ALIF_CATEGORY: StatisticalCategory = {
+  id: 'laam_alif',
+  label: 'اللام ألف',
+  symbol: 'لا',
+  orderIndex: 23.5,
+  description: 'فئة اللام ألف (لا) المركبة كوحدة إحصائية مستقلة',
+};
+
+export const KNOWN_SPECIAL_CATEGORIES: Record<string, StatisticalCategory> = {
+  alif_maqsura: ALIF_MAQSURA_CATEGORY,
+  faa_dotless: FAA_DOTLESS_CATEGORY,
+  baa_dotless: DOTLESS_BAA_CATEGORY,
+  laam_alif: LAAM_ALIF_CATEGORY,
+  hamza: INDEPENDENT_HAMZA_CATEGORY,
+  dagger_alif: DAGGER_ALIF_CATEGORY,
+  taa_marbuta: TAA_MARBUTA_INDEPENDENT_CATEGORY,
+};
+
+
+/**
+ * Look up a category by id or symbol from profile categories or standard registries.
+ */
+export function findCategoryByIdOrSymbol(
+  idOrSymbol: string,
+  profile?: StatisticalStandardProfile
+): StatisticalCategory | null {
+  if (!idOrSymbol) return null;
+
+  if (profile?.categories) {
+    const found = profile.categories.find(c => c.id === idOrSymbol || c.symbol === idOrSymbol);
+    if (found) return found;
+  }
+
+  const fromSpecial = KNOWN_SPECIAL_CATEGORIES[idOrSymbol];
+  if (fromSpecial) return fromSpecial;
+
+  const fromBaseline = BASELINE_28_CATEGORIES.find(c => c.id === idOrSymbol || c.symbol === idOrSymbol);
+  if (fromBaseline) return fromBaseline;
+
+  for (const c of Object.values(KNOWN_SPECIAL_CATEGORIES)) {
+    if (c.symbol === idOrSymbol) return c;
+  }
+
+  return null;
+}
+
+/**
+ * Returns the immediate target category ID that a given category forwards to (if any).
+ * Returns null if the category does not forward to any other category (i.e. is terminal).
+ */
+export function getDirectCategoryTarget(
+  catId: string,
+  profile: StatisticalStandardProfile
+): string | null {
+  if (!catId || !profile) return null;
+
+  const catObj = findCategoryByIdOrSymbol(catId, profile);
+  if (!catObj) return null;
+
+  // 1. Check explicit targetCategoryId property on the category object
+  if (catObj.targetCategoryId && catObj.targetCategoryId !== catObj.id) {
+    return catObj.targetCategoryId;
+  }
+
+  // 2. Baseline 28 categories: their forwarding is determined by their canonical letter rule
+  const isBaseline = BASELINE_28_CATEGORIES.some(c => c.id === catObj.id);
+  if (isBaseline && catObj.symbol && profile.mappingRules) {
+    const rule = profile.mappingRules[catObj.symbol];
+    if (rule && rule.action !== 'exclude' && rule.targetCategoryId) {
+      if (rule.targetCategoryId !== catObj.id) {
+        return rule.targetCategoryId;
+      }
+    }
+    return null;
+  }
+
+  // 3. Special or custom categories:
+  // They only forward if their canonical glyph rule explicitly points to a target OTHER THAN:
+  // - their own ID
+  // - their legacy baseline default (e.g. yaa for alif_maqsura, taa for taa_marbuta, alif for hamza)
+  if (catObj.symbol && profile.mappingRules) {
+    const rule = profile.mappingRules[catObj.symbol];
+    if (rule && rule.action !== 'exclude' && rule.targetCategoryId) {
+      const isSelf = rule.targetCategoryId === catObj.id;
+      const isLegacyBaselineDefault = (
+        (catObj.id === 'alif_maqsura' && rule.targetCategoryId === 'yaa') ||
+        (catObj.id === 'taa_marbuta' && rule.targetCategoryId === 'taa') ||
+        (catObj.id === 'hamza' && rule.targetCategoryId === 'alif')
+      );
+      if (!isSelf && !isLegacyBaselineDefault) {
+        return rule.targetCategoryId;
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Core Transitive Resolution Algorithm (الإسناد المتسلسل):
+ * Follows the chain of assignments starting from any character, symbol, or category ID
+ * until reaching the terminal independent receiving category (or detecting a cycle).
+ * 
+ * Example:
+ * Input: 'ئ' (Hamza on Yaa)
+ * Rule: 'ئ' -> 'yaa'
+ * Category 'yaa' (ي) -> 'alif_maqsura' (ى)
+ * Output: terminalCategoryId = 'alif_maqsura', chain = ['ئ', 'yaa', 'alif_maqsura']
+ */
+export function resolveTerminalCategory(
+  source: string,
+  profile: StatisticalStandardProfile
+): TransitiveMappingResolution {
+  if (!source || !profile) {
+    const defaultCat = BASELINE_28_CATEGORIES[0];
+    return {
+      source: source || '',
+      terminalCategoryId: defaultCat.id,
+      terminalCategory: defaultCat,
+      chain: [source || '', defaultCat.id],
+      isChained: false,
+      isCycle: false
+    };
+  }
+
+  // Step 1: Initial target resolution
+  let startCatId: string | null = null;
+  const rule = profile.mappingRules ? profile.mappingRules[source] : undefined;
+
+  if (rule) {
+    if (rule.action === 'exclude') {
+      return {
+        source,
+        terminalCategoryId: '',
+        terminalCategory: undefined as any,
+        chain: [source, '(مستبعد)'],
+        isChained: false,
+        isCycle: false
+      };
+    }
+    startCatId = rule.targetCategoryId || null;
+  }
+
+  // If source itself is a category ID or symbol
+  if (!startCatId) {
+    const directCat = findCategoryByIdOrSymbol(source, profile);
+    if (directCat) {
+      startCatId = directCat.id;
+    }
+  }
+
+  if (!startCatId) {
+    // Unmapped character: fallback to alif
+    const fallbackCat = BASELINE_28_CATEGORIES[0];
+    return {
+      source,
+      terminalCategoryId: fallbackCat.id,
+      terminalCategory: fallbackCat,
+      chain: [source, fallbackCat.id],
+      isChained: false,
+      isCycle: false
+    };
+  }
+
+  // Step 2: Traverse transitive chain with cycle detection
+  const chain: string[] = [source];
+  if (source !== startCatId) {
+    chain.push(startCatId);
+  }
+
+  const visited = new Set<string>();
+  if (source !== startCatId) {
+    visited.add(source);
+  }
+
+  let currentCatId = startCatId;
+  const maxHops = 32;
+  let hops = 0;
+
+  while (hops++ < maxHops) {
+    if (visited.has(currentCatId)) {
+      // Circular reference detected!
+      const finalCat = findCategoryByIdOrSymbol(currentCatId, profile) || BASELINE_28_CATEGORIES[0];
+      return {
+        source,
+        terminalCategoryId: currentCatId,
+        terminalCategory: finalCat,
+        chain,
+        isChained: chain.length > 2,
+        isCycle: true,
+        error: `حلقة إسناد دائرية مغلقة: ${chain.join(' ← ')}`
+      };
+    }
+
+    visited.add(currentCatId);
+
+    const nextTarget = getDirectCategoryTarget(currentCatId, profile);
+    if (!nextTarget || nextTarget === currentCatId) {
+      // Reached terminal unmapped category!
+      break;
+    }
+
+    chain.push(nextTarget);
+    currentCatId = nextTarget;
+  }
+
+  const terminalCategory = findCategoryByIdOrSymbol(currentCatId, profile) || {
+    id: currentCatId,
+    label: currentCatId,
+    symbol: currentCatId,
+    orderIndex: 99
+  };
+
+  return {
+    source,
+    terminalCategoryId: currentCatId,
+    terminalCategory,
+    chain,
+    isChained: chain.length > 2,
+    isCycle: false
+  };
+}
+
+/**
+ * Pre-computes a deterministic transitive mapping index for all registered
+ * characters and categories in the active profile.
+ */
+export function buildTransitiveMappingIndex(
+  profile: StatisticalStandardProfile
+): Map<string, TransitiveMappingResolution> {
+  const index = new Map<string, TransitiveMappingResolution>();
+  if (!profile) return index;
+
+  if (profile.mappingRules) {
+    for (const grapheme of Object.keys(profile.mappingRules)) {
+      index.set(grapheme, resolveTerminalCategory(grapheme, profile));
+    }
+  }
+
+  const available = getAvailableTargetCategories(profile);
+  for (const cat of available) {
+    if (!index.has(cat.id)) {
+      index.set(cat.id, resolveTerminalCategory(cat.id, profile));
+    }
+    if (!index.has(cat.symbol)) {
+      index.set(cat.symbol, resolveTerminalCategory(cat.symbol, profile));
+    }
+  }
+
+  return index;
+}
+
+/**
+ * Returns only the active terminal categories (الفئات الإحصائية المستقلة النهائية).
+ * Any category that has been forwarded/remapped to another category is excluded,
+ * and its counts will be strictly aggregated into the receiving terminal category.
+ */
+export function getTerminalCategories(profile: StatisticalStandardProfile): StatisticalCategory[] {
+  if (!profile) return [...BASELINE_28_CATEGORIES];
+
+  const all = reconcileProfileCategories(profile);
+  const terminalList: StatisticalCategory[] = [];
+  const terminalIds = new Set<string>();
+
+  for (const cat of all) {
+    const directTarget = getDirectCategoryTarget(cat.id, profile);
+    if (!directTarget || directTarget === cat.id) {
+      if (!terminalIds.has(cat.id)) {
+        terminalIds.add(cat.id);
+        terminalList.push(cat);
+      }
+    }
+  }
+
+  // Ensure any special category referenced as terminal target is included
+  if (profile.mappingRules) {
+    for (const rule of Object.values(profile.mappingRules)) {
+      if ((rule.action === 'map_single' || rule.action === 'map_multi') && rule.targetCategoryId) {
+        const resolution = resolveTerminalCategory(rule.sourceGrapheme, profile);
+        if (resolution.terminalCategory && !terminalIds.has(resolution.terminalCategoryId)) {
+          terminalIds.add(resolution.terminalCategoryId);
+          terminalList.push(resolution.terminalCategory);
+        }
+      }
+    }
+  }
+
+  return terminalList.sort((a, b) => a.orderIndex - b.orderIndex);
+}
+
+/**
+ * Validates whether assigning sourceLetterOrCatId to newTargetCatId would create a cycle.
+ * Prevents invalid states and infinite loops.
+ */
+export function validateMappingChain(
+  sourceLetterOrCatId: string,
+  newTargetCatId: string,
+  profile: StatisticalStandardProfile
+): TransitiveMappingValidation {
+  if (!sourceLetterOrCatId || !newTargetCatId || !profile) {
+    return { isValid: true };
+  }
+
+  // Self-assignment check:
+  // If setting a category to its own ID, it means "unmap/make independent" - perfectly valid.
+  if (sourceLetterOrCatId === newTargetCatId) {
+    return { isValid: true };
+  }
+
+  // Resolve source category ID if a grapheme was passed
+  const sourceCatObj = findCategoryByIdOrSymbol(sourceLetterOrCatId, profile);
+  const sourceCatId = sourceCatObj ? sourceCatObj.id : sourceLetterOrCatId;
+
+  if (sourceCatId === newTargetCatId) {
+    return { isValid: true };
+  }
+
+  // Simulate proposed assignment: sourceCatId -> newTargetCatId
+  // Traverse starting from newTargetCatId to see if we ever loop back to sourceCatId
+  const visited = new Set<string>([sourceCatId]);
+  const chain: string[] = [sourceCatId, newTargetCatId];
+
+  let current: string | null = newTargetCatId;
+  const maxHops = 32;
+  let hops = 0;
+
+  while (current && hops++ < maxHops) {
+    if (visited.has(current)) {
+      const srcName = sourceCatObj?.label || sourceLetterOrCatId;
+      const targetCatObj = findCategoryByIdOrSymbol(newTargetCatId, profile);
+      const targetName = targetCatObj?.label || newTargetCatId;
+
+      const chainFormatted = chain.map(nodeId => {
+        const c = findCategoryByIdOrSymbol(nodeId, profile);
+        return c ? `${c.label} (${c.symbol})` : nodeId;
+      }).join(' ← ');
+
+      return {
+        isValid: false,
+        chain,
+        error: `لا يمكن إسناد فئة [${srcName}] إلى [${targetName}] لأن ذلك ينشئ حلقة إسناد دائرية مغلقة: ${chainFormatted}`
+      };
+    }
+
+    visited.add(current);
+    current = getDirectCategoryTarget(current, profile);
+    if (current) {
+      chain.push(current);
+    }
+  }
+
+  return { isValid: true, chain };
+}
+
+/**
+ * Formats a transitive resolution chain into a human-readable Arabic string.
+ * Example: 'ئ ← ي (ياء) ← ى (الألف المقصورة)'
+ */
+export function formatMappingChain(chain: string[], profile?: StatisticalStandardProfile): string {
+  if (!chain || chain.length === 0) return '';
+  return chain.map((node, idx) => {
+    if (idx === 0) return node;
+    const cat = findCategoryByIdOrSymbol(node, profile);
+    return cat ? `${cat.symbol} (${cat.label})` : node;
+  }).join(' ← ');
+}
+
+/**
+ * Returns all selectable target categories for letter assignment:
+ * includes all currently registered categories plus standard independent categories.
+ */
+export function getAvailableTargetCategories(profile: StatisticalStandardProfile): StatisticalCategory[] {
+  const map = new Map<string, StatisticalCategory>();
+
+  // 1. All categories currently in profile
+  if (profile?.categories) {
+    profile.categories.forEach(c => map.set(c.id, c));
+  }
+
+  // 2. All standard baseline categories
+  BASELINE_28_CATEGORIES.forEach(c => {
+    if (!map.has(c.id)) map.set(c.id, c);
+  });
+
+  // 3. All known special independent categories
+  Object.values(KNOWN_SPECIAL_CATEGORIES).forEach(c => {
+    if (!map.has(c.id)) map.set(c.id, c);
+  });
+
+  return Array.from(map.values()).sort((a, b) => a.orderIndex - b.orderIndex);
+}
+
+/**
+ * Reconciles the profile categories list:
+ * - Keeps baseline 28 categories.
+ * - Keeps custom user categories.
+ * - Adds special categories (e.g. alif_maqsura, faa_dotless) whenever any rule targets them directly or transitively.
+ * - Prunes special categories if no rule targets them (so unassigned categories don't alter baseline results).
+ */
+export function reconcileProfileCategories(profile: StatisticalStandardProfile): StatisticalCategory[] {
+  const usedTargetIds = new Set<string>();
+  if (profile?.mappingRules) {
+    Object.values(profile.mappingRules).forEach(rule => {
+      if ((rule.action === 'map_single' || rule.action === 'map_multi') && rule.targetCategoryId) {
+        usedTargetIds.add(rule.targetCategoryId);
+        const resolved = resolveTerminalCategory(rule.sourceGrapheme, profile);
+        if (resolved.terminalCategoryId) {
+          usedTargetIds.add(resolved.terminalCategoryId);
+        }
+      }
+    });
+  }
+
+  // If contextual rule for laam_alif is enabled, register the laam_alif category
+  const laamAlifRule = profile?.contextualRules?.find(r => r.id === 'rule_laam_alif' || r.type === 'laam_alif');
+  if (laamAlifRule?.enabled) {
+    usedTargetIds.add('laam_alif');
+  }
+
+  const map = new Map<string, StatisticalCategory>();
+
+  // 1. Keep baseline 28 categories always
+  BASELINE_28_CATEGORIES.forEach(c => map.set(c.id, c));
+
+  // 2. Keep existing custom or previously active categories that are still referenced
+  if (profile?.categories) {
+    profile.categories.forEach(c => {
+      if (c.isCustom || usedTargetIds.has(c.id)) {
+        map.set(c.id, c);
+      }
+    });
+  }
+
+  // 3. If any mapping rule references a known special category, ensure it's in the list
+  usedTargetIds.forEach(id => {
+    if (!map.has(id) && KNOWN_SPECIAL_CATEGORIES[id]) {
+      map.set(id, KNOWN_SPECIAL_CATEGORIES[id]);
+    }
+  });
+
+  return Array.from(map.values()).sort((a, b) => a.orderIndex - b.orderIndex);
+}
+
+// ============================================================================
+// 2. BASELINE MAPPING RULES (Matches legacy scripts/quran_normalization.cjs)
+// ============================================================================
+
+export function createBaselineMappingRules(): Record<string, StatisticalMappingRule> {
+  const rules: Record<string, StatisticalMappingRule> = {
+    // Hamza family
+    '\u0621': { sourceGrapheme: '\u0621', sourceName: 'همزة على السطر', action: 'map_single', targetCategoryId: 'alif', description: 'تُسند إلى الألف في المعيار الكانوني المرجعي' },
+    '\u0622': { sourceGrapheme: '\u0622', sourceName: 'ألف ممدودة فوقها مدة', action: 'map_single', targetCategoryId: 'alif', description: 'تُسند إلى الألف' },
+    '\u0623': { sourceGrapheme: '\u0623', sourceName: 'ألف مهموزة فوقية', action: 'map_single', targetCategoryId: 'alif', description: 'تُسند إلى الألف' },
+    '\u0624': { sourceGrapheme: '\u0624', sourceName: 'واو مهموزة', action: 'map_single', targetCategoryId: 'waw', description: 'تُسند إلى الواو في المعيار الكانوني المرجعي' },
+    '\u0625': { sourceGrapheme: '\u0625', sourceName: 'ألف مهموزة تحتية', action: 'map_single', targetCategoryId: 'alif', description: 'تُسند إلى الألف' },
+    '\u0626': { sourceGrapheme: '\u0626', sourceName: 'ياء مهموزة / نبرة', action: 'map_single', targetCategoryId: 'yaa', description: 'تُسند إلى الياء في المعيار الكانوني المرجعي' },
+    '\u0671': { sourceGrapheme: '\u0671', sourceName: 'ألف وصل', action: 'map_single', targetCategoryId: 'alif', description: 'تُسند إلى الألف' },
+    '\u0672': { sourceGrapheme: '\u0672', sourceName: 'ألف بمدة همزة موجية', action: 'map_single', targetCategoryId: 'alif', description: 'تُسند إلى الألف' },
+    '\u0673': { sourceGrapheme: '\u0673', sourceName: 'ألف بهمزة سفلية متموجة', action: 'map_single', targetCategoryId: 'alif', description: 'تُسند إلى الألف' },
+    '\u0627': { sourceGrapheme: '\u0627', sourceName: 'ألف مجردة', action: 'map_single', targetCategoryId: 'alif', description: 'الألف الأصلية' },
+
+    // Taa Marbuta & Alif Maqsura
+    '\u0629': { sourceGrapheme: '\u0629', sourceName: 'تاء مربوطة', action: 'map_single', targetCategoryId: 'taa', description: 'تُسند إلى التاء وصلاً في المعيار المرجعي' },
+    '\u0649': { sourceGrapheme: '\u0649', sourceName: 'ألف مقصورة', action: 'map_single', targetCategoryId: 'yaa', description: 'تُسند إلى الياء في المعيار الكانوني الكوفي' },
+
+    // Dagger Alif
+    '\u0670': { sourceGrapheme: '\u0670', sourceName: 'ألف خنجرية صغيرة', action: 'exclude', description: 'تُستبعد في المعيار الكانوني كعلامة ضبط لا رسم' },
+
+    // Small Quranic letters (Sub-letters)
+    '\u06E5': { sourceGrapheme: '\u06E5', sourceName: 'واو صغيرة للصلة', action: 'contextual', targetCategoryId: 'waw', description: 'تُحذف صلة الضمير في أطراف الكلمات وتُثبت واواً داخلها' },
+    '\u06E6': { sourceGrapheme: '\u06E6', sourceName: 'ياء صغيرة للصلة', action: 'contextual', targetCategoryId: 'yaa', description: 'تُحذف صلة الضمير في أطراف الكلمات وتُثبت ياءً داخلها' },
+    '\u06E7': { sourceGrapheme: '\u06E7', sourceName: 'ياء صغيرة علوية', action: 'map_single', targetCategoryId: 'yaa', description: 'تُسند إلى الياء' },
+    '\u06D2': { sourceGrapheme: '\u06D2', sourceName: 'ياء باري', action: 'map_single', targetCategoryId: 'yaa', description: 'تُسند إلى الياء' },
+    '\u06CE': { sourceGrapheme: '\u06CE', sourceName: 'ياء صغيرة بنقطتين', action: 'map_single', targetCategoryId: 'yaa', description: 'تُسند إلى الياء' },
+
+    // Standard letters (direct 1-to-1)
+    'ب': { sourceGrapheme: 'ب', sourceName: 'باء', action: 'map_single', targetCategoryId: 'baa', description: 'حرف الباء' },
+    'ت': { sourceGrapheme: 'ت', sourceName: 'تاء', action: 'map_single', targetCategoryId: 'taa', description: 'حرف التاء' },
+    'ث': { sourceGrapheme: 'ث', sourceName: 'ثاء', action: 'map_single', targetCategoryId: 'thaa', description: 'حرف الثاء' },
+    'ج': { sourceGrapheme: 'ج', sourceName: 'جيم', action: 'map_single', targetCategoryId: 'jeem', description: 'حرف الجيم' },
+    'ح': { sourceGrapheme: 'ح', sourceName: 'حاء', action: 'map_single', targetCategoryId: 'haa_pure', description: 'حرف الحاء' },
+    'خ': { sourceGrapheme: 'خ', sourceName: 'خاء', action: 'map_single', targetCategoryId: 'khaa', description: 'حرف الخاء' },
+    'د': { sourceGrapheme: 'د', sourceName: 'دال', action: 'map_single', targetCategoryId: 'daal', description: 'حرف الدال' },
+    'ذ': { sourceGrapheme: 'ذ', sourceName: 'ذال', action: 'map_single', targetCategoryId: 'thaal', description: 'حرف الذال' },
+    'ر': { sourceGrapheme: 'ر', sourceName: 'راء', action: 'map_single', targetCategoryId: 'raa', description: 'حرف الراء' },
+    'ز': { sourceGrapheme: 'ز', sourceName: 'زاي', action: 'map_single', targetCategoryId: 'zay', description: 'حرف الزاي' },
+    'س': { sourceGrapheme: 'س', sourceName: 'سين', action: 'map_single', targetCategoryId: 'seen', description: 'حرف السين' },
+    'ش': { sourceGrapheme: 'ش', sourceName: 'شين', action: 'map_single', targetCategoryId: 'sheen', description: 'حرف الشين' },
+    'ص': { sourceGrapheme: 'ص', sourceName: 'صاد', action: 'map_single', targetCategoryId: 'saad', description: 'حرف الصاد' },
+    'ض': { sourceGrapheme: 'ض', sourceName: 'ضاد', action: 'map_single', targetCategoryId: 'daad', description: 'حرف الضاد' },
+    'ط': { sourceGrapheme: 'ط', sourceName: 'طاء', action: 'map_single', targetCategoryId: 'taa_heavy', description: 'حرف الطاء' },
+    'ظ': { sourceGrapheme: 'ظ', sourceName: 'ظاء', action: 'map_single', targetCategoryId: 'zaa_heavy', description: 'حرف الظاء' },
+    'ع': { sourceGrapheme: 'ع', sourceName: 'عين', action: 'map_single', targetCategoryId: 'ayn', description: 'حرف العين' },
+    'غ': { sourceGrapheme: 'غ', sourceName: 'غين', action: 'map_single', targetCategoryId: 'ghayn', description: 'حرف الغين' },
+    'ف': { sourceGrapheme: 'ف', sourceName: 'فاء', action: 'map_single', targetCategoryId: 'faa', description: 'حرف الفاء' },
+    'ق': { sourceGrapheme: 'ق', sourceName: 'قاف', action: 'map_single', targetCategoryId: 'qaaf', description: 'حرف القاف' },
+    'ك': { sourceGrapheme: 'ك', sourceName: 'كاف', action: 'map_single', targetCategoryId: 'kaaf', description: 'حرف الكاف' },
+    'ل': { sourceGrapheme: 'ل', sourceName: 'لام', action: 'map_single', targetCategoryId: 'laam', description: 'حرف اللام' },
+    'م': { sourceGrapheme: 'م', sourceName: 'ميم', action: 'map_single', targetCategoryId: 'meem', description: 'حرف الميم' },
+    'ن': { sourceGrapheme: 'ن', sourceName: 'نون', action: 'map_single', targetCategoryId: 'noon', description: 'حرف النون' },
+    'ه': { sourceGrapheme: 'ه', sourceName: 'هاء', action: 'map_single', targetCategoryId: 'haa', description: 'حرف الهاء' },
+    'و': { sourceGrapheme: 'و', sourceName: 'واو', action: 'map_single', targetCategoryId: 'waw', description: 'حرف الواو' },
+    'ي': { sourceGrapheme: 'ي', sourceName: 'ياء', action: 'map_single', targetCategoryId: 'yaa', description: 'حرف الياء' }
+  };
+
+  return rules;
+}
+
+export const DEFAULT_CONTEXTUAL_RULES: ContextualRule[] = [
+  {
+    id: 'rule_small_waw_ya_sila',
+    name: 'معالجة صلة هاء وميم الضمير',
+    description: 'إسقاط واو وياء الصلة الصغرى المتصلة بهاء الضمير أو ميم الجمع عند أطراف الكلمات مع تثبيت الأحرف الصغيرة الداخلية (مثل: دَاوُۥدَ)',
+    type: 'small_waw_ya_sila',
+    enabled: true,
+    order: 1
+  },
+  {
+    id: 'rule_shaddah_gemination',
+    name: 'فك الإدغام للحرف المشدد',
+    description: 'مضاعفة الحرف المشدد إلى حرفين صوتيين (معيار صوتي اختياري)',
+    type: 'shaddah_gemination',
+    enabled: false,
+    order: 2
+  },
+  {
+    id: 'rule_maddah_expansion',
+    name: 'فك الألف الممدودة (آ)',
+    description: 'تفكيك رمز المدة فوق الألف إلى وحدتي ألف متتابعتين [ا, ا]',
+    type: 'maddah_expansion',
+    enabled: false,
+    order: 3
+  },
+  {
+    id: 'rule_laam_alif',
+    name: 'احتساب اللام ألف (لا) كوحدة مستقلة',
+    description: 'معاملة تسلسل اللام متبوعاً بالألف داخل نفس الكلمة كوحدة إحصائية مركبة واحدة (لا) تخصم من اللام والألف الأصليين',
+    type: 'laam_alif',
+    enabled: false,
+    order: 4
+  }
+];
+
+export const DEFAULT_EXCLUDED_POLICY: ExcludedSymbolsPolicy = {
+  stripTashkeel: true,
+  stripTatweel: true,
+  stripWaqfSigns: true,
+  stripQuranicAnnotationMarks: true,
+  treatUnmappedAs: 'exclude'
+};
+
+export const DEFAULT_WORD_RULES: WordStatisticalRules = {
+  tokenizationStrategy: 'whitespace',
+  stripDiacriticsInLexical: true,
+  normalizeAlifsInLexical: true,
+  normalizeTaaMarbutaToHaaInLexical: false,
+  preserveStandaloneHamzaInLexical: true,
+  lemmatizationEnabled: true
+};
+
+// ============================================================================
+// 3. DETERMINISTIC PROFILE HASH FUNCTION
+// ============================================================================
+
+export function computeStatisticalProfileHash(profile: Omit<StatisticalStandardProfile, 'hash'>): string {
+  // Simple, deterministic FNV-1a hash
+  const canonicalString = JSON.stringify({
+    categories: profile.categories.map(c => ({ id: c.id, sym: c.symbol, ord: c.orderIndex, tgt: c.targetCategoryId })),
+    mappingRules: Object.entries(profile.mappingRules)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, v]) => ({ k, a: v.action, t: v.targetCategoryId, u: v.producedUnits })),
+    contextual: profile.contextualRules.map(r => ({ id: r.id, e: r.enabled })),
+    excluded: profile.excludedPolicy,
+    word: profile.wordRules
+  });
+
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < canonicalString.length; i++) {
+    hash ^= canonicalString.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  const hex = (hash >>> 0).toString(16).padStart(8, '0');
+  return `std_${hex}`;
+}
+
+// ============================================================================
+// 4. BUILT-IN PRESETS
+// ============================================================================
+
+export const BASELINE_STANDARD_PROFILE: StatisticalStandardProfile = (() => {
+  const categories = [...BASELINE_28_CATEGORIES];
+  const mappingRules = createBaselineMappingRules();
+  const contextualRules = DEFAULT_CONTEXTUAL_RULES.map(r => ({ ...r }));
+  const excludedPolicy = { ...DEFAULT_EXCLUDED_POLICY };
+  const wordRules = { ...DEFAULT_WORD_RULES };
+
+  const profileBase = {
+    id: 'preset_baseline_28',
+    name: 'المعيار المرجعي الكانوني — 28 حرفاً',
+    description: 'المعيار الأصلي المعتمد في بحوث بصمة السور (325,754 حرفاً للمصحف الكوفي). يسند الياء المهموزة (ئ) للياء والواو المهموزة (ؤ) للواو، ويسند التاء المربوطة للتاء، والألف المقصورة للياء، ويستبعد الألف الخنجرية.',
+    version: 1,
+    isBuiltIn: true,
+    author: 'فريق بصمة السور',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    categories,
+    mappingRules,
+    contextualRules,
+    excludedPolicy,
+    wordRules
+  };
+
+  return {
+    ...profileBase,
+    hash: computeStatisticalProfileHash(profileBase)
+  };
+})();
+
+export const INDEPENDENT_HAMZA_PROFILE: StatisticalStandardProfile = (() => {
+  const categories = [INDEPENDENT_HAMZA_CATEGORY, ...BASELINE_28_CATEGORIES];
+  const mappingRules = createBaselineMappingRules();
+
+  // Assign standalone hamza to dedicated hamza category
+  mappingRules['\u0621'] = {
+    sourceGrapheme: '\u0621',
+    sourceName: 'همزة على السطر',
+    action: 'map_single',
+    targetCategoryId: 'hamza',
+    description: 'تُسند إلى فئة الهمزة المستقلة'
+  };
+
+  const contextualRules = DEFAULT_CONTEXTUAL_RULES.map(r => ({ ...r }));
+  const profileBase = {
+    id: 'preset_independent_hamza_29',
+    name: 'معيار الهمزة المستقلة — 29 حرفاً',
+    description: 'يفرد الهمزة الصريحة على السطر (ء) كفئة إحصائية مستقلة رقم 29، مع إبقاء همزات الألف على الألف وهمزات المقاعد على مقاعدها.',
+    version: 1,
+    isBuiltIn: true,
+    author: 'معمل المعايير الإحصائية',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    categories,
+    mappingRules,
+    contextualRules,
+    excludedPolicy: { ...DEFAULT_EXCLUDED_POLICY },
+    wordRules: { ...DEFAULT_WORD_RULES }
+  };
+
+  return {
+    ...profileBase,
+    hash: computeStatisticalProfileHash(profileBase)
+  };
+})();
+
+export const HAMZA_BY_SEAT_PROFILE: StatisticalStandardProfile = (() => {
+  const categories = [INDEPENDENT_HAMZA_CATEGORY, ...BASELINE_28_CATEGORIES];
+  const mappingRules = createBaselineMappingRules();
+
+  // Hamza by seat
+  mappingRules['\u0621'] = { sourceGrapheme: '\u0621', sourceName: 'همزة على السطر', action: 'map_single', targetCategoryId: 'hamza', description: 'همزة مستقلة' };
+  mappingRules['\u0623'] = { sourceGrapheme: '\u0623', sourceName: 'ألف مهموزة فوقية', action: 'map_single', targetCategoryId: 'alif', description: 'مقعد الألف' };
+  mappingRules['\u0625'] = { sourceGrapheme: '\u0625', sourceName: 'ألف مهموزة تحتية', action: 'map_single', targetCategoryId: 'alif', description: 'مقعد الألف' };
+  mappingRules['\u0622'] = { sourceGrapheme: '\u0622', sourceName: 'ألف ممدودة', action: 'map_single', targetCategoryId: 'alif', description: 'مقعد الألف' };
+  mappingRules['\u0624'] = { sourceGrapheme: '\u0624', sourceName: 'واو مهموزة', action: 'map_single', targetCategoryId: 'waw', description: 'مقعد الواو (تُسند للواو بحسب الرسم العثماني)' };
+  mappingRules['\u0626'] = { sourceGrapheme: '\u0626', sourceName: 'ياء مهموزة', action: 'map_single', targetCategoryId: 'yaa', description: 'مقعد الياء (تُسند للياء بحسب الرسم العثماني)' };
+
+  const profileBase = {
+    id: 'preset_hamza_by_seat',
+    name: 'معيار الهمزة بحسب المقعد — 29 حرفاً',
+    description: 'يفصل الهمزة على السطر في فئة مستقلة، ويسند الهمزة على الواو (ؤ) إلى الواو، والهمزة على الياء (ئ) إلى الياء، والهمزة على الألف إلى الألف بحسب الرسم العثماني.',
+    version: 1,
+    isBuiltIn: true,
+    author: 'معمل المعايير الإحصائية',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    categories,
+    mappingRules,
+    contextualRules: DEFAULT_CONTEXTUAL_RULES.map(r => ({ ...r })),
+    excludedPolicy: { ...DEFAULT_EXCLUDED_POLICY },
+    wordRules: { ...DEFAULT_WORD_RULES }
+  };
+
+  return {
+    ...profileBase,
+    hash: computeStatisticalProfileHash(profileBase)
+  };
+})();
+
+export const UNIFIED_ALIF_FAMILY_PROFILE: StatisticalStandardProfile = (() => {
+  const categories = [...BASELINE_28_CATEGORIES];
+  const mappingRules = createBaselineMappingRules();
+
+  // All hamza variants map to alif explicitly
+  const alifRule: StatisticalMappingRule = {
+    sourceGrapheme: '',
+    sourceName: '',
+    action: 'map_single',
+    targetCategoryId: 'alif',
+    description: 'توحيد عائلة الهمزة والألف في فئة الألف'
+  };
+
+  ['\u0621', '\u0622', '\u0623', '\u0624', '\u0625', '\u0626', '\u0671', '\u0672', '\u0673'].forEach(code => {
+    mappingRules[code] = {
+      ...mappingRules[code],
+      ...alifRule,
+      sourceGrapheme: code,
+      sourceName: mappingRules[code]?.sourceName || 'رمز من عائلة الألف'
+    };
+  });
+
+  const profileBase = {
+    id: 'preset_unified_alif_family',
+    name: 'معيار توحيد عائلة الهمزة مع الألف',
+    description: 'يدمج جميع مظاهر الهمزة والهمزات على المقاعد (ء، أ، إ، آ، ٱ، ؤ، ئ) صراحة ضمن فئة الألف الواحدة في ميزان الحروف.',
+    version: 1,
+    isBuiltIn: true,
+    author: 'معمل المعايير الإحصائية',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    categories,
+    mappingRules,
+    contextualRules: DEFAULT_CONTEXTUAL_RULES.map(r => ({ ...r })),
+    excludedPolicy: { ...DEFAULT_EXCLUDED_POLICY },
+    wordRules: { ...DEFAULT_WORD_RULES }
+  };
+
+  return {
+    ...profileBase,
+    hash: computeStatisticalProfileHash(profileBase)
+  };
+})();
+
+export const ADVANCED_PHONETIC_PROFILE: StatisticalStandardProfile = (() => {
+  const categories = [
+    INDEPENDENT_HAMZA_CATEGORY,
+    ...BASELINE_28_CATEGORIES
+  ];
+  const mappingRules = createBaselineMappingRules();
+
+  // Enable standalone hamza
+  mappingRules['\u0621'] = { sourceGrapheme: '\u0621', sourceName: 'همزة على السطر', action: 'map_single', targetCategoryId: 'hamza', description: 'همزة مستقلة' };
+  
+  // Include Dagger Alif as unit Alif
+  mappingRules['\u0670'] = {
+    sourceGrapheme: '\u0670',
+    sourceName: 'ألف خنجرية صغيرة',
+    action: 'map_single',
+    targetCategoryId: 'alif',
+    description: 'احتساب الألف الخنجرية كوحدة ألف إحصائية كاملة'
+  };
+
+  // Multi-unit: Expand Maddah \u0622 to 2 units [ا, ا]
+  mappingRules['\u0622'] = {
+    sourceGrapheme: '\u0622',
+    sourceName: 'ألف ممدودة فوقها مدة',
+    action: 'map_multi',
+    targetCategoryId: 'alif',
+    producedUnits: ['ا', 'ا'],
+    description: 'فك الألف الممدودة صوتياً إلى وحدتي ألف [ا، ا]'
+  };
+
+  // Enable maddah contextual expansion
+  const contextualRules = DEFAULT_CONTEXTUAL_RULES.map(r => {
+    if (r.id === 'rule_maddah_expansion') return { ...r, enabled: true };
+    return { ...r };
+  });
+
+  const profileBase = {
+    id: 'preset_advanced_phonetic',
+    name: 'معيار صوتي تحليلي متقدم (متعدد الوحدات)',
+    description: 'معيار بحثي يختبر النماذج الصوتية المتقدمة: يفصل الهمزة، ويحتسب الألف الخنجرية كوحدة ألف، ويفك الألف الممدودة (آ) إلى وحدتين إحصائيتين مع حفظ الإسناد الدقيق لمصدر كل وحدة.',
+    version: 1,
+    isBuiltIn: true,
+    author: 'معمل المعايير الإحصائية',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    categories,
+    mappingRules,
+    contextualRules,
+    excludedPolicy: { ...DEFAULT_EXCLUDED_POLICY },
+    wordRules: { ...DEFAULT_WORD_RULES }
+  };
+
+  return {
+    ...profileBase,
+    hash: computeStatisticalProfileHash(profileBase)
+  };
+})();
+
+export const DOTLESS_CATEGORIES_PROFILE: StatisticalStandardProfile = (() => {
+  const categories = [
+    DOTLESS_BAA_CATEGORY,
+    ALIF_MAQSURA_CATEGORY,
+    FAA_DOTLESS_CATEGORY,
+    LAAM_ALIF_CATEGORY,
+    ...BASELINE_28_CATEGORIES
+  ];
+  const mappingRules = createBaselineMappingRules();
+
+  // 1. ب، ت، ث -> الباء بلا نقطة (ٮ)
+  ['ب', 'ت', 'ث'].forEach(ch => {
+    mappingRules[ch] = {
+      sourceGrapheme: ch,
+      sourceName: ch === 'ب' ? 'باء' : ch === 'ت' ? 'تاء' : 'ثاء',
+      action: 'map_single',
+      targetCategoryId: 'baa_dotless',
+      description: 'إسناد إلى الباء بلا نقطة (ٮ)'
+    };
+  });
+
+  // 2. ن -> تبقى نوناً دون تغيير (استثناء مقصود)
+  mappingRules['ن'] = {
+    sourceGrapheme: 'ن',
+    sourceName: 'نون',
+    action: 'map_single',
+    targetCategoryId: 'noon',
+    description: 'حرف النون الأصلي (استثناء محفوظ دون تغيير)'
+  };
+
+  // 3. ي -> الألف المقصورة (ى) (وكذلك \u0649 و \u06E6 وما يتبع الياء)
+  ['ي', '\u0649', '\u06E6', '\u06E7', '\u06D2', '\u06CE'].forEach(ch => {
+    mappingRules[ch] = {
+      sourceGrapheme: ch,
+      sourceName: mappingRules[ch]?.sourceName || 'ياء/ألف مقصورة',
+      action: ch === '\u06E6' ? 'contextual' : 'map_single',
+      targetCategoryId: 'alif_maqsura',
+      description: 'إسناد إلى الألف المقصورة (ى)'
+    };
+  });
+
+  // 4. ج، خ -> الحاء (ح)
+  ['ج', 'خ'].forEach(ch => {
+    mappingRules[ch] = {
+      sourceGrapheme: ch,
+      sourceName: ch === 'ج' ? 'جيم' : 'خاء',
+      action: 'map_single',
+      targetCategoryId: 'haa_pure',
+      description: 'إسناد إلى الحاء (ح)'
+    };
+  });
+
+  // 5. د، ذ -> الدال (د)
+  mappingRules['ذ'] = {
+    sourceGrapheme: 'ذ',
+    sourceName: 'ذال',
+    action: 'map_single',
+    targetCategoryId: 'daal',
+    description: 'إسناد إلى الدال (د)'
+  };
+
+  // 6. ر، ز -> الراء (ر)
+  mappingRules['ز'] = {
+    sourceGrapheme: 'ز',
+    sourceName: 'زاي',
+    action: 'map_single',
+    targetCategoryId: 'raa',
+    description: 'إسناد إلى الراء (ر)'
+  };
+
+  // 7. س، ش -> السين (س)
+  mappingRules['ش'] = {
+    sourceGrapheme: 'ش',
+    sourceName: 'شين',
+    action: 'map_single',
+    targetCategoryId: 'seen',
+    description: 'إسناد إلى السين (س)'
+  };
+
+  // 8. ص، ض -> الصاد (ص)
+  mappingRules['ض'] = {
+    sourceGrapheme: 'ض',
+    sourceName: 'ضاد',
+    action: 'map_single',
+    targetCategoryId: 'saad',
+    description: 'إسناد إلى الصاد (ص)'
+  };
+
+  // 9. ط، ظ -> الطاء (ط)
+  mappingRules['ظ'] = {
+    sourceGrapheme: 'ظ',
+    sourceName: 'ظاء',
+    action: 'map_single',
+    targetCategoryId: 'taa_heavy',
+    description: 'إسناد إلى الطاء (ط)'
+  };
+
+  // 10. ع، غ -> العين (ع)
+  mappingRules['غ'] = {
+    sourceGrapheme: 'غ',
+    sourceName: 'غين',
+    action: 'map_single',
+    targetCategoryId: 'ayn',
+    description: 'إسناد إلى العين (ع)'
+  };
+
+  // 11. ف، ق -> الفاء بلا نقطة (ڡ)
+  ['ف', 'ق'].forEach(ch => {
+    mappingRules[ch] = {
+      sourceGrapheme: ch,
+      sourceName: ch === 'ف' ? 'فاء' : 'قاف',
+      action: 'map_single',
+      targetCategoryId: 'faa_dotless',
+      description: 'إسناد إلى الفاء بلا نقطة (ڡ)'
+    };
+  });
+
+  // 12. ة -> الهاء (ه)
+  mappingRules['\u0629'] = {
+    sourceGrapheme: '\u0629',
+    sourceName: 'تاء مربوطة',
+    action: 'map_single',
+    targetCategoryId: 'haa',
+    description: 'إسناد التاء المربوطة إلى الهاء (ه)'
+  };
+
+  // 13. ئ -> الياء (ي)
+  mappingRules['\u0626'] = {
+    sourceGrapheme: '\u0626',
+    sourceName: 'ياء مهموزة / نبرة',
+    action: 'map_single',
+    targetCategoryId: 'yaa',
+    description: 'إسناد الياء المهموزة إلى الياء (ي)'
+  };
+
+  // 14. ؤ -> الواو (و)
+  mappingRules['\u0624'] = {
+    sourceGrapheme: '\u0624',
+    sourceName: 'واو مهموزة',
+    action: 'map_single',
+    targetCategoryId: 'waw',
+    description: 'إسناد الواو المهموزة إلى الواو (و)'
+  };
+
+  // 15. تفعيل وحدة اللام ألف (لا) افتراضياً ضمن معيار رسم المصحف العتيق
+  const contextualRules = DEFAULT_CONTEXTUAL_RULES.map(r => {
+    if (r.id === 'rule_laam_alif' || r.type === 'laam_alif') {
+      return { ...r, enabled: true };
+    }
+    return { ...r };
+  });
+
+  const profileBase = {
+    id: 'preset_dotless_categories',
+    name: 'معيار الفئات غير المنقوطة (رسم المصحف العتيق)',
+    description: 'معيار يدمج الحروف المتماثلة في صور الرسم العثماني المبكر غير المنقوط: (ب، ت، ث ← ٮ)، (ي، ى ← ى)، (ف، ق ← ڡ)، (ج، خ ← ح)، (د، ذ ← د)، (ر، ز ← ر)، (س، ش ← س)، (ص، ض ← ص)، (ط، ظ ← ط)، (ع، غ ← ع)، (ة ← ه)، (ئ ← ي)، (ؤ ← و)، مع تفعيل وحدة اللام ألف (لا) كوحدة مركبة واستثناء النون وإبقائها مستقلة.',
+    version: 1,
+    isBuiltIn: true,
+    author: 'معمل المعايير الإحصائية',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    categories: reconcileProfileCategories({ categories, mappingRules, contextualRules } as any),
+    mappingRules,
+    contextualRules,
+    excludedPolicy: { ...DEFAULT_EXCLUDED_POLICY },
+    wordRules: { ...DEFAULT_WORD_RULES }
+  };
+
+  return {
+    ...profileBase,
+    hash: computeStatisticalProfileHash(profileBase)
+  };
+})();
+
+export const INDEPENDENT_SPECIAL_CATEGORIES_PROFILE: StatisticalStandardProfile = (() => {
+  const categories = [
+    INDEPENDENT_HAMZA_CATEGORY,
+    TAA_MARBUTA_INDEPENDENT_CATEGORY,
+    ALIF_MAQSURA_CATEGORY,
+    ...BASELINE_28_CATEGORIES
+  ];
+  const mappingRules = createBaselineMappingRules();
+
+  // 1. Standalone Hamza -> 'hamza'
+  mappingRules['\u0621'] = {
+    sourceGrapheme: '\u0621',
+    sourceName: 'همزة على السطر',
+    action: 'map_single',
+    targetCategoryId: 'hamza',
+    description: 'إسناد إلى فئة الهمزة المستقلة (ء)'
+  };
+
+  // 2. Taa Marbuta -> 'taa_marbuta'
+  mappingRules['\u0629'] = {
+    sourceGrapheme: '\u0629',
+    sourceName: 'تاء مربوطة',
+    action: 'map_single',
+    targetCategoryId: 'taa_marbuta',
+    description: 'إسناد إلى فئة التاء المربوطة المستقلة (ة)'
+  };
+
+  // 3. Alif Maqsura -> 'alif_maqsura'
+  mappingRules['\u0649'] = {
+    sourceGrapheme: '\u0649',
+    sourceName: 'ألف مقصورة',
+    action: 'map_single',
+    targetCategoryId: 'alif_maqsura',
+    description: 'إسناد إلى فئة الألف المقصورة المستقلة (ى)'
+  };
+
+  const profileBase = {
+    id: 'preset_independent_special_categories',
+    name: 'معيار استقلال الفئات الخاصة — 31 فئة',
+    description: 'يفرد التاء المربوطة (ة)، والألف المقصورة (ى)، والهمزة على السطر (ء) في فئات إحصائية مستقلة غير مدمجة، مع الحفاظ على الحروف الهجائية الـ28 على أصولها (إجمالي 31 فئة).',
+    version: 1,
+    isBuiltIn: true,
+    author: 'معمل المعايير الإحصائية',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    categories: reconcileProfileCategories({ categories, mappingRules } as any),
+    mappingRules,
+    contextualRules: DEFAULT_CONTEXTUAL_RULES.map(r => ({ ...r })),
+    excludedPolicy: { ...DEFAULT_EXCLUDED_POLICY },
+    wordRules: { ...DEFAULT_WORD_RULES }
+  };
+
+  return {
+    ...profileBase,
+    hash: computeStatisticalProfileHash(profileBase)
+  };
+})();
+
+export const COMPOUND_LAAM_ALIF_PROFILE: StatisticalStandardProfile = (() => {
+  const categories = [
+    LAAM_ALIF_CATEGORY,
+    ...BASELINE_28_CATEGORIES
+  ];
+  const mappingRules = createBaselineMappingRules();
+  const contextualRules = DEFAULT_CONTEXTUAL_RULES.map(r => {
+    if (r.id === 'rule_laam_alif' || r.type === 'laam_alif') {
+      return { ...r, enabled: true };
+    }
+    return { ...r };
+  });
+
+  const profileBase = {
+    id: 'preset_compound_laam_alif',
+    name: 'معيار اللام ألف كوحدة مستقلة — 29 فئة',
+    description: 'يعامل تسلسل اللام والألف داخل الكلمة الواحدة كوحدة إحصائية مركبة (لا)، ويخصمها من اللام والألف الأصليين لمنع التكرار المزدوج مع حظر دمج ما يفصل بينه حد كلمة.',
+    version: 1,
+    isBuiltIn: true,
+    author: 'معمل المعايير الإحصائية',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    categories: reconcileProfileCategories({ categories, mappingRules, contextualRules } as any),
+    mappingRules,
+    contextualRules,
+    excludedPolicy: { ...DEFAULT_EXCLUDED_POLICY },
+    wordRules: { ...DEFAULT_WORD_RULES }
+  };
+
+  return {
+    ...profileBase,
+    hash: computeStatisticalProfileHash(profileBase)
+  };
+})();
+
+export const BUILT_IN_PROFILES: StatisticalStandardProfile[] = [
+  BASELINE_STANDARD_PROFILE,
+  DOTLESS_CATEGORIES_PROFILE,
+  INDEPENDENT_HAMZA_PROFILE,
+  HAMZA_BY_SEAT_PROFILE,
+  INDEPENDENT_SPECIAL_CATEGORIES_PROFILE,
+  COMPOUND_LAAM_ALIF_PROFILE,
+  UNIFIED_ALIF_FAMILY_PROFILE,
+  ADVANCED_PHONETIC_PROFILE
+];
+
+export function getBuiltInProfiles(): StatisticalStandardProfile[] {
+  return BUILT_IN_PROFILES.map(p => JSON.parse(JSON.stringify(p)));
+}
+
+export function getDefaultStatisticalProfile(): StatisticalStandardProfile {
+  return JSON.parse(JSON.stringify(BASELINE_STANDARD_PROFILE));
+}
+
+// ============================================================================
+// 5. CORE STATISTICAL ANALYSIS ENGINE (Levels 1, 2, 3 Rules)
+// ============================================================================
+
+/**
+ * Pure evaluation function that takes raw Quranic text and a StatisticalStandardProfile,
+ * and produces a rigorous, zero-phantom analysis breakdown with unit provenance.
+ */
+export function analyzeTextWithStandard(
+  rawText: string,
+  profile: StatisticalStandardProfile
+): StandardUnitAnalysisResult {
+  if (!rawText) {
+    return {
+      rawText: '',
+      totalUnits: 0,
+      units: [],
+      categoryCounts: {},
+      categoryPercentages: {},
+      excludedGraphemes: [],
+      profileId: profile.id,
+      profileName: profile.name,
+      profileHash: profile.hash
+    };
+  }
+
+  // Pre-build category lookup map
+  const categoryMap = new Map<string, StatisticalCategory>();
+  profile.categories.forEach(c => categoryMap.set(c.id, c));
+  Object.values(KNOWN_SPECIAL_CATEGORIES).forEach(c => {
+    if (!categoryMap.has(c.id)) {
+      categoryMap.set(c.id, c);
+    }
+  });
+
+  // Determine active contextual rules
+  const silaRuleActive = profile.contextualRules.find(r => r.id === 'rule_small_waw_ya_sila')?.enabled ?? true;
+  const shaddahGeminationActive = profile.contextualRules.find(r => r.id === 'rule_shaddah_gemination')?.enabled ?? false;
+  const laamAlifRuleActive = profile.contextualRules.find(r => r.id === 'rule_laam_alif' || r.type === 'laam_alif')?.enabled ?? false;
+
+  // Level 3 Contextual Pre-Pass: identify indices affected by boundary sila rules
+  // Contextual rule for Sila \u06E5\u06E6:
+  // When attached to pronoun Haa (\u0647[\u06E5\u06E6]) or plural Meem (\u0645[\u06E5\u06E6])
+  // followed by a word boundary (space, punctuation, or end of string), they are contextual silas and should be excluded.
+  const contextuallyExcludedIndices = new Set<number>();
+  if (silaRuleActive) {
+    // Regex matching haa/meem with optional diacritics followed by sila mark and word boundary or end of word
+    // Matches Layer 3 prepareAyahForLetters in scripts/quran_normalization.cjs
+    const silaRegex = /([مهـ][\u064B-\u065F]*)([\u06E5\u06E6])[\u0653]*(?=\s|[\u06D6-\u06ED\u06DF-\u06E4\u0610-\u061A]|$)/g;
+    let match: RegExpExecArray | null;
+    while ((match = silaRegex.exec(rawText)) !== null) {
+      // index of the second capture group (the sila mark) in characters
+      const silaCharIndex = match.index + match[1].length;
+      contextuallyExcludedIndices.add(silaCharIndex);
+    }
+  }
+
+  const units: ProducedUnitDetail[] = [];
+  const excludedGraphemes: ExcludedGraphemeDetail[] = [];
+  const categoryCounts: Record<string, number> = {};
+  const consumedIndices = new Set<number>();
+
+  // Initialize category counts to 0
+  profile.categories.forEach(c => {
+    categoryCounts[c.id] = 0;
+  });
+
+  const chars = Array.from(rawText);
+  let globalUnitIndex = 0;
+
+  for (let charIndex = 0; charIndex < chars.length; charIndex++) {
+    if (consumedIndices.has(charIndex)) {
+      continue;
+    }
+
+    const char = chars[charIndex];
+    const codePoint = char.codePointAt(0) || 0;
+
+    // 1. Whitespace
+    if (/\s/.test(char)) {
+      continue; // Whitespaces are structural delimiters, not letters
+    }
+
+    // 2. Tatweel / Kashida
+    if (char === '\u0640' && profile.excludedPolicy.stripTatweel) {
+      excludedGraphemes.push({ grapheme: char, sourceCharIndex: charIndex, reason: 'تطويل (كشيدة)' });
+      continue;
+    }
+
+    // 3. Shaddah handling
+    if (char === '\u0651') {
+      if (shaddahGeminationActive && units.length > 0) {
+        // Gemination: duplicate the immediately preceding produced unit
+        const prevUnit = units[units.length - 1];
+        const newUnit: ProducedUnitDetail = {
+          unitIndex: globalUnitIndex++,
+          unitChar: prevUnit.unitChar,
+          categoryId: prevUnit.categoryId,
+          categoryLabel: prevUnit.categoryLabel,
+          sourceGrapheme: char,
+          sourceCharIndex: charIndex,
+          unitIndexInChar: 0,
+          isContextual: true,
+          provenanceNote: `فك إدغام الشدة الملحقة بالحرف (${prevUnit.sourceGrapheme})`
+        };
+        units.push(newUnit);
+        categoryCounts[newUnit.categoryId] = (categoryCounts[newUnit.categoryId] || 0) + 1;
+      } else {
+        excludedGraphemes.push({ grapheme: char, sourceCharIndex: charIndex, reason: 'شدة (الحرف المشدد وحدة واحدة)' });
+      }
+      continue;
+    }
+
+    // 4. Tashkeel / Harakat (Fatha, Damma, Kasra, Sukun, Tanween, etc.)
+    if (
+      ((codePoint >= 0x064B && codePoint <= 0x0652) || 
+       (codePoint >= 0x0653 && codePoint <= 0x065F) || 
+       (codePoint >= 0x0610 && codePoint <= 0x061A)) &&
+      char !== '\u0670' // Dagger alif is handled separately
+    ) {
+      if (profile.excludedPolicy.stripTashkeel) {
+        excludedGraphemes.push({ grapheme: char, sourceCharIndex: charIndex, reason: 'حركة تشكيل / علامة ضبط' });
+        continue;
+      }
+    }
+
+    // 5. Quranic Waqf & Sajdah marks
+    if (
+      (codePoint >= 0x06D6 && codePoint <= 0x06DC) ||
+      (codePoint >= 0x06DF && codePoint <= 0x06E4) ||
+      (codePoint >= 0x06E8 && codePoint <= 0x06EA) ||
+      char === '۩' || char === '۞'
+    ) {
+      if (profile.excludedPolicy.stripWaqfSigns) {
+        excludedGraphemes.push({ grapheme: char, sourceCharIndex: charIndex, reason: 'علامة وقف أو إشارة قرآنية' });
+        continue;
+      }
+    }
+
+    // 6. Contextual Sila Check
+    if (contextuallyExcludedIndices.has(charIndex)) {
+      excludedGraphemes.push({ grapheme: char, sourceCharIndex: charIndex, reason: 'علامة صلة صغرى ملحقة بضمير عند طرف الكلمة' });
+      continue;
+    }
+
+    // 6.5 Contextual Laam-Alif (لا) Check
+    if (laamAlifRuleActive && char === '\u0644') {
+      let nextAlifIndex = -1;
+      for (let j = charIndex + 1; j < chars.length; j++) {
+        const nextChar = chars[j];
+        const nextCp = nextChar.codePointAt(0) || 0;
+
+        // Word boundary or structural delimiter: stops lookahead (cannot merge across words)
+        if (
+          /\s/.test(nextChar) ||
+          (nextCp >= 0x06D6 && nextCp <= 0x06DC) ||
+          (nextCp >= 0x06DF && nextCp <= 0x06E4) ||
+          (nextCp >= 0x06E8 && nextCp <= 0x06EA) ||
+          nextChar === '۩' || nextChar === '۞' ||
+          /[،؛.؟!:()\[\]]/.test(nextChar)
+        ) {
+          break;
+        }
+
+        // Non-spacing marks, tashkeel, tatweel to skip over
+        if (
+          nextChar === '\u0640' ||
+          ((nextCp >= 0x064B && nextCp <= 0x065F) || (nextCp >= 0x0610 && nextCp <= 0x061A))
+        ) {
+          continue;
+        }
+
+        // Check if nextChar is an Alif form
+        if (
+          nextChar === '\u0627' || // ا
+          nextChar === '\u0623' || // أ
+          nextChar === '\u0625' || // إ
+          nextChar === '\u0622' || // آ
+          nextChar === '\u0671' || // ٱ
+          nextChar === '\u0672' || // ٲ
+          nextChar === '\u0673'    // ٳ
+        ) {
+          nextAlifIndex = j;
+          break;
+        }
+
+        // Any other base character means this Laam is not followed by an Alif
+        break;
+      }
+
+      if (nextAlifIndex !== -1) {
+        consumedIndices.add(nextAlifIndex);
+        const catId = 'laam_alif';
+        const category = categoryMap.get(catId) || LAAM_ALIF_CATEGORY;
+        const alifChar = chars[nextAlifIndex];
+
+        const unit: ProducedUnitDetail = {
+          unitIndex: globalUnitIndex++,
+          unitChar: category.symbol,
+          categoryId: catId,
+          categoryLabel: category.label,
+          sourceGrapheme: `${char}${alifChar}`,
+          sourceCharIndex: charIndex,
+          unitIndexInChar: 0,
+          isContextual: true,
+          provenanceNote: `وحدة لام ألف (لا) مركبة من (${char}) و (${alifChar}) داخل الكلمة`
+        };
+
+        units.push(unit);
+        categoryCounts[catId] = (categoryCounts[catId] || 0) + 1;
+        continue;
+      }
+    }
+
+    // 7. Check Mapping Rules
+    const rule = profile.mappingRules[char];
+
+    if (rule) {
+      if (rule.action === 'exclude') {
+        excludedGraphemes.push({ grapheme: char, sourceCharIndex: charIndex, reason: rule.description || 'مستبعد بحسب قاعدة المعيار' });
+        continue;
+      }
+
+      if (rule.action === 'map_single' || (rule.action === 'contextual' && !contextuallyExcludedIndices.has(charIndex))) {
+        const resolution = resolveTerminalCategory(char, profile);
+        const catId = resolution.terminalCategoryId || rule.targetCategoryId || 'alif';
+        const category = resolution.terminalCategory || categoryMap.get(catId);
+        const catLabel = category ? category.label : catId;
+        const unitGlyph = category ? category.symbol : char;
+
+        const unit: ProducedUnitDetail = {
+          unitIndex: globalUnitIndex++,
+          unitChar: unitGlyph,
+          categoryId: catId,
+          categoryLabel: catLabel,
+          sourceGrapheme: char,
+          sourceCharIndex: charIndex,
+          unitIndexInChar: 0,
+          isContextual: rule.action === 'contextual',
+          provenanceNote: resolution.isChained
+            ? `${rule.description || ''} [إسناد متسلسل: ${formatMappingChain(resolution.chain, profile)}]`.trim()
+            : rule.description
+        };
+
+        units.push(unit);
+        categoryCounts[catId] = (categoryCounts[catId] || 0) + 1;
+        continue;
+      }
+
+      if (rule.action === 'map_multi') {
+        const resolution = resolveTerminalCategory(char, profile);
+        const catId = resolution.terminalCategoryId || rule.targetCategoryId || 'alif';
+        const category = resolution.terminalCategory || categoryMap.get(catId);
+        const catLabel = category ? category.label : catId;
+        const producedUnits = rule.producedUnits && rule.producedUnits.length > 0 
+          ? rule.producedUnits 
+          : [category ? category.symbol : char, category ? category.symbol : char];
+
+        producedUnits.forEach((subUnitGlyph, subIdx) => {
+          const unit: ProducedUnitDetail = {
+            unitIndex: globalUnitIndex++,
+            unitChar: subUnitGlyph,
+            categoryId: catId,
+            categoryLabel: catLabel,
+            sourceGrapheme: char,
+            sourceCharIndex: charIndex,
+            unitIndexInChar: subIdx,
+            isContextual: false,
+            provenanceNote: resolution.isChained
+              ? `وحدة فرعية ${subIdx + 1} من أصل متعدد (${char}) [إسناد متسلسل: ${formatMappingChain(resolution.chain, profile)}]`
+              : `وحدة فرعية ${subIdx + 1} من أصل متعدد (${char})`
+          };
+          units.push(unit);
+          categoryCounts[catId] = (categoryCounts[catId] || 0) + 1;
+        });
+        continue;
+      }
+    }
+
+    // 8. Unmapped Character Handling
+    if (profile.excludedPolicy.treatUnmappedAs === 'verbatim_unit') {
+      // Find or treat as generic
+      const genericUnit: ProducedUnitDetail = {
+        unitIndex: globalUnitIndex++,
+        unitChar: char,
+        categoryId: 'unmapped',
+        categoryLabel: 'غير مصنف',
+        sourceGrapheme: char,
+        sourceCharIndex: charIndex,
+        unitIndexInChar: 0,
+        isContextual: false,
+        provenanceNote: 'رمز غير معرف في جدول القواعد'
+      };
+      units.push(genericUnit);
+      categoryCounts['unmapped'] = (categoryCounts['unmapped'] || 0) + 1;
+    } else {
+      excludedGraphemes.push({ grapheme: char, sourceCharIndex: charIndex, reason: 'رمز غير معجمي مستبعد' });
+    }
+  }
+
+  // Calculate percentages
+  const totalUnits = units.length;
+  const categoryPercentages: Record<string, number> = {};
+  const allAvailableCats = getAvailableTargetCategories(profile);
+  allAvailableCats.forEach(c => {
+    const count = categoryCounts[c.id] || 0;
+    categoryPercentages[c.id] = totalUnits > 0 ? (count / totalUnits) * 100 : 0;
+  });
+
+  return {
+    rawText,
+    totalUnits,
+    units,
+    categoryCounts,
+    categoryPercentages,
+    excludedGraphemes,
+    profileId: profile.id,
+    profileName: profile.name,
+    profileHash: profile.hash
+  };
+}
+
+/**
+ * High-speed letter/unit counter for whole surahs or datasets.
+ */
+export function countStatisticalUnits(
+  rawText: string,
+  profile: StatisticalStandardProfile
+): { total: number; counts: Record<string, number> } {
+  const result = analyzeTextWithStandard(rawText, profile);
+  return {
+    total: result.totalUnits,
+    counts: result.categoryCounts
+  };
+}
+
+/**
+ * Tokenize a text into statistical words respecting the standard profile.
+ */
+export function tokenizeWordsWithStandard(
+  rawText: string,
+  profile: StatisticalStandardProfile
+): string[] {
+  if (!rawText) return [];
+
+  if (profile.wordRules.tokenizationStrategy === 'whitespace') {
+    return rawText
+      .trim()
+      .split(/\s+/)
+      .filter(w => w.length > 0);
+  }
+
+  // Morphological clitics separation: separate attached prepositions and conjunctions
+  // (و، ف، ب، ل، ك) when prefixed to words of length >= 3
+  const tokens = rawText.trim().split(/\s+/).filter(w => w.length > 0);
+  const decomposed: string[] = [];
+
+  tokens.forEach(token => {
+    // Check if token starts with waw, faa, baa, laam, or kaaf
+    if (/^[وفبلك]/.test(token) && token.length >= 3) {
+      const prefix = token[0];
+      const remainder = token.slice(1);
+      decomposed.push(prefix);
+      decomposed.push(remainder);
+    } else {
+      decomposed.push(token);
+    }
+  });
+
+  return decomposed;
+}
+
+/**
+ * Validate a statistical standard profile against schema constraints.
+ */
+export function validateStatisticalProfile(profile: unknown): { valid: boolean; errors: string[] } {
+  const errors: string[] = [];
+
+  if (!profile || typeof profile !== 'object') {
+    return { valid: false, errors: ['الملف غير صالح أو ليس كائناً برمجياً'] };
+  }
+
+  const p = profile as Partial<StatisticalStandardProfile>;
+
+  if (!p.id || typeof p.id !== 'string') errors.push('معرّف المعيار (id) مفقود أو غير نصي');
+  if (!p.name || typeof p.name !== 'string') errors.push('اسم المعيار (name) مفقود');
+  if (!Array.isArray(p.categories) || p.categories.length === 0) errors.push('سجل الفئات الإحصائية (categories) مفقود أو فارغ');
+  if (!p.mappingRules || typeof p.mappingRules !== 'object') errors.push('جدول قواعد التعيين (mappingRules) مفقود');
+
+  // Verify that all category IDs referenced in rules exist
+  if (Array.isArray(p.categories) && p.mappingRules) {
+    const knownCatIds = new Set(p.categories.map(c => c.id));
+    Object.entries(p.mappingRules).forEach(([symbol, rule]) => {
+      if (rule.action === 'map_single' || rule.action === 'map_multi') {
+        if (rule.targetCategoryId && !knownCatIds.has(rule.targetCategoryId) && !KNOWN_SPECIAL_CATEGORIES[rule.targetCategoryId]) {
+          errors.push(`القاعدة الخاصة بالرمز (${symbol}) تُشير إلى فئة غير معرّفة (${rule.targetCategoryId})`);
+        }
+      }
+    });
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors
+  };
+}
+
+// Storage helpers
+export const STORAGE_KEY_STANDARDS = 'sfl_statistical_standards_v1';
+
+export function loadStoredStandards(): StatisticalStandardsStorage {
+  try {
+    if (typeof localStorage === 'undefined') {
+      return {
+        version: 1,
+        activeProfileId: BASELINE_STANDARD_PROFILE.id,
+        customProfiles: []
+      };
+    }
+    const data = localStorage.getItem(STORAGE_KEY_STANDARDS);
+    if (!data) {
+      return {
+        version: 1,
+        activeProfileId: BASELINE_STANDARD_PROFILE.id,
+        customProfiles: []
+      };
+    }
+    const parsed = JSON.parse(data) as StatisticalStandardsStorage;
+    if (parsed && typeof parsed === 'object' && parsed.version === 1) {
+      return parsed;
+    }
+  } catch (err) {
+    console.error('Failed to load statistical standards from localStorage:', err);
+  }
+
+  return {
+    version: 1,
+    activeProfileId: BASELINE_STANDARD_PROFILE.id,
+    customProfiles: []
+  };
+}
+
+export function saveStoredStandards(storage: StatisticalStandardsStorage): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(STORAGE_KEY_STANDARDS, JSON.stringify(storage));
+  } catch (err) {
+    console.error('Failed to persist statistical standards to localStorage:', err);
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "numRuns": 5,
+  "surah": "Al-Baqarah (286 Kufi + 285 Madani = 571 cards)",
+  "cardCount": 571,
+  "interactionsPerRun": 50,
+  "renderCounts": {
+    "unmemoizedPerSelection": 571,
+    "memoizedPerSelection": 5,
+    "reductionRatio": "114.2x fewer card renders",
+    "renderReductionPercent": 99.12
+  },
+  "interactionLatencyMs": {
+    "unmemoized": {
+      "runs": [
+        91.332,
+        84.604,
+        84.505,
+        87.369,
+        84.068
+      ],
+      "median": 84.604
+    },
+    "memoized": {
+      "runs": [
+        0.942,
+        0.917,
+        0.846,
+        0.895,
+        0.958
+      ],
+      "median": 0.917
+    },
+    "speedupRatio": 92.31,
+    "timeReductionPercent": 98.9
+  }
+}

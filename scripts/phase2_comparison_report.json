@@ -1,0 +1,90 @@
+{
+  "baseline": {
+    "numRuns": 5,
+    "detailedHash": "7b7b205229acba9bea43adc629059bbc8bbe2203422e7295f7284320c79fa319",
+    "daynPerCallMs": {
+      "runs": [
+        12.541,
+        10.525,
+        8.507,
+        8.596,
+        8.453
+      ],
+      "median": 8.596
+    },
+    "baqarahMs": {
+      "runs": [
+        783.41,
+        787.92,
+        774.72,
+        789.38,
+        832.35
+      ],
+      "median": 787.92
+    },
+    "fullQuranMs": {
+      "runs": [
+        6809.48,
+        6834.24,
+        7035.93,
+        6930.25,
+        6892.82
+      ],
+      "median": 6892.82
+    }
+  },
+  "optimized": {
+    "numRuns": 5,
+    "postHash": "7b7b205229acba9bea43adc629059bbc8bbe2203422e7295f7284320c79fa319",
+    "daynPerCallMs": {
+      "runs": [
+        0.369,
+        0.374,
+        0.367,
+        0.411,
+        0.348
+      ],
+      "median": 0.369
+    },
+    "baqarahMs": {
+      "runs": [
+        67.48,
+        69.93,
+        63.2,
+        68.86,
+        68.06
+      ],
+      "median": 68.06
+    },
+    "fullQuranMs": {
+      "runs": [
+        846.17,
+        866.78,
+        993.63,
+        806.54,
+        855.36
+      ],
+      "median": 855.36
+    }
+  },
+  "speedup": {
+    "dayn": {
+      "baselineMedian": 8.596,
+      "optimizedMedian": 0.369,
+      "ratio": 23.3,
+      "reductionPercent": 95.7
+    },
+    "baqarah": {
+      "baselineMedian": 787.92,
+      "optimizedMedian": 68.06,
+      "ratio": 11.58,
+      "reductionPercent": 91.4
+    },
+    "fullQuran": {
+      "baselineMedian": 6892.82,
+      "optimizedMedian": 855.36,
+      "ratio": 8.06,
+      "reductionPercent": 87.6
+    }
+  }
+}

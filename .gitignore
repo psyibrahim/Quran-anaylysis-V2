@@ -1,0 +1,20 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# AI Studio workspace / local tooling
+.aistudio/
+/assets/
+/public/assets/
+/public/data/
+
+# Packaging & audit artifacts (kept in the local backup archive, not in git)
+*.zip
+bun.lock
+audit_*.json
+patch_cumulative.py

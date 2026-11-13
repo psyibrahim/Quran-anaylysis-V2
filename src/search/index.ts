@@ -1,0 +1,12 @@
+/**
+ * Unified Two-Mode Quranic Search Core — Public Entry Point
+ */
+
+export * from './types';
+export * from './tokenizer';
+export * from './offsetMapping';
+export * from './presetsStorage';
+export * from './orthographicNormalizer';
+export * from './mushafRasmMatcher';
+export * from './searchEngine';
+export * from './wordComparisonUnified';

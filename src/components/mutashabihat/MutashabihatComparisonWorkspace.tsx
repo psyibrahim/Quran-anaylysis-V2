@@ -1,0 +1,1204 @@
+import React, { useState, useMemo, useEffect } from 'react';
+import { 
+  MutashabihatGroup, 
+  QuranLocation, 
+  ReviewStatus, 
+  REVIEW_STATUS_LABELS,
+  REVIEW_STATUS_COLORS,
+  SIMILARITY_CATEGORY_LABELS,
+  DOCUMENTATION_LEVEL_CONFIG,
+  ColorPaletteItem,
+  WordHighlightRange
+} from '../../types/mutashabihat';
+import { QuranSurahCorpus } from '../../types';
+import { 
+  BookOpen, 
+  Columns2, 
+  LayoutGrid, 
+  Rows3,
+  Sparkles, 
+  FileEdit,
+  ShieldCheck,
+  ZoomIn,
+  ZoomOut,
+  Eye,
+  EyeOff,
+  ChevronRight,
+  ChevronLeft,
+  ChevronUp,
+  ChevronDown,
+  ArrowUp,
+  ArrowDown,
+  Trash2,
+  Plus,
+  X,
+  Palette,
+  Hash,
+  Copy,
+  Check
+} from 'lucide-react';
+import { comparePairLocations } from '../../utils/mutashabihatDiff';
+import { formatSurahName } from '../../utils/arabic';
+import { 
+  getOrCreateReviewRecord, 
+  recordReviewSession, 
+  updateReviewRecord,
+  setGroupApproved,
+  loadApprovedGroupIds,
+  loadColorPalette,
+  saveUserGroup
+} from '../../utils/mutashabihatStorage';
+import { createQuranLocation } from '../../utils/mutashabihatEngine';
+import { useSafeQuranCorpus } from '../../context/QuranCorpusContext';
+import hafsCorpusRaw from '../../data/quranCorpus.json';
+import { QuranVerseColorWorkbench } from './QuranVerseColorWorkbench';
+
+interface MutashabihatComparisonWorkspaceProps {
+  group: MutashabihatGroup;
+  onOpenInReader?: (surahNumber: number, verseNumber?: number) => void;
+  onEditGroup?: (group: MutashabihatGroup) => void;
+  onStatusChange?: (groupId: string, newStatus: ReviewStatus) => void;
+}
+
+export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWorkspaceProps> = ({
+  group,
+  onOpenInReader,
+  onEditGroup,
+  onStatusChange
+}) => {
+  // Compare view modes:
+  // - 'parallel': المقارنة المتوازية (صفوف عريضة متتابعة لكافة المواضع)
+  // - 'pair': مقارنة ثنائية (موضعان جنباً إلى جنب)
+  // - 'all': شبكة البطاقات (مربعات متعددة الأعمدة)
+  const [viewMode, setViewMode] = useState<'parallel' | 'pair' | 'all'>(() => {
+    return group.occurrences.length > 2 ? 'parallel' : 'pair';
+  });
+
+  // Pair selection indices for 'pair' mode
+  const [pairIdxA, setPairIdxA] = useState<number>(0);
+  const [pairIdxB, setPairIdxB] = useState<number>(1);
+
+  // Highlight display settings (Unified Controls)
+  const [fontSize, setFontSize] = useState<number>(22);
+  const [hideHighlights, setHideHighlights] = useState<boolean>(false);
+  const [showAutomatedLCS, setShowAutomatedLCS] = useState<boolean>(false);
+
+  // Header banner collapse state (to prioritize vertical space for verses)
+  const [isHeaderCollapsed, setIsHeaderCollapsed] = useState<boolean>(false);
+
+  // Inline editing state: which location index is currently in live editing mode? (null = read-only view)
+  const [inlineEditingIndex, setInlineEditingIndex] = useState<number | null>(null);
+
+  // Local group copy to support immediate live coloring updates and in-place management
+  const [currentGroup, setCurrentGroup] = useState<MutashabihatGroup>(group);
+
+  // Keep currentGroup in sync when group prop changes
+  useEffect(() => {
+    setCurrentGroup(group);
+  }, [group]);
+
+  // Corpus resolution (from context if available, otherwise raw Hafs corpus)
+  const corpusContext = useSafeQuranCorpus();
+  const corpus = useMemo<QuranSurahCorpus[]>(() => {
+    if (corpusContext && corpusContext.corpus && corpusContext.corpus.length > 0) {
+      return corpusContext.corpus;
+    }
+    return hafsCorpusRaw as any as QuranSurahCorpus[];
+  }, [corpusContext]);
+
+  // Color Palette state
+  const [palette] = useState<ColorPaletteItem[]>(() => loadColorPalette());
+  const [selectedColorId, setSelectedColorId] = useState<string | null>(() => palette[0]?.id || null);
+
+  // Local review state
+  const [reviewRecord, setReviewRecord] = useState(() => getOrCreateReviewRecord(group.id));
+  const [showNotesEditor, setShowNotesEditor] = useState(false);
+  const [tempNotes, setTempNotes] = useState(reviewRecord.notes || '');
+
+  // In-place occurrence management states
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [addSurahNumber, setAddSurahNumber] = useState<number>(1);
+  const [addVerseNumber, setAddVerseNumber] = useState<number>(1);
+  const [addNote, setAddNote] = useState<string>('');
+  const [deletingIndex, setDeletingIndex] = useState<number | null>(null);
+
+  // Safeguard pair indices
+  const safeIdxA = Math.min(pairIdxA, Math.max(0, currentGroup.occurrences.length - 1));
+  const safeIdxB = Math.min(pairIdxB, Math.max(0, currentGroup.occurrences.length - 1));
+  const locA = currentGroup.occurrences[safeIdxA] || currentGroup.occurrences[0];
+  const locB = currentGroup.occurrences[safeIdxB] || currentGroup.occurrences[1] || currentGroup.occurrences[0];
+
+  // Optional Automated Pairwise Diff calculation
+  const pairDiff = useMemo(() => {
+    if (!showAutomatedLCS || !locA || !locB) return null;
+    return comparePairLocations(locA, locB);
+  }, [showAutomatedLCS, locA, locB]);
+
+  // Quick pair navigation
+  const handleNextPair = () => {
+    if (currentGroup.occurrences.length > 2) {
+      setPairIdxA((prev) => (prev + 1) % currentGroup.occurrences.length);
+      setPairIdxB((prev) => (prev + 2) % currentGroup.occurrences.length);
+    }
+  };
+
+  const handlePrevPair = () => {
+    if (currentGroup.occurrences.length > 2) {
+      setPairIdxA((prev) => (prev - 1 + currentGroup.occurrences.length) % currentGroup.occurrences.length);
+      setPairIdxB((prev) => (prev - 1 + currentGroup.occurrences.length) % currentGroup.occurrences.length);
+    }
+  };
+
+  // Live save of highlight ranges from inline workbench
+  const handleUpdateLocationRanges = (locationIndex: number, newRanges: WordHighlightRange[]) => {
+    const updatedOccurrences = [...currentGroup.occurrences];
+    if (updatedOccurrences[locationIndex]) {
+      updatedOccurrences[locationIndex] = {
+        ...updatedOccurrences[locationIndex],
+        ranges: newRanges
+      };
+    }
+    const updatedGroup: MutashabihatGroup = {
+      ...currentGroup,
+      occurrences: updatedOccurrences,
+      updatedAt: new Date().toISOString()
+    };
+    setCurrentGroup(updatedGroup);
+    saveUserGroup(updatedGroup);
+  };
+
+  const handleUpdateStatus = (newStatus: ReviewStatus) => {
+    const updated = recordReviewSession(group.id, newStatus, `تحديث حالة الإتقان إلى: ${REVIEW_STATUS_LABELS[newStatus]}`);
+    setReviewRecord(updated);
+    if (onStatusChange) {
+      onStatusChange(group.id, newStatus);
+    }
+  };
+
+  const handleSaveNotes = () => {
+    const updated = updateReviewRecord(group.id, { notes: tempNotes });
+    setReviewRecord(updated);
+    setShowNotesEditor(false);
+  };
+
+  // Reordering occurrences: Move Up (تقديم)
+  const handleMoveOccurrenceUp = (idx: number) => {
+    if (idx <= 0) return;
+    const nextOccurrences = [...currentGroup.occurrences];
+    const temp = nextOccurrences[idx - 1];
+    nextOccurrences[idx - 1] = nextOccurrences[idx];
+    nextOccurrences[idx] = temp;
+
+    const updatedGroup: MutashabihatGroup = {
+      ...currentGroup,
+      occurrences: nextOccurrences,
+      updatedAt: new Date().toISOString()
+    };
+    setCurrentGroup(updatedGroup);
+    saveUserGroup(updatedGroup);
+
+    if (inlineEditingIndex === idx) setInlineEditingIndex(idx - 1);
+    else if (inlineEditingIndex === idx - 1) setInlineEditingIndex(idx);
+  };
+
+  // Reordering occurrences: Move Down (تأخير)
+  const handleMoveOccurrenceDown = (idx: number) => {
+    if (idx >= currentGroup.occurrences.length - 1) return;
+    const nextOccurrences = [...currentGroup.occurrences];
+    const temp = nextOccurrences[idx + 1];
+    nextOccurrences[idx + 1] = nextOccurrences[idx];
+    nextOccurrences[idx] = temp;
+
+    const updatedGroup: MutashabihatGroup = {
+      ...currentGroup,
+      occurrences: nextOccurrences,
+      updatedAt: new Date().toISOString()
+    };
+    setCurrentGroup(updatedGroup);
+    saveUserGroup(updatedGroup);
+
+    if (inlineEditingIndex === idx) setInlineEditingIndex(idx + 1);
+    else if (inlineEditingIndex === idx + 1) setInlineEditingIndex(idx);
+  };
+
+  // Delete occurrence
+  const handleConfirmDeleteOccurrence = (idx: number) => {
+    if (currentGroup.occurrences.length <= 1) return;
+    const nextOccurrences = currentGroup.occurrences.filter((_, i) => i !== idx);
+    const updatedGroup: MutashabihatGroup = {
+      ...currentGroup,
+      occurrences: nextOccurrences,
+      updatedAt: new Date().toISOString()
+    };
+    setCurrentGroup(updatedGroup);
+    saveUserGroup(updatedGroup);
+    setDeletingIndex(null);
+
+    if (inlineEditingIndex === idx) {
+      setInlineEditingIndex(null);
+    } else if (inlineEditingIndex !== null && inlineEditingIndex > idx) {
+      setInlineEditingIndex(inlineEditingIndex - 1);
+    }
+  };
+
+  // Add new occurrence directly in workspace
+  const handleAddOccurrence = () => {
+    const newLocation = createQuranLocation(corpus, addSurahNumber, addVerseNumber, addNote.trim() || undefined, false);
+    if (!newLocation) return;
+
+    const nextOccurrences = [...currentGroup.occurrences, newLocation];
+    const updatedGroup: MutashabihatGroup = {
+      ...currentGroup,
+      occurrences: nextOccurrences,
+      updatedAt: new Date().toISOString()
+    };
+    setCurrentGroup(updatedGroup);
+    saveUserGroup(updatedGroup);
+    setIsAddModalOpen(false);
+    setAddNote('');
+
+    // Automatically scroll to the newly added occurrence
+    setTimeout(() => {
+      const el = document.getElementById(`occ-row-${nextOccurrences.length - 1}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 150);
+  };
+
+  // Jump to specific occurrence card
+  const handleScrollToOccurrence = (idx: number) => {
+    const el = document.getElementById(`occ-row-${idx}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
+
+  // Find all unique color IDs used across occurrences
+  const usedColorIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const loc of currentGroup.occurrences) {
+      if (loc.ranges) {
+        for (const r of loc.ranges) {
+          ids.add(r.colorId);
+        }
+      }
+    }
+    return ids;
+  }, [currentGroup]);
+
+  // Selected surah verse count for add modal
+  const selectedSurahData = useMemo(() => {
+    return corpus.find((s) => s.number === addSurahNumber);
+  }, [corpus, addSurahNumber]);
+
+  const previewAyahText = useMemo(() => {
+    if (!selectedSurahData) return '';
+    const ayah = selectedSurahData.ayahs.find((a) => a.numberInSurah === addVerseNumber);
+    return ayah ? (ayah.textUthmani || ayah.textSimple) : '';
+  }, [selectedSurahData, addVerseNumber]);
+
+  return (
+    <div className="w-full space-y-2.5 font-sans-arabic" dir="rtl">
+      {/* 1. Workspace Header Banner (Collapsible to maximize vertical reading area) */}
+      <div className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] p-3 sm:p-4 shadow-2xs transition-all">
+        {isHeaderCollapsed ? (
+          /* Slim Single-Line Header when Collapsed */
+          <div className="flex items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-[11px] px-2 py-0.5 rounded-[4px] font-bold bg-[#1A5C5C]/15 text-[#1A5C5C] dark:bg-[#B8935F]/20 dark:text-[#C5A16A] shrink-0">
+                {SIMILARITY_CATEGORY_LABELS[currentGroup.category] || 'متشابه لفظي'}
+              </span>
+              <h2 className="text-sm sm:text-base font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] truncate">
+                {currentGroup.title}
+              </h2>
+              <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-mono shrink-0">
+                ({currentGroup.occurrences.length} مواضع)
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {onEditGroup && (
+                <button
+                  type="button"
+                  onClick={() => onEditGroup(currentGroup)}
+                  className="p-1 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7] cursor-pointer"
+                  title="تعديل المجموعة وتلويناتها"
+                >
+                  <FileEdit className="w-3.5 h-3.5" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setIsHeaderCollapsed(false)}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#F1ECE0] cursor-pointer text-[11px]"
+                title="عرض تفاصيل المجموعة وضوابط الحفظ"
+              >
+                <span>تفاصيل المجموعة</span>
+                <ChevronDown className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        ) : (
+          /* Full Header with Collapse Control */
+          <div className="space-y-2.5">
+            <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
+              <div className="space-y-1.5 flex-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] px-2 py-0.5 rounded-[4px] font-bold bg-[#1A5C5C]/15 text-[#1A5C5C] dark:bg-[#B8935F]/20 dark:text-[#C5A16A]">
+                    {SIMILARITY_CATEGORY_LABELS[currentGroup.category] || 'متشابه لفظي'}
+                  </span>
+                  <span className={`text-[11px] px-2 py-0.5 rounded-[4px] font-bold border ${REVIEW_STATUS_COLORS[reviewRecord.status].bg} ${REVIEW_STATUS_COLORS[reviewRecord.status].text} ${REVIEW_STATUS_COLORS[reviewRecord.status].border}`}>
+                    {REVIEW_STATUS_LABELS[reviewRecord.status]}
+                  </span>
+                  {currentGroup.source === 'user' && (
+                    <span className="text-[11px] px-1.5 py-0.5 rounded-[4px] font-bold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-600/30">
+                      مجموعة يدوية
+                    </span>
+                  )}
+                  {currentGroup.documentationLevel && (
+                    <span className="text-[11px] px-2 py-0.5 rounded-[4px] font-bold bg-amber-500/15 text-amber-900 dark:text-amber-200 border border-amber-600/30 flex items-center gap-1">
+                      <ShieldCheck className="w-3 h-3" />
+                      <span>{DOCUMENTATION_LEVEL_CONFIG[currentGroup.documentationLevel].badge}</span>
+                    </span>
+                  )}
+                  <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-mono">
+                    {currentGroup.occurrences.length} مواضع
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-base sm:text-lg font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
+                    {currentGroup.title}
+                  </h2>
+                </div>
+
+                {currentGroup.description && (
+                  <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+                    {currentGroup.description}
+                  </p>
+                )}
+
+                {currentGroup.differencesSummary && (
+                  <p className="text-xs text-[#0F1419] dark:text-[#F4F0E7] bg-[#F7F4EA] dark:bg-[#121C1B] p-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] leading-relaxed">
+                    💡 <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">ضابط الحفظ والتمييز:</span> {currentGroup.differencesSummary}
+                  </p>
+                )}
+              </div>
+
+              {/* Quick Edit Group and Review Actions */}
+              <div className="flex flex-col items-end gap-1.5 shrink-0">
+                <div className="flex items-center gap-1.5">
+                  {onEditGroup && (
+                    <button
+                      type="button"
+                      onClick={() => onEditGroup(currentGroup)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] text-xs font-bold bg-[#1A5C5C] text-[#F4F0E7] hover:bg-[#144848] dark:bg-[#2B7470] dark:hover:bg-[#358A85] dark:text-[#F4F0E7] border border-[#144848] dark:border-[#24615E] transition-colors cursor-pointer shadow-2xs"
+                    >
+                      <FileEdit className="w-3.5 h-3.5" />
+                      <span>تعديل المجموعة وتلويناتها</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setIsHeaderCollapsed(true)}
+                    className="p-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:bg-[#F1ECE0] text-[#53605E] dark:text-[#B7C1BC] cursor-pointer"
+                    title="طي ترويسة المجموعة لتوفير مساحة رأسية أكبر للآيات"
+                  >
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {/* Mastery Status Chips */}
+                <div className="flex flex-wrap items-center gap-1">
+                  {(['not_started', 'in_progress', 'needs_reinforcement', 'mastered'] as ReviewStatus[]).map((status) => {
+                    const isActive = reviewRecord.status === status;
+                    return (
+                      <button
+                        key={status}
+                        type="button"
+                        onClick={() => handleUpdateStatus(status)}
+                        className={`text-[11px] px-2 py-0.5 rounded-[4px] border font-medium transition-colors cursor-pointer ${
+                          isActive
+                            ? `${REVIEW_STATUS_COLORS[status].bg} ${REVIEW_STATUS_COLORS[status].text} ${REVIEW_STATUS_COLORS[status].border} ring-1 ring-[#1A5C5C]/30 font-bold shadow-2xs`
+                            : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#F1ECE0]'
+                        }`}
+                      >
+                        {REVIEW_STATUS_LABELS[status]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 2. UNIFIED STICKY TOOLBAR (شريط الأدوات الموحد المثبت الرشيق) */}
+      <div className="sticky top-1 z-30 bg-[#FBF9F2]/95 dark:bg-[#172322]/95 backdrop-blur-md rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] px-3 py-1.5 shadow-2xs space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* View Modes Switcher: Parallel, Pair, All */}
+          <div className="flex items-center gap-0.5 p-0.5 bg-[#F1ECE0] dark:bg-[#121C1B] rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] text-xs font-medium">
+            <button
+              type="button"
+              onClick={() => setViewMode('parallel')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] transition-colors cursor-pointer text-xs ${
+                viewMode === 'parallel'
+                  ? 'bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] dark:text-[#F4F0E7] shadow-2xs font-bold'
+                  : 'text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7]'
+              }`}
+              title="عرض جميع المواضع في صفوف متوازية عريضة بكامل المساحة"
+            >
+              <Rows3 className="w-3.5 h-3.5" />
+              <span>المقارنة المتوازية ({currentGroup.occurrences.length})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setViewMode('pair')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] transition-colors cursor-pointer text-xs ${
+                viewMode === 'pair'
+                  ? 'bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] dark:text-[#F4F0E7] shadow-2xs font-bold'
+                  : 'text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7]'
+              }`}
+              title="مقارنة موضعين متقابلين جنباً إلى جنب"
+            >
+              <Columns2 className="w-3.5 h-3.5" />
+              <span>مقارنة ثنائية</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setViewMode('all')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] transition-colors cursor-pointer text-xs ${
+                viewMode === 'all'
+                  ? 'bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] dark:text-[#F4F0E7] shadow-2xs font-bold'
+                  : 'text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7]'
+              }`}
+              title="عرض جميع المواضع في شبكة بطاقات"
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              <span>شبكة البطاقات</span>
+            </button>
+          </div>
+
+          {/* Quick Actions: Add Location, Zoom, Pure Text Toggle, LCS */}
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            {/* In-place Add Location button */}
+            <button
+              type="button"
+              onClick={() => setIsAddModalOpen(true)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] font-bold bg-[#1A5C5C] text-[#F4F0E7] hover:bg-[#144848] dark:bg-[#2B7470] dark:hover:bg-[#358A85] dark:text-[#F4F0E7] border border-[#144848] dark:border-[#24615E] transition-colors cursor-pointer shadow-2xs text-xs"
+              title="إضافة موضع قرآني جديد إلى هذه المقارنة"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>إضافة موضع</span>
+            </button>
+
+            {/* Shared Font Zoom */}
+            <div className="flex items-center gap-0.5 bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] p-0.5 rounded-[6px]">
+              <button
+                type="button"
+                onClick={() => setFontSize((prev) => Math.max(16, prev - 2))}
+                className="p-1 text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7] cursor-pointer rounded-[4px] hover:bg-[#F1ECE0] dark:hover:bg-[#1A2826]"
+                title="تصغير الخط"
+              >
+                <ZoomOut className="w-3 h-3" />
+              </button>
+              <span className="font-mono text-[11px] px-1 text-[#0F1419] dark:text-[#F4F0E7] font-bold tabular-nums">{fontSize}px</span>
+              <button
+                type="button"
+                onClick={() => setFontSize((prev) => Math.min(36, prev + 2))}
+                className="p-1 text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7] cursor-pointer rounded-[4px] hover:bg-[#F1ECE0] dark:hover:bg-[#1A2826]"
+                title="تكبير الخط"
+              >
+                <ZoomIn className="w-3 h-3" />
+              </button>
+            </div>
+
+            {/* Shared Pure text toggle */}
+            <button
+              type="button"
+              onClick={() => setHideHighlights(!hideHighlights)}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-[6px] border transition-colors cursor-pointer text-xs ${
+                hideHighlights
+                  ? 'bg-amber-500/15 text-amber-900 dark:text-amber-200 border-amber-600/30 font-bold'
+                  : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#F1ECE0]'
+              }`}
+              title="إخفاء التلوينات لرؤية النص القرآني المجرّد"
+            >
+              {hideHighlights ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+              <span>{hideHighlights ? 'إظهار التلوينات' : 'نص مجرد'}</span>
+            </button>
+
+            {/* Optional Automated LCS Diff Toggle */}
+            <button
+              type="button"
+              onClick={() => setShowAutomatedLCS(!showAutomatedLCS)}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-[6px] border transition-colors cursor-pointer text-xs ${
+                showAutomatedLCS
+                  ? 'bg-[#1A5C5C]/15 text-[#1A5C5C] dark:bg-[#B8935F]/20 dark:text-[#C5A16A] border-[#1A5C5C]/40 font-bold'
+                  : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#F1ECE0]'
+              }`}
+              title="تفعيل المقارنة النصية الآلية كأداة اقتراح مساعدة"
+            >
+              <Sparkles className="w-3 h-3" />
+              <span className="hidden sm:inline">اقتراح آلي</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Quick Jump Navigation Chips & Active Color Palette Legend */}
+        <div className="pt-1.5 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 flex flex-col md:flex-row items-start md:items-center justify-between gap-1.5 text-xs">
+          {/* Quick-Jump Occurrence Chips */}
+          <div className="flex items-center gap-1 overflow-x-auto pb-0.5 max-w-full">
+            <span className="text-[10px] font-bold text-[#53605E] dark:text-[#B7C1BC] shrink-0 flex items-center gap-0.5">
+              <Hash className="w-3 h-3 text-[#1A5C5C] dark:text-[#C5A16A]" />
+              <span>تنقل سريع:</span>
+            </span>
+            <div className="flex items-center gap-1">
+              {currentGroup.occurrences.map((loc, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => handleScrollToOccurrence(idx)}
+                  className="shrink-0 px-2 py-0.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#1A5C5C]/10 hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:border-[#1A5C5C]/40 transition-colors cursor-pointer font-medium text-[10px]"
+                  title={`انتقال مباشر إلى الموضع ${idx + 1}`}
+                >
+                  <span className="font-bold text-[#1A5C5C] dark:text-[#C5A16A] ml-0.5">{idx + 1}.</span>
+                  <span>{formatSurahName(loc.surahName)} {loc.verseNumber}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Color Legend Strip */}
+          <div className="flex flex-wrap items-center gap-1 shrink-0 text-xs">
+            <span className="font-bold text-[#53605E] dark:text-[#B7C1BC] text-[10px]">الألوان:</span>
+            {palette.map((colorItem) => {
+              const isUsedInThisGroup = usedColorIds.has(colorItem.id);
+              const isSelected = selectedColorId === colorItem.id;
+              return (
+                <button
+                  key={colorItem.id}
+                  type="button"
+                  onClick={() => setSelectedColorId(colorItem.id)}
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] border text-[10px] cursor-pointer transition-colors ${
+                    isSelected
+                      ? 'ring-1 ring-[#1A5C5C] dark:ring-[#C5A16A] bg-[#FBF9F2] dark:bg-[#172322] border-[#1A5C5C] dark:border-[#C5A16A] text-[#0F1419] dark:text-[#F4F0E7] font-bold'
+                      : isUsedInThisGroup
+                        ? 'bg-[#FBF9F2] dark:bg-[#172322] border-[#DED8C9] dark:border-[#33433F] text-[#0F1419] dark:text-[#F4F0E7]'
+                        : 'bg-[#F7F4EA]/80 dark:bg-[#121C1B]/80 border-[#DED8C9]/60 dark:border-[#33433F]/60 text-[#7B8885] opacity-70'
+                  }`}
+                  title={`اختيار اللون النشط: ${colorItem.name}`}
+                >
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: colorItem.color }}
+                  />
+                  <span>{colorItem.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* 3. VIEWPORT 1: PARALLEL MODE (المقارنة المتوازية - صفوف عريضة عالية الكثافة الرأسية) */}
+      {viewMode === 'parallel' && (
+        <div className="space-y-2">
+          {currentGroup.occurrences.map((loc, idx) => {
+            const isFirst = idx === 0;
+            const isLast = idx === currentGroup.occurrences.length - 1;
+            const isEditing = inlineEditingIndex === idx;
+
+            return (
+              <div
+                key={idx}
+                id={`occ-row-${idx}`}
+                className={`w-full rounded-[8px] border transition-colors duration-150 p-2.5 sm:p-3 shadow-2xs ${
+                  isEditing
+                    ? 'border-[#1A5C5C] dark:border-[#C5A16A] ring-1 ring-[#1A5C5C]/30 dark:ring-[#C5A16A]/30 bg-[#F1ECE0] dark:bg-[#1A2826]'
+                    : 'bg-[#FBF9F2] dark:bg-[#172322] border-[#DED8C9] dark:border-[#33433F] hover:border-[#1A5C5C]/40 dark:hover:border-[#2B7470]/60'
+                }`}
+              >
+                {/* Ultra-Slim Single-Row Occurrence Header */}
+                <div className="flex items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70 text-xs">
+                  {/* Location Title & Badges */}
+                  <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                    <span className="px-1.5 py-0.5 rounded-[4px] font-bold text-[11px] bg-[#1A5C5C]/15 text-[#1A5C5C] dark:bg-[#B8935F]/20 dark:text-[#C5A16A] shrink-0">
+                      الموضع {idx + 1} من {currentGroup.occurrences.length}
+                    </span>
+                    <h3 className="font-bold text-xs sm:text-sm text-[#0F1419] dark:text-[#F4F0E7] font-sans-arabic shrink-0">
+                      سورة {formatSurahName(loc.surahName)} · الآية {loc.verseNumber}
+                    </h3>
+                    <span className="hidden md:inline-block text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-mono shrink-0">
+                      ج{loc.juz} · ح{loc.hizb} · ص{loc.page}
+                    </span>
+                    {isEditing && (
+                      <span className="px-1.5 py-0.2 rounded-[4px] text-[10px] font-bold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-600/30">
+                        قيد التلوين
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Compact Single-Row Action Toolbar */}
+                  <div className="flex items-center gap-1 shrink-0">
+                    {/* Move Up (تقديم) */}
+                    <button
+                      type="button"
+                      disabled={isFirst}
+                      onClick={() => handleMoveOccurrenceUp(idx)}
+                      className={`p-1 rounded-[4px] border transition-colors cursor-pointer ${
+                        isFirst
+                          ? 'opacity-25 border-[#DED8C9] dark:border-[#33433F] text-[#7B8885] cursor-not-allowed'
+                          : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:bg-[#F1ECE0] text-[#53605E] dark:text-[#B7C1BC]'
+                      }`}
+                      title="تقديم الموضع للأعلى"
+                    >
+                      <ArrowUp className="w-3.5 h-3.5" />
+                    </button>
+
+                    {/* Move Down (تأخير) */}
+                    <button
+                      type="button"
+                      disabled={isLast}
+                      onClick={() => handleMoveOccurrenceDown(idx)}
+                      className={`p-1 rounded-[4px] border transition-colors cursor-pointer ${
+                        isLast
+                          ? 'opacity-25 border-[#DED8C9] dark:border-[#33433F] text-[#7B8885] cursor-not-allowed'
+                          : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:bg-[#F1ECE0] text-[#53605E] dark:text-[#B7C1BC]'
+                      }`}
+                      title="تأخير الموضع للأسفل"
+                    >
+                      <ArrowDown className="w-3.5 h-3.5" />
+                    </button>
+
+                    {/* Toggle Interactive Coloring */}
+                    <button
+                      type="button"
+                      onClick={() => setInlineEditingIndex(isEditing ? null : idx)}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[11px] font-bold border transition-colors cursor-pointer ${
+                        isEditing
+                          ? 'bg-[#1A5C5C] text-[#F4F0E7] border-[#144848] dark:bg-[#2B7470] dark:text-[#F4F0E7]'
+                          : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#F1ECE0]'
+                      }`}
+                      title={isEditing ? 'إغلاق وضع التلوين' : 'تعديل التلوين'}
+                    >
+                      <Palette className="w-3 h-3" />
+                      <span>{isEditing ? 'إنهاء التلوين' : 'تعديل التلوين'}</span>
+                    </button>
+
+                    {/* Open In Quran Reader */}
+                    {onOpenInReader && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenInReader(loc.surahNumber, loc.verseNumber)}
+                        className="p-1 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#F1ECE0] transition-colors cursor-pointer"
+                        title="عرض الآية في المصحف"
+                      >
+                        <BookOpen className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A]" />
+                      </button>
+                    )}
+
+                    {/* Delete Occurrence */}
+                    <button
+                      type="button"
+                      disabled={currentGroup.occurrences.length <= 1}
+                      onClick={() => setDeletingIndex(idx)}
+                      className={`p-1 rounded-[4px] border transition-colors cursor-pointer ${
+                        currentGroup.occurrences.length <= 1
+                          ? 'opacity-25 border-[#DED8C9] dark:border-[#33433F] text-[#7B8885] cursor-not-allowed'
+                          : 'border-rose-400/50 dark:border-rose-800/60 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10'
+                      }`}
+                      title="حذف هذا الموضع من المقارنة"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Occurrence Body: Full Width Compact Verse Canvas */}
+                <div className="w-full">
+                  <QuranVerseColorWorkbench
+                    textUthmani={loc.textUthmani}
+                    ranges={hideHighlights ? [] : (loc.ranges || [])}
+                    palette={palette}
+                    selectedColorId={selectedColorId}
+                    onRangesChange={(newRanges) => handleUpdateLocationRanges(idx, newRanges)}
+                    onSelectColor={(id) => setSelectedColorId(id)}
+                    readOnly={!isEditing}
+                    fontSize={fontSize}
+                    compact={true}
+                  />
+
+                  {loc.notes && (
+                    <div className="mt-1.5 px-2.5 py-1 text-[11px] text-[#0F1419] dark:text-[#F4F0E7] bg-[#F7F4EA] dark:bg-[#121C1B] rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] flex items-center gap-1.5">
+                      <span className="text-[#8C6B37] dark:text-[#C5A16A] shrink-0 font-bold">💡 توجيه:</span>
+                      <p className="leading-snug truncate hover:whitespace-normal">{loc.notes}</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* 4. VIEWPORT 2: PAIRWISE MODE (المقارنة الثنائية) */}
+      {viewMode === 'pair' && locA && locB && (
+        <div className="space-y-2.5">
+          {/* Pair Selectors & Navigation if more than 2 locations */}
+          {currentGroup.occurrences.length > 2 && (
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-2 p-2 bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] text-xs">
+              <div className="flex items-center gap-1.5 w-full sm:w-auto">
+                <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">الموضع (أ):</span>
+                <select
+                  value={safeIdxA}
+                  onChange={(e) => setPairIdxA(Number(e.target.value))}
+                  className="px-2 py-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] font-bold text-xs outline-none"
+                >
+                  {currentGroup.occurrences.map((loc, idx) => (
+                    <option key={idx} value={idx}>
+                      {idx + 1}. {formatSurahName(loc.surahName)} - آية {loc.verseNumber} (جزء {loc.juz})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handlePrevPair}
+                  className="p-1 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:bg-[#F1ECE0] text-[#53605E] dark:text-[#B7C1BC] cursor-pointer"
+                  title="الموضعان السابقان"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+                <span className="text-[#7B8885] dark:text-[#8B9B96] font-mono text-[11px]">
+                  {safeIdxA + 1} مقابل {safeIdxB + 1} من {currentGroup.occurrences.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleNextPair}
+                  className="p-1 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:bg-[#F1ECE0] text-[#53605E] dark:text-[#B7C1BC] cursor-pointer"
+                  title="الموضعان التاليان"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5 w-full sm:w-auto">
+                <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">الموضع (ب):</span>
+                <select
+                  value={safeIdxB}
+                  onChange={(e) => setPairIdxB(Number(e.target.value))}
+                  className="px-2 py-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] font-bold text-xs outline-none"
+                >
+                  {currentGroup.occurrences.map((loc, idx) => (
+                    <option key={idx} value={idx}>
+                      {idx + 1}. {formatSurahName(loc.surahName)} - آية {loc.verseNumber} (جزء {loc.juz})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
+
+          {/* Side by Side Verse Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {/* Location A Card */}
+            <div className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] p-3 shadow-2xs flex flex-col justify-between space-y-2">
+              <div>
+                <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70 text-xs">
+                  <div>
+                    <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96]">الموضع الأول</span>
+                    <h3 className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A]">
+                      {formatSurahName(locA.surahName)} · الآية {locA.verseNumber}
+                    </h3>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-[4px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9]/70 dark:border-[#33433F]/70 text-[#53605E] dark:text-[#B7C1BC] font-mono">
+                      ج{locA.juz} · ح{locA.hizb}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setInlineEditingIndex(inlineEditingIndex === safeIdxA ? null : safeIdxA)}
+                      className="px-2 py-0.5 rounded-[4px] text-[11px] font-bold border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:bg-[#F1ECE0] text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer"
+                    >
+                      {inlineEditingIndex === safeIdxA ? 'إغلاق التعديل' : 'تعديل التلوين'}
+                    </button>
+                  </div>
+                </div>
+
+                <QuranVerseColorWorkbench
+                  textUthmani={locA.textUthmani}
+                  ranges={hideHighlights ? [] : (locA.ranges || [])}
+                  palette={palette}
+                  selectedColorId={selectedColorId}
+                  onRangesChange={(newRanges) => handleUpdateLocationRanges(safeIdxA, newRanges)}
+                  onSelectColor={(id) => setSelectedColorId(id)}
+                  readOnly={inlineEditingIndex !== safeIdxA}
+                  fontSize={fontSize}
+                  compact={true}
+                />
+
+                {locA.notes && (
+                  <p className="mt-2 text-[11px] text-[#0F1419] dark:text-[#F4F0E7] bg-[#F7F4EA] dark:bg-[#121C1B] p-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F]">
+                    💡 {locA.notes}
+                  </p>
+                )}
+              </div>
+
+              {onOpenInReader && (
+                <div className="pt-1.5 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => onOpenInReader(locA.surahNumber, locA.verseNumber)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] text-xs font-bold bg-[#1A5C5C]/10 text-[#1A5C5C] dark:bg-[#B8935F]/20 dark:text-[#C5A16A] hover:bg-[#1A5C5C]/20 transition-colors cursor-pointer"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>عرض الآية في المصحف</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Location B Card */}
+            <div className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] p-3 shadow-2xs flex flex-col justify-between space-y-2">
+              <div>
+                <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70 text-xs">
+                  <div>
+                    <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96]">الموضع الثاني</span>
+                    <h3 className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A]">
+                      {formatSurahName(locB.surahName)} · الآية {locB.verseNumber}
+                    </h3>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-[4px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9]/70 dark:border-[#33433F]/70 text-[#53605E] dark:text-[#B7C1BC] font-mono">
+                      ج{locB.juz} · ح{locB.hizb}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setInlineEditingIndex(inlineEditingIndex === safeIdxB ? null : safeIdxB)}
+                      className="px-2 py-0.5 rounded-[4px] text-[11px] font-bold border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:bg-[#F1ECE0] text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer"
+                    >
+                      {inlineEditingIndex === safeIdxB ? 'إغلاق التعديل' : 'تعديل التلوين'}
+                    </button>
+                  </div>
+                </div>
+
+                <QuranVerseColorWorkbench
+                  textUthmani={locB.textUthmani}
+                  ranges={hideHighlights ? [] : (locB.ranges || [])}
+                  palette={palette}
+                  selectedColorId={selectedColorId}
+                  onRangesChange={(newRanges) => handleUpdateLocationRanges(safeIdxB, newRanges)}
+                  onSelectColor={(id) => setSelectedColorId(id)}
+                  readOnly={inlineEditingIndex !== safeIdxB}
+                  fontSize={fontSize}
+                  compact={true}
+                />
+
+                {locB.notes && (
+                  <p className="mt-2 text-[11px] text-[#0F1419] dark:text-[#F4F0E7] bg-[#F7F4EA] dark:bg-[#121C1B] p-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F]">
+                    💡 {locB.notes}
+                  </p>
+                )}
+              </div>
+
+              {onOpenInReader && (
+                <div className="pt-1.5 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => onOpenInReader(locB.surahNumber, locB.verseNumber)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] text-xs font-bold bg-[#1A5C5C]/10 text-[#1A5C5C] dark:bg-[#B8935F]/20 dark:text-[#C5A16A] hover:bg-[#1A5C5C]/20 transition-colors cursor-pointer"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>عرض الآية في المصحف</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Optional Automated LCS Diff Suggestions */}
+          {showAutomatedLCS && pairDiff && pairDiff.differences.length > 0 && (
+            <div className="p-3 rounded-[8px] bg-[#1A5C5C]/10 dark:bg-[#B8935F]/15 border border-[#1A5C5C]/30 dark:border-[#B8935F]/30 text-xs">
+              <div className="flex items-center gap-1.5 mb-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A]" />
+                <h4 className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                  اقتراحات المحرك الآلي للمقارنة النصية:
+                </h4>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-1.5">
+                {pairDiff.differences.map((d, idx) => (
+                  <div key={idx} className="p-1.5 rounded-[4px] bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] text-[11px]">
+                    <span className="font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                      {d.type === 'substituted' ? 'استبدال: ' : 'زيادة: '}
+                    </span>
+                    {d.wordA && <span className="font-quran font-bold text-[#0F1419] dark:text-[#F4F0E7]">«{d.wordA}»</span>}
+                    {d.wordB && <span className="font-quran font-bold text-[#0F1419] dark:text-[#F4F0E7]"> مقابل «{d.wordB}»</span>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 5. VIEWPORT 3: ALL LOCATIONS GRID MODE (شبكة البطاقات) */}
+      {viewMode === 'all' && (
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {currentGroup.occurrences.map((loc, idx) => {
+              const surah = formatSurahName(loc.surahName);
+
+              return (
+                <div
+                  key={idx}
+                  id={`occ-row-${idx}`}
+                  className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] p-3 shadow-2xs flex flex-col justify-between space-y-2"
+                >
+                  <div>
+                    <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70 text-xs">
+                      <div>
+                        <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96]">موضع {idx + 1}</span>
+                        <h4 className="font-bold text-xs sm:text-sm text-[#1A5C5C] dark:text-[#C5A16A]">
+                          {surah} · الآية {loc.verseNumber}
+                        </h4>
+                      </div>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-[4px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9]/70 dark:border-[#33433F]/70 text-[#53605E] dark:text-[#B7C1BC] font-mono">
+                        ج{loc.juz}
+                      </span>
+                    </div>
+
+                    <QuranVerseColorWorkbench
+                      textUthmani={loc.textUthmani}
+                      ranges={hideHighlights ? [] : (loc.ranges || [])}
+                      palette={palette}
+                      selectedColorId={selectedColorId}
+                      onRangesChange={(newRanges) => handleUpdateLocationRanges(idx, newRanges)}
+                      onSelectColor={(id) => setSelectedColorId(id)}
+                      readOnly={inlineEditingIndex !== idx}
+                      fontSize={fontSize}
+                      compact={true}
+                    />
+
+                    {loc.notes && (
+                      <p className="mt-1.5 text-[11px] text-[#0F1419] dark:text-[#F4F0E7] bg-[#F7F4EA] dark:bg-[#121C1B] p-1.5 rounded-[4px] border border-[#DED8C9]/70 dark:border-[#33433F]/70">
+                        💡 {loc.notes}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="pt-1.5 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 flex items-center justify-between text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setInlineEditingIndex(inlineEditingIndex === idx ? null : idx)}
+                      className="text-xs text-[#1A5C5C] dark:text-[#C5A16A] font-bold hover:underline cursor-pointer"
+                    >
+                      {inlineEditingIndex === idx ? 'إغلاق التعديل' : 'تعديل التلوين'}
+                    </button>
+
+                    {onOpenInReader && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenInReader(loc.surahNumber, loc.verseNumber)}
+                        className="inline-flex items-center gap-1 text-[11px] text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7] cursor-pointer"
+                      >
+                        <BookOpen className="w-3 h-3" />
+                        <span>عرض بالمصحف</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* 6. REVIEW NOTES CARD */}
+      <div className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] p-3 shadow-2xs text-xs">
+        <div className="flex items-center justify-between pb-1.5 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70">
+          <div className="flex items-center gap-1.5">
+            <FileEdit className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A]" />
+            <h4 className="font-bold text-[#0F1419] dark:text-[#F4F0E7] text-xs">
+              ملاحظات المراجعة وضوابط التمييز الخاصة بك:
+            </h4>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowNotesEditor(!showNotesEditor)}
+            className="text-[11px] text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer font-bold"
+          >
+            {showNotesEditor ? 'إلغاء' : 'تعديل الملاحظات'}
+          </button>
+        </div>
+
+        {showNotesEditor ? (
+          <div className="mt-2 space-y-1.5">
+            <textarea
+              value={tempNotes}
+              onChange={(e) => setTempNotes(e.target.value)}
+              placeholder="اكتب ضابطاً لحفظ هذا المتشابه أو بيتاً شعرياً أو ملاحظة إعرابية..."
+              rows={2}
+              className="w-full p-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] outline-none focus:ring-1 focus:ring-[#1A5C5C] text-xs"
+            />
+            <div className="flex justify-end gap-1.5">
+              <button
+                type="button"
+                onClick={handleSaveNotes}
+                className="px-2.5 py-1 rounded-[6px] font-bold bg-[#1A5C5C] text-[#F4F0E7] hover:bg-[#144848] dark:bg-[#2B7470] dark:hover:bg-[#358A85] dark:text-[#F4F0E7] border border-[#144848] dark:border-[#24615E] cursor-pointer text-xs shadow-2xs"
+              >
+                حفظ الملاحظة
+              </button>
+            </div>
+          </div>
+        ) : (
+          <p className="mt-1.5 text-[11px] text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+            {reviewRecord.notes || 'لا توجد ملاحظات مسجلة بعد. يمكنك إضافة ضابط للحفظ أو توجيه المتشابه هنا.'}
+          </p>
+        )}
+      </div>
+
+      {/* 7. IN-PLACE ADD OCCURRENCE MODAL */}
+      {isAddModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs font-sans-arabic">
+          <div className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] max-w-lg w-full p-4 sm:p-5 shadow-xl space-y-3">
+            <div className="flex items-center justify-between pb-2.5 border-b border-[#DED8C9] dark:border-[#33433F]">
+              <div className="flex items-center gap-1.5">
+                <Plus className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A]" />
+                <h3 className="font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7]">
+                  إضافة موضع قرآني جديد للمقارنة
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAddModalOpen(false)}
+                className="p-1 rounded-[4px] text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2.5 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {/* Surah Selector */}
+                <div>
+                  <label className="block font-bold text-[#0F1419] dark:text-[#F4F0E7] mb-1">السورة:</label>
+                  <select
+                    value={addSurahNumber}
+                    onChange={(e) => {
+                      const sNum = Number(e.target.value);
+                      setAddSurahNumber(sNum);
+                      setAddVerseNumber(1);
+                    }}
+                    className="w-full p-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] font-bold outline-none"
+                  >
+                    {corpus.map((s) => (
+                      <option key={s.number} value={s.number}>
+                        {s.number}. {formatSurahName(s.name)} ({s.ayahs.length} آية)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Ayah Selector */}
+                <div>
+                  <label className="block font-bold text-[#0F1419] dark:text-[#F4F0E7] mb-1">رقم الآية:</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={selectedSurahData ? selectedSurahData.ayahs.length : 286}
+                    value={addVerseNumber}
+                    onChange={(e) => setAddVerseNumber(Math.max(1, Math.min(selectedSurahData ? selectedSurahData.ayahs.length : 286, Number(e.target.value))))}
+                    className="w-full p-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] font-bold outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Ayah Preview */}
+              {previewAyahText && (
+                <div className="p-2.5 rounded-[6px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] space-y-1">
+                  <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96] font-bold">معاينة نص الآية:</span>
+                  <p className="font-quran text-xs sm:text-sm leading-relaxed text-[#0F1419] dark:text-[#F4F0E7]" dir="rtl">
+                    {previewAyahText}
+                  </p>
+                </div>
+              )}
+
+              {/* Optional Note for this occurrence */}
+              <div>
+                <label className="block font-bold text-[#0F1419] dark:text-[#F4F0E7] mb-1">
+                  ملاحظة أو توجيه خاص بهذا الموضع (اختياري):
+                </label>
+                <input
+                  type="text"
+                  value={addNote}
+                  onChange={(e) => setAddNote(e.target.value)}
+                  placeholder="مثال: ختمت الآية بقوله تعالى... أو بيان الفرق الإعرابي"
+                  className="w-full p-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Modal Actions */}
+            <div className="flex items-center justify-end gap-2 pt-2.5 border-t border-[#DED8C9] dark:border-[#33433F] text-xs">
+              <button
+                type="button"
+                onClick={() => setIsAddModalOpen(false)}
+                className="px-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:bg-[#F1ECE0] text-[#53605E] dark:text-[#B7C1BC] font-medium cursor-pointer"
+              >
+                إلغاء
+              </button>
+              <button
+                type="button"
+                onClick={handleAddOccurrence}
+                className="px-3.5 py-1.5 rounded-[6px] font-bold bg-[#1A5C5C] text-[#F4F0E7] hover:bg-[#144848] dark:bg-[#2B7470] dark:hover:bg-[#358A85] dark:text-[#F4F0E7] border border-[#144848] dark:border-[#24615E] shadow-2xs transition-colors cursor-pointer"
+              >
+                إضافة الموضع إلى المقارنة
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 8. DELETE CONFIRMATION MODAL */}
+      {deletingIndex !== null && currentGroup.occurrences[deletingIndex] && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs font-sans-arabic">
+          <div className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-rose-500/40 dark:border-rose-900/60 max-w-sm w-full p-4 shadow-xl space-y-2.5 text-xs">
+            <div className="flex items-center gap-1.5 text-rose-700 dark:text-rose-400">
+              <Trash2 className="w-4 h-4" />
+              <h3 className="font-bold text-xs sm:text-sm">تأكيد حذف الموضع</h3>
+            </div>
+            <p className="text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+              هل أنت متأكد من حذف الموضع ({deletingIndex + 1}) من هذه المقارنة؟
+              <br />
+              <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                سورة {formatSurahName(currentGroup.occurrences[deletingIndex].surahName)} - الآية {currentGroup.occurrences[deletingIndex].verseNumber}
+              </span>
+            </p>
+            <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-[#DED8C9] dark:border-[#33433F]">
+              <button
+                type="button"
+                onClick={() => setDeletingIndex(null)}
+                className="px-2.5 py-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] cursor-pointer"
+              >
+                تراجع
+              </button>
+              <button
+                type="button"
+                onClick={() => handleConfirmDeleteOccurrence(deletingIndex)}
+                className="px-3 py-1 rounded-[6px] font-bold bg-rose-700 text-white hover:bg-rose-800 transition-colors cursor-pointer shadow-2xs"
+              >
+                تأكيد الحذف
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

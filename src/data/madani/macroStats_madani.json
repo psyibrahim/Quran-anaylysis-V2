@@ -1,0 +1,176 @@
+{
+  "normalizationVersion": "1.0.0-baseline-reconciled",
+  "meccan": {
+    "label": "مكي",
+    "surahsCount": 86,
+    "totalVerses": 4593,
+    "totalWords": 47433,
+    "totalChars": 196814,
+    "avgAyahLengthWords": 8.14,
+    "avgAyahLengthChars": 33.66,
+    "avgVocabDiversity": 72.99,
+    "avgWordLength": 4.15,
+    "avgVersesPerSurah": 53.4,
+    "letterPercentages": {
+      "ا": 17.07,
+      "ب": 3.64,
+      "ت": 3.85,
+      "ث": 0.5,
+      "ج": 1.09,
+      "ح": 1.42,
+      "خ": 0.73,
+      "د": 2.24,
+      "ذ": 1.75,
+      "ر": 4.38,
+      "ز": 0.46,
+      "س": 2.11,
+      "ش": 0.77,
+      "ص": 0.86,
+      "ض": 0.47,
+      "ط": 0.5,
+      "ظ": 0.21,
+      "ع": 3,
+      "غ": 0.41,
+      "ف": 2.85,
+      "ق": 2.16,
+      "ك": 3.13,
+      "ل": 11.32,
+      "م": 7.76,
+      "ن": 7.85,
+      "ه": 4.01,
+      "و": 7.36,
+      "ي": 8.09
+    },
+    "topRhymes": [
+      {
+        "pattern": "ـون / ـين",
+        "count": 2400,
+        "percentage": 52.25
+      },
+      {
+        "pattern": "ـوم / ـيم",
+        "count": 344,
+        "percentage": 7.49
+      },
+      {
+        "pattern": "ـر",
+        "count": 319,
+        "percentage": 6.95
+      },
+      {
+        "pattern": "ـرا",
+        "count": 169,
+        "percentage": 3.68
+      },
+      {
+        "pattern": "ـة / ـه",
+        "count": 163,
+        "percentage": 3.55
+      },
+      {
+        "pattern": "ـد / ـذ",
+        "count": 158,
+        "percentage": 3.44
+      },
+      {
+        "pattern": "ـب",
+        "count": 111,
+        "percentage": 2.42
+      },
+      {
+        "pattern": "ـلا",
+        "count": 88,
+        "percentage": 1.92
+      }
+    ]
+  },
+  "medinan": {
+    "label": "مدني",
+    "surahsCount": 28,
+    "totalVerses": 1621,
+    "totalWords": 29992,
+    "totalChars": 128428,
+    "avgAyahLengthWords": 16.96,
+    "avgAyahLengthChars": 73,
+    "avgVocabDiversity": 63.15,
+    "avgWordLength": 4.32,
+    "avgVersesPerSurah": 57.9,
+    "letterPercentages": {
+      "ا": 17.36,
+      "ب": 3.41,
+      "ت": 4.11,
+      "ث": 0.44,
+      "ج": 1.03,
+      "ح": 1.34,
+      "خ": 0.81,
+      "د": 1.8,
+      "ذ": 1.54,
+      "ر": 4,
+      "ز": 0.57,
+      "س": 1.8,
+      "ش": 0.6,
+      "ص": 0.66,
+      "ض": 0.54,
+      "ط": 0.35,
+      "ظ": 0.23,
+      "ع": 2.53,
+      "غ": 0.4,
+      "ف": 2.74,
+      "ق": 1.81,
+      "ك": 3.11,
+      "ل": 12.21,
+      "م": 7.84,
+      "ن": 7.79,
+      "ه": 5.07,
+      "و": 8.04,
+      "ي": 7.86
+    },
+    "topRhymes": [
+      {
+        "pattern": "ـون / ـين",
+        "count": 653,
+        "percentage": 40.28
+      },
+      {
+        "pattern": "ـوم / ـيم",
+        "count": 242,
+        "percentage": 14.93
+      },
+      {
+        "pattern": "ـر",
+        "count": 147,
+        "percentage": 9.07
+      },
+      {
+        "pattern": "ـرا",
+        "count": 91,
+        "percentage": 5.61
+      },
+      {
+        "pattern": "ـما",
+        "count": 86,
+        "percentage": 5.31
+      },
+      {
+        "pattern": "ـلا",
+        "count": 56,
+        "percentage": 3.45
+      },
+      {
+        "pattern": "ـان",
+        "count": 53,
+        "percentage": 3.27
+      },
+      {
+        "pattern": "ـب",
+        "count": 48,
+        "percentage": 2.96
+      }
+    ]
+  },
+  "totalSurahs": 114,
+  "totalQuranVerses": 6214,
+  "totalQuranWords": 77425,
+  "totalQuranChars": 325242,
+  "standardProfile": "preset_baseline_28"
+}

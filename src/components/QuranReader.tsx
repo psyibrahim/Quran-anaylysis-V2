@@ -1,0 +1,1556 @@
+import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import {
+  ChevronRight,
+  ChevronLeft,
+  Search,
+  AlignJustify,
+  List,
+  Sparkles,
+  Flame,
+  SlidersHorizontal,
+  X,
+  ArrowUp
+} from 'lucide-react';
+import { useQuranCorpus } from '../context/QuranCorpusContext';
+import { useTheme } from '../context/ThemeContext';
+import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
+import { getEffectiveSurahsAndStats } from '../utils/statisticalStandardsIntegration';
+import { analyzeTextWithStandard, tokenizeWordsWithStandard, BASELINE_28_CATEGORIES } from '../utils/statisticalStandardsEngine';
+import { formatSurahName } from '../utils/arabic';
+import { SurahData } from '../types';
+import {
+  getSharedSearchEngine,
+  mapWhitespaceTokens,
+  QuranReading,
+} from '../search';
+import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
+import { SearchModeControl } from './search/SearchModeControl';
+import { VerseNumberMedallion } from './ui/VerseNumberMedallion';
+import { ManuscriptCorner } from './ui/ManuscriptCorner';
+import { SegmentedControl } from './ui/SegmentedControl';
+import { ResearchButton } from './ui/ResearchButton';
+import { ResearchCard } from './ui/ResearchCard';
+import { ToolGuideButton } from './toolGuide/ToolGuideButton';
+
+
+interface QuranReaderProps {
+  surahs?: SurahData[];
+  onSelectSurahForAnalysis?: (surahNumber: number) => void;
+  onNavigateTab?: (tab: any) => void;
+  onCompareWith?: (surahA: number, surahB?: number) => void;
+  targetAyah?: number | null;
+  onClearTargetAyah?: () => void;
+}
+
+const QuranReaderComponent: React.FC<QuranReaderProps> = ({ 
+  surahs: propSurahs,
+  onSelectSurahForAnalysis,
+  onNavigateTab,
+  onCompareWith,
+  targetAyah,
+  onClearTargetAyah
+}) => {
+  const { 
+    activeMushaf,
+    setActiveMushaf,
+    activeMeta,
+    corpus, 
+    surahs: corpusSurahs,
+    selectedReaderSurah, 
+    setSelectedReaderSurah, 
+    targetReaderAyah,
+    setTargetReaderAyah,
+    targetReaderAyahNonce,
+    includeBasmalahInFatihah, 
+    readingMode,
+    setReadingMode
+  } = useQuranCorpus();
+
+  const { activeProfile } = useStatisticalStandards();
+
+  // Resolve dynamic surahs for accurate linguistic fingerprint card
+  const effectiveSurahs = useMemo(() => {
+    if (propSurahs && propSurahs.length > 0) return propSurahs;
+    return getEffectiveSurahsAndStats(corpus, corpusSurahs, {} as any, activeProfile).surahs;
+  }, [propSurahs, corpus, corpusSurahs, activeProfile]);
+
+  const { theme } = useTheme();
+  const isLight = theme === 'light';
+
+  // فصل نص الإدخال في الحقل عن استعلام البحث المعتمد لتفادي التجميد وتكرار البحث أثناء الكتابة
+  const [searchInput, setSearchInput] = useState('');
+  const [activeSearchQuery, setActiveSearchQuery] = useState('');
+
+  const handleExecuteSearch = useCallback(() => {
+    setActiveSearchQuery(searchInput.trim());
+  }, [searchInput]);
+
+  const handleClearSearch = useCallback(() => {
+    setSearchInput('');
+    setActiveSearchQuery('');
+  }, []);
+
+  const unifiedSearch = useUnifiedSearchState('orthographic');
+  const activeReading: QuranReading = activeMushaf === 'madani' ? 'warsh' : 'hafs';
+  const [fontSize, setFontSize] = useState<number>(24);
+  const [activeAyahHover, setActiveAyahHover] = useState<number | null>(null);
+  const [highlightedAyah, setHighlightedAyah] = useState<number | null>(null);
+  const [targetAyahInput, setTargetAyahInput] = useState('');
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+
+  const topTargetRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const scrollTimeoutRef = useRef<any>(null);
+  const highlightTimerRef = useRef<any>(null);
+
+  // مراقبة التمرير لإظهار أو إخفاء الزر العائم بسلاسة
+  useEffect(() => {
+    const handleScroll = () => {
+      const windowY = typeof window !== 'undefined' ? (window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0) : 0;
+      const containerY = containerRef.current ? containerRef.current.scrollTop : 0;
+      const scrollPos = Math.max(windowY, containerY);
+      setShowScrollTop(scrollPos > 280);
+    };
+
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+
+    const containerEl = containerRef.current;
+    if (containerEl) {
+      containerEl.addEventListener('scroll', handleScroll, { passive: true });
+    }
+
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (containerEl) {
+        containerEl.removeEventListener('scroll', handleScroll);
+      }
+    };
+  }, []);
+
+  // العودة بسلاسة إلى أعلى منطقة المحتوى حيث يوجد زر اختيار وتغيير السورة
+  const scrollToTop = useCallback(() => {
+    if (topTargetRef.current) {
+      topTargetRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    if (containerRef.current && containerRef.current.scrollTop > 0) {
+      containerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
+
+  // Current surah data
+  const currentCorpusSurah = useMemo(() => {
+    return corpus.find(s => s.number === selectedReaderSurah) || corpus[0];
+  }, [corpus, selectedReaderSurah]);
+
+  const currentStatsSurah = useMemo(() => {
+    return effectiveSurahs.find(s => s.number === selectedReaderSurah) || effectiveSurahs[0];
+  }, [effectiveSurahs, selectedReaderSurah]);
+
+  // Complete Linguistic Fingerprint (Present & Absent letters) based on active statistical standard and surah stats
+  const surahFingerprint = useMemo(() => {
+    const categories = activeProfile?.categories?.length ? activeProfile.categories : BASELINE_28_CATEGORIES;
+    const counts = currentStatsSurah?.letters?.plainCounts || {};
+    const pcts = currentStatsSurah?.letters?.plainPercentages || {};
+    // المقام الدقيق: إجمالي الوحدات الإحصائية في السورة وفقاً للمعيار النشط
+    const totalUnits = currentStatsSurah?.totalChars || currentStatsSurah?.letters?.totalLettersPlain || 0;
+
+    const present: Array<{ symbol: string; label: string; count: number; pct: number }> = [];
+    const absent: Array<{ symbol: string; label: string; count: number; pct: number }> = [];
+
+    for (const cat of categories) {
+      const sym = cat.symbol || cat.id;
+      const count = counts[sym] ?? 0;
+      // نسبة الحرف = (عدد مرات ظهور الحرف ÷ إجمالي الوحدات الإحصائية في السورة) × 100
+      const pct = count > 0 && totalUnits > 0
+        ? Number(((count / totalUnits) * 100).toFixed(2))
+        : (pcts[sym] ?? 0);
+      const item = { symbol: sym, label: cat.label || sym, count, pct };
+      if (count > 0) {
+        present.push(item);
+      } else {
+        absent.push(item);
+      }
+    }
+
+    // Sort present letters by count descending (highest first)
+    present.sort((a, b) => b.count - a.count);
+
+    return {
+      allCategoriesCount: categories.length,
+      totalUnits,
+      present,
+      absent
+    };
+  }, [activeProfile, currentStatsSurah]);
+
+  const searchEngine = useMemo(() => getSharedSearchEngine(), []);
+
+  // Base surah ayahs respecting Kufi Fatihah Basmalah toggle
+  const baseSurahAyahs = useMemo(() => {
+    if (activeMushaf === 'kufi' && currentCorpusSurah.number === 1 && !includeBasmalahInFatihah) {
+      return [
+        { numberInSurah: 1, numberInQuran: 2, textUthmani: 'ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ', textSimple: 'الحمد لله رب العالمين', juz: 1, page: 1 },
+        { numberInSurah: 2, numberInQuran: 3, textUthmani: 'ٱلرَّحْمَٰنِ ٱلرَّحِيمِ', textSimple: 'الرحمن الرحيم', juz: 1, page: 1 },
+        { numberInSurah: 3, numberInQuran: 4, textUthmani: 'مَٰلِكِ يَوْمِ ٱلدِّينِ', textSimple: 'مالك يوم الدين', juz: 1, page: 1 },
+        { numberInSurah: 4, numberInQuran: 5, textUthmani: 'إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ', textSimple: 'إياك نعبد وإياك نستعين', juz: 1, page: 1 },
+        { numberInSurah: 5, numberInQuran: 6, textUthmani: 'ٱهْدِنَا ٱلصِّرَٰطَ ٱلْمُسْتَقِيمَ', textSimple: 'اهدنا الصراط المستقيم', juz: 1, page: 1 },
+        { numberInSurah: 6, numberInQuran: 7, textUthmani: 'صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ', textSimple: 'صراط الذين أنعمت عليهم', juz: 1, page: 1 },
+        { numberInSurah: 7, numberInQuran: 7, textUthmani: 'غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّآلِّينَ', textSimple: 'غير المغضوب عليهم ولا الضالين', juz: 1, page: 1 }
+      ];
+    }
+    return currentCorpusSurah.ayahs;
+  }, [activeMushaf, currentCorpusSurah, includeBasmalahInFatihah]);
+
+  // Unified two-mode search spans per ayah number
+  const ayahMatchSpansMap = useMemo(() => {
+    const map = new Map<number, Array<{ rawStart: number; rawEnd: number }>>();
+    const rawQ = activeSearchQuery.trim();
+    if (!rawQ || /^\d+$/.test(rawQ)) return map;
+
+    const isCustomFatihah = activeMushaf === 'kufi' && currentCorpusSurah.number === 1 && !includeBasmalahInFatihah;
+    if (isCustomFatihah) {
+      for (const ayah of baseSurahAyahs) {
+        const text = ayah.textUthmani || ayah.textSimple || '';
+        const spans = searchEngine.findMatchesInText(text, rawQ, {
+          mode: unifiedSearch.searchMode,
+          orthographicRules: unifiedSearch.orthographicRules,
+        });
+        if (spans.length > 0) {
+          map.set(ayah.numberInSurah, spans.map(s => ({ rawStart: s.rawStart, rawEnd: s.rawEnd })));
+        }
+      }
+      return map;
+    }
+
+    const res = searchEngine.search(rawQ, {
+      mode: unifiedSearch.searchMode,
+      reading: activeReading,
+      surahFilter: [selectedReaderSurah],
+      orthographicRules: unifiedSearch.orthographicRules,
+    });
+
+    for (const m of res.matches) {
+      const existing = map.get(m.ayahNumber) || [];
+      existing.push({ rawStart: m.rawMatchStart, rawEnd: m.rawMatchEnd });
+      map.set(m.ayahNumber, existing);
+    }
+    return map;
+  }, [
+    searchEngine,
+    activeSearchQuery,
+    activeMushaf,
+    currentCorpusSurah.number,
+    includeBasmalahInFatihah,
+    baseSurahAyahs,
+    unifiedSearch.searchMode,
+    unifiedSearch.orthographicRules,
+    activeReading,
+    selectedReaderSurah,
+  ]);
+
+  // Filtered ayahs based on search query and Fatihah Basmalah setting
+  const filteredAyahs = useMemo(() => {
+    const rawQ = activeSearchQuery.trim();
+    if (!rawQ) return baseSurahAyahs;
+    if (/^\d+$/.test(rawQ)) {
+      const targetNum = parseInt(rawQ, 10);
+      return baseSurahAyahs.filter(a => a.numberInSurah === targetNum);
+    }
+    return baseSurahAyahs.filter(a => ayahMatchSpansMap.has(a.numberInSurah));
+  }, [baseSurahAyahs, activeSearchQuery, ayahMatchSpansMap]);
+
+  // إحصائيات الآيات المحسوبة بدقة وفق معيار العد الإحصائي النشط
+  const ayahStatsMap = useMemo(() => {
+    const map = new Map<number, { wordsCount: number; charsCount: number }>();
+    for (const ayah of filteredAyahs) {
+      const rawText = ayah.textUthmani || ayah.textSimple || '';
+      const analysis = analyzeTextWithStandard(rawText, activeProfile);
+      const words = tokenizeWordsWithStandard(rawText, activeProfile);
+      map.set(ayah.numberInSurah, {
+        wordsCount: words.length,
+        charsCount: analysis.totalUnits
+      });
+    }
+    return map;
+  }, [filteredAyahs, activeProfile]);
+
+  // تظليل الكلمات المطابقة بدقة UTF-16 عبر المحرك الموحد دون تقطيع اتصال الحروف
+  const renderHighlightedVerseTokens = useCallback((rawAyahText: string, ayahNumber: number) => {
+    if (!activeSearchQuery.trim() || /^\d+$/.test(activeSearchQuery.trim())) {
+      return rawAyahText;
+    }
+
+    const spans = ayahMatchSpansMap.get(ayahNumber);
+    if (!spans || spans.length === 0) {
+      return rawAyahText;
+    }
+
+    const wsTokens = mapWhitespaceTokens(rawAyahText);
+    return wsTokens.map((tok, idx) => {
+      const isMatched = spans.some(
+        sp => tok.startOffset < sp.rawEnd && tok.endOffset > sp.rawStart
+      );
+      return (
+        <React.Fragment key={idx}>
+          {isMatched ? (
+            <mark className="bg-[#B8935F]/25 dark:bg-[#C5A16A]/25 text-[#0F1419] dark:text-[#F4F0E7] px-1 py-0.5 rounded-[3px] border-b border-[#B8935F]">
+              {tok.text}
+            </mark>
+          ) : (
+            <span>{tok.text}</span>
+          )}
+          {idx < wsTokens.length - 1 ? ' ' : ''}
+        </React.Fragment>
+      );
+    });
+  }, [activeSearchQuery, ayahMatchSpansMap]);
+
+  // التمرير التلقائي السلس والتمييز البصري المؤقت للآية المستهدفة
+  useEffect(() => {
+    const targetNum = targetAyah ?? targetReaderAyah;
+    if (!targetNum) return;
+
+    // مسح تصفية البحث إذا كانت نشطة لضمان عرض الآية المستهدفة ضمن DOM
+    if (activeSearchQuery || searchInput) {
+      handleClearSearch();
+    }
+
+    let cancelled = false;
+    let attempts = 0;
+    const maxAttempts = 15;
+
+    const attemptScroll = () => {
+      if (cancelled) return;
+      const el = document.getElementById(`ayah-${targetNum}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setHighlightedAyah(targetNum);
+        setActiveAyahHover(targetNum);
+
+        if (highlightTimerRef.current) {
+          clearTimeout(highlightTimerRef.current);
+        }
+        highlightTimerRef.current = setTimeout(() => {
+          setHighlightedAyah(null);
+        }, 3500);
+
+        if (setTargetReaderAyah) {
+          setTargetReaderAyah(null);
+        }
+        if (onClearTargetAyah) {
+          onClearTargetAyah();
+        }
+      } else if (attempts < maxAttempts) {
+        attempts++;
+        const delay = attempts <= 3 ? 50 : 100;
+        scrollTimeoutRef.current = setTimeout(attemptScroll, delay);
+      }
+    };
+
+    const rAF = requestAnimationFrame(() => {
+      attemptScroll();
+    });
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rAF);
+      if (scrollTimeoutRef.current) {
+        clearTimeout(scrollTimeoutRef.current);
+      }
+    };
+  }, [selectedReaderSurah, targetAyah, targetReaderAyah, targetReaderAyahNonce, filteredAyahs, setTargetReaderAyah, onClearTargetAyah, activeSearchQuery, searchInput, handleClearSearch]);
+
+  // Navigate to prev/next surah
+  const handlePrevSurah = () => {
+    if (selectedReaderSurah > 1) {
+      setSelectedReaderSurah(selectedReaderSurah - 1);
+      handleClearSearch();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleNextSurah = () => {
+    if (selectedReaderSurah < 114) {
+      setSelectedReaderSurah(selectedReaderSurah + 1);
+      handleClearSearch();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleJumpToAyah = (e: React.FormEvent) => {
+    e.preventDefault();
+    const ayahNum = parseInt(targetAyahInput, 10);
+    if (!isNaN(ayahNum) && ayahNum >= 1 && ayahNum <= currentCorpusSurah.totalAyahs) {
+      const el = document.getElementById(`ayah-${ayahNum}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setActiveAyahHover(ayahNum);
+        setHighlightedAyah(ayahNum);
+        if (highlightTimerRef.current) {
+          clearTimeout(highlightTimerRef.current);
+        }
+        highlightTimerRef.current = setTimeout(() => {
+          setHighlightedAyah(null);
+        }, 3500);
+      }
+      setTargetAyahInput('');
+    }
+  };
+
+  // Reusable Sidebar & Drawer Content for Contextual Analysis (Compact & Scroll-Free)
+  const renderSidebarContent = () => (
+    <div className="space-y-2.5">
+      {/* Card 1: بطاقة هوية السورة والبسملة والمعلومات الأساسية */}
+      <ResearchCard padding="sm" className="relative space-y-2 overflow-hidden shadow-xs">
+        <ManuscriptCorner position="top-right" />
+        <ManuscriptCorner position="top-left" />
+
+        {/* Top Meta Line: Number + Classification */}
+        <div className="flex items-center justify-between border-b border-[#DED8C9] dark:border-[#33433F] pb-1.5 text-xs font-sans-arabic">
+          <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+            السورة رقم {currentCorpusSurah.number}
+          </span>
+          <span className="px-2 py-0.5 rounded-[4px] bg-[#B8935F]/15 text-[#B8935F] dark:text-[#C5A16A] text-[11px] font-bold">
+            {currentCorpusSurah.isMeccan ? 'مكية' : 'مدنية'}
+          </span>
+        </div>
+
+        {/* Surah Name in Arabic + English */}
+        <div className="text-center space-y-0.5 py-0.5">
+          <h2 className="font-heading text-xl xl:text-2xl font-bold text-[#0F1419] dark:text-[#F4F0E7] tracking-normal leading-tight">
+            {formatSurahName(currentCorpusSurah.name)}
+          </h2>
+          <p className="text-[10.5px] text-[#7B8885] dark:text-[#8B9B96] font-sans">
+            {currentCorpusSurah.englishName} · {currentCorpusSurah.englishNameTranslation}
+          </p>
+        </div>
+
+        {/* Noble Basmalah Header (where applicable) */}
+        {currentCorpusSurah.number === 1 ? (
+          <div className="py-1 px-2 rounded-[5px] border border-[#B8935F]/40 bg-[#F7F2E8] dark:bg-[#1D2B29] text-center">
+            <p className="font-quran text-base xl:text-lg text-[#1A5C5C] dark:text-[#C5A16A] leading-relaxed">
+              بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
+            </p>
+          </div>
+        ) : currentCorpusSurah.number === 9 ? (
+          <div className="py-1 px-2 rounded-[4px] border border-[#DED8C9]/60 dark:border-[#33433F] bg-[#F7F4EA]/40 dark:bg-[#121C1B]/40 text-center">
+            <p className="text-[10px] text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic">
+              سورة براءة (التوبة) أُنزلت بلا بسملة
+            </p>
+          </div>
+        ) : (
+          <div className="py-1 px-2 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-center">
+            <p className="font-quran text-base xl:text-lg text-[#0F1419] dark:text-[#F4F0E7] leading-relaxed">
+              بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
+            </p>
+          </div>
+        )}
+
+        {/* Stats Grid: Ayahs, Words, Chars, Diversity */}
+        <div className="grid grid-cols-2 gap-1.5 text-xs font-sans-arabic pt-0.5">
+          <div className="p-1.5 rounded-[5px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9]/80 dark:border-[#33433F] text-center flex flex-col items-center justify-center">
+            <span className="text-sm font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] leading-none">
+              {currentCorpusSurah.totalAyahs}
+            </span>
+            <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96] mt-0.5 font-medium">عدد الآيات</span>
+          </div>
+          <div className="p-1.5 rounded-[5px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9]/80 dark:border-[#33433F] text-center flex flex-col items-center justify-center">
+            <span className="text-sm font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] leading-none">
+              {currentStatsSurah.totalWords?.toLocaleString() || 0}
+            </span>
+            <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96] mt-0.5 font-medium">عدد الكلمات</span>
+          </div>
+          <div className="p-1.5 rounded-[5px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9]/80 dark:border-[#33433F] text-center flex flex-col items-center justify-center">
+            <span className="text-sm font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] leading-none">
+              {currentStatsSurah.totalChars?.toLocaleString() || 0}
+            </span>
+            <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96] mt-0.5 font-medium">عدد الحروف</span>
+          </div>
+          <div className="p-1.5 rounded-[5px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9]/80 dark:border-[#33433F] text-center flex flex-col items-center justify-center">
+            <span className="text-sm font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] leading-none">
+              {currentStatsSurah.vocabularyDiversity 
+                ? `${(currentStatsSurah.vocabularyDiversity > 1 ? currentStatsSurah.vocabularyDiversity : currentStatsSurah.vocabularyDiversity * 100).toFixed(1)}%` 
+                : '—'}
+            </span>
+            <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96] mt-0.5 font-medium">التنوع المفرداتي</span>
+          </div>
+        </div>
+      </ResearchCard>
+
+      {/* Card 2: البصمة اللغوية للسورة (الحروف الموجودة والحروف الغائبة مع النسب والأشرطة البصرية) */}
+      <ResearchCard padding="sm" className="space-y-2 shadow-xs">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-[#DED8C9] dark:border-[#33433F] pb-1.5 text-xs font-sans-arabic gap-1">
+          <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7] flex items-center gap-1.5 shrink-0">
+            <Flame className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#79A9A0]" />
+            <span>البصمة اللغوية للسورة</span>
+          </span>
+          <span 
+            className="font-mono tabular-nums px-1.5 py-0.5 rounded-[4px] bg-[#F1ECE0] dark:bg-[#1A2625] text-[#8C6B37] dark:text-[#C5A16A] border border-[#DED8C9]/60 dark:border-[#33433F]/60 whitespace-nowrap shrink-0"
+            data-text-scale="fingerprint-badge"
+            style={{ fontSize: 'calc(10px * var(--app-small-font-scale, 1.2))' }}
+          >
+            {surahFingerprint.present.length} من {surahFingerprint.allCategoriesCount} حرفاً
+          </span>
+        </div>
+
+        {/* القسم الأول: الحروف الموجودة */}
+        <div className="space-y-1">
+          <div className="flex items-center justify-between font-sans-arabic gap-1">
+            <span className="font-bold text-[#1A5C5C] dark:text-[#79A9A0] flex items-center gap-1 min-w-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#1A5C5C] dark:bg-[#2B7470] shrink-0" />
+              <span style={{ fontSize: '11px' }}>الحروف الموجودة</span>
+              <span 
+                className="font-mono font-bold"
+                data-text-scale="fingerprint-metric"
+                style={{ fontSize: 'calc(10px * var(--app-small-font-scale, 1.2))' }}
+              >
+                ({surahFingerprint.present.length})
+              </span>
+            </span>
+            <span 
+              className="text-[#7B8885] dark:text-[#8B9B96] shrink-0"
+              data-text-scale="fingerprint-metric"
+              style={{ fontSize: 'calc(9.5px * var(--app-small-font-scale, 1.2))' }}
+            >
+              مرتبة حسب التكرار
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1">
+            {surahFingerprint.present.map((item) => (
+              <div
+                key={item.symbol}
+                title={`${item.label}: ورد ${item.count.toLocaleString()} مرة بنسبة ${item.pct.toFixed(2)}% من إجمالي وحدات السورة (${surahFingerprint.totalUnits.toLocaleString()})`}
+                className="flex flex-col justify-center py-1 px-1.5 rounded-[4px] border border-[#1A5C5C]/20 dark:border-[#2B7470]/30 bg-[#F7F4EA] dark:bg-[#121C1B] hover:border-[#1A5C5C]/40 transition-colors min-h-[22px]"
+              >
+                <div className="flex items-baseline justify-between gap-1 leading-tight mb-0.5 min-w-0">
+                  <div className="flex items-baseline gap-1 min-w-0 shrink">
+                    <span 
+                      className="font-heading font-bold text-[#0F1419] dark:text-[#F4F0E7] shrink-0 select-none"
+                      style={{ fontSize: '12px' }}
+                    >
+                      {item.symbol}
+                    </span>
+                    <span 
+                      className="font-mono text-[#53605E] dark:text-[#A8BCB9] tabular-nums whitespace-nowrap"
+                      data-text-scale="fingerprint-metric"
+                      style={{ fontSize: 'calc(9.5px * var(--app-small-font-scale, 1.2))' }}
+                    >
+                      {item.count.toLocaleString()}
+                    </span>
+                  </div>
+                  <span 
+                    className="font-mono font-bold text-[#8C6B37] dark:text-[#C5A16A] tabular-nums shrink-0 whitespace-nowrap" 
+                    dir="ltr"
+                    data-text-scale="fingerprint-metric"
+                    style={{ fontSize: 'calc(9.5px * var(--app-small-font-scale, 1.2))' }}
+                  >
+                    {item.pct.toFixed(1)}%
+                  </span>
+                </div>
+                {/* الشريط البصري للنسبة المئوية من إجمالي وحدات السورة */}
+                <div className="w-full bg-[#E5DFC9]/60 dark:bg-[#23302D] h-1 rounded-full overflow-hidden mt-0.5">
+                  <div
+                    className="bg-[#1A5C5C] dark:bg-[#2B7470] h-full rounded-full transition-all duration-300"
+                    style={{ width: `${Math.min(100, Math.max(item.count > 0 ? 2.5 : 0, item.pct))}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* القسم الثاني: الحروف الغائبة */}
+        <div className="space-y-1 pt-1.5 border-t border-[#DED8C9]/60 dark:border-[#33433F]/60">
+          <div className="flex items-center justify-between font-sans-arabic gap-1">
+            <span className="font-bold text-[#7B8885] dark:text-[#8B9B96] flex items-center gap-1 min-w-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#7B8885]/60 shrink-0" />
+              <span style={{ fontSize: '11px' }}>الحروف الغائبة</span>
+              <span 
+                className="font-mono font-bold"
+                data-text-scale="fingerprint-metric"
+                style={{ fontSize: 'calc(10px * var(--app-small-font-scale, 1.2))' }}
+              >
+                ({surahFingerprint.absent.length})
+              </span>
+            </span>
+            <span 
+              className="text-[#7B8885] dark:text-[#8B9B96] shrink-0"
+              data-text-scale="fingerprint-metric"
+              style={{ fontSize: 'calc(9.5px * var(--app-small-font-scale, 1.2))' }}
+            >
+              لم ترد في السورة
+            </span>
+          </div>
+
+          {surahFingerprint.absent.length > 0 ? (
+            <div className="grid grid-cols-2 gap-1">
+              {surahFingerprint.absent.map((item) => (
+                <div
+                  key={item.symbol}
+                  title={`${item.label}: لم يرد في هذه السورة (0 مرة - 0%)`}
+                  className="flex flex-col justify-center py-1 px-1.5 rounded-[4px] border border-dashed border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA]/40 dark:bg-[#121C1B]/40 text-[#7B8885] dark:text-[#8B9B96] transition-colors min-h-[22px]"
+                >
+                  <div className="flex items-baseline justify-between gap-1 leading-tight mb-0.5 min-w-0">
+                    <div className="flex items-baseline gap-1 min-w-0 shrink">
+                      <span 
+                        className="font-heading font-bold opacity-75 shrink-0 select-none"
+                        style={{ fontSize: '12px' }}
+                      >
+                        {item.symbol}
+                      </span>
+                      <span 
+                        className="font-mono opacity-60 tabular-nums whitespace-nowrap"
+                        data-text-scale="fingerprint-metric"
+                        style={{ fontSize: 'calc(9.5px * var(--app-small-font-scale, 1.2))' }}
+                      >
+                        0
+                      </span>
+                    </div>
+                    <span 
+                      className="font-mono font-bold opacity-60 tabular-nums shrink-0 whitespace-nowrap" 
+                      dir="ltr"
+                      data-text-scale="fingerprint-metric"
+                      style={{ fontSize: 'calc(9.5px * var(--app-small-font-scale, 1.2))' }}
+                    >
+                      0%
+                    </span>
+                  </div>
+                  {/* شريط فارغ للحروف الغائبة */}
+                  <div className="w-full bg-[#E5DFC9]/30 dark:bg-[#23302D]/40 h-1 rounded-full overflow-hidden mt-0.5">
+                    <div className="w-0 h-full" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="py-1 px-2 rounded-[4px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9]/60 dark:border-[#33433F]/60 text-center text-[10.5px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">
+              جميع حروف الهجاء واردة في السورة (لا يوجد حرف غائب)
+            </div>
+          )}
+        </div>
+      </ResearchCard>
+    </div>
+  );
+
+  return (
+    <div className="space-y-5 pb-16">
+      
+      {/* 1. Compact Research Control Bar & Scroll Target */}
+      <div 
+        ref={topTargetRef}
+        className="bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] p-2.5 sm:p-3 md:p-3.5 shadow-xs scroll-mt-20 overflow-visible"
+      >
+        {/* =========================================================================
+            TIER 1: MOBILE VIEW (< 768px) - 4 STRUCTURED FUNCTIONAL GROUPS
+            ========================================================================= */}
+        <div className="flex md:hidden flex-col gap-2.5 w-full">
+          
+          {/* المجموعة الأولى: التنقل (اختيار السورة والتنقل بينها + الانتقال للآية) */}
+          <div className="space-y-2 w-full">
+            {/* اختيار السورة مع زري السابقة والتالية */}
+            <div className="flex items-center gap-1.5 w-full">
+              <button
+                type="button"
+                onClick={handlePrevSurah}
+                disabled={selectedReaderSurah <= 1}
+                className="p-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#A8BCB9] disabled:opacity-30 shrink-0 cursor-pointer hover:text-[#0F1419] dark:hover:text-[#F4F0E7] transition-colors"
+                title="السورة السابقة"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+
+              <select
+                value={selectedReaderSurah}
+                onChange={(e) => {
+                  setSelectedReaderSurah(Number(e.target.value));
+                  handleClearSearch();
+                }}
+                className="flex-1 min-w-0 py-2 px-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470] cursor-pointer truncate"
+              >
+                {corpus.map((s) => (
+                  <option key={s.number} value={s.number}>
+                    {s.number}. {formatSurahName(s.name)} ({s.isMeccan ? 'مكية' : 'مدنية'} · {s.totalAyahs} آية)
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={handleNextSurah}
+                disabled={selectedReaderSurah >= 114}
+                className="p-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#A8BCB9] disabled:opacity-30 shrink-0 cursor-pointer hover:text-[#0F1419] dark:hover:text-[#F4F0E7] transition-colors"
+                title="السورة التالية"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* حقل تحديد الآية وزر الانتقال */}
+            <form onSubmit={handleJumpToAyah} className="flex items-center gap-1.5 w-full">
+              <input
+                type="number"
+                min="1"
+                max={currentCorpusSurah.totalAyahs}
+                placeholder={`رقم الآية (1 - ${currentCorpusSurah.totalAyahs})`}
+                value={targetAyahInput}
+                onChange={(e) => setTargetAyahInput(e.target.value)}
+                className="flex-1 min-w-0 py-2 px-3 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs font-mono text-center text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470]"
+              />
+              <button
+                type="submit"
+                className="py-2 px-4 rounded-[6px] bg-[#1A5C5C] dark:bg-[#2B7470] hover:bg-[#144848] dark:hover:bg-[#235F5B] text-white text-xs font-bold font-sans-arabic shrink-0 cursor-pointer shadow-2xs transition-colors"
+              >
+                انتقال
+              </button>
+            </form>
+          </div>
+
+          {/* المجموعة الثانية: البحث في ألفاظ السورة */}
+          <div className="w-full pt-1.5 border-t border-[#DED8C9]/60 dark:border-[#33433F]/60">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleExecuteSearch();
+              }}
+              className="flex items-center gap-2 w-full min-w-0"
+            >
+              <div className="relative flex-1 min-w-0">
+                <Search className="w-3.5 h-3.5 text-[#7B8885] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleExecuteSearch();
+                    }
+                  }}
+                  placeholder="بحث في ألفاظ السورة..."
+                  className="w-full py-2 pr-9 pl-7 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470] transition-colors"
+                  dir="rtl"
+                />
+                {searchInput && (
+                  <button
+                    type="button"
+                    onClick={handleClearSearch}
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] p-0.5 cursor-pointer"
+                    title="مسح حقل البحث"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+              <button
+                type="submit"
+                className="py-2 px-3.5 sm:px-4 rounded-[6px] bg-[#1A5C5C] dark:bg-[#2B7470] hover:bg-[#144848] dark:hover:bg-[#235F5B] text-white text-xs font-bold font-sans-arabic shrink-0 min-w-fit whitespace-nowrap cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs transition-colors"
+                title="تنفيذ البحث"
+              >
+                <Search className="w-3.5 h-3.5 shrink-0" />
+                <span>بحث</span>
+              </button>
+            </form>
+          </div>
+
+          {/* المجموعة الثالثة: طريقة العرض (المصحف المتصل / الآيات المفصلة) */}
+          <div className="w-full pt-1.5 border-t border-[#DED8C9]/60 dark:border-[#33433F]/60">
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-[6px] bg-[#EFECE2] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] w-full text-xs font-sans-arabic">
+              <button
+                type="button"
+                onClick={() => setReadingMode('verses')}
+                className={`py-2 px-3 rounded-[5px] transition-all cursor-pointer flex items-center justify-center gap-1.5 font-bold ${
+                  readingMode === 'verses'
+                    ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-white shadow-2xs'
+                    : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                }`}
+                title="عرض الآيات المفصلة"
+              >
+                <List className="w-3.5 h-3.5" />
+                <span>الآيات المفصلة</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setReadingMode('mushaf')}
+                className={`py-2 px-3 rounded-[5px] transition-all cursor-pointer flex items-center justify-center gap-1.5 font-bold ${
+                  readingMode === 'mushaf'
+                    ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-white shadow-2xs'
+                    : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                }`}
+                title="عرض المصحف المتصل"
+              >
+                <AlignJustify className="w-3.5 h-3.5" />
+                <span>المصحف المتصل</span>
+              </button>
+            </div>
+          </div>
+
+          {/* المجموعة الرابعة: الأدوات والإعدادات (الخط، دليل الأداة، تحليلات السورة، بصمة السورة) */}
+          <div className="space-y-2 w-full pt-1.5 border-t border-[#DED8C9]/60 dark:border-[#33433F]/60">
+            {/* الصف الأول للأدوات: التحكم بحجم الخط + دليل الأداة */}
+            <div className="flex items-center justify-between gap-2 w-full">
+              <div className="flex items-center rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0] dark:bg-[#121C1B] text-xs font-mono p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setFontSize((prev) => Math.max(18, prev - 2))}
+                  className="w-8 h-8 rounded flex items-center justify-center text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7] cursor-pointer transition-colors"
+                  title="تصغير خط المصحف"
+                >
+                  A-
+                </button>
+                <span className="px-3 text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
+                  {fontSize}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setFontSize((prev) => Math.min(38, prev + 2))}
+                  className="w-8 h-8 rounded flex items-center justify-center text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7] cursor-pointer transition-colors"
+                  title="تكبير خط المصحف"
+                >
+                  A+
+                </button>
+              </div>
+
+              <ToolGuideButton toolId="quran-reader" variant="subtle" size="sm" />
+            </div>
+
+            {/* الصف الثاني للأدوات: تحليلات السورة + بصمة السورة في صف متوازن */}
+            <div className="grid grid-cols-2 gap-2 w-full">
+              <button
+                type="button"
+                onClick={() => setMobileDrawerOpen(true)}
+                className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-[6px] border border-[#B8935F]/50 bg-[#F7F2E8] dark:bg-[#1D2B29] text-[#1A5C5C] dark:text-[#C5A16A] text-xs font-bold font-sans-arabic transition-all shadow-xs cursor-pointer active:scale-95"
+                title="معلومات وتحليلات السورة الإحصائية"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 text-[#B8935F] shrink-0" />
+                <span>تحليلات السورة</span>
+              </button>
+
+              {onSelectSurahForAnalysis ? (
+                <button
+                  type="button"
+                  onClick={() => onSelectSurahForAnalysis(selectedReaderSurah)}
+                  className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-[6px] border border-[#1A5C5C] dark:border-[#2B7470] bg-[#1A5C5C] dark:bg-[#2B7470] text-white text-xs font-bold font-sans-arabic transition-all shadow-xs cursor-pointer active:scale-95 hover:bg-[#144848]"
+                  title="الانتقال إلى تقرير بصمة السورة الكامل"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[#C5A16A] shrink-0" />
+                  <span>بصمة السورة</span>
+                </button>
+              ) : (
+                <div />
+              )}
+            </div>
+          </div>
+
+        </div>
+
+        {/* =========================================================================
+            TIER 2: TABLET VIEW (768px <= width < 1280px) - 2 ORGANIZED ROWS
+            ========================================================================= */}
+        <div className="hidden md:flex xl:hidden flex-col gap-2.5 w-full">
+          
+          {/* Tablet Row 1: المجموعة الأولى (التنقل) + المجموعة الثانية (البحث) */}
+          <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5 w-full">
+            
+            {/* المجموعة الأولى: التنقل */}
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              {/* اختيار السورة مع زري السابقة والتالية */}
+              <div className="flex items-center gap-1 min-w-0">
+                <button
+                  type="button"
+                  onClick={handlePrevSurah}
+                  disabled={selectedReaderSurah <= 1}
+                  className="p-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer shrink-0 transition-colors"
+                  title="السورة السابقة"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+
+                <select
+                  value={selectedReaderSurah}
+                  onChange={(e) => {
+                    setSelectedReaderSurah(Number(e.target.value));
+                    handleClearSearch();
+                  }}
+                  className="py-2 px-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470] min-w-0 max-w-[210px] truncate"
+                >
+                  {corpus.map((s) => (
+                    <option key={s.number} value={s.number}>
+                      {s.number}. {formatSurahName(s.name)} ({s.isMeccan ? 'مكية' : 'مدنية'} · {s.totalAyahs} آية)
+                    </option>
+                  ))}
+                </select>
+
+                <button
+                  type="button"
+                  onClick={handleNextSurah}
+                  disabled={selectedReaderSurah >= 114}
+                  className="p-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer shrink-0 transition-colors"
+                  title="السورة التالية"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* حقل تحديد الآية */}
+              <form onSubmit={handleJumpToAyah} className="flex items-center gap-1 shrink-0">
+                <input
+                  type="number"
+                  min="1"
+                  max={currentCorpusSurah.totalAyahs}
+                  placeholder={`الآية (1-${currentCorpusSurah.totalAyahs})`}
+                  value={targetAyahInput}
+                  onChange={(e) => setTargetAyahInput(e.target.value)}
+                  className="w-24 py-2 px-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs text-center font-mono text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
+                />
+                <button
+                  type="submit"
+                  className="py-2 px-3 rounded-[6px] border border-[#1A5C5C] bg-[#1A5C5C] hover:bg-[#144848] text-[#F4F0E7] text-xs font-bold font-sans-arabic transition-colors cursor-pointer shrink-0"
+                >
+                  انتقال
+                </button>
+              </form>
+            </div>
+
+            {/* المجموعة الثانية: البحث */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleExecuteSearch();
+              }}
+              className="flex items-center gap-2 min-w-0 flex-1 sm:flex-initial sm:w-60 lg:w-64 max-w-full"
+            >
+              <div className="relative flex-1 min-w-0">
+                <Search className="w-3.5 h-3.5 text-[#7B8885] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleExecuteSearch();
+                    }
+                  }}
+                  placeholder="بحث في ألفاظ السورة..."
+                  className="w-full py-2 pr-8 pl-6 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470] transition-colors"
+                  dir="rtl"
+                />
+                {searchInput && (
+                  <button
+                    type="button"
+                    onClick={handleClearSearch}
+                    title="مسح حقل البحث"
+                    className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                className="py-2 px-3.5 rounded-[6px] border border-[#1A5C5C] bg-[#1A5C5C] hover:bg-[#144848] text-[#F4F0E7] dark:bg-[#2B7470] dark:border-[#2B7470] dark:hover:bg-[#225F5C] text-xs font-bold font-sans-arabic transition-all cursor-pointer shrink-0 min-w-fit whitespace-nowrap flex items-center gap-1 shadow-2xs active:scale-95"
+                title="تنفيذ البحث داخل السورة"
+              >
+                <Search className="w-3 h-3 shrink-0" />
+                <span>بحث</span>
+              </button>
+            </form>
+
+          </div>
+
+          {/* Tablet Row 2: المجموعة الثالثة (طريقة العرض) + المجموعة الرابعة (الأدوات والإعدادات) */}
+          <div className="flex items-center justify-between gap-3 w-full pt-2 border-t border-[#DED8C9]/60 dark:border-[#33433F]/60">
+            
+            {/* المجموعة الثالثة: طريقة العرض */}
+            <div className="shrink-0">
+              <SegmentedControl
+                size="sm"
+                value={readingMode}
+                onChange={(val) => setReadingMode(val as 'verses' | 'mushaf')}
+                options={[
+                  { value: 'verses', label: 'الآيات المفصلة', icon: <List className="w-3.5 h-3.5" /> },
+                  { value: 'mushaf', label: 'المصحف المتصل', icon: <AlignJustify className="w-3.5 h-3.5" /> },
+                ]}
+              />
+            </div>
+
+            {/* المجموعة الرابعة: الأدوات والإعدادات */}
+            <div className="flex items-center gap-2 shrink-0">
+              {/* التحكم بحجم الخط */}
+              <div className="inline-flex items-center p-0.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0] dark:bg-[#121C1B] text-xs font-mono shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setFontSize((prev) => Math.max(18, prev - 2))}
+                  className="w-7 h-7 rounded flex items-center justify-center text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7] cursor-pointer transition-colors"
+                  title="تصغير خط المصحف"
+                >
+                  A-
+                </button>
+                <span className="px-2 text-[11px] font-bold text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
+                  {fontSize}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setFontSize((prev) => Math.min(38, prev + 2))}
+                  className="w-7 h-7 rounded flex items-center justify-center text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7] cursor-pointer transition-colors"
+                  title="تكبير خط المصحف"
+                >
+                  A+
+                </button>
+              </div>
+
+              {/* تحليلات السورة */}
+              <button
+                type="button"
+                onClick={() => setMobileDrawerOpen(true)}
+                className="flex items-center gap-1.5 py-1.5 px-3 rounded-[6px] border border-[#B8935F]/40 bg-[#F7F2E8] dark:bg-[#1D2B29] text-[#1A5C5C] dark:text-[#C5A16A] text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95 shrink-0"
+                title="عرض معلومات وتحليلات السورة"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 text-[#B8935F]" />
+                <span>تحليلات السورة</span>
+              </button>
+
+              {/* بصمة السورة */}
+              {onSelectSurahForAnalysis && (
+                <ResearchButton
+                  variant="primary"
+                  size="sm"
+                  icon={<Sparkles className="w-3.5 h-3.5 text-[#C5A16A]" />}
+                  onClick={() => onSelectSurahForAnalysis(selectedReaderSurah)}
+                  className="shrink-0"
+                >
+                  بصمة السورة
+                </ResearchButton>
+              )}
+
+              {/* دليل الأداة */}
+              <ToolGuideButton toolId="quran-reader" variant="subtle" size="sm" className="shrink-0" />
+            </div>
+
+          </div>
+
+        </div>
+
+        {/* =========================================================================
+            TIER 3: DESKTOP VIEW (>= 1280px) - PRESERVED EXACTLY AS CANONICAL DESKTOP
+            ========================================================================= */}
+        <div className="hidden xl:flex flex-row items-center justify-between gap-3 w-full">
+          
+          {/* Group 1 / Start: Surah Navigator & Picker + Jump to Ayah */}
+          <div className="flex items-center gap-2 min-w-0">
+            
+            {/* Surah Selector with Prev / Next */}
+            <div className="flex items-center gap-1 min-w-0">
+              <button
+                type="button"
+                onClick={handlePrevSurah}
+                disabled={selectedReaderSurah <= 1}
+                className="p-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer shrink-0 transition-colors"
+                title="السورة السابقة"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+
+              <select
+                value={selectedReaderSurah}
+                onChange={(e) => {
+                  setSelectedReaderSurah(Number(e.target.value));
+                  handleClearSearch();
+                }}
+                className="py-1.5 px-3 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470] min-w-0"
+              >
+                {corpus.map((s) => (
+                  <option key={s.number} value={s.number}>
+                    {s.number}. {formatSurahName(s.name)} ({s.isMeccan ? 'مكية' : 'مدنية'} · {s.totalAyahs} آية)
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={handleNextSurah}
+                disabled={selectedReaderSurah >= 114}
+                className="p-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer shrink-0 transition-colors"
+                title="السورة التالية"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Jump to Ayah Form */}
+            <form onSubmit={handleJumpToAyah} className="flex items-center gap-1 shrink-0">
+              <input
+                type="number"
+                min="1"
+                max={currentCorpusSurah.totalAyahs}
+                placeholder={`الآية (1-${currentCorpusSurah.totalAyahs})`}
+                value={targetAyahInput}
+                onChange={(e) => setTargetAyahInput(e.target.value)}
+                className="w-28 py-1.5 px-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs text-center font-mono text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
+              />
+              <button
+                type="submit"
+                className="py-1.5 px-3 rounded-[6px] border border-[#1A5C5C] bg-[#1A5C5C] hover:bg-[#144848] text-[#F4F0E7] text-xs font-bold transition-colors cursor-pointer shrink-0"
+              >
+                انتقال
+              </button>
+            </form>
+          </div>
+
+          {/* Group 2 / End: Search, Reading Mode, Font Adjusters & Analysis */}
+          <div className="flex items-center gap-2 justify-end min-w-0">
+            
+            {/* Search Form inside Surah */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleExecuteSearch();
+              }}
+              className="flex items-center gap-1.5 min-w-0"
+            >
+              <div className="relative w-44 min-w-[130px]">
+                <Search className="w-3.5 h-3.5 text-[#7B8885] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleExecuteSearch();
+                    }
+                  }}
+                  placeholder="بحث في ألفاظ السورة..."
+                  className="w-full py-1.5 pr-8 pl-6 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470] transition-colors"
+                  dir="rtl"
+                />
+                {searchInput && (
+                  <button
+                    type="button"
+                    onClick={handleClearSearch}
+                    title="مسح حقل البحث"
+                    className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                className="py-1.5 px-3 rounded-[6px] border border-[#1A5C5C] bg-[#1A5C5C] hover:bg-[#144848] text-[#F4F0E7] dark:bg-[#2B7470] dark:border-[#2B7470] dark:hover:bg-[#225F5C] text-xs font-bold font-sans-arabic transition-all cursor-pointer shrink-0 flex items-center gap-1 shadow-2xs active:scale-95"
+                title="تنفيذ البحث داخل السورة (Enter)"
+              >
+                <Search className="w-3 h-3" />
+                <span>بحث</span>
+              </button>
+            </form>
+
+            {/* Reading Mode Segmented Control */}
+            <div className="shrink-0">
+              <SegmentedControl
+                size="sm"
+                value={readingMode}
+                onChange={(val) => setReadingMode(val as 'verses' | 'mushaf')}
+                options={[
+                  { value: 'verses', label: 'الآيات المفصلة', icon: <List className="w-3.5 h-3.5" /> },
+                  { value: 'mushaf', label: 'المصحف المتصل', icon: <AlignJustify className="w-3.5 h-3.5" /> },
+                ]}
+              />
+            </div>
+
+            {/* Font Size Adjusters */}
+            <div className="inline-flex items-center p-0.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0] dark:bg-[#121C1B] text-xs font-mono shrink-0">
+              <button
+                type="button"
+                onClick={() => setFontSize((prev) => Math.max(18, prev - 2))}
+                className="w-6 h-6 rounded flex items-center justify-center text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7] cursor-pointer transition-colors"
+                title="تصغير خط المصحف"
+              >
+                A-
+              </button>
+              <span className="px-1.5 text-[11px] font-bold text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
+                {fontSize}
+              </span>
+              <button
+                type="button"
+                onClick={() => setFontSize((prev) => Math.min(38, prev + 2))}
+                className="w-6 h-6 rounded flex items-center justify-center text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7] cursor-pointer transition-colors"
+                title="تكبير خط المصحف"
+              >
+                A+
+              </button>
+            </div>
+
+            {/* Tool Guide Button */}
+            <ToolGuideButton toolId="quran-reader" variant="subtle" size="sm" className="shrink-0" />
+
+            {/* Jump to Deep Surah Analysis Action */}
+            {onSelectSurahForAnalysis && (
+              <ResearchButton
+                variant="primary"
+                size="sm"
+                icon={<Sparkles className="w-3.5 h-3.5 text-[#C5A16A]" />}
+                onClick={() => onSelectSurahForAnalysis(selectedReaderSurah)}
+                className="shrink-0"
+              >
+                بصمة السورة
+              </ResearchButton>
+            )}
+
+          </div>
+
+        </div>
+      </div>
+
+      {/* Unified Two-Mode Search Control & Advanced Orthographic Rules Panel */}
+      <div className="p-3 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] space-y-2.5">
+        <SearchModeControl
+          mode={unifiedSearch.searchMode}
+          onModeChange={unifiedSearch.setSearchMode}
+          rules={unifiedSearch.orthographicRules}
+          presets={unifiedSearch.presets}
+          activePresetId={unifiedSearch.activePresetId}
+          isCustomModified={unifiedSearch.isCustomModified}
+          isSettingsOpen={unifiedSearch.isSettingsOpen}
+          onToggleSettings={() => unifiedSearch.setIsSettingsOpen(prev => !prev)}
+          onUpdateRule={unifiedSearch.updateRule}
+          onApplyPreset={unifiedSearch.applyPreset}
+          onSavePreset={unifiedSearch.savePreset}
+          onDeletePreset={unifiedSearch.deletePreset}
+          onResetDefaults={unifiedSearch.resetDefaultRules}
+          onInsertRasmChar={(ch) => setSearchInput(prev => prev + ch)}
+          compact={true}
+        />
+
+        {activeSearchQuery.trim() && (
+          <div className="pt-2 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 flex flex-wrap items-center justify-between gap-2 text-xs text-[#0F1419] dark:text-[#F4F0E7]">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#B8935F]" />
+              <span>
+                عثر على <strong className="font-bold tabular-nums text-[#1A5C5C] dark:text-[#C5A16A]">{filteredAyahs.length}</strong> آية مطابقة للفظ «{activeSearchQuery.trim()}» في {formatSurahName(currentCorpusSurah.name)}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleClearSearch}
+              className="text-xs text-[#8C6B37] dark:text-[#C5A16A] underline font-bold cursor-pointer"
+            >
+              إلغاء التصفية
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* 2. Main Two-Column Reading Layout: Right Sidebar (Desktop xl+) + Left Reading Canvas */}
+      <div className="flex flex-col xl:flex-row items-start gap-4 sm:gap-5 w-full max-w-full min-w-0">
+        
+        {/* Right Sidebar: Surah Information Panel (Persistent on Right in RTL Desktop - Compact & Scroll-Free) */}
+        <aside className="hidden xl:block w-[280px] 2xl:w-[320px] max-w-[26%] shrink-0 sticky top-20 self-start space-y-2.5 pr-0.5 min-w-0">
+          {renderSidebarContent()}
+        </aside>
+
+        {/* Left Column: Quran Reading Canvas (Occupies full width on screens < 1280px and >= 74% on wide screens) */}
+        <main className="flex-1 w-full max-w-full min-w-0 space-y-4">
+          
+          {/* Surah Information Card (< 1280px) */}
+          <div className="xl:hidden bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] p-3.5 sm:p-4 space-y-3.5 shadow-xs w-full max-w-full min-w-0">
+            {/* 1. Header Row: Surah Name, Classification, Index & English Translation */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70 pb-2.5">
+              <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap min-w-0">
+                <h2 className="font-heading text-xl sm:text-2xl font-bold text-[#0F1419] dark:text-[#F4F0E7] leading-tight">
+                  {formatSurahName(currentCorpusSurah.name)}
+                </h2>
+                <span className="text-[11px] px-2.5 py-0.5 rounded-[4px] bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] border border-[#B8935F]/30 font-bold shrink-0">
+                  {currentCorpusSurah.isMeccan ? 'مكية' : 'مدنية'}
+                </span>
+                <span className="text-[11px] font-mono font-bold text-[#1A5C5C] dark:text-[#4FB7B2] bg-[#1A5C5C]/10 dark:bg-[#1A5C5C]/20 border border-[#1A5C5C]/25 px-2 py-0.5 rounded-[4px] shrink-0">
+                  #{currentCorpusSurah.number}
+                </span>
+              </div>
+
+              <div className="text-xs text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic flex items-center gap-1.5 shrink-0">
+                <span>{currentCorpusSurah.englishName}</span>
+                <span className="opacity-50">·</span>
+                <span>{currentCorpusSurah.englishNameTranslation}</span>
+              </div>
+            </div>
+
+            {/* 2. The Three Statistics: Equally Divided (3 Columns), Bold Hero Numbers, Separated Labels */}
+            <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
+              {/* Stat 1: عدد الآيات */}
+              <div className="p-2 sm:p-2.5 rounded-[6px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9]/80 dark:border-[#33433F] text-center flex flex-col items-center justify-center transition-colors">
+                <span className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] leading-none">
+                  {currentCorpusSurah.totalAyahs}
+                </span>
+                <span className="text-[10px] sm:text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic mt-1 font-medium">
+                  عدد الآيات
+                </span>
+              </div>
+
+              {/* Stat 2: عدد الكلمات */}
+              <div className="p-2 sm:p-2.5 rounded-[6px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9]/80 dark:border-[#33433F] text-center flex flex-col items-center justify-center transition-colors">
+                <span className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] leading-none">
+                  {currentStatsSurah.totalWords?.toLocaleString() || 0}
+                </span>
+                <span className="text-[10px] sm:text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic mt-1 font-medium">
+                  عدد الكلمات
+                </span>
+              </div>
+
+              {/* Stat 3: عدد الحروف */}
+              <div className="p-2 sm:p-2.5 rounded-[6px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9]/80 dark:border-[#33433F] text-center flex flex-col items-center justify-center transition-colors">
+                <span className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] leading-none">
+                  {currentStatsSurah.totalChars?.toLocaleString() || 0}
+                </span>
+                <span className="text-[10px] sm:text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic mt-1 font-medium">
+                  عدد الحروف
+                </span>
+              </div>
+            </div>
+
+            {/* 3. Basmalah Section: Quiet & Comfortable Separation */}
+            {currentCorpusSurah.number === 9 ? (
+              <div className="pt-2 text-center border-t border-[#DED8C9]/60 dark:border-[#33433F]/60">
+                <p className="text-xs text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic">
+                  سورة براءة (التوبة) أُنزلت بلا بسملة
+                </p>
+              </div>
+            ) : (
+              <div className="pt-2.5 sm:pt-3 text-center border-t border-[#DED8C9]/60 dark:border-[#33433F]/60">
+                <p className="font-quran text-lg sm:text-xl text-[#1A5C5C] dark:text-[#C5A16A] leading-relaxed select-text">
+                  بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
+                </p>
+              </div>
+            )}
+          </div>
+          <div
+            ref={containerRef}
+            className="bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] overflow-hidden"
+          >
+            {/* MODE 1: VERSE BY VERSE DETAILED INSPECTION */}
+            {readingMode === 'verses' && (
+              <div className="divide-y divide-[#DED8C9]/70 dark:divide-[#33433F]">
+                {filteredAyahs.map((ayah) => {
+                  const isHovered = activeAyahHover === ayah.numberInSurah;
+                  const isHighlighted = highlightedAyah === ayah.numberInSurah;
+                  const ayahStat = ayahStatsMap.get(ayah.numberInSurah) || { wordsCount: 0, charsCount: 0 };
+                  const wordsCount = ayahStat.wordsCount;
+                  const charsCount = ayahStat.charsCount;
+
+                  return (
+                    <div
+                      key={ayah.numberInSurah}
+                      id={`ayah-${ayah.numberInSurah}`}
+                      onMouseEnter={() => setActiveAyahHover(ayah.numberInSurah)}
+                      onMouseLeave={() => setActiveAyahHover(null)}
+                      className={`p-4 sm:p-6 transition-all duration-300 relative ${
+                        isHighlighted
+                          ? 'bg-[#B8935F]/15 dark:bg-[#B8935F]/20 ring-2 ring-[#B8935F] shadow-lg rounded-[6px] z-10'
+                          : isHovered
+                          ? 'bg-[#F4F0E4]/60 dark:bg-[#1E2D2C]/60'
+                          : ''
+                      }`}
+                    >
+                      {/* Quiet Verse Annotation Bar */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-3 border-b border-[#DED8C9]/40 dark:border-[#33433F]/50 text-xs font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                            الآية {ayah.numberInSurah}
+                          </span>
+                          {isHighlighted && (
+                            <span className="animate-pulse text-[10px] font-bold px-2 py-0.5 rounded bg-[#B8935F] text-white shadow-2xs">
+                              الموضع المستهدف
+                            </span>
+                          )}
+                          <span className="text-[#B8935F]/60">·</span>
+                          <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96]">
+                            موقعها {ayah.numberInQuran} في المصحف
+                          </span>
+                          <span className="text-[#B8935F]/60 hidden sm:inline">·</span>
+                          <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] hidden sm:inline">
+                            جزء {ayah.juz} · صفحة {ayah.page}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-3 text-[11px] font-mono tabular-nums text-[#7B8885] dark:text-[#8B9B96]">
+                          <span>{wordsCount} كلمة</span>
+                          <span>·</span>
+                          <span>{charsCount} حرفاً</span>
+                        </div>
+                      </div>
+
+                      {/* Quranic Text Display */}
+                      <div
+                        className="font-quran text-right leading-[2.4] sm:leading-[2.6]"
+                        style={{ fontSize: `${fontSize}px` }}
+                      >
+                        <span className="text-[#0F1419] dark:text-[#F4F0E7]">
+                          {renderHighlightedVerseTokens(ayah.textUthmani || ayah.textSimple || '', ayah.numberInSurah)}
+                        </span>
+
+                        {/* Gold Geometric Verse Marker */}
+                        <span className="inline-block mx-2 align-middle">
+                          <VerseNumberMedallion number={ayah.numberInSurah} isHovered={isHovered} />
+                        </span>
+                      </div>
+
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* MODE 2: CONTINUOUS MUSHAF READING VIEW */}
+            {readingMode === 'mushaf' && (
+              <div className="p-5 sm:p-8 md:p-10">
+                <div
+                  className="font-quran leading-[2.5] sm:leading-[2.8] text-justify text-right text-[#0F1419] dark:text-[#F4F0E7]"
+                  style={{ fontSize: `${fontSize}px` }}
+                >
+                  {filteredAyahs.map((ayah) => {
+                    const isHovered = activeAyahHover === ayah.numberInSurah;
+                    const isHighlighted = highlightedAyah === ayah.numberInSurah;
+
+                    return (
+                      <React.Fragment key={ayah.numberInSurah}>
+                        <span
+                          id={`ayah-${ayah.numberInSurah}`}
+                          onMouseEnter={() => setActiveAyahHover(ayah.numberInSurah)}
+                          onMouseLeave={() => setActiveAyahHover(null)}
+                          className={`transition-all duration-300 px-1 py-0.5 rounded cursor-pointer ${
+                            isHighlighted
+                              ? 'bg-[#B8935F]/35 dark:bg-[#B8935F]/45 ring-2 ring-[#B8935F] shadow-sm font-semibold'
+                              : isHovered
+                              ? 'bg-[#B8935F]/20'
+                              : ''
+                          }`}
+                          title={`الآية ${ayah.numberInSurah} (${ayahStatsMap.get(ayah.numberInSurah)?.wordsCount ?? 0} كلمات · ${ayahStatsMap.get(ayah.numberInSurah)?.charsCount ?? 0} حرفاً)`}
+                        >
+                          {renderHighlightedVerseTokens(ayah.textUthmani || ayah.textSimple || '', ayah.numberInSurah)}
+                        </span>
+                        <span className="inline-block mx-1.5 align-middle">
+                          <VerseNumberMedallion number={ayah.numberInSurah} isHovered={isHovered || isHighlighted} />
+                        </span>
+                      </React.Fragment>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Bottom Surah Paging Bar */}
+          <div className="flex items-center justify-between gap-4 pt-2">
+            <button
+              type="button"
+              onClick={handlePrevSurah}
+              disabled={selectedReaderSurah <= 1}
+              className="py-2 px-3.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-xs font-bold text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7] disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer"
+            >
+              <ChevronRight className="w-4 h-4" />
+              <span>السورة السابقة: {selectedReaderSurah > 1 ? formatSurahName(corpus[selectedReaderSurah - 2].name) : ''}</span>
+            </button>
+
+            <span className="text-xs font-mono tabular-nums text-[#7B8885] dark:text-[#8B9B96]">
+              {selectedReaderSurah} / 114
+            </span>
+
+            <button
+              type="button"
+              onClick={handleNextSurah}
+              disabled={selectedReaderSurah >= 114}
+              className="py-2 px-3.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-xs font-bold text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7] disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer"
+            >
+              <span>السورة التالية: {selectedReaderSurah < 114 ? formatSurahName(corpus[selectedReaderSurah].name) : ''}</span>
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+          </div>
+        </main>
+
+      </div>
+
+      {/* Floating Scroll-To-Top Button */}
+      <div
+        className={`fixed z-40 transition-all duration-300 ease-in-out ${
+          showScrollTop
+            ? 'opacity-100 translate-y-0 pointer-events-auto'
+            : 'opacity-0 translate-y-4 pointer-events-none'
+        } bottom-6 left-5 lg:bottom-8 lg:left-8`}
+      >
+        <button
+          type="button"
+          onClick={scrollToTop}
+          aria-label="العودة إلى أعلى الصفحة"
+          title="العودة إلى أعلى الصفحة (تغيير السورة)"
+          className="group flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#1A5C5C] hover:bg-[#144848] dark:bg-[#2B7470] dark:hover:bg-[#348884] text-[#F4F0E7] border border-[#B8935F]/60 dark:border-[#C5A16A]/60 shadow-md hover:shadow-lg active:scale-90 transition-all duration-150 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#B8935F]/60 select-none"
+        >
+          <ArrowUp className="w-5 h-5 text-[#F4F0E7] group-hover:-translate-y-0.5 transition-transform duration-150" />
+        </button>
+      </div>
+
+      {/* Accessible Analysis Drawer / Sheet */}
+      {mobileDrawerOpen && (
+        <div className="fixed inset-0 z-50 xl:hidden">
+          {/* Backdrop */}
+          <div 
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
+            onClick={() => setMobileDrawerOpen(false)}
+            aria-hidden="true"
+          />
+
+          {/* Slide-up Sheet */}
+          <div 
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mobile-drawer-title"
+            className="fixed inset-x-0 bottom-0 max-h-[85vh] bg-[#FBF9F2] dark:bg-[#172322] border-t-2 border-[#1A5C5C] dark:border-[#2B7470] rounded-t-[16px] shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-bottom duration-200"
+          >
+            {/* Drawer Header */}
+            <div className="p-3.5 border-b border-[#DED8C9] dark:border-[#33433F] flex items-center justify-between bg-[#F7F4EA] dark:bg-[#121C1B]">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-[6px] bg-[#1A5C5C]/10 dark:bg-[#1A5C5C]/30 border border-[#B8935F]/40 flex items-center justify-center text-[#1A5C5C] dark:text-[#C5A16A]">
+                  <Sparkles className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 id="mobile-drawer-title" className="font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7]">
+                    تحليلات {formatSurahName(currentCorpusSurah.name)}
+                  </h3>
+                  <p className="text-[10px] text-[#7B8885] font-sans">
+                    السورة {currentCorpusSurah.number} · {currentCorpusSurah.isMeccan ? 'مكية' : 'مدنية'} · {currentCorpusSurah.totalAyahs} آية
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setMobileDrawerOpen(false)}
+                className="p-1.5 rounded-[6px] text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#DED8C9]/40 dark:hover:bg-[#33433F]/40 cursor-pointer"
+                aria-label="إغلاق اللوحة"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Drawer Scrollable Content */}
+            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              {renderSidebarContent()}
+            </div>
+          </div>
+        </div>
+      )}
+
+    </div>
+  );
+};
+
+export const QuranReader = React.memo(QuranReaderComponent);

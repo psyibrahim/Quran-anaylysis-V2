@@ -1,0 +1,39 @@
+{
+  "generatedAt": "2026-11-07T15:50:08.123Z",
+  "kufi": {
+    "name": "المصحف الكوفي (رواية حفص عن عاصم)",
+    "totalSurahs": 114,
+    "totalVerses": 6236,
+    "totalRawWords": 82008,
+    "uniqueRawWords": 19490,
+    "uniqueConservativeWords": 14892,
+    "uniqueExpandedWords": 14743,
+    "confirmedMorphologicalTransformations": 9801,
+    "unresolvedAnalyses": 76416,
+    "protectedDualsCount": 501,
+    "protectedFiveVerbsCount": 2123,
+    "protectedNamesAndBrokenPluralsAndRadicalNun": 376,
+    "conservativeCollisions": 2933,
+    "expandedCollisions": 2960,
+    "coordinationStrippedCount": 4400,
+    "soundPluralUnifiedCount": 2699
+  },
+  "madani": {
+    "name": "المصحف المدني (رواية ورش عن نافع)",
+    "totalSurahs": 114,
+    "totalVerses": 6214,
+    "totalRawWords": 77860,
+    "uniqueRawWords": 22631,
+    "uniqueConservativeWords": 15232,
+    "uniqueExpandedWords": 14796,
+    "confirmedMorphologicalTransformations": 9806,
+    "unresolvedAnalyses": 72268,
+    "protectedDualsCount": 499,
+    "protectedFiveVerbsCount": 2123,
+    "protectedNamesAndBrokenPluralsAndRadicalNun": 376,
+    "conservativeCollisions": 3769,
+    "expandedCollisions": 3807,
+    "coordinationStrippedCount": 4405,
+    "soundPluralUnifiedCount": 2699
+  }
+}

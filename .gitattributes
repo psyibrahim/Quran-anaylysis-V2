@@ -1,0 +1,6 @@
+# Store every file exactly as it is on disk (no EOL rewriting).
+* -text
+
+# Binary assets
+*.woff2 binary
+*.png binary

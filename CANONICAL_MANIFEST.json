@@ -1,0 +1,693 @@
+{
+  "manifestVersion": "1.0.0",
+  "canonicalRoot": "/app/applet/",
+  "establishedAt": "2026-10-07T00:58:42.578Z",
+  "description": "Cryptographic SHA-256 fingerprint manifest of all baseline source code, datasets, scripts, and components.",
+  "totalFiles": 119,
+  "files": [
+    {
+      "path": ".env.example",
+      "type": "other",
+      "size": 445,
+      "sha256": "b6d12c728de0aac8b0bc6239e53aa8088c1431bcb4f9a3d61e5e8a2df1c7c400"
+    },
+    {
+      "path": ".gitignore",
+      "type": "other",
+      "size": 73,
+      "sha256": "db691f14fcf678985362a42c6aedb581e42cd6bb99962ce1b44aea460fb2a4df"
+    },
+    {
+      "path": "README.md",
+      "type": "other",
+      "size": 42,
+      "sha256": "df3ece3accd40680435a43581a50602e99e5a7ea059a39a405f6d58e5860d5ac"
+    },
+    {
+      "path": "bun.lock",
+      "type": "other",
+      "size": 89820,
+      "sha256": "aee288fe8f55cf29f701a7196bb5e1284cabca9f3977e6837027f51909d817b1"
+    },
+    {
+      "path": "index.html",
+      "type": "other",
+      "size": 2427,
+      "sha256": "7670523bec9a52c0c2d1ebf71c7f2a4163a0b6bc09189ca88361218be068ebf4"
+    },
+    {
+      "path": "metadata.json",
+      "type": "source",
+      "size": 493,
+      "sha256": "4278997e1ec3ac610cf5c7c99e943e510463d2d740534d484351777cc4fffbca"
+    },
+    {
+      "path": "package-lock.json",
+      "type": "source",
+      "size": 184684,
+      "sha256": "68ed6d597edb77c81420996605a6cadb8e6c78e21c3a58d0a56486300b2afeaa"
+    },
+    {
+      "path": "package.json",
+      "type": "source",
+      "size": 927,
+      "sha256": "1a5a1bd6c19f11b415630def00f35788ef57556adf456b2e47c44a99eff2f7a2"
+    },
+    {
+      "path": "public/fonts/KFGQPC-Uthmanic-Hafs.woff2",
+      "type": "font_asset",
+      "size": 87760,
+      "sha256": "8c00e7a7d5f773bcfb1642fdcfba505dbd81975fef39f14718827a32d075020c"
+    },
+    {
+      "path": "public/fonts/KFGQPC-Warsh.woff2",
+      "type": "font_asset",
+      "size": 90700,
+      "sha256": "d6e21b46de4bc42dae9218749830cb4cb54ff815e67c66002001219a175b71d7"
+    },
+    {
+      "path": "scripts/fetch_and_process_madani.cjs",
+      "type": "pipeline_script",
+      "size": 13173,
+      "sha256": "23e969289ed15635c13ed704dda03016ac372e33c8611dbc689c778f9fc038dc"
+    },
+    {
+      "path": "scripts/generate_fatihah_datasets.cjs",
+      "type": "pipeline_script",
+      "size": 6398,
+      "sha256": "9882e64a22422de08ab58edf80dacf8610941a3b3213a24ddcd6e41f4bbe1f78"
+    },
+    {
+      "path": "scripts/prepare_data.cjs",
+      "type": "pipeline_script",
+      "size": 9322,
+      "sha256": "cbdcf5527192fa07737b8440dc1306c006928ae146d13578ddcad53382b16b9d"
+    },
+    {
+      "path": "scripts/quran_normalization.cjs",
+      "type": "pipeline_script",
+      "size": 17618,
+      "sha256": "1eca904469a4618dc383508fa40fb741c6d825cfc295461bc3ad377fcc6bb6ec"
+    },
+    {
+      "path": "src/components/ChartMidpointMarker.tsx",
+      "type": "ui_component",
+      "size": 2061,
+      "sha256": "53bed3c2c28104dc0b775c31f2693754922ed13b0b744c065b0481260e561d72"
+    },
+    {
+      "path": "src/components/ClusteringMethodologyExplainer.tsx",
+      "type": "ui_component",
+      "size": 26996,
+      "sha256": "93b66316b1dea649d1d8a923dc99a62739693319dba027efcad97731a80398c5"
+    },
+    {
+      "path": "src/components/CumulativeLetterDistribution.tsx",
+      "type": "ui_component",
+      "size": 108970,
+      "sha256": "8d39e2f35270149dc6b370e00da603f42080c886958e24071d094b0d60319386"
+    },
+    {
+      "path": "src/components/D3SimilarityHeatmap.tsx",
+      "type": "ui_component",
+      "size": 52978,
+      "sha256": "5e52ad112ba5ff8d7ae5a347b51702f3cab6f857cb1cd4f3d2de4998565f6fa2"
+    },
+    {
+      "path": "src/components/Dashboard.tsx",
+      "type": "ui_component",
+      "size": 30908,
+      "sha256": "d4a812100e6a99ddd61c176d663f5d93a499a306011ec982e0c38b392cd2d785"
+    },
+    {
+      "path": "src/components/HawameemCharts.tsx",
+      "type": "ui_component",
+      "size": 33454,
+      "sha256": "bace5413233f31d560ac02f34609381e9b9a58f5cf4cbd883839745c85ad9aad"
+    },
+    {
+      "path": "src/components/HawameemHeatmap.tsx",
+      "type": "ui_component",
+      "size": 54626,
+      "sha256": "3038b26b2b1ee5b5d8886b5e86a8b8ff6aa486f689bf893e992280d27169ff0b"
+    },
+    {
+      "path": "src/components/HawameemLab.tsx",
+      "type": "ui_component",
+      "size": 12322,
+      "sha256": "e211db8d66b36b98f530e17063a8874c9dd7ce7febe356c7e0c81a6d666880d3"
+    },
+    {
+      "path": "src/components/HawameemMatrix.tsx",
+      "type": "ui_component",
+      "size": 14899,
+      "sha256": "20d76ebbc96a47e44eda08c1833159e035c3a6cce2843d97cf7c742f1d0935e8"
+    },
+    {
+      "path": "src/components/HawameemOpenings.tsx",
+      "type": "ui_component",
+      "size": 14481,
+      "sha256": "0b4e8ea4865e3aeebef1380766184b4b87c87aec9d09c342924f00ae7089ef38"
+    },
+    {
+      "path": "src/components/LetterComparisonBarChart.tsx",
+      "type": "ui_component",
+      "size": 34723,
+      "sha256": "98b9fb318c88865698ee778b5432aef078034e4534e75e64a135550e6febb597"
+    },
+    {
+      "path": "src/components/LetterRankingModal.tsx",
+      "type": "ui_component",
+      "size": 52126,
+      "sha256": "e2f68636613aac8b5decaaa158c7d679e9976cfcf9a91883c0f3b552b85c00a8"
+    },
+    {
+      "path": "src/components/LettersLab.tsx",
+      "type": "ui_component",
+      "size": 58693,
+      "sha256": "6be81d3ffdb868215e12f632bba3623e0e5b20f3df835d2f2e18987756d19e1c"
+    },
+    {
+      "path": "src/components/LettersLabInfoModal.tsx",
+      "type": "ui_component",
+      "size": 44547,
+      "sha256": "fae62a5d6f0dde6a67fe3dea16f383b31c2c750f7e5649b273c2dfbb921fd10b"
+    },
+    {
+      "path": "src/components/LexicalFilterControlPanel.tsx",
+      "type": "ui_component",
+      "size": 44769,
+      "sha256": "d0883d8b2223bca6490c02e2c742a39257dad32d32fcf6660120e4753022502d"
+    },
+    {
+      "path": "src/components/LexicalRichnessLab.tsx",
+      "type": "ui_component",
+      "size": 42535,
+      "sha256": "f2d3db0661b11fe2d056a1d51899f2c7ef4da5463ba20f5bb547b0d60e257339"
+    },
+    {
+      "path": "src/components/MathTooltip.tsx",
+      "type": "ui_component",
+      "size": 14922,
+      "sha256": "0d43f3bca9f81e6cf6a8e9297a7f393f8e5783ee9a9492d6304f0b91c9ba3692"
+    },
+    {
+      "path": "src/components/MeccanMedinanLab.tsx",
+      "type": "ui_component",
+      "size": 14807,
+      "sha256": "338d48a6e598a1e6fe35a6985e62843fa3f2614e74dd461a08233538ade84d00"
+    },
+    {
+      "path": "src/components/MuqattaatVerseHeatmap.tsx",
+      "type": "ui_component",
+      "size": 41367,
+      "sha256": "6948241fb3a9b36974bf3058c395dc79345b5b2e1064e05bff126e8ed9345938"
+    },
+    {
+      "path": "src/components/MushafComparisonLab.tsx",
+      "type": "ui_component",
+      "size": 86505,
+      "sha256": "316553974f1e34812a129ba34e6bcaa522048d84fe06076f592eb93b5924fd04"
+    },
+    {
+      "path": "src/components/MushafDifferenceToolbar.tsx",
+      "type": "ui_component",
+      "size": 43895,
+      "sha256": "dac74adfba2f0b000cc2bcc95f2089a90e651c64af8cfd0e8a458acf5486586b"
+    },
+    {
+      "path": "src/components/MushafGlobalDiffModal.tsx",
+      "type": "ui_component",
+      "size": 26127,
+      "sha256": "6045345c6e04a10e03a03ae79abce12faa77e2605dd661baa951581b1ea74763"
+    },
+    {
+      "path": "src/components/MushafShiftRibbon.tsx",
+      "type": "ui_component",
+      "size": 13236,
+      "sha256": "235057590846793a296a2328a803ce917cf7b0e57bbe086698bc33d994a2d3f1"
+    },
+    {
+      "path": "src/components/MushafStatisticalDivergence.tsx",
+      "type": "ui_component",
+      "size": 59207,
+      "sha256": "a9e62ddd42aa002f2b7c5895ddc1752125a0609e977fc8d051170dbf3d1aedd8"
+    },
+    {
+      "path": "src/components/MushafVerseAnalysisCard.tsx",
+      "type": "ui_component",
+      "size": 17336,
+      "sha256": "9767f23b203a24f14b85563b4566554db289f071ae36f20b4f9c70b749e9ed3f"
+    },
+    {
+      "path": "src/components/Navbar.tsx",
+      "type": "ui_component",
+      "size": 26383,
+      "sha256": "6d0613970f74f9bad4244b747c0391aec417a437ceb38e87854379c17ad85ce8"
+    },
+    {
+      "path": "src/components/OpeningsAndFamiliesLab.tsx",
+      "type": "ui_component",
+      "size": 30156,
+      "sha256": "7eb5b11ef9af74a0d7c8c4f1804bdfacbe62430bf57892e1c16ae83fb8cc2667"
+    },
+    {
+      "path": "src/components/PhoneticRadarAnalysis.tsx",
+      "type": "ui_component",
+      "size": 32918,
+      "sha256": "08ddfad35551921c7f61f7c36a884771065585389f04ff036d4411768926821b"
+    },
+    {
+      "path": "src/components/QuranReader.tsx",
+      "type": "ui_component",
+      "size": 44142,
+      "sha256": "b257af184b517e9ee0d5797f15deff729c3014ca87c15d849a33e7eda7b276a3"
+    },
+    {
+      "path": "src/components/SahabaClusterWordsAnalysis.tsx",
+      "type": "ui_component",
+      "size": 35960,
+      "sha256": "873ae0d4b6400e61c038a67832e06e7b7704115146a1a17c9fd346f1dfc8558f"
+    },
+    {
+      "path": "src/components/SahabaClustersCharts.tsx",
+      "type": "ui_component",
+      "size": 44594,
+      "sha256": "54f8e181326ad1c14f2d4a969d76ebaab3135ccee741cc368bb8350b0b840af7"
+    },
+    {
+      "path": "src/components/SahabaClustersView.tsx",
+      "type": "ui_component",
+      "size": 27420,
+      "sha256": "68b3e24de703a7021f1bfc660073814cfc5f955e6ac17b8c6d999d13e97a6d04"
+    },
+    {
+      "path": "src/components/SahabaLetterHeatmap.tsx",
+      "type": "ui_component",
+      "size": 46866,
+      "sha256": "27786f2db049c78be4c27026f80b4f0a4368f21dced56f740508441f418dd58d"
+    },
+    {
+      "path": "src/components/SectionHelpModal.tsx",
+      "type": "ui_component",
+      "size": 17556,
+      "sha256": "fc0081ddf05c22f4d4abcfa58460311cede79573f8e6cd7776812e1cd31dff67"
+    },
+    {
+      "path": "src/components/SimilarityClusters.tsx",
+      "type": "ui_component",
+      "size": 8635,
+      "sha256": "974afd7bdb9e0d617222b34ae6d077e67475a370ef911188711913c01909bd93"
+    },
+    {
+      "path": "src/components/SimpleQuranDashboard.tsx",
+      "type": "ui_component",
+      "size": 50999,
+      "sha256": "f2e9f5a33163904e6b9c60c57ba1e1d4554c33f244db0cf932fa26e35a0f184b"
+    },
+    {
+      "path": "src/components/SurahComparator.tsx",
+      "type": "ui_component",
+      "size": 88814,
+      "sha256": "bc8ddd41c5e00e19efbec0564466824c0e84b35c92d5a257559585f4f9815127"
+    },
+    {
+      "path": "src/components/SurahDetailModal.tsx",
+      "type": "ui_component",
+      "size": 81595,
+      "sha256": "3d4cbb710404059a50e777daa9eb0a161a81e81131cb9d76d6b3ecc0f3341e9b"
+    },
+    {
+      "path": "src/components/SurahExplorer.tsx",
+      "type": "ui_component",
+      "size": 35087,
+      "sha256": "f59c9879ae2de52274ac9437dd72a040a4b13791726cd1fe609c2a34f92008cb"
+    },
+    {
+      "path": "src/components/SurahGoldenRatioSection.tsx",
+      "type": "ui_component",
+      "size": 45857,
+      "sha256": "6919f6e0d05d0a7ec979bae4627099113d313d7b00d25137ead56b4f4770f8c2"
+    },
+    {
+      "path": "src/components/SurahSimilarityExplorer.tsx",
+      "type": "ui_component",
+      "size": 22989,
+      "sha256": "45a54fc502821974172f80470e31c59f4387e8f1ab9c5409b28d2a4218ef59fd"
+    },
+    {
+      "path": "src/components/SurahVerseLetterDistribution.tsx",
+      "type": "ui_component",
+      "size": 19257,
+      "sha256": "670523f19128ee7285d8356f5630b679b9dd23575bc0c5a3d029475108837ec2"
+    },
+    {
+      "path": "src/components/VerseEndingsLab.tsx",
+      "type": "ui_component",
+      "size": 35917,
+      "sha256": "55c7c356ff61c3c2de2fbaf008feffe9244ff102fae5d0d554657b43a0b46f38"
+    },
+    {
+      "path": "src/components/VerseHeatmap.tsx",
+      "type": "ui_component",
+      "size": 53086,
+      "sha256": "ad498c0b8e93eeeb8d2fce9fc62cc5a6a959267764225ad60f54db0bfccc61ef"
+    },
+    {
+      "path": "src/components/VerseLengthHistogram.tsx",
+      "type": "ui_component",
+      "size": 18474,
+      "sha256": "bc262b2b7ce5f362be0e0b5671958d6a47c0c8ba23008b00632d4a1f3f61e181"
+    },
+    {
+      "path": "src/components/WordComparatorLab.tsx",
+      "type": "ui_component",
+      "size": 95385,
+      "sha256": "8ef9cb5538041543bccaf3010ed5c3086ecb88c792f273345b242122d8e91904"
+    },
+    {
+      "path": "src/components/WordVersesModal.tsx",
+      "type": "ui_component",
+      "size": 37321,
+      "sha256": "8a1bdc15e24020c05e8aa219e390fd5bc638f38c97cdf7f84def0a93c5f371ac"
+    },
+    {
+      "path": "src/components/ui/ManuscriptCorner.tsx",
+      "type": "ui_component",
+      "size": 796,
+      "sha256": "b28ff655fae7bc2d62684e0fc39b895c1934ed85f7a91e7785037d4094562544"
+    },
+    {
+      "path": "src/components/ui/ResearchButton.tsx",
+      "type": "ui_component",
+      "size": 2100,
+      "sha256": "415676b5d8b05a890cdb5e73a459741e3aa9c6e87769d1a8f656d113495b5751"
+    },
+    {
+      "path": "src/components/ui/ResearchCard.tsx",
+      "type": "ui_component",
+      "size": 1302,
+      "sha256": "43911cabb4c97977786affd0560a74d4a5cf79f3891165c6b509a895e57e0b3f"
+    },
+    {
+      "path": "src/components/ui/SearchField.tsx",
+      "type": "ui_component",
+      "size": 1709,
+      "sha256": "57f5ce9a15b3eadfa8a45b6cd2d755b44947e082eac96420a4de26e50aacdb22"
+    },
+    {
+      "path": "src/components/ui/SectionHeader.tsx",
+      "type": "ui_component",
+      "size": 1359,
+      "sha256": "c5e096ddc539560f21616537bf24860e7cb5e2823a65f0f7e51e2845aec42af3"
+    },
+    {
+      "path": "src/components/ui/SegmentedControl.tsx",
+      "type": "ui_component",
+      "size": 2041,
+      "sha256": "aedb54de16ae22153f7e5af5ae0a6f3090c222376ebba5bc006cfc529e4b36b7"
+    },
+    {
+      "path": "src/components/ui/StatChip.tsx",
+      "type": "ui_component",
+      "size": 1146,
+      "sha256": "639202e2bc1e5c67f958bdba985229fd1bff55834b36a237b9eebaaa3e67a607"
+    },
+    {
+      "path": "src/components/ui/VerseNumberMedallion.tsx",
+      "type": "ui_component",
+      "size": 1749,
+      "sha256": "83242bac8d3427cd5fc041f5fa3862497a29e1faa7c19214325b3aa5624966a7"
+    },
+    {
+      "path": "src/context/QuranCorpusContext.tsx",
+      "type": "source",
+      "size": 11135,
+      "sha256": "3895e3e897025d4373bc99994a4d19d098dcbb4fadccfcad7f9fabb1941ed544"
+    },
+    {
+      "path": "src/context/ThemeContext.tsx",
+      "type": "source",
+      "size": 2060,
+      "sha256": "42bd1347d8e31b81e5e3861db94a43faa149c9bbd1521c5905a3a0cffb3d45d2"
+    },
+    {
+      "path": "src/data/letterStats.json",
+      "type": "dataset",
+      "size": 31607,
+      "sha256": "10ca93ca09c1ad472243c857106ccc21b58d25dba479d134cf282feae20b82b1"
+    },
+    {
+      "path": "src/data/letterStats_fatihah.json",
+      "type": "dataset",
+      "size": 31607,
+      "sha256": "10ca93ca09c1ad472243c857106ccc21b58d25dba479d134cf282feae20b82b1"
+    },
+    {
+      "path": "src/data/letterStats_pure.json",
+      "type": "dataset",
+      "size": 31607,
+      "sha256": "6cf1c380dd93d3e33bb5dea48d65dd8f572e2411f1690d947c9f9211c742c756"
+    },
+    {
+      "path": "src/data/macroStats.json",
+      "type": "dataset",
+      "size": 3408,
+      "sha256": "af5ab1203a1381f9e6fb81c7c034f6a4cd4b0346fed594c095d4cea69be73e1b"
+    },
+    {
+      "path": "src/data/macroStats_fatihah.json",
+      "type": "dataset",
+      "size": 3408,
+      "sha256": "af5ab1203a1381f9e6fb81c7c034f6a4cd4b0346fed594c095d4cea69be73e1b"
+    },
+    {
+      "path": "src/data/macroStats_pure.json",
+      "type": "dataset",
+      "size": 3404,
+      "sha256": "ed0134777caf68ef354d6a35eae1eaeb1a762adcd8968b907325cfcc976a8e9b"
+    },
+    {
+      "path": "src/data/madani/letterStats_madani.json",
+      "type": "dataset",
+      "size": 28506,
+      "sha256": "536d030185a22a7bfc881f6ff803124e1582681ea1bf12425191ada06c399ea6"
+    },
+    {
+      "path": "src/data/madani/macroStats_madani.json",
+      "type": "dataset",
+      "size": 3406,
+      "sha256": "1ec43c0eaa39b1ecbba557ec50c025c4807994089d1baa3bfdcd43620d3636c5"
+    },
+    {
+      "path": "src/data/madani/mushafMeta_madani.json",
+      "type": "dataset",
+      "size": 974,
+      "sha256": "5d9c732cf2c3d425cdf916355ecb50ea4c5c07741adc2f93ebc546505add9216"
+    },
+    {
+      "path": "src/data/madani/quranCorpus_madani.json",
+      "type": "dataset",
+      "size": 3511573,
+      "sha256": "b15fb6c0ce32b37d2f4ca4cf50320d84047d5f0e9d65ccc46fd0e7e8d8411605"
+    },
+    {
+      "path": "src/data/madani/similarityMatrix_madani.json",
+      "type": "dataset",
+      "size": 89239,
+      "sha256": "6aafae8151ea30ff5a14fbbed008ad597d9f7106da6d80c094327413ab4d2228"
+    },
+    {
+      "path": "src/data/madani/surahs_madani.json",
+      "type": "dataset",
+      "size": 956030,
+      "sha256": "b8aaa15a3321135edd5bbfcbc518628e2b090bedc50924e2a7970eaf0f49e81b"
+    },
+    {
+      "path": "src/data/mathExplanations.ts",
+      "type": "dataset",
+      "size": 18387,
+      "sha256": "c1377d82bd8114f5c4dba3fd6fd2df5629a4369ad42a9094db99b7fef8c25e54"
+    },
+    {
+      "path": "src/data/quranCorpus.json",
+      "type": "dataset",
+      "size": 3266668,
+      "sha256": "0de7a46dc4774545ec46cf8beb374bd336c7a48fd985561e05554f8ecf193ad7"
+    },
+    {
+      "path": "src/data/sahabaClusters.ts",
+      "type": "dataset",
+      "size": 13982,
+      "sha256": "de05efac48601961d723d16ec3046efc683ca034aec75c03fc0706537d94a526"
+    },
+    {
+      "path": "src/data/similarityMatrix.json",
+      "type": "dataset",
+      "size": 89181,
+      "sha256": "94fde67ed7459d4ef7b63c9e22de887bb5d81f3113621d71dd5622c18b8a7504"
+    },
+    {
+      "path": "src/data/similarityMatrix_fatihah.json",
+      "type": "dataset",
+      "size": 89181,
+      "sha256": "94fde67ed7459d4ef7b63c9e22de887bb5d81f3113621d71dd5622c18b8a7504"
+    },
+    {
+      "path": "src/data/similarityMatrix_pure.json",
+      "type": "dataset",
+      "size": 89189,
+      "sha256": "67410e8c2928662a00e655e1322a2b01f860555e72ae1acc8eee33a0aa4ad0ca"
+    },
+    {
+      "path": "src/data/surahs.json",
+      "type": "dataset",
+      "size": 992766,
+      "sha256": "92935bef6a4e980d88c50b07b40f1c41c3bf6b3156c9eb24b67a37de1676df6a"
+    },
+    {
+      "path": "src/data/surahs_fatihah.json",
+      "type": "dataset",
+      "size": 992766,
+      "sha256": "92935bef6a4e980d88c50b07b40f1c41c3bf6b3156c9eb24b67a37de1676df6a"
+    },
+    {
+      "path": "src/data/surahs_pure.json",
+      "type": "dataset",
+      "size": 993611,
+      "sha256": "c3f3d52e470883757d17d9758792805c37f3fcb13a6342fa0de1663952290848"
+    },
+    {
+      "path": "src/hooks/useLexicalWorker.ts",
+      "type": "source",
+      "size": 7153,
+      "sha256": "64e16a86cb8fa5818e779b5ee01616f6e1d85e30209c84d4865a423773ce4a04"
+    },
+    {
+      "path": "src/types.ts",
+      "type": "source",
+      "size": 7489,
+      "sha256": "836893965eb7b58ac53628367967ae0ceacea944781b8ac77e73fcfead9c1333"
+    },
+    {
+      "path": "src/utils/arabic.ts",
+      "type": "math_util",
+      "size": 29037,
+      "sha256": "58e4518902a199e6d7a08d4522659626e2d7042d6a5cdfac14b905c20ba8cb3b"
+    },
+    {
+      "path": "src/utils/arabicRoots.ts",
+      "type": "math_util",
+      "size": 7608,
+      "sha256": "e07707b6962bf27dd8952b92f24e1e66ce3f873da243c522fe77763f70bb196b"
+    },
+    {
+      "path": "src/utils/exportData.ts",
+      "type": "math_util",
+      "size": 7841,
+      "sha256": "1b85d5160afc76d30866679f7d9f5c88675f433f341ce4d1a3d889d7c792ac46"
+    },
+    {
+      "path": "src/utils/goldenRatio.ts",
+      "type": "math_util",
+      "size": 18482,
+      "sha256": "3db720d4ea3028b65c2a137bd1f50af175279d3f05f78b80bc399b7decef16dd"
+    },
+    {
+      "path": "src/utils/hawameemData.ts",
+      "type": "math_util",
+      "size": 13722,
+      "sha256": "1bc31560606fcac6103d6c74522eb8aacd27cff3817b7e1da2df35227ace2ed6"
+    },
+    {
+      "path": "src/utils/lexicalFilters.ts",
+      "type": "math_util",
+      "size": 29533,
+      "sha256": "e42e61ead0fbed4962868393dbbc7eca00bbe214a68cd9fb0da3d7834e4cd4eb"
+    },
+    {
+      "path": "src/utils/lexicalMetrics.ts",
+      "type": "math_util",
+      "size": 10888,
+      "sha256": "f7faa7101a47630df6df47b038685158cc5015ceafc6d43e91d3794ec8cd49fd"
+    },
+    {
+      "path": "src/utils/mathMetrics.ts",
+      "type": "math_util",
+      "size": 6875,
+      "sha256": "d1fa5fa037af83e22f87446dd5377c124a48a48c8d30e8dc86839d682be9877f"
+    },
+    {
+      "path": "src/utils/mushafVerseDiff.ts",
+      "type": "math_util",
+      "size": 18798,
+      "sha256": "54314851a1fe7b576d68de3dd0f9310adaf9a9f51fc0e898f5ebb38cc7b52926"
+    },
+    {
+      "path": "src/utils/phonetics.ts",
+      "type": "math_util",
+      "size": 17890,
+      "sha256": "4aaf67781b885bc8ca54a4cc395c87072a263fe9f4d9395c9523cf2ee58f8211"
+    },
+    {
+      "path": "src/utils/similarityMetrics.ts",
+      "type": "math_util",
+      "size": 19354,
+      "sha256": "005991e29b1db3463195753db33a410f4e942b34e5ea913bb901e9f3c7f2d1af"
+    },
+    {
+      "path": "src/utils/statisticalDivergence.ts",
+      "type": "math_util",
+      "size": 18254,
+      "sha256": "d121697fb5cdc9db3b76e41de972c976942794a76e355407ee7d75920198ba4f"
+    },
+    {
+      "path": "src/utils/surahFamilies.ts",
+      "type": "math_util",
+      "size": 7484,
+      "sha256": "57f9ede1293ced114d10c5389f67cab667101b7c909f5fc34943736fc0aab502"
+    },
+    {
+      "path": "src/utils/verseEndings.ts",
+      "type": "math_util",
+      "size": 10442,
+      "sha256": "d339ce54932c0de82d14b0d8a2abd4902eb6cb7aa4f32db581614599b1c7d8ea"
+    },
+    {
+      "path": "src/utils/verseHeatmapAnalysis.ts",
+      "type": "math_util",
+      "size": 8813,
+      "sha256": "c6808fec02d7cf70ca0651b50f101501a13c39a4eb7eca7fa666a991d5b73a24"
+    },
+    {
+      "path": "src/utils/verseLetterAnalysis.ts",
+      "type": "math_util",
+      "size": 5005,
+      "sha256": "1afdf01449d524b3a5ba20a753ccd4344c3cc6c2f1fa26b6a609e8a7d5abefdb"
+    },
+    {
+      "path": "src/utils/wordComparisonMetrics.ts",
+      "type": "math_util",
+      "size": 38235,
+      "sha256": "8174769645298ba44d247197f869fc43e45ee828527c7dcd474c7e8a4ef12b75"
+    },
+    {
+      "path": "src/workers/lexicalWorker.ts",
+      "type": "source",
+      "size": 3903,
+      "sha256": "425da435cc2ed52d6cd83f4095f0d7a4143c3661d0dca1d995ef62d7fc50c4ce"
+    },
+    {
+      "path": "tsconfig.json",
+      "type": "source",
+      "size": 604,
+      "sha256": "ab2c44515666e27d14ea8e22f0552a1ac3435bc2e9c370f8f95a5cad613611ef"
+    },
+    {
+      "path": "vite.config.ts",
+      "type": "source",
+      "size": 528,
+      "sha256": "89844b250272741eb65f4a080d079244b893dddee53893e99613f9714ae278e7"
+    }
+  ]
+}

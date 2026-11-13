@@ -1,0 +1,100 @@
+[
+  {
+    "id": 1,
+    "name": "Invalid/empty vector explicitly returns isValid: false without NaN/Infinity",
+    "passed": true,
+    "expected": "isValid=false, similarity=0.0, finite, errorMessage present",
+    "actual": "isValid=false, similarity=0, finite=true, error=\"Invalid or empty vocabulary data: word count or vocabulary vector is zero\""
+  },
+  {
+    "id": 2,
+    "name": "Corrupted/negative input safely returns isValid: false",
+    "passed": true,
+    "expected": "isValid=false, similarity=0.0",
+    "actual": "isValid=false, similarity=0"
+  },
+  {
+    "id": 3,
+    "name": "Valid surahs with zero lexical overlap return isValid: true and similarity: 0.0%",
+    "passed": true,
+    "expected": "isValid=true, similarity=0.0%, sharedWords=0",
+    "actual": "isValid=true, similarity=0%, sharedWords=0"
+  },
+  {
+    "id": 4,
+    "name": "Full unrounded floating point precision preserved (breaks artificial 1-decimal ties)",
+    "passed": true,
+    "expected": "Both round to 8.2% but full precision diff > 0 breaks tie",
+    "actual": "resHigh=8.248539%, resLow=8.225108%, roundedBoth=8.2%, diff=0.023430%"
+  },
+  {
+    "id": 5,
+    "name": "Sorting orders correctly by unrounded float precision",
+    "passed": true,
+    "expected": "Top candidate is 801",
+    "actual": "Top candidate is 801"
+  },
+  {
+    "id": 6,
+    "name": "Corpus validity proof: All 114 surahs have non-empty text, min words >= 10 (Al-Kawthar = 10)",
+    "passed": true,
+    "expected": "114 surahs valid, min words = 10 in surah 108",
+    "actual": "114 surahs, min words = 10 (surah 108)"
+  },
+  {
+    "id": 7,
+    "name": "Corpus vocabulary proof: Exactly 14,811 unique surface word types across entire Quran",
+    "passed": true,
+    "expected": "14,811 unique words",
+    "actual": "14811 unique words"
+  },
+  {
+    "id": 8,
+    "name": "Total pair count dynamically equals exactly 6,441 [114 * 113 / 2]",
+    "passed": true,
+    "expected": "6,441 valid pairs",
+    "actual": "6441 pairs (6441 valid)"
+  },
+  {
+    "id": 9,
+    "name": "Dynamic verification of zero-overlap pairs: Exactly 95 pairs with 0% overlap",
+    "passed": true,
+    "expected": "95 zero-overlap pairs",
+    "actual": "95 zero-overlap pairs"
+  },
+  {
+    "id": 10,
+    "name": "Full dynamic symmetry verified across all 6,441 pairs (|WJ(A, B) - WJ(B, A)| < 1e-12)",
+    "passed": true,
+    "expected": "max delta < 1e-12",
+    "actual": "max delta = 0"
+  },
+  {
+    "id": 11,
+    "name": "Diagonal self-similarity = 100.0% and isValid = true across all 114 surahs",
+    "passed": true,
+    "expected": "114 / 114",
+    "actual": "114 / 114"
+  },
+  {
+    "id": 12,
+    "name": "Strict boundedness [0.0, 100.0] with no NaN/Infinity across all pairs",
+    "passed": true,
+    "expected": "min >= 0, max <= 100, finite",
+    "actual": "min = 0% (سُورَةُ ٱلْفَاتِحَةِ و سُورَةُ اللَّيۡلِ), max = 34.56% (سُورَةُ البَقَرَةِ و سُورَةُ آلِ عِمۡرَانَ)"
+  },
+  {
+    "id": 13,
+    "name": "Documented synthetic test case matches exact fraction 7/33 (21.2121...%) and rounded display (21.2%)",
+    "passed": true,
+    "expected": "exact = 21.212121..., rounded = 21.2%, shared = 2",
+    "actual": "exact = 21.21212121212121, rounded = 21.2%, shared = 2, delta = 0"
+  },
+  {
+    "id": 14,
+    "name": "Scale invariance: Identical relative frequencies across 100x size difference yields exact 100.0%",
+    "passed": true,
+    "expected": "100.0%",
+    "actual": "100%"
+  }
+]
