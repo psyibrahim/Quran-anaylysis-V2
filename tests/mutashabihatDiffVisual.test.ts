@@ -1,0 +1,171 @@
+import { test, describe } from 'node:test';
+import assert from 'node:assert';
+import rawCorpus from '../src/data/quranCorpus.json';
+import rawMadaniCorpus from '../src/data/madani/quranCorpus_madani.json';
+import { QuranSurahCorpus } from '../src/types';
+import { QuranLocation } from '../src/types/mutashabihat';
+import { createQuranLocation } from '../src/utils/mutashabihatEngine';
+import { comparePairLocations } from '../src/utils/mutashabihatDiff';
+import {
+  buildAnchoredParallelVisualDiff,
+  buildPairVisualDiff,
+  mapUthmaniTokensToUtf16Ranges,
+} from '../src/utils/mutashabihatDiffVisual';
+import { getDiffRoleVisualStyle } from '../src/components/mutashabihat/DiffHighlightedQuranText';
+
+const hafsCorpus = rawCorpus as unknown as QuranSurahCorpus[];
+const warshCorpus = rawMadaniCorpus as unknown as QuranSurahCorpus[];
+
+function makeFakeLoc(surahNumber: number, verseNumber: number, textUthmani: string): QuranLocation {
+  return {
+    surahNumber,
+    surahName: `سورة ${surahNumber}`,
+    verseNumber,
+    juz: 1,
+    hizb: 1,
+    page: 1,
+    textUthmani,
+  };
+}
+
+describe('Mutashabihat Visual Diff Mapping & Integrity', () => {
+  test('1. UTF-16 token ranges preserve literal textUthmani without splitting or overlap (Hafs & Warsh)', () => {
+    const hafsLoc = createQuranLocation(hafsCorpus, 2, 61)!;
+    const warshLoc = createQuranLocation(warshCorpus, 2, 61)!;
+
+    for (const loc of [hafsLoc, warshLoc]) {
+      const ranges = mapUthmaniTokensToUtf16Ranges(loc.textUthmani);
+      assert.ok(ranges.length > 5, 'Should map all words in verse');
+
+      for (let i = 0; i < ranges.length; i++) {
+        const r = ranges[i];
+        assert.strictEqual(
+          loc.textUthmani.slice(r.start, r.end),
+          r.text,
+          'UTF-16 slice must match token literally'
+        );
+        if (i > 0) {
+          assert.ok(
+            ranges[i - 1].end < r.start,
+            'Adjacent word ranges must be strictly disjoint without bleeding across spaces'
+          );
+        }
+      }
+    }
+  });
+
+  test('2. Pairwise mapping assigns shared, deleted (in ref), added (in compared), and substituted accurately without modifying mutashabihatDiff', () => {
+    const locA = makeFakeLoc(2, 1, 'قَالُوا يَا مُوسَىٰ إِنَّا لَنْ نَدْخُلَهَا');
+    const locB = makeFakeLoc(5, 1, 'قَالُوا مُوسَىٰ إِنَّا هَاهُنَا لَنْ نَدْخُلَهَا أَبَدًا');
+
+    const rawPair = comparePairLocations(locA, locB);
+    // mutashabihatDiff itself still only emits shared/substituted/added
+    assert.strictEqual(
+      rawPair.tokensA.some((t) => t.status === 'deleted'),
+      false,
+      'mutashabihatDiff.ts must remain unmodified'
+    );
+
+    const visual = buildPairVisualDiff(locA, locB);
+    // In ref (locA): "يَا" missing in locB => deleted
+    const yaWord = visual.wordsA.find((w) => w.text === 'يَا');
+    assert.strictEqual(yaWord?.role, 'deleted');
+    // "قَالُوا", "مُوسَىٰ", "إِنَّا", "لَنْ", "نَدْخُلَهَا" => shared
+    assert.strictEqual(visual.wordsA.find((w) => w.text === 'قَالُوا')?.role, 'shared');
+    assert.strictEqual(visual.wordsB.find((w) => w.text === 'قَالُوا')?.role, 'shared');
+
+    // In compared (locB): "هَاهُنَا" and "أَبَدًا" => added
+    assert.strictEqual(visual.wordsB.find((w) => w.text === 'هَاهُنَا')?.role, 'added');
+    assert.strictEqual(visual.wordsB.find((w) => w.text === 'أَبَدًا')?.role, 'added');
+  });
+
+  test('3. Adjacent differences and proven substitutions stay distinct (no invented delete+add)', () => {
+    const locA = makeFakeLoc(2, 61, 'وَيَقْتُلُونَ ٱلْأَنۢبِيَآءَ بِغَيْرِ حَقٍّ');
+    const locB = makeFakeLoc(3, 112, 'وَيَقْتُلُونَ ٱلنَّبِيِّـۧنَ بِغَيْرِ ٱلْحَقِّ');
+
+    const visual = buildPairVisualDiff(locA, locB);
+
+    assert.strictEqual(visual.wordsA[0].role, 'shared');
+    assert.strictEqual(visual.wordsB[0].role, 'shared');
+
+    // Proven LCS substitution stays 'substituted' on both sides
+    assert.strictEqual(visual.wordsA[1].role, 'substituted');
+    assert.strictEqual(visual.wordsB[1].role, 'substituted');
+    assert.strictEqual(visual.wordsA[3].role, 'substituted');
+    assert.strictEqual(visual.wordsB[3].role, 'substituted');
+  });
+
+  test('4. Anchored Parallel Diff (Path 2 across 4 verses) merges reference verse conflicts deterministically with zero duplicates or overlaps', () => {
+    const ref = makeFakeLoc(1, 1, 'قَالَ رَبِّ ٱغْفِرْ لِي وَلِأَخِي');
+    const v2 = makeFakeLoc(2, 1, 'قَالَ رَبِّ ٱغْفِرْ وَلِأَخِي'); // omits لِي
+    const v3 = makeFakeLoc(3, 1, 'قَالَ رَبِّ ٱرْحَمْ لِي وَلِأَخِي'); // substitutes ٱغْفِرْ -> ٱرْحَمْ
+    const v4 = makeFakeLoc(4, 1, 'قَالَ رَبِّ ٱغْفِرْ وَلِأَخِي وَأَدْخِلْنَا'); // omits لِي again + adds وَأَدْخِلْنَا
+
+    const parallel = buildAnchoredParallelVisualDiff([ref, v2, v3, v4]);
+    assert.strictEqual(parallel.length, 4);
+
+    // Reference verse must have exactly one VisualDiffWord per token (no duplicate hatching)
+    const refWords = parallel[0];
+    assert.strictEqual(refWords.length, 5);
+
+    const starts = refWords.map((w) => w.start);
+    assert.strictEqual(new Set(starts).size, refWords.length, 'No duplicate word entries on reference verse');
+
+    assert.strictEqual(refWords[0].role, 'shared', 'قَالَ shared in all');
+    assert.strictEqual(refWords[1].role, 'shared', 'رَبِّ shared in all');
+    assert.strictEqual(refWords[2].role, 'substituted', 'ٱغْفِرْ substituted in v3');
+    assert.strictEqual(refWords[3].role, 'deleted', 'لِي omitted in v2 & v4 -> single deleted role');
+    assert.strictEqual(refWords[4].role, 'shared', 'وَلِأَخِي shared in all');
+
+    // Subsequent verse v4 extra word => added
+    assert.strictEqual(parallel[3].find((w) => w.text === 'وَأَدْخِلْنَا')?.role, 'added');
+  });
+
+  test('5. Long Quranic verses with multiple differences (2:61 vs 3:21 vs 3:112) resolve cleanly', () => {
+    const v1 = createQuranLocation(hafsCorpus, 2, 61)!;
+    const v2 = createQuranLocation(hafsCorpus, 3, 21)!;
+    const v3 = createQuranLocation(hafsCorpus, 3, 112)!;
+
+    const parallel = buildAnchoredParallelVisualDiff([v1, v2, v3]);
+    assert.strictEqual(parallel.length, 3);
+    assert.strictEqual(parallel[0].length, mapUthmaniTokensToUtf16Ranges(v1.textUthmani).length);
+    assert.strictEqual(parallel[1].length, mapUthmaniTokensToUtf16Ranges(v2.textUthmani).length);
+    assert.strictEqual(parallel[2].length, mapUthmaniTokensToUtf16Ranges(v3.textUthmani).length);
+
+    // Ensure reconstructed text from mapped ranges matches tokens literally
+    for (const [idx, loc] of [v1, v2, v3].entries()) {
+      for (const w of parallel[idx]) {
+        assert.strictEqual(loc.textUthmani.slice(w.start, w.end), w.text);
+      }
+    }
+  });
+
+  test('6. Visual styles use identical 45deg angle for deleted/added, no solid red fill, and tuned light/dark opacity', () => {
+    for (const dark of [false, true]) {
+      const shared = getDiffRoleVisualStyle('shared', dark);
+      const deleted = getDiffRoleVisualStyle('deleted', dark);
+      const added = getDiffRoleVisualStyle('added', dark);
+      const substituted = getDiffRoleVisualStyle('substituted', dark);
+
+      assert.ok(shared.backgroundColor, 'shared uses transparent green backgroundColor');
+      assert.ok(!deleted.backgroundColor, 'deleted must NOT have solid backgroundColor');
+      assert.ok(!added.backgroundColor, 'added must NOT have solid backgroundColor');
+      assert.ok(substituted.backgroundColor, 'substituted uses transparent amber backgroundColor');
+
+      assert.ok(
+        deleted.backgroundImage?.includes('repeating-linear-gradient(45deg,'),
+        'deleted uses 45deg repeating-linear-gradient'
+      );
+      assert.ok(
+        added.backgroundImage?.includes('repeating-linear-gradient(45deg,'),
+        'added uses same 45deg repeating-linear-gradient'
+      );
+
+      // Verify identical stripe angle & spacing, different color
+      const delNormalized = deleted.backgroundImage!.replace(/rgba\([^)]+\)/g, 'COLOR');
+      const addNormalized = added.backgroundImage!.replace(/rgba\([^)]+\)/g, 'COLOR');
+      assert.strictEqual(delNormalized, addNormalized, 'deleted & added differ ONLY by color');
+      assert.notStrictEqual(deleted.backgroundImage, added.backgroundImage);
+    }
+  });
+});
