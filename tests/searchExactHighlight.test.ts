@@ -246,16 +246,17 @@ test('7. Multi-term "/" queries merge overlaps, preserve separate term colors, a
   assert.ok(muhammadItem.matchSpans && muhammadItem.matchSpans.length === 2, 'Expected both م spans in مُحَمَّد');
 });
 
-test('8. Shared HighlightedQuranText component and all search UI views enforce unbroken TextNode + CSS Highlight + Fallback', () => {
+test('8. Shared HighlightedQuranText component and all search UI views enforce unbroken TextNode + separated Range.getClientRects() background layer without CSS.highlights', () => {
   const sharedSource = fs.readFileSync(
     path.resolve(process.cwd(), 'src/components/search/HighlightedQuranText.tsx'),
     'utf8'
   );
   assert.match(sharedSource, /buildHighlightSegments/);
   assert.match(sharedSource, /buildLayeredHighlightSpans/);
-  assert.match(sharedSource, /cssHighlightRegistry/);
   assert.match(sharedSource, /computeFallbackClientRects/);
+  assert.match(sharedSource, /subscribeHighlightLayoutChange/);
   assert.match(sharedSource, /exact-search-highlight/);
+  assert.match(sharedSource, /zIndex:\s*-1/);
   const codeWithoutComments = sharedSource
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/\/\/.*$/gm, '');
@@ -263,6 +264,11 @@ test('8. Shared HighlightedQuranText component and all search UI views enforce u
     codeWithoutComments,
     /<mark[\s>]/,
     'HighlightedQuranText must never split Quranic text with <mark> elements'
+  );
+  assert.doesNotMatch(
+    codeWithoutComments,
+    /CSS\.highlights|setInstanceHighlights|supportsCssCustomHighlightApi/,
+    'HighlightedQuranText must not use CSS.highlights for Quranic text rendering'
   );
 
   const highlightHelperSource = fs.readFileSync(

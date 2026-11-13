@@ -1,7 +1,6 @@
 import React, {
   useCallback,
   useEffect,
-  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -14,14 +13,13 @@ import {
   TextHighlightSegment,
 } from '../../search/highlightSpans';
 import {
+  areHighlightRectsEqual,
   computeFallbackClientRects,
   createRangeFromUtf16Offsets,
-  cssHighlightRegistry,
   FallbackHighlightRect,
   isDarkThemeActive,
-  RegisteredRangeEntry,
   resolveHighlightBucket,
-  supportsCssCustomHighlightApi,
+  subscribeHighlightLayoutChange,
 } from '../../search/cssHighlightRegistry';
 
 interface HighlightedQuranTextProps {
@@ -35,7 +33,7 @@ interface HighlightedQuranTextProps {
   getMarkTitle?: (segment: TextHighlightSegment) => string | undefined;
   /** Optional click handler on matched segments. */
   onMarkClick?: (e: React.MouseEvent<HTMLElement>, segment: TextHighlightSegment) => void;
-  /** Optional override to force Range.getClientRects() fallback mode (primarily for testing). */
+  /** Deprecated optional override kept for backwards prop compatibility. */
   forceFallback?: boolean;
 }
 
@@ -43,8 +41,9 @@ interface HighlightedQuranTextProps {
  * Renders Quranic or Arabic text in a single unbroken TextNode so OpenType ligatures
  * (calt, liga, rlig, mark/mkmk) in Hafs and Warsh fonts remain 100% intact.
  *
- * Primary engine: CSS Custom Highlight API (CSS.highlights + ::highlight()).
- * Fallback engine: Range.getClientRects() background overlay layer (never <mark>).
+ * Highlight engine: Separated Range.getClientRects() background overlay layer (z-index: -1)
+ * behind the untouched foreground text run — never splits DOM (<mark>) and never uses CSS.highlights
+ * (avoiding Blink's sub-cluster ligature paint clipping).
  */
 export const HighlightedQuranText: React.FC<HighlightedQuranTextProps> = ({
   text,
@@ -53,15 +52,13 @@ export const HighlightedQuranText: React.FC<HighlightedQuranTextProps> = ({
   getMarkClassName,
   getMarkTitle,
   onMarkClick,
-  forceFallback,
 }) => {
-  const instanceId = useId();
   const hostRef = useRef<HTMLSpanElement | null>(null);
   const textHostRef = useRef<HTMLSpanElement | null>(null);
   const probeRef = useRef<HTMLSpanElement | null>(null);
 
   const [hoverTitle, setHoverTitle] = useState<string | undefined>(undefined);
-  const [fallbackRects, setFallbackRects] = useState<FallbackHighlightRect[]>([]);
+  const [highlightRects, setHighlightRects] = useState<FallbackHighlightRect[]>([]);
 
   // Keep buildHighlightSegments computed for contiguous invariant compatibility
   const segments = useMemo(
@@ -76,7 +73,6 @@ export const HighlightedQuranText: React.FC<HighlightedQuranTextProps> = ({
   );
 
   const hasMatches = layeredSegments.length > 0 && segments.some(s => s.isMatch);
-  const useFallback = Boolean(forceFallback) || !supportsCssCustomHighlightApi();
 
   const resolveSegmentClass = useCallback(
     (seg: TextHighlightSegment): string | undefined => {
@@ -93,37 +89,9 @@ export const HighlightedQuranText: React.FC<HighlightedQuranTextProps> = ({
       .join(',');
   }, [hasMatches, layeredSegments]);
 
-  // Primary Path: Register live DOM Ranges into CSS.highlights
-  useLayoutEffect(() => {
-    if (useFallback || !hasMatches || !textHostRef.current) {
-      cssHighlightRegistry.clearInstance(instanceId);
-      return;
-    }
-
-    const entries: RegisteredRangeEntry[] = [];
-    for (const seg of layeredSegments) {
-      const range = createRangeFromUtf16Offsets(textHostRef.current, seg.start, seg.end);
-      if (!range) continue;
-      const cls = resolveSegmentClass(seg);
-      const bucket = resolveHighlightBucket(cls, seg.termIndex ?? 0);
-      entries.push({
-        bucketName: bucket.bucketName,
-        range,
-        priority: bucket.priority,
-      });
-    }
-
-    cssHighlightRegistry.setInstanceHighlights(instanceId, entries);
-
-    return () => {
-      cssHighlightRegistry.clearInstance(instanceId);
-    };
-  }, [instanceId, useFallback, hasMatches, text, layeredSegments, resolveSegmentClass]);
-
-  // Fallback Path: Range.getClientRects() measurement & reactive recalculation
-  const recomputeFallback = useCallback(() => {
-    if (!useFallback || !hasMatches || !textHostRef.current || !probeRef.current) {
-      setFallbackRects(prev => (prev.length === 0 ? prev : []));
+  const recomputeHighlightRects = useCallback(() => {
+    if (!hasMatches || !textHostRef.current || !probeRef.current) {
+      setHighlightRects(prev => (prev.length === 0 ? prev : []));
       return;
     }
 
@@ -139,40 +107,22 @@ export const HighlightedQuranText: React.FC<HighlightedQuranTextProps> = ({
       }
     );
 
-    setFallbackRects(nextRects);
-  }, [useFallback, hasMatches, layeredSegments, resolveSegmentClass]);
+    setHighlightRects(prev => (areHighlightRectsEqual(prev, nextRects) ? prev : nextRects));
+  }, [hasMatches, layeredSegments, resolveSegmentClass]);
 
+  // Synchronously measure & update background rects before browser paint
   useLayoutEffect(() => {
-    if (!useFallback || !hasMatches) {
-      setFallbackRects(prev => (prev.length === 0 ? prev : []));
+    if (!hasMatches) {
+      setHighlightRects(prev => (prev.length === 0 ? prev : []));
       return;
     }
-    recomputeFallback();
-  }, [useFallback, hasMatches, text, recomputeFallback]);
+    recomputeHighlightRects();
+  }, [hasMatches, text, recomputeHighlightRects]);
 
+  // Subscribe to shared multiplexed resize, font-scale, theme, riwaya & wrap observer hub
   useEffect(() => {
-    if (!useFallback || !hasMatches) return;
+    if (!hasMatches) return;
 
-    let cancelled = false;
-    let rafId: number | null = null;
-
-    const scheduleRecompute = () => {
-      if (cancelled) return;
-      if (rafId !== null) cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(() => {
-        rafId = null;
-        if (!cancelled) recomputeFallback();
-      });
-    };
-
-    // Recalculate once custom Quranic fonts finish loading
-    if (typeof document !== 'undefined' && document.fonts?.ready) {
-      document.fonts.ready.then(() => {
-        if (!cancelled) recomputeFallback();
-      }).catch(() => {});
-    }
-
-    // Find nearest non-inline ancestor so ResizeObserver fires even when host/parent are inline spans
     let blockAncestor: HTMLElement | null = hostRef.current?.parentElement ?? null;
     while (
       blockAncestor &&
@@ -182,49 +132,12 @@ export const HighlightedQuranText: React.FC<HighlightedQuranTextProps> = ({
       blockAncestor = blockAncestor.parentElement;
     }
 
-    // Recalculate on container / parent / block ancestor resize (sidebar resizing, text wrapping, responsive layout)
-    let ro: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(scheduleRecompute);
-      if (hostRef.current) ro.observe(hostRef.current);
-      if (hostRef.current?.parentElement) ro.observe(hostRef.current.parentElement);
-      if (blockAncestor && blockAncestor !== hostRef.current?.parentElement) {
-        ro.observe(blockAncestor);
-      }
-    }
-
-    // Recalculate on root theme / riwaya / font-scale / UI-zoom or container fontSize style changes
-    let mo: MutationObserver | null = null;
-    if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
-      mo = new MutationObserver(scheduleRecompute);
-      mo.observe(document.documentElement, {
-        attributes: true,
-        attributeFilter: ['style', 'class', 'data-theme', 'data-riwaya'],
-      });
-      if (hostRef.current?.parentElement) {
-        mo.observe(hostRef.current.parentElement, {
-          attributes: true,
-          attributeFilter: ['style', 'class'],
-        });
-      }
-      if (blockAncestor && blockAncestor !== hostRef.current?.parentElement) {
-        mo.observe(blockAncestor, {
-          attributes: true,
-          attributeFilter: ['style', 'class'],
-        });
-      }
-    }
-
-    window.addEventListener('resize', scheduleRecompute, { passive: true });
-
-    return () => {
-      cancelled = true;
-      if (rafId !== null) cancelAnimationFrame(rafId);
-      ro?.disconnect();
-      mo?.disconnect();
-      window.removeEventListener('resize', scheduleRecompute);
-    };
-  }, [useFallback, hasMatches, recomputeFallback]);
+    return subscribeHighlightLayoutChange(
+      [hostRef.current, hostRef.current?.parentElement, blockAncestor],
+      [hostRef.current?.parentElement, blockAncestor],
+      recomputeHighlightRects
+    );
+  }, [hasMatches, recomputeHighlightRects]);
 
   // Pointer hit-testing for optional getMarkTitle / onMarkClick without splitting TextNode
   const findSegmentAtPoint = useCallback(
@@ -282,18 +195,16 @@ export const HighlightedQuranText: React.FC<HighlightedQuranTextProps> = ({
     <span
       ref={hostRef}
       data-testid={hasMatches ? 'exact-search-highlight' : undefined}
-      data-highlight-engine={
-        !hasMatches ? 'none' : useFallback ? 'client-rects-fallback' : 'css-highlight'
-      }
+      data-highlight-engine={!hasMatches ? 'none' : 'client-rects'}
       data-match-count={hasMatches ? layeredSegments.length : undefined}
       data-match-spans={matchSpansSummary}
-      style={useFallback && hasMatches ? { position: 'relative', isolation: 'isolate' } : undefined}
+      style={hasMatches ? { position: 'relative', isolation: 'isolate' } : undefined}
       title={hoverTitle}
       onMouseMove={getMarkTitle && hasMatches ? handleMouseMove : undefined}
       onMouseLeave={getMarkTitle && hasMatches ? handleMouseLeave : undefined}
       onClick={onMarkClick && hasMatches ? handleClick : undefined}
     >
-      {useFallback && hasMatches && (
+      {hasMatches && (
         <>
           <span
             ref={probeRef}
@@ -309,9 +220,9 @@ export const HighlightedQuranText: React.FC<HighlightedQuranTextProps> = ({
             }}
           />
           <span aria-hidden="true" style={{ pointerEvents: 'none' }}>
-            {fallbackRects.map((rect, idx) => (
+            {highlightRects.map((rect, idx) => (
               <span
-                key={idx}
+                key={`${rect.start}-${rect.end}-${rect.termIndex}-${idx}`}
                 data-testid="exact-search-highlight-rect"
                 data-match-start={rect.start}
                 data-match-end={rect.end}
@@ -336,3 +247,4 @@ export const HighlightedQuranText: React.FC<HighlightedQuranTextProps> = ({
     </span>
   );
 };
+

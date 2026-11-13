@@ -1,7 +1,9 @@
 /**
- * Central CSS Custom Highlight API Registry & Range.getClientRects() Fallback Utilities
- * Keeps Quranic text in a single unbroken TextNode so OpenType ligatures & calt/liga shaping
- * remain 100% intact across Hafs and Warsh fonts.
+ * Central Range.getClientRects() Highlight Layer Utilities & Shared Layout Observer Hub
+ *
+ * Keeps Quranic text in a single unbroken TextNode rendered purely by the browser's
+ * native OpenType shaper (calt, liga, rlig, mark/mkmk) without CSS.highlights paint clipping
+ * and without DOM splitting (<mark>).
  */
 
 import { TextHighlightSegment } from './highlightSpans';
@@ -80,8 +82,6 @@ const BUCKET_BY_NAME = new Map<string, HighlightBucketStyle>(
   STATIC_HIGHLIGHT_BUCKETS.map(b => [b.bucketName, b])
 );
 
-const dynamicStyleBuckets = new Set<string>();
-
 function hexToRgba(hex: string, alphaPercent: number): string {
   const clean = hex.replace('#', '');
   const full = clean.length === 3
@@ -92,22 +92,6 @@ function hexToRgba(hex: string, alphaPercent: number): string {
   const b = parseInt(full.slice(4, 6), 16);
   const a = Math.max(0, Math.min(1, alphaPercent / 100));
   return `rgba(${r}, ${g}, ${b}, ${Number(a.toFixed(3))})`;
-}
-
-function ensureDynamicHighlightCssRule(bucket: HighlightBucketStyle): void {
-  if (typeof document === 'undefined') return;
-  if (BUCKET_BY_NAME.has(bucket.bucketName) || dynamicStyleBuckets.has(bucket.bucketName)) return;
-
-  dynamicStyleBuckets.add(bucket.bucketName);
-  let styleEl = document.getElementById('quran-dynamic-highlights') as HTMLStyleElement | null;
-  if (!styleEl) {
-    styleEl = document.createElement('style');
-    styleEl.id = 'quran-dynamic-highlights';
-    document.head.appendChild(styleEl);
-  }
-  styleEl.textContent +=
-    `\n::highlight(${bucket.bucketName}) { background-color: ${bucket.lightBg}; color: inherit; }` +
-    `\nhtml.dark ::highlight(${bucket.bucketName}), html[data-theme="dark"] ::highlight(${bucket.bucketName}) { background-color: ${bucket.darkBg}; color: inherit; }`;
 }
 
 /**
@@ -135,14 +119,12 @@ export function resolveHighlightBucket(
       const lightBg = hexToRgba(lightMatch[1], Number(lightMatch[2]));
       const darkBg = darkMatch ? hexToRgba(darkMatch[1], Number(darkMatch[2])) : lightBg;
       const key = `quran-hl-custom-${lightMatch[1].slice(1)}-${lightMatch[2]}-${darkMatch ? darkMatch[1].slice(1) + '-' + darkMatch[2] : 'same'}`.toLowerCase();
-      const customBucket: HighlightBucketStyle = {
+      return {
         bucketName: key,
         lightBg,
         darkBg,
         priority: 15 + (Math.abs(termIndex) % 10),
       };
-      ensureDynamicHighlightCssRule(customBucket);
-      return customBucket;
     }
   }
 
@@ -156,16 +138,12 @@ export function isDarkThemeActive(): boolean {
   return root.classList.contains('dark') || root.getAttribute('data-theme') === 'dark';
 }
 
+/**
+ * CSS.highlights causes Chromium Blink to horizontally clip OpenType ligatures at sub-cluster Range boundaries.
+ * Disabled for Quranic text so the separated Range.getClientRects() background layer always handles rendering.
+ */
 export function supportsCssCustomHighlightApi(): boolean {
-  if (typeof window === 'undefined') return false;
-  if ((window as { __QURAN_HIGHLIGHT_FORCE_FALLBACK__?: boolean }).__QURAN_HIGHLIGHT_FORCE_FALLBACK__) {
-    return false;
-  }
-  return (
-    typeof CSS !== 'undefined' &&
-    'highlights' in CSS &&
-    typeof (globalThis as { Highlight?: unknown }).Highlight === 'function'
-  );
+  return false;
 }
 
 /**
@@ -238,66 +216,16 @@ export function createRangeFromUtf16Offsets(
   return range;
 }
 
+/**
+ * Inert compatibility stub so no external consumer accidentally registers Quranic Ranges into CSS.highlights.
+ */
 class CssHighlightManager {
-  private instanceRanges = new Map<string, RegisteredRangeEntry[]>();
-  private bucketHighlights = new Map<string, Set<Range>>();
-  private bucketPriorities = new Map<string, number>();
-
-  public setInstanceHighlights(
-    instanceId: string,
-    entries: RegisteredRangeEntry[]
-  ): void {
-    this.clearInstance(instanceId);
-    if (!entries || entries.length === 0 || !supportsCssCustomHighlightApi()) return;
-
-    const registry = (CSS as unknown as { highlights: Map<string, Set<Range> & { priority?: number }> }).highlights;
-    const HighlightCtor = (globalThis as unknown as {
-      Highlight: new (...ranges: Range[]) => Set<Range> & { priority?: number };
-    }).Highlight;
-
-    this.instanceRanges.set(instanceId, entries);
-
-    for (const entry of entries) {
-      let hl = this.bucketHighlights.get(entry.bucketName);
-      if (!hl) {
-        const created = new HighlightCtor();
-        created.priority = entry.priority;
-        hl = created;
-        this.bucketHighlights.set(entry.bucketName, hl);
-        this.bucketPriorities.set(entry.bucketName, entry.priority);
-        registry.set(entry.bucketName, created);
-      }
-      hl.add(entry.range);
-    }
+  public setInstanceHighlights(_instanceId: string, _entries: RegisteredRangeEntry[]): void {
+    // Intentionally disabled: Quranic highlighting uses the separated Range.getClientRects() background layer.
   }
 
-  public clearInstance(instanceId: string): void {
-    const prev = this.instanceRanges.get(instanceId);
-    if (!prev) return;
-    this.instanceRanges.delete(instanceId);
-
-    const registry =
-      typeof CSS !== 'undefined' && 'highlights' in CSS
-        ? (CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights
-        : null;
-
-    const touchedBuckets = new Set<string>();
-    for (const entry of prev) {
-      const hl = this.bucketHighlights.get(entry.bucketName);
-      if (hl) {
-        hl.delete(entry.range);
-        touchedBuckets.add(entry.bucketName);
-      }
-    }
-
-    for (const bucketName of touchedBuckets) {
-      const hl = this.bucketHighlights.get(bucketName);
-      if (hl && hl.size === 0) {
-        this.bucketHighlights.delete(bucketName);
-        this.bucketPriorities.delete(bucketName);
-        registry?.delete(bucketName);
-      }
-    }
+  public clearInstance(_instanceId: string): void {
+    // No-op
   }
 
   public getDebugStats(): {
@@ -305,14 +233,10 @@ class CssHighlightManager {
     bucketCount: number;
     totalRanges: number;
   } {
-    let totalRanges = 0;
-    for (const hl of this.bucketHighlights.values()) {
-      totalRanges += hl.size;
-    }
     return {
-      instanceCount: this.instanceRanges.size,
-      bucketCount: this.bucketHighlights.size,
-      totalRanges,
+      instanceCount: 0,
+      bucketCount: 0,
+      totalRanges: 0,
     };
   }
 }
@@ -321,7 +245,7 @@ export const cssHighlightRegistry = new CssHighlightManager();
 
 /**
  * Finds the nearest horizontal clipping ancestor (e.g. truncate / overflow-hidden)
- * so fallback rects never paint outside clipped containers.
+ * so highlight rects never paint outside clipped containers.
  */
 function findHorizontalClipRect(el: Element): DOMRect | null {
   let cur: Element | null = el.parentElement;
@@ -337,7 +261,7 @@ function findHorizontalClipRect(el: Element): DOMRect | null {
 }
 
 /**
- * Measures client rects for Range.getClientRects() fallback relative to probeEl,
+ * Measures client rects for Range.getClientRects() background highlights relative to probeEl,
  * compensating accurately for CSS zoom and horizontal clipping containers.
  */
 export function computeFallbackClientRects(
@@ -385,7 +309,7 @@ export function computeFallbackClientRects(
       const relWidth = (right - left) / scaleX;
       const relHeight = rect.height / scaleY;
 
-      if (relWidth <= 0.25 || relHeight <= 0.25) continue;
+      if (relWidth <= 0.1 || relHeight <= 0.25) continue;
 
       const dedupeKey = `${Math.round(relLeft * 2)}:${Math.round(relTop * 2)}:${Math.round(relWidth * 2)}:${Math.round(relHeight * 2)}:${seg.termIndex ?? 0}`;
       if (seenKeys.has(dedupeKey)) continue;
@@ -407,3 +331,258 @@ export function computeFallbackClientRects(
 
   return results;
 }
+
+export function areHighlightRectsEqual(
+  a: FallbackHighlightRect[],
+  b: FallbackHighlightRect[]
+): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const r1 = a[i];
+    const r2 = b[i];
+    if (
+      r1.start !== r2.start ||
+      r1.end !== r2.end ||
+      r1.termIndex !== r2.termIndex ||
+      r1.backgroundColor !== r2.backgroundColor ||
+      Math.abs(r1.left - r2.left) > 0.05 ||
+      Math.abs(r1.top - r2.top) > 0.05 ||
+      Math.abs(r1.width - r2.width) > 0.05 ||
+      Math.abs(r1.height - r2.height) > 0.05
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Shared singleton coordinator that multiplexes ResizeObserver, MutationObserver,
+ * window resize, and font-loading updates across all active HighlightedQuranText instances.
+ * Prevents creating hundreds of redundant observers when rendering full-surah results.
+ */
+class HighlightLayoutCoordinator {
+  private allCallbacks = new Set<() => void>();
+  private resizeCallbacksByTarget = new Map<Element, Set<() => void>>();
+  private mutationCallbacksByTarget = new Map<Element, Set<() => void>>();
+  private pendingCallbacks = new Set<() => void>();
+
+  private resizeObserver: ResizeObserver | null = null;
+  private rootMutationObserver: MutationObserver | null = null;
+  private targetMutationObserver: MutationObserver | null = null;
+  private windowResizeBound = false;
+  private fontsBound = false;
+  private rafId: number | null = null;
+
+  private scheduleCallbacks(callbacks: Iterable<() => void>): void {
+    for (const cb of callbacks) {
+      this.pendingCallbacks.add(cb);
+    }
+    if (this.pendingCallbacks.size === 0 || this.rafId !== null) return;
+
+    const scheduleFrame =
+      typeof requestAnimationFrame === 'function'
+        ? requestAnimationFrame
+        : (fn: () => void) => setTimeout(fn, 0) as unknown as number;
+
+    this.rafId = scheduleFrame(() => {
+      this.rafId = null;
+      const batch = Array.from(this.pendingCallbacks);
+      this.pendingCallbacks.clear();
+      for (const cb of batch) {
+        if (this.allCallbacks.has(cb)) {
+          cb();
+        }
+      }
+    });
+  }
+
+  private handleWindowResize = (): void => {
+    this.scheduleCallbacks(this.allCallbacks);
+  };
+
+  private handleFontsDone = (): void => {
+    this.scheduleCallbacks(this.allCallbacks);
+  };
+
+  private ensureGlobalListeners(): void {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+
+    if (!this.windowResizeBound) {
+      window.addEventListener('resize', this.handleWindowResize, { passive: true });
+      this.windowResizeBound = true;
+    }
+
+    if (!this.rootMutationObserver && typeof MutationObserver !== 'undefined') {
+      this.rootMutationObserver = new MutationObserver(() => {
+        this.scheduleCallbacks(this.allCallbacks);
+      });
+      this.rootMutationObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['style', 'class', 'data-theme', 'data-riwaya'],
+      });
+    }
+
+    if (!this.fontsBound && document.fonts) {
+      this.fontsBound = true;
+      document.fonts.ready?.then(this.handleFontsDone).catch(() => {});
+      if (typeof document.fonts.addEventListener === 'function') {
+        document.fonts.addEventListener('loadingdone', this.handleFontsDone);
+      }
+    }
+  }
+
+  private teardownGlobalListenersIfIdle(): void {
+    if (this.allCallbacks.size > 0) return;
+
+    if (this.rafId !== null) {
+      if (typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(this.rafId);
+      } else {
+        clearTimeout(this.rafId);
+      }
+      this.rafId = null;
+    }
+    this.pendingCallbacks.clear();
+
+    if (this.windowResizeBound && typeof window !== 'undefined') {
+      window.removeEventListener('resize', this.handleWindowResize);
+      this.windowResizeBound = false;
+    }
+
+    if (this.rootMutationObserver) {
+      this.rootMutationObserver.disconnect();
+      this.rootMutationObserver = null;
+    }
+
+    if (this.targetMutationObserver) {
+      this.targetMutationObserver.disconnect();
+      this.targetMutationObserver = null;
+    }
+
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+      this.resizeObserver = null;
+    }
+
+    if (this.fontsBound && typeof document !== 'undefined' && document.fonts) {
+      if (typeof document.fonts.removeEventListener === 'function') {
+        document.fonts.removeEventListener('loadingdone', this.handleFontsDone);
+      }
+      this.fontsBound = false;
+    }
+  }
+
+  private ensureResizeObserver(): ResizeObserver | null {
+    if (typeof ResizeObserver === 'undefined') return null;
+    if (!this.resizeObserver) {
+      this.resizeObserver = new ResizeObserver(entries => {
+        for (const entry of entries) {
+          const cbs = this.resizeCallbacksByTarget.get(entry.target);
+          if (cbs) {
+            this.scheduleCallbacks(cbs);
+          }
+        }
+      });
+    }
+    return this.resizeObserver;
+  }
+
+  private ensureTargetMutationObserver(): MutationObserver | null {
+    if (typeof MutationObserver === 'undefined') return null;
+    if (!this.targetMutationObserver) {
+      this.targetMutationObserver = new MutationObserver(records => {
+        for (const rec of records) {
+          if (rec.target instanceof Element) {
+            const cbs = this.mutationCallbacksByTarget.get(rec.target);
+            if (cbs) {
+              this.scheduleCallbacks(cbs);
+            }
+          }
+        }
+      });
+    }
+    return this.targetMutationObserver;
+  }
+
+  public subscribe(
+    resizeTargets: Array<Element | null | undefined>,
+    mutationTargets: Array<Element | null | undefined>,
+    callback: () => void
+  ): () => void {
+    this.allCallbacks.add(callback);
+    this.ensureGlobalListeners();
+
+    const uniqueResize = Array.from(new Set(resizeTargets.filter((el): el is Element => Boolean(el))));
+    const ro = uniqueResize.length > 0 ? this.ensureResizeObserver() : null;
+    for (const target of uniqueResize) {
+      let set = this.resizeCallbacksByTarget.get(target);
+      if (!set) {
+        set = new Set();
+        this.resizeCallbacksByTarget.set(target, set);
+        ro?.observe(target);
+      }
+      set.add(callback);
+    }
+
+    const uniqueMutation = Array.from(new Set(mutationTargets.filter((el): el is Element => Boolean(el))));
+    const mo = uniqueMutation.length > 0 ? this.ensureTargetMutationObserver() : null;
+    for (const target of uniqueMutation) {
+      let set = this.mutationCallbacksByTarget.get(target);
+      if (!set) {
+        set = new Set();
+        this.mutationCallbacksByTarget.set(target, set);
+        mo?.observe(target, { attributes: true, attributeFilter: ['style', 'class'] });
+      }
+      set.add(callback);
+    }
+
+    return () => {
+      this.allCallbacks.delete(callback);
+      this.pendingCallbacks.delete(callback);
+
+      for (const target of uniqueResize) {
+        const set = this.resizeCallbacksByTarget.get(target);
+        if (set) {
+          set.delete(callback);
+          if (set.size === 0) {
+            this.resizeCallbacksByTarget.delete(target);
+            this.resizeObserver?.unobserve(target);
+          }
+        }
+      }
+
+      for (const target of uniqueMutation) {
+        const set = this.mutationCallbacksByTarget.get(target);
+        if (set) {
+          set.delete(callback);
+          if (set.size === 0) {
+            this.mutationCallbacksByTarget.delete(target);
+          }
+        }
+      }
+
+      // If any mutation targets were removed while others remain, refresh targetMutationObserver cleanly
+      if (uniqueMutation.length > 0 && this.targetMutationObserver) {
+        this.targetMutationObserver.disconnect();
+        for (const target of this.mutationCallbacksByTarget.keys()) {
+          this.targetMutationObserver.observe(target, { attributes: true, attributeFilter: ['style', 'class'] });
+        }
+      }
+
+      this.teardownGlobalListenersIfIdle();
+    };
+  }
+}
+
+const layoutCoordinator = new HighlightLayoutCoordinator();
+
+export function subscribeHighlightLayoutChange(
+  resizeTargets: Array<Element | null | undefined>,
+  mutationTargets: Array<Element | null | undefined>,
+  callback: () => void
+): () => void {
+  return layoutCoordinator.subscribe(resizeTargets, mutationTargets, callback);
+}
+

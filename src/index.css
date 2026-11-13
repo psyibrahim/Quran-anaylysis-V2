@@ -332,36 +332,6 @@ html.dark ::selection {
   color: #F4F0E7;
 }
 
-/* ───────── CSS Custom Highlight API (الحفاظ على اتصال الحروف وتراكيب OpenType في حفص وورش) ───────── */
-:root {
-  --quran-hl-0-bg: rgba(184, 147, 95, 0.32);
-  --quran-hl-1-bg: rgba(26, 92, 92, 0.24);
-  --quran-hl-2-bg: rgba(58, 74, 71, 0.22);
-  --quran-hl-3-bg: rgba(122, 74, 58, 0.24);
-  --quran-hl-4-bg: rgba(19, 71, 71, 0.24);
-  --quran-hl-muted-bg: rgba(184, 147, 95, 0.15);
-  --quran-hl-emerald-bg: rgba(157, 195, 188, 0.70);
-}
-
-html.dark,
-html[data-theme="dark"] {
-  --quran-hl-0-bg: rgba(197, 161, 106, 0.32);
-  --quran-hl-1-bg: rgba(43, 116, 112, 0.38);
-  --quran-hl-2-bg: rgba(110, 139, 133, 0.35);
-  --quran-hl-3-bg: rgba(160, 107, 91, 0.36);
-  --quran-hl-4-bg: rgba(58, 132, 116, 0.36);
-  --quran-hl-muted-bg: rgba(184, 147, 95, 0.15);
-  --quran-hl-emerald-bg: rgba(43, 116, 112, 0.45);
-}
-
-::highlight(quran-hl-0) { background-color: var(--quran-hl-0-bg); color: inherit; }
-::highlight(quran-hl-1) { background-color: var(--quran-hl-1-bg); color: inherit; }
-::highlight(quran-hl-2) { background-color: var(--quran-hl-2-bg); color: inherit; }
-::highlight(quran-hl-3) { background-color: var(--quran-hl-3-bg); color: inherit; }
-::highlight(quran-hl-4) { background-color: var(--quran-hl-4-bg); color: inherit; }
-::highlight(quran-hl-muted) { background-color: var(--quran-hl-muted-bg); color: inherit; }
-::highlight(quran-hl-emerald) { background-color: var(--quran-hl-emerald-bg); color: inherit; }
-
 /* Clean print styles for manuscript exports */
 @media print {
   body {
