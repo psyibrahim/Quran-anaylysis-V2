@@ -678,7 +678,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
               <span className="p-1.5 rounded-[4px] bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#79A9A0] border border-[#1A5C5C]/20">
                 <Hash className="w-5 h-5" />
               </span>
-              <h1 className="text-xl sm:text-2xl font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] tracking-tight">
+              <h1 className="text-2xl font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] tracking-tight">
                 فهرس المواضع القرآنية
               </h1>
               <span className="text-[11px] font-mono px-2 py-0.5 rounded-[4px] bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] border border-[#B8935F]/30">
@@ -686,7 +686,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
               </span>
               <ToolGuideButton toolId="position-explorer" variant="pill" size="sm" />
             </div>
-            <p className="text-xs sm:text-sm text-[#53605E] dark:text-[#B7C1BC] pr-3.5">
+            <p className="text-sm text-[#53605E] dark:text-[#B7C1BC] pr-3.5">
               نظام الفهرسة الموضعية المزدوج: استكشاف مواضع الحروف والكلمات والآيات محلياً (داخل السورة) وعاماً (في المصحف كاملًا)
             </p>
           </div>
@@ -790,7 +790,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                   setRangeStartInput('');
                   setRangeEndInput('');
                 }}
-                className="px-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] text-xs sm:text-sm font-bold font-sans-arabic cursor-pointer focus:border-[#1A5C5C] dark:focus:border-[#2B7470] focus:outline-none transition-colors"
+                className="px-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] text-sm font-bold font-sans-arabic cursor-pointer focus:border-[#1A5C5C] dark:focus:border-[#2B7470] focus:outline-none transition-colors"
               >
                 {corpus.map((s) => {
                   const b = index.getSurahBounds(s.number);
@@ -827,7 +827,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#1A5C5C] dark:bg-[#2B7470]" />
-                  <span className="font-heading text-base sm:text-lg font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                  <span className="font-heading text-lg font-bold text-[#0F1419] dark:text-[#F4F0E7]">
                     {formatSurahName(activeSurahBounds.surahName)}
                   </span>
                   <span className="text-[11px] px-2 py-0.5 rounded-[4px] bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] border border-[#B8935F]/30 font-bold font-sans-arabic">
@@ -1060,7 +1060,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
         <button
           onClick={() => { setMode('char'); setValidationError(null); }}
-          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-[6px] border text-xs sm:text-sm font-bold font-sans-arabic transition-all cursor-pointer ${
+          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-[6px] border text-sm font-bold font-sans-arabic transition-all cursor-pointer ${
             mode === 'char'
               ? 'bg-[#1A5C5C] border-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] dark:border-[#2B7470] shadow-xs'
               : 'bg-[#FBF9F2] dark:bg-[#172322] border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] hover:border-[#1A5C5C]/40 dark:hover:border-[#2B7470]/50 hover:bg-[#F3EFE3] dark:hover:bg-[#1E2D2C]'
@@ -1072,7 +1072,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
 
         <button
           onClick={() => { setMode('word'); setValidationError(null); }}
-          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-[6px] border text-xs sm:text-sm font-bold font-sans-arabic transition-all cursor-pointer ${
+          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-[6px] border text-sm font-bold font-sans-arabic transition-all cursor-pointer ${
             mode === 'word'
               ? 'bg-[#1A5C5C] border-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] dark:border-[#2B7470] shadow-xs'
               : 'bg-[#FBF9F2] dark:bg-[#172322] border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] hover:border-[#1A5C5C]/40 dark:hover:border-[#2B7470]/50 hover:bg-[#F3EFE3] dark:hover:bg-[#1E2D2C]'
@@ -1084,7 +1084,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
 
         <button
           onClick={() => { setMode('word-text'); setValidationError(null); }}
-          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-[6px] border text-xs sm:text-sm font-bold font-sans-arabic transition-all cursor-pointer ${
+          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-[6px] border text-sm font-bold font-sans-arabic transition-all cursor-pointer ${
             mode === 'word-text'
               ? 'bg-[#1A5C5C] border-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] dark:border-[#2B7470] shadow-xs'
               : 'bg-[#FBF9F2] dark:bg-[#172322] border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] hover:border-[#1A5C5C]/40 dark:hover:border-[#2B7470]/50 hover:bg-[#F3EFE3] dark:hover:bg-[#1E2D2C]'
@@ -1096,7 +1096,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
 
         <button
           onClick={() => { setMode('verse'); setValidationError(null); }}
-          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-[6px] border text-xs sm:text-sm font-bold font-sans-arabic transition-all cursor-pointer ${
+          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-[6px] border text-sm font-bold font-sans-arabic transition-all cursor-pointer ${
             mode === 'verse'
               ? 'bg-[#1A5C5C] border-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] dark:border-[#2B7470] shadow-xs'
               : 'bg-[#FBF9F2] dark:bg-[#172322] border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] hover:border-[#1A5C5C]/40 dark:hover:border-[#2B7470]/50 hover:bg-[#F3EFE3] dark:hover:bg-[#1E2D2C]'
@@ -1108,7 +1108,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
 
         <button
           onClick={() => { setMode('range'); setValidationError(null); }}
-          className={`col-span-2 sm:col-span-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-[6px] border text-xs sm:text-sm font-bold font-sans-arabic transition-all cursor-pointer ${
+          className={`col-span-2 sm:col-span-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-[6px] border text-sm font-bold font-sans-arabic transition-all cursor-pointer ${
             mode === 'range'
               ? 'bg-[#1A5C5C] border-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] dark:border-[#2B7470] shadow-xs'
               : 'bg-[#FBF9F2] dark:bg-[#172322] border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] hover:border-[#1A5C5C]/40 dark:hover:border-[#2B7470]/50 hover:bg-[#F3EFE3] dark:hover:bg-[#1E2D2C]'
@@ -1146,7 +1146,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                 <button
                   type="button"
                   onClick={() => handleSearchChar()}
-                  className="flex-1 sm:flex-initial px-4 sm:px-5 py-2.5 rounded-[6px] bg-[#1A5C5C] hover:bg-[#144848] text-[#F4F0E7] dark:bg-[#2B7470] dark:hover:bg-[#358A85] font-bold font-sans-arabic text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+                  className="flex-1 sm:flex-initial px-4 sm:px-5 py-2.5 rounded-[6px] bg-[#1A5C5C] hover:bg-[#144848] text-[#F4F0E7] dark:bg-[#2B7470] dark:hover:bg-[#358A85] font-bold font-sans-arabic text-sm flex items-center justify-center gap-1.5 transition-colors shadow-xs cursor-pointer"
                 >
                   <Search className="w-4 h-4" />
                   <span>انتقال إلى الحرف</span>
@@ -1226,7 +1226,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                 <button
                   type="button"
                   onClick={() => handleSearchWord()}
-                  className="flex-1 sm:flex-initial px-4 sm:px-5 py-2.5 rounded-[6px] bg-[#1A5C5C] hover:bg-[#144848] text-[#F4F0E7] dark:bg-[#2B7470] dark:hover:bg-[#358A85] font-bold font-sans-arabic text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+                  className="flex-1 sm:flex-initial px-4 sm:px-5 py-2.5 rounded-[6px] bg-[#1A5C5C] hover:bg-[#144848] text-[#F4F0E7] dark:bg-[#2B7470] dark:hover:bg-[#358A85] font-bold font-sans-arabic text-sm flex items-center justify-center gap-1.5 transition-colors shadow-xs cursor-pointer"
                 >
                   <Search className="w-4 h-4" />
                   <span>انتقال إلى الكلمة</span>
@@ -1306,7 +1306,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                 <button
                   type="button"
                   onClick={() => handleSearchWordText()}
-                  className="flex-1 sm:flex-initial px-4 sm:px-5 py-2.5 rounded-[6px] bg-[#1A5C5C] hover:bg-[#144848] text-[#F4F0E7] dark:bg-[#2B7470] dark:hover:bg-[#358A85] font-bold font-sans-arabic text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+                  className="flex-1 sm:flex-initial px-4 sm:px-5 py-2.5 rounded-[6px] bg-[#1A5C5C] hover:bg-[#144848] text-[#F4F0E7] dark:bg-[#2B7470] dark:hover:bg-[#358A85] font-bold font-sans-arabic text-sm flex items-center justify-center gap-1.5 transition-colors shadow-xs cursor-pointer"
                 >
                   <Search className="w-4 h-4" />
                   <span>تنفيذ البحث</span>
@@ -1399,7 +1399,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                 <button
                   type="button"
                   onClick={() => handleSearchVerse()}
-                  className="flex-1 sm:flex-initial px-4 sm:px-5 py-2.5 rounded-[6px] bg-[#1A5C5C] hover:bg-[#144848] text-[#F4F0E7] dark:bg-[#2B7470] dark:hover:bg-[#358A85] font-bold font-sans-arabic text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+                  className="flex-1 sm:flex-initial px-4 sm:px-5 py-2.5 rounded-[6px] bg-[#1A5C5C] hover:bg-[#144848] text-[#F4F0E7] dark:bg-[#2B7470] dark:hover:bg-[#358A85] font-bold font-sans-arabic text-sm flex items-center justify-center gap-1.5 transition-colors shadow-xs cursor-pointer"
                 >
                   <Search className="w-4 h-4" />
                   <span>انتقال إلى الآية</span>
@@ -1579,7 +1579,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
               </div>
               <div className="flex items-baseline justify-between">
                 <div className="flex items-baseline gap-2">
-                  <span className="text-3xl sm:text-4xl font-bold font-quran text-[#1A5C5C] dark:text-[#79A9A0]">
+                  <span className="text-4xl font-bold font-quran text-[#1A5C5C] dark:text-[#79A9A0]">
                     {charResult.canonicalLetter}
                   </span>
                   <span className="text-xs font-mono text-[#7B8885] dark:text-[#8B9B96]">
@@ -1601,7 +1601,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                 <span>الموضع داخل السورة (محلي)</span>
                 <span className="px-1.5 py-0.5 rounded-[4px] bg-[#B8935F]/20 text-[#8C6B37] dark:text-[#C5A16A] text-[10px]">فهرسة محلية</span>
               </div>
-              <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
+              <div className="text-3xl font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
                 #{charResult.localCharIndex.toLocaleString()}
               </div>
               <div className="mt-2 text-xs text-[#53605E] dark:text-[#B7C1BC] font-sans-arabic">
@@ -1615,7 +1615,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                 <span>رقم الوحدة الإحصائية العام</span>
                 <span className="px-1.5 py-0.5 rounded-[4px] bg-[#F1ECE0] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] font-mono text-[10px] text-[#53605E] dark:text-[#B7C1BC]">المصحف كاملًا</span>
               </div>
-              <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">
+              <div className="text-3xl font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">
                 #{charResult.globalCharIndex.toLocaleString()}
               </div>
               <div className="mt-2 text-xs font-mono tabular-nums text-[#7B8885] dark:text-[#8B9B96]">
@@ -1689,7 +1689,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
 
             {/* Quran Text with targeted word & letter visual highlight */}
             <div 
-              className="p-5 sm:p-7 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B] text-center font-quran text-lg sm:text-2xl leading-[2.6] sm:leading-[3.0] select-text text-[#0F1419] dark:text-[#F4F0E7]"
+              className="p-5 sm:p-7 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B] text-center font-quran text-2xl leading-[2.6] sm:leading-[3.0] select-text text-[#0F1419] dark:text-[#F4F0E7]"
               dir="rtl"
             >
               <span className="opacity-60 select-none">« </span>
@@ -1776,7 +1776,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                     {options?.occurrenceBadge}
                   </div>
                   <div className="flex items-baseline justify-between gap-2 flex-wrap">
-                    <span className="text-xl sm:text-2xl font-bold font-quran text-[#1A5C5C] dark:text-[#79A9A0]">
+                    <span className="text-2xl font-bold font-quran text-[#1A5C5C] dark:text-[#79A9A0]">
                       {options?.matchedSlice || wRes.word.token}
                     </span>
                     <span className="text-xs font-sans-arabic text-[#7B8885] dark:text-[#8B9B96] bg-[#F1ECE0] dark:bg-[#121C1B] px-2 py-0.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F]" title="الكلمة بعد التطبيع الإملائي المعتمد">
@@ -1794,7 +1794,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                     <span>الموضع داخل السورة (محلي)</span>
                     <span className="px-1.5 py-0.5 rounded-[4px] bg-[#B8935F]/20 text-[#8C6B37] dark:text-[#C5A16A] text-[10px]">فهرسة محلية</span>
                   </div>
-                  <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
+                  <div className="text-3xl font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
                     #{wRes.localWordIndex.toLocaleString()}
                   </div>
                   <div className="mt-2 text-xs text-[#53605E] dark:text-[#B7C1BC] font-sans-arabic">
@@ -1808,7 +1808,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                     <span>الموضع القرآني العام</span>
                     <span className="px-1.5 py-0.5 rounded-[4px] bg-[#F1ECE0] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] font-mono text-[10px] text-[#53605E] dark:text-[#B7C1BC]">مصحف كامل</span>
                   </div>
-                  <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">
+                  <div className="text-3xl font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">
                     #{wRes.globalWordIndex.toLocaleString()}
                   </div>
                   <div className="mt-2 text-xs font-mono tabular-nums text-[#7B8885] dark:text-[#8B9B96]">
@@ -1833,8 +1833,8 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <div className="flex items-center gap-2">
                     <span className="w-1.5 h-4 bg-[#B8935F] dark:bg-[#C5A16A] rounded-xs shrink-0" />
-                    <h3 className="text-xs sm:text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
-                      تفكيك بنية الكلمة وإحداثيات حروفها (محلياً وعاماً): <span className="font-quran text-base sm:text-lg text-[#1A5C5C] dark:text-[#79A9A0] mr-1">[{wRes.word.token}]</span>
+                    <h3 className="text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+                      تفكيك بنية الكلمة وإحداثيات حروفها (محلياً وعاماً): <span className="font-quran text-lg text-[#1A5C5C] dark:text-[#79A9A0] mr-1">[{wRes.word.token}]</span>
                     </h3>
                   </div>
                   <span className="text-xs font-mono tabular-nums text-[#7B8885] dark:text-[#8B9B96]">
@@ -1858,7 +1858,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                       className="cursor-pointer flex flex-col items-center justify-center min-w-[72px] sm:min-w-[84px] p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] hover:border-[#1A5C5C] dark:hover:border-[#2B7470] hover:scale-105 transition-all shadow-2xs"
                       title={`الحرف: ${letter.letterName} | محلياً بالسورة: #${letter.charIndexInSurah} | عاماً: #${letter.globalCharIndex}`}
                     >
-                      <span className="text-xl sm:text-2xl font-bold font-quran text-[#1A5C5C] dark:text-[#79A9A0]">{letter.grapheme}</span>
+                      <span className="text-2xl font-bold font-quran text-[#1A5C5C] dark:text-[#79A9A0]">{letter.grapheme}</span>
                       <span className="text-[10px] mt-0.5 font-sans-arabic font-bold text-[#7B8885] dark:text-[#8B9B96]">
                         {letter.letterName}
                       </span>
@@ -1880,7 +1880,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                 <div className="text-xs font-bold font-sans-arabic text-[#7B8885] dark:text-[#8B9B96] mb-2">
                   السياق المباشر (الكلمات السابقة واللاحقة داخل الآية):
                 </div>
-                <div className="flex flex-wrap items-center justify-center gap-2 font-quran text-lg sm:text-xl py-2">
+                <div className="flex flex-wrap items-center justify-center gap-2 font-quran text-xl py-2">
                   {wRes.precedingWords.length > 0 && (
                     <span className="opacity-60 text-sm">... {wRes.precedingWords.join(' ')}</span>
                   )}
@@ -1932,7 +1932,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                 </div>
 
                 <div 
-                  className="p-5 sm:p-7 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B] text-center font-quran text-lg sm:text-2xl leading-[2.6] sm:leading-[3.0] select-text text-[#0F1419] dark:text-[#F4F0E7]"
+                  className="p-5 sm:p-7 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B] text-center font-quran text-2xl leading-[2.6] sm:leading-[3.0] select-text text-[#0F1419] dark:text-[#F4F0E7]"
                   dir="rtl"
                 >
                   <span className="opacity-60 select-none">« </span>
@@ -2257,7 +2257,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
             {/* 1. Surah & Ayah */}
             <ResearchCard padding="md" className="shadow-xs">
               <div className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] mb-1 font-bold font-sans-arabic">السورة ورقم الآية</div>
-              <div className="text-xl sm:text-2xl font-bold font-sans-arabic text-[#1A5C5C] dark:text-[#79A9A0]">
+              <div className="text-2xl font-bold font-sans-arabic text-[#1A5C5C] dark:text-[#79A9A0]">
                 {formatSurahName(verseResult.verse.surahName)}
               </div>
               <div className="mt-2 text-xs font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
@@ -2268,7 +2268,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
             {/* 2. Global Verse Index */}
             <ResearchCard padding="md" className="shadow-xs">
               <div className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] mb-1 font-bold font-sans-arabic">الموضع القرآني العام للآية</div>
-              <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
+              <div className="text-3xl font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
                 #{verseResult.globalVerseIndex.toLocaleString()}
               </div>
               <div className="mt-2 text-xs font-mono tabular-nums text-[#7B8885] dark:text-[#8B9B96]">
@@ -2279,7 +2279,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
             {/* 3. Word Range (Local & Global) */}
             <ResearchCard padding="md" className="shadow-xs">
               <div className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] mb-1 font-bold font-sans-arabic">نطاق الكلمات في الآية</div>
-              <div className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">
+              <div className="text-lg font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">
                 سورة: {verseResult.verse.startWordInSurah}..{verseResult.verse.endWordInSurah}
               </div>
               <div className="mt-1 text-xs font-mono tabular-nums text-[#7B8885] dark:text-[#8B9B96]">
@@ -2290,7 +2290,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
             {/* 4. Character Range (Local & Global) */}
             <ResearchCard padding="md" className="shadow-xs">
               <div className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] mb-1 font-bold font-sans-arabic">نطاق الحروف الأصلية في الآية</div>
-              <div className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#8C6B37] dark:text-[#C5A16A]">
+              <div className="text-lg font-bold font-mono tabular-nums text-[#8C6B37] dark:text-[#C5A16A]">
                 سورة: {verseResult.verse.startCharInSurah}..{verseResult.verse.endCharInSurah}
               </div>
               <div className="mt-1 text-xs font-mono tabular-nums text-[#7B8885] dark:text-[#8B9B96]">
@@ -2335,7 +2335,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
             </div>
 
             <div 
-              className="p-6 sm:p-8 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B] text-center font-quran text-xl sm:text-3xl leading-[2.6] sm:leading-[3.0] select-text text-[#0F1419] dark:text-[#F4F0E7]"
+              className="p-6 sm:p-8 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B] text-center font-quran text-3xl leading-[2.6] sm:leading-[3.0] select-text text-[#0F1419] dark:text-[#F4F0E7]"
               dir="rtl"
             >
               <span className="opacity-60 select-none">« </span>
@@ -2405,7 +2405,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                 <span className="text-xs text-[#7B8885] dark:text-[#8B9B96] font-bold font-sans-arabic block mb-1">
                   ملخص النطاق المستكشف {rangeResult.surahScope ? `(داخل سورة ${formatSurahName(rangeResult.startLocation.surahName)})` : '(في عموم المصحف)'}:
                 </span>
-                <div className="text-lg sm:text-xl font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+                <div className="text-xl font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
                   من {rangeResult.rangeType === 'char' ? 'الحرف' : rangeResult.rangeType === 'word' ? 'الكلمة' : 'الآية'} {rangeResult.localStart !== undefined ? rangeResult.localStart.toLocaleString() : rangeResult.start.toLocaleString()} إلى {rangeResult.localEnd !== undefined ? rangeResult.localEnd.toLocaleString() : rangeResult.end.toLocaleString()}
                   {rangeResult.surahScope && (
                     <span className="text-xs font-mono tabular-nums font-normal text-[#7B8885] dark:text-[#8B9B96] mr-2">
@@ -2456,7 +2456,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
           {/* Paginated Results Table Card with DUAL INDICES */}
           <ResearchCard padding="none" className="shadow-xs overflow-hidden">
             <div className="p-3.5 sm:px-4 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0] dark:bg-[#121C1B] flex items-center justify-between">
-              <span className="font-bold font-sans-arabic text-xs sm:text-sm text-[#0F1419] dark:text-[#F4F0E7]">
+              <span className="font-bold font-sans-arabic text-sm text-[#0F1419] dark:text-[#F4F0E7]">
                 قائمة عناصر النطاق (الصفحة {rangeResult.page} من {rangeResult.totalPages})
               </span>
 

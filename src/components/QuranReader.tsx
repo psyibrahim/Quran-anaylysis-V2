@@ -907,7 +907,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
 
         {/* Surah Name in Arabic + English */}
         <div className="text-center space-y-0.5 py-0.5">
-          <h2 className="font-heading text-xl xl:text-2xl font-bold text-[#0F1419] dark:text-[#F4F0E7] tracking-normal leading-tight">
+          <h2 className="font-heading text-2xl font-bold text-[#0F1419] dark:text-[#F4F0E7] tracking-normal leading-tight">
             {formatSurahName(currentCorpusSurah.name)}
           </h2>
           <p className="text-[10.5px] text-[#7B8885] dark:text-[#8B9B96] font-sans">
@@ -918,7 +918,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
         {/* Noble Basmalah Header (where applicable) */}
         {currentCorpusSurah.number === 1 ? (
           <div className="py-1 px-2 rounded-[5px] border border-[#B8935F]/40 bg-[#F7F2E8] dark:bg-[#1D2B29] text-center">
-            <p className="font-quran text-base xl:text-lg text-[#1A5C5C] dark:text-[#C5A16A] leading-relaxed">
+            <p className="font-quran text-lg text-[#1A5C5C] dark:text-[#C5A16A] leading-relaxed">
               بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
             </p>
           </div>
@@ -930,7 +930,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
           </div>
         ) : (
           <div className="py-1 px-2 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-center">
-            <p className="font-quran text-base xl:text-lg text-[#0F1419] dark:text-[#F4F0E7] leading-relaxed">
+            <p className="font-quran text-lg text-[#0F1419] dark:text-[#F4F0E7] leading-relaxed">
               بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
             </p>
           </div>
@@ -989,7 +989,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
           <div className="flex items-center justify-between font-sans-arabic gap-1">
             <span className="font-bold text-[#1A5C5C] dark:text-[#79A9A0] flex items-center gap-1 min-w-0">
               <span className="w-1.5 h-1.5 rounded-full bg-[#1A5C5C] dark:bg-[#2B7470] shrink-0" />
-              <span style={{ fontSize: '11px' }}>الحروف الموجودة</span>
+              <span style={{ fontSize: 'var(--font-small-label)' }}>الحروف الموجودة</span>
               <span 
                 className="font-mono font-bold"
                 data-text-scale="fingerprint-metric"
@@ -1018,7 +1018,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                   <div className="flex items-baseline gap-1 min-w-0 shrink">
                     <span 
                       className="font-heading font-bold text-[#0F1419] dark:text-[#F4F0E7] shrink-0 select-none"
-                      style={{ fontSize: '12px' }}
+                      style={{ fontSize: 'var(--font-small-base)' }}
                     >
                       {item.symbol}
                     </span>
@@ -1056,7 +1056,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
           <div className="flex items-center justify-between font-sans-arabic gap-1">
             <span className="font-bold text-[#7B8885] dark:text-[#8B9B96] flex items-center gap-1 min-w-0">
               <span className="w-1.5 h-1.5 rounded-full bg-[#7B8885]/60 shrink-0" />
-              <span style={{ fontSize: '11px' }}>الحروف الغائبة</span>
+              <span style={{ fontSize: 'var(--font-small-label)' }}>الحروف الغائبة</span>
               <span 
                 className="font-mono font-bold"
                 data-text-scale="fingerprint-metric"
@@ -1086,7 +1086,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                     <div className="flex items-baseline gap-1 min-w-0 shrink">
                       <span 
                         className="font-heading font-bold opacity-75 shrink-0 select-none"
-                        style={{ fontSize: '12px' }}
+                        style={{ fontSize: 'var(--font-small-base)' }}
                       >
                         {item.symbol}
                       </span>
@@ -1115,7 +1115,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
               ))}
             </div>
           ) : (
-            <div className="py-1 px-2 rounded-[4px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9]/60 dark:border-[#33433F]/60 text-center text-[10.5px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">
+            <div className="py-1 px-2 rounded-[4px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9]/60 dark:border-[#33433F]/60 text-center text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">
               جميع حروف الهجاء واردة في السورة (لا يوجد حرف غائب)
             </div>
           )}
@@ -1935,7 +1935,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
               {/* 1. Header Row: Surah Name, Classification, Index & English Translation */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70 pb-2.5">
                 <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap min-w-0">
-                  <h2 className="font-heading text-xl sm:text-2xl font-bold text-[#0F1419] dark:text-[#F4F0E7] leading-tight">
+                  <h2 className="font-heading text-2xl font-bold text-[#0F1419] dark:text-[#F4F0E7] leading-tight">
                     {formatSurahName(currentCorpusSurah.name)}
                   </h2>
                   <span className="text-[11px] px-2.5 py-0.5 rounded-[4px] bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] border border-[#B8935F]/30 font-bold shrink-0">
@@ -1957,30 +1957,30 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
               <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
                 {/* Stat 1: عدد الآيات */}
                 <div className="p-2 sm:p-2.5 rounded-[6px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9]/80 dark:border-[#33433F] text-center flex flex-col items-center justify-center transition-colors">
-                  <span className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] leading-none">
+                  <span className="text-lg font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] leading-none">
                     {currentCorpusSurah.totalAyahs}
                   </span>
-                  <span className="text-[10px] sm:text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic mt-1 font-medium">
+                  <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic mt-1 font-medium">
                     عدد الآيات
                   </span>
                 </div>
 
                 {/* Stat 2: عدد الكلمات */}
                 <div className="p-2 sm:p-2.5 rounded-[6px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9]/80 dark:border-[#33433F] text-center flex flex-col items-center justify-center transition-colors">
-                  <span className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] leading-none">
+                  <span className="text-lg font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] leading-none">
                     {currentStatsSurah.totalWords?.toLocaleString() || 0}
                   </span>
-                  <span className="text-[10px] sm:text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic mt-1 font-medium">
+                  <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic mt-1 font-medium">
                     عدد الكلمات
                   </span>
                 </div>
 
                 {/* Stat 3: عدد الحروف */}
                 <div className="p-2 sm:p-2.5 rounded-[6px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9]/80 dark:border-[#33433F] text-center flex flex-col items-center justify-center transition-colors">
-                  <span className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] leading-none">
+                  <span className="text-lg font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] leading-none">
                     {currentStatsSurah.totalChars?.toLocaleString() || 0}
                   </span>
-                  <span className="text-[10px] sm:text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic mt-1 font-medium">
+                  <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic mt-1 font-medium">
                     عدد الحروف
                   </span>
                 </div>
@@ -1995,7 +1995,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                 </div>
               ) : (
                 <div className="pt-2.5 sm:pt-3 text-center border-t border-[#DED8C9]/60 dark:border-[#33433F]/60">
-                  <p className="font-quran text-lg sm:text-xl text-[#1A5C5C] dark:text-[#C5A16A] leading-relaxed select-text">
+                  <p className="font-quran text-xl text-[#1A5C5C] dark:text-[#C5A16A] leading-relaxed select-text">
                     بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
                   </p>
                 </div>
@@ -2121,7 +2121,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                       {/* Quranic Text Display */}
                       <div
                         className="font-quran text-right leading-[2.4] sm:leading-[2.6]"
-                        style={{ fontSize: `${fontSize}px` }}
+                        style={{ fontSize: `calc(${fontSize}px * var(--app-font-scale, 1.2) / 1.2)` }}
                       >
                         <span className="text-[#0F1419] dark:text-[#F4F0E7]">
                           {renderHighlightedVerseTokens(ayah.textUthmani || ayah.textSimple || '', ayah.numberInSurah)}
@@ -2144,7 +2144,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
               <div className="p-5 sm:p-8 md:p-10">
                 <div
                   className="font-quran leading-[2.5] sm:leading-[2.8] text-justify text-right text-[#0F1419] dark:text-[#F4F0E7]"
-                  style={{ fontSize: `${fontSize}px` }}
+                  style={{ fontSize: `calc(${fontSize}px * var(--app-font-scale, 1.2) / 1.2)` }}
                 >
                   {filteredAyahs.map((ayah) => {
                     const isHovered = activeAyahHover === ayah.numberInSurah;

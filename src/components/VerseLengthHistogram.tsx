@@ -309,7 +309,7 @@ export const VerseLengthHistogram: React.FC<VerseLengthHistogramProps> = ({
                       borderColor: isLight ? '#C7CEC9' : '#3A4A47', 
                       borderRadius: '8px', 
                       color: isLight ? '#121C1B' : '#F8F6EF',
-                      fontSize: '11px',
+                      fontSize: 'var(--font-small-label)',
                       fontFamily: 'IBM Plex Mono, ui-monospace, monospace',
                       textAlign: 'right',
                       direction: 'rtl',
@@ -367,7 +367,7 @@ export const VerseLengthHistogram: React.FC<VerseLengthHistogramProps> = ({
                       borderColor: isLight ? '#C7CEC9' : '#3A4A47', 
                       borderRadius: '8px', 
                       color: isLight ? '#121C1B' : '#F8F6EF',
-                      fontSize: '11px',
+                      fontSize: 'var(--font-small-label)',
                       fontFamily: 'IBM Plex Mono, ui-monospace, monospace',
                       textAlign: 'right',
                       direction: 'rtl'

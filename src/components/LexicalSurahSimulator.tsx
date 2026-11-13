@@ -83,7 +83,7 @@ const HighlightedAyahText: React.FC<{
   }, [ayah.matchedWords, ayah.matchedSlots]);
 
   return (
-    <p className="font-mushaf text-base sm:text-lg leading-[2.3] text-[#0F1419] dark:text-[#F4F0E7] select-text">
+    <p className="font-mushaf text-lg leading-[2.3] text-[#0F1419] dark:text-[#F4F0E7] select-text">
       {tokens.map((tok, idx) => {
         const match = activeTokenMap[idx];
         if (match) {
@@ -338,7 +338,7 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
             <span className="p-1 rounded-[5px] bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#C5A16A] border border-[#1A5C5C]/20">
               <TrendingUp className="w-3.5 h-3.5" />
             </span>
-            <h3 className="font-bold font-heading text-sm sm:text-base text-[#0F1419] dark:text-[#F4F0E7] whitespace-nowrap">
+            <h3 className="font-bold font-heading text-base text-[#0F1419] dark:text-[#F4F0E7] whitespace-nowrap">
               محاكي التردد المعجمي عبر السور الـ114
             </h3>
             <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-[4px] bg-[#1A5C5C]/15 text-[#1A5C5C] dark:text-[#C5A16A] border border-[#1A5C5C]/20 tabular-nums">
@@ -744,7 +744,7 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
 
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <h3 className="text-xl sm:text-2xl font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
+                    <h3 className="text-2xl font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
                       سورة {inspectedSurahData.surahName}
                     </h3>
                     <span className="text-xs px-2 py-0.5 rounded-[4px] bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] font-bold border border-[#B8935F]/30">

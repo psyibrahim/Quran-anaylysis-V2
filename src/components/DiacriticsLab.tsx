@@ -513,7 +513,7 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
                 <span>إجمالي الحركات بالمصحف</span>
                 <Sparkles className="w-3.5 h-3.5 text-[#B8935F]" />
               </div>
-              <div className="text-xl sm:text-2xl font-bold font-mono mt-1 text-[#0F1419] dark:text-[#F4F0E7]">
+              <div className="text-2xl font-bold font-mono mt-1 text-[#0F1419] dark:text-[#F4F0E7]">
                 {formatCount(aggregates.totalDiacritics)}
               </div>
               <div className="text-[10px] font-mono mt-1 text-[#7B8885] dark:text-[#8D9E9B]">
@@ -528,7 +528,7 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
                   معدل عام
                 </span>
               </div>
-              <div className="text-xl sm:text-2xl font-bold font-mono mt-1 text-[#1A5C5C] dark:text-[#79A9A0]">
+              <div className="text-2xl font-bold font-mono mt-1 text-[#1A5C5C] dark:text-[#79A9A0]">
                 {formatStatValue(aggregates.densityChar, { maxDecimals: 2 })}
               </div>
               <div className="text-[10px] font-mono mt-1 text-[#7B8885] dark:text-[#8D9E9B]">
@@ -543,7 +543,7 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
                   متوسط الكلمة
                 </span>
               </div>
-              <div className="text-xl sm:text-2xl font-bold font-mono mt-1 text-[#8C6B37] dark:text-[#C5A16A]">
+              <div className="text-2xl font-bold font-mono mt-1 text-[#8C6B37] dark:text-[#C5A16A]">
                 {formatStatValue(aggregates.densityWord, { maxDecimals: 2 })}
               </div>
               <div className="text-[10px] font-mono mt-1 text-[#7B8885] dark:text-[#8D9E9B]">
@@ -559,7 +559,7 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
                 </span>
               </div>
               <div className="flex items-baseline gap-1.5 mt-1">
-                <span className="text-xl sm:text-2xl font-bold font-mono text-[#0F1419] dark:text-[#F4F0E7]">
+                <span className="text-2xl font-bold font-mono text-[#0F1419] dark:text-[#F4F0E7]">
                   {aggregates.mostFrequentConfig.name}
                 </span>
                 <span className="text-sm font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
@@ -579,7 +579,7 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <Layers className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
-                <h3 className="text-xs sm:text-sm font-bold font-mono text-[#1A5C5C] dark:text-[#C5A16A]">
+                <h3 className="text-sm font-bold font-mono text-[#1A5C5C] dark:text-[#C5A16A]">
                   طيف الحركات وعلامات الضبط التسع (التوزيع القرآني الشامل)
                 </h3>
               </div>
@@ -663,7 +663,7 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
               <div className="flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
                 <div>
-                  <h3 className="text-xs sm:text-sm font-bold font-mono text-[#0F1419] dark:text-[#F4F0E7]">
+                  <h3 className="text-sm font-bold font-mono text-[#0F1419] dark:text-[#F4F0E7]">
                     الرسم البياني لتدرج الحركات وعلامات الضبط
                   </h3>
                   <p className="text-[11px] text-[#53605E] dark:text-[#A8BCB9]">
@@ -1614,7 +1614,7 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
                         {/* Verse text (Arabic Uthmani typography) */}
                         <td className={`p-3 text-right border-l ${isLight ? 'border-[#DED8C9]' : 'border-[#33433F]'}`}>
                           <div className="flex items-start justify-between gap-3">
-                            <span className="font-quran text-base sm:text-lg leading-loose text-[#0F1419] dark:text-[#F4F0E7] selection:bg-emerald-100 dark:selection:bg-emerald-950">
+                            <span className="font-quran text-lg leading-loose text-[#0F1419] dark:text-[#F4F0E7] selection:bg-emerald-100 dark:selection:bg-emerald-950">
                               {(() => {
                                 const rawVerseText = v.textUthmani || v.textSimple || '';
                                 if (!verseSearch.trim() || verseSearchParsed.kind === 'invalid') {

@@ -187,10 +187,10 @@ describe('Small Font Scale Architecture & 120% Default System Suite', () => {
       'QuranReader must scale fingerprint badge and count indicators via var(--app-small-font-scale)'
     );
 
-    // Letter glyph size must remain stable at 12px
+    // Letter glyph size binds to the central Category 2 Small Font token (--font-small-base)
     assert.ok(
-      quranReaderContent.includes('style={{ fontSize: \'12px\' }}'),
-      'QuranReader must keep letter symbol glyphs fixed at 12px without scaling'
+      quranReaderContent.includes("style={{ fontSize: 'var(--font-small-base)' }}"),
+      'QuranReader must bind letter symbol glyphs to central --font-small-base token'
     );
   });
 });

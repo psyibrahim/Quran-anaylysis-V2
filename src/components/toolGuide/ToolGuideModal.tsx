@@ -213,7 +213,7 @@ export const ToolGuideModal: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsToolSwitcherOpen(!isToolSwitcherOpen)}
-                className="group flex items-center gap-1.5 font-heading font-bold text-base sm:text-lg text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer truncate text-right"
+                className="group flex items-center gap-1.5 font-heading font-bold text-lg text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer truncate text-right"
                 title="انقر لتصفح والتبديل بين أدلة الأدوات القرآنية"
               >
                 <span className="truncate">{title}</span>
@@ -387,7 +387,7 @@ export const ToolGuideModal: React.FC = () => {
       )}
 
       {/* 3. Content Area */}
-      <div className="p-4 sm:p-6 overflow-y-auto space-y-6 text-xs sm:text-sm font-sans-arabic leading-relaxed flex-1">
+      <div className="p-4 sm:p-6 overflow-y-auto space-y-6 text-sm font-sans-arabic leading-relaxed flex-1">
         {viewMode === 'advanced' && guideData?.advancedGuide ? (
           <AdvancedGuideView
             guide={guideData.advancedGuide}
@@ -405,7 +405,7 @@ export const ToolGuideModal: React.FC = () => {
                   <h4 className="font-heading font-bold text-base text-[#1A5C5C] dark:text-[#C5A16A]">
                     ما هي هذه الأداة بالضبط وما فائدتها؟
                   </h4>
-                  <p className="text-xs sm:text-sm text-[#0F1419] dark:text-[#F4F0E7] leading-relaxed">
+                  <p className="text-sm text-[#0F1419] dark:text-[#F4F0E7] leading-relaxed">
                     {guideData.concept.simpleExplanation}
                   </p>
                 </div>
@@ -469,7 +469,7 @@ export const ToolGuideModal: React.FC = () => {
                     <Compass className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A]" />
                     <span>السؤال البحثي الأكبر الذي تجيب عنه الأداة:</span>
                   </h4>
-                  <p className="text-xs sm:text-sm text-[#0F1419] dark:text-[#F4F0E7] font-bold leading-relaxed">
+                  <p className="text-sm text-[#0F1419] dark:text-[#F4F0E7] font-bold leading-relaxed">
                     {guideData.researchQuestions.primaryQuestion}
                   </p>
                 </div>

@@ -369,7 +369,7 @@ html.dark {
   border-radius: 6px !important;
   color: var(--chart-tooltip-text) !important;
   font-family: var(--font-arabic) !important;
-  font-size: 12px !important;
+  font-size: var(--font-small-base, calc(12px * var(--app-small-font-scale, 1.2))) !important;
   box-shadow: var(--color-shadow-elevated) !important;
 }
 

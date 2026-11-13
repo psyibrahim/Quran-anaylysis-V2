@@ -756,7 +756,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
 
     return (
       <div className="relative">
-        <p className="font-mushaf text-lg sm:text-xl leading-[2.4] text-[#0F1419] dark:text-[#F4F0E7]">
+        <p className="font-mushaf text-xl leading-[2.4] text-[#0F1419] dark:text-[#F4F0E7]">
           {tokens.map((tok, idx) => {
             const activeMatch = activeTokenMap[idx];
             const excludedMatch = excludedTokenMap[idx];
@@ -857,7 +857,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
           <div className="flex-1 min-w-0 space-y-1.5">
             <div className="flex items-center gap-2">
               <span className="w-1.5 h-4 bg-[#1A5C5C] dark:bg-[#2B7470] rounded-xs shrink-0" />
-              <h1 className="text-base sm:text-lg font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] whitespace-normal">
+              <h1 className="text-lg font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] whitespace-normal">
                 مقارنة الكلمات · أداة الاستقصاء المعجمي والرياضي
               </h1>
             </div>
@@ -914,7 +914,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
         <div className="flex items-center justify-between border-b border-[#DED8C9] dark:border-[#33433F] pb-2.5">
           <div className="flex items-center gap-2">
             <SlidersHorizontal className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A]" />
-            <h2 className="text-xs sm:text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+            <h2 className="text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
               مدخلات المقارنة وضوابط الفحص
             </h2>
           </div>
@@ -1196,7 +1196,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
             <div className="flex items-center justify-between border-b border-[#DED8C9] dark:border-[#33433F] pb-2">
               <div className="flex items-center gap-2">
                 <TableIcon className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
-                <h2 className="text-xs sm:text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+                <h2 className="text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
                   جدول الإحصاءات الإجمالية المقارنة للألفاظ
                 </h2>
               </div>
@@ -1312,7 +1312,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#DED8C9] dark:border-[#33433F] pb-2.5">
                 <div className="flex items-center gap-2">
                   <SplitSquareVertical className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
-                  <h2 className="text-xs sm:text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+                  <h2 className="text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
                     التفصيل الرياضي التفاعلي لصيغ اللفظ والزوائد (Form Breakdown)
                   </h2>
                 </div>
@@ -1531,7 +1531,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
               <div className="flex items-center justify-between border-b border-[#DED8C9] dark:border-[#33433F] pb-2">
                 <div className="flex items-center gap-2">
                   <Layers className="w-4 h-4 text-[#B8935F]" />
-                  <h2 className="text-xs sm:text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+                  <h2 className="text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
                     مصفوفة التزامن النصي ومسافات التقارب (Co-occurrence & Proximity)
                   </h2>
                 </div>
@@ -1634,7 +1634,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
           }`}>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#DED8C9] dark:border-[#33433F] pb-2">
               <div>
-                <h3 className="text-xs sm:text-sm font-bold flex items-center gap-2 text-[#0F1419] dark:text-[#F4F0E7]">
+                <h3 className="text-sm font-bold flex items-center gap-2 text-[#0F1419] dark:text-[#F4F0E7]">
                   <BarChart3 className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
                   <span>مخطط التشتت القرآني وكثافة الظهور عبر السور</span>
                 </h3>
@@ -1685,7 +1685,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                         backgroundColor: isLight ? '#FAF8F2' : '#121C1B',
                         borderColor: isLight ? '#DED8C9' : '#33433F',
                         borderRadius: '6px',
-                        fontSize: '12px',
+                        fontSize: 'var(--font-small-base)',
                         direction: 'rtl'
                       }}
                     />
@@ -1718,7 +1718,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
             <div className="flex items-center justify-between border-b border-[#DED8C9] dark:border-[#33433F] pb-2">
               <div className="flex items-center gap-2">
                 <SplitSquareVertical className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
-                <h3 className="text-xs sm:text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+                <h3 className="text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
                   تشريح السوابق واللواحق الصرفية للألفاظ المقارنة
                 </h3>
               </div>
@@ -1849,7 +1849,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#DED8C9] dark:border-[#33433F] pb-3">
               <div className="flex items-center gap-2">
                 <TableIcon className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
-                <h3 className="text-xs sm:text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+                <h3 className="text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
                   جدول التوزيع التفصيلي عبر السور
                 </h3>
                 <span className="text-[11px] font-mono text-[#7B8885] dark:text-[#8B9B96]">
@@ -2005,7 +2005,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#DED8C9] dark:border-[#33433F] pb-3">
               <div className="flex items-center gap-2">
                 <BookOpen className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
-                <h3 className="text-xs sm:text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+                <h3 className="text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
                   سجل الآيات والشواهد النصية
                 </h3>
                 <span className="text-[11px] font-mono text-[#7B8885] dark:text-[#8B9B96]">

@@ -302,7 +302,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             {/* Brand Title and Subtitle in rigid horizontal alignment */}
             <div className="flex flex-col justify-center min-w-0 shrink-0">
               <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap">
-                <span className="text-base sm:text-lg font-bold font-sans-arabic tracking-tight text-[#0F1419] dark:text-[#F4F0E7] whitespace-nowrap">
+                <span className="text-lg font-bold font-sans-arabic tracking-tight text-[#0F1419] dark:text-[#F4F0E7] whitespace-nowrap">
                   بصمة السور
                 </span>
                 {/* Mathematical badge: strictly 2XL only, NEVER appears or floats on tablet or mobile */}
@@ -310,7 +310,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   المتن والرياضيات
                 </span>
               </div>
-              <div className="hidden xl:block text-[9px] sm:text-[10px] text-[#53605E] dark:text-[#A8BCB9] font-sans tracking-tight truncate max-w-[280px]">
+              <div className="hidden xl:block text-[10px] text-[#53605E] dark:text-[#A8BCB9] font-sans tracking-tight truncate max-w-[280px]">
                 <span>Surah Fingerprint Lab · Scholarly Research Instrument</span>
               </div>
             </div>

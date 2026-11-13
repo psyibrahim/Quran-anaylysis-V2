@@ -32,7 +32,7 @@ export const SearchField: React.FC<SearchFieldProps> = ({
         onChange={(e) => onChangeValue(e.target.value)}
         placeholder={placeholder}
         className={`w-full pr-8.5 pl-7 bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] dark:placeholder:text-[#6E7E7A] rounded-[6px] font-sans-arabic focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470] transition-colors ${
-          isSm ? 'py-1 text-xs' : 'py-1.5 text-xs sm:text-sm'
+          isSm ? 'py-1 text-xs' : 'py-1.5 text-sm'
         }`}
         {...props}
       />

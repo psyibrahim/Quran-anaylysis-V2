@@ -16,7 +16,9 @@ import {
 } from '../src/search';
 import {
   getOccurrencePaginationState,
+  getResponsiveOccurrencePageSize,
   OCCURRENCE_PAGE_SIZE_OPTIONS,
+  recalculatePageOnPageSizeChange,
 } from '../src/components/search/SearchResultsSidebarPanel';
 
 const engine = getSharedSearchEngine();
@@ -322,7 +324,10 @@ test('QuranReader wires SearchResultsSidebarPanel cleanly without parallel searc
   assert.match(panelSource, /pageByForm/);
   assert.match(panelSource, /pageSizeByForm/);
   assert.match(panelSource, /infoOpenByForm/);
-  assert.match(panelSource, /\?\? 5/);
+  assert.match(panelSource, /\?\? responsivePageSize/);
+  assert.match(panelSource, /ResizeObserver/);
+  assert.match(panelSource, /getResponsiveOccurrencePageSize/);
+  assert.match(panelSource, /recalculatePageOnPageSizeChange/);
   assert.match(panelSource, /getOccurrencePaginationState/);
   assert.match(panelSource, /OCCURRENCE_PAGE_SIZE_OPTIONS/);
   assert.match(panelSource, /occurrence-context-line/);
@@ -331,8 +336,8 @@ test('QuranReader wires SearchResultsSidebarPanel cleanly without parallel searc
   assert.match(readerSource, /\[overflow-anchor:none\]/);
 });
 
-test('Per-form occurrence pagination math handles 1, 5, 10, 50, >100 items and clamps cleanly on exclusions', () => {
-  assert.deepEqual([...OCCURRENCE_PAGE_SIZE_OPTIONS], [5, 10, 15, 20]);
+test('Per-form occurrence pagination math handles 1, 3, 5, 10, 50, >100 items and clamps cleanly on exclusions', () => {
+  assert.deepEqual([...OCCURRENCE_PAGE_SIZE_OPTIONS], [3, 5, 10, 15, 20]);
 
   // 0 items edge case (default 5)
   const zero = getOccurrencePaginationState(0, 3, 5);
@@ -464,4 +469,39 @@ test('Real corpus occurrence pagination slices activeOccurrences without duplica
     }
   }
 });
+
+test('Responsive 5 vs 3 occurrence page size responds to available panel space and recalculates pages without blanks or duplicates', () => {
+  // Drawer space thresholds: >=720x480 => 5, smaller mobile or short landscape => 3
+  assert.equal(getResponsiveOccurrencePageSize({ variant: 'drawer', width: 375, height: 667 }), 3);
+  assert.equal(getResponsiveOccurrencePageSize({ variant: 'drawer', width: 640, height: 800 }), 3);
+  assert.equal(getResponsiveOccurrencePageSize({ variant: 'drawer', width: 800, height: 420 }), 3);
+  assert.equal(getResponsiveOccurrencePageSize({ variant: 'drawer', width: 720, height: 480 }), 5);
+  assert.equal(getResponsiveOccurrencePageSize({ variant: 'drawer', width: 1024, height: 768 }), 5);
+
+  // Sidebar space thresholds: >=320px => 5, <320px => 3
+  assert.equal(getResponsiveOccurrencePageSize({ variant: 'sidebar', width: 360, height: 900 }), 5);
+  assert.equal(getResponsiveOccurrencePageSize({ variant: 'sidebar', width: 320, height: 900 }), 5);
+  assert.equal(getResponsiveOccurrencePageSize({ variant: 'sidebar', width: 290, height: 900 }), 3);
+
+  // Recalculation when resizing from 5 -> 3 on 13 items
+  // Page 1 (items 1..5) -> anchor index 0 -> page 1 of 5 total pages (items 1..3)
+  assert.equal(recalculatePageOnPageSizeChange(1, 5, 3, 13), 1);
+  // Page 2 (items 6..10) -> anchor index 5 -> floor(5/3)+1 = page 2 (items 4..6, includes item #6)
+  assert.equal(recalculatePageOnPageSizeChange(2, 5, 3, 13), 2);
+  // Page 3 (items 11..13) -> anchor index 10 -> floor(10/3)+1 = page 4 (items 10..12, includes item #11)
+  assert.equal(recalculatePageOnPageSizeChange(3, 5, 3, 13), 4);
+
+  // Recalculation when resizing back from 3 -> 5 on 13 items
+  // Page 5 (item 13) -> anchor index 12 -> floor(12/5)+1 = page 3 of 3 total pages (items 11..13, no blank page!)
+  const expandedPage = recalculatePageOnPageSizeChange(5, 3, 5, 13);
+  assert.equal(expandedPage, 3);
+  const expandedState = getOccurrencePaginationState(13, expandedPage, 5);
+  assert.equal(expandedState.currentPage, 3);
+  assert.equal(expandedState.displayStart, 11);
+  assert.equal(expandedState.displayEnd, 13);
+
+  // Edge case: 0 items stays on page 1
+  assert.equal(recalculatePageOnPageSizeChange(4, 3, 5, 0), 1);
+});
+
 

@@ -368,11 +368,11 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
               <span className="p-1.5 sm:p-2 rounded-[6px] bg-[#1A5C5C]/10 text-[#1A5C5C] dark:bg-[#B8935F]/20 dark:text-[#C5A16A]">
                 <Palette className="w-5 h-5" />
               </span>
-              <h1 className="text-lg sm:text-xl font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
+              <h1 className="text-xl font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
                 مختبر المتشابهات والتلوين القرآني اليدوي
               </h1>
             </div>
-            <p className="text-xs sm:text-sm text-[#53605E] dark:text-[#B7C1BC] mt-1 max-w-2xl leading-relaxed">
+            <p className="text-sm text-[#53605E] dark:text-[#B7C1BC] mt-1 max-w-2xl leading-relaxed">
               تحديد يدوي دقيق لأوجه التشابه والاختلاف، وتلوين حر ومخصص للألفاظ والمقاطع القرآنية في النص العثماني، مع إمكانية المقارنة والتنظيم وتتبع الإتقان.
             </p>
           </div>
@@ -382,7 +382,7 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
             <button
               type="button"
               onClick={() => { setGroupToEdit(null); setEditorModalOpen(true); }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[6px] text-xs sm:text-sm font-bold bg-[#1A5C5C] text-[#F4F0E7] hover:bg-[#144848] dark:bg-[#2B7470] dark:hover:bg-[#358A85] dark:text-[#F4F0E7] border border-[#144848] dark:border-[#24615E] shadow-2xs cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[6px] text-sm font-bold bg-[#1A5C5C] text-[#F4F0E7] hover:bg-[#144848] dark:bg-[#2B7470] dark:hover:bg-[#358A85] dark:text-[#F4F0E7] border border-[#144848] dark:border-[#24615E] shadow-2xs cursor-pointer transition-colors"
             >
               <Plus className="w-4 h-4" />
               <span>إنشاء وتلوين مجموعة جديدة</span>
@@ -404,7 +404,7 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-4">
           <div className="p-2.5 sm:p-3 rounded-[6px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F]">
             <span className="text-[11px] font-medium text-[#53605E] dark:text-[#B7C1BC]">المجموعات المعتمدة</span>
-            <div className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] mt-0.5">
+            <div className="text-lg font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] mt-0.5">
               {overviewStats.totalGroups}
             </div>
             <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96] block mt-0.5">
@@ -414,7 +414,7 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
 
           <div className="p-2.5 sm:p-3 rounded-[6px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F]">
             <span className="text-[11px] font-medium text-[#53605E] dark:text-[#B7C1BC]">المواضع المفهرسة</span>
-            <div className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] mt-0.5">
+            <div className="text-lg font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] mt-0.5">
               {overviewStats.totalOccurrences}
             </div>
             <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96] block mt-0.5">
@@ -424,7 +424,7 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
 
           <div className="p-2.5 sm:p-3 rounded-[6px] bg-emerald-500/10 dark:bg-emerald-950/25 border border-emerald-600/30 dark:border-emerald-700/40">
             <span className="text-[11px] text-emerald-800 dark:text-emerald-300 font-bold">المتقنة (محفوظة)</span>
-            <div className="text-base sm:text-lg font-bold font-mono tabular-nums text-emerald-800 dark:text-emerald-300 mt-0.5">
+            <div className="text-lg font-bold font-mono tabular-nums text-emerald-800 dark:text-emerald-300 mt-0.5">
               {overviewStats.masteredCount}
             </div>
             <span className="text-[10px] text-emerald-700/80 dark:text-emerald-400/80 block mt-0.5">
@@ -434,7 +434,7 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
 
           <div className="p-2.5 sm:p-3 rounded-[6px] bg-amber-500/10 dark:bg-amber-950/25 border border-amber-600/30 dark:border-amber-700/40">
             <span className="text-[11px] text-amber-800 dark:text-amber-300 font-bold">قيد المراجعة</span>
-            <div className="text-base sm:text-lg font-bold font-mono tabular-nums text-amber-800 dark:text-amber-300 mt-0.5">
+            <div className="text-lg font-bold font-mono tabular-nums text-amber-800 dark:text-amber-300 mt-0.5">
               {overviewStats.inProgressCount}
             </div>
             <span className="text-[10px] text-amber-700/80 dark:text-amber-400/80 block mt-0.5">
@@ -444,7 +444,7 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
 
           <div className="p-2.5 sm:p-3 rounded-[6px] bg-rose-500/10 dark:bg-rose-950/25 border border-rose-600/30 dark:border-rose-700/40">
             <span className="text-[11px] text-rose-800 dark:text-rose-300 font-bold">تحتاج تثبيتاً</span>
-            <div className="text-base sm:text-lg font-bold font-mono tabular-nums text-rose-800 dark:text-rose-300 mt-0.5">
+            <div className="text-lg font-bold font-mono tabular-nums text-rose-800 dark:text-rose-300 mt-0.5">
               {overviewStats.needsReinforceCount}
             </div>
             <span className="text-[10px] text-rose-700/80 dark:text-rose-400/80 block mt-0.5">
@@ -454,7 +454,7 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
 
           <div className="p-2.5 sm:p-3 rounded-[6px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F]">
             <span className="text-[11px] font-medium text-[#53605E] dark:text-[#B7C1BC]">لم تبدأ بعد</span>
-            <div className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] mt-0.5">
+            <div className="text-lg font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] mt-0.5">
               {overviewStats.notStartedCount}
             </div>
             <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96] block mt-0.5">
@@ -469,7 +469,7 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
         <button
           type="button"
           onClick={() => setSubTab('library')}
-          className={`flex items-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-[4px] text-xs sm:text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+          className={`flex items-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-[4px] text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
             subTab === 'library'
               ? 'bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] dark:text-[#F4F0E7] shadow-2xs'
               : 'text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7]'
@@ -482,7 +482,7 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
         <button
           type="button"
           onClick={() => setSubTab('workspace')}
-          className={`flex items-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-[4px] text-xs sm:text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+          className={`flex items-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-[4px] text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
             subTab === 'workspace'
               ? 'bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] dark:text-[#F4F0E7] shadow-2xs'
               : 'text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7]'
@@ -495,7 +495,7 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
         <button
           type="button"
           onClick={() => setSubTab('map')}
-          className={`flex items-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-[4px] text-xs sm:text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+          className={`flex items-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-[4px] text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
             subTab === 'map'
               ? 'bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] dark:text-[#F4F0E7] shadow-2xs'
               : 'text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7]'
@@ -508,7 +508,7 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
         <button
           type="button"
           onClick={() => setSubTab('tracker')}
-          className={`flex items-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-[4px] text-xs sm:text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+          className={`flex items-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-[4px] text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
             subTab === 'tracker'
               ? 'bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] dark:text-[#F4F0E7] shadow-2xs'
               : 'text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7]'
@@ -521,7 +521,7 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
         <button
           type="button"
           onClick={() => setSubTab('discovery')}
-          className={`flex items-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-[4px] text-xs sm:text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+          className={`flex items-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-[4px] text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
             subTab === 'discovery'
               ? 'bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] dark:text-[#F4F0E7] shadow-2xs'
               : 'text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7]'
@@ -548,7 +548,7 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="ابحث بكلمة أو عبارة أو سورة أو عنوان مجموعة (مثلاً: بغير الحق، هدى وبشرى، البقرة)..."
-                  className="w-full pr-9 pl-3 py-2 text-xs sm:text-sm rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] focus:outline-none focus:ring-1 focus:ring-[#1A5C5C]"
+                  className="w-full pr-9 pl-3 py-2 text-sm rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] focus:outline-none focus:ring-1 focus:ring-[#1A5C5C]"
                 />
               </div>
               {searchQuery.trim() && parsedSearchQuery.kind === 'invalid' && (
@@ -670,7 +670,7 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
             {filteredGroups.length === 0 ? (
               <div className="col-span-full p-10 text-center bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F]">
                 <AlertCircle className="w-9 h-9 mx-auto text-[#7B8885] dark:text-[#8B9B96] mb-2" />
-                <h3 className="font-bold text-[#0F1419] dark:text-[#F4F0E7] text-sm sm:text-base">
+                <h3 className="font-bold text-[#0F1419] dark:text-[#F4F0E7] text-base">
                   لم يتم العثور على أي نتائج مطابقة
                 </h3>
                 <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-1">
@@ -730,7 +730,7 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
                       </div>
 
                       {/* Title & Common Phrase */}
-                      <h3 className="font-bold text-sm sm:text-base text-[#0F1419] dark:text-[#F4F0E7] font-sans-arabic leading-snug line-clamp-1">
+                      <h3 className="font-bold text-base text-[#0F1419] dark:text-[#F4F0E7] font-sans-arabic leading-snug line-clamp-1">
                         {group.title}
                       </h3>
 
@@ -876,7 +876,7 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
           {/* Discovered Candidates Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {discoveredGroups.length === 0 ? (
-              <div className="col-span-full p-10 text-center bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] text-xs sm:text-sm">
+              <div className="col-span-full p-10 text-center bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] text-sm">
                 اضغط على زر «فحص نص المصحف لاكتشاف عبارات» لتوليد اقتراحات جديدة دون أي تأثير على مكتبتك اليدوية.
               </div>
             ) : (

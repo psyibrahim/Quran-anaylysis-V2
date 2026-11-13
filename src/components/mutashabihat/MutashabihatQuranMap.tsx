@@ -88,7 +88,7 @@ export const MutashabihatQuranMap: React.FC<MutashabihatQuranMapProps> = ({
             <span className="p-1.5 rounded-[6px] bg-[#1A5C5C]/10 text-[#1A5C5C] dark:bg-[#2B7470]/20 dark:text-[#C5A16A]">
               <MapPin className="w-4 h-4" />
             </span>
-            <h3 className="text-base sm:text-lg font-bold text-[#0F1419] dark:text-[#F4F0E7] font-sans-arabic">
+            <h3 className="text-lg font-bold text-[#0F1419] dark:text-[#F4F0E7] font-sans-arabic">
               خريطة انتشار المواضع المتشابهة في المصحف
             </h3>
           </div>

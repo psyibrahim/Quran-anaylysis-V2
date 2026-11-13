@@ -389,7 +389,7 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="w-1.5 h-4 bg-[#1A5C5C] dark:bg-[#2B7470] rounded-xs" />
-                <h3 className="text-base sm:text-lg font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+                <h3 className="text-lg font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
                   التحليل الصوتي والتجويدي المستمد من النص
                 </h3>
                 <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-[4px] border border-[#B8935F]/40 bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A]">
@@ -601,7 +601,7 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
                         backgroundColor: isLight ? '#FCFAF5' : '#142825',
                         borderColor: isLight ? '#DED8C9' : '#33433F',
                         borderRadius: '6px',
-                        fontSize: '12px',
+                        fontSize: 'var(--font-small-base)',
                         fontWeight: 'bold',
                         color: isLight ? '#0F1419' : '#F4F0E7',
                         textAlign: 'right'
@@ -652,7 +652,7 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
                           backgroundColor: isLight ? '#FCFAF5' : '#142825',
                           borderColor: isLight ? '#DED8C9' : '#33433F',
                           borderRadius: '6px',
-                          fontSize: '11px',
+                          fontSize: 'var(--font-small-label)',
                           fontWeight: 'bold',
                           color: isLight ? '#0F1419' : '#F4F0E7'
                         }}

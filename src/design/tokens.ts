@@ -90,6 +90,33 @@ export const tokens = {
     headingFont: 'Amiri, Markazi Text, serif',
     numericFont: 'IBM Plex Mono, ui-monospace, monospace',
   },
+  typographyCategories: {
+    large: {
+      id: 'large',
+      label: 'الخط الكبير',
+      scaleVar: '--app-font-scale',
+      tokens: {
+        display: 'var(--font-large-display)',
+        h1: 'var(--font-large-h1)',
+        h2: 'var(--font-large-h2)',
+        h3: 'var(--font-large-h3)',
+        bodyLg: 'var(--font-large-body-lg)',
+        body: 'var(--font-large-body)',
+        quran: 'var(--font-large-quran)',
+      },
+    },
+    small: {
+      id: 'small',
+      label: 'الخط الصغير',
+      scaleVar: '--app-small-font-scale',
+      tokens: {
+        base: 'var(--font-small-base)',
+        label: 'var(--font-small-label)',
+        meta: 'var(--font-small-meta)',
+        micro: 'var(--font-small-micro)',
+      },
+    },
+  },
   radius: {
     sm: '4px',
     md: '6px',
@@ -98,6 +125,7 @@ export const tokens = {
   },
 } as const;
 
+export type TypographyCategory = keyof typeof tokens.typographyCategories;
 export type ThemeTokens = typeof tokens.colors.light;
 
 /**

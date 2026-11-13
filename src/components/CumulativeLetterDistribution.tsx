@@ -604,7 +604,7 @@ export const CumulativeLetterDistribution: React.FC<CumulativeLetterDistribution
           <div className="space-y-1 min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <span className="w-1.5 h-5 bg-[#1A5C5C] dark:bg-[#2B7470] rounded-xs shrink-0" />
-              <h2 className="text-base sm:text-lg font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] flex items-center gap-2">
+              <h2 className="text-lg font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] flex items-center gap-2">
                 <span>التوزيع التراكمي للحروف — منحنى التراكم والكثافة</span>
               </h2>
             </div>
@@ -621,7 +621,7 @@ export const CumulativeLetterDistribution: React.FC<CumulativeLetterDistribution
               onChange={(v) => setChartMode(v)}
               size="md"
               className="w-full xl:w-auto grid grid-cols-1 sm:grid-cols-2 xl:flex xl:flex-row gap-1.5"
-              buttonClassName="w-full justify-center text-center py-2 px-3 text-xs sm:text-sm min-h-[40px]"
+              buttonClassName="w-full justify-center text-center py-2 px-3 text-sm min-h-[40px]"
             />
           </div>
         </div>
@@ -642,7 +642,7 @@ export const CumulativeLetterDistribution: React.FC<CumulativeLetterDistribution
                   onChange={(v) => setOrderMode(v)}
                   size="sm"
                   className="w-full lg:w-auto grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-row gap-1"
-                  buttonClassName="w-full justify-center text-center py-1.5 px-2.5 text-[11px] sm:text-xs min-h-[34px]"
+                  buttonClassName="w-full justify-center text-center py-1.5 px-2.5 text-xs min-h-[34px]"
                 />
               </div>
 
@@ -657,7 +657,7 @@ export const CumulativeLetterDistribution: React.FC<CumulativeLetterDistribution
                   onChange={(v) => setMetricMode(v)}
                   size="sm"
                   className="w-full sm:w-auto grid grid-cols-1 min-[420px]:grid-cols-2 sm:flex sm:flex-row gap-1"
-                  buttonClassName="w-full justify-center text-center py-1.5 px-2.5 text-[11px] sm:text-xs min-h-[34px]"
+                  buttonClassName="w-full justify-center text-center py-1.5 px-2.5 text-xs min-h-[34px]"
                 />
               </div>
             </div>
@@ -957,7 +957,7 @@ export const CumulativeLetterDistribution: React.FC<CumulativeLetterDistribution
                   <Legend 
                     verticalAlign="top" 
                     height={36} 
-                    wrapperStyle={{ fontFamily: 'IBM Plex Sans Arabic, sans-serif', fontSize: '12px' }} 
+                    wrapperStyle={{ fontFamily: 'IBM Plex Sans Arabic, sans-serif', fontSize: 'var(--font-small-base)' }} 
                   />
 
                   {activeSurahs.map((surah, sIdx) => {
@@ -1440,7 +1440,7 @@ export const CumulativeLetterDistribution: React.FC<CumulativeLetterDistribution
       {chartMode === 'surahs-curve' && (
         <ResearchCard padding="md" className="space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-2 border-b border-[#DED8C9] dark:border-[#33433F]">
-            <h3 className="text-xs sm:text-sm font-bold font-sans text-[#0F1419] dark:text-[#F4F0E7] flex items-center gap-2">
+            <h3 className="text-sm font-bold font-sans text-[#0F1419] dark:text-[#F4F0E7] flex items-center gap-2">
               <Compass className="w-4 h-4 text-[#B8935F] dark:text-[#C5A16A]" />
               <span>معايير تركز الحروف وظاهرة باريتو القرآنية (Pareto Concentration Benchmarks)</span>
             </h3>
@@ -1527,7 +1527,7 @@ export const CumulativeLetterDistribution: React.FC<CumulativeLetterDistribution
               <HelpCircle className="w-5 h-5 shrink-0" />
             </div>
             <div>
-              <div className="text-xs sm:text-sm font-bold font-sans text-[#0F1419] dark:text-[#F4F0E7]">
+              <div className="text-sm font-bold font-sans text-[#0F1419] dark:text-[#F4F0E7]">
                 دليل فهم منحنى الكثافة التراكمية للحروف وقاعدة باريتو القرآنية
               </div>
               <div className="text-[11px] font-sans text-[#53605E] dark:text-[#B7C1BC] mt-0.5">

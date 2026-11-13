@@ -229,16 +229,13 @@ export const AppearanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   }, []);
 
   // Determine matching preset whenever scales change
-  const derivePreset = (ui: number, font: number, smallFont?: number): AppearancePreset => {
+  const derivePreset = (ui: number, font: number, smallFont: number): AppearancePreset => {
     const matched = APPEARANCE_PRESETS.find(p => 
       p.uiScale === ui && 
       p.fontScale === font && 
-      (smallFont === undefined || (p.smallFontScale ?? p.fontScale) === smallFont)
+      p.smallFontScale === smallFont
     );
-    if (matched) return matched.id;
-    // Also match preset if UI matches and font is standard 120%
-    const uiMatch = APPEARANCE_PRESETS.find(p => p.uiScale === ui && font === DEFAULT_FONT_SCALE);
-    return uiMatch ? uiMatch.id : 'custom';
+    return matched ? matched.id : 'custom';
   };
 
   // Immediate DOM / Environment application of scaling
@@ -253,10 +250,11 @@ export const AppearanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     // Chromium native zoom (webFrame/webContents) in Electron, CSS zoom in browser
     applyUiScaleToEnvironment(uiScale);
 
-    // Apply font scale strictly to text via CSS custom property (independent from UI scale)
+    // Apply Category 1 (Large Font) scale strictly via CSS custom properties (independent from UI scale and viewport)
     root.style.setProperty('--app-font-scale', fontRatio.toString());
+    root.style.setProperty('--app-large-font-scale', fontRatio.toString());
 
-    // Apply small font scale to secondary and small text via CSS custom property
+    // Apply Category 2 (Small Font) scale strictly via CSS custom property (independent from Large Font and UI scale)
     root.style.setProperty('--app-small-font-scale', smallFontRatio.toString());
 
     // Save to local storage for offline zero-API persistence
@@ -282,7 +280,7 @@ export const AppearanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setFontScaleState(clamped);
     setPreset(derivePreset(uiScale, clamped, smallFontScale));
     if (showToast) {
-      triggerZoomToast(`حجم الخطوط: ${clamped}٪`);
+      triggerZoomToast(`حجم الخط الكبير: ${clamped}٪`);
     }
   }, [uiScale, smallFontScale, triggerZoomToast]);
 
@@ -291,7 +289,7 @@ export const AppearanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setSmallFontScaleState(clamped);
     setPreset(derivePreset(uiScale, fontScale, clamped));
     if (showToast) {
-      triggerZoomToast(`حجم الخطوط الصغيرة: ${clamped}٪`);
+      triggerZoomToast(`حجم الخط الصغير: ${clamped}٪`);
     }
   }, [uiScale, fontScale, triggerZoomToast]);
 
@@ -397,7 +395,7 @@ export const AppearanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           className="fixed bottom-6 left-1/2 -translate-x-1/2 z-overlay-toast pointer-events-none transition-all duration-200 select-none animate-in fade-in slide-from-bottom-4"
           dir="rtl"
         >
-          <div className="flex items-center gap-2.5 px-5 py-3 rounded-full bg-[#1A5C5C] text-[#F4F0E7] shadow-2xl border-2 border-[#B8935F]/60 font-sans-arabic font-bold text-sm sm:text-base backdrop-blur-md">
+          <div className="flex items-center gap-2.5 px-5 py-3 rounded-full bg-[#1A5C5C] text-[#F4F0E7] shadow-2xl border-2 border-[#B8935F]/60 font-sans-arabic font-bold text-sm backdrop-blur-md">
             {zoomToast.includes('تكبير') ? (
               <ZoomIn className="w-5 h-5 text-[#C5A16A] shrink-0" />
             ) : zoomToast.includes('تصغير') ? (

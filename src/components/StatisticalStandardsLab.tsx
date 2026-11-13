@@ -524,7 +524,7 @@ export const StatisticalStandardsLab: React.FC = () => {
               <div className="w-8 h-8 rounded-lg bg-[#1A5C5C] text-white flex items-center justify-center font-bold shadow-xs">
                 <BarChart3 className="w-4 h-4 text-[#EFECE2]" />
               </div>
-              <h1 className="text-lg sm:text-xl font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+              <h1 className="text-xl font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
                 مختبر العد الإحصائي وبصمة السور
               </h1>
               <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
@@ -649,7 +649,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                 <span className="text-lg font-bold font-heading text-[#1A5C5C] dark:text-[#C5A16A]">ا ب ت</span>
                 {countingScope === 'alphabet_28' && <CheckCircle2 className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A]" />}
               </div>
-              <h3 className="text-xs sm:text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">إحصاء الحروف الهجائية</h3>
+              <h3 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">إحصاء الحروف الهجائية</h3>
               <p className="text-[11px] text-[#53605E] dark:text-[#A8BCB9] mt-1 leading-relaxed">
                 إحصاء حروف المعجم الـ 28 المرجعية وتكرارها في كل سورة دون دمج أو تحويل.
               </p>
@@ -679,7 +679,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                 <span className="text-lg font-bold font-heading text-[#1A5C5C] dark:text-[#C5A16A]">ٮ ى ڡ</span>
                 {countingScope === 'phonetic_categories' && <CheckCircle2 className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A]" />}
               </div>
-              <h3 className="text-xs sm:text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">الفئات غير المنقوطة</h3>
+              <h3 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">الفئات غير المنقوطة</h3>
               <p className="text-[11px] text-[#53605E] dark:text-[#A8BCB9] mt-1 leading-relaxed">
                 ضبط تلقائي لـ 12 إسناداً لمعيار رسم المصحف العتيق (ٮ، ى، ڡ، ح، د، ر، س، ص، ط، ع، ه، وبقاء ن).
               </p>
@@ -709,7 +709,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                 <span className="text-lg font-bold font-heading text-[#1A5C5C] dark:text-[#C5A16A]">ء أ إ آ ٱ</span>
                 {countingScope === 'hamza_alif' && <CheckCircle2 className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A]" />}
               </div>
-              <h3 className="text-xs sm:text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">الهمزات والألفات</h3>
+              <h3 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">الهمزات والألفات</h3>
               <p className="text-[11px] text-[#53605E] dark:text-[#A8BCB9] mt-1 leading-relaxed">
                 فصل الهمزة كوحدة مستقلة أو دمجها في الألف، مع ضبط الألف الخنجرية.
               </p>
@@ -736,7 +736,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                 <span className="text-lg font-bold font-mono text-[#1A5C5C] dark:text-[#C5A16A]">لا</span>
                 {countingScope === 'laam_alif' && <CheckCircle2 className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A]" />}
               </div>
-              <h3 className="text-xs sm:text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">الوحدات المركبة (اللام ألف)</h3>
+              <h3 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">الوحدات المركبة (اللام ألف)</h3>
               <p className="text-[11px] text-[#53605E] dark:text-[#A8BCB9] mt-1 leading-relaxed">
                 احتساب «لا» كوحدة مركبة واحدة تخصم من اللام والألف الأصليين.
               </p>
@@ -766,7 +766,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                 <SlidersHorizontal className="w-5 h-5 text-[#1A5C5C] dark:text-[#C5A16A]" />
                 {countingScope === 'custom_standards' && <CheckCircle2 className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A]" />}
               </div>
-              <h3 className="text-xs sm:text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">تخصيص متقدم ومعايير جاهزة</h3>
+              <h3 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">تخصيص متقدم ومعايير جاهزة</h3>
               <p className="text-[11px] text-[#53605E] dark:text-[#A8BCB9] mt-1 leading-relaxed">
                 التبديل بين المعايير المعتمدة، استيراد/تصدير JSON، وتوليد فئات جديدة.
               </p>
@@ -1230,7 +1230,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                       {item.symbol}
                     </span>
                   </div>
-                  <h3 className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] mt-1">
+                  <h3 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7] mt-1">
                     {item.name}
                   </h3>
                 </div>
@@ -1380,7 +1380,7 @@ export const StatisticalStandardsLab: React.FC = () => {
             <div>
               <div className="flex items-center gap-2">
                 <SlidersHorizontal className="w-5 h-5 text-[#1A5C5C] dark:text-[#C5A16A]" />
-                <h3 className="text-base sm:text-lg font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                <h3 className="text-lg font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
                   المستوى المتقدم — الضبط المعياري للباحثين
                 </h3>
               </div>

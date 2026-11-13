@@ -289,7 +289,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className={`text-sm sm:text-base font-bold font-heading ${isLight ? 'text-[#0F1419]' : 'text-ink-100'}`}>
+                <h3 className={`text-base font-bold font-heading ${isLight ? 'text-[#0F1419]' : 'text-ink-100'}`}>
                   خريطة كثافة الحروف في عناقيد الصحابة السبعة
                 </h3>
                 <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold border ${
@@ -298,7 +298,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
                   مُعايرة إحصائياً للكلمات
                 </span>
               </div>
-              <p className={`text-[11px] sm:text-xs font-mono mt-0.5 ${isLight ? 'text-[#53605E]' : 'text-ink-400'}`}>
+              <p className={`text-xs font-mono mt-0.5 ${isLight ? 'text-[#53605E]' : 'text-ink-400'}`}>
                 توزيع وترددات الحروف عبر تحزيب الصحابة (3، 5، 7، 9، 11، 14 مع ق، والمفصل 64)
               </p>
             </div>
@@ -361,7 +361,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
                   <button
                     key={g.id}
                     onClick={() => setSelectedHeatmapGroup(g.id)}
-                    className={`px-2 py-0.5 rounded text-[10px] sm:text-[11px] transition-all cursor-pointer ${
+                    className={`px-2 py-0.5 rounded text-[11px] transition-all cursor-pointer ${
                       selectedHeatmapGroup === g.id
                         ? (isLight ? 'bg-[#1A5C5C] text-white font-bold shadow-xs' : 'bg-[#2B7470] text-[#F4F0E7] border border-[#2B7470]/50 font-bold')
                         : isLight 
@@ -440,7 +440,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
             }`}>
               <button
                 onClick={() => setMetricMode('density')}
-                className={`px-2 py-0.5 rounded text-[10px] sm:text-[11px] transition-all cursor-pointer ${
+                className={`px-2 py-0.5 rounded text-[11px] transition-all cursor-pointer ${
                   metricMode === 'density'
                     ? (isLight ? 'bg-[#1A5C5C] text-white font-bold shadow-xs' : 'bg-amber-500/20 text-amber-300 font-bold border border-amber-500/40')
                     : isLight ? 'text-[#53605E]' : 'text-ink-400'
@@ -451,7 +451,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
               </button>
               <button
                 onClick={() => setMetricMode('percentage')}
-                className={`px-2 py-0.5 rounded text-[10px] sm:text-[11px] transition-all cursor-pointer ${
+                className={`px-2 py-0.5 rounded text-[11px] transition-all cursor-pointer ${
                   metricMode === 'percentage'
                     ? 'bg-teal-500/20 text-teal-300 font-bold border border-teal-500/40'
                     : isLight ? 'text-ink-600' : 'text-ink-400'
@@ -462,7 +462,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
               </button>
               <button
                 onClick={() => setMetricMode('rawCount')}
-                className={`px-2 py-0.5 rounded text-[10px] sm:text-[11px] transition-all cursor-pointer ${
+                className={`px-2 py-0.5 rounded text-[11px] transition-all cursor-pointer ${
                   metricMode === 'rawCount'
                     ? 'bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/40'
                     : isLight ? 'text-ink-600' : 'text-ink-400'
@@ -483,7 +483,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
         }`}>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <h4 className={`text-xs sm:text-sm font-bold font-heading ${
+              <h4 className={`text-sm font-bold font-heading ${
                 isLight ? 'text-[#0F1419]' : 'text-ink-100'
               }`}>
                 مصفوفة الكثافة الحرارية ({activeHeatmapLetters.length} حرفاً × 7 عناقيد)
@@ -530,13 +530,13 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
                 <thead>
                   <tr className={isLight ? 'bg-[#F7F4EA] text-[#0F1419]' : 'bg-[#101817] text-emerald-400'}>
                     {/* Sticky Cluster Column */}
-                    <th className={`p-2 text-right sticky right-0 z-20 min-w-[110px] sm:min-w-[135px] text-[11px] sm:text-xs font-mono border-l border-b shadow-xs ${
+                    <th className={`p-2 text-right sticky right-0 z-20 min-w-[110px] sm:min-w-[135px] text-xs font-mono border-l border-b shadow-xs ${
                       isLight ? 'bg-[#F7F4EA] border-[#E8E2D6] text-[#0F1419]' : 'bg-[#101817] border-ink-700/40 text-emerald-400'
                     }`}>
                       العنقود
                     </th>
                     {/* Words Column */}
-                    <th className={`p-1.5 sm:p-2 text-[10px] sm:text-[11px] font-mono border-l border-b min-w-[65px] sm:min-w-[80px] ${
+                    <th className={`p-1.5 sm:p-2 text-[11px] font-mono border-l border-b min-w-[65px] sm:min-w-[80px] ${
                       isLight ? 'border-[#E8E2D6]' : 'border-ink-700/40'
                     }`}>
                       الكلمات
@@ -549,7 +549,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
                           setSortLetter(sortLetter === letter ? null : letter);
                           setActiveLetter(letter);
                         }}
-                        className={`p-1 sm:p-1.5 min-w-[34px] sm:min-w-[42px] font-heading font-bold text-xs sm:text-sm cursor-pointer transition-colors border-l border-b ${
+                        className={`p-1 sm:p-1.5 min-w-[34px] sm:min-w-[42px] font-heading font-bold text-sm cursor-pointer transition-colors border-l border-b ${
                           isLight ? 'border-[#E8E2D6]' : 'border-ink-700/40'
                         } ${
                           sortLetter === letter || activeLetter === letter
@@ -589,7 +589,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
                               className="w-2.5 h-2.5 rounded-full shrink-0" 
                               style={{ backgroundColor: cluster.color }} 
                             />
-                            <span className={`text-[11px] sm:text-xs font-bold truncate ${isLight ? 'text-[#0F1419]' : 'text-ink-200'}`}>
+                            <span className={`text-xs font-bold truncate ${isLight ? 'text-[#0F1419]' : 'text-ink-200'}`}>
                               {cluster.name}
                             </span>
                           </div>
@@ -604,7 +604,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
                       </td>
 
                       {/* Total Words in Cluster */}
-                      <td className={`p-1.5 sm:p-2 border-l text-[10px] sm:text-[11px] font-mono text-center font-semibold ${
+                      <td className={`p-1.5 sm:p-2 border-l text-[11px] font-mono text-center font-semibold ${
                         isLight ? 'border-[#E8E2D6] text-[#0F1419]' : 'border-ink-700/40 text-ink-300'
                       }`}>
                         {cluster.totalWords.toLocaleString('en-US')}
@@ -631,7 +631,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
                             title={`${cluster.name} (${cluster.traditionalLabel})\nحرف: ${letter} (${letterStats.letterNames[letter]})\nالعدد الكامل: ${cluster.letterCounts[letter]?.toLocaleString('en-US')} مرة\nالنسبة: ${cluster.letterPercentages[letter]}%\nالكثافة: ${cluster.letterDensities[letter]} لكل 100 كلمة`}
                           >
                             <div 
-                              className="font-mono text-[9.5px] sm:text-[10.5px] font-bold leading-none"
+                              className="font-mono text-[10px] font-bold leading-none"
                               style={{ color: stop.text }}
                             >
                               {metricMode === 'rawCount' 

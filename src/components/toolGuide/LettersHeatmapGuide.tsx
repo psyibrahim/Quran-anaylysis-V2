@@ -57,7 +57,7 @@ export const LettersHeatmapGuide: React.FC = () => {
   const stops = getHeatmapStops(isLight);
 
   return (
-    <div className="space-y-6 text-xs sm:text-sm font-sans-arabic leading-relaxed">
+    <div className="space-y-6 text-sm font-sans-arabic leading-relaxed">
       
       {/* Sub-Navigation Tabs */}
       <div className={`p-1.5 rounded-xl border flex items-center gap-1 overflow-x-auto shrink-0 ${
@@ -106,10 +106,10 @@ export const LettersHeatmapGuide: React.FC = () => {
               <Flame className="w-6 h-6" />
             </div>
             <div className="space-y-1.5">
-              <h4 className="font-bold text-sm sm:text-base text-[#1A5C5C] dark:text-[#C5A16A]">
+              <h4 className="font-bold text-base text-[#1A5C5C] dark:text-[#C5A16A]">
                 التعريف العلمي: خريطة الحروف والمصفوفة الحرارية (114×28)
               </h4>
-              <p className="text-xs sm:text-[13px] text-[#53605E] dark:text-[#A8BCB9] leading-relaxed">
+              <p className="text-sm text-[#53605E] dark:text-[#A8BCB9] leading-relaxed">
                 تُمثّل هذه الأداة أداة استكشافية متقدمة في حقل <strong>الأسلوبية الحاسوبية القرآنية (Computational Stylometrics)</strong> واللسانيات الإحصائية. تقوم الأداة على إسقاط التوزيع الصوتي الكامل لنص القرآن الكريم الشريف على مصفوفة ثنائية الأبعاد تضم <strong>114 صفاً</strong> (تمثل سور القرآن الكريم كاملة) و <strong>28 عموداً</strong> (تمثل الوحدات الهجائية المجردة في معجم اللغة العربية القرآني).
               </p>
             </div>
@@ -121,7 +121,7 @@ export const LettersHeatmapGuide: React.FC = () => {
             <div className={`p-4 rounded-xl border space-y-2 ${
               isLight ? 'bg-white border-[#DED8C9]' : 'bg-[#142625] border-[#235251]'
             }`}>
-              <div className="flex items-center gap-2 text-[#1A5C5C] dark:text-[#C5A16A] font-bold text-xs sm:text-sm">
+              <div className="flex items-center gap-2 text-[#1A5C5C] dark:text-[#C5A16A] font-bold text-sm">
                 <Grid className="w-4 h-4 text-[#B8935F]" />
                 <h5>لماذا اختير تمثيل 114 صفاً × 28 عموداً؟</h5>
               </div>
@@ -133,7 +133,7 @@ export const LettersHeatmapGuide: React.FC = () => {
             <div className={`p-4 rounded-xl border space-y-2 ${
               isLight ? 'bg-white border-[#DED8C9]' : 'bg-[#142625] border-[#235251]'
             }`}>
-              <div className="flex items-center gap-2 text-[#1A5C5C] dark:text-[#C5A16A] font-bold text-xs sm:text-sm">
+              <div className="flex items-center gap-2 text-[#1A5C5C] dark:text-[#C5A16A] font-bold text-sm">
                 <Layers className="w-4 h-4 text-[#B8935F]" />
                 <h5>القيمة التحليلية للرؤية الكلية (Macroscopic Topology)</h5>
               </div>
@@ -145,7 +145,7 @@ export const LettersHeatmapGuide: React.FC = () => {
             <div className={`p-4 rounded-xl border space-y-2 ${
               isLight ? 'bg-white border-[#DED8C9]' : 'bg-[#142625] border-[#235251]'
             }`}>
-              <div className="flex items-center gap-2 text-[#1A5C5C] dark:text-[#C5A16A] font-bold text-xs sm:text-sm">
+              <div className="flex items-center gap-2 text-[#1A5C5C] dark:text-[#C5A16A] font-bold text-sm">
                 <Zap className="w-4 h-4 text-[#B8935F]" />
                 <h5>دور التشفير اللوني (Sequential Color Encoding)</h5>
               </div>
@@ -157,7 +157,7 @@ export const LettersHeatmapGuide: React.FC = () => {
             <div className={`p-4 rounded-xl border space-y-2 ${
               isLight ? 'bg-white border-[#DED8C9]' : 'bg-[#142625] border-[#235251]'
             }`}>
-              <div className="flex items-center gap-2 text-[#1A5C5C] dark:text-[#C5A16A] font-bold text-xs sm:text-sm">
+              <div className="flex items-center gap-2 text-[#1A5C5C] dark:text-[#C5A16A] font-bold text-sm">
                 <Percent className="w-4 h-4 text-[#B8935F]" />
                 <h5>الفرق الجوهري: التعداد الحقيقي مقابل النسبة المئوية</h5>
               </div>
@@ -187,7 +187,7 @@ export const LettersHeatmapGuide: React.FC = () => {
         <div className="space-y-5 animate-in fade-in duration-150">
           
           <div className="space-y-1">
-            <h4 className="font-bold text-sm sm:text-base text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
+            <h4 className="font-bold text-base text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
               <Grid className="w-4 h-4 text-[#B8935F]" />
               <span>تشريح بنية المصفوفة وعناصر الخلايا</span>
             </h4>
@@ -202,7 +202,7 @@ export const LettersHeatmapGuide: React.FC = () => {
             <div className={`p-3.5 rounded-xl border ${
               isLight ? 'bg-white border-[#DED8C9]' : 'bg-[#142625] border-[#235251]'
             }`}>
-              <h5 className="font-bold text-xs sm:text-sm text-[#1A5C5C] dark:text-[#C5A16A] mb-1.5 flex items-center justify-between">
+              <h5 className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A] mb-1.5 flex items-center justify-between">
                 <span>1. الصفوف (114 سورة قرآنية)</span>
                 <span className="text-[11px] font-mono font-normal opacity-75">المحور الرأسي (Rows)</span>
               </h5>
@@ -225,7 +225,7 @@ export const LettersHeatmapGuide: React.FC = () => {
             <div className={`p-3.5 rounded-xl border ${
               isLight ? 'bg-white border-[#DED8C9]' : 'bg-[#142625] border-[#235251]'
             }`}>
-              <h5 className="font-bold text-xs sm:text-sm text-[#1A5C5C] dark:text-[#C5A16A] mb-1.5 flex items-center justify-between">
+              <h5 className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A] mb-1.5 flex items-center justify-between">
                 <span>2. الأعمدة (28 فئة هجائية)</span>
                 <span className="text-[11px] font-mono font-normal opacity-75">المحور الأفقي (Columns)</span>
               </h5>
@@ -237,7 +237,7 @@ export const LettersHeatmapGuide: React.FC = () => {
             <div className={`p-3.5 rounded-xl border ${
               isLight ? 'bg-white border-[#DED8C9]' : 'bg-[#142625] border-[#235251]'
             }`}>
-              <h5 className="font-bold text-xs sm:text-sm text-[#1A5C5C] dark:text-[#C5A16A] mb-1.5 flex items-center justify-between">
+              <h5 className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A] mb-1.5 flex items-center justify-between">
                 <span>3. تقاطع الخلايا والقيمة المعروضة</span>
                 <span className="text-[11px] font-mono font-normal opacity-75">الخلية (Cell: s, l)</span>
               </h5>
@@ -252,7 +252,7 @@ export const LettersHeatmapGuide: React.FC = () => {
           <div className={`p-4 rounded-xl border space-y-3 ${
             isLight ? 'bg-[#FAF8F2] border-[#DED8C9]' : 'bg-[#142625] border-[#235251]'
           }`}>
-            <h5 className="font-bold text-xs sm:text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-1.5">
+            <h5 className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-1.5">
               <Flame className="w-4 h-4 text-[#B8935F]" />
               <span>مقياس التدرج اللوني السباعي المعتمد (7-Stop Graded Spectrum)</span>
             </h5>
@@ -289,7 +289,7 @@ export const LettersHeatmapGuide: React.FC = () => {
           }`}>
             <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
             <div className="space-y-1">
-              <h5 className="font-bold text-xs sm:text-sm">
+              <h5 className="font-bold text-sm">
                 القيم الصفرية: انعدام صوتي حقيقي وليست بيانات مفقودة
               </h5>
               <p className="text-xs leading-relaxed">
@@ -308,7 +308,7 @@ export const LettersHeatmapGuide: React.FC = () => {
         <div className="space-y-5 animate-in fade-in duration-150">
           
           <div className="space-y-1">
-            <h4 className="font-bold text-sm sm:text-base text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
+            <h4 className="font-bold text-base text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
               <Scale className="w-4 h-4 text-[#B8935F]" />
               <span>المقاييس الإحصائية المعتمدة والمعادلات الرياضية</span>
             </h4>
@@ -322,7 +322,7 @@ export const LettersHeatmapGuide: React.FC = () => {
             isLight ? 'bg-white border-[#DED8C9]' : 'bg-[#142625] border-[#235251]'
           }`}>
             <div className="flex items-center justify-between border-b pb-2 border-black/10 dark:border-white/10">
-              <h5 className="font-bold text-xs sm:text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
+              <h5 className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
                 <Hash className="w-4 h-4 text-[#B8935F]" />
                 <span>المقياس الأول: التعداد الحقيقي الخام [ Raw Letter Count: C(s, l) ]</span>
               </h5>
@@ -335,7 +335,7 @@ export const LettersHeatmapGuide: React.FC = () => {
               </p>
               
               {/* Formula Box */}
-              <div className="p-3 rounded-lg bg-black/5 dark:bg-black/30 border border-black/10 dark:border-white/10 font-mono text-center text-xs sm:text-sm text-[#0F1419] dark:text-[#F4F0E7] dir-ltr overflow-x-auto">
+              <div className="p-3 rounded-lg bg-black/5 dark:bg-black/30 border border-black/10 dark:border-white/10 font-mono text-center text-sm text-[#0F1419] dark:text-[#F4F0E7] dir-ltr overflow-x-auto">
                 {"C(s, l) = ∑ [w ∈ W(s)] ∑ [c ∈ w] I(c = l)"}
               </div>
 
@@ -356,7 +356,7 @@ export const LettersHeatmapGuide: React.FC = () => {
             isLight ? 'bg-white border-[#DED8C9]' : 'bg-[#142625] border-[#235251]'
           }`}>
             <div className="flex items-center justify-between border-b pb-2 border-black/10 dark:border-white/10">
-              <h5 className="font-bold text-xs sm:text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
+              <h5 className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
                 <Percent className="w-4 h-4 text-[#B8935F]" />
                 <span>المقياس الثاني: التكرار النسبي المئوي [ Relative Percentage: P(s, l) ]</span>
               </h5>
@@ -369,7 +369,7 @@ export const LettersHeatmapGuide: React.FC = () => {
               </p>
               
               {/* Formula Box */}
-              <div className="p-3 rounded-lg bg-black/5 dark:bg-black/30 border border-black/10 dark:border-white/10 font-mono text-center text-xs sm:text-sm text-[#0F1419] dark:text-[#F4F0E7] dir-ltr overflow-x-auto">
+              <div className="p-3 rounded-lg bg-black/5 dark:bg-black/30 border border-black/10 dark:border-white/10 font-mono text-center text-sm text-[#0F1419] dark:text-[#F4F0E7] dir-ltr overflow-x-auto">
                 {"P(s, l) = [ C(s, l) / N(s) ] × 100%    حيث    N(s) = ∑ [k=1..28] C(s, k)"}
               </div>
 
@@ -415,7 +415,7 @@ export const LettersHeatmapGuide: React.FC = () => {
         <div className="space-y-5 animate-in fade-in duration-150">
           
           <div className="space-y-1">
-            <h4 className="font-bold text-sm sm:text-base text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
+            <h4 className="font-bold text-base text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
               <SlidersHorizontal className="w-4 h-4 text-[#B8935F]" />
               <span>دليل خيارات الواجهة وأدوات التحكم التفاعلية</span>
             </h4>
@@ -430,7 +430,7 @@ export const LettersHeatmapGuide: React.FC = () => {
             <div className={`p-4 rounded-xl border space-y-2 ${
               isLight ? 'bg-white border-[#DED8C9]' : 'bg-[#142625] border-[#235251]'
             }`}>
-              <div className="font-bold text-xs sm:text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
+              <div className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-[#1A5C5C] dark:bg-[#79A9A0]"></span>
                 <h5>1. مرشح زمن النزول (Revelation Filter)</h5>
               </div>
@@ -451,7 +451,7 @@ export const LettersHeatmapGuide: React.FC = () => {
             <div className={`p-4 rounded-xl border space-y-2 ${
               isLight ? 'bg-white border-[#DED8C9]' : 'bg-[#142625] border-[#235251]'
             }`}>
-              <div className="font-bold text-xs sm:text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
+              <div className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-[#B8935F]"></span>
                 <h5>2. محدد نمط عرض الأرقام (Metric Toggle)</h5>
               </div>
@@ -471,7 +471,7 @@ export const LettersHeatmapGuide: React.FC = () => {
             <div className={`p-4 rounded-xl border space-y-2 md:col-span-2 ${
               isLight ? 'bg-white border-[#DED8C9]' : 'bg-[#142625] border-[#235251]'
             }`}>
-              <div className="font-bold text-xs sm:text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
+              <div className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
                 <ListOrdered className="w-4 h-4 text-[#B8935F]" />
                 <h5>3. قائمة أنماط ترتيب أعمدة الحروف (7 ترتيبات علمية معتمدة)</h5>
               </div>
@@ -514,7 +514,7 @@ export const LettersHeatmapGuide: React.FC = () => {
             <div className={`p-4 rounded-xl border space-y-2 ${
               isLight ? 'bg-white border-[#DED8C9]' : 'bg-[#142625] border-[#235251]'
             }`}>
-              <div className="font-bold text-xs sm:text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
+              <div className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
                 <ArrowUpDown className="w-4 h-4 text-[#B8935F]" />
                 <h5>4. الفرز التفاعلي بالسورة بحسب الحرف</h5>
               </div>
@@ -527,7 +527,7 @@ export const LettersHeatmapGuide: React.FC = () => {
             <div className={`p-4 rounded-xl border space-y-2 ${
               isLight ? 'bg-white border-[#DED8C9]' : 'bg-[#142625] border-[#235251]'
             }`}>
-              <div className="font-bold text-xs sm:text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
+              <div className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
                 <FileSpreadsheet className="w-4 h-4 text-[#B8935F]" />
                 <h5>5. تصدير المصفوفة كاملة كملف Excel / CSV</h5>
               </div>
@@ -546,7 +546,7 @@ export const LettersHeatmapGuide: React.FC = () => {
         <div className="space-y-5 animate-in fade-in duration-150">
           
           <div className="space-y-1">
-            <h4 className="font-bold text-sm sm:text-base text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
+            <h4 className="font-bold text-base text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
               <Compass className="w-4 h-4 text-[#B8935F]" />
               <span>كيف تقرأ وتفسر الخريطة الحرارية عملياً؟</span>
             </h4>
@@ -560,7 +560,7 @@ export const LettersHeatmapGuide: React.FC = () => {
             <div className={`p-4 rounded-xl border space-y-2 ${
               isLight ? 'bg-white border-[#DED8C9]' : 'bg-[#142625] border-[#235251]'
             }`}>
-              <h5 className="font-bold text-xs sm:text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
+              <h5 className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
                 <span>1. القراءة الرأسية (سلوك الحرف عبر المصحف)</span>
               </h5>
               <p className="text-xs text-[#53605E] dark:text-[#A8BCB9] leading-relaxed">
@@ -575,7 +575,7 @@ export const LettersHeatmapGuide: React.FC = () => {
             <div className={`p-4 rounded-xl border space-y-2 ${
               isLight ? 'bg-white border-[#DED8C9]' : 'bg-[#142625] border-[#235251]'
             }`}>
-              <h5 className="font-bold text-xs sm:text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
+              <h5 className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
                 <span>2. القراءة الأفقية (البصمة الصوتية لسورة مفردة)</span>
               </h5>
               <p className="text-xs text-[#53605E] dark:text-[#A8BCB9] leading-relaxed">
@@ -592,7 +592,7 @@ export const LettersHeatmapGuide: React.FC = () => {
             <div className={`p-4 rounded-xl border space-y-2 ${
               isLight ? 'bg-white border-[#DED8C9]' : 'bg-[#142625] border-[#235251]'
             }`}>
-              <h5 className="font-bold text-xs sm:text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
+              <h5 className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
                 <span>3. رصد الذرى القصوى (Peak Concentrations)</span>
               </h5>
               <p className="text-xs text-[#53605E] dark:text-[#A8BCB9] leading-relaxed">
@@ -605,7 +605,7 @@ export const LettersHeatmapGuide: React.FC = () => {
             <div className={`p-4 rounded-xl border space-y-2 ${
               isLight ? 'bg-white border-[#DED8C9]' : 'bg-[#142625] border-[#235251]'
             }`}>
-              <h5 className="font-bold text-xs sm:text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
+              <h5 className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
                 <span>4. تجنب الانخداع البصري بالحجم (Size Optical Illusion)</span>
               </h5>
               <p className="text-xs text-[#53605E] dark:text-[#A8BCB9] leading-relaxed">
@@ -629,7 +629,7 @@ export const LettersHeatmapGuide: React.FC = () => {
         <div className="space-y-5 animate-in fade-in duration-150">
           
           <div className="space-y-1">
-            <h4 className="font-bold text-sm sm:text-base text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
+            <h4 className="font-bold text-base text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
               <BarChart2 className="w-4 h-4 text-[#B8935F]" />
               <span>سيناريوهات بحثية تطبيقية من واقع النص القرآني</span>
             </h4>
@@ -645,7 +645,7 @@ export const LettersHeatmapGuide: React.FC = () => {
               isLight ? 'bg-white border-[#DED8C9]' : 'bg-[#142625] border-[#235251]'
             }`}>
               <div className="flex items-center justify-between">
-                <h5 className="font-bold text-xs sm:text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
+                <h5 className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
                   <span className="w-5 h-5 rounded-full bg-[#1A5C5C] text-white flex items-center justify-center text-[10px] font-mono">1</span>
                   <span>السؤال البحثي: كيف يتوزع حرف الظاء «ظ» (أندر حروف القرآن) وما السور التي ينعدم فيها؟</span>
                 </h5>
@@ -668,7 +668,7 @@ export const LettersHeatmapGuide: React.FC = () => {
               isLight ? 'bg-white border-[#DED8C9]' : 'bg-[#142625] border-[#235251]'
             }`}>
               <div className="flex items-center justify-between">
-                <h5 className="font-bold text-xs sm:text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
+                <h5 className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
                   <span className="w-5 h-5 rounded-full bg-[#1A5C5C] text-white flex items-center justify-center text-[10px] font-mono">2</span>
                   <span>السؤال البحثي: هل تتميز السور ذات الفواتح المقطعة (الحروف النورانية) بتركيب حرفي خاص؟</span>
                 </h5>
@@ -691,7 +691,7 @@ export const LettersHeatmapGuide: React.FC = () => {
               isLight ? 'bg-white border-[#DED8C9]' : 'bg-[#142625] border-[#235251]'
             }`}>
               <div className="flex items-center justify-between">
-                <h5 className="font-bold text-xs sm:text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
+                <h5 className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
                   <span className="w-5 h-5 rounded-full bg-[#1A5C5C] text-white flex items-center justify-center text-[10px] font-mono">3</span>
                   <span>السؤال البحثي: هل يختلف التوزيع الصوتي بين السور المكية والمدنية؟</span>
                 </h5>
@@ -719,7 +719,7 @@ export const LettersHeatmapGuide: React.FC = () => {
         <div className="space-y-5 animate-in fade-in duration-150">
           
           <div className="space-y-1">
-            <h4 className="font-bold text-sm sm:text-base text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
+            <h4 className="font-bold text-base text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-[#B8935F]" />
               <span>معايير العد المعتمدة، وسلسلة الإسناد، والتحذيرات المنهجية</span>
             </h4>
@@ -732,7 +732,7 @@ export const LettersHeatmapGuide: React.FC = () => {
           <div className={`p-4 rounded-xl border space-y-2 ${
             isLight ? 'bg-amber-50/60 border-amber-300 text-amber-950' : 'bg-amber-950/20 border-amber-800 text-amber-200'
           }`}>
-            <div className="flex items-center justify-between font-bold text-xs sm:text-sm">
+            <div className="flex items-center justify-between font-bold text-sm">
               <span className="flex items-center gap-2">
                 <Hash className="w-4 h-4 text-[#B8935F]" />
                 <span>المعيار الإحصائي النشط حالياً: {activeProfile.name}</span>
@@ -789,7 +789,7 @@ export const LettersHeatmapGuide: React.FC = () => {
           <div className={`p-4 rounded-xl border space-y-3 ${
             isLight ? 'bg-[#F4F0E7] border-[#DED8C9]' : 'bg-[#122221] border-[#235251]'
           }`}>
-            <h5 className="font-bold text-xs sm:text-sm text-[#8C6B37] dark:text-[#E2C391] flex items-center gap-2">
+            <h5 className="font-bold text-sm text-[#8C6B37] dark:text-[#E2C391] flex items-center gap-2">
               <AlertTriangle className="w-4 h-4" />
               <span>التحذيرات والضوابط المنهجية الصارمة (Methodological Caveats):</span>
             </h5>

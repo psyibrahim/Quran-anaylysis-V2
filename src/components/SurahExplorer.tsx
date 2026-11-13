@@ -578,7 +578,7 @@ const SurahExplorerComponent: React.FC<SurahExplorerProps> = ({
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="ابحث باسم السورة، رقمها (#2)، أو نوعها (مكي/مدني)..."
-                className="w-full bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] rounded-[6px] pr-9 pl-9 py-2 text-xs sm:text-sm text-[#0F1419] dark:text-[#F4F0E7] placeholder-[#7B8885] focus:outline-none focus:border-[#1A5C5C] transition-colors font-sans-arabic"
+                className="w-full bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] rounded-[6px] pr-9 pl-9 py-2 text-sm text-[#0F1419] dark:text-[#F4F0E7] placeholder-[#7B8885] focus:outline-none focus:border-[#1A5C5C] transition-colors font-sans-arabic"
               />
               {searchTerm && (
                 <button 

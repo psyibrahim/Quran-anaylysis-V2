@@ -30,6 +30,7 @@
   :root {
     --app-ui-scale: 1.2;
     --app-font-scale: 1.2;
+    --app-large-font-scale: var(--app-font-scale, 1.2);
     --app-small-font-scale: 1.2;
     /* واجهة التطبيق والأزرار */
     --font-arabic: 'IBM Plex Sans Arabic', 'Noto Sans Arabic', system-ui, -apple-system, sans-serif;
@@ -43,25 +44,76 @@
     --font-numeric: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     /* عزل مسافات وهوامش وبطاقات Tailwind عن تكبير الخطوط لمنع تمدد الحاويات */
     --spacing: calc(0.25rem / var(--app-font-scale, 1));
+
+    /* ─── الفئة الأولى: الخط الكبير (العناوين، النصوص الأساسية، المحتوى المقروء، النص القرآني) ─── */
+    --font-large-display: calc(30px * var(--app-font-scale, 1.2));
+    --font-large-h1: calc(24px * var(--app-font-scale, 1.2));
+    --font-large-h2: calc(20px * var(--app-font-scale, 1.2));
+    --font-large-h3: calc(18px * var(--app-font-scale, 1.2));
+    --font-large-body-lg: calc(16px * var(--app-font-scale, 1.2));
+    --font-large-body: calc(14px * var(--app-font-scale, 1.2));
+    --font-large-quran: calc(20px * var(--app-font-scale, 1.2));
+
+    /* ─── الفئة الثانية: الخط الصغير (المعلومات الثانوية، الأوصاف المساعدة، البيانات الوصفية، الأرقام المساندة) ─── */
+    --font-small-base: calc(12px * var(--app-small-font-scale, 1.2));
+    --font-small-label: calc(11px * var(--app-small-font-scale, 1.2));
+    --font-small-meta: calc(10px * var(--app-small-font-scale, 1.2));
+    --font-small-micro: calc(9px * var(--app-small-font-scale, 1.2));
+
+    /* ربط رموز أحجام Tailwind القياسية بالفئتين لضمان التوحيد الشامل */
+    --text-xs: var(--font-small-base);
+    --text-sm: var(--font-large-body);
+    --text-base: var(--font-large-body-lg);
+    --text-lg: var(--font-large-h3);
+    --text-xl: var(--font-large-h2);
+    --text-2xl: var(--font-large-h1);
+    --text-3xl: var(--font-large-display);
+    --text-4xl: calc(36px * var(--app-font-scale, 1.2));
+  }
+
+  /* الفئة الأولى: فئات دلالية للخط الكبير */
+  .font-cat-large-display, [data-font-category="large-display"] {
+    font-size: var(--font-large-display) !important;
+  }
+  .font-cat-large-h1, [data-font-category="large-h1"] {
+    font-size: var(--font-large-h1) !important;
+  }
+  .font-cat-large-h2, [data-font-category="large-h2"] {
+    font-size: var(--font-large-h2) !important;
+  }
+  .font-cat-large-h3, [data-font-category="large-h3"] {
+    font-size: var(--font-large-h3) !important;
+  }
+  .font-cat-large-body-lg, [data-font-category="large-body-lg"] {
+    font-size: var(--font-large-body-lg) !important;
+  }
+  .font-cat-large-body, [data-font-category="large-body"], .text-\[13px\], .text-\[14px\] {
+    font-size: var(--font-large-body) !important;
+  }
+  .text-\[15px\], .text-\[15\.5px\] {
+    font-size: var(--font-large-body-lg) !important;
+  }
+  .font-cat-large-quran, [data-font-category="large-quran"], .text-\[19px\] {
+    font-size: var(--font-large-quran) !important;
   }
 
   /* ربط النصوص الصغيرة والإحصاءات والملاحظات الثانوية بمقياس الخطوط الصغيرة المستقل --app-small-font-scale دون مضاعفة مقياس الخط العام */
-  .text-\[8px\], [data-text-scale="micro"] {
+  .text-\[8px\], .text-\[8\.5px\], [data-text-scale="micro"] {
     font-size: calc(8px * var(--app-small-font-scale, 1.2)) !important;
   }
-  .text-\[9px\], [data-text-scale="micro"] {
+  .text-\[9px\], [data-text-scale="micro"], .font-cat-small-micro {
     font-size: calc(9px * var(--app-small-font-scale, 1.2)) !important;
   }
   .text-\[9\.5px\], .text-\[9.5px\], [data-text-scale="micro-num"], [data-text-scale="fingerprint-metric"], .text-fingerprint-metric {
     font-size: calc(9.5px * var(--app-small-font-scale, 1.2)) !important;
   }
-  .text-\[10px\], [data-text-scale="2xs"], [data-text-scale="fingerprint-badge"] {
+  .text-\[10px\], .text-\[10\.5px\], [data-text-scale="2xs"], [data-text-scale="fingerprint-badge"], .font-cat-small-meta {
     font-size: calc(10px * var(--app-small-font-scale, 1.2)) !important;
   }
-  .text-\[11px\], [data-text-scale="xs"], [data-text-scale="fingerprint-header"] {
+  .text-\[11px\], .text-\[11\.5px\], [data-text-scale="xs"], [data-text-scale="fingerprint-header"], .font-cat-small-label {
     font-size: calc(11px * var(--app-small-font-scale, 1.2)) !important;
   }
-  .text-\[12px\], [data-text-scale="sm"] {
+  .text-xs, .text-\[12px\], [data-text-scale="sm"], .font-cat-small-base {
     font-size: calc(12px * var(--app-small-font-scale, 1.2)) !important;
   }
   .text-small-scale {
@@ -72,22 +124,26 @@
   .recharts-cartesian-axis-tick text,
   .recharts-legend-item-text,
   .recharts-tooltip-item,
+  .recharts-label,
   svg text.chart-tick,
   svg text.axis-label {
     font-size: calc(11px * var(--app-small-font-scale, 1.2)) !important;
   }
 
-  svg text[font-size="8"], svg text[font-size="9"] {
+  svg text[font-size="8"], svg text[font-size="8px"], svg text[font-size="9"], svg text[font-size="9px"] {
     font-size: calc(9px * var(--app-small-font-scale, 1.2)) !important;
   }
-  svg text[font-size="10"] {
+  svg text[font-size="10"], svg text[font-size="10px"] {
     font-size: calc(10px * var(--app-small-font-scale, 1.2)) !important;
   }
-  svg text[font-size="11"] {
+  svg text[font-size="11"], svg text[font-size="11px"] {
     font-size: calc(11px * var(--app-small-font-scale, 1.2)) !important;
   }
-  svg text[font-size="12"] {
+  svg text[font-size="12"], svg text[font-size="12px"] {
     font-size: calc(12px * var(--app-small-font-scale, 1.2)) !important;
+  }
+  svg text[font-size="13"], svg text[font-size="13px"], svg text[font-size="14"], svg text[font-size="14px"] {
+    font-size: calc(13px * var(--app-small-font-scale, 1.2)) !important;
   }
 
   html[data-riwaya="warsh"] {

@@ -120,7 +120,7 @@ export const LexicalHizbSimulator: React.FC<LexicalHizbSimulatorProps> = ({
               <span className="p-1.5 rounded-[6px] bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#C5A16A] border border-[#1A5C5C]/20">
                 <TrendingUp className="w-4 h-4" />
               </span>
-              <h3 className="font-bold font-heading text-base sm:text-lg text-[#0F1419] dark:text-[#F4F0E7]">
+              <h3 className="font-bold font-heading text-lg text-[#0F1419] dark:text-[#F4F0E7]">
                 محاكي التردد المعجمي عبر الأحزاب الستين
               </h3>
               <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-[#1A5C5C]/15 text-[#1A5C5C] dark:text-[#C5A16A]">

@@ -366,7 +366,7 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
           className={`font-quran text-[#0F1419] dark:text-[#F4F0E7] text-right flex flex-wrap items-center select-text ${
             compact ? 'leading-[2.1] gap-y-1' : 'leading-[2.4] gap-y-2'
           }`}
-          style={{ fontSize: `${currentFontSize}px` }}
+          style={{ fontSize: `calc(${currentFontSize}px * var(--app-font-scale, 1.2) / 1.2)` }}
         >
           {tokens.map((token, tIdx) => {
             // Standalone Waqf mark or symbol (NOT a word)

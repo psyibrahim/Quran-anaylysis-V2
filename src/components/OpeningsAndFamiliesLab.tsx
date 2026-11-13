@@ -150,7 +150,7 @@ const OpeningsAndFamiliesLabComponent: React.FC<OpeningsAndFamiliesLabProps> = (
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="w-1.5 h-4 bg-[#1A5C5C] dark:bg-[#2B7470] rounded-xs" />
-                <h1 className={`text-xl sm:text-2xl font-bold tracking-tight font-sans-arabic ${isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'}`}>
+                <h1 className={`text-2xl font-bold tracking-tight font-sans-arabic ${isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'}`}>
                   مختبر عوائل السور وفواتح الحروف المقطعة
                 </h1>
                 <ToolGuideButton toolId="openings-families" size="sm" />
@@ -158,7 +158,7 @@ const OpeningsAndFamiliesLabComponent: React.FC<OpeningsAndFamiliesLabProps> = (
                   29 سورة مقطعة + عوائل القرآن
                 </span>
               </div>
-              <p className={`text-xs sm:text-sm mt-1 max-w-3xl leading-relaxed font-sans-arabic ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>
+              <p className={`text-sm mt-1 max-w-3xl leading-relaxed font-sans-arabic ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>
                 دراسة إحصائية مجمعة للسور المبدوءة بفواتح الحروف المقطعة (الم، حم، الر، طسم...)، وتحليل عوائل السور القرآنية (الحواميم، المسبحات، الطواسين، الزهراوان).
               </p>
             </div>
@@ -526,7 +526,7 @@ const OpeningsAndFamiliesLabComponent: React.FC<OpeningsAndFamiliesLabProps> = (
 
             {/* Surahs in this family */}
             <div className="mt-5">
-              <h3 className={`text-xs font-bold uppercase tracking-wider mb-2 ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
+              <h3 className={`text-sm font-bold uppercase tracking-wider mb-2 ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
                 سور هذه العائلة:
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">

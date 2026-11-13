@@ -22,7 +22,7 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
       <div className="space-y-1">
         <div className="flex items-center gap-2">
           <span className="w-1.5 h-4 bg-[#1A5C5C] dark:bg-[#2B7470] rounded-xs" />
-          <h2 className="text-base sm:text-lg font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+          <h2 className="text-lg font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
             {title}
           </h2>
           {badge && (

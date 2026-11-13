@@ -99,7 +99,7 @@ export const MutashabihatReviewTracker: React.FC<MutashabihatReviewTrackerProps>
           }`}
         >
           <span className="text-[11px] font-medium text-[#53605E] dark:text-[#B7C1BC]">إجمالي المجموعات</span>
-          <div className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] mt-0.5">
+          <div className="text-lg font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] mt-0.5">
             {stats.total}
           </div>
         </button>
@@ -114,7 +114,7 @@ export const MutashabihatReviewTracker: React.FC<MutashabihatReviewTrackerProps>
           }`}
         >
           <span className="text-[11px] text-emerald-800 dark:text-emerald-300 font-bold">متقنة (محفوظة)</span>
-          <div className="text-base sm:text-lg font-bold font-mono tabular-nums text-emerald-800 dark:text-emerald-300 mt-0.5">
+          <div className="text-lg font-bold font-mono tabular-nums text-emerald-800 dark:text-emerald-300 mt-0.5">
             {stats.mastered}
           </div>
         </button>
@@ -129,7 +129,7 @@ export const MutashabihatReviewTracker: React.FC<MutashabihatReviewTrackerProps>
           }`}
         >
           <span className="text-[11px] text-amber-800 dark:text-amber-300 font-bold">قيد المراجعة</span>
-          <div className="text-base sm:text-lg font-bold font-mono tabular-nums text-amber-800 dark:text-amber-300 mt-0.5">
+          <div className="text-lg font-bold font-mono tabular-nums text-amber-800 dark:text-amber-300 mt-0.5">
             {stats.inProgress}
           </div>
         </button>
@@ -144,7 +144,7 @@ export const MutashabihatReviewTracker: React.FC<MutashabihatReviewTrackerProps>
           }`}
         >
           <span className="text-[11px] text-rose-800 dark:text-rose-300 font-bold">تحتاج تثبيتاً</span>
-          <div className="text-base sm:text-lg font-bold font-mono tabular-nums text-rose-800 dark:text-rose-300 mt-0.5">
+          <div className="text-lg font-bold font-mono tabular-nums text-rose-800 dark:text-rose-300 mt-0.5">
             {stats.needsReinforce}
           </div>
         </button>
@@ -159,7 +159,7 @@ export const MutashabihatReviewTracker: React.FC<MutashabihatReviewTrackerProps>
           }`}
         >
           <span className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] font-medium">لم تبدأ</span>
-          <div className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] mt-0.5">
+          <div className="text-lg font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] mt-0.5">
             {stats.notStarted}
           </div>
         </button>
@@ -168,7 +168,7 @@ export const MutashabihatReviewTracker: React.FC<MutashabihatReviewTrackerProps>
       {/* List of groups under review */}
       <div className="space-y-3">
         {filteredItems.length === 0 ? (
-          <div className="p-8 text-center bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] text-xs sm:text-sm">
+          <div className="p-8 text-center bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] text-sm">
             لا توجد مجموعات ضمن هذه الفئة حالياً.
           </div>
         ) : (
@@ -195,7 +195,7 @@ export const MutashabihatReviewTracker: React.FC<MutashabihatReviewTrackerProps>
                         </span>
                       )}
                     </div>
-                    <h4 className="font-bold text-sm sm:text-base text-[#0F1419] dark:text-[#F4F0E7] font-sans-arabic">
+                    <h4 className="font-bold text-base text-[#0F1419] dark:text-[#F4F0E7] font-sans-arabic">
                       {group.title}
                     </h4>
                     <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] font-quran truncate mt-0.5 leading-relaxed">

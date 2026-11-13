@@ -82,7 +82,7 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#DED8C9] dark:border-[#33433F]">
         <div className="flex items-center gap-2">
           <span className="w-1.5 h-4 bg-[#B8935F] dark:bg-[#C5A16A] rounded-xs shrink-0" />
-          <h4 className="font-bold text-[#0F1419] dark:text-[#F4F0E7] text-xs sm:text-sm">
+          <h4 className="font-bold text-[#0F1419] dark:text-[#F4F0E7] text-sm">
             قواعد البحث الإملائي المتقدمة
           </h4>
           <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96] hidden sm:inline">

@@ -318,7 +318,7 @@ const TAB_LABELS: Record<ActiveTab, string> = {
         {/* Quick Return Bar (appears after fast portal jumps - single instance) */}
         {!selectedSurah && quickReturn && activeTab !== quickReturn.tab && (
           <div className="mb-4 w-full flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 p-2.5 sm:px-4 sm:py-2.5 rounded-[8px] bg-[#EFECE2] dark:bg-[#122B2A] border border-[#1A5C5C]/30 dark:border-[#B8935F]/40 shadow-xs">
-            <div className="flex items-center gap-2 text-xs sm:text-sm font-medium text-[#53605E] dark:text-[#A8BCB9] min-w-0">
+            <div className="flex items-center gap-2 text-sm font-medium text-[#53605E] dark:text-[#A8BCB9] min-w-0">
               <span className="w-2 h-2 rounded-full bg-[#1A5C5C] dark:bg-[#B8935F] shrink-0"></span>
               <span className="truncate">انتقلت سريعاً من: <strong className="text-[#0F1419] dark:text-[#F4F0E7]">{quickReturn.tabLabel}</strong></span>
             </div>

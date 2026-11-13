@@ -187,7 +187,7 @@ export const SimilarityMatrixGuide: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 text-xs sm:text-sm font-sans-arabic leading-relaxed">
+    <div className="space-y-6 text-sm font-sans-arabic leading-relaxed">
       
       {/* Sub-Navigation Tabs */}
       <div className={`p-1.5 rounded-xl border flex items-center gap-1 overflow-x-auto shrink-0 ${
@@ -230,10 +230,10 @@ export const SimilarityMatrixGuide: React.FC = () => {
           }`}>
             <Grid className="w-6 h-6 text-[#1A5C5C] dark:text-[#C5A16A] shrink-0 mt-0.5" />
             <div className="space-y-1.5">
-              <h4 className="font-bold text-sm sm:text-base text-[#1A5C5C] dark:text-[#C5A16A]">
+              <h4 className="font-bold text-base text-[#1A5C5C] dark:text-[#C5A16A]">
                 مصفوفة تشابه السور (114×114): مساحة الاستكشاف البانورامية الشاملة
               </h4>
-              <p className="text-xs sm:text-sm text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+              <p className="text-sm text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
                 مصفوفة ثنائية الأبعاد مربعة تمثل <strong>12,996 نقطة تقاطع</strong> تُجري مقارنة إحصائية ورياضية متكاملة لكل سورة من سور القرآن الكريم البالغ عددها 114 سورة مع جميع السور الأخرى دون استثناء، وفق معايير متعددة قابلة للضبط الفوري.
               </p>
             </div>
@@ -297,7 +297,7 @@ export const SimilarityMatrixGuide: React.FC = () => {
           <div className={`p-4 rounded-xl border space-y-3 ${
             isLight ? 'bg-[#FAF8F2] border-[#DED8C9]' : 'bg-[#142625] border-[#235251]'
           }`}>
-            <h4 className="font-bold text-xs sm:text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
+            <h4 className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
               <Compass className="w-4 h-4 text-[#B8935F]" />
               <span>تفسير التدرج اللوني ودرجات التشابه الإحصائي</span>
             </h4>
@@ -330,7 +330,7 @@ export const SimilarityMatrixGuide: React.FC = () => {
           <div className={`p-4.5 rounded-xl border-l-4 border-l-amber-500 border ${
             isLight ? 'bg-amber-50/70 border-amber-200 text-amber-950' : 'bg-amber-950/20 border-amber-800/60 text-amber-200'
           } space-y-2`}>
-            <div className="flex items-center gap-2 font-bold text-xs sm:text-sm text-amber-800 dark:text-amber-300">
+            <div className="flex items-center gap-2 font-bold text-sm text-amber-800 dark:text-amber-300">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>القاعدة الإحصائية الصارمة: التشابه العددي ليس تماثلاً دلالياً</span>
             </div>
@@ -389,7 +389,7 @@ export const SimilarityMatrixGuide: React.FC = () => {
                       <Icon className="w-5 h-5" />
                     </div>
                     <div>
-                      <h4 className="font-bold text-sm sm:text-base text-[#0F1419] dark:text-[#F4F0E7]">
+                      <h4 className="font-bold text-base text-[#0F1419] dark:text-[#F4F0E7]">
                         {detail.name}
                       </h4>
                       <span className="text-[11px] text-[#53605E] dark:text-[#A8BCB9]">
@@ -439,7 +439,7 @@ export const SimilarityMatrixGuide: React.FC = () => {
                     <p className="text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
                       {detail.formula}
                     </p>
-                    <div className="p-2.5 rounded bg-black/5 dark:bg-black/30 font-mono text-[11px] sm:text-xs text-[#1A5C5C] dark:text-[#4FB7B2] text-left ltr overflow-x-auto" dir="ltr">
+                    <div className="p-2.5 rounded bg-black/5 dark:bg-black/30 font-mono text-xs text-[#1A5C5C] dark:text-[#4FB7B2] text-left ltr overflow-x-auto" dir="ltr">
                       <code>{detail.formulaMath}</code>
                     </div>
                   </div>
@@ -478,7 +478,7 @@ export const SimilarityMatrixGuide: React.FC = () => {
                       <AlertTriangle className="w-3.5 h-3.5" />
                       <span>6. ما الذي لا يستطيع هذا المعيار إثباته؟ (المحاذير المنهجية)</span>
                     </div>
-                    <p className="leading-relaxed text-[11px] sm:text-xs">
+                    <p className="leading-relaxed text-xs">
                       {detail.whatItCannotProve}
                     </p>
                   </div>
@@ -512,7 +512,7 @@ export const SimilarityMatrixGuide: React.FC = () => {
           <div className={`p-4 rounded-xl border space-y-3 ${
             isLight ? 'bg-[#FAF8F2] border-[#DED8C9]' : 'bg-[#142625] border-[#235251]'
           }`}>
-            <h4 className="font-bold text-xs sm:text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
+            <h4 className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
               <Scale className="w-4 h-4 text-[#B8935F]" />
               <span>الأسس المنهجية والمعايرة الإحصائية الصارمة</span>
             </h4>
@@ -553,7 +553,7 @@ export const SimilarityMatrixGuide: React.FC = () => {
           <div className={`p-4 rounded-xl border space-y-3 ${
             isLight ? 'bg-[#FAF8F2] border-[#DED8C9]' : 'bg-[#142625] border-[#235251]'
           }`}>
-            <h4 className="font-bold text-xs sm:text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
+            <h4 className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-2">
               <BookOpen className="w-4 h-4 text-[#B8935F]" />
               <span>شواهد بحثية حقيقية مستخرجة من قاعدة بيانات المصحف</span>
             </h4>

@@ -87,12 +87,12 @@ describe('Phase 3: MushafAyahCard Extraction & Re-rendering Optimization Suite',
 
     // Test large font
     const largeHtml = renderToStaticMarkup(React.createElement(MushafAyahCard, baseProps));
-    assert.ok(largeHtml.includes('text-lg sm:text-xl'), 'Must have large font class');
+    assert.ok(largeHtml.includes('text-xl'), 'Must have large font class');
 
     // Test xlarge font
     const xlargeProps = { ...baseProps, fontSize: 'xlarge' as const };
     const xlargeHtml = renderToStaticMarkup(React.createElement(MushafAyahCard, xlargeProps));
-    assert.ok(xlargeHtml.includes('text-xl sm:text-2xl'), 'Must have xlarge font class');
+    assert.ok(xlargeHtml.includes('text-2xl'), 'Must have xlarge font class');
 
     // Test coloringMode = none
     const noColorProps = { ...baseProps, coloringMode: 'none' as const };

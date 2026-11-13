@@ -330,7 +330,7 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
               <select
                 value={surahANum}
                 onChange={(e) => handleUpdateA(Number(e.target.value))}
-                className={`w-full rounded-[6px] px-3 py-1.5 text-xs sm:text-sm font-bold border transition-colors focus:outline-none focus:border-[#1A5C5C] cursor-pointer ${
+                className={`w-full rounded-[6px] px-3 py-1.5 text-sm font-bold border transition-colors focus:outline-none focus:border-[#1A5C5C] cursor-pointer ${
                   isLight 
                     ? 'bg-white border-[#DED8C9] text-[#0F1419]' 
                     : 'bg-[#101817] border-[#33433F] text-[#F4F0E7]'
@@ -378,7 +378,7 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
               <select
                 value={surahBNum}
                 onChange={(e) => handleUpdateB(Number(e.target.value))}
-                className={`w-full rounded-[6px] px-3 py-1.5 text-xs sm:text-sm font-bold border transition-colors focus:outline-none focus:border-[#B8935F] cursor-pointer ${
+                className={`w-full rounded-[6px] px-3 py-1.5 text-sm font-bold border transition-colors focus:outline-none focus:border-[#B8935F] cursor-pointer ${
                   isLight 
                     ? 'bg-white border-[#DED8C9] text-[#0F1419]' 
                     : 'bg-[#101817] border-[#33433F] text-[#F4F0E7]'
@@ -614,7 +614,7 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
       }`}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#DED8C9] dark:border-[#33433F] pb-3 mb-4">
           <div>
-            <h3 className="text-xs sm:text-sm font-bold flex items-center gap-2 text-[#0F1419] dark:text-[#F4F0E7]">
+            <h3 className="text-sm font-bold flex items-center gap-2 text-[#0F1419] dark:text-[#F4F0E7]">
               <BarChart3 className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
               <span>المخطط الشريطي المتداخل لتباين تكرار الحروف الـ 28</span>
             </h3>
@@ -716,7 +716,7 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
         >
           <div className="flex items-center gap-2">
             <Table className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
-            <h4 className="text-xs sm:text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+            <h4 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
               جدول المقارنة الرقمية التفصيلية للحروف الـ 28 (النسب والتكرارات والفروق)
             </h4>
           </div>

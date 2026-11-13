@@ -312,7 +312,7 @@ export const SurahVerseLetterDistribution: React.FC<SurahVerseLetterDistribution
                   borderColor: isLight ? '#DED8C9' : '#33433F', 
                   borderRadius: '8px', 
                   color: isLight ? '#0F1419' : '#F4F0E7',
-                  fontSize: '11px',
+                  fontSize: 'var(--font-small-label)',
                   fontFamily: 'IBM Plex Mono, ui-monospace, monospace',
                   textAlign: 'right',
                   direction: 'rtl',
@@ -400,7 +400,7 @@ export const SurahVerseLetterDistribution: React.FC<SurahVerseLetterDistribution
             </span>
           </div>
           <div 
-            className={`quran-ayah-container p-3 sm:p-4 rounded-lg border font-quran text-base sm:text-lg leading-[2.2] sm:leading-[2.5] text-right shadow-inner select-text ${
+            className={`quran-ayah-container p-3 sm:p-4 rounded-lg border font-quran text-lg leading-[2.2] sm:leading-[2.5] text-right shadow-inner select-text ${
               isLight 
                 ? 'bg-white border-[#DED8C9] text-[#0F1419]' 
                 : 'bg-[#172322] border-[#33433F] text-[#F4F0E7]'

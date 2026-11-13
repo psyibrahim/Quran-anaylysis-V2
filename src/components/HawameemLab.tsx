@@ -98,14 +98,14 @@ const HawameemLabComponent: React.FC<HawameemLabProps> = ({
               <span className="w-9 h-9 rounded-[6px] bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] font-bold flex items-center justify-center font-heading text-xl border border-[#B8935F]/40">
                 حم
               </span>
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#0F1419] dark:text-[#F4F0E7] font-sans-arabic">
+              <h1 className="text-2xl font-bold tracking-tight text-[#0F1419] dark:text-[#F4F0E7] font-sans-arabic">
                 مختبر مقارنة سور الحواميم السبع (آل حـم)
               </h1>
               <span className="px-2.5 py-0.5 rounded-[4px] text-xs font-bold font-mono bg-[#1A5C5C]/10 dark:bg-[#2B7470]/15 text-[#1A5C5C] dark:text-[#C5A16A] border border-[#1A5C5C]/20 dark:border-[#2B7470]/30">
                 السور 40 — 46
               </span>
             </div>
-            <p className="text-xs sm:text-sm text-[#53605E] dark:text-[#B7C1BC] leading-relaxed max-w-4xl font-sans-arabic">
+            <p className="text-sm text-[#53605E] dark:text-[#B7C1BC] leading-relaxed max-w-4xl font-sans-arabic">
               دراسة إحصائية وتحليلية مقارنة للسور السبع المتتالية (غافر، فصلت، الشورى، الزخرف، الدخان، الجاثية، الأحقاف):
               البصمة الحرفية، الخريطة الحرارية، معلم بياني ورسوم إحصائية، والنسق الإيقاعي لفواتح التنزيل.
             </p>

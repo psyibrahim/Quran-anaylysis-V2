@@ -332,7 +332,7 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className={`text-base sm:text-lg font-bold font-heading flex items-center gap-2 ${
+                <h2 className={`text-lg font-bold font-heading flex items-center gap-2 ${
                   isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'
                 }`}>
                   <span>خريطة الكثافة المعجمية للآيات (Verse Word Frequency Heatmap)</span>
@@ -914,7 +914,7 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
 
           {/* Full Quranic Verse Display */}
           <div 
-            className={`quran-ayah-container p-4 sm:p-5 rounded-[8px] border text-center font-quran text-base sm:text-lg md:text-xl leading-[2.2] sm:leading-[2.5] select-text shadow-2xs ${
+            className={`quran-ayah-container p-4 sm:p-5 rounded-[8px] border text-center font-quran text-xl leading-[2.2] sm:leading-[2.5] select-text shadow-2xs ${
               isLight 
                 ? 'bg-white border-[#DED8C9] text-[#0F1419]' 
                 : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'

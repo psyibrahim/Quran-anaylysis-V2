@@ -169,7 +169,7 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="w-1.5 h-4 bg-[#1A5C5C] dark:bg-[#2B7470] rounded-xs" />
-                <h1 className={`text-xl sm:text-2xl font-bold tracking-tight font-sans-arabic ${isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'}`}>
+                <h1 className={`text-2xl font-bold tracking-tight font-sans-arabic ${isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'}`}>
                   مختبر زيف، والتنوع المعجمي
                 </h1>
                 <ToolGuideButton toolId="lexical-richness" size="sm" />
@@ -192,7 +192,7 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
                   </span>
                 )}
               </div>
-              <p className={`text-xs sm:text-sm mt-1 max-w-3xl leading-relaxed font-sans-arabic ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>
+              <p className={`text-sm mt-1 max-w-3xl leading-relaxed font-sans-arabic ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>
                 تطبيق نماذج اللسانيات الحاسوبية العالمية على النص القرآني: مؤشر التنوع المعجمي (TTR)، ومنحنى قانون زيف اللوغاريتمي، وقياس إنتروبيا شانون للمعلومات.
               </p>
             </div>
@@ -464,7 +464,7 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-sm sm:text-base font-bold flex items-center gap-2">
+                  <h2 className="text-base font-bold flex items-center gap-2">
                     <span>توزيع قانون زيف في {formatSurahName(analysis.surahName)}</span>
                   </h2>
                   <span className={`text-xs px-2.5 py-0.5 rounded font-mono font-bold ${
@@ -764,7 +764,7 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
                     backgroundColor: isDark ? '#121C1B' : '#ffffff', 
                     borderColor: isDark ? '#3A4A47' : '#C7CEC9',
                     borderRadius: '8px',
-                    fontSize: '12px',
+                    fontSize: 'var(--font-small-base)',
                     direction: 'rtl',
                     boxShadow: '0 4px 12px rgba(0,0,0,0.15)'
                   }}

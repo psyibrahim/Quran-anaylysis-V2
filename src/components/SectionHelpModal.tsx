@@ -78,7 +78,7 @@ export const SectionHelpModal: React.FC<SectionHelpModalProps> = ({ guide, isOpe
           
           <h2 
             id={`help-drawer-title-${guide.id}`}
-            className={`text-base sm:text-lg font-bold font-sans-arabic leading-snug ${
+            className={`text-lg font-bold font-sans-arabic leading-snug ${
               isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'
             }`}
           >
@@ -143,7 +143,7 @@ export const SectionHelpModal: React.FC<SectionHelpModalProps> = ({ guide, isOpe
               <Compass className="w-4 h-4" />
             </div>
             <div>
-              <h3 className={`font-bold text-sm sm:text-base ${isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'}`}>
+              <h3 className={`font-bold text-base ${isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'}`}>
                 ما هو هذا المكان بالضبط؟ (التعريف والمفهوم الأساسي)
               </h3>
               <span className={`text-[11px] block mt-0.5 ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
@@ -151,7 +151,7 @@ export const SectionHelpModal: React.FC<SectionHelpModalProps> = ({ guide, isOpe
               </span>
             </div>
           </div>
-          <p className={`whitespace-pre-line text-xs sm:text-sm leading-6 pr-1 font-sans-arabic ${
+          <p className={`whitespace-pre-line text-sm leading-6 pr-1 font-sans-arabic ${
             isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'
           }`}>
             {guide.whatIsIt}
@@ -173,7 +173,7 @@ export const SectionHelpModal: React.FC<SectionHelpModalProps> = ({ guide, isOpe
               <Target className="w-4 h-4" />
             </div>
             <div>
-              <h3 className={`font-bold text-sm sm:text-base ${isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'}`}>
+              <h3 className={`font-bold text-base ${isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'}`}>
                 في ماذا أحتاجه؟ (الغاية والفوائد العملية والبحثية)
               </h3>
               <span className={`text-[11px] block mt-0.5 ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
@@ -181,7 +181,7 @@ export const SectionHelpModal: React.FC<SectionHelpModalProps> = ({ guide, isOpe
               </span>
             </div>
           </div>
-          <p className={`whitespace-pre-line text-xs sm:text-sm leading-6 pr-1 font-sans-arabic ${
+          <p className={`whitespace-pre-line text-sm leading-6 pr-1 font-sans-arabic ${
             isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'
           }`}>
             {guide.whyDoINeedIt}
@@ -203,7 +203,7 @@ export const SectionHelpModal: React.FC<SectionHelpModalProps> = ({ guide, isOpe
               <Cpu className="w-4 h-4" />
             </div>
             <div>
-              <h3 className={`font-bold text-sm sm:text-base ${isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'}`}>
+              <h3 className={`font-bold text-base ${isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'}`}>
                 كيف حُسبت النتائج والأرقام؟ (المنهجية الرياضية والحسابية)
               </h3>
               <span className={`text-[11px] block mt-0.5 ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
@@ -212,7 +212,7 @@ export const SectionHelpModal: React.FC<SectionHelpModalProps> = ({ guide, isOpe
             </div>
           </div>
           
-          <div className={`p-3.5 rounded-[8px] border text-xs sm:text-sm leading-6 font-sans-arabic whitespace-pre-line ${
+          <div className={`p-3.5 rounded-[8px] border text-sm leading-6 font-sans-arabic whitespace-pre-line ${
             isLight 
               ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]' 
               : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'
@@ -226,7 +226,7 @@ export const SectionHelpModal: React.FC<SectionHelpModalProps> = ({ guide, isOpe
           <section className="space-y-3 pt-1">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[#C5A16A]" />
-              <h3 className={`text-xs sm:text-sm font-bold ${isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'}`}>
+              <h3 className={`text-sm font-bold ${isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'}`}>
                 إرشادات عملية لفهم النتائج واستثمارها:
               </h3>
             </div>

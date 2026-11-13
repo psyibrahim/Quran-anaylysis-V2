@@ -309,7 +309,7 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
               <span className="text-[11px] px-2 py-0.5 rounded-[4px] font-bold bg-[#1A5C5C]/15 text-[#1A5C5C] dark:bg-[#B8935F]/20 dark:text-[#C5A16A] shrink-0">
                 {SIMILARITY_CATEGORY_LABELS[currentGroup.category] || 'متشابه لفظي'}
               </span>
-              <h2 className="text-sm sm:text-base font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] truncate">
+              <h2 className="text-base font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] truncate">
                 {currentGroup.title}
               </h2>
               <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-mono shrink-0">
@@ -367,7 +367,7 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-base sm:text-lg font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
+                  <h2 className="text-lg font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
                     {currentGroup.title}
                   </h2>
                 </div>
@@ -629,7 +629,7 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
                     <span className="px-1.5 py-0.5 rounded-[4px] font-bold text-[11px] bg-[#1A5C5C]/15 text-[#1A5C5C] dark:bg-[#B8935F]/20 dark:text-[#C5A16A] shrink-0">
                       الموضع {idx + 1} من {currentGroup.occurrences.length}
                     </span>
-                    <h3 className="font-bold text-xs sm:text-sm text-[#0F1419] dark:text-[#F4F0E7] font-sans-arabic shrink-0">
+                    <h3 className="font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7] font-sans-arabic shrink-0">
                       سورة {formatSurahName(loc.surahName)} · الآية {loc.verseNumber}
                     </h3>
                     <span className="hidden md:inline-block text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-mono shrink-0">
@@ -964,7 +964,7 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
                     <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70 text-xs">
                       <div>
                         <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96]">موضع {idx + 1}</span>
-                        <h4 className="font-bold text-xs sm:text-sm text-[#1A5C5C] dark:text-[#C5A16A]">
+                        <h4 className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A]">
                           {surah} · الآية {loc.verseNumber}
                         </h4>
                       </div>
@@ -1123,7 +1123,7 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
               {previewAyahText && (
                 <div className="p-2.5 rounded-[6px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] space-y-1">
                   <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96] font-bold">معاينة نص الآية:</span>
-                  <p className="font-quran text-xs sm:text-sm leading-relaxed text-[#0F1419] dark:text-[#F4F0E7]" dir="rtl">
+                  <p className="font-quran text-sm leading-relaxed text-[#0F1419] dark:text-[#F4F0E7]" dir="rtl">
                     {previewAyahText}
                   </p>
                 </div>
@@ -1171,7 +1171,7 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
           <div className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-rose-500/40 dark:border-rose-900/60 max-w-sm w-full p-4 shadow-xl space-y-2.5 text-xs">
             <div className="flex items-center gap-1.5 text-rose-700 dark:text-rose-400">
               <Trash2 className="w-4 h-4" />
-              <h3 className="font-bold text-xs sm:text-sm">تأكيد حذف الموضع</h3>
+              <h3 className="font-bold text-sm">تأكيد حذف الموضع</h3>
             </div>
             <p className="text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
               هل أنت متأكد من حذف الموضع ({deletingIndex + 1}) من هذه المقارنة؟

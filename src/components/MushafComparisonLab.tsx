@@ -538,9 +538,9 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
 
   // Font size classes
   const fontClasses = {
-    normal: 'text-base sm:text-lg leading-[2.2]',
-    large: 'text-lg sm:text-xl leading-[2.4]',
-    xlarge: 'text-xl sm:text-2xl leading-[2.6]'
+    normal: 'text-lg leading-[2.2]',
+    large: 'text-xl leading-[2.4]',
+    xlarge: 'text-2xl leading-[2.6]'
   };
 
   // Active analyzed ayah (only populated when user clicks "عرض الفروق")
@@ -647,7 +647,7 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
           <div>
             <div className="flex items-center gap-2 mb-1 flex-wrap">
               <span className="w-1.5 h-4 bg-[#1A5C5C] dark:bg-[#C5A16A] rounded-xs" />
-              <h2 className="text-lg sm:text-xl font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+              <h2 className="text-xl font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
                 مقارنة المصحفين الكوفي والمدني
               </h2>
               <ToolGuideButton toolId="mushaf-direct" size="sm" />
@@ -737,7 +737,7 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
                       setSelectedSurahNum(num);
                       setSelectedReaderSurah(num);
                     }}
-                    className="py-1.5 px-3 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs sm:text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer focus:outline-none focus:border-[#1A5C5C]"
+                    className="py-1.5 px-3 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer focus:outline-none focus:border-[#1A5C5C]"
                   >
                     {filteredList.map((s) => (
                       <option key={s.number} value={s.number}>
@@ -1037,7 +1037,7 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
               <div className="p-3 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] flex items-center justify-between sticky top-0 z-10">
                 <div className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#1A5C5C]" />
-                  <h3 className="text-xs sm:text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                  <h3 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
                     المصحف الكوفي (رواية حفص عن عاصم)
                   </h3>
                 </div>
@@ -1094,7 +1094,7 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
               <div className="p-3 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] flex items-center justify-between sticky top-0 z-10">
                 <div className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#2E7D5A]" />
-                  <h3 className="text-xs sm:text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                  <h3 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
                     المصحف المدني (رواية ورش عن نافع)
                   </h3>
                 </div>

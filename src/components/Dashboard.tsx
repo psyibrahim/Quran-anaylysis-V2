@@ -113,7 +113,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="w-2 h-4 bg-[#1A5C5C] dark:bg-[#2B7470] rounded-xs" />
-              <h1 className="text-xl sm:text-2xl font-bold font-sans-arabic tracking-tight text-[#0F1419] dark:text-[#F4F0E7]">
+              <h1 className="text-2xl font-bold font-sans-arabic tracking-tight text-[#0F1419] dark:text-[#F4F0E7]">
                 لوحة المؤشرات الإحصائية العامة للقرآن الكريم
               </h1>
               <span className="text-xs font-mono px-2 py-0.5 rounded-[4px] border border-[#B8935F]/40 bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A]">
@@ -130,7 +130,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 </span>
               )}
             </div>
-            <p className="text-xs sm:text-sm text-[#53605E] dark:text-[#B7C1BC] leading-relaxed max-w-3xl pr-4">
+            <p className="text-sm text-[#53605E] dark:text-[#B7C1BC] leading-relaxed max-w-3xl pr-4">
               تقرير بحثي يربط بين إجمالي الكلمات والحروف، والتوزيع الدقيق للسور المكية والمدنية، والحروف الأكثر تكراراً في التنزيل الحكيم وفق الضبط المعتمد في {activeMeta.name}.
             </p>
           </div>
@@ -163,7 +163,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <FileText className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
           </div>
           <div className="flex items-baseline gap-2 pt-1">
-            <span className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
+            <span className="text-3xl font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
               {effectiveMacroStats.totalQuranWords.toLocaleString()}
             </span>
             <span className="text-xs text-[#7B8885]">كلمة</span>
@@ -180,7 +180,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <Hash className="w-4 h-4 text-[#B8935F] dark:text-[#C5A16A]" />
           </div>
           <div className="flex items-baseline gap-2 pt-1">
-            <span className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
+            <span className="text-3xl font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
               {effectiveMacroStats.totalQuranVerses.toLocaleString()}
             </span>
             <span className="text-xs text-[#7B8885]">آية</span>
@@ -197,7 +197,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <Flame className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
           </div>
           <div className="flex items-baseline gap-2 pt-1">
-            <span className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
+            <span className="text-3xl font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
               {effectiveTotalChars.toLocaleString()}
             </span>
             <span className="text-xs text-[#7B8885]">{!isBaselineActive ? 'وحدة إحصائية' : 'حرفاً'}</span>
@@ -214,7 +214,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <BookOpen className="w-4 h-4 text-[#B8935F] dark:text-[#C5A16A]" />
           </div>
           <div className="flex items-baseline gap-2 pt-1">
-            <span className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
+            <span className="text-3xl font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
               {effectiveMacroStats.totalSurahs}
             </span>
             <span className="text-xs text-[#7B8885]">سورة</span>
@@ -443,7 +443,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         <ResearchCard padding="md" className="space-y-3">
           <div className="flex items-center gap-2 border-b border-[#DED8C9] dark:border-[#33433F] pb-2">
             <TrendingUp className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
-            <h3 className="text-xs sm:text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+            <h3 className="text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
               أطول 5 سور في القرآن الكريم (حسب الكلمات)
             </h3>
           </div>
@@ -460,7 +460,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     {idx + 1}
                   </span>
                   <div>
-                    <div className="text-xs sm:text-sm font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
+                    <div className="text-sm font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
                       {formatSurahName(s.name)}
                     </div>
                     <div className="text-[10px] text-[#7B8885] dark:text-[#8B9B96] font-sans">
@@ -486,7 +486,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         <ResearchCard padding="md" className="space-y-3">
           <div className="flex items-center gap-2 border-b border-[#DED8C9] dark:border-[#33433F] pb-2">
             <Sparkles className="w-4 h-4 text-[#B8935F]" />
-            <h3 className="text-xs sm:text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+            <h3 className="text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
               أوجز 5 سور في القرآن الكريم (حسب الكلمات)
             </h3>
           </div>
@@ -503,7 +503,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     {idx + 1}
                   </span>
                   <div>
-                    <div className="text-xs sm:text-sm font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
+                    <div className="text-sm font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
                       {formatSurahName(s.name)}
                     </div>
                     <div className="text-[10px] text-[#7B8885] dark:text-[#8B9B96] font-sans">

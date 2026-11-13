@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronLeft,
@@ -26,8 +26,62 @@ import { formatSurahName } from '../../utils/arabic';
 
 export type SearchScopeMode = 'surah' | 'quran';
 
-export const OCCURRENCE_PAGE_SIZE_OPTIONS = [5, 10, 15, 20] as const;
+export const OCCURRENCE_PAGE_SIZE_OPTIONS = [3, 5, 10, 15, 20] as const;
 export type OccurrencePageSize = (typeof OCCURRENCE_PAGE_SIZE_OPTIONS)[number];
+export type ResponsiveOccurrencePageSize = 3 | 5;
+
+export const DRAWER_LARGE_MIN_WIDTH = 720;
+export const DRAWER_LARGE_MIN_HEIGHT = 480;
+export const SIDEBAR_LARGE_MIN_WIDTH = 320;
+
+export function getResponsiveOccurrencePageSize({
+  variant,
+  width,
+  height,
+}: {
+  variant: 'sidebar' | 'drawer';
+  width: number;
+  height: number;
+}): ResponsiveOccurrencePageSize {
+  if (variant === 'drawer') {
+    return width >= DRAWER_LARGE_MIN_WIDTH && height >= DRAWER_LARGE_MIN_HEIGHT ? 5 : 3;
+  }
+  return width >= SIDEBAR_LARGE_MIN_WIDTH ? 5 : 3;
+}
+
+export function recalculatePageOnPageSizeChange(
+  currentPage: number,
+  previousPageSize: number,
+  nextPageSize: number,
+  totalItems: number
+): number {
+  const safeTotal = Math.max(0, totalItems);
+  if (safeTotal === 0) return 1;
+  const safePrevSize = Math.max(1, previousPageSize);
+  const safeNextSize = Math.max(1, nextPageSize);
+  const prevTotalPages = Math.max(1, Math.ceil(safeTotal / safePrevSize));
+  const clampedPrevPage = Math.min(Math.max(1, currentPage), prevTotalPages);
+  const anchorItemIndex = (clampedPrevPage - 1) * safePrevSize;
+  const nextTotalPages = Math.max(1, Math.ceil(safeTotal / safeNextSize));
+  const nextPage = Math.floor(anchorItemIndex / safeNextSize) + 1;
+  return Math.min(Math.max(1, nextPage), nextTotalPages);
+}
+
+function measureInitialPanelSize(variant: 'sidebar' | 'drawer'): { width: number; height: number } {
+  if (typeof window !== 'undefined') {
+    if (variant === 'drawer') {
+      return {
+        width: Math.max(0, window.innerWidth - 32),
+        height: Math.max(0, window.innerHeight - 32),
+      };
+    }
+    return {
+      width: window.innerWidth >= 1280 ? 360 : Math.max(0, window.innerWidth - 32),
+      height: window.innerHeight,
+    };
+  }
+  return variant === 'drawer' ? { width: 375, height: 667 } : { width: 360, height: 800 };
+}
 
 export function getOccurrencePaginationState(
   totalItems: number,
@@ -118,11 +172,90 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
   maxHeightClassName = '',
   variant = 'sidebar',
 }) => {
-  const isDrawer = variant === 'drawer';
+  const panelVariant: 'sidebar' | 'drawer' = variant === 'drawer' ? 'drawer' : 'sidebar';
+  const isDrawer = panelVariant === 'drawer';
+  const panelContainerRef = useRef<HTMLDivElement | null>(null);
+  const [panelSpace, setPanelSpace] = useState<{ width: number; height: number }>(() =>
+    measureInitialPanelSize(panelVariant)
+  );
+  const responsivePageSize = useMemo(
+    () =>
+      getResponsiveOccurrencePageSize({
+        variant: panelVariant,
+        width: panelSpace.width,
+        height: panelSpace.height,
+      }),
+    [panelVariant, panelSpace.width, panelSpace.height]
+  );
+  const prevResponsivePageSizeRef = useRef<ResponsiveOccurrencePageSize>(responsivePageSize);
+
   const [excludedSectionOpen, setExcludedSectionOpen] = useState(true);
   const [pageByForm, setPageByForm] = useState<Record<string, number>>({});
   const [pageSizeByForm, setPageSizeByForm] = useState<Record<string, OccurrencePageSize>>({});
   const [infoOpenByForm, setInfoOpenByForm] = useState<Record<string, boolean>>({});
+
+  // قياس المساحة الفعلية المتاحة للوحة النتائج عبر ResizeObserver
+  useEffect(() => {
+    const el = panelContainerRef.current;
+    if (!el || typeof window === 'undefined') return;
+
+    const updateSpace = (width: number, height: number) => {
+      if (width <= 0 && height <= 0) return;
+      setPanelSpace(prev =>
+        prev.width === Math.round(width) && prev.height === Math.round(height)
+          ? prev
+          : { width: Math.round(width), height: Math.round(height) }
+      );
+    };
+
+    const rect = el.getBoundingClientRect();
+    updateSpace(rect.width, rect.height);
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(entries => {
+        for (const entry of entries) {
+          const { width, height } = entry.contentRect;
+          updateSpace(width, height);
+        }
+      });
+      observer.observe(el);
+      return () => observer.disconnect();
+    }
+
+    const onResize = () => {
+      const r = el.getBoundingClientRect();
+      updateSpace(r.width, r.height);
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [variant]);
+
+  // إعادة حساب أرقام الصفحات تلقائياً عند تغيّر عدد المواضع في الصفحة (5 <-> 3) دون فقدان أو تكرار أو صفحة فارغة
+  useEffect(() => {
+    const prevSize = prevResponsivePageSizeRef.current;
+    if (prevSize === responsivePageSize) return;
+    prevResponsivePageSizeRef.current = responsivePageSize;
+
+    setPageByForm(prevPages => {
+      let changed = false;
+      const nextPages: Record<string, number> = { ...prevPages };
+      for (const group of summary.forms) {
+        if (pageSizeByForm[group.surfaceForm] !== undefined) continue;
+        const currentRequested = prevPages[group.surfaceForm] ?? 1;
+        const recalculated = recalculatePageOnPageSizeChange(
+          currentRequested,
+          prevSize,
+          responsivePageSize,
+          group.activeOccurrences.length
+        );
+        if (recalculated !== currentRequested) {
+          nextPages[group.surfaceForm] = recalculated;
+          changed = true;
+        }
+      }
+      return changed ? nextPages : prevPages;
+    });
+  }, [responsivePageSize, summary.forms, pageSizeByForm]);
 
   // إعادة ضبط صفحات المواضع وحالة تفاصيل الصيغ عند تغيّر الاستعلام أو النمط أو الرواية أو النطاق
   useEffect(() => {
@@ -193,7 +326,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
             aria-expanded={isExpanded}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="font-quran text-[19px] leading-snug text-[#0F1419] dark:text-[#F4F0E7] group-hover:text-[#1A5C5C] dark:group-hover:text-[#C5A16A] transition-colors truncate">
+              <span className="font-quran font-cat-large-quran leading-snug text-[#0F1419] dark:text-[#F4F0E7] group-hover:text-[#1A5C5C] dark:group-hover:text-[#C5A16A] transition-colors truncate">
                 {group.surfaceForm}
               </span>
 
@@ -209,7 +342,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
                     /{group.totalCount}
                   </span>
                 )}
-                <span className="text-[10.5px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96]">
+                <span className="text-[11px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96]">
                   موضع
                 </span>
                 {isExpanded ? (
@@ -258,7 +391,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
         {isInfoOpen && (
           <div
             data-testid={`form-tech-details-${group.surfaceForm}`}
-            className="mx-3 mb-2 px-2.5 py-1.5 rounded-[5px] border border-[#DED8C9]/80 dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] font-sans-arabic text-[#53605E] dark:text-[#A8BCB9]"
+            className="mx-3 mb-2 px-2.5 py-1.5 rounded-[5px] border border-[#DED8C9]/80 dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-sans-arabic text-[#53605E] dark:text-[#A8BCB9]"
           >
             <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">
               {group.scopeSummaryLabel}
@@ -276,7 +409,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
 
         {/* Expanded Occurrences Sub-section: Visually Distinct Calm Sage-Grey Nested Group */}
         {isExpanded && (() => {
-          const pageSize: OccurrencePageSize = pageSizeByForm[group.surfaceForm] ?? 5;
+          const pageSize: OccurrencePageSize = pageSizeByForm[group.surfaceForm] ?? responsivePageSize;
           const requestedPage = pageByForm[group.surfaceForm] ?? 1;
           const pagination = getOccurrencePaginationState(
             group.activeOccurrences.length,
@@ -296,13 +429,19 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
           };
 
           const setFormPageSize = (nextSize: OccurrencePageSize) => {
+            const recalculated = recalculatePageOnPageSizeChange(
+              pagination.currentPage,
+              pageSize,
+              nextSize,
+              group.activeOccurrences.length
+            );
             setPageSizeByForm(prev => ({
               ...prev,
               [group.surfaceForm]: nextSize,
             }));
             setPageByForm(prev => ({
               ...prev,
-              [group.surfaceForm]: 1,
+              [group.surfaceForm]: recalculated,
             }));
           };
 
@@ -395,7 +534,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
 
                   return (
                     <div key={occ.id} className="px-2.5 py-1.5 space-y-1 min-w-0 overflow-hidden">
-                      <div className="flex items-center justify-between gap-1.5 text-[10.5px] leading-tight font-sans-arabic text-[#4D5D5A] dark:text-[#9CB2AE] min-w-0">
+                      <div className="flex items-center justify-between gap-1.5 text-[11px] leading-tight font-sans-arabic text-[#4D5D5A] dark:text-[#9CB2AE] min-w-0">
                         <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 min-w-0 tabular-nums">
                           <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
                             {formatSurahName(occ.surahName)} ({occ.surahNumber})
@@ -436,7 +575,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
                       <p
                         data-testid="occurrence-context-line"
                         title={fullSnippetTitle}
-                        className="flex items-baseline flex-nowrap gap-1 min-w-0 w-full overflow-hidden whitespace-nowrap font-quran text-[15.5px] leading-[1.7] text-right text-[#0F1419] dark:text-[#F4F0E7] select-text"
+                        className="flex items-baseline flex-nowrap gap-1 min-w-0 w-full overflow-hidden whitespace-nowrap font-quran font-cat-large-body-lg leading-[1.7] text-right text-[#0F1419] dark:text-[#F4F0E7] select-text"
                         dir="rtl"
                       >
                         {(snippet.prefixEllipsis || snippet.beforeText) && (
@@ -496,8 +635,10 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
 
   return (
     <div
+      ref={panelContainerRef}
       data-testid="search-results-panel"
       data-panel-variant={variant}
+      data-responsive-page-size={responsivePageSize}
       className={
         isDrawer
           ? `bg-[#FBF9F2] dark:bg-[#172322] flex flex-col overflow-hidden h-full [overflow-anchor:none] ${maxHeightClassName}`
@@ -514,7 +655,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
       >
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 leading-tight">
-            <h3 className="text-xs font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] shrink-0">
+            <h3 className="text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] shrink-0">
               نتائج البحث
             </h3>
             <span className="text-[#B8935F]">·</span>
@@ -531,7 +672,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
           <button
             type="button"
             onClick={onClearSearch}
-            className="px-2 py-0.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] text-[10.5px] font-sans-arabic text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#EFECE2] dark:hover:bg-[#1B2A28] cursor-pointer transition-colors"
+            className="px-2 py-0.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] text-[11px] font-sans-arabic text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#EFECE2] dark:hover:bg-[#1B2A28] cursor-pointer transition-colors"
             title="إنهاء البحث وإعادة عرض معلومات السورة"
           >
             إغلاق البحث
@@ -694,7 +835,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
 
           {/* Selection & Batch Exclude Row */}
           {summary.forms.length > 0 && (
-            <div className="flex items-center justify-between gap-2 text-[10.5px] font-sans-arabic leading-tight pt-0.5">
+            <div className="flex items-center justify-between gap-2 text-[11px] font-sans-arabic leading-tight pt-0.5">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -716,7 +857,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
                   <button
                     type="button"
                     onClick={onClearSelectedForms}
-                    className="text-[10.5px] text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] underline cursor-pointer"
+                    className="text-[11px] text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] underline cursor-pointer"
                   >
                     مسح ({selectedForms.size})
                   </button>
@@ -727,7 +868,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
                 <button
                   type="button"
                   onClick={onExcludeSelectedForms}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] border border-amber-700/40 dark:border-amber-400/40 bg-amber-700/10 dark:bg-amber-400/15 text-amber-800 dark:text-amber-200 hover:bg-amber-700/20 text-[10.5px] font-bold cursor-pointer transition-colors tabular-nums"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] border border-amber-700/40 dark:border-amber-400/40 bg-amber-700/10 dark:bg-amber-400/15 text-amber-800 dark:text-amber-200 hover:bg-amber-700/20 text-[11px] font-bold cursor-pointer transition-colors tabular-nums"
                 >
                   <EyeOff className="w-3 h-3" />
                   <span>إقصاء المحدد ({selectedVisibleCount})</span>
@@ -749,7 +890,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
       >
         {parsedQuery?.kind === 'invalid' ? (
           <div className="p-4 text-center space-y-2.5">
-            <p className="text-xs font-bold text-amber-700 dark:text-amber-300 font-sans-arabic">
+            <p className="text-sm font-bold text-amber-700 dark:text-amber-300 font-sans-arabic">
               {parsedQuery.error}
             </p>
             <button
@@ -762,7 +903,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
           </div>
         ) : summary.stats.totalMatchesBefore === 0 ? (
           <div className="p-5 text-center space-y-3">
-            <p className="text-xs text-[#53605E] dark:text-[#A8BCB9] font-sans-arabic leading-relaxed">
+            <p className="text-sm text-[#53605E] dark:text-[#A8BCB9] font-sans-arabic leading-relaxed">
               {searchScope === 'surah'
                 ? `لم ترد مطابقات لـ «${query.trim()}» في ${formattedSurahTitle} وفق النمط والإعدادات الحالية.`
                 : `لم ترد مطابقات لـ «${query.trim()}» في المصحف الشريف وفق النمط والإعدادات الحالية.`}
@@ -780,7 +921,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
           </div>
         ) : summary.stats.totalMatchesAfter === 0 ? (
           <div className="p-5 text-center space-y-3">
-            <p className="text-xs text-[#53605E] dark:text-[#A8BCB9] font-sans-arabic">
+            <p className="text-sm text-[#53605E] dark:text-[#A8BCB9] font-sans-arabic">
               تم إقصاء جميع المواضع والصيغ المطابقة حاليًا ({summary.stats.totalMatchesBefore} موضع).
             </p>
             <button
@@ -794,7 +935,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
           </div>
         ) : summary.forms.length === 0 ? (
           <div className="p-5 text-center space-y-2.5">
-            <p className="text-xs text-[#53605E] dark:text-[#A8BCB9] font-sans-arabic">
+            <p className="text-sm text-[#53605E] dark:text-[#A8BCB9] font-sans-arabic">
               لا توجد صيغ لفظية تطابق عبارة التصفية «{filterText}».
             </p>
             <button
@@ -837,7 +978,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
             <button
               type="button"
               onClick={onRestoreAllExclusions}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] border border-[#1A5C5C]/40 dark:border-[#2B7470]/60 text-[#1A5C5C] dark:text-[#C5A16A] hover:bg-[#1A5C5C] hover:text-white dark:hover:bg-[#2B7470] text-[10.5px] font-bold font-sans-arabic cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] border border-[#1A5C5C]/40 dark:border-[#2B7470]/60 text-[#1A5C5C] dark:text-[#C5A16A] hover:bg-[#1A5C5C] hover:text-white dark:hover:bg-[#2B7470] text-[11px] font-bold font-sans-arabic cursor-pointer transition-colors"
             >
               <RotateCcw className="w-3 h-3" />
               <span>استرجاع الكل</span>
@@ -858,17 +999,17 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
                   className="py-1.5 flex items-center justify-between gap-2 text-xs"
                 >
                   <div className="flex items-baseline gap-1.5 min-w-0">
-                    <span className="font-quran text-[15px] text-[#53605E] dark:text-[#A8BCB9] line-through truncate">
+                    <span className="font-quran text-sm text-[#53605E] dark:text-[#A8BCB9] line-through truncate">
                       {exForm.surfaceForm}
                     </span>
-                    <span className="text-[10.5px] font-mono tabular-nums text-[#7B8885] shrink-0">
+                    <span className="text-[11px] font-mono tabular-nums text-[#7B8885] shrink-0">
                       ({exForm.totalCount})
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => onRestoreForm(exForm.surfaceForm)}
-                    className="inline-flex items-center gap-1 text-[10.5px] font-bold font-sans-arabic text-[#1A5C5C] dark:text-[#4FB7B2] hover:underline cursor-pointer shrink-0"
+                    className="inline-flex items-center gap-1 text-[11px] font-bold font-sans-arabic text-[#1A5C5C] dark:text-[#4FB7B2] hover:underline cursor-pointer shrink-0"
                   >
                     <RotateCcw className="w-3 h-3" />
                     <span>استرجاع</span>
@@ -882,7 +1023,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
                   className="py-1.5 flex items-center justify-between gap-2 text-[11px] font-sans-arabic"
                 >
                   <div className="flex items-baseline gap-1.5 min-w-0 truncate text-[#53605E] dark:text-[#A8BCB9]">
-                    <span className="font-quran text-[14px] line-through shrink-0">
+                    <span className="font-quran text-sm line-through shrink-0">
                       {exOcc.surfaceForm}
                     </span>
                     <span className="text-[#B8935F]/70">·</span>
@@ -893,7 +1034,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
                   <button
                     type="button"
                     onClick={() => onRestoreOccurrence(exOcc.id)}
-                    className="inline-flex items-center gap-1 text-[10.5px] font-bold text-[#1A5C5C] dark:text-[#4FB7B2] hover:underline cursor-pointer shrink-0"
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1A5C5C] dark:text-[#4FB7B2] hover:underline cursor-pointer shrink-0"
                   >
                     <RotateCcw className="w-3 h-3" />
                     <span>استرجاع</span>

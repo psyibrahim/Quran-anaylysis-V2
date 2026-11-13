@@ -331,7 +331,7 @@ export const MuqattaatVerseHeatmap: React.FC<MuqattaatVerseHeatmapProps> = ({
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <span className="w-1.5 h-4 bg-[#1A5C5C] dark:bg-[#2B7470] rounded-xs" />
-              <h3 className="text-base sm:text-lg font-bold text-[#0F1419] dark:text-[#F4F0E7] font-sans-arabic">
+              <h3 className="text-lg font-bold text-[#0F1419] dark:text-[#F4F0E7] font-sans-arabic">
                 إحصاءات وخريطة توزع حروف ({muqattaatMeta.openingText}) في آيات {formatSurahName(surahData.name)}
               </h3>
               <span className="px-2 py-0.5 rounded-[4px] bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] text-xs font-mono font-bold border border-[#B8935F]/40">
@@ -634,7 +634,7 @@ export const MuqattaatVerseHeatmap: React.FC<MuqattaatVerseHeatmapProps> = ({
               </div>
 
               {/* Ayah Text Display */}
-              <div className="mt-3 py-2 px-3 rounded-[6px] bg-[#F7F4EA] dark:bg-[#101817] border border-[#DED8C9] dark:border-[#33433F] font-quran text-lg sm:text-xl text-[#0F1419] dark:text-[#F4F0E7] leading-relaxed text-right">
+              <div className="mt-3 py-2 px-3 rounded-[6px] bg-[#F7F4EA] dark:bg-[#101817] border border-[#DED8C9] dark:border-[#33433F] font-quran text-xl text-[#0F1419] dark:text-[#F4F0E7] leading-relaxed text-right">
                 {inspectedAyah.textUthmani}
               </div>
 

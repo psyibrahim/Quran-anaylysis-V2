@@ -93,7 +93,7 @@ export const ColorPaletteManager: React.FC<ColorPaletteManagerProps> = ({
       <div className={`flex items-center justify-between gap-2 ${compact ? 'py-0.5' : ''}`}>
         <div className="flex items-center gap-1.5 sm:gap-2">
           <Palette className={`${compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} text-[#1A5C5C] dark:text-[#C5A16A]`} />
-          <span className={`${compact ? 'text-xs' : 'text-xs sm:text-sm'} font-bold text-[#0F1419] dark:text-[#F4F0E7]`}>
+          <span className={`${compact ? 'text-xs' : 'text-sm'} font-bold text-[#0F1419] dark:text-[#F4F0E7]`}>
             لوحة الألوان ({palette.length})
           </span>
         </div>
@@ -128,7 +128,7 @@ export const ColorPaletteManager: React.FC<ColorPaletteManagerProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
-              <label className="block text-[10px] sm:text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC] mb-0.5">
+              <label className="block text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC] mb-0.5">
                 اسم اللون / دلالة التشابه:
               </label>
               <input
@@ -141,7 +141,7 @@ export const ColorPaletteManager: React.FC<ColorPaletteManagerProps> = ({
             </div>
 
             <div>
-              <label className="block text-[10px] sm:text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC] mb-0.5">
+              <label className="block text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC] mb-0.5">
                 درجة اللون:
               </label>
               <div className="flex items-center gap-2">

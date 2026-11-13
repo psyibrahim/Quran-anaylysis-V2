@@ -33,9 +33,9 @@ export interface MushafAyahCardProps {
 }
 
 const fontClasses: Record<'normal' | 'large' | 'xlarge', string> = {
-  normal: 'text-base sm:text-lg leading-[2.2]',
-  large: 'text-lg sm:text-xl leading-[2.4]',
-  xlarge: 'text-xl sm:text-2xl leading-[2.6]'
+  normal: 'text-lg leading-[2.2]',
+  large: 'text-xl leading-[2.4]',
+  xlarge: 'text-2xl leading-[2.6]'
 };
 
 export const MushafAyahCardComponent: React.FC<MushafAyahCardProps> = ({

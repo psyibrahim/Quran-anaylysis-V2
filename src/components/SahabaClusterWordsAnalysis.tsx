@@ -300,7 +300,7 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
     borderRadius: '0.5rem',
     boxShadow: '0 4px 12px rgba(0, 0, 0, 0.06)',
     fontFamily: 'Amiri, monospace',
-    fontSize: '12px'
+    fontSize: 'var(--font-small-base)'
   } : {
     backgroundColor: '#121C1B',
     borderColor: '#33433F',
@@ -308,7 +308,7 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
     borderRadius: '0.5rem',
     boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.5)',
     fontFamily: 'Amiri, monospace',
-    fontSize: '12px'
+    fontSize: 'var(--font-small-base)'
   };
 
   return (

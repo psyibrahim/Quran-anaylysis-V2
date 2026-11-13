@@ -686,7 +686,7 @@ export const HawameemCharts: React.FC<HawameemChartsProps> = ({
                       stroke="#10b981" 
                     />
                     <Tooltip labelFormatter={(label) => formatSurahName(String(label))} />
-                    <Legend wrapperStyle={{ fontSize: 11, paddingTop: 6 }} />
+                    <Legend wrapperStyle={{ fontSize: 'var(--font-small-label)', paddingTop: 6 }} />
                     <Line 
                       yAxisId="left" 
                       type="monotone" 

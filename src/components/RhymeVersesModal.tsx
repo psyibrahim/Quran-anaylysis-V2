@@ -412,7 +412,7 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
                       {/* Full Quranic Text with safe visual highlight on the final rhyming word & search hits */}
                       <div 
                         className="font-quran leading-[2.2] sm:leading-[2.4] text-right select-text"
-                        style={{ fontSize: `${fontSize}px` }}
+                        style={{ fontSize: `calc(${fontSize}px * var(--app-font-scale, 1.2) / 1.2)` }}
                       >
                         {tokens.map((word, wIdx) => {
                           const isLastWord = wIdx === lastTokenIdx;
@@ -466,7 +466,7 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
             }`}>
               <div className="flex items-center gap-1.5 flex-wrap">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-                <span className="text-[11px] sm:text-xs">بيانات القرآن المعتمدة للرواية النشطة ({activeMushaf === 'madani' ? 'ورش' : 'حفص'})</span>
+                <span className="text-xs">بيانات القرآن المعتمدة للرواية النشطة ({activeMushaf === 'madani' ? 'ورش' : 'حفص'})</span>
               </div>
               <button
                 type="button"

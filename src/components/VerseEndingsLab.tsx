@@ -195,7 +195,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-base sm:text-lg md:text-xl font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
+                <h1 className="text-xl font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
                   مختبر فواصل الآيات والإيقاع الصوتي
                 </h1>
                 <span className="px-2 py-0.5 rounded-[4px] text-[11px] font-mono border border-[#B8935F]/40 bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] shrink-0">
@@ -223,7 +223,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                 value={selectedSurahNumber}
                 onChange={(e) => setSelectedSurahNumber(Number(e.target.value))}
                 aria-label="اختر السورة لتحليل فواصل الآيات"
-                className="px-3 py-1.5 rounded-[6px] text-xs sm:text-sm font-semibold border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] outline-none cursor-pointer transition-colors max-w-[220px] sm:max-w-[260px] truncate"
+                className="px-3 py-1.5 rounded-[6px] text-sm font-semibold border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] outline-none cursor-pointer transition-colors max-w-[220px] sm:max-w-[260px] truncate"
               >
                 {surahs.map(s => (
                   <option key={s.number} value={s.number}>
@@ -521,7 +521,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                       backgroundColor: isDark ? '#172322' : '#FBF9F2', 
                       borderColor: isDark ? '#33433F' : '#DED8C9',
                       borderRadius: '8px',
-                      fontSize: '12px',
+                      fontSize: 'var(--font-small-base)',
                       direction: 'rtl',
                       color: isDark ? '#F4F0E7' : '#0F1419'
                     }} 
@@ -597,7 +597,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
           {/* Atlas Header & Control Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#DED8C9] dark:border-[#33433F] pb-3">
             <div>
-              <h2 className="text-xs sm:text-sm font-bold flex items-center gap-2 text-[#0F1419] dark:text-[#F4F0E7]">
+              <h2 className="text-sm font-bold flex items-center gap-2 text-[#0F1419] dark:text-[#F4F0E7]">
                 <Sparkles className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
                 <span>أطلس فواصل القرآن الكريم كاملاً</span>
                 <span className="text-[11px] font-mono px-2 py-0.5 rounded-[4px] bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#79A9A0] border border-[#1A5C5C]/25">

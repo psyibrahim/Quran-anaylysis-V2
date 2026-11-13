@@ -267,7 +267,7 @@ export const AppearanceSettingsModal: React.FC = () => {
 
             {/* Sample Quranic text box */}
             <div className="p-3 bg-[#FAF8F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#235251] rounded-[6px]">
-              <p className="font-quran text-right leading-[2.3] text-[#0F1419] dark:text-[#F4F0E7] text-lg sm:text-xl">
+              <p className="font-quran text-right leading-[2.3] text-[#0F1419] dark:text-[#F4F0E7] text-xl">
                 ٱلرَّحْمَٰنُ <span className="text-[#B8935F] font-mono text-sm">۝١</span> عَلَّمَ ٱلْقُرْءَانَ <span className="text-[#B8935F] font-mono text-sm">۝٢</span> خَلَقَ ٱلْإِنسَٰنَ <span className="text-[#B8935F] font-mono text-sm">۝٣</span> عَلَّمَهُ ٱلْبَيَانَ <span className="text-[#B8935F] font-mono text-sm">۝٤</span>
               </p>
             </div>

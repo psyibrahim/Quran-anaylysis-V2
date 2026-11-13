@@ -109,7 +109,7 @@ export const MushafDiffTable: React.FC<MushafDiffTableProps> = ({ onOpenSurah })
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-sm sm:text-base font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
+                <h2 className="text-base font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
                   جدول فوارق المصاحف · حصر السور الخمسين المختلفة في عدد الآيات
                 </h2>
                 <ToolGuideButton toolId="mushaf-diff-table" size="sm" />
@@ -144,7 +144,7 @@ export const MushafDiffTable: React.FC<MushafDiffTableProps> = ({ onOpenSurah })
         
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#DED8C9]/80 dark:border-[#33433F] pb-3">
           <div>
-            <h3 className="text-sm sm:text-base font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] flex items-center gap-2">
+            <h3 className="text-base font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] flex items-center gap-2">
               <span>فهرس السور الخمسين (50) التي يختلف فيها عدد الآيات</span>
               <span className="text-xs font-mono px-2 py-0.5 rounded-[4px] bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] font-bold">
                 {differingSurahs.length} سورة

@@ -133,7 +133,7 @@ export const TermExplainerModal: React.FC<TermExplainerModalProps> = ({
 
             <div className="space-y-0.5 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="font-bold font-heading text-base sm:text-lg text-[#0F1419] dark:text-[#F4F0E7] leading-snug">
+                <h3 className="font-bold font-heading text-lg text-[#0F1419] dark:text-[#F4F0E7] leading-snug">
                   {title}
                 </h3>
                 {symbol && (
@@ -198,7 +198,7 @@ export const TermExplainerModal: React.FC<TermExplainerModalProps> = ({
               <BookOpen className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#79A9A0] shrink-0" />
               <span>ماذا يعني هذا المصطلح؟</span>
             </div>
-            <p className="text-xs sm:text-sm leading-relaxed text-[#2C3836] dark:text-[#D1DDD9] font-sans-arabic">
+            <p className="text-sm leading-relaxed text-[#2C3836] dark:text-[#D1DDD9] font-sans-arabic">
               {meaning}
             </p>
           </div>
@@ -213,7 +213,7 @@ export const TermExplainerModal: React.FC<TermExplainerModalProps> = ({
               <Calculator className="w-3.5 h-3.5 text-[#8C6B37] dark:text-[#C5A16A] shrink-0" />
               <span>كيف توصلنا إلى هذه النتيجة؟</span>
             </div>
-            <p className="text-xs sm:text-sm leading-relaxed text-[#2C3836] dark:text-[#D1DDD9] font-sans-arabic">
+            <p className="text-sm leading-relaxed text-[#2C3836] dark:text-[#D1DDD9] font-sans-arabic">
               {howCalculated}
             </p>
 

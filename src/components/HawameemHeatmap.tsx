@@ -328,7 +328,7 @@ export const HawameemHeatmap: React.FC<HawameemHeatmapProps> = ({
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="w-1.5 h-4 bg-[#1A5C5C] dark:bg-[#2B7470] rounded-xs" />
-                <h3 className={`text-sm sm:text-base font-bold font-sans-arabic ${isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'}`}>
+                <h3 className={`text-base font-bold font-sans-arabic ${isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'}`}>
                   خريطة كثافة الحروف في سور الحواميم السبع (آل حم)
                 </h3>
                 <span className="text-[10px] px-2 py-0.5 rounded-[4px] font-mono font-bold bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] border border-[#B8935F]/40">
@@ -399,7 +399,7 @@ export const HawameemHeatmap: React.FC<HawameemHeatmapProps> = ({
                     key={g.id}
                     type="button"
                     onClick={() => setSelectedHeatmapGroup(g.id)}
-                    className={`px-2 py-0.5 rounded-[4px] text-[10px] sm:text-[11px] transition-all cursor-pointer border ${
+                    className={`px-2 py-0.5 rounded-[4px] text-[11px] transition-all cursor-pointer border ${
                       selectedHeatmapGroup === g.id
                         ? 'bg-[#1A5C5C] text-white border-[#1A5C5C] font-bold shadow-xs'
                         : isLight 
@@ -476,7 +476,7 @@ export const HawameemHeatmap: React.FC<HawameemHeatmapProps> = ({
               <button
                 type="button"
                 onClick={() => setMetricMode('percentage')}
-                className={`px-2 py-0.5 rounded-[4px] text-[10px] sm:text-[11px] font-semibold transition-all cursor-pointer ${
+                className={`px-2 py-0.5 rounded-[4px] text-[11px] font-semibold transition-all cursor-pointer ${
                   metricMode === 'percentage'
                     ? 'bg-[#1A5C5C] text-white shadow-xs font-bold'
                     : isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-[#B7C1BC] hover:text-[#F4F0E7]'
@@ -488,7 +488,7 @@ export const HawameemHeatmap: React.FC<HawameemHeatmapProps> = ({
               <button
                 type="button"
                 onClick={() => setMetricMode('density')}
-                className={`px-2 py-0.5 rounded-[4px] text-[10px] sm:text-[11px] font-semibold transition-all cursor-pointer ${
+                className={`px-2 py-0.5 rounded-[4px] text-[11px] font-semibold transition-all cursor-pointer ${
                   metricMode === 'density'
                     ? 'bg-[#1A5C5C] text-white shadow-xs font-bold'
                     : isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-[#B7C1BC] hover:text-[#F4F0E7]'
@@ -500,7 +500,7 @@ export const HawameemHeatmap: React.FC<HawameemHeatmapProps> = ({
               <button
                 type="button"
                 onClick={() => setMetricMode('rawCount')}
-                className={`px-2 py-0.5 rounded-[4px] text-[10px] sm:text-[11px] font-semibold transition-all cursor-pointer ${
+                className={`px-2 py-0.5 rounded-[4px] text-[11px] font-semibold transition-all cursor-pointer ${
                   metricMode === 'rawCount'
                     ? 'bg-[#1A5C5C] text-white shadow-xs font-bold'
                     : isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-[#B7C1BC] hover:text-[#F4F0E7]'
@@ -521,7 +521,7 @@ export const HawameemHeatmap: React.FC<HawameemHeatmapProps> = ({
         }`}>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <h4 className={`text-xs sm:text-sm font-bold font-sans-arabic ${
+              <h4 className={`text-sm font-bold font-sans-arabic ${
                 isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'
               }`}>
                 مصفوفة الكثافة الحرارية ({activeHeatmapLetters.length} حرفاً × 7 سور)
@@ -567,17 +567,17 @@ export const HawameemHeatmap: React.FC<HawameemHeatmapProps> = ({
                 <thead>
                   <tr className={isLight ? 'bg-[#F7F4EA] text-[#0F1419]' : 'bg-[#121C1B] text-[#C5A16A]'}>
                     {/* Sticky Surah Column */}
-                    <th className={`p-2 text-right sticky right-0 z-20 min-w-[125px] sm:min-w-[145px] text-[11px] sm:text-xs font-mono border-l border-b border-[#DED8C9] dark:border-[#33433F] ${
+                    <th className={`p-2 text-right sticky right-0 z-20 min-w-[125px] sm:min-w-[145px] text-xs font-mono border-l border-b border-[#DED8C9] dark:border-[#33433F] ${
                       isLight ? 'bg-[#F7F4EA] text-[#0F1419] font-bold' : 'bg-[#121C1B] text-[#F4F0E7]'
                     }`}>
                       السورة
                     </th>
                     {/* Words Column */}
-                    <th className="p-1.5 sm:p-2 text-[10px] sm:text-[11px] font-mono border-l border-b border-[#DED8C9] dark:border-[#33433F] min-w-[65px] sm:min-w-[75px]">
+                    <th className="p-1.5 sm:p-2 text-[11px] font-mono border-l border-b border-[#DED8C9] dark:border-[#33433F] min-w-[65px] sm:min-w-[75px]">
                       الكلمات
                     </th>
                     {/* Total Letters Column */}
-                    <th className="p-1.5 sm:p-2 text-[10px] sm:text-[11px] font-mono border-l border-b border-[#DED8C9] dark:border-[#33433F] min-w-[65px] sm:min-w-[75px]">
+                    <th className="p-1.5 sm:p-2 text-[11px] font-mono border-l border-b border-[#DED8C9] dark:border-[#33433F] min-w-[65px] sm:min-w-[75px]">
                       الحروف
                     </th>
                     {/* Letter Columns */}
@@ -588,7 +588,7 @@ export const HawameemHeatmap: React.FC<HawameemHeatmapProps> = ({
                           setSortLetter(sortLetter === letter ? null : letter);
                           setActiveLetter(letter);
                         }}
-                        className={`p-1 sm:p-1.5 min-w-[34px] sm:min-w-[42px] font-heading font-bold text-xs sm:text-sm cursor-pointer transition-colors border-l border-b border-[#DED8C9] dark:border-[#33433F] ${
+                        className={`p-1 sm:p-1.5 min-w-[34px] sm:min-w-[42px] font-heading font-bold text-sm cursor-pointer transition-colors border-l border-b border-[#DED8C9] dark:border-[#33433F] ${
                           sortLetter === letter || activeLetter === letter
                             ? (isLight ? 'bg-[#1A5C5C]/15 text-[#1A5C5C] border-b-2 border-[#1A5C5C]' : 'bg-[#2B7470]/25 text-[#C5A16A] border-b-2 border-[#C5A16A]')
                             : isLight ? 'text-[#0F1419] hover:bg-[#EDE8D8]' : 'text-[#F4F0E7] hover:bg-[#183431]'
@@ -633,7 +633,7 @@ export const HawameemHeatmap: React.FC<HawameemHeatmapProps> = ({
                                 className="w-2.5 h-2.5 rounded-full shrink-0" 
                                 style={{ backgroundColor: surahColor }} 
                               />
-                              <span className={`text-[11px] sm:text-xs font-bold truncate ${isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'}`}>
+                              <span className={`text-xs font-bold truncate ${isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'}`}>
                                 {formatSurahName(surah.name)}
                               </span>
                             </div>
@@ -653,14 +653,14 @@ export const HawameemHeatmap: React.FC<HawameemHeatmapProps> = ({
                         </td>
 
                         {/* Words */}
-                        <td className={`p-1.5 sm:p-2 border-l border-[#DED8C9] dark:border-[#33433F] text-[10px] sm:text-[11px] font-mono text-center font-semibold ${
+                        <td className={`p-1.5 sm:p-2 border-l border-[#DED8C9] dark:border-[#33433F] text-[11px] font-mono text-center font-semibold ${
                           isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'
                         }`}>
                           {surah.totalWords.toLocaleString('en-US')}
                         </td>
 
                         {/* Total Letters */}
-                        <td className={`p-1.5 sm:p-2 border-l border-[#DED8C9] dark:border-[#33433F] text-[10px] sm:text-[11px] font-mono text-center font-semibold ${
+                        <td className={`p-1.5 sm:p-2 border-l border-[#DED8C9] dark:border-[#33433F] text-[11px] font-mono text-center font-semibold ${
                           isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'
                         }`}>
                           {surah.totalChars.toLocaleString('en-US')}
@@ -683,7 +683,7 @@ export const HawameemHeatmap: React.FC<HawameemHeatmapProps> = ({
                               title={`${formatSurahName(surah.name)} (${surah.number})\nحرف: ${letter} (${letterStats.letterNames[letter]})\nالعدد الكامل: ${count.toLocaleString('en-US')} مرة\nالنسبة: ${pct}%\nالكثافة: ${density} لكل 100 كلمة`}
                             >
                               <div 
-                                className="font-mono text-[9.5px] sm:text-[10.5px] font-bold leading-none"
+                                className="font-mono text-[10px] font-bold leading-none"
                                 style={{ color: stop.text }}
                               >
                                 {metricMode === 'rawCount' 
@@ -713,10 +713,10 @@ export const HawameemHeatmap: React.FC<HawameemHeatmapProps> = ({
                         <span className="font-bold">إجمالي الحواميم السبع (آل حم)</span>
                       </div>
                     </td>
-                    <td className="p-1.5 sm:p-2 border-l border-[#DED8C9] dark:border-[#33433F] text-center text-[10px] sm:text-[11px]">
+                    <td className="p-1.5 sm:p-2 border-l border-[#DED8C9] dark:border-[#33433F] text-center text-[11px]">
                       {report.totalHawameemWords.toLocaleString('en-US')}
                     </td>
-                    <td className="p-1.5 sm:p-2 border-l border-[#DED8C9] dark:border-[#33433F] text-center text-[10px] sm:text-[11px]">
+                    <td className="p-1.5 sm:p-2 border-l border-[#DED8C9] dark:border-[#33433F] text-center text-[11px]">
                       {report.totalHawameemLetters.toLocaleString('en-US')}
                     </td>
                     {activeHeatmapLetters.map(letter => {
@@ -724,7 +724,7 @@ export const HawameemHeatmap: React.FC<HawameemHeatmapProps> = ({
                       return (
                         <td 
                           key={`total-${letter}`}
-                          className="p-1 sm:p-1.5 border-l border-[#DED8C9]/40 dark:border-[#33433F]/40 text-center font-bold text-[9.5px] sm:text-[10.5px]"
+                          className="p-1 sm:p-1.5 border-l border-[#DED8C9]/40 dark:border-[#33433F]/40 text-center font-bold text-[10px]"
                           title={`إجمالي الحواميم السبع بحرف «${letter}»: ${hawameemAggregateStats.counts[letter]?.toLocaleString('en-US')} (${hawameemAggregateStats.percentages[letter]}%)`}
                         >
                           {metricMode === 'rawCount'

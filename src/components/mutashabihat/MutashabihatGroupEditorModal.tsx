@@ -323,13 +323,13 @@ export const MutashabihatGroupEditorModal: React.FC<MutashabihatGroupEditorModal
         {/* Modal Header */}
         <div className="flex items-center justify-between px-4 py-2.5 sm:px-5 sm:py-3 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] shrink-0">
           <div>
-            <h3 className="font-bold text-sm sm:text-base text-[#0F1419] dark:text-[#F4F0E7] flex items-center gap-2">
+            <h3 className="font-bold text-base text-[#0F1419] dark:text-[#F4F0E7] flex items-center gap-2">
               <span className="p-1 rounded-[6px] bg-[#1A5C5C]/10 text-[#1A5C5C] dark:bg-[#2B7470]/20 dark:text-[#C5A16A]">
                 <Layers className="w-4 h-4" />
               </span>
               <span>{groupToEdit ? 'تعديل وتلوين مجموعة المتشابهات' : 'إنشاء وتلوين مجموعة متشابهات جديدة'}</span>
             </h3>
-            <p className="text-[11px] sm:text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
+            <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
               مختبر التلوين اليدوي: تحديد الكلمات والمقاطع القرآنية بدقة وإبراز أوجه الاختلاف والتشابه
             </p>
           </div>
@@ -379,7 +379,7 @@ export const MutashabihatGroupEditorModal: React.FC<MutashabihatGroupEditorModal
               </div>
 
               <div>
-                <label className="block text-[11px] sm:text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] mb-0.5">
+                <label className="block text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] mb-0.5">
                   عنوان المجموعة *
                 </label>
                 <input
@@ -387,13 +387,13 @@ export const MutashabihatGroupEditorModal: React.FC<MutashabihatGroupEditorModal
                   value={title}
                   onChange={(e) => { setTitle(e.target.value); setErrorMessage(''); }}
                   placeholder="مثال: قتل الأنبياء: بغير الحق أم بغير حق"
-                  className="w-full px-3 py-1.5 text-xs sm:text-sm rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] focus:ring-1 focus:ring-[#1A5C5C] dark:focus:ring-[#C5A16A] outline-none"
+                  className="w-full px-3 py-1.5 text-sm rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] focus:ring-1 focus:ring-[#1A5C5C] dark:focus:ring-[#C5A16A] outline-none"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-[11px] sm:text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] mb-0.5">
+                  <label className="block text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] mb-0.5">
                     تصنيف نوع التشابه (اختياري)
                   </label>
                   <select
@@ -409,7 +409,7 @@ export const MutashabihatGroupEditorModal: React.FC<MutashabihatGroupEditorModal
 
                 {category === 'unclassified' && (
                   <div>
-                    <label className="block text-[11px] sm:text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] mb-0.5">
+                    <label className="block text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] mb-0.5">
                       اسم تصنيف يدوي (اختياري)
                     </label>
                     <input
@@ -424,7 +424,7 @@ export const MutashabihatGroupEditorModal: React.FC<MutashabihatGroupEditorModal
               </div>
 
               <div>
-                <label className="block text-[11px] sm:text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] mb-0.5">
+                <label className="block text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] mb-0.5">
                   العبارة المشتركة أو الكلمة الجامعة (اختياري)
                 </label>
                 <input
@@ -437,7 +437,7 @@ export const MutashabihatGroupEditorModal: React.FC<MutashabihatGroupEditorModal
               </div>
 
               <div>
-                <label className="block text-[11px] sm:text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] mb-0.5">
+                <label className="block text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] mb-0.5">
                   وصف عام للمجموعة (اختياري)
                 </label>
                 <textarea
@@ -450,7 +450,7 @@ export const MutashabihatGroupEditorModal: React.FC<MutashabihatGroupEditorModal
               </div>
 
               <div>
-                <label className="block text-[11px] sm:text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] mb-0.5">
+                <label className="block text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] mb-0.5">
                   ملخص الفروق أو ضابط الحفظ (اختياري)
                 </label>
                 <textarea
@@ -469,10 +469,10 @@ export const MutashabihatGroupEditorModal: React.FC<MutashabihatGroupEditorModal
             <div className="space-y-3">
               <div className="flex items-center justify-between pb-1.5 border-b border-[#DED8C9] dark:border-[#33433F]">
                 <div>
-                  <h4 className="text-xs sm:text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                  <h4 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
                     المواضع القرآنية ({locations.length})
                   </h4>
-                  <p className="text-[10px] sm:text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
+                  <p className="text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
                     أضف المواضع التي ترغب بمقارنتها وتلوينها. يمكنك إضافة موضع واحد كمسودة، أو موضعين فأكثر للمقارنة.
                   </p>
                 </div>
@@ -564,7 +564,7 @@ export const MutashabihatGroupEditorModal: React.FC<MutashabihatGroupEditorModal
                       </div>
 
                       {/* Verse Text Preview */}
-                      <div className="p-2.5 rounded-[6px] bg-[#FAF8F2] dark:bg-[#101A19] border border-[#DED8C9] dark:border-[#2A3B37] font-quran text-[#0F1419] dark:text-[#F4F0E7] text-xs sm:text-sm leading-relaxed max-h-24 overflow-y-auto">
+                      <div className="p-2.5 rounded-[6px] bg-[#FAF8F2] dark:bg-[#101A19] border border-[#DED8C9] dark:border-[#2A3B37] font-quran text-[#0F1419] dark:text-[#F4F0E7] text-sm leading-relaxed max-h-24 overflow-y-auto">
                         « {loc.textUthmani} »
                       </div>
 
@@ -663,7 +663,7 @@ export const MutashabihatGroupEditorModal: React.FC<MutashabihatGroupEditorModal
           {activeStep === 'review' && (
             <div className="space-y-3">
               <div className="p-3 rounded-[6px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F]">
-                <h4 className="font-bold text-xs sm:text-sm text-[#0F1419] dark:text-[#F4F0E7]">
+                <h4 className="font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7]">
                   {title || 'مجموعة بدون عنوان'}
                 </h4>
                 <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-[#53605E] dark:text-[#B7C1BC]">

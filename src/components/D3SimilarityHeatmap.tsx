@@ -663,7 +663,7 @@ export const D3SimilarityHeatmap: React.FC<D3SimilarityHeatmapProps> = ({
           <div className="space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="w-1.5 h-4 bg-[#1A5C5C] dark:bg-[#2B7470] rounded-xs" />
-              <h2 className="text-base sm:text-lg font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+              <h2 className="text-lg font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
                 مصفوفة تشابه السور (114×114)
               </h2>
             </div>
@@ -767,7 +767,7 @@ export const D3SimilarityHeatmap: React.FC<D3SimilarityHeatmapProps> = ({
                   <currentCriterionDef.icon className="w-4 h-4" />
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-bold text-xs sm:text-sm text-[#0F1419] dark:text-[#F4F0E7]">
+                  <span className="font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7]">
                     {currentCriterionDef.label}
                   </span>
                   <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
@@ -1097,7 +1097,7 @@ export const D3SimilarityHeatmap: React.FC<D3SimilarityHeatmapProps> = ({
                           x={pos}
                           y={margin.top - 8}
                           textAnchor="middle"
-                          fontSize={isSelectedSurah ? '10px' : '8px'}
+                          fontSize={isSelectedSurah ? 'var(--font-small-meta)' : 'var(--font-small-micro)'}
                           fontFamily="IBM Plex Mono, monospace"
                           fontWeight={isSelectedSurah ? '700' : '500'}
                           fill={isSelectedSurah 
@@ -1112,7 +1112,7 @@ export const D3SimilarityHeatmap: React.FC<D3SimilarityHeatmapProps> = ({
                           x={margin.left + innerWidth + 8}
                           y={margin.top + (idx + 0.5) * cellSize + 3}
                           textAnchor="start"
-                          fontSize={isSelectedSurah ? '10px' : '8px'}
+                          fontSize={isSelectedSurah ? 'var(--font-small-meta)' : 'var(--font-small-micro)'}
                           fontFamily="IBM Plex Mono, monospace"
                           fontWeight={isSelectedSurah ? '700' : '500'}
                           fill={isSelectedSurah 
@@ -1289,7 +1289,7 @@ export const D3SimilarityHeatmap: React.FC<D3SimilarityHeatmapProps> = ({
                   {isPinned ? <Pin className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                  <h4 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
                     {isPinned ? 'التقاطع المُثبّت' : (inspectedItem ? 'معاينة التقاطع عند التأشير' : 'فاحص تقاطع السور')}
                   </h4>
                   <p className="text-[10px] text-[#7B8885] font-sans-arabic">

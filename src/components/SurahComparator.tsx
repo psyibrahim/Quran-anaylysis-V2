@@ -2011,7 +2011,7 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                         >
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-1.5 min-w-0">
-                              <span className={`font-heading font-bold text-sm sm:text-base group-hover:text-teal-400 transition-colors ${
+                              <span className={`font-heading font-bold text-base group-hover:text-teal-400 transition-colors ${
                                 isLight ? 'text-ink-900' : 'text-ink-100'
                               }`}>
                                 {i + 1}. {w.word}

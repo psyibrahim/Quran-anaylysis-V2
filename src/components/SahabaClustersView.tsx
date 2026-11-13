@@ -90,7 +90,7 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
               <Layers className="w-5 h-5" />
             </div>
             <div>
-              <h3 className={`text-base sm:text-lg font-bold flex items-center gap-2 font-heading ${
+              <h3 className={`text-lg font-bold flex items-center gap-2 font-heading ${
                 isLight ? 'text-[#0F1419]' : 'text-[#C5A16A]'
               }`}>
                 <span>العناقيد السبعة الكبرى (تحزيب الصحابة المأثور)</span>
@@ -189,7 +189,7 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h4 className={`font-bold text-sm sm:text-base font-heading ${isLight ? 'text-[#0F1419]' : 'text-[#C5A16A]'}`}>
+                <h4 className={`font-bold text-base font-heading ${isLight ? 'text-[#0F1419]' : 'text-[#C5A16A]'}`}>
                   {fatihahSurah.name} ({fatihahSurah.englishName})
                 </h4>
                 <span className={`text-[10px] font-mono px-2 py-0.5 rounded border font-bold ${
@@ -311,7 +311,7 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
                   }`}>
                     <div>
                       <span className={`text-[10px] block ${isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}`}>إجمالي الآيات</span>
-                      <span className={`text-xs sm:text-sm font-bold ${isLight ? 'text-[#0F1419]' : 'text-[#C5A16A]'}`}>
+                      <span className={`text-sm font-bold ${isLight ? 'text-[#0F1419]' : 'text-[#C5A16A]'}`}>
                         {stat.totalAyahs.toLocaleString()}
                       </span>
                       <span className={`text-[9px] block font-sans ${isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}`}>
@@ -321,7 +321,7 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
 
                     <div>
                       <span className={`text-[10px] block ${isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}`}>إجمالي الكلمات</span>
-                      <span className={`text-xs sm:text-sm font-bold ${isLight ? 'text-[#0F1419]' : 'text-[#C5A16A]'}`}>
+                      <span className={`text-sm font-bold ${isLight ? 'text-[#0F1419]' : 'text-[#C5A16A]'}`}>
                         {stat.totalWords.toLocaleString()}
                       </span>
                       <span className={`text-[9px] block font-sans ${isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}`}>
@@ -331,7 +331,7 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
 
                     <div>
                       <span className={`text-[10px] block ${isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}`}>متوسط طول الآية</span>
-                      <span className="text-xs sm:text-sm font-bold text-[#1A5C5C] dark:text-[#2B7470]">
+                      <span className="text-sm font-bold text-[#1A5C5C] dark:text-[#2B7470]">
                         {stat.avgAyahWords} كلمة
                       </span>
                       <span className={`text-[9px] block font-sans ${isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}`}>

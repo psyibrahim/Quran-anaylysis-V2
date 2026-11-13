@@ -291,7 +291,7 @@ export const MushafGlobalDiffModal: React.FC<MushafGlobalDiffModalProps> = ({
               <Search className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base sm:text-lg font-black flex items-center gap-2">
+              <h3 className="text-lg font-black flex items-center gap-2">
                 <span>معجم البحث الشامل في فروق الفرش والرسم والفواصل</span>
                 <span className={`text-xs px-2 py-0.5 rounded-full font-mono font-bold ${
                   isLight ? 'bg-[#F0EDE1] text-[#1A5C5C] border border-[#DED8C9]' : 'bg-[#163330] text-[#2B7470] border border-[#33433F]'
@@ -540,7 +540,7 @@ export const MushafGlobalDiffModal: React.FC<MushafGlobalDiffModalProps> = ({
                         <span>مصحف الكوفة (رواية حفص عن عاصم):</span>
                         <span className="font-mono">آية {item.kufiAyahNumber}</span>
                       </div>
-                      <p className="font-quran-hafs text-base sm:text-lg leading-relaxed text-right font-bold text-ink-950 dark:text-ink-100">
+                      <p className="font-quran-hafs text-lg leading-relaxed text-right font-bold text-ink-950 dark:text-ink-100">
                         {item.kufiFullText}
                       </p>
                     </div>
@@ -553,7 +553,7 @@ export const MushafGlobalDiffModal: React.FC<MushafGlobalDiffModalProps> = ({
                         <span>مصحف المدينة (رواية ورش عن نافع):</span>
                         <span className="font-mono">آية {item.madaniAyahNumbers.join(', ')}</span>
                       </div>
-                      <p className="font-quran-warsh text-base sm:text-lg leading-relaxed text-right font-bold text-ink-950 dark:text-ink-100">
+                      <p className="font-quran-warsh text-lg leading-relaxed text-right font-bold text-ink-950 dark:text-ink-100">
                         {item.madaniFullText}
                       </p>
                     </div>

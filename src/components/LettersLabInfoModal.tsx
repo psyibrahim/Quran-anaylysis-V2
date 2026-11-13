@@ -226,7 +226,7 @@ export const LettersLabInfoModal: React.FC<LettersLabInfoModalProps> = ({ isOpen
 
             <h2 
               id="letters-lab-info-modal-title"
-              className={`text-lg sm:text-xl font-bold font-heading flex items-center gap-2 pt-1 ${
+              className={`text-xl font-bold font-heading flex items-center gap-2 pt-1 ${
                 isLight ? 'text-ink-900' : 'text-ink-100'
               }`}
             >
@@ -310,7 +310,7 @@ export const LettersLabInfoModal: React.FC<LettersLabInfoModalProps> = ({ isOpen
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 text-xs sm:text-sm leading-relaxed">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 text-sm leading-relaxed">
           
           {/* TAB 1: MATHEMATICAL METHODOLOGY */}
           {activeTab === 'methodology' && (
@@ -341,7 +341,7 @@ export const LettersLabInfoModal: React.FC<LettersLabInfoModalProps> = ({ isOpen
                     <span className="w-6 h-6 rounded-md bg-teal-500/20 text-teal-400 flex items-center justify-center font-mono font-bold text-xs">
                       1
                     </span>
-                    <h4 className="font-bold text-xs sm:text-sm">الفضاء المتجهي متعدد الأبعاد (28-D Vector Space)</h4>
+                    <h4 className="font-bold text-sm">الفضاء المتجهي متعدد الأبعاد (28-D Vector Space)</h4>
                   </div>
                   <p className="text-xs text-ink-600 dark:text-ink-400 leading-normal">
                     تُمثّل كل سورة بنقطة فريدة في فضاء ذي 28 بُعداً:
@@ -360,7 +360,7 @@ export const LettersLabInfoModal: React.FC<LettersLabInfoModalProps> = ({ isOpen
                     <span className="w-6 h-6 rounded-md bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-mono font-bold text-xs">
                       2
                     </span>
-                    <h4 className="font-bold text-xs sm:text-sm">التشابه الكوزيني لتوزيع الحروف (Cosine Similarity)</h4>
+                    <h4 className="font-bold text-sm">التشابه الكوزيني لتوزيع الحروف (Cosine Similarity)</h4>
                   </div>
                   <p className="text-xs text-ink-600 dark:text-ink-400 leading-normal">
                     لمقارنة التوافق في توزيع نسب الحروف بين سورتين، نستخدم جيب تمام الزاوية بين متجهيهما بدلاً من المسافة الإقليدية:
@@ -379,7 +379,7 @@ export const LettersLabInfoModal: React.FC<LettersLabInfoModalProps> = ({ isOpen
                     <span className="w-6 h-6 rounded-md bg-amber-500/20 text-amber-400 flex items-center justify-center font-mono font-bold text-xs">
                       3
                     </span>
-                    <h4 className="font-bold text-xs sm:text-sm">توزيع باريتو وحساب التراكم الذاتي</h4>
+                    <h4 className="font-bold text-sm">توزيع باريتو وحساب التراكم الذاتي</h4>
                   </div>
                   <p className="text-xs text-ink-600 dark:text-ink-400 leading-normal">
                     من خلال فرز الحروف تنازلياً وفق تكرارها داخل كل سورة، نستخرج منحنى باريتو التراكمي. يُظهر المنحنى كيف تتكدس الحروف الحاكمة:
@@ -398,7 +398,7 @@ export const LettersLabInfoModal: React.FC<LettersLabInfoModalProps> = ({ isOpen
                     <span className="w-6 h-6 rounded-md bg-[#2B7470]/20 text-[#79A9A0] flex items-center justify-center font-mono font-bold text-xs">
                       4
                     </span>
-                    <h4 className="font-bold text-xs sm:text-sm">الإنتروبيا والتنوع اللساني لشعبور (Entropy)</h4>
+                    <h4 className="font-bold text-sm">الإنتروبيا والتنوع اللساني لشعبور (Entropy)</h4>
                   </div>
                   <p className="text-xs text-ink-600 dark:text-ink-400 leading-normal">
                     نستخدم إنتروبيا شانون لقياس توازن وتنوع مخارج الحروف:
@@ -443,7 +443,7 @@ export const LettersLabInfoModal: React.FC<LettersLabInfoModalProps> = ({ isOpen
                       <div className="flex items-start justify-between gap-3 mb-2">
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
-                            <h4 className="font-bold text-xs sm:text-sm text-[#1A5C5C] dark:text-teal-400">
+                            <h4 className="font-bold text-sm text-[#1A5C5C] dark:text-teal-400">
                               {item.term}
                             </h4>
                             <span className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
@@ -509,7 +509,7 @@ export const LettersLabInfoModal: React.FC<LettersLabInfoModalProps> = ({ isOpen
                   isLight ? 'bg-white border-ink-200' : 'bg-ink-900/80 border-ink-800'
                 }`}>
                   <div className="font-bold text-[#1A5C5C] dark:text-teal-400 mb-1">1. معادلة التردد النسبي للحرف (Letter Percentage)</div>
-                  <div className={`p-3 rounded-lg border my-2 font-bold text-center text-xs sm:text-sm ${
+                  <div className={`p-3 rounded-lg border my-2 font-bold text-center text-sm ${
                     isLight ? 'bg-teal-50/50 border-teal-200 text-teal-900' : 'bg-black/60 border-ink-800 text-teal-300'
                   }`} dir="ltr">
                     p(L_i, S) = ( Count(L_i, S) / TotalLetters(S) ) × 100%
@@ -524,7 +524,7 @@ export const LettersLabInfoModal: React.FC<LettersLabInfoModalProps> = ({ isOpen
                   isLight ? 'bg-white border-ink-200' : 'bg-ink-900/80 border-ink-800'
                 }`}>
                   <div className="font-bold text-[#1A5C5C] dark:text-teal-400 mb-1">2. معادلة تشابه جيب التمام الزاوي (Cosine Similarity)</div>
-                  <div className={`p-3 rounded-lg border my-2 font-bold text-center text-xs sm:text-sm ${
+                  <div className={`p-3 rounded-lg border my-2 font-bold text-center text-sm ${
                     isLight ? 'bg-teal-50/50 border-teal-200 text-teal-900' : 'bg-black/60 border-ink-800 text-teal-300'
                   }`} dir="ltr">
                     cos(θ) = ( A • B ) / ( ||A|| × ||B|| ) = [ ∑(a_i × b_i) ] / [ √(∑ a_i²) × √(∑ b_i²) ]
@@ -539,7 +539,7 @@ export const LettersLabInfoModal: React.FC<LettersLabInfoModalProps> = ({ isOpen
                   isLight ? 'bg-white border-ink-200' : 'bg-ink-900/80 border-ink-800'
                 }`}>
                   <div className="font-bold text-[#1A5C5C] dark:text-teal-400 mb-1">3. معادلة إنتروبيا شانون الصوتية (Shannon Entropy)</div>
-                  <div className={`p-3 rounded-lg border my-2 font-bold text-center text-xs sm:text-sm ${
+                  <div className={`p-3 rounded-lg border my-2 font-bold text-center text-sm ${
                     isLight ? 'bg-teal-50/50 border-teal-200 text-teal-900' : 'bg-black/60 border-ink-800 text-teal-300'
                   }`} dir="ltr">
                     H(S) = - ∑ [ p_i × log₂(p_i) ]  for all i where p_i &gt; 0
@@ -554,7 +554,7 @@ export const LettersLabInfoModal: React.FC<LettersLabInfoModalProps> = ({ isOpen
                   isLight ? 'bg-white border-ink-200' : 'bg-ink-900/80 border-ink-800'
                 }`}>
                   <div className="font-bold text-[#1A5C5C] dark:text-teal-400 mb-1">4. معادلة التراكم الرياضي الصارم (Exact Integer Accumulation)</div>
-                  <div className={`p-3 rounded-lg border my-2 font-bold text-center text-xs sm:text-sm ${
+                  <div className={`p-3 rounded-lg border my-2 font-bold text-center text-sm ${
                     isLight ? 'bg-teal-50/50 border-teal-200 text-teal-900' : 'bg-black/60 border-ink-800 text-teal-300'
                   }`} dir="ltr">
                     {'CumCount(k) = ∑ (i=1 to k) Count_i  ==>  CumPct(k) = ( CumCount(k) / TotalCount ) × 100%'}

@@ -167,7 +167,7 @@ const MeccanMedinanLabComponent: React.FC<MeccanMedinanLabProps> = ({
           <div className="flex items-center justify-between border-b border-[#DED8C9] dark:border-[#33433F] pb-2">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-xs bg-[#1A5C5C] inline-block"></span>
-              <h3 className="font-bold text-xs font-mono text-[#0F1419] dark:text-[#F4F0E7]">
+              <h3 className="font-bold text-sm font-mono text-[#0F1419] dark:text-[#F4F0E7]">
                 القوافي وفواصل الآيات في القرآن المكي
               </h3>
             </div>
@@ -193,7 +193,7 @@ const MeccanMedinanLabComponent: React.FC<MeccanMedinanLabProps> = ({
           <div className="flex items-center justify-between border-b border-[#DED8C9] dark:border-[#33433F] pb-2">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-xs bg-[#B8935F] inline-block"></span>
-              <h3 className="font-bold text-xs font-mono text-[#0F1419] dark:text-[#F4F0E7]">
+              <h3 className="font-bold text-sm font-mono text-[#0F1419] dark:text-[#F4F0E7]">
                 القوافي وفواصل الآيات في القرآن المدني
               </h3>
             </div>
@@ -256,7 +256,7 @@ const MeccanMedinanLabComponent: React.FC<MeccanMedinanLabProps> = ({
                   borderColor: isLight ? '#DED8C9' : '#33433F', 
                   borderRadius: '6px', 
                   color: isLight ? '#0F1419' : '#F4F0E7',
-                  fontSize: '11px',
+                  fontSize: 'var(--font-small-label)',
                   fontFamily: 'IBM Plex Mono, ui-monospace, monospace',
                   direction: 'rtl',
                   boxShadow: 'none'

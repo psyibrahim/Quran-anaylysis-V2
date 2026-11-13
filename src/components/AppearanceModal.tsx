@@ -22,6 +22,7 @@ import {
   MAX_FONT_SCALE,
   MIN_SMALL_FONT_SCALE,
   MAX_SMALL_FONT_SCALE,
+  FONT_SCALE_PRESETS,
   SMALL_FONT_SCALE_PRESETS
 } from '../context/AppearanceContext';
 import { useTheme } from '../context/ThemeContext';
@@ -72,11 +73,11 @@ export const AppearanceModal: React.FC = () => {
               <SlidersHorizontal className="w-5 h-5 text-[#1A5C5C] dark:text-[#B8935F]" />
             </div>
             <div>
-              <h2 id="appearance-settings-title" className="text-base sm:text-lg font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+              <h2 id="appearance-settings-title" className="text-lg font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
                 إعدادات المظهر وتكبير الواجهة والخطوط
               </h2>
               <p className="text-xs text-[#53605E] dark:text-[#A8BCB9]">
-                نظام تكبير متكامل وموسع مهيأ لراحة العين وضعاف البصر مع اختصارات لوحة المفاتيح
+                نظام مركزي موحد من فئتين مستقلتين للخطوط (الخط الكبير والخط الصغير) مع عزل تام عن أبعاد الشاشة
               </p>
             </div>
           </div>
@@ -98,7 +99,7 @@ export const AppearanceModal: React.FC = () => {
           {/* Section 1: Ready Presets (الأحجام الجاهزة) */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] flex items-center gap-1.5">
+              <span className="text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] flex items-center gap-1.5">
                 <Layers className="w-3.5 h-3.5 text-[#B8935F]" />
                 الأحجام الجاهزة (بما فيها مستويات ضعاف البصر)
               </span>
@@ -157,12 +158,12 @@ export const AppearanceModal: React.FC = () => {
               <div>
                 <div className="flex items-center gap-2">
                   <Monitor className="w-4 h-4 text-[#1A5C5C] dark:text-[#B8935F]" />
-                  <span className="font-bold text-xs sm:text-sm font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+                  <span className="font-bold text-sm font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
                     1. تكبير وتصغير واجهة التطبيق بالكامل (UI Scale)
                   </span>
                 </div>
                 <p className="text-[11px] text-[#53605E] dark:text-[#A8BCB9] mt-0.5">
-                  يكبر ويصغر كافة عناصر التطبيق بالتناسب: النصوص، الأزرار، الأيقونات، القوائم، الحقول، والجداول حتى 400٪.
+                  يكبر ويصغر كافة عناصر التطبيق بالتناسب: الواجهة، الأزرار، الأيقونات، القوائم، الحقول، والجداول حتى 400٪.
                 </p>
               </div>
 
@@ -212,7 +213,7 @@ export const AppearanceModal: React.FC = () => {
             </div>
           </div>
 
-          {/* Section 3: Independent Font Scale Control (حجم الخطوط المستقل - نطاق موسع حتى 400%) */}
+          {/* Section 3: Category 1 — Independent Large Font Scale Control */}
           <div className={`p-4 rounded-[8px] border space-y-3 ${
             isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#162322] border-[#33433F]'
           }`}>
@@ -220,12 +221,12 @@ export const AppearanceModal: React.FC = () => {
               <div>
                 <div className="flex items-center gap-2">
                   <Type className="w-4 h-4 text-[#B8935F]" />
-                  <span className="font-bold text-xs sm:text-sm font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
-                    2. تكبير وتصغير الخطوط والنصوص بشكل مستقل (Font Size)
+                  <span className="font-bold text-sm font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+                    2. الفئة الأولى: الخط الكبير (العناوين، النصوص الأساسية، والقرآن)
                   </span>
                 </div>
                 <p className="text-[11px] text-[#53605E] dark:text-[#A8BCB9] mt-0.5">
-                  يتيح زيادة حجم النصوص والآيات دون تكبير عناصر الواجهة، أو الجمع بين تكبير الواجهة وتكبير الخط معاً حتى 400٪.
+                  يتحكم بصورة مستقلة في العناوين الرئيسية والفرعية، والنصوص المقروءة، والآيات القرآنية دون التأثير في الخط الصغير أو حجم النافذة.
                 </p>
               </div>
 
@@ -234,20 +235,25 @@ export const AppearanceModal: React.FC = () => {
                   type="button"
                   onClick={() => setFontScale(fontScale - 10, true)}
                   disabled={fontScale <= MIN_FONT_SCALE}
+                  aria-label="تصغير الخط الكبير"
                   className="p-1.5 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] hover:text-[#0F1419] dark:text-[#A8BCB9] disabled:opacity-30 cursor-pointer transition-colors"
-                  title="تصغير الخط 10٪"
+                  title="تصغير الخط الكبير 10٪"
                 >
                   <ZoomOut className="w-4 h-4" />
                 </button>
-                <span className="px-3 py-1 rounded-[6px] bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] border border-[#B8935F]/30 font-mono font-bold text-sm min-w-[62px] text-center">
+                <span
+                  data-testid="large-font-scale-value"
+                  className="px-3 py-1 rounded-[6px] bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] border border-[#B8935F]/30 font-mono font-bold text-sm min-w-[62px] text-center"
+                >
                   {fontScale}٪
                 </span>
                 <button
                   type="button"
                   onClick={() => setFontScale(fontScale + 10, true)}
                   disabled={fontScale >= MAX_FONT_SCALE}
+                  aria-label="تكبير الخط الكبير"
                   className="p-1.5 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] hover:text-[#0F1419] dark:text-[#A8BCB9] disabled:opacity-30 cursor-pointer transition-colors"
-                  title="تكبير الخط 10٪"
+                  title="تكبير الخط الكبير 10٪"
                 >
                   <ZoomIn className="w-4 h-4" />
                 </button>
@@ -258,6 +264,7 @@ export const AppearanceModal: React.FC = () => {
             <div className="space-y-1.5">
               <input
                 type="range"
+                aria-label="التحكم في حجم الخط الكبير"
                 min={MIN_FONT_SCALE}
                 max={MAX_FONT_SCALE}
                 step="5"
@@ -266,16 +273,40 @@ export const AppearanceModal: React.FC = () => {
                 className="w-full h-2.5 rounded-lg appearance-none cursor-pointer accent-[#B8935F] bg-[#E5DFCE] dark:bg-[#203633]"
               />
               <div className="flex justify-between text-[10px] font-mono text-[#7B8885] dark:text-[#8B9B96] px-0.5">
-                <span>75٪ (خط أدق)</span>
+                <span>75٪ (أدق)</span>
                 <span>120٪ (افتراضي)</span>
-                <span>200٪ (خط كبير)</span>
-                <span>300٪ (خط فائق)</span>
-                <span>400٪ (أقصى خط)</span>
+                <span>200٪ (كبير)</span>
+                <span>300٪ (فائق)</span>
+                <span>400٪ (أقصى حد)</span>
               </div>
+            </div>
+
+            {/* Quick scale shortcuts for large text */}
+            <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-[#DED8C9]/40 dark:border-[#33433F]/40">
+              <span className="text-[10px] text-[#53605E] dark:text-[#A8BCB9] ml-1">خيارات سريعة للخط الكبير:</span>
+              {FONT_SCALE_PRESETS.map((p) => {
+                const isSelected = fontScale === p.value;
+                return (
+                  <button
+                    key={p.value}
+                    type="button"
+                    onClick={() => setFontScale(p.value, true)}
+                    className={`px-2 py-0.5 rounded-[4px] text-[10px] font-mono transition-all cursor-pointer border ${
+                      isSelected
+                        ? 'bg-[#B8935F] text-[#0F1419] border-[#B8935F] font-bold shadow-2xs'
+                        : isLight
+                          ? 'bg-[#FAF8F2] hover:bg-[#EFECE2] text-[#53605E] border-[#DED8C9]'
+                          : 'bg-[#121C1B] hover:bg-[#1E2D2A] text-[#A8BCB9] border-[#33433F]'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Section 4: Independent Small Font Scale Control (تكبير الخطوط الصغيرة والإحصاءات الثانوية) */}
+          {/* Section 4: Category 2 — Independent Small Font Scale Control */}
           <div className={`p-4 rounded-[8px] border space-y-3 ${
             isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#162322] border-[#33433F]'
           }`}>
@@ -283,12 +314,12 @@ export const AppearanceModal: React.FC = () => {
               <div>
                 <div className="flex items-center gap-2">
                   <Type className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
-                  <span className="font-bold text-xs sm:text-sm font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
-                    3. تكبير الخطوط الصغيرة والإحصاءات الثانوية (Small Text Scale)
+                  <span className="font-bold text-sm font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+                    3. الفئة الثانية: الخط الصغير (البيانات الوصفية والأرقام والتفاصيل)
                   </span>
                 </div>
                 <p className="text-[11px] text-[#53605E] dark:text-[#A8BCB9] mt-0.5">
-                  مقياس مستقل مخصص للنصوص الدقيقة، شارات الإحصاء، أرقام السور والآيات، بيانات الجداول، ومحاور المخططات البيانية دون تضخيم النصوص الأساسية.
+                  مقياس مستقل للمعلومات الثانوية، الأوصاف المساعدة، البيانات الوصفية، الأرقام والتسميات المساندة في البطاقات والجداول دون التأثير في الخط الكبير.
                 </p>
               </div>
 
@@ -297,20 +328,25 @@ export const AppearanceModal: React.FC = () => {
                   type="button"
                   onClick={() => setSmallFontScale(smallFontScale - 10, true)}
                   disabled={smallFontScale <= MIN_SMALL_FONT_SCALE}
+                  aria-label="تصغير الخط الصغير"
                   className="p-1.5 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] hover:text-[#0F1419] dark:text-[#A8BCB9] disabled:opacity-30 cursor-pointer transition-colors"
-                  title="تصغير الخطوط الصغيرة 10٪"
+                  title="تصغير الخط الصغير 10٪"
                 >
                   <ZoomOut className="w-4 h-4" />
                 </button>
-                <span className="px-3 py-1 rounded-[6px] bg-[#1A5C5C]/15 text-[#1A5C5C] dark:text-[#79A9A0] border border-[#1A5C5C]/30 font-mono font-bold text-sm min-w-[62px] text-center">
+                <span
+                  data-testid="small-font-scale-value"
+                  className="px-3 py-1 rounded-[6px] bg-[#1A5C5C]/15 text-[#1A5C5C] dark:text-[#79A9A0] border border-[#1A5C5C]/30 font-mono font-bold text-sm min-w-[62px] text-center"
+                >
                   {smallFontScale}٪
                 </span>
                 <button
                   type="button"
                   onClick={() => setSmallFontScale(smallFontScale + 10, true)}
                   disabled={smallFontScale >= MAX_SMALL_FONT_SCALE}
+                  aria-label="تكبير الخط الصغير"
                   className="p-1.5 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] hover:text-[#0F1419] dark:text-[#A8BCB9] disabled:opacity-30 cursor-pointer transition-colors"
-                  title="تكبير الخطوط الصغيرة 10٪"
+                  title="تكبير الخط الصغير 10٪"
                 >
                   <ZoomIn className="w-4 h-4" />
                 </button>
@@ -321,6 +357,7 @@ export const AppearanceModal: React.FC = () => {
             <div className="space-y-1.5">
               <input
                 type="range"
+                aria-label="التحكم في حجم الخط الصغير"
                 min={MIN_SMALL_FONT_SCALE}
                 max={MAX_SMALL_FONT_SCALE}
                 step="5"
@@ -339,7 +376,7 @@ export const AppearanceModal: React.FC = () => {
 
             {/* Quick scale shortcuts for small text */}
             <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-[#DED8C9]/40 dark:border-[#33433F]/40">
-              <span className="text-[10px] text-[#53605E] dark:text-[#A8BCB9] ml-1">خيارات سريعة للخطوط الصغيرة:</span>
+              <span className="text-[10px] text-[#53605E] dark:text-[#A8BCB9] ml-1">خيارات سريعة للخط الصغير:</span>
               {SMALL_FONT_SCALE_PRESETS.map((p) => {
                 const isSelected = smallFontScale === p.value;
                 return (
@@ -406,8 +443,8 @@ export const AppearanceModal: React.FC = () => {
               isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#203633]'
             }`}>
               <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70">
-                <span className="font-heading font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A]">
-                  سورة الفاتحة (نموذج الخط القرآني)
+                <span className="font-heading font-bold text-base text-[#1A5C5C] dark:text-[#C5A16A]">
+                  سورة الفاتحة (فئة الخط الكبير)
                 </span>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-[4px] bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#79A9A0] font-bold">
                   7 آيات · 29 كلمة · 139 حرفاً
@@ -420,13 +457,13 @@ export const AppearanceModal: React.FC = () => {
 
               <div className="flex items-center gap-2 mt-3 pt-2 border-t border-[#DED8C9]/50 dark:border-[#33433F]/50 flex-wrap text-xs">
                 <span className="px-2 py-1 rounded-[4px] bg-[#EFECE2] dark:bg-[#162E2B] text-[#53605E] dark:text-[#A8BCB9] font-sans-arabic text-[11px]">
-                  حجم الواجهة: <strong className="font-mono text-[#0F1419] dark:text-[#F4F0E7]">{uiScale}٪</strong>
+                  الواجهة: <strong className="font-mono text-[#0F1419] dark:text-[#F4F0E7]">{uiScale}٪</strong>
                 </span>
                 <span className="px-2 py-1 rounded-[4px] bg-[#EFECE2] dark:bg-[#162E2B] text-[#53605E] dark:text-[#A8BCB9] font-sans-arabic text-[11px]">
-                  حجم الخط العام: <strong className="font-mono text-[#0F1419] dark:text-[#F4F0E7]">{fontScale}٪</strong>
+                  الخط الكبير: <strong className="font-mono text-[#0F1419] dark:text-[#F4F0E7]">{fontScale}٪</strong>
                 </span>
                 <span className="px-2 py-1 rounded-[4px] bg-[#EFECE2] dark:bg-[#162E2B] text-[#53605E] dark:text-[#A8BCB9] font-sans-arabic text-[11px]">
-                  الخطوط الصغيرة: <strong className="font-mono text-[#1A5C5C] dark:text-[#79A9A0]">{smallFontScale}٪</strong>
+                  الخط الصغير: <strong className="font-mono text-[#1A5C5C] dark:text-[#79A9A0]">{smallFontScale}٪</strong>
                 </span>
                 <span className="text-[10px] text-[#2E7D5A] font-bold mr-auto">
                   ✓ تنعكس التغييرات فوراً في جميع الصفحات
@@ -469,7 +506,7 @@ export const AppearanceModal: React.FC = () => {
           <button
             type="button"
             onClick={closeAppearanceSettings}
-            className="flex items-center gap-2 px-5 py-2 rounded-[6px] bg-[#1A5C5C] hover:bg-[#144848] text-[#F4F0E7] font-bold text-xs sm:text-sm shadow-xs transition-colors cursor-pointer"
+            className="flex items-center gap-2 px-5 py-2 rounded-[6px] bg-[#1A5C5C] hover:bg-[#144848] text-[#F4F0E7] font-bold text-sm shadow-xs transition-colors cursor-pointer"
           >
             <Check className="w-4 h-4" />
             <span>تم واعتماد</span>

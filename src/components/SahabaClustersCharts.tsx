@@ -139,7 +139,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
     borderColor: isLight ? '#DED8C9' : '#33433F',
     borderRadius: '10px',
     color: isLight ? '#0F1419' : '#C5A16A',
-    fontSize: '12px',
+    fontSize: 'var(--font-small-base)',
     fontFamily: 'IBM Plex Mono, ui-monospace, monospace',
     direction: 'rtl' as const,
     boxShadow: isLight ? '0 4px 12px rgba(0,0,0,0.06)' : '0 10px 15px -3px rgba(0,0,0,0.5)',
@@ -157,7 +157,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
         }`}>
           <span className={`text-[11px] font-mono block ${isLight ? 'text-[#53605E]' : 'text-ink-600 dark:text-ink-400'}`}>الهيكل العام</span>
           <div className="flex items-baseline gap-1.5">
-            <span className={`text-lg sm:text-xl font-bold font-mono ${isLight ? 'text-[#0F1419]' : 'text-ink-900 dark:text-ink-100'}`}>7 عناقيد</span>
+            <span className={`text-xl font-bold font-mono ${isLight ? 'text-[#0F1419]' : 'text-ink-900 dark:text-ink-100'}`}>7 عناقيد</span>
             <span className="text-[11px] font-sans text-amber-500 font-bold">+ الفاتحة</span>
           </div>
           <p className={`text-[10px] font-mono ${isLight ? 'text-[#7B8885]' : 'text-ink-600 dark:text-ink-400'}`}>114 سورة محصورة بالكامل</p>
@@ -169,7 +169,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
         }`}>
           <span className={`text-[11px] font-mono block ${isLight ? 'text-[#53605E]' : 'text-ink-600 dark:text-ink-400'}`}>انحدار الإيقاع</span>
           <div className="flex items-baseline gap-1.5">
-            <span className="text-lg sm:text-xl font-bold font-mono text-emerald-500">23.8 ← 4.9</span>
+            <span className="text-xl font-bold font-mono text-emerald-500">23.8 ← 4.9</span>
             <span className={`text-[10px] font-mono ${isLight ? 'text-[#53605E]' : 'text-ink-600 dark:text-ink-400'}`}>كلمة/آية</span>
           </div>
           <p className={`text-[10px] font-mono ${isLight ? 'text-[#7B8885]' : 'text-ink-600 dark:text-ink-400'}`}>انحدار تنازلي مذهل بـ 79%</p>
@@ -181,7 +181,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
         }`}>
           <span className={`text-[11px] font-mono block ${isLight ? 'text-[#53605E]' : 'text-ink-600 dark:text-ink-400'}`}>العنقود قبل الأخير</span>
           <div className="flex items-baseline gap-1.5">
-            <span className="text-lg sm:text-xl font-bold font-mono text-green-600 dark:text-green-400">14 سورة</span>
+            <span className="text-xl font-bold font-mono text-green-600 dark:text-green-400">14 سورة</span>
             <span className="text-[10px] font-mono text-green-700 dark:text-green-300 font-bold">(تتضمن ق)</span>
           </div>
           <p className={`text-[10px] font-mono ${isLight ? 'text-[#7B8885]' : 'text-ink-600 dark:text-ink-400'}`}>من الصافات (37) إلى ق (50)</p>
@@ -193,7 +193,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
         }`}>
           <span className={`text-[11px] font-mono block ${isLight ? 'text-[#53605E]' : 'text-ink-600 dark:text-ink-400'}`}>حزب المفصل (العنقود 7)</span>
           <div className="flex items-baseline gap-1.5">
-            <span className="text-lg sm:text-xl font-bold font-mono text-[#1A5C5C] dark:text-[#79A9A0]">64 سورة</span>
+            <span className="text-xl font-bold font-mono text-[#1A5C5C] dark:text-[#79A9A0]">64 سورة</span>
             <span className={`text-[10px] font-mono ${isLight ? 'text-[#53605E]' : 'text-ink-600 dark:text-ink-400'}`}>(الذاريات-الناس)</span>
           </div>
           <p className={`text-[10px] font-mono ${isLight ? 'text-[#7B8885]' : 'text-ink-600 dark:text-ink-400'}`}>56% من سور القرآن بإيقاع حاسم</p>
@@ -216,7 +216,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
               <BarChart3 className="w-4 h-4" />
             </div>
             <div>
-              <h3 className={`text-sm sm:text-base font-bold flex items-center gap-2 font-heading ${
+              <h3 className={`text-base font-bold flex items-center gap-2 font-heading ${
                 isLight ? 'text-[#0F1419]' : 'text-[#C5A16A]'
               }`}>
                 <span>لوحة الرسوم البيانية الإحصائية للعناقيد السبعة</span>
@@ -456,7 +456,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
                     labelFormatter={(label: any) => `العنقود ${label}`}
                   />
                   <Legend 
-                    wrapperStyle={{ paddingTop: '10px', fontSize: '11px', fontFamily: 'IBM Plex Mono, ui-monospace, monospace' }}
+                    wrapperStyle={{ paddingTop: '10px', fontSize: 'var(--font-small-label)', fontFamily: 'IBM Plex Mono, ui-monospace, monospace' }}
                   />
                   <Bar 
                     dataKey="مكية" 
@@ -517,7 +517,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
                       formatter={(val: any, name: any) => [`${val}% من المصحف`, name]}
                       labelFormatter={(label: any) => `العنقود ${label}`}
                     />
-                    <Legend wrapperStyle={{ paddingTop: '10px', fontSize: '11px', fontFamily: 'IBM Plex Mono, ui-monospace, monospace' }} />
+                    <Legend wrapperStyle={{ paddingTop: '10px', fontSize: 'var(--font-small-label)', fontFamily: 'IBM Plex Mono, ui-monospace, monospace' }} />
                     <Bar dataKey="حصة الكلمات %" fill="#1A5C5C" radius={[4, 4, 0, 0]} />
                     <Bar dataKey="حصة الآيات %" fill="#B8935F" radius={[4, 4, 0, 0]} />
                   </BarChart>

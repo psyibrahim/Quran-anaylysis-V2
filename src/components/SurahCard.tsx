@@ -106,7 +106,7 @@ export const SurahCard: React.FC<SurahCardProps> = ({
 
         {/* Surah Name in Classical Typography */}
         <div className="mb-3">
-          <h3 className="font-heading font-bold text-lg sm:text-xl text-[#0F1419] dark:text-[#F4F0E7] group-hover:text-[#1A5C5C] dark:group-hover:text-[#C5A16A] transition-colors leading-tight">
+          <h3 className="font-heading font-bold text-xl text-[#0F1419] dark:text-[#F4F0E7] group-hover:text-[#1A5C5C] dark:group-hover:text-[#C5A16A] transition-colors leading-tight">
             {formatSurahName(surah.name)}
           </h3>
         </div>
@@ -115,19 +115,19 @@ export const SurahCard: React.FC<SurahCardProps> = ({
         <div className="grid grid-cols-3 gap-1.5 mb-3 text-center bg-[#F7F4EA] dark:bg-[#121C1B] p-2 rounded-[6px] border border-[#E8E2D6] dark:border-[#23302D]">
           <div className="p-1 rounded-[4px]">
             <span className="block text-[10px] text-[#7B8885] dark:text-[#7D8C87] font-sans-arabic mb-0.5">الآيات</span>
-            <span className="font-mono font-bold text-xs sm:text-sm text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
+            <span className="font-mono font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
               {surah.totalAyahs}
             </span>
           </div>
           <div className="p-1 rounded-[4px] border-x border-[#E8E2D6] dark:border-[#23302D]">
             <span className="block text-[10px] text-[#7B8885] dark:text-[#7D8C87] font-sans-arabic mb-0.5">الكلمات</span>
-            <span className="font-mono font-bold text-xs sm:text-sm text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
+            <span className="font-mono font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
               {surah.totalWords.toLocaleString()}
             </span>
           </div>
           <div className="p-1 rounded-[4px]">
             <span className="block text-[10px] text-[#7B8885] dark:text-[#7D8C87] font-sans-arabic mb-0.5">الحروف</span>
-            <span className="font-mono font-bold text-xs sm:text-sm text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
+            <span className="font-mono font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
               {surah.totalChars.toLocaleString()}
             </span>
           </div>

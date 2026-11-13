@@ -70,9 +70,9 @@ export const SurahGoldenRatioSection: React.FC<SurahGoldenRatioSectionProps> = (
   } = goldenMetrics;
 
   const fontSizes = {
-    sm: 'text-sm sm:text-base leading-[2.2] sm:leading-[2.5]',
-    md: 'text-base sm:text-xl leading-[2.3] sm:leading-[2.6]',
-    lg: 'text-lg sm:text-2xl leading-[2.4] sm:leading-[2.8]'
+    sm: 'text-base leading-[2.2] sm:leading-[2.5]',
+    md: 'text-xl leading-[2.3] sm:leading-[2.6]',
+    lg: 'text-2xl leading-[2.4] sm:leading-[2.8]'
   };
 
   // Determine active verse context based on chosen focal level
@@ -134,7 +134,7 @@ export const SurahGoldenRatioSection: React.FC<SurahGoldenRatioSectionProps> = (
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h4 className="text-base sm:text-lg font-bold text-ink-900 dark:text-ink-100 flex items-center gap-2">
+                <h4 className="text-lg font-bold text-ink-900 dark:text-ink-100 flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                   النسبة الذهبية والاتزان
                 </h4>
@@ -392,7 +392,7 @@ export const SurahGoldenRatioSection: React.FC<SurahGoldenRatioSectionProps> = (
             <span className={`w-2.5 h-2.5 rounded-full ${
               focalLevel === 'ayah' ? 'bg-amber-500' : focalLevel === 'word' ? 'bg-teal-500' : 'bg-emerald-500'
             }`}></span>
-            <h5 className="text-sm sm:text-base font-bold text-ink-900 dark:text-ink-100 flex items-center gap-2">
+            <h5 className="text-base font-bold text-ink-900 dark:text-ink-100 flex items-center gap-2">
               {focalLevel === 'ayah' && (
                 <span>الآية الحاضنة للقطع الذهبي كاملة (الآية #{goldenMetrics.goldenAyahNumber})</span>
               )}

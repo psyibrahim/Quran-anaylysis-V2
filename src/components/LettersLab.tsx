@@ -476,7 +476,7 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-sm sm:text-base font-bold font-heading flex items-center gap-2 min-w-0" style={{ color: 'var(--color-text-primary)' }}>
+              <h2 className="text-base font-bold font-heading flex items-center gap-2 min-w-0" style={{ color: 'var(--color-text-primary)' }}>
                 <span className="truncate">
                   {activeSubTab === 'heatmap' && `خريطة الحروف — المصفوفة الحرارية (114×${terminalCategoriesCount})`}
                   {activeSubTab === 'comparator' && 'مقارنة تكرار الحروف — مخطط شريطي متداخل بين سورتين'}
@@ -1084,8 +1084,8 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
                               <span 
                                 className={`font-mono transition-all whitespace-nowrap select-none px-2.5 py-0.5 rounded-[5px] ${
                                   isSelected
-                                    ? 'text-xs sm:text-sm font-black text-[#0F1419] dark:text-[#F4F0E7] bg-[#F4EEDC] dark:bg-[#1E2E2B] shadow-sm border border-[#1A5C5C]/40 dark:border-[#C5A16A]/50 opacity-100 z-30'
-                                    : 'text-[10px] sm:text-xs font-bold text-[#53605E] dark:text-[#B7C1BC] opacity-0 group-hover:opacity-100 bg-[#FBF9F2]/95 dark:bg-[#172322]/95 border border-[#DED8C9]/60 dark:border-[#33433F]/60'
+                                    ? 'text-sm font-black text-[#0F1419] dark:text-[#F4F0E7] bg-[#F4EEDC] dark:bg-[#1E2E2B] shadow-sm border border-[#1A5C5C]/40 dark:border-[#C5A16A]/50 opacity-100 z-30'
+                                    : 'text-xs font-bold text-[#53605E] dark:text-[#B7C1BC] opacity-0 group-hover:opacity-100 bg-[#FBF9F2]/95 dark:bg-[#172322]/95 border border-[#DED8C9]/60 dark:border-[#33433F]/60'
                                 }`}
                                 style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
                                 title={`إجمالي تكرار فئة «${catName}» في القرآن الكريم كاملاً: ${formatStatValue(totalOccurrences)} مرة`}
@@ -1624,7 +1624,7 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
                   type="button"
                   onClick={() => setAlphabetQuickLetter(isSelected ? null : l)}
                   style={stop && !isSelected ? { borderBottomColor: stop.bg, borderBottomWidth: '3px' } : undefined}
-                  className={`w-7 h-7 sm:w-8 sm:h-8 rounded-[6px] font-heading font-bold text-sm sm:text-base flex items-center justify-center transition-all shrink-0 active:scale-95 cursor-pointer border ${
+                  className={`w-7 h-7 sm:w-8 sm:h-8 rounded-[6px] font-heading font-bold text-base flex items-center justify-center transition-all shrink-0 active:scale-95 cursor-pointer border ${
                     isSelected
                       ? 'bg-[#1A5C5C] text-[#F7F4EA] border-[#1A5C5C] shadow-xs'
                       : isLight

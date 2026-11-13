@@ -249,7 +249,7 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className={`text-sm sm:text-base font-bold font-heading ${
+                <h3 className={`text-base font-bold font-heading ${
                   isLight ? 'text-ink-900' : 'text-ink-100'
                 }`}>
                   ترتيب سور القرآن الكريم بحسب حرف «{letter}» ({letterName})
@@ -262,7 +262,7 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
                   {metric === 'count' ? 'مُرتب بالتعداد الفعلي' : 'مُرتب بالنسبة المئوية'}
                 </span>
               </div>
-              <p className={`text-[11px] sm:text-xs font-mono mt-0.5 ${
+              <p className={`text-xs font-mono mt-0.5 ${
                 isLight ? 'text-ink-600' : 'text-ink-400'
               }`}>
                 إجمالي التكرار: <strong className={`font-bold ${isLight ? 'text-[#1A5C5C]' : 'text-emerald-400'}`}>{letterStatsSummary.totalOccurrences.toLocaleString('en-US')}</strong> • وارد في <strong className={`font-bold ${isLight ? 'text-emerald-700' : 'text-emerald-400'}`}>{letterStatsSummary.presentCount}</strong> سورة • غائب عن <strong className={`font-bold ${isLight ? 'text-red-700' : 'text-red-400'}`}>{letterStatsSummary.zeroCount}</strong> سورة
@@ -446,7 +446,7 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   onClick={() => setShowFilters(!showFilters)}
-                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] border text-[11px] sm:text-xs font-mono font-bold transition-all active:scale-95 ${
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] border text-xs font-mono font-bold transition-all active:scale-95 ${
                     showFilters
                       ? isLight
                         ? 'bg-[#1A5C5C] text-white border-emerald-700 shadow-sm'
@@ -509,7 +509,7 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="ابحث بالسورة..."
-                      className={`w-full rounded-lg pr-7 pl-2 py-1 text-[11px] sm:text-xs focus:outline-none focus:border-[#1A5C5C] transition-colors ${
+                      className={`w-full rounded-lg pr-7 pl-2 py-1 text-xs focus:outline-none focus:border-[#1A5C5C] transition-colors ${
                         isLight 
                           ? 'bg-white border border-ink-300 text-ink-900 placeholder-ink-400' 
                           : 'bg-ink-950 border border-ink-700 text-ink-100 placeholder-ink-500'
@@ -581,7 +581,7 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
                     }`}>
                       <button
                         onClick={() => setMetric('count')}
-                        className={`flex items-center gap-1 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-mono font-bold transition-all ${
+                        className={`flex items-center gap-1 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
                           metric === 'count'
                             ? 'bg-[#1A5C5C] text-white shadow-sm'
                             : isLight 
@@ -595,7 +595,7 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
                       </button>
                       <button
                         onClick={() => setMetric('percentage')}
-                        className={`flex items-center gap-1 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-mono font-bold transition-all ${
+                        className={`flex items-center gap-1 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
                           metric === 'percentage'
                             ? 'bg-[#1A5C5C] text-white shadow-sm'
                             : isLight 
@@ -620,7 +620,7 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
                     }`}>
                       <button
                         onClick={() => setSortOrder('desc')}
-                        className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-mono transition-all ${
+                        className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg text-xs font-mono transition-all ${
                           sortOrder === 'desc'
                             ? isLight
                               ? 'bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold'
@@ -633,7 +633,7 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
                       </button>
                       <button
                         onClick={() => setSortOrder('asc')}
-                        className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-mono transition-all ${
+                        className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg text-xs font-mono transition-all ${
                           sortOrder === 'asc'
                             ? isLight
                               ? 'bg-green-100 text-green-800 border border-green-300 font-bold'
@@ -663,7 +663,7 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
                         <button
                           key={tab.id}
                           onClick={() => setTypeFilter(tab.id as any)}
-                          className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-mono transition-all ${
+                          className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg text-xs font-mono transition-all ${
                             typeFilter === tab.id
                               ? isLight 
                                 ? 'bg-ink-200 text-ink-900 font-bold' 
@@ -695,7 +695,7 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
                         onChange={(e) => setExcludeZeroCount(e.target.checked)}
                         className="rounded bg-ink-800 border-ink-600 text-[#1A5C5C] focus:ring-0 focus:ring-offset-0 cursor-pointer w-3.5 h-3.5"
                       />
-                      <span className="text-[11px] sm:text-xs font-mono font-medium">
+                      <span className="text-xs font-mono font-medium">
                         استبعاد السور الخالية (تكرار = 0)
                       </span>
                     </label>
@@ -782,7 +782,7 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
                         {/* Surah Name & Metadata */}
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className={`font-heading font-bold text-sm sm:text-base ${
+                            <span className={`font-heading font-bold text-base ${
                               isLight ? 'text-ink-900' : 'text-ink-100'
                             }`}>
                               {formatSurahName(item.surah.name)}
@@ -821,7 +821,7 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
                         {/* Quantitative metric details */}
                         <div className="text-right sm:text-left min-w-[130px]">
                           <div className="flex items-baseline gap-1.5 sm:justify-end">
-                            <span className={`font-mono font-bold text-sm sm:text-base ${
+                            <span className={`font-mono font-bold text-base ${
                               isZero 
                                 ? isLight ? 'text-red-600' : 'text-red-400' 
                                 : isLight ? 'text-[#1A5C5C]' : 'text-emerald-400'

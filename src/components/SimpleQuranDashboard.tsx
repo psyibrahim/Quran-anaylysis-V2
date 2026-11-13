@@ -236,7 +236,7 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
               <span className="w-8 h-8 rounded-lg bg-[#1A5C5C]/15 border border-[#1A5C5C]/30 flex items-center justify-center text-[#1A5C5C] dark:text-[#2B7470] font-black text-sm">
                 <BookOpen className="w-4 h-4" />
               </span>
-              <h2 className="text-lg sm:text-xl font-black flex items-center gap-2">
+              <h2 className="text-xl font-black flex items-center gap-2">
                 <span>الإحصاء الوصفي البسيط لسور القرآن الكريم</span>
               </h2>
               <span className={`text-[11px] px-2 py-0.5 rounded-[4px] font-bold border ${
@@ -374,7 +374,7 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
           }`}>
             <span className={`text-[11px] font-bold block mb-1 ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>عدد الآيات</span>
             <div className="flex items-baseline gap-1">
-              <span className="text-xl sm:text-2xl font-black font-mono text-[#1A5C5C] dark:text-[#2B7470]">
+              <span className="text-2xl font-black font-mono text-[#1A5C5C] dark:text-[#2B7470]">
                 {currentSurah.totalAyahs}
               </span>
               <span className={`text-[11px] font-bold ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>آية</span>
@@ -390,7 +390,7 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
           }`}>
             <span className={`text-[11px] font-bold block mb-1 ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>إجمالي الكلمات</span>
             <div className="flex items-baseline gap-1">
-              <span className="text-xl sm:text-2xl font-black font-mono text-emerald-600 dark:text-emerald-400">
+              <span className="text-2xl font-black font-mono text-emerald-600 dark:text-emerald-400">
                 {currentSurah.totalWords.toLocaleString('en-US')}
               </span>
               <span className={`text-[11px] font-bold ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>كلمة</span>
@@ -406,7 +406,7 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
           }`}>
             <span className={`text-[11px] font-bold block mb-1 ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>متوسط طول الآية</span>
             <div className="flex items-baseline gap-1">
-              <span className="text-xl sm:text-2xl font-black font-mono text-[#8C6B37] dark:text-[#C5A16A]">
+              <span className="text-2xl font-black font-mono text-[#8C6B37] dark:text-[#C5A16A]">
                 {currentSurah.avgAyahLengthWords.toFixed(1)}
               </span>
               <span className={`text-[11px] font-bold ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>كلمة/آية</span>
@@ -422,7 +422,7 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
           }`}>
             <span className={`text-[11px] font-bold block mb-1 ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>التنوع المعجمي (TTR)</span>
             <div className="flex items-baseline gap-1">
-              <span className="text-xl sm:text-2xl font-black font-mono text-[#1A5C5C] dark:text-[#79A9A0]">
+              <span className="text-2xl font-black font-mono text-[#1A5C5C] dark:text-[#79A9A0]">
                 {currentSurah.vocabularyDiversity.toFixed(1)}%
               </span>
             </div>
@@ -437,7 +437,7 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
           }`}>
             <span className={`text-[11px] font-bold block mb-1 ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>الورود المنفرد (وحيدة)</span>
             <div className="flex items-baseline gap-1">
-              <span className="text-xl sm:text-2xl font-black font-mono text-[#BE123C] dark:text-[#F43F5E] dark:text-rose-400">
+              <span className="text-2xl font-black font-mono text-[#BE123C] dark:text-[#F43F5E] dark:text-rose-400">
                 {vocabAnalysis.hapaxCount}
               </span>
               <span className={`text-[11px] font-bold ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>مفردة</span>
@@ -541,7 +541,7 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
                   </span>
                 </div>
                 <div className="p-3.5 rounded-[6px] bg-[#B8935F]/5 border border-amber-500/15 mb-3">
-                  <p className="font-quran text-base sm:text-lg leading-relaxed text-right font-medium">
+                  <p className="font-quran text-lg leading-relaxed text-right font-medium">
                     {verseAnalysis.longestAyah.textUthmani || verseAnalysis.longestAyah.textSimple}
                   </p>
                 </div>
@@ -571,7 +571,7 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
                   </span>
                 </div>
                 <div className="p-3.5 rounded-[6px] bg-[#1A5C5C]/5 border border-[#1A5C5C]/15 dark:bg-[#2B7470]/5 dark:border-[#2B7470]/15 mb-3">
-                  <p className="font-quran text-base sm:text-lg leading-relaxed text-right font-medium">
+                  <p className="font-quran text-lg leading-relaxed text-right font-medium">
                     {verseAnalysis.shortestAyah.textUthmani || verseAnalysis.shortestAyah.textSimple}
                   </p>
                 </div>

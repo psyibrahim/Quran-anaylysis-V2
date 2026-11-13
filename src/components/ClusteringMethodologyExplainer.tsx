@@ -33,7 +33,7 @@ export const ClusteringMethodologyExplainer: React.FC<{ className?: string }> = 
             <ScrollText className="w-4 h-4" />
           </div>
           <div>
-            <h3 className={`text-sm sm:text-base font-bold flex items-center gap-2 font-heading ${
+            <h3 className={`text-base font-bold flex items-center gap-2 font-heading ${
               isLight ? 'text-ink-900' : 'text-ink-100'
             }`}>
               <span>منهجية العناقيد السبعة (تحزيب الصحابة المأثور) والبرهان الإحصائي</span>
@@ -116,7 +116,7 @@ export const ClusteringMethodologyExplainer: React.FC<{ className?: string }> = 
           </div>
 
           {/* Tab Content Cards */}
-          <div className="text-xs sm:text-[13px] leading-relaxed">
+          <div className="text-sm leading-relaxed">
             
             {/* Topic 1: Prophetic & Traditional Root */}
             {activeTopic === 'prophetic' && (

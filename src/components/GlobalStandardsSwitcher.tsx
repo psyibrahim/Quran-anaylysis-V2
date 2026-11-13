@@ -194,7 +194,7 @@ export const GlobalStandardsSwitcher: React.FC<GlobalStandardsSwitcherProps> = (
         {/* Header */}
         <div className="px-2 py-1.5 mb-2 border-b border-[#EFECE2] dark:border-[#2E4542] flex items-center justify-between shrink-0">
           <div>
-            <div className="text-xs sm:text-[12px] font-bold font-sans-arabic text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+            <div className="text-xs font-bold font-sans-arabic text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
               <Layers className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A]" />
               <span>مكتبة معايير العد الإحصائي</span>
             </div>
@@ -257,7 +257,7 @@ export const GlobalStandardsSwitcher: React.FC<GlobalStandardsSwitcherProps> = (
                       >
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-xs sm:text-[11.5px] font-bold text-slate-900 dark:text-slate-100">
+                            <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
                               {profile.name}
                             </span>
                             {meta?.badge && (
@@ -339,7 +339,7 @@ export const GlobalStandardsSwitcher: React.FC<GlobalStandardsSwitcherProps> = (
                     >
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-xs sm:text-[11.5px] font-bold text-slate-900 dark:text-slate-100">
+                          <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
                             {profile.name}
                           </span>
                           <span className="text-[9.5px] px-1.5 py-0.2 rounded font-sans-arabic font-medium bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-300">
@@ -376,7 +376,7 @@ export const GlobalStandardsSwitcher: React.FC<GlobalStandardsSwitcherProps> = (
                 setIsOpen(false);
                 onOpenFullLab();
               }}
-              className={`w-full flex items-center justify-center gap-1.5 py-2.5 sm:py-2 rounded-lg text-xs sm:text-[11px] font-bold font-sans-arabic transition-colors cursor-pointer ${
+              className={`w-full flex items-center justify-center gap-1.5 py-2.5 sm:py-2 rounded-lg text-[11px] font-bold font-sans-arabic transition-colors cursor-pointer ${
                 isLight
                   ? 'bg-[#F1ECE0] hover:bg-[#E8E2D4] active:bg-[#DFD8C8] text-[#1A5C5C]'
                   : 'bg-[#18312F] hover:bg-[#1E3F3C] active:bg-[#234845] text-[#C5A16A]'

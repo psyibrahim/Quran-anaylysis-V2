@@ -18,8 +18,8 @@ export const ResearchButton: React.FC<ResearchButtonProps> = ({
 }) => {
   const sizeMap = {
     sm: 'text-xs py-1.5 px-2.5 gap-1.5 min-h-[30px]',
-    md: 'text-xs sm:text-sm py-2 px-3.5 gap-2 min-h-[36px]',
-    lg: 'text-sm sm:text-base py-2.5 px-4 gap-2.5 min-h-[42px]',
+    md: 'text-sm py-2 px-3.5 gap-2 min-h-[36px]',
+    lg: 'text-base py-2.5 px-4 gap-2.5 min-h-[42px]',
   };
 
   const variantMap = {

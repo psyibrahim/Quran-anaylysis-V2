@@ -461,7 +461,7 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
             id="surah-analysis-back-btn"
             type="button"
             onClick={handleBack}
-            className="flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-[6px] bg-[#1A5C5C] hover:bg-[#144848] text-[#F4F0E7] border border-[#144848] font-bold text-xs sm:text-sm transition-colors cursor-pointer group"
+            className="flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-[6px] bg-[#1A5C5C] hover:bg-[#144848] text-[#F4F0E7] border border-[#144848] font-bold text-sm transition-colors cursor-pointer group"
             title="الرجوع إلى القائمة السابقة (Escape)"
           >
             <ArrowRight className="w-4 h-4 text-[#B8935F] group-hover:-translate-x-0.5 transition-transform" />
@@ -494,7 +494,7 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
                 const target = allSurahs.find(s => s.number === num);
                 if (target) onSelectSurah(target);
               }}
-              className="bg-[#FBF9F2] dark:bg-[#101817] border border-[#DED8C9] dark:border-[#33433F] text-xs sm:text-sm font-heading text-[#1A5C5C] dark:text-[#C5A16A] px-3 py-1.5 rounded-[6px] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#B8935F] cursor-pointer max-w-[150px] sm:max-w-[200px]"
+              className="bg-[#FBF9F2] dark:bg-[#101817] border border-[#DED8C9] dark:border-[#33433F] text-sm font-heading text-[#1A5C5C] dark:text-[#C5A16A] px-3 py-1.5 rounded-[6px] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#B8935F] cursor-pointer max-w-[150px] sm:max-w-[200px]"
             >
               {allSurahs.map(s => (
                 <option key={s.number} value={s.number}>
@@ -562,7 +562,7 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-                <h1 className={`text-2xl sm:text-3xl font-bold font-heading ${
+                <h1 className={`text-3xl font-bold font-heading ${
                   isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'
                 }`}>
                   {formatSurahName(surah.name)}
@@ -593,7 +593,7 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
                   المعيار: {activeProfile.name}
                 </span>
               </div>
-              <p className="text-xs sm:text-sm text-[#53605E] dark:text-[#B7C1BC] mt-1 flex flex-wrap items-center gap-2 font-mono">
+              <p className="text-sm text-[#53605E] dark:text-[#B7C1BC] mt-1 flex flex-wrap items-center gap-2 font-mono">
                 <span>{surah.englishName}</span>
                 <span>•</span>
                 <span>{surah.englishNameTranslation}</span>
@@ -673,7 +673,7 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
                   type="button"
                   aria-selected={active}
                   onClick={() => setActiveTab(t.id as any)}
-                  className={`flex items-center gap-2.5 py-2 px-3 sm:px-3.5 text-xs sm:text-sm rounded-[6px] min-h-[40px] shrink-0 min-w-fit transition-all cursor-pointer select-none whitespace-nowrap focus:outline-none ${
+                  className={`flex items-center gap-2.5 py-2 px-3 sm:px-3.5 text-sm rounded-[6px] min-h-[40px] shrink-0 min-w-fit transition-all cursor-pointer select-none whitespace-nowrap focus:outline-none ${
                     active
                       ? 'bg-[#1A5C5C] text-[#F4F0E7] font-bold shadow-xs'
                       : isLight
@@ -736,10 +736,10 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
                 title={showMetricsStrip ? 'طي قائمة المقاييس الإحصائية' : 'فتح قائمة المقاييس الإحصائية'}
               >
                 <span className={`w-2 h-2 rounded-full ${showMetricsStrip ? 'bg-[#1A5C5C] dark:bg-[#B8935F]' : 'bg-[#7B8885]'}`}></span>
-                <span className="font-bold text-xs sm:text-sm text-[#0F1419] dark:text-[#F4F0E7]">
+                <span className="font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7]">
                   قائمة المقاييس الإحصائية للسورة
                 </span>
-                <span className="text-[10px] sm:text-[11px] px-2 py-0.5 rounded-[4px] bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] group-hover:border-[#1A5C5C]/40 group-hover:text-[#1A5C5C] dark:group-hover:text-[#C5A16A] transition-colors">
+                <span className="text-[11px] px-2 py-0.5 rounded-[4px] bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] group-hover:border-[#1A5C5C]/40 group-hover:text-[#1A5C5C] dark:group-hover:text-[#C5A16A] transition-colors">
                   {preferredMetrics.length} مقاييس
                 </span>
                 
@@ -994,7 +994,7 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
                           borderColor: isLight ? '#C7CEC9' : '#3A4A47', 
                           borderRadius: '8px', 
                           color: isLight ? '#121C1B' : '#F8F6EF',
-                          fontSize: '11px',
+                          fontSize: 'var(--font-small-label)',
                           fontFamily: 'IBM Plex Mono, ui-monospace, monospace',
                           textAlign: 'right',
                           direction: 'rtl',
@@ -1348,7 +1348,7 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
                     <span className={`text-[10px] ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>الآية رقم {surah.ayahs.shortestAyah.numberInSurah}</span>
                   </div>
                   <div 
-                    className={`quran-ayah-container p-3 rounded-lg border font-quran text-base sm:text-lg leading-[2.2] sm:leading-[2.5] text-right select-text ${
+                    className={`quran-ayah-container p-3 rounded-lg border font-quran text-lg leading-[2.2] sm:leading-[2.5] text-right select-text ${
                       isLight 
                         ? 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419] shadow-2xs' 
                         : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'
@@ -1378,7 +1378,7 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
                     <span className={`text-[10px] ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>الآية رقم {surah.ayahs.longestAyah.numberInSurah}</span>
                   </div>
                   <div 
-                    className={`quran-ayah-container p-3 rounded-lg border font-quran text-sm sm:text-base leading-[2.4] sm:leading-[2.6] text-right select-text ${
+                    className={`quran-ayah-container p-3 rounded-lg border font-quran text-base leading-[2.4] sm:leading-[2.6] text-right select-text ${
                       isLight 
                         ? 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419] shadow-2xs' 
                         : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'

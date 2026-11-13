@@ -181,10 +181,10 @@ export const AdvancedGuideView: React.FC<AdvancedGuideViewProps> = ({
                       التشبيه البديهي والمفهوم من الصفر
                     </span>
                   </div>
-                  <h3 className="text-base sm:text-lg font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] leading-snug">
+                  <h3 className="text-lg font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] leading-snug">
                     {guide.conceptualIntro.intuitiveAnalogy}
                   </h3>
-                  <p className="text-xs sm:text-sm text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+                  <p className="text-sm text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
                     {guide.conceptualIntro.coreConcept}
                   </p>
                 </div>
@@ -258,7 +258,7 @@ export const AdvancedGuideView: React.FC<AdvancedGuideViewProps> = ({
               <span className="text-xs font-mono font-bold text-[#1A5C5C] dark:text-[#79A9A0] uppercase">
                 السؤال البحثي المحوري للأداة
               </span>
-              <h3 className="text-base sm:text-lg font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
+              <h3 className="text-lg font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
                 {guide.researchSpectrum.primaryQuestion}
               </h3>
             </div>
@@ -471,7 +471,7 @@ export const AdvancedGuideView: React.FC<AdvancedGuideViewProps> = ({
                       {activeTour.badgeText}
                     </span>
                   </div>
-                  <h3 className="text-base sm:text-lg font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
+                  <h3 className="text-lg font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
                     {activeTour.title}
                   </h3>
                 </div>
@@ -516,7 +516,7 @@ export const AdvancedGuideView: React.FC<AdvancedGuideViewProps> = ({
                 </h4>
                 <ol className="space-y-2">
                   {activeTour.actionSteps.map((step, idx) => (
-                    <li key={idx} className="flex items-start gap-3 text-xs sm:text-sm text-[#2C3835] dark:text-[#D8E1DD]">
+                    <li key={idx} className="flex items-start gap-3 text-sm text-[#2C3835] dark:text-[#D8E1DD]">
                       <span className="w-5 h-5 rounded-full bg-[#1A5C5C] text-[#F4F0E7] font-mono text-xs flex items-center justify-center shrink-0 mt-0.5">
                         {idx + 1}
                       </span>
@@ -676,7 +676,7 @@ export const AdvancedGuideView: React.FC<AdvancedGuideViewProps> = ({
                   value={glossaryQuery}
                   onChange={(e) => setGlossaryQuery(e.target.value)}
                   placeholder="ابحث في قاموس مصطلحات هذه الأداة..."
-                  className="w-full pr-10 pl-4 py-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#263532] bg-[#FBF9F2] dark:bg-[#141E1C] text-xs sm:text-sm font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] placeholder-[#7B8885] focus:outline-none focus:border-[#1A5C5C]"
+                  className="w-full pr-10 pl-4 py-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#263532] bg-[#FBF9F2] dark:bg-[#141E1C] text-sm font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] placeholder-[#7B8885] focus:outline-none focus:border-[#1A5C5C]"
                 />
               </div>
               {glossaryQuery.trim() && glossaryParsed.kind === 'invalid' && (
@@ -801,7 +801,7 @@ export const AdvancedGuideView: React.FC<AdvancedGuideViewProps> = ({
                     >
                       <button
                         onClick={() => setExpandedFaqIndex(isOpen ? null : idx)}
-                        className="w-full flex items-center justify-between p-3.5 text-right font-sans-arabic text-xs sm:text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#F1ECE0] dark:hover:bg-[#1B2724] transition-colors cursor-pointer"
+                        className="w-full flex items-center justify-between p-3.5 text-right font-sans-arabic text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#F1ECE0] dark:hover:bg-[#1B2724] transition-colors cursor-pointer"
                       >
                         <span>{faq.question}</span>
                         <span className="text-[#7B8885] font-mono text-xs">{isOpen ? '▲' : '▼'}</span>

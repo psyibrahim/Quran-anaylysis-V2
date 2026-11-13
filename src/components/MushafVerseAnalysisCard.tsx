@@ -223,7 +223,7 @@ export const MushafVerseAnalysisCard: React.FC<MushafVerseAnalysisCardProps> = (
               {kufiWordsCount} كلمة
             </span>
           </div>
-          <p className="font-quran-hafs text-base sm:text-lg text-right leading-relaxed text-[#0F1419] dark:text-[#F4F0E7]">
+          <p className="font-quran-hafs text-lg text-right leading-relaxed text-[#0F1419] dark:text-[#F4F0E7]">
             {kufiAyah.textUthmani}
           </p>
         </div>
@@ -240,7 +240,7 @@ export const MushafVerseAnalysisCard: React.FC<MushafVerseAnalysisCardProps> = (
           </div>
           <div className="space-y-1">
             {madaniAyahs.map((mA, idx) => (
-              <p key={`m-${mA.numberInSurah}-${idx}`} className="font-quran-warsh text-base sm:text-lg text-right leading-relaxed text-[#0F1419] dark:text-[#F4F0E7]">
+              <p key={`m-${mA.numberInSurah}-${idx}`} className="font-quran-warsh text-lg text-right leading-relaxed text-[#0F1419] dark:text-[#F4F0E7]">
                 {madaniAyahs.length > 1 && (
                   <span className="inline-block ml-1.5 px-1 py-0.2 rounded text-[10px] font-mono font-bold bg-[#2E7D5A]/15 text-[#2E7D5A] dark:text-[#52B788]">
                     آية {mA.numberInSurah}:

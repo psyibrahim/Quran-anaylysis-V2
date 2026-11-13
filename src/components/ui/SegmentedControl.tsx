@@ -45,7 +45,7 @@ export function SegmentedControl<T extends string = string>({
             className={`inline-flex items-center justify-center gap-1.5 font-sans-arabic rounded-[4px] font-medium transition-colors duration-150 cursor-pointer min-w-0 ${
               fullWidth ? 'flex-1 text-center' : ''
             } ${
-              isSm ? 'px-2 py-1 text-xs min-h-[30px]' : 'px-3 py-1.5 text-xs sm:text-sm min-h-[36px]'
+              isSm ? 'px-2 py-1 text-xs min-h-[30px]' : 'px-3 py-1.5 text-sm min-h-[36px]'
             } ${
               isSelected
                 ? 'bg-[#1A5C5C] text-[#F4F0E7] shadow-xs dark:bg-[#2B7470]'

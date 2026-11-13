@@ -217,10 +217,10 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
                 </span>
 
                 <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-                  <span className="text-xs sm:text-sm font-semibold text-ink-400 hidden xs:inline">
+                  <span className="text-sm font-semibold text-ink-400 hidden xs:inline">
                     لفظ:
                   </span>
-                  <span className={`px-2 py-0.5 rounded-lg font-heading text-base sm:text-lg font-bold border shadow-xs ${
+                  <span className={`px-2 py-0.5 rounded-lg font-heading text-lg font-bold border shadow-xs ${
                     isLight 
                       ? 'bg-amber-100 text-amber-900 border-amber-300' 
                       : 'bg-amber-500/20 text-amber-300 border-amber-500/30'
@@ -228,7 +228,7 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
                     {word}
                   </span>
                   <span className="text-xs text-ink-400 hidden sm:inline">في</span>
-                  <span className={`font-heading font-bold text-xs sm:text-sm truncate ${isLight ? 'text-[#1A5C5C]' : 'text-emerald-300'}`}>
+                  <span className={`font-heading font-bold text-sm truncate ${isLight ? 'text-[#1A5C5C]' : 'text-emerald-300'}`}>
                     {formatSurahName(surahName)}
                   </span>
                   
@@ -354,7 +354,7 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
                 className="overflow-hidden border-t border-ink-700/20"
               >
                 {/* Precision Note */}
-                <div className={`px-3 sm:px-5 py-2 text-[11px] sm:text-xs flex items-center justify-between gap-2 ${
+                <div className={`px-3 sm:px-5 py-2 text-xs flex items-center justify-between gap-2 ${
                   isLight ? 'bg-ink-100/70 text-ink-600' : 'bg-ink-900/40 text-ink-400'
                 }`}>
                   <p className="flex items-center gap-1.5 flex-wrap">
@@ -380,7 +380,7 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
                 <div className={`px-3 sm:px-5 py-2.5 border-t flex flex-wrap items-center justify-between gap-2.5 text-xs font-mono ${
                   isLight ? 'bg-emerald-50/40 border-ink-200' : 'bg-ink-900/60 border-ink-800/80'
                 }`}>
-                  <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-[11px] sm:text-xs">
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-xs">
                     <div className="flex items-center gap-1">
                       <span className="text-ink-400">مرات التكرار:</span>
                       <strong className={`font-bold ${isLight ? 'text-[#1A5C5C]' : 'text-emerald-400'}`}>
@@ -642,7 +642,7 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
                       <div className="flex items-center gap-1.5 flex-wrap">
                         {/* Surah Name Tag (if in multi-surah/cluster mode) */}
                         {ayah.surahName && (
-                          <span className={`px-2 py-0.5 rounded-lg font-bold border text-[11px] sm:text-xs ${
+                          <span className={`px-2 py-0.5 rounded-lg font-bold border text-xs ${
                             isLight
                               ? 'bg-emerald-100 text-emerald-900 border-emerald-300 font-heading'
                               : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30 font-heading'
@@ -652,7 +652,7 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
                         )}
 
                         {/* Ayah Number Pill */}
-                        <span className={`px-2 py-0.5 rounded-lg font-bold border text-[11px] sm:text-xs ${
+                        <span className={`px-2 py-0.5 rounded-lg font-bold border text-xs ${
                           isLight 
                             ? 'bg-emerald-100 text-emerald-900 border-emerald-300' 
                             : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
@@ -660,14 +660,14 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
                           الآية {ayah.numberInSurah}
                         </span>
 
-                        <span className="text-[10px] sm:text-[11px] text-ink-400">
+                        <span className="text-[11px] text-ink-400">
                           (جزء {ayah.juz} • ص {ayah.page})
                         </span>
                       </div>
 
                       {/* Repetition indicator in this verse & actions */}
                       <div className="flex items-center gap-1.5">
-                        <span className={`px-1.5 py-0.5 rounded text-[10px] sm:text-[11px] font-semibold border ${
+                        <span className={`px-1.5 py-0.5 rounded text-[11px] font-semibold border ${
                           occurrencesCount > 1
                             ? isLight 
                               ? 'bg-amber-100 text-amber-900 border-amber-300' 
@@ -723,7 +723,7 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
                     {/* Quranic Text Display with Word Highlighting */}
                     <div 
                       className="font-quran leading-[2.1] sm:leading-[2.3] text-right"
-                      style={{ fontSize: `${fontSize}px` }}
+                      style={{ fontSize: `calc(${fontSize}px * var(--app-font-scale, 1.2) / 1.2)` }}
                     >
                       {tokens.map((tok, tIdx) => {
                         const isTokenMatched = matchedSet.has(tIdx);
@@ -789,7 +789,7 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
           </div>
 
           {/* BOTTOM FOOTER */}
-          <div className={`p-2 sm:p-2.5 sm:px-4 border-t flex items-center justify-between gap-2 text-[11px] sm:text-xs font-mono shrink-0 ${
+          <div className={`p-2 sm:p-2.5 sm:px-4 border-t flex items-center justify-between gap-2 text-xs font-mono shrink-0 ${
             isLight ? 'bg-ink-50 border-ink-200 text-ink-600' : 'bg-[#121C1B] border-ink-800/80 text-ink-400'
           }`}>
             <span className="truncate">

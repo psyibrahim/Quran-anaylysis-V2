@@ -120,7 +120,7 @@ export const QueryDrawer: React.FC = () => {
           </div>
           <h3 
             id="query-drawer-title"
-            className="text-base sm:text-lg font-bold font-sans-arabic leading-snug text-[#F4F0E7]"
+            className="text-lg font-bold font-sans-arabic leading-snug text-[#F4F0E7]"
           >
             {activeGuide.title}
           </h3>
@@ -257,7 +257,7 @@ export const QueryDrawer: React.FC = () => {
               1. ما هو هذا المفهوم أو الأداة بالضبط؟ (التعريف الدقيق)
             </h4>
           </div>
-          <p className="text-xs sm:text-sm text-[#53605E] dark:text-[#B7C1BC] leading-relaxed pr-1 whitespace-pre-line">
+          <p className="text-sm text-[#53605E] dark:text-[#B7C1BC] leading-relaxed pr-1 whitespace-pre-line">
             {activeGuide.whatIsIt}
           </p>
         </section>
@@ -272,7 +272,7 @@ export const QueryDrawer: React.FC = () => {
               2. في ماذا أحتاجه ولماذا يستخدمه المشروع؟ (الجدوى البحثية)
             </h4>
           </div>
-          <p className="text-xs sm:text-sm text-[#53605E] dark:text-[#B7C1BC] leading-relaxed pr-1 whitespace-pre-line">
+          <p className="text-sm text-[#53605E] dark:text-[#B7C1BC] leading-relaxed pr-1 whitespace-pre-line">
             {activeGuide.whyDoINeedIt}
           </p>
         </section>
@@ -287,7 +287,7 @@ export const QueryDrawer: React.FC = () => {
               3. كيف حُسبت النتائج والأرقام؟ (المعادلات والخوارزميات)
             </h4>
           </div>
-          <div className="p-3 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs sm:text-sm font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] leading-relaxed whitespace-pre-line">
+          <div className="p-3 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-sm font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] leading-relaxed whitespace-pre-line">
             {activeGuide.howAreResultsCalculated}
           </div>
         </section>
@@ -303,7 +303,7 @@ export const QueryDrawer: React.FC = () => {
                 4. القيود المنهجية والمحاذير التفسيرية (ما تقيسه الأداة وما لا تثبته)
               </h4>
             </div>
-            <p className="text-xs sm:text-sm text-[#92400E] dark:text-[#FDE68A] leading-relaxed pr-1 whitespace-pre-line">
+            <p className="text-sm text-[#92400E] dark:text-[#FDE68A] leading-relaxed pr-1 whitespace-pre-line">
               {activeGuide.limitationsAndCaveats}
             </p>
           </section>

@@ -24,7 +24,7 @@ export const PositionExplorerGuide: React.FC = () => {
   const [activeSection, setActiveSection] = useState<PositionGuideSection>('overview');
 
   return (
-    <div className="space-y-6 text-xs sm:text-sm font-sans-arabic leading-relaxed">
+    <div className="space-y-6 text-sm font-sans-arabic leading-relaxed">
       {/* Sub-Navigation Tabs */}
       <div className={`p-1.5 rounded-xl border flex items-center gap-1 overflow-x-auto shrink-0 ${
         !isDark ? 'bg-[#F2ECE1]/60 border-[#DED8C9]' : 'bg-[#102221] border-[#235251]'
@@ -68,7 +68,7 @@ export const PositionExplorerGuide: React.FC = () => {
               <Compass className="w-5 h-5" />
             </div>
             <div className="space-y-1.5">
-              <h4 className="font-bold text-sm sm:text-base text-[#1A5C5C] dark:text-[#C5A16A]">
+              <h4 className="font-bold text-base text-[#1A5C5C] dark:text-[#C5A16A]">
                 ما هو «مستكشف المواضع القرآنية والفهارس المطلقة»؟
               </h4>
               <p className="text-xs text-[#53605E] dark:text-[#A8BCB9] leading-relaxed">
