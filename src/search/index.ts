@@ -12,3 +12,5 @@ export * from './queryParser';
 export * from './searchEngine';
 export * from './wordComparisonUnified';
 export * from './searchResultGrouping';
+export * from './highlightSpans';
+

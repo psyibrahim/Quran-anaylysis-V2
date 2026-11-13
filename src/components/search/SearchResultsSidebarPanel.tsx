@@ -23,6 +23,7 @@ import {
 } from '../../search/searchResultGrouping';
 import { ParsedSearchQuery, QuranReading, SearchMode } from '../../search/types';
 import { formatSurahName } from '../../utils/arabic';
+import { HighlightedQuranText } from './HighlightedQuranText';
 
 export type SearchScopeMode = 'surah' | 'quran';
 
@@ -519,7 +520,13 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
                     occ.provenance.rawAyahText,
                     occ.tokenSpanStart,
                     occ.tokenSpanEnd,
-                    3
+                    3,
+                    {
+                      rawMatchStart: occ.provenance.rawMatchStart,
+                      rawMatchEnd: occ.provenance.rawMatchEnd,
+                      termIndex: occ.termIndex,
+                      queryTerm: occ.queryTerm,
+                    }
                   );
 
                   const fullSnippetTitle = [
@@ -586,9 +593,12 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
                             {snippet.beforeText}
                           </span>
                         )}
-                        <mark className="shrink-0 max-w-full truncate whitespace-nowrap bg-[#B8935F]/25 dark:bg-[#C5A16A]/25 text-[#0F1419] dark:text-[#F4F0E7] px-1 py-0.5 rounded-[3px] border-b border-[#B8935F]">
-                          {snippet.matchedText}
-                        </mark>
+                        <span className="shrink-0 max-w-full truncate whitespace-nowrap">
+                          <HighlightedQuranText
+                            text={snippet.matchedText}
+                            spans={snippet.highlightSpans}
+                          />
+                        </span>
                         {(snippet.afterText || snippet.suffixEllipsis) && (
                           <span className="min-w-0 shrink truncate whitespace-nowrap">
                             {snippet.afterText}

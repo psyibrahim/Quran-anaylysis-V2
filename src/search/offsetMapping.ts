@@ -18,6 +18,28 @@ export function isCombiningOrAnnotationMark(char: string): boolean {
   );
 }
 
+/**
+ * True non-letter pronunciation diacritics (harakat, tanween, shadda, sukun, maddah, etc.)
+ * Excludes letter-bearing marks (\u0654, \u0655, \u0670, \u06E5, \u06E6), tatweel (\u0640),
+ * and standalone waqf/annotation marks (\u06D6-\u06DC, \u06DE-\u06E0, \u06E9).
+ */
+export function isTrailingCombiningDiacritic(char: string): boolean {
+  if (!char) return false;
+  const code = char.charCodeAt(0);
+  if (code === 0x0654 || code === 0x0655 || code === 0x0670 || code === 0x06e5 || code === 0x06e6) {
+    return false;
+  }
+  return (
+    (code >= 0x064b && code <= 0x0653) ||
+    (code >= 0x0656 && code <= 0x065f) ||
+    code === 0x06e2 ||
+    code === 0x06e3 ||
+    code === 0x06e7 ||
+    code === 0x06e8 ||
+    (code >= 0x06ea && code <= 0x06ed)
+  );
+}
+
 export class OffsetProvenanceBuilder {
   private normChars: string[] = [];
   private offsetMap: number[] = [];
@@ -64,8 +86,13 @@ export class OffsetProvenanceBuilder {
     const rawStart = normalized.offsetMap[clampedStart];
     let rawEnd = normalized.rawSpanEnds[lastNormIdx];
 
-    while (rawEnd < rawText.length && isCombiningOrAnnotationMark(rawText[rawEnd])) {
-      if (rawText[rawEnd] === ' ' || rawText[rawEnd] === '\t' || rawText[rawEnd] === '\n') break;
+    const nextNormRawStart =
+      lastNormIdx + 1 < normalized.offsetMap.length &&
+      normalized.offsetMap[lastNormIdx + 1] >= rawEnd
+        ? normalized.offsetMap[lastNormIdx + 1]
+        : rawText.length;
+
+    while (rawEnd < nextNormRawStart && isTrailingCombiningDiacritic(rawText[rawEnd])) {
       rawEnd++;
     }
 

@@ -15,8 +15,9 @@ import {
 import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useTheme } from '../context/ThemeContext';
 import { formatSurahName } from '../utils/arabic';
-import { getSharedSearchEngine, mapWhitespaceTokens, parseSearchQuery } from '../search';
+import { getSharedSearchEngine, HighlightSpanInput, mapWhitespaceTokens, parseSearchQuery } from '../search';
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
+import { HighlightedQuranText } from './search/HighlightedQuranText';
 import { SearchModeControl } from './search/SearchModeControl';
 import { 
   getMatchingAyahsForRhyme, 
@@ -336,18 +337,13 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
                   const mappedTokens = mapWhitespaceTokens(textUthmani);
                   const tokens = mappedTokens.map(t => t.text);
                   const lastTokenIdx = tokens.length - 1;
-                  const internalMatchedTokenSet = new Set<number>();
+                  let internalSpans: HighlightSpanInput[] = [];
                   if (activeInternalSearch.trim() && !/^\d+$/.test(activeInternalSearch.trim())) {
-                    const internalSpans = searchEngine.findMatchesInText(textUthmani, activeInternalSearch, {
+                    internalSpans = searchEngine.findMatchesInText(textUthmani, activeInternalSearch, {
                       mode: unifiedSearch.searchMode,
                       orthographicRules: unifiedSearch.orthographicRules,
                       mushafRasmRules: unifiedSearch.mushafRasmRules,
                     });
-                    for (const tokSpan of mappedTokens) {
-                      if (internalSpans.some(sp => Math.max(sp.rawStart, tokSpan.startOffset) < Math.min(sp.rawEnd, tokSpan.endOffset))) {
-                        internalMatchedTokenSet.add(tokSpan.index);
-                      }
-                    }
                   }
 
                   return (
@@ -424,37 +420,48 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
                       >
                         {tokens.map((word, wIdx) => {
                           const isLastWord = wIdx === lastTokenIdx;
-                          const isSearchHit = internalMatchedTokenSet.has(wIdx);
-                          if (isSearchHit) {
-                            return (
-                              <React.Fragment key={wIdx}>
-                                <mark
-                                  className={`inline-block px-1.5 py-0.5 mx-0.5 rounded-md font-bold transition-all shadow-2xs ${
-                                    isLight
-                                      ? 'bg-amber-200 text-amber-950 border border-amber-400'
-                                      : 'bg-amber-400/25 text-amber-200 border border-amber-400/40'
-                                  }`}
-                                  title={isLastWord ? `مطابقة البحث • نهاية الفاصلة: ${item.rhymeEnding || rhymeValue}` : 'مطابقة البحث'}
-                                >
-                                  {word}
-                                </mark>
-                                {' '}
-                              </React.Fragment>
-                            );
-                          }
+                          const tokSpan = mappedTokens[wIdx];
+                          const tokenInternalSpans = tokSpan && internalSpans.length > 0
+                            ? internalSpans
+                                .filter(sp => sp.rawStart < tokSpan.endOffset && sp.rawEnd > tokSpan.startOffset)
+                                .map(sp => ({
+                                  rawStart: Math.max(0, sp.rawStart - tokSpan.startOffset),
+                                  rawEnd: Math.min(word.length, sp.rawEnd - tokSpan.startOffset),
+                                  term: sp.term,
+                                  termIndex: sp.termIndex,
+                                }))
+                                .filter(sp => sp.rawEnd > sp.rawStart)
+                            : [];
+                          const isSearchHit = tokenInternalSpans.length > 0;
                           if (isLastWord) {
                             return (
-                              <mark
+                              <span
                                 key={wIdx}
                                 className={`inline-block px-1.5 py-0.5 mx-0.5 rounded-md font-bold transition-all shadow-2xs ${
                                   isLight
                                     ? 'bg-[#1A5C5C]/15 text-[#1A5C5C] border border-[#1A5C5C]/30'
                                     : 'bg-[#2B7470]/30 text-[#79A9A0] border border-[#2B7470]/50'
                                 }`}
-                                title={`نهاية الفاصلة: ${item.rhymeEnding || rhymeValue}`}
+                                title={
+                                  isSearchHit
+                                    ? `مطابقة البحث • نهاية الفاصلة: ${item.rhymeEnding || rhymeValue}`
+                                    : `نهاية الفاصلة: ${item.rhymeEnding || rhymeValue}`
+                                }
                               >
-                                {word}
-                              </mark>
+                                {isSearchHit ? (
+                                  <HighlightedQuranText text={word} spans={tokenInternalSpans} />
+                                ) : (
+                                  word
+                                )}
+                              </span>
+                            );
+                          }
+                          if (isSearchHit) {
+                            return (
+                              <React.Fragment key={wIdx}>
+                                <HighlightedQuranText text={word} spans={tokenInternalSpans} />
+                                {wIdx < tokens.length - 1 ? ' ' : ''}
+                              </React.Fragment>
                             );
                           }
                           return <span key={wIdx}>{word} </span>;

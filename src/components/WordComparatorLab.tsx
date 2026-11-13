@@ -23,11 +23,13 @@ import {
   downloadCSVFile,
   exportComparisonReportToCSV,
   getSharedSearchEngine,
+  HighlightSpanInput,
   mapWhitespaceTokens,
   parseSearchQuery,
   POPULAR_WORD_COMPARISON_PRESETS,
 } from '../search';
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
+import { HighlightedQuranText } from './search/HighlightedQuranText';
 import { SearchModeControl } from './search/SearchModeControl';
 import {
   Search,
@@ -70,6 +72,7 @@ const WORD_COLOR_THEMES = [
     key: 'teal',
     badge: 'bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#79A9A0] border-[#1A5C5C]/30',
     highlight: 'bg-[#1A5C5C]/20 text-[#1A5C5C] dark:text-[#79A9A0] border-b-2 border-[#1A5C5C] font-bold px-1 rounded-[2px]',
+    inlineHighlight: 'bg-[#1A5C5C]/24 dark:bg-[#2B7470]/38 text-inherit',
     dot: 'bg-[#1A5C5C] dark:bg-[#79A9A0]',
     border: 'border-[#1A5C5C]',
     hex: '#1A5C5C',
@@ -80,6 +83,7 @@ const WORD_COLOR_THEMES = [
     key: 'amber',
     badge: 'bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] border-[#B8935F]/40',
     highlight: 'bg-[#B8935F]/25 text-[#8C6B37] dark:text-[#C5A16A] border-b-2 border-[#B8935F] font-bold px-1 rounded-[2px]',
+    inlineHighlight: 'bg-[#B8935F]/32 dark:bg-[#C5A16A]/32 text-inherit',
     dot: 'bg-[#B8935F] dark:bg-[#C5A16A]',
     border: 'border-[#B8935F]',
     hex: '#B8935F',
@@ -90,6 +94,7 @@ const WORD_COLOR_THEMES = [
     key: 'slate',
     badge: 'bg-[#3A4A47]/10 text-[#3A4A47] dark:text-[#A8BCB9] border-[#3A4A47]/30',
     highlight: 'bg-[#3A4A47]/20 text-[#0F1419] dark:text-white border-b-2 border-[#3A4A47] font-bold px-1 rounded-[2px]',
+    inlineHighlight: 'bg-[#3A4A47]/22 dark:bg-[#6E8B85]/35 text-inherit',
     dot: 'bg-[#3A4A47] dark:bg-[#A8BCB9]',
     border: 'border-[#3A4A47]',
     hex: '#3A4A47',
@@ -100,6 +105,7 @@ const WORD_COLOR_THEMES = [
     key: 'terracotta',
     badge: 'bg-[#7A4A3A]/10 text-[#7A4A3A] dark:text-[#D19E8F] border-[#7A4A3A]/30',
     highlight: 'bg-[#7A4A3A]/20 text-[#7A4A3A] dark:text-[#D19E8F] border-b-2 border-[#7A4A3A] font-bold px-1 rounded-[2px]',
+    inlineHighlight: 'bg-[#7A4A3A]/24 dark:bg-[#A06B5B]/36 text-inherit',
     dot: 'bg-[#7A4A3A] dark:bg-[#D19E8F]',
     border: 'border-[#7A4A3A]',
     hex: '#7A4A3A',
@@ -110,6 +116,7 @@ const WORD_COLOR_THEMES = [
     key: 'forest',
     badge: 'bg-[#134747]/10 text-[#134747] dark:text-[#6CB09A] border-[#134747]/30',
     highlight: 'bg-[#134747]/20 text-[#134747] dark:text-[#6CB09A] border-b-2 border-[#134747] font-bold px-1 rounded-[2px]',
+    inlineHighlight: 'bg-[#134747]/24 dark:bg-[#3A8474]/36 text-inherit',
     dot: 'bg-[#134747] dark:bg-[#6CB09A]',
     border: 'border-[#134747]',
     hex: '#134747',
@@ -712,22 +719,51 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
     );
   };
 
-  // دالة تظليل التوكنات داخل نص الآية بدقة حتمية
+  // دالة تظليل الجزء المطابق داخل نص الآية بدقة UTF-16 عبر نطاقات المحرك الموحد
   const renderHighlightedAyah = (ayah: WordAyahMatch) => {
-    const tokens = mapWhitespaceTokens(ayah.textUthmani).map(t => t.text);
+    const tokens = mapWhitespaceTokens(ayah.textUthmani);
     const preferredSlot = verseFilterWord.startsWith('slot:')
       ? Number(verseFilterWord.slice(5))
       : null;
 
-    // خريطة التوكنات النشطة: wordIndex -> { slotIndex, queryWord, item }
-    const activeTokenMap: Record<number, { slotIndex: number; queryWord: string; item: WordOccurItem }> = {};
+    // خريطة التوكنات النشطة: wordIndex -> { slotIndex, queryWord, item, spans }
+    const activeTokenMap: Record<
+      number,
+      { slotIndex: number; queryWord: string; item: WordOccurItem; spans: HighlightSpanInput[] }
+    > = {};
+
+    const collectItemSpans = (it: WordOccurItem, slotIdx: number, queryWord: string): HighlightSpanInput[] => {
+      if (it.matchSpans && it.matchSpans.length > 0) {
+        return it.matchSpans.map(sp => ({
+          rawStart: sp.rawStart,
+          rawEnd: sp.rawEnd,
+          term: queryWord,
+          termIndex: slotIdx,
+        }));
+      }
+      if (typeof it.rawMatchStart === 'number' && typeof it.rawMatchEnd === 'number') {
+        return [{
+          rawStart: it.rawMatchStart,
+          rawEnd: it.rawMatchEnd,
+          term: queryWord,
+          termIndex: slotIdx,
+        }];
+      }
+      return [];
+    };
+
     if (ayah.matchedSlots) {
       ayah.matchedSlots.forEach((items, slotIdx) => {
         const queryWord = report.words[slotIdx] || '';
         items.forEach(it => {
+          const itemSpans = collectItemSpans(it, slotIdx, queryWord);
           const existing = activeTokenMap[it.wordIndex];
-          if (!existing || preferredSlot === slotIdx) {
-            activeTokenMap[it.wordIndex] = { slotIndex: slotIdx, queryWord, item: it };
+          if (!existing) {
+            activeTokenMap[it.wordIndex] = { slotIndex: slotIdx, queryWord, item: it, spans: [...itemSpans] };
+          } else if (preferredSlot === slotIdx) {
+            activeTokenMap[it.wordIndex] = { slotIndex: slotIdx, queryWord, item: it, spans: [...itemSpans] };
+          } else if (preferredSlot === null || existing.slotIndex !== preferredSlot) {
+            existing.spans.push(...itemSpans);
           }
         });
       });
@@ -735,7 +771,13 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
       Object.entries(ayah.matchedWords).forEach(([queryWord, items]) => {
         const slotIndex = Math.max(0, report.words.indexOf(queryWord));
         items.forEach(it => {
-          activeTokenMap[it.wordIndex] = { slotIndex, queryWord, item: it };
+          const itemSpans = collectItemSpans(it, slotIndex, queryWord);
+          const existing = activeTokenMap[it.wordIndex];
+          if (!existing) {
+            activeTokenMap[it.wordIndex] = { slotIndex, queryWord, item: it, spans: [...itemSpans] };
+          } else {
+            existing.spans.push(...itemSpans);
+          }
         });
       });
     }
@@ -771,13 +813,24 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
               excludedMatch && (preferredSlot === excludedMatch.slotIndex || !activeMatch);
 
             if (activeMatch && !showExcluded) {
-              const { slotIndex, queryWord, item } = activeMatch;
+              const { slotIndex, queryWord, item, spans } = activeMatch;
               const instanceKey = `slot:${slotIndex}::${ayah.surahNumber}:${ayah.verseNumber}:${idx}`;
               const isPopoverOpen = activeTokenPopover?.instanceKey === instanceKey;
-              const colorTheme = WORD_COLOR_THEMES[slotIndex % WORD_COLOR_THEMES.length] || WORD_COLOR_THEMES[0];
+              const relSpans: HighlightSpanInput[] = (spans.length > 0
+                ? spans
+                : [{ rawStart: tok.startOffset, rawEnd: tok.endOffset, term: queryWord, termIndex: slotIndex }]
+              )
+                .map(sp => ({
+                  rawStart: Math.max(0, sp.rawStart - tok.startOffset),
+                  rawEnd: Math.min(tok.text.length, sp.rawEnd - tok.startOffset),
+                  term: sp.term,
+                  termIndex: sp.termIndex,
+                }))
+                .filter(sp => sp.rawEnd > sp.rawStart);
+
               return (
-                <span key={idx} className="relative inline-block mx-0.5">
-                  <mark
+                <React.Fragment key={idx}>
+                  <span
                     onClick={(e) => {
                       e.stopPropagation();
                       const triggerEl = e.currentTarget as HTMLElement;
@@ -797,12 +850,20 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                       });
                     }}
                     title="انقر لخيارات فحص وإقصاء هذا اللفظ من الشواهد"
-                    className={`${colorTheme.highlight} cursor-pointer rounded-[3px] select-none transition-all hover:brightness-105 active:scale-95 inline-flex items-center gap-1 shadow-2xs`}
+                    className="cursor-pointer select-none transition-colors hover:brightness-105"
                   >
-                    <span>{tok}</span>
-                  </mark>
-                  {' '}
-                </span>
+                    <HighlightedQuranText
+                      text={tok.text}
+                      spans={relSpans}
+                      getMarkClassName={(seg) => {
+                        const sIdx = seg.termIndex ?? slotIndex;
+                        const th = WORD_COLOR_THEMES[sIdx % WORD_COLOR_THEMES.length] || WORD_COLOR_THEMES[0];
+                        return th.inlineHighlight;
+                      }}
+                    />
+                  </span>
+                  {idx < tokens.length - 1 ? ' ' : ''}
+                </React.Fragment>
               );
             }
 
@@ -836,14 +897,14 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                     title={isInstance ? 'شاهد مقصى فردياً: انقر للاسترجاع' : `صيغة مقصاة عامة (${item.tokenClean}): انقر للاسترجاع`}
                     className="line-through decoration-red-600/80 decoration-2 opacity-65 bg-red-500/10 text-red-700 dark:text-red-300 border border-dashed border-red-500/40 rounded-[3px] px-1 cursor-pointer select-none transition-all hover:opacity-100 hover:bg-red-500/20 active:scale-95 inline-flex items-center gap-1"
                   >
-                    <span>{tok}</span>
+                    <span>{tok.text}</span>
                   </span>
                   {' '}
                 </span>
               );
             }
 
-            return <span key={idx}>{tok} </span>;
+            return <span key={idx}>{tok.text}{idx < tokens.length - 1 ? ' ' : ''}</span>;
           })}
           <span className="inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-mono font-bold border border-[#DED8C9] dark:border-[#33433F] text-[#7B8885] dark:text-[#8B9B96] mx-1 select-none">
             {ayah.verseNumber}

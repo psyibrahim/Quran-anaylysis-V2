@@ -27,11 +27,13 @@ import { formatSurahName } from '../utils/arabic';
 import {
   DEFAULT_ORTHOGRAPHIC_RULES,
   getSharedSearchEngine,
+  HighlightSpanInput,
   mapWhitespaceTokens,
   normalizeOrthographicText,
   parseSearchQuery,
 } from '../search';
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
+import { HighlightedQuranText } from './search/HighlightedQuranText';
 import { SearchModeControl } from './search/SearchModeControl';
 import { useTheme } from '../context/ThemeContext';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
@@ -621,18 +623,13 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
                 const mappedTokens = mapWhitespaceTokens(ayahRawText);
                 const tokens = mappedTokens.map(t => t.text);
                 const matchedSet = new Set(matchedTokenIndices);
-                const internalMatchedTokenSet = new Set<number>();
+                let internalSpans: HighlightSpanInput[] = [];
                 if (activeInternalSearch.trim() && !/^\d+$/.test(activeInternalSearch.trim())) {
-                  const internalSpans = searchEngine.findMatchesInText(ayahRawText, activeInternalSearch, {
+                  internalSpans = searchEngine.findMatchesInText(ayahRawText, activeInternalSearch, {
                     mode: unifiedSearch.searchMode,
                     orthographicRules: unifiedSearch.orthographicRules,
                     mushafRasmRules: unifiedSearch.mushafRasmRules,
                   });
-                  for (const tokSpan of mappedTokens) {
-                    if (internalSpans.some(sp => Math.max(sp.rawStart, tokSpan.startOffset) < Math.min(sp.rawEnd, tokSpan.endOffset))) {
-                      internalMatchedTokenSet.add(tokSpan.index);
-                    }
-                  }
                 }
 
                 return (
@@ -734,8 +731,20 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
                       style={{ fontSize: `calc(${fontSize}px * var(--app-font-scale, 1.2) / 1.2)` }}
                     >
                       {tokens.map((tok, tIdx) => {
+                        const tokSpan = mappedTokens[tIdx];
                         const isTokenMatched = matchedSet.has(tIdx);
-                        const isInternalMatch = internalMatchedTokenSet.has(tIdx);
+                        const tokenInternalSpans = tokSpan && internalSpans.length > 0
+                          ? internalSpans
+                              .filter(sp => sp.rawStart < tokSpan.endOffset && sp.rawEnd > tokSpan.startOffset)
+                              .map(sp => ({
+                                rawStart: Math.max(0, sp.rawStart - tokSpan.startOffset),
+                                rawEnd: Math.min(tok.length, sp.rawEnd - tokSpan.startOffset),
+                                term: sp.term,
+                                termIndex: sp.termIndex,
+                              }))
+                              .filter(sp => sp.rawEnd > sp.rawStart)
+                          : [];
+                        const isInternalMatch = tokenInternalSpans.length > 0;
                         const isPrimaryMatch = isTokenMatched && (
                           !selectedVariantFilter ||
                           (() => {
@@ -754,23 +763,42 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
                           })()
                         );
 
-                        if (isPrimaryMatch || isInternalMatch) {
+                        if (isPrimaryMatch) {
                           return (
                             <React.Fragment key={tIdx}>
-                              <mark 
+                              <span
                                 className={`inline-block px-1 sm:px-1.5 py-0.5 mx-0.5 rounded-md font-bold transition-all shadow-xs ${
-                                  isPrimaryMatch
-                                    ? isLight 
-                                      ? 'bg-amber-200 text-amber-950 border border-amber-400' 
-                                      : 'bg-amber-400/25 text-amber-200 border border-amber-400/40'
-                                    : isLight
-                                      ? 'bg-emerald-200 text-emerald-950 border border-emerald-400'
-                                      : 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/40'
+                                  isLight
+                                    ? 'bg-amber-200 text-amber-950 border border-amber-400'
+                                    : 'bg-amber-400/25 text-amber-200 border border-amber-400/40'
                                 }`}
                               >
-                                {tok}
-                              </mark>
+                                {isInternalMatch ? (
+                                  <HighlightedQuranText
+                                    text={tok}
+                                    spans={tokenInternalSpans}
+                                    markClassName={
+                                      isLight
+                                        ? 'bg-emerald-300/70 text-inherit'
+                                        : 'bg-emerald-500/45 text-inherit'
+                                    }
+                                  />
+                                ) : (
+                                  tok
+                                )}
+                              </span>
                               {' '}
+                            </React.Fragment>
+                          );
+                        }
+
+                        if (isInternalMatch) {
+                          return (
+                            <React.Fragment key={tIdx}>
+                              <span className={isLight ? 'text-ink-900' : 'text-ink-100'}>
+                                <HighlightedQuranText text={tok} spans={tokenInternalSpans} />
+                              </span>
+                              {tIdx < tokens.length - 1 ? ' ' : ''}
                             </React.Fragment>
                           );
                         }

@@ -27,8 +27,17 @@ import {
   IndexedVerse
 } from '../utils/quranicPositionIndex';
 import { formatSurahName } from '../utils/arabic';
-import { getSharedSearchEngine, parseSearchQuery, ParsedSearchQuery, QuranReading, TermSearchResult } from '../search';
+import {
+  getSharedSearchEngine,
+  HighlightSpanInput,
+  mapWhitespaceTokens,
+  parseSearchQuery,
+  ParsedSearchQuery,
+  QuranReading,
+  TermSearchResult,
+} from '../search';
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
+import { HighlightedQuranText } from './search/HighlightedQuranText';
 import { SearchModeControl } from './search/SearchModeControl';
 import { ResearchCard } from './ui/ResearchCard';
 
@@ -1765,6 +1774,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
             matchedWordIndices?: number[];
             matchedSlice?: string;
             matchedTerm?: string;
+            highlightSpans?: HighlightSpanInput[];
           }
         ) => {
           const highlightedIndicesSet = new Set(
@@ -1772,6 +1782,9 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
               ? options.matchedWordIndices
               : [wRes.word.indexInVerse]
           );
+          const exactSpans = options?.highlightSpans && options.highlightSpans.length > 0
+            ? options.highlightSpans
+            : null;
           return (
             <div className="space-y-5 animate-in fade-in duration-200">
               
@@ -1889,15 +1902,65 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                 <div className="text-xs font-bold font-sans-arabic text-[#7B8885] dark:text-[#8B9B96] mb-2">
                   السياق المباشر (الكلمات السابقة واللاحقة داخل الآية):
                 </div>
-                <div className="flex flex-wrap items-center justify-center gap-2 font-quran text-xl py-2">
-                  {wRes.precedingWords.length > 0 && (
-                    <span className="opacity-60 text-sm">... {wRes.precedingWords.join(' ')}</span>
-                  )}
-                  <span className="px-3.5 py-1.5 rounded-[6px] bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] font-bold shadow-xs">
-                    {wRes.word.token}
-                  </span>
-                  {wRes.succeedingWords.length > 0 && (
-                    <span className="opacity-60 text-sm">{wRes.succeedingWords.join(' ')} ...</span>
+                <div className="flex flex-wrap items-center justify-center gap-2 font-quran text-xl py-2" dir="rtl">
+                  {exactSpans ? (
+                    (() => {
+                      const rawVerse = wRes.verse.textUthmani;
+                      const wsTokens = mapWhitespaceTokens(rawVerse);
+                      const firstSpan = exactSpans[0];
+                      const lastSpan = exactSpans[exactSpans.length - 1];
+                      const firstTokIdx = wsTokens.findIndex(
+                        t => t.startOffset < lastSpan.rawEnd && t.endOffset > firstSpan.rawStart
+                      );
+                      let lastTokIdx = firstTokIdx;
+                      if (firstTokIdx !== -1) {
+                        for (let i = firstTokIdx; i < wsTokens.length; i++) {
+                          if (wsTokens[i].startOffset < lastSpan.rawEnd && wsTokens[i].endOffset > firstSpan.rawStart) {
+                            lastTokIdx = i;
+                          }
+                        }
+                      }
+                      const targetStart = firstTokIdx !== -1 ? wsTokens[firstTokIdx].startOffset : firstSpan.rawStart;
+                      const targetEnd = firstTokIdx !== -1 ? wsTokens[lastTokIdx].endOffset : lastSpan.rawEnd;
+                      const targetSlice = rawVerse.slice(targetStart, targetEnd);
+                      const relSpans: HighlightSpanInput[] = exactSpans.map(sp => ({
+                        rawStart: sp.rawStart - targetStart,
+                        rawEnd: sp.rawEnd - targetStart,
+                        term: sp.term,
+                        termIndex: sp.termIndex,
+                      }));
+                      const beforeSlice = firstTokIdx > 0
+                        ? wsTokens.slice(Math.max(0, firstTokIdx - 3), firstTokIdx).map(t => t.text).join(' ')
+                        : '';
+                      const afterSlice = firstTokIdx !== -1 && lastTokIdx < wsTokens.length - 1
+                        ? wsTokens.slice(lastTokIdx + 1, Math.min(wsTokens.length, lastTokIdx + 4)).map(t => t.text).join(' ')
+                        : '';
+                      return (
+                        <>
+                          {beforeSlice && (
+                            <span className="opacity-60 text-sm">{firstTokIdx > 3 ? '... ' : ''}{beforeSlice}</span>
+                          )}
+                          <span className="px-2 py-0.5 rounded-[6px] bg-[#FAF8F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] text-[#0F1419] dark:text-[#F4F0E7]">
+                            <HighlightedQuranText text={targetSlice} spans={relSpans} />
+                          </span>
+                          {afterSlice && (
+                            <span className="opacity-60 text-sm">{afterSlice}{lastTokIdx + 4 < wsTokens.length ? ' ...' : ''}</span>
+                          )}
+                        </>
+                      );
+                    })()
+                  ) : (
+                    <>
+                      {wRes.precedingWords.length > 0 && (
+                        <span className="opacity-60 text-sm">... {wRes.precedingWords.join(' ')}</span>
+                      )}
+                      <span className="px-3.5 py-1.5 rounded-[6px] bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] font-bold shadow-xs">
+                        {wRes.word.token}
+                      </span>
+                      {wRes.succeedingWords.length > 0 && (
+                        <span className="opacity-60 text-sm">{wRes.succeedingWords.join(' ')} ...</span>
+                      )}
+                    </>
                   )}
                 </div>
               </ResearchCard>
@@ -1945,32 +2008,36 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                   dir="rtl"
                 >
                   <span className="opacity-60 select-none">« </span>
-                  {wRes.verse.words.map((w, idx) => {
-                    const isTarget = highlightedIndicesSet.has(w.indexInVerse);
-                    return (
-                      <span 
-                        key={idx}
-                        className={`inline-block mx-0.5 px-1.5 py-0.5 rounded-[4px] transition-colors ${
-                          isTarget 
-                            ? 'bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] font-bold shadow-xs' 
-                            : 'hover:text-[#1A5C5C] dark:hover:text-[#79A9A0] cursor-pointer'
-                        }`}
-                        onClick={() => {
-                          if (!isTarget) {
-                            setMode('word');
-                            if (searchScope === 'surah') {
-                              handleSearchWord(w.indexInSurah);
-                            } else {
-                              handleSearchWord(w.globalIndex);
+                  {exactSpans ? (
+                    <HighlightedQuranText text={wRes.verse.textUthmani} spans={exactSpans} />
+                  ) : (
+                    wRes.verse.words.map((w, idx) => {
+                      const isTarget = highlightedIndicesSet.has(w.indexInVerse);
+                      return (
+                        <span 
+                          key={idx}
+                          className={`inline-block mx-0.5 px-1.5 py-0.5 rounded-[4px] transition-colors ${
+                            isTarget 
+                              ? 'bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] font-bold shadow-xs' 
+                              : 'hover:text-[#1A5C5C] dark:hover:text-[#79A9A0] cursor-pointer'
+                          }`}
+                          onClick={() => {
+                            if (!isTarget) {
+                              setMode('word');
+                              if (searchScope === 'surah') {
+                                handleSearchWord(w.indexInSurah);
+                              } else {
+                                handleSearchWord(w.globalIndex);
+                              }
                             }
-                          }
-                        }}
-                        title={`الكلمة: #${w.indexInSurah} بالسورة · #${w.globalIndex} عاماً`}
-                      >
-                        {w.token}
-                      </span>
-                    );
-                  })}
+                          }}
+                          title={`الكلمة: #${w.indexInSurah} بالسورة · #${w.globalIndex} عاماً`}
+                        >
+                          {w.token}
+                        </span>
+                      );
+                    })
+                  )}
                   <span className="opacity-60 select-none"> » </span>
                   <span className="text-[#8C6B37] dark:text-[#C5A16A] font-mono text-base mr-2 select-none">
                     ۝ {wRes.verse.verseNumberInSurah}
@@ -2150,8 +2217,30 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                           <span className="font-sans-arabic text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] shrink-0">
                             {formatSurahName(item.verse.surahName)}: {item.verse.verseNumberInSurah}
                           </span>
-                          <span className="font-quran text-base text-[#1A5C5C] dark:text-[#79A9A0] truncate">
-                            {item.matchedSlice || item.word.token}
+                          <span className="font-quran text-base text-[#0F1419] dark:text-[#F4F0E7] truncate">
+                            {(() => {
+                              const rawVerse = item.verse.textUthmani;
+                              const wsTokens = mapWhitespaceTokens(rawVerse);
+                              const overlapping = wsTokens.filter(
+                                t => t.startOffset < item.rawMatchEnd && t.endOffset > item.rawMatchStart
+                              );
+                              const sliceStart = overlapping.length > 0 ? overlapping[0].startOffset : item.rawMatchStart;
+                              const sliceEnd = overlapping.length > 0 ? overlapping[overlapping.length - 1].endOffset : item.rawMatchEnd;
+                              const displaySlice = rawVerse.slice(sliceStart, sliceEnd);
+                              return (
+                                <HighlightedQuranText
+                                  text={displaySlice}
+                                  spans={[
+                                    {
+                                      rawStart: item.rawMatchStart - sliceStart,
+                                      rawEnd: item.rawMatchEnd - sliceStart,
+                                      term: item.matchedTerm,
+                                      termIndex: item.termIndex,
+                                    },
+                                  ]}
+                                />
+                              );
+                            })()}
                           </span>
                         </div>
 
@@ -2248,6 +2337,14 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                 matchedWordIndices: selectedOccurrenceItem.matchedWordIndices,
                 matchedSlice: selectedOccurrenceItem.matchedSlice,
                 matchedTerm: selectedOccurrenceItem.matchedTerm,
+                highlightSpans: [
+                  {
+                    rawStart: selectedOccurrenceItem.rawMatchStart,
+                    rawEnd: selectedOccurrenceItem.rawMatchEnd,
+                    term: selectedOccurrenceItem.matchedTerm,
+                    termIndex: selectedOccurrenceItem.termIndex,
+                  },
+                ],
               })}
             </div>
           );

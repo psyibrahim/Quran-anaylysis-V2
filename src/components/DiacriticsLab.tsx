@@ -36,8 +36,9 @@ import {
   extractDiacritics,
   DiacriticsCountResult
 } from '../utils/arabic';
-import { getSharedSearchEngine, mapWhitespaceTokens, parseSearchQuery } from '../search';
+import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
+import { HighlightedQuranText } from './search/HighlightedQuranText';
 import { SearchModeControl } from './search/SearchModeControl';
 import { exportDiacriticsMatrixToCSV } from '../utils/exportData';
 import { 
@@ -1633,24 +1634,7 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
                                   mushafRasmRules: unifiedSearch.mushafRasmRules,
                                 });
                                 if (spans.length === 0) return v.textUthmani;
-                                const mapped = mapWhitespaceTokens(rawVerseText);
-                                return mapped.map((tok, tIdx) => {
-                                  const isHit = spans.some(sp => Math.max(sp.rawStart, tok.startOffset) < Math.min(sp.rawEnd, tok.endOffset));
-                                  return isHit ? (
-                                    <React.Fragment key={tIdx}>
-                                      <mark className={`inline-block px-1 py-0.5 rounded font-bold ${
-                                        isLight
-                                          ? 'bg-amber-200 text-amber-950 border border-amber-400'
-                                          : 'bg-amber-400/25 text-amber-200 border border-amber-400/40'
-                                      }`}>
-                                        {tok.text}
-                                      </mark>
-                                      {' '}
-                                    </React.Fragment>
-                                  ) : (
-                                    <React.Fragment key={tIdx}>{tok.text} </React.Fragment>
-                                  );
-                                });
+                                return <HighlightedQuranText text={rawVerseText} spans={spans} />;
                               })()}
                             </span>
                             <button

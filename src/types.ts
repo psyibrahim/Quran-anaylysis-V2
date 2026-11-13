@@ -257,6 +257,9 @@ export interface WordOccurItem {
   slotIndex?: number;
   isExcluded?: boolean;
   exclusionType?: 'instance' | 'variant';
+  rawMatchStart?: number;
+  rawMatchEnd?: number;
+  matchSpans?: Array<{ rawStart: number; rawEnd: number }>;
 }
 
 export interface ExcludedWordInstance {

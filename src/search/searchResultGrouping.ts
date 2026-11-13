@@ -300,26 +300,53 @@ export interface ContextualSnippet {
   matchedText: string;
   afterText: string;
   suffixEllipsis: boolean;
+  highlightSpans: Array<{
+    rawStart: number;
+    rawEnd: number;
+    term?: string;
+    termIndex?: number;
+  }>;
 }
 
 /**
  * Builds a clean Arabic-ligature-safe contextual snippet around [tokenSpanStart, tokenSpanEnd)
- * aligned strictly to whitespace token boundaries.
+ * aligned to whitespace token boundaries for clean context truncation, while computing exact
+ * relative [rawStart, rawEnd) highlight spans inside matchedText when provenance bounds are given.
  */
 export function buildContextualSnippet(
   rawAyahText: string,
   tokenSpanStart: number,
   tokenSpanEnd: number,
-  contextWordsRadius = 6
+  contextWordsRadius = 6,
+  exactMatch?: {
+    rawMatchStart: number;
+    rawMatchEnd: number;
+    termIndex?: number;
+    queryTerm?: string;
+  }
 ): ContextualSnippet {
   const wsTokens = mapWhitespaceTokens(rawAyahText);
   if (wsTokens.length === 0) {
+    const slice = rawAyahText.slice(tokenSpanStart, tokenSpanEnd);
+    const relStart = exactMatch ? Math.max(0, exactMatch.rawMatchStart - tokenSpanStart) : 0;
+    const relEnd = exactMatch ? Math.min(slice.length, exactMatch.rawMatchEnd - tokenSpanStart) : slice.length;
     return {
       prefixEllipsis: false,
       beforeText: '',
-      matchedText: rawAyahText.slice(tokenSpanStart, tokenSpanEnd),
+      matchedText: slice,
       afterText: '',
       suffixEllipsis: false,
+      highlightSpans:
+        relEnd > relStart
+          ? [
+              {
+                rawStart: relStart,
+                rawEnd: relEnd,
+                term: exactMatch?.queryTerm,
+                termIndex: exactMatch?.termIndex,
+              },
+            ]
+          : [],
     };
   }
 
@@ -342,12 +369,32 @@ export function buildContextualSnippet(
   const matchedTokens = wsTokens.slice(firstMatchIdx, lastMatchIdx + 1);
   const afterTokens = wsTokens.slice(lastMatchIdx + 1, windowEndIdx + 1);
 
+  const matchedStartOffset = matchedTokens[0].startOffset;
+  const matchedEndOffset = matchedTokens[matchedTokens.length - 1].endOffset;
+  const matchedText = rawAyahText.slice(matchedStartOffset, matchedEndOffset);
+
+  const absStart = exactMatch ? exactMatch.rawMatchStart : tokenSpanStart;
+  const absEnd = exactMatch ? exactMatch.rawMatchEnd : tokenSpanEnd;
+  const relStart = Math.max(0, absStart - matchedStartOffset);
+  const relEnd = Math.min(matchedText.length, absEnd - matchedStartOffset);
+
   return {
     prefixEllipsis: windowStartIdx > 0,
     beforeText: beforeTokens.map(t => t.text).join(' '),
-    matchedText: matchedTokens.map(t => t.text).join(' '),
+    matchedText,
     afterText: afterTokens.map(t => t.text).join(' '),
     suffixEllipsis: windowEndIdx < wsTokens.length - 1,
+    highlightSpans:
+      relEnd > relStart
+        ? [
+            {
+              rawStart: relStart,
+              rawEnd: relEnd,
+              term: exactMatch?.queryTerm,
+              termIndex: exactMatch?.termIndex,
+            },
+          ]
+        : [],
   };
 }
 

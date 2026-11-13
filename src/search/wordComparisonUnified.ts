@@ -325,6 +325,8 @@ export function computeUnifiedWordComparison(
 
         if (isVariantExcluded || isInstanceExcluded) {
           for (const tok of overlappingTokens) {
+            const cStart = Math.max(tok.startOffset, m.rawMatchStart);
+            const cEnd = Math.min(tok.endOffset, m.rawMatchEnd);
             bucket.excludedSlots[slotIdx].push({
               wordIndex: tok.index,
               tokenRaw: phraseRaw,
@@ -333,6 +335,9 @@ export function computeUnifiedWordComparison(
               slotIndex: slotIdx,
               isExcluded: true,
               exclusionType: isInstanceExcluded ? 'instance' : 'variant',
+              rawMatchStart: cStart,
+              rawMatchEnd: cEnd,
+              matchSpans: cEnd > cStart ? [{ rawStart: cStart, rawEnd: cEnd }] : [],
             });
           }
           if (isVariantExcluded) {
@@ -344,12 +349,17 @@ export function computeUnifiedWordComparison(
         acc.variantMap[vClean].count++;
 
         for (const tok of overlappingTokens) {
+          const cStart = Math.max(tok.startOffset, m.rawMatchStart);
+          const cEnd = Math.min(tok.endOffset, m.rawMatchEnd);
           bucket.matchedSlots[slotIdx].push({
             wordIndex: tok.index,
             tokenRaw: phraseRaw,
             tokenClean: vClean,
             occurrenceId,
             slotIndex: slotIdx,
+            rawMatchStart: cStart,
+            rawMatchEnd: cEnd,
+            matchSpans: cEnd > cStart ? [{ rawStart: cStart, rawEnd: cEnd }] : [],
           });
         }
 
@@ -393,7 +403,23 @@ export function computeUnifiedWordComparison(
       }
 
       for (const tok of overlappingTokens) {
-        if (seenSet.has(tok.index)) continue;
+        const cStart = Math.max(tok.startOffset, m.rawMatchStart);
+        const cEnd = Math.min(tok.endOffset, m.rawMatchEnd);
+
+        if (seenSet.has(tok.index)) {
+          const existingBucket = ayahBuckets.get(ayahKey);
+          if (existingBucket && cEnd > cStart) {
+            const targetList = existingBucket.matchedSlots[slotIdx].some(it => it.wordIndex === tok.index)
+              ? existingBucket.matchedSlots[slotIdx]
+              : existingBucket.excludedSlots[slotIdx];
+            const existingItem = targetList.find(it => it.wordIndex === tok.index);
+            if (existingItem) {
+              existingItem.matchSpans = existingItem.matchSpans || [];
+              existingItem.matchSpans.push({ rawStart: cStart, rawEnd: cEnd });
+            }
+          }
+          continue;
+        }
         seenSet.add(tok.index);
 
         const vClean = variantKeyForToken(tok.text);
@@ -420,6 +446,8 @@ export function computeUnifiedWordComparison(
           ayahBuckets.set(ayahKey, bucket);
         }
 
+        const tokenSpans = cEnd > cStart ? [{ rawStart: cStart, rawEnd: cEnd }] : [];
+
         if (isVariantExcluded || isInstanceExcluded) {
           bucket.excludedSlots[slotIdx].push({
             wordIndex: tok.index,
@@ -429,6 +457,9 @@ export function computeUnifiedWordComparison(
             slotIndex: slotIdx,
             isExcluded: true,
             exclusionType: isInstanceExcluded ? 'instance' : 'variant',
+            rawMatchStart: cStart,
+            rawMatchEnd: cEnd,
+            matchSpans: tokenSpans,
           });
           if (isVariantExcluded) {
             acc.variantMap[vClean].count++;
@@ -444,6 +475,9 @@ export function computeUnifiedWordComparison(
           tokenClean: vClean,
           occurrenceId: instanceKey,
           slotIndex: slotIdx,
+          rawMatchStart: cStart,
+          rawMatchEnd: cEnd,
+          matchSpans: tokenSpans,
         });
 
         acc.totalOccurrences++;

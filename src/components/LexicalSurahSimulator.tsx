@@ -30,7 +30,8 @@ import {
   SurahComparisonSummary 
 } from '../utils/surahFrequencyCalculator';
 import { Modal } from './overlay/Modal';
-import { getSharedSearchEngine, parseSearchQuery } from '../search';
+import { getSharedSearchEngine, HighlightSpanInput, mapWhitespaceTokens, parseSearchQuery } from '../search';
+import { HighlightedQuranText } from './search/HighlightedQuranText';
 
 interface LexicalSurahSimulatorProps {
   report: WordComparisonReport;
@@ -39,6 +40,7 @@ interface LexicalSurahSimulatorProps {
     key: string;
     badge: string;
     highlight: string;
+    inlineHighlight?: string;
     dot: string;
     border: string;
     hex: string;
@@ -50,66 +52,97 @@ interface LexicalSurahSimulatorProps {
 
 type AyahComparisonLayout = 'parallel' | 'sequential';
 
+const INLINE_FALLBACK_HIGHLIGHTS = [
+  'bg-[#1A5C5C]/24 dark:bg-[#2B7470]/38 text-inherit',
+  'bg-[#B8935F]/32 dark:bg-[#C5A16A]/32 text-inherit',
+  'bg-[#3A4A47]/22 dark:bg-[#6E8B85]/35 text-inherit',
+  'bg-[#7A4A3A]/24 dark:bg-[#A06B5B]/36 text-inherit',
+  'bg-[#134747]/24 dark:bg-[#3A8474]/36 text-inherit',
+];
+
 /**
- * Component to highlight matched words within a Quranic verse with distinct themes.
+ * Component to highlight exact matched spans within a Quranic verse with distinct inline themes.
  */
 const HighlightedAyahText: React.FC<{
   ayah: WordAyahMatch;
   wordColorMap: LexicalSurahSimulatorProps['wordColorMap'];
-  targetWord?: string; // If provided, focus highlight on this specific word
+  targetWord?: string;
 }> = ({ ayah, wordColorMap, targetWord }) => {
-  const tokens = useMemo(() => {
-    return ayah.textUthmani.trim().split(/\s+/).filter(Boolean);
-  }, [ayah.textUthmani]);
+  const spans = useMemo(() => {
+    const out: HighlightSpanInput[] = [];
+    const wsTokens = mapWhitespaceTokens(ayah.textUthmani);
+    const pushItem = (it: WordOccurItem, slotIdx: number, queryWord: string) => {
+      if (it.matchSpans && it.matchSpans.length > 0) {
+        for (const sp of it.matchSpans) {
+          out.push({
+            rawStart: sp.rawStart,
+            rawEnd: sp.rawEnd,
+            term: queryWord,
+            termIndex: slotIdx,
+          });
+        }
+      } else if (typeof it.rawMatchStart === 'number' && typeof it.rawMatchEnd === 'number') {
+        out.push({
+          rawStart: it.rawMatchStart,
+          rawEnd: it.rawMatchEnd,
+          term: queryWord,
+          termIndex: slotIdx,
+        });
+      } else {
+        const tok = wsTokens[it.wordIndex];
+        if (tok) {
+          out.push({
+            rawStart: tok.startOffset,
+            rawEnd: tok.endOffset,
+            term: queryWord,
+            termIndex: slotIdx,
+          });
+        }
+      }
+    };
 
-  // Map wordIndex to matched query word & slot
-  const activeTokenMap = useMemo(() => {
-    const map: Record<number, { queryWord: string; slotIdx: number; item: WordOccurItem }> = {};
     if (ayah.matchedSlots) {
       ayah.matchedSlots.forEach((items, slotIdx) => {
-        const queryWord = items[0]?.tokenClean || '';
-        items.forEach(it => {
-          map[it.wordIndex] = { queryWord, slotIdx, item: it };
-        });
+        const queryWord =
+          Object.keys(ayah.matchedWords || {}).find(k => wordColorMap[k] === wordColorMap[`slot:${slotIdx}`]) ||
+          items[0]?.tokenClean ||
+          '';
+        items.forEach(it => pushItem(it, slotIdx, queryWord));
       });
     } else {
       Object.entries(ayah.matchedWords || {}).forEach(([queryWord, items], slotIdx) => {
-        (items as WordOccurItem[])?.forEach(it => {
-          map[it.wordIndex] = { queryWord, slotIdx, item: it };
-        });
+        (items as WordOccurItem[])?.forEach(it => pushItem(it, slotIdx, queryWord));
       });
     }
-    return map;
-  }, [ayah.matchedWords, ayah.matchedSlots]);
+
+    return out;
+  }, [ayah.textUthmani, ayah.matchedWords, ayah.matchedSlots, wordColorMap]);
 
   return (
     <p className="font-mushaf text-lg leading-[2.3] text-[#0F1419] dark:text-[#F4F0E7] select-text">
-      {tokens.map((tok, idx) => {
-        const match = activeTokenMap[idx];
-        if (match) {
-          const { queryWord, slotIdx } = match;
-          const themeCol = wordColorMap[`slot:${slotIdx}`] || wordColorMap[queryWord];
-          const isTarget = !targetWord || targetWord === queryWord || targetWord === `slot:${slotIdx}`;
-
+      <HighlightedQuranText
+        text={ayah.textUthmani}
+        spans={spans}
+        getMarkClassName={(seg) => {
+          const sIdx = seg.termIndex ?? 0;
+          const themeCol = wordColorMap[`slot:${sIdx}`] || (seg.terms?.[0] ? wordColorMap[seg.terms[0]] : undefined);
+          const isTarget =
+            !targetWord ||
+            targetWord === `slot:${sIdx}` ||
+            (seg.terms && seg.terms.includes(targetWord)) ||
+            wordColorMap[targetWord] === wordColorMap[`slot:${sIdx}`];
+          if (!isTarget) {
+            return 'bg-[#B8935F]/15 text-inherit';
+          }
           return (
-            <span key={idx} className="relative inline-block mx-0.5">
-              <mark
-                className={`px-1 py-0.5 rounded-[3px] font-bold select-text transition-all ${
-                  isTarget
-                    ? `${themeCol?.highlight || 'bg-[#1A5C5C]/20 text-[#1A5C5C] dark:text-[#79A9A0] border-b-2 border-[#1A5C5C]'}`
-                    : 'bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] border-b border-[#B8935F]/40'
-                }`}
-                title={`شاهد لفظ: «${queryWord}»`}
-              >
-                {tok}
-              </mark>
-              {' '}
-            </span>
+            themeCol?.inlineHighlight ||
+            INLINE_FALLBACK_HIGHLIGHTS[sIdx % INLINE_FALLBACK_HIGHLIGHTS.length]
           );
+        }}
+        getMarkTitle={(seg) =>
+          seg.terms && seg.terms.length > 0 ? `شاهد لفظ: «${seg.terms.join(' / ')}»` : undefined
         }
-
-        return <span key={idx}>{tok} </span>;
-      })}
+      />
     </p>
   );
 };

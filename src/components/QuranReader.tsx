@@ -27,7 +27,6 @@ import {
   AyahMetaLookupEntry,
   getSharedSearchEngine,
   groupAndClassifyMatches,
-  mapWhitespaceTokens,
   MatchProvenance,
   parseSearchQuery,
   ParsedSearchQuery,
@@ -36,6 +35,7 @@ import {
   TermSearchResult,
 } from '../search';
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
+import { HighlightedQuranText } from './search/HighlightedQuranText';
 import { SearchModeControl } from './search/SearchModeControl';
 import { SearchResultsSidebarPanel, SearchScopeMode } from './search/SearchResultsSidebarPanel';
 import { VerseNumberMedallion } from './ui/VerseNumberMedallion';
@@ -581,7 +581,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     return map;
   }, [filteredAyahs, activeProfile]);
 
-  // تظليل الكلمات المطابقة بدقة UTF-16 عبر المحرك الموحد دون تقطيع اتصال الحروف
+  // تظليل الجزء المطابق بدقة UTF-16 عبر المحرك الموحد دون تقطيع اتصال الحروف
   const renderHighlightedVerseTokens = useCallback((rawAyahText: string, ayahNumber: number) => {
     if (!activeSearchQuery.trim() || /^\d+$/.test(activeSearchQuery.trim())) {
       return rawAyahText;
@@ -592,24 +592,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       return rawAyahText;
     }
 
-    const wsTokens = mapWhitespaceTokens(rawAyahText);
-    return wsTokens.map((tok, idx) => {
-      const isMatched = spans.some(
-        sp => tok.startOffset < sp.rawEnd && tok.endOffset > sp.rawStart
-      );
-      return (
-        <React.Fragment key={idx}>
-          {isMatched ? (
-            <mark className="bg-[#B8935F]/25 dark:bg-[#C5A16A]/25 text-[#0F1419] dark:text-[#F4F0E7] px-1 py-0.5 rounded-[3px] border-b border-[#B8935F]">
-              {tok.text}
-            </mark>
-          ) : (
-            <span>{tok.text}</span>
-          )}
-          {idx < wsTokens.length - 1 ? ' ' : ''}
-        </React.Fragment>
-      );
-    });
+    return <HighlightedQuranText text={rawAyahText} spans={spans} />;
   }, [activeSearchQuery, ayahMatchSpansMap]);
 
   // التمرير التلقائي السلس والتمييز البصري المؤقت للآية المستهدفة
