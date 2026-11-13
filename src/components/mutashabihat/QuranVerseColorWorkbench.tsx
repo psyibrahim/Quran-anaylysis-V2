@@ -238,11 +238,10 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
         ? 'space-y-2' 
         : 'bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] p-4 sm:p-5 shadow-xs space-y-3'
     }`}>
-      {/* Top Toolbar: Rendered in standard mode or when actively editing in compact mode */}
+      {/* Top Toolbar: Rendered in standard mode or streamlined 1-line bar when actively editing in compact mode */}
       {compact ? (
-        // In compact mode: only show interactive actions when editing OR a minimal copy link
-        (!readOnly && (
-          <div className="flex items-center justify-between text-xs py-1 px-2 bg-[#F1ECE0]/75 dark:bg-[#142825]/80 rounded-[6px] border border-[#DED8C9]/80 dark:border-[#33433F]/80">
+        !readOnly && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs py-1 px-2 bg-[#F1ECE0]/75 dark:bg-[#142825]/80 rounded-[6px] border border-[#DED8C9]/80 dark:border-[#33433F]/80">
             <div className="flex items-center gap-1">
               <button
                 type="button"
@@ -257,11 +256,14 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
                 type="button"
                 onClick={handleRedo}
                 disabled={redoStack.length === 0}
-                className="p-1 rounded-[4px] hover:bg-[#F1ECE0] dark:hover:bg-[#1A2625] text-[#53605E] dark:text-[#B7C1BC] disabled:opacity-30 cursor-pointer"
+                className="p-1 rounded-[4px] hover:bg-[#DED8C9]/45 dark:hover:bg-[#1D3531] text-[#53605E] dark:text-[#B7C1BC] disabled:opacity-30 cursor-pointer"
                 title="إعادة التلوين (Ctrl+Y)"
               >
                 <RotateCw className="w-3.5 h-3.5" />
               </button>
+              <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] tabular-nums px-1">
+                {ranges.length} مقاطع ملونة
+              </span>
               {ranges.length > 0 && (
                 <button
                   type="button"
@@ -282,7 +284,7 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
               <span>{copied ? 'تم النسخ' : 'نسخ الآية'}</span>
             </button>
           </div>
-        ))
+        )
       ) : (
         /* Standard Standalone Top Toolbar */
         <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70 text-xs">
@@ -591,8 +593,8 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
         </div>
       )}
 
-      {/* Guide notice if no selection */}
-      {!readOnly && selection === null && (
+      {/* Guide notice if no selection (rendered in full standalone mode; compact mode shows it once in parent studio) */}
+      {!compact && !readOnly && selection === null && (
         <div className="flex items-center justify-between text-[11px] text-[#53605E] dark:text-[#B7C1BC] bg-[#F1ECE0]/65 dark:bg-[#142825]/70 p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F]">
           <div className="flex items-center gap-2">
             <HelpCircle className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A]" />
@@ -600,7 +602,7 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
               طريقة التحديد: انقر على كلمة لتحديدها، أو انقر على الكلمة الأولى ثم انقر مع Shift على الكلمة الأخيرة لتحديد مقطع كامل وتلوينه.
             </span>
           </div>
-          <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96] font-mono">
+          <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96] tabular-nums shrink-0">
             {ranges.length} مقاطع ملونة
           </span>
         </div>

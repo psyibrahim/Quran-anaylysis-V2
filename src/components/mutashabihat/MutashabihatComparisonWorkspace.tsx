@@ -638,110 +638,117 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
               <div
                 key={idx}
                 id={`occ-row-${idx}`}
-                className={`w-full rounded-[8px] border transition-colors duration-150 overflow-hidden shadow-2xs ${
+                className={`w-full rounded-[8px] border transition-colors duration-150 overflow-hidden shadow-2xs flex flex-col md:flex-row items-stretch ${
                   isEditing
                     ? 'border-[#1A5C5C] dark:border-[#C5A16A] ring-1 ring-[#1A5C5C]/30 dark:ring-[#C5A16A]/30 bg-[#FBF9F2] dark:bg-[#172322]'
                     : 'bg-[#FBF9F2] dark:bg-[#172322] border-[#DED8C9] dark:border-[#33433F] hover:border-[#1A5C5C]/40 dark:hover:border-[#2B7470]/60'
                 }`}
               >
-                {/* Ultra-Slim Single-Row Occurrence Header */}
-                <div className="flex items-center justify-between gap-2 px-3 sm:px-3.5 py-2 bg-[#F1ECE0]/75 dark:bg-[#142825]/85 border-b border-[#DED8C9]/80 dark:border-[#33433F]/80 text-xs">
-                  {/* Location Title & Badges */}
-                  <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-                    <span className="px-1.5 py-0.5 rounded-[4px] font-bold text-[11px] bg-[#E8F1EF] text-[#1A5C5C] dark:bg-[#183130] dark:text-[#C5A16A] border border-[#1A5C5C]/25 dark:border-[#2B7470] shrink-0">
-                      الموضع {idx + 1} من {currentGroup.occurrences.length}
-                    </span>
-                    <h3 className="font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7] font-sans-arabic shrink-0">
-                      سورة {formatSurahName(loc.surahName)} · الآية {loc.verseNumber}
-                    </h3>
-                    <span className="hidden md:inline-block text-[11px] text-[#7B8885] dark:text-[#8B9B96] tabular-nums shrink-0">
-                      ج{loc.juz} · ح{loc.hizb} · ص{loc.page}
-                    </span>
-                    {isEditing && (
-                      <span className="px-1.5 py-0.2 rounded-[4px] text-[10px] font-bold bg-[#E8F1EF] text-[#15803D] dark:bg-[#183130] dark:text-[#4ADE80] border border-[#1A5C5C]/30 dark:border-[#2B7470]/60">
-                        قيد التلوين
+                {/* Compact RTL Right-Hand Metadata & Controls Rail */}
+                <div className="md:w-[196px] lg:w-[208px] shrink-0 bg-[#F1ECE0]/75 dark:bg-[#142825]/85 border-b md:border-b-0 md:border-e border-[#DED8C9]/80 dark:border-[#33433F]/80 px-3 py-2.5 flex flex-col justify-start gap-2 text-xs">
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="px-1.5 py-0.5 rounded-[4px] font-bold text-[10px] bg-[#E8F1EF] text-[#1A5C5C] dark:bg-[#183130] dark:text-[#C5A16A] border border-[#1A5C5C]/25 dark:border-[#2B7470] shrink-0">
+                        الموضع {idx + 1} من {currentGroup.occurrences.length}
                       </span>
-                    )}
+                      {isEditing && (
+                        <span className="px-1.5 py-0.5 rounded-[4px] text-[10px] font-bold bg-[#E8F1EF] text-[#15803D] dark:bg-[#183130] dark:text-[#4ADE80] border border-[#1A5C5C]/30 dark:border-[#2B7470]/60">
+                          قيد التلوين
+                        </span>
+                      )}
+                    </div>
+
+                    <h3 className="font-bold text-[13px] leading-snug text-[#0F1419] dark:text-[#F4F0E7] font-sans-arabic">
+                      {formatSurahName(loc.surahName)} · الآية {loc.verseNumber}
+                    </h3>
+
+                    <div className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] tabular-nums">
+                      ج{loc.juz} · ح{loc.hizb} · ص{loc.page}
+                    </div>
                   </div>
 
-                  {/* Compact Single-Row Action Toolbar */}
-                  <div className="flex items-center gap-1 shrink-0">
-                    {/* Move Up (تقديم) */}
-                    <button
-                      type="button"
-                      disabled={isFirst}
-                      onClick={() => handleMoveOccurrenceUp(idx)}
-                      className={`p-1 rounded-[4px] border transition-colors cursor-pointer ${
-                        isFirst
-                          ? 'opacity-25 border-[#DED8C9] dark:border-[#33433F] text-[#7B8885] cursor-not-allowed'
-                          : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:bg-[#F1ECE0] text-[#53605E] dark:text-[#B7C1BC]'
-                      }`}
-                      title="تقديم الموضع للأعلى"
-                    >
-                      <ArrowUp className="w-3.5 h-3.5" />
-                    </button>
-
-                    {/* Move Down (تأخير) */}
-                    <button
-                      type="button"
-                      disabled={isLast}
-                      onClick={() => handleMoveOccurrenceDown(idx)}
-                      className={`p-1 rounded-[4px] border transition-colors cursor-pointer ${
-                        isLast
-                          ? 'opacity-25 border-[#DED8C9] dark:border-[#33433F] text-[#7B8885] cursor-not-allowed'
-                          : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:bg-[#F1ECE0] text-[#53605E] dark:text-[#B7C1BC]'
-                      }`}
-                      title="تأخير الموضع للأسفل"
-                    >
-                      <ArrowDown className="w-3.5 h-3.5" />
-                    </button>
-
-                    {/* Toggle Interactive Coloring */}
-                    <button
-                      type="button"
-                      onClick={() => setInlineEditingIndex(isEditing ? null : idx)}
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[11px] font-bold border transition-colors cursor-pointer ${
-                        isEditing
-                          ? 'bg-[#1A5C5C] text-[#F4F0E7] border-[#144848] dark:bg-[#2B7470] dark:text-[#F4F0E7]'
-                          : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#F1ECE0]'
-                      }`}
-                      title={isEditing ? 'إغلاق وضع التلوين' : 'تعديل التلوين'}
-                    >
-                      <Palette className="w-3 h-3" />
-                      <span>{isEditing ? 'إنهاء التلوين' : 'تعديل التلوين'}</span>
-                    </button>
-
-                    {/* Open In Quran Reader */}
-                    {onOpenInReader && (
+                  {/* Single-Row Compact Action Toolbar */}
+                  <div className="flex items-center justify-between gap-1 pt-1.5 border-t border-[#DED8C9]/65 dark:border-[#33433F]/65">
+                    <div className="flex items-center gap-0.5">
+                      {/* Move Up (تقديم) */}
                       <button
                         type="button"
-                        onClick={() => onOpenInReader(loc.surahNumber, loc.verseNumber)}
-                        className="p-1 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#F1ECE0] transition-colors cursor-pointer"
-                        title="عرض الآية في المصحف"
+                        disabled={isFirst}
+                        onClick={() => handleMoveOccurrenceUp(idx)}
+                        className={`p-1 rounded-[4px] border transition-colors cursor-pointer ${
+                          isFirst
+                            ? 'opacity-25 border-[#DED8C9] dark:border-[#33433F] text-[#7B8885] cursor-not-allowed'
+                            : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:bg-[#F1ECE0] text-[#53605E] dark:text-[#B7C1BC]'
+                        }`}
+                        title="تقديم الموضع للأعلى"
                       >
-                        <BookOpen className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A]" />
+                        <ArrowUp className="w-3.5 h-3.5" />
                       </button>
-                    )}
 
-                    {/* Delete Occurrence */}
-                    <button
-                      type="button"
-                      disabled={currentGroup.occurrences.length <= 1}
-                      onClick={() => setDeletingIndex(idx)}
-                      className={`p-1 rounded-[4px] border transition-colors cursor-pointer ${
-                        currentGroup.occurrences.length <= 1
-                          ? 'opacity-25 border-[#DED8C9] dark:border-[#33433F] text-[#7B8885] cursor-not-allowed'
-                          : 'border-rose-400/50 dark:border-rose-800/60 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10'
-                      }`}
-                      title="حذف هذا الموضع من المقارنة"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                      {/* Move Down (تأخير) */}
+                      <button
+                        type="button"
+                        disabled={isLast}
+                        onClick={() => handleMoveOccurrenceDown(idx)}
+                        className={`p-1 rounded-[4px] border transition-colors cursor-pointer ${
+                          isLast
+                            ? 'opacity-25 border-[#DED8C9] dark:border-[#33433F] text-[#7B8885] cursor-not-allowed'
+                            : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:bg-[#F1ECE0] text-[#53605E] dark:text-[#B7C1BC]'
+                        }`}
+                        title="تأخير الموضع للأسفل"
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </button>
+
+                      {/* Toggle Interactive Coloring */}
+                      <button
+                        type="button"
+                        onClick={() => setInlineEditingIndex(isEditing ? null : idx)}
+                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] text-[10px] font-bold border transition-colors cursor-pointer ${
+                          isEditing
+                            ? 'bg-[#1A5C5C] text-[#F4F0E7] border-[#144848] dark:bg-[#2B7470] dark:text-[#F4F0E7]'
+                            : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#F1ECE0]'
+                        }`}
+                        title={isEditing ? 'إغلاق وضع التلوين' : 'تعديل التلوين'}
+                      >
+                        <Palette className="w-3 h-3" />
+                        <span>{isEditing ? 'إنهاء' : 'تعديل التلوين'}</span>
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-0.5">
+                      {/* Open In Quran Reader */}
+                      {onOpenInReader && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenInReader(loc.surahNumber, loc.verseNumber)}
+                          className="p-1 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#F1ECE0] transition-colors cursor-pointer"
+                          title="عرض الآية في المصحف"
+                        >
+                          <BookOpen className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A]" />
+                        </button>
+                      )}
+
+                      {/* Delete Occurrence */}
+                      <button
+                        type="button"
+                        disabled={currentGroup.occurrences.length <= 1}
+                        onClick={() => setDeletingIndex(idx)}
+                        className={`p-1 rounded-[4px] border transition-colors cursor-pointer ${
+                          currentGroup.occurrences.length <= 1
+                            ? 'opacity-25 border-[#DED8C9] dark:border-[#33433F] text-[#7B8885] cursor-not-allowed'
+                            : 'border-rose-400/50 dark:border-rose-800/60 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10'
+                        }`}
+                        title="حذف هذا الموضع من المقارنة"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
 
-                {/* Occurrence Body: Full Width Compact Verse Canvas */}
-                <div className="w-full p-2.5 sm:p-3">
+                {/* Occurrence Body: Dedicated Expanded Reading Canvas */}
+                <div className="flex-1 min-w-0 px-3.5 sm:px-4 py-2.5 flex flex-col justify-center">
                   <QuranVerseColorWorkbench
                     textUthmani={loc.textUthmani}
                     ranges={hideHighlights ? [] : (loc.ranges || [])}
@@ -755,9 +762,9 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
                   />
 
                   {loc.notes && (
-                    <div className="mt-2 px-2.5 py-1.5 text-[11px] text-[#0F1419] dark:text-[#F4F0E7] bg-[#F7F2E8]/75 dark:bg-[#262118]/75 rounded-[6px] border border-[#B8935F]/30 dark:border-[#C5A16A]/30 flex items-center gap-1.5">
+                    <div className="mt-2 pt-1.5 border-t border-[#E8E2D6]/80 dark:border-[#23302D]/80 text-[11px] text-[#53605E] dark:text-[#B7C1BC] flex items-start gap-1.5">
                       <span className="text-[#8C6B37] dark:text-[#C5A16A] shrink-0 font-bold">توجيه:</span>
-                      <p className="leading-snug truncate hover:whitespace-normal">{loc.notes}</p>
+                      <p className="leading-relaxed">{loc.notes}</p>
                     </div>
                   )}
                 </div>
@@ -830,121 +837,115 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
           {/* Side by Side Verse Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {/* Location A Card */}
-            <div className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] overflow-hidden shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between px-3 py-2 bg-[#F1ECE0]/75 dark:bg-[#142825]/85 border-b border-[#DED8C9]/80 dark:border-[#33433F]/80 text-xs">
-                  <div>
-                    <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96]">الموضع الأول</span>
-                    <h3 className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A]">
-                      {formatSurahName(locA.surahName)} · الآية {locA.verseNumber}
-                    </h3>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-[4px] bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9]/70 dark:border-[#33433F]/70 text-[#53605E] dark:text-[#B7C1BC] tabular-nums">
-                      ج{locA.juz} · ح{locA.hizb}
-                    </span>
+            <div className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] overflow-hidden shadow-2xs flex flex-col">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[#F1ECE0]/75 dark:bg-[#142825]/85 border-b border-[#DED8C9]/80 dark:border-[#33433F]/80 text-xs">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96] shrink-0">الموضع الأول</span>
+                  <span className="text-[#B8935F] dark:text-[#C5A16A]" aria-hidden="true">·</span>
+                  <h3 className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A] truncate">
+                    {formatSurahName(locA.surahName)} · الآية {locA.verseNumber}
+                  </h3>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-[4px] bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9]/70 dark:border-[#33433F]/70 text-[#53605E] dark:text-[#B7C1BC] tabular-nums">
+                    ج{locA.juz} · ح{locA.hizb}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setInlineEditingIndex(inlineEditingIndex === safeIdxA ? null : safeIdxA)}
+                    className="px-2 py-0.5 rounded-[4px] text-[11px] font-bold border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] hover:bg-[#F7F4EA] dark:hover:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer"
+                  >
+                    {inlineEditingIndex === safeIdxA ? 'إغلاق التعديل' : 'تعديل التلوين'}
+                  </button>
+                  {onOpenInReader && (
                     <button
                       type="button"
-                      onClick={() => setInlineEditingIndex(inlineEditingIndex === safeIdxA ? null : safeIdxA)}
-                      className="px-2 py-0.5 rounded-[4px] text-[11px] font-bold border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] hover:bg-[#F7F4EA] dark:hover:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer"
+                      onClick={() => onOpenInReader(locA.surahNumber, locA.verseNumber)}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[11px] font-bold bg-[#E8F1EF] text-[#1A5C5C] dark:bg-[#183130] dark:text-[#C5A16A] hover:bg-[#1A5C5C]/20 transition-colors cursor-pointer"
+                      title="عرض الآية في المصحف"
                     >
-                      {inlineEditingIndex === safeIdxA ? 'إغلاق التعديل' : 'تعديل التلوين'}
+                      <BookOpen className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">بالمصحف</span>
                     </button>
-                  </div>
-                </div>
-
-                <div className="p-3">
-                  <QuranVerseColorWorkbench
-                    textUthmani={locA.textUthmani}
-                    ranges={hideHighlights ? [] : (locA.ranges || [])}
-                    palette={palette}
-                    selectedColorId={selectedColorId}
-                    onRangesChange={(newRanges) => handleUpdateLocationRanges(safeIdxA, newRanges)}
-                    onSelectColor={(id) => setSelectedColorId(id)}
-                    readOnly={inlineEditingIndex !== safeIdxA}
-                    fontSize={fontSize}
-                    compact={true}
-                  />
-
-                  {locA.notes && (
-                    <p className="mt-2 text-[11px] text-[#0F1419] dark:text-[#F4F0E7] bg-[#F7F2E8]/75 dark:bg-[#262118]/75 p-2 rounded-[6px] border border-[#B8935F]/30 dark:border-[#C5A16A]/30">
-                      <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">توجيه: </span>{locA.notes}
-                    </p>
                   )}
                 </div>
               </div>
 
-              {onOpenInReader && (
-                <div className="px-3 py-2 bg-[#F7F4EA]/75 dark:bg-[#121C1B]/65 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => onOpenInReader(locA.surahNumber, locA.verseNumber)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] text-xs font-bold bg-[#E8F1EF] text-[#1A5C5C] dark:bg-[#183130] dark:text-[#C5A16A] hover:bg-[#1A5C5C]/20 transition-colors cursor-pointer"
-                  >
-                    <BookOpen className="w-3.5 h-3.5" />
-                    <span>عرض الآية في المصحف</span>
-                  </button>
-                </div>
-              )}
+              <div className="px-3.5 py-2.5 flex-1">
+                <QuranVerseColorWorkbench
+                  textUthmani={locA.textUthmani}
+                  ranges={hideHighlights ? [] : (locA.ranges || [])}
+                  palette={palette}
+                  selectedColorId={selectedColorId}
+                  onRangesChange={(newRanges) => handleUpdateLocationRanges(safeIdxA, newRanges)}
+                  onSelectColor={(id) => setSelectedColorId(id)}
+                  readOnly={inlineEditingIndex !== safeIdxA}
+                  fontSize={fontSize}
+                  compact={true}
+                />
+
+                {locA.notes && (
+                  <p className="mt-2 pt-1.5 border-t border-[#E8E2D6]/80 dark:border-[#23302D]/80 text-[11px] text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+                    <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">توجيه: </span>{locA.notes}
+                  </p>
+                )}
+              </div>
             </div>
 
             {/* Location B Card */}
-            <div className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] overflow-hidden shadow-2xs flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between px-3 py-2 bg-[#F1ECE0]/75 dark:bg-[#142825]/85 border-b border-[#DED8C9]/80 dark:border-[#33433F]/80 text-xs">
-                  <div>
-                    <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96]">الموضع الثاني</span>
-                    <h3 className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A]">
-                      {formatSurahName(locB.surahName)} · الآية {locB.verseNumber}
-                    </h3>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-[4px] bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9]/70 dark:border-[#33433F]/70 text-[#53605E] dark:text-[#B7C1BC] tabular-nums">
-                      ج{locB.juz} · ح{locB.hizb}
-                    </span>
+            <div className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] overflow-hidden shadow-2xs flex flex-col">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[#F1ECE0]/75 dark:bg-[#142825]/85 border-b border-[#DED8C9]/80 dark:border-[#33433F]/80 text-xs">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96] shrink-0">الموضع الثاني</span>
+                  <span className="text-[#B8935F] dark:text-[#C5A16A]" aria-hidden="true">·</span>
+                  <h3 className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A] truncate">
+                    {formatSurahName(locB.surahName)} · الآية {locB.verseNumber}
+                  </h3>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-[4px] bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9]/70 dark:border-[#33433F]/70 text-[#53605E] dark:text-[#B7C1BC] tabular-nums">
+                    ج{locB.juz} · ح{locB.hizb}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setInlineEditingIndex(inlineEditingIndex === safeIdxB ? null : safeIdxB)}
+                    className="px-2 py-0.5 rounded-[4px] text-[11px] font-bold border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] hover:bg-[#F7F4EA] dark:hover:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer"
+                  >
+                    {inlineEditingIndex === safeIdxB ? 'إغلاق التعديل' : 'تعديل التلوين'}
+                  </button>
+                  {onOpenInReader && (
                     <button
                       type="button"
-                      onClick={() => setInlineEditingIndex(inlineEditingIndex === safeIdxB ? null : safeIdxB)}
-                      className="px-2 py-0.5 rounded-[4px] text-[11px] font-bold border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] hover:bg-[#F7F4EA] dark:hover:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer"
+                      onClick={() => onOpenInReader(locB.surahNumber, locB.verseNumber)}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[11px] font-bold bg-[#E8F1EF] text-[#1A5C5C] dark:bg-[#183130] dark:text-[#C5A16A] hover:bg-[#1A5C5C]/20 transition-colors cursor-pointer"
+                      title="عرض الآية في المصحف"
                     >
-                      {inlineEditingIndex === safeIdxB ? 'إغلاق التعديل' : 'تعديل التلوين'}
+                      <BookOpen className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">بالمصحف</span>
                     </button>
-                  </div>
-                </div>
-
-                <div className="p-3">
-                  <QuranVerseColorWorkbench
-                    textUthmani={locB.textUthmani}
-                    ranges={hideHighlights ? [] : (locB.ranges || [])}
-                    palette={palette}
-                    selectedColorId={selectedColorId}
-                    onRangesChange={(newRanges) => handleUpdateLocationRanges(safeIdxB, newRanges)}
-                    onSelectColor={(id) => setSelectedColorId(id)}
-                    readOnly={inlineEditingIndex !== safeIdxB}
-                    fontSize={fontSize}
-                    compact={true}
-                  />
-
-                  {locB.notes && (
-                    <p className="mt-2 text-[11px] text-[#0F1419] dark:text-[#F4F0E7] bg-[#F7F2E8]/75 dark:bg-[#262118]/75 p-2 rounded-[6px] border border-[#B8935F]/30 dark:border-[#C5A16A]/30">
-                      <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">توجيه: </span>{locB.notes}
-                    </p>
                   )}
                 </div>
               </div>
 
-              {onOpenInReader && (
-                <div className="px-3 py-2 bg-[#F7F4EA]/75 dark:bg-[#121C1B]/65 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => onOpenInReader(locB.surahNumber, locB.verseNumber)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] text-xs font-bold bg-[#E8F1EF] text-[#1A5C5C] dark:bg-[#183130] dark:text-[#C5A16A] hover:bg-[#1A5C5C]/20 transition-colors cursor-pointer"
-                  >
-                    <BookOpen className="w-3.5 h-3.5" />
-                    <span>عرض الآية في المصحف</span>
-                  </button>
-                </div>
-              )}
+              <div className="px-3.5 py-2.5 flex-1">
+                <QuranVerseColorWorkbench
+                  textUthmani={locB.textUthmani}
+                  ranges={hideHighlights ? [] : (locB.ranges || [])}
+                  palette={palette}
+                  selectedColorId={selectedColorId}
+                  onRangesChange={(newRanges) => handleUpdateLocationRanges(safeIdxB, newRanges)}
+                  onSelectColor={(id) => setSelectedColorId(id)}
+                  readOnly={inlineEditingIndex !== safeIdxB}
+                  fontSize={fontSize}
+                  compact={true}
+                />
+
+                {locB.notes && (
+                  <p className="mt-2 pt-1.5 border-t border-[#E8E2D6]/80 dark:border-[#23302D]/80 text-[11px] text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+                    <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">توجيه: </span>{locB.notes}
+                  </p>
+                )}
+              </div>
             </div>
           </div>
 

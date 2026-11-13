@@ -441,7 +441,7 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
             compact={true}
           />
           <p className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] px-1">
-            الأولوية للتلوين اليدوي حالياً (يُعلّق إبراز الفروق الآلي تلقائياً لمنع التداخل).
+            الأولوية للتلوين اليدوي حالياً (يُعلّق إبراز الفروق الآلي تلقائياً لمنع التداخل) · انقر على كلمة أو مع Shift لتحديد مقطع وتلوينه.
           </p>
         </div>
       )}
@@ -488,99 +488,112 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
           </p>
         </ResearchCard>
       ) : viewMode === 'parallel' ? (
-        /* PARALLEL STACKED COMPARISON */
-        <div className="space-y-2.5">
+        /* PARALLEL STACKED COMPARISON WITH COMPACT RTL RIGHT RAIL */
+        <div className="space-y-2">
           {occurrences.map((loc, idx) => {
             const isFirst = idx === 0;
             const isLast = idx === occurrences.length - 1;
             const diffWords = parallelVisualDiff?.[idx];
             const isReferenceVerse = showDiff && !isColoringMode && occurrences.length >= 2 && idx === 0;
+            const isEditingNote = editingNoteIdx === idx;
 
             return (
               <article
                 key={`${loc.surahNumber}:${loc.verseNumber}:${idx}`}
-                className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] overflow-hidden"
+                className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] overflow-hidden flex flex-col md:flex-row items-stretch"
               >
-                {/* Slim Single-Row Verse Header Band */}
-                <div className="flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2 bg-[#F1ECE0]/75 dark:bg-[#142825]/85 border-b border-[#DED8C9]/80 dark:border-[#33433F]/80 text-xs">
-                  <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                    <span className="font-mono tabular-nums font-bold text-[#8C6B37] dark:text-[#C5A16A]">
-                      {idx + 1}.
-                    </span>
-                    <h3 className="font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7]">
-                      سورة {formatSurahName(loc.surahName)} · الآية {loc.verseNumber}
-                    </h3>
-                    {isReferenceVerse && (
-                      <span
-                        data-testid="reference-verse-badge"
-                        className="text-[11px] font-bold text-[#1A5C5C] dark:text-[#C5A16A] px-1.5 py-0.5 rounded-[4px] bg-[#E8F1EF] dark:bg-[#183130] border border-[#1A5C5C]/25 dark:border-[#2B7470]"
-                      >
-                        الآية المرجعية
-                      </span>
-                    )}
-                    <span className="text-[#B8935F] dark:text-[#C5A16A] hidden sm:inline" aria-hidden="true">·</span>
-                    <span className="hidden sm:inline text-[#53605E] dark:text-[#B7C1BC] tabular-nums">
-                      ص {loc.page} · ج {loc.juz} · ح {loc.hizb}
-                    </span>
+                {/* Compact RTL Right-Hand Metadata & Controls Rail */}
+                <div className="md:w-[196px] lg:w-[208px] shrink-0 bg-[#F1ECE0]/70 dark:bg-[#142825]/80 border-b md:border-b-0 md:border-e border-[#DED8C9]/80 dark:border-[#33433F]/80 px-3 py-2.5 flex flex-col justify-start gap-2 text-xs">
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex items-start justify-between gap-1.5">
+                      <h3 className="font-bold text-[13px] leading-snug text-[#0F1419] dark:text-[#F4F0E7]">
+                        <span className="tabular-nums font-bold text-[#8C6B37] dark:text-[#C5A16A] me-1">
+                          {idx + 1}.
+                        </span>
+                        {formatSurahName(loc.surahName)} · الآية {loc.verseNumber}
+                      </h3>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#53605E] dark:text-[#B7C1BC] tabular-nums">
+                      <span>ص {loc.page} · ج {loc.juz} · ح {loc.hizb}</span>
+                      {isReferenceVerse && (
+                        <span
+                          data-testid="reference-verse-badge"
+                          className="text-[10px] font-bold text-[#1A5C5C] dark:text-[#C5A16A] px-1.5 py-0.5 rounded-[4px] bg-[#E8F1EF] dark:bg-[#183130] border border-[#1A5C5C]/25 dark:border-[#2B7470]"
+                        >
+                          الآية المرجعية
+                        </span>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      disabled={isFirst}
-                      onClick={() => onReorderOccurrences(idx, idx - 1)}
-                      className="p-1 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#DED8C9]/45 dark:hover:bg-[#1D3531] disabled:opacity-25 cursor-pointer"
-                      title="تقديم للأعلى"
-                    >
-                      <ArrowUp className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isLast}
-                      onClick={() => onReorderOccurrences(idx, idx + 1)}
-                      className="p-1 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#DED8C9]/45 dark:hover:bg-[#1D3531] disabled:opacity-25 cursor-pointer"
-                      title="تأخير للأسفل"
-                    >
-                      <ArrowDown className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (editingNoteIdx === idx) {
-                          setEditingNoteIdx(null);
-                        } else {
-                          setDraftOccNote(loc.notes || '');
-                          setEditingNoteIdx(idx);
-                        }
-                      }}
-                      className="px-2 py-1 rounded-[6px] text-[11px] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#DED8C9]/45 dark:hover:bg-[#1D3531] cursor-pointer"
-                      title="إضافة أو تعديل ملاحظة على هذه الآية"
-                    >
-                      ملاحظة
-                    </button>
-                    {onOpenInReader && (
+                  {/* All Verse Actions Compacted into Single Horizontal Row */}
+                  <div className="flex items-center justify-between gap-1 pt-1.5 border-t border-[#DED8C9]/65 dark:border-[#33433F]/65">
+                    <div className="flex items-center gap-0.5">
                       <button
                         type="button"
-                        onClick={() => onOpenInReader(loc.surahNumber, loc.verseNumber)}
-                        className="p-1 rounded-[6px] text-[#1A5C5C] dark:text-[#C5A16A] hover:bg-[#E8F1EF] dark:hover:bg-[#183130] cursor-pointer"
-                        title="فتح الآية في المصحف"
+                        disabled={isFirst}
+                        onClick={() => onReorderOccurrences(idx, idx - 1)}
+                        className="p-1 rounded-[5px] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#DED8C9]/50 dark:hover:bg-[#1D3531] disabled:opacity-25 cursor-pointer"
+                        title="تقديم للأعلى"
                       >
-                        <BookOpen className="w-3.5 h-3.5" />
+                        <ArrowUp className="w-3.5 h-3.5" />
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => onRemoveOccurrence(idx)}
-                      className="p-1 rounded-[6px] text-[#7B8885] hover:text-[#BE123C] dark:hover:text-[#F43F5E] hover:bg-rose-500/10 cursor-pointer"
-                      title="إزالة من المقارنة"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
+                      <button
+                        type="button"
+                        disabled={isLast}
+                        onClick={() => onReorderOccurrences(idx, idx + 1)}
+                        className="p-1 rounded-[5px] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#DED8C9]/50 dark:hover:bg-[#1D3531] disabled:opacity-25 cursor-pointer"
+                        title="تأخير للأسفل"
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isEditingNote) {
+                            setEditingNoteIdx(null);
+                          } else {
+                            setDraftOccNote(loc.notes || '');
+                            setEditingNoteIdx(idx);
+                          }
+                        }}
+                        className={`px-1.5 py-0.5 rounded-[5px] text-[11px] transition-colors cursor-pointer ${
+                          isEditingNote || loc.notes
+                            ? 'bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] font-medium border border-[#B8935F]/30'
+                            : 'text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#DED8C9]/50 dark:hover:bg-[#1D3531]'
+                        }`}
+                        title="إضافة أو تعديل ملاحظة على هذه الآية"
+                      >
+                        ملاحظة
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-0.5">
+                      {onOpenInReader && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenInReader(loc.surahNumber, loc.verseNumber)}
+                          className="p-1 rounded-[5px] text-[#1A5C5C] dark:text-[#C5A16A] hover:bg-[#E8F1EF] dark:hover:bg-[#183130] cursor-pointer"
+                          title="فتح الآية في المصحف"
+                        >
+                          <BookOpen className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onRemoveOccurrence(idx)}
+                        className="p-1 rounded-[5px] text-[#7B8885] hover:text-[#BE123C] dark:hover:text-[#F43F5E] hover:bg-rose-500/10 cursor-pointer"
+                        title="إزالة من المقارنة"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
 
-                {/* Verse Body */}
-                <div className="px-3.5 sm:px-4 py-3">
+                {/* Main Verse Reading Canvas + Inline Note */}
+                <div className="flex-1 min-w-0 px-3.5 sm:px-4 py-2.5 flex flex-col justify-center">
                   {isColoringMode ? (
                     <QuranVerseColorWorkbench
                       textUthmani={loc.textUthmani}
@@ -601,49 +614,49 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                     />
                   ) : (
                     <p
-                      className="font-quran text-[#0F1419] dark:text-[#F4F0E7] text-right leading-[2.2] select-text"
+                      className="font-quran text-[#0F1419] dark:text-[#F4F0E7] text-right leading-[2.15] select-text"
                       style={{ fontSize: `calc(${fontSize}px * var(--app-font-scale, 1.2) / 1.2)` }}
                       dir="rtl"
                     >
                       {loc.textUthmani}
                     </p>
                   )}
-                </div>
 
-                {/* Per-occurrence Note (view or inline edit) */}
-                {editingNoteIdx === idx ? (
-                  <div className="px-3.5 sm:px-4 py-2 bg-[#F7F4EA] dark:bg-[#121C1B] border-t border-[#E8E2D6] dark:border-[#23302D] flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={draftOccNote}
-                      onChange={(e) => setDraftOccNote(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
+                  {/* Inline Note / Scholarly Guidance */}
+                  {isEditingNote ? (
+                    <div className="mt-2 pt-2 border-t border-[#E8E2D6] dark:border-[#23302D] flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={draftOccNote}
+                        onChange={(e) => setDraftOccNote(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            onUpdateOccurrenceNote(idx, draftOccNote);
+                            setEditingNoteIdx(null);
+                          }
+                          if (e.key === 'Escape') setEditingNoteIdx(null);
+                        }}
+                        placeholder="ملاحظة موجزة حول هذا الموضع..."
+                        className="flex-1 px-2.5 py-1 rounded-[6px] text-xs border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
                           onUpdateOccurrenceNote(idx, draftOccNote);
                           setEditingNoteIdx(null);
-                        }
-                        if (e.key === 'Escape') setEditingNoteIdx(null);
-                      }}
-                      placeholder="ملاحظة موجزة حول هذا الموضع..."
-                      className="flex-1 px-2.5 py-1 rounded-[6px] text-xs border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#0F1419] dark:text-[#F4F0E7] outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onUpdateOccurrenceNote(idx, draftOccNote);
-                        setEditingNoteIdx(null);
-                      }}
-                      className="px-2.5 py-1 rounded-[6px] text-xs font-bold bg-[#1A5C5C] text-[#F4F0E7] cursor-pointer"
-                    >
-                      حفظ
-                    </button>
-                  </div>
-                ) : loc.notes ? (
-                  <p className="px-3.5 sm:px-4 py-2 bg-[#F7F2E8]/65 dark:bg-[#262118]/70 border-t border-[#E8E2D6] dark:border-[#23302D] text-xs text-[#53605E] dark:text-[#B7C1BC]">
-                    <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">توجيه: </span>
-                    {loc.notes}
-                  </p>
-                ) : null}
+                        }}
+                        className="px-2.5 py-1 rounded-[6px] text-xs font-bold bg-[#1A5C5C] text-[#F4F0E7] cursor-pointer"
+                      >
+                        حفظ
+                      </button>
+                    </div>
+                  ) : loc.notes ? (
+                    <p className="mt-2 pt-1.5 border-t border-[#E8E2D6]/80 dark:border-[#23302D]/80 text-[11px] text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+                      <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">توجيه: </span>
+                      {loc.notes}
+                    </p>
+                  ) : null}
+                </div>
               </article>
             );
           })}
@@ -720,7 +733,7 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                   className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] overflow-hidden flex flex-col justify-between"
                 >
                   <div className="flex-1 flex flex-col">
-                    <div className="flex items-center justify-between gap-2 px-4 py-2 bg-[#F1ECE0]/75 dark:bg-[#142825]/85 border-b border-[#DED8C9]/80 dark:border-[#33433F]/80 text-xs">
+                    <div className="flex items-center justify-between gap-2 px-3.5 py-2 bg-[#F1ECE0]/75 dark:bg-[#142825]/85 border-b border-[#DED8C9]/80 dark:border-[#33433F]/80 text-xs">
                       <div className="flex items-center gap-2 min-w-0 flex-wrap">
                         <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
                           {formatSurahName(entry.loc.surahName)} · الآية {entry.loc.verseNumber}
@@ -734,12 +747,25 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                           </span>
                         )}
                       </div>
-                      <span className="text-[#53605E] dark:text-[#B7C1BC] tabular-nums shrink-0">
-                        ص {entry.loc.page} · ج {entry.loc.juz}
-                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-[#53605E] dark:text-[#B7C1BC] tabular-nums">
+                          ص {entry.loc.page} · ج {entry.loc.juz}
+                        </span>
+                        {onOpenInReader && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenInReader(entry.loc.surahNumber, entry.loc.verseNumber)}
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] text-[11px] font-medium text-[#1A5C5C] dark:text-[#C5A16A] hover:bg-[#E8F1EF] dark:hover:bg-[#183130] transition-colors cursor-pointer"
+                            title="فتح بالمصحف"
+                          >
+                            <BookOpen className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">فتح بالمصحف</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="p-4 flex-1">
+                    <div className="px-3.5 py-2.5 flex-1">
                       {isColoringMode ? (
                         <QuranVerseColorWorkbench
                           textUthmani={entry.loc.textUthmani}
@@ -760,7 +786,7 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                         />
                       ) : (
                         <p
-                          className="font-quran text-[#0F1419] dark:text-[#F4F0E7] text-right leading-[2.2] select-text"
+                          className="font-quran text-[#0F1419] dark:text-[#F4F0E7] text-right leading-[2.15] select-text"
                           style={{ fontSize: `calc(${fontSize}px * var(--app-font-scale, 1.2) / 1.2)` }}
                           dir="rtl"
                         >
@@ -770,25 +796,12 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                     </div>
 
                     {entry.loc.notes && (
-                      <p className="px-4 py-2 bg-[#F7F2E8]/65 dark:bg-[#262118]/70 border-t border-[#E8E2D6] dark:border-[#23302D] text-xs text-[#53605E] dark:text-[#B7C1BC]">
+                      <p className="px-3.5 py-1.5 bg-[#F7F2E8]/65 dark:bg-[#262118]/70 border-t border-[#E8E2D6] dark:border-[#23302D] text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
                         <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">توجيه: </span>
                         {entry.loc.notes}
                       </p>
                     )}
                   </div>
-
-                  {onOpenInReader && (
-                    <div className="px-4 py-2 bg-[#F7F4EA]/75 dark:bg-[#121C1B]/65 border-t border-[#E8E2D6] dark:border-[#23302D] flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() => onOpenInReader(entry.loc.surahNumber, entry.loc.verseNumber)}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
-                      >
-                        <BookOpen className="w-3.5 h-3.5" />
-                        <span>فتح بالمصحف</span>
-                      </button>
-                    </div>
-                  )}
                 </article>
               ) : null
             )}
