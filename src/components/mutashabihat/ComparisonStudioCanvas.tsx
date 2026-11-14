@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   MutashabihatGroup,
   ColorPaletteItem,
@@ -26,6 +26,7 @@ import { ColorPaletteManager } from './ColorPaletteManager';
 import { MushafPositionsSlot } from './MushafPositionsSlot';
 import { ResearchCard } from '../ui/ResearchCard';
 import { SegmentedControl } from '../ui/SegmentedControl';
+import { Modal } from '../overlay/Modal';
 import {
   Rows3,
   Columns2,
@@ -137,13 +138,47 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
   } | null>(null);
   const [draftEditNoteText, setDraftEditNoteText] = useState<string>('');
 
+  // Reference verse selection for comparison direction (non-destructive comparison state)
+  const [referenceVerseKey, setReferenceVerseKey] = useState<string | null>(null);
+
+  // Unified internal delete confirmation dialog state (verses + notes)
+  type PendingDeleteTarget =
+    | {
+        kind: 'verse';
+        index: number;
+        verseLabel: string;
+      }
+    | {
+        kind: 'note';
+        surahNumber: number;
+        verseNumber: number;
+        noteId: string;
+        notePreview: string;
+      };
+  const [pendingDelete, setPendingDelete] = useState<PendingDeleteTarget | null>(null);
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState<boolean>(false);
+  const confirmDeleteLockRef = useRef<boolean>(false);
+  const cancelDeleteBtnRef = useRef<HTMLButtonElement | null>(null);
+
   useEffect(() => {
     setInternalNotesMap(loadPersonalNotesForGroup(group.id));
     setAddingNoteVerseKey(null);
     setDraftNewNoteText('');
     setEditingNoteTarget(null);
     setDraftEditNoteText('');
+    setReferenceVerseKey(null);
+    setPendingDelete(null);
+    setIsConfirmingDelete(false);
+    confirmDeleteLockRef.current = false;
   }, [group.id]);
+
+  useEffect(() => {
+    if (pendingDelete) {
+      requestAnimationFrame(() => {
+        cancelDeleteBtnRef.current?.focus();
+      });
+    }
+  }, [pendingDelete]);
 
   const resolvedNotesMap = personalNotesByVerse ?? internalNotesMap;
 
@@ -198,6 +233,20 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
   };
 
   const occurrences = group.occurrences;
+
+  const effectiveRefIndex = useMemo(() => {
+    if (occurrences.length === 0) return -1;
+    if (referenceVerseKey) {
+      const matched = occurrences.findIndex(
+        (o) => `${o.surahNumber}:${o.verseNumber}` === referenceVerseKey
+      );
+      if (matched >= 0) return matched;
+    }
+    return 0;
+  }, [occurrences, referenceVerseKey]);
+
+  const refLoc = effectiveRefIndex >= 0 ? occurrences[effectiveRefIndex] : undefined;
+
   const safeIdxA = Math.min(pairIdxA, Math.max(0, occurrences.length - 1));
   const safeIdxB = Math.min(
     pairIdxB === safeIdxA && occurrences.length > 1 ? (safeIdxA + 1) % occurrences.length : pairIdxB,
@@ -205,6 +254,66 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
   );
   const locA = occurrences[safeIdxA];
   const locB = occurrences[safeIdxB];
+
+  const handleSelectReferenceVerse = (idx: number) => {
+    const target = occurrences[idx];
+    if (!target) return;
+    setReferenceVerseKey(`${target.surahNumber}:${target.verseNumber}`);
+    if (!showDiff && !isColoringMode && occurrences.length >= 2) {
+      setShowDiff(true);
+    }
+  };
+
+  const handleViewModeChange = (nextMode: 'parallel' | 'pair') => {
+    setViewMode(nextMode);
+    if (
+      nextMode === 'pair' &&
+      occurrences.length >= 2 &&
+      effectiveRefIndex >= 0 &&
+      safeIdxA !== effectiveRefIndex &&
+      safeIdxB !== effectiveRefIndex
+    ) {
+      setPairIdxA(effectiveRefIndex);
+      setPairIdxB(effectiveRefIndex === 0 ? 1 : 0);
+    }
+  };
+
+  const closeDeleteConfirmation = () => {
+    if (confirmDeleteLockRef.current) return;
+    setPendingDelete(null);
+    setIsConfirmingDelete(false);
+  };
+
+  const handleExecuteConfirmedDelete = () => {
+    if (!pendingDelete || confirmDeleteLockRef.current) return;
+    confirmDeleteLockRef.current = true;
+    setIsConfirmingDelete(true);
+
+    const target = pendingDelete;
+    setPendingDelete(null);
+
+    try {
+      if (target.kind === 'verse') {
+        const removed = occurrences[target.index];
+        onRemoveOccurrence(target.index);
+        if (
+          removed &&
+          referenceVerseKey === `${removed.surahNumber}:${removed.verseNumber}`
+        ) {
+          setReferenceVerseKey(null);
+        }
+      } else {
+        handleDeletePersonalNoteItem(
+          target.surahNumber,
+          target.verseNumber,
+          target.noteId
+        );
+      }
+    } finally {
+      confirmDeleteLockRef.current = false;
+      setIsConfirmingDelete(false);
+    }
+  };
 
   const [isDark, setIsDark] = useState<boolean>(() => isDarkThemeActive());
 
@@ -220,21 +329,38 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
     return () => observer.disconnect();
   }, []);
 
-  // Anchored parallel diff analysis (Path 2: Verse 1 is the reference for all subsequent verses)
+  // Anchored parallel diff analysis (uses active reference verse index)
   const parallelVisualDiff = useMemo(() => {
     if (!showDiff || isColoringMode || viewMode !== 'parallel' || occurrences.length < 2) {
       return null;
     }
-    return buildAnchoredParallelVisualDiff(occurrences);
-  }, [showDiff, isColoringMode, viewMode, occurrences]);
+    return buildAnchoredParallelVisualDiff(occurrences, Math.max(0, effectiveRefIndex));
+  }, [showDiff, isColoringMode, viewMode, occurrences, effectiveRefIndex]);
 
-  // Pairwise diff analysis (locA is the reference for locB)
+  // Pairwise diff analysis respecting the chosen reference verse
   const pairVisualDiff = useMemo(() => {
     if (!showDiff || isColoringMode || viewMode !== 'pair' || !locA || !locB || safeIdxA === safeIdxB) {
       return null;
     }
-    return buildPairVisualDiff(locA, locB);
-  }, [showDiff, isColoringMode, viewMode, locA, locB, safeIdxA, safeIdxB]);
+    if (safeIdxB === effectiveRefIndex) {
+      const reversed = buildPairVisualDiff(locB, locA);
+      return {
+        wordsA: reversed.wordsB,
+        wordsB: reversed.wordsA,
+        pairDiff: reversed.pairDiff,
+      };
+    }
+    if (safeIdxA === effectiveRefIndex || !refLoc) {
+      return buildPairVisualDiff(locA, locB);
+    }
+    const diffA = buildPairVisualDiff(refLoc, locA);
+    const diffB = buildPairVisualDiff(refLoc, locB);
+    return {
+      wordsA: diffA.wordsB,
+      wordsB: diffB.wordsB,
+      pairDiff: buildPairVisualDiff(locA, locB).pairDiff,
+    };
+  }, [showDiff, isColoringMode, viewMode, locA, locB, safeIdxA, safeIdxB, effectiveRefIndex, refLoc]);
 
   const totalSavedRangesCount = useMemo(() => {
     return occurrences.reduce((acc, o) => acc + (o.ranges?.length || 0), 0);
@@ -419,7 +545,7 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
           <SegmentedControl
             size="sm"
             value={viewMode}
-            onChange={setViewMode}
+            onChange={handleViewModeChange}
             className="bg-[#E8E2D6]/85 dark:bg-[#101817]"
             options={[
               { value: 'parallel', label: 'متوازية', icon: <Rows3 className="w-3.5 h-3.5" /> },
@@ -547,9 +673,14 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
-            <span className="font-medium text-[#1A5C5C] dark:text-[#C5A16A]">
-              الآية المرجعية للاتجاه: {viewMode === 'parallel' ? 'الموضع الأول' : formatSurahName((locA || occurrences[0]).surahName) + ' · الآية ' + (locA || occurrences[0]).verseNumber}
-            </span>
+            {refLoc && (
+              <span
+                data-testid="active-reference-summary"
+                className="font-medium text-[#1A5C5C] dark:text-[#C5A16A]"
+              >
+                الآية المرجعية للاتجاه: {formatSurahName(refLoc.surahName)} · الآية {refLoc.verseNumber}
+              </span>
+            )}
             {totalSavedRangesCount > 0 && (
               <span className="text-[#7B8885] dark:text-[#8B9B96]">
                 · التلوين اليدوي محفوظ ومعلّق أثناء العرض الآلي
@@ -576,7 +707,7 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
             const isFirst = idx === 0;
             const isLast = idx === occurrences.length - 1;
             const diffWords = parallelVisualDiff?.[idx];
-            const isReferenceVerse = showDiff && !isColoringMode && occurrences.length >= 2 && idx === 0;
+            const isReferenceVerse = idx === effectiveRefIndex;
             const verseKey = `${loc.surahNumber}:${loc.verseNumber}`;
             const verseNotes = resolvedNotesMap[verseKey] || [];
             const isAddingNote = addingNoteVerseKey === verseKey;
@@ -611,9 +742,9 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                     </div>
                   </div>
 
-                  {/* All Verse Actions Compacted into Single Horizontal Row */}
-                  <div className="flex items-center justify-between gap-1 pt-1.5 border-t border-[#DED8C9]/65 dark:border-[#33433F]/65">
-                    <div className="flex items-center gap-0.5">
+                  {/* All Verse Actions Compacted Cleanly */}
+                  <div className="flex flex-wrap items-center justify-between gap-1 pt-1.5 border-t border-[#DED8C9]/65 dark:border-[#33433F]/65">
+                    <div className="flex flex-wrap items-center gap-1">
                       <button
                         type="button"
                         disabled={isFirst}
@@ -631,6 +762,24 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                         title="تأخير للأسفل"
                       >
                         <ArrowDown className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        data-testid={`set-reference-btn-${verseKey}`}
+                        aria-pressed={isReferenceVerse}
+                        onClick={() => handleSelectReferenceVerse(idx)}
+                        className={`px-1.5 py-0.5 rounded-[5px] text-[11px] transition-colors cursor-pointer shrink-0 ${
+                          isReferenceVerse
+                            ? 'bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] font-bold'
+                            : 'text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#DED8C9]/50 dark:hover:bg-[#1D3531] border border-[#DED8C9]/80 dark:border-[#33433F]/80'
+                        }`}
+                        title={
+                          isReferenceVerse
+                            ? 'هذه الآية هي الآية المرجعية الحالية للمقارنة'
+                            : 'تعيين هذه الآية كآية مرجعية للمقارنة'
+                        }
+                      >
+                        {isReferenceVerse ? 'مرجعية ✓' : 'مرجعية'}
                       </button>
                       <button
                         type="button"
@@ -671,9 +820,16 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                       )}
                       <button
                         type="button"
-                        onClick={() => onRemoveOccurrence(idx)}
+                        data-testid={`delete-verse-btn-${verseKey}`}
+                        onClick={() =>
+                          setPendingDelete({
+                            kind: 'verse',
+                            index: idx,
+                            verseLabel: `${formatSurahName(loc.surahName)} · الآية ${loc.verseNumber}`,
+                          })
+                        }
                         className="p-1 rounded-[5px] text-[#7B8885] hover:text-[#BE123C] dark:hover:text-[#F43F5E] hover:bg-rose-500/10 cursor-pointer"
-                        title="إزالة من المقارنة"
+                        title="حذف هذه الآية من المقارنة"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -817,12 +973,15 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                               </button>
                               <button
                                 type="button"
+                                data-testid={`delete-note-btn-${verseKey}-${note.id}`}
                                 onClick={() =>
-                                  handleDeletePersonalNoteItem(
-                                    loc.surahNumber,
-                                    loc.verseNumber,
-                                    note.id
-                                  )
+                                  setPendingDelete({
+                                    kind: 'note',
+                                    surahNumber: loc.surahNumber,
+                                    verseNumber: loc.verseNumber,
+                                    noteId: note.id,
+                                    notePreview: note.text,
+                                  })
                                 }
                                 className="p-0.5 rounded-[3px] text-[#7B8885] hover:text-[#BE123C] dark:hover:text-[#F43F5E] cursor-pointer"
                                 title="حذف الملاحظة"
@@ -934,8 +1093,8 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
             {[
-              { loc: locA, idx: safeIdxA, words: pairVisualDiff?.wordsA, isRef: true },
-              { loc: locB, idx: safeIdxB, words: pairVisualDiff?.wordsB, isRef: false },
+              { loc: locA, idx: safeIdxA, words: pairVisualDiff?.wordsA, isRef: safeIdxA === effectiveRefIndex },
+              { loc: locB, idx: safeIdxB, words: pairVisualDiff?.wordsB, isRef: safeIdxB === effectiveRefIndex },
             ].map((entry, cardIdx) => {
               if (!entry.loc) return null;
               const verseKey = `${entry.loc.surahNumber}:${entry.loc.verseNumber}`;
@@ -948,12 +1107,12 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                   className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] overflow-hidden flex flex-col justify-between"
                 >
                   <div className="flex-1 flex flex-col">
-                    <div className="flex items-center justify-between gap-2 px-3.5 py-2 bg-[#F1ECE0]/75 dark:bg-[#142825]/85 border-b border-[#DED8C9]/80 dark:border-[#33433F]/80 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-[#F1ECE0]/75 dark:bg-[#142825]/85 border-b border-[#DED8C9]/80 dark:border-[#33433F]/80 text-xs">
                       <div className="flex items-center gap-2 min-w-0 flex-wrap">
                         <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
                           {formatSurahName(entry.loc.surahName)} · الآية {entry.loc.verseNumber}
                         </span>
-                        {entry.isRef && showDiff && !isColoringMode && safeIdxA !== safeIdxB && (
+                        {entry.isRef && (
                           <span
                             data-testid="reference-verse-badge"
                             className="text-[11px] font-bold text-[#1A5C5C] dark:text-[#C5A16A] px-1.5 py-0.5 rounded-[4px] bg-[#E8F1EF] dark:bg-[#183130] border border-[#1A5C5C]/25 dark:border-[#2B7470]"
@@ -962,12 +1121,31 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                         <span className="text-[#53605E] dark:text-[#B7C1BC] tabular-nums">
                           ص {entry.loc.page} · ج {entry.loc.juz}
                         </span>
                         <button
                           type="button"
+                          data-testid={`set-reference-btn-${verseKey}`}
+                          aria-pressed={entry.isRef}
+                          onClick={() => handleSelectReferenceVerse(entry.idx)}
+                          className={`px-1.5 py-0.5 rounded-[4px] text-[11px] transition-colors cursor-pointer ${
+                            entry.isRef
+                              ? 'bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] font-bold'
+                              : 'text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#DED8C9]/50 dark:hover:bg-[#1D3531] border border-[#DED8C9]/80 dark:border-[#33433F]/80'
+                          }`}
+                          title={
+                            entry.isRef
+                              ? 'هذه الآية هي الآية المرجعية الحالية للمقارنة'
+                              : 'تعيين هذه الآية كآية مرجعية للمقارنة'
+                          }
+                        >
+                          {entry.isRef ? 'مرجعية ✓' : 'مرجعية'}
+                        </button>
+                        <button
+                          type="button"
+                          data-testid={`add-personal-note-btn-${verseKey}`}
                           onClick={() => {
                             if (isAddingNote) {
                               setAddingNoteVerseKey(null);
@@ -1126,12 +1304,15 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                                 </button>
                                 <button
                                   type="button"
+                                  data-testid={`delete-note-btn-${verseKey}-${note.id}`}
                                   onClick={() =>
-                                    handleDeletePersonalNoteItem(
-                                      entry.loc!.surahNumber,
-                                      entry.loc!.verseNumber,
-                                      note.id
-                                    )
+                                    setPendingDelete({
+                                      kind: 'note',
+                                      surahNumber: entry.loc!.surahNumber,
+                                      verseNumber: entry.loc!.verseNumber,
+                                      noteId: note.id,
+                                      notePreview: note.text,
+                                    })
                                   }
                                   className="p-0.5 rounded-[3px] text-[#7B8885] hover:text-[#BE123C] dark:hover:text-[#F43F5E] cursor-pointer"
                                   title="حذف الملاحظة"
@@ -1239,6 +1420,58 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
           onClose={onToggleMap}
         />
       )}
+
+      {/* 5. Internal Delete Confirmation Modal (Protected Verse & Note Deletion) */}
+      <Modal
+        isOpen={Boolean(pendingDelete)}
+        onClose={closeDeleteConfirmation}
+        maxWidth="sm"
+        ariaLabel={pendingDelete?.kind === 'verse' ? 'تأكيد حذف الآية' : 'تأكيد حذف الملاحظة'}
+        className="bg-[#FBF9F2] dark:bg-[#172322] border-[#DED8C9] dark:border-[#33433F] font-sans-arabic text-xs"
+      >
+        {pendingDelete && (
+          <div>
+            <div className="px-4 py-2.5 bg-[#F1ECE0]/85 dark:bg-[#142825] border-b border-[#DED8C9] dark:border-[#33433F] flex items-center gap-2 text-[#BE123C] dark:text-[#F43F5E]">
+              <Trash2 className="w-4 h-4 shrink-0" />
+              <h3 className="font-bold text-sm">
+                {pendingDelete.kind === 'verse' ? 'تأكيد حذف الآية' : 'تأكيد حذف الملاحظة'}
+              </h3>
+            </div>
+            <div className="p-4 space-y-3" data-testid="delete-confirmation-dialog">
+              <p className="text-sm font-medium text-[#0F1419] dark:text-[#F4F0E7] leading-relaxed">
+                {pendingDelete.kind === 'verse'
+                  ? 'هل أنت متأكد من حذف هذه الآية؟'
+                  : 'هل أنت متأكد من حذف هذه الملاحظة؟'}
+              </p>
+              <div className="px-2.5 py-2 rounded-[6px] bg-[#F1ECE0]/70 dark:bg-[#142825]/80 border border-[#DED8C9]/80 dark:border-[#33433F]/80 text-[11px] text-[#53605E] dark:text-[#B7C1BC] leading-relaxed break-words">
+                {pendingDelete.kind === 'verse'
+                  ? pendingDelete.verseLabel
+                  : pendingDelete.notePreview}
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E8E2D6] dark:border-[#23302D]">
+                <button
+                  ref={cancelDeleteBtnRef}
+                  type="button"
+                  data-testid="confirm-delete-cancel-btn"
+                  onClick={closeDeleteConfirmation}
+                  className="px-3.5 py-1.5 rounded-[6px] font-bold border border-[#1A5C5C]/35 dark:border-[#2B7470] bg-[#F1ECE0] dark:bg-[#142825] text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#E8E2D6] dark:hover:bg-[#1D3531] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#1A5C5C]"
+                >
+                  إلغاء
+                </button>
+                <button
+                  type="button"
+                  data-testid="confirm-delete-confirm-btn"
+                  disabled={isConfirmingDelete}
+                  onClick={handleExecuteConfirmedDelete}
+                  className="px-3.5 py-1.5 rounded-[6px] font-bold bg-[#BE123C] text-[#F4F0E7] hover:bg-rose-800 disabled:opacity-45 cursor-pointer"
+                >
+                  تأكيد الحذف
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

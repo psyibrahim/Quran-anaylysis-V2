@@ -184,4 +184,46 @@ describe('Mutashabihat Visual Diff Mapping & Integrity', () => {
       assert.notStrictEqual(deleted.backgroundImage, added.backgroundImage);
     }
   });
+
+  test('7. Switching referenceIndex in buildAnchoredParallelVisualDiff flips deleted and added roles dynamically without mutating input', () => {
+    const v0 = makeFakeLoc(2, 1, 'قَالَ رَبِّ ٱغْفِرْ لِي وَلِأَخِي');
+    const v1 = makeFakeLoc(7, 1, 'قَالَ رَبِّ ٱغْفِرْ وَلِأَخِي'); // omits لِي
+    const v2 = makeFakeLoc(27, 1, 'قَالَ رَبِّ ٱغْفِرْ وَلِأَخِي وَأَدْخِلْنَا'); // omits لِي, adds وَأَدْخِلْنَا
+
+    const snapshot = JSON.stringify([v0, v1, v2]);
+
+    // Case A: referenceIndex = 0 (v0 is reference)
+    const ref0 = buildAnchoredParallelVisualDiff([v0, v1, v2], 0);
+    assert.strictEqual(ref0[0].find((w) => w.text === 'لِي')?.role, 'deleted');
+    assert.strictEqual(ref0[2].find((w) => w.text === 'وَأَدْخِلْنَا')?.role, 'added');
+
+    // Case B: referenceIndex = 2 (v2 becomes reference)
+    const ref2 = buildAnchoredParallelVisualDiff([v0, v1, v2], 2);
+    // Word unique to v2 ("وَأَدْخِلْنَا") now becomes deleted from reference (absent in v0 & v1)
+    assert.strictEqual(ref2[2].find((w) => w.text === 'وَأَدْخِلْنَا')?.role, 'deleted');
+    // Word unique to v0 ("لِي") now becomes added relative to v2
+    assert.strictEqual(ref2[0].find((w) => w.text === 'لِي')?.role, 'added');
+
+    // Case C: referenceIndex = 1 (v1 becomes reference — shorter than v0 and v2)
+    const ref1 = buildAnchoredParallelVisualDiff([v0, v1, v2], 1);
+    assert.ok(ref1[1].every((w) => w.role === 'shared'), 'All words in v1 are shared across v0 and v2');
+    assert.strictEqual(ref1[0].find((w) => w.text === 'لِي')?.role, 'added');
+    assert.strictEqual(ref1[2].find((w) => w.text === 'وَأَدْخِلْنَا')?.role, 'added');
+
+    // Input data must remain strictly unchanged
+    assert.strictEqual(JSON.stringify([v0, v1, v2]), snapshot);
+  });
+
+  test('8. Substituted words flip between deleted and added when reference changes', () => {
+    const locA = makeFakeLoc(2, 61, 'وَيَقْتُلُونَ ٱلْأَنۢبِيَآءَ بِغَيْرِ حَقٍّ');
+    const locB = makeFakeLoc(3, 112, 'وَيَقْتُلُونَ ٱلنَّبِيِّـۧنَ بِغَيْرِ ٱلْحَقِّ');
+
+    const withARef = buildAnchoredParallelVisualDiff([locA, locB], 0);
+    assert.strictEqual(withARef[0][1].role, 'deleted');
+    assert.strictEqual(withARef[1][1].role, 'added');
+
+    const withBRef = buildAnchoredParallelVisualDiff([locA, locB], 1);
+    assert.strictEqual(withBRef[1][1].role, 'deleted');
+    assert.strictEqual(withBRef[0][1].role, 'added');
+  });
 });

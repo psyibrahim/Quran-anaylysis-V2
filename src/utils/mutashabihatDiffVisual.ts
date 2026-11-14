@@ -149,25 +149,31 @@ export function buildPairVisualDiff(
 }
 
 /**
- * Parallel visual diff mapping anchored to Verse 1 (occurrences[0]):
- * - Each subsequent verse (idx >= 1) is compared pairwise against occurrences[0].
- * - For occurrences[0], per-word statuses across all pairwise comparisons are merged
+ * Parallel visual diff mapping anchored to a configurable reference verse (default: occurrences[0]):
+ * - Every other verse (idx !== safeRefIndex) is compared pairwise against occurrences[safeRefIndex].
+ * - For the reference verse, per-word statuses across all pairwise comparisons are merged
  *   deterministically into a SINGLE non-overlapping role within the 3 unified criteria:
- *     1) 'deleted' if absent from at least one subsequent verse (omitted or replaced)
- *     2) else 'shared' if matched across all subsequent verses
+ *     1) 'deleted' if absent from at least one compared verse (omitted or replaced)
+ *     2) else 'shared' if matched across all compared verses
  */
 export function buildAnchoredParallelVisualDiff(
-  occurrences: QuranLocation[]
+  occurrences: QuranLocation[],
+  referenceIndex = 0
 ): VisualDiffWord[][] {
   if (!occurrences || occurrences.length < 2) {
     return [];
   }
 
-  const refLoc = occurrences[0];
+  const safeRefIndex =
+    Number.isInteger(referenceIndex) && referenceIndex >= 0 && referenceIndex < occurrences.length
+      ? referenceIndex
+      : 0;
+
+  const refLoc = occurrences[safeRefIndex];
   const refRanges = mapUthmaniTokensToUtf16Ranges(refLoc.textUthmani);
   const refLabel = formatLocationLabel(refLoc);
 
-  // Track per-word statuses for the reference verse across comparisons 1..n-1
+  // Track per-word statuses for the reference verse across all comparisons with non-reference verses
   interface RefWordAccumulator {
     deletedIn: string[];
     replacedIn: Array<{ partnerWord: string; verseLabel: string }>;
@@ -182,12 +188,14 @@ export function buildAnchoredParallelVisualDiff(
 
   const perLocationWords: VisualDiffWord[][] = new Array(occurrences.length);
 
-  for (let idx = 1; idx < occurrences.length; idx++) {
+  for (let idx = 0; idx < occurrences.length; idx++) {
+    if (idx === safeRefIndex) continue;
+
     const targetLoc = occurrences[idx];
     const targetLabel = formatLocationLabel(targetLoc);
     const pair = comparePairLocations(refLoc, targetLoc);
 
-    // Subsequent verse visual words come directly from pair.tokensB
+    // Compared verse visual words come directly from pair.tokensB
     perLocationWords[idx] = mapComparedTokensToVisualWords(
       targetLoc.textUthmani,
       pair.tokensB,
@@ -213,8 +221,8 @@ export function buildAnchoredParallelVisualDiff(
     }
   }
 
-  // Deterministically resolve each word of occurrences[0] to exactly ONE role ('deleted' or 'shared')
-  perLocationWords[0] = refRanges.map((range, wIdx) => {
+  // Deterministically resolve each word of the reference verse to exactly ONE role ('deleted' or 'shared')
+  perLocationWords[safeRefIndex] = refRanges.map((range, wIdx) => {
     const acc = refAccumulators[wIdx];
 
     if (acc.deletedIn.length > 0 || acc.replacedIn.length > 0) {
