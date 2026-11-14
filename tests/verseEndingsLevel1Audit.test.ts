@@ -415,8 +415,8 @@ test('6. Similarity Matrix: zero broad-vs-subdivided drift, zero double counting
   // detailed_no_merge responds genuinely to normalization changes in the similarity matrix
   const detA = cloneLevel1Config(BUILT_IN_LEVEL1_PRESETS[3].config);
   const detB = cloneLevel1Config(detA);
-  detB.normalization.unifyTaaMarbutah = !detA.normalization.unifyTaaMarbutah;
-  detB.normalization.normalizeTanweenFathAlif = !detA.normalization.normalizeTanweenFathAlif;
+  detB.normalization.unifyAlifMaqsurah = !detA.normalization.unifyAlifMaqsurah;
+  detB.normalization.collapseMaddAndLeen = !detA.normalization.collapseMaddAndLeen;
   const matA = computeLevel1SimilarityMatrix(kufiCorpus, detA);
   const matB = computeLevel1SimilarityMatrix(kufiCorpus, detB);
   assert.notDeepEqual(matA.matrix, matB.matrix);
@@ -649,3 +649,88 @@ test('11. Post-Audit Fix 6: subSegments preserve original uncollapsed endings wh
   assert.ok(collapsedNun.subSegments.some(ss => ss.subKey === 'ـبَيْن'), 'subSegments must retain ـبَيْن inside ـ[مد]ن');
   assert.ok(collapsedNun.subSegments.some(ss => ss.subKey === 'ـقَان' || ss.subKey === 'ـبَان' || ss.subKey === 'ـدَان'), 'subSegments must retain ـَان forms distinct from ـَيْن');
 });
+
+test('12. Post-Audit Fix 7: Haa al-Damir Waqf in P3 distinguishes silah/no-silah/sakt/original/taa-marbutah & preserves internal vowels', () => {
+  const p3 = BUILT_IN_LEVEL1_PRESETS[3].config;
+  const p3NoShort = cloneLevel1Config(p3);
+  p3NoShort.diacritics.preserveShortVowels = false;
+  const p3Surface = cloneLevel1Config(p3);
+  p3Surface.diacritics.ignoreDiacritics = false;
+
+  // 1) Target witnesses: raw text -> trailingHaaKind -> P3 key
+  const dhakarahu = kufiCorpus[73].ayahs[54].textUthmani; // 74:55 ذَكَرَهُۥ
+  const bishimalihi = madaniCorpus[68].ayahs[23].textUthmani; // Warsh 69:24 بِشِمَالِهِۦ
+  const bibanihiHafs = kufiCorpus[69].ayahs[10].textUthmani; // 70:11 بِبَنِيهِ
+  const bibanihiWarsh = madaniCorpus[69].ayahs[10].textUthmani; // Warsh 70:11 بِبَنِيهِ
+  const kitabiyah = kufiCorpus[68].ayahs[18].textUthmani; // 69:19 كِتَٰبِيَهْ
+  const maliyahHafs = kufiCorpus[68].ayahs[27].textUthmani; // 69:28 مَالِيَهْ
+  const maliyahWarsh = madaniCorpus[68].ayahs[27].textUthmani; // Warsh 69:28 مَالِيَهۖ
+  const bihi = kufiCorpus[74].ayahs[15].textUthmani; // 75:16 بِهِۦٓ
+  const lillahi = kufiCorpus[81].ayahs[18].textUthmani; // 82:19 لِّلَّهِ
+  const yantahi = madaniCorpus[95].ayahs[14].textUthmani; // Warsh 96:15 يَنتَهِ
+  const sahirah = kufiCorpus[78].ayahs[13].textUthmani; // 79:14 بِٱلسَّاهِرَةِ (Taa Marbutah)
+
+  assert.equal(extractVerseEndingFeatures(dhakarahu).phonological.trailingHaaKind, 'pronoun_with_silah');
+  assert.equal(extractVerseEndingFeatures(bishimalihi).phonological.trailingHaaKind, 'pronoun_with_silah');
+  assert.equal(extractVerseEndingFeatures(bihi).phonological.trailingHaaKind, 'pronoun_with_silah');
+  assert.equal(extractVerseEndingFeatures(bibanihiHafs).phonological.trailingHaaKind, 'pronoun_no_silah');
+  assert.equal(extractVerseEndingFeatures(kitabiyah).phonological.trailingHaaKind, 'haa_al_sakt');
+  assert.equal(extractVerseEndingFeatures(maliyahHafs).phonological.trailingHaaKind, 'haa_al_sakt');
+  assert.equal(extractVerseEndingFeatures(maliyahWarsh).phonological.trailingHaaKind, 'haa_al_sakt');
+  assert.equal(extractVerseEndingFeatures(lillahi).phonological.trailingHaaKind, 'original_haa');
+  assert.equal(extractVerseEndingFeatures(yantahi).phonological.trailingHaaKind, 'original_haa');
+  assert.equal(extractVerseEndingFeatures(sahirah).phonological.trailingHaaKind, null);
+
+  // Exact P3 Waqf outputs
+  assert.equal(classifyLevel1VerseEnding(dhakarahu, p3).key, 'ـرَهْ');
+  assert.equal(classifyLevel1VerseEnding(bishimalihi, p3).key, 'ـلِهْ');
+  assert.equal(classifyLevel1VerseEnding(bibanihiHafs, p3).key, 'ـنِيهْ');
+  assert.equal(classifyLevel1VerseEnding(bibanihiWarsh, p3).key, 'ـنِيهْ');
+  assert.equal(classifyLevel1VerseEnding(kitabiyah, p3).key, 'ـيَهْ');
+  assert.equal(classifyLevel1VerseEnding(maliyahHafs, p3).key, 'ـيَهْ');
+  assert.equal(classifyLevel1VerseEnding(maliyahWarsh, p3).key, 'ـيَه');
+  assert.equal(classifyLevel1VerseEnding(bihi, p3).key, 'ـبِهْ');
+  assert.equal(classifyLevel1VerseEnding(lillahi, p3).key, 'ـلَّاه');
+  assert.equal(classifyLevel1VerseEnding(yantahi, p3).key, 'ـتَه');
+  assert.equal(classifyLevel1VerseEnding(sahirah, p3).key, 'ـرَه');
+
+  // Taa Marbutah never collides with Haa al-Damir in P3
+  assert.notEqual(
+    classifyLevel1VerseEnding(dhakarahu, p3).key,
+    classifyLevel1VerseEnding(sahirah, p3).key
+  );
+
+  // Independent preserveShortVowels vs ignoreDiacritics in P3
+  assert.equal(classifyLevel1VerseEnding(dhakarahu, p3NoShort).key, 'ـرهْ');
+  assert.equal(classifyLevel1VerseEnding(bishimalihi, p3NoShort).key, 'ـلهْ');
+  assert.equal(classifyLevel1VerseEnding(dhakarahu, p3Surface).key, 'ـرَهُ');
+  assert.equal(classifyLevel1VerseEnding(bibanihiHafs, p3Surface).key, 'ـنِيهِ');
+
+  // Exhaustive full-corpus verification across all Haa al-Damir ayahs in Hafs (40) & Warsh (42)
+  for (const [label, corpus, expectedDamirCount] of [
+    ['Hafs', kufiCorpus, 40],
+    ['Warsh', madaniCorpus, 42]
+  ] as const) {
+    let damirCount = 0;
+    for (const s of corpus) {
+      for (const a of s.ayahs) {
+        const feat = extractVerseEndingFeatures(a.textUthmani || '');
+        const kind = feat.phonological.trailingHaaKind;
+        if (kind === 'pronoun_with_silah' || kind === 'pronoun_no_silah') {
+          damirCount++;
+          const res = classifyLevel1VerseEnding(feat, p3);
+          assert.ok(
+            res.key.endsWith('ه\u0652'),
+            `${label} ${s.number}:${a.numberInSurah} (${feat.rawLastWord}) must pause with quiescent هْ in P3, got ${res.key}`
+          );
+          assert.ok(
+            !/[\u06E5\u06E6]/.test(res.key),
+            `${label} ${s.number}:${a.numberInSurah} must strip Silah in P3, got ${res.key}`
+          );
+        }
+      }
+    }
+    assert.equal(damirCount, expectedDamirCount, `${label} Haa al-Damir verse-ending count`);
+  }
+});
+

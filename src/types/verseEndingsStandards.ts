@@ -125,6 +125,12 @@ export interface AttachedPronounInfo {
   stemUnitsCount: number;
 }
 
+export type TrailingHaaKind =
+  | 'pronoun_with_silah'
+  | 'pronoun_no_silah'
+  | 'haa_al_sakt'
+  | 'original_haa';
+
 /**
  * Immutable rich feature vector extracted once per ayah,
  * strictly separating Orthographic (رسمي/حرفي) from Phonological (صوتي/وقفي).
@@ -147,6 +153,7 @@ export interface VerseEndingFeatures {
     endsWithTanweenFath: boolean;
     hasTrailingIwadAlif: boolean;
     endsWithAlifFariqah: boolean;
+    hasTrailingSilah: boolean;
     attachedPronoun: AttachedPronounInfo | null;
   };
 
@@ -161,6 +168,7 @@ export interface VerseEndingFeatures {
     spokenCoda: string;
     codaIsTaaMarbutah: boolean;
     codaIsAlifMaqsurah: boolean;
+    trailingHaaKind: TrailingHaaKind | null;
     codaHasTanweenFath: boolean;
     codaHasTanween: boolean;
     codaTanweenType: 'none' | 'fath' | 'damm' | 'kasr';

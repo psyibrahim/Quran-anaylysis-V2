@@ -17,6 +17,7 @@ import {
   Level1StandardsStorage,
   Level1SurahAnalysis,
   OrthographicLetterUnit,
+  TrailingHaaKind,
   VerseEndingFeatures
 } from '../types/verseEndingsStandards';
 import {
@@ -289,11 +290,16 @@ function parseOrthographicUnits(rawLastWord: string): {
   units: OrthographicLetterUnit[];
   endsWithTanweenFath: boolean;
   hasTrailingIwadAlif: boolean;
+  hasTrailingSilah: boolean;
 } {
-  let s = rawLastWord
+  const preSilah = rawLastWord
     .replace(/[\u06DD\u06DE\uFD3E\uFD3F0-9\u0660-\u0669\u06F0-\u06F9()[\]«»\u06D6-\u06DC\u06E9\u06E0\u06DF\u06E1\u06E3\u06E4\u06E7\u06E8\u06EA-\u06EC\u0610-\u061A\u0640\uFEFF\u200B-\u200F]/g, '')
     .replace(/\u0671/g, 'ا')
-    .replace(/\u06D2/g, 'ي')
+    .replace(/\u06D2/g, 'ي');
+
+  const hasTrailingSilah = /[\u06E5\u06E6][\u0653]*$/.test(preSilah);
+
+  let s = preSilah
     .replace(/[\u06E5\u06E6][\u0653]*$/g, '')
     .replace(/\u06E5/g, 'و')
     .replace(/\u06E6/g, 'ي')
@@ -341,7 +347,7 @@ function parseOrthographicUnits(rawLastWord: string): {
     endsWithTanweenFath && last && (last.ch === 'ا' || last.ch === 'ى') && pen
   );
 
-  return { units, endsWithTanweenFath, hasTrailingIwadAlif };
+  return { units, endsWithTanweenFath, hasTrailingIwadAlif, hasTrailingSilah };
 }
 
 function inferSegmentFromPhonUnits(
@@ -561,6 +567,7 @@ export function extractVerseEndingFeatures(rawText: string): VerseEndingFeatures
         endsWithTanweenFath: false,
         hasTrailingIwadAlif: false,
         endsWithAlifFariqah: false,
+        hasTrailingSilah: false,
         attachedPronoun: null
       },
       phonological: {
@@ -571,6 +578,7 @@ export function extractVerseEndingFeatures(rawText: string): VerseEndingFeatures
         spokenCoda: 'غير مصنف',
         codaIsTaaMarbutah: false,
         codaIsAlifMaqsurah: false,
+        trailingHaaKind: null,
         codaHasTanweenFath: false,
         codaHasTanween: false,
         codaTanweenType: 'none',
@@ -593,7 +601,8 @@ export function extractVerseEndingFeatures(rawText: string): VerseEndingFeatures
   }
 
   const rawLastWord = words[words.length - 1];
-  const { units, endsWithTanweenFath, hasTrailingIwadAlif } = parseOrthographicUnits(rawLastWord);
+  const { units, endsWithTanweenFath, hasTrailingIwadAlif, hasTrailingSilah } =
+    parseOrthographicUnits(rawLastWord);
   const bareWord = units.map(u => u.ch).join('');
   const lastUnit = units[units.length - 1];
   const penUnit = units.length >= 2 ? units[units.length - 2] : null;
@@ -605,6 +614,26 @@ export function extractVerseEndingFeatures(rawText: string): VerseEndingFeatures
   const endsWithTaaMarbutah = lastUnit?.ch === 'ة';
   const endsWithAlifMaqsurah = lastUnit?.ch === 'ى';
   const endsWithAlifFariqah = Boolean(!endsWithTanweenFath && lastUnit?.ch === 'ا' && penUnit?.ch === 'و');
+
+  let trailingHaaKind: TrailingHaaKind | null = null;
+  if (lastUnit?.ch === 'ه') {
+    const isOriginalNonPronoun =
+      Boolean(canonical.isMuqattaah) ||
+      bareWord === 'لله' ||
+      bareWord.endsWith('الله') ||
+      (!hasTrailingSilah && Boolean(lastUnit.kasra && penUnit?.fatha));
+    if (isOriginalNonPronoun) {
+      trailingHaaKind = 'original_haa';
+    } else if (hasTrailingSilah) {
+      trailingHaaKind = 'pronoun_with_silah';
+    } else if (attachedPronoun?.bareSuffix === 'ه') {
+      trailingHaaKind = 'pronoun_no_silah';
+    } else if (!lastUnit.fatha && !lastUnit.damma && !lastUnit.kasra) {
+      trailingHaaKind = 'haa_al_sakt';
+    } else {
+      trailingHaaKind = 'original_haa';
+    }
+  }
 
   let codaTanweenType: 'none' | 'fath' | 'damm' | 'kasr' = 'none';
   if (endsWithTanweenFath) codaTanweenType = 'fath';
@@ -709,6 +738,7 @@ export function extractVerseEndingFeatures(rawText: string): VerseEndingFeatures
       endsWithTanweenFath,
       hasTrailingIwadAlif,
       endsWithAlifFariqah,
+      hasTrailingSilah,
       attachedPronoun
     },
     phonological: {
@@ -721,6 +751,7 @@ export function extractVerseEndingFeatures(rawText: string): VerseEndingFeatures
       codaIsTaaMarbutah: endsWithTaaMarbutah,
       codaIsAlifMaqsurah:
         (endsWithAlifMaqsurah || lastUnit?.ch === 'ي') && canonical.rhymeLetter === 'ا',
+      trailingHaaKind,
       codaHasTanweenFath: endsWithTanweenFath,
       codaHasTanween: codaTanweenType !== 'none',
       codaTanweenType,
@@ -1018,6 +1049,17 @@ function buildPhonologicalSegment(
       or.units[or.units.length - 1]?.sukun &&
       coda !== 'ا' &&
       coda !== 'ى'
+    ) {
+      finalHarakahMark = '\u0652';
+    }
+    const isHaaAlDamir =
+      ph.trailingHaaKind === 'pronoun_with_silah' ||
+      ph.trailingHaaKind === 'pronoun_no_silah';
+    if (
+      mode === 'phonetic_ending' &&
+      !rules.includeFinalHarakah &&
+      rules.effectiveSukun &&
+      isHaaAlDamir
     ) {
       finalHarakahMark = '\u0652';
     }
