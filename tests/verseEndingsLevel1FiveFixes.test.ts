@@ -41,14 +41,14 @@ test('Bug 1 Fix: CVCC vowel and sukun are strictly separated in P1/P2/P3 before 
   const p3Strip = cloneLevel1Config(P3);
   p3Strip.normalization.stripAttachedPronouns = true;
 
-  // Spot-check all confirmed CVCC examples
-  assert.equal(classifyLevel1VerseEnding(getAyahText(kufiCorpus, 38, 1), P3).key, 'ـِكْرِ');   // 38:1 ٱلذِّكْرِ
+  // Spot-check all confirmed CVCC examples under Waqf P3 and P2
+  assert.equal(classifyLevel1VerseEnding(getAyahText(kufiCorpus, 38, 1), P3).key, 'ـِكْر');    // 38:1 ٱلذِّكْرِ
   assert.equal(classifyLevel1VerseEnding(getAyahText(kufiCorpus, 38, 1), P2).key, 'ـِـْر');
-  assert.equal(classifyLevel1VerseEnding(getAyahText(kufiCorpus, 70, 9), P3).key, 'ـِهْنِ');   // 70:9 كَٱلْعِهْنِ
+  assert.equal(classifyLevel1VerseEnding(getAyahText(kufiCorpus, 70, 9), P3).key, 'ـِهْن');    // 70:9 كَٱلْعِهْنِ
   assert.equal(classifyLevel1VerseEnding(getAyahText(kufiCorpus, 70, 9), P2).key, 'ـِـْن');
-  assert.equal(classifyLevel1VerseEnding(getAyahText(kufiCorpus, 55, 29), P3).key, 'ـَءْنٍ');  // 55:29 شَأْنٍۢ
+  assert.equal(classifyLevel1VerseEnding(getAyahText(kufiCorpus, 55, 29), P3).key, 'ـَءْن');   // 55:29 شَأْنٍۢ
   assert.equal(classifyLevel1VerseEnding(getAyahText(kufiCorpus, 55, 29), P2).key, 'ـَـْن');
-  assert.equal(classifyLevel1VerseEnding(getAyahText(kufiCorpus, 110, 1), P3).key, 'ـَتْحُ');  // 110:1 وَٱلْفَتْحُ
+  assert.equal(classifyLevel1VerseEnding(getAyahText(kufiCorpus, 110, 1), P3).key, 'ـَتْح');   // 110:1 وَٱلْفَتْحُ
   assert.equal(classifyLevel1VerseEnding(getAyahText(kufiCorpus, 110, 1), P2).key, 'ـَـْح');
 
   // Stripped CVCC stems (94:1 صَدْرَكَ, Warsh 89:17 رِزْقَهُۥ)
@@ -97,15 +97,15 @@ test('Bug 2 Fix: Onset and coda Shaddah are preserved in P3 and governed accurat
   const p3Flatten = cloneLevel1Config(P3);
   p3Flatten.normalization.flattenShaddah = true;
 
-  // All 10 confirmed Shaddah examples
+  // All 10 confirmed Shaddah examples under Waqf P3
   const examples: [string, QuranSurahCorpus[], number, number, typeof P3, string][] = [
-    ['69:1 ٱلْحَآقَّةُ', kufiCorpus, 69, 1, P3, 'ـقَّةُ'],
-    ['38:66 ٱلْغَفَّٰرُ', kufiCorpus, 38, 66, P3, 'ـفَّارُ'],
-    ['74:1 ٱلْمُدَّثِّرُ', kufiCorpus, 74, 1, P3, 'ـثِّرُ'],
+    ['69:1 ٱلْحَآقَّةُ', kufiCorpus, 69, 1, P3, 'ـقَّه'],
+    ['38:66 ٱلْغَفَّٰرُ', kufiCorpus, 38, 66, P3, 'ـفَّار'],
+    ['74:1 ٱلْمُدَّثِّرُ', kufiCorpus, 74, 1, P3, 'ـثِّر'],
     ['84:1 ٱنشَقَّتْ', kufiCorpus, 84, 1, P3, 'ـقَّتْ'],
     ['20:53 شَتَّىٰ', kufiCorpus, 20, 53, P3, 'ـتَّى'],
     ['109:4 عَبَدتُّمْ', kufiCorpus, 109, 4, P3, 'ـتُّمْ'],
-    ['69:30 فَغُلُّوهُ (raw)', kufiCorpus, 69, 30, P3, 'ـلُّوهُ'],
+    ['69:30 فَغُلُّوهُ (raw)', kufiCorpus, 69, 30, P3, 'ـلُّوه'],
     ['69:30 فَغُلُّوهُ (stripped)', kufiCorpus, 69, 30, p3Strip, 'ـلُّو'],
     ['89:30 جَنَّتِى (stripped)', kufiCorpus, 89, 30, p3Strip, 'ـنَّت'],
     ['82:8 رَكَّبَكَ (stripped)', kufiCorpus, 82, 8, p3Strip, 'ـكَّب'],
@@ -229,22 +229,22 @@ test('Bug 3 Fix: Warsh يٰ rule is isolated from Hafs 91:13 وَسُقْيَٰ�
 });
 
 test('Bug 4 Fix: P3 Tanween Fath expands daggerAlif cleanly and preserves sukun clusters without orthography leakage', () => {
-  // 78:29 كِتَٰبًۭا and 78:36 حِسَابًۭا preserve their Madd Alif onset consonant + daggerAlif expansion identically across Hafs and Warsh
+  // 78:29 كِتَٰبًۭا and 78:36 حِسَابًۭا preserve their Madd Alif onset consonant + daggerAlif expansion + Madd al-Iwad identically across Hafs and Warsh
   const kitabHafs = classifyLevel1VerseEnding(getAyahText(kufiCorpus, 78, 29), P3).key;
   const hisabHafs = classifyLevel1VerseEnding(getAyahText(kufiCorpus, 78, 36), P3).key;
-  assert.equal(kitabHafs, 'ـتَابًا');
-  assert.equal(hisabHafs, 'ـسَابًا');
+  assert.equal(kitabHafs, 'ـتَابَا');
+  assert.equal(hisabHafs, 'ـسَابَا');
 
   const kitabWarsh = classifyLevel1VerseEnding(getAyahText(madaniCorpus, 78, 29), P3).key;
   const hisabWarsh = classifyLevel1VerseEnding(getAyahText(madaniCorpus, 78, 36), P3).key;
-  assert.equal(kitabWarsh, 'ـتَابًا');
-  assert.equal(hisabWarsh, 'ـسَابًا');
+  assert.equal(kitabWarsh, 'ـتَابَا');
+  assert.equal(hisabWarsh, 'ـسَابَا');
 
   // 25:63 سَلَٰمًۭا vs 18:65 عِلْمًۭا never merge
   const salaman = classifyLevel1VerseEnding(getAyahText(kufiCorpus, 25, 63), P3).key;
   const ilman = classifyLevel1VerseEnding(getAyahText(kufiCorpus, 18, 65), P3).key;
-  assert.equal(salaman, 'ـلَامًا');
-  assert.equal(ilman, 'ـِلْمًا');
+  assert.equal(salaman, 'ـلَامَا');
+  assert.equal(ilman, 'ـِلْمَا');
   assert.notEqual(salaman, ilman);
 
   // Full-corpus invariant for daggerAlif and sukun pre-units under Tanween Fath + Iwad
@@ -286,16 +286,16 @@ test('Bug 5 Fix: P3 detailed_no_merge preserves original full_distinct subSegmen
 
   // Spot checks: 55:17 ٱلْمَغْرِبَيْنِ, 90:8 عَيْنَيْنِ, 106:4 خَوْفٍۭ
   const maghribayn = classifyLevel1VerseEnding(getAyahText(kufiCorpus, 55, 17), p3CollapseMadd);
-  assert.equal(maghribayn.key, 'ـبِينِ');
-  assert.equal(maghribayn.subKey, 'ـبَيْنِ');
+  assert.equal(maghribayn.key, 'ـبِين');
+  assert.equal(maghribayn.subKey, 'ـبَيْن');
 
   const aynayn = classifyLevel1VerseEnding(getAyahText(kufiCorpus, 90, 8), p3CollapseMadd);
-  assert.equal(aynayn.key, 'ـنِينِ');
-  assert.equal(aynayn.subKey, 'ـنَيْنِ');
+  assert.equal(aynayn.key, 'ـنِين');
+  assert.equal(aynayn.subKey, 'ـنَيْن');
 
   const khawf = classifyLevel1VerseEnding(getAyahText(kufiCorpus, 106, 4), p3CollapseMadd);
-  assert.equal(khawf.key, 'ـخُوفٍ');
-  assert.equal(khawf.subKey, 'ـخَوْفٍ');
+  assert.equal(khawf.key, 'ـخُوف');
+  assert.equal(khawf.subKey, 'ـخَوْف');
 
   // Full-corpus bijection on Hafs (6,236) and Warsh (6,214)
   for (const [label, corpus, expectedTotal] of [
@@ -427,18 +427,18 @@ test('Regression Fix 1 & 2 (P3 Tanween Fath): full-corpus independent verificati
   p3CollapsedMadd.diacritics.preserveMadd = false;
   p3CollapsedMadd.normalization.collapseMaddAndLeen = true;
 
-  // 1. All confirmed Madd Alif + Shaddah ayahs in Hafs (10 ayahs) and Warsh (9 ayahs)
+  // 1. All confirmed Madd Alif + Shaddah ayahs in Hafs (10 ayahs) and Warsh (9 ayahs) under Waqf Madd al-Iwad
   const hafsShaddahMaddCases: [number, number, string][] = [
-    [71, 10, 'ـفَّارًا'],
-    [71, 22, 'ـبَّارًا'],
-    [71, 26, 'ـيَّارًا'],
-    [71, 27, 'ـفَّارًا'],
-    [78, 13, 'ـهَّاجًا'],
-    [78, 14, 'ـجَّاجًا'],
-    [78, 25, 'ـسَّاقًا'],
-    [78, 28, 'ـذَّابًا'],
-    [78, 35, 'ـذَّابًا'],
-    [110, 3, 'ـوَّابًا']
+    [71, 10, 'ـفَّارَا'],
+    [71, 22, 'ـبَّارَا'],
+    [71, 26, 'ـيَّارَا'],
+    [71, 27, 'ـفَّارَا'],
+    [78, 13, 'ـهَّاجَا'],
+    [78, 14, 'ـجَّاجَا'],
+    [78, 25, 'ـسَّاقَا'],
+    [78, 28, 'ـذَّابَا'],
+    [78, 35, 'ـذَّابَا'],
+    [110, 3, 'ـوَّابَا']
   ];
   for (const [sn, an, expected] of hafsShaddahMaddCases) {
     const txt = getAyahText(kufiCorpus, sn, an);
@@ -448,15 +448,15 @@ test('Regression Fix 1 & 2 (P3 Tanween Fath): full-corpus independent verificati
   }
 
   const warshShaddahMaddCases: [number, number, string][] = [
-    [71, 10, 'ـفَّارًا'],
-    [71, 22, 'ـبَّارًا'],
-    [71, 28, 'ـيَّارًا'],
-    [71, 29, 'ـفَّارًا'],
-    [78, 13, 'ـهَّاجًا'],
-    [78, 14, 'ـجَّاجًا'],
-    [78, 28, 'ـذَّابًا'],
-    [78, 35, 'ـذَّابًا'],
-    [110, 3, 'ـوَّابًا']
+    [71, 10, 'ـفَّارَا'],
+    [71, 22, 'ـبَّارَا'],
+    [71, 28, 'ـيَّارَا'],
+    [71, 29, 'ـفَّارَا'],
+    [78, 13, 'ـهَّاجَا'],
+    [78, 14, 'ـجَّاجَا'],
+    [78, 28, 'ـذَّابَا'],
+    [78, 35, 'ـذَّابَا'],
+    [110, 3, 'ـوَّابَا']
   ];
   for (const [sn, an, expected] of warshShaddahMaddCases) {
     const txt = getAyahText(madaniCorpus, sn, an);
@@ -465,40 +465,40 @@ test('Regression Fix 1 & 2 (P3 Tanween Fath): full-corpus independent verificati
     assert.equal(res.subKey, expected, `Warsh ${sn}:${an} subKey expected ${expected}`);
   }
 
-  // 2. Confirmed erroneously merged vocalized preUnit groups (3 in Hafs, 4 in Warsh) + Warsh 19:90 اِدّاٗ
+  // 2. Confirmed vocalized preUnit groups (3 in Hafs, 4 in Warsh) + Warsh 19:90 اِدّاٗ under Waqf Madd al-Iwad
   const hafs18_10 = getAyahText(kufiCorpus, 18, 10); // رَشَدًۭا
   const hafs18_17 = getAyahText(kufiCorpus, 18, 17); // مُّرْشِدًۭا
-  assert.equal(classifyLevel1VerseEnding(hafs18_10, P3).key, 'ـشَدًا');
-  assert.equal(classifyLevel1VerseEnding(hafs18_17, P3).key, 'ـشِدًا');
-  assert.equal(classifyLevel1VerseEnding(hafs18_10, p3NoShortVowels).key, 'ـشدًا');
-  assert.equal(classifyLevel1VerseEnding(hafs18_17, p3NoShortVowels).key, 'ـشدًا');
+  assert.equal(classifyLevel1VerseEnding(hafs18_10, P3).key, 'ـشَدَا');
+  assert.equal(classifyLevel1VerseEnding(hafs18_17, P3).key, 'ـشِدَا');
+  assert.equal(classifyLevel1VerseEnding(hafs18_10, p3NoShortVowels).key, 'ـشدَا');
+  assert.equal(classifyLevel1VerseEnding(hafs18_17, p3NoShortVowels).key, 'ـشدَا');
 
   const hafs18_48 = getAyahText(kufiCorpus, 18, 48); // مَّوْعِدًۭا
   const hafs72_17 = getAyahText(kufiCorpus, 72, 17); // صَعَدًۭا
-  assert.equal(classifyLevel1VerseEnding(hafs18_48, P3).key, 'ـعِدًا');
-  assert.equal(classifyLevel1VerseEnding(hafs72_17, P3).key, 'ـعَدًا');
-  assert.equal(classifyLevel1VerseEnding(hafs18_48, p3NoShortVowels).key, 'ـعدًا');
-  assert.equal(classifyLevel1VerseEnding(hafs72_17, p3NoShortVowels).key, 'ـعدًا');
+  assert.equal(classifyLevel1VerseEnding(hafs18_48, P3).key, 'ـعِدَا');
+  assert.equal(classifyLevel1VerseEnding(hafs72_17, P3).key, 'ـعَدَا');
+  assert.equal(classifyLevel1VerseEnding(hafs18_48, p3NoShortVowels).key, 'ـعدَا');
+  assert.equal(classifyLevel1VerseEnding(hafs72_17, p3NoShortVowels).key, 'ـعدَا');
 
   const hafs19_20 = getAyahText(kufiCorpus, 19, 20); // بَغِيًّۭا
   const hafs19_59 = getAyahText(kufiCorpus, 19, 59); // غَيًّا
-  assert.equal(classifyLevel1VerseEnding(hafs19_20, P3).key, 'ـغِيًّا');
-  assert.equal(classifyLevel1VerseEnding(hafs19_59, P3).key, 'ـغَيًّا');
-  assert.equal(classifyLevel1VerseEnding(hafs19_20, p3NoShortVowels).key, 'ـغيًّا');
-  assert.equal(classifyLevel1VerseEnding(hafs19_59, p3NoShortVowels).key, 'ـغيًّا');
+  assert.equal(classifyLevel1VerseEnding(hafs19_20, P3).key, 'ـغِيَّا');
+  assert.equal(classifyLevel1VerseEnding(hafs19_59, P3).key, 'ـغَيَّا');
+  assert.equal(classifyLevel1VerseEnding(hafs19_20, p3NoShortVowels).key, 'ـغيَّا');
+  assert.equal(classifyLevel1VerseEnding(hafs19_59, p3NoShortVowels).key, 'ـغيَّا');
 
   const warsh18_16 = getAyahText(madaniCorpus, 18, 16); // مَّرْفِقاٗۖ
   const warsh18_29 = getAyahText(madaniCorpus, 18, 29); // مُرْتَفَقاًۖ
-  assert.equal(classifyLevel1VerseEnding(warsh18_16, P3).key, 'ـفِقًا');
-  assert.equal(classifyLevel1VerseEnding(warsh18_29, P3).key, 'ـفَقًا');
-  assert.equal(classifyLevel1VerseEnding(warsh18_16, p3NoShortVowels).key, 'ـفقًا');
-  assert.equal(classifyLevel1VerseEnding(warsh18_29, p3NoShortVowels).key, 'ـفقًا');
+  assert.equal(classifyLevel1VerseEnding(warsh18_16, P3).key, 'ـفِقَا');
+  assert.equal(classifyLevel1VerseEnding(warsh18_29, P3).key, 'ـفَقَا');
+  assert.equal(classifyLevel1VerseEnding(warsh18_16, p3NoShortVowels).key, 'ـفقَا');
+  assert.equal(classifyLevel1VerseEnding(warsh18_29, p3NoShortVowels).key, 'ـفقَا');
 
   // Warsh 19:90 اِدّاٗ: vocalized initial Alif with kasra is NOT Madd Alif
   const warsh19_90 = getAyahText(madaniCorpus, 19, 90);
-  assert.equal(classifyLevel1VerseEnding(warsh19_90, P3).key, 'ـاِدًّا');
-  assert.equal(classifyLevel1VerseEnding(warsh19_90, p3NoShortVowels).key, 'ـادًّا');
-  assert.equal(classifyLevel1VerseEnding(warsh19_90, p3NoShaddah).key, 'ـاِدًا');
+  assert.equal(classifyLevel1VerseEnding(warsh19_90, P3).key, 'ـاِدَّا');
+  assert.equal(classifyLevel1VerseEnding(warsh19_90, p3NoShortVowels).key, 'ـادَّا');
+  assert.equal(classifyLevel1VerseEnding(warsh19_90, p3NoShaddah).key, 'ـاِدَا');
 
   // 3. Orthogonal flag isolation: each option governs ONLY its own property
   const kizzaban = getAyahText(kufiCorpus, 78, 35); // كِذَّٰبًۭا
@@ -506,30 +506,30 @@ test('Regression Fix 1 & 2 (P3 Tanween Fath): full-corpus independent verificati
   const sujjadan = getAyahText(kufiCorpus, 17, 107); // سُجَّدًۭا
 
   // preserveShaddah=false & flattenShaddah=true drop ONLY shaddah, never consonant or Madd
-  assert.equal(classifyLevel1VerseEnding(kizzaban, p3NoShaddah).key, 'ـذَابًا');
-  assert.equal(classifyLevel1VerseEnding(kizzaban, p3FlattenShaddah).key, 'ـذَابًا');
-  assert.equal(classifyLevel1VerseEnding(ghaffaran, p3NoShaddah).key, 'ـفَارًا');
-  assert.equal(classifyLevel1VerseEnding(ghaffaran, p3FlattenShaddah).key, 'ـفَارًا');
-  assert.equal(classifyLevel1VerseEnding(sujjadan, p3NoShaddah).key, 'ـجَدًا');
-  assert.equal(classifyLevel1VerseEnding(sujjadan, p3FlattenShaddah).key, 'ـجَدًا');
+  assert.equal(classifyLevel1VerseEnding(kizzaban, p3NoShaddah).key, 'ـذَابَا');
+  assert.equal(classifyLevel1VerseEnding(kizzaban, p3FlattenShaddah).key, 'ـذَابَا');
+  assert.equal(classifyLevel1VerseEnding(ghaffaran, p3NoShaddah).key, 'ـفَارَا');
+  assert.equal(classifyLevel1VerseEnding(ghaffaran, p3FlattenShaddah).key, 'ـفَارَا');
+  assert.equal(classifyLevel1VerseEnding(sujjadan, p3NoShaddah).key, 'ـجَدَا');
+  assert.equal(classifyLevel1VerseEnding(sujjadan, p3FlattenShaddah).key, 'ـجَدَا');
 
   // preserveShortVowels=false drops ONLY internal short vowel on preUnit, never consonant or shaddah
-  assert.equal(classifyLevel1VerseEnding(sujjadan, p3NoShortVowels).key, 'ـجّدًا');
-  assert.equal(classifyLevel1VerseEnding(getAyahText(kufiCorpus, 18, 8), P3).key, 'ـرُزًا');
-  assert.equal(classifyLevel1VerseEnding(getAyahText(kufiCorpus, 18, 8), p3NoShortVowels).key, 'ـرزًا');
+  assert.equal(classifyLevel1VerseEnding(sujjadan, p3NoShortVowels).key, 'ـجّدَا');
+  assert.equal(classifyLevel1VerseEnding(getAyahText(kufiCorpus, 18, 8), P3).key, 'ـرُزَا');
+  assert.equal(classifyLevel1VerseEnding(getAyahText(kufiCorpus, 18, 8), p3NoShortVowels).key, 'ـرزَا');
 
-  // preserveMadd=false applies unmarked Madd / collapsed Madd without dropping onset consonant or shaddah
-  assert.equal(classifyLevel1VerseEnding(kizzaban, p3NoMadd).key, 'ـذّابًا');
-  assert.equal(classifyLevel1VerseEnding(ghaffaran, p3NoMadd).key, 'ـفّارًا');
-  assert.equal(classifyLevel1VerseEnding(getAyahText(kufiCorpus, 78, 29), p3NoMadd).key, 'ـتابًا');
-  assert.equal(classifyLevel1VerseEnding(kizzaban, p3CollapsedMadd).key, 'ـذّ[مد]بًا');
-  assert.equal(classifyLevel1VerseEnding(kizzaban, p3CollapsedMadd).subKey, 'ـذَّابًا');
-  assert.equal(classifyLevel1VerseEnding(ghaffaran, p3CollapsedMadd).key, 'ـفّ[مد]رًا');
-  assert.equal(classifyLevel1VerseEnding(ghaffaran, p3CollapsedMadd).subKey, 'ـفَّارًا');
+  // preserveMadd=false applies unmarked Madd / collapsed Madd without dropping onset consonant or shaddah, while subKey recovers full P3
+  assert.equal(classifyLevel1VerseEnding(kizzaban, p3NoMadd).key, 'ـذّابا');
+  assert.equal(classifyLevel1VerseEnding(ghaffaran, p3NoMadd).key, 'ـفّارا');
+  assert.equal(classifyLevel1VerseEnding(getAyahText(kufiCorpus, 78, 29), p3NoMadd).key, 'ـتابا');
+  assert.equal(classifyLevel1VerseEnding(kizzaban, p3CollapsedMadd).key, 'ـذّ[مد]با');
+  assert.equal(classifyLevel1VerseEnding(kizzaban, p3CollapsedMadd).subKey, 'ـذَّابَا');
+  assert.equal(classifyLevel1VerseEnding(ghaffaran, p3CollapsedMadd).key, 'ـفّ[مد]را');
+  assert.equal(classifyLevel1VerseEnding(ghaffaran, p3CollapsedMadd).subKey, 'ـفَّارَا');
 
-  // 4. Scope boundary checks: Waw/Yaa Madd branch unchanged; P1 and P2 keys unchanged
-  assert.equal(classifyLevel1VerseEnding(getAyahText(kufiCorpus, 4, 1), P3).key, 'ـيبًا');  // رَقِيبًۭا
-  assert.equal(classifyLevel1VerseEnding(getAyahText(kufiCorpus, 4, 5), P3).key, 'ـوفًا');  // مَّعْرُوفًۭا
+  // 4. Full Waqf P3 segment preservation for Waw/Yaa Madd + Tanween Fath; P1 and P2 keys unchanged
+  assert.equal(classifyLevel1VerseEnding(getAyahText(kufiCorpus, 4, 1), P3).key, 'ـقِيبَا');  // رَقِيبًۭا
+  assert.equal(classifyLevel1VerseEnding(getAyahText(kufiCorpus, 4, 5), P3).key, 'ـرُوفَا');  // مَّعْرُوفًۭا
   const p1RawTan = cloneLevel1Config(P1);
   p1RawTan.diacritics.ignoreDiacritics = false;
   p1RawTan.diacritics.preserveTanween = true;
@@ -600,17 +600,17 @@ test('Regression Fix 1 & 2 (P3 Tanween Fath): full-corpus independent verificati
             const hasSh = onset.marks.includes('\u0651');
             assert.equal(
               rP3,
-              `ـ${onsetCh}${hasSh ? '\u0651' : ''}\u064Eا${expCoda}${expCodaSh}ً${last.ch}`,
+              `ـ${onsetCh}${hasSh ? '\u0651' : ''}\u064Eا${expCoda}${expCodaSh}\u064Eا`,
               `${label} ${ref} P3 Madd Alif mismatch`
             );
             assert.equal(
               rNoSh,
-              `ـ${onsetCh}\u064Eا${expCoda}ً${last.ch}`,
+              `ـ${onsetCh}\u064Eا${expCoda}\u064Eا`,
               `${label} ${ref} preserveShaddah=false leaked shaddah or dropped onset`
             );
             assert.equal(
               rNoMadd,
-              `ـ${onsetCh}${hasSh ? '\u0651' : ''}ا${expCoda}${expCodaSh}ً${last.ch}`,
+              `ـ${onsetCh}${hasSh ? '\u0651' : ''}ا${expCoda}${expCodaSh}ا`,
               `${label} ${ref} preserveMadd=false mismatch`
             );
           } else if (
@@ -624,17 +624,17 @@ test('Regression Fix 1 & 2 (P3 Tanween Fath): full-corpus independent verificati
               seenVocalizedPreUnit++;
               assert.equal(
                 rP3,
-                `ـ${preCh}${hasSh ? '\u0651' : ''}${vMatch[0]}${expCoda}${expCodaSh}ً${last.ch}`,
+                `ـ${preCh}${hasSh ? '\u0651' : ''}${vMatch[0]}${expCoda}${expCodaSh}\u064Eا`,
                 `${label} ${ref} P3 short vowel mismatch`
               );
               assert.equal(
                 rNoSV,
-                `ـ${preCh}${hasSh ? '\u0651' : ''}${expCoda}${expCodaSh}ً${last.ch}`,
+                `ـ${preCh}${hasSh ? '\u0651' : ''}${expCoda}${expCodaSh}\u064Eا`,
                 `${label} ${ref} preserveShortVowels=false leaked vowel or dropped consonant`
               );
               assert.equal(
                 rNoSh,
-                `ـ${preCh}${vMatch[0]}${expCoda}ً${last.ch}`,
+                `ـ${preCh}${vMatch[0]}${expCoda}\u064Eا`,
                 `${label} ${ref} preserveShaddah=false leaked shaddah or dropped vowel`
               );
             }
@@ -679,6 +679,95 @@ test('Regression Fix 1 & 2 Conservation: zero lost or duplicated ayahs and 100% 
       }
     }
     assert.equal(colRefs.size, expectedTotal, `${label} collapsed must cover every unique ayah`);
+  }
+});
+
+test('Waqf P3 Disciplined Standard: all mandatory pausal witnesses, Taa Marbutah, Waqf-vs-Wasl parity, and deferred scope invariants', () => {
+  // 1. Mandatory Hafs Waqf P3 witnesses
+  const hafsWitnesses: [number, number, string][] = [
+    [1, 2, 'ـمِين'],     // ٱلْعَٰلَمِينَ
+    [54, 1, 'ـمَر'],     // ٱلْقَمَرُ
+    [38, 1, 'ـِكْر'],    // ٱلذِّكْرِ
+    [2, 7, 'ـظِيم'],     // عَظِيمٌۭ
+    [2, 36, 'ـحِين'],    // حِينٍۢ
+    [4, 1, 'ـقِيبَا'],   // رَقِيبًۭا
+    [78, 35, 'ـذَّابَا'], // كِذَّٰبًۭا
+    [18, 10, 'ـشَدَا'],  // رَشَدًۭا
+    [18, 17, 'ـشِدَا'],  // مُّرْشِدًۭا
+    [56, 35, 'ـشَاءَا'], // إِنشَآءًۭ
+    [20, 12, 'ـطُوَا'],  // طُوًۭى
+    [101, 1, 'ـعَه'],    // ٱلْقَارِعَةُ
+    [53, 58, 'ـفَه'],    // كَاشِفَةٌ
+    [56, 7, 'ـثَه'],     // ثَلَٰثَةًۭ
+    [80, 3, 'ـكَّى'],    // يَزَّكَّىٰٓ
+    [69, 25, 'ـيَهْ'],   // كِتَٰبِيَهْ
+    [70, 11, 'ـنِيه'],   // بِبَنِيهِ
+    [89, 4, 'ـَسْر'],    // يَسْرِ
+    [50, 14, 'ـعِيد'],   // وَعِيدِ
+    [1, 1, 'ـحِيم'],     // ٱلرَّحِيمِ
+    [106, 4, 'ـخَوْف'],  // خَوْفٍۭ
+    [20, 85, 'ـرِيّ'],   // ٱلسَّامِرِىُّ
+    [20, 88, 'ـسِي'],    // فَنَسِىَ
+    [75, 26, 'ـقِي'],    // ٱلتَّرَاقِىَ
+    [47, 1, 'ـهُمْ'],    // أَعْمَٰلَهُمْ
+    [94, 7, 'ـصَبْ'],    // فَٱنصَبْ
+    [79, 27, 'ـهَا'],    // بَنَىٰهَا
+    [4, 3, 'ـلُو']       // تَعُولُوا۟
+  ];
+  for (const [sn, an, exp] of hafsWitnesses) {
+    const got = classifyLevel1VerseEnding(getAyahText(kufiCorpus, sn, an), P3);
+    assert.equal(got.key, exp, `Hafs ${sn}:${an} (${got.rawLastWord}) expected ${exp}, got ${got.key}`);
+  }
+
+  // 2. Mandatory Warsh Waqf P3 witnesses (including Yaa al-Zawaid & moving Yaa al-Mutakallim)
+  const warshWitnesses: [number, number, string][] = [
+    [20, 13, 'ـرِي'],    // لِذِكْرِيَۖ
+    [20, 39, 'ـنِي'],    // عَيْنِيَ
+    [20, 41, 'ـرِي'],    // ذِكْرِيَۖ
+    [89, 4, 'ـَسْر'],    // يَسْرِۦ
+    [50, 14, 'ـعِيد'],   // وَعِيدِۦٓۖ
+    [69, 28, 'ـيَه'],    // مَالِيَهۖ
+    [4, 1, 'ـقِيبَا'],   // رَقِيباٗۖ
+    [78, 35, 'ـذَّابَا'], // كِذَّاباٗۖ
+    [56, 7, 'ـثَه'],     // ثَلَٰثَةٗۖ
+    [4, 3, 'ـلُو']       // تَعُولُواْۖ
+  ];
+  for (const [sn, an, exp] of warshWitnesses) {
+    const got = classifyLevel1VerseEnding(getAyahText(madaniCorpus, sn, an), P3);
+    assert.equal(got.key, exp, `Warsh ${sn}:${an} (${got.rawLastWord}) expected ${exp}, got ${got.key}`);
+  }
+
+  // 3. Preserved Taa Marbutah metadata inside features even when realized as ـه in Waqf P3
+  const qariahFeat = extractVerseEndingFeatures(getAyahText(kufiCorpus, 101, 1));
+  assert.equal(qariahFeat.orthographic.endsWithTaaMarbutah, true);
+  assert.equal(qariahFeat.phonological.codaIsTaaMarbutah, true);
+  const thalathahFeat = extractVerseEndingFeatures(getAyahText(kufiCorpus, 56, 7));
+  assert.equal(thalathahFeat.orthographic.endsWithTaaMarbutah, true);
+  assert.equal(thalathahFeat.phonological.codaIsTaaMarbutah, true);
+
+  // 4. Deferred pronoun-stripping cases remain untouched (detectAttachedPronoun is still null on أَخِي / لِذِكْرِيَ / عَيْنِيَ / ذِكْرِيَ)
+  assert.equal(extractVerseEndingFeatures(getAyahText(kufiCorpus, 20, 30)).orthographic.attachedPronoun, null);
+  assert.equal(extractVerseEndingFeatures(getAyahText(madaniCorpus, 20, 29)).orthographic.attachedPronoun, null);
+  assert.equal(extractVerseEndingFeatures(getAyahText(madaniCorpus, 20, 13)).orthographic.attachedPronoun, null);
+  assert.equal(extractVerseEndingFeatures(getAyahText(madaniCorpus, 20, 39)).orthographic.attachedPronoun, null);
+  assert.equal(extractVerseEndingFeatures(getAyahText(madaniCorpus, 20, 41)).orthographic.attachedPronoun, null);
+
+  // 5. Full-corpus Waqf invariants on Hafs (6,236) & Warsh (6,214): zero Wasl final short vowels, zero tanween marks, zero ununified ة
+  for (const [label, corpus, expTotal] of [
+    ['Hafs', kufiCorpus, 6236],
+    ['Warsh', madaniCorpus, 6214]
+  ] as const) {
+    const analysis = analyzeCorpusLevel1WithConfig(corpus, P3);
+    assert.equal(analysis.totalVerses, expTotal);
+    assert.equal(analysis.totalUnclassified, 0);
+    for (const s of corpus) {
+      for (const a of s.ayahs) {
+        const r = classifyLevel1VerseEnding(a.textUthmani || '', P3);
+        assert.ok(!r.key.includes('ة'), `${label} ${s.number}:${a.numberInSurah} leaked ة in Waqf P3: ${r.key}`);
+        assert.ok(!/[\u064B\u064C\u064D]/.test(r.key), `${label} ${s.number}:${a.numberInSurah} leaked tanween in Waqf P3: ${r.key}`);
+        assert.ok(!/[\u064E\u064F\u0650]$/.test(r.key), `${label} ${s.number}:${a.numberInSurah} leaked final Wasl vowel in Waqf P3: ${r.key}`);
+      }
+    }
   }
 });
 

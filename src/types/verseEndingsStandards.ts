@@ -487,24 +487,24 @@ export const BUILT_IN_LEVEL1_PRESETS: Level1StandardProfile[] = [
   {
     id: 'preset_phonetic_detailed',
     name: 'التحليل الصوتي المرن (تفصيلي بلا دمج)',
-    description: 'تطبيق كافة فروق الحركات والتنوين واللين والتشديد على المستوى الأول دون دمج.',
+    description: 'التحليل الصوتي الوقفي المنضبط: يحفظ الحركات الداخلية والمد واللين والتشديد والسكون وألف العوض دون دمج، ويسقط حركات الوصل وتنوين الضم والكسر ويقف على التاء المربوطة هاءً.',
     isBuiltIn: true,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     config: {
       groupingCriterion: 'phonetic_ending',
       diacritics: {
-        ignoreDiacritics: false,
+        ignoreDiacritics: true,
         preserveShortVowels: true,
         preserveMadd: true,
         preserveSukun: true,
         preserveShaddah: true,
-        preserveTanween: true
+        preserveTanween: false
       },
       normalization: {
-        unifyTaaMarbutah: false,
+        unifyTaaMarbutah: true,
         unifyAlifMaqsurah: false,
-        normalizeTanweenFathAlif: false,
+        normalizeTanweenFathAlif: true,
         stripAttachedPronouns: false,
         collapseMaddAndLeen: false,
         flattenShaddah: false
@@ -514,7 +514,7 @@ export const BUILT_IN_LEVEL1_PRESETS: Level1StandardProfile[] = [
         basis: 'phonological',
         charCount: 2,
         includePrevSegment: true,
-        includeFinalHarakah: true
+        includeFinalHarakah: false
       }
     },
     hash: 'lvl1-phonetic-detailed'

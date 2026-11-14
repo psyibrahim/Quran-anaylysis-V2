@@ -149,13 +149,20 @@ test('2. Contradictory combinations & customParams & detailed_no_merge follow de
 
   // detailed_no_merge MUST obey all normalizations and diacritics in both phonological and orthographic modes
   const detPhon = cloneLevel1Config(BUILT_IN_LEVEL1_PRESETS[3].config);
-  const detPhonCount = analyzeCorpusLevel1WithConfig(kufiCorpus, detPhon).totalCategories;
+  const detPhonSig = analyzeCorpusLevel1WithConfig(kufiCorpus, detPhon)
+    .categories.map(c => `${c.key}:${c.count}`)
+    .sort()
+    .join('|');
   for (const nk of Object.keys(detPhon.normalization) as (keyof Level1StandardConfig['normalization'])[]) {
     const toggled = cloneLevel1Config(detPhon);
     toggled.normalization[nk] = !toggled.normalization[nk];
+    const toggledSig = analyzeCorpusLevel1WithConfig(kufiCorpus, toggled)
+      .categories.map(c => `${c.key}:${c.count}`)
+      .sort()
+      .join('|');
     assert.notEqual(
-      analyzeCorpusLevel1WithConfig(kufiCorpus, toggled).totalCategories,
-      detPhonCount,
+      toggledSig,
+      detPhonSig,
       `detailed_no_merge (phonological) must obey normalization.${nk}`
     );
   }
@@ -408,8 +415,8 @@ test('6. Similarity Matrix: zero broad-vs-subdivided drift, zero double counting
   // detailed_no_merge responds genuinely to normalization changes in the similarity matrix
   const detA = cloneLevel1Config(BUILT_IN_LEVEL1_PRESETS[3].config);
   const detB = cloneLevel1Config(detA);
-  detB.normalization.unifyTaaMarbutah = true;
-  detB.normalization.normalizeTanweenFathAlif = true;
+  detB.normalization.unifyTaaMarbutah = !detA.normalization.unifyTaaMarbutah;
+  detB.normalization.normalizeTanweenFathAlif = !detA.normalization.normalizeTanweenFathAlif;
   const matA = computeLevel1SimilarityMatrix(kufiCorpus, detA);
   const matB = computeLevel1SimilarityMatrix(kufiCorpus, detB);
   assert.notDeepEqual(matA.matrix, matB.matrix);
@@ -505,13 +512,13 @@ test('8. Post-Audit Fix 1 & 2: Zero spurious doubled Madd/Leen (ـوُو/ـيِ�
     }
   }
 
-  // Spot check exact canonical examples
-  assert.equal(classifyLevel1VerseEnding(kufiCorpus[0].ayahs[0].textUthmani, p3).key, 'ـحِيمِ'); // 1:1 ٱلرَّحِيمِ
-  assert.equal(classifyLevel1VerseEnding(kufiCorpus[1].ayahs[2].textUthmani, p3).key, 'ـقُونَ'); // 2:3 يُنفِقُونَ
+  // Spot check exact canonical Waqf P3 examples
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[0].ayahs[0].textUthmani, p3).key, 'ـحِيم'); // 1:1 ٱلرَّحِيمِ
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[1].ayahs[2].textUthmani, p3).key, 'ـقُون'); // 2:3 يُنفِقُونَ
   assert.equal(classifyLevel1VerseEnding(kufiCorpus[52].ayahs[61].textUthmani, p3).key, 'ـدُو');  // 53:62 وَٱعْبُدُوا۟
-  assert.equal(classifyLevel1VerseEnding(kufiCorpus[69].ayahs[8].textUthmani, p3).key, 'ـِهْنِ'); // 70:9 كَٱلْعِهْنِ
-  assert.equal(classifyLevel1VerseEnding(kufiCorpus[105].ayahs[0].textUthmani, p3).key, 'ـرَيْشٍ'); // 106:1 قُرَيْشٍ
-  assert.equal(classifyLevel1VerseEnding(kufiCorpus[105].ayahs[3].textUthmani, p3).key, 'ـخَوْفٍ'); // 106:4 خَوْفٍۭ
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[69].ayahs[8].textUthmani, p3).key, 'ـِهْن'); // 70:9 كَٱلْعِهْنِ
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[105].ayahs[0].textUthmani, p3).key, 'ـرَيْش'); // 106:1 قُرَيْشٍ
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[105].ayahs[3].textUthmani, p3).key, 'ـخَوْف'); // 106:4 خَوْفٍۭ
 
   // Warsh Alif Fariqah 4:3 تَعُولُواْۖ and 53:61 وَاعْبُدُواْۖ۩
   assert.equal(classifyLevel1VerseEnding(madaniCorpus[3].ayahs[2].textUthmani, p1).key, 'ـُو');
@@ -521,10 +528,14 @@ test('8. Post-Audit Fix 1 & 2: Zero spurious doubled Madd/Leen (ـوُو/ـيِ�
   assert.equal(classifyLevel1VerseEnding(madaniCorpus[52].ayahs[60].textUthmani, p3).key, 'ـدُو');
 });
 
-test('9. Post-Audit Fix 3: Tanween Fath preserves Taa Marbutah (ـةً), Alif Maqsurah stem (ـًى), Hamzah (ـاءً), and Shaddah (ـًّا) across full corpora', () => {
+test('9. Post-Audit Fix 3: Tanween Fath preserves Taa Marbutah (ـة/ـه), Alif Maqsurah stem (ـَا/ـًى), Hamzah (ـَاءَا/ـاءً), and Shaddah (ـَّـَا/ـًّا) across full corpora', () => {
   const p1NoTan = cloneLevel1Config(BUILT_IN_LEVEL1_PRESETS[1].config);
   p1NoTan.normalization.normalizeTanweenFathAlif = false;
   const p3 = BUILT_IN_LEVEL1_PRESETS[3].config;
+  const p3RawTan = cloneLevel1Config(p3);
+  p3RawTan.diacritics.preserveTanween = true;
+  p3RawTan.normalization.unifyTaaMarbutah = false;
+  p3RawTan.normalization.normalizeTanweenFathAlif = false;
 
   for (const [label, corpus] of [['Hafs', kufiCorpus], ['Warsh', madaniCorpus]] as const) {
     let taaTanCount = 0;
@@ -537,18 +548,21 @@ test('9. Post-Audit Fix 3: Tanween Fath preserves Taa Marbutah (ـةً), Alif Ma
         const feat = extractVerseEndingFeatures(a.textUthmani || '');
         const r1nt = classifyLevel1VerseEnding(feat, p1NoTan);
         const r3 = classifyLevel1VerseEnding(feat, p3);
+        const r3Raw = classifyLevel1VerseEnding(feat, p3RawTan);
         const lu = feat.orthographic.units[feat.orthographic.units.length - 1];
         const pu = feat.orthographic.units.length >= 2 ? feat.orthographic.units[feat.orthographic.units.length - 2] : null;
 
         if (feat.orthographic.endsWithTaaMarbutah && feat.phonological.codaTanweenType === 'fath') {
           taaTanCount++;
           assert.equal(r1nt.key, 'ـَه', `${label} ${ref} ةً must NOT invent Alif Iwad in P1(noNorm)`);
-          assert.ok(r3.key.endsWith('ةً'), `${label} ${ref} ةً must end in ةً in P3, got ${r3.key}`);
+          assert.ok(r3.key.endsWith('ه') && !r3.key.includes('ا'), `${label} ${ref} ةً must pause as Haa in P3 without Alif Iwad, got ${r3.key}`);
+          assert.ok(r3Raw.key.endsWith('ةً'), `${label} ${ref} ةً with raw flags must end in ةً, got ${r3Raw.key}`);
         }
         if (feat.orthographic.endsWithTanweenFath && lu?.ch === 'ى') {
           maqTanCount++;
           assert.notEqual(r1nt.key, 'ـًا', `${label} ${ref} ـًى must retain stem consonant, got ${r1nt.key}`);
-          assert.ok(r3.key.endsWith('ًى') && r3.key.length >= 4, `${label} ${ref} ـًى malformed in P3: ${r3.key}`);
+          assert.ok(r3.key.endsWith('\u064Eا') && r3.key.length >= 4, `${label} ${ref} ـًى must realize Madd al-Iwad with stem consonant in P3: ${r3.key}`);
+          assert.ok(r3Raw.key.endsWith('ًى') && r3Raw.key.length >= 4, `${label} ${ref} ـًى malformed in P3(raw): ${r3Raw.key}`);
         }
         if (feat.orthographic.endsWithTanweenFath && pu?.shaddah && (lu?.ch === 'ا' || lu?.ch === 'ى')) {
           gemTanCount++;
@@ -563,12 +577,17 @@ test('9. Post-Audit Fix 3: Tanween Fath preserves Taa Marbutah (ـةً), Alif Ma
     assert.equal(gemTanCount, label === 'Hafs' ? 87 : 80);
   }
 
-  // Spot check exact outputs
-  assert.equal(classifyLevel1VerseEnding(kufiCorpus[55].ayahs[6].textUthmani, p3).key, 'ـثَةً');   // 56:7 ثَلَٰثَةًۭ
-  assert.equal(classifyLevel1VerseEnding(kufiCorpus[55].ayahs[34].textUthmani, p3).key, 'ـشَاءً'); // 56:35 إِنشَآءًۭ
+  // Spot check exact Waqf P3 & raw-tanween outputs
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[55].ayahs[6].textUthmani, p3).key, 'ـثَه');       // 56:7 ثَلَٰثَةًۭ
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[55].ayahs[34].textUthmani, p3).key, 'ـشَاءَا');   // 56:35 إِنشَآءًۭ
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[19].ayahs[128].textUthmani, p3).key, 'ـسَمَّا'); // 20:129 مُّسَمًّۭى
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[18].ayahs[2].textUthmani, p3).key, 'ـفِيَّا');   // 19:3 خَفِيًّۭا
+
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[55].ayahs[6].textUthmani, p3RawTan).key, 'ـثَةً');
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[55].ayahs[34].textUthmani, p3RawTan).key, 'ـشَاءً');
   assert.equal(classifyLevel1VerseEnding(kufiCorpus[55].ayahs[34].textUthmani, p1NoTan).key, 'ـَاءً');
-  assert.equal(classifyLevel1VerseEnding(kufiCorpus[19].ayahs[128].textUthmani, p3).key, 'ـسَمًّى'); // 20:129 مُّسَمًّۭى
-  assert.equal(classifyLevel1VerseEnding(kufiCorpus[18].ayahs[2].textUthmani, p3).key, 'ـفِيًّا');   // 19:3 خَفِيًّۭا
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[19].ayahs[128].textUthmani, p3RawTan).key, 'ـسَمًّى');
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[18].ayahs[2].textUthmani, p3RawTan).key, 'ـفِيًّا');
 });
 
 test('10. Post-Audit Fix 4: Pronoun stems (daggerAlif & Warsh يٰ) + conservative ـكَ and ـي across full corpora', () => {
