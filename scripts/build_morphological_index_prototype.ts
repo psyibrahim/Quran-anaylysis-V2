@@ -60,6 +60,7 @@ export interface MorphologicalIndexEntry {
     | 'source_disagreement'
     | 'source_metadata_anomaly'
     | 'alif_maqsurah_1s_conflict'
+    | 'fused_geminate_suffix'
     | 'vowel_shift_conflict'
     | 'yaa_zawaid_divergence'
     | 'farsh_consonant_divergence'
@@ -501,12 +502,40 @@ function detectMaqamReliabilityAnomaly(mq: Record<string, string>): string | nul
   return null;
 }
 
+/**
+ * Detects single orthographic letters carrying Shaddah that fuse a stem/inflectional letter
+ * with the 1s pronoun (making fixed integer unit-stripping unsafe without geminate splitting).
+ */
+function detectFusedGeminateSuffix(token: CleanToken, mq: Record<string, string>): string | null {
+  if (!mq.enc0 || !mq.enc0.includes('1s')) return null;
+
+  // 1. Final Yaa / Alif Maqsurah carrying Shaddah (يّ / ىّ): fuses preposition/maqsurah/dual/plural letter + 1s pronoun
+  //    (e.g. إِلَىَّ, لَدَىَّ, يَدَىَّ, بِيَدَىَّ, ٱبْنَتَىَّ, بِمُصْرِخِىَّ).
+  if (/[\u064A\u0649\u06D2\u06E6\u06E7]\u0651[\u064B-\u065F\u0670\u0653]*$/.test(token.rawText)) {
+    return `fused_geminate_suffix:final_yaa_shaddah(${token.rawText})`;
+  }
+
+  // 2. Verb ending in penultimate Nun carrying Shaddah before final Yaa (نِّى):
+  //    Single written نّ fuses root-Nun (تَفْتِنِّىٓ), Raf'-Nun (أَتُحَٰٓجُّوٓنِّى / تَأْمُرُوٓنِّىٓ),
+  //    or Tawkid-Nun (تُرِيَنِّى / لَيَأْتِيَنِّى) with Nun al-Wiqayah.
+  if (
+    mq.pos === 'verb' &&
+    /ن\u0651[\u064B-\u065F]*[\u064A\u0649\u06D2\u06E6\u06E7][\u064B-\u065F\u0670\u0653]*$/.test(token.rawText)
+  ) {
+    return `fused_geminate_suffix:penultimate_nun_shaddah(${token.rawText})`;
+  }
+
+  return null;
+}
+
 function computeSuffixUnitsCount(
   token: CleanToken,
   mq: Record<string, string>,
   masaqWord: MasaqWord | null
 ): number | null {
   if (!mq.enc0 || !mq.enc0.includes('1s')) return null;
+  if (detectFusedGeminateSuffix(token, mq) !== null) return null;
+
   const letters = token.baseLetters;
   if (letters.length < 2) return null;
   const last = letters[letters.length - 1];
@@ -514,17 +543,26 @@ function computeSuffixUnitsCount(
   if (lastNorm !== 'ي') return null;
 
   const pen = letters[letters.length - 2];
-  // Distinguish 1-unit (-ي) from 2-unit (-ني) via MASAQ PROTECT_NUN or verb/pseudo-verb Nun al-Wiqayah
-  if (
-    pen === 'ن' &&
-    (masaqWord?.hasProtectNun ||
-      mq.enc0 === '1s_dobj' ||
-      (mq.pos === 'verb_pseudo' && token.rawText.includes('نَنِ')))
-  ) {
-    // Note: in إِنِّى / أَنِّى / مِنِّى / عَنِّى, ن belongs to stem/particle (even with shaddah),
-    // whereas in إِنَّنِى / لَيْتَنِى / فَٱعْبُدْنِى, ن is Nun al-Wiqayah (PROTECT_NUN).
-    if (masaqWord?.hasProtectNun || mq.enc0 === '1s_dobj' || /ن[َِ]?نِ[يےىۦ]/.test(token.rawText)) {
+  if (pen === 'ن') {
+    // 1. Verbs with 1s_dobj and explicit non-shaddah penultimate Nun (e.g. فَٱعْبُدْنِى, لَتَأْتُنَّنِى)
+    if (mq.enc0 === '1s_dobj' || masaqWord?.hasProtectNun) {
       return letters.length > 2 ? 2 : 1;
+    }
+
+    // 2. Pseudo-verbs (e.g. إِنَّنِى / لَيْتَنِى): require dual morphological proof:
+    //    (a) MASAQ explicitly identifies a 2-letter 1s suffix ('ني')
+    //    (b) MAQAM's stem skeleton strictly matches the remaining (letters.length - 2) base letters
+    if (mq.pos === 'verb_pseudo' && mq.enc0 === '1s_pron' && letters.length > 2) {
+      const masaqHasTwoLetter1s = Boolean(
+        masaqWord?.segments.some(
+          seg => seg.type === 'Suffix' && seg.text === 'ني' && seg.tag.includes('1S')
+        )
+      );
+      const remainingStemSkeleton = normRasmSkeleton(letters.slice(0, letters.length - 2).join(''));
+      const maqamStemSkeleton = normRasmSkeleton(mq.stem ?? '');
+      if (masaqHasTwoLetter1s && maqamStemSkeleton.length >= 2 && remainingStemSkeleton === maqamStemSkeleton) {
+        return 2;
+      }
     }
   }
   return 1;
@@ -670,7 +708,8 @@ export async function runBuild() {
     ambiguousReasons: {
       sourceDisagreement: 0,
       sourceMetadataAnomaly: 0,
-      alifMaqsurah1sConflict: 0
+      alifMaqsurah1sConflict: 0,
+      fusedGeminateSuffix: 0
     },
     unmapped: 0,
     unmappedReasons: {
@@ -699,6 +738,7 @@ export async function runBuild() {
       hafsStats.unmappedReasons.tokenSplitKfgqpcVsTanzil++;
     } else {
       const anomaly = detectMaqamReliabilityAnomaly(mq);
+      const geminateConflict = detectFusedGeminateSuffix(ht, mq);
       const mq1s = mq.enc0.includes('1s');
       const ms1s = ms?.has1sPronoun ?? null;
 
@@ -720,6 +760,12 @@ export async function runBuild() {
         reason = `تعارض MAQAM (enc0=${mq.enc0}) مع MASAQ (${ms.segments.map(s => `${s.text}:${s.type}:${s.tag}`).join(' + ')})`;
         hafsStats.ambiguous++;
         hafsStats.ambiguousReasons.sourceDisagreement++;
+      } else if (geminateConflict) {
+        status = 'ambiguous';
+        matchSource = 'fused_geminate_suffix';
+        reason = geminateConflict;
+        hafsStats.ambiguous++;
+        hafsStats.ambiguousReasons.fusedGeminateSuffix++;
       } else {
         hafsStats.verified++;
         hafsStats.verifiedExactSource++;
@@ -788,6 +834,7 @@ export async function runBuild() {
       inheritedHafsDisagreement: 0,
       inheritedHafsSourceAnomaly: 0,
       inheritedAlifMaqsurahConflict: 0,
+      fusedGeminateSuffix: 0,
       warshVowelShiftOnYaaWord: 0
     },
     unmapped: 0,
@@ -918,6 +965,8 @@ export async function runBuild() {
         hafsRef = `${ht.surah}:${ht.ayah}:${ht.wordIndexInAyah}`;
         evH = evaluatedHafsByKey.get(hafsRef)!;
 
+        const geminateWarshConflict = evH.maqam ? detectFusedGeminateSuffix(wt, evH.maqam) : null;
+
         if (ht.endsWithYaaFamily !== wt.endsWithYaaFamily) {
           status = 'unmapped';
           matchSource = 'yaa_zawaid_divergence';
@@ -936,6 +985,12 @@ export async function runBuild() {
           reason = evH.reason;
           warshStats.unmapped++;
           warshStats.unmappedBreakdown.inheritedHafsUnmapped++;
+        } else if (ht.coreVowels !== wt.coreVowels && (ht.endsWithYaaFamily || wt.endsWithYaaFamily)) {
+          status = 'ambiguous';
+          matchSource = 'vowel_shift_conflict';
+          reason = `اختلاف الضبط الداخلي/الناقل في كلمة منتهية بالياء بين حفص (${ht.rawText}) وورش (${wt.rawText})`;
+          warshStats.ambiguous++;
+          warshStats.ambiguousBreakdown.warshVowelShiftOnYaaWord++;
         } else if (evH.status === 'ambiguous') {
           status = 'ambiguous';
           matchSource = evH.matchSource;
@@ -944,13 +999,15 @@ export async function runBuild() {
           if (evH.matchSource === 'source_disagreement') warshStats.ambiguousBreakdown.inheritedHafsDisagreement++;
           else if (evH.matchSource === 'alif_maqsurah_1s_conflict')
             warshStats.ambiguousBreakdown.inheritedAlifMaqsurahConflict++;
+          else if (evH.matchSource === 'fused_geminate_suffix')
+            warshStats.ambiguousBreakdown.fusedGeminateSuffix++;
           else warshStats.ambiguousBreakdown.inheritedHafsSourceAnomaly++;
-        } else if (ht.coreVowels !== wt.coreVowels && (ht.endsWithYaaFamily || wt.endsWithYaaFamily)) {
+        } else if (geminateWarshConflict) {
           status = 'ambiguous';
-          matchSource = 'vowel_shift_conflict';
-          reason = `اختلاف الضبط الداخلي/الناقل في كلمة منتهية بالياء بين حفص (${ht.rawText}) وورش (${wt.rawText})`;
+          matchSource = 'fused_geminate_suffix';
+          reason = geminateWarshConflict;
           warshStats.ambiguous++;
-          warshStats.ambiguousBreakdown.warshVowelShiftOnYaaWord++;
+          warshStats.ambiguousBreakdown.fusedGeminateSuffix++;
         } else {
           // Verified mutually exclusively as either exactRasm or uthmaniRasmEquiv
           status = 'verified';

@@ -1,17 +1,18 @@
 {
   "schemaVersion": "1.0.0",
-  "generatedAt": "2026-11-14T21:58:33.058Z",
+  "generatedAt": "2026-11-14T22:14:08.290Z",
   "reconciledPreviousArithmeticNote": "في التقرير التمهيدي السابق، كان مجموع (75,656 تطابقاً حرفياً + 1,455 تكافؤ رسم عثماني = 77,111) يمثل إجمالي المطابقات الشكلية قبل تطبيق حراس الالتباس (1,342 موضعاً)، وبعد خصم الالتباس نتج 75,769 موضعاً موثوقاً. في هذا السكربت جرى فصل الفئات حصرياً بعد تطبيق كافة الحراس بحيث يساوي (verifiedExactRasm + verifiedUthmaniEquiv === verified) و(verified + ambiguous + unmapped === total) تماماً.",
   "fullCorpusStats": {
     "hafs": {
       "totalWords": 77430,
-      "verified": 77241,
-      "verifiedExactSource": 77241,
-      "ambiguous": 187,
+      "verified": 77201,
+      "verifiedExactSource": 77201,
+      "ambiguous": 227,
       "ambiguousReasons": {
         "sourceDisagreement": 99,
         "sourceMetadataAnomaly": 82,
-        "alifMaqsurah1sConflict": 6
+        "alifMaqsurah1sConflict": 6,
+        "fusedGeminateSuffix": 40
       },
       "unmapped": 2,
       "unmappedReasons": {
@@ -25,24 +26,25 @@
       },
       "yaaFamilyWords": {
         "total": 6047,
-        "verified": 5967,
-        "ambiguous": 80,
+        "verified": 5927,
+        "ambiguous": 120,
         "unmapped": 0
       }
     },
     "warsh": {
       "totalWords": 77425,
-      "verified": 76881,
+      "verified": 76843,
       "verifiedBreakdown": {
-        "exactRasm": 75457,
+        "exactRasm": 75419,
         "uthmaniRasmEquiv": 1424
       },
-      "ambiguous": 228,
+      "ambiguous": 266,
       "ambiguousBreakdown": {
-        "inheritedHafsDisagreement": 97,
+        "inheritedHafsDisagreement": 96,
         "inheritedHafsSourceAnomaly": 79,
         "inheritedAlifMaqsurahConflict": 6,
-        "warshVowelShiftOnYaaWord": 46
+        "fusedGeminateSuffix": 38,
+        "warshVowelShiftOnYaaWord": 47
       },
       "unmapped": 316,
       "unmappedBreakdown": {
@@ -59,8 +61,8 @@
       },
       "yaaFamilyWords": {
         "total": 6082,
-        "verified": 5861,
-        "ambiguous": 124,
+        "verified": 5823,
+        "ambiguous": 162,
         "unmapped": 97
       }
     }
@@ -69,44 +71,46 @@
     "totalEntries": 24022,
     "hafs": {
       "total": 12016,
-      "verified": 11917,
-      "ambiguous": 98,
+      "verified": 11877,
+      "ambiguous": 138,
       "unmapped": 1,
-      "autoStripAllowed": 830
+      "autoStripAllowed": 790
     },
     "warsh": {
       "total": 12006,
-      "verified": 11757,
-      "ambiguous": 141,
+      "verified": 11719,
+      "ambiguous": 179,
       "unmapped": 108,
-      "autoStripAllowed": 807
+      "autoStripAllowed": 769
     }
   },
   "artifactSizes": {
     "morphologicalIndexPrototype": {
-      "rawBytes": 12687438,
-      "rawKB": 12390.08,
-      "gzipBytes": 912911,
-      "gzipKB": 891.51
+      "rawBytes": 12687793,
+      "rawKB": 12390.42,
+      "gzipBytes": 914553,
+      "gzipKB": 893.12
     },
     "manualReviewLog": {
-      "rawBytes": 407583,
-      "rawKB": 398.03,
-      "gzipBytes": 26737,
-      "gzipKB": 26.11
+      "rawBytes": 489074,
+      "rawKB": 477.61,
+      "gzipBytes": 30429,
+      "gzipKB": 29.72
     }
   },
   "unresolvedPositionsSummary": {
-    "totalUnresolvedScoped": 348,
-    "hafsUnresolvedCount": 99,
-    "warshUnresolvedCount": 249,
+    "totalUnresolvedScoped": 426,
+    "hafsUnresolvedCount": 139,
+    "warshUnresolvedCount": 287,
     "byReason": {
-      "تعارض MAQAM": 156,
+      "تعارض MAQAM": 155,
       "maqam_1s_on_imlaay_alif_maqsurah": 12,
+      "fused_geminate_suffix:final_yaa_shaddah": 70,
+      "fused_geminate_suffix:penultimate_nun_shaddah": 8,
       "maqam_nominal_with_verbal_features": 25,
       "اختلاف تجزئة التوكن بين مصحف المدينة": 2,
       "اختلاف الياء الطرفية/ياء الزوائد بين حفص": 79,
-      "اختلاف الضبط الداخلي/الناقل في كلمة منتهية بالياء بين حفص": 46,
+      "اختلاف الضبط الداخلي/الناقل في كلمة منتهية بالياء بين حفص": 47,
       "اختلاف صامت/فرش بين حفص": 28
     },
     "unresolvedPositions": [
@@ -147,6 +151,27 @@
       },
       {
         "mushaf": "hafs",
+        "location": "3:50:4",
+        "rawText": "يَدَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(يَدَىَّ)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "3:55:8",
+        "rawText": "إِلَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "3:55:23",
+        "rawText": "إِلَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "hafs",
         "location": "4:72:12",
         "rawText": "عَلَىَّ",
         "status": "ambiguous",
@@ -168,10 +193,52 @@
       },
       {
         "mushaf": "hafs",
+        "location": "5:28:3",
+        "rawText": "إِلَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "6:19:12",
+        "rawText": "إِلَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "hafs",
         "location": "6:19:34",
         "rawText": "وَإِنَّنِى",
         "status": "ambiguous",
         "reason": "تعارض MAQAM (enc0=1s_pron) مع MASAQ (و:Prefix:CONJ + إن:Stem:ANNUL_PART + ن:Suffix:PROTECT_NUN + ي:Suffix:OTHER)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "6:50:21",
+        "rawText": "إِلَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "6:80:4",
+        "rawText": "أَتُحَٰٓجُّوٓنِّى",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:penultimate_nun_shaddah(أَتُحَٰٓجُّوٓنِّى)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "6:93:11",
+        "rawText": "إِلَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "6:145:7",
+        "rawText": "إِلَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
       },
       {
         "mushaf": "hafs",
@@ -189,6 +256,13 @@
       },
       {
         "mushaf": "hafs",
+        "location": "7:203:13",
+        "rawText": "إِلَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "hafs",
         "location": "9:2:9",
         "rawText": "مُعْجِزِى",
         "status": "ambiguous",
@@ -200,6 +274,27 @@
         "rawText": "مُعْجِزِى",
         "status": "ambiguous",
         "reason": "تعارض MAQAM (enc0=1s_poss) مع MASAQ (معجز:Stem:NOUN_ACTIVE_PART + ي:Suffix:NSUFF_MASC_PL_GEN)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "9:49:7",
+        "rawText": "تَفْتِنِّىٓ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:penultimate_nun_shaddah(تَفْتِنِّىٓ)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "10:15:31",
+        "rawText": "إِلَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "10:71:31",
+        "rawText": "إِلَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
       },
       {
         "mushaf": "hafs",
@@ -228,6 +323,13 @@
         "rawText": "يَٰوَيْلَتَىٰٓ",
         "status": "ambiguous",
         "reason": "تعارض MAQAM (enc0=0) مع MASAQ (يا:Stem:VOC_PART + ويل:Stem:NOUN_ABSTRACT + ت:Suffix:NSUFF_FEM_SG + ى:Suffix:POSS_PRON)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "12:33:5",
+        "rawText": "إِلَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
       },
       {
         "mushaf": "hafs",
@@ -270,6 +372,13 @@
         "rawText": "رُءْيَٰىَ",
         "status": "ambiguous",
         "reason": "تعارض MAQAM (enc0=1s_poss) مع MASAQ (رؤيا:Stem:NOUN_ABSTRACT + ي:Suffix:SUBJ_PRON)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "14:22:33",
+        "rawText": "بِمُصْرِخِىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(بِمُصْرِخِىَّ)"
       },
       {
         "mushaf": "hafs",
@@ -333,6 +442,13 @@
         "rawText": "هُزُوًا",
         "status": "ambiguous",
         "reason": "maqam_nominal_with_verbal_features(pos=noun,per=3,mod=i,prc3=0,prc1=0)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "18:110:7",
+        "rawText": "إِلَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
       },
       {
         "mushaf": "hafs",
@@ -420,10 +536,31 @@
       },
       {
         "mushaf": "hafs",
+        "location": "21:108:4",
+        "rawText": "إِلَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "22:48:10",
+        "rawText": "وَإِلَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(وَإِلَىَّ)"
+      },
+      {
+        "mushaf": "hafs",
         "location": "22:67:15",
         "rawText": "لَعَلَىٰ",
         "status": "ambiguous",
         "reason": "maqam_1s_on_imlaay_alif_maqsurah(لَعَلَىٰ)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "23:93:4",
+        "rawText": "تُرِيَنِّى",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:penultimate_nun_shaddah(تُرِيَنِّى)"
       },
       {
         "mushaf": "hafs",
@@ -476,6 +613,13 @@
       },
       {
         "mushaf": "hafs",
+        "location": "27:10:18",
+        "rawText": "لَدَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(لَدَىَّ)"
+      },
+      {
+        "mushaf": "hafs",
         "location": "27:19:13",
         "rawText": "عَلَىَّ",
         "status": "ambiguous",
@@ -487,6 +631,20 @@
         "rawText": "وَٰلِدَىَّ",
         "status": "ambiguous",
         "reason": "تعارض MAQAM (enc0=1s_poss) مع MASAQ (والد:Stem:NOUN_ACTIVE_PART + ي:Suffix:NSUFF_MASC_DU_GEN)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "27:21:7",
+        "rawText": "لَيَأْتِيَنِّى",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:penultimate_nun_shaddah(لَيَأْتِيَنِّى)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "27:29:6",
+        "rawText": "إِلَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
       },
       {
         "mushaf": "hafs",
@@ -532,10 +690,31 @@
       },
       {
         "mushaf": "hafs",
+        "location": "28:24:12",
+        "rawText": "إِلَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "28:27:7",
+        "rawText": "ٱبْنَتَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(ٱبْنَتَىَّ)"
+      },
+      {
+        "mushaf": "hafs",
         "location": "28:28:10",
         "rawText": "عَلَىَّ",
         "status": "ambiguous",
         "reason": "تعارض MAQAM (enc0=1s_pron) مع MASAQ (علي:Stem:NOUN_PROP)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "29:8:16",
+        "rawText": "إِلَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
       },
       {
         "mushaf": "hafs",
@@ -557,6 +736,27 @@
         "rawText": "أَيْدِى",
         "status": "ambiguous",
         "reason": "تعارض MAQAM (enc0=0) مع MASAQ (أيد:Stem:NOUN_CONCRETE + ي:Suffix:POSS_PRON)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "31:14:16",
+        "rawText": "إِلَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "31:15:22",
+        "rawText": "إِلَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "31:15:24",
+        "rawText": "إِلَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
       },
       {
         "mushaf": "hafs",
@@ -588,6 +788,13 @@
       },
       {
         "mushaf": "hafs",
+        "location": "34:50:12",
+        "rawText": "إِلَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "hafs",
         "location": "37:130:4",
         "rawText": "يَاسِينَ",
         "status": "unmapped",
@@ -609,6 +816,20 @@
       },
       {
         "mushaf": "hafs",
+        "location": "38:70:3",
+        "rawText": "إِلَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "38:75:9",
+        "rawText": "بِيَدَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(بِيَدَىَّ)"
+      },
+      {
+        "mushaf": "hafs",
         "location": "39:14:6",
         "rawText": "دِينِى",
         "status": "ambiguous",
@@ -623,10 +844,38 @@
       },
       {
         "mushaf": "hafs",
+        "location": "39:64:4",
+        "rawText": "تَأْمُرُوٓنِّىٓ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:penultimate_nun_shaddah(تَأْمُرُوٓنِّىٓ)"
+      },
+      {
+        "mushaf": "hafs",
         "location": "40:32:6",
         "rawText": "ٱلتَّنَادِ",
         "status": "ambiguous",
         "reason": "maqam_nominal_with_verbal_features(pos=noun,per=2,mod=j,prc3=>a_ques,prc1=li_jus)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "41:6:7",
+        "rawText": "إِلَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "44:18:3",
+        "rawText": "إِلَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "46:9:19",
+        "rawText": "إِلَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
       },
       {
         "mushaf": "hafs",
@@ -665,6 +914,27 @@
       },
       {
         "mushaf": "hafs",
+        "location": "50:23:5",
+        "rawText": "لَدَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(لَدَىَّ)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "50:28:4",
+        "rawText": "لَدَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(لَدَىَّ)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "50:29:4",
+        "rawText": "لَدَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(لَدَىَّ)"
+      },
+      {
+        "mushaf": "hafs",
         "location": "58:12:9",
         "rawText": "يَدَىْ",
         "status": "ambiguous",
@@ -676,6 +946,13 @@
         "rawText": "يَدَىْ",
         "status": "ambiguous",
         "reason": "تعارض MAQAM (enc0=0) مع MASAQ (يد:Stem:NOUN_CONCRETE + ي:Suffix:POSS_PRON)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "61:6:15",
+        "rawText": "يَدَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(يَدَىَّ)"
       },
       {
         "mushaf": "hafs",
@@ -739,6 +1016,13 @@
         "rawText": "وَلِوَٰلِدَىَّ",
         "status": "ambiguous",
         "reason": "تعارض MAQAM (enc0=1s_poss) مع MASAQ (و:Prefix:CONJ + ل:Prefix:PREP + والد:Stem:NOUN_ACTIVE_PART + ي:Suffix:NSUFF_MASC_DU_GEN)"
+      },
+      {
+        "mushaf": "hafs",
+        "location": "72:1:3",
+        "rawText": "إِلَىَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
       },
       {
         "mushaf": "hafs",
@@ -903,6 +1187,27 @@
       },
       {
         "mushaf": "warsh",
+        "location": "3:49:4",
+        "rawText": "يَدَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(يَدَىَّ)"
+      },
+      {
+        "mushaf": "warsh",
+        "location": "3:54:8",
+        "rawText": "إِلَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "warsh",
+        "location": "3:54:23",
+        "rawText": "إِلَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "warsh",
         "location": "3:82:14",
         "rawText": "تُرْجَعُونَ",
         "status": "unmapped",
@@ -980,6 +1285,13 @@
       },
       {
         "mushaf": "warsh",
+        "location": "5:30:3",
+        "rawText": "إِلَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "warsh",
         "location": "5:112:39",
         "rawText": "وَتُبْرِےـُٔ",
         "status": "unmapped",
@@ -994,6 +1306,13 @@
       },
       {
         "mushaf": "warsh",
+        "location": "6:20:12",
+        "rawText": "إِلَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "warsh",
         "location": "6:20:34",
         "rawText": "وَإِنَّنِے",
         "status": "ambiguous",
@@ -1001,10 +1320,31 @@
       },
       {
         "mushaf": "warsh",
+        "location": "6:51:21",
+        "rawText": "إِلَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "warsh",
         "location": "6:81:4",
         "rawText": "أَتُحَٰٓجُّونِے",
         "status": "ambiguous",
         "reason": "اختلاف الضبط الداخلي/الناقل في كلمة منتهية بالياء بين حفص (أَتُحَٰٓجُّوٓنِّى) وورش (أَتُحَٰٓجُّونِے)"
+      },
+      {
+        "mushaf": "warsh",
+        "location": "6:94:11",
+        "rawText": "إِلَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "warsh",
+        "location": "6:146:7",
+        "rawText": "إِلَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
       },
       {
         "mushaf": "warsh",
@@ -1050,6 +1390,13 @@
       },
       {
         "mushaf": "warsh",
+        "location": "7:203:13",
+        "rawText": "إِلَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "warsh",
         "location": "7:204:2",
         "rawText": "قُرِےـَٔ",
         "status": "unmapped",
@@ -1085,6 +1432,13 @@
       },
       {
         "mushaf": "warsh",
+        "location": "9:49:7",
+        "rawText": "تَفْتِنِّےٓ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:penultimate_nun_shaddah(تَفْتِنِّىٓ)"
+      },
+      {
+        "mushaf": "warsh",
         "location": "10:15:24",
         "rawText": "تِلْقَآءِےْ",
         "status": "unmapped",
@@ -1092,10 +1446,24 @@
       },
       {
         "mushaf": "warsh",
+        "location": "10:15:31",
+        "rawText": "إِلَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "warsh",
         "location": "10:35:22",
         "rawText": "يَهَدِّےٓ",
         "status": "ambiguous",
         "reason": "اختلاف الضبط الداخلي/الناقل في كلمة منتهية بالياء بين حفص (يَهِدِّىٓ) وورش (يَهَدِّےٓ)"
+      },
+      {
+        "mushaf": "warsh",
+        "location": "10:71:31",
+        "rawText": "إِلَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
       },
       {
         "mushaf": "warsh",
@@ -1173,6 +1541,13 @@
         "rawText": "مَثْوايَ",
         "status": "ambiguous",
         "reason": "اختلاف الضبط الداخلي/الناقل في كلمة منتهية بالياء بين حفص (مَثْوَاىَ) وورش (مَثْوايَ)"
+      },
+      {
+        "mushaf": "warsh",
+        "location": "12:33:5",
+        "rawText": "إِلَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
       },
       {
         "mushaf": "warsh",
@@ -1271,6 +1646,13 @@
         "rawText": "وَعِيدِۦ",
         "status": "unmapped",
         "reason": "اختلاف الياء الطرفية/ياء الزوائد بين حفص (وَعِيدِ) وورش (وَعِيدِۦ)"
+      },
+      {
+        "mushaf": "warsh",
+        "location": "14:24:33",
+        "rawText": "بِمُصْرِخِيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(بِمُصْرِخِىَّ)"
       },
       {
         "mushaf": "warsh",
@@ -1470,6 +1852,13 @@
       },
       {
         "mushaf": "warsh",
+        "location": "18:105:7",
+        "rawText": "إِلَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "warsh",
         "location": "19:8:6",
         "rawText": "عَلَيَّ",
         "status": "ambiguous",
@@ -1617,6 +2006,13 @@
       },
       {
         "mushaf": "warsh",
+        "location": "21:107:4",
+        "rawText": "إِلَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "warsh",
         "location": "22:23:16",
         "rawText": "وَالْبَادِۦ",
         "status": "unmapped",
@@ -1631,6 +2027,13 @@
       },
       {
         "mushaf": "warsh",
+        "location": "22:46:10",
+        "rawText": "وَإِلَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(وَإِلَىَّ)"
+      },
+      {
+        "mushaf": "warsh",
         "location": "22:65:15",
         "rawText": "لَعَلَىٰ",
         "status": "ambiguous",
@@ -1642,6 +2045,13 @@
         "rawText": "اٰيَٰتِے",
         "status": "ambiguous",
         "reason": "اختلاف الضبط الداخلي/الناقل في كلمة منتهية بالياء بين حفص (ءَايَٰتِى) وورش (اٰيَٰتِے)"
+      },
+      {
+        "mushaf": "warsh",
+        "location": "23:94:4",
+        "rawText": "تُرِيَنِّے",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:penultimate_nun_shaddah(تُرِيَنِّى)"
       },
       {
         "mushaf": "warsh",
@@ -1708,6 +2118,13 @@
       },
       {
         "mushaf": "warsh",
+        "location": "27:10:18",
+        "rawText": "لَدَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(لَدَىَّ)"
+      },
+      {
+        "mushaf": "warsh",
         "location": "27:19:13",
         "rawText": "عَلَيَّ",
         "status": "ambiguous",
@@ -1729,10 +2146,24 @@
       },
       {
         "mushaf": "warsh",
+        "location": "27:21:7",
+        "rawText": "لَيَاتِيَنِّے",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:penultimate_nun_shaddah(لَيَأْتِيَنِّى)"
+      },
+      {
+        "mushaf": "warsh",
         "location": "27:25:14",
         "rawText": "يُعْلِنُونَ",
         "status": "unmapped",
         "reason": "اختلاف صامت/فرش بين حفص (تُعْلِنُونَ) وورش (يُعْلِنُونَ)"
+      },
+      {
+        "mushaf": "warsh",
+        "location": "27:29:6",
+        "rawText": "إِلَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
       },
       {
         "mushaf": "warsh",
@@ -1792,6 +2223,20 @@
       },
       {
         "mushaf": "warsh",
+        "location": "28:24:12",
+        "rawText": "إِلَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "warsh",
+        "location": "28:27:7",
+        "rawText": "اَبْنَتَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(ٱبْنَتَىَّ)"
+      },
+      {
+        "mushaf": "warsh",
         "location": "28:28:10",
         "rawText": "عَلَيَّ",
         "status": "ambiguous",
@@ -1824,6 +2269,13 @@
         "rawText": "تُجْبىٰٓ",
         "status": "unmapped",
         "reason": "اختلاف صامت/فرش بين حفص (يُجْبَىٰٓ) وورش (تُجْبىٰٓ)"
+      },
+      {
+        "mushaf": "warsh",
+        "location": "29:7:16",
+        "rawText": "إِلَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
       },
       {
         "mushaf": "warsh",
@@ -1866,6 +2318,27 @@
         "rawText": "يَٰبُنَيِّ",
         "status": "ambiguous",
         "reason": "اختلاف الضبط الداخلي/الناقل في كلمة منتهية بالياء بين حفص (يَٰبُنَىَّ) وورش (يَٰبُنَيِّ)"
+      },
+      {
+        "mushaf": "warsh",
+        "location": "31:13:16",
+        "rawText": "إِلَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "warsh",
+        "location": "31:14:22",
+        "rawText": "إِلَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "warsh",
+        "location": "31:14:24",
+        "rawText": "إِلَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
       },
       {
         "mushaf": "warsh",
@@ -1914,7 +2387,7 @@
         "location": "34:16:9",
         "rawText": "ذَوَاتَيُ",
         "status": "ambiguous",
-        "reason": "تعارض MAQAM (enc0=1s_poss) مع MASAQ (ذو:Stem:NOUN_FIVE + ات:Suffix:NSUFF_FEM_PL + ي:Suffix:NSUFF_FEM_DU_GEN)"
+        "reason": "اختلاف الضبط الداخلي/الناقل في كلمة منتهية بالياء بين حفص (ذَوَاتَىْ) وورش (ذَوَاتَيُ)"
       },
       {
         "mushaf": "warsh",
@@ -1950,6 +2423,13 @@
         "rawText": "يُبْدِےـُٔ",
         "status": "unmapped",
         "reason": "اختلاف الياء الطرفية/ياء الزوائد بين حفص (يُبْدِئُ) وورش (يُبْدِےـُٔ)"
+      },
+      {
+        "mushaf": "warsh",
+        "location": "34:50:12",
+        "rawText": "إِلَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
       },
       {
         "mushaf": "warsh",
@@ -2030,6 +2510,20 @@
       },
       {
         "mushaf": "warsh",
+        "location": "38:69:3",
+        "rawText": "إِلَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "warsh",
+        "location": "38:74:9",
+        "rawText": "بِيَدَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(بِيَدَىَّ)"
+      },
+      {
+        "mushaf": "warsh",
         "location": "39:14:6",
         "rawText": "دِينِے",
         "status": "ambiguous",
@@ -2072,6 +2566,13 @@
       },
       {
         "mushaf": "warsh",
+        "location": "41:5:7",
+        "rawText": "إِلَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "warsh",
         "location": "42:23:12",
         "rawText": "يَفْعَلُونَ",
         "status": "unmapped",
@@ -2107,6 +2608,13 @@
       },
       {
         "mushaf": "warsh",
+        "location": "44:17:3",
+        "rawText": "إِلَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
+      },
+      {
+        "mushaf": "warsh",
         "location": "44:19:6",
         "rawText": "تَرْجُمُونِۦ",
         "status": "unmapped",
@@ -2132,6 +2640,13 @@
         "rawText": "اٰيَٰتِے",
         "status": "ambiguous",
         "reason": "اختلاف الضبط الداخلي/الناقل في كلمة منتهية بالياء بين حفص (ءَايَٰتِى) وورش (اٰيَٰتِے)"
+      },
+      {
+        "mushaf": "warsh",
+        "location": "46:8:19",
+        "rawText": "إِلَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
       },
       {
         "mushaf": "warsh",
@@ -2188,6 +2703,27 @@
         "rawText": "وَعِيدِۦٓ",
         "status": "unmapped",
         "reason": "اختلاف الياء الطرفية/ياء الزوائد بين حفص (وَعِيدِ) وورش (وَعِيدِۦٓ)"
+      },
+      {
+        "mushaf": "warsh",
+        "location": "50:23:5",
+        "rawText": "لَدَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(لَدَىَّ)"
+      },
+      {
+        "mushaf": "warsh",
+        "location": "50:28:4",
+        "rawText": "لَدَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(لَدَىَّ)"
+      },
+      {
+        "mushaf": "warsh",
+        "location": "50:29:4",
+        "rawText": "لَدَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(لَدَىَّ)"
       },
       {
         "mushaf": "warsh",
@@ -2303,6 +2839,13 @@
       },
       {
         "mushaf": "warsh",
+        "location": "61:6:15",
+        "rawText": "يَدَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(يَدَىَّ)"
+      },
+      {
+        "mushaf": "warsh",
         "location": "65:4:1",
         "rawText": "وَالےْ",
         "status": "ambiguous",
@@ -2398,6 +2941,13 @@
         "rawText": "وَلِوَٰلِدَيَّ",
         "status": "ambiguous",
         "reason": "تعارض MAQAM (enc0=1s_poss) مع MASAQ (و:Prefix:CONJ + ل:Prefix:PREP + والد:Stem:NOUN_ACTIVE_PART + ي:Suffix:NSUFF_MASC_DU_GEN)"
+      },
+      {
+        "mushaf": "warsh",
+        "location": "72:1:3",
+        "rawText": "إِلَيَّ",
+        "status": "ambiguous",
+        "reason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)"
       },
       {
         "mushaf": "warsh",

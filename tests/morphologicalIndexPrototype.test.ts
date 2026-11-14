@@ -44,7 +44,8 @@ test('Arithmetic reconciliation and strict mutual exclusivity across full corpor
   assert.equal(
     hafs.ambiguousReasons.sourceDisagreement +
       hafs.ambiguousReasons.sourceMetadataAnomaly +
-      hafs.ambiguousReasons.alifMaqsurah1sConflict,
+      hafs.ambiguousReasons.alifMaqsurah1sConflict +
+      hafs.ambiguousReasons.fusedGeminateSuffix,
     hafs.ambiguous
   );
   assert.equal(hafs.verseEndings.total, 6236);
@@ -64,6 +65,7 @@ test('Arithmetic reconciliation and strict mutual exclusivity across full corpor
     warsh.ambiguousBreakdown.inheritedHafsDisagreement +
       warsh.ambiguousBreakdown.inheritedHafsSourceAnomaly +
       warsh.ambiguousBreakdown.inheritedAlifMaqsurahConflict +
+      warsh.ambiguousBreakdown.fusedGeminateSuffix +
       warsh.ambiguousBreakdown.warshVowelShiftOnYaaWord,
     warsh.ambiguous
   );
@@ -232,6 +234,182 @@ test('Edge cases: MAQAM Alif Maqsurah 1s error, Warsh Yaa Zawaid, Farsh, small Y
 
   // Warsh ayah with internal token split (وَأَن لَّوِ in 72:16) still aligns ending غَدَقاٗ cleanly
   assert.equal(indexData.entries['w:72:16:8'].verificationStatus, 'verified');
+});
+
+test('Fused geminate 1s suffixes (78 records) are quarantined as ambiguous with preserved source metadata', () => {
+  const fusedIds = [
+    // Final Yaa / Alif Maqsurah Shaddah (إلىّ, لدىّ, يدىّ, ابنتىّ, بمصرخىّ)
+    'h:3:55:8',
+    'w:3:54:8',
+    'h:27:10:18',
+    'w:27:10:18',
+    'h:3:50:4',
+    'w:3:49:4',
+    'h:28:27:7',
+    'w:28:27:7',
+    'h:14:22:33',
+    'w:14:24:33',
+    // Penultimate Nun Shaddah on verbs (تفتنى, تريّنى, ليأتينّى, أتحاجّونّى, تأمرونّى)
+    'h:9:49:7',
+    'w:9:49:7',
+    'h:23:93:4',
+    'w:23:94:4',
+    'h:27:21:7',
+    'w:27:21:7',
+    'h:6:80:4',
+    'h:39:64:4'
+  ];
+
+  for (const id of fusedIds) {
+    const e = indexData.entries[id];
+    assert.ok(e, `Missing fused geminate entry ${id}`);
+    assert.equal(e.verificationStatus, 'ambiguous', `${id} must be ambiguous`);
+    assert.equal(e.matchSource, 'fused_geminate_suffix', `${id} must cite fused_geminate_suffix`);
+    assert.equal(e.autoStripAllowed, false, `${id} must forbid autoStripAllowed`);
+    assert.equal(e.stemUnitsCount, null, `${id} must not expose unsafe stemUnitsCount`);
+    assert.equal(e.attachedPronounType, null, `${id} must not expose attachedPronounType`);
+    assert.ok(e.pos, `${id} must preserve pos`);
+    assert.ok(e.lemma, `${id} must preserve lemma`);
+    assert.ok(e.suffixes.length > 0, `${id} must preserve original suffixes metadata`);
+    assert.ok(e.rawText.length > 0);
+  }
+
+  // Exact count of fused_geminate_suffix records across Hafs (40) and Warsh (38) = 78
+  const allFused = Object.values(indexData.entries).filter(
+    (e: unknown) => (e as { matchSource: string }).matchSource === 'fused_geminate_suffix'
+  ) as Array<{ mushaf: 'hafs' | 'warsh' }>;
+  assert.equal(allFused.filter(e => e.mushaf === 'hafs').length, 40);
+  assert.equal(allFused.filter(e => e.mushaf === 'warsh').length, 38);
+  assert.equal(allFused.length, 78);
+
+  // Warsh counterparts without geminate Shaddah (أَتُحَٰٓجُّونِے, تَامُرُونِيَ) stay quarantined under vowel_shift_conflict
+  for (const id of ['w:6:81:4', 'w:39:61:4']) {
+    const e = indexData.entries[id];
+    assert.equal(e.verificationStatus, 'ambiguous');
+    assert.equal(e.matchSource, 'vowel_shift_conflict');
+    assert.equal(e.autoStripAllowed, false);
+  }
+});
+
+test('All 14 verb_pseudo Nun al-Wiqayah entries (إِنَّنِى & لَيْتَنِى) strip 2 units cleanly without harming negative stems', () => {
+  const getBaseLetters = (w: string): string[] =>
+    [...w].filter(
+      ch =>
+        (ch >= '\u0621' && ch <= '\u064A' && ch !== '\u0640') ||
+        ch === '\u0671' ||
+        ch === '\u06CC' ||
+        ch === '\u06D2' ||
+        ch === '\u06E6' ||
+        ch === '\u06E7'
+    );
+
+  // Positive 14 cases (12 إِنَّنِى + 2 لَيْتَنِى across Hafs & Warsh)
+  const innaIds = [
+    'h:6:161:2',
+    'h:11:2:5',
+    'h:20:14:1',
+    'h:20:46:4',
+    'h:41:33:11',
+    'h:43:26:6',
+    'w:6:162:2',
+    'w:11:2:5',
+    'w:20:13:1',
+    'w:20:45:4',
+    'w:41:32:11',
+    'w:43:25:6'
+  ];
+  for (const id of innaIds) {
+    const e = indexData.entries[id];
+    const bl = getBaseLetters(e.rawText);
+    assert.equal(e.verificationStatus, 'verified', `${id} must stay verified`);
+    assert.equal(e.autoStripAllowed, true, `${id} must allow autoStrip`);
+    assert.equal(e.stemUnitsCount, 2, `${id} stem must have 2 units (إن), excluding Nun al-Wiqayah`);
+    assert.equal(bl.length - e.stemUnitsCount, 2, `${id} suffix must be 2 units (نى)`);
+  }
+
+  for (const id of ['h:25:28:2', 'w:25:28:2']) {
+    const e = indexData.entries[id];
+    const bl = getBaseLetters(e.rawText);
+    assert.equal(e.verificationStatus, 'verified');
+    assert.equal(e.autoStripAllowed, true);
+    assert.equal(e.stemUnitsCount, 3, `${id} لَيْتَنِى stem must be 3 units (ليت), excluding Nun al-Wiqayah`);
+    assert.equal(bl.length - e.stemUnitsCount, 2);
+  }
+
+  // Negative counterexamples: stem ending in ن MUST strip only 1 unit (leaving ن intact!)
+  for (const [id, expectedStemUnits] of [
+    ['h:2:30:5', 2],  // إِنِّى -> إن
+    ['h:2:38:7', 2],  // مِّنِّى -> من
+    ['h:2:186:4', 2], // عَنِّى -> عن
+    ['h:18:76:12', 3] // لَّدُنِّى -> لدن
+  ] as const) {
+    const e = indexData.entries[id];
+    const bl = getBaseLetters(e.rawText);
+    assert.equal(e.verificationStatus, 'verified');
+    assert.equal(e.autoStripAllowed, true);
+    assert.equal(e.stemUnitsCount, expectedStemUnits);
+    assert.equal(bl.length - e.stemUnitsCount, 1, `${id} must strip only 1 unit to preserve stem Nun`);
+  }
+
+  // Negative counterexample: explicit 2-Nun verb لَتَأْتُنَّنِى preserves Nun al-Tawkid when stripping 2 units (نِى)
+  const lata = indexData.entries['h:12:66:10'];
+  assert.equal(lata.verificationStatus, 'verified');
+  assert.equal(lata.autoStripAllowed, true);
+  assert.equal(lata.stemUnitsCount, 5);
+  assert.equal(getBaseLetters(lata.rawText).slice(0, lata.stemUnitsCount).join(''), 'لتأتن');
+});
+
+test('Exhaustive audit: zero remaining boundary failures across all 1,559 autoStripAllowed entries and all 37 verse endings', () => {
+  const getBaseLetters = (w: string): string[] =>
+    [...w].filter(
+      ch =>
+        (ch >= '\u0621' && ch <= '\u064A' && ch !== '\u0640') ||
+        ch === '\u0671' ||
+        ch === '\u06CC' ||
+        ch === '\u06D2' ||
+        ch === '\u06E6' ||
+        ch === '\u06E7'
+    );
+
+  const entries = Object.values(indexData.entries) as Array<{
+    id: string;
+    mushaf: 'hafs' | 'warsh';
+    rawText: string;
+    pos: string | null;
+    stemUnitsCount: number | null;
+    autoStripAllowed: boolean;
+    verificationStatus: string;
+    scopeTags: string[];
+  }>;
+
+  const autoEntries = entries.filter(e => e.autoStripAllowed);
+  assert.equal(autoEntries.filter(e => e.mushaf === 'hafs').length, 790);
+  assert.equal(autoEntries.filter(e => e.mushaf === 'warsh').length, 769);
+  assert.equal(autoEntries.length, 1559);
+
+  for (const e of autoEntries) {
+    assert.equal(e.verificationStatus, 'verified');
+    const bl = getBaseLetters(e.rawText);
+    assert.ok(e.stemUnitsCount !== null && e.stemUnitsCount >= 1 && e.stemUnitsCount < bl.length);
+    const sufLen = bl.length - e.stemUnitsCount;
+    assert.ok(sufLen === 1 || sufLen === 2);
+
+    // No final Yaa with Shaddah allowed inside autoStripAllowed
+    assert.equal(/[\u064A\u0649\u06D2\u06E6\u06E7]\u0651[\u064B-\u065F\u0670\u0653]*$/.test(e.rawText), false);
+    // No verb with fused penultimate Nun Shaddah + sufLen=2 allowed
+    if (e.pos === 'verb' && sufLen === 2) {
+      assert.equal(/ن\u0651[\u064B-\u065F]*[\u064A\u0649\u06D2\u06E6\u06E7][\u064B-\u065F\u0670\u0653]*$/.test(e.rawText), false);
+    }
+    // No verb_pseudo Nun al-Wiqayah left inside stem
+    if (e.pos === 'verb_pseudo' && /(?:ن\u0651?\u064E|ت\u064E)نِ/.test(e.rawText)) {
+      assert.equal(sufLen, 2, `${e.id} must strip 2 units`);
+    }
+  }
+
+  // All 37 verse endings with autoStripAllowed = true (19 Hafs + 18 Warsh) remain intact
+  const veAuto = autoEntries.filter(e => e.scopeTags.includes('verse_ending'));
+  assert.equal(veAuto.filter(e => e.mushaf === 'hafs').length, 19);
+  assert.equal(veAuto.filter(e => e.mushaf === 'warsh').length, 18);
 });
 
 test('Prototype index remains strictly decoupled from active Verse Endings engine', () => {

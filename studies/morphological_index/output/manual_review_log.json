@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0.0",
-  "generatedAt": "2026-11-14T21:58:33.058Z",
+  "generatedAt": "2026-11-14T22:14:08.290Z",
   "policy": "كل موضع ملتبس أو غير محاذى يظل محظوراً من التجريد التلقائي (autoStripAllowed=false) حتى مراجعته بشرياً.",
   "mandatoryWitnesses": [
     {
@@ -386,7 +386,7 @@
       "decisionRationale": "تطابق المصدرين على أصالة الياء وعدم وجود ضمير متصل."
     }
   ],
-  "pendingAndUnresolvedItemsCount": 348,
+  "pendingAndUnresolvedItemsCount": 426,
   "records": [
     {
       "id": "h:2:40:12",
@@ -602,6 +602,120 @@
       "decisionRationale": null
     },
     {
+      "id": "h:3:50:4",
+      "mushaf": "hafs",
+      "location": "3:50:4",
+      "rawText": "يَدَىَّ",
+      "maqamAnalysis": {
+        "pos": "noun",
+        "root": "أ.ي.د",
+        "lemma": "يَد",
+        "stem": "يَد",
+        "prefixes": [],
+        "enc0": "1s_poss",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "يَدَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "يد",
+            "type": "Stem",
+            "tag": "NOUN_CONCRETE",
+            "role": "GEN_CONS"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "GEN_CONS"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(يَدَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:3:55:8",
+      "mushaf": "hafs",
+      "location": "3:55:8",
+      "rawText": "إِلَىَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:3:55:23",
+      "mushaf": "hafs",
+      "location": "3:55:23",
+      "rawText": "إِلَىَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
       "id": "h:4:72:12",
       "mushaf": "hafs",
       "location": "4:72:12",
@@ -734,6 +848,82 @@
       "decisionRationale": null
     },
     {
+      "id": "h:5:28:3",
+      "mushaf": "hafs",
+      "location": "5:28:3",
+      "rawText": "إِلَىَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:6:19:12",
+      "mushaf": "hafs",
+      "location": "6:19:12",
+      "rawText": "إِلَىَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
       "id": "h:6:19:34",
       "mushaf": "hafs",
       "location": "6:19:34",
@@ -780,6 +970,190 @@
         ]
       },
       "ambiguityReason": "تعارض MAQAM (enc0=1s_pron) مع MASAQ (و:Prefix:CONJ + إن:Stem:ANNUL_PART + ن:Suffix:PROTECT_NUN + ي:Suffix:OTHER)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:6:50:21",
+      "mushaf": "hafs",
+      "location": "6:50:21",
+      "rawText": "إِلَىَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:6:80:4",
+      "mushaf": "hafs",
+      "location": "6:80:4",
+      "rawText": "أَتُحَٰٓجُّوٓنِّى",
+      "maqamAnalysis": {
+        "pos": "verb",
+        "root": "ح.ج.ج",
+        "lemma": "حَاجّ",
+        "stem": "حَاجّ",
+        "prefixes": [
+          ">a_ques"
+        ],
+        "enc0": "1s_dobj",
+        "per": "2",
+        "mod": "s",
+        "tanzilImlaay": "أَتُحَاجُّونِّي"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "أ",
+            "type": "Prefix",
+            "tag": "INTERROG",
+            "role": "NON_INFLECT"
+          },
+          {
+            "text": "ت",
+            "type": "Prefix",
+            "tag": "IMPERF_PREF",
+            "role": ""
+          },
+          {
+            "text": "حاج",
+            "type": "Stem",
+            "tag": "IV",
+            "role": ""
+          },
+          {
+            "text": "و",
+            "type": "Suffix",
+            "tag": "SUBJ_PRON",
+            "role": "IV"
+          },
+          {
+            "text": "ن",
+            "type": "Suffix",
+            "tag": "PROTECT_NUN",
+            "role": "AGNT"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "OBJ_PRON",
+            "role": "OBJ"
+          },
+          {
+            "text": "None",
+            "type": "Other_i3rab",
+            "tag": "None",
+            "role": ""
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:penultimate_nun_shaddah(أَتُحَٰٓجُّوٓنِّى)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:6:93:11",
+      "mushaf": "hafs",
+      "location": "6:93:11",
+      "rawText": "إِلَىَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:6:145:7",
+      "mushaf": "hafs",
+      "location": "6:145:7",
+      "rawText": "إِلَىَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
       "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
@@ -864,6 +1238,44 @@
       "decisionRationale": null
     },
     {
+      "id": "h:7:203:13",
+      "mushaf": "hafs",
+      "location": "7:203:13",
+      "rawText": "إِلَىَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
       "id": "h:9:2:9",
       "mushaf": "hafs",
       "location": "9:2:9",
@@ -934,6 +1346,126 @@
         ]
       },
       "ambiguityReason": "تعارض MAQAM (enc0=1s_poss) مع MASAQ (معجز:Stem:NOUN_ACTIVE_PART + ي:Suffix:NSUFF_MASC_PL_GEN)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:9:49:7",
+      "mushaf": "hafs",
+      "location": "9:49:7",
+      "rawText": "تَفْتِنِّىٓ",
+      "maqamAnalysis": {
+        "pos": "verb",
+        "root": "ف.ت.ن",
+        "lemma": "فَتَن",
+        "stem": "فُت",
+        "prefixes": [],
+        "enc0": "1s_dobj",
+        "per": "3",
+        "mod": "j",
+        "tanzilImlaay": "تَفْتِنِّي"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "ت",
+            "type": "Prefix",
+            "tag": "IMPERF_PREF",
+            "role": ""
+          },
+          {
+            "text": "فتن",
+            "type": "Stem",
+            "tag": "IV",
+            "role": "IV"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "OBJ_PRON",
+            "role": "OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:penultimate_nun_shaddah(تَفْتِنِّىٓ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:10:15:31",
+      "mushaf": "hafs",
+      "location": "10:15:31",
+      "rawText": "إِلَىَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:10:71:31",
+      "mushaf": "hafs",
+      "location": "10:71:31",
+      "rawText": "إِلَىَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
       "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
@@ -1106,6 +1638,44 @@
         ]
       },
       "ambiguityReason": "تعارض MAQAM (enc0=0) مع MASAQ (يا:Stem:VOC_PART + ويل:Stem:NOUN_ABSTRACT + ت:Suffix:NSUFF_FEM_SG + ى:Suffix:POSS_PRON)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:12:33:5",
+      "mushaf": "hafs",
+      "location": "12:33:5",
+      "rawText": "إِلَىَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
       "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
@@ -1364,6 +1934,52 @@
         ]
       },
       "ambiguityReason": "تعارض MAQAM (enc0=1s_poss) مع MASAQ (رؤيا:Stem:NOUN_ABSTRACT + ي:Suffix:SUBJ_PRON)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:14:22:33",
+      "mushaf": "hafs",
+      "location": "14:22:33",
+      "rawText": "بِمُصْرِخِىَّ",
+      "maqamAnalysis": {
+        "pos": "noun",
+        "root": "ص.ر.خ",
+        "lemma": "مُصْرِخ",
+        "stem": "مصرخ",
+        "prefixes": [
+          "bi_prep"
+        ],
+        "enc0": "1s_poss",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "بِمُصْرِخِيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "ب",
+            "type": "Prefix",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "مصرخ",
+            "type": "Stem",
+            "tag": "NOUN_ACTIVE_PART",
+            "role": "V_COP_PRED"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "GEN_CONS"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(بِمُصْرِخِىَّ)",
       "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
@@ -1749,6 +2365,44 @@
         ]
       },
       "ambiguityReason": "maqam_nominal_with_verbal_features(pos=noun,per=3,mod=i,prc3=0,prc1=0)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:18:110:7",
+      "mushaf": "hafs",
+      "location": "18:110:7",
+      "rawText": "إِلَىَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
       "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
@@ -2229,6 +2883,90 @@
       "decisionRationale": "الكلمة «عَيْنِىٓ» اسم مفرد مجرور بعلى مضاف إلى ياء المتكلم (ذات جذر ع-ي-ن)؛ خطأ MASAQ في وسمها NSUFF_FEM_DU_GEN، وتبقى محظورة من التجريد التلقائي حتى اعتماد المراجعة."
     },
     {
+      "id": "h:21:108:4",
+      "mushaf": "hafs",
+      "location": "21:108:4",
+      "rawText": "إِلَىَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:22:48:10",
+      "mushaf": "hafs",
+      "location": "22:48:10",
+      "rawText": "وَإِلَىَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [
+          "wa_conj"
+        ],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "وَإِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "و",
+            "type": "Prefix",
+            "tag": "CONJ",
+            "role": "CONJ"
+          },
+          {
+            "text": "إل",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(وَإِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
       "id": "h:22:67:15",
       "mushaf": "hafs",
       "location": "22:67:15",
@@ -2261,6 +2999,56 @@
         ]
       },
       "ambiguityReason": "maqam_1s_on_imlaay_alif_maqsurah(لَعَلَىٰ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:23:93:4",
+      "mushaf": "hafs",
+      "location": "23:93:4",
+      "rawText": "تُرِيَنِّى",
+      "maqamAnalysis": {
+        "pos": "verb",
+        "root": "و.ر.ي",
+        "lemma": "وَرَى",
+        "stem": "رِي",
+        "prefixes": [],
+        "enc0": "1s_dobj",
+        "per": "2",
+        "mod": "i",
+        "tanzilImlaay": "تُرِيَنِّي"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "ت",
+            "type": "Prefix",
+            "tag": "IMPERF_PREF",
+            "role": ""
+          },
+          {
+            "text": "ري",
+            "type": "Stem",
+            "tag": "IV",
+            "role": "IV"
+          },
+          {
+            "text": "ن",
+            "type": "Suffix",
+            "tag": "PROTECT_NUN",
+            "role": "NON_INFLECT"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "OBJ_PRON",
+            "role": "OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:penultimate_nun_shaddah(تُرِيَنِّى)",
       "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
@@ -2573,6 +3361,44 @@
       "decisionRationale": null
     },
     {
+      "id": "h:27:10:18",
+      "mushaf": "hafs",
+      "location": "27:10:18",
+      "rawText": "لَدَىَّ",
+      "maqamAnalysis": {
+        "pos": "noun",
+        "root": "ل.د.ي",
+        "lemma": "لَدَى",
+        "stem": "لَدَيْ",
+        "prefixes": [],
+        "enc0": "1s_poss",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "لَدَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "لد",
+            "type": "Stem",
+            "tag": "ADV",
+            "role": "ADV_PLCE"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "GEN_CONS"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(لَدَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
       "id": "h:27:19:13",
       "mushaf": "hafs",
       "location": "27:19:13",
@@ -2637,6 +3463,102 @@
         ]
       },
       "ambiguityReason": "تعارض MAQAM (enc0=1s_poss) مع MASAQ (والد:Stem:NOUN_ACTIVE_PART + ي:Suffix:NSUFF_MASC_DU_GEN)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:27:21:7",
+      "mushaf": "hafs",
+      "location": "27:21:7",
+      "rawText": "لَيَأْتِيَنِّى",
+      "maqamAnalysis": {
+        "pos": "verb",
+        "root": "أ.ت.ي",
+        "lemma": "أَتَى",
+        "stem": "تِي",
+        "prefixes": [
+          "la_emph"
+        ],
+        "enc0": "1s_dobj",
+        "per": "3",
+        "mod": "s",
+        "tanzilImlaay": "لَيَأْتِيَنِّي"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "ل",
+            "type": "Prefix",
+            "tag": "OTHER",
+            "role": "NON_INFLECT"
+          },
+          {
+            "text": "ي",
+            "type": "Prefix",
+            "tag": "IMPERF_PREF",
+            "role": "OBJ"
+          },
+          {
+            "text": "أتي",
+            "type": "Stem",
+            "tag": "IV",
+            "role": "IV"
+          },
+          {
+            "text": "ن",
+            "type": "Suffix",
+            "tag": "PROTECT_NUN",
+            "role": "NON_INFLECT"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "OBJ_PRON",
+            "role": ""
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:penultimate_nun_shaddah(لَيَأْتِيَنِّى)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:27:29:6",
+      "mushaf": "hafs",
+      "location": "27:29:6",
+      "rawText": "إِلَىَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
       "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
@@ -2885,6 +3807,88 @@
       "decisionRationale": null
     },
     {
+      "id": "h:28:24:12",
+      "mushaf": "hafs",
+      "location": "28:24:12",
+      "rawText": "إِلَىَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:28:27:7",
+      "mushaf": "hafs",
+      "location": "28:27:7",
+      "rawText": "ٱبْنَتَىَّ",
+      "maqamAnalysis": {
+        "pos": "noun",
+        "root": "ب.ن.و",
+        "lemma": "ٱِبْن",
+        "stem": "ٱِبْن",
+        "prefixes": [],
+        "enc0": "1s_poss",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "ابْنَتَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "ابن",
+            "type": "Stem",
+            "tag": "NOUN_CONCRETE",
+            "role": "GEN_CONS"
+          },
+          {
+            "text": "ت",
+            "type": "Suffix",
+            "tag": "NSUFF_FEM_SG",
+            "role": ""
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "GEN_CONS"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(ٱبْنَتَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
       "id": "h:28:28:10",
       "mushaf": "hafs",
       "location": "28:28:10",
@@ -2911,6 +3915,44 @@
         ]
       },
       "ambiguityReason": "تعارض MAQAM (enc0=1s_pron) مع MASAQ (علي:Stem:NOUN_PROP)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:29:8:16",
+      "mushaf": "hafs",
+      "location": "29:8:16",
+      "rawText": "إِلَىَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "ۚ إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
       "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
@@ -3039,6 +4081,120 @@
         ]
       },
       "ambiguityReason": "تعارض MAQAM (enc0=0) مع MASAQ (أيد:Stem:NOUN_CONCRETE + ي:Suffix:POSS_PRON)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:31:14:16",
+      "mushaf": "hafs",
+      "location": "31:14:16",
+      "rawText": "إِلَىَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:31:15:22",
+      "mushaf": "hafs",
+      "location": "31:15:22",
+      "rawText": "إِلَىَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:31:15:24",
+      "mushaf": "hafs",
+      "location": "31:15:24",
+      "rawText": "إِلَىَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
       "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
@@ -3206,6 +4362,44 @@
       "decisionRationale": null
     },
     {
+      "id": "h:34:50:12",
+      "mushaf": "hafs",
+      "location": "34:50:12",
+      "rawText": "إِلَىَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
       "id": "h:37:130:4",
       "mushaf": "hafs",
       "location": "37:130:4",
@@ -3279,6 +4473,90 @@
         ]
       },
       "ambiguityReason": "تعارض MAQAM (enc0=1s_pron) مع MASAQ (علي:Stem:NOUN_PROP)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:38:70:3",
+      "mushaf": "hafs",
+      "location": "38:70:3",
+      "rawText": "إِلَىَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:38:75:9",
+      "mushaf": "hafs",
+      "location": "38:75:9",
+      "rawText": "بِيَدَىَّ",
+      "maqamAnalysis": {
+        "pos": "noun",
+        "root": "أ.ي.د",
+        "lemma": "يَد",
+        "stem": "يَد",
+        "prefixes": [
+          "bi_prep"
+        ],
+        "enc0": "1s_poss",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "بِيَدَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "ب",
+            "type": "Prefix",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "يد",
+            "type": "Stem",
+            "tag": "NOUN_CONCRETE",
+            "role": "PREP_OBJ"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "GEN_CONS"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(بِيَدَىَّ)",
       "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
@@ -3373,6 +4651,74 @@
       "decisionRationale": null
     },
     {
+      "id": "h:39:64:4",
+      "mushaf": "hafs",
+      "location": "39:64:4",
+      "rawText": "تَأْمُرُوٓنِّىٓ",
+      "maqamAnalysis": {
+        "pos": "verb",
+        "root": "أ.م.ر",
+        "lemma": "أَمَر",
+        "stem": "مُر",
+        "prefixes": [],
+        "enc0": "1s_dobj",
+        "per": "2",
+        "mod": "s",
+        "tanzilImlaay": "تَأْمُرُونِّي"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "ت",
+            "type": "Prefix",
+            "tag": "IMPERF_PREF",
+            "role": ""
+          },
+          {
+            "text": "أمر",
+            "type": "Stem",
+            "tag": "IV",
+            "role": "IV"
+          },
+          {
+            "text": "ون",
+            "type": "Suffix",
+            "tag": "SUBJ_PRON",
+            "role": "AGNT"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "OBJ_PRON",
+            "role": "OBJ"
+          },
+          {
+            "text": "None",
+            "type": "Other_i3rab",
+            "tag": "None",
+            "role": ""
+          },
+          {
+            "text": "None",
+            "type": "Other_i3rab",
+            "tag": "None",
+            "role": ""
+          },
+          {
+            "text": "None",
+            "type": "Other_i3rab",
+            "tag": "None",
+            "role": ""
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:penultimate_nun_shaddah(تَأْمُرُوٓنِّىٓ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
       "id": "h:40:32:6",
       "mushaf": "hafs",
       "location": "40:32:6",
@@ -3408,6 +4754,120 @@
         ]
       },
       "ambiguityReason": "maqam_nominal_with_verbal_features(pos=noun,per=2,mod=j,prc3=>a_ques,prc1=li_jus)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:41:6:7",
+      "mushaf": "hafs",
+      "location": "41:6:7",
+      "rawText": "إِلَىَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:44:18:3",
+      "mushaf": "hafs",
+      "location": "44:18:3",
+      "rawText": "إِلَىَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:46:9:19",
+      "mushaf": "hafs",
+      "location": "46:9:19",
+      "rawText": "إِلَىَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
       "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
@@ -3592,6 +5052,120 @@
       "decisionRationale": null
     },
     {
+      "id": "h:50:23:5",
+      "mushaf": "hafs",
+      "location": "50:23:5",
+      "rawText": "لَدَىَّ",
+      "maqamAnalysis": {
+        "pos": "noun",
+        "root": "ل.د.ي",
+        "lemma": "لَدَى",
+        "stem": "لَدَيْ",
+        "prefixes": [],
+        "enc0": "1s_poss",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "لَدَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "لد",
+            "type": "Stem",
+            "tag": "ADV",
+            "role": "ADV_PLCE"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "GEN_CONS"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(لَدَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:50:28:4",
+      "mushaf": "hafs",
+      "location": "50:28:4",
+      "rawText": "لَدَىَّ",
+      "maqamAnalysis": {
+        "pos": "noun",
+        "root": "ل.د.ي",
+        "lemma": "لَدَى",
+        "stem": "لَدَيْ",
+        "prefixes": [],
+        "enc0": "1s_poss",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "لَدَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "لد",
+            "type": "Stem",
+            "tag": "ADV",
+            "role": "ADV_PLCE"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "GEN_CONS"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(لَدَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:50:29:4",
+      "mushaf": "hafs",
+      "location": "50:29:4",
+      "rawText": "لَدَىَّ",
+      "maqamAnalysis": {
+        "pos": "noun",
+        "root": "ل.د.ي",
+        "lemma": "لَدَى",
+        "stem": "لَدَيْ",
+        "prefixes": [],
+        "enc0": "1s_poss",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "لَدَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "لد",
+            "type": "Stem",
+            "tag": "ADV",
+            "role": "ADV_PLCE"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "GEN_CONS"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(لَدَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
       "id": "h:58:12:9",
       "mushaf": "hafs",
       "location": "58:12:9",
@@ -3662,6 +5236,44 @@
         ]
       },
       "ambiguityReason": "تعارض MAQAM (enc0=0) مع MASAQ (يد:Stem:NOUN_CONCRETE + ي:Suffix:POSS_PRON)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:61:6:15",
+      "mushaf": "hafs",
+      "location": "61:6:15",
+      "rawText": "يَدَىَّ",
+      "maqamAnalysis": {
+        "pos": "noun",
+        "root": "أ.ي.د",
+        "lemma": "يَد",
+        "stem": "يَد",
+        "prefixes": [],
+        "enc0": "1s_poss",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "يَدَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "يد",
+            "type": "Stem",
+            "tag": "NOUN_CONCRETE",
+            "role": "GEN_CONS"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "GEN_CONS"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(يَدَىَّ)",
       "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
@@ -4079,6 +5691,44 @@
         ]
       },
       "ambiguityReason": "تعارض MAQAM (enc0=1s_poss) مع MASAQ (و:Prefix:CONJ + ل:Prefix:PREP + والد:Stem:NOUN_ACTIVE_PART + ي:Suffix:NSUFF_MASC_DU_GEN)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "h:72:1:3",
+      "mushaf": "hafs",
+      "location": "72:1:3",
+      "rawText": "إِلَىَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": ""
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
       "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
@@ -5067,6 +6717,120 @@
       "decisionRationale": null
     },
     {
+      "id": "w:3:49:4",
+      "mushaf": "warsh",
+      "location": "3:49:4",
+      "rawText": "يَدَيَّ",
+      "maqamAnalysis": {
+        "pos": "noun",
+        "root": "أ.ي.د",
+        "lemma": "يَد",
+        "stem": "يَد",
+        "prefixes": [],
+        "enc0": "1s_poss",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "يَدَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "يد",
+            "type": "Stem",
+            "tag": "NOUN_CONCRETE",
+            "role": "GEN_CONS"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "GEN_CONS"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(يَدَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "w:3:54:8",
+      "mushaf": "warsh",
+      "location": "3:54:8",
+      "rawText": "إِلَيَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "w:3:54:23",
+      "mushaf": "warsh",
+      "location": "3:54:23",
+      "rawText": "إِلَيَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
       "id": "w:3:82:14",
       "mushaf": "warsh",
       "location": "3:82:14",
@@ -5519,6 +7283,44 @@
       "decisionRationale": null
     },
     {
+      "id": "w:5:30:3",
+      "mushaf": "warsh",
+      "location": "5:30:3",
+      "rawText": "إِلَيَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
       "id": "w:5:112:39",
       "mushaf": "warsh",
       "location": "5:112:39",
@@ -5597,6 +7399,44 @@
       "decisionRationale": null
     },
     {
+      "id": "w:6:20:12",
+      "mushaf": "warsh",
+      "location": "6:20:12",
+      "rawText": "إِلَيَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
       "id": "w:6:20:34",
       "mushaf": "warsh",
       "location": "6:20:34",
@@ -5643,6 +7483,44 @@
         ]
       },
       "ambiguityReason": "تعارض MAQAM (enc0=1s_pron) مع MASAQ (و:Prefix:CONJ + إن:Stem:ANNUL_PART + ن:Suffix:PROTECT_NUN + ي:Suffix:OTHER)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "w:6:51:21",
+      "mushaf": "warsh",
+      "location": "6:51:21",
+      "rawText": "إِلَيَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
       "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
@@ -5713,6 +7591,82 @@
         ]
       },
       "ambiguityReason": "اختلاف الضبط الداخلي/الناقل في كلمة منتهية بالياء بين حفص (أَتُحَٰٓجُّوٓنِّى) وورش (أَتُحَٰٓجُّونِے)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "w:6:94:11",
+      "mushaf": "warsh",
+      "location": "6:94:11",
+      "rawText": "إِلَيَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "w:6:146:7",
+      "mushaf": "warsh",
+      "location": "6:146:7",
+      "rawText": "إِلَيَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
       "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
@@ -5971,6 +7925,44 @@
       "decisionRationale": null
     },
     {
+      "id": "w:7:203:13",
+      "mushaf": "warsh",
+      "location": "7:203:13",
+      "rawText": "إِلَيَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
       "id": "w:7:204:2",
       "mushaf": "warsh",
       "location": "7:204:2",
@@ -6152,6 +8144,50 @@
       "decisionRationale": null
     },
     {
+      "id": "w:9:49:7",
+      "mushaf": "warsh",
+      "location": "9:49:7",
+      "rawText": "تَفْتِنِّےٓ",
+      "maqamAnalysis": {
+        "pos": "verb",
+        "root": "ف.ت.ن",
+        "lemma": "فَتَن",
+        "stem": "فُت",
+        "prefixes": [],
+        "enc0": "1s_dobj",
+        "per": "3",
+        "mod": "j",
+        "tanzilImlaay": "تَفْتِنِّي"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "ت",
+            "type": "Prefix",
+            "tag": "IMPERF_PREF",
+            "role": ""
+          },
+          {
+            "text": "فتن",
+            "type": "Stem",
+            "tag": "IV",
+            "role": "IV"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "OBJ_PRON",
+            "role": "OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:penultimate_nun_shaddah(تَفْتِنِّىٓ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
       "id": "w:10:15:24",
       "mushaf": "warsh",
       "location": "10:15:24",
@@ -6179,6 +8215,44 @@
       },
       "ambiguityReason": "اختلاف الياء الطرفية/ياء الزوائد بين حفص (تِلْقَآئِ) وورش (تِلْقَآءِےْ)",
       "verificationStatus": "unmapped",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "w:10:15:31",
+      "mushaf": "warsh",
+      "location": "10:15:31",
+      "rawText": "إِلَيَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
       "decisionRationale": null
@@ -6216,6 +8290,44 @@
         ]
       },
       "ambiguityReason": "اختلاف الضبط الداخلي/الناقل في كلمة منتهية بالياء بين حفص (يَهِدِّىٓ) وورش (يَهَدِّےٓ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "w:10:71:31",
+      "mushaf": "warsh",
+      "location": "10:71:31",
+      "rawText": "إِلَيَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
       "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
@@ -6704,6 +8816,44 @@
         ]
       },
       "ambiguityReason": "اختلاف الضبط الداخلي/الناقل في كلمة منتهية بالياء بين حفص (مَثْوَاىَ) وورش (مَثْوايَ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "w:12:33:5",
+      "mushaf": "warsh",
+      "location": "12:33:5",
+      "rawText": "إِلَيَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
       "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
@@ -7277,6 +9427,52 @@
       },
       "ambiguityReason": "اختلاف الياء الطرفية/ياء الزوائد بين حفص (وَعِيدِ) وورش (وَعِيدِۦ)",
       "verificationStatus": "unmapped",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "w:14:24:33",
+      "mushaf": "warsh",
+      "location": "14:24:33",
+      "rawText": "بِمُصْرِخِيَّ",
+      "maqamAnalysis": {
+        "pos": "noun",
+        "root": "ص.ر.خ",
+        "lemma": "مُصْرِخ",
+        "stem": "مصرخ",
+        "prefixes": [
+          "bi_prep"
+        ],
+        "enc0": "1s_poss",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "بِمُصْرِخِيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "ب",
+            "type": "Prefix",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "مصرخ",
+            "type": "Stem",
+            "tag": "NOUN_ACTIVE_PART",
+            "role": "V_COP_PRED"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "GEN_CONS"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(بِمُصْرِخِىَّ)",
+      "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
       "decisionRationale": null
@@ -8473,6 +10669,44 @@
       "decisionRationale": null
     },
     {
+      "id": "w:18:105:7",
+      "mushaf": "warsh",
+      "location": "18:105:7",
+      "rawText": "إِلَيَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
       "id": "w:19:8:6",
       "mushaf": "warsh",
       "location": "19:8:6",
@@ -9277,6 +11511,44 @@
       "decisionRationale": null
     },
     {
+      "id": "w:21:107:4",
+      "mushaf": "warsh",
+      "location": "21:107:4",
+      "rawText": "إِلَيَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
       "id": "w:22:23:16",
       "mushaf": "warsh",
       "location": "22:23:16",
@@ -9351,6 +11623,52 @@
       },
       "ambiguityReason": "اختلاف الياء الطرفية/ياء الزوائد بين حفص (نَكِيرِ) وورش (نَكِيرِۦ)",
       "verificationStatus": "unmapped",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "w:22:46:10",
+      "mushaf": "warsh",
+      "location": "22:46:10",
+      "rawText": "وَإِلَيَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [
+          "wa_conj"
+        ],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "وَإِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "و",
+            "type": "Prefix",
+            "tag": "CONJ",
+            "role": "CONJ"
+          },
+          {
+            "text": "إل",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(وَإِلَىَّ)",
+      "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
       "decisionRationale": null
@@ -9432,6 +11750,56 @@
         ]
       },
       "ambiguityReason": "اختلاف الضبط الداخلي/الناقل في كلمة منتهية بالياء بين حفص (ءَايَٰتِى) وورش (اٰيَٰتِے)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "w:23:94:4",
+      "mushaf": "warsh",
+      "location": "23:94:4",
+      "rawText": "تُرِيَنِّے",
+      "maqamAnalysis": {
+        "pos": "verb",
+        "root": "و.ر.ي",
+        "lemma": "وَرَى",
+        "stem": "رِي",
+        "prefixes": [],
+        "enc0": "1s_dobj",
+        "per": "2",
+        "mod": "i",
+        "tanzilImlaay": "تُرِيَنِّي"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "ت",
+            "type": "Prefix",
+            "tag": "IMPERF_PREF",
+            "role": ""
+          },
+          {
+            "text": "ري",
+            "type": "Stem",
+            "tag": "IV",
+            "role": "IV"
+          },
+          {
+            "text": "ن",
+            "type": "Suffix",
+            "tag": "PROTECT_NUN",
+            "role": "NON_INFLECT"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "OBJ_PRON",
+            "role": "OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:penultimate_nun_shaddah(تُرِيَنِّى)",
       "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
@@ -9820,6 +12188,44 @@
       "decisionRationale": null
     },
     {
+      "id": "w:27:10:18",
+      "mushaf": "warsh",
+      "location": "27:10:18",
+      "rawText": "لَدَيَّ",
+      "maqamAnalysis": {
+        "pos": "noun",
+        "root": "ل.د.ي",
+        "lemma": "لَدَى",
+        "stem": "لَدَيْ",
+        "prefixes": [],
+        "enc0": "1s_poss",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "لَدَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "لد",
+            "type": "Stem",
+            "tag": "ADV",
+            "role": "ADV_PLCE"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "GEN_CONS"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(لَدَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
       "id": "w:27:19:13",
       "mushaf": "warsh",
       "location": "27:19:13",
@@ -9928,6 +12334,64 @@
       "decisionRationale": null
     },
     {
+      "id": "w:27:21:7",
+      "mushaf": "warsh",
+      "location": "27:21:7",
+      "rawText": "لَيَاتِيَنِّے",
+      "maqamAnalysis": {
+        "pos": "verb",
+        "root": "أ.ت.ي",
+        "lemma": "أَتَى",
+        "stem": "تِي",
+        "prefixes": [
+          "la_emph"
+        ],
+        "enc0": "1s_dobj",
+        "per": "3",
+        "mod": "s",
+        "tanzilImlaay": "لَيَأْتِيَنِّي"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "ل",
+            "type": "Prefix",
+            "tag": "OTHER",
+            "role": "NON_INFLECT"
+          },
+          {
+            "text": "ي",
+            "type": "Prefix",
+            "tag": "IMPERF_PREF",
+            "role": "OBJ"
+          },
+          {
+            "text": "أتي",
+            "type": "Stem",
+            "tag": "IV",
+            "role": "IV"
+          },
+          {
+            "text": "ن",
+            "type": "Suffix",
+            "tag": "PROTECT_NUN",
+            "role": "NON_INFLECT"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "OBJ_PRON",
+            "role": ""
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:penultimate_nun_shaddah(لَيَأْتِيَنِّى)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
       "id": "w:27:25:14",
       "mushaf": "warsh",
       "location": "27:25:14",
@@ -9967,6 +12431,44 @@
       },
       "ambiguityReason": "اختلاف صامت/فرش بين حفص (تُعْلِنُونَ) وورش (يُعْلِنُونَ)",
       "verificationStatus": "unmapped",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "w:27:29:6",
+      "mushaf": "warsh",
+      "location": "27:29:6",
+      "rawText": "إِلَيَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
       "decisionRationale": null
@@ -10328,6 +12830,88 @@
       "decisionRationale": null
     },
     {
+      "id": "w:28:24:12",
+      "mushaf": "warsh",
+      "location": "28:24:12",
+      "rawText": "إِلَيَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "w:28:27:7",
+      "mushaf": "warsh",
+      "location": "28:27:7",
+      "rawText": "اَبْنَتَيَّ",
+      "maqamAnalysis": {
+        "pos": "noun",
+        "root": "ب.ن.و",
+        "lemma": "ٱِبْن",
+        "stem": "ٱِبْن",
+        "prefixes": [],
+        "enc0": "1s_poss",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "ابْنَتَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "ابن",
+            "type": "Stem",
+            "tag": "NOUN_CONCRETE",
+            "role": "GEN_CONS"
+          },
+          {
+            "text": "ت",
+            "type": "Suffix",
+            "tag": "NSUFF_FEM_SG",
+            "role": ""
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "GEN_CONS"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(ٱبْنَتَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
       "id": "w:28:28:10",
       "mushaf": "warsh",
       "location": "28:28:10",
@@ -10525,6 +13109,44 @@
       },
       "ambiguityReason": "اختلاف صامت/فرش بين حفص (يُجْبَىٰٓ) وورش (تُجْبىٰٓ)",
       "verificationStatus": "unmapped",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "w:29:7:16",
+      "mushaf": "warsh",
+      "location": "29:7:16",
+      "rawText": "إِلَيَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "ۚ إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
       "decisionRationale": null
@@ -10778,6 +13400,120 @@
         ]
       },
       "ambiguityReason": "اختلاف الضبط الداخلي/الناقل في كلمة منتهية بالياء بين حفص (يَٰبُنَىَّ) وورش (يَٰبُنَيِّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "w:31:13:16",
+      "mushaf": "warsh",
+      "location": "31:13:16",
+      "rawText": "إِلَيَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "w:31:14:22",
+      "mushaf": "warsh",
+      "location": "31:14:22",
+      "rawText": "إِلَيَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "w:31:14:24",
+      "mushaf": "warsh",
+      "location": "31:14:24",
+      "rawText": "إِلَيَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
       "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
@@ -11085,7 +13821,7 @@
           }
         ]
       },
-      "ambiguityReason": "تعارض MAQAM (enc0=1s_poss) مع MASAQ (ذو:Stem:NOUN_FIVE + ات:Suffix:NSUFF_FEM_PL + ي:Suffix:NSUFF_FEM_DU_GEN)",
+      "ambiguityReason": "اختلاف الضبط الداخلي/الناقل في كلمة منتهية بالياء بين حفص (ذَوَاتَىْ) وورش (ذَوَاتَيُ)",
       "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
@@ -11271,6 +14007,44 @@
       },
       "ambiguityReason": "اختلاف الياء الطرفية/ياء الزوائد بين حفص (يُبْدِئُ) وورش (يُبْدِےـُٔ)",
       "verificationStatus": "unmapped",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "w:34:50:12",
+      "mushaf": "warsh",
+      "location": "34:50:12",
+      "rawText": "إِلَيَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
       "decisionRationale": null
@@ -11719,6 +14493,90 @@
       "decisionRationale": null
     },
     {
+      "id": "w:38:69:3",
+      "mushaf": "warsh",
+      "location": "38:69:3",
+      "rawText": "إِلَيَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "w:38:74:9",
+      "mushaf": "warsh",
+      "location": "38:74:9",
+      "rawText": "بِيَدَيَّ",
+      "maqamAnalysis": {
+        "pos": "noun",
+        "root": "أ.ي.د",
+        "lemma": "يَد",
+        "stem": "يَد",
+        "prefixes": [
+          "bi_prep"
+        ],
+        "enc0": "1s_poss",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "بِيَدَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "ب",
+            "type": "Prefix",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "يد",
+            "type": "Stem",
+            "tag": "NOUN_CONCRETE",
+            "role": "PREP_OBJ"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "GEN_CONS"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(بِيَدَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
       "id": "w:39:14:6",
       "mushaf": "warsh",
       "location": "39:14:6",
@@ -12001,6 +14859,44 @@
       "decisionRationale": null
     },
     {
+      "id": "w:41:5:7",
+      "mushaf": "warsh",
+      "location": "41:5:7",
+      "rawText": "إِلَيَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
       "id": "w:42:23:12",
       "mushaf": "warsh",
       "location": "42:23:12",
@@ -12200,6 +15096,44 @@
       },
       "ambiguityReason": "اختلاف صامت/فرش بين حفص (يَعْلَمُونَ) وورش (تَعْلَمُونَ)",
       "verificationStatus": "unmapped",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "w:44:17:3",
+      "mushaf": "warsh",
+      "location": "44:17:3",
+      "rawText": "إِلَيَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
+      "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
       "decisionRationale": null
@@ -12407,6 +15341,44 @@
         ]
       },
       "ambiguityReason": "اختلاف الضبط الداخلي/الناقل في كلمة منتهية بالياء بين حفص (ءَايَٰتِى) وورش (اٰيَٰتِے)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "w:46:8:19",
+      "mushaf": "warsh",
+      "location": "46:8:19",
+      "rawText": "إِلَيَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": "PREP"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
       "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
@@ -12732,6 +15704,120 @@
       },
       "ambiguityReason": "اختلاف الياء الطرفية/ياء الزوائد بين حفص (وَعِيدِ) وورش (وَعِيدِۦٓ)",
       "verificationStatus": "unmapped",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "w:50:23:5",
+      "mushaf": "warsh",
+      "location": "50:23:5",
+      "rawText": "لَدَيَّ",
+      "maqamAnalysis": {
+        "pos": "noun",
+        "root": "ل.د.ي",
+        "lemma": "لَدَى",
+        "stem": "لَدَيْ",
+        "prefixes": [],
+        "enc0": "1s_poss",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "لَدَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "لد",
+            "type": "Stem",
+            "tag": "ADV",
+            "role": "ADV_PLCE"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "GEN_CONS"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(لَدَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "w:50:28:4",
+      "mushaf": "warsh",
+      "location": "50:28:4",
+      "rawText": "لَدَيَّ",
+      "maqamAnalysis": {
+        "pos": "noun",
+        "root": "ل.د.ي",
+        "lemma": "لَدَى",
+        "stem": "لَدَيْ",
+        "prefixes": [],
+        "enc0": "1s_poss",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "لَدَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "لد",
+            "type": "Stem",
+            "tag": "ADV",
+            "role": "ADV_PLCE"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "GEN_CONS"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(لَدَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "w:50:29:4",
+      "mushaf": "warsh",
+      "location": "50:29:4",
+      "rawText": "لَدَيَّ",
+      "maqamAnalysis": {
+        "pos": "noun",
+        "root": "ل.د.ي",
+        "lemma": "لَدَى",
+        "stem": "لَدَيْ",
+        "prefixes": [],
+        "enc0": "1s_poss",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "لَدَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "لد",
+            "type": "Stem",
+            "tag": "ADV",
+            "role": "ADV_PLCE"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "GEN_CONS"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(لَدَىَّ)",
+      "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
       "decisionRationale": null
@@ -13394,6 +16480,44 @@
       "decisionRationale": null
     },
     {
+      "id": "w:61:6:15",
+      "mushaf": "warsh",
+      "location": "61:6:15",
+      "rawText": "يَدَيَّ",
+      "maqamAnalysis": {
+        "pos": "noun",
+        "root": "أ.ي.د",
+        "lemma": "يَد",
+        "stem": "يَد",
+        "prefixes": [],
+        "enc0": "1s_poss",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "يَدَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "يد",
+            "type": "Stem",
+            "tag": "NOUN_CONCRETE",
+            "role": "GEN_CONS"
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "GEN_CONS"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(يَدَىَّ)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
       "id": "w:65:4:1",
       "mushaf": "warsh",
       "location": "65:4:1",
@@ -13981,6 +17105,44 @@
         ]
       },
       "ambiguityReason": "تعارض MAQAM (enc0=1s_poss) مع MASAQ (و:Prefix:CONJ + ل:Prefix:PREP + والد:Stem:NOUN_ACTIVE_PART + ي:Suffix:NSUFF_MASC_DU_GEN)",
+      "verificationStatus": "ambiguous",
+      "humanDecision": "pending_review",
+      "reviewerOrSource": null,
+      "decisionRationale": null
+    },
+    {
+      "id": "w:72:1:3",
+      "mushaf": "warsh",
+      "location": "72:1:3",
+      "rawText": "إِلَيَّ",
+      "maqamAnalysis": {
+        "pos": "prep",
+        "root": "NTWS",
+        "lemma": "إِلَى",
+        "stem": "إِلَيْ",
+        "prefixes": [],
+        "enc0": "1s_pron",
+        "per": "na",
+        "mod": "na",
+        "tanzilImlaay": "إِلَيَّ"
+      },
+      "masaqAnalysis": {
+        "segments": [
+          {
+            "text": "إلى",
+            "type": "Stem",
+            "tag": "PREP",
+            "role": ""
+          },
+          {
+            "text": "ي",
+            "type": "Suffix",
+            "tag": "POSS_PRON",
+            "role": "PREP_OBJ"
+          }
+        ]
+      },
+      "ambiguityReason": "fused_geminate_suffix:final_yaa_shaddah(إِلَىَّ)",
       "verificationStatus": "ambiguous",
       "humanDecision": "pending_review",
       "reviewerOrSource": null,
