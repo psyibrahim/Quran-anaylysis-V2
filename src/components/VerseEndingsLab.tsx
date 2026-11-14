@@ -3,6 +3,7 @@ import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useTheme } from '../context/ThemeContext';
 import {
   analyzeSurahVerseEndings,
+  analyzeCorpusVerseEndings,
   SurahVerseEndingsAnalysis
 } from '../utils/verseEndings';
 import { formatSurahName } from '../utils/arabic';
@@ -19,16 +20,19 @@ import {
   Info,
   TrendingUp,
   Volume2,
-  Eye
+  Eye,
+  BookOpen,
+  CheckCircle2,
+  AlertTriangle
 } from 'lucide-react';
-import { 
-  BarChart, 
-  Bar, 
-  XAxis, 
-  YAxis, 
-  Tooltip, 
-  ResponsiveContainer, 
-  Cell 
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  Cell
 } from 'recharts';
 
 interface VerseEndingsLabProps {
@@ -36,25 +40,29 @@ interface VerseEndingsLabProps {
   onOpenInReader?: (surahNumber: number) => void;
 }
 
-const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({ 
-  onSelectSurah, 
-  onOpenInReader 
+const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
+  onOpenInReader
 }) => {
-  const { corpus, surahs } = useQuranCorpus();
+  const { corpus, surahs, activeMushaf } = useQuranCorpus();
   const { theme } = useTheme();
 
   const [selectedSurahNumber, setSelectedSurahNumber] = useState<number>(1);
-  const [activeSubTab, setActiveSubTab] = useState<'ribbon' | 'distribution' | 'atlas'>('ribbon');
+  const [activeSubTab, setActiveSubTab] = useState<'ribbon' | 'distribution' | 'corpus-index' | 'atlas'>('ribbon');
   const [atlasFilter, setAtlasFilter] = useState<'all' | 'monorhyme' | 'birhyme' | 'multirhyme'>('all');
   const [atlasSearch, setAtlasSearch] = useState<string>('');
   const [atlasSort, setAtlasSort] = useState<'surah' | 'dominant_pct' | 'uniformity' | 'ayahs'>('surah');
+
+  // Corpus-wide independent index state
+  const [corpusSearch, setCorpusSearch] = useState<string>('');
+  const [corpusSort, setCorpusSort] = useState<'count_desc' | 'count_asc' | 'pattern_asc'>('count_desc');
 
   // Interactive Rhyme Verses Modal State
   const [rhymeModal, setRhymeModal] = useState<{
     isOpen: boolean;
     rhymeTitle: string;
     rhymeValue: string;
-    rhymeType: 'letter' | 'pattern' | 'family';
+    rhymeType: 'letter' | 'pattern' | 'ending';
+    scope: 'surah' | 'corpus';
     surahNumber: number;
     surahName?: string;
     expectedCount?: number;
@@ -63,24 +71,27 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
     isOpen: false,
     rhymeTitle: '',
     rhymeValue: '',
-    rhymeType: 'letter',
+    rhymeType: 'pattern',
+    scope: 'surah',
     surahNumber: 1
   });
 
   const openRhymeModal = (
     rhymeTitle: string,
     rhymeValue: string,
-    rhymeType: 'letter' | 'pattern' | 'family',
+    rhymeType: 'letter' | 'pattern' | 'ending',
     surahNumber: number,
     surahName?: string,
     expectedCount?: number,
-    expectedPercentage?: number
+    expectedPercentage?: number,
+    scope: 'surah' | 'corpus' = 'surah'
   ) => {
     setRhymeModal({
       isOpen: true,
       rhymeTitle,
       rhymeValue,
       rhymeType,
+      scope,
       surahNumber,
       surahName,
       expectedCount,
@@ -88,7 +99,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
     });
   };
 
-  // Selected surah corpus
+  // Selected surah corpus (strictly from active Mushaf)
   const currentSurahCorpus = useMemo(() => {
     return corpus.find(c => c.number === selectedSurahNumber) || corpus[0];
   }, [corpus, selectedSurahNumber]);
@@ -100,14 +111,20 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
         surahNumber: 1,
         surahName: 'الفاتحة',
         totalVerses: 7,
+        totalClassified: 7,
+        totalUnclassified: 0,
+        unclassifiedAyahs: [],
+        percentagesSum: 100,
+        dominantEnding: 'ـين',
+        dominantEndingPercentage: 57.1,
         dominantLetter: 'ن',
         dominantLetterName: 'نون',
-        dominantPercentage: 71.4,
-        uniformityScore: 65,
+        dominantPercentage: 57.1,
+        uniformityScore: 51,
         rhymeType: 'birhyme',
-        rhymeTypeLabel: 'ثنائية الفاصلة (ن و م)',
+        rhymeTypeLabel: 'ثنائية الفاصلة (ـين و ـيم)',
+        exactEndings: [],
         letterFrequencies: [],
-        familyFrequencies: [],
         shiftPoints: [],
         verseEndings: []
       };
@@ -115,39 +132,61 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
     return analyzeSurahVerseEndings(currentSurahCorpus);
   }, [currentSurahCorpus]);
 
+  // Full-corpus independent endings analysis (respects Hafs vs Warsh separately)
+  const corpusAnalysis = useMemo(() => {
+    return analyzeCorpusVerseEndings(corpus);
+  }, [corpus]);
+
+  const filteredCorpusCategories = useMemo(() => {
+    const q = corpusSearch.trim();
+    const list = corpusAnalysis.categories.filter(cat => {
+      if (!q) return true;
+      return cat.pattern.includes(q);
+    });
+
+    const sorted = [...list];
+    if (corpusSort === 'count_desc') {
+      sorted.sort((a, b) => b.count - a.count || a.pattern.localeCompare(b.pattern, 'ar'));
+    } else if (corpusSort === 'count_asc') {
+      sorted.sort((a, b) => a.count - b.count || a.pattern.localeCompare(b.pattern, 'ar'));
+    } else if (corpusSort === 'pattern_asc') {
+      sorted.sort((a, b) => a.pattern.localeCompare(b.pattern, 'ar'));
+    }
+    return sorted;
+  }, [corpusAnalysis.categories, corpusSearch, corpusSort]);
+
   // Global Quran Atlas analysis for all 114 surahs
   const globalAtlas = useMemo(() => {
     return corpus.map(s => analyzeSurahVerseEndings(s));
   }, [corpus]);
 
-  // Atlas global summary stats
+  // Atlas global summary stats based on independent endings
   const atlasStats = useMemo(() => {
     const total = globalAtlas.length;
     const monorhymeCount = globalAtlas.filter(s => s.rhymeType === 'monorhyme').length;
     const birhymeCount = globalAtlas.filter(s => s.rhymeType === 'birhyme').length;
     const multirhymeCount = globalAtlas.filter(s => s.rhymeType === 'multirhyme').length;
 
-    const letterCounts: Record<string, number> = {};
+    const endingSurahCounts: Record<string, number> = {};
     globalAtlas.forEach(s => {
-      letterCounts[s.dominantLetter] = (letterCounts[s.dominantLetter] || 0) + 1;
+      endingSurahCounts[s.dominantEnding] = (endingSurahCounts[s.dominantEnding] || 0) + 1;
     });
-    const sortedDominant = Object.entries(letterCounts).sort((a, b) => b[1] - a[1]);
-    const topLetter = sortedDominant[0] ? sortedDominant[0][0] : 'ن';
-    const topLetterCount = sortedDominant[0] ? sortedDominant[0][1] : 0;
+    const sortedDominant = Object.entries(endingSurahCounts).sort((a, b) => b[1] - a[1]);
+    const topEnding = sortedDominant[0] ? sortedDominant[0][0] : 'ـون';
+    const topEndingCount = sortedDominant[0] ? sortedDominant[0][1] : 0;
 
     return {
       total,
       monorhymeCount,
       birhymeCount,
       multirhymeCount,
-      topLetter,
-      topLetterCount
+      topEnding,
+      topEndingCount
     };
   }, [globalAtlas]);
 
   const atlasSearchParsed = useMemo(() => parseSearchQuery(atlasSearch), [atlasSearch]);
 
-  // Filtered and sorted atlas
   const filteredAtlas = useMemo(() => {
     if (atlasSearch.trim() && atlasSearchParsed.kind === 'invalid') return [];
     const engine = getSharedSearchEngine();
@@ -155,6 +194,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
     const list = globalAtlas.filter(item => {
       const matchSearch = atlasSearch.trim() === '' ||
         engine.isTextMatch(item.surahName, atlasSearch, ortho) ||
+        item.dominantEnding.includes(atlasSearch.trim()) ||
         engine.isTextMatch(item.dominantLetter, atlasSearch, ortho) ||
         atlasSearchParsed.terms.some(t => item.surahNumber.toString() === t);
 
@@ -166,7 +206,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
     if (atlasSort === 'surah') {
       sorted.sort((a, b) => a.surahNumber - b.surahNumber);
     } else if (atlasSort === 'dominant_pct') {
-      sorted.sort((a, b) => b.dominantPercentage - a.dominantPercentage);
+      sorted.sort((a, b) => b.dominantEndingPercentage - a.dominantEndingPercentage);
     } else if (atlasSort === 'uniformity') {
       sorted.sort((a, b) => b.uniformityScore - a.uniformityScore);
     } else if (atlasSort === 'ayahs') {
@@ -176,11 +216,14 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
   }, [globalAtlas, atlasSearch, atlasSearchParsed, atlasFilter, atlasSort]);
 
   const isDark = theme === 'dark';
+  const mushafLabel = activeMushaf === 'madani'
+    ? 'مصحف ورش (العد المدني — 6,214 آية)'
+    : 'مصحف حفص (العد الكوفي — 6,236 آية)';
 
   return (
     <div className="w-full space-y-5 animate-fadeIn">
       {/* Header Banner */}
-      <div 
+      <div
         className="p-5 rounded-[8px] border transition-all shadow-xs"
         style={{
           backgroundColor: 'var(--color-surface)',
@@ -196,25 +239,28 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-xl font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
-                  مختبر فواصل الآيات والإيقاع الصوتي
+                  مختبر فواصل الآيات والتصنيف البنيوي المستقل
                 </h1>
                 <span className="px-2 py-0.5 rounded-[4px] text-[11px] font-mono border border-[#B8935F]/40 bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] shrink-0">
-                  صوتيات ولسانيات
+                  تصنيف بنيوي مستقل
+                </span>
+                <span className="px-2 py-0.5 rounded-[4px] text-[11px] font-mono border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 shrink-0">
+                  {mushafLabel}
                 </span>
               </div>
               <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-1 leading-relaxed">
-                دراسة حروف الروي في نهايات الآيات، ونسب تجانس الإيقاع الصوتي، وكشف تحولات الفاصلة الموسيقية مع تبدل المقاصد القرآنية.
+                تصنيف إحصائي دقيق ومستقل لكل نمط من أنماط فواصل الآيات القرآنية (مثل: ـون، ـين، ـان، ـيم، ـوم، ـيَهْ، ـهم، ـكم) دون دمج أو إسقاط، مع فصل كامل بين روايتي حفص وورش.
               </p>
             </div>
           </div>
 
           {/* Quick Surah Selector & Tool Guide */}
           <div className="flex items-center gap-2.5 flex-wrap shrink-0 justify-start xl:justify-end">
-            <ToolGuideButton 
-              toolId="verse-endings" 
-              label="دليل الأداة" 
-              size="md" 
-              variant="outline" 
+            <ToolGuideButton
+              toolId="verse-endings"
+              label="دليل الأداة"
+              size="md"
+              variant="outline"
               tooltipText="دليل وشرح مختبر فواصل الآيات"
             />
             <div className="flex items-center gap-1.5 min-w-0">
@@ -237,18 +283,19 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
 
         {/* Top 4 KPI Metric Cards for Current Surah */}
         <div className="grid grid-cols-2 sm:grid-cols-4 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))] gap-3 mt-5">
-          {/* Dominant Rhyme - Interactive */}
-          <div 
+          {/* Dominant Independent Pattern */}
+          <div
             onClick={() => {
-              if (analysis.dominantLetter && analysis.dominantLetter !== '-') {
+              if (analysis.dominantEnding && analysis.dominantEnding !== '-') {
                 openRhymeModal(
-                  `حرف الروي السائد: ${analysis.dominantLetter} (${analysis.dominantLetterName})`,
-                  analysis.dominantLetter,
-                  'letter',
+                  analysis.dominantEnding,
+                  analysis.dominantEnding,
+                  'pattern',
                   analysis.surahNumber,
                   analysis.surahName,
-                  analysis.letterFrequencies[0]?.count,
-                  analysis.dominantPercentage
+                  analysis.exactEndings[0]?.count,
+                  analysis.dominantEndingPercentage,
+                  'surah'
                 );
               }
             }}
@@ -257,31 +304,28 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
               backgroundColor: 'var(--color-card)',
               borderColor: 'var(--color-border)'
             }}
-            title="انقر لعرض آيات حرف الروي السائد"
+            title="انقر لعرض آيات نمط الفاصلة السائد"
           >
             <div className="text-[11px] flex items-center justify-between" style={{ color: 'var(--color-text-muted)' }}>
-              <span>حرف الروي السائد</span>
+              <span>نمط الفاصلة السائد</span>
               <Volume2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform" />
             </div>
             <div className="mt-1 flex items-baseline gap-2">
               <span className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400 group-hover:underline">
-                {analysis.dominantLetter}
-              </span>
-              <span className="text-xs font-medium" style={{ color: 'var(--color-text-muted)' }}>
-                ({analysis.dominantLetterName})
+                {analysis.dominantEnding}
               </span>
               <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 ml-auto">
-                {analysis.dominantPercentage}%
+                {analysis.dominantEndingPercentage}%
               </span>
             </div>
             <div className="mt-1 text-[10px] text-emerald-600 dark:text-emerald-400 font-sans-arabic opacity-80 group-hover:opacity-100 flex items-center gap-1">
               <Eye className="w-3 h-3" />
-              <span>عرض {analysis.letterFrequencies[0]?.count || 0} آية</span>
+              <span>عرض {analysis.exactEndings[0]?.count || 0} آية</span>
             </div>
           </div>
 
           {/* Uniformity Score */}
-          <div 
+          <div
             className="p-3.5 rounded-[8px] border transition-colors"
             style={{
               backgroundColor: 'var(--color-card)',
@@ -289,7 +333,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
             }}
           >
             <div className="text-[11px] flex items-center justify-between" style={{ color: 'var(--color-text-muted)' }}>
-              <span>مؤشر التجانس الصوتي</span>
+              <span>مؤشر التجانس البنيوي</span>
               <Sparkles className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
             </div>
             <div className="mt-1 flex items-baseline gap-2">
@@ -300,10 +344,13 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                 {analysis.uniformityScore >= 80 ? 'عالي التجانس' : analysis.uniformityScore >= 50 ? 'متوسط' : 'متنوع'}
               </span>
             </div>
+            <div className="mt-1 text-[10px] font-mono" style={{ color: 'var(--color-text-muted)' }}>
+              {analysis.exactEndings.length} نمط مستقل في السورة
+            </div>
           </div>
 
           {/* Rhyme Cadence Type */}
-          <div 
+          <div
             className="p-3.5 rounded-[8px] border transition-colors"
             style={{
               backgroundColor: 'var(--color-card)',
@@ -316,7 +363,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
             </div>
             <div className="mt-1">
               <div className="text-sm font-bold text-[#1A5C5C] dark:text-teal-400 truncate">
-                {analysis.rhymeType === 'monorhyme' ? 'أحادية الروي' : analysis.rhymeType === 'birhyme' ? 'ثنائية الروي' : 'متعددة الإيقاع'}
+                {analysis.rhymeType === 'monorhyme' ? 'أحادية الفاصلة' : analysis.rhymeType === 'birhyme' ? 'ثنائية الفاصلة' : 'متعددة الأنماط'}
               </div>
               <div className="text-[10px] truncate mt-0.5" style={{ color: 'var(--color-text-muted)' }}>
                 {analysis.rhymeTypeLabel}
@@ -324,8 +371,8 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
             </div>
           </div>
 
-          {/* Shift Points */}
-          <div 
+          {/* Shift Points & Statistical Accounting */}
+          <div
             className="p-3.5 rounded-[8px] border transition-colors"
             style={{
               backgroundColor: 'var(--color-card)',
@@ -333,7 +380,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
             }}
           >
             <div className="text-[11px] flex items-center justify-between" style={{ color: 'var(--color-text-muted)' }}>
-              <span>تحولات الفاصلة الموسيقية</span>
+              <span>التحولات والحفظ العددي</span>
               <Layers className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" />
             </div>
             <div className="mt-1 flex items-baseline gap-2">
@@ -341,8 +388,11 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                 {analysis.shiftPoints.length}
               </span>
               <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-                نقطة تحول سياقية
+                نقطة تحول
               </span>
+            </div>
+            <div className="mt-1 text-[10px] font-mono text-emerald-700 dark:text-emerald-300">
+              مصنّف {analysis.totalClassified}/{analysis.totalVerses} • غير مصنف {analysis.totalUnclassified}
             </div>
           </div>
         </div>
@@ -358,7 +408,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
             }`}
           >
             <List className="w-3.5 h-3.5" />
-            شريط الآيات وحروف الروي ({analysis.totalVerses})
+            شريط الآيات والأنماط ({analysis.totalVerses})
           </button>
           <button
             onClick={() => setActiveSubTab('distribution')}
@@ -369,7 +419,18 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
             }`}
           >
             <BarChart3 className="w-3.5 h-3.5" />
-            توزيع ونسب الفواصل
+            توزيع الأنماط المستقلة في السورة ({analysis.exactEndings.length})
+          </button>
+          <button
+            onClick={() => setActiveSubTab('corpus-index')}
+            className={`px-3 py-1.5 rounded-[6px] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+              activeSubTab === 'corpus-index'
+                ? 'bg-[#1A5C5C] text-[#F4F0E7] shadow-xs'
+                : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            فهرس المصحف الشامل ({corpusAnalysis.totalCategories} فئة)
           </button>
           <button
             onClick={() => setActiveSubTab('atlas')}
@@ -380,7 +441,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
-            أطلس فواصل القرآن الـ 114
+            أطلس فواصل السور الـ 114
           </button>
         </div>
       </div>
@@ -390,71 +451,73 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
         <div className={`p-4 sm:p-5 rounded-[8px] border transition-all ${
           isDark ? 'bg-[#172322] border-[#33433F]' : 'bg-[#FBF9F2] border-[#DED8C9] shadow-xs'
         }`}>
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
             <div>
               <h2 className="text-sm font-bold flex items-center gap-2">
-                <span>مسار فواصل {formatSurahName(analysis.surahName)}</span>
+                <span>مسار الفواصل المستقلة في {formatSurahName(analysis.surahName)}</span>
                 <span className="text-xs text-ink-400">({analysis.totalVerses} آية)</span>
               </h2>
               <p className="text-xs text-ink-400 mt-0.5">
-                تتبع انسياب حروف الروي في أواخر الآيات وكيفية تناغمها الصوتي.
+                عرض كل آية بنمط فاصلتها المستقل (دون دمج الأنماط المختلفة)، مع إمكانية النقر لاستعراض الآيات المطابقة.
               </p>
             </div>
-            
-            {/* Visual Color Legend - Interactive Clickable Rhymes */}
-            <div className="flex items-center gap-2 flex-wrap">
-              {analysis.letterFrequencies.slice(0, 6).map(lf => (
+
+            {/* Interactive Independent Patterns Legend (all patterns, zero hiding) */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {analysis.exactEndings.map(ef => (
                 <button
-                  key={lf.letter}
+                  key={ef.ending}
                   type="button"
                   onClick={() => openRhymeModal(
-                    `حرف الروي: ${lf.letter} (${lf.letterName})`,
-                    lf.letter,
-                    'letter',
+                    ef.ending,
+                    ef.ending,
+                    'pattern',
                     analysis.surahNumber,
                     analysis.surahName,
-                    lf.count,
-                    lf.percentage
+                    ef.count,
+                    ef.percentage,
+                    'surah'
                   )}
                   className={`flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-md border font-mono cursor-pointer transition-all hover:scale-105 active:scale-95 shadow-2xs ${
                     isDark ? 'bg-ink-800/50 hover:bg-ink-700/60 border-ink-700/50 text-ink-200' : 'bg-[#FAF7EE] hover:bg-[#F3EFE3] border-[#DED8C9] text-ink-800'
                   }`}
-                  title={`انقر لعرض آيات حرف الروي «${lf.letter}» (${lf.count} آية)`}
+                  title={`انقر لعرض آيات النمط «${ef.ending}» (${ef.count} آية)`}
                 >
-                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: lf.color }}></span>
-                  <span className="font-bold">{lf.letter}</span>
-                  <span className="text-xs font-semibold" style={{ color: lf.color }}>{lf.percentage}%</span>
-                  <span className="text-[10px] text-ink-400">({lf.count})</span>
+                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: ef.color }}></span>
+                  <span className="font-bold">{ef.ending}</span>
+                  <span className="text-xs font-semibold" style={{ color: ef.color }}>{ef.percentage}%</span>
+                  <span className="text-[10px] text-ink-400">({ef.count})</span>
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Verse Endings Grid / List - Interactive Clickable Verses & Rhymes */}
+          {/* Verse Endings Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[600px] overflow-y-auto pr-1">
             {analysis.verseEndings.map((ve) => {
-              const isDominant = ve.rhymeLetter === analysis.dominantLetter;
+              const isDominant = ve.pattern === analysis.dominantEnding;
               return (
-                <div 
+                <div
                   key={ve.verseNumber}
                   onClick={() => {
-                    const lf = analysis.letterFrequencies.find(l => l.letter === ve.rhymeLetter);
+                    const ef = analysis.exactEndings.find(e => e.ending === ve.pattern);
                     openRhymeModal(
-                      `حرف الروي: ${ve.rhymeLetter} (${ve.rhymeLetterName})`,
-                      ve.rhymeLetter,
-                      'letter',
+                      ve.pattern,
+                      ve.pattern,
+                      'pattern',
                       analysis.surahNumber,
                       analysis.surahName,
-                      lf?.count,
-                      lf?.percentage
+                      ef?.count,
+                      ef?.percentage,
+                      'surah'
                     );
                   }}
                   className={`p-2.5 rounded-[8px] border flex items-center justify-between gap-3 transition-all cursor-pointer group ${
-                    isDark 
-                      ? 'bg-ink-800/40 border-ink-800 hover:border-[#79A9A0]/60 hover:bg-ink-800/80' 
+                    isDark
+                      ? 'bg-ink-800/40 border-ink-800 hover:border-[#79A9A0]/60 hover:bg-ink-800/80'
                       : 'bg-[#FCFAF5] border-[#DED8C9]/80 hover:bg-[#F4F9F7] hover:border-[#1A5C5C]/50'
                   }`}
-                  title={`انقر لعرض آيات السورة المنتهية بروي «${ve.rhymeLetter}»`}
+                  title={`انقر لعرض آيات السورة المنتهية بالنمط «${ve.pattern}»`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="w-6 h-6 rounded-md bg-[#1A5C5C]/10 dark:bg-[#1A5C5C]/25 text-[#1A5C5C] dark:text-[#2B7470] border border-[#1A5C5C]/20 text-xs font-mono font-bold flex items-center justify-center shrink-0">
@@ -464,21 +527,23 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                       <div className="text-sm font-semibold truncate font-serif group-hover:text-[#1A5C5C] dark:group-hover:text-[#79A9A0] transition-colors">
                         ... {ve.lastWord}
                       </div>
-                      <div className="text-[10px] text-ink-400 flex items-center gap-1">
+                      <div className="text-[10px] text-ink-400 flex items-center gap-1.5">
                         <span>الضبط: {ve.harakah}</span>
+                        <span>•</span>
+                        <span>الروي: {ve.rhymeLetter}</span>
                       </div>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    <span 
-                      className={`px-2.5 py-1 rounded-md text-xs font-bold font-mono flex items-center justify-center min-w-[30px] transition-transform group-hover:scale-110 shadow-2xs ${
-                        isDominant 
+                    <span
+                      className={`px-2.5 py-1 rounded-md text-xs font-bold font-mono flex items-center justify-center min-w-[38px] transition-transform group-hover:scale-105 shadow-2xs ${
+                        isDominant
                           ? (isDark ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-700/60' : 'bg-[#1A5C5C] text-white border border-[#1A5C5C] font-extrabold')
                           : (isDark ? 'bg-ink-800 text-ink-300 border border-ink-700' : 'bg-[#FAF7EE] text-[#53605E] border border-[#DED8C9]')
                       }`}
                     >
-                      {ve.rhymeLetter}
+                      {ve.pattern}
                     </span>
                   </div>
                 </div>
@@ -486,110 +551,331 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
             })}
           </div>
 
-          {/* Shift Points Notification (if any) */}
           {analysis.shiftPoints.length > 0 && (
-            <div className="mt-4 p-3 rounded-[8px] bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs flex items-center gap-2.5">
-              <Info className="w-4 h-4 shrink-0 text-amber-400" />
+            <div className="mt-4 p-3 rounded-[8px] bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 text-xs flex items-center gap-2.5">
+              <Info className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
               <span>
-                تحول إيقاع الفاصلة عند الآيات: {analysis.shiftPoints.map(p => `[الآية ${p.verseNumber}: من ${p.fromLetter} إلى ${p.toLetter}]`).join('، ')}
+                تحولات نمط الفاصلة عند الآيات: {analysis.shiftPoints.map(p => `[الآية ${p.verseNumber}: من ${p.fromEnding} إلى ${p.toEnding}]`).join('، ')}
               </span>
             </div>
           )}
         </div>
       )}
 
-      {/* Sub-tab 2: Distribution & Charts */}
+      {/* Sub-tab 2: Distribution & Independent Patterns Table (No Merging Families!) */}
       {activeSubTab === 'distribution' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {/* Chart */}
+          {/* BarChart of Independent Patterns */}
           <div className={`p-4 sm:p-5 rounded-[8px] border ${isDark ? 'bg-[#172322] border-[#33433F]' : 'bg-[#FBF9F2] border-[#DED8C9]'}`}>
             <h2 className="text-sm font-bold mb-1 flex items-center gap-2">
-              <BarChart3 className="w-4 h-4 text-emerald-400" />
-              تكرار حروف الروي في {formatSurahName(analysis.surahName)}
+              <BarChart3 className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
+              تكرار أنماط الفواصل المستقلة في {formatSurahName(analysis.surahName)}
             </h2>
             <p className="text-xs text-ink-400 mb-4">
-              النسب المئوية لكل حرف فاصلة من إجمالي {analysis.totalVerses} آية.
+              التكرار الدقيق لكل نمط مستقل من إجمالي {analysis.totalVerses} آية دون دمج أو إسقاط.
             </p>
 
             <div className="h-[280px] w-full" dir="ltr">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={analysis.letterFrequencies} margin={{ top: 10, right: 10, left: -20, bottom: 20 }}>
-                  <XAxis dataKey="letter" stroke="#6F7F7B" fontSize={12} tickLine={false} />
+                <BarChart data={analysis.exactEndings} margin={{ top: 10, right: 10, left: -20, bottom: 24 }}>
+                  <XAxis dataKey="ending" stroke="#6F7F7B" fontSize={11} tickLine={false} />
                   <YAxis stroke="#6F7F7B" fontSize={11} tickLine={false} />
-                  <Tooltip 
-                    contentStyle={{ 
-                      backgroundColor: isDark ? '#172322' : '#FBF9F2', 
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: isDark ? '#172322' : '#FBF9F2',
                       borderColor: isDark ? '#33433F' : '#DED8C9',
                       borderRadius: '8px',
                       fontSize: 'var(--font-small-base)',
                       direction: 'rtl',
                       color: isDark ? '#F4F0E7' : '#0F1419'
-                    }} 
+                    }}
                     formatter={(val: any) => [`${val} آية`, 'التكرار']}
                   />
                   <Bar dataKey="count" radius={[4, 4, 0, 0]}>
-                    {analysis.letterFrequencies.map((entry, index) => (
+                    {analysis.exactEndings.map((entry, index) => (
                       <Cell key={`cell-${index}`} fill={entry.color} />
                     ))}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
+
+            {/* Secondary Consonant Layer */}
+            <div className="mt-4 pt-3 border-t border-[#DED8C9] dark:border-[#33433F]">
+              <div className="text-xs font-bold mb-2 text-[#53605E] dark:text-[#B7C1BC]">
+                طبقة ثانوية مساعدة: الحرف الأخير (حرف الروي) في السورة
+              </div>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {analysis.letterFrequencies.map(lf => (
+                  <button
+                    key={lf.letter}
+                    type="button"
+                    onClick={() => openRhymeModal(
+                      `حرف الروي: ${lf.letter} (${lf.letterName})`,
+                      lf.letter,
+                      'letter',
+                      analysis.surahNumber,
+                      analysis.surahName,
+                      lf.count,
+                      lf.percentage,
+                      'surah'
+                    )}
+                    className={`px-2 py-1 rounded border text-[11px] font-mono cursor-pointer transition-colors ${
+                      isDark
+                        ? 'bg-[#121C1B] border-[#33433F] hover:border-[#79A9A0] text-[#F4F0E7]'
+                        : 'bg-[#F7F4EA] border-[#DED8C9] hover:border-[#1A5C5C] text-[#0F1419]'
+                    }`}
+                  >
+                    <span className="font-bold">{lf.letter}</span> ({lf.count} • {lf.percentage}%)
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
-          {/* Family Groups Breakdown */}
-          <div className={`p-4 sm:p-5 rounded-[8px] border ${isDark ? 'bg-[#172322] border-[#33433F]' : 'bg-[#FBF9F2] border-[#DED8C9]'}`}>
-            <h2 className="text-sm font-bold mb-1 flex items-center gap-2">
-              <Layers className="w-4 h-4 text-emerald-400" />
-              العوائل الصوتية لفواصل السورة
-            </h2>
-            <p className="text-xs text-ink-400 mb-4">
-              تصنيف نهايات الآيات حسب المخارج والخصائص الصوتية المعتمدة في الإيقاع القرآني.
-            </p>
+          {/* Complete Independent Patterns List (Zero Threshold) */}
+          <div className={`p-4 sm:p-5 rounded-[8px] border flex flex-col justify-between ${isDark ? 'bg-[#172322] border-[#33433F]' : 'bg-[#FBF9F2] border-[#DED8C9]'}`}>
+            <div>
+              <h2 className="text-sm font-bold mb-1 flex items-center gap-2">
+                <Layers className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
+                جدول الفئات المستقلة المكتشفة في السورة
+              </h2>
+              <p className="text-xs text-ink-400 mb-4">
+                يُظهر هذا الجدول كل فئة مستقلة بلا حد أدنى للتكرار (حتى الفئات ذات الآية الواحدة).
+              </p>
 
-            <div className="space-y-2">
-              {analysis.familyFrequencies.map(f => (
-                <div 
-                  key={f.family} 
-                  onClick={() => openRhymeModal(
-                    `عائلة الفواصل: ${f.name}`,
-                    f.family,
-                    'family',
-                    analysis.surahNumber,
-                    analysis.surahName,
-                    f.count,
-                    f.percentage
-                  )}
-                  className="space-y-1.5 p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer group"
-                  title={`انقر لعرض آيات ${f.name} (${f.count} آية)`}
-                >
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold flex items-center gap-1.5 group-hover:text-[#1A5C5C] dark:group-hover:text-[#79A9A0] transition-colors">
-                      <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: f.color }}></span>
-                      {f.name}
-                    </span>
-                    <span className="font-mono text-[var(--color-text-secondary)] group-hover:font-bold">{f.count} آية ({f.percentage}%)</span>
+              <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+                {analysis.exactEndings.map(ef => (
+                  <div
+                    key={ef.ending}
+                    onClick={() => openRhymeModal(
+                      ef.ending,
+                      ef.ending,
+                      'pattern',
+                      analysis.surahNumber,
+                      analysis.surahName,
+                      ef.count,
+                      ef.percentage,
+                      'surah'
+                    )}
+                    className="space-y-1.5 p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer group"
+                    title={`انقر لعرض آيات «${ef.ending}» (${ef.count} آية)`}
+                  >
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-mono font-bold flex items-center gap-2 group-hover:text-[#1A5C5C] dark:group-hover:text-[#79A9A0] transition-colors">
+                        <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: ef.color }}></span>
+                        <span className="text-sm">{ef.ending}</span>
+                        {ef.isUnclassified && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                            {ef.unclassifiedReason}
+                          </span>
+                        )}
+                      </span>
+                      <span className="font-mono text-[var(--color-text-secondary)] group-hover:font-bold">
+                        {ef.count} آية ({ef.percentage}%)
+                      </span>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-[var(--color-border)] overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all duration-500"
+                        style={{ width: `${ef.percentage}%`, backgroundColor: ef.color }}
+                      ></div>
+                    </div>
                   </div>
-                  <div className="w-full h-2 rounded-full bg-[var(--color-border)] overflow-hidden">
-                    <div 
-                      className="h-full rounded-full transition-all duration-500" 
-                      style={{ width: `${f.percentage}%`, backgroundColor: f.color }}
-                    ></div>
-                  </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
 
-            {/* Academic Footnote */}
-            <div className="mt-5 p-3 rounded-[8px] bg-[var(--color-surface-secondary)] border border-[var(--color-border)] text-[var(--color-text-primary)] text-xs leading-relaxed">
-              <span className="text-[var(--color-primary)] font-bold">ملاحظة بلاغية: </span>
-              تمثل فواصل المد والتمكين (النون والميم) النمط الأوسع انتشاراً في القرآن الكريم، وتضفي نغمة هادئة مسترسلة تناسب الأحكام والقصص، بينما الفواصل المقلقلة والمشدودة تظهر بكثافة في مشاهد القيامة والإنذار.
+            {/* Mathematical Integrity Bar */}
+            <div className="mt-4 p-3 rounded-[8px] bg-[var(--color-surface-secondary)] border border-[var(--color-border)] text-[var(--color-text-primary)] text-xs font-mono space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="text-[var(--color-primary)] font-bold flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  التحقق الرياضي للسورة:
+                </span>
+                <span>
+                  مصنّف ({analysis.totalClassified}) + غير مصنف ({analysis.totalUnclassified}) = {analysis.totalVerses} آية
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-[11px] opacity-85">
+                <span>مجموع النسب المئوية:</span>
+                <span>{analysis.percentagesSum}%</span>
+              </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* Sub-tab 3: Quran 114 Surahs Atlas */}
+      {/* Sub-tab 3: Full-Mushaf Independent Patterns Index */}
+      {activeSubTab === 'corpus-index' && (
+        <div className={`p-4 sm:p-5 rounded-[8px] border transition-colors space-y-4 ${
+          !isDark ? 'bg-[#FAF8F2] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
+        }`}>
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-[#DED8C9] dark:border-[#33433F] pb-3">
+            <div>
+              <h2 className="text-sm font-bold flex items-center gap-2 text-[#0F1419] dark:text-[#F4F0E7]">
+                <BookOpen className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
+                <span>فهرس أنماط الفواصل المستقلة في المصحف الكامل</span>
+                <span className="text-[11px] font-mono px-2 py-0.5 rounded-[4px] bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#79A9A0] border border-[#1A5C5C]/25">
+                  {filteredCorpusCategories.length} / {corpusAnalysis.totalCategories} فئة
+                </span>
+              </h2>
+              <p className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-mono mt-0.5">
+                جميع الأنماط البنيوية المستخلصة من النص الفعلي للرواية النشطة ({mushafLabel}) بلا حد أدنى للتكرار.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap text-xs">
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="ابحث بنمط (مثل: ـون، ـيَهْ، لين)..."
+                  value={corpusSearch}
+                  onChange={(e) => setCorpusSearch(e.target.value)}
+                  className={`px-3 py-1.5 pl-8 rounded-[6px] text-xs border outline-none font-sans-arabic transition-colors ${
+                    !isDark
+                      ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] placeholder-[#7B8885] focus:border-[#1A5C5C]'
+                      : 'bg-[#101817] border-[#33433F] text-[#F4F0E7] placeholder-[#8B9B96] focus:border-[#79A9A0]'
+                  }`}
+                />
+                <Search className="w-3.5 h-3.5 text-[#7B8885] dark:text-[#8B9B96] absolute left-2.5 top-2.5" />
+              </div>
+
+              <select
+                value={corpusSort}
+                onChange={(e) => setCorpusSort(e.target.value as any)}
+                aria-label="ترتيب أنماط المصحف"
+                className={`px-2.5 py-1.5 rounded-[6px] text-xs font-bold border outline-none transition-colors cursor-pointer ${
+                  !isDark
+                    ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]'
+                    : 'bg-[#101817] border-[#33433F] text-[#F4F0E7]'
+                }`}
+              >
+                <option value="count_desc">الأكثر تكراراً (تنازلي)</option>
+                <option value="count_asc">الأقل تكراراً (تصاعدي)</option>
+                <option value="pattern_asc">الترتيب الهجائي للنمط</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Conservation & Integrity Cards */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono">
+            <div className={`p-3 rounded-[6px] border ${!isDark ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#0E201E] border-[#33433F]'}`}>
+              <div className="text-[11px] text-[#7B8885] dark:text-[#8B9B96]">إجمالي الآيات المصنّفة:</div>
+              <div className="mt-1 text-lg font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
+                {corpusAnalysis.totalClassified.toLocaleString('en-US')} / {corpusAnalysis.totalVerses.toLocaleString('en-US')}
+              </div>
+            </div>
+            <div className={`p-3 rounded-[6px] border ${!isDark ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#0E201E] border-[#33433F]'}`}>
+              <div className="text-[11px] text-[#7B8885] dark:text-[#8B9B96]">فئة «غير مصنف»:</div>
+              <div className={`mt-1 text-lg font-bold flex items-center gap-1.5 ${
+                corpusAnalysis.totalUnclassified === 0
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : 'text-amber-600 dark:text-amber-400'
+              }`}>
+                {corpusAnalysis.totalUnclassified === 0 ? <CheckCircle2 className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
+                <span>{corpusAnalysis.totalUnclassified} آية</span>
+              </div>
+            </div>
+            <div className={`p-3 rounded-[6px] border ${!isDark ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#0E201E] border-[#33433F]'}`}>
+              <div className="text-[11px] text-[#7B8885] dark:text-[#8B9B96]">الأنماط المستقلة المكتشفة:</div>
+              <div className="mt-1 text-lg font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                {corpusAnalysis.totalCategories} نمط
+              </div>
+            </div>
+            <div className={`p-3 rounded-[6px] border ${!isDark ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#0E201E] border-[#33433F]'}`}>
+              <div className="text-[11px] text-[#7B8885] dark:text-[#8B9B96]">مجموع النسب المئوية:</div>
+              <div className="mt-1 text-lg font-bold text-[#8C6B37] dark:text-[#C5A16A]">
+                {corpusAnalysis.percentagesSum}%
+              </div>
+            </div>
+          </div>
+
+          {/* All Patterns Table */}
+          <div className={`overflow-x-auto max-h-[520px] overflow-y-auto border rounded-[6px] ${
+            !isDark ? 'border-[#DED8C9]' : 'border-[#33433F]'
+          }`}>
+            <table className="w-full text-right text-xs">
+              <thead className={`sticky top-0 border-b text-[11px] z-10 font-mono ${
+                !isDark ? 'bg-[#FAF8F2] border-[#DED8C9] text-[#7B8885]' : 'bg-[#121C1B] border-[#33433F] text-[#A8BCB9]'
+              }`}>
+                <tr>
+                  <th className="py-2.5 px-3">#</th>
+                  <th className="py-2.5 px-3">نمط الفاصلة</th>
+                  <th className="py-2.5 px-3">عدد الآيات</th>
+                  <th className="py-2.5 px-3">النسبة المئوية</th>
+                  <th className="py-2.5 px-3">عدد السور</th>
+                  <th className="py-2.5 px-3">شواهد سريعة (سورة:آية)</th>
+                  <th className="py-2.5 px-3 text-center">المواضع</th>
+                </tr>
+              </thead>
+              <tbody className={`divide-y font-mono ${!isDark ? 'divide-[#DED8C9]/60' : 'divide-[#33433F]/60'}`}>
+                {filteredCorpusCategories.map((cat, idx) => (
+                  <tr
+                    key={cat.pattern}
+                    onClick={() => openRhymeModal(
+                      cat.pattern,
+                      cat.pattern,
+                      'pattern',
+                      0,
+                      'المصحف الكامل',
+                      cat.count,
+                      cat.percentage,
+                      'corpus'
+                    )}
+                    className={`transition-colors cursor-pointer ${
+                      !isDark ? 'hover:bg-[#F7F4EA]' : 'hover:bg-[#0E201E]'
+                    }`}
+                  >
+                    <td className="py-2.5 px-3 text-[#7B8885] dark:text-[#8B9B96] tabular-nums">{idx + 1}</td>
+                    <td className="py-2.5 px-3">
+                      <span className="inline-flex items-center gap-2 font-bold text-sm text-[#1A5C5C] dark:text-[#79A9A0]">
+                        <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: cat.color }}></span>
+                        <span>{cat.pattern}</span>
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3 font-bold tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
+                      {cat.count.toLocaleString('en-US')}
+                    </td>
+                    <td className="py-2.5 px-3 tabular-nums text-[#8C6B37] dark:text-[#C5A16A] font-semibold">
+                      {cat.percentage}%
+                    </td>
+                    <td className="py-2.5 px-3 tabular-nums text-[#7B8885] dark:text-[#8B9B96]">
+                      {cat.surahsCount}
+                    </td>
+                    <td className="py-2.5 px-3 font-sans-arabic text-[11px] text-[#53605E] dark:text-[#B7C1BC] max-w-[260px] truncate">
+                      {cat.sampleOccurrences.slice(0, 3).map(o => `${formatSurahName(o.surahName)} (${o.surahNumber}:${o.verseNumber})`).join(' • ')}
+                    </td>
+                    <td className="py-2.5 px-3 text-center">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openRhymeModal(
+                            cat.pattern,
+                            cat.pattern,
+                            'pattern',
+                            0,
+                            'المصحف الكامل',
+                            cat.count,
+                            cat.percentage,
+                            'corpus'
+                          );
+                        }}
+                        className="px-2.5 py-1 rounded-[4px] bg-[#EFECE2] hover:bg-[#1A5C5C] hover:text-white dark:bg-[#122B2A] dark:hover:bg-[#2B7470] text-[#1A5C5C] dark:text-[#79A9A0] border border-[#DED8C9] dark:border-[#33433F] text-xs font-bold transition-colors cursor-pointer"
+                      >
+                        عرض {cat.count} آية
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Sub-tab 4: Quran 114 Surahs Atlas */}
       {activeSubTab === 'atlas' && (
         <div className={`p-4 sm:p-5 rounded-[8px] border transition-colors space-y-4 ${
           !isDark ? 'bg-[#FAF8F2] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
@@ -605,23 +891,22 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                 </span>
               </h2>
               <p className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-mono mt-0.5">
-                فهرس تحليلي شامل لحروف الروي السائدة ونسب التجانس والأنماط الصوتية لسور القرآن الـ 114
+                فهرس تحليلي للأنماط البنيوية السائدة ونسب التجانس عبر سور القرآن الـ 114 ({mushafLabel})
               </p>
             </div>
 
             {/* Filters Toolbar */}
             <div className="flex items-center gap-2 flex-wrap text-xs">
-              {/* Search */}
               <div className="flex flex-col gap-1">
                 <div className="relative">
                   <input
                     type="text"
-                    placeholder="ابحث بسورة أو حرف..."
+                    placeholder="ابحث بسورة أو نمط..."
                     value={atlasSearch}
                     onChange={(e) => setAtlasSearch(e.target.value)}
                     className={`px-3 py-1.5 pl-8 rounded-[6px] text-xs border outline-none font-sans-arabic transition-colors ${
-                      !isDark 
-                        ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] placeholder-[#7B8885] focus:border-[#1A5C5C]' 
+                      !isDark
+                        ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] placeholder-[#7B8885] focus:border-[#1A5C5C]'
                         : 'bg-[#101817] border-[#33433F] text-[#F4F0E7] placeholder-[#8B9B96] focus:border-[#79A9A0]'
                     }`}
                   />
@@ -634,37 +919,35 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                 )}
               </div>
 
-              {/* Type filter */}
               <select
                 value={atlasFilter}
                 onChange={(e) => setAtlasFilter(e.target.value as any)}
                 aria-label="تصفية فواصل السور حسب النمط"
                 className={`px-2.5 py-1.5 rounded-[6px] text-xs font-bold border outline-none transition-colors cursor-pointer ${
-                  !isDark 
-                    ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]' 
+                  !isDark
+                    ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]'
                     : 'bg-[#101817] border-[#33433F] text-[#F4F0E7]'
                 }`}
               >
-                <option value="all">كل الأنماط ({atlasStats.total})</option>
+                <option value="all">كل التصنيفات ({atlasStats.total})</option>
                 <option value="monorhyme">أحادية الفاصلة ({atlasStats.monorhymeCount})</option>
-                <option value="birhyme">ثنائية الروي ({atlasStats.birhymeCount})</option>
-                <option value="multirhyme">متعددة الإيقاع ({atlasStats.multirhymeCount})</option>
+                <option value="birhyme">ثنائية الفاصلة ({atlasStats.birhymeCount})</option>
+                <option value="multirhyme">متعددة الأنماط ({atlasStats.multirhymeCount})</option>
               </select>
 
-              {/* Sort selector */}
               <select
                 value={atlasSort}
                 onChange={(e) => setAtlasSort(e.target.value as any)}
                 aria-label="ترتيب جدول الفواصل"
                 className={`px-2.5 py-1.5 rounded-[6px] text-xs font-bold border outline-none transition-colors cursor-pointer ${
-                  !isDark 
-                    ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]' 
+                  !isDark
+                    ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]'
                     : 'bg-[#101817] border-[#33433F] text-[#F4F0E7]'
                 }`}
               >
                 <option value="surah">الترتيب المصحفي (1 ← 114)</option>
                 <option value="dominant_pct">الأعلى نسبة هيمنة</option>
-                <option value="uniformity">الأعلى تجانساً صوتياً</option>
+                <option value="uniformity">الأعلى تجانساً بنيوياً</option>
                 <option value="ayahs">الأكثر آيات</option>
               </select>
             </div>
@@ -699,7 +982,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
             <div className={`p-3 rounded-[6px] border flex flex-col justify-between transition-colors ${
               !isDark ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#0E201E] border-[#33433F]'
             }`}>
-              <span className="text-[11px] font-mono text-[#8C6B37] dark:text-[#C5A16A] font-bold">ثنائية الروي:</span>
+              <span className="text-[11px] font-mono text-[#8C6B37] dark:text-[#C5A16A] font-bold">ثنائية الفاصلة:</span>
               <div className="mt-1 flex items-baseline gap-1.5">
                 <span className="text-xl font-bold font-mono tabular-nums text-[#8C6B37] dark:text-[#C5A16A]">
                   {atlasStats.birhymeCount}
@@ -711,13 +994,13 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
             <div className={`p-3 rounded-[6px] border flex flex-col justify-between transition-colors ${
               !isDark ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#0E201E] border-[#33433F]'
             }`}>
-              <span className="text-[11px] font-mono text-[#7B8885] dark:text-[#8B9B96]">الحرف الأكثر انتشاراً:</span>
+              <span className="text-[11px] font-mono text-[#7B8885] dark:text-[#8B9B96]">النمط الأكثر هيمنة:</span>
               <div className="mt-1 flex items-baseline gap-1.5">
                 <span className="text-xl font-bold font-mono text-[#1A5C5C] dark:text-[#79A9A0]">
-                  «{atlasStats.topLetter}»
+                  «{atlasStats.topEnding}»
                 </span>
                 <span className="text-[10px] text-[#7B8885] font-mono tabular-nums">
-                  سائد في {atlasStats.topLetterCount} سورة
+                  سائد في {atlasStats.topEndingCount} سورة
                 </span>
               </div>
             </div>
@@ -735,16 +1018,17 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                   <th className="py-2.5 px-3">#</th>
                   <th className="py-2.5 px-3">السورة</th>
                   <th className="py-2.5 px-3">عدد الآيات</th>
-                  <th className="py-2.5 px-3 text-[#1A5C5C] dark:text-[#79A9A0]">حرف الروي السائد</th>
+                  <th className="py-2.5 px-3 text-[#1A5C5C] dark:text-[#79A9A0]">النمط السائد</th>
                   <th className="py-2.5 px-3 text-[#1A5C5C] dark:text-[#79A9A0]">نسبة الهيمنة</th>
-                  <th className="py-2.5 px-3">مؤشر التجانس الصوتي</th>
-                  <th className="py-2.5 px-3">النمط الصوتي</th>
+                  <th className="py-2.5 px-3">عدد الأنماط</th>
+                  <th className="py-2.5 px-3">التجانس البنيوي</th>
+                  <th className="py-2.5 px-3">التصنيف</th>
                   <th className="py-2.5 px-3 text-center">الإجراء</th>
                 </tr>
               </thead>
               <tbody className={`divide-y font-mono ${!isDark ? 'divide-[#DED8C9]/60' : 'divide-[#33433F]/60'}`}>
                 {filteredAtlas.map((item) => (
-                  <tr 
+                  <tr
                     key={item.surahNumber}
                     className={`transition-colors cursor-pointer ${
                       item.surahNumber === selectedSurahNumber
@@ -767,29 +1051,33 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                         onClick={(e) => {
                           e.stopPropagation();
                           openRhymeModal(
-                            `حرف الروي السائد: ${item.dominantLetter} (${item.dominantLetterName})`,
-                            item.dominantLetter,
-                            'letter',
+                            item.dominantEnding,
+                            item.dominantEnding,
+                            'pattern',
                             item.surahNumber,
                             item.surahName,
-                            undefined,
-                            item.dominantPercentage
+                            item.exactEndings[0]?.count,
+                            item.dominantEndingPercentage,
+                            'surah'
                           );
                         }}
                         className="px-2 py-0.5 rounded-[4px] bg-[#1A5C5C]/10 hover:bg-[#1A5C5C] hover:text-white text-[#1A5C5C] dark:text-[#79A9A0] font-bold border border-[#1A5C5C]/25 text-xs font-mono transition-all cursor-pointer shadow-2xs"
-                        title={`عرض آيات حرف «${item.dominantLetter}» في ${formatSurahName(item.surahName)}`}
+                        title={`عرض آيات نمط «${item.dominantEnding}» في ${formatSurahName(item.surahName)}`}
                       >
-                        {item.dominantLetter} ({item.dominantLetterName})
+                        {item.dominantEnding}
                       </button>
                     </td>
                     <td className="py-2.5 px-3 text-[#1A5C5C] dark:text-[#79A9A0] font-bold tabular-nums">
-                      {item.dominantPercentage}%
+                      {item.dominantEndingPercentage}%
+                    </td>
+                    <td className="py-2.5 px-3 text-[#7B8885] dark:text-[#8B9B96] tabular-nums">
+                      {item.exactEndings.length}
                     </td>
                     <td className="py-2.5 px-3">
                       <div className="flex items-center gap-2">
                         <div className="w-16 h-1.5 rounded-full bg-[#DED8C9] dark:bg-[#33433F] overflow-hidden">
-                          <div 
-                            className="h-full rounded-full bg-[#1A5C5C] dark:bg-[#2B7470] transition-all" 
+                          <div
+                            className="h-full rounded-full bg-[#1A5C5C] dark:bg-[#2B7470] transition-all"
                             style={{ width: `${item.uniformityScore}%` }}
                           ></div>
                         </div>
@@ -805,11 +1093,11 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                         </span>
                       ) : item.rhymeType === 'birhyme' ? (
                         <span className="px-2 py-0.5 rounded-[4px] bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] border border-[#B8935F]/30 text-[10px] font-bold">
-                          ثنائية الروي
+                          ثنائية الفاصلة
                         </span>
                       ) : (
                         <span className="px-2 py-0.5 rounded-[4px] bg-[#EFECE2] dark:bg-[#122B2A] text-[#7B8885] dark:text-[#8B9B96] border border-[#DED8C9] dark:border-[#33433F] text-[10px]">
-                          متعددة الفواصل
+                          متعددة الأنماط
                         </span>
                       )}
                     </td>
@@ -835,12 +1123,13 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
       )}
 
       {/* Dedicated Interactive Rhyme Verses Modal */}
-      <RhymeVersesModal 
+      <RhymeVersesModal
         isOpen={rhymeModal.isOpen}
         onClose={() => setRhymeModal(prev => ({ ...prev, isOpen: false }))}
         rhymeTitle={rhymeModal.rhymeTitle}
         rhymeValue={rhymeModal.rhymeValue}
         rhymeType={rhymeModal.rhymeType}
+        scope={rhymeModal.scope}
         surahNumber={rhymeModal.surahNumber}
         surahName={rhymeModal.surahName}
         expectedCount={rhymeModal.expectedCount}

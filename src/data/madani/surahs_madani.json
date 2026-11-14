@@ -247,7 +247,7 @@
         "textPlain": "ملك يوم الدين",
         "wordCount": 3,
         "charCount": 11,
-        "ending": "ـوم / ـيم"
+        "ending": "ـين"
       },
       "longestAyah": {
         "numberInSurah": 7,
@@ -255,7 +255,7 @@
         "textPlain": "غير المغضوب عليهم ولا الضالين",
         "wordCount": 5,
         "charCount": 25,
-        "ending": "ـون / ـين"
+        "ending": "ـين"
       },
       "histogramBins": [
         {
@@ -303,19 +303,19 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
+          "pattern": "ـين",
           "count": 4,
-          "percentage": 57.14
+          "percentage": 57.1
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـيم",
           "count": 2,
-          "percentage": 28.57
+          "percentage": 28.6
         },
         {
-          "pattern": "ـم",
+          "pattern": "ـهم",
           "count": 1,
-          "percentage": 14.29
+          "percentage": 14.3
         }
       ]
     },
@@ -603,7 +603,7 @@
         "textPlain": "صم بكم عمي فهم لا يرجعون",
         "wordCount": 6,
         "charCount": 19,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "longestAyah": {
         "numberInSurah": 281,
@@ -611,7 +611,7 @@
         "textPlain": "ياأيها الذين ءامنوا إذا تداينتم بدين الىا أجل مسمى فاكتبوه وليكتب بينكم كاتب بالعدل ولا ياب كاتب ان يكتب كما علمه الله فليكتب وليملل الذي عليه الحق وليتق الله ربه ولا يبخس منه شيــا فإن كان الذي عليه الحق سفيها او ضعيفا او لا يستطيع أن يمل هو فليملل وليه بالعدل واستشهدوا شهيدين من رجالكم فإن لم يكونا رجلين فرجل وامرأتان ممن ترضون من الشهداء ان تضل إحدياهما فتذكر إحدياهما الاخرىا ولا ياب الشهداء اذا ما دعوا ولا تســموا أن تكتبوه صغيرا او كبيرا الىا أجله ذالكم أقسط عند الله وأقوم للشهادة وأدنىا ألا ترتابوا إلا أن تكون تجارة حاضرة تديرونها بينكم فليس عليكم جناح الا تكتبوها وأشهدوا إذا تبايعتم ولا يضار كاتب ولا شهيد وإن تفعلوا فإنه فسوق بكم واتقوا الله ويعلمكم الله والله بكل شيء عليم",
         "wordCount": 128,
         "charCount": 546,
-        "ending": "ـوم / ـيم"
+        "ending": "ـيم"
       },
       "histogramBins": [
         {
@@ -659,39 +659,74 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 193,
-          "percentage": 67.72
+          "pattern": "ـون",
+          "count": 129,
+          "percentage": 45.3
         },
         {
-          "pattern": "ـوم / ـيم",
-          "count": 53,
-          "percentage": 18.6
+          "pattern": "ـين",
+          "count": 64,
+          "percentage": 22.5
         },
         {
-          "pattern": "ـر",
-          "count": 21,
-          "percentage": 7.37
+          "pattern": "ـيم",
+          "count": 52,
+          "percentage": 18.2
         },
         {
-          "pattern": "ـب",
-          "count": 9,
-          "percentage": 3.16
+          "pattern": "ـير",
+          "count": 16,
+          "percentage": 5.6
         },
         {
-          "pattern": "ـد / ـذ",
-          "count": 7,
-          "percentage": 2.46
+          "pattern": "ـاب",
+          "count": 8,
+          "percentage": 2.8
         },
         {
-          "pattern": "ـل",
+          "pattern": "ـار",
+          "count": 4,
+          "percentage": 1.4
+        },
+        {
+          "pattern": "ـاد",
+          "count": 3,
+          "percentage": 1.1
+        },
+        {
+          "pattern": "ـيد",
+          "count": 3,
+          "percentage": 1.1
+        },
+        {
+          "pattern": "ـام",
           "count": 1,
-          "percentage": 0.35
+          "percentage": 0.4
         },
         {
-          "pattern": "ـم",
+          "pattern": "ـود",
           "count": 1,
-          "percentage": 0.35
+          "percentage": 0.4
+        },
+        {
+          "pattern": "ـور",
+          "count": 1,
+          "percentage": 0.4
+        },
+        {
+          "pattern": "ـوم",
+          "count": 1,
+          "percentage": 0.4
+        },
+        {
+          "pattern": "ـيب",
+          "count": 1,
+          "percentage": 0.4
+        },
+        {
+          "pattern": "ـيل",
+          "count": 1,
+          "percentage": 0.4
         }
       ]
     },
@@ -979,7 +1014,7 @@
         "textPlain": "من قبل هدى للناس وأنزل الفرقان",
         "wordCount": 6,
         "charCount": 25,
-        "ending": "ـون / ـين"
+        "ending": "ـان"
       },
       "longestAyah": {
         "numberInSurah": 154,
@@ -987,7 +1022,7 @@
         "textPlain": "ثم أنزل عليكم من بعد الغم أمنة نعاسا يغشىا طائفة منكم وطائفة قد اهمتهم أنفسهم يظنون بالله غير الحق ظن الجاهلية يقولون هل لنا من الامر من شيء قل ان الامر كله لله يخفون في أنفسهم ما لا يبدون لك يقولون لو كان لنا من الامر شيء ما قتلنا هاهنا قل لو كنتم في بيوتكم لبرز الذين كتب عليهم القتل إلىا مضاجعهم وليبتلي الله ما في صدوركم وليمحص ما في قلوبكم والله عليم بذات الصدور",
         "wordCount": 75,
         "charCount": 289,
-        "ending": "ـر"
+        "ending": "ـور"
       },
       "histogramBins": [
         {
@@ -1035,29 +1070,44 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 121,
-          "percentage": 60.5
+          "pattern": "ـين",
+          "count": 62,
+          "percentage": 31
         },
         {
-          "pattern": "ـوم / ـيم",
-          "count": 28,
-          "percentage": 14
+          "pattern": "ـون",
+          "count": 59,
+          "percentage": 29.5
         },
         {
-          "pattern": "ـر",
-          "count": 23,
-          "percentage": 11.5
+          "pattern": "ـيم",
+          "count": 27,
+          "percentage": 13.5
         },
         {
-          "pattern": "ـب",
+          "pattern": "ـاب",
           "count": 10,
           "percentage": 5
         },
         {
-          "pattern": "ـد / ـذ",
+          "pattern": "ـار",
           "count": 9,
           "percentage": 4.5
+        },
+        {
+          "pattern": "ـير",
+          "count": 9,
+          "percentage": 4.5
+        },
+        {
+          "pattern": "ـاد",
+          "count": 8,
+          "percentage": 4
+        },
+        {
+          "pattern": "ـور",
+          "count": 5,
+          "percentage": 2.5
         },
         {
           "pattern": "ـاء",
@@ -1065,9 +1115,14 @@
           "percentage": 1.5
         },
         {
-          "pattern": "ـل",
+          "pattern": "ـيل",
           "count": 2,
           "percentage": 1
+        },
+        {
+          "pattern": "ـام",
+          "count": 1,
+          "percentage": 0.5
         },
         {
           "pattern": "ـان",
@@ -1075,7 +1130,12 @@
           "percentage": 0.5
         },
         {
-          "pattern": "ـم",
+          "pattern": "ـوم",
+          "count": 1,
+          "percentage": 0.5
+        },
+        {
+          "pattern": "ـيد",
           "count": 1,
           "percentage": 0.5
         },
@@ -1085,7 +1145,7 @@
           "percentage": 0.5
         },
         {
-          "pattern": "ـق / ـك",
+          "pattern": "ـيق",
           "count": 1,
           "percentage": 0.5
         }
@@ -1375,7 +1435,7 @@
         "textPlain": "ولهديناهم صراطا مستقيما",
         "wordCount": 3,
         "charCount": 19,
-        "ending": "ـما"
+        "ending": "ـمًا"
       },
       "longestAyah": {
         "numberInSurah": 12,
@@ -1383,7 +1443,7 @@
         "textPlain": "ولكم نصف ما ترك أزواجكم إن لم يكن لهن ولد فإن كان لهن ولد فلكم الربع مما تركن من بعد وصية يوصين بها أو دين ولهن الربع مما تركتم إن لم يكن لكم ولد فإن كان لكم ولد فلهن الثمن مما تركتم من بعد وصية توصون بها أو دين وإن كان رجل يورث كلالة او امرأة وله أخ او اخت فلكل واحد منهما السدس فإن كانوا أكثر من ذالك فهم شركاء في الثلث من بعد وصية يوصي بها أو دين غير مضار وصية من الله والله عليم حليم",
         "wordCount": 88,
         "charCount": 296,
-        "ending": "ـوم / ـيم"
+        "ending": "ـيم"
       },
       "histogramBins": [
         {
@@ -1431,89 +1491,104 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـما",
+          "pattern": "ـمًا",
           "count": 51,
-          "percentage": 29.14
+          "percentage": 29.1
         },
         {
-          "pattern": "ـرا",
+          "pattern": "ـرًا",
           "count": 33,
-          "percentage": 18.86
+          "percentage": 18.9
         },
         {
-          "pattern": "ـلا",
+          "pattern": "ـلًا",
           "count": 26,
-          "percentage": 14.86
+          "percentage": 14.9
         },
         {
-          "pattern": "ـدا",
+          "pattern": "ـدًا",
           "count": 14,
           "percentage": 8
         },
         {
-          "pattern": "ـنا",
+          "pattern": "ـنًا",
           "count": 14,
           "percentage": 8
         },
         {
-          "pattern": "ـطا / ـتا",
-          "count": 8,
-          "percentage": 4.57
-        },
-        {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـيم",
           "count": 5,
-          "percentage": 2.86
+          "percentage": 2.9
         },
         {
-          "pattern": "ـفا",
+          "pattern": "ـعًا",
           "count": 4,
-          "percentage": 2.29
+          "percentage": 2.3
         },
         {
-          "pattern": "ـعا",
+          "pattern": "ـفًا",
           "count": 4,
-          "percentage": 2.29
+          "percentage": 2.3
         },
         {
-          "pattern": "ـبا",
+          "pattern": "ـبًا",
           "count": 3,
-          "percentage": 1.71
+          "percentage": 1.7
         },
         {
-          "pattern": "ـصا / ـسا",
+          "pattern": "ـتًا",
           "count": 3,
-          "percentage": 1.71
+          "percentage": 1.7
         },
         {
-          "pattern": "ـثا",
+          "pattern": "ـثًا",
           "count": 3,
-          "percentage": 1.71
+          "percentage": 1.7
         },
         {
-          "pattern": "ـقا / ـكا",
+          "pattern": "ـظًا",
           "count": 3,
-          "percentage": 1.71
+          "percentage": 1.7
+        },
+        {
+          "pattern": "ـقًا",
+          "count": 3,
+          "percentage": 1.7
+        },
+        {
+          "pattern": "ـضًا",
+          "count": 2,
+          "percentage": 1.1
+        },
+        {
+          "pattern": "ـطًا",
+          "count": 2,
+          "percentage": 1.1
+        },
+        {
+          "pattern": "ـءًا",
+          "count": 1,
+          "percentage": 0.6
+        },
+        {
+          "pattern": "ـصًا",
+          "count": 1,
+          "percentage": 0.6
+        },
+        {
+          "pattern": "ـغًا",
+          "count": 1,
+          "percentage": 0.6
         },
         {
           "pattern": "ـوا",
           "count": 1,
-          "percentage": 0.57
+          "percentage": 0.6
         },
         {
-          "pattern": "ـيا",
+          "pattern": "ـين",
           "count": 1,
-          "percentage": 0.57
-        },
-        {
-          "pattern": "ـون / ـين",
-          "count": 1,
-          "percentage": 0.57
-        },
-        {
-          "pattern": "ـغا",
-          "count": 1,
-          "percentage": 0.57
+          "percentage": 0.6
         }
       ]
     },
@@ -1801,7 +1876,7 @@
         "textPlain": "قد جاءكم من الله نور وكتاب مبين",
         "wordCount": 7,
         "charCount": 24,
-        "ending": "ـد / ـذ"
+        "ending": "ـين"
       },
       "longestAyah": {
         "numberInSurah": 7,
@@ -1809,7 +1884,7 @@
         "textPlain": "ياأيها الذين ءامنوا إذا قمتم إلى الصلواة فاغسلوا وجوهكم وأيديكم إلى المرافق وامسحوا برءوسكم وأرجلكم إلى الكعبين وإن كنتم جنبا فاطهروا وإن كنتم مرضىا أو علىا سفر او جاء احد منكم من الغائط أو لامستم النساء فلم تجدوا ماء فتيمموا صعيدا طيبا فامسحوا بوجوهكم وأيديكم منه ما يريد الله ليجعل عليكم من حرج ولاكن يريد ليطهركم وليتم نعمته عليكم لعلكم تشكرون",
         "wordCount": 62,
         "charCount": 280,
-        "ending": "ـوم / ـيم"
+        "ending": "ـون"
       },
       "histogramBins": [
         {
@@ -1857,39 +1932,64 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 80,
-          "percentage": 65.57
+          "pattern": "ـون",
+          "count": 42,
+          "percentage": 34.4
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـين",
+          "count": 38,
+          "percentage": 31.1
+        },
+        {
+          "pattern": "ـيم",
           "count": 23,
-          "percentage": 18.85
+          "percentage": 18.9
         },
         {
-          "pattern": "ـر",
-          "count": 8,
-          "percentage": 6.56
+          "pattern": "ـير",
+          "count": 6,
+          "percentage": 4.9
         },
         {
-          "pattern": "ـب",
-          "count": 4,
-          "percentage": 3.28
-        },
-        {
-          "pattern": "ـد / ـذ",
+          "pattern": "ـيل",
           "count": 3,
-          "percentage": 2.46
+          "percentage": 2.5
         },
         {
-          "pattern": "ـل",
-          "count": 3,
-          "percentage": 2.46
+          "pattern": "ـاب",
+          "count": 2,
+          "percentage": 1.6
         },
         {
-          "pattern": "ـم",
+          "pattern": "ـوب",
+          "count": 2,
+          "percentage": 1.6
+        },
+        {
+          "pattern": "ـيد",
+          "count": 2,
+          "percentage": 1.6
+        },
+        {
+          "pattern": "ـار",
           "count": 1,
-          "percentage": 0.82
+          "percentage": 0.8
+        },
+        {
+          "pattern": "ـام",
+          "count": 1,
+          "percentage": 0.8
+        },
+        {
+          "pattern": "ـود",
+          "count": 1,
+          "percentage": 0.8
+        },
+        {
+          "pattern": "ـور",
+          "count": 1,
+          "percentage": 0.8
         }
       ]
     },
@@ -2177,7 +2277,7 @@
         "textPlain": "ثم الذين كفروا بربهم يعدلون",
         "wordCount": 5,
         "charCount": 23,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "longestAyah": {
         "numberInSurah": 94,
@@ -2185,7 +2285,7 @@
         "textPlain": "ومن اظلم ممن افترىا على الله كذبا او قال أوحي إلي ولم يوح إليه شيء ومن قال سأنزل مثل ما أنزل الله ولو ترىا إذ الظالمون في غمرات الموت والملائكة باسطوا أيديهم أخرجوا أنفسكم اليوم تجزون عذاب الهون بما كنتم تقولون على الله غير الحق وكنتم عن ااياته تستكبرون",
         "wordCount": 49,
         "charCount": 198,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "histogramBins": [
         {
@@ -2233,24 +2333,34 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 145,
-          "percentage": 86.83
+          "pattern": "ـون",
+          "count": 91,
+          "percentage": 54.5
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـين",
+          "count": 54,
+          "percentage": 32.3
+        },
+        {
+          "pattern": "ـيم",
           "count": 14,
-          "percentage": 8.38
+          "percentage": 8.4
         },
         {
-          "pattern": "ـر",
-          "count": 5,
-          "percentage": 2.99
+          "pattern": "ـير",
+          "count": 4,
+          "percentage": 2.4
         },
         {
-          "pattern": "ـل",
+          "pattern": "ـيل",
           "count": 2,
           "percentage": 1.2
+        },
+        {
+          "pattern": "ـور",
+          "count": 1,
+          "percentage": 0.6
         },
         {
           "pattern": "ـيظ",
@@ -2543,7 +2653,7 @@
         "textPlain": "رب موسىا وهارون",
         "wordCount": 3,
         "charCount": 11,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "longestAyah": {
         "numberInSurah": 157,
@@ -2551,7 +2661,7 @@
         "textPlain": "الذين يتبعون الرسول النبيء الامي الذي يجدونه مكتوبا عندهم في التورياة والانجيل يامرهم بالمعروف وينهياهم عن المنكر ويحل لهم الطيبات ويحرم عليهم الخبائث ويضع عنهم إصرهم والاغلال التي كانت عليهم فالذين ءامنوا به وعزروه ونصروه واتبعوا النور الذي أنزل معه أولائك هم المفلحون",
         "wordCount": 43,
         "charCount": 221,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "histogramBins": [
         {
@@ -2599,24 +2709,29 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 192,
-          "percentage": 93.2
+          "pattern": "ـون",
+          "count": 98,
+          "percentage": 47.6
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـين",
+          "count": 94,
+          "percentage": 45.6
+        },
+        {
+          "pattern": "ـيم",
           "count": 10,
-          "percentage": 4.85
+          "percentage": 4.9
         },
         {
-          "pattern": "ـل",
+          "pattern": "ـيل",
           "count": 3,
-          "percentage": 1.46
+          "percentage": 1.5
         },
         {
-          "pattern": "ـر",
+          "pattern": "ـار",
           "count": 1,
-          "percentage": 0.49
+          "percentage": 0.5
         }
       ]
     },
@@ -2904,7 +3019,7 @@
         "textPlain": "ذالكم وأن الله موهن كيد الكافرين",
         "wordCount": 6,
         "charCount": 25,
-        "ending": "ـون / ـين"
+        "ending": "ـين"
       },
       "longestAyah": {
         "numberInSurah": 73,
@@ -2912,7 +3027,7 @@
         "textPlain": "ان الذين ءامنوا وهاجروا وجاهدوا بأموالهم وأنفسهم في سبيل الله والذين ءاووا ونصروا أولائك بعضهم أولياء بعض والذين ءامنوا ولم يهاجروا ما لكم من ولايتهم من شيء حتىا يهاجروا وإن استنصروكم في الدين فعليكم النصر إلا علىا قوم بينكم وبينهم ميثاق والله بما تعملون بصير",
         "wordCount": 45,
         "charCount": 208,
-        "ending": "ـر"
+        "ending": "ـير"
       },
       "histogramBins": [
         {
@@ -2960,54 +3075,69 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 38,
-          "percentage": 50
+          "pattern": "ـون",
+          "count": 24,
+          "percentage": 31.6
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـيم",
           "count": 18,
-          "percentage": 23.68
+          "percentage": 23.7
         },
         {
-          "pattern": "ـر",
-          "count": 10,
-          "percentage": 13.16
+          "pattern": "ـين",
+          "count": 14,
+          "percentage": 18.4
         },
         {
-          "pattern": "ـب",
+          "pattern": "ـير",
+          "count": 6,
+          "percentage": 7.9
+        },
+        {
+          "pattern": "ـاب",
           "count": 4,
-          "percentage": 5.26
+          "percentage": 5.3
         },
         {
-          "pattern": "ـم",
+          "pattern": "ـار",
+          "count": 2,
+          "percentage": 2.6
+        },
+        {
+          "pattern": "ـور",
+          "count": 2,
+          "percentage": 2.6
+        },
+        {
+          "pattern": "ـام",
           "count": 1,
-          "percentage": 1.32
+          "percentage": 1.3
         },
         {
           "pattern": "ـان",
           "count": 1,
-          "percentage": 1.32
+          "percentage": 1.3
         },
         {
-          "pattern": "ـلا",
+          "pattern": "ـلًا",
           "count": 1,
-          "percentage": 1.32
+          "percentage": 1.3
+        },
+        {
+          "pattern": "ـيد",
+          "count": 1,
+          "percentage": 1.3
         },
         {
           "pattern": "ـيط",
           "count": 1,
-          "percentage": 1.32
+          "percentage": 1.3
         },
         {
-          "pattern": "ـق / ـك",
+          "pattern": "ـيق",
           "count": 1,
-          "percentage": 1.32
-        },
-        {
-          "pattern": "ـد / ـذ",
-          "count": 1,
-          "percentage": 1.32
+          "percentage": 1.3
         }
       ]
     },
@@ -3295,7 +3425,7 @@
         "textPlain": "خالدين فيها أبدا ان الله عنده أجر عظيم",
         "wordCount": 8,
         "charCount": 30,
-        "ending": "ـوم / ـيم"
+        "ending": "ـيم"
       },
       "longestAyah": {
         "numberInSurah": 121,
@@ -3303,7 +3433,7 @@
         "textPlain": "ما كان لأهل المدينة ومن حولهم من الاعراب أن يتخلفوا عن رسول الله ولا يرغبوا بأنفسهم عن نفسه ذالك بأنهم لا يصيبهم ظمأ ولا نصب ولا مخمصة في سبيل الله ولا يطــون موطيـا يغيظ الكفار ولا ينالون من عدو نيلا الا كتب لهم به عمل صالح ان الله لا يضيع أجر المحسنين",
         "wordCount": 52,
         "charCount": 197,
-        "ending": "ـون / ـين"
+        "ending": "ـين"
       },
       "histogramBins": [
         {
@@ -3351,34 +3481,39 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 86,
-          "percentage": 66.15
+          "pattern": "ـون",
+          "count": 54,
+          "percentage": 41.5
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـيم",
           "count": 37,
-          "percentage": 28.46
+          "percentage": 28.5
         },
         {
-          "pattern": "ـر",
+          "pattern": "ـين",
+          "count": 32,
+          "percentage": 24.6
+        },
+        {
+          "pattern": "ـير",
           "count": 4,
-          "percentage": 3.08
+          "percentage": 3.1
         },
         {
-          "pattern": "ـل",
+          "pattern": "ـوب",
           "count": 1,
-          "percentage": 0.77
+          "percentage": 0.8
         },
         {
-          "pattern": "ـد / ـذ",
+          "pattern": "ـود",
           "count": 1,
-          "percentage": 0.77
+          "percentage": 0.8
         },
         {
-          "pattern": "ـب",
+          "pattern": "ـيل",
           "count": 1,
-          "percentage": 0.77
+          "percentage": 0.8
         }
       ]
     },
@@ -3666,7 +3801,7 @@
         "textPlain": "ألر تلك ءايات الكتاب الحكيم",
         "wordCount": 5,
         "charCount": 21,
-        "ending": "ـون / ـين"
+        "ending": "ـيم"
       },
       "longestAyah": {
         "numberInSurah": 24,
@@ -3674,7 +3809,7 @@
         "textPlain": "إنما مثل الحيواة الدنيا كماء انزلناه من السماء فاختلط به نبات الارض مما ياكل الناس والانعام حتىا إذا أخذت الارض زخرفها وازينت وظن أهلها أنهم قادرون عليها أتياها أمرنا ليلا او نهارا فجعلناها حصيدا كأن لم تغن بالامس كذالك نفصل الايات لقوم يتفكرون",
         "wordCount": 43,
         "charCount": 193,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "histogramBins": [
         {
@@ -3722,19 +3857,24 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 98,
-          "percentage": 89.91
+          "pattern": "ـون",
+          "count": 59,
+          "percentage": 54.1
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـين",
+          "count": 39,
+          "percentage": 35.8
+        },
+        {
+          "pattern": "ـيم",
           "count": 10,
-          "percentage": 9.17
+          "percentage": 9.2
         },
         {
-          "pattern": "ـل",
+          "pattern": "ـيل",
           "count": 1,
-          "percentage": 0.92
+          "percentage": 0.9
         }
       ]
     },
@@ -4030,7 +4170,7 @@
         "textPlain": "أفمن كان علىا بينة من ربه ويتلوه شاهد منه ومن قبله كتاب موسىا إماما ورحمة اولائك يومنون به ومن يكفر به من الاحزاب فالنار موعده فلا تك في مرية منه إنه الحق من ربك ولاكن أكثر الناس لا يومنون",
         "wordCount": 39,
         "charCount": 145,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "histogramBins": [
         {
@@ -4078,59 +4218,94 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 54,
-          "percentage": 44.63
+          "pattern": "ـين",
+          "count": 28,
+          "percentage": 23.1
         },
         {
-          "pattern": "ـد / ـذ",
-          "count": 24,
-          "percentage": 19.83
+          "pattern": "ـون",
+          "count": 26,
+          "percentage": 21.5
         },
         {
-          "pattern": "ـر",
+          "pattern": "ـيد",
           "count": 13,
-          "percentage": 10.74
+          "percentage": 10.7
         },
         {
-          "pattern": "ـب",
-          "count": 13,
-          "percentage": 10.74
+          "pattern": "ـيب",
+          "count": 11,
+          "percentage": 9.1
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـود",
+          "count": 9,
+          "percentage": 7.4
+        },
+        {
+          "pattern": "ـير",
+          "count": 8,
+          "percentage": 6.6
+        },
+        {
+          "pattern": "ـيم",
           "count": 5,
-          "percentage": 4.13
+          "percentage": 4.1
         },
         {
-          "pattern": "ـل",
+          "pattern": "ـور",
           "count": 3,
-          "percentage": 2.48
+          "percentage": 2.5
         },
         {
           "pattern": "ـيظ",
           "count": 3,
-          "percentage": 2.48
+          "percentage": 2.5
+        },
+        {
+          "pattern": "ـيل",
+          "count": 3,
+          "percentage": 2.5
+        },
+        {
+          "pattern": "ـوب",
+          "count": 2,
+          "percentage": 1.7
         },
         {
           "pattern": "ـوط",
           "count": 2,
-          "percentage": 1.65
+          "percentage": 1.7
+        },
+        {
+          "pattern": "ـيز",
+          "count": 2,
+          "percentage": 1.7
         },
         {
           "pattern": "ـيط",
           "count": 2,
-          "percentage": 1.65
+          "percentage": 1.7
         },
         {
-          "pattern": "ـق / ـك",
+          "pattern": "ـوذ",
           "count": 1,
-          "percentage": 0.83
+          "percentage": 0.8
         },
         {
           "pattern": "ـوص",
           "count": 1,
-          "percentage": 0.83
+          "percentage": 0.8
+        },
+        {
+          "pattern": "ـيذ",
+          "count": 1,
+          "percentage": 0.8
+        },
+        {
+          "pattern": "ـيق",
+          "count": 1,
+          "percentage": 0.8
         }
       ]
     },
@@ -4418,7 +4593,7 @@
         "textPlain": "وجاءو أباهم عشاء يبكون",
         "wordCount": 4,
         "charCount": 19,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "longestAyah": {
         "numberInSurah": 100,
@@ -4426,7 +4601,7 @@
         "textPlain": "ورفع أبويه على العرش وخروا له سجدا وقال ياأبت هاذا تاويل رءياي من قبل قد جعلها ربي حقا وقد احسن بي إذ اخرجني من السجن وجاء بكم من البدو من بعد أن نزغ الشيطان بيني وبين إخوتي إن ربي لطيف لما يشاء انه هو العليم الحكيم",
         "wordCount": 46,
         "charCount": 166,
-        "ending": "ـوم / ـيم"
+        "ending": "ـيم"
       },
       "histogramBins": [
         {
@@ -4474,22 +4649,32 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 93,
-          "percentage": 83.78
+          "pattern": "ـين",
+          "count": 48,
+          "percentage": 43.2
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـون",
+          "count": 45,
+          "percentage": 40.5
+        },
+        {
+          "pattern": "ـيم",
           "count": 15,
-          "percentage": 13.51
+          "percentage": 13.5
         },
         {
-          "pattern": "ـر",
-          "count": 2,
-          "percentage": 1.8
+          "pattern": "ـار",
+          "count": 1,
+          "percentage": 0.9
         },
         {
-          "pattern": "ـل",
+          "pattern": "ـير",
+          "count": 1,
+          "percentage": 0.9
+        },
+        {
+          "pattern": "ـيل",
           "count": 1,
           "percentage": 0.9
         }
@@ -4779,7 +4964,7 @@
         "textPlain": "عالم الغيب والشهادة الكبير المتعال",
         "wordCount": 5,
         "charCount": 28,
-        "ending": "ـل"
+        "ending": "ـال"
       },
       "longestAyah": {
         "numberInSurah": 32,
@@ -4787,7 +4972,7 @@
         "textPlain": "ولو ان قرءانا سيرت به الجبال أو قطعت به الارض أو كلم به الموتىا بل لله الامر جميعا افلم يايــس الذين ءامنوا أن لو يشاء الله لهدى الناس جميعا ولا يزال الذين كفروا تصيبهم بما صنعوا قارعة او تحل قريبا من دارهم حتىا ياتي وعد الله إن الله لا يخلف الميعاد",
         "wordCount": 51,
         "charCount": 195,
-        "ending": "ـد / ـذ"
+        "ending": "ـاد"
       },
       "histogramBins": [
         {
@@ -4835,39 +5020,54 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـب",
-          "count": 14,
-          "percentage": 31.82
+          "pattern": "ـاب",
+          "count": 13,
+          "percentage": 29.5
         },
         {
-          "pattern": "ـر",
-          "count": 9,
-          "percentage": 20.45
+          "pattern": "ـار",
+          "count": 8,
+          "percentage": 18.2
         },
         {
-          "pattern": "ـل",
+          "pattern": "ـال",
           "count": 7,
-          "percentage": 15.91
+          "percentage": 15.9
         },
         {
-          "pattern": "ـون / ـين",
+          "pattern": "ـون",
           "count": 5,
-          "percentage": 11.36
+          "percentage": 11.4
         },
         {
-          "pattern": "ـد / ـذ",
-          "count": 5,
-          "percentage": 11.36
+          "pattern": "ـاد",
+          "count": 4,
+          "percentage": 9.1
         },
         {
-          "pattern": "ـق / ـك",
+          "pattern": "ـاق",
           "count": 3,
-          "percentage": 6.82
+          "percentage": 6.8
         },
         {
-          "pattern": "ـتع",
+          "pattern": "ـاع",
           "count": 1,
-          "percentage": 2.27
+          "percentage": 2.3
+        },
+        {
+          "pattern": "ـوب",
+          "count": 1,
+          "percentage": 2.3
+        },
+        {
+          "pattern": "ـور",
+          "count": 1,
+          "percentage": 2.3
+        },
+        {
+          "pattern": "ـيد",
+          "count": 1,
+          "percentage": 2.3
         }
       ]
     },
@@ -5155,7 +5355,7 @@
         "textPlain": "جهنم يصلونها وبيس القرار",
         "wordCount": 4,
         "charCount": 21,
-        "ending": "ـر"
+        "ending": "ـار"
       },
       "longestAyah": {
         "numberInSurah": 24,
@@ -5163,7 +5363,7 @@
         "textPlain": "وقال الشيطان لما قضي الامر إن الله وعدكم وعد الحق ووعدتكم فأخلفتكم وما كان لي عليكم من سلطان الا أن دعوتكم فاستجبتم لي فلا تلوموني ولوموا أنفسكم ما أنا بمصرخكم وما أنتم بمصرخي إني كفرت بما أشركتمون من قبل إن الظالمين لهم عذاب اليم",
         "wordCount": 44,
         "charCount": 184,
-        "ending": "ـوم / ـيم"
+        "ending": "ـيم"
       },
       "histogramBins": [
         {
@@ -5211,54 +5411,84 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـر",
-          "count": 14,
-          "percentage": 25.93
+          "pattern": "ـار",
+          "count": 10,
+          "percentage": 18.5
         },
         {
-          "pattern": "ـد / ـذ",
-          "count": 11,
-          "percentage": 20.37
-        },
-        {
-          "pattern": "ـون / ـين",
-          "count": 6,
-          "percentage": 11.11
+          "pattern": "ـيد",
+          "count": 9,
+          "percentage": 16.7
         },
         {
           "pattern": "ـاء",
           "count": 6,
-          "percentage": 11.11
+          "percentage": 11.1
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـال",
           "count": 4,
-          "percentage": 7.41
+          "percentage": 7.4
         },
         {
-          "pattern": "ـب",
+          "pattern": "ـون",
           "count": 4,
-          "percentage": 7.41
+          "percentage": 7.4
         },
         {
-          "pattern": "ـل",
+          "pattern": "ـيم",
           "count": 4,
-          "percentage": 7.41
+          "percentage": 7.4
         },
         {
-          "pattern": "ـم",
+          "pattern": "ـاب",
           "count": 3,
-          "percentage": 5.56
+          "percentage": 5.6
         },
         {
-          "pattern": "ـيظ",
+          "pattern": "ـام",
+          "count": 3,
+          "percentage": 5.6
+        },
+        {
+          "pattern": "ـور",
+          "count": 3,
+          "percentage": 5.6
+        },
+        {
+          "pattern": "ـين",
+          "count": 2,
+          "percentage": 3.7
+        },
+        {
+          "pattern": "ـاد",
           "count": 1,
-          "percentage": 1.85
+          "percentage": 1.9
+        },
+        {
+          "pattern": "ـود",
+          "count": 1,
+          "percentage": 1.9
+        },
+        {
+          "pattern": "ـيب",
+          "count": 1,
+          "percentage": 1.9
+        },
+        {
+          "pattern": "ـيز",
+          "count": 1,
+          "percentage": 1.9
         },
         {
           "pattern": "ـيص",
           "count": 1,
-          "percentage": 1.85
+          "percentage": 1.9
+        },
+        {
+          "pattern": "ـيظ",
+          "count": 1,
+          "percentage": 1.9
         }
       ]
     },
@@ -5546,7 +5776,7 @@
         "textPlain": "عما كانوا يعملون",
         "wordCount": 3,
         "charCount": 14,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "longestAyah": {
         "numberInSurah": 85,
@@ -5554,7 +5784,7 @@
         "textPlain": "وما خلقنا السماوات والارض وما بينهما إلا بالحق وإن الساعة لأتية فاصفح الصفح الجميل",
         "wordCount": 14,
         "charCount": 67,
-        "ending": "ـون / ـين"
+        "ending": "ـيل"
       },
       "histogramBins": [
         {
@@ -5602,19 +5832,29 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 81,
-          "percentage": 81.82
+          "pattern": "ـين",
+          "count": 49,
+          "percentage": 49.5
         },
         {
-          "pattern": "ـوم / ـيم",
-          "count": 16,
-          "percentage": 16.16
+          "pattern": "ـون",
+          "count": 32,
+          "percentage": 32.3
         },
         {
-          "pattern": "ـل",
+          "pattern": "ـيم",
+          "count": 11,
+          "percentage": 11.1
+        },
+        {
+          "pattern": "ـوم",
+          "count": 5,
+          "percentage": 5.1
+        },
+        {
+          "pattern": "ـيل",
           "count": 2,
-          "percentage": 2.02
+          "percentage": 2
         }
       ]
     },
@@ -5902,7 +6142,7 @@
         "textPlain": "متاع قليل ولهم عذاب اليم",
         "wordCount": 5,
         "charCount": 19,
-        "ending": "ـون / ـين"
+        "ending": "ـيم"
       },
       "longestAyah": {
         "numberInSurah": 92,
@@ -5910,7 +6150,7 @@
         "textPlain": "ولا تكونوا كالتي نقضت غزلها من بعد قوة انكاثا تتخذون أيمانكم دخلا بينكم أن تكون أمة هي أربىا من امة انما يبلوكم الله به وليبينن لكم يوم القيامة ما كنتم فيه تختلفون",
         "wordCount": 32,
         "charCount": 128,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "histogramBins": [
         {
@@ -5958,19 +6198,24 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 110,
-          "percentage": 85.94
+          "pattern": "ـون",
+          "count": 85,
+          "percentage": 66.4
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـين",
+          "count": 25,
+          "percentage": 19.5
+        },
+        {
+          "pattern": "ـيم",
           "count": 16,
           "percentage": 12.5
         },
         {
-          "pattern": "ـر",
+          "pattern": "ـير",
           "count": 2,
-          "percentage": 1.56
+          "percentage": 1.6
         }
       ]
     },
@@ -6258,7 +6503,7 @@
         "textPlain": "قل كونوا حجارة او حديدا",
         "wordCount": 6,
         "charCount": 19,
-        "ending": "ـدا"
+        "ending": "ـدًا"
       },
       "longestAyah": {
         "numberInSurah": 12,
@@ -6266,7 +6511,7 @@
         "textPlain": "وجعلنا اليل والنهار ءايتين فمحونا ءاية اليل وجعلنا ءاية النهار مبصرة لتبتغوا فضلا من ربكم ولتعلموا عدد السنين والحساب وكل شيء فصلناه تفصيلا",
         "wordCount": 23,
         "charCount": 116,
-        "ending": "ـرا"
+        "ending": "ـلًا"
       },
       "histogramBins": [
         {
@@ -6314,64 +6559,64 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـرا",
+          "pattern": "ـرًا",
           "count": 50,
-          "percentage": 45.45
+          "percentage": 45.5
         },
         {
-          "pattern": "ـلا",
+          "pattern": "ـلًا",
           "count": 37,
-          "percentage": 33.64
+          "percentage": 33.6
         },
         {
-          "pattern": "ـدا",
+          "pattern": "ـدًا",
           "count": 5,
-          "percentage": 4.55
+          "percentage": 4.5
         },
         {
-          "pattern": "ـما",
+          "pattern": "ـعًا",
           "count": 4,
-          "percentage": 3.64
+          "percentage": 3.6
         },
         {
-          "pattern": "ـعا",
+          "pattern": "ـمًا",
           "count": 4,
-          "percentage": 3.64
+          "percentage": 3.6
         },
         {
-          "pattern": "ـبا",
+          "pattern": "ـبًا",
           "count": 2,
-          "percentage": 1.82
+          "percentage": 1.8
         },
         {
-          "pattern": "ـنا",
+          "pattern": "ـفًا",
           "count": 2,
-          "percentage": 1.82
+          "percentage": 1.8
         },
         {
-          "pattern": "ـفا",
+          "pattern": "ـنًا",
           "count": 2,
-          "percentage": 1.82
+          "percentage": 1.8
         },
         {
-          "pattern": "ـر",
+          "pattern": "ـسًا",
           "count": 1,
-          "percentage": 0.91
+          "percentage": 0.9
         },
         {
-          "pattern": "ـها",
+          "pattern": "ـقًا",
           "count": 1,
-          "percentage": 0.91
+          "percentage": 0.9
         },
         {
-          "pattern": "ـقا / ـكا",
+          "pattern": "ـهًا",
           "count": 1,
-          "percentage": 0.91
+          "percentage": 0.9
         },
         {
-          "pattern": "ـصا / ـسا",
+          "pattern": "ـير",
           "count": 1,
-          "percentage": 0.91
+          "percentage": 0.9
         }
       ]
     },
@@ -6659,7 +6904,7 @@
         "textPlain": "ماكثين فيه أبدا",
         "wordCount": 3,
         "charCount": 12,
-        "ending": "ـدا"
+        "ending": "ـدًا"
       },
       "longestAyah": {
         "numberInSurah": 19,
@@ -6667,7 +6912,7 @@
         "textPlain": "وكذالك بعثناهم ليتساءلوا بينهم قال قائل منهم كم لبثتم قالوا لبثنا يوما او بعض يوم قالوا ربكم أعلم بما لبثتم فابعثوا أحدكم بورقكم هاذه إلى المدينة فلينظر ايها أزكىا طعاما فلياتكم برزق منه وليتلطف ولا يشعرن بكم أحدا",
         "wordCount": 38,
         "charCount": 172,
-        "ending": "ـدا"
+        "ending": "ـدًا"
       },
       "histogramBins": [
         {
@@ -6715,84 +6960,89 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـدا",
+          "pattern": "ـدًا",
           "count": 26,
-          "percentage": 24.76
+          "percentage": 24.8
         },
         {
-          "pattern": "ـرا",
+          "pattern": "ـرًا",
           "count": 24,
-          "percentage": 22.86
+          "percentage": 22.9
         },
         {
-          "pattern": "ـبا",
+          "pattern": "ـبًا",
           "count": 14,
-          "percentage": 13.33
+          "percentage": 13.3
         },
         {
-          "pattern": "ـلا",
+          "pattern": "ـلًا",
           "count": 12,
-          "percentage": 11.43
+          "percentage": 11.4
         },
         {
-          "pattern": "ـقا / ـكا",
+          "pattern": "ـقًا",
           "count": 6,
-          "percentage": 5.71
+          "percentage": 5.7
         },
         {
-          "pattern": "ـعا",
+          "pattern": "ـعًا",
           "count": 5,
-          "percentage": 4.76
+          "percentage": 4.8
         },
         {
-          "pattern": "ـنا",
+          "pattern": "ـمًا",
           "count": 3,
-          "percentage": 2.86
+          "percentage": 2.9
         },
         {
-          "pattern": "ـما",
+          "pattern": "ـنًا",
           "count": 3,
-          "percentage": 2.86
+          "percentage": 2.9
         },
         {
-          "pattern": "ـفا",
+          "pattern": "ـؤًا",
           "count": 2,
           "percentage": 1.9
         },
         {
-          "pattern": "ـطا / ـتا",
+          "pattern": "ـطًا",
           "count": 2,
           "percentage": 1.9
         },
         {
-          "pattern": "ـؤا",
+          "pattern": "ـفًا",
           "count": 2,
           "percentage": 1.9
         },
         {
-          "pattern": "ـصا / ـسا",
-          "count": 2,
-          "percentage": 1.9
+          "pattern": "ـجًا",
+          "count": 1,
+          "percentage": 1
         },
         {
-          "pattern": "ـجا",
+          "pattern": "ـزًا",
           "count": 1,
-          "percentage": 0.95
+          "percentage": 1
         },
         {
-          "pattern": "ـزا",
+          "pattern": "ـصًا",
           "count": 1,
-          "percentage": 0.95
+          "percentage": 1
         },
         {
-          "pattern": "ـدى",
+          "pattern": "ـضًا",
           "count": 1,
-          "percentage": 0.95
+          "percentage": 1
         },
         {
-          "pattern": "ـل",
+          "pattern": "ـًى",
           "count": 1,
-          "percentage": 0.95
+          "percentage": 1
+        },
+        {
+          "pattern": "ـيل",
+          "count": 1,
+          "percentage": 1
         }
       ]
     },
@@ -7080,7 +7330,7 @@
         "textPlain": "لقد جيـتم شيــا ادا",
         "wordCount": 4,
         "charCount": 13,
-        "ending": "ـيا"
+        "ending": "ـدًا"
       },
       "longestAyah": {
         "numberInSurah": 58,
@@ -7088,7 +7338,7 @@
         "textPlain": "اولائك الذين أنعم الله عليهم من النبيـن من ذرية ءادم وممن حملنا مع نوح ومن ذرية إبراهيم وإسراءيل وممن هدينا واجتبينا إذا تتلىا عليهم ءايات الرحمان خروا سجدا وبكيا",
         "wordCount": 29,
         "charCount": 129,
-        "ending": "ـيا"
+        "ending": "ـيًا"
       },
       "histogramBins": [
         {
@@ -7136,34 +7386,44 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـيا",
-          "count": 65,
-          "percentage": 65.66
+          "pattern": "ـيًا",
+          "count": 54,
+          "percentage": 54.5
         },
         {
-          "pattern": "ـدا",
+          "pattern": "ـدًا",
           "count": 22,
-          "percentage": 22.22
+          "percentage": 22.2
         },
         {
-          "pattern": "ـون / ـين",
-          "count": 5,
-          "percentage": 5.05
+          "pattern": "ـءًا",
+          "count": 11,
+          "percentage": 11.1
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـون",
+          "count": 4,
+          "percentage": 4
+        },
+        {
+          "pattern": "ـزًا",
           "count": 3,
-          "percentage": 3.03
+          "percentage": 3
         },
         {
-          "pattern": "ـزا",
+          "pattern": "ـيم",
           "count": 3,
-          "percentage": 3.03
+          "percentage": 3
         },
         {
           "pattern": "ـاء",
           "count": 1,
-          "percentage": 1.01
+          "percentage": 1
+        },
+        {
+          "pattern": "ـين",
+          "count": 1,
+          "percentage": 1
         }
       ]
     },
@@ -7451,7 +7711,7 @@
         "textPlain": "هارون أخي",
         "wordCount": 2,
         "charCount": 7,
-        "ending": "ـخي"
+        "ending": "ـي"
       },
       "longestAyah": {
         "numberInSurah": 40,
@@ -7459,7 +7719,7 @@
         "textPlain": "إذ تمشي أختك فتقول هل ادلكم علىا من يكفله فرجعناك إلىا أمك كي تقر عينها ولا تحزن وقتلت نفسا فنجيناك من الغم وفتناك فتونا فلبثت سنين في أهل مدين ثم جيـت علىا قدر ياموسىا",
         "wordCount": 34,
         "charCount": 126,
-        "ending": "ـسى"
+        "ending": "ـى"
       },
       "histogramBins": [
         {
@@ -7507,184 +7767,69 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـسى",
-          "count": 14,
-          "percentage": 10.45
+          "pattern": "ـى",
+          "count": 82,
+          "percentage": 61.2
         },
         {
-          "pattern": "ـلى",
-          "count": 10,
-          "percentage": 7.46
+          "pattern": "ـي",
+          "count": 20,
+          "percentage": 14.9
         },
         {
-          "pattern": "ـري",
-          "count": 10,
-          "percentage": 7.46
-        },
-        {
-          "pattern": "ـرى",
-          "count": 9,
-          "percentage": 6.72
-        },
-        {
-          "pattern": "ـدى",
-          "count": 9,
-          "percentage": 6.72
-        },
-        {
-          "pattern": "ـقى",
+          "pattern": "ـرًا",
           "count": 8,
-          "percentage": 5.97
+          "percentage": 6
         },
         {
-          "pattern": "ـوى",
-          "count": 8,
-          "percentage": 5.97
-        },
-        {
-          "pattern": "ـرا",
-          "count": 8,
-          "percentage": 5.97
-        },
-        {
-          "pattern": "ـما",
+          "pattern": "ـمًا",
           "count": 7,
-          "percentage": 5.22
+          "percentage": 5.2
         },
         {
-          "pattern": "ـحى",
-          "count": 4,
-          "percentage": 2.99
+          "pattern": "ـًى",
+          "count": 5,
+          "percentage": 3.7
         },
         {
-          "pattern": "ـشى",
+          "pattern": "ـلًا",
           "count": 3,
-          "percentage": 2.24
+          "percentage": 2.2
         },
         {
-          "pattern": "ـعى",
-          "count": 3,
-          "percentage": 2.24
-        },
-        {
-          "pattern": "ـغى",
-          "count": 3,
-          "percentage": 2.24
-        },
-        {
-          "pattern": "ـني",
-          "count": 3,
-          "percentage": 2.24
-        },
-        {
-          "pattern": "ـلي",
-          "count": 3,
-          "percentage": 2.24
-        },
-        {
-          "pattern": "ـتى",
-          "count": 3,
-          "percentage": 2.24
-        },
-        {
-          "pattern": "ـلا",
-          "count": 3,
-          "percentage": 2.24
-        },
-        {
-          "pattern": "ـهى",
+          "pattern": "ـفًا",
           "count": 2,
-          "percentage": 1.49
-        },
-        {
-          "pattern": "ـبى",
-          "count": 2,
-          "percentage": 1.49
+          "percentage": 1.5
         },
         {
           "pattern": "ـيا",
           "count": 2,
-          "percentage": 1.49
+          "percentage": 1.5
         },
         {
-          "pattern": "ـضى",
-          "count": 2,
-          "percentage": 1.49
-        },
-        {
-          "pattern": "ـسي",
-          "count": 2,
-          "percentage": 1.49
-        },
-        {
-          "pattern": "ـفا",
-          "count": 2,
-          "percentage": 1.49
-        },
-        {
-          "pattern": "ـمى",
-          "count": 2,
-          "percentage": 1.49
-        },
-        {
-          "pattern": "ـفى",
+          "pattern": "ـتًا",
           "count": 1,
-          "percentage": 0.75
+          "percentage": 0.7
         },
         {
-          "pattern": "ـنى",
+          "pattern": "ـسًا",
           "count": 1,
-          "percentage": 0.75
+          "percentage": 0.7
         },
         {
-          "pattern": "ـخي",
+          "pattern": "ـعًا",
           "count": 1,
-          "percentage": 0.75
+          "percentage": 0.7
         },
         {
-          "pattern": "ـيى",
+          "pattern": "ـقًا",
           "count": 1,
-          "percentage": 0.75
+          "percentage": 0.7
         },
         {
-          "pattern": "ـكى",
+          "pattern": "ـنًا",
           "count": 1,
-          "percentage": 0.75
-        },
-        {
-          "pattern": "ـنا",
-          "count": 1,
-          "percentage": 0.75
-        },
-        {
-          "pattern": "ـدي",
-          "count": 1,
-          "percentage": 0.75
-        },
-        {
-          "pattern": "ـعا",
-          "count": 1,
-          "percentage": 0.75
-        },
-        {
-          "pattern": "ـقا / ـكا",
-          "count": 1,
-          "percentage": 0.75
-        },
-        {
-          "pattern": "ـطا / ـتا",
-          "count": 1,
-          "percentage": 0.75
-        },
-        {
-          "pattern": "ـصا / ـسا",
-          "count": 1,
-          "percentage": 0.75
-        },
-        {
-          "pattern": "ـزى",
-          "count": 1,
-          "percentage": 0.75
+          "percentage": 0.7
         }
       ]
     },
@@ -7972,7 +8117,7 @@
         "textPlain": "لا يســل عما يفعل وهم يســلون",
         "wordCount": 6,
         "charCount": 20,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "longestAyah": {
         "numberInSurah": 89,
@@ -7980,7 +8125,7 @@
         "textPlain": "فاستجبنا له ووهبنا له يحيىا وأصلحنا له زوجه إنهم كانوا يسارعون في الخيرات ويدعوننا رغبا ورهبا وكانوا لنا خاشعين",
         "wordCount": 19,
         "charCount": 89,
-        "ending": "ـون / ـين"
+        "ending": "ـين"
       },
       "histogramBins": [
         {
@@ -8028,12 +8173,17 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 106,
-          "percentage": 95.5
+          "pattern": "ـون",
+          "count": 61,
+          "percentage": 55
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـين",
+          "count": 45,
+          "percentage": 40.5
+        },
+        {
+          "pattern": "ـيم",
           "count": 5,
           "percentage": 4.5
         }
@@ -8379,54 +8529,74 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـر",
-          "count": 27,
-          "percentage": 35.53
+          "pattern": "ـير",
+          "count": 17,
+          "percentage": 22.4
         },
         {
-          "pattern": "ـد / ـذ",
-          "count": 14,
-          "percentage": 18.42
-        },
-        {
-          "pattern": "ـون / ـين",
+          "pattern": "ـيد",
           "count": 12,
-          "percentage": 15.79
+          "percentage": 15.8
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـيم",
           "count": 11,
-          "percentage": 14.47
+          "percentage": 14.5
         },
         {
-          "pattern": "ـق / ـك",
+          "pattern": "ـور",
+          "count": 8,
+          "percentage": 10.5
+        },
+        {
+          "pattern": "ـون",
           "count": 6,
-          "percentage": 7.89
+          "percentage": 7.9
         },
         {
-          "pattern": "ـب",
+          "pattern": "ـيق",
+          "count": 6,
+          "percentage": 7.9
+        },
+        {
+          "pattern": "ـين",
+          "count": 6,
+          "percentage": 7.9
+        },
+        {
+          "pattern": "ـوب",
           "count": 2,
-          "percentage": 2.63
+          "percentage": 2.6
         },
         {
-          "pattern": "ـيج",
-          "count": 1,
-          "percentage": 1.32
+          "pattern": "ـود",
+          "count": 2,
+          "percentage": 2.6
         },
         {
-          "pattern": "ـيظ",
-          "count": 1,
-          "percentage": 1.32
+          "pattern": "ـيز",
+          "count": 2,
+          "percentage": 2.6
         },
         {
           "pattern": "ـاء",
           "count": 1,
-          "percentage": 1.32
+          "percentage": 1.3
         },
         {
           "pattern": "ـوط",
           "count": 1,
-          "percentage": 1.32
+          "percentage": 1.3
+        },
+        {
+          "pattern": "ـيج",
+          "count": 1,
+          "percentage": 1.3
+        },
+        {
+          "pattern": "ـيظ",
+          "count": 1,
+          "percentage": 1.3
         }
       ]
     },
@@ -8714,7 +8884,7 @@
         "textPlain": "قد افلح المومنون",
         "wordCount": 3,
         "charCount": 14,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "longestAyah": {
         "numberInSurah": 27,
@@ -8722,7 +8892,7 @@
         "textPlain": "فأوحينا إليه أن اصنع الفلك بأعيننا ووحينا فإذا جاء امرنا وفار التنور فاسلك فيها من كل زوجين اثنين وأهلك إلا من سبق عليه القول منهم ولا تخاطبني في الذين ظلموا إنهم مغرقون",
         "wordCount": 32,
         "charCount": 137,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "histogramBins": [
         {
@@ -8770,14 +8940,19 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 115,
-          "percentage": 96.64
+          "pattern": "ـون",
+          "count": 82,
+          "percentage": 68.9
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـين",
+          "count": 33,
+          "percentage": 27.7
+        },
+        {
+          "pattern": "ـيم",
           "count": 4,
-          "percentage": 3.36
+          "percentage": 3.4
         }
       ]
     },
@@ -9065,7 +9240,7 @@
         "textPlain": "وإن يكن لهم الحق ياتوا إليه مذعنين",
         "wordCount": 7,
         "charCount": 28,
-        "ending": "ـون / ـين"
+        "ending": "ـين"
       },
       "longestAyah": {
         "numberInSurah": 31,
@@ -9073,7 +9248,7 @@
         "textPlain": "وقل للمومنات يغضضن من ابصارهن ويحفظن فروجهن ولا يبدين زينتهن إلا ما ظهر منها وليضربن بخمرهن علىا جيوبهن ولا يبدين زينتهن إلا لبعولتهن أو اابائهن أو ااباء بعولتهن أو ابنائهن أو ابناء بعولتهن أو اخوانهن أو بني إخوانهن أو بني أخواتهن أو نسائهن أو ما ملكت ايمانهن أو التابعين غير أولي الاربة من الرجال أو الطفل الذين لم يظهروا علىا عورات النساء ولا يضربن بأرجلهن ليعلم ما يخفين من زينتهن وتوبوا إلى الله جميعا ايه المومنون لعلكم تفلحون",
         "wordCount": 78,
         "charCount": 342,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "histogramBins": [
         {
@@ -9121,24 +9296,39 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 31,
-          "percentage": 50
-        },
-        {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـيم",
           "count": 23,
           "percentage": 37.1
         },
         {
-          "pattern": "ـر",
-          "count": 6,
-          "percentage": 9.68
+          "pattern": "ـون",
+          "count": 18,
+          "percentage": 29
         },
         {
-          "pattern": "ـب",
+          "pattern": "ـين",
+          "count": 13,
+          "percentage": 21
+        },
+        {
+          "pattern": "ـير",
+          "count": 3,
+          "percentage": 4.8
+        },
+        {
+          "pattern": "ـاب",
           "count": 2,
-          "percentage": 3.23
+          "percentage": 3.2
+        },
+        {
+          "pattern": "ـار",
+          "count": 2,
+          "percentage": 3.2
+        },
+        {
+          "pattern": "ـور",
+          "count": 1,
+          "percentage": 1.6
         }
       ]
     },
@@ -9426,7 +9616,7 @@
         "textPlain": "انها ساءت مستقرا ومقاما",
         "wordCount": 4,
         "charCount": 20,
-        "ending": "ـما"
+        "ending": "ـمًا"
       },
       "longestAyah": {
         "numberInSurah": 20,
@@ -9434,7 +9624,7 @@
         "textPlain": "وما أرسلنا قبلك من المرسلين إلا إنهم لياكلون الطعام ويمشون في الاسواق وجعلنا بعضكم لبعض فتنة اتصبرون وكان ربك بصيرا",
         "wordCount": 20,
         "charCount": 96,
-        "ending": "ـرا"
+        "ending": "ـرًا"
       },
       "histogramBins": [
         {
@@ -9482,32 +9672,32 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـرا",
+          "pattern": "ـرًا",
           "count": 43,
-          "percentage": 55.84
+          "percentage": 55.8
         },
         {
-          "pattern": "ـلا",
+          "pattern": "ـلًا",
           "count": 16,
-          "percentage": 20.78
+          "percentage": 20.8
         },
         {
-          "pattern": "ـما",
+          "pattern": "ـمًا",
           "count": 14,
-          "percentage": 18.18
+          "percentage": 18.2
         },
         {
-          "pattern": "ـنا",
+          "pattern": "ـنًا",
           "count": 2,
           "percentage": 2.6
         },
         {
-          "pattern": "ـل",
+          "pattern": "ـبًا",
           "count": 1,
           "percentage": 1.3
         },
         {
-          "pattern": "ـبا",
+          "pattern": "ـيل",
           "count": 1,
           "percentage": 1.3
         }
@@ -9797,7 +9987,7 @@
         "textPlain": "وجنات وعيون",
         "wordCount": 2,
         "charCount": 9,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "longestAyah": {
         "numberInSurah": 226,
@@ -9805,7 +9995,7 @@
         "textPlain": "إلا الذين ءامنوا وعملوا الصالحات وذكروا الله كثيرا وانتصروا من بعد ما ظلموا وسيعلم الذين ظلموا أي منقلب ينقلبون",
         "wordCount": 19,
         "charCount": 91,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "histogramBins": [
         {
@@ -9853,19 +10043,29 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 193,
-          "percentage": 85.4
+          "pattern": "ـين",
+          "count": 115,
+          "percentage": 50.9
         },
         {
-          "pattern": "ـوم / ـيم",
-          "count": 29,
-          "percentage": 12.83
+          "pattern": "ـون",
+          "count": 78,
+          "percentage": 34.5
         },
         {
-          "pattern": "ـل",
+          "pattern": "ـيم",
+          "count": 26,
+          "percentage": 11.5
+        },
+        {
+          "pattern": "ـيل",
           "count": 4,
-          "percentage": 1.77
+          "percentage": 1.8
+        },
+        {
+          "pattern": "ـوم",
+          "count": 3,
+          "percentage": 1.3
         }
       ]
     },
@@ -10153,7 +10353,7 @@
         "textPlain": "هدى وبشرىا للمومنين",
         "wordCount": 3,
         "charCount": 16,
-        "ending": "ـون / ـين"
+        "ending": "ـين"
       },
       "longestAyah": {
         "numberInSurah": 41,
@@ -10161,7 +10361,7 @@
         "textPlain": "قال الذي عنده علم من الكتاب أنا ءاتيك به قبل أن يرتد إليك طرفك فلما رءاه مستقرا عنده قال هاذا من فضل ربي ليبلوني ءاشكر أم اكفر ومن شكر فإنما يشكر لنفسه ومن كفر فإن ربي غني كريم",
         "wordCount": 38,
         "charCount": 137,
-        "ending": "ـوم / ـيم"
+        "ending": "ـيم"
       },
       "histogramBins": [
         {
@@ -10209,24 +10409,29 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 84,
-          "percentage": 88.42
+          "pattern": "ـون",
+          "count": 50,
+          "percentage": 52.6
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـين",
+          "count": 34,
+          "percentage": 35.8
+        },
+        {
+          "pattern": "ـيم",
           "count": 9,
-          "percentage": 9.47
+          "percentage": 9.5
         },
         {
-          "pattern": "ـد / ـذ",
+          "pattern": "ـيد",
           "count": 1,
-          "percentage": 1.05
+          "percentage": 1.1
         },
         {
-          "pattern": "ـر",
+          "pattern": "ـير",
           "count": 1,
-          "percentage": 1.05
+          "percentage": 1.1
         }
       ]
     },
@@ -10514,7 +10719,7 @@
         "textPlain": "طسم تلك ءايات الكتاب المبين",
         "wordCount": 5,
         "charCount": 21,
-        "ending": "ـون / ـين"
+        "ending": "ـين"
       },
       "longestAyah": {
         "numberInSurah": 14,
@@ -10522,7 +10727,7 @@
         "textPlain": "ودخل المدينة علىا حين غفلة من اهلها فوجد فيها رجلين يقتتلان هاذا من شيعته وهاذا من عدوه فاستغاثه الذي من شيعته على الذي من عدوه فوكزه موسىا فقضىا عليه قال هاذا من عمل الشيطان إنه عدو مضل مبين",
         "wordCount": 38,
         "charCount": 145,
-        "ending": "ـون / ـين"
+        "ending": "ـين"
       },
       "histogramBins": [
         {
@@ -10570,24 +10775,29 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 82,
-          "percentage": 93.18
+          "pattern": "ـين",
+          "count": 42,
+          "percentage": 47.7
         },
         {
-          "pattern": "ـوم / ـيم",
-          "count": 2,
-          "percentage": 2.27
+          "pattern": "ـون",
+          "count": 40,
+          "percentage": 45.5
         },
         {
-          "pattern": "ـل",
+          "pattern": "ـير",
           "count": 2,
-          "percentage": 2.27
+          "percentage": 2.3
         },
         {
-          "pattern": "ـر",
+          "pattern": "ـيل",
           "count": 2,
-          "percentage": 2.27
+          "percentage": 2.3
+        },
+        {
+          "pattern": "ـيم",
+          "count": 2,
+          "percentage": 2.3
         }
       ]
     },
@@ -10875,7 +11085,7 @@
         "textPlain": "الذين صبروا وعلىا ربهم يتوكلون",
         "wordCount": 5,
         "charCount": 25,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "longestAyah": {
         "numberInSurah": 40,
@@ -10883,7 +11093,7 @@
         "textPlain": "فكلا اخذنا بذنبه فمنهم من ارسلنا عليه حاصبا ومنهم من اخذته الصيحة ومنهم من خسفنا به الارض ومنهم من اغرقنا وما كان الله ليظلمهم ولاكن كانوا أنفسهم يظلمون",
         "wordCount": 28,
         "charCount": 124,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "histogramBins": [
         {
@@ -10931,24 +11141,29 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 59,
-          "percentage": 85.51
+          "pattern": "ـون",
+          "count": 34,
+          "percentage": 49.3
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـين",
+          "count": 25,
+          "percentage": 36.2
+        },
+        {
+          "pattern": "ـيم",
           "count": 6,
           "percentage": 8.7
         },
         {
-          "pattern": "ـر",
+          "pattern": "ـير",
           "count": 3,
-          "percentage": 4.35
+          "percentage": 4.3
         },
         {
-          "pattern": "ـل",
+          "pattern": "ـيل",
           "count": 1,
-          "percentage": 1.45
+          "percentage": 1.4
         }
       ]
     },
@@ -11236,7 +11451,7 @@
         "textPlain": "في بضع سنين",
         "wordCount": 3,
         "charCount": 9,
-        "ending": "ـون / ـين"
+        "ending": "ـين"
       },
       "longestAyah": {
         "numberInSurah": 8,
@@ -11244,7 +11459,7 @@
         "textPlain": "أولم يسيروا في الارض فينظروا كيف كان عاقبة الذين من قبلهم كانوا أشد منهم قوة وأثاروا الارض وعمروها أكثر مما عمروها وجاءتهم رسلهم بالبينات فما كان الله ليظلمهم ولاكن كانوا أنفسهم يظلمون",
         "wordCount": 33,
         "charCount": 150,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "histogramBins": [
         {
@@ -11292,19 +11507,24 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 55,
-          "percentage": 93.22
+          "pattern": "ـون",
+          "count": 45,
+          "percentage": 76.3
         },
         {
-          "pattern": "ـوم / ـيم",
-          "count": 2,
-          "percentage": 3.39
+          "pattern": "ـين",
+          "count": 10,
+          "percentage": 16.9
         },
         {
-          "pattern": "ـر",
+          "pattern": "ـير",
           "count": 2,
-          "percentage": 3.39
+          "percentage": 3.4
+        },
+        {
+          "pattern": "ـيم",
+          "count": 2,
+          "percentage": 3.4
         }
       ]
     },
@@ -11592,7 +11812,7 @@
         "textPlain": "هدى ورحمة للمحسنين",
         "wordCount": 3,
         "charCount": 16,
-        "ending": "ـون / ـين"
+        "ending": "ـين"
       },
       "longestAyah": {
         "numberInSurah": 32,
@@ -11600,7 +11820,7 @@
         "textPlain": "ياأيها الناس اتقوا ربكم واخشوا يوما لا يجزي والد عن ولده ولا مولود هو جاز عن والده شيــا ان وعد الله حق فلا تغرنكم الحيواة الدنيا ولا يغرنكم بالله الغرور",
         "wordCount": 31,
         "charCount": 120,
-        "ending": "ـر"
+        "ending": "ـور"
       },
       "histogramBins": [
         {
@@ -11648,29 +11868,39 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـر",
-          "count": 16,
-          "percentage": 48.48
+          "pattern": "ـير",
+          "count": 9,
+          "percentage": 27.3
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـور",
           "count": 7,
-          "percentage": 21.21
+          "percentage": 21.2
         },
         {
-          "pattern": "ـون / ـين",
+          "pattern": "ـيم",
           "count": 7,
-          "percentage": 21.21
+          "percentage": 21.2
         },
         {
-          "pattern": "ـد / ـذ",
+          "pattern": "ـون",
+          "count": 4,
+          "percentage": 12.1
+        },
+        {
+          "pattern": "ـين",
+          "count": 3,
+          "percentage": 9.1
+        },
+        {
+          "pattern": "ـيد",
           "count": 2,
-          "percentage": 6.06
+          "percentage": 6.1
         },
         {
           "pattern": "ـيظ",
           "count": 1,
-          "percentage": 3.03
+          "percentage": 3
         }
       ]
     },
@@ -11958,7 +12188,7 @@
         "textPlain": "بل هم بلقاء ربهم كافرون",
         "wordCount": 5,
         "charCount": 18,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "longestAyah": {
         "numberInSurah": 20,
@@ -11966,7 +12196,7 @@
         "textPlain": "وأما الذين فسقوا فمأوياهم النار كلما أرادوا أن يخرجوا منها أعيدوا فيها وقيل لهم ذوقوا عذاب النار الذي كنتم به تكذبون",
         "wordCount": 21,
         "charCount": 95,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "histogramBins": [
         {
@@ -12014,24 +12244,29 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 27,
-          "percentage": 90
+          "pattern": "ـون",
+          "count": 22,
+          "percentage": 73.3
         },
         {
-          "pattern": "ـوم / ـيم",
-          "count": 1,
-          "percentage": 3.33
+          "pattern": "ـين",
+          "count": 5,
+          "percentage": 16.7
         },
         {
-          "pattern": "ـد / ـذ",
+          "pattern": "ـيد",
           "count": 1,
-          "percentage": 3.33
+          "percentage": 3.3
         },
         {
-          "pattern": "ـل",
+          "pattern": "ـيل",
           "count": 1,
-          "percentage": 3.33
+          "percentage": 3.3
+        },
+        {
+          "pattern": "ـيم",
+          "count": 1,
+          "percentage": 3.3
         }
       ]
     },
@@ -12319,7 +12554,7 @@
         "textPlain": "وسبحوه بكرة وأصيلا",
         "wordCount": 3,
         "charCount": 16,
-        "ending": "ـلا"
+        "ending": "ـلًا"
       },
       "longestAyah": {
         "numberInSurah": 53,
@@ -12327,7 +12562,7 @@
         "textPlain": "ياأيها الذين ءامنوا لا تدخلوا بيوت النبيء الا أن يوذن لكم إلىا طعام غير ناظرين إنياه ولاكن اذا دعيتم فادخلوا فإذا طعمتم فانتشروا ولا مستانسين لحديث ان ذالكم كان يوذي النبيء فيستحي منكم والله لا يستحي من الحق وإذا سألتموهن متاعا فســلوهن من وراء حجاب ذالكم أطهر لقلوبكم وقلوبهن وما كان لكم أن توذوا رسول الله ولا أن تنكحوا أزواجه من بعده أبدا ان ذالكم كان عند الله عظيما",
         "wordCount": 70,
         "charCount": 290,
-        "ending": "ـما"
+        "ending": "ـمًا"
       },
       "histogramBins": [
         {
@@ -12375,64 +12610,74 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـرا",
+          "pattern": "ـرًا",
           "count": 21,
-          "percentage": 28.77
+          "percentage": 28.8
         },
         {
-          "pattern": "ـما",
+          "pattern": "ـمًا",
           "count": 19,
-          "percentage": 26.03
+          "percentage": 26
+        },
+        {
+          "pattern": "ـلًا",
+          "count": 15,
+          "percentage": 20.5
+        },
+        {
+          "pattern": "ـبًا",
+          "count": 3,
+          "percentage": 4.1
+        },
+        {
+          "pattern": "ـدًا",
+          "count": 3,
+          "percentage": 4.1
+        },
+        {
+          "pattern": "ـنًا",
+          "count": 3,
+          "percentage": 4.1
         },
         {
           "pattern": "ـلا",
-          "count": 17,
-          "percentage": 23.29
+          "count": 2,
+          "percentage": 2.7
+        },
+        {
+          "pattern": "ـزًا",
+          "count": 1,
+          "percentage": 1.4
+        },
+        {
+          "pattern": "ـظًا",
+          "count": 1,
+          "percentage": 1.4
+        },
+        {
+          "pattern": "ـفًا",
+          "count": 1,
+          "percentage": 1.4
+        },
+        {
+          "pattern": "ـقًا",
+          "count": 1,
+          "percentage": 1.4
         },
         {
           "pattern": "ـنا",
-          "count": 4,
-          "percentage": 5.48
-        },
-        {
-          "pattern": "ـدا",
-          "count": 3,
-          "percentage": 4.11
-        },
-        {
-          "pattern": "ـبا",
-          "count": 3,
-          "percentage": 4.11
-        },
-        {
-          "pattern": "ـل",
           "count": 1,
-          "percentage": 1.37
+          "percentage": 1.4
         },
         {
-          "pattern": "ـطا / ـتا",
+          "pattern": "ـهًا",
           "count": 1,
-          "percentage": 1.37
+          "percentage": 1.4
         },
         {
-          "pattern": "ـزا",
+          "pattern": "ـيل",
           "count": 1,
-          "percentage": 1.37
-        },
-        {
-          "pattern": "ـقا / ـكا",
-          "count": 1,
-          "percentage": 1.37
-        },
-        {
-          "pattern": "ـفا",
-          "count": 1,
-          "percentage": 1.37
-        },
-        {
-          "pattern": "ـها",
-          "count": 1,
-          "percentage": 1.37
+          "percentage": 1.4
         }
       ]
     },
@@ -12720,7 +12965,7 @@
         "textPlain": "قل ان ربي يقذف بالحق علام الغيوب",
         "wordCount": 7,
         "charCount": 25,
-        "ending": "ـب"
+        "ending": "ـوب"
       },
       "longestAyah": {
         "numberInSurah": 33,
@@ -12728,7 +12973,7 @@
         "textPlain": "وقال الذين استضعفوا للذين استكبروا بل مكر اليل والنهار إذ تامروننا أن نكفر بالله ونجعل له أندادا وأسروا الندامة لما رأوا العذاب وجعلنا الاغلال في أعناق الذين كفروا هل يجزون إلا ما كانوا يعملون",
         "wordCount": 34,
         "charCount": 158,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "histogramBins": [
         {
@@ -12776,39 +13021,54 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 22,
-          "percentage": 40.74
+          "pattern": "ـون",
+          "count": 11,
+          "percentage": 20.4
         },
         {
-          "pattern": "ـر",
-          "count": 12,
-          "percentage": 22.22
+          "pattern": "ـين",
+          "count": 11,
+          "percentage": 20.4
         },
         {
-          "pattern": "ـد / ـذ",
+          "pattern": "ـيد",
           "count": 9,
-          "percentage": 16.67
+          "percentage": 16.7
         },
         {
-          "pattern": "ـب",
+          "pattern": "ـير",
+          "count": 7,
+          "percentage": 13
+        },
+        {
+          "pattern": "ـور",
           "count": 5,
-          "percentage": 9.26
+          "percentage": 9.3
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـيب",
           "count": 4,
-          "percentage": 7.41
+          "percentage": 7.4
         },
         {
-          "pattern": "ـل",
+          "pattern": "ـيم",
+          "count": 4,
+          "percentage": 7.4
+        },
+        {
+          "pattern": "ـوب",
           "count": 1,
-          "percentage": 1.85
+          "percentage": 1.9
         },
         {
           "pattern": "ـيظ",
           "count": 1,
-          "percentage": 1.85
+          "percentage": 1.9
+        },
+        {
+          "pattern": "ـيل",
+          "count": 1,
+          "percentage": 1.9
         }
       ]
     },
@@ -13096,7 +13356,7 @@
         "textPlain": "إن انت إلا نذير",
         "wordCount": 4,
         "charCount": 12,
-        "ending": "ـر"
+        "ending": "ـير"
       },
       "longestAyah": {
         "numberInSurah": 18,
@@ -13104,7 +13364,7 @@
         "textPlain": "ولا تزر وازرة وزر أخرىا وإن تدع مثقلة الىا حملها لا يحمل منه شيء ولو كان ذا قربىا إنما تنذر الذين يخشون ربهم بالغيب وأقاموا الصلواة ومن تزكىا فإنما يتزكىا لنفسه وإلى الله المصير",
         "wordCount": 34,
         "charCount": 138,
-        "ending": "ـر"
+        "ending": "ـير"
       },
       "histogramBins": [
         {
@@ -13152,39 +13412,54 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـر",
-          "count": 30,
-          "percentage": 65.22
+          "pattern": "ـير",
+          "count": 16,
+          "percentage": 34.8
         },
         {
-          "pattern": "ـرا",
+          "pattern": "ـور",
+          "count": 13,
+          "percentage": 28.3
+        },
+        {
+          "pattern": "ـرًا",
           "count": 6,
-          "percentage": 13.04
+          "percentage": 13
         },
         {
-          "pattern": "ـون / ـين",
+          "pattern": "ـون",
           "count": 3,
-          "percentage": 6.52
+          "percentage": 6.5
         },
         {
-          "pattern": "ـد / ـذ",
-          "count": 3,
-          "percentage": 6.52
-        },
-        {
-          "pattern": "ـلا",
+          "pattern": "ـلًا",
           "count": 2,
-          "percentage": 4.35
+          "percentage": 4.3
         },
         {
-          "pattern": "ـوم / ـيم",
-          "count": 1,
-          "percentage": 2.17
+          "pattern": "ـيد",
+          "count": 2,
+          "percentage": 4.3
         },
         {
-          "pattern": "ـب",
+          "pattern": "ـوب",
           "count": 1,
-          "percentage": 2.17
+          "percentage": 2.2
+        },
+        {
+          "pattern": "ـود",
+          "count": 1,
+          "percentage": 2.2
+        },
+        {
+          "pattern": "ـيز",
+          "count": 1,
+          "percentage": 2.2
+        },
+        {
+          "pattern": "ـيم",
+          "count": 1,
+          "percentage": 2.2
         }
       ]
     },
@@ -13472,7 +13747,7 @@
         "textPlain": "علىا صراط مستقيم",
         "wordCount": 3,
         "charCount": 12,
-        "ending": "ـوم / ـيم"
+        "ending": "ـيم"
       },
       "longestAyah": {
         "numberInSurah": 46,
@@ -13480,7 +13755,7 @@
         "textPlain": "وإذا قيل لهم أنفقوا مما رزقكم الله قال الذين كفروا للذين ءامنوا أنطعم من لو يشاء الله أطعمه إن انتم إلا في ضلال مبين",
         "wordCount": 24,
         "charCount": 92,
-        "ending": "ـون / ـين"
+        "ending": "ـين"
       },
       "histogramBins": [
         {
@@ -13528,14 +13803,19 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 70,
-          "percentage": 85.37
+          "pattern": "ـون",
+          "count": 55,
+          "percentage": 67.1
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـين",
+          "count": 15,
+          "percentage": 18.3
+        },
+        {
+          "pattern": "ـيم",
           "count": 12,
-          "percentage": 14.63
+          "percentage": 14.6
         }
       ]
     },
@@ -13823,7 +14103,7 @@
         "textPlain": "والصافات صفا",
         "wordCount": 2,
         "charCount": 9,
-        "ending": "ـفا"
+        "ending": "ـفًا"
       },
       "longestAyah": {
         "numberInSurah": 102,
@@ -13831,7 +14111,7 @@
         "textPlain": "فلما بلغ معه السعي قال يابني إني أرىا في المنام أني أذبحك فانظر ماذا ترىا قال ياأبت افعل ما تومر ستجدني إن شاء الله من الصابرين",
         "wordCount": 26,
         "charCount": 97,
-        "ending": "ـون / ـين"
+        "ending": "ـين"
       },
       "histogramBins": [
         {
@@ -13879,39 +14159,49 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 145,
-          "percentage": 79.67
+          "pattern": "ـين",
+          "count": 83,
+          "percentage": 45.6
         },
         {
-          "pattern": "ـوم / ـيم",
-          "count": 26,
-          "percentage": 14.29
+          "pattern": "ـون",
+          "count": 62,
+          "percentage": 34.1
+        },
+        {
+          "pattern": "ـيم",
+          "count": 22,
+          "percentage": 12.1
         },
         {
           "pattern": "ـب",
           "count": 5,
-          "percentage": 2.75
+          "percentage": 2.7
         },
         {
-          "pattern": "ـرا",
+          "pattern": "ـوم",
+          "count": 4,
+          "percentage": 2.2
+        },
+        {
+          "pattern": "ـد",
           "count": 2,
           "percentage": 1.1
         },
         {
-          "pattern": "ـد / ـذ",
+          "pattern": "ـرًا",
           "count": 2,
           "percentage": 1.1
         },
         {
-          "pattern": "ـفا",
+          "pattern": "ـفًا",
           "count": 1,
-          "percentage": 0.55
+          "percentage": 0.5
         },
         {
-          "pattern": "ـق / ـك",
+          "pattern": "ـق",
           "count": 1,
-          "percentage": 0.55
+          "percentage": 0.5
         }
       ]
     },
@@ -14199,7 +14489,7 @@
         "textPlain": "قل هو نبؤا عظيم",
         "wordCount": 4,
         "charCount": 12,
-        "ending": "ـون / ـين"
+        "ending": "ـيم"
       },
       "longestAyah": {
         "numberInSurah": 23,
@@ -14207,7 +14497,7 @@
         "textPlain": "قال لقد ظلمك بسؤال نعجتك إلىا نعاجه وإن كثيرا من الخلطاء ليبغي بعضهم علىا بعض الا الذين ءامنوا وعملوا الصالحات وقليل ما هم وظن داود أنما فتناه فاستغفر ربه وخر راكعا وأناب",
         "wordCount": 32,
         "charCount": 135,
-        "ending": "ـب"
+        "ending": "ـاب"
       },
       "histogramBins": [
         {
@@ -14255,49 +14545,59 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـب",
+          "pattern": "ـاب",
           "count": 35,
           "percentage": 40.7
         },
         {
-          "pattern": "ـون / ـين",
-          "count": 18,
-          "percentage": 20.93
-        },
-        {
-          "pattern": "ـر",
+          "pattern": "ـار",
           "count": 14,
-          "percentage": 16.28
+          "percentage": 16.3
         },
         {
-          "pattern": "ـق / ـك",
+          "pattern": "ـين",
+          "count": 14,
+          "percentage": 16.3
+        },
+        {
+          "pattern": "ـاد",
           "count": 6,
-          "percentage": 6.98
+          "percentage": 7
         },
         {
-          "pattern": "ـد / ـذ",
+          "pattern": "ـاق",
           "count": 6,
-          "percentage": 6.98
+          "percentage": 7
         },
         {
-          "pattern": "ـوم / ـيم",
-          "count": 3,
-          "percentage": 3.49
+          "pattern": "ـون",
+          "count": 4,
+          "percentage": 4.7
         },
         {
           "pattern": "ـاص",
           "count": 2,
-          "percentage": 2.33
+          "percentage": 2.3
         },
         {
-          "pattern": "ـرط",
-          "count": 1,
-          "percentage": 1.16
+          "pattern": "ـيم",
+          "count": 2,
+          "percentage": 2.3
         },
         {
-          "pattern": "ـوج",
+          "pattern": "ـاج",
           "count": 1,
-          "percentage": 1.16
+          "percentage": 1.2
+        },
+        {
+          "pattern": "ـاط",
+          "count": 1,
+          "percentage": 1.2
+        },
+        {
+          "pattern": "ـوم",
+          "count": 1,
+          "percentage": 1.2
         }
       ]
     },
@@ -14585,7 +14885,7 @@
         "textPlain": "إنك ميت وإنهم ميتون",
         "wordCount": 4,
         "charCount": 16,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "longestAyah": {
         "numberInSurah": 68,
@@ -14593,7 +14893,7 @@
         "textPlain": "وسيق الذين كفروا إلىا جهنم زمرا حتىا إذا جاءوها فتحت ابوابها وقال لهم خزنتها ألم ياتكم رسل منكم يتلون عليكم ءايات ربكم وينذرونكم لقاء يومكم هاذا قالوا بلىا ولاكن حقت كلمة العذاب على الكافرين",
         "wordCount": 34,
         "charCount": 149,
-        "ending": "ـون / ـين"
+        "ending": "ـين"
       },
       "histogramBins": [
         {
@@ -14641,39 +14941,49 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 52,
-          "percentage": 72.22
+          "pattern": "ـون",
+          "count": 33,
+          "percentage": 45.8
         },
         {
-          "pattern": "ـر",
-          "count": 6,
-          "percentage": 8.33
+          "pattern": "ـين",
+          "count": 19,
+          "percentage": 26.4
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـار",
+          "count": 5,
+          "percentage": 6.9
+        },
+        {
+          "pattern": "ـاب",
           "count": 4,
-          "percentage": 5.56
+          "percentage": 5.6
         },
         {
-          "pattern": "ـب",
+          "pattern": "ـيم",
           "count": 4,
-          "percentage": 5.56
+          "percentage": 5.6
         },
         {
-          "pattern": "ـد / ـذ",
+          "pattern": "ـاد",
           "count": 3,
-          "percentage": 4.17
+          "percentage": 4.2
         },
         {
-          "pattern": "ـل",
+          "pattern": "ـيل",
           "count": 2,
-          "percentage": 2.78
+          "percentage": 2.8
         },
         {
-          "pattern": "ـم",
+          "pattern": "ـام",
           "count": 1,
-          "percentage": 1.39
+          "percentage": 1.4
+        },
+        {
+          "pattern": "ـور",
+          "count": 1,
+          "percentage": 1.4
         }
       ]
     },
@@ -14961,7 +15271,7 @@
         "textPlain": "وما يستوي الاعمىا والبصير",
         "wordCount": 4,
         "charCount": 21,
-        "ending": "ـر"
+        "ending": "ـير"
       },
       "longestAyah": {
         "numberInSurah": 28,
@@ -14969,7 +15279,7 @@
         "textPlain": "وقال رجل مومن من اال فرعون يكتم إيمانه أتقتلون رجلا ان يقول ربي الله وقد جاءكم بالبينات من ربكم وإن يك كاذبا فعليه كذبه وإن يك صادقا يصبكم بعض الذي يعدكم إن الله لا يهدي من هو مسرف كذاب",
         "wordCount": 39,
         "charCount": 143,
-        "ending": "ـب"
+        "ending": "ـاب"
       },
       "histogramBins": [
         {
@@ -15017,44 +15327,69 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 32,
-          "percentage": 38.1
+          "pattern": "ـون",
+          "count": 23,
+          "percentage": 27.4
         },
         {
-          "pattern": "ـر",
-          "count": 16,
-          "percentage": 19.05
+          "pattern": "ـاب",
+          "count": 15,
+          "percentage": 17.9
         },
         {
-          "pattern": "ـب",
-          "count": 16,
-          "percentage": 19.05
-        },
-        {
-          "pattern": "ـد / ـذ",
+          "pattern": "ـاد",
           "count": 10,
           "percentage": 11.9
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـار",
+          "count": 10,
+          "percentage": 11.9
+        },
+        {
+          "pattern": "ـين",
+          "count": 9,
+          "percentage": 10.7
+        },
+        {
+          "pattern": "ـير",
+          "count": 5,
+          "percentage": 6
+        },
+        {
+          "pattern": "ـيم",
           "count": 4,
-          "percentage": 4.76
+          "percentage": 4.8
         },
         {
-          "pattern": "ـل",
-          "count": 3,
-          "percentage": 3.57
-        },
-        {
-          "pattern": "ـق / ـك",
+          "pattern": "ـاق",
           "count": 2,
-          "percentage": 2.38
+          "percentage": 2.4
+        },
+        {
+          "pattern": "ـال",
+          "count": 2,
+          "percentage": 2.4
         },
         {
           "pattern": "ـاع",
           "count": 1,
-          "percentage": 1.19
+          "percentage": 1.2
+        },
+        {
+          "pattern": "ـور",
+          "count": 1,
+          "percentage": 1.2
+        },
+        {
+          "pattern": "ـيب",
+          "count": 1,
+          "percentage": 1.2
+        },
+        {
+          "pattern": "ـيل",
+          "count": 1,
+          "percentage": 1.2
         }
       ]
     },
@@ -15342,7 +15677,7 @@
         "textPlain": "نزلا من غفور رحيم",
         "wordCount": 4,
         "charCount": 14,
-        "ending": "ـوم / ـيم"
+        "ending": "ـيم"
       },
       "longestAyah": {
         "numberInSurah": 43,
@@ -15350,7 +15685,7 @@
         "textPlain": "ولو جعلناه قرءانا اعجميا لقالوا لولا فصلت ااياته ءاعجمي وعربي قل هو للذين ءامنوا هدى وشفاء والذين لا يومنون في ءاذانهم وقر وهو عليهم عمى اولائك ينادون من مكان بعيد",
         "wordCount": 30,
         "charCount": 130,
-        "ending": "ـيظ"
+        "ending": "ـيد"
       },
       "histogramBins": [
         {
@@ -15398,54 +15733,69 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 30,
-          "percentage": 56.6
+          "pattern": "ـون",
+          "count": 21,
+          "percentage": 39.6
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـين",
+          "count": 9,
+          "percentage": 17
+        },
+        {
+          "pattern": "ـيم",
           "count": 7,
-          "percentage": 13.21
+          "percentage": 13.2
         },
         {
-          "pattern": "ـد / ـذ",
-          "count": 7,
-          "percentage": 13.21
+          "pattern": "ـيد",
+          "count": 6,
+          "percentage": 11.3
         },
         {
-          "pattern": "ـر",
-          "count": 3,
-          "percentage": 5.66
+          "pattern": "ـير",
+          "count": 2,
+          "percentage": 3.8
         },
         {
-          "pattern": "ـب",
+          "pattern": "ـود",
           "count": 1,
-          "percentage": 1.89
-        },
-        {
-          "pattern": "ـيص",
-          "count": 1,
-          "percentage": 1.89
+          "percentage": 1.9
         },
         {
           "pattern": "ـوط",
           "count": 1,
-          "percentage": 1.89
+          "percentage": 1.9
         },
         {
-          "pattern": "ـيظ",
+          "pattern": "ـيب",
           "count": 1,
-          "percentage": 1.89
+          "percentage": 1.9
+        },
+        {
+          "pattern": "ـيز",
+          "count": 1,
+          "percentage": 1.9
+        },
+        {
+          "pattern": "ـيص",
+          "count": 1,
+          "percentage": 1.9
         },
         {
           "pattern": "ـيض",
           "count": 1,
-          "percentage": 1.89
+          "percentage": 1.9
         },
         {
           "pattern": "ـيط",
           "count": 1,
-          "percentage": 1.89
+          "percentage": 1.9
+        },
+        {
+          "pattern": "ـيظ",
+          "count": 1,
+          "percentage": 1.9
         }
       ]
     },
@@ -15733,7 +16083,7 @@
         "textPlain": "او يوبقهن بما كسبوا ويعف عن كثير",
         "wordCount": 7,
         "charCount": 26,
-        "ending": "ـون / ـين"
+        "ending": "ـير"
       },
       "longestAyah": {
         "numberInSurah": 11,
@@ -15741,7 +16091,7 @@
         "textPlain": "شرع لكم من الدين ما وصىا به نوحا والذي أوحينا إليك وما وصينا به إبراهيم وموسىا وعيسىا أن اقيموا الدين ولا تتفرقوا فيه كبر على المشركين ما تدعوهم إليه الله يجتبي إليه من يشاء ويهدي إليه من ينيب",
         "wordCount": 39,
         "charCount": 151,
-        "ending": "ـب"
+        "ending": "ـيب"
       },
       "histogramBins": [
         {
@@ -15789,37 +16139,52 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـر",
-          "count": 21,
-          "percentage": 42
+          "pattern": "ـير",
+          "count": 13,
+          "percentage": 26
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـيم",
           "count": 9,
           "percentage": 18
         },
         {
-          "pattern": "ـون / ـين",
-          "count": 6,
-          "percentage": 12
+          "pattern": "ـور",
+          "count": 7,
+          "percentage": 14
         },
         {
-          "pattern": "ـب",
+          "pattern": "ـون",
           "count": 5,
           "percentage": 10
         },
         {
-          "pattern": "ـل",
+          "pattern": "ـيب",
+          "count": 5,
+          "percentage": 10
+        },
+        {
+          "pattern": "ـيد",
           "count": 4,
           "percentage": 8
         },
         {
-          "pattern": "ـد / ـذ",
+          "pattern": "ـيل",
           "count": 4,
           "percentage": 8
+        },
+        {
+          "pattern": "ـيز",
+          "count": 1,
+          "percentage": 2
         },
         {
           "pattern": "ـيص",
+          "count": 1,
+          "percentage": 2
+        },
+        {
+          "pattern": "ـين",
           "count": 1,
           "percentage": 2
         }
@@ -16109,7 +16474,7 @@
         "textPlain": "ولا يكاد يبين",
         "wordCount": 3,
         "charCount": 11,
-        "ending": "ـون / ـين"
+        "ending": "ـين"
       },
       "longestAyah": {
         "numberInSurah": 31,
@@ -16117,7 +16482,7 @@
         "textPlain": "اهم يقسمون رحمت ربك نحن قسمنا بينهم معيشتهم في الحيواة الدنيا ورفعنا بعضهم فوق بعض درجات ليتخذ بعضهم بعضا سخريا ورحمت ربك خير مما يجمعون",
         "wordCount": 25,
         "charCount": 110,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "histogramBins": [
         {
@@ -16165,19 +16530,24 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 79,
-          "percentage": 88.76
+          "pattern": "ـون",
+          "count": 52,
+          "percentage": 58.4
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـين",
+          "count": 27,
+          "percentage": 30.3
+        },
+        {
+          "pattern": "ـيم",
           "count": 9,
-          "percentage": 10.11
+          "percentage": 10.1
         },
         {
-          "pattern": "ـل",
+          "pattern": "ـيل",
           "count": 1,
-          "percentage": 1.12
+          "percentage": 1.1
         }
       ]
     },
@@ -16465,7 +16835,7 @@
         "textPlain": "كغلي الحميم",
         "wordCount": 2,
         "charCount": 10,
-        "ending": "ـوم / ـيم"
+        "ending": "ـيم"
       },
       "longestAyah": {
         "numberInSurah": 35,
@@ -16473,7 +16843,7 @@
         "textPlain": "أهم خير ام قوم تبع والذين من قبلهم أهلكناهم إنهم كانوا مجرمين",
         "wordCount": 12,
         "charCount": 49,
-        "ending": "ـون / ـين"
+        "ending": "ـين"
       },
       "histogramBins": [
         {
@@ -16521,14 +16891,19 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 43,
-          "percentage": 76.79
+          "pattern": "ـين",
+          "count": 25,
+          "percentage": 44.6
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـون",
+          "count": 18,
+          "percentage": 32.1
+        },
+        {
+          "pattern": "ـيم",
           "count": 13,
-          "percentage": 23.21
+          "percentage": 23.2
         }
       ]
     },
@@ -16816,7 +17191,7 @@
         "textPlain": "ويل لكل أفاك اثيم",
         "wordCount": 4,
         "charCount": 14,
-        "ending": "ـوم / ـيم"
+        "ending": "ـيم"
       },
       "longestAyah": {
         "numberInSurah": 16,
@@ -16824,7 +17199,7 @@
         "textPlain": "وءاتيناهم بينات من الامر فما اختلفوا إلا من بعد ما جاءهم العلم بغيا بينهم إن ربك يقضي بينهم يوم القيامة فيما كانوا فيه يختلفون",
         "wordCount": 24,
         "charCount": 100,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "histogramBins": [
         {
@@ -16872,14 +17247,19 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 30,
-          "percentage": 83.33
+          "pattern": "ـون",
+          "count": 20,
+          "percentage": 55.6
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـين",
+          "count": 10,
+          "percentage": 27.8
+        },
+        {
+          "pattern": "ـيم",
           "count": 6,
-          "percentage": 16.67
+          "percentage": 16.7
         }
       ]
     },
@@ -17167,7 +17547,7 @@
         "textPlain": "حم تنزيل الكتاب من الله العزيز الحكيم",
         "wordCount": 7,
         "charCount": 30,
-        "ending": "ـوم / ـيم"
+        "ending": "ـيم"
       },
       "longestAyah": {
         "numberInSurah": 14,
@@ -17175,7 +17555,7 @@
         "textPlain": "ووصينا الانسان بوالديه حسنا حملته أمه كرها ووضعته كرها وحمله وفصاله ثلاثون شهرا حتىا إذا بلغ أشده وبلغ أربعين سنة قال رب أوزعني أن اشكر نعمتك التي أنعمت علي وعلىا والدي وأن اعمل صالحا ترضياه وأصلح لي في ذريتي إني تبت إليك وإني من المسلمين",
         "wordCount": 46,
         "charCount": 185,
-        "ending": "ـون / ـين"
+        "ending": "ـين"
       },
       "histogramBins": [
         {
@@ -17223,19 +17603,24 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 26,
-          "percentage": 76.47
+          "pattern": "ـون",
+          "count": 13,
+          "percentage": 38.2
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـين",
+          "count": 13,
+          "percentage": 38.2
+        },
+        {
+          "pattern": "ـيم",
           "count": 7,
-          "percentage": 20.59
+          "percentage": 20.6
         },
         {
-          "pattern": "ـر",
+          "pattern": "ـير",
           "count": 1,
-          "percentage": 2.94
+          "percentage": 2.9
         }
       ]
     },
@@ -17523,7 +17908,7 @@
         "textPlain": "سيهديهم ويصلح بالهم",
         "wordCount": 3,
         "charCount": 17,
-        "ending": "ـم"
+        "ending": "ـهم"
       },
       "longestAyah": {
         "numberInSurah": 16,
@@ -17531,7 +17916,7 @@
         "textPlain": "مثل الجنة التي وعد المتقون فيها أنهار من ماء غير ءاسن وأنهار من لبن لم يتغير طعمه وأنهار من خمر لذة للشاربين وأنهار من عسل مصفى ولهم فيها من كل الثمرات ومغفرة من ربهم كمن هو خالد في النار وسقوا ماء حميما فقطع أمعاءهم",
         "wordCount": 44,
         "charCount": 166,
-        "ending": "ـم"
+        "ending": "ـهم"
       },
       "histogramBins": [
         {
@@ -17579,14 +17964,19 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـم",
-          "count": 36,
-          "percentage": 92.31
+          "pattern": "ـهم",
+          "count": 26,
+          "percentage": 66.7
+        },
+        {
+          "pattern": "ـكم",
+          "count": 10,
+          "percentage": 25.6
         },
         {
           "pattern": "ـها",
           "count": 3,
-          "percentage": 7.69
+          "percentage": 7.7
         }
       ]
     },
@@ -17874,7 +18264,7 @@
         "textPlain": "إنا فتحنا لك فتحا مبينا",
         "wordCount": 5,
         "charCount": 19,
-        "ending": "ـزا"
+        "ending": "ـنًا"
       },
       "longestAyah": {
         "numberInSurah": 29,
@@ -17882,7 +18272,7 @@
         "textPlain": "محمد رسول الله والذين معه أشداء على الكفار رحماء بينهم ترياهم ركعا سجدا يبتغون فضلا من الله ورضوانا سيماهم في وجوههم من اثر السجود ذالك مثلهم في التورياة ومثلهم في الانجيل كزرع اخرج شطــه فــازره فاستغلظ فاستوىا علىا سوقه يعجب الزراع ليغيظ بهم الكفار وعد الله الذين ءامنوا وعملوا الصالحات منهم مغفرة وأجرا عظيما",
         "wordCount": 54,
         "charCount": 246,
-        "ending": "ـما"
+        "ending": "ـمًا"
       },
       "histogramBins": [
         {
@@ -17930,39 +18320,39 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـما",
+          "pattern": "ـمًا",
           "count": 13,
-          "percentage": 44.83
+          "percentage": 44.8
         },
         {
-          "pattern": "ـرا",
+          "pattern": "ـرًا",
           "count": 8,
-          "percentage": 27.59
+          "percentage": 27.6
         },
         {
-          "pattern": "ـلا",
+          "pattern": "ـلًا",
           "count": 3,
-          "percentage": 10.34
+          "percentage": 10.3
         },
         {
-          "pattern": "ـبا",
+          "pattern": "ـبًا",
           "count": 2,
           "percentage": 6.9
         },
         {
-          "pattern": "ـنا",
+          "pattern": "ـدًا",
           "count": 1,
-          "percentage": 3.45
+          "percentage": 3.4
         },
         {
-          "pattern": "ـزا",
+          "pattern": "ـزًا",
           "count": 1,
-          "percentage": 3.45
+          "percentage": 3.4
         },
         {
-          "pattern": "ـدا",
+          "pattern": "ـنًا",
           "count": 1,
-          "percentage": 3.45
+          "percentage": 3.4
         }
       ]
     },
@@ -18250,7 +18640,7 @@
         "textPlain": "فضلا من الله ونعمة والله عليم حكيم",
         "wordCount": 7,
         "charCount": 28,
-        "ending": "ـوم / ـيم"
+        "ending": "ـيم"
       },
       "longestAyah": {
         "numberInSurah": 11,
@@ -18258,7 +18648,7 @@
         "textPlain": "ياأيها الذين ءامنوا لا يسخر قوم من قوم عسىا أن يكونوا خيرا منهم ولا نساء من نساء عسىا أن يكن خيرا منهن ولا تلمزوا أنفسكم ولا تنابزوا بالالقاب بيس الاسم الفسوق بعد الايمان ومن لم يتب فأولائك هم الظالمون",
         "wordCount": 39,
         "charCount": 156,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "histogramBins": [
         {
@@ -18306,19 +18696,24 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 10,
-          "percentage": 55.56
-        },
-        {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـون",
           "count": 7,
-          "percentage": 38.89
+          "percentage": 38.9
         },
         {
-          "pattern": "ـر",
+          "pattern": "ـيم",
+          "count": 7,
+          "percentage": 38.9
+        },
+        {
+          "pattern": "ـين",
+          "count": 3,
+          "percentage": 16.7
+        },
+        {
+          "pattern": "ـير",
           "count": 1,
-          "percentage": 5.56
+          "percentage": 5.6
         }
       ]
     },
@@ -18606,7 +19001,7 @@
         "textPlain": "ق والقرءان المجيد",
         "wordCount": 3,
         "charCount": 15,
-        "ending": "ـد / ـذ"
+        "ending": "ـيد"
       },
       "longestAyah": {
         "numberInSurah": 16,
@@ -18614,7 +19009,7 @@
         "textPlain": "ولقد خلقنا الانسان ونعلم ما توسوس به نفسه ونحن أقرب إليه من حبل الوريد",
         "wordCount": 14,
         "charCount": 56,
-        "ending": "ـيص"
+        "ending": "ـيد"
       },
       "histogramBins": [
         {
@@ -18662,44 +19057,54 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـد / ـذ",
-          "count": 27,
-          "percentage": 60
+          "pattern": "ـيد",
+          "count": 24,
+          "percentage": 53.3
         },
         {
-          "pattern": "ـب",
-          "count": 7,
-          "percentage": 15.56
+          "pattern": "ـيب",
+          "count": 5,
+          "percentage": 11.1
         },
         {
           "pattern": "ـوج",
           "count": 3,
-          "percentage": 6.67
+          "percentage": 6.7
         },
         {
-          "pattern": "ـيظ",
+          "pattern": "ـود",
+          "count": 3,
+          "percentage": 6.7
+        },
+        {
+          "pattern": "ـوب",
           "count": 2,
-          "percentage": 4.44
+          "percentage": 4.4
         },
         {
           "pattern": "ـيج",
           "count": 2,
-          "percentage": 4.44
+          "percentage": 4.4
         },
         {
-          "pattern": "ـر",
+          "pattern": "ـير",
           "count": 2,
-          "percentage": 4.44
+          "percentage": 4.4
+        },
+        {
+          "pattern": "ـيظ",
+          "count": 2,
+          "percentage": 4.4
         },
         {
           "pattern": "ـوط",
           "count": 1,
-          "percentage": 2.22
+          "percentage": 2.2
         },
         {
           "pattern": "ـيص",
           "count": 1,
-          "percentage": 2.22
+          "percentage": 2.2
         }
       ]
     },
@@ -18987,7 +19392,7 @@
         "textPlain": "قتل الخراصون",
         "wordCount": 2,
         "charCount": 10,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "longestAyah": {
         "numberInSurah": 52,
@@ -18995,7 +19400,7 @@
         "textPlain": "كذالك ما أتى الذين من قبلهم من رسول الا قالوا ساحر او مجنون",
         "wordCount": 13,
         "charCount": 46,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "histogramBins": [
         {
@@ -19043,39 +19448,54 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 42,
-          "percentage": 70
+          "pattern": "ـون",
+          "count": 24,
+          "percentage": 40
         },
         {
-          "pattern": "ـوم / ـيم",
-          "count": 9,
-          "percentage": 15
+          "pattern": "ـين",
+          "count": 18,
+          "percentage": 30
         },
         {
-          "pattern": "ـرا",
+          "pattern": "ـيم",
+          "count": 7,
+          "percentage": 11.7
+        },
+        {
+          "pattern": "ـرًا",
           "count": 3,
           "percentage": 5
         },
         {
-          "pattern": "ـق / ـك",
-          "count": 3,
-          "percentage": 5
+          "pattern": "ـك",
+          "count": 2,
+          "percentage": 3.3
         },
         {
-          "pattern": "ـوا",
-          "count": 1,
-          "percentage": 1.67
+          "pattern": "ـوم",
+          "count": 2,
+          "percentage": 3.3
         },
         {
-          "pattern": "ـقع",
+          "pattern": "ـع",
           "count": 1,
-          "percentage": 1.67
+          "percentage": 1.7
         },
         {
-          "pattern": "ـلف",
+          "pattern": "ـف",
           "count": 1,
-          "percentage": 1.67
+          "percentage": 1.7
+        },
+        {
+          "pattern": "ـق",
+          "count": 1,
+          "percentage": 1.7
+        },
+        {
+          "pattern": "ـوًا",
+          "count": 1,
+          "percentage": 1.7
         }
       ]
     },
@@ -19363,7 +19783,7 @@
         "textPlain": "في رق منشور",
         "wordCount": 3,
         "charCount": 9,
-        "ending": "ـر"
+        "ending": "ـور"
       },
       "longestAyah": {
         "numberInSurah": 19,
@@ -19371,7 +19791,7 @@
         "textPlain": "والذين ءامنوا واتبعتهم ذريتهم بإيمان الحقنا بهم ذرياتهم وما ألتناهم من عملهم من شيء كل امري بما كسب رهين",
         "wordCount": 19,
         "charCount": 83,
-        "ending": "ـون / ـين"
+        "ending": "ـين"
       },
       "histogramBins": [
         {
@@ -19419,39 +19839,44 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 30,
-          "percentage": 63.83
+          "pattern": "ـون",
+          "count": 23,
+          "percentage": 48.9
         },
         {
-          "pattern": "ـوم / ـيم",
-          "count": 8,
-          "percentage": 17.02
+          "pattern": "ـين",
+          "count": 7,
+          "percentage": 14.9
         },
         {
-          "pattern": "ـر",
+          "pattern": "ـور",
           "count": 4,
-          "percentage": 8.51
+          "percentage": 8.5
         },
         {
-          "pattern": "ـرا",
+          "pattern": "ـوم",
+          "count": 4,
+          "percentage": 8.5
+        },
+        {
+          "pattern": "ـيم",
+          "count": 4,
+          "percentage": 8.5
+        },
+        {
+          "pattern": "ـرًا",
           "count": 2,
-          "percentage": 4.26
+          "percentage": 4.3
+        },
+        {
+          "pattern": "ـع",
+          "count": 2,
+          "percentage": 4.3
         },
         {
           "pattern": "ـوع",
           "count": 1,
-          "percentage": 2.13
-        },
-        {
-          "pattern": "ـقع",
-          "count": 1,
-          "percentage": 2.13
-        },
-        {
-          "pattern": "ـفع",
-          "count": 1,
-          "percentage": 2.13
+          "percentage": 2.1
         }
       ]
     },
@@ -19739,7 +20164,7 @@
         "textPlain": "ثم دنا فتدلىا",
         "wordCount": 3,
         "charCount": 10,
-        "ending": "ـة / ـه"
+        "ending": "ـى"
       },
       "longestAyah": {
         "numberInSurah": 31,
@@ -19747,7 +20172,7 @@
         "textPlain": "الذين يجتنبون كبائر الاثم والفواحش إلا اللمم إن ربك واسع المغفرة هو أعلم بكم إذ انشأكم من الارض وإذ انتم أجنة في بطون أمهاتكم فلا تزكوا أنفسكم هو أعلم بمن اتقىا",
         "wordCount": 31,
         "charCount": 125,
-        "ending": "ـقى"
+        "ending": "ـى"
       },
       "histogramBins": [
         {
@@ -19795,114 +20220,29 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـرى",
-          "count": 10,
-          "percentage": 16.39
+          "pattern": "ـى",
+          "count": 53,
+          "percentage": 86.9
         },
         {
-          "pattern": "ـوى",
-          "count": 7,
-          "percentage": 11.48
-        },
-        {
-          "pattern": "ـلى",
-          "count": 6,
-          "percentage": 9.84
-        },
-        {
-          "pattern": "ـنى",
-          "count": 5,
-          "percentage": 8.2
-        },
-        {
-          "pattern": "ـثى",
+          "pattern": "ـون",
           "count": 3,
-          "percentage": 4.92
+          "percentage": 4.9
         },
         {
-          "pattern": "ـدى",
-          "count": 3,
-          "percentage": 4.92
-        },
-        {
-          "pattern": "ـون / ـين",
-          "count": 3,
-          "percentage": 4.92
-        },
-        {
-          "pattern": "ـحى",
+          "pattern": "ـة",
           "count": 2,
-          "percentage": 3.28
-        },
-        {
-          "pattern": "ـهى",
-          "count": 2,
-          "percentage": 3.28
-        },
-        {
-          "pattern": "ـشى",
-          "count": 2,
-          "percentage": 3.28
-        },
-        {
-          "pattern": "ـغى",
-          "count": 2,
-          "percentage": 3.28
-        },
-        {
-          "pattern": "ـزى",
-          "count": 2,
-          "percentage": 3.28
+          "percentage": 3.3
         },
         {
           "pattern": "ـيا",
           "count": 2,
-          "percentage": 3.28
-        },
-        {
-          "pattern": "ـقى",
-          "count": 2,
-          "percentage": 3.28
-        },
-        {
-          "pattern": "ـفى",
-          "count": 2,
-          "percentage": 3.28
-        },
-        {
-          "pattern": "ـة / ـه",
-          "count": 2,
-          "percentage": 3.28
-        },
-        {
-          "pattern": "ـأى",
-          "count": 1,
-          "percentage": 1.64
-        },
-        {
-          "pattern": "ـضى",
-          "count": 1,
-          "percentage": 1.64
-        },
-        {
-          "pattern": "ـسى",
-          "count": 1,
-          "percentage": 1.64
-        },
-        {
-          "pattern": "ـعى",
-          "count": 1,
-          "percentage": 1.64
-        },
-        {
-          "pattern": "ـكى",
-          "count": 1,
-          "percentage": 1.64
+          "percentage": 3.3
         },
         {
           "pattern": "ـوا",
           "count": 1,
-          "percentage": 1.64
+          "percentage": 1.6
         }
       ]
     },
@@ -20536,7 +20876,7 @@
         "textPlain": "مدهامتان",
         "wordCount": 1,
         "charCount": 7,
-        "ending": "ـن"
+        "ending": "ـان"
       },
       "longestAyah": {
         "numberInSurah": 31,
@@ -20544,7 +20884,7 @@
         "textPlain": "يامعشر الجن والانس إن استطعتم أن تنفذوا من اقطار السماوات والارض فانفذوا لا تنفذون إلا بسلطان",
         "wordCount": 16,
         "charCount": 74,
-        "ending": "ـن"
+        "ending": "ـان"
       },
       "histogramBins": [
         {
@@ -20593,28 +20933,38 @@
       "verseEndings": [
         {
           "pattern": "ـان",
-          "count": 51,
-          "percentage": 66.23
+          "count": 61,
+          "percentage": 79.2
+        },
+        {
+          "pattern": "ـام",
+          "count": 7,
+          "percentage": 9.1
+        },
+        {
+          "pattern": "ـار",
+          "count": 3,
+          "percentage": 3.9
+        },
+        {
+          "pattern": "ـين",
+          "count": 3,
+          "percentage": 3.9
         },
         {
           "pattern": "ـن",
-          "count": 11,
-          "percentage": 14.29
+          "count": 1,
+          "percentage": 1.3
         },
         {
-          "pattern": "ـم",
-          "count": 7,
-          "percentage": 9.09
+          "pattern": "ـون",
+          "count": 1,
+          "percentage": 1.3
         },
         {
-          "pattern": "ـون / ـين",
-          "count": 5,
-          "percentage": 6.49
-        },
-        {
-          "pattern": "ـر",
-          "count": 3,
-          "percentage": 3.9
+          "pattern": "ـين (لين)",
+          "count": 1,
+          "percentage": 1.3
         }
       ]
     },
@@ -20902,7 +21252,7 @@
         "textPlain": "وظل ممدود",
         "wordCount": 2,
         "charCount": 8,
-        "ending": "ـد / ـذ"
+        "ending": "ـود"
       },
       "longestAyah": {
         "numberInSurah": 50,
@@ -20910,7 +21260,7 @@
         "textPlain": "وكانوا يقولون أئذا متنا وكنا ترابا وعظاما انا لمبعوثون",
         "wordCount": 9,
         "charCount": 45,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "histogramBins": [
         {
@@ -20958,74 +21308,84 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 54,
-          "percentage": 54.55
+          "pattern": "ـون",
+          "count": 34,
+          "percentage": 34.3
         },
         {
-          "pattern": "ـوم / ـيم",
-          "count": 18,
-          "percentage": 18.18
+          "pattern": "ـين",
+          "count": 20,
+          "percentage": 20.2
         },
         {
-          "pattern": "ـة / ـه",
+          "pattern": "ـيم",
+          "count": 13,
+          "percentage": 13.1
+        },
+        {
+          "pattern": "ـة",
           "count": 12,
-          "percentage": 12.12
+          "percentage": 12.1
         },
         {
-          "pattern": "ـد / ـذ",
+          "pattern": "ـوم",
+          "count": 5,
+          "percentage": 5.1
+        },
+        {
+          "pattern": "ـود",
           "count": 3,
-          "percentage": 3.03
+          "percentage": 3
         },
         {
-          "pattern": "ـما",
+          "pattern": "ـال",
           "count": 2,
-          "percentage": 2.02
+          "percentage": 2
         },
         {
-          "pattern": "ـل",
+          "pattern": "ـمًا",
           "count": 2,
-          "percentage": 2.02
-        },
-        {
-          "pattern": "ـجا",
-          "count": 1,
-          "percentage": 1.01
-        },
-        {
-          "pattern": "ـصا / ـسا",
-          "count": 1,
-          "percentage": 1.01
-        },
-        {
-          "pattern": "ـثا",
-          "count": 1,
-          "percentage": 1.01
-        },
-        {
-          "pattern": "ـق / ـك",
-          "count": 1,
-          "percentage": 1.01
-        },
-        {
-          "pattern": "ـب",
-          "count": 1,
-          "percentage": 1.01
+          "percentage": 2
         },
         {
           "pattern": "ـاء",
           "count": 1,
-          "percentage": 1.01
+          "percentage": 1
         },
         {
-          "pattern": "ـرا",
+          "pattern": "ـبًا",
           "count": 1,
-          "percentage": 1.01
+          "percentage": 1
         },
         {
-          "pattern": "ـبا",
+          "pattern": "ـثًا",
           "count": 1,
-          "percentage": 1.01
+          "percentage": 1
+        },
+        {
+          "pattern": "ـجًا",
+          "count": 1,
+          "percentage": 1
+        },
+        {
+          "pattern": "ـرًا",
+          "count": 1,
+          "percentage": 1
+        },
+        {
+          "pattern": "ـسًا",
+          "count": 1,
+          "percentage": 1
+        },
+        {
+          "pattern": "ـوب",
+          "count": 1,
+          "percentage": 1
+        },
+        {
+          "pattern": "ـيق",
+          "count": 1,
+          "percentage": 1
         }
       ]
     },
@@ -21313,7 +21673,7 @@
         "textPlain": "له ملك السماوات والارض وإلى الله ترجع الامور",
         "wordCount": 8,
         "charCount": 35,
-        "ending": "ـر"
+        "ending": "ـور"
       },
       "longestAyah": {
         "numberInSurah": 13,
@@ -21321,7 +21681,7 @@
         "textPlain": "يوم يقول المنافقون والمنافقات للذين ءامنوا انظرونا نقتبس من نوركم قيل ارجعوا وراءكم فالتمسوا نورا فضرب بينهم بسور له باب باطنه فيه الرحمة وظاهره من قبله العذاب ينادونهم ألم نكن معكم قالوا بلىا ولاكنكم فتنتم أنفسكم وتربصتم وارتبتم وغرتكم الاماني حتىا جاء امر الله وغركم بالله الغرور",
         "wordCount": 47,
         "charCount": 228,
-        "ending": "ـر"
+        "ending": "ـور"
       },
       "histogramBins": [
         {
@@ -21369,24 +21729,39 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـر",
-          "count": 12,
-          "percentage": 42.86
-        },
-        {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـيم",
           "count": 10,
-          "percentage": 35.71
+          "percentage": 35.7
         },
         {
-          "pattern": "ـون / ـين",
+          "pattern": "ـير",
+          "count": 6,
+          "percentage": 21.4
+        },
+        {
+          "pattern": "ـور",
           "count": 5,
-          "percentage": 17.86
+          "percentage": 17.9
         },
         {
-          "pattern": "ـد / ـذ",
+          "pattern": "ـون",
+          "count": 4,
+          "percentage": 14.3
+        },
+        {
+          "pattern": "ـيد",
           "count": 1,
-          "percentage": 3.57
+          "percentage": 3.6
+        },
+        {
+          "pattern": "ـيز",
+          "count": 1,
+          "percentage": 3.6
+        },
+        {
+          "pattern": "ـين",
+          "count": 1,
+          "percentage": 3.6
         }
       ]
     },
@@ -21674,7 +22049,7 @@
         "textPlain": "أعد الله لهم عذابا شديدا انهم ساء ما كانوا يعملون",
         "wordCount": 10,
         "charCount": 40,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "longestAyah": {
         "numberInSurah": 21,
@@ -21682,7 +22057,7 @@
         "textPlain": "لا تجد قوما يومنون بالله واليوم الاخر يوادون من حاد الله ورسوله ولو كانوا ءاباءهم أو ابناءهم أو اخوانهم أو عشيرتهم أولائك كتب في قلوبهم الايمان وأيدهم بروح منه ويدخلهم جنات تجري من تحتها الانهار خالدين فيها رضي الله عنهم ورضوا عنه أولائك حزب الله ألا إن حزب الله هم المفلحون",
         "wordCount": 51,
         "charCount": 217,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "histogramBins": [
         {
@@ -21730,24 +22105,39 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 11,
-          "percentage": 52.38
+          "pattern": "ـون",
+          "count": 9,
+          "percentage": 42.9
         },
         {
-          "pattern": "ـر",
-          "count": 6,
-          "percentage": 28.57
+          "pattern": "ـير",
+          "count": 4,
+          "percentage": 19
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـيم",
           "count": 3,
-          "percentage": 14.29
+          "percentage": 14.3
         },
         {
-          "pattern": "ـد / ـذ",
+          "pattern": "ـين",
+          "count": 2,
+          "percentage": 9.5
+        },
+        {
+          "pattern": "ـور",
           "count": 1,
-          "percentage": 4.76
+          "percentage": 4.8
+        },
+        {
+          "pattern": "ـيد",
+          "count": 1,
+          "percentage": 4.8
+        },
+        {
+          "pattern": "ـيز",
+          "count": 1,
+          "percentage": 4.8
         }
       ]
     },
@@ -22035,7 +22425,7 @@
         "textPlain": "سبح لله ما في السماوات وما في الارض وهو العزيز الحكيم",
         "wordCount": 11,
         "charCount": 41,
-        "ending": "ـون / ـين"
+        "ending": "ـيم"
       },
       "longestAyah": {
         "numberInSurah": 2,
@@ -22043,7 +22433,7 @@
         "textPlain": "هو الذي أخرج الذين كفروا من اهل الكتاب من ديارهم لأول الحشر ما ظننتم أن يخرجوا وظنوا أنهم مانعتهم حصونهم من الله فأتياهم الله من حيث لم يحتسبوا وقذف في قلوبهم الرعب يخربون بيوتهم بأيديهم وأيدي المومنين فاعتبروا ياأولي الابصار",
         "wordCount": 41,
         "charCount": 181,
-        "ending": "ـر"
+        "ending": "ـار"
       },
       "histogramBins": [
         {
@@ -22091,24 +22481,34 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 14,
-          "percentage": 58.33
+          "pattern": "ـون",
+          "count": 11,
+          "percentage": 45.8
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـيم",
           "count": 5,
-          "percentage": 20.83
+          "percentage": 20.8
         },
         {
-          "pattern": "ـر",
+          "pattern": "ـين",
           "count": 3,
           "percentage": 12.5
         },
         {
-          "pattern": "ـب",
+          "pattern": "ـاب",
           "count": 2,
-          "percentage": 8.33
+          "percentage": 8.3
+        },
+        {
+          "pattern": "ـار",
+          "count": 2,
+          "percentage": 8.3
+        },
+        {
+          "pattern": "ـير",
+          "count": 1,
+          "percentage": 4.2
         }
       ]
     },
@@ -22396,7 +22796,7 @@
         "textPlain": "ربنا لا تجعلنا فتنة للذين كفروا واغفر لنا ربنا إنك أنت العزيز الحكيم",
         "wordCount": 13,
         "charCount": 56,
-        "ending": "ـوم / ـيم"
+        "ending": "ـيم"
       },
       "longestAyah": {
         "numberInSurah": 10,
@@ -22404,7 +22804,7 @@
         "textPlain": "ياأيها الذين ءامنوا إذا جاءكم المومنات مهاجرات فامتحنوهن الله أعلم بإيمانهن فإن علمتموهن مومنات فلا ترجعوهن إلى الكفار لا هن حل لهم ولا هم يحلون لهن وءاتوهم ما أنفقوا ولا جناح عليكم أن تنكحوهن إذا ءاتيتموهن أجورهن ولا تمسكوا بعصم الكوافر وســلوا ما أنفقتم وليســلوا ما أنفقوا ذالكم حكم الله يحكم بينكم والله عليم حكيم",
         "wordCount": 55,
         "charCount": 252,
-        "ending": "ـوم / ـيم"
+        "ending": "ـيم"
       },
       "histogramBins": [
         {
@@ -22452,29 +22852,39 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
+          "pattern": "ـيم",
           "count": 4,
-          "percentage": 30.77
+          "percentage": 30.8
         },
         {
-          "pattern": "ـوم / ـيم",
-          "count": 4,
-          "percentage": 30.77
-        },
-        {
-          "pattern": "ـر",
+          "pattern": "ـون",
           "count": 3,
-          "percentage": 23.08
+          "percentage": 23.1
         },
         {
-          "pattern": "ـل",
-          "count": 1,
-          "percentage": 7.69
+          "pattern": "ـير",
+          "count": 2,
+          "percentage": 15.4
         },
         {
-          "pattern": "ـد / ـذ",
+          "pattern": "ـور",
           "count": 1,
-          "percentage": 7.69
+          "percentage": 7.7
+        },
+        {
+          "pattern": "ـيد",
+          "count": 1,
+          "percentage": 7.7
+        },
+        {
+          "pattern": "ـيل",
+          "count": 1,
+          "percentage": 7.7
+        },
+        {
+          "pattern": "ـين",
+          "count": 1,
+          "percentage": 7.7
         }
       ]
     },
@@ -22764,7 +23174,7 @@
         "textPlain": "كبر مقتا عند الله أن تقولوا ما لا تفعلون",
         "wordCount": 9,
         "charCount": 32,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "longestAyah": {
         "numberInSurah": 14,
@@ -22772,7 +23182,7 @@
         "textPlain": "ياأيها الذين ءامنوا كونوا أنصارا لله كما قال عيسى ابن مريم للحواريـن من انصاري إلى الله قال الحواريون نحن أنصار الله فــامنت طائفة من بني إسراءيل وكفرت طائفة فأيدنا الذين ءامنوا علىا عدوهم فأصبحوا ظاهرين",
         "wordCount": 35,
         "charCount": 164,
-        "ending": "ـون / ـين"
+        "ending": "ـين"
       },
       "histogramBins": [
         {
@@ -22820,19 +23230,24 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 10,
-          "percentage": 71.43
+          "pattern": "ـون",
+          "count": 5,
+          "percentage": 35.7
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـين",
+          "count": 5,
+          "percentage": 35.7
+        },
+        {
+          "pattern": "ـيم",
           "count": 3,
-          "percentage": 21.43
+          "percentage": 21.4
         },
         {
           "pattern": "ـوص",
           "count": 1,
-          "percentage": 7.14
+          "percentage": 7.1
         }
       ]
     },
@@ -23122,7 +23537,7 @@
         "textPlain": "وءاخرين منهم لما يلحقوا بهم وهو العزيز الحكيم",
         "wordCount": 8,
         "charCount": 38,
-        "ending": "ـوم / ـيم"
+        "ending": "ـيم"
       },
       "longestAyah": {
         "numberInSurah": 5,
@@ -23130,7 +23545,7 @@
         "textPlain": "مثل الذين حملوا التورياة ثم لم يحملوها كمثل الحمار يحمل أسفارا بيس مثل القوم الذين كذبوا بــايات الله والله لا يهدي القوم الظالمين",
         "wordCount": 23,
         "charCount": 103,
-        "ending": "ـون / ـين"
+        "ending": "ـين"
       },
       "histogramBins": [
         {
@@ -23178,14 +23593,19 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 8,
-          "percentage": 72.73
+          "pattern": "ـين",
+          "count": 5,
+          "percentage": 45.5
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـون",
           "count": 3,
-          "percentage": 27.27
+          "percentage": 27.3
+        },
+        {
+          "pattern": "ـيم",
+          "count": 3,
+          "percentage": 27.3
         }
       ]
     },
@@ -23475,7 +23895,7 @@
         "textPlain": "ولن يوخر الله نفسا اذا جاء اجلها والله خبير بما تعملون",
         "wordCount": 11,
         "charCount": 44,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "longestAyah": {
         "numberInSurah": 4,
@@ -23483,7 +23903,7 @@
         "textPlain": "وإذا رأيتهم تعجبك أجسامهم وإن يقولوا تسمع لقولهم كأنهم خشب مسندة يحسبون كل صيحة عليهم هم العدو فاحذرهم قاتلهم الله أنىا يوفكون",
         "wordCount": 22,
         "charCount": 103,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "histogramBins": [
         {
@@ -23531,9 +23951,14 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 11,
-          "percentage": 100
+          "pattern": "ـون",
+          "count": 9,
+          "percentage": 81.8
+        },
+        {
+          "pattern": "ـين",
+          "count": 2,
+          "percentage": 18.2
         }
       ]
     },
@@ -23821,7 +24246,7 @@
         "textPlain": "عالم الغيب والشهادة العزيز الحكيم",
         "wordCount": 5,
         "charCount": 27,
-        "ending": "ـوم / ـيم"
+        "ending": "ـيم"
       },
       "longestAyah": {
         "numberInSurah": 9,
@@ -23829,7 +24254,7 @@
         "textPlain": "يوم يجمعكم ليوم الجمع ذالك يوم التغابن ومن يومن بالله ويعمل صالحا نكفر عنه سيــاته وندخله جنات تجري من تحتها الانهار خالدين فيها أبدا ذالك الفوز العظيم",
         "wordCount": 27,
         "charCount": 117,
-        "ending": "ـوم / ـيم"
+        "ending": "ـيم"
       },
       "histogramBins": [
         {
@@ -23877,24 +24302,34 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـر",
+          "pattern": "ـيم",
           "count": 7,
-          "percentage": 38.89
+          "percentage": 38.9
         },
         {
-          "pattern": "ـوم / ـيم",
-          "count": 7,
-          "percentage": 38.89
+          "pattern": "ـير",
+          "count": 6,
+          "percentage": 33.3
         },
         {
-          "pattern": "ـون / ـين",
-          "count": 3,
-          "percentage": 16.67
+          "pattern": "ـون",
+          "count": 2,
+          "percentage": 11.1
         },
         {
-          "pattern": "ـد / ـذ",
+          "pattern": "ـور",
           "count": 1,
-          "percentage": 5.56
+          "percentage": 5.6
+        },
+        {
+          "pattern": "ـيد",
+          "count": 1,
+          "percentage": 5.6
+        },
+        {
+          "pattern": "ـين",
+          "count": 1,
+          "percentage": 5.6
         }
       ]
     },
@@ -24182,7 +24617,7 @@
         "textPlain": "فذاقت وبال أمرها وكان عاقبة أمرها خسرا",
         "wordCount": 7,
         "charCount": 31,
-        "ending": "ـرا"
+        "ending": "ـرًا"
       },
       "longestAyah": {
         "numberInSurah": 1,
@@ -24190,7 +24625,7 @@
         "textPlain": "ياأيها النبيء اذا طلقتم النساء فطلقوهن لعدتهن وأحصوا العدة واتقوا الله ربكم لا تخرجوهن من بيوتهن ولا يخرجن إلا أن ياتين بفاحشة مبينة وتلك حدود الله ومن يتعد حدود الله فقد ظلم نفسه لا تدري لعل الله يحدث بعد ذالك أمرا",
         "wordCount": 41,
         "charCount": 172,
-        "ending": "ـرا"
+        "ending": "ـرًا"
       },
       "histogramBins": [
         {
@@ -24238,29 +24673,29 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـرا",
+          "pattern": "ـرًا",
           "count": 8,
-          "percentage": 66.67
+          "percentage": 66.7
         },
         {
-          "pattern": "ـجا",
+          "pattern": "ـجًا",
           "count": 1,
-          "percentage": 8.33
+          "percentage": 8.3
         },
         {
-          "pattern": "ـرى",
+          "pattern": "ـقًا",
           "count": 1,
-          "percentage": 8.33
+          "percentage": 8.3
         },
         {
-          "pattern": "ـقا / ـكا",
+          "pattern": "ـمًا",
           "count": 1,
-          "percentage": 8.33
+          "percentage": 8.3
         },
         {
-          "pattern": "ـما",
+          "pattern": "ـى",
           "count": 1,
-          "percentage": 8.33
+          "percentage": 8.3
         }
       ]
     },
@@ -24548,7 +24983,7 @@
         "textPlain": "قد فرض الله لكم تحلة أيمانكم والله مولياكم وهو العليم الحكيم",
         "wordCount": 11,
         "charCount": 48,
-        "ending": "ـوم / ـيم"
+        "ending": "ـيم"
       },
       "longestAyah": {
         "numberInSurah": 8,
@@ -24556,7 +24991,7 @@
         "textPlain": "ياأيها الذين ءامنوا توبوا إلى الله توبة نصوحا عسىا ربكم أن يكفر عنكم سيــاتكم ويدخلكم جنات تجري من تحتها الانهار يوم لا يخزي الله النبيء والذين ءامنوا معه نورهم يسعىا بين أيديهم وبأيمانهم يقولون ربنا أتمم لنا نورنا واغفر لنا إنك علىا كل شيء قدير",
         "wordCount": 46,
         "charCount": 192,
-        "ending": "ـر"
+        "ending": "ـير"
       },
       "histogramBins": [
         {
@@ -24604,24 +25039,29 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 5,
-          "percentage": 41.67
-        },
-        {
-          "pattern": "ـر",
+          "pattern": "ـير",
           "count": 4,
-          "percentage": 33.33
+          "percentage": 33.3
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـين",
+          "count": 3,
+          "percentage": 25
+        },
+        {
+          "pattern": "ـون",
           "count": 2,
-          "percentage": 16.67
+          "percentage": 16.7
         },
         {
-          "pattern": "ـرا",
+          "pattern": "ـيم",
+          "count": 2,
+          "percentage": 16.7
+        },
+        {
+          "pattern": "ـرًا",
           "count": 1,
-          "percentage": 8.33
+          "percentage": 8.3
         }
       ]
     },
@@ -24909,7 +25349,7 @@
         "textPlain": "قالوا بلىا قد جآءنا نذير",
         "wordCount": 5,
         "charCount": 19,
-        "ending": "ـر"
+        "ending": "ـير"
       },
       "longestAyah": {
         "numberInSurah": 5,
@@ -24917,7 +25357,7 @@
         "textPlain": "ولقد زينا السماء الدنيا بمصابيح وجعلناها رجوما للشياطين وأعتدنا لهم عذاب السعير",
         "wordCount": 12,
         "charCount": 65,
-        "ending": "ـر"
+        "ending": "ـير"
       },
       "histogramBins": [
         {
@@ -24965,19 +25405,29 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـر",
-          "count": 22,
-          "percentage": 70.97
+          "pattern": "ـير",
+          "count": 14,
+          "percentage": 45.2
         },
         {
-          "pattern": "ـون / ـين",
-          "count": 7,
-          "percentage": 22.58
+          "pattern": "ـور",
+          "count": 8,
+          "percentage": 25.8
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـين",
+          "count": 4,
+          "percentage": 12.9
+        },
+        {
+          "pattern": "ـون",
+          "count": 3,
+          "percentage": 9.7
+        },
+        {
+          "pattern": "ـيم",
           "count": 2,
-          "percentage": 6.45
+          "percentage": 6.5
         }
       ]
     },
@@ -25265,7 +25715,7 @@
         "textPlain": "ولا يستثنون",
         "wordCount": 2,
         "charCount": 10,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "longestAyah": {
         "numberInSurah": 51,
@@ -25273,7 +25723,7 @@
         "textPlain": "وإن يكاد الذين كفروا ليزلقونك بأبصارهم لما سمعوا الذكر ويقولون إنه لمجنون",
         "wordCount": 12,
         "charCount": 61,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "histogramBins": [
         {
@@ -25321,14 +25771,24 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 42,
-          "percentage": 80.77
+          "pattern": "ـون",
+          "count": 25,
+          "percentage": 48.1
         },
         {
-          "pattern": "ـوم / ـيم",
-          "count": 10,
-          "percentage": 19.23
+          "pattern": "ـين",
+          "count": 17,
+          "percentage": 32.7
+        },
+        {
+          "pattern": "ـيم",
+          "count": 7,
+          "percentage": 13.5
+        },
+        {
+          "pattern": "ـوم",
+          "count": 3,
+          "percentage": 5.8
         }
       ]
     },
@@ -25616,7 +26076,7 @@
         "textPlain": "خذوه فغلوه",
         "wordCount": 2,
         "charCount": 9,
-        "ending": "ـة / ـه"
+        "ending": "ـه"
       },
       "longestAyah": {
         "numberInSurah": 6,
@@ -25624,7 +26084,7 @@
         "textPlain": "سخرها عليهم سبع ليال وثمانية أيام حسوما فترى القوم فيها صرعىا كأنهم أعجاز نخل خاوية",
         "wordCount": 15,
         "charCount": 67,
-        "ending": "ـة / ـه"
+        "ending": "ـة"
       },
       "histogramBins": [
         {
@@ -25672,24 +26132,39 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـة / ـه",
-          "count": 32,
-          "percentage": 61.54
+          "pattern": "ـة",
+          "count": 22,
+          "percentage": 42.3
         },
         {
-          "pattern": "ـون / ـين",
-          "count": 15,
-          "percentage": 28.85
+          "pattern": "ـين",
+          "count": 10,
+          "percentage": 19.2
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـيَهْ",
+          "count": 6,
+          "percentage": 11.5
+        },
+        {
+          "pattern": "ـون",
+          "count": 5,
+          "percentage": 9.6
+        },
+        {
+          "pattern": "ـه",
           "count": 4,
-          "percentage": 7.69
+          "percentage": 7.7
         },
         {
-          "pattern": "ـل",
+          "pattern": "ـيم",
+          "count": 4,
+          "percentage": 7.7
+        },
+        {
+          "pattern": "ـيل",
           "count": 1,
-          "percentage": 1.92
+          "percentage": 1.9
         }
       ]
     },
@@ -25977,7 +26452,7 @@
         "textPlain": "وجمع فأوعىا",
         "wordCount": 2,
         "charCount": 9,
-        "ending": "ـعى"
+        "ending": "ـى"
       },
       "longestAyah": {
         "numberInSurah": 4,
@@ -25985,7 +26460,7 @@
         "textPlain": "تعرج الملائكة والروح إليه في يوم كان مقداره خمسين ألف سنة",
         "wordCount": 11,
         "charCount": 46,
-        "ending": "ـة / ـه"
+        "ending": "ـة"
       },
       "histogramBins": [
         {
@@ -26033,89 +26508,84 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 20,
-          "percentage": 45.45
+          "pattern": "ـون",
+          "count": 14,
+          "percentage": 31.8
         },
         {
-          "pattern": "ـة / ـه",
-          "count": 5,
-          "percentage": 11.36
+          "pattern": "ـين",
+          "count": 6,
+          "percentage": 13.6
         },
         {
-          "pattern": "ـعا",
+          "pattern": "ـه",
+          "count": 4,
+          "percentage": 9.1
+        },
+        {
+          "pattern": "ـى",
+          "count": 4,
+          "percentage": 9.1
+        },
+        {
+          "pattern": "ـعًا",
           "count": 3,
-          "percentage": 6.82
+          "percentage": 6.8
         },
         {
-          "pattern": "ـوم / ـيم",
-          "count": 3,
-          "percentage": 6.82
+          "pattern": "ـع",
+          "count": 2,
+          "percentage": 4.5
         },
         {
-          "pattern": "ـقع",
+          "pattern": "ـوم",
+          "count": 2,
+          "percentage": 4.5
+        },
+        {
+          "pattern": "ـبًا",
           "count": 1,
-          "percentage": 2.27
+          "percentage": 2.3
         },
         {
-          "pattern": "ـفع",
+          "pattern": "ـة",
           "count": 1,
-          "percentage": 2.27
+          "percentage": 2.3
         },
         {
-          "pattern": "ـرج",
+          "pattern": "ـج",
           "count": 1,
-          "percentage": 2.27
+          "percentage": 2.3
         },
         {
-          "pattern": "ـلا",
+          "pattern": "ـدًا",
           "count": 1,
-          "percentage": 2.27
-        },
-        {
-          "pattern": "ـدا",
-          "count": 1,
-          "percentage": 2.27
-        },
-        {
-          "pattern": "ـبا",
-          "count": 1,
-          "percentage": 2.27
+          "percentage": 2.3
         },
         {
           "pattern": "ـل",
           "count": 1,
-          "percentage": 2.27
+          "percentage": 2.3
+        },
+        {
+          "pattern": "ـلًا",
+          "count": 1,
+          "percentage": 2.3
+        },
+        {
+          "pattern": "ـمًا",
+          "count": 1,
+          "percentage": 2.3
         },
         {
           "pattern": "ـن",
           "count": 1,
-          "percentage": 2.27
+          "percentage": 2.3
         },
         {
-          "pattern": "ـما",
+          "pattern": "ـيم",
           "count": 1,
-          "percentage": 2.27
-        },
-        {
-          "pattern": "ـظى",
-          "count": 1,
-          "percentage": 2.27
-        },
-        {
-          "pattern": "ـوى",
-          "count": 1,
-          "percentage": 2.27
-        },
-        {
-          "pattern": "ـلى",
-          "count": 1,
-          "percentage": 2.27
-        },
-        {
-          "pattern": "ـعى",
-          "count": 1,
-          "percentage": 2.27
+          "percentage": 2.3
         }
       ]
     },
@@ -26403,7 +26873,7 @@
         "textPlain": "وقد خلقكم أطوارا",
         "wordCount": 3,
         "charCount": 14,
-        "ending": "ـرا"
+        "ending": "ـرًا"
       },
       "longestAyah": {
         "numberInSurah": 7,
@@ -26411,7 +26881,7 @@
         "textPlain": "وإني كلما دعوتهم لتغفر لهم جعلوا أصابعهم في ءاذانهم واستغشوا ثيابهم وأصروا واستكبروا استكبارا",
         "wordCount": 14,
         "charCount": 79,
-        "ending": "ـون / ـين"
+        "ending": "ـرًا"
       },
       "histogramBins": [
         {
@@ -26459,44 +26929,54 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـرا",
+          "pattern": "ـرًا",
           "count": 18,
           "percentage": 60
         },
         {
-          "pattern": "ـون / ـين",
+          "pattern": "ـجًا",
           "count": 3,
           "percentage": 10
         },
         {
-          "pattern": "ـجا",
-          "count": 3,
-          "percentage": 10
-        },
-        {
-          "pattern": "ـطا / ـتا",
+          "pattern": "ـون",
           "count": 2,
-          "percentage": 6.67
+          "percentage": 6.7
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـتًا",
           "count": 1,
-          "percentage": 3.33
+          "percentage": 3.3
         },
         {
-          "pattern": "ـقا / ـكا",
+          "pattern": "ـطًا",
           "count": 1,
-          "percentage": 3.33
+          "percentage": 3.3
         },
         {
-          "pattern": "ـعا",
+          "pattern": "ـعًا",
           "count": 1,
-          "percentage": 3.33
+          "percentage": 3.3
         },
         {
-          "pattern": "ـلا",
+          "pattern": "ـقًا",
           "count": 1,
-          "percentage": 3.33
+          "percentage": 3.3
+        },
+        {
+          "pattern": "ـلًا",
+          "count": 1,
+          "percentage": 3.3
+        },
+        {
+          "pattern": "ـيم",
+          "count": 1,
+          "percentage": 3.3
+        },
+        {
+          "pattern": "ـين",
+          "count": 1,
+          "percentage": 3.3
         }
       ]
     },
@@ -26784,7 +27264,7 @@
         "textPlain": "قل اني لا أملك لكم ضرا ولا رشدا",
         "wordCount": 8,
         "charCount": 24,
-        "ending": "ـبا"
+        "ending": "ـدًا"
       },
       "longestAyah": {
         "numberInSurah": 23,
@@ -26792,7 +27272,7 @@
         "textPlain": "الا بلاغا من الله ورسالاته ومن يعص الله ورسوله فإن له نار جهنم خالدين فيها أبدا",
         "wordCount": 17,
         "charCount": 60,
-        "ending": "ـدا"
+        "ending": "ـدًا"
       },
       "histogramBins": [
         {
@@ -26840,24 +27320,24 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـدا",
+          "pattern": "ـدًا",
           "count": 19,
-          "percentage": 67.86
+          "percentage": 67.9
         },
         {
-          "pattern": "ـبا",
+          "pattern": "ـبًا",
           "count": 5,
-          "percentage": 17.86
+          "percentage": 17.9
         },
         {
-          "pattern": "ـقا / ـكا",
+          "pattern": "ـقًا",
           "count": 3,
-          "percentage": 10.71
+          "percentage": 10.7
         },
         {
-          "pattern": "ـطا / ـتا",
+          "pattern": "ـطًا",
           "count": 1,
-          "percentage": 3.57
+          "percentage": 3.6
         }
       ]
     },
@@ -27145,7 +27625,7 @@
         "textPlain": "نصفه أو انقص منه قليلا",
         "wordCount": 5,
         "charCount": 18,
-        "ending": "ـما"
+        "ending": "ـلًا"
       },
       "longestAyah": {
         "numberInSurah": 18,
@@ -27153,7 +27633,7 @@
         "textPlain": "ان ربك يعلم أنك تقوم أدنىا من ثلثي اليل ونصفه وثلثه وطائفة من الذين معك والله يقدر اليل والنهار علم أن لن تحصوه فتاب عليكم فاقرءوا ما تيسر من القرءان علم أن سيكون منكم مرضىا وءاخرون يضربون في الارض يبتغون من فضل الله وءاخرون يقاتلون في سبيل الله فاقرءوا ما تيسر منه وأقيموا الصلواة وءاتوا الزكواة وأقرضوا الله قرضا حسنا وما تقدموا لأنفسكم من خير تجدوه عند الله هو خيرا وأعظم أجرا واستغفروا الله إن الله غفور رحيم",
         "wordCount": 79,
         "charCount": 330,
-        "ending": "ـوم / ـيم"
+        "ending": "ـيم"
       },
       "histogramBins": [
         {
@@ -27201,19 +27681,19 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـلا",
+          "pattern": "ـلًا",
           "count": 15,
-          "percentage": 83.33
+          "percentage": 83.3
         },
         {
-          "pattern": "ـما",
+          "pattern": "ـمًا",
           "count": 2,
-          "percentage": 11.11
+          "percentage": 11.1
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـيم",
           "count": 1,
-          "percentage": 5.56
+          "percentage": 5.6
         }
       ]
     },
@@ -27558,28 +28038,43 @@
       "verseEndings": [
         {
           "pattern": "ـر",
-          "count": 31,
-          "percentage": 56.36
+          "count": 28,
+          "percentage": 50.9
         },
         {
-          "pattern": "ـون / ـين",
+          "pattern": "ـين",
           "count": 9,
-          "percentage": 16.36
+          "percentage": 16.4
         },
         {
-          "pattern": "ـة / ـه",
-          "count": 8,
-          "percentage": 14.55
+          "pattern": "ـة",
+          "count": 7,
+          "percentage": 12.7
         },
         {
-          "pattern": "ـدا",
+          "pattern": "ـدًا",
           "count": 6,
-          "percentage": 10.91
+          "percentage": 10.9
         },
         {
-          "pattern": "ـد / ـذ",
+          "pattern": "ـير",
+          "count": 2,
+          "percentage": 3.6
+        },
+        {
+          "pattern": "ـه",
           "count": 1,
-          "percentage": 1.82
+          "percentage": 1.8
+        },
+        {
+          "pattern": "ـور",
+          "count": 1,
+          "percentage": 1.8
+        },
+        {
+          "pattern": "ـيد",
+          "count": 1,
+          "percentage": 1.8
         }
       ]
     },
@@ -27875,7 +28370,7 @@
         "textPlain": "لا تحرك به لسانك لتعجل به إن علينا جمعه وقرءانه",
         "wordCount": 10,
         "charCount": 38,
-        "ending": "ـة / ـه"
+        "ending": "ـه"
       },
       "histogramBins": [
         {
@@ -27923,59 +28418,39 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـة / ـه",
-          "count": 17,
-          "percentage": 43.59
+          "pattern": "ـة",
+          "count": 10,
+          "percentage": 25.6
+        },
+        {
+          "pattern": "ـى",
+          "count": 9,
+          "percentage": 23.1
         },
         {
           "pattern": "ـر",
           "count": 7,
-          "percentage": 17.95
+          "percentage": 17.9
         },
         {
-          "pattern": "ـق / ـك",
+          "pattern": "ـه",
+          "count": 7,
+          "percentage": 17.9
+        },
+        {
+          "pattern": "ـاق",
           "count": 4,
-          "percentage": 10.26
+          "percentage": 10.3
         },
         {
-          "pattern": "ـلى",
-          "count": 4,
-          "percentage": 10.26
-        },
-        {
-          "pattern": "ـقي",
+          "pattern": "ـًى",
           "count": 1,
-          "percentage": 2.56
+          "percentage": 2.6
         },
         {
-          "pattern": "ـطى",
+          "pattern": "ـي",
           "count": 1,
-          "percentage": 2.56
-        },
-        {
-          "pattern": "ـدى",
-          "count": 1,
-          "percentage": 2.56
-        },
-        {
-          "pattern": "ـنى",
-          "count": 1,
-          "percentage": 2.56
-        },
-        {
-          "pattern": "ـوى",
-          "count": 1,
-          "percentage": 2.56
-        },
-        {
-          "pattern": "ـثى",
-          "count": 1,
-          "percentage": 2.56
-        },
-        {
-          "pattern": "ـتى",
-          "count": 1,
-          "percentage": 2.56
+          "percentage": 2.6
         }
       ]
     },
@@ -28263,7 +28738,7 @@
         "textPlain": "عينا فيها تسمىا سلسبيلا",
         "wordCount": 4,
         "charCount": 19,
-        "ending": "ـلا"
+        "ending": "ـلًا"
       },
       "longestAyah": {
         "numberInSurah": 21,
@@ -28271,7 +28746,7 @@
         "textPlain": "عاليهم ثياب سندس خضر وإستبرق وحلوا أساور من فضة وسقياهم ربهم شرابا طهورا",
         "wordCount": 13,
         "charCount": 58,
-        "ending": "ـرا"
+        "ending": "ـرًا"
       },
       "histogramBins": [
         {
@@ -28319,19 +28794,19 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـرا",
+          "pattern": "ـرًا",
           "count": 20,
-          "percentage": 64.52
+          "percentage": 64.5
         },
         {
-          "pattern": "ـلا",
+          "pattern": "ـلًا",
           "count": 9,
-          "percentage": 29.03
+          "percentage": 29
         },
         {
-          "pattern": "ـما",
+          "pattern": "ـمًا",
           "count": 2,
-          "percentage": 6.45
+          "percentage": 6.5
         }
       ]
     },
@@ -28627,7 +29102,7 @@
         "textPlain": "وجعلنا فيها رواسي شامخات وأسقيناكم ماء فراتا",
         "wordCount": 7,
         "charCount": 34,
-        "ending": "ـطا / ـتا"
+        "ending": "ـتًا"
       },
       "histogramBins": [
         {
@@ -28675,29 +29150,29 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 28,
-          "percentage": 56
+          "pattern": "ـين",
+          "count": 17,
+          "percentage": 34
         },
         {
-          "pattern": "ـرا",
+          "pattern": "ـون",
+          "count": 11,
+          "percentage": 22
+        },
+        {
+          "pattern": "ـت",
+          "count": 5,
+          "percentage": 10
+        },
+        {
+          "pattern": "ـتًا",
           "count": 3,
           "percentage": 6
         },
         {
-          "pattern": "ـطا / ـتا",
+          "pattern": "ـرًا",
           "count": 3,
           "percentage": 6
-        },
-        {
-          "pattern": "ـفا",
-          "count": 2,
-          "percentage": 4
-        },
-        {
-          "pattern": "ـل",
-          "count": 2,
-          "percentage": 4
         },
         {
           "pattern": "ـب",
@@ -28710,42 +29185,27 @@
           "percentage": 4
         },
         {
-          "pattern": "ـقا / ـكا",
+          "pattern": "ـفًا",
+          "count": 2,
+          "percentage": 4
+        },
+        {
+          "pattern": "ـل",
+          "count": 2,
+          "percentage": 4
+        },
+        {
+          "pattern": "ـع",
           "count": 1,
           "percentage": 2
         },
         {
-          "pattern": "ـقع",
+          "pattern": "ـقًا",
           "count": 1,
           "percentage": 2
         },
         {
-          "pattern": "ـست",
-          "count": 1,
-          "percentage": 2
-        },
-        {
-          "pattern": "ـجت",
-          "count": 1,
-          "percentage": 2
-        },
-        {
-          "pattern": "ـفت",
-          "count": 1,
-          "percentage": 2
-        },
-        {
-          "pattern": "ـتت",
-          "count": 1,
-          "percentage": 2
-        },
-        {
-          "pattern": "ـلت",
-          "count": 1,
-          "percentage": 2
-        },
-        {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـوم",
           "count": 1,
           "percentage": 2
         }
@@ -29035,7 +29495,7 @@
         "textPlain": "جزاء وفاقا",
         "wordCount": 2,
         "charCount": 9,
-        "ending": "ـقا / ـكا"
+        "ending": "ـقًا"
       },
       "longestAyah": {
         "numberInSurah": 40,
@@ -29043,7 +29503,7 @@
         "textPlain": "انا أنذرناكم عذابا قريبا يوم ينظر المرء ما قدمت يداه ويقول الكافر ياليتني كنت ترابا",
         "wordCount": 15,
         "charCount": 65,
-        "ending": "ـبا"
+        "ending": "ـبًا"
       },
       "histogramBins": [
         {
@@ -29091,52 +29551,57 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـبا",
+          "pattern": "ـبًا",
           "count": 17,
           "percentage": 42.5
         },
         {
-          "pattern": "ـون / ـين",
+          "pattern": "ـجًا",
           "count": 4,
           "percentage": 10
         },
         {
-          "pattern": "ـدا",
+          "pattern": "ـدًا",
           "count": 4,
           "percentage": 10
         },
         {
-          "pattern": "ـجا",
+          "pattern": "ـون",
           "count": 4,
           "percentage": 10
         },
         {
-          "pattern": "ـطا / ـتا",
+          "pattern": "ـتًا",
           "count": 3,
           "percentage": 7.5
         },
         {
-          "pattern": "ـقا / ـكا",
+          "pattern": "ـقًا",
           "count": 3,
           "percentage": 7.5
         },
         {
-          "pattern": "ـصا / ـسا",
-          "count": 2,
-          "percentage": 5
-        },
-        {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـزًا",
           "count": 1,
           "percentage": 2.5
         },
         {
-          "pattern": "ـفا",
+          "pattern": "ـسًا",
           "count": 1,
           "percentage": 2.5
         },
         {
-          "pattern": "ـزا",
+          "pattern": "ـشًا",
+          "count": 1,
+          "percentage": 2.5
+        },
+        {
+          "pattern": "ـفًا",
+          "count": 1,
+          "percentage": 2.5
+        },
+        {
+          "pattern": "ـيم",
           "count": 1,
           "percentage": 2.5
         }
@@ -29426,7 +29891,7 @@
         "textPlain": "فكذب وعصىا",
         "wordCount": 2,
         "charCount": 8,
-        "ending": "ـصى"
+        "ending": "ـى"
       },
       "longestAyah": {
         "numberInSurah": 45,
@@ -29482,94 +29947,49 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـها",
-          "count": 11,
-          "percentage": 24.44
+          "pattern": "ـى",
+          "count": 18,
+          "percentage": 40
         },
         {
-          "pattern": "ـة / ـه",
+          "pattern": "ـها",
+          "count": 11,
+          "percentage": 24.4
+        },
+        {
+          "pattern": "ـة",
           "count": 9,
           "percentage": 20
         },
         {
-          "pattern": "ـوى",
-          "count": 4,
-          "percentage": 8.89
-        },
-        {
-          "pattern": "ـرى",
-          "count": 3,
-          "percentage": 6.67
-        },
-        {
-          "pattern": "ـقا / ـكا",
+          "pattern": "ـقًا",
           "count": 2,
-          "percentage": 4.44
+          "percentage": 4.4
         },
         {
-          "pattern": "ـشى",
-          "count": 2,
-          "percentage": 4.44
-        },
-        {
-          "pattern": "ـعى",
-          "count": 2,
-          "percentage": 4.44
-        },
-        {
-          "pattern": "ـلى",
-          "count": 2,
-          "percentage": 4.44
-        },
-        {
-          "pattern": "ـطا / ـتا",
+          "pattern": "ـحًا",
           "count": 1,
-          "percentage": 2.22
+          "percentage": 2.2
         },
         {
-          "pattern": "ـحا",
+          "pattern": "ـرًا",
           "count": 1,
-          "percentage": 2.22
+          "percentage": 2.2
         },
         {
-          "pattern": "ـرا",
+          "pattern": "ـطًا",
           "count": 1,
-          "percentage": 2.22
+          "percentage": 2.2
         },
         {
-          "pattern": "ـسى",
+          "pattern": "ـكم",
           "count": 1,
-          "percentage": 2.22
-        },
-        {
-          "pattern": "ـغى",
-          "count": 1,
-          "percentage": 2.22
-        },
-        {
-          "pattern": "ـكى",
-          "count": 1,
-          "percentage": 2.22
-        },
-        {
-          "pattern": "ـصى",
-          "count": 1,
-          "percentage": 2.22
-        },
-        {
-          "pattern": "ـدى",
-          "count": 1,
-          "percentage": 2.22
-        },
-        {
-          "pattern": "ـم",
-          "count": 1,
-          "percentage": 2.22
+          "percentage": 2.2
         },
         {
           "pattern": "ـيا",
           "count": 1,
-          "percentage": 2.22
+          "percentage": 2.2
         }
       ]
     },
@@ -29857,7 +30277,7 @@
         "textPlain": "وهو يخشىا",
         "wordCount": 2,
         "charCount": 7,
-        "ending": "ـشى"
+        "ending": "ـى"
       },
       "longestAyah": {
         "numberInSurah": 37,
@@ -29865,7 +30285,7 @@
         "textPlain": "لكل امري منهم يومئذ شأن يغنيه",
         "wordCount": 6,
         "charCount": 24,
-        "ending": "ـة / ـه"
+        "ending": "ـه"
       },
       "histogramBins": [
         {
@@ -29913,74 +30333,39 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـة / ـه",
-          "count": 24,
-          "percentage": 57.14
+          "pattern": "ـه",
+          "count": 13,
+          "percentage": 31
         },
         {
-          "pattern": "ـبا",
+          "pattern": "ـة",
+          "count": 11,
+          "percentage": 26.2
+        },
+        {
+          "pattern": "ـى",
+          "count": 10,
+          "percentage": 23.8
+        },
+        {
+          "pattern": "ـبًا",
           "count": 5,
           "percentage": 11.9
         },
         {
-          "pattern": "ـكى",
-          "count": 2,
-          "percentage": 4.76
+          "pattern": "ـقًا",
+          "count": 1,
+          "percentage": 2.4
         },
         {
-          "pattern": "ـلى",
+          "pattern": "ـكم",
           "count": 1,
-          "percentage": 2.38
+          "percentage": 2.4
         },
         {
-          "pattern": "ـمى",
+          "pattern": "ـلًا",
           "count": 1,
-          "percentage": 2.38
-        },
-        {
-          "pattern": "ـرى",
-          "count": 1,
-          "percentage": 2.38
-        },
-        {
-          "pattern": "ـنى",
-          "count": 1,
-          "percentage": 2.38
-        },
-        {
-          "pattern": "ـدى",
-          "count": 1,
-          "percentage": 2.38
-        },
-        {
-          "pattern": "ـعى",
-          "count": 1,
-          "percentage": 2.38
-        },
-        {
-          "pattern": "ـشى",
-          "count": 1,
-          "percentage": 2.38
-        },
-        {
-          "pattern": "ـهى",
-          "count": 1,
-          "percentage": 2.38
-        },
-        {
-          "pattern": "ـقا / ـكا",
-          "count": 1,
-          "percentage": 2.38
-        },
-        {
-          "pattern": "ـلا",
-          "count": 1,
-          "percentage": 2.38
-        },
-        {
-          "pattern": "ـم",
-          "count": 1,
-          "percentage": 2.38
+          "percentage": 2.4
         }
       ]
     },
@@ -30270,7 +30655,7 @@
         "textPlain": "بأي ذنب قتلت",
         "wordCount": 3,
         "charCount": 10,
-        "ending": "ـون / ـين"
+        "ending": "ـت"
       },
       "longestAyah": {
         "numberInSurah": 29,
@@ -30278,7 +30663,7 @@
         "textPlain": "وما تشاءون إلا أن يشاء الله رب العالمين",
         "wordCount": 8,
         "charCount": 31,
-        "ending": "ـون / ـين"
+        "ending": "ـين"
       },
       "histogramBins": [
         {
@@ -30326,54 +30711,29 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـرت",
-          "count": 8,
-          "percentage": 27.59
+          "pattern": "ـت",
+          "count": 14,
+          "percentage": 48.3
         },
         {
-          "pattern": "ـون / ـين",
-          "count": 8,
-          "percentage": 27.59
+          "pattern": "ـين",
+          "count": 6,
+          "percentage": 20.7
         },
         {
-          "pattern": "ـلت",
+          "pattern": "ـس",
+          "count": 4,
+          "percentage": 13.8
+        },
+        {
+          "pattern": "ـيم",
           "count": 3,
-          "percentage": 10.34
+          "percentage": 10.3
         },
         {
-          "pattern": "ـوم / ـيم",
-          "count": 3,
-          "percentage": 10.34
-        },
-        {
-          "pattern": "ـنس",
+          "pattern": "ـون",
           "count": 2,
           "percentage": 6.9
-        },
-        {
-          "pattern": "ـجت",
-          "count": 1,
-          "percentage": 3.45
-        },
-        {
-          "pattern": "ـطت",
-          "count": 1,
-          "percentage": 3.45
-        },
-        {
-          "pattern": "ـفت",
-          "count": 1,
-          "percentage": 3.45
-        },
-        {
-          "pattern": "ـعس",
-          "count": 1,
-          "percentage": 3.45
-        },
-        {
-          "pattern": "ـفس",
-          "count": 1,
-          "percentage": 3.45
         }
       ]
     },
@@ -30664,7 +31024,7 @@
         "textPlain": "كراما كاتبين",
         "wordCount": 2,
         "charCount": 10,
-        "ending": "ـون / ـين"
+        "ending": "ـين"
       },
       "longestAyah": {
         "numberInSurah": 19,
@@ -30672,7 +31032,7 @@
         "textPlain": "يوم لا تملك نفس لنفس شيــا والامر يومئذ لله",
         "wordCount": 9,
         "charCount": 33,
-        "ending": "ـة / ـه"
+        "ending": "ـه"
       },
       "histogramBins": [
         {
@@ -30720,29 +31080,34 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 8,
-          "percentage": 42.11
+          "pattern": "ـين",
+          "count": 7,
+          "percentage": 36.8
         },
         {
-          "pattern": "ـرت",
+          "pattern": "ـت",
           "count": 5,
-          "percentage": 26.32
+          "percentage": 26.3
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـيم",
           "count": 3,
-          "percentage": 15.79
+          "percentage": 15.8
         },
         {
-          "pattern": "ـق / ـك",
+          "pattern": "ـك",
           "count": 2,
-          "percentage": 10.53
+          "percentage": 10.5
         },
         {
-          "pattern": "ـة / ـه",
+          "pattern": "ـه",
           "count": 1,
-          "percentage": 5.26
+          "percentage": 5.3
+        },
+        {
+          "pattern": "ـون",
+          "count": 1,
+          "percentage": 5.3
         }
       ]
     },
@@ -31030,7 +31395,7 @@
         "textPlain": "ليوم عظيم",
         "wordCount": 2,
         "charCount": 8,
-        "ending": "ـوم / ـيم"
+        "ending": "ـيم"
       },
       "longestAyah": {
         "numberInSurah": 29,
@@ -31038,7 +31403,7 @@
         "textPlain": "إن الذين أجرموا كانوا من الذين ءامنوا يضحكون",
         "wordCount": 8,
         "charCount": 37,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "histogramBins": [
         {
@@ -31086,14 +31451,24 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 27,
-          "percentage": 75
+          "pattern": "ـون",
+          "count": 17,
+          "percentage": 47.2
         },
         {
-          "pattern": "ـوم / ـيم",
-          "count": 9,
-          "percentage": 25
+          "pattern": "ـين",
+          "count": 10,
+          "percentage": 27.8
+        },
+        {
+          "pattern": "ـيم",
+          "count": 6,
+          "percentage": 16.7
+        },
+        {
+          "pattern": "ـوم",
+          "count": 3,
+          "percentage": 8.3
         }
       ]
     },
@@ -31383,7 +31758,7 @@
         "textPlain": "ويصلىا سعيرا",
         "wordCount": 2,
         "charCount": 10,
-        "ending": "ـرا"
+        "ending": "ـرًا"
       },
       "longestAyah": {
         "numberInSurah": 25,
@@ -31391,7 +31766,7 @@
         "textPlain": "الا الذين ءامنوا وعملوا الصالحات لهم أجر غير ممنون",
         "wordCount": 9,
         "charCount": 40,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "histogramBins": [
         {
@@ -31439,47 +31814,37 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـرا",
+          "pattern": "ـرًا",
           "count": 6,
           "percentage": 24
         },
         {
-          "pattern": "ـون / ـين",
+          "pattern": "ـت",
           "count": 5,
           "percentage": 20
         },
         {
-          "pattern": "ـق / ـك",
+          "pattern": "ـون",
+          "count": 5,
+          "percentage": 20
+        },
+        {
+          "pattern": "ـق",
           "count": 4,
           "percentage": 16
         },
         {
-          "pattern": "ـقت",
+          "pattern": "ـه",
           "count": 3,
           "percentage": 12
         },
         {
-          "pattern": "ـة / ـه",
-          "count": 3,
-          "percentage": 12
-        },
-        {
-          "pattern": "ـدت",
+          "pattern": "ـور",
           "count": 1,
           "percentage": 4
         },
         {
-          "pattern": "ـلت",
-          "count": 1,
-          "percentage": 4
-        },
-        {
-          "pattern": "ـر",
-          "count": 1,
-          "percentage": 4
-        },
-        {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـيم",
           "count": 1,
           "percentage": 4
         }
@@ -31769,7 +32134,7 @@
         "textPlain": "فرعون وثمود",
         "wordCount": 2,
         "charCount": 10,
-        "ending": "ـد / ـذ"
+        "ending": "ـود"
       },
       "longestAyah": {
         "numberInSurah": 10,
@@ -31777,7 +32142,7 @@
         "textPlain": "ان الذين فتنوا المومنين والمومنات ثم لم يتوبوا فلهم عذاب جهنم ولهم عذاب الحريق",
         "wordCount": 14,
         "charCount": 64,
-        "ending": "ـق / ـك"
+        "ending": "ـيق"
       },
       "histogramBins": [
         {
@@ -31825,39 +32190,44 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـد / ـذ",
-          "count": 16,
-          "percentage": 72.73
+          "pattern": "ـود",
+          "count": 9,
+          "percentage": 40.9
+        },
+        {
+          "pattern": "ـيد",
+          "count": 7,
+          "percentage": 31.8
         },
         {
           "pattern": "ـوج",
           "count": 1,
-          "percentage": 4.55
-        },
-        {
-          "pattern": "ـق / ـك",
-          "count": 1,
-          "percentage": 4.55
-        },
-        {
-          "pattern": "ـر",
-          "count": 1,
-          "percentage": 4.55
-        },
-        {
-          "pattern": "ـب",
-          "count": 1,
-          "percentage": 4.55
-        },
-        {
-          "pattern": "ـيط",
-          "count": 1,
-          "percentage": 4.55
+          "percentage": 4.5
         },
         {
           "pattern": "ـوظ",
           "count": 1,
-          "percentage": 4.55
+          "percentage": 4.5
+        },
+        {
+          "pattern": "ـيب",
+          "count": 1,
+          "percentage": 4.5
+        },
+        {
+          "pattern": "ـير",
+          "count": 1,
+          "percentage": 4.5
+        },
+        {
+          "pattern": "ـيط",
+          "count": 1,
+          "percentage": 4.5
+        },
+        {
+          "pattern": "ـيق",
+          "count": 1,
+          "percentage": 4.5
         }
       ]
     },
@@ -32148,7 +32518,7 @@
         "textPlain": "وأكيد كيدا",
         "wordCount": 2,
         "charCount": 9,
-        "ending": "ـدا"
+        "ending": "ـدًا"
       },
       "longestAyah": {
         "numberInSurah": 7,
@@ -32156,7 +32526,7 @@
         "textPlain": "يخرج من بين الصلب والترائب",
         "wordCount": 5,
         "charCount": 22,
-        "ending": "ـفظ"
+        "ending": "ـب"
       },
       "histogramBins": [
         {
@@ -32204,44 +32574,39 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـق / ـك",
+          "pattern": "ـق",
           "count": 4,
-          "percentage": 23.53
+          "percentage": 23.5
+        },
+        {
+          "pattern": "ـدًا",
+          "count": 3,
+          "percentage": 17.6
         },
         {
           "pattern": "ـر",
           "count": 3,
-          "percentage": 17.65
-        },
-        {
-          "pattern": "ـدا",
-          "count": 3,
-          "percentage": 17.65
+          "percentage": 17.6
         },
         {
           "pattern": "ـب",
           "count": 2,
-          "percentage": 11.76
+          "percentage": 11.8
+        },
+        {
+          "pattern": "ـع",
+          "count": 2,
+          "percentage": 11.8
         },
         {
           "pattern": "ـل",
           "count": 2,
-          "percentage": 11.76
+          "percentage": 11.8
         },
         {
-          "pattern": "ـفظ",
+          "pattern": "ـظ",
           "count": 1,
-          "percentage": 5.88
-        },
-        {
-          "pattern": "ـجع",
-          "count": 1,
-          "percentage": 5.88
-        },
-        {
-          "pattern": "ـدع",
-          "count": 1,
-          "percentage": 5.88
+          "percentage": 5.9
         }
       ]
     },
@@ -32533,7 +32898,7 @@
         "textPlain": "الذي خلق فسوىا",
         "wordCount": 3,
         "charCount": 11,
-        "ending": "ـرى"
+        "ending": "ـى"
       },
       "longestAyah": {
         "numberInSurah": 7,
@@ -32541,7 +32906,7 @@
         "textPlain": "إلا ما شاء الله إنه يعلم الجهر وما يخفىا",
         "wordCount": 9,
         "charCount": 31,
-        "ending": "ـفى"
+        "ending": "ـى"
       },
       "histogramBins": [
         {
@@ -32589,74 +32954,14 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـرى",
-          "count": 3,
-          "percentage": 15.79
-        },
-        {
-          "pattern": "ـوى",
-          "count": 2,
-          "percentage": 10.53
-        },
-        {
-          "pattern": "ـسى",
-          "count": 2,
-          "percentage": 10.53
-        },
-        {
-          "pattern": "ـلى",
-          "count": 2,
-          "percentage": 10.53
-        },
-        {
-          "pattern": "ـلي",
-          "count": 1,
-          "percentage": 5.26
-        },
-        {
-          "pattern": "ـدى",
-          "count": 1,
-          "percentage": 5.26
-        },
-        {
-          "pattern": "ـعى",
-          "count": 1,
-          "percentage": 5.26
-        },
-        {
-          "pattern": "ـفى",
-          "count": 1,
-          "percentage": 5.26
-        },
-        {
-          "pattern": "ـشى",
-          "count": 1,
-          "percentage": 5.26
-        },
-        {
-          "pattern": "ـقي",
-          "count": 1,
-          "percentage": 5.26
-        },
-        {
-          "pattern": "ـيى",
-          "count": 1,
-          "percentage": 5.26
-        },
-        {
-          "pattern": "ـكى",
-          "count": 1,
-          "percentage": 5.26
+          "pattern": "ـى",
+          "count": 18,
+          "percentage": 94.7
         },
         {
           "pattern": "ـيا",
           "count": 1,
-          "percentage": 5.26
-        },
-        {
-          "pattern": "ـقى",
-          "count": 1,
-          "percentage": 5.26
+          "percentage": 5.3
         }
       ]
     },
@@ -32944,7 +33249,7 @@
         "textPlain": "عاملة ناصبة",
         "wordCount": 2,
         "charCount": 10,
-        "ending": "ـة / ـه"
+        "ending": "ـة"
       },
       "longestAyah": {
         "numberInSurah": 17,
@@ -32952,7 +33257,7 @@
         "textPlain": "افلا ينظرون إلى الابل كيف خلقت",
         "wordCount": 7,
         "charCount": 25,
-        "ending": "ـقت"
+        "ending": "ـت"
       },
       "histogramBins": [
         {
@@ -33000,49 +33305,34 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـة / ـه",
+          "pattern": "ـة",
           "count": 14,
-          "percentage": 53.85
+          "percentage": 53.8
+        },
+        {
+          "pattern": "ـت",
+          "count": 4,
+          "percentage": 15.4
         },
         {
           "pattern": "ـر",
           "count": 4,
-          "percentage": 15.38
+          "percentage": 15.4
         },
         {
-          "pattern": "ـم",
+          "pattern": "ـهم",
           "count": 2,
-          "percentage": 7.69
-        },
-        {
-          "pattern": "ـيع",
-          "count": 1,
-          "percentage": 3.85
+          "percentage": 7.7
         },
         {
           "pattern": "ـوع",
           "count": 1,
-          "percentage": 3.85
+          "percentage": 3.8
         },
         {
-          "pattern": "ـقت",
+          "pattern": "ـيع",
           "count": 1,
-          "percentage": 3.85
-        },
-        {
-          "pattern": "ـعت",
-          "count": 1,
-          "percentage": 3.85
-        },
-        {
-          "pattern": "ـبت",
-          "count": 1,
-          "percentage": 3.85
-        },
-        {
-          "pattern": "ـحت",
-          "count": 1,
-          "percentage": 3.85
+          "percentage": 3.8
         }
       ]
     },
@@ -33340,7 +33630,7 @@
         "textPlain": "فأما الانسان إذا ما ابتلياه ربه فأكرمه ونعمه",
         "wordCount": 8,
         "charCount": 35,
-        "ending": "ـة / ـه"
+        "ending": "ـه"
       },
       "histogramBins": [
         {
@@ -33388,69 +33678,79 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـد / ـذ",
-          "count": 10,
-          "percentage": 31.25
+          "pattern": "ـاد",
+          "count": 8,
+          "percentage": 25
         },
         {
           "pattern": "ـر",
           "count": 5,
-          "percentage": 15.63
+          "percentage": 15.6
         },
         {
-          "pattern": "ـة / ـه",
-          "count": 4,
-          "percentage": 12.5
+          "pattern": "ـة",
+          "count": 2,
+          "percentage": 6.3
+        },
+        {
+          "pattern": "ـد",
+          "count": 2,
+          "percentage": 6.3
+        },
+        {
+          "pattern": "ـمًا",
+          "count": 2,
+          "percentage": 6.3
         },
         {
           "pattern": "ـن",
           "count": 2,
-          "percentage": 6.25
+          "percentage": 6.3
         },
         {
-          "pattern": "ـما",
+          "pattern": "ـه",
           "count": 2,
-          "percentage": 6.25
+          "percentage": 6.3
         },
         {
-          "pattern": "ـتي",
+          "pattern": "ـي",
           "count": 2,
-          "percentage": 6.25
+          "percentage": 6.3
         },
         {
-          "pattern": "ـب",
+          "pattern": "ـاب",
           "count": 1,
-          "percentage": 3.13
+          "percentage": 3.1
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـفًا",
           "count": 1,
-          "percentage": 3.13
+          "percentage": 3.1
         },
         {
-          "pattern": "ـون / ـين",
+          "pattern": "ـكًا",
           "count": 1,
-          "percentage": 3.13
-        },
-        {
-          "pattern": "ـقا / ـكا",
-          "count": 1,
-          "percentage": 3.13
-        },
-        {
-          "pattern": "ـفا",
-          "count": 1,
-          "percentage": 3.13
+          "percentage": 3.1
         },
         {
           "pattern": "ـم",
           "count": 1,
-          "percentage": 3.13
+          "percentage": 3.1
         },
         {
-          "pattern": "ـرى",
+          "pattern": "ـى",
           "count": 1,
-          "percentage": 3.13
+          "percentage": 3.1
+        },
+        {
+          "pattern": "ـيم",
+          "count": 1,
+          "percentage": 3.1
+        },
+        {
+          "pattern": "ـين",
+          "count": 1,
+          "percentage": 3.1
         }
       ]
     },
@@ -33742,7 +34042,7 @@
         "textPlain": "فك رقبة",
         "wordCount": 2,
         "charCount": 6,
-        "ending": "ـة / ـه"
+        "ending": "ـة"
       },
       "longestAyah": {
         "numberInSurah": 17,
@@ -33750,7 +34050,7 @@
         "textPlain": "ثم كان من الذين ءامنوا وتواصوا بالصبر وتواصوا بالمرحمة",
         "wordCount": 9,
         "charCount": 46,
-        "ending": "ـة / ـه"
+        "ending": "ـة"
       },
       "histogramBins": [
         {
@@ -33798,22 +34098,22 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـة / ـه",
+          "pattern": "ـة",
           "count": 10,
           "percentage": 50
         },
         {
-          "pattern": "ـد / ـذ",
+          "pattern": "ـد",
           "count": 6,
           "percentage": 30
         },
         {
-          "pattern": "ـون / ـين",
+          "pattern": "ـين (لين)",
           "count": 3,
           "percentage": 15
         },
         {
-          "pattern": "ـدا",
+          "pattern": "ـدًا",
           "count": 1,
           "percentage": 5
         }
@@ -34452,7 +34752,7 @@
         "textPlain": "ولسوف يرضىا",
         "wordCount": 2,
         "charCount": 9,
-        "ending": "ـضى"
+        "ending": "ـى"
       },
       "longestAyah": {
         "numberInSurah": 11,
@@ -34460,7 +34760,7 @@
         "textPlain": "وما يغني عنه ماله إذا تردىا",
         "wordCount": 6,
         "charCount": 21,
-        "ending": "ـدى"
+        "ending": "ـى"
       },
       "histogramBins": [
         {
@@ -34508,69 +34808,9 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـلى",
-          "count": 4,
-          "percentage": 19.05
-        },
-        {
-          "pattern": "ـنى",
-          "count": 3,
-          "percentage": 14.29
-        },
-        {
-          "pattern": "ـرى",
-          "count": 2,
-          "percentage": 9.52
-        },
-        {
-          "pattern": "ـدى",
-          "count": 2,
-          "percentage": 9.52
-        },
-        {
-          "pattern": "ـقي",
-          "count": 2,
-          "percentage": 9.52
-        },
-        {
-          "pattern": "ـشى",
-          "count": 1,
-          "percentage": 4.76
-        },
-        {
-          "pattern": "ـثى",
-          "count": 1,
-          "percentage": 4.76
-        },
-        {
-          "pattern": "ـتى",
-          "count": 1,
-          "percentage": 4.76
-        },
-        {
-          "pattern": "ـقى",
-          "count": 1,
-          "percentage": 4.76
-        },
-        {
-          "pattern": "ـظى",
-          "count": 1,
-          "percentage": 4.76
-        },
-        {
-          "pattern": "ـكى",
-          "count": 1,
-          "percentage": 4.76
-        },
-        {
-          "pattern": "ـزى",
-          "count": 1,
-          "percentage": 4.76
-        },
-        {
-          "pattern": "ـضى",
-          "count": 1,
-          "percentage": 4.76
+          "pattern": "ـى",
+          "count": 21,
+          "percentage": 100
         }
       ]
     },
@@ -34863,7 +35103,7 @@
         "textPlain": "والضحىا",
         "wordCount": 1,
         "charCount": 6,
-        "ending": "ـحى"
+        "ending": "ـى"
       },
       "longestAyah": {
         "numberInSurah": 4,
@@ -34871,7 +35111,7 @@
         "textPlain": "وللاخرة خير لك من الاولىا",
         "wordCount": 5,
         "charCount": 20,
-        "ending": "ـلى"
+        "ending": "ـى"
       },
       "histogramBins": [
         {
@@ -34919,49 +35159,19 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـلى",
-          "count": 2,
-          "percentage": 18.18
+          "pattern": "ـى",
+          "count": 8,
+          "percentage": 72.7
         },
         {
           "pattern": "ـر",
           "count": 2,
-          "percentage": 18.18
+          "percentage": 18.2
         },
         {
-          "pattern": "ـحى",
+          "pattern": "ـث",
           "count": 1,
-          "percentage": 9.09
-        },
-        {
-          "pattern": "ـجى",
-          "count": 1,
-          "percentage": 9.09
-        },
-        {
-          "pattern": "ـضى",
-          "count": 1,
-          "percentage": 9.09
-        },
-        {
-          "pattern": "ـوى",
-          "count": 1,
-          "percentage": 9.09
-        },
-        {
-          "pattern": "ـدى",
-          "count": 1,
-          "percentage": 9.09
-        },
-        {
-          "pattern": "ـنى",
-          "count": 1,
-          "percentage": 9.09
-        },
-        {
-          "pattern": "ـدث",
-          "count": 1,
-          "percentage": 9.09
+          "percentage": 9.1
         }
       ]
     },
@@ -35254,7 +35464,7 @@
         "textPlain": "الذي أنقض ظهرك",
         "wordCount": 3,
         "charCount": 12,
-        "ending": "ـق / ـك"
+        "ending": "ـك"
       },
       "longestAyah": {
         "numberInSurah": 5,
@@ -35262,7 +35472,7 @@
         "textPlain": "فإن مع العسر يسرا",
         "wordCount": 4,
         "charCount": 14,
-        "ending": "ـرا"
+        "ending": "ـرًا"
       },
       "histogramBins": [
         {
@@ -35310,17 +35520,17 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـق / ـك",
+          "pattern": "ـك",
           "count": 4,
           "percentage": 50
         },
         {
-          "pattern": "ـرا",
+          "pattern": "ـب",
           "count": 2,
           "percentage": 25
         },
         {
-          "pattern": "ـب",
+          "pattern": "ـرًا",
           "count": 2,
           "percentage": 25
         }
@@ -35614,7 +35824,7 @@
         "textPlain": "وطور سينين",
         "wordCount": 2,
         "charCount": 9,
-        "ending": "ـون / ـين"
+        "ending": "ـين"
       },
       "longestAyah": {
         "numberInSurah": 6,
@@ -35622,7 +35832,7 @@
         "textPlain": "إلا الذين ءامنوا وعملوا الصالحات فلهم أجر غير ممنون",
         "wordCount": 9,
         "charCount": 41,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "histogramBins": [
         {
@@ -35670,12 +35880,17 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 7,
-          "percentage": 87.5
+          "pattern": "ـين",
+          "count": 5,
+          "percentage": 62.5
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـون",
+          "count": 2,
+          "percentage": 25
+        },
+        {
+          "pattern": "ـيم",
           "count": 1,
           "percentage": 12.5
         }
@@ -35971,7 +36186,7 @@
         "textPlain": "عبدا اذا صلىا",
         "wordCount": 3,
         "charCount": 10,
-        "ending": "ـة / ـه"
+        "ending": "ـى"
       },
       "longestAyah": {
         "numberInSurah": 20,
@@ -36027,9 +36242,14 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـة / ـه",
-          "count": 5,
-          "percentage": 25
+          "pattern": "ـى",
+          "count": 9,
+          "percentage": 45
+        },
+        {
+          "pattern": "ـة",
+          "count": 3,
+          "percentage": 15
         },
         {
           "pattern": "ـم",
@@ -36037,49 +36257,14 @@
           "percentage": 15
         },
         {
-          "pattern": "ـق / ـك",
+          "pattern": "ـق",
           "count": 2,
           "percentage": 10
         },
         {
-          "pattern": "ـلى",
+          "pattern": "ـه",
           "count": 2,
           "percentage": 10
-        },
-        {
-          "pattern": "ـغى",
-          "count": 1,
-          "percentage": 5
-        },
-        {
-          "pattern": "ـنى",
-          "count": 1,
-          "percentage": 5
-        },
-        {
-          "pattern": "ـعى",
-          "count": 1,
-          "percentage": 5
-        },
-        {
-          "pattern": "ـهى",
-          "count": 1,
-          "percentage": 5
-        },
-        {
-          "pattern": "ـدى",
-          "count": 1,
-          "percentage": 5
-        },
-        {
-          "pattern": "ـوى",
-          "count": 1,
-          "percentage": 5
-        },
-        {
-          "pattern": "ـرى",
-          "count": 1,
-          "percentage": 5
         },
         {
           "pattern": "ـب",
@@ -36728,7 +36913,7 @@
         "textPlain": "فيها كتب قيمة",
         "wordCount": 3,
         "charCount": 11,
-        "ending": "ـة / ـه"
+        "ending": "ـة"
       },
       "longestAyah": {
         "numberInSurah": 8,
@@ -36736,7 +36921,7 @@
         "textPlain": "جزاؤهم عند ربهم جنات عدن تجري من تحتها الانهار خالدين فيها أبدا رضي الله عنهم ورضوا عنه ذالك لمن خشي ربه",
         "wordCount": 21,
         "charCount": 80,
-        "ending": "ـة / ـه"
+        "ending": "ـه"
       },
       "histogramBins": [
         {
@@ -36784,9 +36969,14 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـة / ـه",
-          "count": 8,
-          "percentage": 100
+          "pattern": "ـة",
+          "count": 7,
+          "percentage": 87.5
+        },
+        {
+          "pattern": "ـه",
+          "count": 1,
+          "percentage": 12.5
         }
       ]
     },
@@ -37078,7 +37268,7 @@
         "textPlain": "ليروا اعمالهم",
         "wordCount": 2,
         "charCount": 11,
-        "ending": "ـم"
+        "ending": "ـهم"
       },
       "longestAyah": {
         "numberInSurah": 8,
@@ -37086,7 +37276,7 @@
         "textPlain": "فمن يعمل مثقال ذرة خيرا يره",
         "wordCount": 6,
         "charCount": 22,
-        "ending": "ـة / ـه"
+        "ending": "ـه"
       },
       "histogramBins": [
         {
@@ -37136,22 +37326,22 @@
         {
           "pattern": "ـها",
           "count": 5,
-          "percentage": 55.56
+          "percentage": 55.6
         },
         {
-          "pattern": "ـة / ـه",
+          "pattern": "ـه",
           "count": 2,
-          "percentage": 22.22
+          "percentage": 22.2
         },
         {
-          "pattern": "ـطا / ـتا",
+          "pattern": "ـتًا",
           "count": 1,
-          "percentage": 11.11
+          "percentage": 11.1
         },
         {
-          "pattern": "ـم",
+          "pattern": "ـهم",
           "count": 1,
-          "percentage": 11.11
+          "percentage": 11.1
         }
       ]
     },
@@ -37442,7 +37632,7 @@
         "textPlain": "والعاديات ضبحا",
         "wordCount": 2,
         "charCount": 11,
-        "ending": "ـحا"
+        "ending": "ـحًا"
       },
       "longestAyah": {
         "numberInSurah": 9,
@@ -37450,7 +37640,7 @@
         "textPlain": "افلا يعلم إذا بعثر ما في القبور",
         "wordCount": 8,
         "charCount": 25,
-        "ending": "ـر"
+        "ending": "ـور"
       },
       "histogramBins": [
         {
@@ -37498,24 +37688,34 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـحا",
+          "pattern": "ـحًا",
           "count": 3,
-          "percentage": 27.27
+          "percentage": 27.3
         },
         {
-          "pattern": "ـد / ـذ",
-          "count": 3,
-          "percentage": 27.27
-        },
-        {
-          "pattern": "ـر",
-          "count": 3,
-          "percentage": 27.27
-        },
-        {
-          "pattern": "ـعا",
+          "pattern": "ـعًا",
           "count": 2,
-          "percentage": 18.18
+          "percentage": 18.2
+        },
+        {
+          "pattern": "ـور",
+          "count": 2,
+          "percentage": 18.2
+        },
+        {
+          "pattern": "ـيد",
+          "count": 2,
+          "percentage": 18.2
+        },
+        {
+          "pattern": "ـود",
+          "count": 1,
+          "percentage": 9.1
+        },
+        {
+          "pattern": "ـير",
+          "count": 1,
+          "percentage": 9.1
         }
       ]
     },
@@ -37809,7 +38009,7 @@
         "textPlain": "نار حامية",
         "wordCount": 2,
         "charCount": 8,
-        "ending": "ـة / ـه"
+        "ending": "ـة"
       },
       "longestAyah": {
         "numberInSurah": 3,
@@ -37865,9 +38065,14 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـة / ـه",
-          "count": 8,
-          "percentage": 80
+          "pattern": "ـة",
+          "count": 5,
+          "percentage": 50
+        },
+        {
+          "pattern": "ـه",
+          "count": 2,
+          "percentage": 20
         },
         {
           "pattern": "ـوث",
@@ -37876,6 +38081,11 @@
         },
         {
           "pattern": "ـوش",
+          "count": 1,
+          "percentage": 10
+        },
+        {
+          "pattern": "ـيَهْ",
           "count": 1,
           "percentage": 10
         }
@@ -38174,7 +38384,7 @@
         "textPlain": "لترون الجحيم",
         "wordCount": 2,
         "charCount": 11,
-        "ending": "ـوم / ـيم"
+        "ending": "ـيم"
       },
       "longestAyah": {
         "numberInSurah": 5,
@@ -38182,7 +38392,7 @@
         "textPlain": "كلا لو تعلمون علم اليقين",
         "wordCount": 5,
         "charCount": 20,
-        "ending": "ـون / ـين"
+        "ending": "ـين"
       },
       "histogramBins": [
         {
@@ -38230,17 +38440,22 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 4,
-          "percentage": 50
-        },
-        {
           "pattern": "ـر",
           "count": 2,
           "percentage": 25
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـون",
+          "count": 2,
+          "percentage": 25
+        },
+        {
+          "pattern": "ـيم",
+          "count": 2,
+          "percentage": 25
+        },
+        {
+          "pattern": "ـين",
           "count": 2,
           "percentage": 25
         }
@@ -38540,7 +38755,7 @@
         "textPlain": "الا الذين ءامنوا وعملوا الصالحات وتواصوا بالحق",
         "wordCount": 7,
         "charCount": 38,
-        "ending": "ـق / ـك"
+        "ending": "ـق"
       },
       "histogramBins": [
         {
@@ -38590,12 +38805,12 @@
         {
           "pattern": "ـر",
           "count": 2,
-          "percentage": 66.67
+          "percentage": 66.7
         },
         {
-          "pattern": "ـق / ـك",
+          "pattern": "ـق",
           "count": 1,
-          "percentage": 33.33
+          "percentage": 33.3
         }
       ]
     },
@@ -38889,7 +39104,7 @@
         "textPlain": "في عمد ممددة",
         "wordCount": 3,
         "charCount": 10,
-        "ending": "ـة / ـه"
+        "ending": "ـة"
       },
       "longestAyah": {
         "numberInSurah": 4,
@@ -38897,7 +39112,7 @@
         "textPlain": "كلا لينبذن في الحطمة",
         "wordCount": 4,
         "charCount": 17,
-        "ending": "ـة / ـه"
+        "ending": "ـة"
       },
       "histogramBins": [
         {
@@ -38945,9 +39160,14 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـة / ـه",
-          "count": 9,
-          "percentage": 100
+          "pattern": "ـة",
+          "count": 7,
+          "percentage": 77.8
+        },
+        {
+          "pattern": "ـه",
+          "count": 2,
+          "percentage": 22.2
         }
       ]
     },
@@ -39244,7 +39464,7 @@
         "textPlain": "فجعلهم كعصف ماكول",
         "wordCount": 3,
         "charCount": 15,
-        "ending": "ـل"
+        "ending": "ـول"
       },
       "longestAyah": {
         "numberInSurah": 1,
@@ -39252,7 +39472,7 @@
         "textPlain": "الم تر كيف فعل ربك بأصحاب الفيل",
         "wordCount": 7,
         "charCount": 24,
-        "ending": "ـل"
+        "ending": "ـيل"
       },
       "histogramBins": [
         {
@@ -39300,9 +39520,14 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـل",
-          "count": 5,
-          "percentage": 100
+          "pattern": "ـيل",
+          "count": 4,
+          "percentage": 80
+        },
+        {
+          "pattern": "ـول",
+          "count": 1,
+          "percentage": 20
         }
       ]
     },
@@ -39598,7 +39823,7 @@
         "textPlain": "لإيلاف قريش",
         "wordCount": 2,
         "charCount": 9,
-        "ending": "ـيش"
+        "ending": "ـيش (لين)"
       },
       "longestAyah": {
         "numberInSurah": 2,
@@ -39606,7 +39831,7 @@
         "textPlain": "ايلافهم رحلة الشتاء والصيف",
         "wordCount": 4,
         "charCount": 22,
-        "ending": "ـيف"
+        "ending": "ـيف (لين)"
       },
       "histogramBins": [
         {
@@ -39654,27 +39879,27 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـيش",
-          "count": 1,
-          "percentage": 20
-        },
-        {
-          "pattern": "ـيف",
-          "count": 1,
-          "percentage": 20
-        },
-        {
-          "pattern": "ـيت",
-          "count": 1,
-          "percentage": 20
-        },
-        {
           "pattern": "ـوع",
           "count": 1,
           "percentage": 20
         },
         {
-          "pattern": "ـوف",
+          "pattern": "ـوف (لين)",
+          "count": 1,
+          "percentage": 20
+        },
+        {
+          "pattern": "ـيت (لين)",
+          "count": 1,
+          "percentage": 20
+        },
+        {
+          "pattern": "ـيش (لين)",
+          "count": 1,
+          "percentage": 20
+        },
+        {
+          "pattern": "ـيف (لين)",
           "count": 1,
           "percentage": 20
         }
@@ -39973,7 +40198,7 @@
         "textPlain": "فويل للمصلين",
         "wordCount": 2,
         "charCount": 11,
-        "ending": "ـون / ـين"
+        "ending": "ـين"
       },
       "longestAyah": {
         "numberInSurah": 6,
@@ -39981,7 +40206,7 @@
         "textPlain": "الذين هم يراءون ويمنعون الماعون",
         "wordCount": 5,
         "charCount": 27,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "histogramBins": [
         {
@@ -40029,14 +40254,19 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 5,
-          "percentage": 83.33
+          "pattern": "ـين",
+          "count": 3,
+          "percentage": 50
         },
         {
-          "pattern": "ـوم / ـيم",
+          "pattern": "ـون",
+          "count": 2,
+          "percentage": 33.3
+        },
+        {
+          "pattern": "ـيم",
           "count": 1,
-          "percentage": 16.67
+          "percentage": 16.7
         }
       ]
     },
@@ -40671,7 +40901,7 @@
         "textPlain": "قل ياأيها الكافرون",
         "wordCount": 3,
         "charCount": 14,
-        "ending": "ـون / ـين"
+        "ending": "ـون"
       },
       "longestAyah": {
         "numberInSurah": 3,
@@ -40679,7 +40909,7 @@
         "textPlain": "ولا أنتم عابدون ما أعبد",
         "wordCount": 5,
         "charCount": 18,
-        "ending": "ـد / ـذ"
+        "ending": "ـد"
       },
       "histogramBins": [
         {
@@ -40727,19 +40957,24 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـون / ـين",
-          "count": 3,
-          "percentage": 50
+          "pattern": "ـد",
+          "count": 2,
+          "percentage": 33.3
         },
         {
-          "pattern": "ـد / ـذ",
+          "pattern": "ـون",
           "count": 2,
-          "percentage": 33.33
+          "percentage": 33.3
         },
         {
           "pattern": "ـم",
           "count": 1,
-          "percentage": 16.67
+          "percentage": 16.7
+        },
+        {
+          "pattern": "ـين",
+          "count": 1,
+          "percentage": 16.7
         }
       ]
     },
@@ -41036,7 +41271,7 @@
         "textPlain": "إذا جاء نصر الله والفتح",
         "wordCount": 5,
         "charCount": 19,
-        "ending": "ـتح"
+        "ending": "ـح"
       },
       "longestAyah": {
         "numberInSurah": 2,
@@ -41044,7 +41279,7 @@
         "textPlain": "ورأيت الناس يدخلون في دين الله أفواجا",
         "wordCount": 7,
         "charCount": 31,
-        "ending": "ـجا"
+        "ending": "ـجًا"
       },
       "histogramBins": [
         {
@@ -41092,19 +41327,19 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـتح",
+          "pattern": "ـبًا",
           "count": 1,
-          "percentage": 33.33
+          "percentage": 33.3
         },
         {
-          "pattern": "ـجا",
+          "pattern": "ـجًا",
           "count": 1,
-          "percentage": 33.33
+          "percentage": 33.3
         },
         {
-          "pattern": "ـبا",
+          "pattern": "ـح",
           "count": 1,
-          "percentage": 33.33
+          "percentage": 33.3
         }
       ]
     },
@@ -41461,7 +41696,7 @@
           "percentage": 80
         },
         {
-          "pattern": "ـد / ـذ",
+          "pattern": "ـد",
           "count": 1,
           "percentage": 20
         }
@@ -41757,7 +41992,7 @@
         "textPlain": "الله الصمد",
         "wordCount": 2,
         "charCount": 9,
-        "ending": "ـد / ـذ"
+        "ending": "ـد"
       },
       "longestAyah": {
         "numberInSurah": 4,
@@ -41765,7 +42000,7 @@
         "textPlain": "ولم يكن له كفؤا احد",
         "wordCount": 5,
         "charCount": 15,
-        "ending": "ـد / ـذ"
+        "ending": "ـد"
       },
       "histogramBins": [
         {
@@ -41813,7 +42048,7 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـد / ـذ",
+          "pattern": "ـد",
           "count": 4,
           "percentage": 100
         }
@@ -42112,7 +42347,7 @@
         "textPlain": "من شر ما خلق",
         "wordCount": 4,
         "charCount": 9,
-        "ending": "ـق / ـك"
+        "ending": "ـق"
       },
       "longestAyah": {
         "numberInSurah": 4,
@@ -42120,7 +42355,7 @@
         "textPlain": "ومن شر النفاثات في العقد",
         "wordCount": 5,
         "charCount": 18,
-        "ending": "ـد / ـذ"
+        "ending": "ـد"
       },
       "histogramBins": [
         {
@@ -42168,12 +42403,12 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـق / ـك",
+          "pattern": "ـد",
           "count": 2,
           "percentage": 40
         },
         {
-          "pattern": "ـد / ـذ",
+          "pattern": "ـق",
           "count": 2,
           "percentage": 40
         },

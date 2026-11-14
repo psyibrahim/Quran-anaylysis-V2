@@ -1,14 +1,29 @@
 import { QuranSurahCorpus, QuranAyah } from '../types';
-import { cleanArabicLetters, ARABIC_LETTER_NAMES } from './arabic';
+import { ARABIC_LETTER_NAMES } from './arabic';
 
-export interface VerseEndingItem {
-  verseNumber: number;
+export interface ClassifiedVerseEnding {
+  pattern: string;
+  isUnclassified: boolean;
+  unclassifiedReason?: string;
   lastWord: string;
   rawLastWord: string;
+  normalizedLastWord: string;
   rhymeLetter: string;
   rhymeLetterName: string;
-  rhymeFamily: 'noon-meem' | 'alif' | 'ha-alif' | 'qalqalah' | 'ha' | 'ra' | 'other';
   harakah: string;
+}
+
+export interface VerseEndingItem extends ClassifiedVerseEnding {
+  verseNumber: number;
+}
+
+export interface ExactEndingFrequency {
+  ending: string;
+  count: number;
+  percentage: number;
+  color: string;
+  isUnclassified?: boolean;
+  unclassifiedReason?: string;
 }
 
 export interface RhymeFrequency {
@@ -19,145 +34,340 @@ export interface RhymeFrequency {
   color: string;
 }
 
-export interface RhymeFamilyStats {
-  family: string;
-  name: string;
-  count: number;
-  percentage: number;
-  color: string;
-}
-
 export interface RhymeShiftPoint {
   verseNumber: number;
+  fromEnding: string;
+  toEnding: string;
   fromLetter: string;
   toLetter: string;
-  fromFamily: string;
-  toFamily: string;
 }
 
 export interface SurahVerseEndingsAnalysis {
   surahNumber: number;
   surahName: string;
   totalVerses: number;
+  totalClassified: number;
+  totalUnclassified: number;
+  unclassifiedAyahs: { verseNumber: number; rawText: string; reason: string }[];
+  percentagesSum: number;
+  dominantEnding: string;
+  dominantEndingPercentage: number;
   dominantLetter: string;
   dominantLetterName: string;
   dominantPercentage: number;
   uniformityScore: number; // 0 to 100
   rhymeType: 'monorhyme' | 'birhyme' | 'multirhyme';
   rhymeTypeLabel: string;
+  exactEndings: ExactEndingFrequency[];
   letterFrequencies: RhymeFrequency[];
-  familyFrequencies: RhymeFamilyStats[];
   shiftPoints: RhymeShiftPoint[];
   verseEndings: VerseEndingItem[];
 }
 
-// Letter colors for visualization - Aligned with Manuscript Visual Identity
+export interface CorpusEndingOccurrence {
+  surahNumber: number;
+  surahName: string;
+  verseNumber: number;
+  ayah: QuranAyah;
+  lastWord: string;
+  rawLastWord: string;
+  rhymeEnding: string;
+  harakah: string;
+}
+
+export interface CorpusEndingCategory {
+  pattern: string;
+  count: number;
+  percentage: number;
+  surahsCount: number;
+  color: string;
+  isUnclassified: boolean;
+  unclassifiedReason?: string;
+  sampleOccurrences: CorpusEndingOccurrence[];
+}
+
+export interface CorpusVerseEndingsAnalysis {
+  totalVerses: number;
+  totalClassified: number;
+  totalUnclassified: number;
+  percentagesSum: number;
+  totalCategories: number;
+  categories: CorpusEndingCategory[];
+  unclassifiedOccurrences: {
+    surahNumber: number;
+    surahName: string;
+    verseNumber: number;
+    rawText: string;
+    reason: string;
+  }[];
+}
+
+// Colors aligned with Manuscript Visual Identity
 const RHYME_COLORS: Record<string, string> = {
-  'ن': '#1A5C5C', // Brand Heritage Teal
-  'م': '#2B7470', // Scholarly Jade
-  'ا': '#B8935F', // Scholarly Gold Accent
-  'ى': '#C5A16A', // Warm Gold
-  'ها': '#8C6B37', // Antique Bronze
-  'د': '#236B67', // Deep Sea Teal
-  'ر': '#3F6B5A', // Moss Green
-  'ه': '#A07E4D', // Deep Gold
-  'ة': '#997744', // Umber Gold
-  'ب': '#206561', // Teal
-  'ق': '#134747', // Forest
-  'ج': '#3A4A47', // Scholarly Slate
-  'ط': '#2E5D53', // Deep Moss
-  'ك': '#286B63', // Jade
-  'ل': '#5E7570', // Ink Light
-  'و': '#B8935F', // Gold
-  'ي': '#1A5C5C', // Heritage Teal
-  'ت': '#7A4A3A', // Muted Terra Cotta
-  'س': '#2B7470', // Jade
-  'ص': '#8C6B37', // Bronze
-  'ع': '#3F6B5A', // Forest
+  'ن': '#1A5C5C',
+  'م': '#2B7470',
+  'ا': '#B8935F',
+  'ى': '#C5A16A',
+  'ها': '#8C6B37',
+  'د': '#236B67',
+  'ر': '#3F6B5A',
+  'ه': '#A07E4D',
+  'ة': '#997744',
+  'ب': '#206561',
+  'ق': '#134747',
+  'ج': '#3A4A47',
+  'ط': '#2E5D53',
+  'ك': '#286B63',
+  'ل': '#5E7570',
+  'و': '#B8935F',
+  'ي': '#1A5C5C',
+  'ت': '#7A4A3A',
+  'س': '#2B7470',
+  'ص': '#8C6B37',
+  'ع': '#3F6B5A',
+  'غير مصنف': '#7A4A3A',
 };
+
+const PATTERN_PALETTE = [
+  '#1A5C5C', '#2B7470', '#B8935F', '#3F6B5A', '#8C6B37',
+  '#236B67', '#A07E4D', '#206561', '#2E5D53', '#5E7570',
+];
+
+export function getPatternColor(pattern: string): string {
+  if (pattern === 'غير مصنف') return RHYME_COLORS['غير مصنف'];
+  if (RHYME_COLORS[pattern]) return RHYME_COLORS[pattern];
+  const bare = pattern.replace(/^[ـ\s]+/, '').replace(/\s*\(لين\)$/, '').replace(/[\u064B\u0652]/g, '');
+  const lastChar = bare.slice(-1);
+  if (RHYME_COLORS[lastChar]) return RHYME_COLORS[lastChar];
+  let hash = 0;
+  for (let i = 0; i < pattern.length; i++) {
+    hash = (hash * 31 + pattern.charCodeAt(i)) >>> 0;
+  }
+  return PATTERN_PALETTE[hash % PATTERN_PALETTE.length];
+}
 
 function getLetterColor(letter: string): string {
   return RHYME_COLORS[letter] || '#53605E';
 }
 
-function getRhymeFamily(letter: string): 'noon-meem' | 'alif' | 'ha-alif' | 'qalqalah' | 'ha' | 'ra' | 'other' {
-  if (letter === 'ن' || letter === 'م') return 'noon-meem';
-  if (letter === 'ها') return 'ha-alif';
-  if (letter === 'ا' || letter === 'ى' || letter === 'ء') return 'alif';
-  if (letter === 'د' || letter === 'ب' || letter === 'ج' || letter === 'ط' || letter === 'ق') return 'qalqalah';
-  if (letter === 'ه' || letter === 'ة') return 'ha';
-  if (letter === 'ر') return 'ra';
-  return 'other';
-}
-
-export function extractLastWordAndRhyme(text: string): { lastWord: string; rawLastWord: string; rhymeLetter: string; harakah: string } {
-  // Clean end of verse digits, Arabic-Indic numbers, and ornamental brackets
-  const cleaned = text
-    .replace(/[\u06DD\u06DE\uFD3E\uFD3F0-9\u0660-\u0669\u06F0-\u06F9\(\)\[\]«»]/g, ' ')
+/**
+ * Extracts genuine Arabic word tokens from raw Quranic text,
+ * excluding standalone waqf signs, verse digits, and ornamental markers.
+ */
+export function extractGenuineQuranWords(rawText: string): string[] {
+  if (!rawText) return [];
+  const cleaned = rawText
+    .replace(/[\u06DD\u06DE\uFD3E\uFD3F0-9\u0660-\u0669\u06F0-\u06F9()[\]«»]/g, ' ')
     .trim();
 
-  // انتقاء الكلمات العربية الحقيقية فقط واستبعاد أي بقايا رموز
-  const words = cleaned.split(/\s+/).filter(w => /[\u0621-\u064A\u0671\u0670]/.test(w));
+  return cleaned
+    .split(/\s+/)
+    .filter(w => /[\u0621-\u064A\u0671\u0670\u06D2]/.test(w));
+}
+
+/**
+ * Standard plain Arabic cleaner for general orthographic normalization.
+ */
+export function cleanPlainArabic(text: string): string {
+  if (!text) return '';
+  return text
+    .replace(/[\uFEFF\u200B-\u200D\u200E\u200F]/g, '')
+    .replace(/\u0671/g, 'ا')
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u08F0-\u08FF\u0610-\u061A\u06DF-\u06E8]/g, '')
+    .replace(/ے/g, 'ي')
+    .replace(/ۥ/g, '')
+    .replace(/ۦ/g, '')
+    .replace(/\u0640/g, '')
+    .replace(/[^\u0621-\u064A\s]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function detectHarakah(cleanMarksTail: string): string {
+  const endSlice = cleanMarksTail.slice(-5);
+  if (/[\u064B\u0657]/.test(endSlice) || /\u064E[\u06E2\u06ED]/.test(endSlice)) {
+    return 'تنوين فتح';
+  }
+  if (/[\u064C\u065E]/.test(endSlice) || /\u064F[\u06E2\u06ED]/.test(endSlice)) {
+    return 'تنوين ضم';
+  }
+  if (/[\u064D\u0656]/.test(endSlice) || /\u0650[\u06E2\u06ED]/.test(endSlice)) {
+    return 'تنوين كسر';
+  }
+  for (let i = cleanMarksTail.length - 1; i >= Math.max(0, cleanMarksTail.length - 4); i--) {
+    const ch = cleanMarksTail[i];
+    if (ch === '\u064E') return 'فتحة';
+    if (ch === '\u064F') return 'ضمة';
+    if (ch === '\u0650') return 'كسرة';
+    if (ch === '\u0652') return 'سكون';
+  }
+  return 'سكون';
+}
+
+/**
+ * Classifies a Quranic verse ending into its independent structural pattern
+ * directly from the raw Uthmani/Madani ayah text without merging distinct patterns.
+ */
+export function classifyVerseEnding(rawText: string): ClassifiedVerseEnding {
+  const words = extractGenuineQuranWords(rawText);
   if (words.length === 0) {
-    return { lastWord: '', rawLastWord: '', rhymeLetter: 'ا', harakah: 'سكون' };
+    return {
+      pattern: 'غير مصنف',
+      isUnclassified: true,
+      unclassifiedReason: 'لا توجد كلمة عربية صالحة في نهاية الآية',
+      lastWord: '',
+      rawLastWord: '',
+      normalizedLastWord: '',
+      rhymeLetter: 'غير مصنف',
+      rhymeLetterName: 'غير مصنف',
+      harakah: 'سكون'
+    };
   }
 
   const rawLastWord = words[words.length - 1];
+  const cleanMarksTail = rawLastWord
+    .replace(/[\u06DD\u06DE\uFD3E\uFD3F0-9\u0660-\u0669\u06F0-\u06F9()[\]«»\u06D6-\u06DC\u06E9]/g, '')
+    .trim();
 
-  // استخراج حركة الفاصلة وحرف الروي بدقة من مؤخرة الكلمة وحرفها الأخير
-  let harakah = 'سكون';
-  const cleanTail = rawLastWord.replace(/[\u06DD\u06DE\uFD3E\uFD3F\d\(\)\[\]«»ۖۗۚۛۜ۝۩۞]/g, '').trim();
-  const endSlice = cleanTail.slice(-5);
-  
-  if (/[\u064B]/.test(endSlice)) {
-    harakah = 'تنوين فتح';
-  } else if (/[\u064C]/.test(endSlice)) {
-    harakah = 'تنوين ضم';
-  } else if (/[\u064D]/.test(endSlice)) {
-    harakah = 'تنوين كسر';
-  } else {
-    for (let i = cleanTail.length - 1; i >= Math.max(0, cleanTail.length - 4); i--) {
-      const ch = cleanTail[i];
-      if (ch === '\u064E') { harakah = 'فتحة'; break; }
-      if (ch === '\u064F') { harakah = 'ضمة'; break; }
-      if (ch === '\u0650') { harakah = 'كسرة'; break; }
-      if (ch === '\u0652') { harakah = 'سكون'; break; }
+  const harakah = detectHarakah(cleanMarksTail);
+  const tail5 = cleanMarksTail.slice(-5);
+  const tail8 = cleanMarksTail.slice(-8);
+
+  const hasTanweenFath =
+    /[\u064B\u0657]/.test(tail5) || /\u064E[\u06E2\u06ED]/.test(tail5);
+
+  const endsWithYaaAfterFatha =
+    /\u064Eي[\u064B-\u065F\u0670\u06D6-\u06ED]*$/.test(cleanMarksTail);
+
+  const isLeenCandidate =
+    /\u064E[يو]\u0652?[\u0621-\u064A][\u064B-\u065F\u06D6-\u06ED]*$/.test(tail8);
+
+  // Preserve hamzas, superscript alif (\u0670), and Warsh/Hafs dotless yaa behavior
+  let wNoMarks = rawLastWord
+    .replace(/[\uFEFF\u200B-\u200F\u0640]/g, '')
+    .replace(/\u0671/g, 'ا')
+    .replace(/\u06D2/g, 'ي')
+    .replace(/[\u0654\u0655]/g, 'ء')
+    .replace(/ى[\u064B-\u065F]*\u0670/g, 'ى')
+    .replace(/ي[\u064B-\u065F]*\u0670/g, 'ى')
+    .replace(/\u0670/g, 'ا')
+    .replace(/(\u0650[\u0651\u0653]*)ى/g, '$1ي');
+
+  if (endsWithYaaAfterFatha) {
+    wNoMarks = wNoMarks.replace(/ي(?=[\u064B-\u065F\u06D6-\u06ED]*$)/, 'ى');
+  }
+
+  wNoMarks = wNoMarks
+    .replace(/[\u064B-\u065F\u06D6-\u06ED\u08F0-\u08FF\u0610-\u061A]/g, '')
+    .replace(/[^\u0621-\u064A]/g, '');
+
+  const displayLastWord = rawLastWord.replace(/[^\u0621-\u065F\u0670\u0671\u06D2]/g, '');
+
+  if (!wNoMarks) {
+    return {
+      pattern: 'غير مصنف',
+      isUnclassified: true,
+      unclassifiedReason: 'تعذر استخلاص أحرف أساسية صالحة من آخر كلمة',
+      lastWord: displayLastWord || rawLastWord,
+      rawLastWord,
+      normalizedLastWord: '',
+      rhymeLetter: 'غير مصنف',
+      rhymeLetterName: 'غير مصنف',
+      harakah
+    };
+  }
+
+  const len = wNoMarks.length;
+  const last1 = wNoMarks.slice(-1);
+  const last2 = len >= 2 ? wNoMarks.slice(-2) : last1;
+  const pen = len >= 2 ? wNoMarks[len - 2] : '';
+
+  const isHaaSakt =
+    wNoMarks.endsWith('يه') &&
+    /ي[\u0651\u0653]*\u064E[\u064B-\u065F\u0670\u06D6-\u06ED]*ه[^\u064F\u0650]*$/.test(cleanMarksTail);
+
+  let pattern: string;
+
+  if (last1 === 'ا') {
+    if (hasTanweenFath) {
+      pattern = pen ? `ـ${pen}ًا` : 'ـا';
+    } else if (last2 === 'وا') {
+      pattern = 'ـوا';
+    } else {
+      pattern = `ـ${last2}`;
     }
+  } else if (last1 === 'ى') {
+    pattern = hasTanweenFath ? 'ـًى' : 'ـى';
+  } else if (last1 === 'ي') {
+    pattern = 'ـي';
+  } else if (last1 === 'ة') {
+    pattern = 'ـة';
+  } else if (last1 === 'ه') {
+    pattern = isHaaSakt ? 'ـيَهْ' : 'ـه';
+  } else if (pen === 'ا' || pen === 'و' || pen === 'ي') {
+    pattern = isLeenCandidate ? `ـ${last2} (لين)` : `ـ${last2}`;
+  } else if (last2 === 'هم') {
+    pattern = 'ـهم';
+  } else if (last2 === 'كم') {
+    pattern = 'ـكم';
+  } else {
+    pattern = `ـ${last1}`;
   }
 
-  // Strip diacritics to get consonants
-  const pureLetters = cleanArabicLetters(rawLastWord);
-  if (pureLetters.length === 0) {
-    return { lastWord: rawLastWord, rawLastWord, rhymeLetter: 'ا', harakah };
-  }
-
-  let rhymeLetter = pureLetters[pureLetters.length - 1];
-
-  // Special Case 1: Pronoun suffix 'ها' (e.g. ضُحَاهَا، تَلاَهَا، جَلاَّهَا، بَنَاهَا in Surat Ash-Shams)
-  if (pureLetters.endsWith('ها') && pureLetters.length >= 3) {
+  // Secondary consonant letter view (keeps letter breakdown consistent)
+  let rhymeLetter = last1;
+  if (pattern === 'ـيَهْ') {
+    rhymeLetter = 'ه';
+  } else if (pattern === 'ـها') {
     rhymeLetter = 'ها';
-  }
-  // Special Case 2: Silent Alif with Waw al-Jama'ah (وا) e.g. كَفَرُوا، عَمِلُوا، قَالُوا
-  // The phonetic rhyme here is the prolonged Waw 'و'
-  else if (pureLetters.endsWith('وا') && pureLetters.length >= 3) {
+  } else if (pattern === 'ـوا') {
     rhymeLetter = 'و';
-  }
-  // Special Case 3: Alif Tanween (e.g. خَبِيرًا -> pure letters ends in 'ا', but phonetic rhyme is 'ر' with alif madd)
-  else if (rhymeLetter === 'ا' && pureLetters.length >= 2 && /[\u064B]/.test(rawLastWord)) {
-    // If the word ends in tanween fath on the penultimate letter + alif, the base consonant is the penultimate letter
-    rhymeLetter = pureLetters[pureLetters.length - 2];
-  }
-  // Normalize Alif variations
-  else if (rhymeLetter === 'أ' || rhymeLetter === 'إ' || rhymeLetter === 'آ' || rhymeLetter === 'ٱ') {
+  } else if (last1 === 'ا' && hasTanweenFath && pen) {
+    rhymeLetter = pen;
+  } else if (rhymeLetter === 'أ' || rhymeLetter === 'إ' || rhymeLetter === 'آ' || rhymeLetter === 'ٱ') {
     rhymeLetter = 'ا';
   }
 
   return {
-    lastWord: rawLastWord.replace(/[^\u0621-\u065F\u0670\u0671]/g, ''),
+    pattern,
+    isUnclassified: false,
+    lastWord: displayLastWord || wNoMarks,
     rawLastWord,
+    normalizedLastWord: wNoMarks,
     rhymeLetter,
+    rhymeLetterName: ARABIC_LETTER_NAMES[rhymeLetter] || rhymeLetter,
     harakah
   };
+}
+
+export function classifyExactEnding(rawText: string): string {
+  return classifyVerseEnding(rawText).pattern;
+}
+
+export function extractVerseEnding(rawText: string): string {
+  return classifyVerseEnding(rawText).pattern;
+}
+
+export function extractLastWordAndRhyme(text: string): {
+  lastWord: string;
+  rawLastWord: string;
+  rhymeLetter: string;
+  harakah: string;
+} {
+  const c = classifyVerseEnding(text);
+  return {
+    lastWord: c.lastWord,
+    rawLastWord: c.rawLastWord,
+    rhymeLetter: c.rhymeLetter,
+    harakah: c.harakah
+  };
+}
+
+export function normalizeIndependentPattern(raw: string): string {
+  if (!raw) return '';
+  const trimmed = raw.trim();
+  if (trimmed === 'غير مصنف') return 'غير مصنف';
+  return trimmed.startsWith('ـ') ? trimmed : `ـ${trimmed}`;
 }
 
 export function analyzeSurahVerseEndings(surahCorpus: QuranSurahCorpus): SurahVerseEndingsAnalysis {
@@ -165,37 +375,61 @@ export function analyzeSurahVerseEndings(surahCorpus: QuranSurahCorpus): SurahVe
   const totalVerses = ayahs.length;
 
   const verseEndings: VerseEndingItem[] = [];
+  const endingCounts: Record<string, { count: number; isUnclassified: boolean; reason?: string }> = {};
   const letterCounts: Record<string, number> = {};
-  const familyCounts: Record<string, number> = {
-    'noon-meem': 0,
-    'ha-alif': 0,
-    'alif': 0,
-    'qalqalah': 0,
-    'ha': 0,
-    'ra': 0,
-    'other': 0
-  };
+  const unclassifiedAyahs: { verseNumber: number; rawText: string; reason: string }[] = [];
+
+  let totalClassified = 0;
+  let totalUnclassified = 0;
 
   ayahs.forEach((ayah, idx) => {
     const text = ayah.textUthmani || ayah.textSimple || '';
-    const { lastWord, rawLastWord, rhymeLetter, harakah } = extractLastWordAndRhyme(text);
-    const rhymeFamily = getRhymeFamily(rhymeLetter);
+    const verseNumber = ayah.numberInSurah || idx + 1;
+    const classified = classifyVerseEnding(text);
 
     verseEndings.push({
-      verseNumber: ayah.numberInSurah || (idx + 1),
-      lastWord,
-      rawLastWord,
-      rhymeLetter,
-      rhymeLetterName: ARABIC_LETTER_NAMES[rhymeLetter] || rhymeLetter,
-      rhymeFamily,
-      harakah
+      verseNumber,
+      ...classified
     });
 
-    letterCounts[rhymeLetter] = (letterCounts[rhymeLetter] || 0) + 1;
-    familyCounts[rhymeFamily] = (familyCounts[rhymeFamily] || 0) + 1;
+    if (classified.isUnclassified) {
+      totalUnclassified++;
+      unclassifiedAyahs.push({
+        verseNumber,
+        rawText: text,
+        reason: classified.unclassifiedReason || 'غير مصنف'
+      });
+    } else {
+      totalClassified++;
+    }
+
+    if (!endingCounts[classified.pattern]) {
+      endingCounts[classified.pattern] = {
+        count: 0,
+        isUnclassified: classified.isUnclassified,
+        reason: classified.unclassifiedReason
+      };
+    }
+    endingCounts[classified.pattern].count++;
+
+    letterCounts[classified.rhymeLetter] = (letterCounts[classified.rhymeLetter] || 0) + 1;
   });
 
-  // Calculate frequencies
+  const exactEndings: ExactEndingFrequency[] = Object.entries(endingCounts)
+    .map(([ending, info]) => ({
+      ending,
+      count: info.count,
+      percentage: totalVerses > 0 ? Number(((info.count / totalVerses) * 100).toFixed(1)) : 0,
+      color: getPatternColor(ending),
+      isUnclassified: info.isUnclassified || undefined,
+      unclassifiedReason: info.reason
+    }))
+    .sort((a, b) => b.count - a.count || a.ending.localeCompare(b.ending, 'ar'));
+
+  const percentagesSum = Number(
+    exactEndings.reduce((sum, item) => sum + item.percentage, 0).toFixed(1)
+  );
+
   const letterFrequencies: RhymeFrequency[] = Object.entries(letterCounts)
     .map(([letter, count]) => ({
       letter,
@@ -204,80 +438,51 @@ export function analyzeSurahVerseEndings(surahCorpus: QuranSurahCorpus): SurahVe
       percentage: totalVerses > 0 ? Number(((count / totalVerses) * 100).toFixed(1)) : 0,
       color: getLetterColor(letter)
     }))
-    .sort((a, b) => b.count - a.count);
+    .sort((a, b) => b.count - a.count || a.letter.localeCompare(b.letter, 'ar'));
 
-  const familyLabels: Record<string, string> = {
-    'noon-meem': 'المد والتمكين (النون والميم)',
-    'ha-alif': 'فواصل الهاء والألف (ضمير الغيبة ها)',
-    'alif': 'فواصل الألف والمد (الألف والياء)',
-    'qalqalah': 'حروف القلقلة (قطب جد)',
-    'ha': 'الهاء والتاء المربوطة',
-    'ra': 'الراء',
-    'other': 'حروف أخرى'
-  };
+  const dominantEndingItem = exactEndings[0] || { ending: '-', percentage: 0 };
+  const dominantLetterItem = letterFrequencies[0] || { letter: '-', letterName: '-', percentage: 0 };
 
-  const familyColors: Record<string, string> = {
-    'noon-meem': '#1A5C5C',
-    'ha-alif': '#8C6B37',
-    'alif': '#B8935F',
-    'qalqalah': '#2B7470',
-    'ha': '#A07E4D',
-    'ra': '#3F6B5A',
-    'other': '#5E7570'
-  };
-
-  const familyFrequencies: RhymeFamilyStats[] = Object.entries(familyCounts)
-    .filter(([_, count]) => count > 0)
-    .map(([family, count]) => ({
-      family,
-      name: familyLabels[family] || family,
-      count,
-      percentage: totalVerses > 0 ? Number(((count / totalVerses) * 100).toFixed(1)) : 0,
-      color: familyColors[family] || '#97A8A3'
-    }))
-    .sort((a, b) => b.count - a.count);
-
-  const dominant = letterFrequencies[0] || { letter: '-', letterName: '-', percentage: 0 };
-
-  // Calculate Uniformity Score (Herfindahl-Hirschman index normalized to 100)
-  // Sum of (p_i)^2 where p_i is in [0, 1]
   let sumP2 = 0;
-  letterFrequencies.forEach(lf => {
-    const p = lf.count / (totalVerses || 1);
+  exactEndings.forEach(ef => {
+    const p = ef.count / (totalVerses || 1);
     sumP2 += p * p;
   });
   const uniformityScore = Math.min(100, Math.round(sumP2 * 100));
 
-  // Determine rhyme type
   let rhymeType: 'monorhyme' | 'birhyme' | 'multirhyme' = 'multirhyme';
-  let rhymeTypeLabel = 'فاصلة متعددة الإيقاع';
+  let rhymeTypeLabel = 'فواصل متعددة الأنماط';
 
-  if (dominant.percentage >= 85) {
+  if (dominantEndingItem.percentage >= 85) {
     rhymeType = 'monorhyme';
-    rhymeTypeLabel = 'أحادية الفاصلة والروي (شديدة التجانس)';
-  } else if (letterFrequencies.length >= 2 && (letterFrequencies[0].percentage + letterFrequencies[1].percentage) >= 80) {
+    rhymeTypeLabel = `أحادية الفاصلة (${dominantEndingItem.ending})`;
+  } else if (
+    exactEndings.length >= 2 &&
+    exactEndings[0].percentage + exactEndings[1].percentage >= 80
+  ) {
     rhymeType = 'birhyme';
-    rhymeTypeLabel = `ثنائية الفاصلة (${letterFrequencies[0].letter} و ${letterFrequencies[1].letter})`;
+    rhymeTypeLabel = `ثنائية الفاصلة (${exactEndings[0].ending} و ${exactEndings[1].ending})`;
   }
 
-  // Detect shift points (where rhyme changes after a run of at least 3 verses)
   const shiftPoints: RhymeShiftPoint[] = [];
+  let currentRunEnding = verseEndings[0]?.pattern || '';
   let currentRunLetter = verseEndings[0]?.rhymeLetter || '';
   let currentRunCount = 0;
 
-  verseEndings.forEach((ve, idx) => {
-    if (ve.rhymeLetter === currentRunLetter) {
+  verseEndings.forEach(ve => {
+    if (ve.pattern === currentRunEnding) {
       currentRunCount++;
     } else {
       if (currentRunCount >= 3) {
         shiftPoints.push({
           verseNumber: ve.verseNumber,
+          fromEnding: currentRunEnding,
+          toEnding: ve.pattern,
           fromLetter: currentRunLetter,
-          toLetter: ve.rhymeLetter,
-          fromFamily: getRhymeFamily(currentRunLetter),
-          toFamily: ve.rhymeFamily
+          toLetter: ve.rhymeLetter
         });
       }
+      currentRunEnding = ve.pattern;
       currentRunLetter = ve.rhymeLetter;
       currentRunCount = 1;
     }
@@ -287,124 +492,127 @@ export function analyzeSurahVerseEndings(surahCorpus: QuranSurahCorpus): SurahVe
     surahNumber: surahCorpus.number,
     surahName: surahCorpus.name,
     totalVerses,
-    dominantLetter: dominant.letter,
-    dominantLetterName: dominant.letterName,
-    dominantPercentage: dominant.percentage,
+    totalClassified,
+    totalUnclassified,
+    unclassifiedAyahs,
+    percentagesSum,
+    dominantEnding: dominantEndingItem.ending,
+    dominantEndingPercentage: dominantEndingItem.percentage,
+    dominantLetter: dominantLetterItem.letter,
+    dominantLetterName: dominantLetterItem.letterName,
+    dominantPercentage: dominantLetterItem.percentage,
     uniformityScore,
     rhymeType,
     rhymeTypeLabel,
+    exactEndings,
     letterFrequencies,
-    familyFrequencies,
     shiftPoints,
     verseEndings
   };
 }
 
 /**
- * Standard plain Arabic cleaner for rhyme and ending classification
- * Matches scripts/quran_normalization.cjs exactly
+ * Full-Mushaf independent endings aggregator.
+ * Guarantees conservation of verses and zero minimum threshold hiding rare patterns.
  */
-export function cleanPlainArabic(text: string): string {
-  if (!text) return '';
-  return text
-    .replace(/[\uFEFF\u200B-\u200D\u200E\u200F]/g, '')
-    .replace(/\u0671/g, 'ا') // Hamzat Wasl -> Alif
-    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u08F0-\u08FF\u0610-\u061A\u06DF-\u06E8]/g, '')
-    .replace(/ے/g, 'ي')
-    .replace(/ۥ/g, '')
-    .replace(/ۦ/g, '')
-    .replace(/\u0640/g, '') // Tatweel
-    .replace(/[^\u0621-\u064A\s]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
+export function analyzeCorpusVerseEndings(corpus: QuranSurahCorpus[]): CorpusVerseEndingsAnalysis {
+  let totalVerses = 0;
+  let totalClassified = 0;
+  let totalUnclassified = 0;
 
-/**
- * Ayah rhyme / ending classifier (Fawasil al-Ayat):
- * Matches scripts/quran_normalization.cjs exactly
- */
-export function extractVerseEnding(cleanText: string): string {
-  const words = cleanText.trim().split(/\s+/).filter(w => w.length > 0);
-  if (words.length === 0) return 'أخرى';
-  const lastWord = words[words.length - 1];
-
-  if (lastWord.endsWith('ون') || lastWord.endsWith('ين')) return 'ـون / ـين';
-  if (lastWord.endsWith('وم') || lastWord.endsWith('يم')) return 'ـوم / ـيم';
-  if (lastWord.endsWith('ان')) return 'ـان';
-  if (lastWord.endsWith('ها')) return 'ـها';
-  if (lastWord.endsWith('دا')) return 'ـدا';
-  if (lastWord.endsWith('لا')) return 'ـلا';
-  if (lastWord.endsWith('را')) return 'ـرا';
-  if (lastWord.endsWith('ما')) return 'ـما';
-  if (lastWord.endsWith('نا')) return 'ـنا';
-  if (lastWord.endsWith('تا') || lastWord.endsWith('طا') || lastWord.endsWith('ظا')) return 'ـطا / ـتا';
-  if (lastWord.endsWith('قا') || lastWord.endsWith('كا')) return 'ـقا / ـكا';
-  if (lastWord.endsWith('با')) return 'ـبا';
-  if (lastWord.endsWith('سا') || lastWord.endsWith('شا') || lastWord.endsWith('صا') || lastWord.endsWith('ضا')) return 'ـصا / ـسا';
-  if (lastWord.endsWith('يا')) return 'ـيا';
-  if (lastWord.endsWith('ة') || lastWord.endsWith('ه')) return 'ـة / ـه';
-  if (lastWord.endsWith('د') || lastWord.endsWith('ذ')) return 'ـد / ـذ';
-  if (lastWord.endsWith('ق') || lastWord.endsWith('ك')) return 'ـق / ـك';
-  if (lastWord.endsWith('ر') || lastWord.endsWith('ز')) return 'ـر';
-  if (lastWord.endsWith('ل')) return 'ـل';
-  if (lastWord.endsWith('م')) return 'ـم';
-  if (lastWord.endsWith('ن')) return 'ـن';
-  if (lastWord.endsWith('ب')) return 'ـب';
-
-  if (lastWord.length >= 2) return 'ـ' + lastWord.slice(-2);
-  return 'ـ' + lastWord.slice(-1);
-}
-
-export interface CanonicalCompoundPattern {
-  canonical: string;
-  parts: string[];
-}
-
-export const CANONICAL_COMPOUNDS: CanonicalCompoundPattern[] = [
-  { canonical: 'ـون / ـين', parts: ['ون', 'ين'] },
-  { canonical: 'ـوم / ـيم', parts: ['وم', 'يم'] },
-  { canonical: 'ـطا / ـتا', parts: ['طا', 'تا', 'ظا'] },
-  { canonical: 'ـقا / ـكا', parts: ['قا', 'كا'] },
-  { canonical: 'ـصا / ـسا', parts: ['صا', 'سا', 'شا', 'ضا'] },
-  { canonical: 'ـة / ـه', parts: ['ة', 'ه'] },
-  { canonical: 'ـد / ـذ', parts: ['د', 'ذ'] },
-  { canonical: 'ـق / ـك', parts: ['ق', 'ك'] }
-];
-
-export const KNOWN_COMPOUND_SUBS: Record<string, string[]> = {
-  'ـون / ـين': ['ـون', 'ـين'],
-  'ـوم / ـيم': ['ـوم', 'ـيم'],
-  'ـد / ـذ': ['ـد', 'ـذ'],
-  'ـطا / ـتا': ['ـطا', 'ـتا', 'ـظا'],
-  'ـقا / ـكا': ['ـقا', 'ـكا'],
-  'ـبا': ['ـبا'],
-  'ـصا / ـسا': ['ـصا', 'ـسا', 'ـشا', 'ـضا'],
-  'ـة / ـه': ['ـة', 'ـه'],
-  'ـق / ـك': ['ـق', 'ـك'],
-  'ـر': ['ـر', 'ـز']
-};
-
-/**
- * Standardize any verse ending pattern (with/without tatweel, inverted compound, etc.)
- * into its deterministic canonical representation matching extractVerseEnding.
- */
-export function getCanonicalPattern(raw: string): string {
-  if (!raw) return '';
-  const cleanStr = raw.trim();
-  if (cleanStr.includes('/')) {
-    const rawParts = cleanStr.split('/').map(p => p.replace(/[\u0640\s]/g, '')).filter(Boolean);
-    for (const c of CANONICAL_COMPOUNDS) {
-      const matchesAll = rawParts.every(rp => c.parts.includes(rp));
-      if (matchesAll) return c.canonical;
+  const map = new Map<
+    string,
+    {
+      count: number;
+      surahs: Set<number>;
+      isUnclassified: boolean;
+      reason?: string;
+      occurrences: CorpusEndingOccurrence[];
     }
-    return rawParts.map(p => 'ـ' + p).join(' / ');
-  }
-  const clean = cleanStr.replace(/[\u0640\s]/g, '');
-  return 'ـ' + clean;
-}
+  >();
 
-export function normalizePattern(p: string): string {
-  return getCanonicalPattern(p);
+  const unclassifiedOccurrences: {
+    surahNumber: number;
+    surahName: string;
+    verseNumber: number;
+    rawText: string;
+    reason: string;
+  }[] = [];
+
+  for (const surah of corpus) {
+    for (let idx = 0; idx < (surah.ayahs?.length || 0); idx++) {
+      const ayah = surah.ayahs[idx];
+      totalVerses++;
+      const text = ayah.textUthmani || ayah.textSimple || '';
+      const classified = classifyVerseEnding(text);
+      const verseNumber = ayah.numberInSurah || idx + 1;
+
+      if (classified.isUnclassified) {
+        totalUnclassified++;
+        unclassifiedOccurrences.push({
+          surahNumber: surah.number,
+          surahName: surah.name,
+          verseNumber,
+          rawText: text,
+          reason: classified.unclassifiedReason || 'غير مصنف'
+        });
+      } else {
+        totalClassified++;
+      }
+
+      let entry = map.get(classified.pattern);
+      if (!entry) {
+        entry = {
+          count: 0,
+          surahs: new Set<number>(),
+          isUnclassified: classified.isUnclassified,
+          reason: classified.unclassifiedReason,
+          occurrences: []
+        };
+        map.set(classified.pattern, entry);
+      }
+
+      entry.count++;
+      entry.surahs.add(surah.number);
+      entry.occurrences.push({
+        surahNumber: surah.number,
+        surahName: surah.name,
+        verseNumber,
+        ayah,
+        lastWord: classified.lastWord,
+        rawLastWord: classified.rawLastWord,
+        rhymeEnding: classified.pattern,
+        harakah: classified.harakah
+      });
+    }
+  }
+
+  const categories: CorpusEndingCategory[] = Array.from(map.entries())
+    .map(([pattern, info]) => ({
+      pattern,
+      count: info.count,
+      percentage: totalVerses > 0 ? Number(((info.count / totalVerses) * 100).toFixed(2)) : 0,
+      surahsCount: info.surahs.size,
+      color: getPatternColor(pattern),
+      isUnclassified: info.isUnclassified,
+      unclassifiedReason: info.reason,
+      sampleOccurrences: info.occurrences
+    }))
+    .sort((a, b) => b.count - a.count || a.pattern.localeCompare(b.pattern, 'ar'));
+
+  const percentagesSum = Number(
+    categories.reduce((sum, c) => sum + c.percentage, 0).toFixed(2)
+  );
+
+  return {
+    totalVerses,
+    totalClassified,
+    totalUnclassified,
+    percentagesSum,
+    totalCategories: categories.length,
+    categories,
+    unclassifiedOccurrences
+  };
 }
 
 export interface MatchedRhymeAyah {
@@ -415,10 +623,12 @@ export interface MatchedRhymeAyah {
   rhymeLetter?: string;
   rhymeLetterName?: string;
   harakah?: string;
+  surahNumber?: number;
+  surahName?: string;
 }
 
 export interface RhymeFilterCriteria {
-  type: 'pattern' | 'letter' | 'family';
+  type: 'pattern' | 'ending' | 'letter';
   value: string;
   subValue?: string;
 }
@@ -434,164 +644,57 @@ export function getMatchingAyahsForRhyme(
   const totalInSurah = ayahs.length;
   const allAnalyzed: MatchedRhymeAyah[] = ayahs.map(a => {
     const text = a.textUthmani || a.textSimple || '';
-    const clean = cleanPlainArabic(text);
-    const pattern = extractVerseEnding(clean);
-    const { lastWord, rawLastWord, rhymeLetter, harakah } = extractLastWordAndRhyme(text);
-
+    const c = classifyVerseEnding(text);
     return {
       ayah: a,
-      lastWord,
-      rawLastWord,
-      rhymeEnding: pattern,
-      rhymeLetter,
-      rhymeLetterName: ARABIC_LETTER_NAMES[rhymeLetter] || rhymeLetter,
-      harakah
+      lastWord: c.lastWord,
+      rawLastWord: c.rawLastWord,
+      rhymeEnding: c.pattern,
+      rhymeLetter: c.rhymeLetter,
+      rhymeLetterName: c.rhymeLetterName,
+      harakah: c.harakah
     };
   });
 
-  let subVariants: { label: string; count: number }[] = [];
-
-  if (criteria.type === 'pattern') {
-    const canonicalTarget = getCanonicalPattern(criteria.value);
-
-    // 1. Exact match with canonical classified ending from extractVerseEnding
-    const directMatches = allAnalyzed.filter(item => {
-      return getCanonicalPattern(item.rhymeEnding) === canonicalTarget;
-    });
-
-    let baseMatches = directMatches;
-
-    // 2. Fallback ONLY if directMatches is empty AND caller passed an isolated sub-part of a compound
-    // (e.g. caller passed 'ـيم' or 'ـون' which is a sub-ending of 'ـوم / ـيم' or 'ـون / ـين')
-    if (directMatches.length === 0) {
-      const rawSub = criteria.value.replace(/[\u0640\s]/g, '').trim();
-      const parentCompound = CANONICAL_COMPOUNDS.find(c => c.parts.includes(rawSub));
-      if (parentCompound) {
-        baseMatches = allAnalyzed.filter(item => {
-          if (getCanonicalPattern(item.rhymeEnding) !== parentCompound.canonical) return false;
-          const cleanLast = cleanPlainArabic(item.rawLastWord);
-          return cleanLast.endsWith(rawSub);
-        });
-      }
-    }
-
-    // 3. Compute Sub-variants for compound patterns
-    const compoundDef = CANONICAL_COMPOUNDS.find(c => c.canonical === canonicalTarget);
-    if (compoundDef && compoundDef.parts.length > 1) {
-      const subCounts: Record<string, number> = {};
-      compoundDef.parts.forEach(p => {
-        subCounts['ـ' + p] = 0;
-      });
-
-      baseMatches.forEach(item => {
-        const cleanLast = cleanPlainArabic(item.rawLastWord);
-        for (const p of compoundDef.parts) {
-          if (cleanLast.endsWith(p)) {
-            const key = 'ـ' + p;
-            subCounts[key] = (subCounts[key] || 0) + 1;
-            break;
-          }
-        }
-      });
-
-      // Include all sub-variants that actually occur in this surah
-      const activeSubs = compoundDef.parts
-        .map(p => 'ـ' + p)
-        .filter(key => (subCounts[key] || 0) > 0);
-
-      // If more than one sub-variant occurs, offer filter tabs
-      if (activeSubs.length > 1) {
-        subVariants = [
-          { label: 'الكل', count: baseMatches.length },
-          ...activeSubs.map(key => ({ label: key, count: subCounts[key] }))
-        ];
-      } else if (activeSubs.length === 1 && baseMatches.length > 0) {
-        // Even if all verses belong to a single sub-variant (e.g. all 52 in Baqarah are ـيم),
-        // showing the sub-variant tab gives explicit transparency that all 52 belong to this sub-ending
-        subVariants = [
-          { label: 'الكل', count: baseMatches.length },
-          { label: activeSubs[0], count: subCounts[activeSubs[0]] }
-        ];
-      }
-    }
-
-    // 4. Filter by subValue if selected
-    const filteredMatches = baseMatches.filter(item => {
-      if (!criteria.subValue || criteria.subValue === 'الكل') return true;
-      const rawSub = criteria.subValue.replace(/[\u0640\s]/g, '').trim();
-      const cleanLast = cleanPlainArabic(item.rawLastWord);
-      return cleanLast.endsWith(rawSub);
-    });
-
+  if (criteria.type === 'pattern' || criteria.type === 'ending') {
+    const target = normalizeIndependentPattern(criteria.value);
+    const matched = allAnalyzed.filter(item => item.rhymeEnding === target);
     return {
-      matchedAyahs: filteredMatches,
-      subVariants,
-      totalInSurah
-    };
-  }
-
-  if (criteria.type === 'family') {
-    const targetFamily = criteria.value;
-    const familyMatches = allAnalyzed.filter(item => {
-      return getRhymeFamily(item.rhymeLetter || '') === targetFamily;
-    });
-
-    // Sub-variants by letter
-    const letterCounts: Record<string, number> = {};
-    familyMatches.forEach(item => {
-      const l = item.rhymeLetter || '';
-      letterCounts[l] = (letterCounts[l] || 0) + 1;
-    });
-
-    const activeLetters = Object.entries(letterCounts).filter(([_, count]) => count > 0);
-    if (activeLetters.length > 1) {
-      subVariants = [
-        { label: 'الكل', count: familyMatches.length },
-        ...activeLetters
-          .sort((a, b) => b[1] - a[1])
-          .map(([l, count]) => ({ label: `حرف ${l}`, count }))
-      ];
-    }
-
-    const filtered = familyMatches.filter(item => {
-      if (!criteria.subValue || criteria.subValue === 'الكل') return true;
-      const cleanSub = criteria.subValue.replace(/^حرف\s*/, '').trim();
-      return item.rhymeLetter === cleanSub;
-    });
-
-    return {
-      matchedAyahs: filtered,
-      subVariants,
+      matchedAyahs: matched,
+      subVariants: [],
       totalInSurah
     };
   }
 
   // criteria.type === 'letter'
   const rawLetter = criteria.value.replace(/[\u0640\s]/g, '').trim();
-  const targetLetter = (rawLetter === 'ها' || rawLetter.endsWith('ها')) ? 'ها' : rawLetter.slice(-1);
+  const targetLetter = rawLetter === 'غيرمصنف'
+    ? 'غير مصنف'
+    : (rawLetter === 'ها' || rawLetter.endsWith('ها'))
+      ? 'ها'
+      : rawLetter.slice(-1);
+
   const letterMatches = allAnalyzed.filter(item => item.rhymeLetter === targetLetter);
 
-  // Sub-variants by specific ending pattern or suffix
   const endingCounts: Record<string, number> = {};
   letterMatches.forEach(item => {
-    const ending = item.rhymeEnding;
-    endingCounts[ending] = (endingCounts[ending] || 0) + 1;
+    endingCounts[item.rhymeEnding] = (endingCounts[item.rhymeEnding] || 0) + 1;
   });
 
+  let subVariants: { label: string; count: number }[] = [];
   const activeEndings = Object.entries(endingCounts).filter(([_, count]) => count > 0);
   if (activeEndings.length > 1) {
     subVariants = [
       { label: 'الكل', count: letterMatches.length },
       ...activeEndings
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 5)
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ar'))
         .map(([ending, count]) => ({ label: ending, count }))
     ];
   }
 
   const filtered = letterMatches.filter(item => {
     if (!criteria.subValue || criteria.subValue === 'الكل') return true;
-    return getCanonicalPattern(item.rhymeEnding) === getCanonicalPattern(criteria.subValue);
+    return item.rhymeEnding === normalizeIndependentPattern(criteria.subValue);
   });
 
   return {

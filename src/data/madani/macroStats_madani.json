@@ -43,44 +43,44 @@
     },
     "topRhymes": [
       {
-        "pattern": "ـون / ـين",
-        "count": 2400,
-        "percentage": 52.25
+        "pattern": "ـون",
+        "count": 1361,
+        "percentage": 29.63
       },
       {
-        "pattern": "ـوم / ـيم",
-        "count": 344,
-        "percentage": 7.49
+        "pattern": "ـين",
+        "count": 1036,
+        "percentage": 22.56
       },
       {
-        "pattern": "ـر",
-        "count": 319,
-        "percentage": 6.95
+        "pattern": "ـيم",
+        "count": 311,
+        "percentage": 6.77
       },
       {
-        "pattern": "ـرا",
+        "pattern": "ـى",
+        "count": 233,
+        "percentage": 5.07
+      },
+      {
+        "pattern": "ـرًا",
         "count": 169,
         "percentage": 3.68
       },
       {
-        "pattern": "ـة / ـه",
-        "count": 163,
-        "percentage": 3.55
+        "pattern": "ـر",
+        "count": 118,
+        "percentage": 2.57
       },
       {
-        "pattern": "ـد / ـذ",
-        "count": 158,
-        "percentage": 3.44
+        "pattern": "ـة",
+        "count": 115,
+        "percentage": 2.5
       },
       {
-        "pattern": "ـب",
-        "count": 111,
-        "percentage": 2.42
-      },
-      {
-        "pattern": "ـلا",
-        "count": 88,
-        "percentage": 1.92
+        "pattern": "ـير",
+        "count": 97,
+        "percentage": 2.11
       }
     ]
   },
@@ -127,44 +127,44 @@
     },
     "topRhymes": [
       {
-        "pattern": "ـون / ـين",
-        "count": 653,
-        "percentage": 40.28
+        "pattern": "ـون",
+        "count": 393,
+        "percentage": 24.24
       },
       {
-        "pattern": "ـوم / ـيم",
-        "count": 242,
-        "percentage": 14.93
+        "pattern": "ـين",
+        "count": 259,
+        "percentage": 15.98
       },
       {
-        "pattern": "ـر",
-        "count": 147,
-        "percentage": 9.07
+        "pattern": "ـيم",
+        "count": 240,
+        "percentage": 14.81
       },
       {
-        "pattern": "ـرا",
+        "pattern": "ـرًا",
         "count": 91,
         "percentage": 5.61
       },
       {
-        "pattern": "ـما",
+        "pattern": "ـمًا",
         "count": 86,
         "percentage": 5.31
       },
       {
-        "pattern": "ـلا",
-        "count": 56,
-        "percentage": 3.45
+        "pattern": "ـير",
+        "count": 85,
+        "percentage": 5.24
       },
       {
         "pattern": "ـان",
-        "count": 53,
-        "percentage": 3.27
+        "count": 63,
+        "percentage": 3.89
       },
       {
-        "pattern": "ـب",
-        "count": 48,
-        "percentage": 2.96
+        "pattern": "ـلًا",
+        "count": 54,
+        "percentage": 3.33
       }
     ]
   },

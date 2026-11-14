@@ -171,38 +171,88 @@ function extractAyahWords(cleanAyahPlain) {
 }
 
 /**
- * Ayah rhyme / ending classifier (Fawasil al-Ayat):
+ * Extracts genuine Arabic word tokens from raw Quranic text,
+ * excluding standalone waqf signs, verse digits, and ornamental markers.
  */
-function extractVerseEnding(cleanText) {
-  const words = cleanText.trim().split(/\s+/).filter(w => w.length > 0);
-  if (words.length === 0) return 'أخرى';
-  const lastWord = words[words.length - 1];
+function extractGenuineQuranWords(rawText) {
+  if (!rawText) return [];
+  const cleaned = rawText
+    .replace(/[\u06DD\u06DE\uFD3E\uFD3F0-9\u0660-\u0669\u06F0-\u06F9()[\]«»]/g, ' ')
+    .trim();
+  return cleaned
+    .split(/\s+/)
+    .filter(w => /[\u0621-\u064A\u0671\u0670\u06D2]/.test(w));
+}
 
-  if (lastWord.endsWith('ون') || lastWord.endsWith('ين')) return 'ـون / ـين';
-  if (lastWord.endsWith('وم') || lastWord.endsWith('يم')) return 'ـوم / ـيم';
-  if (lastWord.endsWith('ان')) return 'ـان';
-  if (lastWord.endsWith('ها')) return 'ـها';
-  if (lastWord.endsWith('دا')) return 'ـدا';
-  if (lastWord.endsWith('لا')) return 'ـلا';
-  if (lastWord.endsWith('را')) return 'ـرا';
-  if (lastWord.endsWith('ما')) return 'ـما';
-  if (lastWord.endsWith('نا')) return 'ـنا';
-  if (lastWord.endsWith('تا') || lastWord.endsWith('طا') || lastWord.endsWith('ظا')) return 'ـطا / ـتا';
-  if (lastWord.endsWith('قا') || lastWord.endsWith('كا')) return 'ـقا / ـكا';
-  if (lastWord.endsWith('با')) return 'ـبا';
-  if (lastWord.endsWith('سا') || lastWord.endsWith('شا') || lastWord.endsWith('صا') || lastWord.endsWith('ضا')) return 'ـصا / ـسا';
-  if (lastWord.endsWith('يا')) return 'ـيا';
-  if (lastWord.endsWith('ة') || lastWord.endsWith('ه')) return 'ـة / ـه';
-  if (lastWord.endsWith('د') || lastWord.endsWith('ذ')) return 'ـد / ـذ';
-  if (lastWord.endsWith('ق') || lastWord.endsWith('ك')) return 'ـق / ـك';
-  if (lastWord.endsWith('ر') || lastWord.endsWith('ز')) return 'ـر';
-  if (lastWord.endsWith('ل')) return 'ـل';
-  if (lastWord.endsWith('م')) return 'ـم';
-  if (lastWord.endsWith('ن')) return 'ـن';
-  if (lastWord.endsWith('ب')) return 'ـب';
+/**
+ * Ayah rhyme / ending classifier (Fawasil al-Ayat):
+ * Matches src/utils/verseEndings.ts independent structural classification exactly.
+ */
+function extractVerseEnding(rawText) {
+  const words = extractGenuineQuranWords(rawText);
+  if (words.length === 0) return 'غير مصنف';
+  const rawLastWord = words[words.length - 1];
 
-  if (lastWord.length >= 2) return 'ـ' + lastWord.slice(-2);
-  return 'ـ' + lastWord.slice(-1);
+  const cleanMarksTail = rawLastWord
+    .replace(/[\u06DD\u06DE\uFD3E\uFD3F0-9\u0660-\u0669\u06F0-\u06F9()[\]«»\u06D6-\u06DC\u06E9]/g, '')
+    .trim();
+
+  const tail5 = cleanMarksTail.slice(-5);
+  const tail8 = cleanMarksTail.slice(-8);
+
+  const hasTanweenFath =
+    /[\u064B\u0657]/.test(tail5) || /\u064E[\u06E2\u06ED]/.test(tail5);
+
+  const endsWithYaaAfterFatha =
+    /\u064Eي[\u064B-\u065F\u0670\u06D6-\u06ED]*$/.test(cleanMarksTail);
+
+  const isLeenCandidate =
+    /\u064E[يو]\u0652?[\u0621-\u064A][\u064B-\u065F\u06D6-\u06ED]*$/.test(tail8);
+
+  let wNoMarks = rawLastWord
+    .replace(/[\uFEFF\u200B-\u200F\u0640]/g, '')
+    .replace(/\u0671/g, 'ا')
+    .replace(/\u06D2/g, 'ي')
+    .replace(/[\u0654\u0655]/g, 'ء')
+    .replace(/ى[\u064B-\u065F]*\u0670/g, 'ى')
+    .replace(/ي[\u064B-\u065F]*\u0670/g, 'ى')
+    .replace(/\u0670/g, 'ا')
+    .replace(/(\u0650[\u0651\u0653]*)ى/g, '$1ي');
+
+  if (endsWithYaaAfterFatha) {
+    wNoMarks = wNoMarks.replace(/ي(?=[\u064B-\u065F\u06D6-\u06ED]*$)/, 'ى');
+  }
+
+  wNoMarks = wNoMarks
+    .replace(/[\u064B-\u065F\u06D6-\u06ED\u08F0-\u08FF\u0610-\u061A]/g, '')
+    .replace(/[^\u0621-\u064A]/g, '');
+
+  if (!wNoMarks) return 'غير مصنف';
+
+  const len = wNoMarks.length;
+  const last1 = wNoMarks.slice(-1);
+  const last2 = len >= 2 ? wNoMarks.slice(-2) : last1;
+  const pen = len >= 2 ? wNoMarks[len - 2] : '';
+
+  const isHaaSakt =
+    wNoMarks.endsWith('يه') &&
+    /ي[\u0651\u0653]*\u064E[\u064B-\u065F\u0670\u06D6-\u06ED]*ه[^\u064F\u0650]*$/.test(cleanMarksTail);
+
+  if (last1 === 'ا') {
+    if (hasTanweenFath) return pen ? `ـ${pen}ًا` : 'ـا';
+    if (last2 === 'وا') return 'ـوا';
+    return `ـ${last2}`;
+  }
+  if (last1 === 'ى') return hasTanweenFath ? 'ـًى' : 'ـى';
+  if (last1 === 'ي') return 'ـي';
+  if (last1 === 'ة') return 'ـة';
+  if (last1 === 'ه') return isHaaSakt ? 'ـيَهْ' : 'ـه';
+  if (pen === 'ا' || pen === 'و' || pen === 'ي') {
+    return isLeenCandidate ? `ـ${last2} (لين)` : `ـ${last2}`;
+  }
+  if (last2 === 'هم') return 'ـهم';
+  if (last2 === 'كم') return 'ـكم';
+  return `ـ${last1}`;
 }
 
 /**

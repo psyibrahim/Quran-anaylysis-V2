@@ -177,7 +177,7 @@ async function main() {
       totalAyahLengthWords += wCount;
       totalAyahLengthChars += cCount;
 
-      const ending = extractVerseEnding(cleanAyahPlain);
+      const ending = extractVerseEnding(a.textUthmani || cleanAyahPlain);
       verseEndingsMap[ending] = (verseEndingsMap[ending] || 0) + 1;
 
       if (wCount < shortestAyah.wordCount || (wCount === shortestAyah.wordCount && cCount < shortestAyah.charCount)) {
