@@ -128,6 +128,26 @@ describe('Independent Verse Endings Two-Level Phonetic Classification Suite', ()
       ['ـَاف', 'ـِف', 'ـَوْف', 'ـَيْف'].sort()
     );
 
+    // Muqatta'at full audit checks (Hafs 20 standalone + 9 merged; Warsh 0 standalone + 29 merged)
+    const shura2 = corpus[41].ayahs[1].textUthmani; // 42:2 عٓسٓقٓ -> عين سين قاف (last phoneme of قاف = ف)
+    const shura2Res = classifyVerseEnding(shura2);
+    assert.strictEqual(shura2Res.isMuqattaah, true);
+    assert.strictEqual(shura2Res.rhymeLetter, 'ف');
+    assert.strictEqual(shura2Res.pattern, 'ـَاف');
+    assert.strictEqual(classifyVerseEnding('كٓهيعٓصٓ').rhymeLetter, 'د');
+    assert.strictEqual(classifyVerseEnding('كٓهيعٓصٓ').pattern, 'ـَاد');
+    assert.strictEqual(classifyVerseEnding('يسٓ').rhymeLetter, 'ن');
+    assert.strictEqual(classifyVerseEnding('يسٓ').pattern, 'ـِين');
+    assert.strictEqual(classifyVerseEnding('طه').rhymeLetter, 'ا');
+    assert.strictEqual(classifyVerseEnding('طه').pattern, 'ـَا');
+    assert.strictEqual(classifyVerseEnding('الٓمٓ').rhymeLetter, 'م');
+    assert.strictEqual(classifyVerseEnding('الٓمٓ').pattern, 'ـِيم');
+    assert.strictEqual(classifyVerseEnding('الر').pattern, 'ـَا');
+    assert.strictEqual(classifyVerseEnding('المر').pattern, 'ـَا');
+    assert.strictEqual(classifyVerseEnding('طس').pattern, 'ـِين');
+    // Warsh 42:1 merges حمعسق with sentence ending in الحكيم -> ـِيم
+    assert.strictEqual(classifyVerseEnding(warshCorpus[41].ayahs[0].textUthmani).pattern, 'ـِيم');
+
     // Surat Al-Qamar (54): 100% monorhyme Rawiy ر (55/55) split into 5 Level 2 phonetic patterns
     const qamar = corpus.find(s => s.number === 54)!;
     const qamarAnalysis = analyzeSurahVerseEndings(qamar);
@@ -162,34 +182,72 @@ describe('Independent Verse Endings Two-Level Phonetic Classification Suite', ()
     assert.strictEqual(quraishAnalysis.exactEndings.find(e => e.ending === 'ـَوْف')?.count, 1);
     assert.strictEqual(quraishAnalysis.letterFrequencies.find(l => l.letter === 'ف')?.count, 2);
 
-    // Full Hafs structural counts
+    // Audited fixes verification:
+    // A) Fixed hasFinalTanweenFath regex: dotless ـِى without tanween -> ـِي (ي), plain ـَى without tanween -> ـَى (ا)
+    assert.strictEqual(classifyVerseEnding(corpus[19].ayahs[24].textUthmani).pattern, 'ـِي'); // 20:25 صَدْرِى
+    assert.strictEqual(classifyVerseEnding(corpus[19].ayahs[24].textUthmani).rhymeLetter, 'ي');
+    assert.strictEqual(classifyVerseEnding(corpus[88].ayahs[28].textUthmani).pattern, 'ـِي'); // 89:29 عِبَٰدِى
+    assert.strictEqual(classifyVerseEnding(corpus[18].ayahs[73].textUthmani).pattern, 'ـيًا'); // 19:74 وَرِءْيًۭا
+    assert.strictEqual(classifyVerseEnding(corpus[86].ayahs[0].textUthmani).pattern, 'ـَى');  // 87:1 ٱلْأَعْلَى
+    assert.strictEqual(classifyVerseEnding(corpus[78].ayahs[15].textUthmani).pattern, 'ـًى'); // 79:16 Hafs طُوًى
+    assert.strictEqual(classifyVerseEnding(warshCorpus[78].ayahs[15].textUthmani).pattern, 'ـَى'); // 79:16 Warsh طُوَىۖ
+
+    // B) Paused final ي without shaddah unifies under ـِي, while geminated يّ remains ـِيّ
+    assert.strictEqual(classifyVerseEnding(corpus[19].ayahs[87].textUthmani).pattern, 'ـِي'); // 20:88 فَنَسِىَ
+    assert.strictEqual(classifyVerseEnding(corpus[74].ayahs[25].textUthmani).pattern, 'ـِي'); // 75:26 ٱلتَّرَاقِىَ
+    assert.strictEqual(classifyVerseEnding(corpus[19].ayahs[84].textUthmani).pattern, 'ـِيّ'); // 20:85 ٱلسَّامِرِىُّ
+
+    // C) Implicit long Alif in Lafz al-Jalalah (82:19 لِّلَّهِ / لِّلهِ) -> ـَاه (Rawiy ه)
+    assert.strictEqual(classifyVerseEnding(corpus[81].ayahs[18].textUthmani).pattern, 'ـَاه');
+    assert.strictEqual(classifyVerseEnding(corpus[81].ayahs[18].textUthmani).rhymeLetter, 'ه');
+    assert.strictEqual(classifyVerseEnding(warshCorpus[81].ayahs[18].textUthmani).pattern, 'ـَاه');
+
+    // D) CC sukun clusters preserve preceding vowel quality (no false merging across -a/-i/-u)
+    assert.strictEqual(classifyVerseEnding(corpus[69].ayahs[7].textUthmani).pattern, 'ـُـْل');  // 70:8 كَٱلْمُهْلِ
+    assert.strictEqual(classifyVerseEnding(corpus[76].ayahs[12].textUthmani).pattern, 'ـَـْل'); // 77:13 ٱلْفَصْلِ
+    assert.strictEqual(classifyVerseEnding(corpus[76].ayahs[32].textUthmani).pattern, 'ـُـْر'); // 77:33 صُفْرٌۭ
+    assert.strictEqual(classifyVerseEnding(corpus[37].ayahs[0].textUthmani).pattern, 'ـِـْر');  // 38:1 ٱلذِّكْرِ
+    assert.strictEqual(classifyVerseEnding(corpus[88].ayahs[0].textUthmani).pattern, 'ـَـْر');  // 89:1 وَٱلْفَجْرِ
+    assert.strictEqual(classifyVerseEnding(corpus[54].ayahs[28].textUthmani).pattern, 'ـَـْن'); // 55:29 شَأْنٍۢ
+    assert.strictEqual(classifyVerseEnding(corpus[69].ayahs[8].textUthmani).pattern, 'ـِـْن');  // 70:9 كَٱلْعِهْنِ
+
+    // E) Full Hafs audited structural counts
     assert.strictEqual(hafsGlobal.categories.find(c => c.pattern === 'ـيَهْ')?.count, 7);
     assert.strictEqual(hafsGlobal.categories.find(c => c.pattern === 'ـهُمْ')?.count, 30);
     assert.strictEqual(hafsGlobal.categories.find(c => c.pattern === 'ـكُمْ')?.count, 13);
-    assert.strictEqual(hafsGlobal.categories.find(c => c.pattern === 'ـَى')?.count, 224);
-    assert.strictEqual(hafsGlobal.categories.find(c => c.pattern === 'ـًى')?.count, 17);
+    assert.strictEqual(hafsGlobal.categories.find(c => c.pattern === 'ـَى')?.count, 233);
+    assert.strictEqual(hafsGlobal.categories.find(c => c.pattern === 'ـًى')?.count, 8);
+    assert.strictEqual(hafsGlobal.categories.find(c => c.pattern === 'ـِي')?.count, 23);
+    assert.strictEqual(hafsGlobal.categories.find(c => c.pattern === 'ـيًا')?.count, 1);
+    assert.strictEqual(hafsGlobal.categories.find(c => c.pattern === 'ـَاه')?.count, 1);
     assert.strictEqual(hafsGlobal.categories.find(c => c.pattern === 'ـَة')?.count, 122);
     assert.strictEqual(hafsGlobal.categories.find(c => c.pattern === 'ـُوه')?.count, 3);
     assert.strictEqual(hafsGlobal.categories.find(c => c.pattern === 'ـِيه')?.count, 9);
     assert.strictEqual(hafsGlobal.categories.find(c => c.pattern === 'ـءًا')?.count, 7);
     assert.strictEqual(hafsGlobal.totalRawiyCategories, 27);
-    assert.strictEqual(hafsGlobal.totalCategories, 141);
+    assert.strictEqual(hafsGlobal.totalCategories, 145);
 
-    // Full Warsh checks (strictly separated from Hafs, including Warsh orthography edge cases)
+    // Full Warsh audited checks (strictly separated from Hafs, including Warsh orthography edge cases)
     const warshGlobal = analyzeCorpusVerseEndings(warshCorpus);
     assert.strictEqual(warshGlobal.categories.find(c => c.pattern === 'ـيَهْ')?.count, 7);
     assert.strictEqual(warshGlobal.categories.find(c => c.pattern === 'ـهُمْ')?.count, 29);
     assert.strictEqual(warshGlobal.categories.find(c => c.pattern === 'ـهِمْ')?.count, 1);
     assert.strictEqual(warshGlobal.categories.find(c => c.pattern === 'ـكُمْ')?.count, 12);
-    assert.strictEqual(warshGlobal.categories.find(c => c.pattern === 'ـَى')?.count, 227);
+    assert.strictEqual(warshGlobal.categories.find(c => c.pattern === 'ـَى')?.count, 234);
+    assert.strictEqual(warshGlobal.categories.find(c => c.pattern === 'ـًى')?.count, 7);
+    assert.strictEqual(warshGlobal.categories.find(c => c.pattern === 'ـِي')?.count, 21);
+    assert.strictEqual(warshGlobal.categories.find(c => c.pattern === 'ـيًا')?.count, 1);
+    assert.strictEqual(warshGlobal.categories.find(c => c.pattern === 'ـَاه')?.count, 1);
     assert.strictEqual(warshGlobal.totalRawiyCategories, 27);
-    assert.strictEqual(warshGlobal.totalCategories, 136);
+    assert.strictEqual(warshGlobal.totalCategories, 140);
 
     // Specific Warsh edge cases:
     assert.strictEqual(classifyVerseEnding(warshCorpus[11].ayahs[40].textUthmani).pattern, 'ـَان'); // 12:41 تَسْتَفْتِيَٰنِ
     assert.strictEqual(classifyVerseEnding(warshCorpus[31].ayahs[17].textUthmani).pattern, 'ـُون'); // 32:18 يَسْتَوُۥنَ
     assert.strictEqual(classifyVerseEnding(warshCorpus[53].ayahs[15].textUthmani).pattern, 'ـُر'); // 54:16 وَنُذُرِۦ
     assert.strictEqual(classifyVerseEnding(warshCorpus[88].ayahs[15].textUthmani).pattern, 'ـَن'); // 89:16 أَكْرَمَنِۦ
+    assert.strictEqual(classifyVerseEnding(warshCorpus[18].ayahs[0].textUthmani).rhymeLetter, 'ء'); // 19:1 زَكَرِيَّآءَ
+    assert.strictEqual(classifyVerseEnding(warshCorpus[18].ayahs[0].textUthmani).pattern, 'ـَاء');
   });
 
   it('5. Handles empty / non-Arabic input explicitly with غير مصنف and reason', () => {

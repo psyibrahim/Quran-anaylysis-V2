@@ -181,7 +181,10 @@ const MUQATTAAT_PHONETIC: Record<string, { rawiy: string; ending: string }> = {
   'طسم': { rawiy: 'م', ending: 'ـِيم' },
   'حم': { rawiy: 'م', ending: 'ـِيم' },
   'يس': { rawiy: 'ن', ending: 'ـِين' },
+  'طس': { rawiy: 'ن', ending: 'ـِين' },
   'طه': { rawiy: 'ا', ending: 'ـَا' },
+  'الر': { rawiy: 'ا', ending: 'ـَا' },
+  'المر': { rawiy: 'ا', ending: 'ـَا' },
   'المص': { rawiy: 'د', ending: 'ـَاد' },
   'كهيعص': { rawiy: 'د', ending: 'ـَاد' },
   'عسق': { rawiy: 'ف', ending: 'ـَاف' },
@@ -306,9 +309,9 @@ function parsePhonologicalUnits(rawLastWord: string): {
     // Combining hamza marks -> hamza consonant
     .replace(/[\u0654\u0655]/g, 'ء');
 
+  // Require explicit tanween fath (\u064B / \u0657) or fatha+iqlab meem; never match bare ى
   const hasFinalTanweenFath =
-    /[\u064B\u0657][\u06E2\u06ED\u0653]*[ا\u0670]?$|ا\u064E[\u06E2\u06ED]$|ى[\u064B\u0657\u06E2\u06ED]*$/.test(s) ||
-    /\u064E[\u06E2\u06ED]$/.test(s);
+    /[\u064B\u0657][\u06E2\u06ED\u0653]*[ا\u0670ى]?$|[ا\u0670ى][\u064B\u0657][\u06E2\u06ED]*$|\u064E[\u06E2\u06ED][ا\u0670ى]?$/.test(s);
 
   s = s.replace(/[\u06E2\u06ED\u0653]/g, '');
 
@@ -478,14 +481,15 @@ export function classifyVerseEnding(rawText: string): ClassifiedVerseEnding {
     rhymeLetter = 'ي';
     if (last.shaddah) {
       pattern = 'ـِيّ';
-    } else if (last.fatha) {
-      pattern = 'ـِيَ';
     } else {
       pattern = 'ـِي';
     }
   } else if (last.ch === 'ه') {
     rhymeLetter = 'ه';
-    if (pen && pen.ch === 'ي' && pen.fatha && !last.damma && !last.kasra) {
+    // Implicit long Alif in Lafz al-Jalalah (لِّلَّهِ / ٱللَّهِ / لِّلهِ) -> ـَاه at pause
+    if (parsed.plainBare === 'لله' || parsed.plainBare.endsWith('الله')) {
+      pattern = 'ـَاه';
+    } else if (pen && pen.ch === 'ي' && pen.fatha && !last.damma && !last.kasra) {
       pattern = 'ـيَهْ';
     } else if (pen && pen.ch === 'و' && !pen.fatha && !pen.sukun) {
       pattern = 'ـُوه';
@@ -517,8 +521,11 @@ export function classifyVerseEnding(rawText: string): ClassifiedVerseEnding {
     } else if (pen && pen.ch === 'ي') {
       const isLeen = !pen.kasra && (pen.sukun || !!prePen?.fatha) && !prePen?.kasra;
       pattern = isLeen ? `ـَيْ${coda}${sh}` : `ـِي${coda}${sh}`;
+    } else if (pen?.sukun) {
+      const preV = prePen?.kasra ? '\u0650' : prePen?.damma ? '\u064F' : '\u064E';
+      pattern = `ـ${preV}ـ\u0652${coda}${sh}`;
     } else {
-      const pv = pen?.kasra ? '\u0650' : pen?.damma ? '\u064F' : pen?.sukun ? '\u0652' : '\u064E';
+      const pv = pen?.kasra ? '\u0650' : pen?.damma ? '\u064F' : '\u064E';
       pattern = `ـ${pv}${coda}${sh}`;
     }
   }

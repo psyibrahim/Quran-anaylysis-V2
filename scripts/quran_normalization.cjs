@@ -189,7 +189,10 @@ const MUQATTAAT_PHONETIC = {
   'طسم': { rawiy: 'م', ending: 'ـِيم' },
   'حم': { rawiy: 'م', ending: 'ـِيم' },
   'يس': { rawiy: 'ن', ending: 'ـِين' },
+  'طس': { rawiy: 'ن', ending: 'ـِين' },
   'طه': { rawiy: 'ا', ending: 'ـَا' },
+  'الر': { rawiy: 'ا', ending: 'ـَا' },
+  'المر': { rawiy: 'ا', ending: 'ـَا' },
   'المص': { rawiy: 'د', ending: 'ـَاد' },
   'كهيعص': { rawiy: 'د', ending: 'ـَاد' },
   'عسق': { rawiy: 'ف', ending: 'ـَاف' },
@@ -227,9 +230,9 @@ function extractVerseEnding(rawText) {
     .replace(/\u06E6/g, 'ي')
     .replace(/[\u0654\u0655]/g, 'ء');
 
+  // Require explicit tanween fath (\u064B / \u0657) or fatha+iqlab meem; never match bare ى
   const hasFinalTanweenFath =
-    /[\u064B\u0657][\u06E2\u06ED\u0653]*[ا\u0670]?$|ا\u064E[\u06E2\u06ED]$|ى[\u064B\u0657\u06E2\u06ED]*$/.test(s) ||
-    /\u064E[\u06E2\u06ED]$/.test(s);
+    /[\u064B\u0657][\u06E2\u06ED\u0653]*[ا\u0670ى]?$|[ا\u0670ى][\u064B\u0657][\u06E2\u06ED]*$|\u064E[\u06E2\u06ED][ا\u0670ى]?$/.test(s);
 
   s = s
     .replace(/[\u06E2\u06ED\u0653]/g, '')
@@ -264,6 +267,7 @@ function extractVerseEnding(rawText) {
     }
   }
 
+  const plainBare = units.map(u => u.ch).join('');
   const normC = ch => (HAMZA_SET.has(ch) ? 'ء' : ch);
   const last = units[units.length - 1];
   const pen = units.length >= 2 ? units[units.length - 2] : null;
@@ -291,11 +295,12 @@ function extractVerseEnding(rawText) {
 
   if (last.ch === 'ي') {
     if (last.shaddah) return 'ـِيّ';
-    if (last.fatha) return 'ـِيَ';
     return 'ـِي';
   }
 
   if (last.ch === 'ه') {
+    // Implicit long Alif in Lafz al-Jalalah (لِّلَّهِ / ٱللَّهِ / لِّلهِ) -> ـَاه at pause
+    if (plainBare === 'لله' || plainBare.endsWith('الله')) return 'ـَاه';
     if (pen && pen.ch === 'ي' && pen.fatha && !last.damma && !last.kasra) return 'ـيَهْ';
     if (pen && pen.ch === 'و' && !pen.fatha && !pen.sukun) return 'ـُوه';
     if (pen && pen.ch === 'ي' && !pen.fatha && !pen.sukun) return 'ـِيه';
@@ -309,7 +314,8 @@ function extractVerseEnding(rawText) {
     return 'ـكُمْ';
   }
 
-  const coda = normC(last.ch);
+  const coda = normalizeCoda(last.ch);
+  function normalizeCoda(ch) { return normC(ch); }
   const sh = last.shaddah ? '\u0651' : '';
 
   if (pen && pen.ch === 'ا') return `ـَا${coda}${sh}`;
@@ -322,7 +328,12 @@ function extractVerseEnding(rawText) {
     return isLeen ? `ـَيْ${coda}${sh}` : `ـِي${coda}${sh}`;
   }
 
-  const pv = pen?.kasra ? '\u0650' : pen?.damma ? '\u064F' : pen?.sukun ? '\u0652' : '\u064E';
+  if (pen?.sukun) {
+    const preV = prePen?.kasra ? '\u0650' : prePen?.damma ? '\u064F' : '\u064E';
+    return `ـ${preV}ـ\u0652${coda}${sh}`;
+  }
+
+  const pv = pen?.kasra ? '\u0650' : pen?.damma ? '\u064F' : '\u064E';
   return `ـ${pv}${coda}${sh}`;
 }
 

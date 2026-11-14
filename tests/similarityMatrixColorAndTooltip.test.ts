@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as d3 from 'd3';
 import surahsData from '../src/data/surahs.json';
+import corpusData from '../src/data/quranCorpus.json';
 import similarityMatrixData from '../src/data/similarityMatrix.json';
-import { SurahData } from '../src/types';
+import { QuranSurahCorpus, SurahData } from '../src/types';
+import { analyzeSurahVerseEndings } from '../src/utils/verseEndings';
 import {
   computeSimilarityMatrix,
   extractSurahFeatures
@@ -16,6 +18,7 @@ import {
 } from '../src/utils/similarityMetrics';
 
 const surahs = surahsData as SurahData[];
+const corpus = corpusData as QuranSurahCorpus[];
 
 // Replicate the exact updated getColor logic from D3SimilarityHeatmap
 function getColor(score: number, isDiagonal: boolean, isLight: boolean): string {
@@ -187,11 +190,23 @@ test('Similarity Matrix: Strict Mathematical 100% Orange Color & Tooltip Removal
   await t.test('4. Specific Quranic pairs: 100% Verse Endings are orange, near-100% are emerald', () => {
     const matrix = computeSimilarityMatrix('verse_endings', surahs, similarityMatrixData, features);
 
-    // Exact 100%: Surah 54 (Al-Qamar) and Surah 97 (Al-Qadr) both end 100% in Ra (ـر)
+    // Level 1 (Rawiy): Surah 54 (Al-Qamar) and Surah 97 (Al-Qadr) still share 100% Rawiy Ra ('ر'),
+    // while Level 2 separates Al-Qamar (ـِر، ـُر، ـَر، ـِرّ، ـَرّ) from Al-Qadr (ـَـْر) so Level-2 similarity is 0%.
+    const qamarL1 = analyzeSurahVerseEndings(corpus[53]).letterFrequencies;
+    const qadrL1 = analyzeSurahVerseEndings(corpus[96]).letterFrequencies;
+    assert.equal(qamarL1.length, 1);
+    assert.equal(qadrL1.length, 1);
+    assert.equal(qamarL1[0].letter, 'ر');
+    assert.equal(qadrL1[0].letter, 'ر');
     const normQamarQadr = normalizeSimilarityValue(matrix[53][96], 'verse_endings', false);
-    assert.equal(normQamarQadr.score, 1.0);
-    assert.equal(getColor(normQamarQadr.score, false, true), '#B8935F');
-    assert.equal(getColor(normQamarQadr.score, false, false), '#C5A16A');
+    assert.equal(normQamarQadr.score, 0);
+    assert.notEqual(getColor(normQamarQadr.score, false, true), '#B8935F');
+
+    // Exact 100% in Level 2 matrix: Surah 10 (Yunus) and Surah 27 (An-Naml) have raw = 100.0%
+    const normYunusNaml = normalizeSimilarityValue(matrix[9][26], 'verse_endings', false);
+    assert.equal(normYunusNaml.score, 1.0);
+    assert.equal(getColor(normYunusNaml.score, false, true), '#B8935F');
+    assert.equal(getColor(normYunusNaml.score, false, false), '#C5A16A');
 
     // Near 100%: Surah 12 (Yusuf) and Surah 107 (Al-Ma'un) have raw = 99.9%
     const normYusufMaun = normalizeSimilarityValue(matrix[11][106], 'verse_endings', false);

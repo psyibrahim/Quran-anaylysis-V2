@@ -7798,18 +7798,13 @@
       "verseEndings": [
         {
           "pattern": "ـَى",
-          "count": 77,
-          "percentage": 57.5
+          "count": 82,
+          "percentage": 61.2
         },
         {
           "pattern": "ـِي",
-          "count": 14,
-          "percentage": 10.4
-        },
-        {
-          "pattern": "ـًى",
-          "count": 10,
-          "percentage": 7.5
+          "count": 18,
+          "percentage": 13.4
         },
         {
           "pattern": "ـرًا",
@@ -7822,9 +7817,9 @@
           "percentage": 5.2
         },
         {
-          "pattern": "ـِيَ",
-          "count": 4,
-          "percentage": 3
+          "pattern": "ـًى",
+          "count": 5,
+          "percentage": 3.7
         },
         {
           "pattern": "ـلًا",
@@ -20266,8 +20261,8 @@
       "verseEndings": [
         {
           "pattern": "ـَى",
-          "count": 52,
-          "percentage": 85.2
+          "count": 53,
+          "percentage": 86.9
         },
         {
           "pattern": "ـُون",
@@ -20286,11 +20281,6 @@
         },
         {
           "pattern": "ـُوا",
-          "count": 1,
-          "percentage": 1.6
-        },
-        {
-          "pattern": "ـًى",
           "count": 1,
           "percentage": 1.6
         }
@@ -21022,7 +21012,7 @@
           "percentage": 3.9
         },
         {
-          "pattern": "ـْن",
+          "pattern": "ـَـْن",
           "count": 1,
           "percentage": 1.3
         },
@@ -26638,7 +26628,7 @@
           "percentage": 2.3
         },
         {
-          "pattern": "ـْل",
+          "pattern": "ـُـْل",
           "count": 1,
           "percentage": 2.3
         },
@@ -26653,7 +26643,7 @@
           "percentage": 2.3
         },
         {
-          "pattern": "ـْن",
+          "pattern": "ـِـْن",
           "count": 1,
           "percentage": 2.3
         },
@@ -28538,7 +28528,7 @@
           "percentage": 2.6
         },
         {
-          "pattern": "ـِيَ",
+          "pattern": "ـِي",
           "count": 1,
           "percentage": 2.6
         }
@@ -29184,7 +29174,7 @@
         "textPlain": "ليوم الفصل",
         "wordCount": 2,
         "charCount": 9,
-        "ending": "ـْل"
+        "ending": "ـَـْل"
       },
       "longestAyah": {
         "numberInSurah": 27,
@@ -29270,19 +29260,24 @@
           "percentage": 4
         },
         {
-          "pattern": "ـْر",
-          "count": 2,
-          "percentage": 4
-        },
-        {
           "pattern": "ـفًا",
           "count": 2,
           "percentage": 4
         },
         {
-          "pattern": "ـْل",
+          "pattern": "ـَـْل",
           "count": 2,
           "percentage": 4
+        },
+        {
+          "pattern": "ـَـْر",
+          "count": 1,
+          "percentage": 2
+        },
+        {
+          "pattern": "ـُـْر",
+          "count": 1,
+          "percentage": 2
         },
         {
           "pattern": "ـِع",
@@ -30038,8 +30033,8 @@
       "verseEndings": [
         {
           "pattern": "ـَى",
-          "count": 17,
-          "percentage": 37.8
+          "count": 18,
+          "percentage": 40
         },
         {
           "pattern": "ـهَا",
@@ -30073,11 +30068,6 @@
         },
         {
           "pattern": "ـكُمْ",
-          "count": 1,
-          "percentage": 2.2
-        },
-        {
-          "pattern": "ـًى",
           "count": 1,
           "percentage": 2.2
         },
@@ -31142,7 +31132,7 @@
         "textPlain": "يوم لا تملك نفس لنفس شيــا والامر يومئذ لله",
         "wordCount": 9,
         "charCount": 33,
-        "ending": "ـَه"
+        "ending": "ـَاه"
       },
       "histogramBins": [
         {
@@ -31210,7 +31200,7 @@
           "percentage": 10.5
         },
         {
-          "pattern": "ـَه",
+          "pattern": "ـَاه",
           "count": 1,
           "percentage": 5.3
         },
@@ -32709,12 +32699,12 @@
           "percentage": 11.8
         },
         {
-          "pattern": "ـْع",
+          "pattern": "ـَـْع",
           "count": 2,
           "percentage": 11.8
         },
         {
-          "pattern": "ـْل",
+          "pattern": "ـَـْل",
           "count": 2,
           "percentage": 11.8
         },
@@ -33742,7 +33732,7 @@
         "textPlain": "والفجر",
         "wordCount": 1,
         "charCount": 6,
-        "ending": "ـْر"
+        "ending": "ـَـْر"
       },
       "longestAyah": {
         "numberInSurah": 15,
@@ -33803,9 +33793,9 @@
           "percentage": 25
         },
         {
-          "pattern": "ـْر",
-          "count": 5,
-          "percentage": 15.6
+          "pattern": "ـَـْر",
+          "count": 4,
+          "percentage": 12.5
         },
         {
           "pattern": "ـَة",
@@ -33839,6 +33829,11 @@
         },
         {
           "pattern": "ـَاب",
+          "count": 1,
+          "percentage": 3.1
+        },
+        {
+          "pattern": "ـِـْر",
           "count": 1,
           "percentage": 3.1
         },
@@ -36683,7 +36678,7 @@
         "textPlain": "سلام هي حتىا مطلع الفجر",
         "wordCount": 5,
         "charCount": 17,
-        "ending": "ـْر"
+        "ending": "ـَـْر"
       },
       "longestAyah": {
         "numberInSurah": 4,
@@ -36691,7 +36686,7 @@
         "textPlain": "تنزل الملائكة والروح فيها بإذن ربهم من كل أمر",
         "wordCount": 9,
         "charCount": 36,
-        "ending": "ـْر"
+        "ending": "ـَـْر"
       },
       "histogramBins": [
         {
@@ -36739,7 +36734,7 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـْر",
+          "pattern": "ـَـْر",
           "count": 5,
           "percentage": 100
         }
@@ -38872,7 +38867,7 @@
         "textPlain": "وتواصوا بالصبر",
         "wordCount": 2,
         "charCount": 13,
-        "ending": "ـْر"
+        "ending": "ـَـْر"
       },
       "longestAyah": {
         "numberInSurah": 2,
@@ -38928,9 +38923,14 @@
       ],
       "verseEndings": [
         {
-          "pattern": "ـْر",
-          "count": 2,
-          "percentage": 66.7
+          "pattern": "ـَـْر",
+          "count": 1,
+          "percentage": 33.3
+        },
+        {
+          "pattern": "ـُـْر",
+          "count": 1,
+          "percentage": 33.3
         },
         {
           "pattern": "ـَقّ",
@@ -41396,7 +41396,7 @@
         "textPlain": "إذا جاء نصر الله والفتح",
         "wordCount": 5,
         "charCount": 19,
-        "ending": "ـْح"
+        "ending": "ـَـْح"
       },
       "longestAyah": {
         "numberInSurah": 2,
@@ -41462,7 +41462,7 @@
           "percentage": 33.3
         },
         {
-          "pattern": "ـْح",
+          "pattern": "ـَـْح",
           "count": 1,
           "percentage": 33.3
         }
