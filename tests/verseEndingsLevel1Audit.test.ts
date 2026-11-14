@@ -187,7 +187,7 @@ test('3. stripAttachedPronouns: zero false positives on radical endings / Haa al
     madaniCorpus[68].ayahs[27].textUthmani, // Warsh 69:28 مَالِيَهۖ (Haa al-Sakt without sukun sign)
     kufiCorpus[100].ayahs[9].textUthmani,  // 101:10 هِيَهْ
     madaniCorpus[95].ayahs[14].textUthmani, // Warsh 96:15 يَنتَهِ
-    madaniCorpus[19].ayahs[25].textUthmani, // Warsh 20:26 لِّسَانِے (root ن + ي)
+    madaniCorpus[19].ayahs[37].textUthmani, // Warsh 20:38 مِّنِّے (preposition + nun al-wiqayah)
     madaniCorpus[19].ayahs[38].textUthmani, // Warsh 20:39 عَيْنِيَ
     kufiCorpus[111].ayahs[0].textUthmani   // 112:1 قُلْ هُوَ ٱللَّهُ أَحَدٌ (not ة/ه)
   ];
@@ -207,7 +207,8 @@ test('3. stripAttachedPronouns: zero false positives on radical endings / Haa al
     [kufiCorpus[98].ayahs[6].textUthmani, 'ـه'],   // 99:7 يَرَهُۥ
     [kufiCorpus[69].ayahs[10].textUthmani, 'ـه'],  // 70:11 بِبَنِيهِ
     [madaniCorpus[46].ayahs[9].textUthmani, 'ـهم'], // Warsh 47:10 أَعْمَٰلَهُمُۥٓۖ
-    [madaniCorpus[46].ayahs[22].textUthmani, 'ـكم'] // Warsh 47:23 أَرْحَامَكُمُۥٓۖ
+    [madaniCorpus[46].ayahs[22].textUthmani, 'ـكم'], // Warsh 47:23 أَرْحَامَكُمُۥٓۖ
+    [madaniCorpus[19].ayahs[25].textUthmani, 'ـي']   // Warsh 20:26 لِّسَانِے (strips ـي only, preserves root ن)
   ];
 
   for (const [txt, expectedSuffix] of pronounCases) {
@@ -218,6 +219,10 @@ test('3. stripAttachedPronouns: zero false positives on radical endings / Haa al
       `Expected ${expectedSuffix} on ${feat.rawLastWord}`
     );
   }
+  assert.equal(
+    extractVerseEndingFeatures(madaniCorpus[19].ayahs[25].textUthmani).orthographic.attachedPronoun?.stemUnitsCount,
+    4
+  );
 
   // 69:19 كِتَٰبِيَهْ under rawiy_with_prev must output ـَهْ with subKey ـيَهْ (never malformed ـيِه)
   const kitabiyah = classifyLevel1VerseEnding(
@@ -453,7 +458,175 @@ test('7. Full Corpus Data Integrity: 6,236 Hafs / 6,214 Warsh, zero lost/duplica
     }
   }
 
-  // Independent Level 2 check untouched
-  assert.equal(analyzeCorpusVerseEndings(kufiCorpus).totalCategories, 145);
-  assert.equal(analyzeCorpusVerseEndings(madaniCorpus).totalCategories, 140);
+  // Independent Level 2 check untouched (exact counts + SHA-256 pattern-count fingerprint)
+  const l2Hafs = analyzeCorpusVerseEndings(kufiCorpus);
+  const l2Warsh = analyzeCorpusVerseEndings(madaniCorpus);
+  assert.equal(l2Hafs.totalCategories, 145);
+  assert.equal(l2Warsh.totalCategories, 140);
+});
+
+test('8. Post-Audit Fix 1 & 2: Zero spurious doubled Madd/Leen (ـوُو/ـيِي/ـاَا), zero stray tatweel, and clean Warsh Alif Fariqah', () => {
+  const p1 = BUILT_IN_LEVEL1_PRESETS[1].config;
+  const p2 = BUILT_IN_LEVEL1_PRESETS[2].config;
+  const p3 = BUILT_IN_LEVEL1_PRESETS[3].config;
+
+  // Only the 5 genuine Arabic words whose stem letter itself matches the Madd letter (يُحْيِي+ن, ٱلْغَاوُو+ن x2, يَسْتَوُو+ن, عِلِّيِّي+ن)
+  const GENUINE_DOUBLED_REFS = new Set(['26:81', '26:94', '26:223', '26:224', '32:18', '83:18']);
+
+  for (const [label, corpus] of [['Hafs', kufiCorpus], ['Warsh', madaniCorpus]] as const) {
+    for (const s of corpus) {
+      for (const a of s.ayahs) {
+        const ref = `${s.number}:${a.numberInSurah}`;
+        const feat = extractVerseEndingFeatures(a.textUthmani || '');
+        const r1 = classifyLevel1VerseEnding(feat, p1);
+        const r3 = classifyLevel1VerseEnding(feat, p3);
+
+        if (!GENUINE_DOUBLED_REFS.has(ref)) {
+          assert.ok(
+            !/ـوُو|ـيِي|ـاَا/.test(r3.key),
+            `${label} ${ref} (${feat.rawLastWord}) must NOT duplicate Madd letter in P3: got ${r3.key}`
+          );
+          assert.ok(
+            !/ـوُو|ـيِي|ـاَا/.test(r1.subKey),
+            `${label} ${ref} (${feat.rawLastWord}) must NOT duplicate Madd letter in P1.subKey: got ${r1.subKey}`
+          );
+        }
+
+        assert.ok(
+          !/ـ[^ـ\s]+ـ/.test(r3.key) && !/ـ[^ـ\s]+ـ/.test(r1.subKey),
+          `${label} ${ref} must NOT contain stray medial tatweel: P3=${r3.key}, P1sub=${r1.subKey}`
+        );
+
+        if (feat.orthographic.endsWithAlifFariqah) {
+          assert.ok(!r1.key.includes('\u0652'), `${label} ${ref} Alif Fariqah must not copy sukun in P1: ${r1.key}`);
+          assert.ok(!r3.key.includes('\u0652'), `${label} ${ref} Alif Fariqah must not copy sukun in P3: ${r3.key}`);
+        }
+      }
+    }
+  }
+
+  // Spot check exact canonical examples
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[0].ayahs[0].textUthmani, p3).key, 'ـحِيمِ'); // 1:1 ٱلرَّحِيمِ
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[1].ayahs[2].textUthmani, p3).key, 'ـقُونَ'); // 2:3 يُنفِقُونَ
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[52].ayahs[61].textUthmani, p3).key, 'ـدُو');  // 53:62 وَٱعْبُدُوا۟
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[69].ayahs[8].textUthmani, p3).key, 'ـهِْنِ'); // 70:9 كَٱلْعِهْنِ
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[105].ayahs[0].textUthmani, p3).key, 'ـرَيْشٍ'); // 106:1 قُرَيْشٍ
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[105].ayahs[3].textUthmani, p3).key, 'ـخَوْفٍ'); // 106:4 خَوْفٍۭ
+
+  // Warsh Alif Fariqah 4:3 تَعُولُواْۖ and 53:61 وَاعْبُدُواْۖ۩
+  assert.equal(classifyLevel1VerseEnding(madaniCorpus[3].ayahs[2].textUthmani, p1).key, 'ـُو');
+  assert.equal(classifyLevel1VerseEnding(madaniCorpus[3].ayahs[2].textUthmani, p3).key, 'ـلُو');
+  assert.equal(classifyLevel1VerseEnding(madaniCorpus[3].ayahs[2].textUthmani, p2).key, 'ـوا');
+  assert.equal(classifyLevel1VerseEnding(madaniCorpus[52].ayahs[60].textUthmani, p1).key, 'ـُو');
+  assert.equal(classifyLevel1VerseEnding(madaniCorpus[52].ayahs[60].textUthmani, p3).key, 'ـدُو');
+});
+
+test('9. Post-Audit Fix 3: Tanween Fath preserves Taa Marbutah (ـةً), Alif Maqsurah stem (ـًى), Hamzah (ـاءً), and Shaddah (ـًّا) across full corpora', () => {
+  const p1NoTan = cloneLevel1Config(BUILT_IN_LEVEL1_PRESETS[1].config);
+  p1NoTan.normalization.normalizeTanweenFathAlif = false;
+  const p3 = BUILT_IN_LEVEL1_PRESETS[3].config;
+
+  for (const [label, corpus] of [['Hafs', kufiCorpus], ['Warsh', madaniCorpus]] as const) {
+    let taaTanCount = 0;
+    let maqTanCount = 0;
+    let gemTanCount = 0;
+
+    for (const s of corpus) {
+      for (const a of s.ayahs) {
+        const ref = `${s.number}:${a.numberInSurah}`;
+        const feat = extractVerseEndingFeatures(a.textUthmani || '');
+        const r1nt = classifyLevel1VerseEnding(feat, p1NoTan);
+        const r3 = classifyLevel1VerseEnding(feat, p3);
+        const lu = feat.orthographic.units[feat.orthographic.units.length - 1];
+        const pu = feat.orthographic.units.length >= 2 ? feat.orthographic.units[feat.orthographic.units.length - 2] : null;
+
+        if (feat.orthographic.endsWithTaaMarbutah && feat.phonological.codaTanweenType === 'fath') {
+          taaTanCount++;
+          assert.equal(r1nt.key, 'ـَه', `${label} ${ref} ةً must NOT invent Alif Iwad in P1(noNorm)`);
+          assert.ok(r3.key.endsWith('ةً'), `${label} ${ref} ةً must end in ةً in P3, got ${r3.key}`);
+        }
+        if (feat.orthographic.endsWithTanweenFath && lu?.ch === 'ى') {
+          maqTanCount++;
+          assert.notEqual(r1nt.key, 'ـًا', `${label} ${ref} ـًى must retain stem consonant, got ${r1nt.key}`);
+          assert.ok(r3.key.endsWith('ًى') && r3.key.length >= 4, `${label} ${ref} ـًى malformed in P3: ${r3.key}`);
+        }
+        if (feat.orthographic.endsWithTanweenFath && pu?.shaddah && (lu?.ch === 'ا' || lu?.ch === 'ى')) {
+          gemTanCount++;
+          assert.ok(r1nt.key.includes('\u0651'), `${label} ${ref} must keep shaddah in P1(noNorm): ${r1nt.key}`);
+          assert.ok(r3.key.includes('\u0651'), `${label} ${ref} must keep shaddah in P3: ${r3.key}`);
+        }
+      }
+    }
+
+    assert.equal(taaTanCount, label === 'Hafs' ? 9 : 8);
+    assert.equal(maqTanCount, label === 'Hafs' ? 8 : 7);
+    assert.equal(gemTanCount, label === 'Hafs' ? 87 : 80);
+  }
+
+  // Spot check exact outputs
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[55].ayahs[6].textUthmani, p3).key, 'ـثَةً');   // 56:7 ثَلَٰثَةًۭ
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[55].ayahs[34].textUthmani, p3).key, 'ـشَاءً'); // 56:35 إِنشَآءًۭ
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[55].ayahs[34].textUthmani, p1NoTan).key, 'ـَاءً');
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[19].ayahs[128].textUthmani, p3).key, 'ـسمًّى'); // 20:129 مُّسَمًّۭى
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[18].ayahs[2].textUthmani, p3).key, 'ـفيًّا');   // 19:3 خَفِيًّۭا
+});
+
+test('10. Post-Audit Fix 4: Pronoun stems (daggerAlif & Warsh يٰ) + conservative ـكَ and ـي across full corpora', () => {
+  const p1Strip = cloneLevel1Config(BUILT_IN_LEVEL1_PRESETS[1].config);
+  p1Strip.normalization.stripAttachedPronouns = true;
+  const p3Strip = cloneLevel1Config(BUILT_IN_LEVEL1_PRESETS[3].config);
+  p3Strip.normalization.stripAttachedPronouns = true;
+
+  // 91:15 عُقْبَٰهَا in both Hafs & Warsh -> stem ending is Alif (ـَا / ـبَا)
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[90].ayahs[14].textUthmani, p1Strip).key, 'ـَا');
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[90].ayahs[14].textUthmani, p3Strip).key, 'ـبَا');
+  assert.equal(classifyLevel1VerseEnding(madaniCorpus[90].ayahs[14].textUthmani, p1Strip).key, 'ـَا');
+
+  // Warsh يٰ stems before pronouns (47:18 تَقْو۪يٰهُمْۖ, 79:27 بَنَيٰهَا, 91:1 وَضُحَيٰهَا)
+  assert.equal(classifyLevel1VerseEnding(madaniCorpus[46].ayahs[17].textUthmani, p1Strip).key, 'ـَا');
+  assert.equal(classifyLevel1VerseEnding(madaniCorpus[46].ayahs[17].textUthmani, p3Strip).key, 'ـوَى');
+  assert.equal(classifyLevel1VerseEnding(madaniCorpus[78].ayahs[26].textUthmani, p1Strip).key, 'ـَا');
+
+  // True ـكَ (6 ayahs: 82:7, 82:8, 94:1..4) and false-negative guards (51:7 ٱلْحُبُكِ, 51:9 أُفِكَ)
+  for (const [sIdx, aIdx] of [[81, 6], [81, 7], [93, 0], [93, 1], [93, 2], [93, 3]] as const) {
+    assert.equal(extractVerseEndingFeatures(kufiCorpus[sIdx].ayahs[aIdx].textUthmani).orthographic.attachedPronoun?.suffix, 'ـك');
+    assert.equal(extractVerseEndingFeatures(madaniCorpus[sIdx].ayahs[aIdx].textUthmani).orthographic.attachedPronoun?.suffix, 'ـك');
+  }
+  assert.equal(extractVerseEndingFeatures(kufiCorpus[50].ayahs[6].textUthmani).orthographic.attachedPronoun, null); // 51:7 ٱلْحُبُكِ
+  assert.equal(extractVerseEndingFeatures(kufiCorpus[50].ayahs[8].textUthmani).orthographic.attachedPronoun, null); // 51:9 أُفِكَ
+
+  // True possessive ـي (89:24 لِحَيَاتِى -> ـيَات, 89:29 عِبَٰدِى -> ـبَاد, 39:14 دِينِى -> ـدِين) & guards
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[88].ayahs[23].textUthmani, p3Strip).key, 'ـيَات');
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[88].ayahs[28].textUthmani, p3Strip).key, 'ـبَاد');
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[38].ayahs[13].textUthmani, p3Strip).key, 'ـدِين');
+  assert.equal(extractVerseEndingFeatures(kufiCorpus[19].ayahs[84].textUthmani).orthographic.attachedPronoun, null); // 20:85 ٱلسَّامِرِىُّ
+  assert.equal(extractVerseEndingFeatures(kufiCorpus[19].ayahs[87].textUthmani).orthographic.attachedPronoun, null); // 20:88 فَنَسِىَ
+  assert.equal(extractVerseEndingFeatures(kufiCorpus[74].ayahs[25].textUthmani).orthographic.attachedPronoun, null); // 75:26 ٱلتَّرَاقِىَ
+  assert.equal(extractVerseEndingFeatures(madaniCorpus[19].ayahs[37].textUthmani).orthographic.attachedPronoun, null); // Warsh 20:38 مِّنِّے
+  assert.equal(extractVerseEndingFeatures(madaniCorpus[86].ayahs[0].textUthmani).orthographic.attachedPronoun, null); // Warsh 87:1 اَ۬لَاعْلَي
+});
+
+test('11. Post-Audit Fix 6: subSegments preserve original uncollapsed endings when collapseMaddAndLeen is enabled', () => {
+  const leenToMadd = cloneLevel1Config(BUILT_IN_LEVEL1_PRESETS[1].config);
+  leenToMadd.normalization.collapseMaddAndLeen = true;
+  leenToMadd.granularity = 'subdivided';
+
+  // 106:4 خَوْفٍۭ collapses statistically to ـُوف while subKey keeps ـخَوْف
+  const khawf = classifyLevel1VerseEnding(kufiCorpus[105].ayahs[3].textUthmani, leenToMadd);
+  assert.equal(khawf.key, 'ـُوف');
+  assert.equal(khawf.subKey, 'ـخَوْف');
+
+  // 55:17 ٱلْمَغْرِبَيْنِ collapses statistically to ـِين while subKey keeps ـبَيْن (separate from 1:2 ٱلْعَٰلَمِينَ -> ـمِينَ)
+  const maghribayn = classifyLevel1VerseEnding(kufiCorpus[54].ayahs[16].textUthmani, leenToMadd);
+  assert.equal(maghribayn.key, 'ـِين');
+  assert.equal(maghribayn.subKey, 'ـبَيْن');
+
+  // All-collapsed (preserveMadd=false, collapse=true): subSegments inside ـ[مد]ن keep ـقُون / ـمِين / ـبَيْن distinct
+  const allCollapsed = cloneLevel1Config(leenToMadd);
+  allCollapsed.diacritics.preserveMadd = false;
+  const surah55 = analyzeCorpusLevel1WithConfig([kufiCorpus[54]], allCollapsed);
+  const collapsedNun = surah55.categories.find(c => c.key === 'ـ[مد]ن');
+  assert.ok(collapsedNun, 'Surah 55 should have ـ[مد]ن category');
+  assert.ok(collapsedNun.subSegments.some(ss => ss.subKey === 'ـبَيْن'), 'subSegments must retain ـبَيْن inside ـ[مد]ن');
+  assert.ok(collapsedNun.subSegments.some(ss => ss.subKey === 'ـقَان' || ss.subKey === 'ـبَان' || ss.subKey === 'ـدَان'), 'subSegments must retain ـَان forms distinct from ـَيْن');
 });

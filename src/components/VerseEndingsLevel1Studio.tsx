@@ -34,7 +34,8 @@ import {
   Code2,
   Grid,
   CheckCircle2,
-  ArrowLeftRight
+  ArrowLeftRight,
+  AlertTriangle
 } from 'lucide-react';
 
 interface VerseEndingsLevel1StudioProps {
@@ -183,8 +184,8 @@ export const VerseEndingsLevel1Studio: React.FC<VerseEndingsLevel1StudioProps> =
     },
     {
       key: 'stripAttachedPronouns',
-      label: 'تجريد الضمائر المتصلة (-هم / -كم / -ها / -ه)',
-      hint: 'إسقاط الضمير الظاهر لتحليل نهاية الكلمة السابقة له (تجريد سطحي للضمير، وليس استخراجاً للجذر الصرفي)'
+      label: 'تجريد الضمائر المتصلة (-هم / -كم / -ها / -ه / -كَ / -ي)',
+      hint: 'إسقاط الضمير الظاهر بقواعد محافظة لتحليل نهاية الكلمة السابقة له (تجريد سطحي للضمير، وليس استخراجاً للجذر الصرفي)'
     },
     {
       key: 'collapseMaddAndLeen',
@@ -688,6 +689,23 @@ export const Level1ComparisonPanel: React.FC<Level1ComparisonPanelProps> = ({
     [corpus, configA, configB]
   );
 
+  const getStreamBasis = (cfg: Level1StandardConfig): 'phonological' | 'orthographic' => {
+    if (
+      cfg.groupingCriterion === 'last_2_chars' ||
+      cfg.groupingCriterion === 'last_3_chars' ||
+      cfg.groupingCriterion === 'last_4_chars' ||
+      cfg.groupingCriterion === 'full_word_ending' ||
+      (cfg.groupingCriterion === 'custom' && cfg.customParams.basis === 'orthographic')
+    ) {
+      return 'orthographic';
+    }
+    return 'phonological';
+  };
+
+  const streamA = getStreamBasis(configA);
+  const streamB = getStreamBasis(configB);
+  const isCrossStream = streamA !== streamB;
+
   return (
     <div
       className={`p-4 sm:p-5 rounded-[8px] border space-y-4 ${
@@ -737,6 +755,23 @@ export const Level1ComparisonPanel: React.FC<Level1ComparisonPanelProps> = ({
           </select>
         </div>
       </div>
+
+      {isCrossStream && (
+        <div
+          role="alert"
+          className={`flex items-start gap-2.5 px-3 py-2.5 rounded-[6px] border text-xs ${
+            isDark
+              ? 'bg-amber-950/35 border-amber-700/50 text-amber-200'
+              : 'bg-amber-50 border-amber-300 text-amber-950'
+          }`}
+        >
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+          <div className="leading-relaxed">
+            <span className="font-bold">تنبيه منهجي — مقارنة بين مسار صوتي ومسار حرفي/رسمي: </span>
+            المعيار ({streamA === 'phonological' ? 'أ' : 'ب'}) يقيس <span className="font-semibold">النهاية الصوتية الوقفية</span> بينما المعيار ({streamB === 'orthographic' ? 'ب' : 'أ'}) يقيس <span className="font-semibold">الرسم الحرفي المكتوب</span>. المجموع العددي للآيات محفوظ بالكامل ({comparison.totalVerses.toLocaleString('en-US')} آية دون تكرار)، لكن الوحدات الإحصائية غير متجانسة (مثل: التاء المربوطة، الألف الفارقة، والفواتح المقطعة).
+          </div>
+        </div>
+      )}
 
       {/* Delta Metrics */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono tabular-nums text-xs">

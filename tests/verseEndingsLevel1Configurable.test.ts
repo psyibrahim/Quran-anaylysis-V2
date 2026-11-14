@@ -211,15 +211,24 @@ test('Every single one of the 6 normalization rules independently changes classi
   const adiyatRes = analyzeSurahLevel1WithConfig(adiyat, cTanOff);
   assert.ok(adiyatRes.categories.some(c => c.key.includes('ًا')), 'Tanween fath preserved when normalization off');
 
-  // 4. stripAttachedPronouns: Surah 91 (الشمس) ends uniformly with ـها -> stripping ـها reveals stem letters
+  // 4. stripAttachedPronouns: Surah 91 (الشمس) all 15 stems end in Alif (e.g. ضُحَا/عُقْبَا) -> splits under phonetic_ending, and Surah 99 (الزلزلة) splits under rawiy
   const shams = kufiCorpus.find(s => s.number === 91)!;
-  const cProOff = cloneLevel1Config(DEFAULT_LEVEL1_CONFIG);
-  const cProOn = cloneLevel1Config(DEFAULT_LEVEL1_CONFIG);
+  const cProOff = cloneLevel1Config(BUILT_IN_LEVEL1_PRESETS[3].config);
+  const cProOn = cloneLevel1Config(cProOff);
   cProOn.normalization.stripAttachedPronouns = true;
   assert.notEqual(
     analyzeSurahLevel1WithConfig(shams, cProOff).categories.length,
     analyzeSurahLevel1WithConfig(shams, cProOn).categories.length,
-    'Stripping attached pronouns updates stem endings in Surah Ash-Shams'
+    'Stripping attached pronouns reveals distinct stem onsets in Surah Ash-Shams'
+  );
+  const zalzalah = kufiCorpus.find(s => s.number === 99)!;
+  const cRawiyOff = cloneLevel1Config(DEFAULT_LEVEL1_CONFIG);
+  const cRawiyOn = cloneLevel1Config(DEFAULT_LEVEL1_CONFIG);
+  cRawiyOn.normalization.stripAttachedPronouns = true;
+  assert.notDeepEqual(
+    analyzeSurahLevel1WithConfig(zalzalah, cRawiyOff).categories.map(c => c.key).sort(),
+    analyzeSurahLevel1WithConfig(zalzalah, cRawiyOn).categories.map(c => c.key).sort(),
+    'Stripping attached pronouns changes Rawiy distribution in Surah Az-Zalzalah'
   );
 
   // 5. collapseMaddAndLeen: on phonetic_ending merges vs keeps madd/leen distinct

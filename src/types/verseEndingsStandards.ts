@@ -34,7 +34,7 @@ export interface Level1NormalizationConfig {
   unifyAlifMaqsurah: boolean;
   /** تطبيع تنوين الفتح والألف التابعة له إلى ألف عوض (ـًا ← ا) */
   normalizeTanweenFathAlif: boolean;
-  /** تجريد الضمائر المتصلة الظاهرة (-هم / -كم / -ها / -ه) عند الوقف (تجريد سطحي للضمير، وليس استخراج جذر صرفي) */
+  /** تجريد الضمائر المتصلة الظاهرة (-هم / -كم / -ها / -ه / -كَ / -ي) بقواعد محافظة عند الوقف (تجريد سطحي للضمير، وليس استخراج جذر صرفي) */
   stripAttachedPronouns: boolean;
   /** دمج حروف المد واللين السابقة لحرف الروي */
   collapseMaddAndLeen: boolean;
@@ -191,6 +191,7 @@ export interface VerseEndingFeatures {
       | 'sukun_consonant'
       | 'short_vowel';
     stemPrevVowelMark: 'fatha' | 'damma' | 'kasra' | 'sukun' | 'none';
+    stemPrevLetter: string;
     stemCodaShaddah: boolean;
   };
 }
