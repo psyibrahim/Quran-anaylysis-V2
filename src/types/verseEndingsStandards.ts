@@ -34,12 +34,37 @@ export interface Level1NormalizationConfig {
   unifyAlifMaqsurah: boolean;
   /** تطبيع تنوين الفتح والألف التابعة له إلى ألف عوض (ـًا ← ا) */
   normalizeTanweenFathAlif: boolean;
-  /** تجريد الضمائر المتصلة (-هم / -كم / -ها / -ه) لتحليل أصل الكلمة */
+  /** تجريد الضمائر المتصلة الظاهرة (-هم / -كم / -ها / -ه) عند الوقف (تجريد سطحي للضمير، وليس استخراج جذر صرفي) */
   stripAttachedPronouns: boolean;
   /** دمج حروف المد واللين السابقة لحرف الروي */
   collapseMaddAndLeen: boolean;
   /** تخفيف الحروف المشددة (Cّ ← C) */
   flattenShaddah: boolean;
+}
+
+export type EffectiveMaddLeenMode =
+  | 'full_distinct'
+  | 'leen_merged_to_madd'
+  | 'madd_unmarked_leen_distinct'
+  | 'all_collapsed';
+
+export interface EffectiveLevel1Rules {
+  /** إظهار الحركة الإعرابية/الوقفية الأخيرة على الحرف الأخير (يتحكم بها ignoreDiacritics أو customParams.includeFinalHarakah) */
+  includeFinalHarakah: boolean;
+  /** إظهار الحركات القصيرة الداخلية/السابقة للحرف الأخير (يتحكم بها preserveShortVowels مستقلةً عن ignoreDiacritics) */
+  includeInternalShortVowels: boolean;
+  /** تمييز التشديد الفعلي: flattenShaddah يغلب preserveShaddah عند التضارب */
+  effectiveShaddah: boolean;
+  /** تمييز تنوين الضم والكسر */
+  effectiveTanweenDammKasr: boolean;
+  /** إبقاء تنوين الفتح والألف التابعة له: normalizeTanweenFathAlif: true يوحّد ـًا ← ا ويغلب preserveTanween في تنوين الفتح */
+  preserveTanweenFathMarker: boolean;
+  /** نمط التعامل رباعي الحالات مع المد واللين */
+  maddLeenMode: EffectiveMaddLeenMode;
+  /** تمييز السكون */
+  effectiveSukun: boolean;
+  /** قائمة التضاربات الظاهرة عند الجمع بين مفاتيح متعاكسة */
+  conflicts: string[];
 }
 
 export interface Level1CustomParams {

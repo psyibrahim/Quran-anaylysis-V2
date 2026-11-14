@@ -4,6 +4,8 @@ import {
   AttachedPronounInfo,
   BUILT_IN_LEVEL1_PRESETS,
   DEFAULT_LEVEL1_CONFIG,
+  EffectiveLevel1Rules,
+  EffectiveMaddLeenMode,
   Level1CategoryFrequency,
   Level1ClassifiedItem,
   Level1CorpusAnalysis,
@@ -98,36 +100,140 @@ export function configsEqual(a: Level1StandardConfig, b: Level1StandardConfig): 
   return getLevel1ConfigHash(a) === getLevel1ConfigHash(b);
 }
 
-function detectAttachedPronoun(units: OrthographicLetterUnit[]): AttachedPronounInfo | null {
+/**
+ * Explicit precedence contract resolving any potential tension between diacritics,
+ * structural normalizations, and custom parameters in deterministic order.
+ */
+export function resolveEffectiveLevel1Rules(config: Level1StandardConfig): EffectiveLevel1Rules {
+  const { diacritics, normalization, groupingCriterion, customParams } = config;
+  const conflicts: string[] = [];
+
+  // 1. Final surface vowel mark (on last unit):
+  //    customParams.includeFinalHarakah (in 'custom') or !ignoreDiacritics
+  const forcedCustomFinal = groupingCriterion === 'custom' && customParams.includeFinalHarakah;
+  const includeFinalHarakah = forcedCustomFinal || !diacritics.ignoreDiacritics;
+  if (forcedCustomFinal && diacritics.ignoreDiacritics) {
+    conflicts.push('المعيار المخصص يفرض ضم الحركة الأخيرة رغم تفعيل تجاهل التشكيل السطحي.');
+  }
+
+  // 2. Internal/pre-final short vowels: strictly governed by preserveShortVowels (independent of ignoreDiacritics)
+  const includeInternalShortVowels = diacritics.preserveShortVowels;
+
+  // 3. Shaddah: structural flattenShaddah overrides preserveShaddah
+  const effectiveShaddah = diacritics.preserveShaddah && !normalization.flattenShaddah;
+  if (diacritics.preserveShaddah && normalization.flattenShaddah) {
+    conflicts.push('تخفيف الحروف المشددة (Cّ ← C) يُبطل أثر خيار تمييز المشدد.');
+  }
+
+  // 4. Tanween: normalizeTanweenFathAlif overrides preserveTanween on Fath Tanween (ـًا ← ا) ONLY;
+  //    Damm (ـٌ) and Kasr (ـٍ) remain governed independently by preserveTanween.
+  const effectiveTanweenDammKasr = diacritics.preserveTanween;
+  const preserveTanweenFathMarker = !normalization.normalizeTanweenFathAlif;
+  if (diacritics.preserveTanween && normalization.normalizeTanweenFathAlif) {
+    conflicts.push('تطبيع تنوين الفتح (ـًا ← ا) يوحّد ـًا مع الألف مع بقاء تمييز ـٌ و ـٍ.');
+  }
+
+  // 5. Four-quadrant Madd & Leen resolution
+  let maddLeenMode: EffectiveMaddLeenMode;
+  if (diacritics.preserveMadd && !normalization.collapseMaddAndLeen) {
+    maddLeenMode = 'full_distinct';
+  } else if (diacritics.preserveMadd && normalization.collapseMaddAndLeen) {
+    maddLeenMode = 'leen_merged_to_madd';
+  } else if (!diacritics.preserveMadd && !normalization.collapseMaddAndLeen) {
+    maddLeenMode = 'madd_unmarked_leen_distinct';
+  } else {
+    maddLeenMode = 'all_collapsed';
+  }
+
+  // 6. Sukun preservation: independent of ignoreDiacritics
+  const effectiveSukun = diacritics.preserveSukun;
+
+  return {
+    includeFinalHarakah,
+    includeInternalShortVowels,
+    effectiveShaddah,
+    effectiveTanweenDammKasr,
+    preserveTanweenFathMarker,
+    maddLeenMode,
+    effectiveSukun,
+    conflicts
+  };
+}
+
+function detectAttachedPronoun(
+  units: OrthographicLetterUnit[],
+  endsWithTanweenFath: boolean,
+  rawLastWord: string
+): AttachedPronounInfo | null {
   if (units.length < 3) return null;
+  // Arabic attached pronouns are indeclinable and never carry tanween
+  if (endsWithTanweenFath) return null;
+  const last = units[units.length - 1];
+  if (last.tanweenFath || last.tanweenDamm || last.tanweenKasr) return null;
+
   const bare = units.map(u => u.ch).join('');
   if (LAFZ_AL_JALALAH_PROTECTED.has(bare)) return null;
 
-  // Check multi-letter pronouns first: همو, كما, هما, هم, كم, هن, كن, نا, ها, ني
-  const multiCandidates = ['همو', 'كما', 'هما', 'هم', 'كم', 'هن', 'كن', 'ها', 'نا', 'ني'];
+  const pen = units[units.length - 2];
+  const prePen = units.length >= 3 ? units[units.length - 3] : null;
+
+  // Check multi-letter pronouns longest-first with morphological/diacritic guards
+  const multiCandidates = ['همو', 'كما', 'هما', 'هم', 'كم', 'هن', 'كن', 'ها', 'نا', 'ني'] as const;
   for (const suffix of multiCandidates) {
-    if (bare.endsWith(suffix) && units.length - suffix.length >= 2) {
-      // Avoid stripping part of common plural nouns/verbs ending in نا/ون/ين (only strip -نا if clearly preceded by verb/noun or -ها/-هم/-كم)
-      if (suffix === 'نا' && bare.endsWith('ينا')) continue;
-      if (suffix === 'ني' && (bare.endsWith('اني') || bare.endsWith('وني') || bare.endsWith('يني'))) continue;
-      return {
-        suffix: `ـ${suffix}`,
-        bareSuffix: suffix,
-        stemUnitsCount: units.length - suffix.length
-      };
+    if (!bare.endsWith(suffix) || units.length - suffix.length < 2) continue;
+
+    if (suffix === 'همو') {
+      if (!prePen || (!prePen.damma && !prePen.kasra)) continue;
+    } else if (suffix === 'كما') {
+      if (!prePen || !prePen.damma) continue;
+    } else if (suffix === 'هما') {
+      if (!prePen || (!prePen.damma && !prePen.kasra)) continue;
+    } else if (suffix === 'هم') {
+      if (!pen.damma && !pen.kasra) continue;
+    } else if (suffix === 'كم') {
+      if (!pen.damma) continue;
+    } else if (suffix === 'هن') {
+      // Rejects كَٱلْعِهْنِ (70:9) where ه is sakin and ن is non-geminated
+      if ((!pen.damma && !pen.kasra) || !last.shaddah) continue;
+    } else if (suffix === 'كن') {
+      if (!pen.damma || !last.shaddah) continue;
+    } else if (suffix === 'ها') {
+      // Genuine ـهَا always has fatha on ه (rejects tanween / non-pronoun ه)
+      if (!pen.fatha) continue;
+    } else if (suffix === 'نا') {
+      // Rejects pausal Alif on الظنونا (33:10 \u06DF) and plural forms ending in ـينا / ـونا
+      if (rawLastWord.includes('\u06DF') || bare.endsWith('ينا') || bare.endsWith('ونا')) continue;
+      if (!pen.fatha || !prePen) continue;
+      const preVocalized =
+        prePen.sukun ||
+        prePen.fatha ||
+        prePen.damma ||
+        prePen.kasra ||
+        prePen.shaddah ||
+        prePen.ch === 'ا' ||
+        prePen.ch === 'ي';
+      if (!preVocalized) continue;
+    } else if (suffix === 'ني') {
+      // Genuine object -ني attaches to verbs after fatha (rejects nouns like لِسَانِے and عَيْنِيَ)
+      if (units.length < 5 || !pen.kasra || !prePen?.fatha || last.fatha || last.damma || last.kasra) {
+        continue;
+      }
     }
+
+    return {
+      suffix: `ـ${suffix}`,
+      bareSuffix: suffix,
+      stemUnitsCount: units.length - suffix.length
+    };
   }
 
-  // Single-letter trailing attached pronoun (-ه / -ك)
-  const last = units[units.length - 1];
-  const pen = units[units.length - 2];
+  // Single-letter trailing attached pronoun (-هُ / -هِ):
+  // Rejects Haa al-Sakt (كِتَٰبِيَهْ / مَالِيَهْ / هِيَهْ) and radical kasra after fatha (Warsh يَنتَهِ)
   if (
     last.ch === 'ه' &&
-    units.length >= 4 &&
-    !last.tanweenFath &&
-    !last.tanweenDamm &&
-    !last.tanweenKasr &&
-    !pen.sukun
+    units.length >= 3 &&
+    (last.damma || last.kasra) &&
+    !(last.kasra && pen.fatha)
   ) {
     return {
       suffix: 'ـه',
@@ -199,7 +305,9 @@ function parseOrthographicUnits(rawLastWord: string): {
 }
 
 function inferSegmentFromPhonUnits(
-  targetUnits: OrthographicLetterUnit[]
+  targetUnits: OrthographicLetterUnit[],
+  endsWithTanweenFath = false,
+  canonicalRawiy?: string
 ): {
   spokenCoda: string;
   prevSegmentKind:
@@ -225,14 +333,25 @@ function inferSegmentFromPhonUnits(
     };
   }
 
-  const last = targetUnits[targetUnits.length - 1];
-  const pen = targetUnits.length >= 2 ? targetUnits[targetUnits.length - 2] : null;
-  const prePen = targetUnits.length >= 3 ? targetUnits[targetUnits.length - 3] : null;
+  // Normalize phonological script conventions without mutating orthographic units:
+  // - Dotless Uthmani ى pronounced as Yaa (صَدْرِى / فَنَسِىَ / ٱلسَّامِرِىُّ)
+  // - Warsh final ي pronounced as Alif Maqsurah (اَ۬لَاعْلَي)
+  const phonUnits = targetUnits.map(u => ({ ...u }));
+  const rawLast = phonUnits[phonUnits.length - 1];
+  if (canonicalRawiy === 'ي' && rawLast.ch === 'ى') {
+    rawLast.ch = 'ي';
+  } else if (canonicalRawiy === 'ا' && rawLast.ch === 'ي') {
+    rawLast.ch = 'ى';
+  }
+
+  const last = phonUnits[phonUnits.length - 1];
+  const pen = phonUnits.length >= 2 ? phonUnits[phonUnits.length - 2] : null;
+  const prePen = phonUnits.length >= 3 ? phonUnits[phonUnits.length - 3] : null;
 
   let spokenCoda = HAMZA_CHARS.has(last.ch) ? 'ء' : last.ch;
   if (last.ch === 'ة') spokenCoda = 'ه';
   else if (last.ch === 'ى') spokenCoda = 'ا';
-  else if (last.ch === 'ا' && pen && pen.ch === 'و') spokenCoda = 'و';
+  else if (!endsWithTanweenFath && last.ch === 'ا' && pen && pen.ch === 'و') spokenCoda = 'و';
 
   let prevSegmentKind:
     | 'none'
@@ -248,24 +367,57 @@ function inferSegmentFromPhonUnits(
 
   if (!pen) {
     prevSegmentKind = 'none';
-  } else if (last.ch === 'ا' && pen.ch === 'و') {
+  } else if (!endsWithTanweenFath && last.ch === 'ا' && pen.ch === 'و') {
+    // Silent Alif Fariqah after plural Waw (تَعُولُوا۟ -> ـُو)
     prevSegmentKind = 'madd_waw';
     prevVowelMark = 'damma';
-    prevLetter = prePen ? prePen.ch : 'و';
-  } else if (last.ch === 'ا' || last.ch === 'ى' || last.ch === 'ة') {
+    prevLetter = prePen ? (HAMZA_CHARS.has(prePen.ch) ? 'ء' : prePen.ch) : 'و';
+  } else if (endsWithTanweenFath && (last.ch === 'ا' || last.ch === 'ى')) {
+    // Tanween Fath + Iwad Alif (رَقِيبًۭا / ضَبْحًۭا / هُزُوًۭا / طُوًى / إِنشَآءًۭ)
+    prevSegmentKind = 'short_vowel';
+    prevVowelMark = 'fatha';
+  } else if (last.ch === 'ا' || last.ch === 'ى') {
+    // True final Madd Alif / Alif Maqsurah (ٱلْأَعْلَى / مَا / طه)
     prevSegmentKind = 'madd_alif';
-    prevVowelMark = pen.fatha ? 'fatha' : pen.kasra ? 'kasra' : pen.damma ? 'damma' : 'fatha';
+    prevVowelMark = 'fatha';
+  } else if (last.ch === 'ة') {
+    // Taa Marbutah preceded by Alif/daggerAlif vs short vowel (ٱلْقَارِعَةُ -> ـَة)
+    if (pen.ch === 'ا' || pen.daggerAlif) {
+      prevSegmentKind = 'madd_alif';
+      prevVowelMark = 'fatha';
+    } else if (pen.ch === 'و' && !pen.shaddah && !pen.fatha && !pen.damma && !pen.kasra) {
+      prevSegmentKind = 'madd_waw';
+      prevVowelMark = 'damma';
+    } else if (pen.ch === 'ي' && !pen.shaddah && !pen.fatha && !pen.damma && !pen.kasra) {
+      prevSegmentKind = 'madd_yaa';
+      prevVowelMark = 'kasra';
+    } else {
+      prevSegmentKind = 'short_vowel';
+      prevVowelMark = pen.kasra ? 'kasra' : pen.damma ? 'damma' : 'fatha';
+    }
   } else if (pen.ch === 'ا' || pen.daggerAlif) {
     prevSegmentKind = 'madd_alif';
     prevVowelMark = 'fatha';
   } else if (pen.ch === 'و') {
-    const isLeen = !pen.damma && (pen.sukun || !!prePen?.fatha) && !prePen?.damma;
-    prevSegmentKind = isLeen ? 'leen_waw' : 'madd_waw';
-    prevVowelMark = isLeen ? 'fatha' : 'damma';
+    const penIsConsonantal = pen.shaddah || pen.fatha || pen.damma || pen.kasra;
+    if (penIsConsonantal) {
+      prevSegmentKind = 'short_vowel';
+      prevVowelMark = pen.kasra ? 'kasra' : pen.damma ? 'damma' : 'fatha';
+    } else {
+      const isLeen = (pen.sukun || !!prePen?.fatha) && !prePen?.damma;
+      prevSegmentKind = isLeen ? 'leen_waw' : 'madd_waw';
+      prevVowelMark = isLeen ? 'fatha' : 'damma';
+    }
   } else if (pen.ch === 'ي') {
-    const isLeen = !pen.kasra && (pen.sukun || !!prePen?.fatha) && !prePen?.kasra;
-    prevSegmentKind = isLeen ? 'leen_yaa' : 'madd_yaa';
-    prevVowelMark = isLeen ? 'fatha' : 'kasra';
+    const penIsConsonantal = pen.shaddah || pen.fatha || pen.damma || pen.kasra;
+    if (penIsConsonantal) {
+      prevSegmentKind = 'short_vowel';
+      prevVowelMark = pen.kasra ? 'kasra' : pen.damma ? 'damma' : 'fatha';
+    } else {
+      const isLeen = (pen.sukun || !!prePen?.fatha) && !prePen?.kasra;
+      prevSegmentKind = isLeen ? 'leen_yaa' : 'madd_yaa';
+      prevVowelMark = isLeen ? 'fatha' : 'kasra';
+    }
   } else if (pen.sukun) {
     prevSegmentKind = 'sukun_consonant';
     prevVowelMark = prePen?.kasra ? 'kasra' : prePen?.damma ? 'damma' : 'fatha';
@@ -345,11 +497,13 @@ export function extractVerseEndingFeatures(rawText: string): VerseEndingFeatures
   const lastUnit = units[units.length - 1];
   const penUnit = units.length >= 2 ? units[units.length - 2] : null;
 
-  const attachedPronoun = canonical.isMuqattaah ? null : detectAttachedPronoun(units);
+  const attachedPronoun = canonical.isMuqattaah
+    ? null
+    : detectAttachedPronoun(units, endsWithTanweenFath, rawLastWord);
 
   const endsWithTaaMarbutah = lastUnit?.ch === 'ة';
   const endsWithAlifMaqsurah = lastUnit?.ch === 'ى';
-  const endsWithAlifFariqah = Boolean(lastUnit?.ch === 'ا' && penUnit?.ch === 'و');
+  const endsWithAlifFariqah = Boolean(!endsWithTanweenFath && lastUnit?.ch === 'ا' && penUnit?.ch === 'و');
 
   let codaTanweenType: 'none' | 'fath' | 'damm' | 'kasr' = 'none';
   if (endsWithTanweenFath) codaTanweenType = 'fath';
@@ -383,12 +537,22 @@ export function extractVerseEndingFeatures(rawText: string): VerseEndingFeatures
     const muq = MUQATTAAT_SPOKEN[canonical.normalizedLastWord];
     muqattaahSpokenWord = muq?.word || 'حرف';
     spokenCoda = canonical.rhymeLetter;
-    prevSegmentKind = canonical.rhymeLetter === 'ا' ? 'none' : 'madd_alif';
-    prevVowelMark = canonical.rhymeLetter === 'ا' ? 'fatha' : 'fatha';
-    prevLetter = 'ا';
     codaShaddah = false;
+    if (muq?.prevWithRawiy === 'ـِيم' || muq?.prevWithRawiy === 'ـِين') {
+      prevSegmentKind = 'madd_yaa';
+      prevVowelMark = 'kasra';
+      prevLetter = muq.word.slice(0, 1);
+    } else if (muq?.prevWithRawiy === 'ـُون') {
+      prevSegmentKind = 'madd_waw';
+      prevVowelMark = 'damma';
+      prevLetter = muq.word.slice(0, 1);
+    } else {
+      prevSegmentKind = 'madd_alif';
+      prevVowelMark = 'fatha';
+      prevLetter = muq?.word.slice(0, 1) || 'ه';
+    }
   } else {
-    const inferred = inferSegmentFromPhonUnits(units);
+    const inferred = inferSegmentFromPhonUnits(units, endsWithTanweenFath, canonical.rhymeLetter);
     spokenCoda = canonical.rhymeLetter;
     prevSegmentKind = inferred.prevSegmentKind;
     prevVowelMark = inferred.prevVowelMark;
@@ -398,26 +562,30 @@ export function extractVerseEndingFeatures(rawText: string): VerseEndingFeatures
     if (bareWord === 'لله' || bareWord.endsWith('الله')) {
       prevSegmentKind = 'madd_alif';
       prevVowelMark = 'fatha';
-    } else if (penUnit?.daggerAlif) {
-      prevSegmentKind = 'madd_alif';
-      prevVowelMark = 'fatha';
-    } else if (lastUnit?.ch === 'ا' && penUnit && penUnit.ch !== 'و') {
-      // Ending in madd Alif -> preceding consonant is onset
-      prevSegmentKind = 'madd_alif';
-      prevVowelMark = 'fatha';
-      prevLetter = penUnit.ch;
-    } else if (lastUnit?.ch === 'ى') {
+    } else if (
+      penUnit?.daggerAlif &&
+      !endsWithTanweenFath &&
+      lastUnit?.ch !== 'ا' &&
+      lastUnit?.ch !== 'ى'
+    ) {
       prevSegmentKind = 'madd_alif';
       prevVowelMark = 'fatha';
     }
 
     if (attachedPronoun) {
       prevSegmentKind = 'pronoun_prefix';
+      prevVowelMark = penUnit?.kasra
+        ? 'kasra'
+        : penUnit?.damma
+          ? 'damma'
+          : penUnit?.fatha
+            ? 'fatha'
+            : 'none';
     }
   }
 
   const stemUnits = attachedPronoun ? units.slice(0, attachedPronoun.stemUnitsCount) : units;
-  const stemInferred = inferSegmentFromPhonUnits(stemUnits);
+  const stemInferred = inferSegmentFromPhonUnits(stemUnits, false);
 
   const features: VerseEndingFeatures = {
     rawText,
@@ -444,7 +612,8 @@ export function extractVerseEndingFeatures(rawText: string): VerseEndingFeatures
       canonicalLevel2Pattern: canonical.pattern,
       spokenCoda,
       codaIsTaaMarbutah: endsWithTaaMarbutah,
-      codaIsAlifMaqsurah: endsWithAlifMaqsurah && canonical.rhymeLetter === 'ا',
+      codaIsAlifMaqsurah:
+        (endsWithAlifMaqsurah || lastUnit?.ch === 'ي') && canonical.rhymeLetter === 'ا',
       codaHasTanweenFath: endsWithTanweenFath,
       codaHasTanween: codaTanweenType !== 'none',
       codaTanweenType,
@@ -475,28 +644,29 @@ export function getAyahFeatures(ayah: QuranAyah): VerseEndingFeatures {
 
 function renderUnitMarks(
   unit: OrthographicLetterUnit,
-  diacritics: Level1StandardConfig['diacritics'],
-  normalization: Level1StandardConfig['normalization'],
+  rules: EffectiveLevel1Rules,
+  preserveMadd: boolean,
   isLastUnit: boolean
 ): string {
   let out = unit.ch;
 
-  if (diacritics.preserveShaddah && !normalization.flattenShaddah && unit.shaddah) {
+  if (rules.effectiveShaddah && unit.shaddah) {
     out += '\u0651';
   }
 
-  // Tanween handling is controlled independently by preserveTanween
-  if (diacritics.preserveTanween) {
+  // Tanween marks (note: normalizeTanweenFathAlif already cleared unit.tanweenFath if true)
+  if (rules.effectiveTanweenDammKasr) {
     if (unit.tanweenFath) return out + '\u064B';
     if (unit.tanweenDamm) return out + '\u064C';
     if (unit.tanweenKasr) return out + '\u064D';
   }
 
-  // Short vowels vs surface diacritics:
-  // - ignoreDiacritics === false captures the surface inflectional mark on the final letter (even if preserveShortVowels === false),
-  //   while preserveShortVowels === true preserves short vowel distinctions across ALL letters in the ending!
-  const includeVowelOnThisUnit =
-    diacritics.preserveShortVowels || (!diacritics.ignoreDiacritics && isLastUnit);
+  // Explicit precedence:
+  // - final unit short vowels obey rules.includeFinalHarakah (!ignoreDiacritics or custom.includeFinalHarakah)
+  // - internal/pre-final unit short vowels obey rules.includeInternalShortVowels (preserveShortVowels)
+  const includeVowelOnThisUnit = isLastUnit
+    ? rules.includeFinalHarakah
+    : rules.includeInternalShortVowels;
 
   if (includeVowelOnThisUnit) {
     if (unit.fatha) out += '\u064E';
@@ -504,16 +674,32 @@ function renderUnitMarks(
     else if (unit.kasra) out += '\u0650';
   }
 
-  if (diacritics.preserveSukun && unit.sukun) {
+  if (rules.effectiveSukun && unit.sukun) {
     out += '\u0652';
   }
 
-  if (diacritics.preserveMadd) {
+  if (preserveMadd) {
     if (unit.daggerAlif) out += '\u0670';
     if (unit.maddah) out += '\u0653';
   }
 
   return out;
+}
+
+function isOrthographicWeakCarrier(unit: OrthographicLetterUnit): boolean {
+  if (unit.ch === 'ا') return true;
+  if (unit.ch === 'و' || unit.ch === 'ي') {
+    return (
+      !unit.shaddah &&
+      !unit.fatha &&
+      !unit.damma &&
+      !unit.kasra &&
+      !unit.tanweenFath &&
+      !unit.tanweenDamm &&
+      !unit.tanweenKasr
+    );
+  }
+  return false;
 }
 
 function classifyOrthographicSlice(
@@ -522,6 +708,7 @@ function classifyOrthographicSlice(
   charLimit: number | 'full'
 ): { key: string; label: string; parentGroup: string; subKey: string } {
   const { diacritics, normalization, granularity } = config;
+  const rules = resolveEffectiveLevel1Rules(config);
   let units = features.orthographic.units.map(u => ({ ...u }));
 
   // 1. Strip attached pronouns if configured
@@ -545,57 +732,61 @@ function classifyOrthographicSlice(
   ) {
     const lastU = units[units.length - 1];
     if (lastU.ch === 'ا' || lastU.ch === 'ى') {
-      // Unify tanween-fath + iwad alif into plain ا
       units[units.length - 2] = { ...units[units.length - 2], tanweenFath: false };
       lastU.ch = 'ا';
       lastU.tanweenFath = false;
     }
   }
 
-  // 4. Optional collapse of internal Madd/Leen carriers before final consonant (unifies ا/و/ي -> ـ[مد])
+  // 4. Collapse non-consonantal weak Madd/Leen carriers before final consonant
   let collapsedPreCodaMadd = false;
   if (normalization.collapseMaddAndLeen && units.length >= 3) {
     const pen = units[units.length - 2];
     const last = units[units.length - 1];
-    if ((pen.ch === 'ا' || pen.ch === 'و' || pen.ch === 'ي') && last.ch !== 'ا' && last.ch !== 'و' && last.ch !== 'ي') {
+    if (
+      isOrthographicWeakCarrier(pen) &&
+      last.ch !== 'ا' &&
+      last.ch !== 'و' &&
+      last.ch !== 'ي'
+    ) {
       collapsedPreCodaMadd = true;
     }
   }
 
+  const renderSliceString = (sliceUnits: OrthographicLetterUnit[], showCollapse: boolean): string => {
+    const rendered = sliceUnits.map((u, idx) =>
+      renderUnitMarks(u, rules, diacritics.preserveMadd, idx === sliceUnits.length - 1)
+    );
+    return rendered
+      .map((token, idx) => {
+        if (showCollapse && collapsedPreCodaMadd && idx === sliceUnits.length - 2) {
+          return 'ـ[مد]';
+        }
+        return token;
+      })
+      .join('');
+  };
+
   const totalLen = units.length;
   const sliceCount = charLimit === 'full' ? totalLen : Math.min(charLimit, totalLen);
   const sliced = units.slice(totalLen - sliceCount);
-
-  const renderedChars = sliced.map((u, idx) =>
-    renderUnitMarks(u, diacritics, normalization, idx === sliced.length - 1)
-  );
-
-  // If collapseMaddAndLeen targets the pre-final weak letter, unify carrier cleanly
-  const finalStr = renderedChars
-    .map((token, idx) => {
-      const base = sliced[idx].ch;
-      if (idx === sliced.length - 2 && (base === 'ا' || base === 'و' || base === 'ي')) {
-        if (collapsedPreCodaMadd) return 'ـ[مد]';
-      }
-      return token;
-    })
-    .join('');
-
+  const finalStr = renderSliceString(sliced, true);
   const prefix = charLimit === 'full' ? '' : sliced.length < totalLen ? 'ـ' : '';
   const primaryKey = `${prefix}${finalStr}` || features.rawLastWord;
   const parentGroup = sliced[sliced.length - 1]?.ch || features.phonological.canonicalRawiy;
 
-  // Sub-key carries richer orthographic detail when granularity === 'subdivided' or 'detailed_no_merge'
-  const richSlice = units
-    .slice(Math.max(0, totalLen - (charLimit === 'full' ? totalLen : Math.min(charLimit + 1, totalLen))))
-    .map(u => `${u.ch}${u.shaddah ? '\u0651' : ''}${u.tanweenFath ? '\u064B' : u.tanweenDamm ? '\u064C' : u.tanweenKasr ? '\u064D' : u.fatha ? '\u064E' : u.damma ? '\u064F' : u.kasra ? '\u0650' : u.sukun ? '\u0652' : ''}`)
-    .join('');
-  const detailedSubKey = `${totalLen > sliceCount ? 'ـ' : ''}${richSlice}`;
+  // Detailed subKey uses the EXACT SAME diacritics + normalization pipeline with +1 unit context
+  const detailedCount =
+    charLimit === 'full' ? totalLen : Math.min(charLimit + 1, totalLen);
+  const detailedSlice = units.slice(totalLen - detailedCount);
+  const detailedStr = renderSliceString(detailedSlice, true);
+  const detailedPrefix = charLimit === 'full' ? '' : detailedSlice.length < totalLen ? 'ـ' : '';
+  const detailedSubKey = `${detailedPrefix}${detailedStr}` || primaryKey;
 
   if (granularity === 'detailed_no_merge') {
     return {
-      key: detailedSubKey || primaryKey,
-      label: detailedSubKey || primaryKey,
+      key: detailedSubKey,
+      label: detailedSubKey,
       parentGroup,
       subKey: detailedSubKey
     };
@@ -614,17 +805,31 @@ function buildPhonologicalSegment(
   config: Level1StandardConfig,
   mode: 'rawiy' | 'rawiy_with_prev' | 'phonetic_ending' | 'custom_phon'
 ): { key: string; label: string; parentGroup: string; subKey: string } {
-  const { diacritics, normalization, granularity, customParams } = config;
+  const { normalization, granularity, customParams } = config;
+  const rules = resolveEffectiveLevel1Rules(config);
   const ph = features.phonological;
   const or = features.orthographic;
 
   const useStem = normalization.stripAttachedPronouns && or.attachedPronoun !== null;
   let coda = useStem ? ph.stemSpokenCoda : ph.spokenCoda;
-  const prevKind = useStem ? ph.stemPrevSegmentKind : ph.prevSegmentKind;
+  const rawPrevKind = useStem ? ph.stemPrevSegmentKind : ph.prevSegmentKind;
   const prevVowel = useStem ? ph.stemPrevVowelMark : ph.prevVowelMark;
   const codaShaddah = useStem ? ph.stemCodaShaddah : ph.codaShaddah;
 
-  // Apply independent normalization rules on coda
+  const stemLast = useStem && or.attachedPronoun
+    ? or.units[Math.max(0, or.attachedPronoun.stemUnitsCount - 1)]
+    : or.units[or.units.length - 1];
+  const stemPen = useStem && or.attachedPronoun && or.attachedPronoun.stemUnitsCount >= 2
+    ? or.units[or.attachedPronoun.stemUnitsCount - 2]
+    : or.units.length >= 2
+      ? or.units[or.units.length - 2]
+      : null;
+
+  const onsetLetter = useStem
+    ? (stemPen ? (HAMZA_CHARS.has(stemPen.ch) ? 'ء' : stemPen.ch) : '')
+    : ph.prevLetter;
+
+  // Apply independent letter normalizations on coda
   if (!useStem) {
     if (ph.codaIsTaaMarbutah) {
       coda = normalization.unifyTaaMarbutah ? 'ه' : 'ة';
@@ -632,87 +837,121 @@ function buildPhonologicalSegment(
     if (ph.codaIsAlifMaqsurah) {
       coda = normalization.unifyAlifMaqsurah ? 'ا' : 'ى';
     }
-    if (ph.codaHasTanweenFath && !normalization.normalizeTanweenFathAlif) {
-      coda = or.units.length >= 2 && (or.units[or.units.length - 1].ch === 'ا' || or.units[or.units.length - 1].ch === 'ى')
-        ? `${HAMZA_CHARS.has(or.units[or.units.length - 2].ch) ? 'ء' : or.units[or.units.length - 2].ch}ًا`
-        : `${coda}ً`;
+  } else {
+    if (stemLast?.ch === 'ة') coda = normalization.unifyTaaMarbutah ? 'ه' : 'ة';
+    if (stemLast?.ch === 'ى') coda = normalization.unifyAlifMaqsurah ? 'ا' : 'ى';
+  }
+
+  // Tanween Fath + Iwad Alif handling (when normalizeTanweenFathAlif is OFF)
+  const rawTanweenFathMode = !useStem && ph.codaHasTanweenFath && rules.preserveTanweenFathMarker;
+  // When normalizeTanweenFathAlif unifies ـًا into pausal Alif (مَدّ العِوَض), its phonological prevKind is madd_alif
+  const prevKind =
+    !rawTanweenFathMode && !useStem && ph.codaHasTanweenFath && (coda === 'ا' || coda === 'ى')
+      ? 'madd_alif'
+      : rawPrevKind;
+  let rawTanweenFathStemCoda = '';
+  let rawTanweenFathAlif = 'ا';
+  if (rawTanweenFathMode) {
+    if (ph.codaIsAlifMaqsurah) {
+      rawTanweenFathAlif = normalization.unifyAlifMaqsurah ? 'ا' : 'ى';
+    } else if (
+      or.units.length >= 2 &&
+      (or.units[or.units.length - 1].ch === 'ا' || or.units[or.units.length - 1].ch === 'ى')
+    ) {
+      const preCh = or.units[or.units.length - 2].ch;
+      rawTanweenFathStemCoda = HAMZA_CHARS.has(preCh) ? 'ء' : preCh;
+      rawTanweenFathAlif =
+        or.units[or.units.length - 1].ch === 'ى' && !normalization.unifyAlifMaqsurah ? 'ى' : 'ا';
     }
   }
 
-  // Apply independent Shaddah handling
-  const shaddahMark =
-    !normalization.flattenShaddah && diacritics.preserveShaddah && codaShaddah ? '\u0651' : '';
+  // Shaddah mark (explicit precedence: flattenShaddah overrides preserveShaddah)
+  const shaddahMark = rules.effectiveShaddah && codaShaddah ? '\u0651' : '';
 
-  // Apply independent Tanween marker when preserveTanween is enabled
+  // Tanween suffix for Damm / Kasr (and non-Alif Fath if any)
   let tanweenSuffix = '';
-  if (diacritics.preserveTanween && ph.codaHasTanween && !useStem) {
-    if (ph.codaTanweenType === 'fath' && !coda.includes('\u064B')) tanweenSuffix = '\u064B';
-    else if (ph.codaTanweenType === 'damm') tanweenSuffix = '\u064C';
+  if (rules.effectiveTanweenDammKasr && ph.codaHasTanween && !useStem) {
+    if (ph.codaTanweenType === 'damm') tanweenSuffix = '\u064C';
     else if (ph.codaTanweenType === 'kasr') tanweenSuffix = '\u064D';
   }
 
-  // Final harakah marker when ignoreDiacritics is OFF (and not already tanween-marked)
+  // Final surface vowel / explicit sukun mark:
+  // Governed uniformly by rules.includeFinalHarakah (for short vowels) and rules.effectiveSukun (for explicit sukun)
   let finalHarakahMark = '';
-  const shouldIncludeFinalHarakah =
-    (!diacritics.ignoreDiacritics &&
-      (mode !== 'rawiy' || granularity === 'detailed_no_merge' || diacritics.preserveShortVowels)) ||
-    (mode === 'custom_phon' && customParams.includeFinalHarakah);
-
-  if (shouldIncludeFinalHarakah && !tanweenSuffix && !useStem) {
-    if (ph.codaFinalHarakah === 'fatha') finalHarakahMark = '\u064E';
-    else if (ph.codaFinalHarakah === 'damma') finalHarakahMark = '\u064F';
-    else if (ph.codaFinalHarakah === 'kasra') finalHarakahMark = '\u0650';
-    else if (diacritics.preserveSukun && ph.codaFinalHarakah === 'sukun') finalHarakahMark = '\u0652';
+  if (!tanweenSuffix && !useStem && !rawTanweenFathMode) {
+    if (rules.includeFinalHarakah) {
+      if (ph.codaFinalHarakah === 'fatha') finalHarakahMark = '\u064E';
+      else if (ph.codaFinalHarakah === 'damma') finalHarakahMark = '\u064F';
+      else if (ph.codaFinalHarakah === 'kasra') finalHarakahMark = '\u0650';
+    }
+    if (
+      rules.effectiveSukun &&
+      !ph.isMuqattaah &&
+      or.units[or.units.length - 1]?.sukun &&
+      coda !== 'ا' &&
+      coda !== 'ى'
+    ) {
+      finalHarakahMark = '\u0652';
+    }
   }
 
-  // Build preceding segment string governed independently by diacritics & normalization
-  const resolvePrevPrefix = (includePrev: boolean, keepPrevCarrierForMode: boolean): string => {
-    if (!includePrev) return '';
-    if (ph.isMuqattaah) {
-      if (normalization.collapseMaddAndLeen && !keepPrevCarrierForMode) return '';
-      return diacritics.preserveMadd || keepPrevCarrierForMode ? 'ـَا' : 'ـا';
+  // Resolve 4-quadrant Madd / Leen + Short Vowel preceding segment prefix
+  const resolveMaddOrLeenToken = (kind: typeof prevKind): string => {
+    const modeQ = rules.maddLeenMode;
+    if (kind === 'madd_alif') {
+      if (modeQ === 'full_distinct' || modeQ === 'leen_merged_to_madd') return 'ـَا';
+      if (modeQ === 'madd_unmarked_leen_distinct') return 'ـا';
+      return 'ـ[مد]';
     }
+    if (kind === 'madd_waw') {
+      if (modeQ === 'full_distinct' || modeQ === 'leen_merged_to_madd') return 'ـُو';
+      if (modeQ === 'madd_unmarked_leen_distinct') return 'ـو';
+      return 'ـ[مد]';
+    }
+    if (kind === 'madd_yaa') {
+      if (modeQ === 'full_distinct' || modeQ === 'leen_merged_to_madd') return 'ـِي';
+      if (modeQ === 'madd_unmarked_leen_distinct') return 'ـي';
+      return 'ـ[مد]';
+    }
+    if (kind === 'leen_waw') {
+      if (modeQ === 'full_distinct') return `ـَو${rules.effectiveSukun ? '\u0652' : ''}`;
+      if (modeQ === 'leen_merged_to_madd') return 'ـُو'; // Homorganic merge with Madd Waw
+      if (modeQ === 'madd_unmarked_leen_distinct') return 'ـو(لين)';
+      return 'ـ[مد]';
+    }
+    if (kind === 'leen_yaa') {
+      if (modeQ === 'full_distinct') return `ـَي${rules.effectiveSukun ? '\u0652' : ''}`;
+      if (modeQ === 'leen_merged_to_madd') return 'ـِي'; // Homorganic merge with Madd Yaa
+      if (modeQ === 'madd_unmarked_leen_distinct') return 'ـي(لين)';
+      return 'ـ[مد]';
+    }
+    return '';
+  };
 
-    if (prevKind === 'madd_alif') {
-      if (normalization.collapseMaddAndLeen && !keepPrevCarrierForMode) return '';
-      return diacritics.preserveMadd ? 'ـَا' : 'ـا';
-    }
-    if (prevKind === 'madd_waw') {
-      if (coda === 'و') return diacritics.preserveMadd ? 'ـُو' : 'و';
-      if (normalization.collapseMaddAndLeen && !keepPrevCarrierForMode) return '';
-      return diacritics.preserveMadd ? 'ـُو' : 'ـو';
-    }
-    if (prevKind === 'madd_yaa') {
-      if (coda === 'ي') return diacritics.preserveMadd ? 'ـِي' : 'ي';
-      if (normalization.collapseMaddAndLeen && !keepPrevCarrierForMode) return '';
-      return diacritics.preserveMadd ? 'ـِي' : 'ـي';
-    }
-    if (prevKind === 'leen_waw') {
-      if (normalization.collapseMaddAndLeen) {
-        return keepPrevCarrierForMode ? 'ـو' : '';
-      }
-      const sukunPart = diacritics.preserveSukun ? '\u0652' : '';
-      return diacritics.preserveMadd ? `ـَو${sukunPart}` : 'ـو(لين)';
-    }
-    if (prevKind === 'leen_yaa') {
-      if (normalization.collapseMaddAndLeen) {
-        return keepPrevCarrierForMode ? 'ـي' : '';
-      }
-      const sukunPart = diacritics.preserveSukun ? '\u0652' : '';
-      return diacritics.preserveMadd ? `ـَي${sukunPart}` : 'ـي(لين)';
+  const resolvePrevPrefix = (includePrev: boolean): string => {
+    if (!includePrev) return '';
+
+    if (
+      prevKind === 'madd_alif' ||
+      prevKind === 'madd_waw' ||
+      prevKind === 'madd_yaa' ||
+      prevKind === 'leen_waw' ||
+      prevKind === 'leen_yaa'
+    ) {
+      return resolveMaddOrLeenToken(prevKind);
     }
     if (prevKind === 'sukun_consonant') {
-      const vChar = diacritics.preserveShortVowels
+      const vChar = rules.includeInternalShortVowels
         ? prevVowel === 'kasra'
           ? '\u0650'
           : prevVowel === 'damma'
             ? '\u064F'
             : '\u064E'
         : '';
-      return diacritics.preserveSukun ? `ـ${vChar}ـ\u0652` : `ـ${vChar}`;
+      return rules.effectiveSukun ? `ـ${vChar}ـ\u0652` : `ـ${vChar}`;
     }
     if (prevKind === 'pronoun_prefix' && or.attachedPronoun) {
-      const vChar = diacritics.preserveShortVowels
+      const vChar = rules.includeInternalShortVowels
         ? prevVowel === 'kasra'
           ? '\u0650'
           : prevVowel === 'damma'
@@ -721,126 +960,149 @@ function buildPhonologicalSegment(
         : '';
       return `ـ${ph.prevLetter}${vChar}`;
     }
-    // short_vowel
-    if (diacritics.preserveShortVowels) {
-      if (prevVowel === 'fatha') return 'ـَ';
-      if (prevVowel === 'damma') return 'ـُ';
-      if (prevVowel === 'kasra') return 'ـِ';
+    if (prevKind === 'short_vowel') {
+      if (rules.includeInternalShortVowels) {
+        if (prevVowel === 'fatha') return 'ـَ';
+        if (prevVowel === 'damma') return 'ـُ';
+        if (prevVowel === 'kasra') return 'ـِ';
+      }
+      return '';
     }
     return '';
   };
 
-  // Compute rich phonological subKey (used for subdivided & detailed_no_merge)
-  const richPrev = resolvePrevPrefix(true, true) || (prevVowel === 'fatha' ? 'ـَ' : prevVowel === 'damma' ? 'ـُ' : prevVowel === 'kasra' ? 'ـِ' : 'ـ');
-  const richCoda = `${coda}${codaShaddah ? '\u0651' : ''}`;
-  const richSubKey =
-    coda === 'ا' || coda === 'ى' || coda === 'و' || coda === 'ي'
-      ? ph.canonicalLevel2Pattern
-      : `${richPrev}${richCoda}`.startsWith('ـ')
-        ? `${richPrev}${richCoda}`
-        : `ـ${richPrev}${richCoda}`;
-
-  if (mode === 'rawiy') {
-    // Classic Rawiy base + whatever independent toggles the researcher activated
+  const formatRawiyKey = (): string => {
+    if (rawTanweenFathMode) {
+      return `ـً${rawTanweenFathAlif}`;
+    }
     let key = `${coda}${shaddahMark}${tanweenSuffix}${finalHarakahMark}`;
-    if (diacritics.preserveSukun && prevKind === 'sukun_consonant') {
+    if (rules.effectiveSukun && prevKind === 'sukun_consonant') {
       key = `ـْ${key}`;
     }
-    if (diacritics.preserveShortVowels && prevKind === 'short_vowel') {
+    if (rules.includeInternalShortVowels && prevKind === 'short_vowel') {
       const sv = prevVowel === 'kasra' ? 'ـِ' : prevVowel === 'damma' ? 'ـُ' : 'ـَ';
       key = `${sv}${key}`;
     }
-    if (diacritics.preserveMadd && !normalization.collapseMaddAndLeen && (prevKind === 'madd_alif' || prevKind === 'madd_waw' || prevKind === 'madd_yaa' || prevKind === 'leen_waw' || prevKind === 'leen_yaa')) {
-      const mTag =
-        prevKind === 'madd_alif'
-          ? 'ـَا'
-          : prevKind === 'madd_waw'
-            ? 'ـُو'
-            : prevKind === 'madd_yaa'
-              ? 'ـِي'
-              : prevKind === 'leen_waw'
-                ? 'ـَوْ'
-                : 'ـَيْ';
-      if (!coda.startsWith(mTag.slice(-1))) {
+    if (
+      config.diacritics.preserveMadd &&
+      (prevKind === 'madd_alif' ||
+        prevKind === 'madd_waw' ||
+        prevKind === 'madd_yaa' ||
+        prevKind === 'leen_waw' ||
+        prevKind === 'leen_yaa')
+    ) {
+      const mTag = resolveMaddOrLeenToken(prevKind);
+      if (mTag && !coda.startsWith(mTag.slice(-1))) {
         key = `${mTag}${key}`;
       }
     }
+    return key;
+  };
 
-    if (granularity === 'detailed_no_merge') {
-      const detailed = `${ph.canonicalLevel2Pattern}${finalHarakahMark}`;
-      return {
-        key: detailed,
-        label: detailed,
-        parentGroup: coda,
-        subKey: ph.canonicalLevel2Pattern
-      };
+  const formatSegmentKey = (includePrev: boolean, withOnset: boolean): string => {
+    if (rawTanweenFathMode) {
+      if (!includePrev) return `ـً${rawTanweenFathAlif}`;
+      const pre = withOnset && or.units.length >= 3 ? or.units[or.units.length - 3].ch : '';
+      return `${pre ? `ـ${pre}` : 'ـ'}${rawTanweenFathStemCoda}ً${rawTanweenFathAlif}`;
     }
 
-    const label =
-      key === coda && ARABIC_LETTER_NAMES[coda]
-        ? `${coda}`
-        : key;
-
-    return {
-      key,
-      label,
-      parentGroup: coda,
-      subKey: ph.canonicalLevel2Pattern
-    };
-  }
-
-  if (mode === 'rawiy_with_prev' || mode === 'phonetic_ending' || mode === 'custom_phon') {
-    const includePrev = mode === 'custom_phon' ? customParams.includePrevSegment : true;
-    const keepCarrier = mode === 'rawiy_with_prev';
-    let prev = resolvePrevPrefix(includePrev, keepCarrier);
-
+    // Special handling for vocalic final endings (ا / ى / ـُو / ـِي) so they NEVER duplicate Alif (ـَاا)
     if (
+      (coda === 'ا' || coda === 'ى') &&
+      (prevKind === 'madd_alif' || prevKind === 'none')
+    ) {
+      if (!includePrev) return `${coda}${shaddahMark}`;
+      if (rules.maddLeenMode === 'all_collapsed') {
+        return withOnset && onsetLetter ? `ـ${onsetLetter}[مد]` : 'ـ[مد]';
+      }
+      const vowelMark = rules.maddLeenMode === 'madd_unmarked_leen_distinct' ? '' : '\u064E';
+      if (withOnset && onsetLetter) {
+        return `ـ${onsetLetter}${shaddahMark}${vowelMark}${coda}`;
+      }
+      return `ـ${vowelMark}${coda}`;
+    }
+
+    if (coda === 'و' && prevKind === 'madd_waw') {
+      if (!includePrev) return `${coda}${shaddahMark}${finalHarakahMark}`;
+      if (rules.maddLeenMode === 'all_collapsed') {
+        return withOnset && onsetLetter ? `ـ${onsetLetter}[مد]` : 'ـ[مد]';
+      }
+      const core = rules.maddLeenMode === 'madd_unmarked_leen_distinct' ? 'ـو' : 'ـُو';
+      return `${withOnset && onsetLetter ? `ـ${onsetLetter}` : ''}${core}${shaddahMark}${finalHarakahMark}`.replace(/^ـ+/, 'ـ');
+    }
+
+    if (coda === 'ي' && prevKind === 'madd_yaa') {
+      if (!includePrev) return `${coda}${shaddahMark}${finalHarakahMark}`;
+      if (rules.maddLeenMode === 'all_collapsed') {
+        return withOnset && onsetLetter ? `ـ${onsetLetter}[مد]` : 'ـ[مد]';
+      }
+      const core = rules.maddLeenMode === 'madd_unmarked_leen_distinct' ? 'ـي' : 'ـِي';
+      return `${withOnset && onsetLetter ? `ـ${onsetLetter}` : ''}${core}${shaddahMark}${finalHarakahMark}`.replace(/^ـ+/, 'ـ');
+    }
+
+    let prev = resolvePrevPrefix(includePrev);
+    if (
+      includePrev &&
       (mode === 'rawiy_with_prev' || mode === 'phonetic_ending') &&
       granularity === 'broad' &&
-      !diacritics.preserveShortVowels &&
+      !rules.includeInternalShortVowels &&
       prevKind === 'short_vowel'
     ) {
       prev = 'ـ';
     }
 
-    let assembled = '';
-    if ((coda === 'ا' || coda === 'ى') && ph.prevLetter && (prevKind === 'madd_alif' || prevKind === 'none') && mode === 'phonetic_ending') {
-      assembled = `ـ${ph.prevLetter}${shaddahMark}َا`.replace(/ا$/, coda);
-    } else if (coda === 'و' && prevKind === 'madd_waw') {
-      assembled = `ـُو${or.endsWithAlifFariqah && !normalization.normalizeTanweenFathAlif ? 'ا' : ''}`;
-    } else if (coda === 'ي' && prevKind === 'madd_yaa') {
-      assembled = `ـِي${shaddahMark}`;
-    } else {
-      const prefix = prev ? (prev.startsWith('ـ') ? prev : `ـ${prev}`) : 'ـ';
-      assembled = `${prefix}${coda}${shaddahMark}${tanweenSuffix}${finalHarakahMark}`;
-    }
+    const prefixBody = prev ? prev.replace(/^ـ+/, '') : '';
+    const onsetPart =
+      withOnset && onsetLetter && prevKind !== 'pronoun_prefix' && onsetLetter !== prefixBody
+        ? onsetLetter
+        : '';
+    const prefix = includePrev ? `ـ${onsetPart}${prefixBody}` : '';
+    return `${prefix}${coda}${shaddahMark}${tanweenSuffix}${finalHarakahMark}`;
+  };
+
+  if (mode === 'rawiy') {
+    const baseKey = formatRawiyKey();
+    const subSegment = formatSegmentKey(true, false);
 
     if (granularity === 'detailed_no_merge') {
-      const exactKey =
-        diacritics.preserveTanween || !diacritics.ignoreDiacritics
-          ? `${ph.canonicalLevel2Pattern}${finalHarakahMark}`
-          : ph.canonicalLevel2Pattern;
+      const detailedKey = formatSegmentKey(true, true);
       return {
-        key: exactKey,
-        label: exactKey,
+        key: detailedKey,
+        label: detailedKey,
         parentGroup: coda,
-        subKey: ph.canonicalLevel2Pattern
+        subKey: detailedKey
       };
     }
 
     return {
-      key: assembled,
-      label: assembled,
+      key: baseKey,
+      label: baseKey,
       parentGroup: coda,
-      subKey: richSubKey
+      subKey: subSegment
+    };
+  }
+
+  // mode === 'rawiy_with_prev' | 'phonetic_ending' | 'custom_phon'
+  const includePrev = mode === 'custom_phon' ? customParams.includePrevSegment : true;
+  const baseWithOnset = mode === 'phonetic_ending' && (coda === 'ا' || coda === 'ى') && prevKind === 'madd_alif';
+  const assembled = formatSegmentKey(includePrev, baseWithOnset);
+  const subKey = formatSegmentKey(true, true);
+
+  if (granularity === 'detailed_no_merge') {
+    const detailedKey = formatSegmentKey(includePrev, true);
+    return {
+      key: detailedKey,
+      label: detailedKey,
+      parentGroup: coda,
+      subKey: detailedKey
     };
   }
 
   return {
-    key: coda,
-    label: coda,
+    key: assembled,
+    label: assembled,
     parentGroup: coda,
-    subKey: ph.canonicalLevel2Pattern
+    subKey
   };
 }
 

@@ -19,7 +19,8 @@ import {
   configsEqual,
   describeActiveLevel1Config,
   getLevel1ConfigHash,
-  getTopLevel1SimilarSurahs
+  getTopLevel1SimilarSurahs,
+  resolveEffectiveLevel1Rules
 } from '../utils/verseEndingsLevel1Engine';
 import { formatSurahName } from '../utils/arabic';
 import {
@@ -76,6 +77,7 @@ export const VerseEndingsLevel1Studio: React.FC<VerseEndingsLevel1StudioProps> =
   const activeMeta = LEVEL1_GROUPING_LABELS[config.groupingCriterion];
   const provenance = useMemo(() => describeActiveLevel1Config(config), [config]);
   const activeHash = useMemo(() => getLevel1ConfigHash(config), [config]);
+  const effectiveRules = useMemo(() => resolveEffectiveLevel1Rules(config), [config]);
 
   const setGroupingCriterion = (groupingCriterion: Level1GroupingCriterion) => {
     const next = cloneLevel1Config(config);
@@ -85,13 +87,26 @@ export const VerseEndingsLevel1Studio: React.FC<VerseEndingsLevel1StudioProps> =
 
   const toggleDiacritic = (key: keyof Level1DiacriticsConfig) => {
     const next = cloneLevel1Config(config);
-    next.diacritics[key] = !next.diacritics[key];
+    const nextVal = !next.diacritics[key];
+    next.diacritics[key] = nextVal;
+    // Prevent silent contradictory UI state: enabling preserveShaddah disables flattenShaddah
+    if (key === 'preserveShaddah' && nextVal && next.normalization.flattenShaddah) {
+      next.normalization.flattenShaddah = false;
+    }
+    if (key === 'ignoreDiacritics' && nextVal && next.groupingCriterion === 'custom' && next.customParams.includeFinalHarakah) {
+      next.customParams.includeFinalHarakah = false;
+    }
     onChangeConfig(next, 'custom_unsaved');
   };
 
   const toggleNormalization = (key: keyof Level1NormalizationConfig) => {
     const next = cloneLevel1Config(config);
-    next.normalization[key] = !next.normalization[key];
+    const nextVal = !next.normalization[key];
+    next.normalization[key] = nextVal;
+    // Prevent silent contradictory UI state: enabling flattenShaddah disables preserveShaddah
+    if (key === 'flattenShaddah' && nextVal && next.diacritics.preserveShaddah) {
+      next.diacritics.preserveShaddah = false;
+    }
     onChangeConfig(next, 'custom_unsaved');
   };
 
@@ -169,7 +184,7 @@ export const VerseEndingsLevel1Studio: React.FC<VerseEndingsLevel1StudioProps> =
     {
       key: 'stripAttachedPronouns',
       label: 'تجريد الضمائر المتصلة (-هم / -كم / -ها / -ه)',
-      hint: 'إسقاط الضمير لتحليل نهاية أصل الكلمة قبل الضمير'
+      hint: 'إسقاط الضمير الظاهر لتحليل نهاية الكلمة السابقة له (تجريد سطحي للضمير، وليس استخراجاً للجذر الصرفي)'
     },
     {
       key: 'collapseMaddAndLeen',
@@ -474,7 +489,11 @@ export const VerseEndingsLevel1Studio: React.FC<VerseEndingsLevel1StudioProps> =
                     checked={config.customParams.includeFinalHarakah}
                     onChange={() => {
                       const next = cloneLevel1Config(config);
-                      next.customParams.includeFinalHarakah = !next.customParams.includeFinalHarakah;
+                      const nextVal = !next.customParams.includeFinalHarakah;
+                      next.customParams.includeFinalHarakah = nextVal;
+                      if (nextVal && next.diacritics.ignoreDiacritics) {
+                        next.diacritics.ignoreDiacritics = false;
+                      }
                       onChangeConfig(next, 'custom_unsaved');
                     }}
                   />
@@ -483,6 +502,20 @@ export const VerseEndingsLevel1Studio: React.FC<VerseEndingsLevel1StudioProps> =
               </div>
             )}
           </div>
+
+          {/* Precedence / Conflict Resolution Banner (only shown if any partial overlap exists) */}
+          {effectiveRules.conflicts.length > 0 && (
+            <div
+              className={`px-3 py-2 rounded-[6px] border text-[11px] font-mono ${
+                isDark
+                  ? 'bg-[#262118]/70 border-[#B8935F]/50 text-[#E6CFA8]'
+                  : 'bg-[#FBF5E6] border-[#B8935F]/60 text-[#6B4E1E]'
+              }`}
+            >
+              <span className="font-bold">قاعدة الأولوية الفعّالة: </span>
+              {effectiveRules.conflicts.join(' · ')}
+            </div>
+          )}
 
           {/* 2 & 3: Diacritics (6 independent) + Normalization (6 independent) */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">

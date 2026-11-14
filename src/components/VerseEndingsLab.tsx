@@ -717,7 +717,9 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
               </span>
             </div>
             <div className="mt-1 text-[10px] font-mono text-emerald-700 dark:text-emerald-300">
-              مصنّف {analysis.totalClassified}/{analysis.totalVerses} • غير مصنف {analysis.totalUnclassified}
+              مصنّف {isRawiyLevel && level1SurahAnalysis ? level1SurahAnalysis.totalClassified : analysis.totalClassified}/
+              {isRawiyLevel && level1SurahAnalysis ? level1SurahAnalysis.totalVerses : analysis.totalVerses} • غير مصنف{' '}
+              {isRawiyLevel && level1SurahAnalysis ? level1SurahAnalysis.totalUnclassified : analysis.totalUnclassified}
             </div>
           </div>
         </div>
