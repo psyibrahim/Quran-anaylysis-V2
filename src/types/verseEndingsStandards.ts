@@ -179,6 +179,7 @@ export interface VerseEndingFeatures {
       | 'pronoun_prefix';
     prevVowelMark: 'fatha' | 'damma' | 'kasra' | 'sukun' | 'none';
     prevLetter: string;
+    prevLetterShaddah: boolean;
     /** Spoken stem coda when attached pronoun is stripped */
     stemSpokenCoda: string;
     stemPrevSegmentKind:
@@ -193,6 +194,7 @@ export interface VerseEndingFeatures {
     stemPrevVowelMark: 'fatha' | 'damma' | 'kasra' | 'sukun' | 'none';
     stemPrevLetter: string;
     stemCodaShaddah: boolean;
+    stemPrevLetterShaddah: boolean;
   };
 }
 

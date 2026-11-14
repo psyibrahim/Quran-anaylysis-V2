@@ -509,7 +509,7 @@ test('8. Post-Audit Fix 1 & 2: Zero spurious doubled Madd/Leen (ـوُو/ـيِ�
   assert.equal(classifyLevel1VerseEnding(kufiCorpus[0].ayahs[0].textUthmani, p3).key, 'ـحِيمِ'); // 1:1 ٱلرَّحِيمِ
   assert.equal(classifyLevel1VerseEnding(kufiCorpus[1].ayahs[2].textUthmani, p3).key, 'ـقُونَ'); // 2:3 يُنفِقُونَ
   assert.equal(classifyLevel1VerseEnding(kufiCorpus[52].ayahs[61].textUthmani, p3).key, 'ـدُو');  // 53:62 وَٱعْبُدُوا۟
-  assert.equal(classifyLevel1VerseEnding(kufiCorpus[69].ayahs[8].textUthmani, p3).key, 'ـهِْنِ'); // 70:9 كَٱلْعِهْنِ
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[69].ayahs[8].textUthmani, p3).key, 'ـِهْنِ'); // 70:9 كَٱلْعِهْنِ
   assert.equal(classifyLevel1VerseEnding(kufiCorpus[105].ayahs[0].textUthmani, p3).key, 'ـرَيْشٍ'); // 106:1 قُرَيْشٍ
   assert.equal(classifyLevel1VerseEnding(kufiCorpus[105].ayahs[3].textUthmani, p3).key, 'ـخَوْفٍ'); // 106:4 خَوْفٍۭ
 
