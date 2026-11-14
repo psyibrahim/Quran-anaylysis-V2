@@ -43,24 +43,24 @@
     },
     "topRhymes": [
       {
-        "pattern": "ـون",
+        "pattern": "ـُون",
         "count": 1361,
         "percentage": 29.63
       },
       {
-        "pattern": "ـين",
-        "count": 1036,
-        "percentage": 22.56
+        "pattern": "ـِين",
+        "count": 1035,
+        "percentage": 22.53
       },
       {
-        "pattern": "ـيم",
+        "pattern": "ـِيم",
         "count": 311,
         "percentage": 6.77
       },
       {
-        "pattern": "ـى",
-        "count": 233,
-        "percentage": 5.07
+        "pattern": "ـَى",
+        "count": 226,
+        "percentage": 4.92
       },
       {
         "pattern": "ـرًا",
@@ -68,19 +68,19 @@
         "percentage": 3.68
       },
       {
-        "pattern": "ـر",
-        "count": 118,
-        "percentage": 2.57
-      },
-      {
-        "pattern": "ـة",
+        "pattern": "ـَة",
         "count": 115,
         "percentage": 2.5
       },
       {
-        "pattern": "ـير",
+        "pattern": "ـِير",
         "count": 97,
         "percentage": 2.11
+      },
+      {
+        "pattern": "ـلًا",
+        "count": 88,
+        "percentage": 1.92
       }
     ]
   },
@@ -127,17 +127,17 @@
     },
     "topRhymes": [
       {
-        "pattern": "ـون",
+        "pattern": "ـُون",
         "count": 393,
         "percentage": 24.24
       },
       {
-        "pattern": "ـين",
-        "count": 259,
-        "percentage": 15.98
+        "pattern": "ـِين",
+        "count": 256,
+        "percentage": 15.79
       },
       {
-        "pattern": "ـيم",
+        "pattern": "ـِيم",
         "count": 240,
         "percentage": 14.81
       },
@@ -152,12 +152,12 @@
         "percentage": 5.31
       },
       {
-        "pattern": "ـير",
+        "pattern": "ـِير",
         "count": 85,
         "percentage": 5.24
       },
       {
-        "pattern": "ـان",
+        "pattern": "ـَان",
         "count": 63,
         "percentage": 3.89
       },

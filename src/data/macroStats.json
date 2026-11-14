@@ -44,24 +44,24 @@
     },
     "topRhymes": [
       {
-        "pattern": "ـون",
+        "pattern": "ـُون",
         "count": 1363,
         "percentage": 29.55
       },
       {
-        "pattern": "ـين",
-        "count": 1036,
-        "percentage": 22.46
+        "pattern": "ـِين",
+        "count": 1037,
+        "percentage": 22.48
       },
       {
-        "pattern": "ـيم",
-        "count": 310,
-        "percentage": 6.72
+        "pattern": "ـِيم",
+        "count": 323,
+        "percentage": 7
       },
       {
-        "pattern": "ـى",
-        "count": 232,
-        "percentage": 5.03
+        "pattern": "ـَى",
+        "count": 223,
+        "percentage": 4.83
       },
       {
         "pattern": "ـرًا",
@@ -69,19 +69,19 @@
         "percentage": 3.64
       },
       {
-        "pattern": "ـر",
-        "count": 120,
-        "percentage": 2.6
-      },
-      {
-        "pattern": "ـة",
+        "pattern": "ـَة",
         "count": 115,
         "percentage": 2.49
       },
       {
-        "pattern": "ـير",
+        "pattern": "ـِير",
         "count": 94,
         "percentage": 2.04
+      },
+      {
+        "pattern": "ـلًا",
+        "count": 87,
+        "percentage": 1.89
       }
     ]
   },
@@ -128,19 +128,19 @@
     },
     "topRhymes": [
       {
-        "pattern": "ـون",
+        "pattern": "ـُون",
         "count": 392,
         "percentage": 24.15
       },
       {
-        "pattern": "ـين",
+        "pattern": "ـِين",
         "count": 257,
         "percentage": 15.83
       },
       {
-        "pattern": "ـيم",
-        "count": 241,
-        "percentage": 14.85
+        "pattern": "ـِيم",
+        "count": 243,
+        "percentage": 14.97
       },
       {
         "pattern": "ـرًا",
@@ -153,14 +153,14 @@
         "percentage": 5.3
       },
       {
-        "pattern": "ـير",
+        "pattern": "ـِير",
         "count": 84,
         "percentage": 5.18
       },
       {
-        "pattern": "ـان",
-        "count": 67,
-        "percentage": 4.13
+        "pattern": "ـَان",
+        "count": 64,
+        "percentage": 3.94
       },
       {
         "pattern": "ـلًا",

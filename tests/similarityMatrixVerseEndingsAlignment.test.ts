@@ -77,18 +77,18 @@ test('Verse Endings & Similarity Matrix Strict Alignment Suite', async (t) => {
 
     const fatihahEndings = fatihah.ayahs.verseEndings;
     assert.equal(fatihahEndings.length, 2);
-    assert.equal(fatihahEndings.find(e => e.pattern === 'ـين')?.count, 4);
-    assert.equal(fatihahEndings.find(e => e.pattern === 'ـيم')?.count, 3);
-    assert.equal(fatihahEndings.find(e => e.pattern === 'ـون'), undefined);
+    assert.equal(fatihahEndings.find(e => e.pattern === 'ـِين')?.count, 4);
+    assert.equal(fatihahEndings.find(e => e.pattern === 'ـِيم')?.count, 3);
+    assert.equal(fatihahEndings.find(e => e.pattern === 'ـُون'), undefined);
 
     const baqarahEndings = baqarah.ayahs.verseEndings;
-    assert.equal(baqarahEndings.find(e => e.pattern === 'ـون')?.count, 129);
-    assert.equal(baqarahEndings.find(e => e.pattern === 'ـين')?.count, 64);
-    assert.equal(baqarahEndings.find(e => e.pattern === 'ـيم')?.count, 52);
+    assert.equal(baqarahEndings.find(e => e.pattern === 'ـُون')?.count, 129);
+    assert.equal(baqarahEndings.find(e => e.pattern === 'ـِين')?.count, 64);
+    assert.equal(baqarahEndings.find(e => e.pattern === 'ـِيم')?.count, 53);
 
     const res = calculateVerseEndingsSimilarity(fatihah, baqarah);
-    assert.ok(res.similarity >= 52.0 && res.similarity <= 55.0, `Expected ~53.1%, got ${res.similarity}%`);
-    assert.ok(res.topSharedEnding === 'ـين' || res.topSharedEnding === 'ـيم');
+    assert.ok(res.similarity >= 52.0 && res.similarity <= 56.0, `Expected ~53-54%, got ${res.similarity}%`);
+    assert.ok(res.topSharedEnding === 'ـِين' || res.topSharedEnding === 'ـِيم');
   });
 
   await t.test('3. Statistical Disjunction: Al-Kawthar (108) vs Al-Ikhlas (112) and Al-Masad (111) vs Al-Fil (105)', () => {
@@ -97,9 +97,9 @@ test('Verse Endings & Similarity Matrix Strict Alignment Suite', async (t) => {
     const masad = surahs[110];
     const fil = surahs[104];
 
-    assert.equal(kawthar.ayahs.verseEndings[0].pattern, 'ـر');
+    assert.equal(kawthar.ayahs.verseEndings[0].pattern, 'ـَر');
     assert.equal(kawthar.ayahs.verseEndings[0].count, 3);
-    assert.equal(ikhlas.ayahs.verseEndings[0].pattern, 'ـد');
+    assert.equal(ikhlas.ayahs.verseEndings[0].pattern, 'ـَد');
     assert.equal(ikhlas.ayahs.verseEndings[0].count, 4);
 
     const resKawtharIkhlas = calculateVerseEndingsSimilarity(kawthar, ikhlas);
@@ -111,17 +111,17 @@ test('Verse Endings & Similarity Matrix Strict Alignment Suite', async (t) => {
     assert.equal(resMasadFil.topSharedEnding, undefined);
   });
 
-  await t.test('4. Statistical Precision: Al-Falaq (113) shares exact Dal (ـد) with Al-Ikhlas (112)', () => {
+  await t.test('4. Statistical Precision: Al-Falaq (113) shares exact Dal (ـَد) with Al-Ikhlas (112)', () => {
     const falaq = surahs[112];
     const ikhlas = surahs[111];
 
-    assert.equal(falaq.ayahs.verseEndings.find(e => e.pattern === 'ـق')?.count, 2);
-    assert.equal(falaq.ayahs.verseEndings.find(e => e.pattern === 'ـد')?.count, 2);
-    assert.equal(falaq.ayahs.verseEndings.find(e => e.pattern === 'ـب')?.count, 1);
+    assert.equal(falaq.ayahs.verseEndings.find(e => e.pattern === 'ـَق')?.count, 2);
+    assert.equal(falaq.ayahs.verseEndings.find(e => e.pattern === 'ـَد')?.count, 2);
+    assert.equal(falaq.ayahs.verseEndings.find(e => e.pattern === 'ـَب')?.count, 1);
 
     const res = calculateVerseEndingsSimilarity(falaq, ikhlas);
     assert.equal(res.similarity, 66.7);
-    assert.equal(res.topSharedEnding, 'ـد');
+    assert.equal(res.topSharedEnding, 'ـَد');
   });
 
   await t.test('5. Full 114x114 Matrix Engine equivalence to metric function', () => {

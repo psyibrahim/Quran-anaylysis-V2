@@ -99,11 +99,11 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
     return currentSurah?.ayahs?.length || 0;
   }, [effectiveScope, corpus, currentSurah]);
 
-  const criteria: RhymeFilterCriteria = useMemo(() => ({
+  const baseCriteria: RhymeFilterCriteria = useMemo(() => ({
     type: rhymeType,
     value: rhymeValue,
-    subValue: activeSubFilter
-  }), [rhymeType, rhymeValue, activeSubFilter]);
+    subValue: effectiveScope === 'corpus' ? 'الكل' : activeSubFilter
+  }), [rhymeType, rhymeValue, activeSubFilter, effectiveScope]);
 
   const { matchedAyahs, subVariants, corpusSurahCounts } = useMemo(() => {
     if (!rhymeValue) {
@@ -115,31 +115,50 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
     }
 
     if (effectiveScope === 'corpus') {
-      const aggregated: MatchedRhymeAyah[] = [];
-      const surahBreakdown: { surahNumber: number; surahName: string; count: number }[] = [];
+      const allMatches: MatchedRhymeAyah[] = [];
+      const corpusEndingCounts: Record<string, number> = {};
 
       for (const s of corpus) {
-        const res = getMatchingAyahsForRhyme(s.ayahs || [], criteria);
-        if (res.matchedAyahs.length > 0) {
-          surahBreakdown.push({
+        const res = getMatchingAyahsForRhyme(s.ayahs || [], baseCriteria);
+        for (const item of res.matchedAyahs) {
+          allMatches.push({
+            ...item,
             surahNumber: s.number,
-            surahName: s.name,
-            count: res.matchedAyahs.length
+            surahName: s.name
           });
-          for (const item of res.matchedAyahs) {
-            aggregated.push({
-              ...item,
-              surahNumber: s.number,
-              surahName: s.name
-            });
-          }
+          corpusEndingCounts[item.rhymeEnding] = (corpusEndingCounts[item.rhymeEnding] || 0) + 1;
         }
       }
 
+      let corpusSubVariants: { label: string; count: number }[] = [];
+      if (rhymeType === 'letter') {
+        const entries = Object.entries(corpusEndingCounts).filter(([, cnt]) => cnt > 0);
+        if (entries.length > 1) {
+          corpusSubVariants = [
+            { label: 'الكل', count: allMatches.length },
+            ...entries
+              .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ar'))
+              .map(([ending, count]) => ({ label: ending, count }))
+          ];
+        }
+      }
+
+      const activeMatches = activeSubFilter && activeSubFilter !== 'الكل'
+        ? allMatches.filter(item => item.rhymeEnding === activeSubFilter)
+        : allMatches;
+
+      const surahMap = new Map<number, { surahNumber: number; surahName: string; count: number }>();
+      for (const item of activeMatches) {
+        const sNum = item.surahNumber || 0;
+        const prev = surahMap.get(sNum);
+        if (prev) prev.count++;
+        else surahMap.set(sNum, { surahNumber: sNum, surahName: item.surahName || '', count: 1 });
+      }
+
       return {
-        matchedAyahs: aggregated,
-        subVariants: [] as { label: string; count: number }[],
-        corpusSurahCounts: surahBreakdown
+        matchedAyahs: activeMatches,
+        subVariants: corpusSubVariants,
+        corpusSurahCounts: Array.from(surahMap.values()).sort((a, b) => a.surahNumber - b.surahNumber)
       };
     }
 
@@ -151,7 +170,7 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
       };
     }
 
-    const res = getMatchingAyahsForRhyme(currentSurah.ayahs, criteria);
+    const res = getMatchingAyahsForRhyme(currentSurah.ayahs, baseCriteria);
     return {
       matchedAyahs: res.matchedAyahs.map(item => ({
         ...item,
@@ -161,7 +180,7 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
       subVariants: res.subVariants,
       corpusSurahCounts: [] as { surahNumber: number; surahName: string; count: number }[]
     };
-  }, [effectiveScope, corpus, currentSurah, criteria, rhymeValue]);
+  }, [effectiveScope, corpus, currentSurah, baseCriteria, rhymeValue, rhymeType, activeSubFilter]);
 
   const filteredAyahs = useMemo(() => {
     let base = matchedAyahs;
@@ -256,7 +275,7 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-xs font-mono text-[#53605E] dark:text-[#A8BCB9]">
-                  نمط الفاصلة المستقل:
+                  {rhymeType === 'letter' ? 'المستوى الأول (حرف الروي):' : 'المستوى الثاني (النهاية الصوتية):'}
                 </span>
                 <span className="px-2.5 py-0.5 rounded-md font-heading font-bold text-base bg-[#1A5C5C] text-white shadow-xs">
                   {rhymeTitle || rhymeValue}

@@ -184,75 +184,146 @@ function extractGenuineQuranWords(rawText) {
     .filter(w => /[\u0621-\u064A\u0671\u0670\u06D2]/.test(w));
 }
 
+const MUQATTAAT_PHONETIC = {
+  'الم': { rawiy: 'م', ending: 'ـِيم' },
+  'طسم': { rawiy: 'م', ending: 'ـِيم' },
+  'حم': { rawiy: 'م', ending: 'ـِيم' },
+  'يس': { rawiy: 'ن', ending: 'ـِين' },
+  'طه': { rawiy: 'ا', ending: 'ـَا' },
+  'المص': { rawiy: 'د', ending: 'ـَاد' },
+  'كهيعص': { rawiy: 'د', ending: 'ـَاد' },
+  'عسق': { rawiy: 'ف', ending: 'ـَاف' },
+  'ص': { rawiy: 'د', ending: 'ـَاد' },
+  'ق': { rawiy: 'ف', ending: 'ـَاف' },
+  'ن': { rawiy: 'ن', ending: 'ـُون' },
+};
+const HAMZA_SET = new Set(['ء', 'أ', 'إ', 'ؤ', 'ئ', 'آ']);
+
 /**
  * Ayah rhyme / ending classifier (Fawasil al-Ayat):
- * Matches src/utils/verseEndings.ts independent structural classification exactly.
+ * Matches src/utils/verseEndings.ts Level 2 phonetic classification exactly.
  */
 function extractVerseEnding(rawText) {
   const words = extractGenuineQuranWords(rawText);
   if (words.length === 0) return 'غير مصنف';
   const rawLastWord = words[words.length - 1];
 
-  const cleanMarksTail = rawLastWord
-    .replace(/[\u06DD\u06DE\uFD3E\uFD3F0-9\u0660-\u0669\u06F0-\u06F9()[\]«»\u06D6-\u06DC\u06E9]/g, '')
-    .trim();
+  const strippedForMuq = rawLastWord
+    .replace(/[\u06DD\u06DE\uFD3E\uFD3F0-9\u0660-\u0669\u06F0-\u06F9()[\]«»\u06D6-\u06ED\u0610-\u061A\u0640\uFEFF\u200B-\u200F]/g, '')
+    .replace(/\u0671/g, 'ا');
+  const bareNoShort = strippedForMuq.replace(/[\u064B-\u065F\u0670]/g, '');
+  const hasShortOrTanween = /[\u064B-\u0650\u0652\u0656\u0657\u065E\u0670]/.test(strippedForMuq);
 
-  const tail5 = cleanMarksTail.slice(-5);
-  const tail8 = cleanMarksTail.slice(-8);
+  if (!hasShortOrTanween && MUQATTAAT_PHONETIC[bareNoShort]) {
+    return MUQATTAAT_PHONETIC[bareNoShort].ending;
+  }
 
-  const hasTanweenFath =
-    /[\u064B\u0657]/.test(tail5) || /\u064E[\u06E2\u06ED]/.test(tail5);
-
-  const endsWithYaaAfterFatha =
-    /\u064Eي[\u064B-\u065F\u0670\u06D6-\u06ED]*$/.test(cleanMarksTail);
-
-  const isLeenCandidate =
-    /\u064E[يو]\u0652?[\u0621-\u064A][\u064B-\u065F\u06D6-\u06ED]*$/.test(tail8);
-
-  let wNoMarks = rawLastWord
-    .replace(/[\uFEFF\u200B-\u200F\u0640]/g, '')
+  let s = rawLastWord
+    .replace(/[\u06DD\u06DE\uFD3E\uFD3F0-9\u0660-\u0669\u06F0-\u06F9()[\]«»\u06D6-\u06DC\u06E9\u06E0\u06DF\u06E1\u06E3\u06E4\u06E7\u06E8\u06EA-\u06EC\u0610-\u061A\u0640\uFEFF\u200B-\u200F]/g, '')
     .replace(/\u0671/g, 'ا')
     .replace(/\u06D2/g, 'ي')
-    .replace(/[\u0654\u0655]/g, 'ء')
+    .replace(/[\u06E5\u06E6][\u0653]*$/g, '')
+    .replace(/\u06E5/g, 'و')
+    .replace(/\u06E6/g, 'ي')
+    .replace(/[\u0654\u0655]/g, 'ء');
+
+  const hasFinalTanweenFath =
+    /[\u064B\u0657][\u06E2\u06ED\u0653]*[ا\u0670]?$|ا\u064E[\u06E2\u06ED]$|ى[\u064B\u0657\u06E2\u06ED]*$/.test(s) ||
+    /\u064E[\u06E2\u06ED]$/.test(s);
+
+  s = s
+    .replace(/[\u06E2\u06ED\u0653]/g, '')
     .replace(/ى[\u064B-\u065F]*\u0670/g, 'ى')
-    .replace(/ي[\u064B-\u065F]*\u0670/g, 'ى')
-    .replace(/\u0670/g, 'ا')
-    .replace(/(\u0650[\u0651\u0653]*)ى/g, '$1ي');
+    .replace(/ي[\u064B-\u065F]*\u0670$/g, 'ى')
+    .replace(/\u0670/g, 'ا');
 
-  if (endsWithYaaAfterFatha) {
-    wNoMarks = wNoMarks.replace(/ي(?=[\u064B-\u065F\u06D6-\u06ED]*$)/, 'ى');
+  const units = [];
+  for (const ch of s) {
+    if (/[\u0621-\u064A]/.test(ch)) {
+      units.push({ ch, shaddah: false, fatha: false, damma: false, kasra: false, sukun: false });
+    } else if (units.length > 0) {
+      const u = units[units.length - 1];
+      if (ch === '\u0651') u.shaddah = true;
+      else if (ch === '\u064E') u.fatha = true;
+      else if (ch === '\u064F') u.damma = true;
+      else if (ch === '\u0650') u.kasra = true;
+      else if (ch === '\u0652') u.sukun = true;
+    }
   }
 
-  wNoMarks = wNoMarks
-    .replace(/[\u064B-\u065F\u06D6-\u06ED\u08F0-\u08FF\u0610-\u061A]/g, '')
-    .replace(/[^\u0621-\u064A]/g, '');
+  if (units.length === 0) return 'غير مصنف';
 
-  if (!wNoMarks) return 'غير مصنف';
-
-  const len = wNoMarks.length;
-  const last1 = wNoMarks.slice(-1);
-  const last2 = len >= 2 ? wNoMarks.slice(-2) : last1;
-  const pen = len >= 2 ? wNoMarks[len - 2] : '';
-
-  const isHaaSakt =
-    wNoMarks.endsWith('يه') &&
-    /ي[\u0651\u0653]*\u064E[\u064B-\u065F\u0670\u06D6-\u06ED]*ه[^\u064F\u0650]*$/.test(cleanMarksTail);
-
-  if (last1 === 'ا') {
-    if (hasTanweenFath) return pen ? `ـ${pen}ًا` : 'ـا';
-    if (last2 === 'وا') return 'ـوا';
-    return `ـ${last2}`;
+  if (units.length >= 2) {
+    const lastU = units[units.length - 1];
+    const penU = units[units.length - 2];
+    if (lastU.ch === 'ي' && !lastU.shaddah && !lastU.fatha && !lastU.damma && !lastU.kasra && penU.fatha) {
+      lastU.ch = 'ى';
+    }
+    if (lastU.ch === 'ى' && (penU.kasra || lastU.shaddah || lastU.fatha || lastU.damma)) {
+      lastU.ch = 'ي';
+    }
   }
-  if (last1 === 'ى') return hasTanweenFath ? 'ـًى' : 'ـى';
-  if (last1 === 'ي') return 'ـي';
-  if (last1 === 'ة') return 'ـة';
-  if (last1 === 'ه') return isHaaSakt ? 'ـيَهْ' : 'ـه';
-  if (pen === 'ا' || pen === 'و' || pen === 'ي') {
-    return isLeenCandidate ? `ـ${last2} (لين)` : `ـ${last2}`;
+
+  const normC = ch => (HAMZA_SET.has(ch) ? 'ء' : ch);
+  const last = units[units.length - 1];
+  const pen = units.length >= 2 ? units[units.length - 2] : null;
+  const prePen = units.length >= 3 ? units[units.length - 3] : null;
+
+  if (last.ch === 'ة') return 'ـَة';
+
+  if (hasFinalTanweenFath) {
+    if (last.ch === 'ى') return 'ـًى';
+    if (last.ch === 'ا' && pen) {
+      return `ـ${normC(pen.ch)}${pen.shaddah ? '\u0651' : ''}ًا`;
+    }
+    if (HAMZA_SET.has(last.ch)) return 'ـءًا';
+    return `ـ${normC(last.ch)}ًا`;
   }
-  if (last2 === 'هم') return 'ـهم';
-  if (last2 === 'كم') return 'ـكم';
-  return `ـ${last1}`;
+
+  if (last.ch === 'ى') return 'ـَى';
+
+  if (last.ch === 'ا') {
+    if (pen && pen.ch === 'و') return 'ـُوا';
+    if (pen && pen.ch === 'ه') return 'ـهَا';
+    if (pen) return `ـ${normC(pen.ch)}${pen.shaddah ? '\u0651' : ''}َا`;
+    return 'ـَا';
+  }
+
+  if (last.ch === 'ي') {
+    if (last.shaddah) return 'ـِيّ';
+    if (last.fatha) return 'ـِيَ';
+    return 'ـِي';
+  }
+
+  if (last.ch === 'ه') {
+    if (pen && pen.ch === 'ي' && pen.fatha && !last.damma && !last.kasra) return 'ـيَهْ';
+    if (pen && pen.ch === 'و' && !pen.fatha && !pen.sukun) return 'ـُوه';
+    if (pen && pen.ch === 'ي' && !pen.fatha && !pen.sukun) return 'ـِيه';
+    if (pen && pen.ch === 'ا') return 'ـَاه';
+    const v = pen?.kasra ? '\u0650' : pen?.damma ? '\u064F' : '\u064E';
+    return `ـ${v}ه`;
+  }
+
+  if (last.ch === 'م' && pen && (pen.ch === 'ه' || pen.ch === 'ك')) {
+    if (pen.ch === 'ه') return `ـه${pen.kasra ? '\u0650' : '\u064F'}مْ`;
+    return 'ـكُمْ';
+  }
+
+  const coda = normC(last.ch);
+  const sh = last.shaddah ? '\u0651' : '';
+
+  if (pen && pen.ch === 'ا') return `ـَا${coda}${sh}`;
+  if (pen && pen.ch === 'و') {
+    const isLeen = !pen.damma && (pen.sukun || !!prePen?.fatha) && !prePen?.damma;
+    return isLeen ? `ـَوْ${coda}${sh}` : `ـُو${coda}${sh}`;
+  }
+  if (pen && pen.ch === 'ي') {
+    const isLeen = !pen.kasra && (pen.sukun || !!prePen?.fatha) && !prePen?.kasra;
+    return isLeen ? `ـَيْ${coda}${sh}` : `ـِي${coda}${sh}`;
+  }
+
+  const pv = pen?.kasra ? '\u0650' : pen?.damma ? '\u064F' : pen?.sukun ? '\u0652' : '\u064E';
+  return `ـ${pv}${coda}${sh}`;
 }
 
 /**
