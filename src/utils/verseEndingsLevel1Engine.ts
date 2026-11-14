@@ -1160,10 +1160,40 @@ function buildPhonologicalSegment(
       const prePreUnit = or.units.length >= 4 ? or.units[or.units.length - 4] : null;
       const preCh = HAMZA_CHARS.has(preUnit.ch) ? 'ء' : preUnit.ch;
       const preShaddah = rules.effectiveShaddah && preUnit.shaddah ? '\u0651' : '';
+      const preShortVowel = rules.includeInternalShortVowels
+        ? preUnit.kasra
+          ? '\u0650'
+          : preUnit.damma
+            ? '\u064F'
+            : preUnit.fatha
+              ? '\u064E'
+              : ''
+        : '';
 
-      let preSeg = `ـ${preCh}${preShaddah}`;
-      if (preUnit.daggerAlif || preUnit.ch === 'ا') {
-        preSeg = activeMaddMode === 'all_collapsed' ? 'ـ[مد]' : 'ـا';
+      const isPlainMaddAlif =
+        preUnit.ch === 'ا' &&
+        !preUnit.shaddah &&
+        !preUnit.fatha &&
+        !preUnit.damma &&
+        !preUnit.kasra &&
+        !preUnit.sukun;
+
+      let preSeg = `ـ${preCh}${preShaddah}${preShortVowel}`;
+      if (preUnit.daggerAlif || isPlainMaddAlif) {
+        const maddOnsetUnit = preUnit.daggerAlif ? preUnit : prePreUnit;
+        const maddOnsetCh = maddOnsetUnit
+          ? HAMZA_CHARS.has(maddOnsetUnit.ch)
+            ? 'ء'
+            : maddOnsetUnit.ch
+          : '';
+        const maddOnsetShaddah =
+          maddOnsetUnit && rules.effectiveShaddah && maddOnsetUnit.shaddah ? '\u0651' : '';
+        if (activeMaddMode === 'all_collapsed') {
+          preSeg = `ـ${maddOnsetCh}${maddOnsetShaddah}[مد]`;
+        } else {
+          const maddVowel = activeMaddMode === 'madd_unmarked_leen_distinct' ? '' : '\u064E';
+          preSeg = `ـ${maddOnsetCh}${maddOnsetShaddah}${maddVowel}ا`;
+        }
       } else if (
         (preUnit.ch === 'و' || preUnit.ch === 'ي') &&
         !preUnit.shaddah &&

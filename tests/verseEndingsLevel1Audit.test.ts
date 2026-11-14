@@ -567,8 +567,8 @@ test('9. Post-Audit Fix 3: Tanween Fath preserves Taa Marbutah (ـةً), Alif Ma
   assert.equal(classifyLevel1VerseEnding(kufiCorpus[55].ayahs[6].textUthmani, p3).key, 'ـثَةً');   // 56:7 ثَلَٰثَةًۭ
   assert.equal(classifyLevel1VerseEnding(kufiCorpus[55].ayahs[34].textUthmani, p3).key, 'ـشَاءً'); // 56:35 إِنشَآءًۭ
   assert.equal(classifyLevel1VerseEnding(kufiCorpus[55].ayahs[34].textUthmani, p1NoTan).key, 'ـَاءً');
-  assert.equal(classifyLevel1VerseEnding(kufiCorpus[19].ayahs[128].textUthmani, p3).key, 'ـسمًّى'); // 20:129 مُّسَمًّۭى
-  assert.equal(classifyLevel1VerseEnding(kufiCorpus[18].ayahs[2].textUthmani, p3).key, 'ـفيًّا');   // 19:3 خَفِيًّۭا
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[19].ayahs[128].textUthmani, p3).key, 'ـسَمًّى'); // 20:129 مُّسَمًّۭى
+  assert.equal(classifyLevel1VerseEnding(kufiCorpus[18].ayahs[2].textUthmani, p3).key, 'ـفِيًّا');   // 19:3 خَفِيًّۭا
 });
 
 test('10. Post-Audit Fix 4: Pronoun stems (daggerAlif & Warsh يٰ) + conservative ـكَ and ـي across full corpora', () => {
