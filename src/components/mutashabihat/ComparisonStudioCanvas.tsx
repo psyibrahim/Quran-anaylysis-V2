@@ -5,7 +5,14 @@ import {
   WordHighlightRange,
   SimilarityCategory,
   SIMILARITY_CATEGORY_LABELS,
+  PersonalVerseNote,
 } from '../../types/mutashabihat';
+import {
+  loadPersonalNotesForGroup,
+  addPersonalVerseNote,
+  updatePersonalVerseNote,
+  deletePersonalVerseNote,
+} from '../../utils/mutashabihatStorage';
 import {
   buildAnchoredParallelVisualDiff,
   buildPairVisualDiff,
@@ -34,6 +41,7 @@ import {
   Trash2,
   Copy,
   FileEdit,
+  Pencil,
   Check,
   X,
   ChevronRight,
@@ -52,7 +60,10 @@ interface ComparisonStudioCanvasProps {
   onRemoveOccurrence: (index: number) => void;
   onReorderOccurrences: (fromIndex: number, toIndex: number) => void;
   onUpdateOccurrenceRanges: (index: number, ranges: WordHighlightRange[]) => void;
-  onUpdateOccurrenceNote: (index: number, note: string) => void;
+  personalNotesByVerse?: Record<string, PersonalVerseNote[]>;
+  onAddPersonalNote?: (surahNumber: number, verseNumber: number, text: string) => void;
+  onUpdatePersonalNote?: (surahNumber: number, verseNumber: number, noteId: string, text: string) => void;
+  onDeletePersonalNote?: (surahNumber: number, verseNumber: number, noteId: string) => void;
   onDuplicateGroup: () => void;
   onDeleteGroup?: () => void;
   onOpenInReader?: (surahNumber: number, verseNumber?: number) => void;
@@ -84,7 +95,10 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
   onRemoveOccurrence,
   onReorderOccurrences,
   onUpdateOccurrenceRanges,
-  onUpdateOccurrenceNote,
+  personalNotesByVerse,
+  onAddPersonalNote,
+  onUpdatePersonalNote,
+  onDeletePersonalNote,
   onDuplicateGroup,
   onDeleteGroup,
   onOpenInReader,
@@ -111,9 +125,77 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
   const [isEditingSummary, setIsEditingSummary] = useState<boolean>(false);
   const [draftSummary, setDraftSummary] = useState<string>(group.differencesSummary || '');
 
-  // Inline per-occurrence note editing
-  const [editingNoteIdx, setEditingNoteIdx] = useState<number | null>(null);
-  const [draftOccNote, setDraftOccNote] = useState<string>('');
+  // Personal notes state (supports controlled props + direct localStorage fallback)
+  const [internalNotesMap, setInternalNotesMap] = useState<Record<string, PersonalVerseNote[]>>(
+    () => loadPersonalNotesForGroup(group.id)
+  );
+  const [addingNoteVerseKey, setAddingNoteVerseKey] = useState<string | null>(null);
+  const [draftNewNoteText, setDraftNewNoteText] = useState<string>('');
+  const [editingNoteTarget, setEditingNoteTarget] = useState<{
+    verseKey: string;
+    noteId: string;
+  } | null>(null);
+  const [draftEditNoteText, setDraftEditNoteText] = useState<string>('');
+
+  useEffect(() => {
+    setInternalNotesMap(loadPersonalNotesForGroup(group.id));
+    setAddingNoteVerseKey(null);
+    setDraftNewNoteText('');
+    setEditingNoteTarget(null);
+    setDraftEditNoteText('');
+  }, [group.id]);
+
+  const resolvedNotesMap = personalNotesByVerse ?? internalNotesMap;
+
+  const handleSaveNewPersonalNote = (surahNumber: number, verseNumber: number) => {
+    const trimmed = draftNewNoteText.trim();
+    if (!trimmed) {
+      setAddingNoteVerseKey(null);
+      setDraftNewNoteText('');
+      return;
+    }
+    if (onAddPersonalNote) {
+      onAddPersonalNote(surahNumber, verseNumber, trimmed);
+    } else {
+      addPersonalVerseNote(group.id, surahNumber, verseNumber, trimmed);
+      setInternalNotesMap(loadPersonalNotesForGroup(group.id));
+    }
+    setAddingNoteVerseKey(null);
+    setDraftNewNoteText('');
+  };
+
+  const handleSaveEditedPersonalNote = (
+    surahNumber: number,
+    verseNumber: number,
+    noteId: string
+  ) => {
+    const trimmed = draftEditNoteText.trim();
+    if (onUpdatePersonalNote) {
+      onUpdatePersonalNote(surahNumber, verseNumber, noteId, trimmed);
+    } else {
+      updatePersonalVerseNote(group.id, surahNumber, verseNumber, noteId, trimmed);
+      setInternalNotesMap(loadPersonalNotesForGroup(group.id));
+    }
+    setEditingNoteTarget(null);
+    setDraftEditNoteText('');
+  };
+
+  const handleDeletePersonalNoteItem = (
+    surahNumber: number,
+    verseNumber: number,
+    noteId: string
+  ) => {
+    if (onDeletePersonalNote) {
+      onDeletePersonalNote(surahNumber, verseNumber, noteId);
+    } else {
+      deletePersonalVerseNote(group.id, surahNumber, verseNumber, noteId);
+      setInternalNotesMap(loadPersonalNotesForGroup(group.id));
+    }
+    if (editingNoteTarget?.noteId === noteId) {
+      setEditingNoteTarget(null);
+      setDraftEditNoteText('');
+    }
+  };
 
   const occurrences = group.occurrences;
   const safeIdxA = Math.min(pairIdxA, Math.max(0, occurrences.length - 1));
@@ -488,22 +570,24 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
           </p>
         </ResearchCard>
       ) : viewMode === 'parallel' ? (
-        /* PARALLEL STACKED COMPARISON WITH COMPACT RTL RIGHT RAIL */
+        /* PARALLEL STACKED COMPARISON WITH COMPACT RTL RIGHT RAIL & PERSONAL NOTES */
         <div className="space-y-2">
           {occurrences.map((loc, idx) => {
             const isFirst = idx === 0;
             const isLast = idx === occurrences.length - 1;
             const diffWords = parallelVisualDiff?.[idx];
             const isReferenceVerse = showDiff && !isColoringMode && occurrences.length >= 2 && idx === 0;
-            const isEditingNote = editingNoteIdx === idx;
+            const verseKey = `${loc.surahNumber}:${loc.verseNumber}`;
+            const verseNotes = resolvedNotesMap[verseKey] || [];
+            const isAddingNote = addingNoteVerseKey === verseKey;
 
             return (
               <article
                 key={`${loc.surahNumber}:${loc.verseNumber}:${idx}`}
                 className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] overflow-hidden flex flex-col md:flex-row items-stretch"
               >
-                {/* Compact RTL Right-Hand Metadata & Controls Rail */}
-                <div className="md:w-[196px] lg:w-[208px] shrink-0 bg-[#F1ECE0]/70 dark:bg-[#142825]/80 border-b md:border-b-0 md:border-e border-[#DED8C9]/80 dark:border-[#33433F]/80 px-3 py-2.5 flex flex-col justify-start gap-2 text-xs">
+                {/* Compact RTL Right-Hand Metadata, Controls & Personal Notes Box */}
+                <div className="md:w-[216px] lg:w-[228px] shrink-0 bg-[#F1ECE0]/70 dark:bg-[#142825]/80 border-b md:border-b-0 md:border-e border-[#DED8C9]/80 dark:border-[#33433F]/80 px-3 py-2.5 flex flex-col justify-start gap-2 text-xs">
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-start justify-between gap-1.5">
                       <h3 className="font-bold text-[13px] leading-snug text-[#0F1419] dark:text-[#F4F0E7]">
@@ -550,20 +634,25 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                       </button>
                       <button
                         type="button"
+                        data-testid={`add-personal-note-btn-${verseKey}`}
                         onClick={() => {
-                          if (isEditingNote) {
-                            setEditingNoteIdx(null);
+                          if (isAddingNote) {
+                            setAddingNoteVerseKey(null);
+                            setDraftNewNoteText('');
                           } else {
-                            setDraftOccNote(loc.notes || '');
-                            setEditingNoteIdx(idx);
+                            setEditingNoteTarget(null);
+                            setDraftNewNoteText('');
+                            setAddingNoteVerseKey(verseKey);
                           }
                         }}
                         className={`px-1.5 py-0.5 rounded-[5px] text-[11px] transition-colors cursor-pointer ${
-                          isEditingNote || loc.notes
-                            ? 'bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] font-medium border border-[#B8935F]/30'
-                            : 'text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#DED8C9]/50 dark:hover:bg-[#1D3531]'
+                          isAddingNote
+                            ? 'bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] font-bold'
+                            : verseNotes.length > 0
+                              ? 'bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] font-medium border border-[#B8935F]/35'
+                              : 'text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#DED8C9]/50 dark:hover:bg-[#1D3531]'
                         }`}
-                        title="إضافة أو تعديل ملاحظة على هذه الآية"
+                        title="إضافة ملاحظة شخصية على هذه الآية"
                       >
                         ملاحظة
                       </button>
@@ -590,9 +679,165 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                       </button>
                     </div>
                   </div>
+
+                  {/* Dynamic Small Personal Note Composer (Only appears when "ملاحظة" is toggled) */}
+                  {isAddingNote && (
+                    <div
+                      data-testid={`personal-note-composer-${verseKey}`}
+                      className="pt-1.5 border-t border-[#DED8C9]/65 dark:border-[#33433F]/65 space-y-1.5"
+                    >
+                      <textarea
+                        rows={2}
+                        autoFocus
+                        value={draftNewNoteText}
+                        onChange={(e) => setDraftNewNoteText(e.target.value)}
+                        onKeyDown={(e) => {
+                          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                            e.preventDefault();
+                            handleSaveNewPersonalNote(loc.surahNumber, loc.verseNumber);
+                          }
+                          if (e.key === 'Escape') {
+                            setAddingNoteVerseKey(null);
+                            setDraftNewNoteText('');
+                          }
+                        }}
+                        placeholder="اكتب ملاحظتك هنا..."
+                        className="w-full px-2 py-1.5 rounded-[5px] text-[11px] leading-relaxed border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] outline-none focus:border-[#1A5C5C] dark:focus:border-[#C5A16A] resize-y min-h-[52px]"
+                      />
+                      <div className="flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAddingNoteVerseKey(null);
+                            setDraftNewNoteText('');
+                          }}
+                          className="px-2 py-0.5 rounded-[4px] text-[10px] border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#DED8C9]/40 dark:hover:bg-[#1D3531] cursor-pointer"
+                        >
+                          إلغاء
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!draftNewNoteText.trim()}
+                          onClick={() => handleSaveNewPersonalNote(loc.surahNumber, loc.verseNumber)}
+                          className="px-2.5 py-0.5 rounded-[4px] text-[10px] font-bold bg-[#1A5C5C] text-[#F4F0E7] hover:bg-[#134747] dark:bg-[#2B7470] dark:hover:bg-[#358A85] disabled:opacity-40 cursor-pointer"
+                        >
+                          حفظ
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Persistently Visible Saved Personal Notes inside the Right Rail */}
+                  {verseNotes.length > 0 && (
+                    <div
+                      data-testid={`personal-notes-list-${verseKey}`}
+                      className="pt-1.5 border-t border-[#DED8C9]/65 dark:border-[#33433F]/65 space-y-1.5"
+                    >
+                      {verseNotes.map((note) => {
+                        const isEditingThis =
+                          editingNoteTarget?.verseKey === verseKey &&
+                          editingNoteTarget?.noteId === note.id;
+
+                        if (isEditingThis) {
+                          return (
+                            <div
+                              key={note.id}
+                              className="p-1.5 rounded-[5px] bg-[#FBF9F2] dark:bg-[#121C1B] border border-[#1A5C5C]/50 dark:border-[#C5A16A]/50 space-y-1.5"
+                            >
+                              <textarea
+                                rows={2}
+                                autoFocus
+                                value={draftEditNoteText}
+                                onChange={(e) => setDraftEditNoteText(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                                    e.preventDefault();
+                                    handleSaveEditedPersonalNote(
+                                      loc.surahNumber,
+                                      loc.verseNumber,
+                                      note.id
+                                    );
+                                  }
+                                  if (e.key === 'Escape') {
+                                    setEditingNoteTarget(null);
+                                    setDraftEditNoteText('');
+                                  }
+                                }}
+                                className="w-full px-1.5 py-1 rounded-[4px] text-[11px] leading-relaxed border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#172322] text-[#0F1419] dark:text-[#F4F0E7] outline-none resize-y"
+                              />
+                              <div className="flex items-center justify-end gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingNoteTarget(null);
+                                    setDraftEditNoteText('');
+                                  }}
+                                  className="px-1.5 py-0.5 rounded-[4px] text-[10px] border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] cursor-pointer"
+                                >
+                                  إلغاء
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleSaveEditedPersonalNote(
+                                      loc.surahNumber,
+                                      loc.verseNumber,
+                                      note.id
+                                    )
+                                  }
+                                  className="px-2 py-0.5 rounded-[4px] text-[10px] font-bold bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] cursor-pointer"
+                                >
+                                  حفظ
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        }
+
+                        return (
+                          <div
+                            key={note.id}
+                            className="group rounded-[5px] bg-[#FBF9F2]/90 dark:bg-[#172322]/90 border border-[#DED8C9]/90 dark:border-[#33433F]/90 px-2 py-1.5 text-[11px] text-[#0F1419] dark:text-[#F4F0E7]"
+                          >
+                            <p className="leading-snug whitespace-pre-wrap break-words">
+                              {note.text}
+                            </p>
+                            <div className="flex items-center justify-end gap-1 mt-1 pt-1 border-t border-[#E8E2D6]/70 dark:border-[#23302D]/70">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAddingNoteVerseKey(null);
+                                  setDraftEditNoteText(note.text);
+                                  setEditingNoteTarget({ verseKey, noteId: note.id });
+                                }}
+                                className="p-0.5 rounded-[3px] text-[#7B8885] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] cursor-pointer"
+                                title="تعديل الملاحظة"
+                              >
+                                <Pencil className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleDeletePersonalNoteItem(
+                                    loc.surahNumber,
+                                    loc.verseNumber,
+                                    note.id
+                                  )
+                                }
+                                className="p-0.5 rounded-[3px] text-[#7B8885] hover:text-[#BE123C] dark:hover:text-[#F43F5E] cursor-pointer"
+                                title="حذف الملاحظة"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
-                {/* Main Verse Reading Canvas + Inline Note */}
+                {/* Main Verse Reading Canvas (Pure Quranic Space, Zero التوجيه Section) */}
                 <div className="flex-1 min-w-0 px-3.5 sm:px-4 py-2.5 flex flex-col justify-center">
                   {isColoringMode ? (
                     <QuranVerseColorWorkbench
@@ -621,41 +866,6 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                       {loc.textUthmani}
                     </p>
                   )}
-
-                  {/* Inline Note / Scholarly Guidance */}
-                  {isEditingNote ? (
-                    <div className="mt-2 pt-2 border-t border-[#E8E2D6] dark:border-[#23302D] flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={draftOccNote}
-                        onChange={(e) => setDraftOccNote(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            onUpdateOccurrenceNote(idx, draftOccNote);
-                            setEditingNoteIdx(null);
-                          }
-                          if (e.key === 'Escape') setEditingNoteIdx(null);
-                        }}
-                        placeholder="ملاحظة موجزة حول هذا الموضع..."
-                        className="flex-1 px-2.5 py-1 rounded-[6px] text-xs border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onUpdateOccurrenceNote(idx, draftOccNote);
-                          setEditingNoteIdx(null);
-                        }}
-                        className="px-2.5 py-1 rounded-[6px] text-xs font-bold bg-[#1A5C5C] text-[#F4F0E7] cursor-pointer"
-                      >
-                        حفظ
-                      </button>
-                    </div>
-                  ) : loc.notes ? (
-                    <p className="mt-2 pt-1.5 border-t border-[#E8E2D6]/80 dark:border-[#23302D]/80 text-[11px] text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
-                      <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">توجيه: </span>
-                      {loc.notes}
-                    </p>
-                  ) : null}
                 </div>
               </article>
             );
@@ -726,8 +936,13 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
             {[
               { loc: locA, idx: safeIdxA, words: pairVisualDiff?.wordsA, isRef: true },
               { loc: locB, idx: safeIdxB, words: pairVisualDiff?.wordsB, isRef: false },
-            ].map((entry, cardIdx) =>
-              entry.loc ? (
+            ].map((entry, cardIdx) => {
+              if (!entry.loc) return null;
+              const verseKey = `${entry.loc.surahNumber}:${entry.loc.verseNumber}`;
+              const verseNotes = resolvedNotesMap[verseKey] || [];
+              const isAddingNote = addingNoteVerseKey === verseKey;
+
+              return (
                 <article
                   key={`${cardIdx}-${entry.idx}`}
                   className="bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] overflow-hidden flex flex-col justify-between"
@@ -747,14 +962,37 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex items-center gap-1.5 shrink-0">
                         <span className="text-[#53605E] dark:text-[#B7C1BC] tabular-nums">
                           ص {entry.loc.page} · ج {entry.loc.juz}
                         </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (isAddingNote) {
+                              setAddingNoteVerseKey(null);
+                              setDraftNewNoteText('');
+                            } else {
+                              setEditingNoteTarget(null);
+                              setDraftNewNoteText('');
+                              setAddingNoteVerseKey(verseKey);
+                            }
+                          }}
+                          className={`px-1.5 py-0.5 rounded-[4px] text-[11px] transition-colors cursor-pointer ${
+                            isAddingNote
+                              ? 'bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] font-bold'
+                              : verseNotes.length > 0
+                                ? 'bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] font-medium border border-[#B8935F]/35'
+                                : 'text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#DED8C9]/50 dark:hover:bg-[#1D3531]'
+                          }`}
+                          title="إضافة ملاحظة شخصية على هذه الآية"
+                        >
+                          ملاحظة
+                        </button>
                         {onOpenInReader && (
                           <button
                             type="button"
-                            onClick={() => onOpenInReader(entry.loc.surahNumber, entry.loc.verseNumber)}
+                            onClick={() => onOpenInReader(entry.loc!.surahNumber, entry.loc!.verseNumber)}
                             className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] text-[11px] font-medium text-[#1A5C5C] dark:text-[#C5A16A] hover:bg-[#E8F1EF] dark:hover:bg-[#183130] transition-colors cursor-pointer"
                             title="فتح بالمصحف"
                           >
@@ -764,6 +1002,148 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                         )}
                       </div>
                     </div>
+
+                    {(isAddingNote || verseNotes.length > 0) && (
+                      <div className="px-3.5 py-2 bg-[#F1ECE0]/45 dark:bg-[#142825]/50 border-b border-[#E8E2D6] dark:border-[#23302D] space-y-1.5">
+                        {isAddingNote && (
+                          <div className="space-y-1.5">
+                            <textarea
+                              rows={2}
+                              autoFocus
+                              value={draftNewNoteText}
+                              onChange={(e) => setDraftNewNoteText(e.target.value)}
+                              onKeyDown={(e) => {
+                                if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                                  e.preventDefault();
+                                  handleSaveNewPersonalNote(
+                                    entry.loc!.surahNumber,
+                                    entry.loc!.verseNumber
+                                  );
+                                }
+                                if (e.key === 'Escape') {
+                                  setAddingNoteVerseKey(null);
+                                  setDraftNewNoteText('');
+                                }
+                              }}
+                              placeholder="اكتب ملاحظتك هنا..."
+                              className="w-full px-2 py-1.5 rounded-[5px] text-[11px] leading-relaxed border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] outline-none focus:border-[#1A5C5C] dark:focus:border-[#C5A16A] resize-y"
+                            />
+                            <div className="flex items-center justify-end gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAddingNoteVerseKey(null);
+                                  setDraftNewNoteText('');
+                                }}
+                                className="px-2 py-0.5 rounded-[4px] text-[10px] border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] cursor-pointer"
+                              >
+                                إلغاء
+                              </button>
+                              <button
+                                type="button"
+                                disabled={!draftNewNoteText.trim()}
+                                onClick={() =>
+                                  handleSaveNewPersonalNote(
+                                    entry.loc!.surahNumber,
+                                    entry.loc!.verseNumber
+                                  )
+                                }
+                                className="px-2.5 py-0.5 rounded-[4px] text-[10px] font-bold bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] disabled:opacity-40 cursor-pointer"
+                              >
+                                حفظ
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {verseNotes.map((note) => {
+                          const isEditingThis =
+                            editingNoteTarget?.verseKey === verseKey &&
+                            editingNoteTarget?.noteId === note.id;
+
+                          if (isEditingThis) {
+                            return (
+                              <div
+                                key={note.id}
+                                className="p-1.5 rounded-[5px] bg-[#FBF9F2] dark:bg-[#121C1B] border border-[#1A5C5C]/50 dark:border-[#C5A16A]/50 space-y-1.5"
+                              >
+                                <textarea
+                                  rows={2}
+                                  autoFocus
+                                  value={draftEditNoteText}
+                                  onChange={(e) => setDraftEditNoteText(e.target.value)}
+                                  className="w-full px-1.5 py-1 rounded-[4px] text-[11px] leading-relaxed border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#172322] text-[#0F1419] dark:text-[#F4F0E7] outline-none resize-y"
+                                />
+                                <div className="flex items-center justify-end gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingNoteTarget(null);
+                                      setDraftEditNoteText('');
+                                    }}
+                                    className="px-1.5 py-0.5 rounded-[4px] text-[10px] border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] cursor-pointer"
+                                  >
+                                    إلغاء
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleSaveEditedPersonalNote(
+                                        entry.loc!.surahNumber,
+                                        entry.loc!.verseNumber,
+                                        note.id
+                                      )
+                                    }
+                                    className="px-2 py-0.5 rounded-[4px] text-[10px] font-bold bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] cursor-pointer"
+                                  >
+                                    حفظ
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          }
+
+                          return (
+                            <div
+                              key={note.id}
+                              className="flex items-start justify-between gap-2 rounded-[5px] bg-[#FBF9F2]/90 dark:bg-[#172322]/90 border border-[#DED8C9]/90 dark:border-[#33433F]/90 px-2 py-1 text-[11px] text-[#0F1419] dark:text-[#F4F0E7]"
+                            >
+                              <p className="leading-snug whitespace-pre-wrap break-words flex-1 min-w-0">
+                                {note.text}
+                              </p>
+                              <div className="flex items-center gap-0.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setAddingNoteVerseKey(null);
+                                    setDraftEditNoteText(note.text);
+                                    setEditingNoteTarget({ verseKey, noteId: note.id });
+                                  }}
+                                  className="p-0.5 rounded-[3px] text-[#7B8885] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] cursor-pointer"
+                                  title="تعديل الملاحظة"
+                                >
+                                  <Pencil className="w-3 h-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleDeletePersonalNoteItem(
+                                      entry.loc!.surahNumber,
+                                      entry.loc!.verseNumber,
+                                      note.id
+                                    )
+                                  }
+                                  className="p-0.5 rounded-[3px] text-[#7B8885] hover:text-[#BE123C] dark:hover:text-[#F43F5E] cursor-pointer"
+                                  title="حذف الملاحظة"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
 
                     <div className="px-3.5 py-2.5 flex-1">
                       {isColoringMode ? (
@@ -794,17 +1174,10 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                         </p>
                       )}
                     </div>
-
-                    {entry.loc.notes && (
-                      <p className="px-3.5 py-1.5 bg-[#F7F2E8]/65 dark:bg-[#262118]/70 border-t border-[#E8E2D6] dark:border-[#23302D] text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
-                        <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">توجيه: </span>
-                        {entry.loc.notes}
-                      </p>
-                    )}
                   </div>
                 </article>
-              ) : null
-            )}
+              );
+            })}
           </div>
 
           {pairVisualDiff && pairVisualDiff.pairDiff.differences.length > 0 && (

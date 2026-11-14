@@ -8,7 +8,8 @@ import {
   SIMILARITY_CATEGORY_LABELS,
   DOCUMENTATION_LEVEL_CONFIG,
   ColorPaletteItem,
-  WordHighlightRange
+  WordHighlightRange,
+  PersonalVerseNote
 } from '../../types/mutashabihat';
 import { QuranSurahCorpus } from '../../types';
 import { 
@@ -35,7 +36,8 @@ import {
   Palette,
   Hash,
   Copy,
-  Check
+  Check,
+  Pencil
 } from 'lucide-react';
 import { comparePairLocations } from '../../utils/mutashabihatDiff';
 import { formatSurahName } from '../../utils/arabic';
@@ -46,7 +48,11 @@ import {
   setGroupApproved,
   loadApprovedGroupIds,
   loadColorPalette,
-  saveUserGroup
+  saveUserGroup,
+  loadPersonalNotesForGroup,
+  addPersonalVerseNote,
+  updatePersonalVerseNote,
+  deletePersonalVerseNote
 } from '../../utils/mutashabihatStorage';
 import { createQuranLocation } from '../../utils/mutashabihatEngine';
 import { useSafeQuranCorpus } from '../../context/QuranCorpusContext';
@@ -99,9 +105,26 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
   // Local group copy to support immediate live coloring updates and in-place management
   const [currentGroup, setCurrentGroup] = useState<MutashabihatGroup>(group);
 
-  // Keep currentGroup in sync when group prop changes
+  // Personal notes bound permanently to each verse within the group
+  const [personalNotesMap, setPersonalNotesMap] = useState<Record<string, PersonalVerseNote[]>>(
+    () => loadPersonalNotesForGroup(group.id)
+  );
+  const [addingNoteVerseKey, setAddingNoteVerseKey] = useState<string | null>(null);
+  const [draftNewNoteText, setDraftNewNoteText] = useState<string>('');
+  const [editingNoteTarget, setEditingNoteTarget] = useState<{
+    verseKey: string;
+    noteId: string;
+  } | null>(null);
+  const [draftEditNoteText, setDraftEditNoteText] = useState<string>('');
+
+  // Keep currentGroup & personal notes in sync when group prop changes
   useEffect(() => {
     setCurrentGroup(group);
+    setPersonalNotesMap(loadPersonalNotesForGroup(group.id));
+    setAddingNoteVerseKey(null);
+    setDraftNewNoteText('');
+    setEditingNoteTarget(null);
+    setDraftEditNoteText('');
   }, [group]);
 
   // Corpus resolution (from context if available, otherwise raw Hafs corpus)
@@ -263,7 +286,7 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
 
   // Add new occurrence directly in workspace
   const handleAddOccurrence = () => {
-    const newLocation = createQuranLocation(corpus, addSurahNumber, addVerseNumber, addNote.trim() || undefined, false);
+    const newLocation = createQuranLocation(corpus, addSurahNumber, addVerseNumber, undefined, false);
     if (!newLocation) return;
 
     const nextOccurrences = [...currentGroup.occurrences, newLocation];
@@ -274,6 +297,10 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
     };
     setCurrentGroup(updatedGroup);
     saveUserGroup(updatedGroup);
+    if (addNote.trim()) {
+      addPersonalVerseNote(currentGroup.id, addSurahNumber, addVerseNumber, addNote.trim());
+      setPersonalNotesMap(loadPersonalNotesForGroup(currentGroup.id));
+    }
     setIsAddModalOpen(false);
     setAddNote('');
 
@@ -284,6 +311,35 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
     }, 150);
+  };
+
+  const handleSaveNewPersonalNote = (surahNumber: number, verseNumber: number) => {
+    const trimmed = draftNewNoteText.trim();
+    if (!trimmed) {
+      setAddingNoteVerseKey(null);
+      setDraftNewNoteText('');
+      return;
+    }
+    addPersonalVerseNote(currentGroup.id, surahNumber, verseNumber, trimmed);
+    setPersonalNotesMap(loadPersonalNotesForGroup(currentGroup.id));
+    setAddingNoteVerseKey(null);
+    setDraftNewNoteText('');
+  };
+
+  const handleSaveEditedPersonalNote = (surahNumber: number, verseNumber: number, noteId: string) => {
+    updatePersonalVerseNote(currentGroup.id, surahNumber, verseNumber, noteId, draftEditNoteText.trim());
+    setPersonalNotesMap(loadPersonalNotesForGroup(currentGroup.id));
+    setEditingNoteTarget(null);
+    setDraftEditNoteText('');
+  };
+
+  const handleDeletePersonalNoteItem = (surahNumber: number, verseNumber: number, noteId: string) => {
+    deletePersonalVerseNote(currentGroup.id, surahNumber, verseNumber, noteId);
+    setPersonalNotesMap(loadPersonalNotesForGroup(currentGroup.id));
+    if (editingNoteTarget?.noteId === noteId) {
+      setEditingNoteTarget(null);
+      setDraftEditNoteText('');
+    }
   };
 
   // Jump to specific occurrence card
@@ -633,6 +689,9 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
             const isFirst = idx === 0;
             const isLast = idx === currentGroup.occurrences.length - 1;
             const isEditing = inlineEditingIndex === idx;
+            const verseKey = `${loc.surahNumber}:${loc.verseNumber}`;
+            const verseNotes = personalNotesMap[verseKey] || [];
+            const isAddingNote = addingNoteVerseKey === verseKey;
 
             return (
               <div
@@ -644,8 +703,8 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
                     : 'bg-[#FBF9F2] dark:bg-[#172322] border-[#DED8C9] dark:border-[#33433F] hover:border-[#1A5C5C]/40 dark:hover:border-[#2B7470]/60'
                 }`}
               >
-                {/* Compact RTL Right-Hand Metadata & Controls Rail */}
-                <div className="md:w-[196px] lg:w-[208px] shrink-0 bg-[#F1ECE0]/75 dark:bg-[#142825]/85 border-b md:border-b-0 md:border-e border-[#DED8C9]/80 dark:border-[#33433F]/80 px-3 py-2.5 flex flex-col justify-start gap-2 text-xs">
+                {/* Compact RTL Right-Hand Metadata, Controls & Personal Notes Box */}
+                <div className="md:w-[216px] lg:w-[228px] shrink-0 bg-[#F1ECE0]/75 dark:bg-[#142825]/85 border-b md:border-b-0 md:border-e border-[#DED8C9]/80 dark:border-[#33433F]/80 px-3 py-2.5 flex flex-col justify-start gap-2 text-xs">
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="px-1.5 py-0.5 rounded-[4px] font-bold text-[10px] bg-[#E8F1EF] text-[#1A5C5C] dark:bg-[#183130] dark:text-[#C5A16A] border border-[#1A5C5C]/25 dark:border-[#2B7470] shrink-0">
@@ -714,6 +773,31 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
                         <Palette className="w-3 h-3" />
                         <span>{isEditing ? 'إنهاء' : 'تعديل التلوين'}</span>
                       </button>
+
+                      {/* Personal Note Button */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isAddingNote) {
+                            setAddingNoteVerseKey(null);
+                            setDraftNewNoteText('');
+                          } else {
+                            setEditingNoteTarget(null);
+                            setDraftNewNoteText('');
+                            setAddingNoteVerseKey(verseKey);
+                          }
+                        }}
+                        className={`px-1.5 py-0.5 rounded-[4px] text-[10px] transition-colors cursor-pointer ${
+                          isAddingNote
+                            ? 'bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] font-bold'
+                            : verseNotes.length > 0
+                              ? 'bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] font-medium border border-[#B8935F]/35'
+                              : 'border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#F1ECE0]'
+                        }`}
+                        title="إضافة ملاحظة شخصية على هذه الآية"
+                      >
+                        ملاحظة
+                      </button>
                     </div>
 
                     <div className="flex items-center gap-0.5">
@@ -745,6 +829,130 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
                       </button>
                     </div>
                   </div>
+
+                  {isAddingNote && (
+                    <div className="pt-1.5 border-t border-[#DED8C9]/65 dark:border-[#33433F]/65 space-y-1.5">
+                      <textarea
+                        rows={2}
+                        autoFocus
+                        value={draftNewNoteText}
+                        onChange={(e) => setDraftNewNoteText(e.target.value)}
+                        placeholder="اكتب ملاحظتك هنا..."
+                        className="w-full px-2 py-1.5 rounded-[5px] text-[11px] leading-relaxed border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] outline-none focus:border-[#1A5C5C] dark:focus:border-[#C5A16A] resize-y"
+                      />
+                      <div className="flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAddingNoteVerseKey(null);
+                            setDraftNewNoteText('');
+                          }}
+                          className="px-2 py-0.5 rounded-[4px] text-[10px] border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] cursor-pointer"
+                        >
+                          إلغاء
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!draftNewNoteText.trim()}
+                          onClick={() => handleSaveNewPersonalNote(loc.surahNumber, loc.verseNumber)}
+                          className="px-2.5 py-0.5 rounded-[4px] text-[10px] font-bold bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] disabled:opacity-40 cursor-pointer"
+                        >
+                          حفظ
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {verseNotes.length > 0 && (
+                    <div className="pt-1.5 border-t border-[#DED8C9]/65 dark:border-[#33433F]/65 space-y-1.5">
+                      {verseNotes.map((note) => {
+                        const isEditingThis =
+                          editingNoteTarget?.verseKey === verseKey &&
+                          editingNoteTarget?.noteId === note.id;
+
+                        if (isEditingThis) {
+                          return (
+                            <div
+                              key={note.id}
+                              className="p-1.5 rounded-[5px] bg-[#FBF9F2] dark:bg-[#121C1B] border border-[#1A5C5C]/50 dark:border-[#C5A16A]/50 space-y-1.5"
+                            >
+                              <textarea
+                                rows={2}
+                                autoFocus
+                                value={draftEditNoteText}
+                                onChange={(e) => setDraftEditNoteText(e.target.value)}
+                                className="w-full px-1.5 py-1 rounded-[4px] text-[11px] leading-relaxed border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#172322] text-[#0F1419] dark:text-[#F4F0E7] outline-none resize-y"
+                              />
+                              <div className="flex items-center justify-end gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingNoteTarget(null);
+                                    setDraftEditNoteText('');
+                                  }}
+                                  className="px-1.5 py-0.5 rounded-[4px] text-[10px] border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] cursor-pointer"
+                                >
+                                  إلغاء
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleSaveEditedPersonalNote(
+                                      loc.surahNumber,
+                                      loc.verseNumber,
+                                      note.id
+                                    )
+                                  }
+                                  className="px-2 py-0.5 rounded-[4px] text-[10px] font-bold bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] cursor-pointer"
+                                >
+                                  حفظ
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        }
+
+                        return (
+                          <div
+                            key={note.id}
+                            className="rounded-[5px] bg-[#FBF9F2]/90 dark:bg-[#172322]/90 border border-[#DED8C9]/90 dark:border-[#33433F]/90 px-2 py-1.5 text-[11px] text-[#0F1419] dark:text-[#F4F0E7]"
+                          >
+                            <p className="leading-snug whitespace-pre-wrap break-words">
+                              {note.text}
+                            </p>
+                            <div className="flex items-center justify-end gap-1 mt-1 pt-1 border-t border-[#E8E2D6]/70 dark:border-[#23302D]/70">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAddingNoteVerseKey(null);
+                                  setDraftEditNoteText(note.text);
+                                  setEditingNoteTarget({ verseKey, noteId: note.id });
+                                }}
+                                className="p-0.5 rounded-[3px] text-[#7B8885] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] cursor-pointer"
+                                title="تعديل الملاحظة"
+                              >
+                                <Pencil className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleDeletePersonalNoteItem(
+                                    loc.surahNumber,
+                                    loc.verseNumber,
+                                    note.id
+                                  )
+                                }
+                                className="p-0.5 rounded-[3px] text-[#7B8885] hover:text-[#BE123C] dark:hover:text-[#F43F5E] cursor-pointer"
+                                title="حذف الملاحظة"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 {/* Occurrence Body: Dedicated Expanded Reading Canvas */}
@@ -760,13 +968,6 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
                     fontSize={fontSize}
                     compact={true}
                   />
-
-                  {loc.notes && (
-                    <div className="mt-2 pt-1.5 border-t border-[#E8E2D6]/80 dark:border-[#23302D]/80 text-[11px] text-[#53605E] dark:text-[#B7C1BC] flex items-start gap-1.5">
-                      <span className="text-[#8C6B37] dark:text-[#C5A16A] shrink-0 font-bold">توجيه:</span>
-                      <p className="leading-relaxed">{loc.notes}</p>
-                    </div>
-                  )}
                 </div>
               </div>
             );
@@ -883,12 +1084,6 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
                   fontSize={fontSize}
                   compact={true}
                 />
-
-                {locA.notes && (
-                  <p className="mt-2 pt-1.5 border-t border-[#E8E2D6]/80 dark:border-[#23302D]/80 text-[11px] text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
-                    <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">توجيه: </span>{locA.notes}
-                  </p>
-                )}
               </div>
             </div>
 
@@ -939,12 +1134,6 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
                   fontSize={fontSize}
                   compact={true}
                 />
-
-                {locB.notes && (
-                  <p className="mt-2 pt-1.5 border-t border-[#E8E2D6]/80 dark:border-[#23302D]/80 text-[11px] text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
-                    <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">توجيه: </span>{locB.notes}
-                  </p>
-                )}
               </div>
             </div>
           </div>
@@ -1019,12 +1208,6 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
                         fontSize={fontSize}
                         compact={true}
                       />
-
-                      {loc.notes && (
-                        <p className="mt-2 text-[11px] text-[#0F1419] dark:text-[#F4F0E7] bg-[#F7F2E8]/75 dark:bg-[#262118]/75 p-1.5 rounded-[4px] border border-[#B8935F]/30 dark:border-[#C5A16A]/30">
-                          <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">توجيه: </span>{loc.notes}
-                        </p>
-                      )}
                     </div>
                   </div>
 
@@ -1095,7 +1278,7 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
             </div>
           ) : (
             <p className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
-              {reviewRecord.notes || 'لا توجد ملاحظات مسجلة بعد. يمكنك إضافة ضابط للحفظ أو توجيه المتشابه هنا.'}
+              {reviewRecord.notes || 'لا توجد ملاحظات مسجلة بعد.'}
             </p>
           )}
         </div>
@@ -1170,16 +1353,16 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
                 </div>
               )}
 
-              {/* Optional Note for this occurrence */}
+              {/* Optional Personal Note for this occurrence */}
               <div>
                 <label className="block font-bold text-[#0F1419] dark:text-[#F4F0E7] mb-1">
-                  ملاحظة أو توجيه خاص بهذا الموضع (اختياري):
+                  ملاحظة شخصية لهذا الموضع (اختياري):
                 </label>
                 <input
                   type="text"
                   value={addNote}
                   onChange={(e) => setAddNote(e.target.value)}
-                  placeholder="مثال: ختمت الآية بقوله تعالى... أو بيان الفرق الإعرابي"
+                  placeholder="اكتب ملاحظتك هنا..."
                   className="w-full p-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] outline-none"
                 />
               </div>

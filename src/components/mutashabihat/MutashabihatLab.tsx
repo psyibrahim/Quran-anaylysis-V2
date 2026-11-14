@@ -4,6 +4,7 @@ import {
   MutashabihatGroup,
   ColorPaletteItem,
   WordHighlightRange,
+  PersonalVerseNote,
 } from '../../types/mutashabihat';
 import {
   getCuratedMutashabihatGroups,
@@ -18,6 +19,11 @@ import {
   loadColorPalette,
   exportMutashabihatData,
   importMutashabihatData,
+  loadPersonalNotesForGroup,
+  addPersonalVerseNote,
+  updatePersonalVerseNote,
+  deletePersonalVerseNote,
+  cloneGroupPersonalNotes,
 } from '../../utils/mutashabihatStorage';
 import { VerseCollectorPanel } from './VerseCollectorPanel';
 import { ComparisonStudioCanvas } from './ComparisonStudioCanvas';
@@ -118,6 +124,14 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
   const [groupFilterQuery, setGroupFilterQuery] = useState<string>('');
   const groupMenuRef = useRef<HTMLDivElement | null>(null);
 
+  const [personalNotesByVerse, setPersonalNotesByVerse] = useState<
+    Record<string, PersonalVerseNote[]>
+  >(() => loadPersonalNotesForGroup(activeGroup.id));
+
+  useEffect(() => {
+    setPersonalNotesByVerse(loadPersonalNotesForGroup(activeGroup.id));
+  }, [activeGroup.id]);
+
   // Delete confirmation & Backup modal
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState<boolean>(false);
   const [isBackupModalOpen, setIsBackupModalOpen] = useState<boolean>(false);
@@ -130,7 +144,8 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
   const refreshStorage = useCallback(() => {
     setUserGroups(loadUserGroups());
     setPalette(loadColorPalette());
-  }, []);
+    setPersonalNotesByVerse(loadPersonalNotesForGroup(activeGroup.id));
+  }, [activeGroup.id]);
 
   // Close group menu on outside click
   useEffect(() => {
@@ -264,18 +279,29 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
     [activeGroup, persistGroupUpdate]
   );
 
-  // Update inline note for an occurrence
-  const handleUpdateOccurrenceNote = useCallback(
-    (index: number, note: string) => {
-      const next = [...activeGroup.occurrences];
-      if (!next[index]) return;
-      next[index] = { ...next[index], notes: note.trim() || undefined };
-      persistGroupUpdate({
-        ...activeGroup,
-        occurrences: next,
-      });
+  // Personal verse notes handlers (bound permanently to group + surah:verse)
+  const handleAddPersonalNote = useCallback(
+    (surahNumber: number, verseNumber: number, text: string) => {
+      addPersonalVerseNote(activeGroup.id, surahNumber, verseNumber, text);
+      setPersonalNotesByVerse(loadPersonalNotesForGroup(activeGroup.id));
     },
-    [activeGroup, persistGroupUpdate]
+    [activeGroup.id]
+  );
+
+  const handleUpdatePersonalNote = useCallback(
+    (surahNumber: number, verseNumber: number, noteId: string, text: string) => {
+      updatePersonalVerseNote(activeGroup.id, surahNumber, verseNumber, noteId, text);
+      setPersonalNotesByVerse(loadPersonalNotesForGroup(activeGroup.id));
+    },
+    [activeGroup.id]
+  );
+
+  const handleDeletePersonalNote = useCallback(
+    (surahNumber: number, verseNumber: number, noteId: string) => {
+      deletePersonalVerseNote(activeGroup.id, surahNumber, verseNumber, noteId);
+      setPersonalNotesByVerse(loadPersonalNotesForGroup(activeGroup.id));
+    },
+    [activeGroup.id]
   );
 
   // Duplicate active group
@@ -283,6 +309,7 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
     if (activeGroup.source === 'user') {
       const cloned = duplicateUserGroup(activeGroup.id);
       if (cloned) {
+        cloneGroupPersonalNotes(activeGroup.id, cloned.id);
         setUserGroups(loadUserGroups());
         setActiveGroupId(cloned.id);
         return;
@@ -299,6 +326,7 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
       updatedAt: now,
     };
     saveUserGroup(cloned);
+    cloneGroupPersonalNotes(activeGroup.id, cloned.id);
     setUserGroups(loadUserGroups());
     setActiveGroupId(cloned.id);
   }, [activeGroup]);
@@ -570,7 +598,10 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
             onRemoveOccurrence={handleRemoveOccurrence}
             onReorderOccurrences={handleReorderOccurrences}
             onUpdateOccurrenceRanges={handleUpdateOccurrenceRanges}
-            onUpdateOccurrenceNote={handleUpdateOccurrenceNote}
+            personalNotesByVerse={personalNotesByVerse}
+            onAddPersonalNote={handleAddPersonalNote}
+            onUpdatePersonalNote={handleUpdatePersonalNote}
+            onDeletePersonalNote={handleDeletePersonalNote}
             onDuplicateGroup={handleDuplicateGroup}
             onDeleteGroup={
               activeGroup.source === 'user' ? () => setConfirmDeleteOpen(true) : undefined

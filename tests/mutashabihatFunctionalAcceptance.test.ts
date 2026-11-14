@@ -822,6 +822,84 @@ describe('اختبار القبول الوظيفي الشامل لنظام ال�
       assert.strictEqual(manualHtml.includes('إضافة لون جديد'), false);
       assert.strictEqual(manualHtml.includes('#D97706'), false);
     });
+
+    test('5.6: إزالة قسم التوجيه نهائياً وعرض الملاحظات الشخصية في الصندوق الأيمن للآية دون خلط بين الآيات', () => {
+      const sampleGroupWithCuratedNotes: MutashabihatGroup = {
+        id: 'studio_personal_notes_test',
+        title: 'اختبار الملاحظات الشخصية وإزالة التوجيه',
+        commonPhrase: 'بغير حق',
+        category: 'word_substitution',
+        source: 'curated',
+        isApproved: true,
+        surahs: [2, 3],
+        occurrences: [
+          {
+            surahNumber: 2,
+            surahName: 'البقرة',
+            verseNumber: 61,
+            juz: 1,
+            hizb: 2,
+            page: 9,
+            textUthmani: 'وَيَقْتُلُونَ ٱلْأَنۢبِيَآءَ بِغَيْرِ حَقٍّ',
+            notes: 'توجيه آلي قديم يجب ألا يظهر في الواجهة مطلقاً'
+          },
+          {
+            surahNumber: 3,
+            surahName: 'آل عمران',
+            verseNumber: 112,
+            juz: 4,
+            hizb: 7,
+            page: 64,
+            textUthmani: 'وَيَقْتُلُونَ ٱلنَّبِيِّـۧنَ بِغَيْرِ ٱلْحَقِّ',
+            notes: 'توجيه آلي ثانٍ يجب إخفاؤه'
+          }
+        ],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+
+      const html = renderToStaticMarkup(
+        React.createElement(ComparisonStudioCanvas, {
+          group: sampleGroupWithCuratedNotes,
+          palette: DEFAULT_COLOR_PALETTE,
+          selectedColorId: 'color_shared',
+          onSelectColor: () => {},
+          onUpdateGroup: () => {},
+          onUpdateOccurrenceRanges: () => {},
+          onRemoveOccurrence: () => {},
+          onReorderOccurrences: () => {},
+          onDuplicateGroup: () => {},
+          isMapOpen: false,
+          onToggleMap: () => {},
+          isCollectorOpen: false,
+          onToggleCollector: () => {},
+          personalNotesByVerse: {
+            '2:61': [
+              {
+                id: 'n1',
+                text: 'ملاحظة شخصية للبقرة 61',
+                createdAt: '2026-01-01T00:00:00.000Z',
+                updatedAt: '2026-01-01T00:00:00.000Z'
+              }
+            ]
+          }
+        })
+      );
+
+      // تأكيد غياب أي توجيه أو نصوص قديمة
+      assert.strictEqual(html.includes('توجيه:'), false);
+      assert.strictEqual(html.includes('توجيه آلي قديم'), false);
+      assert.strictEqual(html.includes('توجيه آلي ثانٍ'), false);
+
+      // تأكيد إخفاء صندوق الكتابة افتراضياً لحين الضغط على زر ملاحظة
+      assert.strictEqual(html.includes('data-testid="personal-note-composer-2:61"'), false);
+
+      // تأكيد وجود زر ملاحظة وبقاء الملاحظة الشخصية ظاهرة في الصندوق الأيمن للآية الأولى فقط
+      assert.ok(html.includes('data-testid="add-personal-note-btn-2:61"'));
+      assert.ok(html.includes('data-testid="personal-notes-list-2:61"'));
+      assert.ok(html.includes('ملاحظة شخصية للبقرة 61'));
+      assert.strictEqual(html.includes('data-testid="personal-notes-list-3:112"'), false);
+    });
   });
 
   // =========================================================================

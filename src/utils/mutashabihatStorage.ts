@@ -3,7 +3,8 @@ import {
   ReviewRecord, 
   ReviewStatus, 
   ColorPaletteItem, 
-  DEFAULT_COLOR_PALETTE 
+  DEFAULT_COLOR_PALETTE,
+  PersonalVerseNote
 } from '../types/mutashabihat';
 import { migrateLegacyRanges, sanitizeRanges } from './mutashabihatColorEngine';
 
@@ -13,7 +14,8 @@ const STORAGE_KEYS = {
   FAVORITES: 'quran_mutashabihat_favorites',
   APPROVED: 'quran_mutashabihat_approved',
   REVIEWS: 'quran_mutashabihat_reviews',
-  DISCOVERY_CACHE: 'quran_mutashabihat_discovery_cache'
+  DISCOVERY_CACHE: 'quran_mutashabihat_discovery_cache',
+  PERSONAL_NOTES: 'quran_mutashabihat_personal_notes'
 };
 
 function getStorage(): Storage | null {
@@ -280,17 +282,160 @@ export function recordReviewSession(
 }
 
 /**
- * تصدير شامل لجميع المجموعات والتلوينات ولوحة الألوان وملاحظات المراجعة
+ * إدارة الملاحظات الشخصية المرتبطة بالآية داخل المجموعة وحفظها بصورة دائمة
+ */
+export function getVerseNoteStorageKey(
+  groupId: string,
+  surahNumber: number,
+  verseNumber: number
+): string {
+  return `${groupId}::${surahNumber}:${verseNumber}`;
+}
+
+export function loadAllPersonalNotes(): Record<string, PersonalVerseNote[]> {
+  const raw = safeGetItem<Record<string, unknown>>(STORAGE_KEYS.PERSONAL_NOTES, {});
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const result: Record<string, PersonalVerseNote[]> = {};
+  for (const [key, list] of Object.entries(raw)) {
+    if (!Array.isArray(list)) continue;
+    const valid = list.filter(
+      (n: any) => n && typeof n.id === 'string' && typeof n.text === 'string'
+    ) as PersonalVerseNote[];
+    if (valid.length > 0) {
+      result[key] = valid;
+    }
+  }
+  return result;
+}
+
+export function loadPersonalNotesForGroup(
+  groupId: string
+): Record<string, PersonalVerseNote[]> {
+  const all = loadAllPersonalNotes();
+  const prefix = `${groupId}::`;
+  const perVerse: Record<string, PersonalVerseNote[]> = {};
+  for (const [fullKey, notes] of Object.entries(all)) {
+    if (fullKey.startsWith(prefix)) {
+      const verseKey = fullKey.slice(prefix.length);
+      perVerse[verseKey] = notes;
+    }
+  }
+  return perVerse;
+}
+
+export function addPersonalVerseNote(
+  groupId: string,
+  surahNumber: number,
+  verseNumber: number,
+  text: string
+): PersonalVerseNote[] {
+  const trimmed = text.trim();
+  const key = getVerseNoteStorageKey(groupId, surahNumber, verseNumber);
+  const all = loadAllPersonalNotes();
+  const existing = all[key] || [];
+  if (!trimmed) return existing;
+
+  const now = new Date().toISOString();
+  const newNote: PersonalVerseNote = {
+    id: `note_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    text: trimmed,
+    createdAt: now,
+    updatedAt: now
+  };
+  const nextList = [...existing, newNote];
+  all[key] = nextList;
+  safeSetItem(STORAGE_KEYS.PERSONAL_NOTES, all);
+  return nextList;
+}
+
+export function updatePersonalVerseNote(
+  groupId: string,
+  surahNumber: number,
+  verseNumber: number,
+  noteId: string,
+  text: string
+): PersonalVerseNote[] {
+  const trimmed = text.trim();
+  const key = getVerseNoteStorageKey(groupId, surahNumber, verseNumber);
+  const all = loadAllPersonalNotes();
+  const existing = all[key] || [];
+
+  const nextList = trimmed
+    ? existing.map(n =>
+        n.id === noteId
+          ? { ...n, text: trimmed, updatedAt: new Date().toISOString() }
+          : n
+      )
+    : existing.filter(n => n.id !== noteId);
+
+  if (nextList.length > 0) {
+    all[key] = nextList;
+  } else {
+    delete all[key];
+  }
+  safeSetItem(STORAGE_KEYS.PERSONAL_NOTES, all);
+  return nextList;
+}
+
+export function deletePersonalVerseNote(
+  groupId: string,
+  surahNumber: number,
+  verseNumber: number,
+  noteId: string
+): PersonalVerseNote[] {
+  const key = getVerseNoteStorageKey(groupId, surahNumber, verseNumber);
+  const all = loadAllPersonalNotes();
+  const existing = all[key] || [];
+  const nextList = existing.filter(n => n.id !== noteId);
+
+  if (nextList.length > 0) {
+    all[key] = nextList;
+  } else {
+    delete all[key];
+  }
+  safeSetItem(STORAGE_KEYS.PERSONAL_NOTES, all);
+  return nextList;
+}
+
+export function cloneGroupPersonalNotes(
+  sourceGroupId: string,
+  targetGroupId: string
+): void {
+  const all = loadAllPersonalNotes();
+  const prefix = `${sourceGroupId}::`;
+  const now = new Date().toISOString();
+  let changed = false;
+
+  for (const [fullKey, notes] of Object.entries(all)) {
+    if (!fullKey.startsWith(prefix)) continue;
+    const versePart = fullKey.slice(prefix.length);
+    const targetKey = `${targetGroupId}::${versePart}`;
+    all[targetKey] = notes.map(n => ({
+      ...n,
+      id: `note_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      updatedAt: now
+    }));
+    changed = true;
+  }
+
+  if (changed) {
+    safeSetItem(STORAGE_KEYS.PERSONAL_NOTES, all);
+  }
+}
+
+/**
+ * تصدير شامل لجميع المجموعات والتلوينات ولوحة الألوان وملاحظات المراجعة والملاحظات الشخصية
  */
 export function exportMutashabihatData(): string {
   return JSON.stringify({
-    version: '2.0',
+    version: '2.1',
     exportDate: new Date().toISOString(),
     userGroups: loadUserGroups(),
     colorPalette: loadColorPalette(),
     favorites: Array.from(loadFavorites()),
     approved: Array.from(loadApprovedGroupIds()),
-    reviews: loadReviewRecords()
+    reviews: loadReviewRecords(),
+    personalNotes: loadAllPersonalNotes()
   }, null, 2);
 }
 
@@ -350,6 +495,11 @@ export function importMutashabihatData(jsonString: string): {
     // 5. استيراد سجلات المراجعة
     if (parsed.reviews && typeof parsed.reviews === 'object') {
       safeSetItem(STORAGE_KEYS.REVIEWS, parsed.reviews);
+    }
+
+    // 6. استيراد الملاحظات الشخصية
+    if (parsed.personalNotes && typeof parsed.personalNotes === 'object' && !Array.isArray(parsed.personalNotes)) {
+      safeSetItem(STORAGE_KEYS.PERSONAL_NOTES, parsed.personalNotes);
     }
 
     return { 

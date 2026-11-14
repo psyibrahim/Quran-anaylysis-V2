@@ -134,6 +134,13 @@ export const REVIEW_STATUS_COLORS: Record<ReviewStatus, { bg: string; text: stri
 
 export type OccurrenceSource = 'engine' | 'user';
 
+export interface PersonalVerseNote {
+  id: string;
+  text: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface QuranLocation {
   surahNumber: number;
   surahName: string;

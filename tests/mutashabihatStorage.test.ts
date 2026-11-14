@@ -13,7 +13,12 @@ import {
   updateReviewRecord,
   recordReviewSession,
   exportMutashabihatData,
-  importMutashabihatData
+  importMutashabihatData,
+  loadPersonalNotesForGroup,
+  addPersonalVerseNote,
+  updatePersonalVerseNote,
+  deletePersonalVerseNote,
+  cloneGroupPersonalNotes
 } from '../src/utils/mutashabihatStorage';
 import { MutashabihatGroup } from '../src/types/mutashabihat';
 
@@ -174,7 +179,7 @@ describe('Mutashabihat Storage & Persistence Lifecycle Audit', () => {
     assert.strictEqual(reloaded.reviewCount, 1);
   });
 
-  test('5. JSON Export & Import Roundtrip', () => {
+  test('5. JSON Export & Import Roundtrip (including Personal Verse Notes)', () => {
     // Populate storage with some data
     saveUserGroup({
       id: 'exp_1',
@@ -190,20 +195,23 @@ describe('Mutashabihat Storage & Persistence Lifecycle Audit', () => {
     toggleFavorite('exp_1');
     setGroupApproved('exp_1', true);
     recordReviewSession('exp_1', 'mastered');
+    addPersonalVerseNote('exp_1', 2, 61, 'ملاحظة تصدير للآية 61');
 
     // Export to JSON string
     const exportedJSON = exportMutashabihatData();
     assert.ok(exportedJSON.length > 50);
     const parsed = JSON.parse(exportedJSON);
-    assert.ok(parsed.version === '1.0' || parsed.version === '2.0');
+    assert.ok(['1.0', '2.0', '2.1'].includes(parsed.version));
     assert.strictEqual(parsed.userGroups.length, 1);
     assert.ok(parsed.favorites.includes('exp_1'));
     assert.ok(parsed.approved.includes('exp_1'));
+    assert.ok(parsed.personalNotes['exp_1::2:61']?.length === 1);
 
     // Clear storage completely
     mockStorage.clear();
     assert.strictEqual(loadUserGroups().length, 0);
     assert.strictEqual(loadFavorites().size, 0);
+    assert.deepStrictEqual(loadPersonalNotesForGroup('exp_1'), {});
 
     // Import from JSON string
     const result = importMutashabihatData(exportedJSON);
@@ -215,6 +223,8 @@ describe('Mutashabihat Storage & Persistence Lifecycle Audit', () => {
     assert.strictEqual(loadFavorites().has('exp_1'), true);
     assert.strictEqual(loadApprovedGroupIds().has('exp_1'), true);
     assert.strictEqual(loadReviewRecords()['exp_1']?.status, 'mastered');
+    const restoredNotes = loadPersonalNotesForGroup('exp_1');
+    assert.strictEqual(restoredNotes['2:61']?.[0]?.text, 'ملاحظة تصدير للآية 61');
   });
 
   test('6. User Data Resilience During Index Re-run', () => {
@@ -241,6 +251,52 @@ describe('Mutashabihat Storage & Persistence Lifecycle Audit', () => {
     // Re-verify that user groups and favorites are untouched
     assert.strictEqual(userGroupsBefore.length, 1);
     assert.strictEqual(favoritesBefore.has('user_safe_1'), true);
+  });
+
+  test('7. Personal Verse Notes: Append, Edit, Delete, Per-Verse Isolation & Group Clone', () => {
+    const groupA = 'curated_group_notes_1';
+    const groupB = 'curated_group_notes_2';
+
+    // Adding first note & second note to 2:61 preserves first note (never overwrites)
+    const afterFirst = addPersonalVerseNote(groupA, 2, 61, 'ملاحظتي الأولى على البقرة 61');
+    assert.strictEqual(afterFirst.length, 1);
+
+    const afterSecond = addPersonalVerseNote(groupA, 2, 61, 'ملاحظة ثانية دون استبدال الأولى');
+    assert.strictEqual(afterSecond.length, 2);
+
+    // Adding note to another verse (3:112) stays strictly isolated
+    addPersonalVerseNote(groupA, 3, 112, 'ملاحظة مستقلة لآل عمران 112');
+    // Adding note to same verse in a different group stays isolated
+    addPersonalVerseNote(groupB, 2, 61, 'ملاحظة خاصة بمجموعة أخرى');
+
+    const loadedA = loadPersonalNotesForGroup(groupA);
+    assert.strictEqual(loadedA['2:61']?.length, 2);
+    assert.strictEqual(loadedA['2:61'][0].text, 'ملاحظتي الأولى على البقرة 61');
+    assert.strictEqual(loadedA['2:61'][1].text, 'ملاحظة ثانية دون استبدال الأولى');
+    assert.strictEqual(loadedA['3:112']?.length, 1);
+    assert.strictEqual(loadedA['3:112'][0].text, 'ملاحظة مستقلة لآل عمران 112');
+
+    // Edit note 1 individually
+    const note1Id = loadedA['2:61'][0].id;
+    const note2Id = loadedA['2:61'][1].id;
+    updatePersonalVerseNote(groupA, 2, 61, note1Id, 'ملاحظة معدلة بدقة');
+
+    const afterEdit = loadPersonalNotesForGroup(groupA);
+    assert.strictEqual(afterEdit['2:61'].length, 2);
+    assert.strictEqual(afterEdit['2:61'][0].text, 'ملاحظة معدلة بدقة');
+    assert.strictEqual(afterEdit['2:61'][1].text, 'ملاحظة ثانية دون استبدال الأولى');
+
+    // Delete note 2 individually
+    deletePersonalVerseNote(groupA, 2, 61, note2Id);
+    const afterDelete = loadPersonalNotesForGroup(groupA);
+    assert.strictEqual(afterDelete['2:61'].length, 1);
+    assert.strictEqual(afterDelete['2:61'][0].text, 'ملاحظة معدلة بدقة');
+
+    // Clone notes to a duplicated group
+    cloneGroupPersonalNotes(groupA, 'cloned_group_notes_1');
+    const clonedNotes = loadPersonalNotesForGroup('cloned_group_notes_1');
+    assert.strictEqual(clonedNotes['2:61']?.[0]?.text, 'ملاحظة معدلة بدقة');
+    assert.strictEqual(clonedNotes['3:112']?.[0]?.text, 'ملاحظة مستقلة لآل عمران 112');
   });
 
 });
