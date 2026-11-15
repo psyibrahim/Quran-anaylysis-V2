@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useTheme } from '../context/ThemeContext';
-import { formatSurahName } from '../utils/arabic';
+import { ARABIC_LETTER_NAMES, formatSurahName } from '../utils/arabic';
 import { getSharedSearchEngine, HighlightSpanInput, mapWhitespaceTokens, parseSearchQuery } from '../search';
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
 import { HighlightedQuranText } from './search/HighlightedQuranText';
@@ -25,7 +25,11 @@ import {
   MatchedRhymeAyah
 } from '../utils/verseEndings';
 import { Level1StandardConfig } from '../types/verseEndingsStandards';
-import { filterAyahsByLevel1Category } from '../utils/verseEndingsLevel1Engine';
+import {
+  classifyLevel1VerseEnding,
+  filterAyahsByLevel1Category,
+  getAyahFeatures
+} from '../utils/verseEndingsLevel1Engine';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { Modal } from './overlay/Modal';
 
@@ -34,7 +38,7 @@ export interface RhymeVersesModalProps {
   onClose: () => void;
   rhymeTitle: string;
   rhymeValue: string;
-  rhymeType?: 'pattern' | 'ending' | 'letter' | 'level1_custom';
+  rhymeType?: 'pattern' | 'ending' | 'letter' | 'level1_custom' | 'level1_subkey';
   level1Config?: Level1StandardConfig;
   scope?: 'surah' | 'corpus';
   surahNumber: number;
@@ -106,7 +110,7 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
   const isCustomLevel1Mode = Boolean(level1Config && (rhymeType === 'level1_custom' || rhymeType === 'letter'));
 
   const baseCriteria: RhymeFilterCriteria = useMemo(() => ({
-    type: rhymeType === 'level1_custom' ? 'letter' : rhymeType,
+    type: rhymeType === 'level1_custom' || rhymeType === 'level1_subkey' ? 'letter' : rhymeType,
     value: rhymeValue,
     subValue: effectiveScope === 'corpus' ? 'الكل' : activeSubFilter
   }), [rhymeType, rhymeValue, activeSubFilter, effectiveScope]);
@@ -175,6 +179,31 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
     if (!currentSurah || !currentSurah.ayahs) {
       return {
         matchedAyahs: [] as MatchedRhymeAyah[],
+        subVariants: [] as { label: string; count: number }[],
+        corpusSurahCounts: [] as { surahNumber: number; surahName: string; count: number }[]
+      };
+    }
+
+    if (rhymeType === 'level1_subkey' && level1Config) {
+      const subMatches: MatchedRhymeAyah[] = [];
+      for (const ayah of currentSurah.ayahs) {
+        const classified = classifyLevel1VerseEnding(getAyahFeatures(ayah), level1Config);
+        if (classified.subKey === rhymeValue) {
+          subMatches.push({
+            ayah,
+            lastWord: classified.lastWord,
+            rawLastWord: classified.rawLastWord,
+            rhymeEnding: classified.subKey,
+            rhymeLetter: classified.parentGroup,
+            rhymeLetterName: ARABIC_LETTER_NAMES[classified.parentGroup] || classified.parentGroup,
+            harakah: classified.harakah,
+            surahNumber: currentSurah.number,
+            surahName: currentSurah.name
+          });
+        }
+      }
+      return {
+        matchedAyahs: subMatches,
         subVariants: [] as { label: string; count: number }[],
         corpusSurahCounts: [] as { surahNumber: number; surahName: string; count: number }[]
       };
@@ -288,7 +317,7 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-xs font-mono text-[#53605E] dark:text-[#A8BCB9]">
-                  {rhymeType === 'level1_custom'
+                  {rhymeType === 'level1_custom' || rhymeType === 'level1_subkey'
                     ? 'المستوى الأول (المعيار النشط):'
                     : rhymeType === 'letter'
                       ? 'المستوى الأول (حرف الروي):'

@@ -216,7 +216,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
     isOpen: boolean;
     rhymeTitle: string;
     rhymeValue: string;
-    rhymeType: 'letter' | 'pattern' | 'ending' | 'level1_custom';
+    rhymeType: 'letter' | 'pattern' | 'ending' | 'level1_custom' | 'level1_subkey';
     scope: 'surah' | 'corpus';
     surahNumber: number;
     surahName?: string;
@@ -235,7 +235,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
   const openRhymeModal = (
     rhymeTitle: string,
     rhymeValue: string,
-    rhymeType: 'letter' | 'pattern' | 'ending' | 'level1_custom',
+    rhymeType: 'letter' | 'pattern' | 'ending' | 'level1_custom' | 'level1_subkey',
     surahNumber: number,
     surahName?: string,
     expectedCount?: number,
@@ -256,7 +256,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
       level1Config:
         modalLevel1Config !== undefined
           ? modalLevel1Config
-          : rhymeType === 'level1_custom'
+          : rhymeType === 'level1_custom' || rhymeType === 'level1_subkey'
             ? level1Config
             : undefined
     });
@@ -313,19 +313,25 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
     return analyzeSurahLevel1WithConfig(currentSurahCorpus, level1Config);
   }, [currentSurahCorpus, level1Config, activeMushaf, selectedSurahNumber]);
 
-  const parallelFineConfig = useMemo<Level1StandardConfig>(() => {
-    const next = cloneLevel1Config(level1Config);
-    if (level1Config.groupingCriterion === 'custom' && level1Config.customParams.includeFinalHarakah) {
-      next.diacritics.ignoreDiacritics = false;
+  const parallelSubCategories = useMemo(() => {
+    if (!level1SurahAnalysis) return [];
+    const total = level1SurahAnalysis.totalVerses || 1;
+    const counts = new Map<string, number>();
+    for (const item of level1SurahAnalysis.items) {
+      counts.set(item.subKey, (counts.get(item.subKey) || 0) + 1);
     }
-    next.groupingCriterion = 'phonetic_ending';
-    return next;
-  }, [level1Config]);
-
-  const parallelFineAnalysis = useMemo(() => {
-    if (!currentSurahCorpus) return null;
-    return analyzeSurahLevel1WithConfig(currentSurahCorpus, parallelFineConfig);
-  }, [currentSurahCorpus, parallelFineConfig, activeMushaf, selectedSurahNumber]);
+    return Array.from(counts.entries())
+      .map(([subKey, count]) => {
+        const exactPercentage = (count / total) * 100;
+        return {
+          subKey,
+          count,
+          exactPercentage,
+          percentage: Number(exactPercentage.toFixed(1))
+        };
+      })
+      .sort((a, b) => b.count - a.count || a.subKey.localeCompare(b.subKey, 'ar'));
+  }, [level1SurahAnalysis, currentSurahCorpus, level1Config, activeMushaf, selectedSurahNumber]);
 
   const level1CorpusAnalysis = useMemo(() => {
     return analyzeCorpusLevel1WithConfig(corpus, level1Config);
@@ -1576,7 +1582,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                   <div className="text-xs font-bold mb-2 text-[#53605E] dark:text-[#B7C1BC] flex items-center justify-between gap-2 flex-wrap">
                     <span>
                       {isRawiyLevel
-                        ? `المستوى الموازي (النهايات الصوتية الدقيقة في السورة — ${parallelFineAnalysis?.categories.length ?? 0}):`
+                        ? `المستوى الموازي (النهايات الصوتية الدقيقة في السورة — ${parallelSubCategories.length}):`
                         : `المستوى الموازي (${activeGroupingMeta.title} في السورة — ${level1SurahAnalysis?.categories.length ?? 0}):`}
                     </span>
                     <span className="text-[11px] font-normal text-[#7B8885] dark:text-[#8B9B96]">
@@ -1585,24 +1591,24 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {isRawiyLevel
-                      ? (parallelFineAnalysis?.categories || []).map(cat => (
+                      ? parallelSubCategories.map(sub => (
                           <button
-                            key={cat.key}
+                            key={sub.subKey}
                             type="button"
                             onClick={() => openRhymeModal(
-                              `${LEVEL1_GROUPING_LABELS.phonetic_ending.title}: ${cat.label}`,
-                              cat.key,
-                              'level1_custom',
+                              `${activeGroupingMeta.title} — ${sub.subKey}`,
+                              sub.subKey,
+                              'level1_subkey',
                               analysis.surahNumber,
                               analysis.surahName,
-                              cat.count,
-                              cat.percentage,
+                              sub.count,
+                              sub.percentage,
                               'surah',
-                              parallelFineConfig
+                              level1Config
                             )}
                             className="px-2 py-1 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:border-[#1A5C5C] text-[11px] font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer transition-colors"
                           >
-                            <span className="font-bold">{cat.label}</span> ({cat.count} · {cat.percentage}%)
+                            <span className="font-bold">{sub.subKey}</span> ({sub.count} · {sub.percentage}%)
                           </button>
                         ))
                       : (level1SurahAnalysis?.categories || []).map(cat => (
