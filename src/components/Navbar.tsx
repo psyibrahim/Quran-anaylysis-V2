@@ -204,6 +204,12 @@ export const Navbar: React.FC<NavbarProps> = ({
             desc: 'قانون زيف اللساني، التنوع المفرداتي، والتناسب الذهبي',
             icon: Brain,
           },
+          {
+            id: 'word-frequencies',
+            label: 'مختبر الترددات القرآنية',
+            desc: 'إحصاءات ترددات الكلمات القرآنية ومواضعها وعلاقاتها العددية',
+            icon: BarChart3,
+          },
         ],
       },
       {

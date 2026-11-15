@@ -232,6 +232,7 @@ export type ActiveTab =
   // 3. اللسانيات والإيقاع القرآني
   | 'verse-endings'
   | 'lexical-richness'
+  | 'word-frequencies'
   | 'word-comparator'
   // 4. التشابه والعوائل وفواتح السور
   | 'openings-families'

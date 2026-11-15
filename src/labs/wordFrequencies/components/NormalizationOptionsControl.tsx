@@ -23,7 +23,9 @@ export interface NormalizationOptionsControlProps {
   riwayah: Riwayah;
   graphicRepository: WordFrequencyRepository;
   appliedPolicy: OrthographicPolicyConfig;
+  previousPolicy?: OrthographicPolicyConfig | null;
   onApplyPolicy: (nextPolicy: OrthographicPolicyConfig) => void;
+  onRevertToPrevious?: () => void;
   buttonLabel?: string;
   compact?: boolean;
 }
@@ -159,18 +161,20 @@ export const NormalizationOptionsControl: React.FC<NormalizationOptionsControlPr
   riwayah,
   graphicRepository,
   appliedPolicy,
+  previousPolicy = null,
   onApplyPolicy,
+  onRevertToPrevious,
   buttonLabel = 'خيارات التطبيع',
   compact = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [draftPolicy, setDraftPolicy] = useState<OrthographicPolicyConfig>(appliedPolicy);
-  const [showAllCollisions, setShowAllCollisions] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(20);
 
   useEffect(() => {
     if (isOpen) {
       setDraftPolicy(appliedPolicy);
-      setShowAllCollisions(false);
+      setVisibleCount(20);
     }
   }, [isOpen, appliedPolicy]);
 
@@ -199,12 +203,14 @@ export const NormalizationOptionsControl: React.FC<NormalizationOptionsControlPr
     setDraftPolicy({ ...DEFAULT_CONSERVATIVE_POLICY });
   };
 
+  const canRevertToPrevious = Boolean(
+    previousPolicy && onRevertToPrevious && !isSamePolicy(previousPolicy, appliedPolicy)
+  );
+
   const visibleGroups = useMemo(() => {
     if (!collisionPreview) return [];
-    return showAllCollisions
-      ? collisionPreview.groups
-      : collisionPreview.groups.slice(0, 30);
-  }, [collisionPreview, showAllCollisions]);
+    return collisionPreview.groups.slice(0, visibleCount);
+  }, [collisionPreview, visibleCount]);
 
   return (
     <>
@@ -229,9 +235,9 @@ export const NormalizationOptionsControl: React.FC<NormalizationOptionsControlPr
         className="bg-[#FAF8F2] dark:bg-[#101817] border-[#DED8C9] dark:border-[#235251] text-[#0F1419] dark:text-[#F4F0E7]"
       >
         {/* رأس اللوحة */}
-        <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-[#DED8C9] dark:border-[#235251] bg-[#F1ECE0]/70 dark:bg-[#142825]">
+        <div className="shrink-0 flex items-start justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-[#DED8C9] dark:border-[#235251] bg-[#F1ECE0]/70 dark:bg-[#142825]">
           <div className="min-w-0">
-            <h2 className="text-lg font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+            <h2 className="text-base sm:text-lg font-bold text-[#0F1419] dark:text-[#F4F0E7]">
               خيارات التطبيع للمستوى الإملائي
             </h2>
             <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
@@ -560,9 +566,9 @@ export const NormalizationOptionsControl: React.FC<NormalizationOptionsControlPr
                   <p className="text-xs text-[#53605E] dark:text-[#B7C1BC]">
                     لن تُطبق السياسة تلقائياً قبل مراجعة حالات الدمج الفعلية التالية المستخرجة من كامل النص:
                   </p>
-                  <div className="max-h-64 overflow-y-auto border border-[#DED8C9] dark:border-[#33433F] rounded-[6px] bg-[#FFFFFF] dark:bg-[#121C1B]">
-                    <table className="w-full text-right border-collapse text-xs">
-                      <thead className="sticky top-0 bg-[#F1ECE0] dark:bg-[#172322] border-b border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC]">
+                  <div className="overflow-x-auto border border-[#DED8C9] dark:border-[#33433F] rounded-[6px] bg-[#FFFFFF] dark:bg-[#121C1B]">
+                    <table className="w-full min-w-[540px] text-right border-collapse text-xs">
+                      <thead className="bg-[#F1ECE0] dark:bg-[#172322] border-b border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC]">
                         <tr>
                           <th className="py-2 px-3 font-semibold">المفتاح بعد الدمج</th>
                           <th className="py-2 px-3 font-semibold">الصيغ الأصلية وتكرارها</th>
@@ -597,7 +603,7 @@ export const NormalizationOptionsControl: React.FC<NormalizationOptionsControlPr
                             </td>
                             <td className="py-2 px-3 text-[11px] text-[#53605E] dark:text-[#B7C1BC] space-y-1">
                               {group.variants.map(v => (
-                                <div key={v.graphicKey} className="truncate max-w-[220px]">
+                                <div key={v.graphicKey} className="max-w-[220px] break-words">
                                   <span className="font-quran">{v.graphicKey}: </span>
                                   <span className="font-mono tabular-nums">
                                     {v.sampleLocations
@@ -616,15 +622,30 @@ export const NormalizationOptionsControl: React.FC<NormalizationOptionsControlPr
                       </tbody>
                     </table>
                   </div>
-                  {collisionPreview.groups.length > 30 && !showAllCollisions && (
-                    <div className="flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() => setShowAllCollisions(true)}
-                        className="text-xs font-semibold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
-                      >
-                        عرض جميع المجموعات ({collisionPreview.groups.length.toLocaleString('en-US')})
-                      </button>
+                  {collisionPreview.groups.length > visibleGroups.length && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="text-[#53605E] dark:text-[#B7C1BC] font-mono tabular-nums">
+                        يعرض {visibleGroups.length.toLocaleString('en-US')} من{' '}
+                        {collisionPreview.groups.length.toLocaleString('en-US')} مجموعة
+                      </span>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => setVisibleCount(c => c + 20)}
+                          className="font-semibold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
+                        >
+                          عرض 20 مجموعة إضافية
+                        </button>
+                        {collisionPreview.groups.length <= 200 && (
+                          <button
+                            type="button"
+                            onClick={() => setVisibleCount(collisionPreview.groups.length)}
+                            className="font-semibold text-[#53605E] dark:text-[#B7C1BC] hover:underline cursor-pointer"
+                          >
+                            عرض الكل
+                          </button>
+                        )}
+                      </div>
                     </div>
                   )}
                 </>
@@ -634,8 +655,8 @@ export const NormalizationOptionsControl: React.FC<NormalizationOptionsControlPr
         </div>
 
         {/* شريط الإجراءات السفلي */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-t border-[#DED8C9] dark:border-[#235251] bg-[#F1ECE0]/70 dark:bg-[#142825]">
-          <div className="flex items-center gap-2">
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5 px-4 sm:px-5 py-3 border-t border-[#DED8C9] dark:border-[#235251] bg-[#F1ECE0]/70 dark:bg-[#142825]">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleResetToDefault}
@@ -643,8 +664,21 @@ export const NormalizationOptionsControl: React.FC<NormalizationOptionsControlPr
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-semibold border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap shrink-0"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>استعادة السياسة الافتراضية المحافظة</span>
+              <span>استعادة الافتراضي المحافظ</span>
             </button>
+
+            {canRevertToPrevious && (
+              <button
+                type="button"
+                onClick={() => {
+                  onRevertToPrevious?.();
+                  setIsOpen(false);
+                }}
+                className="px-3 py-1.5 rounded-[6px] text-xs font-semibold border border-[#DED8C9] dark:border-[#33433F] text-[#1A5C5C] dark:text-[#C5A16A] hover:bg-[#E8F1EF]/60 dark:hover:bg-[#183130] cursor-pointer whitespace-nowrap shrink-0"
+              >
+                العودة إلى السياسة السابقة
+              </button>
+            )}
 
             {hasChanges && (
               <button
@@ -657,11 +691,11 @@ export const NormalizationOptionsControl: React.FC<NormalizationOptionsControlPr
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setIsOpen(false)}
-              className="px-4 py-2 rounded-[6px] text-xs font-semibold border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer whitespace-nowrap shrink-0"
+              className="px-3.5 py-2 rounded-[6px] text-xs font-semibold border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer whitespace-nowrap shrink-0"
             >
               إغلاق
             </button>

@@ -21,6 +21,7 @@ import { StatisticalStandardsLab } from './components/StatisticalStandardsLab';
 import { SurahDetailModal } from './components/SurahDetailModal';
 import { Dashboard } from './components/Dashboard';
 import { MutashabihatLab } from './components/mutashabihat/MutashabihatLab';
+import { WordFrequenciesLab } from './labs/wordFrequencies';
 import { StatisticalStandardsProvider, useStatisticalStandards } from './context/StatisticalStandardsContext';
 import { getEffectiveSurahsAndStats, getEffectiveSimilarityMatrix } from './utils/statisticalStandardsIntegration';
 import { ActiveTab, SurahData } from './types';
@@ -74,7 +75,8 @@ function AppContent() {
     | 'meccan-medinan' 
     | 'mushaf'
     | 'standards'
-    | 'mutashabihat';
+    | 'mutashabihat'
+    | 'word-frequencies';
 
   function getToolFamily(tab: ActiveTab): ToolFamily {
     if (tab === 'dashboard') return 'dashboard';
@@ -85,6 +87,7 @@ function AppContent() {
     if (tab === 'meccan-medinan') return 'meccan-medinan';
     if (tab === 'verse-endings') return 'verse-endings';
     if (tab === 'lexical-richness') return 'lexical-richness';
+    if (tab === 'word-frequencies') return 'word-frequencies';
     if (tab === 'word-comparator') return 'word-comparator';
     if (tab === 'openings-families') return 'openings-families';
     if (tab === 'statistical-standards') return 'standards';
@@ -124,6 +127,7 @@ const TAB_LABELS: Record<ActiveTab, string> = {
   'verse-endings': 'فواصل الآيات والإيقاع',
   'openings-families': 'عوائل السور وفواتح الحروف',
   'lexical-richness': 'مختبر زيف، والتنوع المعجمي',
+  'word-frequencies': 'مختبر الترددات القرآنية',
   'word-comparator': 'مقارنة الكلمات',
   'similarity-matrix': 'مصفوفة تشابه السور',
   'similarity-clusters': 'عناقيد وتصنيف السور',
@@ -526,6 +530,13 @@ const TAB_LABELS: Record<ActiveTab, string> = {
           {visitedFamilies.has('mutashabihat') && (
             <div style={{ display: activeTab === 'mutashabihat-lab' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
               <MutashabihatLab onOpenInReader={handleOpenInReader} />
+            </div>
+          )}
+
+          {/* 13. مختبر الترددات القرآنية */}
+          {visitedFamilies.has('word-frequencies') && (
+            <div style={{ display: activeTab === 'word-frequencies' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
+              <WordFrequenciesLab onOpenInReader={handleOpenInReader} />
             </div>
           )}
         </div>
