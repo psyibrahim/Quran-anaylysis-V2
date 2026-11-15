@@ -54,12 +54,14 @@ import {
   ChevronDown,
   ChevronUp,
   AlertCircle,
-  TrendingUp
+  TrendingUp,
+  Sparkles
 } from 'lucide-react';
 import { ToolGuideButton } from './toolGuide/ToolGuideButton';
 import { Popover } from './overlay/Popover';
 import { LexicalHizbSimulator } from './LexicalHizbSimulator';
 import { LexicalSurahSimulator } from './LexicalSurahSimulator';
+import { ResearchLabShell, LabDrawer, ResearchLabNavItem } from './ui/ResearchLabShell';
 
 interface WordComparatorLabProps {
   onOpenInReader?: (surahNumber: number) => void;
@@ -170,6 +172,8 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
     resetDefaultMushafRasmRules,
   } = useUnifiedSearchState('orthographic');
   const [scope, setScope] = useState<'all' | 'meccan' | 'medinan'>('all');
+  const [isAdvancedDrawerOpen, setIsAdvancedDrawerOpen] = useState<boolean>(false);
+  const [isPresetsDrawerOpen, setIsPresetsDrawerOpen] = useState<boolean>(false);
 
   // تصفية وعرض جدول السور
   const [surahTableFilter, setSurahTableFilter] = useState<'all_matched' | 'cooccur_only'>('all_matched');
@@ -914,353 +918,255 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
     );
   };
 
-  return (
-    <div className="space-y-4 pb-32">
-      {/* 1. Header Card */}
-      <div className={`p-4 sm:p-5 rounded-[8px] border transition-colors w-full ${
-        isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
-      }`}>
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 w-full">
-          {/* Title and Description: Full flexible space with zero narrow squeezing */}
-          <div className="flex-1 min-w-0 space-y-1.5">
-            <div className="flex items-center gap-2">
-              <span className="w-1.5 h-4 bg-[#1A5C5C] dark:bg-[#2B7470] rounded-xs shrink-0" />
-              <h1 className="text-lg font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] whitespace-normal">
-                مقارنة الكلمات · أداة الاستقصاء المعجمي والرياضي
-              </h1>
-            </div>
-            <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed max-w-4xl font-sans-arabic">
-              منصة حسابية حتمية خالية من الأحكام التقديرية: تُدخل الألفاظ فتستخرج التكرار الدقيق، ومصفوفة التزامن النصي، 
-              ومسافات التقارب بين الكلمات، وتشريح السوابق واللواحق، ومخطط التشتت عبر السور الـ 114.
-            </p>
-          </div>
+  const advancedSettingsCount =
+    (searchMode !== 'orthographic' ? 1 : 0) +
+    (isCustomModified ? 1 : 0) +
+    (isRasmCustomModified ? 1 : 0) +
+    (scope !== 'all' ? 1 : 0);
 
-          {/* Action Toolbar: Balanced alignment without crushing text */}
-          <div className="flex items-center gap-2 shrink-0 flex-wrap w-full lg:w-auto justify-start lg:justify-end pt-2 lg:pt-0 border-t lg:border-t-0 border-[#DED8C9]/60 dark:border-[#33433F]/60">
-            <ToolGuideButton 
-              toolId="word-comparator" 
-              label="دليل الأداة" 
-              size="md" 
-              variant="outline" 
-              tooltipText="دليل وشرح أداة مقارنة الكلمات"
-            />
-            <button
-              type="button"
-              onClick={handleExportCSV}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[#1A5C5C] hover:bg-[#154848] dark:bg-[#2B7470] dark:hover:bg-[#235F5B] text-white text-xs font-bold transition-colors cursor-pointer shadow-2xs whitespace-nowrap"
-              title="تصدير تقرير أكاديمي كامل بصيغة CSV مع نصوص الشواهد"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>تصدير التقرير (CSV)</span>
-            </button>
-            <span className="text-[11px] font-mono px-2.5 py-1.5 rounded-[6px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] whitespace-nowrap">
-              {activeDataset.meta.canonicalName} ({activeDataset.meta.totalVerses} آية)
+  const wordComparatorNavItems: ResearchLabNavItem[] = [
+    {
+      id: 'overview',
+      label: 'المؤشرات ومصفوفة التزامن',
+      icon: <TableIcon className="w-3.5 h-3.5" />,
+    },
+    {
+      id: 'dispersion',
+      label: 'مخطط التشتت ومسافة التقارب',
+      icon: <BarChart3 className="w-3.5 h-3.5" />,
+    },
+    {
+      id: 'hizb-simulator',
+      label: 'محاكي التردد المعجمي (114 سورة)',
+      icon: <TrendingUp className="w-3.5 h-3.5" />,
+    },
+    {
+      id: 'affixes',
+      label: 'تشريح السوابق واللواحق',
+      icon: <SplitSquareVertical className="w-3.5 h-3.5" />,
+    },
+    {
+      id: 'verses',
+      label: 'جدول السور والشواهد',
+      icon: <BookOpen className="w-3.5 h-3.5" />,
+      count: report.matchingAyahs.length,
+    },
+  ];
+
+  const topNoticeNode = !isBaselineActive ? (
+    <div className="p-3 rounded-[6px] border border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
+      <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+      <div className="space-y-1">
+        <div className="font-bold">
+          تنبيه منهجي: معالجة الألفاظ والمعجم مستقلة عن معايير تجزئة الحروف
+        </div>
+        <div className="text-[11px] leading-relaxed opacity-90">
+          المعيار الإحصائي الخطي المعتمد حالياً هو ({activeProfile.name}). يعمل مختبر مقارنة الألفاظ وفق محرك البحث القرآني الموحّد (البحث الإملائي ورسم المصحف الحقيقي) على مستوى النص والتوكن القرآني، ولا يتأثر بتجزئة أو إعادة تصنيف وحدات الحروف الإحصائية الفردية.
+        </div>
+      </div>
+    </div>
+  ) : undefined;
+
+  const wordInputsSubBar = (
+    <div
+      className={`p-3.5 sm:p-4 rounded-[8px] border space-y-2.5 ${
+        isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
+      }`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label className="text-xs font-bold text-[#53605E] dark:text-[#A8BCB9]">
+          الألفاظ أو العبارات المطلوب مقارنتها (يدعم الكلمة المفردة، العبارة المتتابعة، أو الفصل بـ /):
+        </label>
+
+        <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+          <button
+            type="button"
+            onClick={() => setIsAdvancedDrawerOpen(true)}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[5px] border transition-colors cursor-pointer ${
+              advancedSettingsCount > 0
+                ? 'bg-[#1A5C5C]/10 border-[#1A5C5C]/40 text-[#1A5C5C] dark:text-[#79A9A0] font-bold'
+                : 'bg-[#F7F4EA] dark:bg-[#121C1B] border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+            }`}
+          >
+            <SlidersHorizontal className="w-3 h-3" />
+            <span>
+              {searchMode === 'mushaf_rasm' ? 'رسم المصحف' : 'الإملائي'} ·{' '}
+              {scope === 'all' ? '114 سورة' : scope === 'meccan' ? 'المكية' : 'المدنية'}
             </span>
-          </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsPresetsDrawerOpen(true)}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[5px] border bg-[#EFECE2] dark:bg-[#122B2A] border-[#DED8C9] dark:border-[#235251] text-[#53605E] dark:text-[#A8BCB9] hover:bg-[#1A5C5C] hover:text-white dark:hover:bg-[#2B7470] transition-colors cursor-pointer"
+          >
+            <Sparkles className="w-3 h-3" />
+            <span>نماذج متداولة</span>
+          </button>
         </div>
       </div>
 
-      {/* Methodological notice when non-baseline statistical standard is active */}
-      {!isBaselineActive && (
-        <div className="p-3 rounded-[6px] border border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
-          <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-          <div className="space-y-1">
-            <div className="font-bold">
-              تنبيه منهجي: معالجة الألفاظ والمعجم مستقلة عن معايير تجزئة الحروف
-            </div>
-            <div className="text-[11px] leading-relaxed opacity-90">
-              المعيار الإحصائي الخطي المعتمد حالياً هو ({activeProfile.name}). يعمل مختبر مقارنة الألفاظ وفق محرك البحث القرآني الموحّد (البحث الإملائي ورسم المصحف الحقيقي) على مستوى النص والتوكن القرآني، ولا يتأثر بتجزئة أو إعادة تصنيف وحدات الحروف الإحصائية الفردية.
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 2. Parameter Control Console */}
-      <div className={`p-4 sm:p-5 rounded-[8px] border space-y-4 ${
-        isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
-      }`}>
-        <div className="flex items-center justify-between border-b border-[#DED8C9] dark:border-[#33433F] pb-2.5">
-          <div className="flex items-center gap-2">
-            <SlidersHorizontal className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A]" />
-            <h2 className="text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
-              مدخلات المقارنة وضوابط الفحص
-            </h2>
-          </div>
-
-          {/* Quick Benchmark Presets */}
-          <div className="hidden lg:flex items-center gap-1 text-[11px]">
-            <span className="text-[#7B8885] dark:text-[#8B9B96] ml-1">نماذج متداولة:</span>
-            {POPULAR_WORD_COMPARISON_PRESETS.slice(0, 6).map((p, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => handleApplyPreset(p.words)}
-                className="px-2 py-0.5 rounded-[4px] bg-[#EFECE2] dark:bg-[#122B2A] hover:bg-[#1A5C5C] hover:text-white dark:hover:bg-[#2B7470] text-[#53605E] dark:text-[#A8BCB9] transition-colors cursor-pointer"
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Word Inputs Row */}
-        <div>
-          <label className="block text-xs font-bold text-[#53605E] dark:text-[#A8BCB9] mb-2">
-            الألفاظ أو العبارات المطلوب مقارنتها (يدعم الكلمة المفردة، العبارة المتتابعة، أو الفصل بـ /):
-          </label>
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 flex-wrap">
-            {/* Input Pills + Add Button */}
-            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
-              {wordInputs.map((val, idx) => {
-                const colorTheme = WORD_COLOR_THEMES[idx % WORD_COLOR_THEMES.length];
-                return (
-                  <div key={idx} className="flex items-center gap-1.5 shrink-0">
-                    <div className={`flex items-center rounded-[6px] border bg-[#F7F4EA] dark:bg-[#101817] overflow-hidden focus-within:ring-1 focus-within:ring-[#1A5C5C] ${colorTheme.border}`}>
-                      <span className="px-2 py-1.5 text-xs font-mono font-bold text-[#7B8885] dark:text-[#8B9B96] border-l border-[#DED8C9] dark:border-[#33433F] bg-[#EFECE2] dark:bg-[#122B2A]">
-                        ك{idx + 1}
-                      </span>
-                      <input
-                        type="text"
-                        value={val}
-                        onFocus={() => setFocusedWordIndex(idx)}
-                        onChange={(e) => handleUpdateWord(idx, e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            handleImmediateApply();
-                          }
-                        }}
-                        placeholder={`الكلمة أو العبارة ${idx + 1} (أو / للفصل)...`}
-                        className="px-3 py-1.5 text-xs font-bold font-sans-arabic bg-transparent outline-none w-32 sm:w-44 text-[#0F1419] dark:text-[#F4F0E7]"
-                      />
-                    </div>
-                    {wordInputs.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveWord(idx)}
-                        title="حذف هذه الكلمة من المقارنة"
-                        className="p-1.5 rounded-[4px] text-[#7B8885] hover:text-rose-600 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-
-              {wordInputs.length < 5 && (
-                <button
-                  type="button"
-                  onClick={handleAddWord}
-                  className="flex items-center gap-1 px-3 py-1.5 rounded-[6px] border border-dashed border-[#1A5C5C]/50 text-xs font-bold text-[#1A5C5C] dark:text-[#79A9A0] hover:bg-[#1A5C5C]/10 transition-colors cursor-pointer shrink-0"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>إضافة كلمة (ك{wordInputs.length + 1})</span>
-                </button>
-              )}
-            </div>
-
-            {/* Actions: Apply & Status */}
-            <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
-              <button
-                type="button"
-                onClick={handleImmediateApply}
-                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-[6px] text-xs font-bold transition-all cursor-pointer shadow-2xs whitespace-nowrap ${
-                  hasPendingChanges
-                    ? 'bg-[#1A5C5C] text-white ring-2 ring-[#B8935F] animate-pulse dark:bg-[#2B7470]'
-                    : 'bg-[#1A5C5C] text-white hover:bg-[#154848] dark:bg-[#2B7470] dark:hover:bg-[#235F5B]'
-                }`}
-                title="تطبيق الفحص ومقارنة الكلمات الآن (Enter)"
-              >
-                <Search className="w-3.5 h-3.5" />
-                <span>تحديث الفحص</span>
-                {hasPendingChanges && (
-                  <span className="text-[10px] bg-[#B8935F] text-[#0F1419] px-1.5 py-0.2 rounded font-mono font-bold">
-                    Enter
-                  </span>
-                )}
-              </button>
-
-              {hasPendingChanges && (
-                <span className="text-[11px] font-sans-arabic font-medium text-[#8C6B37] dark:text-[#C5A16A]">
-                  تعديلات بانتظار الفحص — اضغط على الزر أو (Enter) لبدء الاستقصاء
-                </span>
-              )}
-
-              {isComputing && (
-                <span className="text-[11px] font-mono text-[#1A5C5C] dark:text-[#79A9A0] font-bold animate-pulse">
-                  جارٍ الحصر الحتمي بالذاكرة...
-                </span>
-              )}
-            </div>
-          </div>
-
-          {(() => {
-            const invalidInputs = wordInputs
-              .map(w => ({ raw: w, parsed: parseSearchQuery(w) }))
-              .filter(item => item.raw.trim().length > 0 && item.parsed.kind === 'invalid');
-            if (invalidInputs.length === 0) return null;
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 flex-wrap">
+        {/* Input Pills + Add Button */}
+        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+          {wordInputs.map((val, idx) => {
+            const colorTheme = WORD_COLOR_THEMES[idx % WORD_COLOR_THEMES.length];
             return (
-              <div className="mt-2 px-3 py-2 rounded-[6px] border border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200 text-xs font-sans-arabic flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                <span>{invalidInputs[0].parsed.error}</span>
+              <div key={idx} className="flex items-center gap-1.5 shrink-0">
+                <div className={`flex items-center rounded-[6px] border bg-[#F7F4EA] dark:bg-[#101817] overflow-hidden focus-within:ring-1 focus-within:ring-[#1A5C5C] ${colorTheme.border}`}>
+                  <span className="px-2 py-1.5 text-xs font-mono font-bold text-[#7B8885] dark:text-[#8B9B96] border-l border-[#DED8C9] dark:border-[#33433F] bg-[#EFECE2] dark:bg-[#122B2A]">
+                    ك{idx + 1}
+                  </span>
+                  <input
+                    type="text"
+                    value={val}
+                    onFocus={() => setFocusedWordIndex(idx)}
+                    onChange={(e) => handleUpdateWord(idx, e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        handleImmediateApply();
+                      }
+                    }}
+                    placeholder={`الكلمة أو العبارة ${idx + 1} (أو / للفصل)...`}
+                    className="px-3 py-1.5 text-xs font-bold font-sans-arabic bg-transparent outline-none w-32 sm:w-44 text-[#0F1419] dark:text-[#F4F0E7]"
+                  />
+                </div>
+                {wordInputs.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveWord(idx)}
+                    title="حذف هذه الكلمة من المقارنة"
+                    className="p-1.5 rounded-[4px] text-[#7B8885] hover:text-rose-600 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
             );
-          })()}
+          })}
+
+          {wordInputs.length < 5 && (
+            <button
+              type="button"
+              onClick={handleAddWord}
+              className="flex items-center gap-1 px-3 py-1.5 rounded-[6px] border border-dashed border-[#1A5C5C]/50 text-xs font-bold text-[#1A5C5C] dark:text-[#79A9A0] hover:bg-[#1A5C5C]/10 transition-colors cursor-pointer shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>إضافة كلمة (ك{wordInputs.length + 1})</span>
+            </button>
+          )}
         </div>
 
-        {/* Matching Mode & Scope Controls */}
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 pt-2 border-t border-[#DED8C9] dark:border-[#33433F]">
-          {/* Unified Two-Mode Search Control */}
-          <div className="xl:col-span-2 space-y-1.5">
-            <label className="block text-xs font-bold text-[#53605E] dark:text-[#A8BCB9]">
-              نمط البحث القرآني الموحّد:
-            </label>
-            <SearchModeControl
-              mode={searchMode}
-              onModeChange={(nextMode) => {
-                setSearchMode(nextMode);
-                setVariantFilter(null);
-              }}
-              rules={orthographicRules}
-              presets={orthoPresets}
-              activePresetId={activePresetId}
-              isCustomModified={isCustomModified}
-              isSettingsOpen={isSettingsOpen}
-              onToggleSettings={() => setIsSettingsOpen(prev => !prev)}
-              onUpdateRule={updateRule}
-              onApplyPreset={applyPreset}
-              onSavePreset={savePreset}
-              onDeletePreset={deletePreset}
-              onResetDefaults={resetDefaultRules}
-              mushafRasmRules={mushafRasmRules}
-              isRasmCustomModified={isRasmCustomModified}
-              isRasmSettingsOpen={isRasmSettingsOpen}
-              onToggleRasmSettings={() => setIsRasmSettingsOpen(prev => !prev)}
-              onUpdateMushafRasmRule={updateMushafRasmRule}
-              onResetMushafRasmDefaults={resetDefaultMushafRasmRules}
-              onInsertRasmChar={(ch) => {
-                const targetIdx = Math.min(focusedWordIndex, Math.max(0, wordInputs.length - 1));
-                handleUpdateWord(targetIdx, (wordInputs[targetIdx] || '') + ch);
-              }}
-            />
-          </div>
+        {/* Actions: Apply & Status */}
+        <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+          <button
+            type="button"
+            onClick={handleImmediateApply}
+            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-[6px] text-xs font-bold transition-all cursor-pointer shadow-2xs whitespace-nowrap ${
+              hasPendingChanges
+                ? 'bg-[#1A5C5C] text-white ring-2 ring-[#B8935F] animate-pulse dark:bg-[#2B7470]'
+                : 'bg-[#1A5C5C] text-white hover:bg-[#154848] dark:bg-[#2B7470] dark:hover:bg-[#235F5B]'
+            }`}
+            title="تطبيق الفحص ومقارنة الكلمات الآن (Enter)"
+          >
+            <Search className="w-3.5 h-3.5" />
+            <span>تحديث الفحص</span>
+            {hasPendingChanges && (
+              <span className="text-[10px] bg-[#B8935F] text-[#0F1419] px-1.5 py-0.2 rounded font-mono font-bold">
+                Enter
+              </span>
+            )}
+          </button>
 
-          {/* Scope Selector */}
-          <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-[#53605E] dark:text-[#A8BCB9]">
-              نطاق البحث بالمصحف:
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-1 rounded-[6px] bg-[#EFECE2] dark:bg-[#122B2A] border border-[#DED8C9] dark:border-[#235251]">
-              <button
-                type="button"
-                onClick={() => setScope('all')}
-                className={`px-2 py-2 text-[11px] font-bold rounded-[4px] transition-colors cursor-pointer text-center flex items-center justify-center ${
-                  scope === 'all'
-                    ? 'bg-[#1A5C5C] text-white shadow-2xs dark:bg-[#2B7470]'
-                    : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419]'
-                }`}
-              >
-                كامل القرآن (114)
-              </button>
-              <button
-                type="button"
-                onClick={() => setScope('meccan')}
-                className={`px-2 py-2 text-[11px] font-bold rounded-[4px] transition-colors cursor-pointer text-center flex items-center justify-center ${
-                  scope === 'meccan'
-                    ? 'bg-[#1A5C5C] text-white shadow-2xs dark:bg-[#2B7470]'
-                    : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419]'
-                }`}
-              >
-                السور المكية فقط
-              </button>
-              <button
-                type="button"
-                onClick={() => setScope('medinan')}
-                className={`px-2 py-2 text-[11px] font-bold rounded-[4px] transition-colors cursor-pointer text-center flex items-center justify-center ${
-                  scope === 'medinan'
-                    ? 'bg-[#1A5C5C] text-white shadow-2xs dark:bg-[#2B7470]'
-                    : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419]'
-                }`}
-              >
-                السور المدنية فقط
-              </button>
-            </div>
-            <p className="text-[10px] text-[#7B8885] dark:text-[#8B9B96]">
-              النطاق الحالي يشمل {scope === 'all' ? '114 سورة' : scope === 'meccan' ? 'السور المكية' : 'السور المدنية'}.
-            </p>
-          </div>
+          {hasPendingChanges && (
+            <span className="text-[11px] font-sans-arabic font-medium text-[#8C6B37] dark:text-[#C5A16A]">
+              تعديلات بانتظار الفحص — اضغط على الزر أو (Enter) لبدء الاستقصاء
+            </span>
+          )}
+
+          {isComputing && (
+            <span className="text-[11px] font-mono text-[#1A5C5C] dark:text-[#79A9A0] font-bold animate-pulse">
+              جارٍ الحصر الحتمي بالذاكرة...
+            </span>
+          )}
         </div>
       </div>
 
-      {/* 3. Main Analytical Tabs Navigation */}
-      <div className="flex items-center gap-1.5 border-b border-[#DED8C9] dark:border-[#33433F] pb-1 overflow-x-auto scrollbar-none text-xs">
-        <button
-          type="button"
-          onClick={() => setActiveTab('overview')}
-          className={`flex items-center gap-1.5 px-3 py-2 rounded-[6px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
-            activeTab === 'overview'
-              ? 'bg-[#1A5C5C] text-white dark:bg-[#2B7470]'
-              : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] hover:bg-[#FAF8F2] dark:hover:bg-[#121C1B]'
-          }`}
-        >
-          <TableIcon className="w-3.5 h-3.5" />
-          <span>المؤشرات ومصفوفة التزامن</span>
-        </button>
+      {(() => {
+        const invalidInputs = wordInputs
+          .map(w => ({ raw: w, parsed: parseSearchQuery(w) }))
+          .filter(item => item.raw.trim().length > 0 && item.parsed.kind === 'invalid');
+        if (invalidInputs.length === 0) return null;
+        return (
+          <div className="mt-1 px-3 py-2 rounded-[6px] border border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200 text-xs font-sans-arabic flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <span>{invalidInputs[0].parsed.error}</span>
+          </div>
+        );
+      })()}
+    </div>
+  );
 
-        <button
-          type="button"
-          onClick={() => setActiveTab('dispersion')}
-          className={`flex items-center gap-1.5 px-3 py-2 rounded-[6px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
-            activeTab === 'dispersion'
-              ? 'bg-[#1A5C5C] text-white dark:bg-[#2B7470]'
-              : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] hover:bg-[#FAF8F2] dark:hover:bg-[#121C1B]'
-          }`}
-        >
-          <BarChart3 className="w-3.5 h-3.5" />
-          <span>مخطط التشتت ومسافة التقارب</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('hizb-simulator')}
-          className={`flex items-center gap-1.5 px-3 py-2 rounded-[6px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
-            activeTab === 'hizb-simulator'
-              ? 'bg-[#1A5C5C] text-white dark:bg-[#2B7470]'
-              : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] hover:bg-[#FAF8F2] dark:hover:bg-[#121C1B]'
-          }`}
-        >
-          <TrendingUp className="w-3.5 h-3.5" />
-          <span>محاكي التردد المعجمي (114 سورة)</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('affixes')}
-          className={`flex items-center gap-1.5 px-3 py-2 rounded-[6px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
-            activeTab === 'affixes'
-              ? 'bg-[#1A5C5C] text-white dark:bg-[#2B7470]'
-              : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] hover:bg-[#FAF8F2] dark:hover:bg-[#121C1B]'
-          }`}
-        >
-          <SplitSquareVertical className="w-3.5 h-3.5" />
-          <span>تشريح السوابق واللواحق</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('verses')}
-          className={`flex items-center gap-1.5 px-3 py-2 rounded-[6px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
-            activeTab === 'verses'
-              ? 'bg-[#1A5C5C] text-white dark:bg-[#2B7470]'
-              : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] hover:bg-[#FAF8F2] dark:hover:bg-[#121C1B]'
-          }`}
-        >
-          <BookOpen className="w-3.5 h-3.5" />
-          <span>جدول السور والشواهد ({report.matchingAyahs.length})</span>
-        </button>
-      </div>
-
-      {/* 4. Tab 1: Overview & Co-occurrence Matrix */}
+  return (
+    <div className="space-y-4 pb-32">
+      <ResearchLabShell
+        title="مقارنة الكلمات · أداة الاستقصاء المعجمي والرياضي"
+        subtitle="منصة حسابية حتمية خالية من الأحكام التقديرية: تُدخل الألفاظ فتستخرج التكرار الدقيق، ومصفوفة التزامن النصي، ومسافات التقارب بين الكلمات، وتشريح السوابق واللواحق، ومخطط التشتت عبر السور الـ 114."
+        metaItems={[
+          `${activeDataset.meta.canonicalName} (${activeDataset.meta.totalVerses} آية)`,
+          searchMode === 'mushaf_rasm' ? 'رسم المصحف' : 'البحث الإملائي',
+          scope === 'all' ? '114 سورة' : scope === 'meccan' ? 'السور المكية' : 'السور المدنية',
+          `${report.words.length} ألفاظ قيد الفحص`,
+        ]}
+        headerRowClassName="flex flex-col lg:flex-row lg:items-center justify-between gap-4 w-full"
+        headerTitleWrapperClassName="flex-1 min-w-0 space-y-1.5"
+        headerTitleClassName="text-lg font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] whitespace-normal"
+        navItems={wordComparatorNavItems}
+        activeNavId={activeTab}
+        onSelectNav={(id) => setActiveTab(id as WordComparatorTab)}
+        sidebarTitle="محاور الاستقصاء"
+        drawerActions={[
+          {
+            id: 'advanced-search',
+            label: 'ضوابط البحث والنطاق',
+            icon: <SlidersHorizontal className="w-3.5 h-3.5" />,
+            activeCount: advancedSettingsCount,
+            isActive: isAdvancedDrawerOpen,
+            onClick: () => setIsAdvancedDrawerOpen(true),
+            title: 'تعديل نمط البحث الإملائي أو رسم المصحف ونطاق السور',
+          },
+          {
+            id: 'presets',
+            label: 'النماذج المتداولة',
+            icon: <Sparkles className="w-3.5 h-3.5" />,
+            isActive: isPresetsDrawerOpen,
+            onClick: () => setIsPresetsDrawerOpen(true),
+            title: 'اختيار نماذج بحثية مقارنة جاهزة',
+          },
+        ]}
+        headerControls={
+          <button
+            type="button"
+            onClick={handleExportCSV}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[#1A5C5C] hover:bg-[#154848] dark:bg-[#2B7470] dark:hover:bg-[#235F5B] text-white text-xs font-bold transition-colors cursor-pointer shadow-2xs whitespace-nowrap"
+            title="تصدير تقرير أكاديمي كامل بصيغة CSV مع نصوص الشواهد"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>تصدير التقرير (CSV)</span>
+          </button>
+        }
+        toolGuide={
+          <ToolGuideButton
+            toolId="word-comparator"
+            label="دليل الأداة"
+            size="md"
+            variant="outline"
+            tooltipText="دليل وشرح أداة مقارنة الكلمات"
+          />
+        }
+        topNotice={topNoticeNode}
+        subBar={wordInputsSubBar}
+      >
       {activeTab === 'overview' && (
         <div className="space-y-4">
           {/* Global Comparative Metrics Table */}
@@ -2451,6 +2357,8 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
         </div>
       )}
 
+      </ResearchLabShell>
+
       {/* الزر العائم للرجوع السريع من شواهد الآيات */}
       {activeTab === 'verses' && (returnContext || variantFilter) && (
         <div className="fixed bottom-6 start-6 z-40 animate-in fade-in slide-in-from-bottom-3 duration-200">
@@ -2470,6 +2378,141 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
           </button>
         </div>
       )}
+
+      {/* Drawer 1: Advanced Search Rules & Scope */}
+      <LabDrawer
+        isOpen={isAdvancedDrawerOpen}
+        onClose={() => setIsAdvancedDrawerOpen(false)}
+        title="ضوابط البحث المتقدمة والنطاق"
+        subtitle="إعدادات المحرك الموحّد (الإملائي / رسم المصحف) وتقييد نطاق السور"
+        icon={<SlidersHorizontal className="w-4 h-4" />}
+        widthClassName="w-full sm:w-[560px] max-w-full"
+      >
+        <div className="space-y-5">
+          {/* Unified Two-Mode Search Control */}
+          <div className="space-y-2">
+            <label className="block text-xs font-bold text-[#53605E] dark:text-[#A8BCB9]">
+              نمط البحث القرآني الموحّد:
+            </label>
+            <SearchModeControl
+              mode={searchMode}
+              onModeChange={(nextMode) => {
+                setSearchMode(nextMode);
+                setVariantFilter(null);
+              }}
+              rules={orthographicRules}
+              presets={orthoPresets}
+              activePresetId={activePresetId}
+              isCustomModified={isCustomModified}
+              isSettingsOpen={isSettingsOpen}
+              onToggleSettings={() => setIsSettingsOpen(prev => !prev)}
+              onUpdateRule={updateRule}
+              onApplyPreset={applyPreset}
+              onSavePreset={savePreset}
+              onDeletePreset={deletePreset}
+              onResetDefaults={resetDefaultRules}
+              mushafRasmRules={mushafRasmRules}
+              isRasmCustomModified={isRasmCustomModified}
+              isRasmSettingsOpen={isRasmSettingsOpen}
+              onToggleRasmSettings={() => setIsRasmSettingsOpen(prev => !prev)}
+              onUpdateMushafRasmRule={updateMushafRasmRule}
+              onResetMushafRasmDefaults={resetDefaultMushafRasmRules}
+              onInsertRasmChar={(ch) => {
+                const targetIdx = Math.min(focusedWordIndex, Math.max(0, wordInputs.length - 1));
+                handleUpdateWord(targetIdx, (wordInputs[targetIdx] || '') + ch);
+              }}
+            />
+          </div>
+
+          {/* Scope Selector */}
+          <div className="space-y-2 pt-4 border-t border-[#DED8C9] dark:border-[#33433F]">
+            <label className="block text-xs font-bold text-[#53605E] dark:text-[#A8BCB9]">
+              نطاق البحث بالمصحف:
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-1 rounded-[6px] bg-[#EFECE2] dark:bg-[#122B2A] border border-[#DED8C9] dark:border-[#235251]">
+              <button
+                type="button"
+                onClick={() => setScope('all')}
+                className={`px-2 py-2 text-[11px] font-bold rounded-[4px] transition-colors cursor-pointer text-center flex items-center justify-center ${
+                  scope === 'all'
+                    ? 'bg-[#1A5C5C] text-white shadow-2xs dark:bg-[#2B7470]'
+                    : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419]'
+                }`}
+              >
+                كامل القرآن (114)
+              </button>
+              <button
+                type="button"
+                onClick={() => setScope('meccan')}
+                className={`px-2 py-2 text-[11px] font-bold rounded-[4px] transition-colors cursor-pointer text-center flex items-center justify-center ${
+                  scope === 'meccan'
+                    ? 'bg-[#1A5C5C] text-white shadow-2xs dark:bg-[#2B7470]'
+                    : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419]'
+                }`}
+              >
+                السور المكية فقط
+              </button>
+              <button
+                type="button"
+                onClick={() => setScope('medinan')}
+                className={`px-2 py-2 text-[11px] font-bold rounded-[4px] transition-colors cursor-pointer text-center flex items-center justify-center ${
+                  scope === 'medinan'
+                    ? 'bg-[#1A5C5C] text-white shadow-2xs dark:bg-[#2B7470]'
+                    : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419]'
+                }`}
+              >
+                السور المدنية فقط
+              </button>
+            </div>
+            <p className="text-[11px] text-[#7B8885] dark:text-[#8B9B96]">
+              النطاق الحالي يشمل {scope === 'all' ? '114 سورة' : scope === 'meccan' ? 'السور المكية' : 'السور المدنية'}.
+            </p>
+          </div>
+        </div>
+      </LabDrawer>
+
+      {/* Drawer 2: Popular Word Comparison Presets */}
+      <LabDrawer
+        isOpen={isPresetsDrawerOpen}
+        onClose={() => setIsPresetsDrawerOpen(false)}
+        title="النماذج البحثية المتداولة"
+        subtitle="مقارنات لفظية قياسية جاهزة للتطبيق الفوري"
+        icon={<Sparkles className="w-4 h-4" />}
+        widthClassName="w-full sm:w-[460px] max-w-full"
+      >
+        <div className="grid grid-cols-1 gap-2">
+          {POPULAR_WORD_COMPARISON_PRESETS.map((p, idx) => (
+            <button
+              key={idx}
+              type="button"
+              onClick={() => {
+                handleApplyPreset(p.words);
+                setIsPresetsDrawerOpen(false);
+              }}
+              className="flex items-center justify-between gap-3 p-3 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B] hover:border-[#1A5C5C] dark:hover:border-[#2B7470] hover:bg-[#1A5C5C]/5 transition-colors cursor-pointer text-right"
+            >
+              <div className="space-y-1">
+                <div className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                  {p.label}
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {p.words.map((w, wIdx) => (
+                    <span
+                      key={wIdx}
+                      className="text-[10px] px-1.5 py-0.5 rounded-[3px] bg-[#EFECE2] dark:bg-[#122B2A] text-[#53605E] dark:text-[#A8BCB9] font-sans-arabic"
+                    >
+                      {w}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <span className="text-[11px] font-bold text-[#1A5C5C] dark:text-[#79A9A0] shrink-0">
+                تطبيق
+              </span>
+            </button>
+          ))}
+        </div>
+      </LabDrawer>
 
       {/* Unified Token Action Popover Portal */}
       {renderTokenPopover()}

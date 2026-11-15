@@ -36,7 +36,8 @@ import {
   TrendingUp,
   Sparkles,
   AlertTriangle,
-  Loader2
+  Loader2,
+  Grid3x3
 } from 'lucide-react';
 import { useToolGuide } from '../context/ToolGuideContext';
 import { formatSurahName } from '../utils/arabic';
@@ -52,6 +53,7 @@ import { useSimilarityMatrix } from '../hooks/useSimilarityMatrix';
 import { ResearchCard } from './ui/ResearchCard';
 import { ResearchButton } from './ui/ResearchButton';
 import { SegmentedControl } from './ui/SegmentedControl';
+import { ResearchLabShell, LabDrawer, ResearchLabNavItem } from './ui/ResearchLabShell';
 import { ToolGuideButton } from './toolGuide/ToolGuideButton';
 
 export interface CellData {
@@ -94,9 +96,10 @@ export const D3SimilarityHeatmap: React.FC<D3SimilarityHeatmapProps> = ({
   const svgOverlayRef = useRef<SVGSVGElement>(null);
   const zoomBehaviorRef = useRef<d3.ZoomBehavior<HTMLDivElement, unknown> | null>(null);
 
-  // Active comparison criterion
+  // Workspace view & criterion state
+  const [activeView, setActiveView] = useState<'matrix' | 'summary'>('matrix');
   const [activeCriterion, setActiveCriterion] = useState<SimilarityCriterionId>('letters');
-  const [showCriterionInfo, setShowCriterionInfo] = useState<boolean>(true);
+  const [showCriterionInfo, setShowCriterionInfo] = useState<boolean>(false);
 
   // Interactive controls
   const [filterType, setFilterType] = useState<'all' | 'Meccan' | 'Medinan'>('all');
@@ -442,7 +445,8 @@ export const D3SimilarityHeatmap: React.FC<D3SimilarityHeatmapProps> = ({
     innerWidth, 
     innerHeight, 
     margin.left, 
-    margin.top
+    margin.top,
+    activeView
   ]);
 
   // ─── 2. D3 ZOOM & PAN BEHAVIOR ───
@@ -654,901 +658,893 @@ export const D3SimilarityHeatmap: React.FC<D3SimilarityHeatmapProps> = ({
   const hoveredRowIdx = hoveredCell ? activeIndices.indexOf(hoveredCell.i) : -1;
   const hoveredColIdx = hoveredCell ? activeIndices.indexOf(hoveredCell.j) : -1;
 
+  const matrixNavItems: ResearchLabNavItem[] = [
+    {
+      id: 'matrix',
+      label: 'الشبكة والفاحص',
+      icon: <Grid3x3 className="w-3.5 h-3.5" />,
+      count: `${n}×${n}`
+    },
+    {
+      id: 'summary',
+      label: 'المعالم والملخص الإحصائي',
+      icon: <Award className="w-3.5 h-3.5" />,
+      count: matrixSummary.isCalculating ? '...' : `${matrixSummary.averagePct}%`
+    }
+  ];
+
   return (
     <div className="space-y-4">
-
-      {/* ─── أ. رأس الأداة (Tool Header) ─── */}
-      <ResearchCard padding="md" className="space-y-2">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="w-1.5 h-4 bg-[#1A5C5C] dark:bg-[#2B7470] rounded-xs" />
-              <h2 className="text-lg font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
-                مصفوفة تشابه السور (114×114)
-              </h2>
-            </div>
-            <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] font-sans-arabic pr-3.5 leading-relaxed">
-              مقارنة تفاعلية شاملة لـ 12,996 نقطة تقاطع تقارن كل سورة بجميع السور وفق المقاييس الإحصائية والتوزيعية.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <ToolGuideButton 
-              toolId="similarity-matrix" 
-              label="دليل الأداة" 
-              size="md" 
-              variant="outline" 
-              tooltipText="دليل وشرح مصفوفة تشابه السور 114×114"
-            />
-          </div>
-        </div>
-
-        {/* Clean unboxed metadata line */}
-        <div className="flex flex-wrap items-center gap-2 text-xs text-[#53605E] dark:text-[#B7C1BC] font-sans-arabic pt-2 border-t border-[#DED8C9] dark:border-[#33433F]">
-          <span className="font-medium text-[#0F1419] dark:text-[#F4F0E7]">114 سورة</span>
-          <span aria-hidden="true" className="text-[#7B8885]">·</span>
-          <span>12,996 تقاطع</span>
-          <span aria-hidden="true" className="text-[#7B8885]">·</span>
-          <span>المعيار المعروض: <strong className="text-[#1A5C5C] dark:text-[#2B7470]">{currentCriterionDef.label}</strong></span>
-          <span aria-hidden="true" className="text-[#7B8885]">·</span>
-          <span className="text-[#7B8885] dark:text-[#7D8C87]">
-            {activeCriterion === 'letters' && !isBaselineActive 
-              ? `محسوبة ديناميكياً عبر متجه ذي ${effectiveCategoryCount} بُعداً وفق معيار (${activeProfile.name})`
-              : (activeCriterion === 'letters' 
-                ? `محسوبة بدقة وفق خط الأساس الكانوني (متجه ذي ${effectiveCategoryCount} بُعداً)` 
-                : 'محسوبة بدقة عبر محرك الحساب عالي الأداء')}
-          </span>
-        </div>
-      </ResearchCard>
-
-      {/* ─── ب. شريط أدوات التحكم الموحد (Unified Control Toolbar) ─── */}
-      <ResearchCard padding="sm" className="space-y-3">
-        
-        {/* الصف الأول: أبعاد ومعايير المقارنة */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pb-2.5 border-b border-[#DED8C9] dark:border-[#33433F]">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] whitespace-nowrap">
-              معيار المقارنة:
-            </span>
-            <button
-              type="button"
-              onClick={() => setShowCriterionInfo(!showCriterionInfo)}
-              className="p-1 text-[#53605E] hover:text-[#1A5C5C] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7] rounded cursor-pointer transition-colors"
-              title={showCriterionInfo ? "إخفاء بطاقة الشرح" : "عرض بطاقة الشرح المنهجي للمعيار"}
-            >
-              <Info className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {SIMILARITY_CRITERIA.map(crit => {
-              const Icon = crit.icon;
-              const isSelected = activeCriterion === crit.id;
-              const displayShortLabel = crit.id === 'letters'
-                ? currentCriterionDef.shortLabel
-                : crit.shortLabel;
-              const displayTitle = crit.id === 'letters'
-                ? `${currentCriterionDef.label} — ${crit.formula}`
-                : `${crit.label} — ${crit.formula}`;
-
-              return (
-                <button
-                  key={crit.id}
-                  type="button"
-                  onClick={() => {
-                    setActiveCriterion(crit.id);
-                    if (crit.id === 'verse_endings' || crit.id === 'vocabulary') {
-                      setMinThreshold(0.0);
-                    }
-                  }}
-                  title={displayTitle}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] text-xs font-sans-arabic font-medium transition-colors cursor-pointer border ${
-                    isSelected
-                      ? 'bg-[#1A5C5C] text-[#F4F0E7] border-[#144848] dark:bg-[#2B7470] dark:border-[#24615E] shadow-2xs font-semibold'
-                      : 'bg-[#FBF9F2] hover:bg-[#F1ECE0] text-[#53605E] dark:bg-[#172322] dark:hover:bg-[#1E2D2C] dark:text-[#B7C1BC] border-[#DED8C9] dark:border-[#33433F]'
+      <ResearchLabShell
+        title="مصفوفة تشابه السور (114×114)"
+        subtitle="مقارنة تفاعلية شاملة لـ 12,996 نقطة تقاطع تقارن كل سورة بجميع السور وفق المقاييس الإحصائية والتوزيعية."
+        metaItems={[
+          '114 سورة',
+          '12,996 تقاطع',
+          <span>
+            المعيار: <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">{currentCriterionDef.shortLabel}</strong>
+          </span>,
+          activeCriterion === 'letters' && !isBaselineActive
+            ? `متجه ${effectiveCategoryCount} فئة (${activeProfile.name})`
+            : activeCriterion === 'letters'
+              ? `خط الأساس الكانوني (${effectiveCategoryCount} بُعداً)`
+              : 'محرك Web Worker غير متزامن'
+        ]}
+        sidebarTitle="مناظير المصفوفة"
+        navItems={matrixNavItems}
+        activeNavId={activeView}
+        onSelectNav={(id) => setActiveView(id as 'matrix' | 'summary')}
+        sidebarFooter="انقر على أي خلية داخل المصفوفة لتثبيت السورتين في الفاحص، واستخدم «شرح المعيار النشط» للاطلاع على المعادلات والمحاذير."
+        drawerActions={[
+          {
+            id: 'criterion-explainer',
+            label: 'شرح المعيار النشط',
+            icon: <Info className="w-3.5 h-3.5" />,
+            isActive: showCriterionInfo,
+            onClick: () => setShowCriterionInfo(true),
+            title: 'فتح الشرح المنهجي والمعادلة الرياضية للمعيار النشط'
+          }
+        ]}
+        toolGuide={
+          <ToolGuideButton
+            toolId="similarity-matrix"
+            label="دليل الأداة"
+            size="md"
+            variant="outline"
+            tooltipText="دليل وشرح مصفوفة تشابه السور 114×114"
+          />
+        }
+        subBar={
+          <ResearchCard padding="sm" className="space-y-2">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] whitespace-nowrap">
+                  معيار المقارنة:
+                </span>
+                <span
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
+                    isLight ? currentCriterionDef.color.badgeLight : currentCriterionDef.color.badgeDark
                   }`}
                 >
-                  <Icon className={`w-3.5 h-3.5 ${isSelected ? 'text-[#F4F0E7]' : 'text-[#7B8885] dark:text-[#7D8C87]'}`} />
-                  <span>{displayShortLabel}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* بطاقة الشرح التفاعلية الديناميكية للمعيار النشط */}
-        {showCriterionInfo && (
-          <div className={`p-3.5 sm:p-4 rounded-xl border text-xs transition-all duration-150 space-y-3 ${
-            isLight ? 'bg-[#FAF8F2] border-[#DED8C9]' : 'bg-[#121C1B] border-[#2A3F3D]'
-          }`}>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-[#DED8C9]/80 dark:border-[#33433F]/80">
-              <div className="flex items-center gap-2.5">
-                <div className="p-1.5 rounded-lg bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#C5A16A]">
-                  <currentCriterionDef.icon className="w-4 h-4" />
-                </div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7]">
-                    {currentCriterionDef.label}
-                  </span>
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                    isLight ? currentCriterionDef.color.badgeLight : currentCriterionDef.color.badgeDark
-                  }`}>
-                    {currentCriterionDef.badge}
-                  </span>
-                </div>
+                  {currentCriterionDef.badge}
+                </span>
               </div>
 
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => openGuide('similarity-matrix')}
-                  className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
-                  title="فتح الدليل العلمي الشامل للأداة"
-                >
-                  <Compass className="w-3.5 h-3.5" />
-                  <span>التفاصيل المنهجية الكاملة للدليل</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowCriterionInfo(false)}
-                  className="text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] p-1 rounded cursor-pointer transition-colors"
-                  title="إخفاء بطاقة الشرح مؤقتاً"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {SIMILARITY_CRITERIA.map(crit => {
+                  const Icon = crit.icon;
+                  const isSelected = activeCriterion === crit.id;
+                  const displayShortLabel = crit.id === 'letters'
+                    ? currentCriterionDef.shortLabel
+                    : crit.shortLabel;
+                  const displayTitle = crit.id === 'letters'
+                    ? `${currentCriterionDef.label} — ${crit.formula}`
+                    : `${crit.label} — ${crit.formula}`;
+
+                  return (
+                    <button
+                      key={crit.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveCriterion(crit.id);
+                        if (crit.id === 'verse_endings' || crit.id === 'vocabulary') {
+                          setMinThreshold(0.0);
+                        }
+                      }}
+                      title={displayTitle}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] text-xs font-sans-arabic font-medium transition-colors cursor-pointer border ${
+                        isSelected
+                          ? 'bg-[#1A5C5C] text-[#F4F0E7] border-[#144848] dark:bg-[#2B7470] dark:border-[#24615E] shadow-2xs font-semibold'
+                          : 'bg-[#FBF9F2] hover:bg-[#F1ECE0] text-[#53605E] dark:bg-[#172322] dark:hover:bg-[#1E2D2C] dark:text-[#B7C1BC] border-[#DED8C9] dark:border-[#33433F]'
+                      }`}
+                    >
+                      <Icon className={`w-3.5 h-3.5 ${isSelected ? 'text-[#F4F0E7]' : 'text-[#7B8885] dark:text-[#7D8C87]'}`} />
+                      <span>{displayShortLabel}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
-
-            {/* شبكة العناصر الستة المنهجية */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              
-              {/* 1. ماذا يقيس؟ */}
-              <div className={`p-2.5 rounded-lg border ${
-                isLight ? 'bg-white/80 border-[#DED8C9]' : 'bg-[#152322] border-[#2A3F3D]'
-              } space-y-1`}>
-                <span className="font-bold text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-1.5 text-[11px]">
-                  <Compass className="w-3 h-3 text-[#B8935F]" />
-                  <span>1. ماذا يقيس؟</span>
-                </span>
-                <p className="text-[#53605E] dark:text-[#B7C1BC] text-[11px] leading-relaxed">
-                  {currentCriterionDef.whatItMeasures}
-                </p>
-              </div>
-
-              {/* 2. كيف تتم المقارنة؟ */}
-              <div className={`p-2.5 rounded-lg border ${
-                isLight ? 'bg-white/80 border-[#DED8C9]' : 'bg-[#152322] border-[#2A3F3D]'
-              } space-y-1`}>
-                <span className="font-bold text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-1.5 text-[11px]">
-                  <Scale className="w-3 h-3 text-[#B8935F]" />
-                  <span>2. كيف تتم المقارنة؟ (الآلية الحسابية)</span>
-                </span>
-                <p className="text-[#53605E] dark:text-[#B7C1BC] text-[11px] leading-relaxed">
-                  {currentCriterionDef.howItCompares}
-                </p>
-              </div>
-
-              {/* 3. كيف أقرأ النتيجة؟ */}
-              <div className={`p-2.5 rounded-lg border ${
-                isLight ? 'bg-white/80 border-[#DED8C9]' : 'bg-[#152322] border-[#2A3F3D]'
-              } space-y-1`}>
-                <span className="font-bold text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-1.5 text-[11px]">
-                  <TrendingUp className="w-3 h-3 text-[#B8935F]" />
-                  <span>3. كيف أقرأ النتيجة؟</span>
-                </span>
-                <p className="text-[#53605E] dark:text-[#B7C1BC] text-[11px] leading-relaxed">
-                  {currentCriterionDef.howToReadScore}
-                </p>
-              </div>
-
-              {/* 4. متى أستخدمه؟ */}
-              <div className={`p-2.5 rounded-lg border ${
-                isLight ? 'bg-white/80 border-[#DED8C9]' : 'bg-[#152322] border-[#2A3F3D]'
-              } space-y-1`}>
-                <span className="font-bold text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-1.5 text-[11px]">
-                  <Sparkles className="w-3 h-3 text-[#B8935F]" />
-                  <span>4. متى أستخدمه؟ (سؤال بحثي)</span>
-                </span>
-                <p className="text-[#53605E] dark:text-[#B7C1BC] text-[11px] leading-relaxed">
-                  {currentCriterionDef.whenToUse}
-                </p>
-              </div>
-
-              {/* 5. تنبيه منهجي */}
-              <div className={`p-2.5 rounded-lg border md:col-span-2 ${
-                isLight ? 'bg-amber-50/70 border-amber-200 text-amber-950' : 'bg-amber-950/20 border-amber-800/40 text-amber-200'
-              } space-y-1`}>
-                <span className="font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5 text-[11px]">
-                  <AlertTriangle className="w-3 h-3 shrink-0" />
-                  <span>5. تنبيه منهجي ومحاذير الاستخدام:</span>
-                </span>
-                <p className="text-[11px] leading-relaxed opacity-90">
-                  {currentCriterionDef.methodologicalCaveat}
-                </p>
-                {currentCriterionDef.subOptionsNote && (
-                  <div className="text-[10px] text-[#53605E] dark:text-[#A8BCB9] pt-1 border-t border-amber-300/40 dark:border-amber-700/40">
-                    💡 {currentCriterionDef.subOptionsNote}
+          </ResearchCard>
+        }
+      >
+        {/* ─── VIEW 1 (DEFAULT): INTERACTIVE 114×114 MATRIX & INTERSECTION INSPECTOR ─── */}
+        {/* Kept mounted via CSS class so D3 zoom & canvas transform remain intact when switching views */}
+        <div className={activeView === 'matrix' ? 'space-y-3' : 'hidden'}>
+          {/* Compact Matrix Filter & Navigation Toolbar */}
+          <ResearchCard padding="sm">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              {/* البحث والتحديد */}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <div className="flex flex-col gap-1">
+                    <div className="relative flex items-center">
+                      <Search className="w-3.5 h-3.5 absolute right-2.5 text-[#7B8885] pointer-events-none" />
+                      <input
+                        type="text"
+                        value={surahSearchText}
+                        onChange={(e) => setSurahSearchText(e.target.value)}
+                        placeholder="ابحث عن سورة بالاسم أو الرقم..."
+                        className="w-44 sm:w-52 pr-8 pl-6 py-1.5 bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] text-xs text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] rounded-[6px] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470]"
+                      />
+                      {surahSearchText && (
+                        <button
+                          type="button"
+                          onClick={() => setSurahSearchText('')}
+                          className="absolute left-1.5 text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] p-0.5"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                    {surahSearchText.trim() && surahSearchParsed.kind === 'invalid' && (
+                      <p className="text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300">
+                        {surahSearchParsed.error}
+                      </p>
+                    )}
                   </div>
-                )}
-              </div>
 
-            </div>
-          </div>
-        )}
+                  {filteredSearchSurahs.length > 0 && (
+                    <div className="absolute top-full mt-1 right-0 w-64 bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[6px] shadow-lg z-40 p-1 space-y-0.5">
+                      {filteredSearchSurahs.map(s => (
+                        <button
+                          key={s.number}
+                          type="button"
+                          onClick={() => {
+                            setHighlightedSurahNumber(s.number);
+                            setSurahSearchText('');
+                          }}
+                          className="w-full text-right px-2.5 py-1.5 rounded-[4px] text-xs hover:bg-[#F1ECE0] dark:hover:bg-[#121C1B] flex items-center justify-between text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer"
+                        >
+                          <span className="font-heading font-bold">{s.number}. {formatSurahName(s.name)}</span>
+                          <span className="text-[10px] text-[#7B8885] font-mono">{s.isMeccan ? 'مكية' : 'مدنية'} · {s.totalAyahs} آية</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
 
-        {/* الصف الثاني: البحث، التحديد، التصفية، وأدوات التكبير */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          
-          {/* الجانب الأيمن: البحث عن سورة + قائمة اختيار سورة */}
-          <div className="flex flex-wrap items-center gap-2">
-            
-            {/* حقل البحث السريع */}
-            <div className="relative">
-              <div className="flex flex-col gap-1">
-                <div className="relative flex items-center">
-                  <Search className="w-3.5 h-3.5 absolute right-2.5 text-[#7B8885] pointer-events-none" />
-                  <input
-                    type="text"
-                    value={surahSearchText}
-                    onChange={(e) => setSurahSearchText(e.target.value)}
-                    placeholder="ابحث عن سورة بالاسم أو الرقم..."
-                    className="w-48 sm:w-56 pr-8 pl-6 py-1.5 bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] text-xs text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] rounded-[6px] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470]"
-                  />
-                  {surahSearchText && (
+                <select
+                  value={highlightedSurahNumber ?? ''}
+                  onChange={(e) => {
+                    const val = e.target.value ? Number(e.target.value) : null;
+                    setHighlightedSurahNumber(val);
+                  }}
+                  className="py-1.5 px-2.5 bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] text-xs font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] rounded-[6px] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470] cursor-pointer"
+                >
+                  <option value="">إبراز سورة في المصفوفة...</option>
+                  {surahs.map(s => (
+                    <option key={s.number} value={s.number}>
+                      {s.number}. {s.name} ({s.isMeccan ? 'مكية' : 'مدنية'})
+                    </option>
+                  ))}
+                </select>
+
+                {highlightedSurahNumber !== null && (
+                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] text-xs bg-[#E8F1EF] dark:bg-[#183130] text-[#1A5C5C] dark:text-[#4FB7B2] border border-[#1A5C5C]/30 font-medium">
+                    <span>مميزة: #{highlightedSurahNumber}</span>
                     <button
                       type="button"
-                      onClick={() => setSurahSearchText('')}
-                      className="absolute left-1.5 text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] p-0.5"
+                      onClick={() => setHighlightedSurahNumber(null)}
+                      className="hover:opacity-75 cursor-pointer"
+                      title="إلغاء التمييز"
                     >
                       <X className="w-3 h-3" />
                     </button>
-                  )}
-                </div>
-                {surahSearchText.trim() && surahSearchParsed.kind === 'invalid' && (
-                  <p className="text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300">
-                    {surahSearchParsed.error}
-                  </p>
+                  </span>
                 )}
               </div>
 
-              {/* نتائج البحث المنبثقة */}
-              {filteredSearchSurahs.length > 0 && (
-                <div className="absolute top-full mt-1 right-0 w-64 bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[6px] shadow-lg z-40 p-1 space-y-0.5">
-                  {filteredSearchSurahs.map(s => (
-                    <button
-                      key={s.number}
-                      type="button"
-                      onClick={() => {
-                        setHighlightedSurahNumber(s.number);
-                        setSurahSearchText('');
-                      }}
-                      className="w-full text-right px-2.5 py-1.5 rounded-[4px] text-xs hover:bg-[#F1ECE0] dark:hover:bg-[#121C1B] flex items-center justify-between text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer"
-                    >
-                      <span className="font-heading font-bold">{s.number}. {formatSurahName(s.name)}</span>
-                      <span className="text-[10px] text-[#7B8885] font-mono">{s.isMeccan ? 'مكية' : 'مدنية'} · {s.totalAyahs} آية</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+              {/* تصفية النزول + العتبة + التكبير */}
+              <div className="flex flex-wrap items-center gap-2">
+                <SegmentedControl
+                  size="sm"
+                  value={filterType}
+                  onChange={(v) => setFilterType(v as 'all' | 'Meccan' | 'Medinan')}
+                  options={[
+                    { value: 'all', label: 'الكل (114)' },
+                    { value: 'Meccan', label: 'مكية (86)' },
+                    { value: 'Medinan', label: 'مدنية (28)' }
+                  ]}
+                />
 
-            {/* قائمة منسدلة سريعة لكافة الـ 114 سورة */}
-            <select
-              value={highlightedSurahNumber ?? ''}
-              onChange={(e) => {
-                const val = e.target.value ? Number(e.target.value) : null;
-                setHighlightedSurahNumber(val);
-              }}
-              className="py-1.5 px-2.5 bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] text-xs font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] rounded-[6px] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470] cursor-pointer"
-            >
-              <option value="">إبراز سورة في المصفوفة...</option>
-              {surahs.map(s => (
-                <option key={s.number} value={s.number}>
-                  {s.number}. {s.name} ({s.isMeccan ? 'مكية' : 'مدنية'})
-                </option>
-              ))}
-            </select>
-
-            {/* شارة السورة المبرزة */}
-            {highlightedSurahNumber !== null && (
-              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] text-xs bg-[#E8F1EF] dark:bg-[#183130] text-[#1A5C5C] dark:text-[#4FB7B2] border border-[#1A5C5C]/30 font-medium">
-                <span>مميزة: #{highlightedSurahNumber}</span>
-                <button
-                  type="button"
-                  onClick={() => setHighlightedSurahNumber(null)}
-                  className="hover:opacity-75 cursor-pointer"
-                  title="إلغاء التمييز"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            )}
-
-          </div>
-
-          {/* الجانب الأيسر: تصفية النزول + عتبة التشابه + التكبير */}
-          <div className="flex flex-wrap items-center gap-2">
-            
-            {/* تصفية النزول */}
-            <SegmentedControl
-              size="sm"
-              value={filterType}
-              onChange={(v) => setFilterType(v as 'all' | 'Meccan' | 'Medinan')}
-              options={[
-                { value: 'all', label: 'الكل (114)' },
-                { value: 'Meccan', label: 'مكية (86)' },
-                { value: 'Medinan', label: 'مدنية (28)' }
-              ]}
-            />
-
-            {/* عتبة التشابه */}
-            <div className="flex items-center gap-1.5 text-xs text-[#53605E] dark:text-[#B7C1BC]">
-              <span className="hidden sm:inline">العتبة:</span>
-              <select
-                value={minThreshold}
-                onChange={(e) => setMinThreshold(Number(e.target.value))}
-                className="py-1 px-2 bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] text-xs font-mono text-[#0F1419] dark:text-[#F4F0E7] rounded-[6px] cursor-pointer"
-              >
-                <option value="0.0">الكل (0-100٪)</option>
-                <option value="0.50">&gt; 50٪</option>
-                <option value="0.70">&gt; 70٪</option>
-                <option value="0.85">&gt; 85٪</option>
-                <option value="0.92">&gt; 92٪</option>
-              </select>
-            </div>
-
-            {/* أزرار التكبير */}
-            <div className="flex items-center gap-1 p-0.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0] dark:bg-[#121C1B]">
-              <button
-                type="button"
-                onClick={handleZoomIn}
-                className="p-1 rounded-[4px] hover:bg-[#FBF9F2] dark:hover:bg-[#172322] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer transition-colors"
-                title="تكبير الخريطة"
-              >
-                <ZoomIn className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={handleZoomOut}
-                className="p-1 rounded-[4px] hover:bg-[#FBF9F2] dark:hover:bg-[#172322] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer transition-colors"
-                title="تصغير الخريطة"
-              >
-                <ZoomOut className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={handleResetZoom}
-                className="px-1.5 py-0.5 rounded-[4px] text-[11px] font-mono text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer transition-colors"
-                title="إعادة ضبط المقياس إلى 1.0x"
-              >
-                {zoomLevel.toFixed(1)}x
-              </button>
-            </div>
-
-            {/* زر إعادة ضبط الكل */}
-            {isCustomized && (
-              <ResearchButton
-                variant="quiet"
-                size="sm"
-                icon={<RotateCcw className="w-3 h-3" />}
-                onClick={handleResetAll}
-                title="إعادة ضبط جميع التحديدات والمقاييس"
-              >
-                إعادة ضبط
-              </ResearchButton>
-            )}
-
-          </div>
-
-        </div>
-
-      </ResearchCard>
-
-      {/* ─── ج & د & هـ. المصفوفة المركزية ولوحة التفاصيل ─── */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        
-        {/* ─── ج. مصفوفة التشابه الرئيسية (Columns 1-7/8) ─── */}
-        <div className="lg:col-span-7 xl:col-span-8 space-y-3 flex flex-col items-center">
-          
-          {/* حاوية المصفوفة: Canvas للرسم + SVG للطبقات التفاعلية والخطوط */}
-          <ResearchCard 
-            padding="none" 
-            className="w-full aspect-square max-w-[680px] overflow-hidden select-none relative shadow-xs"
-          >
-            <div 
-              ref={containerRef} 
-              className="w-full h-full relative cursor-crosshair active:cursor-grabbing touch-none"
-              onPointerMove={handlePointerMove}
-              onPointerLeave={handlePointerLeave}
-              onClick={handleClick}
-            >
-              {/* طبقة الـ Canvas عالية الأداء لـ 12,996 خلية */}
-              <canvas
-                ref={canvasRef}
-                className="w-full h-full block absolute inset-0 pointer-events-none"
-              />
-
-              {/* طبقة SVG خفيفة للمحاور والخطوط الإرشادية والتثبيت (أقل من 10 عناصر DOM فقط!) */}
-              <svg 
-                ref={svgOverlayRef} 
-                className="w-full h-full block absolute inset-0 pointer-events-none"
-                viewBox={`0 0 ${viewBoxWidth} ${viewBoxHeight}`}
-              >
-                <defs>
-                  <clipPath id="canvas-matrix-viewport-clip">
-                    <rect width={innerWidth} height={innerHeight} />
-                  </clipPath>
-                </defs>
-
-                {/* 1. المحاور الثابتة (خارج التكبير) */}
-                <g className="axis-group">
-                  {activeSurahs.map((s, idx) => {
-                    const surahNum = s.number;
-                    const isMilestone = idx === 0 || (surahNum % milestoneSteps === 0) || idx === n - 1;
-                    const isSelectedSurah = highlightedSurahNumber === surahNum;
-
-                    if (!isMilestone && !isSelectedSurah) return null;
-                    const pos = margin.left + (idx + 0.5) * cellSize;
-
-                    return (
-                      <g key={surahNum}>
-                        {/* Top tick label */}
-                        <text
-                          x={pos}
-                          y={margin.top - 8}
-                          textAnchor="middle"
-                          fontSize={isSelectedSurah ? 'var(--font-small-meta)' : 'var(--font-small-micro)'}
-                          fontFamily="IBM Plex Mono, monospace"
-                          fontWeight={isSelectedSurah ? '700' : '500'}
-                          fill={isSelectedSurah 
-                            ? (isLight ? '#1A5C5C' : '#4FB7B2') 
-                            : (isLight ? '#7B8885' : '#7D8C87')}
-                        >
-                          {surahNum}
-                        </text>
-
-                        {/* Right tick label */}
-                        <text
-                          x={margin.left + innerWidth + 8}
-                          y={margin.top + (idx + 0.5) * cellSize + 3}
-                          textAnchor="start"
-                          fontSize={isSelectedSurah ? 'var(--font-small-meta)' : 'var(--font-small-micro)'}
-                          fontFamily="IBM Plex Mono, monospace"
-                          fontWeight={isSelectedSurah ? '700' : '500'}
-                          fill={isSelectedSurah 
-                            ? (isLight ? '#1A5C5C' : '#4FB7B2') 
-                            : (isLight ? '#7B8885' : '#7D8C87')}
-                        >
-                          {surahNum}
-                        </text>
-                      </g>
-                    );
-                  })}
-                </g>
-
-                {/* 2. طبقة التكبير المتزامنة للخطوط والعلامات التوضيحية */}
-                <g transform={`translate(${margin.left}, ${margin.top})`}>
-                  <g 
-                    clipPath="url(#canvas-matrix-viewport-clip)"
-                    transform={`translate(${zoomTransform.x}, ${zoomTransform.y}) scale(${zoomTransform.k})`}
+                <div className="flex items-center gap-1.5 text-xs text-[#53605E] dark:text-[#B7C1BC]">
+                  <span className="hidden sm:inline">العتبة:</span>
+                  <select
+                    value={minThreshold}
+                    onChange={(e) => setMinThreshold(Number(e.target.value))}
+                    className="py-1 px-2 bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] text-xs font-mono text-[#0F1419] dark:text-[#F4F0E7] rounded-[6px] cursor-pointer"
                   >
-                    {/* حزمة إبراز السورة المحددة */}
-                    {highlightedIdx !== -1 && (
-                      <g className="highlight-bands">
-                        <rect
-                          x={0}
-                          y={highlightedIdx * cellSize}
-                          width={innerWidth}
-                          height={cellSize}
-                          fill={isLight ? 'rgba(26, 92, 92, 0.15)' : 'rgba(79, 183, 178, 0.22)'}
-                          stroke={isLight ? '#1A5C5C' : '#4FB7B2'}
-                          strokeWidth={0.8}
-                        />
-                        <rect
-                          x={highlightedIdx * cellSize}
-                          y={0}
-                          width={cellSize}
-                          height={innerHeight}
-                          fill={isLight ? 'rgba(26, 92, 92, 0.15)' : 'rgba(79, 183, 178, 0.22)'}
-                          stroke={isLight ? '#1A5C5C' : '#4FB7B2'}
-                          strokeWidth={0.8}
-                        />
-                      </g>
-                    )}
+                    <option value="0.0">الكل (0-100٪)</option>
+                    <option value="0.50">&gt; 50٪</option>
+                    <option value="0.70">&gt; 70٪</option>
+                    <option value="0.85">&gt; 85٪</option>
+                    <option value="0.92">&gt; 92٪</option>
+                  </select>
+                </div>
 
-                    {/* خطوط التأشير المتقاطعة (Crosshairs عند تحريك الفأرة) */}
-                    {hoveredRowIdx !== -1 && hoveredColIdx !== -1 && (
-                      <g className="hover-crosshairs" opacity={0.85}>
-                        <line
-                          x1={0}
-                          y1={(hoveredRowIdx + 0.5) * cellSize}
-                          x2={innerWidth}
-                          y2={(hoveredRowIdx + 0.5) * cellSize}
-                          stroke={isLight ? '#1A5C5C' : '#4FB7B2'}
-                          strokeWidth={1.2}
-                          strokeDasharray="3,3"
-                        />
-                        <line
-                          x1={(hoveredColIdx + 0.5) * cellSize}
-                          y1={0}
-                          x2={(hoveredColIdx + 0.5) * cellSize}
-                          y2={innerHeight}
-                          stroke={isLight ? '#1A5C5C' : '#4FB7B2'}
-                          strokeWidth={1.2}
-                          strokeDasharray="3,3"
-                        />
-                      </g>
-                    )}
+                <div className="flex items-center gap-1 p-0.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0] dark:bg-[#121C1B]">
+                  <button
+                    type="button"
+                    onClick={handleZoomIn}
+                    className="p-1 rounded-[4px] hover:bg-[#FBF9F2] dark:hover:bg-[#172322] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer transition-colors"
+                    title="تكبير الخريطة"
+                  >
+                    <ZoomIn className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleZoomOut}
+                    className="p-1 rounded-[4px] hover:bg-[#FBF9F2] dark:hover:bg-[#172322] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer transition-colors"
+                    title="تصغير الخريطة"
+                  >
+                    <ZoomOut className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleResetZoom}
+                    className="px-1.5 py-0.5 rounded-[4px] text-[11px] font-mono text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer transition-colors"
+                    title="إعادة ضبط المقياس إلى 1.0x"
+                  >
+                    {zoomLevel.toFixed(1)}x
+                  </button>
+                </div>
 
-                    {/* خطوط وإطار الخلية المثبتة (Pinned Crosshairs & Ring) */}
-                    {pinnedRowIdx !== -1 && pinnedColIdx !== -1 && (
-                      <g className="pinned-cell-group">
-                        <line
-                          x1={0}
-                          y1={(pinnedRowIdx + 0.5) * cellSize}
-                          x2={innerWidth}
-                          y2={(pinnedRowIdx + 0.5) * cellSize}
-                          stroke={isLight ? '#1A5C5C' : '#2B7470'}
-                          strokeWidth={2}
-                          strokeDasharray="4,2"
-                        />
-                        <line
-                          x1={(pinnedColIdx + 0.5) * cellSize}
-                          y1={0}
-                          x2={(pinnedColIdx + 0.5) * cellSize}
-                          y2={innerHeight}
-                          stroke={isLight ? '#1A5C5C' : '#2B7470'}
-                          strokeWidth={2}
-                          strokeDasharray="4,2"
-                        />
-                        <rect
-                          x={pinnedColIdx * cellSize}
-                          y={pinnedRowIdx * cellSize}
-                          width={cellSize}
-                          height={cellSize}
-                          stroke={isLight ? '#144848' : '#4FB7B2'}
-                          strokeWidth={Math.max(1.8, cellSize * 0.4)}
-                          fill={isLight ? 'rgba(26, 92, 92, 0.35)' : 'rgba(43, 116, 112, 0.45)'}
-                        />
-                      </g>
-                    )}
-                  </g>
-                </g>
-              </svg>
+                {isCustomized && (
+                  <ResearchButton
+                    variant="quiet"
+                    size="sm"
+                    icon={<RotateCcw className="w-3 h-3" />}
+                    onClick={handleResetAll}
+                    title="إعادة ضبط جميع التحديدات والمقاييس"
+                  >
+                    إعادة ضبط
+                  </ResearchButton>
+                )}
+              </div>
+            </div>
+          </ResearchCard>
 
-              {/* شاشة تحميل أنيقة تحجب الكانفاس بوضوح أثناء حساب المعيار المستقل */}
-              {isCalculating && (
-                <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#FAF8F2]/90 dark:bg-[#121C1B]/90 backdrop-blur-sm transition-opacity duration-200">
-                  <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-white dark:bg-[#152827] border border-[#DED8C9] dark:border-[#2B7470]/50 shadow-xl text-xs font-sans-arabic text-[#1A5C5C] dark:text-[#4FB7B2]">
-                    <Loader2 className="w-4 h-4 animate-spin text-[#1A5C5C] dark:text-[#4FB7B2]" />
-                    <span className="font-bold">جاري حساب مصفوفة {currentCriterionDef.shortLabel}...</span>
+          {/* ─── المصفوفة المركزية وفاحص التقاطع ─── */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            {/* المصفوفة الرئيسية */}
+            <div className="lg:col-span-7 xl:col-span-8 space-y-3 flex flex-col items-center">
+              <ResearchCard
+                padding="none"
+                className="w-full aspect-square max-w-[680px] overflow-hidden select-none relative shadow-xs"
+              >
+                <div
+                  ref={containerRef}
+                  className="w-full h-full relative cursor-crosshair active:cursor-grabbing touch-none"
+                  onPointerMove={handlePointerMove}
+                  onPointerLeave={handlePointerLeave}
+                  onClick={handleClick}
+                >
+                  <canvas
+                    ref={canvasRef}
+                    className="w-full h-full block absolute inset-0 pointer-events-none"
+                  />
+
+                  <svg
+                    ref={svgOverlayRef}
+                    className="w-full h-full block absolute inset-0 pointer-events-none"
+                    viewBox={`0 0 ${viewBoxWidth} ${viewBoxHeight}`}
+                  >
+                    <defs>
+                      <clipPath id="canvas-matrix-viewport-clip">
+                        <rect width={innerWidth} height={innerHeight} />
+                      </clipPath>
+                    </defs>
+
+                    <g className="axis-group">
+                      {activeSurahs.map((s, idx) => {
+                        const surahNum = s.number;
+                        const isMilestone = idx === 0 || (surahNum % milestoneSteps === 0) || idx === n - 1;
+                        const isSelectedSurah = highlightedSurahNumber === surahNum;
+
+                        if (!isMilestone && !isSelectedSurah) return null;
+                        const pos = margin.left + (idx + 0.5) * cellSize;
+
+                        return (
+                          <g key={surahNum}>
+                            <text
+                              x={pos}
+                              y={margin.top - 8}
+                              textAnchor="middle"
+                              fontSize={isSelectedSurah ? 'var(--font-small-meta)' : 'var(--font-small-micro)'}
+                              fontFamily="IBM Plex Mono, monospace"
+                              fontWeight={isSelectedSurah ? '700' : '500'}
+                              fill={isSelectedSurah
+                                ? (isLight ? '#1A5C5C' : '#4FB7B2')
+                                : (isLight ? '#7B8885' : '#7D8C87')}
+                            >
+                              {surahNum}
+                            </text>
+
+                            <text
+                              x={margin.left + innerWidth + 8}
+                              y={margin.top + (idx + 0.5) * cellSize + 3}
+                              textAnchor="start"
+                              fontSize={isSelectedSurah ? 'var(--font-small-meta)' : 'var(--font-small-micro)'}
+                              fontFamily="IBM Plex Mono, monospace"
+                              fontWeight={isSelectedSurah ? '700' : '500'}
+                              fill={isSelectedSurah
+                                ? (isLight ? '#1A5C5C' : '#4FB7B2')
+                                : (isLight ? '#7B8885' : '#7D8C87')}
+                            >
+                              {surahNum}
+                            </text>
+                          </g>
+                        );
+                      })}
+                    </g>
+
+                    <g transform={`translate(${margin.left}, ${margin.top})`}>
+                      <g
+                        clipPath="url(#canvas-matrix-viewport-clip)"
+                        transform={`translate(${zoomTransform.x}, ${zoomTransform.y}) scale(${zoomTransform.k})`}
+                      >
+                        {highlightedIdx !== -1 && (
+                          <g className="highlight-bands">
+                            <rect
+                              x={0}
+                              y={highlightedIdx * cellSize}
+                              width={innerWidth}
+                              height={cellSize}
+                              fill={isLight ? 'rgba(26, 92, 92, 0.15)' : 'rgba(79, 183, 178, 0.22)'}
+                              stroke={isLight ? '#1A5C5C' : '#4FB7B2'}
+                              strokeWidth={0.8}
+                            />
+                            <rect
+                              x={highlightedIdx * cellSize}
+                              y={0}
+                              width={cellSize}
+                              height={innerHeight}
+                              fill={isLight ? 'rgba(26, 92, 92, 0.15)' : 'rgba(79, 183, 178, 0.22)'}
+                              stroke={isLight ? '#1A5C5C' : '#4FB7B2'}
+                              strokeWidth={0.8}
+                            />
+                          </g>
+                        )}
+
+                        {hoveredRowIdx !== -1 && hoveredColIdx !== -1 && (
+                          <g className="hover-crosshairs" opacity={0.85}>
+                            <line
+                              x1={0}
+                              y1={(hoveredRowIdx + 0.5) * cellSize}
+                              x2={innerWidth}
+                              y2={(hoveredRowIdx + 0.5) * cellSize}
+                              stroke={isLight ? '#1A5C5C' : '#4FB7B2'}
+                              strokeWidth={1.2}
+                              strokeDasharray="3,3"
+                            />
+                            <line
+                              x1={(hoveredColIdx + 0.5) * cellSize}
+                              y1={0}
+                              x2={(hoveredColIdx + 0.5) * cellSize}
+                              y2={innerHeight}
+                              stroke={isLight ? '#1A5C5C' : '#4FB7B2'}
+                              strokeWidth={1.2}
+                              strokeDasharray="3,3"
+                            />
+                          </g>
+                        )}
+
+                        {pinnedRowIdx !== -1 && pinnedColIdx !== -1 && (
+                          <g className="pinned-cell-group">
+                            <line
+                              x1={0}
+                              y1={(pinnedRowIdx + 0.5) * cellSize}
+                              x2={innerWidth}
+                              y2={(pinnedRowIdx + 0.5) * cellSize}
+                              stroke={isLight ? '#1A5C5C' : '#2B7470'}
+                              strokeWidth={2}
+                              strokeDasharray="4,2"
+                            />
+                            <line
+                              x1={(pinnedColIdx + 0.5) * cellSize}
+                              y1={0}
+                              x2={(pinnedColIdx + 0.5) * cellSize}
+                              y2={innerHeight}
+                              stroke={isLight ? '#1A5C5C' : '#2B7470'}
+                              strokeWidth={2}
+                              strokeDasharray="4,2"
+                            />
+                            <rect
+                              x={pinnedColIdx * cellSize}
+                              y={pinnedRowIdx * cellSize}
+                              width={cellSize}
+                              height={cellSize}
+                              stroke={isLight ? '#144848' : '#4FB7B2'}
+                              strokeWidth={Math.max(1.8, cellSize * 0.4)}
+                              fill={isLight ? 'rgba(26, 92, 92, 0.35)' : 'rgba(43, 116, 112, 0.45)'}
+                            />
+                          </g>
+                        )}
+                      </g>
+                    </g>
+                  </svg>
+
+                  {isCalculating && (
+                    <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#FAF8F2]/90 dark:bg-[#121C1B]/90 backdrop-blur-sm transition-opacity duration-200">
+                      <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-white dark:bg-[#152827] border border-[#DED8C9] dark:border-[#2B7470]/50 shadow-xl text-xs font-sans-arabic text-[#1A5C5C] dark:text-[#4FB7B2]">
+                        <Loader2 className="w-4 h-4 animate-spin text-[#1A5C5C] dark:text-[#4FB7B2]" />
+                        <span className="font-bold">جاري حساب مصفوفة {currentCriterionDef.shortLabel}...</span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </ResearchCard>
+
+              {/* شريط وسيلة الإيضاح اللوني والتدرج */}
+              <ResearchCard padding="sm" className="w-full max-w-[680px] space-y-1.5">
+                <div className="flex items-center justify-between text-xs text-[#53605E] dark:text-[#B7C1BC] font-sans-arabic">
+                  <span className="font-medium text-[#0F1419] dark:text-[#F4F0E7] flex items-center gap-1.5">
+                    <Sliders className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#2B7470]" />
+                    مفتاح التدرج اللوني للتشابه:
+                  </span>
+                  <div className="flex items-center gap-2 text-[11px]">
+                    <span className="text-[#7B8885] font-mono">
+                      50٪ ← 65٪ ← 78٪ ← 88٪ ← 95٪+
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-sans-arabic text-[#8C6B37] dark:text-[#C5A16A] font-medium mr-2">
+                      <span className="w-2.5 h-2.5 rounded-[2px] bg-[#B8935F] dark:bg-[#C5A16A] inline-block border border-black/10 dark:border-white/10" />
+                      القطر الذاتي (100٪)
+                    </span>
                   </div>
                 </div>
-              )}
-            </div>
-          </ResearchCard>
 
-          {/* شريط وسيلة الإيضاح اللوني والتدرج (Color Legend) */}
-          <ResearchCard padding="sm" className="w-full max-w-[680px] space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-[#53605E] dark:text-[#B7C1BC] font-sans-arabic">
-              <span className="font-medium text-[#0F1419] dark:text-[#F4F0E7] flex items-center gap-1.5">
-                <Sliders className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#2B7470]" />
-                مفتاح التدرج اللوني للتشابه:
-              </span>
-              <div className="flex items-center gap-2 text-[11px]">
-                <span className="text-[#7B8885] font-mono">
-                  50٪ ← 65٪ ← 78٪ ← 88٪ ← 95٪+
-                </span>
-                <span className="inline-flex items-center gap-1 font-sans-arabic text-[#8C6B37] dark:text-[#C5A16A] font-medium mr-2">
-                  <span className="w-2.5 h-2.5 rounded-[2px] bg-[#B8935F] dark:bg-[#C5A16A] inline-block border border-black/10 dark:border-white/10" />
-                  القطر الذاتي (100٪)
-                </span>
+                <div
+                  className="h-2 w-full rounded-[4px] border border-[#DED8C9] dark:border-[#33433F]"
+                  style={{
+                    background: isLight
+                      ? 'linear-gradient(to left, #EDF5F4 0%, #DCEAE7 20%, #BBD9D2 40%, #76B0A5 60%, #2E756C 80%, #1A5C5C 100%)'
+                      : 'linear-gradient(to left, #152827 0%, #183937 20%, #1D4E4A 40%, #23635E 60%, #2B7470 80%, #358A85 100%)'
+                  }}
+                />
+
+                <div className="flex justify-between items-center text-[10px] font-mono text-[#7B8885] dark:text-[#7D8C87] px-0.5">
+                  <span>50٪</span>
+                  <span>65٪</span>
+                  <span>78٪</span>
+                  <span>88٪</span>
+                  <span>95٪</span>
+                  <span className="text-[#1A5C5C] dark:text-[#4FB7B2] font-semibold">100٪ (أعلى توافق زمردي)</span>
+                </div>
+              </ResearchCard>
+
+              <div className="text-[11px] text-[#7B8885] dark:text-[#7D8C87] font-sans-arabic text-center">
+                السحب للتحريك · انقر على أي تقاطع لتثبيته وفحصه في لوحة الفحص الجانبية
               </div>
             </div>
 
-            <div 
-              className="h-2 w-full rounded-[4px] border border-[#DED8C9] dark:border-[#33433F]"
-              style={{
-                background: isLight
-                  ? 'linear-gradient(to left, #EDF5F4 0%, #DCEAE7 20%, #BBD9D2 40%, #76B0A5 60%, #2E756C 80%, #1A5C5C 100%)'
-                  : 'linear-gradient(to left, #152827 0%, #183937 20%, #1D4E4A 40%, #23635E 60%, #2B7470 80%, #358A85 100%)'
-              }}
-            />
-
-            <div className="flex justify-between items-center text-[10px] font-mono text-[#7B8885] dark:text-[#7D8C87] px-0.5">
-              <span>50٪</span>
-              <span>65٪</span>
-              <span>78٪</span>
-              <span>88٪</span>
-              <span>95٪</span>
-              <span className="text-[#1A5C5C] dark:text-[#4FB7B2] font-semibold">100٪ (أعلى توافق زمردي)</span>
-            </div>
-          </ResearchCard>
-
-          {/* إرشادات التحكم السريع */}
-          <div className="text-[11px] text-[#7B8885] dark:text-[#7D8C87] font-sans-arabic text-center">
-            عجلة الفأرة للتكبير والتصغير · السحب للتحريك · انقر على أي تقاطع لتثبيته وفحصه في اللوحة المجاورة
-          </div>
-
-        </div>
-
-        {/* ─── هـ. لوحة تفاصيل السورة والزوج المحدد (Columns 9-12) ─── */}
-        <div className="lg:col-span-5 xl:col-span-4 space-y-4">
-          
-          {/* كارت فاحص التقاطع الرئيسي */}
-          <ResearchCard padding="md" className="space-y-3.5">
-            
-            {/* عنوان اللوحة وحالة التثبيت */}
-            <div className="flex items-center justify-between border-b border-[#DED8C9] dark:border-[#33433F] pb-2.5">
-              <div className="flex items-center gap-2">
-                <div className={`w-6 h-6 rounded-[4px] flex items-center justify-center ${
-                  isPinned 
-                    ? 'bg-[#E8F1EF] text-[#1A5C5C] dark:bg-[#183130] dark:text-[#4FB7B2]' 
-                    : 'bg-[#F1ECE0] text-[#53605E] dark:bg-[#121C1B] dark:text-[#B7C1BC]'
-                }`}>
-                  {isPinned ? <Pin className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                    {isPinned ? 'التقاطع المُثبّت' : (inspectedItem ? 'معاينة التقاطع عند التأشير' : 'فاحص تقاطع السور')}
-                  </h4>
-                  <p className="text-[10px] text-[#7B8885] font-sans-arabic">
-                    {isPinned ? 'المؤشر نشط على الخلية المحددة' : 'انقر على أي خلية لتثبيتها هنا'}
-                  </p>
-                </div>
-              </div>
-
-              {isPinned && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedIntersection(null)}
-                  className="flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[10px] font-sans-arabic border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] hover:bg-[#F1ECE0] dark:bg-[#172322] dark:hover:bg-[#1E2D2C] text-[#53605E] dark:text-[#B7C1BC] transition-colors cursor-pointer"
-                  title="إلغاء التثبيت والعودة للفحص الحر"
-                >
-                  <X className="w-3 h-3" />
-                  <span>إلغاء التثبيت</span>
-                </button>
-              )}
-            </div>
-
-            {isCalculating ? (
-              <div className="py-8 text-center space-y-2.5">
-                <Loader2 className="w-6 h-6 mx-auto animate-spin text-[#1A5C5C] dark:text-[#4FB7B2]" />
-                <div className="space-y-1">
-                  <p className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                    جاري حساب مصفوفة {currentCriterionDef.shortLabel}...
-                  </p>
-                  <p className="text-[11px] leading-relaxed text-[#53605E] dark:text-[#B7C1BC] max-w-[240px] mx-auto">
-                    يتم استخراج مؤشرات التقارب وتحديث لوحة الفحص فور اكتمال الحساب.
-                  </p>
-                </div>
-              </div>
-            ) : inspectedItem ? (
-              <div className="space-y-3 text-xs">
-                
-                {/* نسبة التشابه والتوصيف النوعي */}
-                {(() => {
-                  const isSame = inspectedItem.surahA.number === inspectedItem.surahB.number;
-                  const desc = getSimilarityDescriptor(inspectedItem.score, isSame, inspectedItem.isValid);
-                  return (
-                    <div className="p-3 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0]/60 dark:bg-[#121C1B] space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <span className={`px-2 py-0.5 rounded-[4px] text-[10px] font-sans-arabic font-semibold ${desc.badge}`}>
-                          {desc.label}
-                        </span>
-                        <div className="text-left font-mono">
-                          <span className="text-lg font-bold text-[#8C6B37] dark:text-[#C5A16A] tabular-nums">
-                            {inspectedItem.isValid === false ? 'غير متاح' : `${inspectedItem.percentage}%`}
-                          </span>
-                        </div>
-                      </div>
-                      <p className="text-[11px] leading-relaxed text-[#53605E] dark:text-[#B7C1BC]">
-                        {desc.desc}
+            {/* فاحص تقاطع السور الجانبي */}
+            <div className="lg:col-span-5 xl:col-span-4 space-y-3">
+              <ResearchCard padding="md" className="space-y-3.5">
+                <div className="flex items-center justify-between border-b border-[#DED8C9] dark:border-[#33433F] pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <div className={`w-6 h-6 rounded-[4px] flex items-center justify-center ${
+                      isPinned
+                        ? 'bg-[#E8F1EF] text-[#1A5C5C] dark:bg-[#183130] dark:text-[#4FB7B2]'
+                        : 'bg-[#F1ECE0] text-[#53605E] dark:bg-[#121C1B] dark:text-[#B7C1BC]'
+                    }`}>
+                      {isPinned ? <Pin className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                        {isPinned ? 'التقاطع المُثبّت' : (inspectedItem ? 'معاينة التقاطع عند التأشير' : 'فاحص تقاطع السور')}
+                      </h4>
+                      <p className="text-[10px] text-[#7B8885] font-sans-arabic">
+                        {isPinned ? 'المؤشر نشط على الخلية المحددة' : 'انقر على أي خلية لتثبيتها هنا'}
                       </p>
                     </div>
-                  );
-                })()}
-
-                {/* بطاقتا السورتين جنباً إلى جنب */}
-                <div className="space-y-2">
-                  
-                  {/* السورة الأولى (A) */}
-                  <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] space-y-1.5">
-                    <div className="flex items-center justify-between text-[10px] text-[#7B8885]">
-                      <span className="font-semibold text-[#1A5C5C] dark:text-[#4FB7B2]">السورة الأولى (أفقياً):</span>
-                      <span className="font-mono">{inspectedItem.surahA.isMeccan ? 'مكية' : 'مدنية'}</span>
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                      <div className="font-heading font-bold text-base text-[#0F1419] dark:text-[#F4F0E7]">
-                        <span className="font-mono text-xs text-[#7B8885] ml-1.5">#{inspectedItem.surahA.number}</span>
-                        <span>{formatSurahName(inspectedItem.surahA.name)}</span>
-                      </div>
-
-                      {onSelectSurah && (
-                        <button
-                          type="button"
-                          onClick={() => onSelectSurah(inspectedItem.surahA)}
-                          className="p-1 text-[#7B8885] hover:text-[#1A5C5C] dark:hover:text-[#F4F0E7] rounded cursor-pointer"
-                          title="فتح تفاصيل السورة"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="flex items-center justify-between text-[11px] text-[#53605E] dark:text-[#B7C1BC] pt-1 border-t border-[#DED8C9]/60 dark:border-[#33433F]/60 font-mono">
-                      <span>الآيات: <strong className="text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">{inspectedItem.surahA.totalAyahs}</strong></span>
-                      <span>الكلمات: <strong className="text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">{(inspectedItem.surahA.totalWords ?? 0).toLocaleString('en-US')}</strong></span>
-                      <span>الحروف: <strong className="text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">{(inspectedItem.surahA.totalChars ?? inspectedItem.surahA.letters?.totalLettersPlain ?? 0).toLocaleString('en-US')}</strong></span>
-                    </div>
                   </div>
 
-                  {/* أيقونة الربط بين السورتين */}
-                  <div className="flex items-center justify-center -my-1 relative z-10">
-                    <span className="w-5 h-5 rounded-full border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0] dark:bg-[#121C1B] flex items-center justify-center text-[10px] text-[#7B8885]">
-                      <ArrowRightLeft className="w-2.5 h-2.5" />
-                    </span>
-                  </div>
-
-                  {/* السورة الثانية (B) */}
-                  <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] space-y-1.5">
-                    <div className="flex items-center justify-between text-[10px] text-[#7B8885]">
-                      <span className="font-semibold text-[#1A5C5C] dark:text-[#4FB7B2]">السورة الثانية (رأسياً):</span>
-                      <span className="font-mono">{inspectedItem.surahB.isMeccan ? 'مكية' : 'مدنية'}</span>
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                      <div className="font-heading font-bold text-base text-[#0F1419] dark:text-[#F4F0E7]">
-                        <span className="font-mono text-xs text-[#7B8885] ml-1.5">#{inspectedItem.surahB.number}</span>
-                        <span>{formatSurahName(inspectedItem.surahB.name)}</span>
-                      </div>
-
-                      {onSelectSurah && (
-                        <button
-                          type="button"
-                          onClick={() => onSelectSurah(inspectedItem.surahB)}
-                          className="p-1 text-[#7B8885] hover:text-[#1A5C5C] dark:hover:text-[#F4F0E7] rounded cursor-pointer"
-                          title="فتح تفاصيل السورة"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="flex items-center justify-between text-[11px] text-[#53605E] dark:text-[#B7C1BC] pt-1 border-t border-[#DED8C9]/60 dark:border-[#33433F]/60 font-mono">
-                      <span>الآيات: <strong className="text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">{inspectedItem.surahB.totalAyahs}</strong></span>
-                      <span>الكلمات: <strong className="text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">{(inspectedItem.surahB.totalWords ?? 0).toLocaleString('en-US')}</strong></span>
-                      <span>الحروف: <strong className="text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">{(inspectedItem.surahB.totalChars ?? inspectedItem.surahB.letters?.totalLettersPlain ?? 0).toLocaleString('en-US')}</strong></span>
-                    </div>
-                  </div>
-
+                  {isPinned && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedIntersection(null)}
+                      className="flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[10px] font-sans-arabic border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] hover:bg-[#F1ECE0] dark:bg-[#172322] dark:hover:bg-[#1E2D2C] text-[#53605E] dark:text-[#B7C1BC] transition-colors cursor-pointer"
+                      title="إلغاء التثبيت والعودة للفحص الحر"
+                    >
+                      <X className="w-3 h-3" />
+                      <span>إلغاء التثبيت</span>
+                    </button>
+                  )}
                 </div>
 
-                {/* مؤشرات المقارنة البنائية الحقيقية */}
-                <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0]/50 dark:bg-[#121C1B] space-y-1.5 text-[11px]">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#53605E] dark:text-[#B7C1BC]">فارق الترتيب المصحفي:</span>
-                    <span className="font-medium text-[#0F1419] dark:text-[#F4F0E7] font-mono">
-                      {Math.abs(inspectedItem.surahA.number - inspectedItem.surahB.number) === 0
-                        ? 'القطر الذاتي (نفس السورة)'
-                        : Math.abs(inspectedItem.surahA.number - inspectedItem.surahB.number) === 1
-                        ? 'سورتان متتاليتان'
-                        : `${Math.abs(inspectedItem.surahA.number - inspectedItem.surahB.number)} سورة`}
-                    </span>
+                {isCalculating ? (
+                  <div className="py-8 text-center space-y-2.5">
+                    <Loader2 className="w-6 h-6 mx-auto animate-spin text-[#1A5C5C] dark:text-[#4FB7B2]" />
+                    <div className="space-y-1">
+                      <p className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                        جاري حساب مصفوفة {currentCriterionDef.shortLabel}...
+                      </p>
+                      <p className="text-[11px] leading-relaxed text-[#53605E] dark:text-[#B7C1BC] max-w-[240px] mx-auto">
+                        يتم استخراج مؤشرات التقارب وتحديث لوحة الفحص فور اكتمال الحساب.
+                      </p>
+                    </div>
                   </div>
+                ) : inspectedItem ? (
+                  <div className="space-y-3 text-xs">
+                    {(() => {
+                      const isSame = inspectedItem.surahA.number === inspectedItem.surahB.number;
+                      const desc = getSimilarityDescriptor(inspectedItem.score, isSame, inspectedItem.isValid);
+                      return (
+                        <div className="p-3 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0]/60 dark:bg-[#121C1B] space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            <span className={`px-2 py-0.5 rounded-[4px] text-[10px] font-sans-arabic font-semibold ${desc.badge}`}>
+                              {desc.label}
+                            </span>
+                            <div className="text-left font-mono">
+                              <span className="text-lg font-bold text-[#8C6B37] dark:text-[#C5A16A] tabular-nums">
+                                {inspectedItem.isValid === false ? 'غير متاح' : `${inspectedItem.percentage}%`}
+                              </span>
+                            </div>
+                          </div>
+                          <p className="text-[11px] leading-relaxed text-[#53605E] dark:text-[#B7C1BC]">
+                            {desc.desc}
+                          </p>
+                        </div>
+                      );
+                    })()}
 
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#53605E] dark:text-[#B7C1BC]">تناغم فترة النزول:</span>
-                    <span className="font-medium text-[#0F1419] dark:text-[#F4F0E7]">
-                      {inspectedItem.surahA.isMeccan === inspectedItem.surahB.isMeccan
-                        ? (inspectedItem.surahA.isMeccan ? 'كلتاهما مكية' : 'كلتاهما مدنية')
-                        : 'مكية وأخرى مدنية'}
-                    </span>
-                  </div>
+                    <div className="space-y-2">
+                      <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] space-y-1.5">
+                        <div className="flex items-center justify-between text-[10px] text-[#7B8885]">
+                          <span className="font-semibold text-[#1A5C5C] dark:text-[#4FB7B2]">السورة الأولى (أفقياً):</span>
+                          <span className="font-mono">{inspectedItem.surahA.isMeccan ? 'مكية' : 'مدنية'}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <div className="font-heading font-bold text-base text-[#0F1419] dark:text-[#F4F0E7]">
+                            <span className="font-mono text-xs text-[#7B8885] ml-1.5">#{inspectedItem.surahA.number}</span>
+                            <span>{formatSurahName(inspectedItem.surahA.name)}</span>
+                          </div>
+                          {onSelectSurah && (
+                            <button
+                              type="button"
+                              onClick={() => onSelectSurah(inspectedItem.surahA)}
+                              className="p-1 text-[#7B8885] hover:text-[#1A5C5C] dark:hover:text-[#F4F0E7] rounded cursor-pointer"
+                              title="فتح تفاصيل السورة"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] text-[#53605E] dark:text-[#B7C1BC] pt-1 border-t border-[#DED8C9]/60 dark:border-[#33433F]/60 font-mono">
+                          <span>الآيات: <strong className="text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">{inspectedItem.surahA.totalAyahs}</strong></span>
+                          <span>الكلمات: <strong className="text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">{(inspectedItem.surahA.totalWords ?? 0).toLocaleString('en-US')}</strong></span>
+                          <span>الحروف: <strong className="text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">{(inspectedItem.surahA.totalChars ?? inspectedItem.surahA.letters?.totalLettersPlain ?? 0).toLocaleString('en-US')}</strong></span>
+                        </div>
+                      </div>
 
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#53605E] dark:text-[#B7C1BC]">
-                      {activeCriterion === 'vocabulary'
-                        ? 'معامل جاكارد الموزون (WJ):'
-                        : activeCriterion === 'composite'
-                        ? 'المؤشر التكاملي الدقيق:'
-                        : activeCriterion === 'letters'
-                        ? 'جيب التمام الدقيق (Cosine):'
-                        : `مؤشر ${currentCriterionDef.shortLabel} الدقيق:`}
-                    </span>
-                    <span className="font-mono text-[#8C6B37] dark:text-[#C5A16A] font-bold tabular-nums">
-                      {inspectedItem.isValid === false ? 'غير متاح' : inspectedItem.score.toFixed(4)}
-                    </span>
+                      <div className="flex items-center justify-center -my-1 relative z-10">
+                        <span className="w-5 h-5 rounded-full border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0] dark:bg-[#121C1B] flex items-center justify-center text-[10px] text-[#7B8885]">
+                          <ArrowRightLeft className="w-2.5 h-2.5" />
+                        </span>
+                      </div>
+
+                      <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] space-y-1.5">
+                        <div className="flex items-center justify-between text-[10px] text-[#7B8885]">
+                          <span className="font-semibold text-[#1A5C5C] dark:text-[#4FB7B2]">السورة الثانية (رأسياً):</span>
+                          <span className="font-mono">{inspectedItem.surahB.isMeccan ? 'مكية' : 'مدنية'}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <div className="font-heading font-bold text-base text-[#0F1419] dark:text-[#F4F0E7]">
+                            <span className="font-mono text-xs text-[#7B8885] ml-1.5">#{inspectedItem.surahB.number}</span>
+                            <span>{formatSurahName(inspectedItem.surahB.name)}</span>
+                          </div>
+                          {onSelectSurah && (
+                            <button
+                              type="button"
+                              onClick={() => onSelectSurah(inspectedItem.surahB)}
+                              className="p-1 text-[#7B8885] hover:text-[#1A5C5C] dark:hover:text-[#F4F0E7] rounded cursor-pointer"
+                              title="فتح تفاصيل السورة"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] text-[#53605E] dark:text-[#B7C1BC] pt-1 border-t border-[#DED8C9]/60 dark:border-[#33433F]/60 font-mono">
+                          <span>الآيات: <strong className="text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">{inspectedItem.surahB.totalAyahs}</strong></span>
+                          <span>الكلمات: <strong className="text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">{(inspectedItem.surahB.totalWords ?? 0).toLocaleString('en-US')}</strong></span>
+                          <span>الحروف: <strong className="text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">{(inspectedItem.surahB.totalChars ?? inspectedItem.surahB.letters?.totalLettersPlain ?? 0).toLocaleString('en-US')}</strong></span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0]/50 dark:bg-[#121C1B] space-y-1.5 text-[11px]">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#53605E] dark:text-[#B7C1BC]">فارق الترتيب المصحفي:</span>
+                        <span className="font-medium text-[#0F1419] dark:text-[#F4F0E7] font-mono">
+                          {Math.abs(inspectedItem.surahA.number - inspectedItem.surahB.number) === 0
+                            ? 'القطر الذاتي (نفس السورة)'
+                            : Math.abs(inspectedItem.surahA.number - inspectedItem.surahB.number) === 1
+                              ? 'سورتان متتاليتان'
+                              : `${Math.abs(inspectedItem.surahA.number - inspectedItem.surahB.number)} سورة`}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#53605E] dark:text-[#B7C1BC]">تناغم فترة النزول:</span>
+                        <span className="font-medium text-[#0F1419] dark:text-[#F4F0E7]">
+                          {inspectedItem.surahA.isMeccan === inspectedItem.surahB.isMeccan
+                            ? (inspectedItem.surahA.isMeccan ? 'كلتاهما مكية' : 'كلتاهما مدنية')
+                            : 'مكية وأخرى مدنية'}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#53605E] dark:text-[#B7C1BC]">
+                          {activeCriterion === 'vocabulary'
+                            ? 'معامل جاكارد الموزون (WJ):'
+                            : activeCriterion === 'composite'
+                              ? 'المؤشر التكاملي الدقيق:'
+                              : activeCriterion === 'letters'
+                                ? 'جيب التمام الدقيق (Cosine):'
+                                : `مؤشر ${currentCriterionDef.shortLabel} الدقيق:`}
+                        </span>
+                        <span className="font-mono text-[#8C6B37] dark:text-[#C5A16A] font-bold tabular-nums">
+                          {inspectedItem.isValid === false ? 'غير متاح' : inspectedItem.score.toFixed(4)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <ResearchButton
+                      variant="primary"
+                      className="w-full"
+                      icon={<GitCompare className="w-4 h-4" />}
+                      onClick={() => onCompare(inspectedItem.surahA.number, inspectedItem.surahB.number)}
+                      title="فتح المقارنة المتجهية الكاملة بين السورتين في مختبر المقارنة"
+                    >
+                      فتح المقارنة المتجهية بين السورتين
+                    </ResearchButton>
                   </div>
+                ) : (
+                  <div className="py-6 text-center space-y-2.5">
+                    <Compass className="w-8 h-8 mx-auto text-[#7B8885] opacity-60" />
+                    <div className="space-y-1">
+                      <p className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                        انقر على أي تقاطع لتثبيته وفحصه
+                      </p>
+                      <p className="text-[11px] leading-relaxed text-[#53605E] dark:text-[#B7C1BC] max-w-[240px] mx-auto">
+                        عند النقر على أي خلية، سيتم تثبيت السورتين وعرض كامل خصائصهما ومقياس التشابه هنا دون مغادرة المصفوفة.
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </ResearchCard>
+
+              {/* Compact Quick Link to Macro Summary View */}
+              <div
+                className={`p-3 rounded-[8px] border flex items-center justify-between gap-2 text-xs ${
+                  isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
+                }`}
+              >
+                <div className="min-w-0">
+                  <span className="text-[10px] font-mono text-[#7B8885] block">متوسط المصفوفة العام:</span>
+                  <span className="font-mono font-bold text-sm text-[#1A5C5C] dark:text-[#4FB7B2] tabular-nums">
+                    {matrixSummary.isCalculating ? '...' : `${matrixSummary.averagePct}%`}
+                  </span>
                 </div>
-
-                {/* زر المقارنة المتجهية في مختبر المقارنة */}
-                <ResearchButton
-                  variant="primary"
-                  className="w-full"
-                  icon={<GitCompare className="w-4 h-4" />}
-                  onClick={() => onCompare(inspectedItem.surahA.number, inspectedItem.surahB.number)}
-                  title="فتح المقارنة المتجهية الكاملة بين السورتين في مختبر المقارنة"
+                <button
+                  type="button"
+                  onClick={() => setActiveView('summary')}
+                  className="px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:border-[#1A5C5C] text-[11px] font-bold text-[#1A5C5C] dark:text-[#79A9A0] cursor-pointer whitespace-nowrap"
                 >
-                  فتح المقارنة المتجهية بين السورتين
-                </ResearchButton>
-
+                  عرض المعالم والإحصاءات ←
+                </button>
               </div>
-            ) : (
-              <div className="py-6 text-center space-y-2.5">
-                <Compass className="w-8 h-8 mx-auto text-[#7B8885] opacity-60" />
-                <div className="space-y-1">
-                  <p className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                    انقر على أي تقاطع لتثبيته وفحصه
-                  </p>
-                  <p className="text-[11px] leading-relaxed text-[#53605E] dark:text-[#B7C1BC] max-w-[240px] mx-auto">
-                    عند النقر على أي خلية، سيتم تثبيت السورتين وعرض كامل خصائصهما ومقياس التشابه هنا دون مغادرة المصفوفة.
-                  </p>
-                </div>
-              </div>
-            )}
-
-          </ResearchCard>
-
-          {/* أبرز معالم المصفوفة (Macro Statistical Highlights) */}
-          <ResearchCard padding="sm" className="space-y-2 text-xs">
-            <div className="flex items-center gap-1.5 font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-              <Award className="w-3.5 h-3.5 text-[#8C6B37] dark:text-[#C5A16A]" />
-              <span>أبرز معالم المصفوفة (114 × 114)</span>
             </div>
-
-            {isCalculating ? (
-              <div className="py-6 flex flex-col items-center justify-center gap-2 text-[#7B8885] dark:text-[#7D8C87] text-xs font-sans-arabic">
-                <Loader2 className="w-5 h-5 animate-spin text-[#1A5C5C] dark:text-[#4FB7B2]" />
-                <span className="font-medium">جاري استخراج أبرز معالم {currentCriterionDef.shortLabel}...</span>
-              </div>
-            ) : (
-              <div className="space-y-1.5 text-[11px] font-sans-arabic">
-                <div className="flex items-center justify-between p-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0]/40 dark:bg-[#121C1B]">
-                  <div>
-                    <div className="text-[#7B8885] text-[10px]">أعلى زوج تشابهاً (خارج القطر):</div>
-                    <div className="font-heading font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                      {matrixSummary.topPair.surahA.name} ↔ {matrixSummary.topPair.surahB.name}
-                    </div>
-                  </div>
-                  <span className="font-mono font-bold text-[#8C6B37] dark:text-[#C5A16A] tabular-nums">
-                    {matrixSummary.topPair.percentage}%
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between p-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0]/40 dark:bg-[#121C1B]">
-                  <div>
-                    <div className="text-[#7B8885] text-[10px]">أدنى زوج تشابهاً:</div>
-                    <div className="font-heading font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                      {matrixSummary.minPair.surahA.name} ↔ {matrixSummary.minPair.surahB.name}
-                    </div>
-                  </div>
-                  <span className="font-mono font-bold text-[#53605E] dark:text-[#B7C1BC] tabular-nums">
-                    {matrixSummary.minPair.percentage}%
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between pt-1 text-[#53605E] dark:text-[#B7C1BC]">
-                  <span>متوسط التشابه الإجمالي العام:</span>
-                  <span className="font-mono font-bold text-[#1A5C5C] dark:text-[#4FB7B2] tabular-nums">
-                    {matrixSummary.averagePct}%
-                  </span>
-                </div>
-              </div>
-            )}
-          </ResearchCard>
-
-          {/* إفصاح منهجي هادئ */}
-          <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0]/30 dark:bg-[#121C1B]/60 text-[11px] leading-relaxed text-[#53605E] dark:text-[#B7C1BC]">
-            <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">إفصاح منهجي: </span>
-            تشابه توزيع نسب الحروف يقيس التقارب الهجائي العام للسان العربي في نصوص السور، ولا يعني تطابقاً في المعنى أو السياق البلاغي. وتتأثر السور القصيرة بصغر حجم العينة.
           </div>
-
         </div>
 
-      </div>
+        {/* ─── VIEW 2: MACRO STATISTICAL HIGHLIGHTS & METHODOLOGICAL DISCLOSURE ─── */}
+        {activeView === 'summary' && (
+          <div className="space-y-4 animate-in fade-in duration-200">
+            <ResearchCard padding="md" className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#DED8C9] dark:border-[#33433F] pb-3">
+                <div className="flex items-center gap-2 font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                  <Award className="w-4 h-4 text-[#8C6B37] dark:text-[#C5A16A]" />
+                  <span>أبرز معالم المصفوفة (114 × 114) — {currentCriterionDef.label}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowCriterionInfo(true)}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1A5C5C] dark:text-[#79A9A0] hover:underline cursor-pointer"
+                >
+                  <Info className="w-3.5 h-3.5" />
+                  <span>فتح شرح المعيار ومعادلته</span>
+                </button>
+              </div>
 
+              {isCalculating ? (
+                <div className="py-10 flex flex-col items-center justify-center gap-2 text-[#7B8885] dark:text-[#7D8C87] text-xs font-sans-arabic">
+                  <Loader2 className="w-6 h-6 animate-spin text-[#1A5C5C] dark:text-[#4FB7B2]" />
+                  <span className="font-medium">جاري استخراج أبرز معالم {currentCriterionDef.shortLabel}...</span>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs font-sans-arabic">
+                  <div className="p-3.5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] flex flex-col justify-between gap-3">
+                    <div>
+                      <span className="text-[11px] font-mono text-[#7B8885]">أعلى زوج تشابهاً (خارج القطر)</span>
+                      <div className="font-heading font-bold text-base text-[#0F1419] dark:text-[#F4F0E7] mt-1">
+                        {formatSurahName(matrixSummary.topPair.surahA.name)} ↔ {formatSurahName(matrixSummary.topPair.surahB.name)}
+                      </div>
+                      <div className="font-mono font-bold text-2xl text-[#8C6B37] dark:text-[#C5A16A] tabular-nums mt-1">
+                        {matrixSummary.topPair.percentage}%
+                      </div>
+                    </div>
+                    <ResearchButton
+                      variant="quiet"
+                      size="sm"
+                      icon={<GitCompare className="w-3.5 h-3.5" />}
+                      onClick={() => onCompare(matrixSummary.topPair.surahA.number, matrixSummary.topPair.surahB.number)}
+                    >
+                      مقارنة هذا الزوج
+                    </ResearchButton>
+                  </div>
+
+                  <div className="p-3.5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] flex flex-col justify-between gap-3">
+                    <div>
+                      <span className="text-[11px] font-mono text-[#7B8885]">أدنى زوج تشابهاً</span>
+                      <div className="font-heading font-bold text-base text-[#0F1419] dark:text-[#F4F0E7] mt-1">
+                        {formatSurahName(matrixSummary.minPair.surahA.name)} ↔ {formatSurahName(matrixSummary.minPair.surahB.name)}
+                      </div>
+                      <div className="font-mono font-bold text-2xl text-[#53605E] dark:text-[#B7C1BC] tabular-nums mt-1">
+                        {matrixSummary.minPair.percentage}%
+                      </div>
+                    </div>
+                    <ResearchButton
+                      variant="quiet"
+                      size="sm"
+                      icon={<GitCompare className="w-3.5 h-3.5" />}
+                      onClick={() => onCompare(matrixSummary.minPair.surahA.number, matrixSummary.minPair.surahB.number)}
+                    >
+                      مقارنة هذا الزوج
+                    </ResearchButton>
+                  </div>
+
+                  <div className="p-3.5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] flex flex-col justify-between gap-3">
+                    <div>
+                      <span className="text-[11px] font-mono text-[#7B8885]">متوسط التشابه الإجمالي العام</span>
+                      <div className="font-mono font-bold text-2xl text-[#1A5C5C] dark:text-[#4FB7B2] tabular-nums mt-2">
+                        {matrixSummary.averagePct}%
+                      </div>
+                      <p className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] mt-1 leading-relaxed">
+                        محسوب عبر 6,441 زوجاً فريداً من تقاطعات السور (خارج القطر الذاتي).
+                      </p>
+                    </div>
+                    <ResearchButton
+                      variant="quiet"
+                      size="sm"
+                      icon={<Grid3x3 className="w-3.5 h-3.5" />}
+                      onClick={() => setActiveView('matrix')}
+                    >
+                      العودة للشبكة البصرية
+                    </ResearchButton>
+                  </div>
+                </div>
+              )}
+            </ResearchCard>
+
+            {/* إفصاح منهجي هادئ */}
+            <div className="p-3.5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs leading-relaxed text-[#53605E] dark:text-[#B7C1BC]">
+              <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">إفصاح منهجي: </span>
+              تشابه توزيع نسب الحروف يقيس التقارب الهجائي العام للسان العربي في نصوص السور، ولا يعني تطابقاً في المعنى أو السياق البلاغي. وتتأثر السور القصيرة بصغر حجم العينة.
+            </div>
+          </div>
+        )}
+      </ResearchLabShell>
+
+      {/* ON-DEMAND DRAWER: CRITERION EXPLAINER & METHODOLOGICAL CONSTRAINTS */}
+      <LabDrawer
+        isOpen={showCriterionInfo}
+        onClose={() => setShowCriterionInfo(false)}
+        title={currentCriterionDef.label}
+        subtitle={currentCriterionDef.description}
+        icon={<currentCriterionDef.icon className="w-4 h-4" />}
+      >
+        <div className="space-y-3 text-xs">
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#DED8C9] dark:border-[#33433F]">
+            <span
+              className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
+                isLight ? currentCriterionDef.color.badgeLight : currentCriterionDef.color.badgeDark
+              }`}
+            >
+              {currentCriterionDef.badge}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setShowCriterionInfo(false);
+                openGuide('similarity-matrix');
+              }}
+              className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
+            >
+              <Compass className="w-3.5 h-3.5" />
+              <span>التفاصيل المنهجية الكاملة للدليل</span>
+            </button>
+          </div>
+
+          <div className={`p-3 rounded-lg border space-y-1 ${isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'}`}>
+            <span className="font-bold text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-1.5 text-[11px]">
+              <Compass className="w-3.5 h-3.5 text-[#B8935F]" />
+              <span>1. ماذا يقيس؟</span>
+            </span>
+            <p className="text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+              {currentCriterionDef.whatItMeasures}
+            </p>
+          </div>
+
+          <div className={`p-3 rounded-lg border space-y-1 ${isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'}`}>
+            <span className="font-bold text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-1.5 text-[11px]">
+              <Scale className="w-3.5 h-3.5 text-[#B8935F]" />
+              <span>2. كيف تتم المقارنة؟ (الآلية الحسابية)</span>
+            </span>
+            <p className="text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+              {currentCriterionDef.howItCompares}
+            </p>
+          </div>
+
+          <div className={`p-3 rounded-lg border space-y-1 ${isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'}`}>
+            <span className="font-bold text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-1.5 text-[11px]">
+              <TrendingUp className="w-3.5 h-3.5 text-[#B8935F]" />
+              <span>3. كيف أقرأ النتيجة؟</span>
+            </span>
+            <p className="text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+              {currentCriterionDef.howToReadScore}
+            </p>
+          </div>
+
+          <div className={`p-3 rounded-lg border space-y-1 ${isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'}`}>
+            <span className="font-bold text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-1.5 text-[11px]">
+              <Sparkles className="w-3.5 h-3.5 text-[#B8935F]" />
+              <span>4. متى أستخدمه؟ (سؤال بحثي)</span>
+            </span>
+            <p className="text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+              {currentCriterionDef.whenToUse}
+            </p>
+          </div>
+
+          <div className={`p-3 rounded-lg border space-y-1 ${
+            isLight ? 'bg-amber-50/70 border-amber-200 text-amber-950' : 'bg-amber-950/20 border-amber-800/40 text-amber-200'
+          }`}>
+            <span className="font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5 text-[11px]">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+              <span>5. تنبيه منهجي ومحاذير الاستخدام:</span>
+            </span>
+            <p className="leading-relaxed opacity-90">
+              {currentCriterionDef.methodologicalCaveat}
+            </p>
+            {currentCriterionDef.subOptionsNote && (
+              <div className="text-[10px] text-[#53605E] dark:text-[#A8BCB9] pt-1 border-t border-amber-300/40 dark:border-amber-700/40">
+                💡 {currentCriterionDef.subOptionsNote}
+              </div>
+            )}
+          </div>
+        </div>
+      </LabDrawer>
     </div>
   );
 };

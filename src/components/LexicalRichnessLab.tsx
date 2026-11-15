@@ -10,12 +10,12 @@ import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { WordVersesModal } from './WordVersesModal';
 import { useLexicalWorker } from '../hooks/useLexicalWorker';
 import { ToolGuideButton } from './toolGuide/ToolGuideButton';
+import { ResearchLabShell, LabDrawer, ResearchLabNavItem } from './ui/ResearchLabShell';
 import {
   TrendingDown,
   Sparkles,
   BarChart2,
   Search,
-  Brain,
   HelpCircle,
   Hash,
   Activity,
@@ -23,7 +23,7 @@ import {
   Award,
   Filter,
   CheckCircle2,
-  Zap,
+  SlidersHorizontal,
   Loader2
 } from 'lucide-react';
 import {
@@ -46,11 +46,13 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
   const { activeProfile, isBaselineActive } = useStatisticalStandards();
 
   const [selectedSurahNumber, setSelectedSurahNumber] = useState<number>(1);
-  const [activeTab, setActiveTab] = useState<'zipf' | 'ttr-atlas' | 'top-words' | 'methodology'>('zipf');
+  const [activeTab, setActiveTab] = useState<'zipf' | 'ttr-atlas' | 'top-words'>('zipf');
   const [atlasSearch, setAtlasSearch] = useState<string>('');
   const [excludeStopwords, setExcludeStopwords] = useState<boolean>(false);
   const [unifyLemmas, setUnifyLemmas] = useState<boolean>(true);
   const [selectedWordForModal, setSelectedWordForModal] = useState<string | null>(null);
+  const [isFiltersDrawerOpen, setIsFiltersDrawerOpen] = useState<boolean>(false);
+  const [isMethodologyDrawerOpen, setIsMethodologyDrawerOpen] = useState<boolean>(false);
 
   // Phase 2 Zipf State: scale mode, rank range, and line visibility toggles
   const [zipfScaleMode, setZipfScaleMode] = useState<'log-log' | 'linear' | 'log-coords'>('log-log');
@@ -153,312 +155,224 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
   const isDark = theme === 'dark';
   const isLight = !isDark;
 
-  return (
-    <div className="w-full space-y-5 animate-fadeIn">
-      {/* Header Banner */}
-      <div className={`p-5 rounded-[8px] border transition-all ${
-        isDark 
-          ? 'bg-[#172322] border-[#33433F] shadow-xs' 
-          : 'bg-[#FBF9F2] border-[#DED8C9] shadow-xs'
-      }`}>
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-start gap-3.5">
-            <div className="w-10 h-10 rounded-[6px] flex items-center justify-center border border-[#1A5C5C]/30 bg-[#1A5C5C]/10 dark:bg-[#2B7470]/15 text-[#1A5C5C] dark:text-[#C5A16A]">
-              <Brain className="w-5 h-5 text-[#1A5C5C] dark:text-[#C5A16A]" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="w-1.5 h-4 bg-[#1A5C5C] dark:bg-[#2B7470] rounded-xs" />
-                <h1 className={`text-2xl font-bold tracking-tight font-sans-arabic ${isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'}`}>
-                  مختبر زيف، والتنوع المعجمي
-                </h1>
-                <ToolGuideButton toolId="lexical-richness" size="sm" />
-                <span className="px-2.5 py-0.5 rounded-[4px] text-[11px] font-bold font-mono bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] border border-[#B8935F]/40">
-                  قانون زيف والإنتروبيا
-                </span>
-                {isWorkerCalculating ? (
-                  <span className="flex items-center gap-1 text-[11px] font-mono text-[#C5A16A] bg-[#C5A16A]/10 px-2.5 py-0.5 rounded-[4px] border border-[#C5A16A]/20 animate-pulse">
-                    <Loader2 className="w-3 h-3 animate-spin text-[#C5A16A]" />
-                    <span>معالجة خيطية سريعة...</span>
-                  </span>
-                ) : (
-                  <span className={`hidden sm:flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-[4px] border ${
-                    isLight 
-                      ? 'text-[#1A5C5C] bg-[#1A5C5C]/10 border-[#1A5C5C]/20' 
-                      : 'text-[#C5A16A] bg-[#2B7470]/15 border-[#2B7470]/30'
-                  }`}>
-                    <Zap className="w-3 h-3" />
-                    <span>مُعالج Web Worker فوري</span>
-                  </span>
-                )}
-              </div>
-              <p className={`text-sm mt-1 max-w-3xl leading-relaxed font-sans-arabic ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>
-                تطبيق نماذج اللسانيات الحاسوبية العالمية على النص القرآني: مؤشر التنوع المعجمي (TTR)، ومنحنى قانون زيف اللوغاريتمي، وقياس إنتروبيا شانون للمعلومات.
-              </p>
-            </div>
-          </div>
+  const activeFilterCount = (excludeStopwords ? 1 : 0) + (!unifyLemmas ? 1 : 0);
 
-          {/* Surah Dropdown & Content Lexicon Toggle */}
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2.5">
-            {/* Academic Content Lexicon vs All Tokens Toggle Filter */}
-            <div className={`flex items-center p-1 rounded-[8px] border text-xs font-medium transition-all ${
-              isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
-            }`}>
-              <button
-                type="button"
-                onClick={() => setExcludeStopwords(false)}
-                className={`px-2.5 py-1 rounded-lg transition-all font-semibold flex items-center gap-1.5 cursor-pointer ${
-                  !excludeStopwords
-                    ? 'bg-[#1A5C5C] text-white shadow-2xs font-bold'
-                    : isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-[#A8BCB9] hover:text-[#F4F0E7]'
-                }`}
-                title="عرض كافة الكلمات دون استثناء بما فيها حروف المعاني والجر والضمائر"
-              >
-                <span>كافة الكلمات</span>
-                <span className="text-[10px] opacity-75 font-mono">({analysis.totalTokens + (analysis.stopwordsExcludedCount || 0)})</span>
-              </button>
+  const lexicalNavItems: ResearchLabNavItem[] = [
+    {
+      id: 'zipf',
+      label: 'منحنى قانون زيف والمؤشرات',
+      icon: <TrendingDown className="w-3.5 h-3.5" />,
+    },
+    {
+      id: 'ttr-atlas',
+      label: 'تصنيف السور (TTR)',
+      icon: <BarChart2 className="w-3.5 h-3.5" />,
+      count: 114,
+    },
+    {
+      id: 'top-words',
+      label: 'أعلى المفردات تواتراً',
+      icon: <Layers className="w-3.5 h-3.5" />,
+      count: analysis.topWords.length,
+    },
+  ];
 
-              <button
-                type="button"
-                onClick={() => setExcludeStopwords(true)}
-                className={`px-2.5 py-1 rounded-lg transition-all font-semibold flex items-center gap-1.5 cursor-pointer ${
-                  excludeStopwords
-                    ? 'bg-[#1A5C5C] text-white shadow-2xs font-bold'
-                    : isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-[#A8BCB9] hover:text-[#F4F0E7]'
-                }`}
-                title="استبعاد حروف المعاني (في، من، إلى، ما، لا...) وإظهار المفردات الدلالية الصرفة (الأسماء والأفعال)"
-              >
-                <Filter className="w-3 h-3 text-[#C5A16A]" />
-                <span>المفردات الدلالية</span>
-                <span className="text-[10px] opacity-75 font-mono">({analysis.totalTokens})</span>
-              </button>
-            </div>
-
-            {/* Lemma Unification Toggle (توحيد الأصل المعجمي والسوابق مثل الله/والله) */}
-            <div className={`flex items-center p-1 rounded-[8px] border text-xs font-medium transition-all ${
-              isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
-            }`}>
-              <button
-                type="button"
-                onClick={() => setUnifyLemmas(true)}
-                className={`px-2.5 py-1 rounded-lg transition-all font-semibold flex items-center gap-1.5 cursor-pointer ${
-                  unifyLemmas
-                    ? 'bg-[#1A5C5C] text-white shadow-2xs font-bold'
-                    : isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-[#A8BCB9] hover:text-[#F4F0E7]'
-                }`}
-                title="توحيد تنويعات الكلمة الواحدة (الله، والله، بالله، لله) تحت أصل معجمي واحد لضبط قانون زيف ورتب الكلمات"
-              >
-                <CheckCircle2 className="w-3 h-3 text-[#C5A16A]" />
-                <span>توحيد معجمي</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setUnifyLemmas(false)}
-                className={`px-2.5 py-1 rounded-lg transition-all font-semibold flex items-center gap-1.5 cursor-pointer ${
-                  !unifyLemmas
-                    ? 'bg-[#1A5C5C] text-white shadow-2xs font-bold'
-                    : isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-[#A8BCB9] hover:text-[#F4F0E7]'
-                }`}
-                title="فصل الكلمات حسب الرسم السطحي الحرفي الخام دون تجريد الواو أو الباء"
-              >
-                <span>رسم خام</span>
-              </button>
-            </div>
-
-            <div className="flex items-center gap-2 flex-wrap">
-              <ToolGuideButton 
-                toolId="lexical-richness" 
-                label="دليل الأداة" 
-                size="md" 
-                variant="outline" 
-                tooltipText="دليل وشرح مختبر زيف والتنوع المعجمي"
-              />
-              <label className={`text-xs font-medium whitespace-nowrap ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>السورة الحالية:</label>
-              <select
-                value={selectedSurahNumber}
-                onChange={(e) => setSelectedSurahNumber(Number(e.target.value))}
-                aria-label="اختر السورة لتحليل مختبر زيف، والتنوع المعجمي"
-                className={`px-3 py-2 rounded-[8px] text-sm font-semibold border outline-none cursor-pointer transition-all ${
-                  isLight 
-                    ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] focus:border-[#1A5C5C]' 
-                    : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] focus:border-[#2B7470]'
-                }`}
-              >
-                {surahs.map(s => (
-                  <option key={s.number} value={s.number}>
-                    {s.number}. {formatSurahName(s.name)} ({s.totalWords} كلمة)
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+  const topNoticeNode = !isBaselineActive ? (
+    <div className="p-3 rounded-[6px] border border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
+      <TrendingDown className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+      <div className="space-y-1">
+        <div className="font-bold">
+          تنبيه منهجي: مؤشرات التنوع المعجمي وقانون زيف تستند للتوكنات اللفظية
         </div>
-
-        {/* Methodological notice when non-baseline statistical standard is active */}
-        {!isBaselineActive && (
-          <div className="mt-4 p-3 rounded-[6px] border border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
-            <TrendingDown className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <div className="font-bold">
-                تنبيه منهجي: مؤشرات التنوع المعجمي وقانون زيف تستند للتوكنات اللفظية
-              </div>
-              <div className="text-[11px] leading-relaxed opacity-90">
-                المعيار الإحصائي الخطي النشط حالياً هو ({activeProfile.name}). نلفت انتباه الباحث إلى أن حسابات التنوع المعجمي (TTR) ومؤشر هيردان ومنحنيات قانون زيف تعتمد على التوكنات اللفظية القرآنية الصرفة ومفردات السور، وهي مستقلة تماماً عن تصنيفات ومعايير عد الحروف الخطية الفردية.
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* 5 KPI Metric Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))] gap-3 mt-5">
-          {/* TTR (Type-Token Ratio) */}
-          <div className={`p-3.5 rounded-[8px] border transition-all ${
-            isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
-          }`}>
-            <div className={`text-[11px] flex items-center justify-between ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-              <span>التنوع المعجمي (TTR)</span>
-              <Award className="w-3.5 h-3.5 text-[#1A5C5C]" />
-            </div>
-            <div className="mt-1 flex items-baseline gap-1.5">
-              <span className={`text-2xl font-bold font-mono ${isLight ? 'text-[#1A5C5C]' : 'text-[#4FB7B2]'}`}>
-                {analysis.ttr}%
-              </span>
-              <span className={`text-[10px] ${isLight ? 'text-[#7C8B89]' : 'text-[#6B8580]'}`}>
-                ({analysis.uniqueTypes}/{analysis.totalTokens})
-              </span>
-            </div>
-          </div>
-
-          {/* Shannon Entropy */}
-          <div className={`p-3.5 rounded-[8px] border transition-all ${
-            isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
-          }`}>
-            <div className={`text-[11px] flex items-center justify-between ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-              <span>إنتروبيا شانون (H)</span>
-              <Sparkles className="w-3.5 h-3.5 text-[#C5A16A]" />
-            </div>
-            <div className="mt-1 flex items-baseline gap-1.5">
-              <span className={`text-2xl font-bold font-mono ${isLight ? 'text-[#8C6B37]' : 'text-[#C5A16A]'}`}>
-                {analysis.shannonEntropy}
-              </span>
-              <span className={`text-[10px] ${isLight ? 'text-[#7C8B89]' : 'text-[#6B8580]'}`}>
-                بت/مفردة
-              </span>
-            </div>
-          </div>
-
-          {/* Zipf Slope & Exponent */}
-          <div className={`p-3.5 rounded-[8px] border transition-all ${
-            isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
-          }`}>
-            <div className={`text-[11px] flex items-center justify-between ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-              <span>ميل انحدار OLS (Slope β)</span>
-              <TrendingDown className="w-3.5 h-3.5 text-[#1A5C5C]" />
-            </div>
-            <div className="mt-1 flex items-baseline gap-1.5">
-              <span className={`text-2xl font-bold font-mono ${isLight ? 'text-[#1A5C5C]' : 'text-[#2B7470]'}`}>
-                {analysis.zipfSlope !== null ? analysis.zipfSlope : '—'}
-              </span>
-              <span className={`text-[10px] ${isLight ? 'text-[#7C8B89]' : 'text-[#6B8580]'}`}>
-                {analysis.powerLawExponent !== null && analysis.powerLawExponent !== undefined 
-                  ? `الأس المقابل: s = ${analysis.powerLawExponent}` 
-                  : 'غير قابل للتقدير'}
-              </span>
-            </div>
-          </div>
-
-          {/* R2 Descriptive Goodness of fit */}
-          <div className={`p-3.5 rounded-[8px] border transition-all ${
-            isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
-          }`}>
-            <div className={`text-[11px] flex items-center justify-between ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-              <span>معامل التحديد الوصفي (R²)</span>
-              <Activity className="w-3.5 h-3.5 text-[#C5A16A]" />
-            </div>
-            <div className="mt-1 flex items-baseline gap-1.5">
-              <span className={`text-2xl font-bold font-mono ${isLight ? 'text-[#8C6B37]' : 'text-[#C5A16A]'}`}>
-                {analysis.zipfR2 !== null ? analysis.zipfR2 : '—'}
-              </span>
-              <span className={`text-[10px] ${isLight ? 'text-[#7C8B89]' : 'text-[#6B8580]'}`}>
-                {analysis.zipfR2 === null 
-                  ? 'غير قابل للتقدير' 
-                  : analysis.zipfR2 >= 0.85 ? 'ملاءمة قوية (OLS)' : analysis.zipfR2 >= 0.65 ? 'ملاءمة معتدلة (OLS)' : 'ملاءمة ضعيفة (OLS)'}
-              </span>
-            </div>
-          </div>
-
-          {/* Hapax Legomena in Surah */}
-          <div className={`p-3.5 rounded-[8px] border transition-all ${
-            isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
-          }`}>
-            <div className={`text-[11px] flex items-center justify-between ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-              <span>الألفاظ الفريدة (Hapax)</span>
-              <Hash className="w-3.5 h-3.5 text-[#1A5C5C]" />
-            </div>
-            <div className="mt-1 flex items-baseline gap-1.5">
-              <span className={`text-2xl font-bold font-mono ${isLight ? 'text-[#1A5C5C]' : 'text-[#A3E635]'}`}>
-                {analysis.hapaxCount}
-              </span>
-              <span className={`text-[10px] ${isLight ? 'text-[#7C8B89]' : 'text-[#6B8580]'}`}>
-                ({analysis.hapaxPercentage}%)
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Sub-tab Navigation */}
-        <div className="flex items-center gap-2 mt-4 pt-3 border-t border-[#DED8C9] dark:border-[#33433F] flex-wrap">
-          <button
-            onClick={() => setActiveTab('zipf')}
-            className={`px-3 py-1.5 rounded-[6px] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-              activeTab === 'zipf'
-                ? 'bg-[#1A5C5C] text-[#F4F0E7] shadow-xs'
-                : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
-            }`}
-          >
-            <TrendingDown className="w-3.5 h-3.5" />
-            منحنى قانون زيف اللوغاريتمي (Log-Log)
-          </button>
-          <button
-            onClick={() => setActiveTab('ttr-atlas')}
-            className={`px-3 py-1.5 rounded-[6px] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-              activeTab === 'ttr-atlas'
-                ? 'bg-[#1A5C5C] text-[#F4F0E7] shadow-xs'
-                : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
-            }`}
-          >
-            <BarChart2 className="w-3.5 h-3.5" />
-            تصنيف السور حسب التنوع المعجمي (TTR)
-          </button>
-          <button
-            onClick={() => setActiveTab('top-words')}
-            className={`px-3 py-1.5 rounded-[6px] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-              activeTab === 'top-words'
-                ? 'bg-[#1A5C5C] text-[#F4F0E7] shadow-xs'
-                : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            أعلى المفردات تواتراً في السورة
-          </button>
-          <button
-            onClick={() => setActiveTab('methodology')}
-            className={`px-3 py-1.5 rounded-[6px] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-              activeTab === 'methodology'
-                ? 'bg-[#1A5C5C] text-[#F4F0E7] shadow-xs'
-                : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
-            }`}
-          >
-            <HelpCircle className="w-3.5 h-3.5" />
-            المنهجية العلمية ومعادلات القياس
-          </button>
+        <div className="text-[11px] leading-relaxed opacity-90">
+          المعيار الإحصائي الخطي النشط حالياً هو ({activeProfile.name}). نلفت انتباه الباحث إلى أن حسابات التنوع المعجمي (TTR) ومؤشر هيردان ومنحنيات قانون زيف تعتمد على التوكنات اللفظية القرآنية الصرفة ومفردات السور، وهي مستقلة تماماً عن تصنيفات ومعايير عد الحروف الخطية الفردية.
         </div>
       </div>
+    </div>
+  ) : undefined;
 
-      {/* Tab 1: Zipf's Law Log-Log Curve */}
+  return (
+    <div className="w-full space-y-4 animate-fadeIn">
+      <ResearchLabShell
+        title="مختبر زيف، والتنوع المعجمي"
+        subtitle="تطبيق نماذج اللسانيات الحاسوبية العالمية على النص القرآني: مؤشر التنوع المعجمي (TTR)، ومنحنى قانون زيف اللوغاريتمي، وقياس إنتروبيا شانون للمعلومات."
+        metaItems={[
+          activeMushaf === 'madani' ? 'مصحف المدينة (ورش)' : 'المصحف الكوفي (حفص)',
+          `${selectedSurahNumber}. ${formatSurahName(analysis.surahName)}`,
+          excludeStopwords ? 'المفردات الدلالية' : 'كافة الكلمات',
+          unifyLemmas ? 'توحيد معجمي' : 'رسم خام',
+          isWorkerCalculating ? (
+            <span className="inline-flex items-center gap-1 text-[#8C6B37] dark:text-[#C5A16A]">
+              <Loader2 className="w-3 h-3 animate-spin" />
+              <span>معالجة خيطية...</span>
+            </span>
+          ) : null,
+        ]}
+        navItems={lexicalNavItems}
+        activeNavId={activeTab}
+        onSelectNav={(id) => setActiveTab(id as 'zipf' | 'ttr-atlas' | 'top-words')}
+        sidebarTitle="محاور المختبر"
+        headerControls={
+          <div className="flex items-center gap-2">
+            <label
+              htmlFor="lexical-surah-select"
+              className={`text-xs font-medium whitespace-nowrap ${
+                isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'
+              }`}
+            >
+              السورة:
+            </label>
+            <select
+              id="lexical-surah-select"
+              value={selectedSurahNumber}
+              onChange={(e) => setSelectedSurahNumber(Number(e.target.value))}
+              aria-label="اختر السورة لتحليل مختبر زيف، والتنوع المعجمي"
+              className={`px-3 py-1.5 rounded-[6px] text-xs font-semibold border outline-none cursor-pointer transition-all ${
+                isLight
+                  ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] focus:border-[#1A5C5C]'
+                  : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] focus:border-[#2B7470]'
+              }`}
+            >
+              {surahs.map(s => (
+                <option key={s.number} value={s.number}>
+                  {s.number}. {formatSurahName(s.name)} ({s.totalWords} كلمة)
+                </option>
+              ))}
+            </select>
+          </div>
+        }
+        drawerActions={[
+          {
+            id: 'text-filters',
+            label: 'معالجة النص والفلاتر',
+            icon: <SlidersHorizontal className="w-3.5 h-3.5" />,
+            activeCount: activeFilterCount,
+            isActive: isFiltersDrawerOpen,
+            onClick: () => setIsFiltersDrawerOpen(true),
+            title: 'ضبط استبعاد حروف المعاني والتوحيد المعجمي',
+          },
+          {
+            id: 'methodology',
+            label: 'المنهجية والمعادلات',
+            icon: <HelpCircle className="w-3.5 h-3.5" />,
+            isActive: isMethodologyDrawerOpen,
+            onClick: () => setIsMethodologyDrawerOpen(true),
+            title: 'الأسس الرياضية واللسانية المعتمدة في المختبر',
+          },
+        ]}
+        toolGuide={
+          <ToolGuideButton
+            toolId="lexical-richness"
+            label="دليل الأداة"
+            size="md"
+            variant="outline"
+            tooltipText="دليل وشرح مختبر زيف والتنوع المعجمي"
+          />
+        }
+        topNotice={topNoticeNode}
+      >
+
+      {/* View 1: KPI Cards + Zipf's Law Log-Log Curve */}
       {activeTab === 'zipf' && (
-        <div className={`p-4 sm:p-5 rounded-[8px] border ${isDark ? 'bg-[#172322] border-[#33433F]' : 'bg-[#FBF9F2] border-[#DED8C9] shadow-xs'}`}>
+        <div className="space-y-4">
+          {/* 5 KPI Metric Cards */}
+          <div className="grid grid-cols-2 sm:grid-cols-5 [grid-template-columns:repeat(auto-fit,minmax(160px,1fr))] gap-3">
+            {/* TTR (Type-Token Ratio) */}
+            <div className={`p-3.5 rounded-[8px] border transition-all ${
+              isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
+            }`}>
+              <div className={`text-[11px] flex items-center justify-between ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
+                <span>التنوع المعجمي (TTR)</span>
+                <Award className="w-3.5 h-3.5 text-[#1A5C5C]" />
+              </div>
+              <div className="mt-1 flex items-baseline gap-1.5">
+                <span className={`text-2xl font-bold font-mono tabular-nums ${isLight ? 'text-[#1A5C5C]' : 'text-[#4FB7B2]'}`}>
+                  {analysis.ttr}%
+                </span>
+                <span className={`text-[10px] font-mono tabular-nums ${isLight ? 'text-[#7C8B89]' : 'text-[#6B8580]'}`}>
+                  ({analysis.uniqueTypes}/{analysis.totalTokens})
+                </span>
+              </div>
+            </div>
+
+            {/* Shannon Entropy */}
+            <div className={`p-3.5 rounded-[8px] border transition-all ${
+              isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
+            }`}>
+              <div className={`text-[11px] flex items-center justify-between ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
+                <span>إنتروبيا شانون (H)</span>
+                <Sparkles className="w-3.5 h-3.5 text-[#C5A16A]" />
+              </div>
+              <div className="mt-1 flex items-baseline gap-1.5">
+                <span className={`text-2xl font-bold font-mono tabular-nums ${isLight ? 'text-[#8C6B37]' : 'text-[#C5A16A]'}`}>
+                  {analysis.shannonEntropy}
+                </span>
+                <span className={`text-[10px] ${isLight ? 'text-[#7C8B89]' : 'text-[#6B8580]'}`}>
+                  بت/مفردة
+                </span>
+              </div>
+            </div>
+
+            {/* Zipf Slope & Exponent */}
+            <div className={`p-3.5 rounded-[8px] border transition-all ${
+              isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
+            }`}>
+              <div className={`text-[11px] flex items-center justify-between ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
+                <span>ميل انحدار OLS (Slope β)</span>
+                <TrendingDown className="w-3.5 h-3.5 text-[#1A5C5C]" />
+              </div>
+              <div className="mt-1 flex items-baseline gap-1.5">
+                <span className={`text-2xl font-bold font-mono tabular-nums ${isLight ? 'text-[#1A5C5C]' : 'text-[#2B7470]'}`}>
+                  {analysis.zipfSlope !== null ? analysis.zipfSlope : '—'}
+                </span>
+                <span className={`text-[10px] font-mono tabular-nums ${isLight ? 'text-[#7C8B89]' : 'text-[#6B8580]'}`}>
+                  {analysis.powerLawExponent !== null && analysis.powerLawExponent !== undefined 
+                    ? `الأس المقابل: s = ${analysis.powerLawExponent}` 
+                    : 'غير قابل للتقدير'}
+                </span>
+              </div>
+            </div>
+
+            {/* R2 Descriptive Goodness of fit */}
+            <div className={`p-3.5 rounded-[8px] border transition-all ${
+              isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
+            }`}>
+              <div className={`text-[11px] flex items-center justify-between ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
+                <span>معامل التحديد الوصفي (R²)</span>
+                <Activity className="w-3.5 h-3.5 text-[#C5A16A]" />
+              </div>
+              <div className="mt-1 flex items-baseline gap-1.5">
+                <span className={`text-2xl font-bold font-mono tabular-nums ${isLight ? 'text-[#8C6B37]' : 'text-[#C5A16A]'}`}>
+                  {analysis.zipfR2 !== null ? analysis.zipfR2 : '—'}
+                </span>
+                <span className={`text-[10px] ${isLight ? 'text-[#7C8B89]' : 'text-[#6B8580]'}`}>
+                  {analysis.zipfR2 === null 
+                    ? 'غير قابل للتقدير' 
+                    : analysis.zipfR2 >= 0.85 ? 'ملاءمة قوية (OLS)' : analysis.zipfR2 >= 0.65 ? 'ملاءمة معتدلة (OLS)' : 'ملاءمة ضعيفة (OLS)'}
+                </span>
+              </div>
+            </div>
+
+            {/* Hapax Legomena in Surah */}
+            <div className={`p-3.5 rounded-[8px] border transition-all ${
+              isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
+            }`}>
+              <div className={`text-[11px] flex items-center justify-between ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
+                <span>الألفاظ الفريدة (Hapax)</span>
+                <Hash className="w-3.5 h-3.5 text-[#1A5C5C]" />
+              </div>
+              <div className="mt-1 flex items-baseline gap-1.5">
+                <span className={`text-2xl font-bold font-mono tabular-nums ${isLight ? 'text-[#1A5C5C]' : 'text-[#A3E635]'}`}>
+                  {analysis.hapaxCount}
+                </span>
+                <span className={`text-[10px] font-mono tabular-nums ${isLight ? 'text-[#7C8B89]' : 'text-[#6B8580]'}`}>
+                  ({analysis.hapaxPercentage}%)
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className={`p-4 sm:p-5 rounded-[8px] border ${isDark ? 'bg-[#172322] border-[#33433F]' : 'bg-[#FBF9F2] border-[#DED8C9] shadow-xs'}`}>
           {/* Header Summary & Badges */}
           <div className="flex flex-col gap-3 mb-4">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -886,6 +800,7 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
             </div>
           </div>
         </div>
+        </div>
       )}
 
       {/* Tab 2: TTR Rankings Across 114 Surahs */}
@@ -1074,69 +989,176 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
         </div>
       )}
 
-      {/* Tab 4: Methodology & Equations */}
-      {activeTab === 'methodology' && (
-        <div className={`p-5 rounded-[8px] border transition-all ${isLight ? 'bg-[#FBF9F2] border-[#DED8C9] shadow-xs' : 'bg-[#172322] border-[#33433F]'}`}>
-          <h2 className={`text-base font-bold mb-3 flex items-center gap-2 ${isLight ? 'text-[#1A5C5C]' : 'text-[#C5A16A]'}`}>
-            <HelpCircle className="w-5 h-5 text-[#C5A16A]" />
-            الأسس الرياضية واللسانية المعتمدة في هذا المختبر
-          </h2>
+      </ResearchLabShell>
 
-          <div className="space-y-4 text-xs leading-relaxed font-sans">
-            <div className={`p-4 rounded-[8px] border transition-all ${isLight ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]' : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'}`}>
-              <h3 className={`font-bold text-sm mb-1 ${isLight ? 'text-[#1A5C5C]' : 'text-[#4FB7B2]'}`}>1. قانون زيف اللغوي (Zipf's Law)</h3>
-              <p className={isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}>
-                قانون تجريبي وضعه عالم اللسانيات جورج كينغسلي زيف، ينص على أن تكرار أي كلمة في نص لغوي طبيعي يتناسب عكسياً مع رتبتها في جدول التكرار:
-              </p>
-              <div className={`my-2 p-2 rounded font-mono text-center border ${
-                isLight ? 'bg-white border-[#DED8C9] text-[#1A5C5C]' : 'bg-[#172322] border-[#33433F] text-[#C5A16A]'
-              }`}>
-                f(r) = C / r^s &nbsp;&nbsp;⟹&nbsp;&nbsp; log(f) = log(C) - s · log(r)
-              </div>
-              <p className={isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}>
-                في النصوص الطبيعية المتوازنة، يكون الأس اللغوي $s \approx 1.00$. وقد أثبتت التحليلات في هذا المختبر خضوع السور القرآنية لقانون زيف بدرجة دقة $R^2 \ge 0.90$.
-              </p>
-            </div>
+      {/* Drawer 1: Text Processing & Lexical Filters */}
+      <LabDrawer
+        isOpen={isFiltersDrawerOpen}
+        onClose={() => setIsFiltersDrawerOpen(false)}
+        title="معالجة النص وفلاتر التحليل المعجمي"
+        subtitle="التحكم في استبعاد حروف المعاني وتوحيد السوابق المعجمية"
+        icon={<SlidersHorizontal className="w-4 h-4" />}
+        widthClassName="w-full sm:w-[480px] max-w-full"
+      >
+        <div className="space-y-5">
+          {/* 1. Stopwords Filter */}
+          <div className="space-y-2">
+            <label className="block text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+              ١. نطاق المفردات (Stopwords Filter):
+            </label>
+            <div className={`grid grid-cols-2 p-1 rounded-[8px] border text-xs font-medium transition-all ${
+              isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
+            }`}>
+              <button
+                type="button"
+                onClick={() => setExcludeStopwords(false)}
+                className={`px-2.5 py-2 rounded-[6px] transition-all font-semibold flex items-center justify-center gap-1.5 cursor-pointer ${
+                  !excludeStopwords
+                    ? 'bg-[#1A5C5C] text-white shadow-2xs font-bold'
+                    : isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-[#A8BCB9] hover:text-[#F4F0E7]'
+                }`}
+              >
+                <span>كافة الكلمات</span>
+                <span className="text-[10px] opacity-80 font-mono tabular-nums">({analysis.totalTokens + (analysis.stopwordsExcludedCount || 0)})</span>
+              </button>
 
-            <div className={`p-4 rounded-[8px] border transition-all ${isLight ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]' : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'}`}>
-              <h3 className={`font-bold text-sm mb-1 ${isLight ? 'text-[#1A5C5C]' : 'text-[#4FB7B2]'}`}>2. نسبة التنوع المعجمي (Type-Token Ratio - TTR)</h3>
-              <p className={isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}>
-                مقياس معتمد عالمياً لقياس الثراء المعجمي في النصوص:
-              </p>
-              <div className={`my-2 p-2 rounded font-mono text-center border ${
-                isLight ? 'bg-white border-[#DED8C9] text-[#1A5C5C]' : 'bg-[#172322] border-[#33433F] text-[#C5A16A]'
-              }`}>
-                TTR = (V / N) × 100
-              </div>
-              <p className={isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}>
-                حيث $V$ هو عدد المفردات الفريدة دون تكرار (Types)، و $N$ هو إجمالي الكلمات الواردة (Tokens). تمتاز السور القصيرة بنسبة TTR مرتفعة تتجاوز 80%، بينما السور الطويلة تمتاز بنسبة تكرار موضوعي وتثبيتي للأحكام.
-              </p>
+              <button
+                type="button"
+                onClick={() => setExcludeStopwords(true)}
+                className={`px-2.5 py-2 rounded-[6px] transition-all font-semibold flex items-center justify-center gap-1.5 cursor-pointer ${
+                  excludeStopwords
+                    ? 'bg-[#1A5C5C] text-white shadow-2xs font-bold'
+                    : isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-[#A8BCB9] hover:text-[#F4F0E7]'
+                }`}
+              >
+                <Filter className="w-3 h-3 text-[#C5A16A]" />
+                <span>المفردات الدلالية</span>
+                <span className="text-[10px] opacity-80 font-mono tabular-nums">({analysis.totalTokens})</span>
+              </button>
             </div>
+            <p className={`text-[11px] leading-relaxed ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
+              «كافة الكلمات» يشمل حروف المعاني والجر والضمائر، بينما «المفردات الدلالية» يستبعد الأدوات الوظيفية (في، من، إلى، ما، لا...) لإبراز الأسماء والأفعال المحورية.
+            </p>
+          </div>
 
-            <div className={`p-4 rounded-[8px] border transition-all ${isLight ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]' : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'}`}>
-              <h3 className={`font-bold text-sm mb-1 ${isLight ? 'text-[#8C6B37]' : 'text-[#C5A16A]'}`}>3. إنتروبيا شانون للمعلومات (Shannon Entropy)</h3>
-              <p className={isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}>
-                مقياس من نظرية المعلومات وضعه كلود شانون لقياس درجة التشتت وعدم اليقين وكثافة المعلومات في التوزيع الاحتمالي للمفردات:
-              </p>
-              <div className={`my-2 p-2 rounded font-mono text-center border ${
-                isLight ? 'bg-white border-[#DED8C9] text-[#8C6B37]' : 'bg-[#172322] border-[#33433F] text-[#2B7470]'
-              }`}>
-                H = - ∑ p(w) · log2( p(w) )
-              </div>
-              <p className={isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}>
-                كلما زادت الإنتروبيا، دل ذلك على توازن انتشار المفردات وعدم احتكار كلمة واحدة لمعظم النص.
-              </p>
-            </div>
+          {/* 2. Lemma Unification */}
+          <div className="space-y-2 pt-4 border-t border-[#DED8C9] dark:border-[#33433F]">
+            <label className="block text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+              ٢. ضبط السوابق وتوحيد الأصل المعجمي:
+            </label>
+            <div className={`grid grid-cols-2 p-1 rounded-[8px] border text-xs font-medium transition-all ${
+              isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
+            }`}>
+              <button
+                type="button"
+                onClick={() => setUnifyLemmas(true)}
+                className={`px-2.5 py-2 rounded-[6px] transition-all font-semibold flex items-center justify-center gap-1.5 cursor-pointer ${
+                  unifyLemmas
+                    ? 'bg-[#1A5C5C] text-white shadow-2xs font-bold'
+                    : isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-[#A8BCB9] hover:text-[#F4F0E7]'
+                }`}
+              >
+                <CheckCircle2 className="w-3 h-3 text-[#C5A16A]" />
+                <span>توحيد معجمي</span>
+              </button>
 
-            <div className={`p-4 rounded-[8px] border transition-all ${isLight ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]' : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'}`}>
-              <h3 className={`font-bold text-sm mb-1 ${isLight ? 'text-[#8C6B37]' : 'text-[#C5A16A]'}`}>4. التوحيد المعجمي وضبط السوابق (Canonical Lemma Normalization)</h3>
-              <p className={isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}>
-                في الدراسات اللسانية الحاسوبية وقانون زيف، تُحسب الرتب على مستوى الكلمات المعجمية (Lemmas) وليس السوابق اللفظية العارضة كحروف العطف (الواو والفاء) وحروف الجر المتصلة (الباء واللام والكاف) وتاء القسم. يضمن خيار "توحيد معجمي" تجميع كافة تنويعات اللفظ الواحد (مثل: الله، والله، بالله، تالله، لله، ولله) تحت أصل معجمي واحد موحد، حتى لا تتشتت رتب الكلمة الواحدة في التحليل الإحصائي ونتائج البحث.
-              </p>
+              <button
+                type="button"
+                onClick={() => setUnifyLemmas(false)}
+                className={`px-2.5 py-2 rounded-[6px] transition-all font-semibold flex items-center justify-center gap-1.5 cursor-pointer ${
+                  !unifyLemmas
+                    ? 'bg-[#1A5C5C] text-white shadow-2xs font-bold'
+                    : isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-[#A8BCB9] hover:text-[#F4F0E7]'
+                }`}
+              >
+                <span>رسم خام</span>
+              </button>
             </div>
+            <p className={`text-[11px] leading-relaxed ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
+              «توحيد معجمي» يجمع تنويعات الكلمة المتصلة بحروف العطف والجر (الله، والله، بالله، لله) تحت أصل واحد لضبط رتب قانون زيف، بينما «رسم خام» يعامل كل رسم سطحي كمفردة مستقلة.
+            </p>
+          </div>
+
+          {activeFilterCount > 0 && (
+            <div className="pt-3 border-t border-[#DED8C9] dark:border-[#33433F]">
+              <button
+                type="button"
+                onClick={() => {
+                  setExcludeStopwords(false);
+                  setUnifyLemmas(true);
+                }}
+                className="w-full py-2 rounded-[6px] text-xs font-bold border border-[#1A5C5C]/40 text-[#1A5C5C] dark:text-[#79A9A0] hover:bg-[#1A5C5C]/10 transition-colors cursor-pointer"
+              >
+                استعادة الإعدادات الافتراضية (كافة الكلمات + توحيد معجمي)
+              </button>
+            </div>
+          )}
+        </div>
+      </LabDrawer>
+
+      {/* Drawer 2: Methodology & Equations */}
+      <LabDrawer
+        isOpen={isMethodologyDrawerOpen}
+        onClose={() => setIsMethodologyDrawerOpen(false)}
+        title="الأسس الرياضية واللسانية المعتمدة"
+        subtitle="المعادلات القياسية المستخدمة في مختبر زيف والتنوع المعجمي"
+        icon={<HelpCircle className="w-4 h-4" />}
+        widthClassName="w-full sm:w-[580px] max-w-full"
+      >
+        <div className="space-y-4 text-xs leading-relaxed font-sans">
+          <div className={`p-4 rounded-[8px] border transition-all ${isLight ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]' : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'}`}>
+            <h3 className={`font-bold text-sm mb-1 ${isLight ? 'text-[#1A5C5C]' : 'text-[#4FB7B2]'}`}>1. قانون زيف اللغوي (Zipf's Law)</h3>
+            <p className={isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}>
+              قانون تجريبي وضعه عالم اللسانيات جورج كينغسلي زيف، ينص على أن تكرار أي كلمة في نص لغوي طبيعي يتناسب عكسياً مع رتبتها في جدول التكرار:
+            </p>
+            <div className={`my-2 p-2 rounded font-mono text-center border ${
+              isLight ? 'bg-white border-[#DED8C9] text-[#1A5C5C]' : 'bg-[#172322] border-[#33433F] text-[#C5A16A]'
+            }`}>
+              f(r) = C / r^s &nbsp;&nbsp;⟹&nbsp;&nbsp; log(f) = log(C) - s · log(r)
+            </div>
+            <p className={isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}>
+              في النصوص الطبيعية المتوازنة، يكون الأس اللغوي s ≈ 1.00.
+            </p>
+          </div>
+
+          <div className={`p-4 rounded-[8px] border transition-all ${isLight ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]' : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'}`}>
+            <h3 className={`font-bold text-sm mb-1 ${isLight ? 'text-[#1A5C5C]' : 'text-[#4FB7B2]'}`}>2. نسبة التنوع المعجمي (Type-Token Ratio - TTR)</h3>
+            <p className={isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}>
+              مقياس معتمد عالمياً لقياس الثراء المعجمي في النصوص:
+            </p>
+            <div className={`my-2 p-2 rounded font-mono text-center border ${
+              isLight ? 'bg-white border-[#DED8C9] text-[#1A5C5C]' : 'bg-[#172322] border-[#33433F] text-[#C5A16A]'
+            }`}>
+              TTR = (V / N) × 100
+            </div>
+            <p className={isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}>
+              حيث V هو عدد المفردات الفريدة دون تكرار (Types)، و N هو إجمالي الكلمات الواردة (Tokens). تمتاز السور القصيرة بنسبة TTR مرتفعة، بينما السور الطويلة تمتاز بنسبة تكرار موضوعي وتثبيتي للأحكام.
+            </p>
+          </div>
+
+          <div className={`p-4 rounded-[8px] border transition-all ${isLight ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]' : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'}`}>
+            <h3 className={`font-bold text-sm mb-1 ${isLight ? 'text-[#8C6B37]' : 'text-[#C5A16A]'}`}>3. إنتروبيا شانون للمعلومات (Shannon Entropy)</h3>
+            <p className={isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}>
+              مقياس من نظرية المعلومات وضعه كلود شانون لقياس درجة التشتت وعدم اليقين وكثافة المعلومات في التوزيع الاحتمالي للمفردات:
+            </p>
+            <div className={`my-2 p-2 rounded font-mono text-center border ${
+              isLight ? 'bg-white border-[#DED8C9] text-[#8C6B37]' : 'bg-[#172322] border-[#33433F] text-[#2B7470]'
+            }`}>
+              H = - ∑ p(w) · log2( p(w) )
+            </div>
+            <p className={isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}>
+              كلما زادت الإنتروبيا، دل ذلك على توازن انتشار المفردات وعدم احتكار كلمة واحدة لمعظم النص.
+            </p>
+          </div>
+
+          <div className={`p-4 rounded-[8px] border transition-all ${isLight ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]' : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'}`}>
+            <h3 className={`font-bold text-sm mb-1 ${isLight ? 'text-[#8C6B37]' : 'text-[#C5A16A]'}`}>4. التوحيد المعجمي وضبط السوابق (Canonical Lemma Normalization)</h3>
+            <p className={isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}>
+              في الدراسات اللسانية الحاسوبية وقانون زيف، تُحسب الرتب على مستوى الكلمات المعجمية (Lemmas) وليس السوابق اللفظية العارضة كحروف العطف (الواو والفاء) وحروف الجر المتصلة (الباء واللام والكاف) وتاء القسم. يضمن خيار «توحيد معجمي» تجميع كافة تنويعات اللفظ الواحد (مثل: الله، والله، بالله، تالله، لله، ولله) تحت أصل معجمي واحد موحد.
+            </p>
           </div>
         </div>
-      )}
+      </LabDrawer>
 
       {/* Word Verses Modal */}
       {selectedWordForModal && currentSurah && (

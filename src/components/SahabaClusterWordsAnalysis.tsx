@@ -17,8 +17,10 @@ import {
 import {
   Sparkles,
   ChevronRight,
-  Info
+  Info,
+  SlidersHorizontal
 } from 'lucide-react';
+import { LabDrawer } from './ui/ResearchLabShell';
 import { SurahData, QuranSurahCorpus, QuranAyah } from '../types';
 import { SAHABA_CLUSTERS } from '../data/sahabaClusters';
 import { useTheme } from '../context/ThemeContext';
@@ -66,9 +68,19 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
   const [selectedClusterId, setSelectedClusterId] = useState<number>(1);
   const [viewFormat, setViewFormat] = useState<'grid' | 'drilldown' | 'comparison'>('grid');
   const [normalizationLevel, setNormalizationLevel] = useState<LexicalNormalizationLevel>('L3');
+  const [isFiltersDrawerOpen, setIsFiltersDrawerOpen] = useState<boolean>(false);
 
   // Lexical Filtering and Normalization Criteria State (L3 default: prefixes disabled)
   const [lexicalOptions, setLexicalOptions] = useState<LexicalFilterOptions>(DEFAULT_LEXICAL_OPTIONS);
+
+  const activeFilterCount = useMemo(() => {
+    let count = normalizationLevel === 'L5' ? 1 : 0;
+    const keys = Object.keys(DEFAULT_LEXICAL_OPTIONS) as (keyof LexicalFilterOptions)[];
+    for (const k of keys) {
+      if (lexicalOptions[k] !== DEFAULT_LEXICAL_OPTIONS[k]) count++;
+    }
+    return count;
+  }, [lexicalOptions, normalizationLevel]);
 
   // State for opening matching verses when clicking a word
   const [selectedWordForModal, setSelectedWordForModal] = useState<{
@@ -377,123 +389,141 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
   return (
     <div className="space-y-4">
       
-      {/* Header Banner */}
-      <div className={`p-4 rounded-[8px] border transition-colors ${
-        isLight ? 'bg-[#FBF9F2] border-[#DED8C9] shadow-xs' : 'bg-[#172322] border-[#33433F]'
+      {/* Compact Stage Toolbar */}
+      <div className={`p-3.5 rounded-[8px] border transition-colors space-y-2.5 ${
+        isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
       }`}>
-        <div className={`flex flex-col md:flex-row md:items-center justify-between gap-3 border-b pb-3 ${
-          isLight ? 'border-[#E8E2D6]' : 'border-[#33433F]'
-        }`}>
-          <div className="flex items-center gap-3">
-            <div className={`w-9 h-9 rounded-lg border flex items-center justify-center ${
-              isLight ? 'bg-[#1A5C5C]/10 border-[#1A5C5C]/25 text-[#1A5C5C]' : 'bg-ink-900 border-teal-500/30 text-teal-400'
-            }`}>
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className={`text-base font-bold font-heading flex items-center gap-2 ${
-                isLight ? 'text-[#0F1419]' : 'text-[#C5A16A]'
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Sparkles className={`w-4 h-4 shrink-0 ${isLight ? 'text-[#1A5C5C]' : 'text-[#79A9A0]'}`} />
+            <div className="min-w-0">
+              <h3 className={`text-sm font-bold font-heading truncate ${
+                isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'
               }`}>
-                <span>التنوع المعجمي وبصمة الكلمات لعناقيد الصحابة السبعة</span>
-                <span className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
-                  isLight ? 'bg-[#F7F2E8] text-[#8C6B37] border-[#DED8C9]' : 'bg-[#2A2416] text-[#C5A16A] border-[#3D331D]'
-                }`}>
-                  {activeMushaf === 'madani' ? 'ورش المدني' : 'حفص الكوفي'} • {normalizationLevel}
-                </span>
+                التنوع المعجمي وبصمة الكلمات ({activeMushaf === 'madani' ? 'ورش المدني' : 'حفص الكوفي'} · {normalizationLevel})
               </h3>
-              <p className={`text-xs font-mono mt-0.5 ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>
-                قياس الغنى المعجمي عبر HD-D (m=42) والاسترسال المحلي MTLD (θ=0.72) مع إنتروبيا شانون ونسبة الفرائد Hapax_V
+              <p className={`text-[11px] font-mono truncate ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
+                HD-D (m=42) أساسياً · MTLD (θ=0.72) · إنتروبيا H · Hapax_V
               </p>
             </div>
           </div>
 
-          {/* View Format Selector + Explicit L3/L5 Toggle */}
-          <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
-            <div className={`flex items-center gap-1 p-1 rounded-lg border ${
+          {/* View Format Selector + L3/L5 Toggle + Filters Drawer Trigger */}
+          <div className="flex flex-wrap items-center gap-2 self-start xl:self-auto">
+            <div className={`flex items-center gap-1 p-0.5 rounded-[6px] border ${
               isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
             }`}>
               <button
                 type="button"
                 onClick={() => setNormalizationLevel('L3')}
-                className={`px-2 py-1 rounded text-[11px] font-mono font-medium transition-all cursor-pointer ${
+                className={`px-2 py-1 rounded text-[11px] font-mono font-medium transition-all cursor-pointer whitespace-nowrap ${
                   normalizationLevel === 'L3'
-                    ? (isLight ? 'bg-[#1A5C5C] text-white shadow-xs font-bold' : 'bg-teal-500/20 text-teal-300 border border-teal-500/40 font-bold')
+                    ? (isLight ? 'bg-[#1A5C5C] text-white font-bold' : 'bg-[#2B7470] text-[#F4F0E7] font-bold')
                     : (isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-ink-400 hover:text-ink-200')
                 }`}
                 title="الرسم القياسي السطحي دون دمج الأدوات أو حذف السوابق (الوضع الافتراضي المعتمد)"
               >
-                L3 قياسي (افتراضي)
+                L3 قياسي
               </button>
               <button
                 type="button"
                 onClick={() => setNormalizationLevel('L5')}
-                className={`px-2 py-1 rounded text-[11px] font-mono font-medium transition-all cursor-pointer ${
+                className={`px-2 py-1 rounded text-[11px] font-mono font-medium transition-all cursor-pointer whitespace-nowrap ${
                   normalizationLevel === 'L5'
-                    ? (isLight ? 'bg-[#8C6B37] text-white shadow-xs font-bold' : 'bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold')
+                    ? (isLight ? 'bg-[#8C6B37] text-white font-bold' : 'bg-[#C5A16A]/25 text-[#C5A16A] border border-[#C5A16A]/40 font-bold')
                     : (isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-ink-400 hover:text-ink-200')
                 }`}
                 title="توحيد معجمي محدود للفظ الجلالة وأسماء الإشارة والضمائر وحروف الربط دون مساس بجذور الأسماء والأفعال"
               >
-                L5 توحيد محدود
+                L5 محدود
               </button>
             </div>
 
-            <div className={`flex items-center gap-1 p-1 rounded-lg border ${
+            <div className={`flex items-center gap-1 p-0.5 rounded-[6px] border ${
               isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
             }`}>
               <button
+                type="button"
                 onClick={() => setViewFormat('grid')}
-                className={`px-2.5 py-1 rounded text-xs font-mono font-medium transition-all cursor-pointer ${
+                className={`px-2.5 py-1 rounded text-[11px] font-mono font-medium transition-all cursor-pointer whitespace-nowrap ${
                   viewFormat === 'grid'
-                    ? (isLight ? 'bg-[#1A5C5C] text-white shadow-xs font-bold' : 'bg-teal-500/20 text-teal-300 border border-teal-500/40 font-bold')
+                    ? (isLight ? 'bg-[#1A5C5C] text-white font-bold' : 'bg-[#2B7470] text-[#F4F0E7] font-bold')
                     : (isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-ink-400 hover:text-ink-200')
                 }`}
               >
-                شبكة العناقيد (7 لوحات)
+                7 لوحات
               </button>
               <button
+                type="button"
                 onClick={() => setViewFormat('drilldown')}
-                className={`px-2.5 py-1 rounded text-xs font-mono font-medium transition-all cursor-pointer ${
+                className={`px-2.5 py-1 rounded text-[11px] font-mono font-medium transition-all cursor-pointer whitespace-nowrap ${
                   viewFormat === 'drilldown'
-                    ? (isLight ? 'bg-[#1A5C5C] text-white shadow-xs font-bold' : 'bg-teal-500/20 text-teal-300 border border-teal-500/40 font-bold')
+                    ? (isLight ? 'bg-[#1A5C5C] text-white font-bold' : 'bg-[#2B7470] text-[#F4F0E7] font-bold')
                     : (isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-ink-400 hover:text-ink-200')
                 }`}
               >
-                التحليل المفصل (Recharts)
+                تحليل العنقود
               </button>
               <button
+                type="button"
                 onClick={() => setViewFormat('comparison')}
-                className={`px-2.5 py-1 rounded text-xs font-mono font-medium transition-all cursor-pointer ${
+                className={`px-2.5 py-1 rounded text-[11px] font-mono font-medium transition-all cursor-pointer whitespace-nowrap ${
                   viewFormat === 'comparison'
-                    ? (isLight ? 'bg-[#1A5C5C] text-white shadow-xs font-bold' : 'bg-teal-500/20 text-teal-300 border border-teal-500/40 font-bold')
+                    ? (isLight ? 'bg-[#1A5C5C] text-white font-bold' : 'bg-[#2B7470] text-[#F4F0E7] font-bold')
                     : (isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-ink-400 hover:text-ink-200')
                 }`}
               >
-                الجدول المعجمي المقارن
+                جدول مقارن
               </button>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setIsFiltersDrawerOpen(true)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border text-xs font-medium cursor-pointer whitespace-nowrap transition-colors ${
+                isLight
+                  ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] hover:border-[#1A5C5C]/40'
+                  : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] hover:border-[#2B7470]/60'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#79A9A0]" />
+              <span>فلاتر المفردات</span>
+              {activeFilterCount > 0 && (
+                <span className={`px-1.5 py-0.2 rounded-[4px] font-mono text-[10px] font-bold tabular-nums ${
+                  isLight ? 'bg-[#1A5C5C] text-white' : 'bg-[#2B7470] text-[#F4F0E7]'
+                }`}>
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
           </div>
         </div>
 
-        {/* Methodological Note for Lexical Diversity */}
-        <div className={`mt-3 p-2.5 rounded-lg border text-xs font-mono flex items-start gap-2 ${
-          isLight ? 'bg-[#F7F2E8] border-[#DED8C9] text-[#33433F]' : 'bg-[#121C1B] border-[#33433F] text-ink-300'
+        {/* Concise Methodological Guard */}
+        <div className={`px-3 py-2 rounded-[6px] border text-[11px] font-mono flex items-start gap-2 ${
+          isLight ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#53605E]' : 'bg-[#121C1B] border-[#33433F] text-[#A8BCB9]'
         }`}>
-          <Info className="w-4 h-4 text-teal-500 shrink-0 mt-0.5" />
+          <Info className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#79A9A0] shrink-0 mt-0.5" />
           <p className="leading-relaxed">
-            <strong>الضابط المنهجي للتنوع المعجمي:</strong> يُعتمد <strong>HD-D (m=42)</strong> مقياساً أساسياً لتقليص تحيز طول العنقود، و<strong>MTLD (θ=0.72)</strong> كمقياس استرسال محلي تكميلي (مع استبعاد السور التي لا تكمل عاملاً واحداً). الوضع الافتراضي هو <strong>L3</strong> (الرسم القياسي دون حذف السوابق و، ف، ب، ل)؛ عند التبديل الصريح إلى <strong>L5</strong> يتقدم العنقود الرابع على السابع في HD-D عبر المصحفين (لذا لا يُدمج L5 بصمت).
+            الوضع الافتراضي <strong>L3</strong> (دون دمج السوابق و، ف، ب، ل)؛ عند التبديل الصريح إلى <strong>L5</strong> يتقدم العنقود الرابع على السابع في HD-D عبر المصحفين.
           </p>
         </div>
       </div>
 
-      {/* ========================================================================= */}
-      {/* LEXICAL FILTER CONTROL PANEL (كامل خصائص ومعايير تصفية وتصنيف المفردات) */}
-      {/* ========================================================================= */}
-      <LexicalFilterControlPanel
-        options={lexicalOptions}
-        onChange={setLexicalOptions}
-        activeSurahsCount={surahs.length}
-      />
+      {/* On-Demand Drawer for LexicalFilterControlPanel */}
+      <LabDrawer
+        isOpen={isFiltersDrawerOpen}
+        onClose={() => setIsFiltersDrawerOpen(false)}
+        title="ضوابط الفلترة والتوحيد المعجمي"
+        subtitle="خصص استبعاد الأدوات والضمائر، وتجريد السوابق، وعدد الألفاظ المعروضة لكل عنقود"
+        icon={<SlidersHorizontal className="w-4 h-4" />}
+      >
+        <LexicalFilterControlPanel
+          options={lexicalOptions}
+          onChange={setLexicalOptions}
+          activeSurahsCount={surahs.length}
+        />
+      </LabDrawer>
 
       {/* ========================================================================= */}
       {/* MODE 1: GRID VIEW (7 Cards showing Top N words each) */}

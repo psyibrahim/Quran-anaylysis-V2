@@ -23,7 +23,6 @@ import {
   TrendingDown,
   PieChart as PieIcon,
   Layers,
-  Sparkles,
   Activity,
   CheckCircle2,
   Info
@@ -32,26 +31,32 @@ import { SurahData } from '../types';
 import { SAHABA_CLUSTERS, computeClusterStats } from '../data/sahabaClusters';
 import { useTheme } from '../context/ThemeContext';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
-import { SahabaClusterWordsAnalysis } from './SahabaClusterWordsAnalysis';
 import { formatSurahName } from '../utils/arabic';
 
 interface SahabaClustersChartsProps {
   surahs: SurahData[];
   similarityMatrix?: number[][];
   onSelectSurah: (surah: SurahData) => void;
+  section?: 'rhythm-volume' | 'homogeneity-clr' | 'all';
 }
 
 export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
   surahs,
   similarityMatrix,
-  onSelectSurah
+  onSelectSurah,
+  section = 'all'
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
   const { activeMushaf } = useQuranCorpus();
 
   // Active chart view mode
-  const [activeChartTab, setActiveChartTab] = useState<'rhythm' | 'surahs' | 'volume' | 'cohesion' | 'topWords'>('rhythm');
+  const [activeChartTab, setActiveChartTab] = useState<'rhythm' | 'surahs' | 'volume' | 'cohesion'>(
+    section === 'homogeneity-clr' ? 'cohesion' : 'rhythm'
+  );
+  const effectiveChartTab = section === 'homogeneity-clr'
+    ? 'cohesion'
+    : (section === 'rhythm-volume' && activeChartTab === 'cohesion' ? 'rhythm' : activeChartTab);
   const [cohesionDim, setCohesionDim] = useState<'letters_jsd' | 'cadence_3d' | 'verse_endings' | 'diacritics' | 'vocabulary'>('letters_jsd');
   const [surahsDisplayMode, setSurahsDisplayMode] = useState<'stacked' | 'grouped'>('stacked');
   const [selectedClusterId, setSelectedClusterId] = useState<number>(6); // Default to cluster 6 (which holds Surah Qaf)
@@ -172,7 +177,8 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
   return (
     <div className="space-y-4 animate-in fade-in duration-300">
 
-      {/* Top Statistical KPI Cards */}
+      {/* Top Statistical KPI Cards (only shown in legacy 'all' mode) */}
+      {section === 'all' && (
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {/* Metric 1 */}
         <div className={`rounded-[8px] p-3 space-y-1 shadow-xs border transition-colors border-t-2 border-t-emerald-500 ${
@@ -222,6 +228,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
           <p className={`text-[10px] font-mono ${isLight ? 'text-[#7B8885]' : 'text-ink-600 dark:text-ink-400'}`}>56% من سور القرآن بإيقاع حاسم</p>
         </div>
       </div>
+      )}
 
       {/* Main Chart Card */}
       <div className={`rounded-[8px] p-4 sm:p-5 shadow-xs space-y-4 border transition-colors ${
@@ -242,27 +249,29 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
               <h3 className={`text-base font-bold flex items-center gap-2 font-heading ${
                 isLight ? 'text-[#0F1419]' : 'text-[#C5A16A]'
               }`}>
-                <span>لوحة الرسوم البيانية الإحصائية للعناقيد السبعة</span>
-                <span className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
-                  isLight ? 'bg-[#F7F2E8] text-[#8C6B37] border-[#DED8C9]' : 'bg-[#16534E]/60 text-emerald-800 dark:text-emerald-300 border-[#2B7470]/40'
-                }`}>
-                  Recharts Engine
+                <span>
+                  {section === 'homogeneity-clr'
+                    ? 'التجانس الداخلي متعدد الأبعاد واختبار CLR'
+                    : 'الإيقاع النظمي والكتلة النصية وتوزيع النزول'}
                 </span>
               </h3>
               <p className={`text-[11px] font-mono mt-0.5 ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>
-                استكشف المقاييس النظمية والتوزيعات الكمية عبر المخططات البيانية التفاعلية
+                {section === 'homogeneity-clr'
+                  ? 'خمسة أبعاد تجانس مستقلة لكل عنقود مع المسافات الممركزة CLR (n ≥ 10) ومرجعيات الضبط الطبقي'
+                  : 'استكشف تدرج متوسط طول الآية وتوزيع السور المكية والمدنية وحصص الكلمات والآيات'}
               </p>
             </div>
           </div>
 
-          {/* Metric Selector Tabs */}
+          {/* Metric Selector Tabs (hidden in homogeneity-clr mode since it has its own 5-dim switcher) */}
+          {section !== 'homogeneity-clr' && (
           <div className={`flex flex-wrap items-center gap-1.5 p-1 rounded-lg border self-start lg:self-auto ${
             isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
           }`}>
             <button
               onClick={() => setActiveChartTab('rhythm')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-mono font-medium transition-all cursor-pointer ${
-                activeChartTab === 'rhythm'
+                effectiveChartTab === 'rhythm'
                   ? (isLight ? 'bg-[#1A5C5C] text-white shadow-xs font-bold' : 'bg-[#2B7470] text-[#F4F0E7] border border-[#2B7470]/40 font-bold')
                   : (isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-ink-600 dark:text-ink-400 hover:text-ink-800 dark:hover:text-ink-200')
               }`}
@@ -274,7 +283,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
             <button
               onClick={() => setActiveChartTab('surahs')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-mono font-medium transition-all cursor-pointer ${
-                activeChartTab === 'surahs'
+                effectiveChartTab === 'surahs'
                   ? (isLight ? 'bg-[#1A5C5C] text-white shadow-xs font-bold' : 'bg-[#2B7470] text-[#F4F0E7] border border-[#2B7470]/40 font-bold')
                   : (isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-ink-600 dark:text-ink-400 hover:text-ink-800 dark:hover:text-ink-200')
               }`}
@@ -286,7 +295,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
             <button
               onClick={() => setActiveChartTab('volume')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-mono font-medium transition-all cursor-pointer ${
-                activeChartTab === 'volume'
+                effectiveChartTab === 'volume'
                   ? (isLight ? 'bg-[#1A5C5C] text-white shadow-xs font-bold' : 'bg-[#2B7470] text-[#F4F0E7] border border-[#2B7470]/40 font-bold')
                   : (isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-ink-600 dark:text-ink-400 hover:text-ink-800 dark:hover:text-ink-200')
               }`}
@@ -295,10 +304,11 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
               <span>الكتلة النصية (% الكلمات والآيات)</span>
             </button>
 
+            {section === 'all' && (
             <button
               onClick={() => setActiveChartTab('cohesion')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-mono font-medium transition-all cursor-pointer ${
-                activeChartTab === 'cohesion'
+                effectiveChartTab === 'cohesion'
                   ? (isLight ? 'bg-[#1A5C5C] text-white shadow-xs font-bold' : 'bg-[#2B7470] text-[#F4F0E7] border border-[#2B7470]/40 font-bold')
                   : (isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-ink-600 dark:text-ink-400 hover:text-ink-800 dark:hover:text-ink-200')
               }`}
@@ -306,25 +316,15 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
               <Activity className="w-3.5 h-3.5" />
               <span>التجانس متعدد الأبعاد</span>
             </button>
-
-            <button
-              onClick={() => setActiveChartTab('topWords')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-mono font-medium transition-all cursor-pointer ${
-                activeChartTab === 'topWords'
-                  ? (isLight ? 'bg-[#1A5C5C] text-white shadow-xs font-bold' : 'bg-[#2B7470] text-[#F4F0E7] border border-[#2B7470]/40 font-bold')
-                  : (isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-ink-600 dark:text-ink-400 hover:text-ink-800 dark:hover:text-ink-200')
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-              <span>أكثر 10 كلمات تكراراً</span>
-            </button>
+            )}
           </div>
+          )}
         </div>
 
         {/* ========================================================================= */}
         {/* CHART 1: RHYTHM GRADIENT (ComposedChart: Area + Line) */}
         {/* ========================================================================= */}
-        {activeChartTab === 'rhythm' && (
+        {effectiveChartTab === 'rhythm' && (
           <div className="space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs font-mono">
               <div className="flex items-center gap-2">
@@ -423,7 +423,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
         {/* ========================================================================= */}
         {/* CHART 2: SURAHS DISTRIBUTION (Stacked / Grouped BarChart) */}
         {/* ========================================================================= */}
-        {activeChartTab === 'surahs' && (
+        {effectiveChartTab === 'surahs' && (
           <div className="space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs font-mono">
               <div className="flex items-center gap-2">
@@ -511,7 +511,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
         {/* ========================================================================= */}
         {/* CHART 3: TEXT VOLUME (Pie + Bar comparison) */}
         {/* ========================================================================= */}
-        {activeChartTab === 'volume' && (
+        {effectiveChartTab === 'volume' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between text-xs font-mono">
               <span className={`font-bold ${isLight ? 'text-[#0F1419]' : 'text-ink-800 dark:text-ink-200'}`}>
@@ -598,7 +598,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
         {/* ========================================================================= */}
         {/* CHART 4: MULTI-DIMENSIONAL INTERNAL HOMOGENEITY & CLR PROFILE */}
         {/* ========================================================================= */}
-        {activeChartTab === 'cohesion' && (
+        {effectiveChartTab === 'cohesion' && (
           <div className="space-y-4">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 text-xs font-mono">
               <div>
@@ -742,21 +742,12 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
           </div>
         )}
 
-        {/* ========================================================================= */}
-        {/* CHART 5: TOP 10 WORDS PER CLUSTER */}
-        {/* ========================================================================= */}
-        {activeChartTab === 'topWords' && (
-          <SahabaClusterWordsAnalysis 
-            surahs={surahs}
-            onSelectSurah={onSelectSurah}
-          />
-        )}
-
       </div>
 
       {/* ========================================================================= */}
-      {/* INTERACTIVE DRILL-DOWN: EXPLORE SURAHS IN A SELECTED CLUSTER */}
+      {/* INTERACTIVE DRILL-DOWN: EXPLORE SURAHS IN A SELECTED CLUSTER (rhythm-volume / all) */}
       {/* ========================================================================= */}
+      {section !== 'homogeneity-clr' && (
       <div className={`rounded-[8px] p-4 sm:p-5 shadow-xs space-y-4 border transition-colors ${
         isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
       }`}>
@@ -934,6 +925,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
         </div>
 
       </div>
+      )}
 
     </div>
   );

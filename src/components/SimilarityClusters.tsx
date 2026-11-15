@@ -78,8 +78,8 @@ const SimilarityClustersComponent: React.FC<SimilarityClustersProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Tool Header (for closest and clusters-list tabs; matrix has its own unified header) */}
-      {activeSubTab !== 'matrix' && (
+      {/* Tool Header (closest explorer only; matrix and clusters-list render their own unified ResearchLabShell headers) */}
+      {activeSubTab === 'closest' && (
         <div className={`flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3.5 rounded-[8px] border transition-colors ${
           isLight ? 'bg-white border-ink-200 shadow-xs' : 'sci-bg sci-border'
         }`}>
@@ -87,41 +87,36 @@ const SimilarityClustersComponent: React.FC<SimilarityClustersProps> = ({
             <div className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${
               isLight ? 'bg-emerald-50 border-emerald-200 text-[#1A5C5C]' : 'bg-ink-800 border-emerald-500/30 text-emerald-400'
             }`}>
-              {activeSubTab === 'closest' && <Sparkles className="w-4 h-4" />}
-              {activeSubTab === 'clusters-list' && <Layers className="w-4 h-4" />}
+              <Sparkles className="w-4 h-4" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className={`text-base font-bold font-heading flex items-center gap-2 ${
                   isLight ? 'text-ink-900' : 'text-ink-100'
                 }`}>
-                  <span>
-                    {activeSubTab === 'closest' && 'مستكشف السور الأكثر تقارباً في توزيع نسب الحروف'}
-                    {activeSubTab === 'clusters-list' && 'عناقيد السور المتشابهة — التحزيب النبوي السباعي'}
-                  </span>
+                  <span>مستكشف السور الأكثر تقارباً في توزيع نسب الحروف</span>
                 </h2>
               </div>
               <p className={`text-[11px] font-mono ${isLight ? 'text-ink-500' : 'text-ink-400'}`}>
-                {activeSubTab === 'closest' && 'تحليل السور الأكثر تقارباً في التوزيع النسبي للحروف بكل سورة مختارة'}
-                {activeSubTab === 'clusters-list' && 'تجميع السور في عناقيد متجانسة إحصائياً ومقارنتها بالتحزيب النبوي'}
+                تحليل السور الأكثر تقارباً في التوزيع النسبي للحروف بكل سورة مختارة
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
             <ToolGuideButton 
-              toolId={activeSubTab === 'closest' ? 'similarity-closest' : 'similarity-clusters'} 
+              toolId="similarity-closest" 
               label="دليل الأداة" 
               size="md" 
               variant="outline" 
-              tooltipText={activeSubTab === 'closest' ? 'دليل مستكشف أقرب السور' : 'دليل عناقيد السور وتحزيب الصحابة'}
+              tooltipText="دليل مستكشف أقرب السور"
             />
           </div>
         </div>
       )}
 
-      {/* Methodological notice when non-baseline statistical standard is active */}
-      {!isBaselineActive && (
+      {/* Methodological notice when non-baseline statistical standard is active (closest explorer only; matrix & clusters handle inline) */}
+      {activeSubTab === 'closest' && !isBaselineActive && (
         <div className="p-3 rounded-[6px] border border-emerald-500/30 bg-emerald-500/10 text-emerald-900 dark:text-emerald-200 text-xs flex items-start gap-2.5">
           <Info className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
           <div className="space-y-1">
