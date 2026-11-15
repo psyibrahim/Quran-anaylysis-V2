@@ -45,7 +45,7 @@ const SimilarityClustersComponent: React.FC<SimilarityClustersProps> = ({
   } = useQuranCorpus();
 
   // Resolve effective surahs and stats dynamically using getEffectiveSurahsAndStats
-  const { surahs: effectiveSurahs } = useMemo(() => {
+  const { surahs: effectiveSurahs, letterStats: effectiveLetterStats } = useMemo(() => {
     const rawSurahs = surahs || corpusSurahs;
     return getEffectiveSurahsAndStats(corpus, rawSurahs, baseLetterStats, activeProfile, activeMushaf, baseMacroStats);
   }, [corpus, surahs, corpusSurahs, baseLetterStats, activeProfile, activeMushaf, baseMacroStats]);
@@ -221,6 +221,7 @@ const SimilarityClustersComponent: React.FC<SimilarityClustersProps> = ({
         <SahabaClustersView
           surahs={effectiveSurahs}
           similarityMatrix={effectiveMatrix}
+          letterStats={effectiveLetterStats}
           onSelectSurah={onSelectSurah}
           onCompare={onCompare}
         />

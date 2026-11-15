@@ -14,6 +14,8 @@ import {
   computeClusterCLRProfile,
   resolveSurahMushaf
 } from '../utils/similarityMetrics';
+import type { StatisticalStandardProfile } from '../types/statisticalStandards';
+import { getTerminalCategories } from '../utils/statisticalStandardsEngine';
 
 export interface SahabaClusterDef {
   id: number;
@@ -344,7 +346,8 @@ export function computeClusterStats(
   clusterDef: SahabaClusterDef,
   allSurahs: SurahData[],
   similarityMatrix?: number[][],
-  explicitMushaf?: MushafType
+  explicitMushaf?: MushafType,
+  activeProfile?: StatisticalStandardProfile
 ): ClusterComputedStats {
   const detectedMushaf: MushafType =
     explicitMushaf ||
@@ -355,7 +358,17 @@ export function computeClusterStats(
       allSurahs[0]
     );
 
-  const cacheKey = `${clusterDef.id}:${detectedMushaf}:${allSurahs.length}:${similarityMatrix ? 'm' : 'n'}`;
+  const categorySymbols = activeProfile
+    ? getTerminalCategories(activeProfile).map(c => c.symbol)
+    : undefined;
+  const wordRulesSig = activeProfile?.wordRules
+    ? `${activeProfile.wordRules.tokenizationStrategy}:${activeProfile.wordRules.normalizeTaaMarbutaToHaaInLexical ? 1 : 0}:${activeProfile.wordRules.stripDiacriticsInLexical ? 1 : 0}:${activeProfile.wordRules.normalizeAlifsInLexical ? 1 : 0}:${activeProfile.wordRules.preserveStandaloneHamzaInLexical ? 1 : 0}`
+    : 'default_wr';
+  const profileKey = activeProfile
+    ? `${activeProfile.id}:${activeProfile.hash || ''}:${wordRulesSig}:${categorySymbols?.length ?? 0}`
+    : 'default_profile';
+
+  const cacheKey = `${clusterDef.id}:${detectedMushaf}:${allSurahs.length}:${similarityMatrix ? 'm' : 'n'}:${profileKey}`;
   let perArrayCache = clusterStatsCache.get(allSurahs);
   if (perArrayCache && perArrayCache.has(cacheKey)) {
     return perArrayCache.get(cacheKey)!;
@@ -410,11 +423,14 @@ export function computeClusterStats(
     for (let j = i + 1; j < surahs.length; j++) {
       const sA = surahs[i];
       const sB = surahs[j];
-      lettersJsdVals.push(calculateJSDLetterSimilarity(sA, sB));
+      lettersJsdVals.push(calculateJSDLetterSimilarity(sA, sB, categorySymbols));
       cadence3dVals.push(calculateCadence3DSimilarity(sA, sB, allSurahs, detectedMushaf));
       verseEndingsVals.push(calculateVerseEndingsSimilarity(sA, sB).similarity);
       diacriticsVals.push(calculateDiacriticsSimilarity(sA, sB));
-      const vocabRes = calculateVocabularySimilarity(sA, sB, { mushaf: detectedMushaf });
+      const vocabRes = calculateVocabularySimilarity(sA, sB, {
+        mushaf: detectedMushaf,
+        profile: activeProfile
+      });
       if (vocabRes.isValid) {
         vocabularyVals.push(vocabRes.similarity);
       }
@@ -436,18 +452,31 @@ export function computeClusterStats(
     : 0;
 
   // 3. تحليل مركز العنقود والسورة الأبعد في فضاء CLR (Jeffreys α=0.5)
-  const clrProfile = computeClusterCLRProfile(surahs);
+  const clrProfile = computeClusterCLRProfile(surahs, categorySymbols);
   const permutationReference = getPermutationReference(clusterDef.id, detectedMushaf);
 
-  // الحروف المهيمنة على العنقود
+  // الفئات / الحروف المهيمنة على العنقود وفق المعيار النشط
   const letterTotals: { [char: string]: number } = {};
-  surahs.forEach(s => {
-    if (s.letters && s.letters.plainCounts) {
-      Object.entries(s.letters.plainCounts).forEach(([letter, count]) => {
-        letterTotals[letter] = (letterTotals[letter] || 0) + count;
-      });
-    }
-  });
+  if (categorySymbols && categorySymbols.length > 0) {
+    categorySymbols.forEach(sym => {
+      letterTotals[sym] = 0;
+    });
+    surahs.forEach(s => {
+      if (s.letters && s.letters.plainCounts) {
+        categorySymbols.forEach(sym => {
+          letterTotals[sym] += s.letters.plainCounts[sym] || 0;
+        });
+      }
+    });
+  } else {
+    surahs.forEach(s => {
+      if (s.letters && s.letters.plainCounts) {
+        Object.entries(s.letters.plainCounts).forEach(([letter, count]) => {
+          letterTotals[letter] = (letterTotals[letter] || 0) + count;
+        });
+      }
+    });
+  }
 
   const dominantLetters = Object.entries(letterTotals)
     .map(([letter, count]) => ({

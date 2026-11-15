@@ -15,6 +15,8 @@ import {
   ScrollText
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
+import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
+import { getTerminalCategories } from '../utils/statisticalStandardsEngine';
 
 export const ClusteringMethodologyExplainer: React.FC<{ className?: string; defaultExpanded?: boolean }> = ({
   className = '',
@@ -22,6 +24,8 @@ export const ClusteringMethodologyExplainer: React.FC<{ className?: string; defa
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
+  const { activeProfile, isBaselineActive } = useStatisticalStandards();
+  const categoryCount = getTerminalCategories(activeProfile).length;
   const [isExpanded, setIsExpanded] = useState<boolean>(defaultExpanded);
   const [activeTopic, setActiveTopic] = useState<'prophetic' | 'gradient' | 'rules' | 'comparison' | 'vector'>('prophetic');
 
@@ -270,13 +274,20 @@ export const ClusteringMethodologyExplainer: React.FC<{ className?: string; defa
                     <span className="font-bold text-[#1A5C5C] dark:text-[#79A9A0]">114 سورة في المصحفين</span>
                   </div>
                   <div className={`p-2.5 rounded-[6px] border flex items-center justify-between gap-2 ${isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'}`}>
-                    <span>اختبار ضبط الطول (K=5, m=35):</span>
+                    <span>اختبار ضبط الطول (K=5, m=35 · المرجع الكانوني 28D):</span>
                     <span className="font-bold text-[#1A5C5C] dark:text-[#79A9A0]">C1 دال في المصحفين؛ C3 تشكيل دال بالكوفي فقط (0.17%)</span>
                   </div>
                   <div className={`p-2.5 rounded-[6px] border flex items-center justify-between gap-2 ${isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'}`}>
                     <span>أهلية MTLD في العنقود السابع (L3):</span>
                     <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">16/64 سورة (كوفي) مقابل 15/64 سورة (مدني)</span>
                   </div>
+                  {!isBaselineActive && (
+                    <div className={`p-2.5 rounded-[6px] border font-sans-arabic text-[11px] leading-relaxed ${
+                      isLight ? 'bg-[#FBF6EB] border-[#D8C59E] text-[#7A5B2B]' : 'bg-[#211C13] border-[#6E5631] text-[#E3C693]'
+                    }`}>
+                      ملاحظة المعيار النشط ({activeProfile.name} · {categoryCount} فئة): نتيجة اختبار التبديل لضبط الطول (K=5, m=35) مقيدة بالمعيار المرجعي الكانوني (28 حرفاً) ولا تمثل نتيجة مثبتة للمعايير الأخرى.
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -304,7 +315,10 @@ export const ClusteringMethodologyExplainer: React.FC<{ className?: string; defa
                   <div>HD-D(42) = (1/42) × Σ [ 1 - C(N - f_w, 42) / C(N, 42) ] × 100</div>
                 </div>
                 <p className={`text-[11px] ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-                  بعد التحكم بطول السورة (K=5, m=35)، يبرز تميّز العنقود الأول (C1) في المفردات والحروف عبر المصحفين، بينما يعود ارتفاع التشابه العام في بقية العناقيد أساساً للبنية الأبجدية للسان العربي وتقارب الطول. كما لم تثبت أي سورة شاذة في فضاء CLR (M_i ≤ 3.5 في العناقيد المؤهلة C5–C7 حيث n ≥ 10، بينما تبقى C1–C4 وصفية فقط دون اختبار شذوذ)، ويبقى العنقود السابع وحدة متصلة دون تقسيم فرعي.
+                  في المعيار المرجعي الكانوني (28 حرفاً): بعد التحكم بطول السورة (K=5, m=35)، يبرز تميّز العنقود الأول (C1) في المفردات والحروف عبر المصحفين، بينما يعود ارتفاع التشابه العام في بقية العناقيد أساساً للبنية الأبجدية للسان العربي وتقارب الطول؛ كما لم تثبت في هذا المعيار الكانوني أي سورة شاذة في فضاء CLR (M_i ≤ 3.5 في العناقيد المؤهلة C5–C7 حيث n ≥ 10، بينما تبقى C1–C4 وصفية فقط دون اختبار شذوذ)، ويبقى العنقود السابع وحدة متصلة دون تقسيم فرعي. هذه القيم المرجعية مقيدة بالمعيار الكانوني (28 حرفاً) ولا تمثل نتيجة مثبتة للمعايير الأخرى
+                  {!isBaselineActive
+                    ? ` (المعيار النشط حالياً: ${activeProfile.name} · ${categoryCount} فئة — تُحسب له قيم 1-√JSD ومسافات CLR ديناميكياً في الجداول والرسوم أعلاه).`
+                    : '.'}
                 </p>
               </div>
             )}

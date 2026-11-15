@@ -18,6 +18,8 @@ import { SurahData, QuranSurahCorpus, QuranAyah } from '../types';
 import { SAHABA_CLUSTERS } from '../data/sahabaClusters';
 import { useTheme } from '../context/ThemeContext';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
+import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
+import { tokenizeStatisticalUnitsDetailed } from '../utils/statisticalStandardsEngine';
 import {
   LexicalFilterOptions,
   LexicalNormalizationLevel,
@@ -56,23 +58,34 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
   const { theme } = useTheme();
   const isLight = theme === 'light';
   const { corpus, activeMushaf } = useQuranCorpus();
+  const { activeProfile, isBaselineActive } = useStatisticalStandards();
+  const wordRules = activeProfile.wordRules;
+  const isCliticsActive = wordRules.tokenizationStrategy === 'morphological_clitics';
+  const isLemmatizationAllowed = wordRules.lemmatizationEnabled !== false;
 
   const [selectedClusterId, setSelectedClusterId] = useState<number>(1);
   const [viewFormat, setViewFormat] = useState<'grid' | 'drilldown' | 'comparison'>('grid');
   const [normalizationLevel, setNormalizationLevel] = useState<LexicalNormalizationLevel>('L3');
+  const effectiveNormLevel: LexicalNormalizationLevel = isLemmatizationAllowed ? normalizationLevel : 'L3';
   const [isFiltersDrawerOpen, setIsFiltersDrawerOpen] = useState<boolean>(false);
   const [showGuardNote, setShowGuardNote] = useState<boolean>(false);
 
   const [lexicalOptions, setLexicalOptions] = useState<LexicalFilterOptions>(DEFAULT_LEXICAL_OPTIONS);
 
+  const effectiveLexicalOptions = useMemo<LexicalFilterOptions>(() => ({
+    ...lexicalOptions,
+    normalizeTaaMarbuta:
+      lexicalOptions.normalizeTaaMarbuta || wordRules.normalizeTaaMarbutaToHaaInLexical,
+  }), [lexicalOptions, wordRules.normalizeTaaMarbutaToHaaInLexical]);
+
   const activeFilterCount = useMemo(() => {
-    let count = normalizationLevel === 'L5' ? 1 : 0;
+    let count = effectiveNormLevel === 'L5' ? 1 : 0;
     const keys = Object.keys(DEFAULT_LEXICAL_OPTIONS) as (keyof LexicalFilterOptions)[];
     for (const k of keys) {
-      if (lexicalOptions[k] !== DEFAULT_LEXICAL_OPTIONS[k]) count++;
+      if (effectiveLexicalOptions[k] !== DEFAULT_LEXICAL_OPTIONS[k]) count++;
     }
     return count;
-  }, [lexicalOptions, normalizationLevel]);
+  }, [effectiveLexicalOptions, effectiveNormLevel]);
 
   const [selectedWordForModal, setSelectedWordForModal] = useState<{
     word: string;
@@ -84,23 +97,56 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
   } | null>(null);
 
   const surahsRawTokens = useMemo(() => {
+    const cleanTokenByWordRules = (tok: string): string => {
+      if (wordRules.stripDiacriticsInLexical) {
+        let cleaned = cleanArabicWord(tok);
+        if (!wordRules.preserveStandaloneHamzaInLexical) {
+          cleaned = cleaned.replace(/ء/g, '');
+        }
+        return cleaned;
+      }
+      // Preserve vocalization diacritics when stripDiacriticsInLexical is false
+      let text = tok
+        .replace(/[\uFEFF\u200B-\u200D\u200E\u200F]/g, '')
+        .replace(/[\u06D6-\u06ED\u0610-\u061A\u06DF-\u06E8\u0640\u06E5\u06E6]/g, '')
+        .replace(/[ۥۦ]/g, '')
+        .replace(/ے/g, 'ي');
+      if (wordRules.normalizeAlifsInLexical) {
+        text = text.replace(/\u0671/g, 'ا');
+      }
+      if (!wordRules.preserveStandaloneHamzaInLexical) {
+        text = text.replace(/ء/g, '');
+      }
+      text = text.replace(/[^\u0621-\u064A\u0671\u064B-\u065F\u0670]/g, '').trim();
+      return /[\u0621-\u064A\u0671]/.test(text) ? text : '';
+    };
+
     const map = new Map<number, string[]>();
     corpus.forEach(cSurah => {
       const tokens: string[] = [];
       if (cSurah.ayahs) {
         cSurah.ayahs.forEach(ayah => {
           const text = ayah.textUthmani || ayah.textSimple || '';
-          const rawTokens = text.split(/\s+/);
-          rawTokens.forEach(tok => {
-            const cleaned = cleanArabicWord(tok);
-            if (cleaned.length > 0) tokens.push(cleaned);
-          });
+          if (isCliticsActive) {
+            const units = tokenizeStatisticalUnitsDetailed(text, activeProfile);
+            units.forEach(unit => {
+              if (unit.isDetachedPrefix) return;
+              const cleaned = cleanTokenByWordRules(unit.text);
+              if (cleaned.length > 0) tokens.push(cleaned);
+            });
+          } else {
+            const rawTokens = text.split(/\s+/);
+            rawTokens.forEach(tok => {
+              const cleaned = cleanTokenByWordRules(tok);
+              if (cleaned.length > 0) tokens.push(cleaned);
+            });
+          }
         });
       }
       map.set(cSurah.number, tokens);
     });
     return map;
-  }, [corpus]);
+  }, [corpus, activeProfile, isCliticsActive, wordRules.stripDiacriticsInLexical, wordRules.normalizeAlifsInLexical, wordRules.preserveStandaloneHamzaInLexical]);
 
   const clustersAnalysisData = useMemo(() => {
     return SAHABA_CLUSTERS.map(cDef => {
@@ -135,13 +181,13 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
 
         rawTokens.forEach(originalWord => {
           const baseWord =
-            normalizationLevel === 'L5' ? toCanonicalLexicalLemma(originalWord) : originalWord;
+            effectiveNormLevel === 'L5' ? toCanonicalLexicalLemma(originalWord) : originalWord;
           originalWordSet.add(baseWord);
 
-          let processed = stripWordPrefixes(baseWord, lexicalOptions);
-          processed = normalizeOrthography(processed, lexicalOptions);
+          let processed = stripWordPrefixes(baseWord, effectiveLexicalOptions);
+          processed = normalizeOrthography(processed, effectiveLexicalOptions);
 
-          if (isWordExcluded(processed, lexicalOptions)) {
+          if (isWordExcluded(processed, effectiveLexicalOptions)) {
             excludedTokensCount++;
             return;
           }
@@ -188,9 +234,9 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
           ? Number(((uniqueFilteredWords / totalFilteredTokens) * 100).toFixed(2))
           : 0;
 
-      const activeTTR = lexicalOptions.ttrCalculationMode === 'filtered' ? filteredTTR : rawTTR;
+      const activeTTR = effectiveLexicalOptions.ttrCalculationMode === 'filtered' ? filteredTTR : rawTTR;
       const displayTotalTokens =
-        lexicalOptions.ttrCalculationMode === 'filtered' ? totalFilteredTokens : totalOriginalTokens;
+        effectiveLexicalOptions.ttrCalculationMode === 'filtered' ? totalFilteredTokens : totalOriginalTokens;
 
       const hdd42Raw = computeHDD(activeFreqMap, totalFilteredTokens, 42);
       const hdd42 = hdd42Raw !== null ? Number(hdd42Raw.toFixed(2)) : null;
@@ -230,7 +276,7 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
         }
       );
 
-      if (lexicalOptions.sortBy === 'alphabetical') {
+      if (effectiveLexicalOptions.sortBy === 'alphabetical') {
         allFilteredEntries.sort((a, b) => a.word.localeCompare(b.word, 'ar'));
       } else {
         allFilteredEntries.sort((a, b) => {
@@ -239,7 +285,7 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
         });
       }
 
-      const topWords = allFilteredEntries.slice(0, lexicalOptions.topWordsCount);
+      const topWords = allFilteredEntries.slice(0, effectiveLexicalOptions.topWordsCount);
 
       return {
         clusterDef: cDef,
@@ -268,7 +314,7 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
         totalAvailableUniqueWords: allFilteredEntries.length,
       };
     });
-  }, [surahs, surahsRawTokens, lexicalOptions, normalizationLevel]);
+  }, [surahs, surahsRawTokens, effectiveLexicalOptions, effectiveNormLevel]);
 
   const activeClusterData = useMemo(() => {
     return (
@@ -382,10 +428,11 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
             <Sparkles className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0] shrink-0" />
             <div className="min-w-0">
               <h3 className="text-sm font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
-                التنوع المعجمي وبصمة الكلمات ({activeMushaf === 'madani' ? 'ورش' : 'حفص'} · {normalizationLevel})
+                التنوع المعجمي وبصمة الكلمات ({activeMushaf === 'madani' ? 'ورش' : 'حفص'} · {effectiveNormLevel})
               </h3>
               <p className="text-[11px] font-mono text-[#53605E] dark:text-[#A8BCB9]">
-                HD-D (m=42) · MTLD (θ=0.72) · H · Hapax_V
+                HD-D (m=42) · MTLD (θ=0.72) · H · Hapax_V · {isCliticsActive ? 'فصل اللواصق الصرفي' : 'تجزئة الفراغ'}
+                {!isBaselineActive ? ` · ${activeProfile.name}` : ''}
               </p>
             </div>
           </div>
@@ -398,7 +445,7 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
                 onClick={() => setNormalizationLevel('L3')}
                 title="الرسم القياسي السطحي دون دمج الأدوات أو حذف السوابق"
                 className={`px-2 py-1 rounded-[4px] transition-colors cursor-pointer whitespace-nowrap ${
-                  normalizationLevel === 'L3'
+                  effectiveNormLevel === 'L3'
                     ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] font-bold'
                     : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
                 }`}
@@ -407,12 +454,19 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
               </button>
               <button
                 type="button"
-                onClick={() => setNormalizationLevel('L5')}
-                title="توحيد معجمي محدود للفظ الجلالة وأسماء الإشارة والضمائر وحروف الربط"
-                className={`px-2 py-1 rounded-[4px] transition-colors cursor-pointer whitespace-nowrap ${
-                  normalizationLevel === 'L5'
-                    ? 'bg-[#8C6B37] dark:bg-[#C5A16A] text-[#F4F0E7] dark:text-[#101817] font-bold'
-                    : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                disabled={!isLemmatizationAllowed}
+                onClick={() => isLemmatizationAllowed && setNormalizationLevel('L5')}
+                title={
+                  isLemmatizationAllowed
+                    ? 'توحيد معجمي محدود للفظ الجلالة وأسماء الإشارة والضمائر وحروف الربط'
+                    : 'التجذير/التوحيد المعجمي (L5) معطّل في قواعد الكلمات للمعيار النشط'
+                }
+                className={`px-2 py-1 rounded-[4px] transition-colors whitespace-nowrap ${
+                  !isLemmatizationAllowed
+                    ? 'opacity-45 cursor-not-allowed text-[#7B8885]'
+                    : effectiveNormLevel === 'L5'
+                      ? 'bg-[#8C6B37] dark:bg-[#C5A16A] text-[#F4F0E7] dark:text-[#101817] font-bold cursor-pointer'
+                      : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer'
                 }`}
               >
                 L5 محدود

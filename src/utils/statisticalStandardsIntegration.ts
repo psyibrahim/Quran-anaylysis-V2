@@ -384,11 +384,6 @@ export function computeSurahLetterStatsDynamic(
   const terminalCategories = getTerminalCategories(profile);
   const symbolCounts: Record<string, number> = {};
 
-  if (profile?.categories) {
-    profile.categories.forEach(c => {
-      symbolCounts[c.symbol] = 0;
-    });
-  }
   terminalCategories.forEach(c => {
     symbolCounts[c.symbol] = 0;
   });

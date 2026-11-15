@@ -21,6 +21,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
 import { getTerminalCategories } from '../utils/statisticalStandardsEngine';
+import { getEffectiveSurahsAndStats } from '../utils/statisticalStandardsIntegration';
 import { ClusteringMethodologyExplainer } from './ClusteringMethodologyExplainer';
 import { SahabaClustersCharts } from './SahabaClustersCharts';
 import { SahabaLetterHeatmap } from './SahabaLetterHeatmap';
@@ -58,9 +59,12 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
-  const { letterStats: ctxLetterStats, activeMushaf } = useQuranCorpus();
+  const { corpus, letterStats: ctxLetterStats, macroStats: ctxMacroStats, activeMushaf } = useQuranCorpus();
   const { activeProfile, isBaselineActive } = useStatisticalStandards();
-  const letterStats = propsLetterStats || ctxLetterStats;
+  const letterStats = useMemo(() => {
+    if (propsLetterStats) return propsLetterStats;
+    return getEffectiveSurahsAndStats(corpus, surahs, ctxLetterStats, activeProfile, activeMushaf, ctxMacroStats).letterStats;
+  }, [propsLetterStats, corpus, surahs, ctxLetterStats, activeProfile, activeMushaf, ctxMacroStats]);
 
   const [activeView, setActiveView] = useState<ClustersNavId>('overview');
   const [spectrumMetric, setSpectrumMetric] = useState<SpectrumMetric>('rhythm');
@@ -76,8 +80,10 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
   }, [surahs]);
 
   const clustersStats = useMemo(() => {
-    return SAHABA_CLUSTERS.map(cDef => computeClusterStats(cDef, surahs, similarityMatrix, activeMushaf));
-  }, [surahs, similarityMatrix, activeMushaf]);
+    return SAHABA_CLUSTERS.map(cDef =>
+      computeClusterStats(cDef, surahs, similarityMatrix, activeMushaf, activeProfile)
+    );
+  }, [surahs, similarityMatrix, activeMushaf, activeProfile]);
 
   const totalQuranWords = useMemo(
     () => surahs.reduce((sum, s) => sum + s.totalWords, 0) || 77797,
@@ -166,7 +172,7 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
     { id: 'overview', label: 'ملخص العناقيد', icon: <Layers className="w-3.5 h-3.5" />, count: '7+1' },
     { id: 'rhythm-volume', label: 'الإيقاع والحجم', icon: <BarChart3 className="w-3.5 h-3.5" /> },
     { id: 'homogeneity-clr', label: 'التجانس وCLR', icon: <Activity className="w-3.5 h-3.5" />, count: '5D' },
-    { id: 'heatmap', label: 'كثافة الحروف', icon: <Flame className="w-3.5 h-3.5" />, count: '28' },
+    { id: 'heatmap', label: 'كثافة الحروف', icon: <Flame className="w-3.5 h-3.5" />, count: String(categoryCount) },
     { id: 'lexical', label: 'التنوع المعجمي', icon: <Sparkles className="w-3.5 h-3.5" /> },
     { id: 'table', label: 'الجدول البانورامي', icon: <TableIcon className="w-3.5 h-3.5" /> },
   ];
@@ -830,6 +836,7 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
                 </div>
                 <span className={`text-[11px] font-mono ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
                   انقر على أي صف لاستعراض سور العنقود · {activeMushaf === 'madani' ? 'ورش' : 'حفص'}
+                  {!isBaselineActive ? ` · ${activeProfile.name} (${categoryCount} فئة)` : ''}
                 </span>
               </div>
 

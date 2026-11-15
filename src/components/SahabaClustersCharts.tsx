@@ -33,6 +33,8 @@ import {
 } from '../data/sahabaClusters';
 import { useTheme } from '../context/ThemeContext';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
+import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
+import { getTerminalCategories } from '../utils/statisticalStandardsEngine';
 import { formatSurahName } from '../utils/arabic';
 
 interface SahabaClustersChartsProps {
@@ -66,6 +68,8 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
   const { theme } = useTheme();
   const isLight = theme === 'light';
   const { activeMushaf } = useQuranCorpus();
+  const { activeProfile, isBaselineActive } = useStatisticalStandards();
+  const categoryCount = useMemo(() => getTerminalCategories(activeProfile).length, [activeProfile]);
 
   const [activeChartTab, setActiveChartTab] = useState<'rhythm' | 'surahs' | 'volume' | 'cohesion'>(
     section === 'homogeneity-clr' ? 'cohesion' : 'rhythm'
@@ -85,9 +89,9 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
 
   const clustersStats = useMemo(() => {
     return SAHABA_CLUSTERS.map(cDef =>
-      computeClusterStats(cDef, surahs, similarityMatrix, activeMushaf)
+      computeClusterStats(cDef, surahs, similarityMatrix, activeMushaf, activeProfile)
     );
-  }, [surahs, similarityMatrix, activeMushaf]);
+  }, [surahs, similarityMatrix, activeMushaf, activeProfile]);
 
   const totalQuranWords = useMemo(
     () => surahs.reduce((sum, s) => sum + s.totalWords, 0) || 77797,
@@ -217,7 +221,8 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
                   التجانس الداخلي وفضاء CLR ({activeMushaf === 'madani' ? 'ورش المدني' : 'حفص الكوفي'})
                 </h3>
                 <p className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#A8BCB9]">
-                  5 أبعاد مستقلة · المتوسط والوسيط وIQR · أهلية الشذوذ n ≥ 10
+                  5 أبعاد مستقلة · فضاء CLR ({categoryCount} فئة) · المتوسط والوسيط وIQR · أهلية الشذوذ n ≥ 10
+                  {!isBaselineActive ? ` · ${activeProfile.name}` : ''}
                 </p>
               </div>
             </div>
@@ -264,6 +269,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
                 <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                 <span className="font-sans-arabic">
                   ضبط الطول K=5: C1 (q35={c1VocabRef?.q35.toFixed(3) ?? '0.028'}) · K=10: غير دال
+                  {!isBaselineActive && ' (مرجع كانوني 28D)'}
                 </span>
                 {activeGuardDetail === 'length-control' ? (
                   <ChevronUp className="w-3.5 h-3.5" />
@@ -353,6 +359,11 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
               </div>
               <p className="text-[11px] text-[#53605E] dark:text-[#A8BCB9] leading-relaxed">
                 عند التضييق إلى K=10 لا تصمد أي خلية تحت عتبة 0.05 في كلا المصحفين؛ وبقية الخلايا في C2 وC4–C7 لا تتجاوز الدلالة عند K=5.
+                {!isBaselineActive && (
+                  <span className="block mt-1 text-[#8C6B37] dark:text-[#C5A16A] font-bold">
+                    ملاحظة: أرقام اختبار التبديل المرجعية أعلاه محسوبة على المعيار المرجعي الكانوني (28 حرفاً)، بينما تُحدَّث قيم التجانس (1-√JSD) ومسافات CLR أعلاه وأدناه تلقائياً وفق المعيار النشط حالياً ({activeProfile.name} · {categoryCount} فئة).
+                  </span>
+                )}
               </p>
             </div>
           )}
@@ -483,7 +494,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
                   <th className="py-2.5 px-2.5 text-center font-sans-arabic">المتوسط</th>
                   <th className="py-2.5 px-2.5 text-center font-sans-arabic">الوسيط</th>
                   <th className="py-2.5 px-2.5 text-center font-sans-arabic">المدى الربيعي (IQR)</th>
-                  <th className="py-2.5 px-3 font-sans-arabic">الأبعد عن مركز CLR (d_A)</th>
+                  <th className="py-2.5 px-3 font-sans-arabic">الأبعد عن مركز CLR ({categoryCount}D · d_A)</th>
                   <th className="py-2.5 px-3 font-sans-arabic">اختبار الشذوذ (M_i &gt; 3.5)</th>
                 </tr>
               </thead>

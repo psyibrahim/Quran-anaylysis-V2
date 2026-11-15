@@ -12,6 +12,11 @@ import {
 } from 'lucide-react';
 
 import { calculatePhoneticStats } from './phonetics';
+import type { StatisticalStandardProfile, WordStatisticalRules } from '../types/statisticalStandards';
+import {
+  DEFAULT_WORD_RULES,
+  tokenizeStatisticalUnitsDetailed
+} from './statisticalStandardsEngine';
 
 export type SimilarityCriterionId = 
   | 'letters' 
@@ -490,12 +495,93 @@ export function extractAyahWords(cleanAyahPlain: string): string[] {
 
 let surahWordFreqCacheKufi: Map<number, Record<string, number>> | null = null;
 let surahWordFreqCacheMadani: Map<number, Record<string, number>> | null = null;
+const surahWordFreqProfileCache = new Map<string, Map<number, Record<string, number>>>();
 
-export function buildSurahWordFrequencyCache(corpusList: any[]): Map<number, Record<string, number>> {
+function isDefaultWordRules(rules?: WordStatisticalRules): boolean {
+  if (!rules) return true;
+  return (
+    rules.tokenizationStrategy === DEFAULT_WORD_RULES.tokenizationStrategy &&
+    rules.stripDiacriticsInLexical === DEFAULT_WORD_RULES.stripDiacriticsInLexical &&
+    rules.normalizeAlifsInLexical === DEFAULT_WORD_RULES.normalizeAlifsInLexical &&
+    rules.normalizeTaaMarbutaToHaaInLexical === DEFAULT_WORD_RULES.normalizeTaaMarbutaToHaaInLexical &&
+    rules.preserveStandaloneHamzaInLexical === DEFAULT_WORD_RULES.preserveStandaloneHamzaInLexical
+  );
+}
+
+function getWordRulesSignature(rules: WordStatisticalRules): string {
+  return [
+    rules.tokenizationStrategy,
+    rules.stripDiacriticsInLexical ? '1' : '0',
+    rules.normalizeAlifsInLexical ? '1' : '0',
+    rules.normalizeTaaMarbutaToHaaInLexical ? '1' : '0',
+    rules.preserveStandaloneHamzaInLexical ? '1' : '0'
+  ].join(':');
+}
+
+function cleanLexicalUnitWithRules(rawToken: string, rules: WordStatisticalRules): string {
+  if (!rawToken) return '';
+  let text = rawToken
+    .replace(/[\uFEFF\u200B-\u200D\u200E\u200F]/g, '')
+    .replace(/[\u06D6-\u06ED\u0610-\u061A\u06DF-\u06E8\u0640\u06E5\u06E6]/g, '')
+    .replace(/[ۥۦ]/g, '')
+    .replace(/ے/g, 'ي');
+
+  if (rules.stripDiacriticsInLexical) {
+    text = text.replace(/[\u064B-\u065F\u0670\u08F0-\u08FF]/g, '');
+  }
+  if (rules.normalizeAlifsInLexical) {
+    text = text.replace(/\u0671/g, 'ا');
+  }
+  if (rules.normalizeTaaMarbutaToHaaInLexical) {
+    text = text.replace(/ة/g, 'ه');
+  }
+  if (!rules.preserveStandaloneHamzaInLexical) {
+    text = text.replace(/ء/g, '');
+  }
+
+  const allowedRegex = rules.stripDiacriticsInLexical
+    ? /[^\u0621-\u064A\u0671]/g
+    : /[^\u0621-\u064A\u0671\u064B-\u065F\u0670]/g;
+
+  return text.replace(allowedRegex, '').trim();
+}
+
+function buildSurahWordMapWithProfile(
+  ayahs: any[],
+  profile: StatisticalStandardProfile
+): Record<string, number> {
+  const map: Record<string, number> = {};
+  const rules = profile.wordRules;
+  for (let j = 0; j < ayahs.length; j++) {
+    const a = ayahs[j];
+    const rawText = a.textUthmani || a.textSimple || '';
+    if (!rawText) continue;
+    const units = tokenizeStatisticalUnitsDetailed(rawText, profile);
+    for (let k = 0; k < units.length; k++) {
+      const unit = units[k];
+      if (unit.isDetachedPrefix) continue;
+      const cleaned = cleanLexicalUnitWithRules(unit.text, rules);
+      if (cleaned.length > 0 && /[\u0621-\u064A\u0671]/.test(cleaned)) {
+        map[cleaned] = (map[cleaned] || 0) + 1;
+      }
+    }
+  }
+  return map;
+}
+
+export function buildSurahWordFrequencyCache(
+  corpusList: any[],
+  profile?: StatisticalStandardProfile
+): Map<number, Record<string, number>> {
   const cache = new Map<number, Record<string, number>>();
+  const useProfileRules = Boolean(profile && !isDefaultWordRules(profile.wordRules));
   if (Array.isArray(corpusList)) {
     for (let i = 0; i < corpusList.length; i++) {
       const s = corpusList[i];
+      if (useProfileRules && profile && s && Array.isArray(s.ayahs)) {
+        cache.set(s.number, buildSurahWordMapWithProfile(s.ayahs, profile));
+        continue;
+      }
       const map: Record<string, number> = {};
       if (s && Array.isArray(s.ayahs)) {
         for (let j = 0; j < s.ayahs.length; j++) {
@@ -531,11 +617,17 @@ export function resolveSurahMushaf(s: SurahData, fallbackMushaf?: MushafType): M
 export function getSurahWordFrequencyMap(
   surahNumber: number,
   mushaf: MushafType = 'kufi',
-  customCorpus?: any[]
+  customCorpus?: any[],
+  profile?: StatisticalStandardProfile
 ): Record<string, number> {
+  const useProfileRules = Boolean(profile && !isDefaultWordRules(profile.wordRules));
+
   if (customCorpus && Array.isArray(customCorpus)) {
     const s = customCorpus.find((c: any) => c.number === surahNumber);
     if (!s || !Array.isArray(s.ayahs)) return {};
+    if (useProfileRules && profile) {
+      return buildSurahWordMapWithProfile(s.ayahs, profile);
+    }
     const map: Record<string, number> = {};
     for (let j = 0; j < s.ayahs.length; j++) {
       const a = s.ayahs[j];
@@ -546,6 +638,21 @@ export function getSurahWordFrequencyMap(
       }
     }
     return map;
+  }
+
+  if (useProfileRules && profile) {
+    const cacheKey = `${mushaf}:${getWordRulesSignature(profile.wordRules)}`;
+    let cache = surahWordFreqProfileCache.get(cacheKey);
+    if (!cache) {
+      try {
+        const sourceRaw = mushaf === 'madani' ? (quranCorpusMadaniRaw as any[]) : (quranCorpusRaw as any[]);
+        cache = buildSurahWordFrequencyCache(sourceRaw, profile);
+        surahWordFreqProfileCache.set(cacheKey, cache);
+      } catch {
+        return {};
+      }
+    }
+    return cache.get(surahNumber) || {};
   }
 
   if (mushaf === 'madani') {
@@ -589,6 +696,7 @@ export interface VocabularySimilarityOptions {
   customCorpus?: any[];
   wordFrequencies1?: Record<string, number>;
   wordFrequencies2?: Record<string, number>;
+  profile?: StatisticalStandardProfile;
 }
 
 // 5. Vocabulary & Lexical Overlap Similarity (Relative-Frequency Weighted Jaccard)
@@ -600,12 +708,13 @@ export function calculateVocabularySimilarity(
   // Support injected wordFrequencies for unit tests and synthetic benchmarking
   const customFrequencies1 = Boolean((s1 as any)?.wordFrequencies || options?.wordFrequencies1);
   const customFrequencies2 = Boolean((s2 as any)?.wordFrequencies || options?.wordFrequencies2);
+  const hasCustomWordRules = Boolean(options?.profile && !isDefaultWordRules(options.profile.wordRules));
 
   const m1: MushafType = options?.mushaf1 || options?.mushaf || resolveSurahMushaf(s1);
   const m2: MushafType = options?.mushaf2 || options?.mushaf || resolveSurahMushaf(s2);
 
-  const freq1: Record<string, number> = options?.wordFrequencies1 || (s1 as any)?.wordFrequencies || (s1?.number ? getSurahWordFrequencyMap(s1.number, m1, options?.customCorpus) : {});
-  const freq2: Record<string, number> = options?.wordFrequencies2 || (s2 as any)?.wordFrequencies || (s2?.number ? getSurahWordFrequencyMap(s2.number, m2, options?.customCorpus) : {});
+  const freq1: Record<string, number> = options?.wordFrequencies1 || (s1 as any)?.wordFrequencies || (s1?.number ? getSurahWordFrequencyMap(s1.number, m1, options?.customCorpus, options?.profile) : {});
+  const freq2: Record<string, number> = options?.wordFrequencies2 || (s2 as any)?.wordFrequencies || (s2?.number ? getSurahWordFrequencyMap(s2.number, m2, options?.customCorpus, options?.profile) : {});
 
   // 1. Guard against null/undefined or corrupted input objects
   if (!s1 || !s2 || typeof s1 !== 'object' || typeof s2 !== 'object') {
@@ -625,23 +734,23 @@ export function calculateVocabularySimilarity(
   const s1MatchesM1 = (s1.mushaf ? s1.mushaf === m1 : resolveSurahMushaf(s1) === m1);
   const s2MatchesM2 = (s2.mushaf ? s2.mushaf === m2 : resolveSurahMushaf(s2) === m2);
 
-  // Compute word counts safely (use frequency map sum if custom frequencies were injected or mushaf overridden)
-  const n1 = (typeof s1.totalWords === 'number' && s1.totalWords > 0 && !customFrequencies1 && s1MatchesM1) 
+  // Compute word counts safely (use frequency map sum if custom frequencies, custom wordRules, or mushaf override apply)
+  const n1 = (typeof s1.totalWords === 'number' && s1.totalWords > 0 && !customFrequencies1 && !hasCustomWordRules && s1MatchesM1) 
     ? s1.totalWords 
     : Object.values(freq1).reduce((a: number, b: any) => a + (Number.isFinite(Number(b)) && Number(b) > 0 ? Number(b) : 0), 0);
-  const n2 = (typeof s2.totalWords === 'number' && s2.totalWords > 0 && !customFrequencies2 && s2MatchesM2) 
+  const n2 = (typeof s2.totalWords === 'number' && s2.totalWords > 0 && !customFrequencies2 && !hasCustomWordRules && s2MatchesM2) 
     ? s2.totalWords 
     : Object.values(freq2).reduce((a: number, b: any) => a + (Number.isFinite(Number(b)) && Number(b) > 0 ? Number(b) : 0), 0);
 
   const keys1 = Object.keys(freq1);
   const keys2 = Object.keys(freq2);
 
-  const v1 = (typeof s1.uniqueWordsCount === 'number' && s1.uniqueWordsCount > 0 && !customFrequencies1 && s1MatchesM1) ? s1.uniqueWordsCount : keys1.length;
-  const v2 = (typeof s2.uniqueWordsCount === 'number' && s2.uniqueWordsCount > 0 && !customFrequencies2 && s2MatchesM2) ? s2.uniqueWordsCount : keys2.length;
+  const v1 = (typeof s1.uniqueWordsCount === 'number' && s1.uniqueWordsCount > 0 && !customFrequencies1 && !hasCustomWordRules && s1MatchesM1) ? s1.uniqueWordsCount : keys1.length;
+  const v2 = (typeof s2.uniqueWordsCount === 'number' && s2.uniqueWordsCount > 0 && !customFrequencies2 && !hasCustomWordRules && s2MatchesM2) ? s2.uniqueWordsCount : keys2.length;
   const guiraud1 = n1 > 0 ? Number((v1 / Math.sqrt(n1)).toFixed(2)) : 0;
   const guiraud2 = n2 > 0 ? Number((v2 / Math.sqrt(n2)).toFixed(2)) : 0;
-  const rawTtr1 = s1.vocabularyDiversity ?? (n1 > 0 ? Number(((v1 / n1) * 100).toFixed(2)) : 0);
-  const rawTtr2 = s2.vocabularyDiversity ?? (n2 > 0 ? Number(((v2 / n2) * 100).toFixed(2)) : 0);
+  const rawTtr1 = (!hasCustomWordRules ? s1.vocabularyDiversity : undefined) ?? (n1 > 0 ? Number(((v1 / n1) * 100).toFixed(2)) : 0);
+  const rawTtr2 = (!hasCustomWordRules ? s2.vocabularyDiversity : undefined) ?? (n2 > 0 ? Number(((v2 / n2) * 100).toFixed(2)) : 0);
 
   // 2. Validate non-empty, positive vectors: Distinguish invalid/corrupt data from valid zero overlap
   if (n1 <= 0 || n2 <= 0 || keys1.length === 0 || keys2.length === 0) {

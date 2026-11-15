@@ -1,7 +1,7 @@
 // src/components/SahabaLetterHeatmap.tsx
 // خريطة كثافة الحروف ومقارنة المجموعات الحرفية عبر العناقيد السبعة
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   ResponsiveContainer,
   BarChart,
@@ -20,6 +20,12 @@ import { SurahData, LetterStatsData } from '../types';
 import { SAHABA_CLUSTERS } from '../data/sahabaClusters';
 import { ARABIC_LETTERS, NOORANI_LETTERS_SET } from '../utils/arabic';
 import { useTheme } from '../context/ThemeContext';
+import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
+import {
+  getTerminalCategories,
+  resolveTerminalCategory,
+  analyzeTextWithStandard
+} from '../utils/statisticalStandardsEngine';
 import { getHeatmapColorByRatio, getHeatmapStops, GradedHeatmapStop } from '../design/heatmapPalette';
 
 interface SahabaLetterHeatmapProps {
@@ -73,6 +79,17 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
+  const { activeProfile, isBaselineActive } = useStatisticalStandards();
+
+  const terminalCategories = useMemo(() => getTerminalCategories(activeProfile), [activeProfile]);
+  const terminalLabelMap = useMemo(() => {
+    const map = new Map<string, string>();
+    terminalCategories.forEach(c => map.set(c.symbol, c.label));
+    return map;
+  }, [terminalCategories]);
+
+  const getCategoryLabel = (sym: string) =>
+    letterStats?.letterNames?.[sym] || terminalLabelMap.get(sym) || sym;
 
   const [selectedHeatmapGroup, setSelectedHeatmapGroup] = useState<string>('all28');
   const [customBarLetters, setCustomBarLetters] = useState<string[]>([]);
@@ -92,7 +109,9 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
     const base =
       letterStats?.letters && letterStats.letters.length > 0
         ? [...letterStats.letters]
-        : [...ALL_LETTERS];
+        : terminalCategories.length > 0
+          ? terminalCategories.map(c => c.symbol)
+          : [...ALL_LETTERS];
 
     if (alphabetSortOrder === 'hijai') return base;
     if (alphabetSortOrder === 'abjadi') {
@@ -103,7 +122,8 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
       return [...base].sort((a, b) => {
         const iA = abjadiOrder.indexOf(a);
         const iB = abjadiOrder.indexOf(b);
-        return (iA === -1 ? 99 : iA) - (iB === -1 ? 99 : iB);
+        const diff = (iA === -1 ? 99 : iA) - (iB === -1 ? 99 : iB);
+        return diff !== 0 ? diff : base.indexOf(a) - base.indexOf(b);
       });
     }
     if (alphabetSortOrder === 'phonetic') {
@@ -114,12 +134,20 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
       return [...base].sort((a, b) => {
         const iA = phoneticOrder.indexOf(a);
         const iB = phoneticOrder.indexOf(b);
-        return (iA === -1 ? 99 : iA) - (iB === -1 ? 99 : iB);
+        const diff = (iA === -1 ? 99 : iA) - (iB === -1 ? 99 : iB);
+        return diff !== 0 ? diff : base.indexOf(a) - base.indexOf(b);
       });
     }
     if (alphabetSortOrder === 'noorani_frequency') {
-      const nooraniLetters = base.filter(l => NOORANI_LETTERS_SET.has(l));
-      const otherLetters = base.filter(l => !NOORANI_LETTERS_SET.has(l));
+      const resolvedNooraniSet = new Set<string>();
+      NOORANI_LETTERS_SET.forEach(nl => {
+        const res = resolveTerminalCategory(nl, activeProfile);
+        if (!res.isCycle && res.terminalCategory?.symbol) {
+          resolvedNooraniSet.add(res.terminalCategory.symbol);
+        }
+      });
+      const nooraniLetters = base.filter(l => resolvedNooraniSet.has(l));
+      const otherLetters = base.filter(l => !resolvedNooraniSet.has(l));
       const sortByFreqDesc = (a: string, b: string) => {
         const cA = letterStats.globalStats?.[a]?.totalOccurrences || 0;
         const cB = letterStats.globalStats?.[b]?.totalOccurrences || 0;
@@ -146,35 +174,111 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
       });
     }
     return base;
-  }, [letterStats.letters, letterStats.globalStats, alphabetSortOrder]);
+  }, [letterStats.letters, letterStats.globalStats, terminalCategories, activeProfile, alphabetSortOrder]);
+
+  const resolvedHeatmapGroups = useMemo(() => {
+    const validSet = new Set(orderedAllLetters);
+    return HEATMAP_LETTER_GROUPS.map(g => {
+      if (g.id === 'all28') {
+        return {
+          ...g,
+          label: isBaselineActive ? 'الـ 28 حرفاً' : `جميع فئات المعيار (${orderedAllLetters.length})`,
+          shortLabel: `الكل (${orderedAllLetters.length})`,
+          letters: orderedAllLetters,
+        };
+      }
+      const mapped = new Set<string>();
+      g.letters.forEach(ch => {
+        const rule = activeProfile.mappingRules?.[ch];
+        if (rule?.action === 'exclude') return;
+        const res = resolveTerminalCategory(ch, activeProfile);
+        if (!res.isCycle && res.terminalCategory?.symbol && validSet.has(res.terminalCategory.symbol)) {
+          mapped.add(res.terminalCategory.symbol);
+        } else if (validSet.has(ch)) {
+          mapped.add(ch);
+        }
+      });
+      return {
+        ...g,
+        letters: orderedAllLetters.filter(l => mapped.has(l)),
+      };
+    });
+  }, [orderedAllLetters, activeProfile, isBaselineActive]);
+
+  const effectiveActiveLetter = useMemo(() => {
+    if (orderedAllLetters.includes(activeLetter)) return activeLetter;
+    const res = resolveTerminalCategory(activeLetter, activeProfile);
+    if (res.terminalCategory?.symbol && orderedAllLetters.includes(res.terminalCategory.symbol)) {
+      return res.terminalCategory.symbol;
+    }
+    return orderedAllLetters[0] || 'ا';
+  }, [activeLetter, orderedAllLetters, activeProfile]);
+
+  useEffect(() => {
+    if (!orderedAllLetters.includes(activeLetter) && effectiveActiveLetter !== activeLetter) {
+      setActiveLetter(effectiveActiveLetter);
+    }
+  }, [orderedAllLetters, activeLetter, effectiveActiveLetter]);
+
+  useEffect(() => {
+    if (sortLetter && !orderedAllLetters.includes(sortLetter)) {
+      const res = resolveTerminalCategory(sortLetter, activeProfile);
+      const nextSym = res.terminalCategory?.symbol;
+      setSortLetter(nextSym && orderedAllLetters.includes(nextSym) ? nextSym : null);
+    }
+  }, [orderedAllLetters, sortLetter, activeProfile]);
+
+  useEffect(() => {
+    setCustomBarLetters(prev => {
+      if (prev.length === 0) return prev;
+      const validSet = new Set(orderedAllLetters);
+      const next: string[] = [];
+      const seen = new Set<string>();
+      prev.forEach(sym => {
+        let resolvedSym = sym;
+        if (!validSet.has(resolvedSym)) {
+          const res = resolveTerminalCategory(sym, activeProfile);
+          if (res.terminalCategory?.symbol && validSet.has(res.terminalCategory.symbol)) {
+            resolvedSym = res.terminalCategory.symbol;
+          }
+        }
+        if (validSet.has(resolvedSym) && !seen.has(resolvedSym)) {
+          seen.add(resolvedSym);
+          next.push(resolvedSym);
+        }
+      });
+      return next.length === prev.length && next.every((v, idx) => v === prev[idx]) ? prev : next;
+    });
+  }, [orderedAllLetters, activeProfile]);
 
   const activeHeatmapLetters = useMemo(() => {
     if (selectedHeatmapGroup === 'all28') return orderedAllLetters;
-    const group = HEATMAP_LETTER_GROUPS.find(g => g.id === selectedHeatmapGroup);
-    if (!group) return orderedAllLetters;
-    return orderedAllLetters.filter(l => group.letters.includes(l));
-  }, [selectedHeatmapGroup, orderedAllLetters]);
+    const group = resolvedHeatmapGroups.find(g => g.id === selectedHeatmapGroup);
+    if (!group || group.letters.length === 0) return orderedAllLetters;
+    return group.letters;
+  }, [selectedHeatmapGroup, orderedAllLetters, resolvedHeatmapGroups]);
 
-  // Split 28 letters into two full-width bands of 14 letters so all cells fit on desktop without horizontal scroll
+  // Split letters evenly across two full-width bands when > 14 so neither table dominates visually (top <= bottom)
   const heatmapBands = useMemo(() => {
     if (activeHeatmapLetters.length <= MAX_LETTERS_PER_ROW) {
       return [activeHeatmapLetters];
     }
-    const bands: string[][] = [];
-    for (let i = 0; i < activeHeatmapLetters.length; i += MAX_LETTERS_PER_ROW) {
-      bands.push(activeHeatmapLetters.slice(i, i + MAX_LETTERS_PER_ROW));
-    }
-    return bands;
+    const splitIdx = Math.floor(activeHeatmapLetters.length / 2);
+    return [
+      activeHeatmapLetters.slice(0, splitIdx),
+      activeHeatmapLetters.slice(splitIdx),
+    ];
   }, [activeHeatmapLetters]);
 
   const validBarLettersSet = useMemo(() => new Set(orderedAllLetters), [orderedAllLetters]);
 
   const handleAddBarLetters = (rawValue: string) => {
-    const cleaned = rawValue
-      .replace(/[\u064B-\u065F\u0670\u0640\s,،;؛/|.\-_]+/g, '')
+    const tokenReady = rawValue
+      .replace(/[\u064B-\u065F\u0670\u0640]+/g, '')
+      .replace(/[\s,،;؛/|.\-_]+/g, ' ')
       .trim();
 
-    if (!cleaned) {
+    if (!tokenReady) {
       setBarInputFeedback({
         type: 'error',
         message: 'أدخل حرفاً عربياً واحداً على الأقل للمقارنة.',
@@ -182,24 +286,35 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
       return;
     }
 
+    const analysis = analyzeTextWithStandard(tokenReady, activeProfile);
     const added: string[] = [];
     const duplicates: string[] = [];
     const unsupported: string[] = [];
     const existingSet = new Set(customBarLetters);
 
-    for (const ch of Array.from(cleaned)) {
-      const normalized = /[أإآٱ]/.test(ch) && validBarLettersSet.has('ا') ? 'ا' : ch;
-      if (!validBarLettersSet.has(normalized)) {
-        if (!unsupported.includes(ch)) unsupported.push(ch);
-        continue;
+    analysis.units.forEach(unit => {
+      const sym = unit.unitChar;
+      if (!validBarLettersSet.has(sym)) {
+        if (!unsupported.includes(unit.sourceGrapheme || sym)) {
+          unsupported.push(unit.sourceGrapheme || sym);
+        }
+        return;
       }
-      if (existingSet.has(normalized)) {
-        if (!duplicates.includes(normalized)) duplicates.push(normalized);
-        continue;
+      if (existingSet.has(sym)) {
+        if (!duplicates.includes(sym)) duplicates.push(sym);
+        return;
       }
-      existingSet.add(normalized);
-      added.push(normalized);
-    }
+      existingSet.add(sym);
+      added.push(sym);
+    });
+
+    analysis.excludedGraphemes.forEach(ex => {
+      if (ex.grapheme && !/\s/.test(ex.grapheme) && !unsupported.includes(ex.grapheme)) {
+        unsupported.push(ex.grapheme);
+      }
+    });
+
+    const catCountLabel = orderedAllLetters.length;
 
     if (added.length > 0) {
       setCustomBarLetters(prev => [...prev, ...added]);
@@ -209,7 +324,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
         notes.push(`تم تجاهل المكرر (${duplicates.join('، ')})`);
       }
       if (unsupported.length > 0) {
-        notes.push(`رموز غير مدرجة في الأبجدية الـ 28 (${unsupported.join('، ')})`);
+        notes.push(`رموز مستبعدة أو خارج فئات المعيار النشط الـ ${catCountLabel} (${unsupported.join('، ')})`);
       }
       setBarInputFeedback(
         notes.length > 0 ? { type: 'info', message: notes.join(' · ') } : null
@@ -219,10 +334,10 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
 
     const errors: string[] = [];
     if (duplicates.length > 0) {
-      errors.push(`الحروف (${duplicates.join('، ')}) مضافة بالفعل في المقارنة.`);
+      errors.push(`الفئات (${duplicates.join('، ')}) مضافة بالفعل في المقارنة.`);
     }
     if (unsupported.length > 0) {
-      errors.push(`رموز غير صالحة أو خارج الأبجدية الإحصائية الـ 28: (${unsupported.join('، ')}).`);
+      errors.push(`رموز غير صالحة أو مستبعدة في المعيار النشط (${catCountLabel} فئة): (${unsupported.join('، ')}).`);
     }
     setBarInputFeedback({
       type: 'error',
@@ -355,15 +470,15 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
       color: c.color,
       value:
         metricMode === 'density'
-          ? c.letterDensities[activeLetter] || 0
+          ? c.letterDensities[effectiveActiveLetter] || 0
           : metricMode === 'percentage'
-            ? c.letterPercentages[activeLetter] || 0
-            : c.letterCounts[activeLetter] || 0,
+            ? c.letterPercentages[effectiveActiveLetter] || 0
+            : c.letterCounts[effectiveActiveLetter] || 0,
       totalWords: c.totalWords,
       wordsPerAyah: c.wordsPerAyah,
       isQafCluster: c.id === 6,
     }));
-  }, [clustersData, activeLetter, metricMode]);
+  }, [clustersData, effectiveActiveLetter, metricMode]);
 
   const cardClass = isLight
     ? 'bg-[#FBF9F2] border-[#DED8C9]'
@@ -396,7 +511,8 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
                   كثافة الحروف عبر العناقيد السبعة
                 </h3>
                 <span className="text-[11px] font-mono text-[#53605E] dark:text-[#A8BCB9]">
-                  · {metricUnitLabel}
+                  · {metricUnitLabel} · {orderedAllLetters.length} فئة
+                  {!isBaselineActive ? ` (${activeProfile.name})` : ''}
                 </span>
               </div>
             </div>
@@ -478,7 +594,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
           {viewType === 'grid-heatmap' && (
             <div className="flex flex-wrap items-center gap-2 w-full justify-between">
               <div className="flex flex-wrap items-center gap-1">
-                {HEATMAP_LETTER_GROUPS.map(g => (
+                {resolvedHeatmapGroups.map(g => (
                   <button
                     key={g.id}
                     type="button"
@@ -599,7 +715,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
                   </span>
                   {customBarLetters.map((letter, idx) => {
                     const color = MANUSCRIPT_SERIES_PALETTE[idx % MANUSCRIPT_SERIES_PALETTE.length];
-                    const name = letterStats.letterNames?.[letter] || '';
+                    const name = getCategoryLabel(letter);
                     return (
                       <span
                         key={letter}
@@ -615,7 +731,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
                           aria-hidden="true"
                         />
                         <strong className="font-heading text-sm leading-none">{letter}</strong>
-                        {name && (
+                        {name && name !== letter && (
                           <span className="text-[10px] text-[#53605E] dark:text-[#A8BCB9]">
                             ({name})
                           </span>
@@ -644,9 +760,9 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
           {viewType === 'letter-profile' && (
             <div className="flex flex-wrap items-center justify-between gap-2 w-full">
               <div className="flex items-center gap-2">
-                <span className="text-[#53605E] dark:text-[#A8BCB9]">الحرف المختار:</span>
+                <span className="text-[#53605E] dark:text-[#A8BCB9]">الفئة المختارة:</span>
                 <span className="font-heading font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A]">
-                  «{activeLetter}» ({letterStats.letterNames[activeLetter]})
+                  «{effectiveActiveLetter}» ({getCategoryLabel(effectiveActiveLetter)})
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-1">
@@ -655,8 +771,8 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
                     key={l}
                     type="button"
                     onClick={() => setActiveLetter(l)}
-                    className={`w-6 h-6 rounded-[4px] font-heading text-xs font-bold border transition-colors cursor-pointer ${
-                      activeLetter === l
+                    className={`min-w-[24px] h-6 px-1 rounded-[4px] font-heading text-xs font-bold border transition-colors cursor-pointer ${
+                      effectiveActiveLetter === l
                         ? 'bg-[#1A5C5C] dark:bg-[#2B7470] border-[#1A5C5C] dark:border-[#2B7470] text-[#F4F0E7]'
                         : isLight
                           ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#53605E] hover:text-[#0F1419]'
@@ -678,7 +794,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
             <div className="flex flex-wrap items-center gap-2">
               <h4 className="text-xs sm:text-sm font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
-                صفوف تكثيف الحروف ({activeHeatmapLetters.length} حرفاً × 7 عناقيد)
+                صفوف تكثيف الفئات ({activeHeatmapLetters.length} {isBaselineActive ? 'حرفاً' : 'فئة'} × 7 عناقيد)
               </h4>
               <span className="text-[#53605E] dark:text-[#A8BCB9]">
                 · انقر على رأس الحرف لترتيب العناقيد
@@ -718,7 +834,8 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
 
           <div className="space-y-3 w-full">
             {heatmapBands.map((bandLetters, bandIdx) => {
-              const startIdx = bandIdx * MAX_LETTERS_PER_ROW + 1;
+              const startIdx =
+                heatmapBands.slice(0, bandIdx).reduce((sum, band) => sum + band.length, 0) + 1;
               const endIdx = startIdx + bandLetters.length - 1;
               return (
                 <div
@@ -771,7 +888,8 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
                             الكلمات
                           </th>
                           {bandLetters.map(letter => {
-                            const isColActive = sortLetter === letter || activeLetter === letter;
+                            const isColActive = sortLetter === letter || effectiveActiveLetter === letter;
+                            const label = getCategoryLabel(letter);
                             return (
                               <th
                                 key={letter}
@@ -790,11 +908,11 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
                                       ? 'text-[#0F1419] hover:bg-[#EFECE2]'
                                       : 'text-[#F4F0E7] hover:bg-[#172322]'
                                 }`}
-                                title={`ترتيب العناقيد بحرف «${letter}» (${letterStats.letterNames[letter]})`}
+                                title={`ترتيب العناقيد بحرف «${letter}» (${label})`}
                               >
                                 <div className="leading-tight text-sm">{letter}</div>
                                 <div className="text-[9px] font-sans-arabic font-normal opacity-80 truncate px-0.5">
-                                  {letterStats.letterNames[letter]}
+                                  {label}
                                 </div>
                               </th>
                             );
@@ -870,7 +988,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
                                     }`}
                                     style={{ backgroundColor: stop.bg }}
                                     onClick={() => setActiveLetter(letter)}
-                                    title={`${cluster.name} (${cluster.shortTraditional})\nحرف: ${letter} (${letterStats.letterNames[letter]})\nالعدد: ${cluster.letterCounts[letter]?.toLocaleString('en-US')} · النسبة: ${cluster.letterPercentages[letter]}% · الكثافة: ${cluster.letterDensities[letter]} / 100 ك`}
+                                    title={`${cluster.name} (${cluster.shortTraditional})\nالفئة: ${letter} (${getCategoryLabel(letter)})\nالعدد: ${cluster.letterCounts[letter]?.toLocaleString('en-US')} · النسبة: ${cluster.letterPercentages[letter]}% · الكثافة: ${cluster.letterDensities[letter]} / 100 ك`}
                                   >
                                     <div
                                       className={`font-mono font-bold leading-none whitespace-nowrap ${
@@ -981,7 +1099,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
                                       style={{ backgroundColor: entry.color }}
                                     />
                                     <span className="font-heading font-bold">
-                                      {char} ({letterStats.letterNames[char]})
+                                      {char} ({getCategoryLabel(char)})
                                     </span>
                                   </span>
                                   <span className="font-bold">
@@ -1004,7 +1122,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
                       const char = val.replace('letter_', '');
                       return (
                         <span className="font-heading font-bold text-xs text-[#0F1419] dark:text-[#F4F0E7]">
-                          حرف {char} ({letterStats.letterNames[char]})
+                          فئة {char} ({getCategoryLabel(char)})
                         </span>
                       );
                     }}
@@ -1039,7 +1157,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
             <h4 className="text-sm font-bold font-heading flex items-center gap-2 text-[#0F1419] dark:text-[#F4F0E7]">
               <Activity className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
               <span>
-                مسار حرف «{activeLetter}» ({letterStats.letterNames[activeLetter]}) عبر العناقيد ({metricUnitLabel})
+                مسار «{effectiveActiveLetter}» ({getCategoryLabel(effectiveActiveLetter)}) عبر العناقيد ({metricUnitLabel})
               </span>
             </h4>
           </div>
@@ -1090,7 +1208,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
                         </div>
                         <div className="space-y-0.5">
                           <div className="flex justify-between gap-4">
-                            <span>حرف «{activeLetter}»:</span>
+                            <span>فئة «{effectiveActiveLetter}»:</span>
                             <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">{cData.value}</strong>
                           </div>
                           <div className="flex justify-between gap-4 text-[#53605E] dark:text-[#A8BCB9]">
