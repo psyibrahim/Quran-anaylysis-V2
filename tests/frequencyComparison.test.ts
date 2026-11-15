@@ -361,12 +361,20 @@ test('10. Comparison operations do not mutate repositories, levels, or policyId,
 
   // وجود مستويي البحث والمقارنة والعناصر المطلوبة داخل الغرفة الحالية
   assert.ok(roomSrc.includes('أولاً: نتائج البحث'));
+  assert.ok(roomSrc.includes('data-testid="search-results-cards"'));
   assert.ok(roomSrc.includes('ثانياً: مجموعة المقارنة والتحليل الترددي الجماعي'));
   assert.ok(roomSrc.includes('تحديد الكل'));
   assert.ok(roomSrc.includes('إلغاء التحديد'));
   assert.ok(roomSrc.includes('إقصاء'));
   assert.ok(roomSrc.includes('مصفوفة المقارنة الجماعية'));
   assert.ok(roomSrc.includes('المقارنة الثنائية التفصيلية'));
+
+  // عدم استخدام جدول داخل قسم نتائج البحث مع بقاء جدول ومصفوفة المقارنة في قسمهما
+  const resultsSectionStart = roomSrc.indexOf('aria-label="نتائج البحث"');
+  const comparisonSectionStart = roomSrc.indexOf('data-testid="comparison-workspace"');
+  assert.ok(resultsSectionStart !== -1 && comparisonSectionStart > resultsSectionStart);
+  const resultsSectionSlice = roomSrc.slice(resultsSectionStart, comparisonSectionStart);
+  assert.equal(resultsSectionSlice.includes('<table'), false, 'Search results must not use a table');
 
   // عدم وجود أي إحصاء جذري
   assert.equal(/جذر|إحصاء جذري/i.test(labSrc), false);

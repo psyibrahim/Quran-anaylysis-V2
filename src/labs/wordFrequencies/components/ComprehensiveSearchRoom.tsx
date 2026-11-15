@@ -590,133 +590,136 @@ export const ComprehensiveSearchRoom: React.FC<ComprehensiveSearchRoomProps> = (
               </div>
             </div>
 
-            <div className="overflow-x-auto border border-[#E8E2D6] dark:border-[#23302D] rounded-[6px] bg-[#FFFFFF] dark:bg-[#121C1B]">
-              <table className="w-full text-right border-collapse text-xs">
-                <thead className="bg-[#F1ECE0] dark:bg-[#172322] border-b border-[#DED8C9] dark:border-[#23302D] text-[#53605E] dark:text-[#B7C1BC]">
-                  <tr>
-                    <th className="py-2.5 px-3 font-semibold whitespace-nowrap">المقارنة</th>
-                    <th className="py-2.5 px-3 font-semibold">الكلمة المطابقة</th>
-                    <th className="py-2.5 px-3 font-semibold text-left">التكرار</th>
-                    <th className="py-2.5 px-3 font-semibold text-left">عدد الصيغ الأصلية</th>
-                    <th className="py-2.5 px-3 font-semibold">المواضع</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E8E2D6] dark:divide-[#23302D]">
-                  {pagedEntries.map(entry => {
-                    const isOpen = selectedEntry?.key === entry.key;
-                    const isInComparison = comparisonKeySet.has(entry.key);
-                    const isExcluded = excludedKeySet.has(entry.key);
-                    const differsFromRepoTotal =
-                      entry.matchedCount !== entry.repositoryTotalCount;
-                    return (
-                      <tr
-                        key={entry.key}
+            {/* شبكة البطاقات الصغيرة لنتائج البحث */}
+            <div
+              className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5"
+              data-testid="search-results-cards"
+              role="list"
+              aria-label="بطاقات الكلمات المطابقة"
+            >
+              {pagedEntries.map(entry => {
+                const isOpen = selectedEntry?.key === entry.key;
+                const isInComparison = comparisonKeySet.has(entry.key);
+                const isExcluded = excludedKeySet.has(entry.key);
+                const differsFromRepoTotal =
+                  entry.matchedCount !== entry.repositoryTotalCount;
+
+                return (
+                  <div
+                    key={entry.key}
+                    role="listitem"
+                    data-selected={isInComparison ? 'true' : 'false'}
+                    onClick={() => handleToggleComparison(entry.key)}
+                    className={`group rounded-[6px] border p-2.5 flex flex-col justify-between gap-2 transition-colors cursor-pointer select-none ${
+                      isInComparison
+                        ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/75 dark:bg-[#183130]'
+                        : isExcluded
+                          ? 'border-dashed border-[#B45309]/50 dark:border-[#F59E0B]/45 bg-[#FAF8F2] dark:bg-[#121C1B] hover:border-[#1A5C5C]'
+                          : 'border-[#E8E2D6] dark:border-[#23302D] bg-[#FFFFFF] dark:bg-[#121C1B] hover:border-[#1A5C5C]/60 dark:hover:border-[#C5A16A]/60'
+                    }`}
+                  >
+                    {/* الصف العلوي: الصيغة القرآنية + التكرار */}
+                    <div className="flex items-start justify-between gap-2 min-w-0">
+                      <div className="min-w-0">
+                        <div className="font-quran text-lg leading-snug text-[#0F1419] dark:text-[#F4F0E7] truncate">
+                          {entry.key}
+                        </div>
+                        {entry.primaryOriginalForm !== entry.key && (
+                          <div className="font-quran text-[11px] leading-tight text-[#7B8885] dark:text-[#8B9B96] truncate">
+                            ({entry.primaryOriginalForm})
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="text-left shrink-0">
+                        <div
+                          className="font-mono tabular-nums text-xs font-bold text-[#1A5C5C] dark:text-[#C5A16A]"
+                          title="عدد مرات التكرار"
+                        >
+                          {entry.matchedCount.toLocaleString('en-US')}
+                        </div>
+                        {differsFromRepoTotal && (
+                          <div className="font-mono tabular-nums text-[10px] text-[#7B8885] dark:text-[#8B9B96]">
+                            /{entry.repositoryTotalCount.toLocaleString('en-US')}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* الصف السفلي: حالة التحديد والإجراء السريع + عرض المواضع عند الطلب */}
+                    <div
+                      className="pt-1.5 border-t border-[#E8E2D6]/80 dark:border-[#23302D] flex items-center justify-between gap-1.5"
+                      onClick={e => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleToggleComparison(entry.key)}
+                        aria-pressed={isInComparison}
+                        aria-label={
+                          isInComparison
+                            ? `إزالة ${entry.key} من مجموعة المقارنة`
+                            : `إضافة ${entry.key} إلى مجموعة المقارنة`
+                        }
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                          isInComparison
+                            ? 'bg-[#1A5C5C] text-white dark:bg-[#2B7470] dark:text-[#F4F0E7]'
+                            : 'bg-[#F1ECE0] dark:bg-[#172322] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A]'
+                        }`}
+                      >
+                        {isInComparison ? (
+                          <>
+                            <Check className="w-3 h-3 shrink-0" />
+                            <span>إزالة</span>
+                          </>
+                        ) : (
+                          <>
+                            <Plus className="w-3 h-3 shrink-0" />
+                            <span>{isExcluded ? 'إعادة' : 'إضافة'}</span>
+                          </>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => {
                           setSelectedWordKey(isOpen ? null : entry.key);
                           setOccurrencesPage(1);
                         }}
-                        className={`cursor-pointer transition-colors ${
+                        aria-expanded={isOpen}
+                        title="عرض تفاصيل المواضع"
+                        className={`inline-flex items-center gap-0.5 text-[11px] font-semibold cursor-pointer whitespace-nowrap ${
                           isOpen
-                            ? 'bg-[#E8F1EF] dark:bg-[#183130]'
-                            : 'hover:bg-[#FAF7EF] dark:hover:bg-[#172322]/60'
+                            ? 'text-[#1A5C5C] dark:text-[#C5A16A] underline'
+                            : 'text-[#7B8885] dark:text-[#8B9B96] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A]'
                         }`}
                       >
-                        <td
-                          className="py-2.5 px-3 whitespace-nowrap"
-                          onClick={e => e.stopPropagation()}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => handleToggleComparison(entry.key)}
-                            aria-pressed={isInComparison}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[5px] text-[11px] font-bold transition-colors cursor-pointer ${
-                              isInComparison
-                                ? 'bg-[#1A5C5C] text-white dark:bg-[#2B7470] dark:text-[#F4F0E7]'
-                                : 'border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#172322] text-[#53605E] dark:text-[#B7C1BC] hover:border-[#1A5C5C] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A]'
-                            }`}
-                          >
-                            {isInComparison ? (
-                              <>
-                                <Check className="w-3 h-3" />
-                                <span>في المجموعة</span>
-                              </>
-                            ) : (
-                              <>
-                                <Plus className="w-3 h-3" />
-                                <span>{isExcluded ? 'إعادة للمقارنة' : 'إضافة للمقارنة'}</span>
-                              </>
-                            )}
-                          </button>
-                        </td>
-                        <td className="py-2.5 px-3">
-                          <div className="flex flex-wrap items-baseline gap-2">
-                            <span className="font-quran text-lg text-[#0F1419] dark:text-[#F4F0E7]">
-                              {entry.key}
-                            </span>
-                            {entry.primaryOriginalForm !== entry.key && (
-                              <span className="font-quran text-sm text-[#7B8885] dark:text-[#8B9B96]">
-                                ({entry.primaryOriginalForm})
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="py-2.5 px-3 text-left font-mono tabular-nums">
-                          <div className="font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
-                            {entry.matchedCount.toLocaleString('en-US')}
-                          </div>
-                          {differsFromRepoTotal && (
-                            <div className="text-[10px] text-[#7B8885] dark:text-[#8B9B96]">
-                              السجل: {entry.repositoryTotalCount.toLocaleString('en-US')}
-                            </div>
-                          )}
-                        </td>
-                        <td className="py-2.5 px-3 text-left font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
-                          {entry.rawFormsCount.toLocaleString('en-US')}
-                        </td>
-                        <td className="py-2.5 px-3">
-                          <button
-                            type="button"
-                            onClick={e => {
-                              e.stopPropagation();
-                              setSelectedWordKey(isOpen ? null : entry.key);
-                              setOccurrencesPage(1);
-                            }}
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer whitespace-nowrap"
-                          >
-                            <span>
-                              {entry.matchedCount.toLocaleString('en-US')} موضع
-                            </span>
-                            {isOpen ? (
-                              <ChevronUp className="w-3.5 h-3.5" />
-                            ) : (
-                              <ChevronDown className="w-3.5 h-3.5" />
-                            )}
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-                <tfoot className="bg-[#F1ECE0]/85 dark:bg-[#172322] border-t-2 border-[#DED8C9] dark:border-[#235251]">
-                  <tr>
-                    <td className="py-3 px-3 font-mono tabular-nums text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
-                      {groupAnalysis.count.toLocaleString('en-US')} مختارة
-                    </td>
-                    <td className="py-3 px-3 font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                      مجموع تكرارات الكلمات المطابقة للاستعلام ({searchResult.matchedWordsCount.toLocaleString('en-US')} كلمة)
-                    </td>
-                    <td className="py-3 px-3 text-left font-mono tabular-nums font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A]">
-                      {searchResult.totalMatchedOccurrencesCount.toLocaleString('en-US')}
-                    </td>
-                    <td className="py-3 px-3 text-left font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
-                      —
-                    </td>
-                    <td className="py-3 px-3 font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
-                      {searchResult.uniqueAyahsCount.toLocaleString('en-US')} آية فريدة
-                    </td>
-                  </tr>
-                </tfoot>
-              </table>
+                        <span>المواضع</span>
+                        {isOpen ? (
+                          <ChevronUp className="w-3 h-3" />
+                        ) : (
+                          <ChevronDown className="w-3 h-3" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* شريط إجمالي نتائج البحث */}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#235251] bg-[#F1ECE0]/85 dark:bg-[#121C1B] text-xs">
+              <div className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                مجموع تكرارات الكلمات المطابقة للاستعلام ({searchResult.matchedWordsCount.toLocaleString('en-US')} كلمة)
+              </div>
+              <div className="flex flex-wrap items-center gap-3 font-mono tabular-nums">
+                <span className="font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A]">
+                  {searchResult.totalMatchedOccurrencesCount.toLocaleString('en-US')} تكرار
+                </span>
+                <span aria-hidden="true" className="text-[#7B8885]">·</span>
+                <span className="text-[#53605E] dark:text-[#B7C1BC]">
+                  {searchResult.uniqueAyahsCount.toLocaleString('en-US')} آية فريدة
+                </span>
+              </div>
             </div>
           </section>
 
