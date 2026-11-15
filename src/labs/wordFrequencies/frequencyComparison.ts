@@ -6,6 +6,8 @@
  * - يلتزم بالمستوى الإحصائي والرواية النشطين دون أي إحصاء معجمي أو دمج خارج السياسة
  */
 
+import { WordOccurrence } from './types';
+
 export interface ComparisonWordInput {
   readonly key: string;
   readonly originalForm: string;
@@ -409,3 +411,142 @@ export function analyzeComparisonGroup(
     pairLookup,
   };
 }
+
+export interface ResearchFormEntry {
+  readonly key: string;
+  readonly originalForm: string;
+  readonly matchedCount: number;
+  readonly repositoryTotalCount: number;
+  readonly rawFormsCount: number;
+  readonly matchedOccurrences: readonly WordOccurrence[];
+}
+
+export interface AggregatedResearchGroup {
+  readonly id: string;
+  readonly name: string;
+  readonly forms: readonly ResearchFormEntry[];
+  readonly formsCount: number;
+  readonly totalCount: number;
+  readonly uniqueAyahsCount: number;
+  readonly combinedOccurrences: readonly WordOccurrence[];
+}
+
+/**
+ * تجميع صيغ مجموعة بحثية واحدة داخل جلسة المقارنة فقط دون دمج مفاتيحها في المستودع.
+ * يمنع احتساب أي موضع (occ.id) أكثر من مرة داخل المجموعة نفسها.
+ */
+export function aggregateResearchGroup(
+  id: string,
+  name: string,
+  rawForms: readonly ResearchFormEntry[]
+): AggregatedResearchGroup {
+  const dedupedFormsMap = new Map<string, ResearchFormEntry>();
+  for (const form of rawForms) {
+    if (!dedupedFormsMap.has(form.key)) {
+      dedupedFormsMap.set(form.key, form);
+    }
+  }
+
+  const forms = Array.from(dedupedFormsMap.values()).sort(
+    (a, b) =>
+      b.matchedCount - a.matchedCount ||
+      b.repositoryTotalCount - a.repositoryTotalCount ||
+      a.key.localeCompare(b.key)
+  );
+
+  const seenOccurrenceIds = new Set<number>();
+  const combinedOccurrences: WordOccurrence[] = [];
+  const uniqueAyahs = new Set<string>();
+  let fallbackSumWithoutOccurrences = 0;
+  let hasExplicitOccurrences = false;
+
+  for (const form of forms) {
+    if (form.matchedOccurrences.length > 0) {
+      hasExplicitOccurrences = true;
+      for (const occ of form.matchedOccurrences) {
+        if (seenOccurrenceIds.has(occ.id)) continue;
+        seenOccurrenceIds.add(occ.id);
+        combinedOccurrences.push(occ);
+        uniqueAyahs.add(`${occ.surah}:${occ.ayah}`);
+      }
+    } else {
+      fallbackSumWithoutOccurrences += form.matchedCount;
+    }
+  }
+
+  combinedOccurrences.sort((a, b) => a.id - b.id);
+
+  const totalCount = hasExplicitOccurrences
+    ? combinedOccurrences.length + fallbackSumWithoutOccurrences
+    : fallbackSumWithoutOccurrences;
+
+  return {
+    id,
+    name,
+    forms,
+    formsCount: forms.length,
+    totalCount,
+    uniqueAyahsCount: uniqueAyahs.size,
+    combinedOccurrences,
+  };
+}
+
+export interface AggregatedGroupsComparisonResult {
+  readonly activeGroups: readonly AggregatedResearchGroup[];
+  readonly groupAnalysis: ComparisonGroupAnalysis;
+  readonly pairAnalysis: PairwiseFrequencyAnalysis | null;
+}
+
+/**
+ * مقارنة مجموع تكرارات كل مجموعة/طرف بحثي بالطرف الآخر باستخدام محرك المقارنة العام.
+ */
+export function compareAggregatedGroups(
+  groups: readonly AggregatedResearchGroup[],
+  pairIdA?: string,
+  pairIdB?: string
+): AggregatedGroupsComparisonResult {
+  const activeGroups = groups.filter(g => g.formsCount > 0 && g.totalCount > 0);
+  const comparisonInputs: ComparisonWordInput[] = activeGroups.map(g => ({
+    key: g.id,
+    originalForm: g.name,
+    count: g.totalCount,
+    repositoryCount: g.totalCount,
+  }));
+
+  const groupAnalysis = analyzeComparisonGroup(comparisonInputs);
+
+  let pairAnalysis: PairwiseFrequencyAnalysis | null = null;
+  if (activeGroups.length >= 2) {
+    const groupA =
+      (pairIdA ? activeGroups.find(g => g.id === pairIdA) : undefined) ??
+      activeGroups[0];
+    const groupB =
+      (pairIdB && pairIdB !== groupA.id
+        ? activeGroups.find(g => g.id === pairIdB)
+        : undefined) ?? activeGroups.find(g => g.id !== groupA.id);
+
+    if (groupA && groupB) {
+      pairAnalysis = analyzeFrequencyPair(
+        {
+          key: groupA.id,
+          originalForm: groupA.name,
+          count: groupA.totalCount,
+          repositoryCount: groupA.totalCount,
+        },
+        {
+          key: groupB.id,
+          originalForm: groupB.name,
+          count: groupB.totalCount,
+          repositoryCount: groupB.totalCount,
+        }
+      );
+    }
+  }
+
+  return {
+    activeGroups,
+    groupAnalysis,
+    pairAnalysis,
+  };
+}
+

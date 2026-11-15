@@ -366,10 +366,10 @@ test('11. Existing four sections remain intact and central search/standards engi
   assert.equal(/جذر|إحصاء جذري/i.test(labSrc), false);
   assert.equal(/جذر|إحصاء جذري/i.test(roomSrc), false);
 
-  // عرض نتائج البحث كبطاقات صغيرة مستقلة مع مجموع التكرارات وتفاصيل المواضع عند الطلب
+  // عرض نتائج البحث كبطاقات صغيرة مستقلة مع مجموع المجموعة وتفاصيل المواضع عند الطلب
   assert.ok(roomSrc.includes('data-testid="search-results-cards"'));
   assert.ok(roomSrc.includes('grid grid-cols-2'));
   assert.ok(roomSrc.includes('المواضع'));
-  assert.ok(roomSrc.includes('مجموع تكرارات الكلمات المطابقة للاستعلام'));
+  assert.ok(roomSrc.includes('مجموع المجموعة:'));
   assert.ok(roomSrc.includes('فتح الآية في قارئ المصحف'));
 });

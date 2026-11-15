@@ -4,9 +4,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import {
+  aggregateResearchGroup,
   analyzeComparisonGroup,
   analyzeFrequencyPair,
   classifyExactNumericalRelation,
+  compareAggregatedGroups,
   ComparisonWordInput,
   computeGcd,
   DEFAULT_CONSERVATIVE_POLICY,
@@ -15,6 +17,7 @@ import {
   getSharedOrthographicRepository,
   makeComparisonPairKey,
   matchesExactIntegerRatio,
+  ResearchFormEntry,
 } from '../src/labs/wordFrequencies';
 
 function toComparisonInputs(
@@ -359,25 +362,142 @@ test('10. Comparison operations do not mutate repositories, levels, or policyId,
   const tabIds = Array.from(labSrc.matchAll(/id:\s*'(overview|explorer|relations|normalization|comprehensive_search)'/g));
   assert.equal(tabIds.length, 5);
 
-  // وجود مستويي البحث والمقارنة والعناصر المطلوبة داخل الغرفة الحالية
-  assert.ok(roomSrc.includes('أولاً: نتائج البحث'));
+  // التحقق من البنية المصححة: طرفان/مجموعات مستقلة + بطاقات صغيرة + مقارنة المجموعات دون مصفوفة نتائج البحث الأول
   assert.ok(roomSrc.includes('data-testid="search-results-cards"'));
-  assert.ok(roomSrc.includes('ثانياً: مجموعة المقارنة والتحليل الترددي الجماعي'));
+  assert.ok(roomSrc.includes('data-testid="group-comparison-results"'));
+  assert.ok(roomSrc.includes('المجموعة أ'));
+  assert.ok(roomSrc.includes('المجموعة ب (الطرف الثاني)'));
+  assert.ok(roomSrc.includes('إضافة طرف مقارنة'));
   assert.ok(roomSrc.includes('تحديد الكل'));
   assert.ok(roomSrc.includes('إلغاء التحديد'));
   assert.ok(roomSrc.includes('إقصاء'));
-  assert.ok(roomSrc.includes('مصفوفة المقارنة الجماعية'));
-  assert.ok(roomSrc.includes('المقارنة الثنائية التفصيلية'));
+  assert.ok(roomSrc.includes('مجموع المجموعة:'));
+  assert.equal(
+    roomSrc.includes('مصفوفة المقارنة الجماعية'),
+    false,
+    'Intra-search-results comparison matrix must not be the primary room function'
+  );
 
-  // عدم استخدام جدول داخل قسم نتائج البحث مع بقاء جدول ومصفوفة المقارنة في قسمهما
-  const resultsSectionStart = roomSrc.indexOf('aria-label="نتائج البحث"');
-  const comparisonSectionStart = roomSrc.indexOf('data-testid="comparison-workspace"');
-  assert.ok(resultsSectionStart !== -1 && comparisonSectionStart > resultsSectionStart);
-  const resultsSectionSlice = roomSrc.slice(resultsSectionStart, comparisonSectionStart);
-  assert.equal(resultsSectionSlice.includes('<table'), false, 'Search results must not use a table');
+  // عدم استخدام جدول داخل بطاقات نتائج البحث
+  const cardsBlockStart = roomSrc.indexOf('data-testid="search-results-cards"');
+  const groupSummaryStart = roomSrc.indexOf('الصيغ المكوّنة لـ');
+  assert.ok(cardsBlockStart !== -1 && groupSummaryStart > cardsBlockStart);
+  assert.equal(
+    roomSrc.slice(cardsBlockStart, groupSummaryStart).includes('<table'),
+    false,
+    'Search results must use compact cards, not a table'
+  );
 
   // عدم وجود أي إحصاء جذري
   assert.equal(/جذر|إحصاء جذري/i.test(labSrc), false);
   assert.equal(/جذر|إحصاء جذري/i.test(roomSrc), false);
   assert.equal(/جذر|إحصاء جذري/i.test(compSrc), false);
 });
+
+test('11. Real Quranic workflow: 5-form Group A ("الله") compared against whole-Quran Side B ("الرحمن") and multi-group comparisons without mutating repository', () => {
+  const hafsOrtho = getSharedOrthographicRepository('hafs', DEFAULT_CONSERVATIVE_POLICY);
+  const beforeTotalWords = hafsOrtho.totalWords;
+  const beforeUniqueKeys = hafsOrtho.uniqueKeysCount;
+
+  // 1) البحث عن "الله" واختيار خمس صيغ مستقلة لبناء "المجموعة أ"
+  const searchAllah = executeComprehensiveQuranSearch({
+    query: 'الله',
+    riwayah: 'hafs',
+    repository: hafsOrtho,
+    searchMode: 'orthographic',
+  });
+
+  const fiveKeys = ['الله', 'بالله', 'فالله', 'والله', 'اللهم'];
+  const groupAForms: ResearchFormEntry[] = fiveKeys.map(key => {
+    const found = searchAllah.entries.find(e => e.key === key);
+    assert.ok(found, `Expected entry ${key} in search results`);
+    return {
+      key: found.key,
+      originalForm: found.primaryOriginalForm,
+      matchedCount: found.matchedCount,
+      repositoryTotalCount: found.repositoryTotalCount,
+      rawFormsCount: found.rawFormsCount,
+      matchedOccurrences: found.matchedOccurrences,
+    };
+  });
+
+  const groupA = aggregateResearchGroup('group_a', 'المجموعة أ', groupAForms);
+  assert.equal(groupA.formsCount, 5);
+  assert.equal(groupA.totalCount, 2153 + 139 + 6 + 240 + 5); // 2543
+  assert.equal(groupA.combinedOccurrences.length, 2543);
+
+  // التحقق من عدم دمج المفاتيح الأصلية في المستودع إطلاقاً
+  for (const key of fiveKeys) {
+    assert.ok(hafsOrtho.recordsByKey.has(key), `Repository key ${key} must remain separate`);
+  }
+  assert.equal(hafsOrtho.recordsByKey.get('الله')?.count, 2153);
+  assert.equal(hafsOrtho.recordsByKey.get('بالله')?.count, 139);
+  assert.equal(hafsOrtho.recordsByKey.get('فالله')?.count, 6);
+  assert.equal(hafsOrtho.recordsByKey.get('والله')?.count, 240);
+  assert.equal(hafsOrtho.recordsByKey.get('اللهم')?.count, 5);
+  assert.equal(hafsOrtho.totalWords, beforeTotalWords);
+  assert.equal(hafsOrtho.uniqueKeysCount, beforeUniqueKeys);
+
+  // 2) البحث في كامل المصحف عن "الرحمن" لتكوين الطرف الثاني (تُحفظ الألف الخنجرية في المفتاح الإحصائي: الرحمٰن)
+  const searchRahman = executeComprehensiveQuranSearch({
+    query: 'الرحمن',
+    riwayah: 'hafs',
+    repository: hafsOrtho,
+    searchMode: 'orthographic',
+  });
+  const rahmanEntry = searchRahman.entries.find(e => e.key === 'الرحمٰن');
+  assert.ok(rahmanEntry, 'Expected الرحمٰن in whole-Quran search');
+  assert.equal(rahmanEntry.matchedCount, 45);
+
+  const sideB = aggregateResearchGroup('group_b', 'الطرف الثاني (الرحمٰن)', [
+    {
+      key: rahmanEntry.key,
+      originalForm: rahmanEntry.primaryOriginalForm,
+      matchedCount: rahmanEntry.matchedCount,
+      repositoryTotalCount: rahmanEntry.repositoryTotalCount,
+      rawFormsCount: rahmanEntry.rawFormsCount,
+      matchedOccurrences: rahmanEntry.matchedOccurrences,
+    },
+  ]);
+  assert.equal(sideB.formsCount, 1);
+  assert.equal(sideB.totalCount, 45);
+
+  // 3) مقارنة مجموع المجموعة أ (2543) بتكرار "الرحمٰن" (45)
+  const comparison = compareAggregatedGroups([groupA, sideB]);
+  assert.equal(comparison.activeGroups.length, 2);
+  assert.ok(comparison.pairAnalysis);
+  assert.equal(comparison.pairAnalysis.wordA.count, 2543);
+  assert.equal(comparison.pairAnalysis.wordB.count, 45);
+  assert.equal(comparison.pairAnalysis.absoluteDifference, 2543 - 45); // 2498
+  assert.equal(comparison.pairAnalysis.exactRelation.isExact, false);
+  assert.equal(comparison.pairAnalysis.exactRelation.kind, 'none');
+
+  // 4) اختبار مقارنة مجموعة بأخرى + طرف ثالث دون فرض حد ثابت للأطراف
+  const rahimEntry = executeComprehensiveQuranSearch({
+    query: 'الرحيم',
+    riwayah: 'hafs',
+    repository: hafsOrtho,
+    searchMode: 'orthographic',
+  }).entries.find(e => e.key === 'الرحيم');
+  assert.ok(rahimEntry);
+  assert.equal(rahimEntry.matchedCount, 34);
+
+  const groupC = aggregateResearchGroup('group_c', 'المجموعة ج (الرحمٰن + الرحيم)', [
+    sideB.forms[0],
+    {
+      key: rahimEntry.key,
+      originalForm: rahimEntry.primaryOriginalForm,
+      matchedCount: rahimEntry.matchedCount,
+      repositoryTotalCount: rahimEntry.repositoryTotalCount,
+      rawFormsCount: rahimEntry.rawFormsCount,
+      matchedOccurrences: rahimEntry.matchedOccurrences,
+    },
+  ]);
+  assert.equal(groupC.formsCount, 2);
+  assert.equal(groupC.totalCount, 79);
+
+  const threeWay = compareAggregatedGroups([groupA, sideB, groupC]);
+  assert.equal(threeWay.activeGroups.length, 3);
+  assert.equal(threeWay.groupAnalysis.items[0].key, 'group_a');
+});
+
