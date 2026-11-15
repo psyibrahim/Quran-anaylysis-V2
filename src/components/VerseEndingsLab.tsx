@@ -11,6 +11,7 @@ import {
   BUILT_IN_LEVEL1_PRESETS,
   DEFAULT_LEVEL1_CONFIG,
   LEVEL1_GROUPING_LABELS,
+  Level1GroupingCriterion,
   Level1StandardConfig,
   Level1StandardProfile,
   Level1StandardsStorage
@@ -143,6 +144,12 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
     }));
   };
 
+  const handleSelectGroupingCriterion = (groupingCriterion: Level1GroupingCriterion) => {
+    const next = cloneLevel1Config(level1Config);
+    next.groupingCriterion = groupingCriterion;
+    handleChangeLevel1Config(next, 'custom_unsaved');
+  };
+
   const handleSelectLevel1Profile = (profile: Level1StandardProfile) => {
     updateLevel1Storage(prev => ({
       ...prev,
@@ -215,6 +222,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
     surahName?: string;
     expectedCount?: number;
     expectedPercentage?: number;
+    level1Config?: Level1StandardConfig;
   }>({
     isOpen: false,
     rhymeTitle: '',
@@ -232,7 +240,8 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
     surahName?: string,
     expectedCount?: number,
     expectedPercentage?: number,
-    scope: 'surah' | 'corpus' = 'surah'
+    scope: 'surah' | 'corpus' = 'surah',
+    modalLevel1Config?: Level1StandardConfig
   ) => {
     setRhymeModal({
       isOpen: true,
@@ -243,7 +252,13 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
       surahNumber,
       surahName,
       expectedCount,
-      expectedPercentage
+      expectedPercentage,
+      level1Config:
+        modalLevel1Config !== undefined
+          ? modalLevel1Config
+          : rhymeType === 'level1_custom'
+            ? level1Config
+            : undefined
     });
   };
 
@@ -296,11 +311,25 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
   const level1SurahAnalysis = useMemo(() => {
     if (!currentSurahCorpus) return null;
     return analyzeSurahLevel1WithConfig(currentSurahCorpus, level1Config);
-  }, [currentSurahCorpus, level1Config]);
+  }, [currentSurahCorpus, level1Config, activeMushaf, selectedSurahNumber]);
+
+  const parallelFineConfig = useMemo<Level1StandardConfig>(() => {
+    const next = cloneLevel1Config(level1Config);
+    if (level1Config.groupingCriterion === 'custom' && level1Config.customParams.includeFinalHarakah) {
+      next.diacritics.ignoreDiacritics = false;
+    }
+    next.groupingCriterion = 'phonetic_ending';
+    return next;
+  }, [level1Config]);
+
+  const parallelFineAnalysis = useMemo(() => {
+    if (!currentSurahCorpus) return null;
+    return analyzeSurahLevel1WithConfig(currentSurahCorpus, parallelFineConfig);
+  }, [currentSurahCorpus, parallelFineConfig, activeMushaf, selectedSurahNumber]);
 
   const level1CorpusAnalysis = useMemo(() => {
     return analyzeCorpusLevel1WithConfig(corpus, level1Config);
-  }, [corpus, level1Config]);
+  }, [corpus, level1Config, activeMushaf]);
 
   // Corpus tier counts for 7-stop spectrum legend
   const corpusTierCounts = useMemo(() => {
@@ -532,8 +561,17 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
   );
   const activeLevel1ProfileName = useMemo(() => {
     const found = allLevel1Profiles.find(p => p.id === level1Storage.activeProfileId);
-    return found ? found.name : 'معيار مخصص (غير محفوظ)';
-  }, [allLevel1Profiles, level1Storage.activeProfileId]);
+    if (found) return found.name;
+    if (level1Config.groupingCriterion === 'full_word_ending') {
+      return LEVEL1_GROUPING_LABELS.full_word_ending.title;
+    }
+    return 'معيار مخصص (غير محفوظ)';
+  }, [allLevel1Profiles, level1Storage.activeProfileId, level1Config.groupingCriterion]);
+  const quickSelectorValue =
+    !allLevel1Profiles.some(p => p.id === level1Storage.activeProfileId) &&
+    level1Config.groupingCriterion === 'full_word_ending'
+      ? 'full_word_ending'
+      : level1Storage.activeProfileId;
   const activeLevel1Hash = useMemo(() => getLevel1ConfigHash(level1Config), [level1Config]);
 
   const activeLevelMeta = isRawiyLevel
@@ -900,9 +938,14 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                 </div>
 
                 <select
-                  value={level1Storage.activeProfileId}
+                  value={quickSelectorValue}
                   onChange={(e) => {
-                    const found = allLevel1Profiles.find(p => p.id === e.target.value);
+                    const val = e.target.value;
+                    if (val === 'full_word_ending') {
+                      handleSelectGroupingCriterion('full_word_ending');
+                      return;
+                    }
+                    const found = allLevel1Profiles.find(p => p.id === val);
                     if (found) handleSelectLevel1Profile(found);
                   }}
                   aria-label="تبديل المعيار القياسي للمستوى الأول"
@@ -913,14 +956,18 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                       [قياسي] {p.name}
                     </option>
                   ))}
+                  <option value="full_word_ending">
+                    [معيار] {LEVEL1_GROUPING_LABELS.full_word_ending.title}
+                  </option>
                   {level1Storage.customProfiles.map(p => (
                     <option key={p.id} value={p.id}>
                       [محفوظ] {p.name}
                     </option>
                   ))}
-                  {!allLevel1Profiles.some(p => p.id === level1Storage.activeProfileId) && (
-                    <option value="custom_unsaved">تعديل مخصص (غير محفوظ)</option>
-                  )}
+                  {!allLevel1Profiles.some(p => p.id === level1Storage.activeProfileId) &&
+                    level1Config.groupingCriterion !== 'full_word_ending' && (
+                      <option value="custom_unsaved">تعديل مخصص (غير محفوظ)</option>
+                    )}
                 </select>
 
                 <button
@@ -1526,49 +1573,56 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
 
                 {/* Complementary Level Cross-Reference Strip */}
                 <div className="pt-3 border-t border-[#DED8C9] dark:border-[#33433F]">
-                  <div className="text-xs font-bold mb-2 text-[#53605E] dark:text-[#B7C1BC]">
-                    {isRawiyLevel
-                      ? `المستوى الموازي (النهايات الصوتية الدقيقة في السورة — ${analysis.exactEndings.length}):`
-                      : `المستوى الموازي (حروف الروي الصوتي في السورة — ${analysis.letterFrequencies.length}):`}
+                  <div className="text-xs font-bold mb-2 text-[#53605E] dark:text-[#B7C1BC] flex items-center justify-between gap-2 flex-wrap">
+                    <span>
+                      {isRawiyLevel
+                        ? `المستوى الموازي (النهايات الصوتية الدقيقة في السورة — ${parallelFineAnalysis?.categories.length ?? 0}):`
+                        : `المستوى الموازي (${activeGroupingMeta.title} في السورة — ${level1SurahAnalysis?.categories.length ?? 0}):`}
+                    </span>
+                    <span className="text-[11px] font-normal text-[#7B8885] dark:text-[#8B9B96]">
+                      وفق المعيار النشط: {activeLevel1ProfileName}
+                    </span>
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {isRawiyLevel
-                      ? analysis.exactEndings.map(ef => (
+                      ? (parallelFineAnalysis?.categories || []).map(cat => (
                           <button
-                            key={ef.ending}
+                            key={cat.key}
                             type="button"
                             onClick={() => openRhymeModal(
-                              ef.ending,
-                              ef.ending,
-                              'pattern',
+                              `${LEVEL1_GROUPING_LABELS.phonetic_ending.title}: ${cat.label}`,
+                              cat.key,
+                              'level1_custom',
                               analysis.surahNumber,
                               analysis.surahName,
-                              ef.count,
-                              ef.percentage,
-                              'surah'
+                              cat.count,
+                              cat.percentage,
+                              'surah',
+                              parallelFineConfig
                             )}
                             className="px-2 py-1 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:border-[#1A5C5C] text-[11px] font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer transition-colors"
                           >
-                            <span className="font-bold">{ef.ending}</span> ({ef.count} · {ef.percentage}%)
+                            <span className="font-bold">{cat.label}</span> ({cat.count} · {cat.percentage}%)
                           </button>
                         ))
-                      : analysis.letterFrequencies.map(lf => (
+                      : (level1SurahAnalysis?.categories || []).map(cat => (
                           <button
-                            key={lf.letter}
+                            key={cat.key}
                             type="button"
                             onClick={() => openRhymeModal(
-                              `حرف الروي: ${lf.letter} (${lf.letterName})`,
-                              lf.letter,
-                              'letter',
+                              `${activeGroupingMeta.title}: ${cat.label}`,
+                              cat.key,
+                              'level1_custom',
                               analysis.surahNumber,
                               analysis.surahName,
-                              lf.count,
-                              lf.percentage,
-                              'surah'
+                              cat.count,
+                              cat.percentage,
+                              'surah',
+                              level1Config
                             )}
                             className="px-2 py-1 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:border-[#1A5C5C] text-[11px] font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer transition-colors"
                           >
-                            <span className="font-bold">{lf.letter}</span> ({lf.count} · {lf.percentage}%)
+                            <span className="font-bold">{cat.label}</span> ({cat.count} · {cat.percentage}%)
                           </button>
                         ))}
                   </div>
@@ -2678,7 +2732,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
         rhymeTitle={rhymeModal.rhymeTitle}
         rhymeValue={rhymeModal.rhymeValue}
         rhymeType={rhymeModal.rhymeType}
-        level1Config={isRawiyLevel ? level1Config : undefined}
+        level1Config={rhymeModal.level1Config}
         scope={rhymeModal.scope}
         surahNumber={rhymeModal.surahNumber}
         surahName={rhymeModal.surahName}

@@ -222,9 +222,19 @@ export const VerseEndingsLevel1Studio: React.FC<VerseEndingsLevel1StudioProps> =
 
         <div className="flex items-center gap-2 flex-wrap shrink-0">
           <select
-            value={activeProfileId}
+            value={
+              !allProfiles.some(p => p.id === activeProfileId) &&
+              config.groupingCriterion === 'full_word_ending'
+                ? 'full_word_ending'
+                : activeProfileId
+            }
             onChange={(e) => {
-              const found = allProfiles.find(p => p.id === e.target.value);
+              const val = e.target.value;
+              if (val === 'full_word_ending') {
+                setGroupingCriterion('full_word_ending');
+                return;
+              }
+              const found = allProfiles.find(p => p.id === val);
               if (found) onSelectProfile(found);
             }}
             aria-label="اختر معياراً محفوظاً للمستوى الأول"
@@ -237,14 +247,18 @@ export const VerseEndingsLevel1Studio: React.FC<VerseEndingsLevel1StudioProps> =
                 [قياسي] {p.name}
               </option>
             ))}
+            <option value="full_word_ending">
+              [معيار] {LEVEL1_GROUPING_LABELS.full_word_ending.title}
+            </option>
             {customProfiles.map(p => (
               <option key={p.id} value={p.id}>
                 [محفوظ] {p.name}
               </option>
             ))}
-            {!allProfiles.some(p => p.id === activeProfileId) && (
-              <option value="custom_unsaved">تعديل مخصص (غير محفوظ)</option>
-            )}
+            {!allProfiles.some(p => p.id === activeProfileId) &&
+              config.groupingCriterion !== 'full_word_ending' && (
+                <option value="custom_unsaved">تعديل مخصص (غير محفوظ)</option>
+              )}
           </select>
 
           <button
