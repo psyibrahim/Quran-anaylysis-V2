@@ -403,7 +403,7 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
                         الأبعد عن مركز CLR: #{stat.clrProfile.furthestSurahNumber} {formatSurahName(stat.clrProfile.furthestSurahName)} (d={stat.clrProfile.maxDistance.toFixed(3)})
                       </span>
                       <span className={!stat.clrProfile.isOutlierTestEligible ? (isLight ? 'text-[#8C6B37]' : 'text-amber-400') : ''}>
-                        {!stat.clrProfile.isOutlierTestEligible ? 'عينة صغيرة (n<6)' : `M_max=${stat.clrProfile.maxModifiedZ?.toFixed(2)}`}
+                        {!stat.clrProfile.isOutlierTestEligible ? 'غير مؤهل (n<10)' : `M_max=${stat.clrProfile.maxModifiedZ?.toFixed(2)}`}
                       </span>
                     </div>
                   </div>
@@ -491,7 +491,7 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
                     <td className="py-2.5 px-3 text-[11px] font-heading">
                       #{stat.clrProfile.furthestSurahNumber} {formatSurahName(stat.clrProfile.furthestSurahName)}{' '}
                       <span className="font-mono text-[10px] opacity-80">
-                        ({!stat.clrProfile.isOutlierTestEligible ? 'n<6' : `M=${stat.clrProfile.maxModifiedZ?.toFixed(2)}`})
+                        ({!stat.clrProfile.isOutlierTestEligible ? 'غير مؤهل: n<10' : `M=${stat.clrProfile.maxModifiedZ?.toFixed(2)}`})
                       </span>
                     </td>
                   </tr>

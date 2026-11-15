@@ -703,11 +703,15 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
                       <td className="py-1.5 px-2.5 text-[10px]">
                         {!row.clrProfile.isOutlierTestEligible ? (
                           <span className={isLight ? 'text-[#8C6B37]' : 'text-amber-400'}>
-                            غير مؤهل لاختبار الشذوذ (عينة صغيرة n={row.clrProfile.clusterSize} &lt; 6 — مسافة وصفية فقط)
+                            غير مؤهل لاختبار الشذوذ (عينة صغيرة n={row.clrProfile.clusterSize} &lt; 10 — مسافة وصفية فقط)
                           </span>
-                        ) : (
+                        ) : row.clrProfile.outlierCount === 0 ? (
                           <span className={isLight ? 'text-[#1A5C5C]' : 'text-emerald-400'}>
                             مؤهل (M_max={row.clrProfile.maxModifiedZ?.toFixed(2)} ≤ 3.5 • لا شذوذ إحصائي)
+                          </span>
+                        ) : (
+                          <span className={isLight ? 'text-amber-800' : 'text-amber-300'}>
+                            مؤهل ({row.clrProfile.outlierCount} سورة &gt; 3.5 • M_max={row.clrProfile.maxModifiedZ?.toFixed(2)})
                           </span>
                         )}
                       </td>

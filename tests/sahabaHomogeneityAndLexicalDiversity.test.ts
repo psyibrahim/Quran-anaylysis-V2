@@ -240,22 +240,34 @@ describe('Sahaba 7-Clusters Homogeneity & Lexical Diversity Methodology Verifica
     assert.strictEqual(madaniC7L3.mtldEligibleCount, 15);
   });
 
-  test('6. Verifies CLR small-sample guard, zero outliers in C3-C7, and Mushaf independence in computeClusterStats', () => {
+  test('6. Verifies CLR n>=10 eligibility (C1-C4 descriptive only, C5-C7 zero outliers) and Mushaf independence in computeClusterStats', () => {
     const kufiStats = SAHABA_CLUSTERS.map(c => computeClusterStats(c, kufiSurahs, kufiMatrix, 'kufi'));
     const madaniStats = SAHABA_CLUSTERS.map(c => computeClusterStats(c, madaniSurahs, madaniMatrix, 'madani'));
 
-    // Small clusters C1 (n=3) and C2 (n=5) must NOT be labeled outlier-test eligible
-    assert.strictEqual(kufiStats[0].clrProfile.isOutlierTestEligible, false);
-    assert.strictEqual(kufiStats[0].clrProfile.outlierCount, null);
-    assert.strictEqual(kufiStats[1].clrProfile.isOutlierTestEligible, false);
-    assert.strictEqual(kufiStats[1].clrProfile.outlierCount, null);
+    // Clusters C1..C4 (n = 3, 5, 7, 9 < 10) must NOT be labeled outlier-test eligible, yet preserve descriptive distances
+    for (let idx = 0; idx < 4; idx++) {
+      assert.strictEqual(kufiStats[idx].clrProfile.isOutlierTestEligible, false);
+      assert.strictEqual(kufiStats[idx].clrProfile.outlierCount, null);
+      assert.strictEqual(kufiStats[idx].clrProfile.maxModifiedZ, null);
+      assert.ok(kufiStats[idx].clrProfile.maxDistance > 0, `C${idx + 1} Kufi must preserve descriptive maxDistance`);
+      assert.strictEqual(kufiStats[idx].clrProfile.surahDistances.length, SAHABA_CLUSTERS[idx].surahNumbers.length);
 
-    // Clusters C3..C7 (n >= 6) are eligible and have 0 outliers (M_i <= 3.5) in both Mushafs
-    for (let idx = 2; idx < 7; idx++) {
+      assert.strictEqual(madaniStats[idx].clrProfile.isOutlierTestEligible, false);
+      assert.strictEqual(madaniStats[idx].clrProfile.outlierCount, null);
+      assert.strictEqual(madaniStats[idx].clrProfile.maxModifiedZ, null);
+      assert.ok(madaniStats[idx].clrProfile.maxDistance > 0, `C${idx + 1} Madani must preserve descriptive maxDistance`);
+      assert.strictEqual(madaniStats[idx].clrProfile.surahDistances.length, SAHABA_CLUSTERS[idx].surahNumbers.length);
+    }
+
+    // Clusters C5..C7 (n = 11, 14, 64 >= 10) are eligible and have 0 outliers (M_i <= 3.5) in both Mushafs
+    for (let idx = 4; idx < 7; idx++) {
       assert.strictEqual(kufiStats[idx].clrProfile.isOutlierTestEligible, true);
       assert.strictEqual(kufiStats[idx].clrProfile.outlierCount, 0);
+      assert.ok(kufiStats[idx].clrProfile.maxModifiedZ !== null && kufiStats[idx].clrProfile.maxModifiedZ <= 3.5);
+
       assert.strictEqual(madaniStats[idx].clrProfile.isOutlierTestEligible, true);
       assert.strictEqual(madaniStats[idx].clrProfile.outlierCount, 0);
+      assert.ok(madaniStats[idx].clrProfile.maxModifiedZ !== null && madaniStats[idx].clrProfile.maxModifiedZ <= 3.5);
     }
 
     // Furthest surahs match verified audit (#4, #6, #15, #20, #32, #50, #113)

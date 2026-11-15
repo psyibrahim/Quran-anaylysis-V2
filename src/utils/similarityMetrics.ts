@@ -1048,7 +1048,7 @@ export interface ClusterCLRProfile {
 
 /**
  * تحليل مركز العنقود ومسافات السور في فضاء CLR بتنعيم جيفريز (α = 0.5 على التكرارات الخام).
- * العتبة المعتمدة للشذوذ: M_i > 3.5، وتُقيّد الأهلية الاستدلالية بـ n >= 6 و MAD > 0.
+ * العتبة المعتمدة للشذوذ: M_i > 3.5، وتُقيّد الأهلية الاستدلالية بـ n >= 10 و MAD > 0.
  */
 export function computeClusterCLRProfile(
   clusterSurahs: SurahData[],
@@ -1143,8 +1143,8 @@ export function computeClusterCLRProfile(
   const absDevs = rawDistances.map(d => Math.abs(d - medianDistance));
   const mad = medianOf(absDevs);
 
-  // Small clusters (n < 6) suffer MAD breakdown collapse and lack statistical reliability for outlier calls
-  const isOutlierTestEligible = n >= 6 && mad > 1e-9;
+  // Small clusters (n < 10) lack statistical reliability for MAD-based outlier testing
+  const isOutlierTestEligible = n >= 10 && mad > 1e-9;
 
   const surahDistances: CLRSurahDistanceItem[] = clusterSurahs.map((s, idx) => {
     const d = rawDistances[idx];
@@ -1167,7 +1167,7 @@ export function computeClusterCLRProfile(
     : null;
 
   const eligibilityNote = !isOutlierTestEligible
-    ? `عنقود صغير الحجم (n = ${n} < 6) — تُعرض المسافة الوصفية عن المركز فقط دون تعميم استدلالي حول وجود الشذوذ أو انتفائه.`
+    ? `عنقود صغير الحجم (n = ${n} < 10) — تُعرض المسافة الوصفية عن المركز فقط دون تعميم استدلالي حول وجود الشذوذ أو انتفائه.`
     : outlierCount === 0
       ? `لا تتجاوز أي سورة عتبة الشذوذ (M_i > ${outlierThreshold})؛ السورة المذكورة هي الأبعد عن مركز العنقود فقط.`
       : `تتجاوز ${outlierCount} سورة عتبة M_i > ${outlierThreshold}.`;
