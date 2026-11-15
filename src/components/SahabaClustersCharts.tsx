@@ -31,6 +31,7 @@ import {
 import { SurahData } from '../types';
 import { SAHABA_CLUSTERS, computeClusterStats } from '../data/sahabaClusters';
 import { useTheme } from '../context/ThemeContext';
+import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { SahabaClusterWordsAnalysis } from './SahabaClusterWordsAnalysis';
 import { formatSurahName } from '../utils/arabic';
 
@@ -47,17 +48,19 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
+  const { activeMushaf } = useQuranCorpus();
 
   // Active chart view mode
   const [activeChartTab, setActiveChartTab] = useState<'rhythm' | 'surahs' | 'volume' | 'cohesion' | 'topWords'>('rhythm');
+  const [cohesionDim, setCohesionDim] = useState<'letters_jsd' | 'cadence_3d' | 'verse_endings' | 'diacritics' | 'vocabulary'>('letters_jsd');
   const [surahsDisplayMode, setSurahsDisplayMode] = useState<'stacked' | 'grouped'>('stacked');
   const [selectedClusterId, setSelectedClusterId] = useState<number>(6); // Default to cluster 6 (which holds Surah Qaf)
   const [surahMetric, setSurahMetric] = useState<'words' | 'ayahs' | 'avgWords'>('words');
 
-  // Compute stats for all 7 clusters
+  // Compute stats for all 7 clusters dynamically for the active Mushaf
   const clustersStats = useMemo(() => {
-    return SAHABA_CLUSTERS.map(cDef => computeClusterStats(cDef, surahs, similarityMatrix));
-  }, [surahs, similarityMatrix]);
+    return SAHABA_CLUSTERS.map(cDef => computeClusterStats(cDef, surahs, similarityMatrix, activeMushaf));
+  }, [surahs, similarityMatrix, activeMushaf]);
 
   // Fatihah Data
   const fatihahSurah = useMemo(() => {
@@ -91,11 +94,31 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
         'حصة الآيات %': stat.percentageOfQuranAyahs,
         'إجمالي الكلمات': stat.totalWords,
         'إجمالي الآيات': stat.totalAyahs,
-        // Cohesion
-        'درجة التجانس %': stat.intraClusterCohesion
+        // Homogeneity (5 independent dimensions)
+        'درجة التجانس %': stat.intraClusterCohesion,
+        lettersJsdMean: Number(stat.homogeneityDimensions.letters_jsd.mean.toFixed(2)),
+        lettersJsdMedian: Number(stat.homogeneityDimensions.letters_jsd.median.toFixed(2)),
+        lettersJsdIqr: Number(stat.homogeneityDimensions.letters_jsd.iqr.toFixed(2)),
+        cadence3dMean: Number(stat.homogeneityDimensions.cadence_3d.mean.toFixed(2)),
+        cadence3dMedian: Number(stat.homogeneityDimensions.cadence_3d.median.toFixed(2)),
+        cadence3dIqr: Number(stat.homogeneityDimensions.cadence_3d.iqr.toFixed(2)),
+        verseEndingsMean: Number(stat.homogeneityDimensions.verse_endings.mean.toFixed(2)),
+        verseEndingsMedian: Number(stat.homogeneityDimensions.verse_endings.median.toFixed(2)),
+        verseEndingsIqr: Number(stat.homogeneityDimensions.verse_endings.iqr.toFixed(2)),
+        diacriticsMean: Number(stat.homogeneityDimensions.diacritics.mean.toFixed(2)),
+        diacriticsMedian: Number(stat.homogeneityDimensions.diacritics.median.toFixed(2)),
+        diacriticsIqr: Number(stat.homogeneityDimensions.diacritics.iqr.toFixed(2)),
+        vocabularyMean: Number(stat.homogeneityDimensions.vocabulary.mean.toFixed(2)),
+        vocabularyMedian: Number(stat.homogeneityDimensions.vocabulary.median.toFixed(2)),
+        vocabularyIqr: Number(stat.homogeneityDimensions.vocabulary.iqr.toFixed(2)),
+        activeDimMean: Number(stat.homogeneityDimensions[cohesionDim].mean.toFixed(2)),
+        activeDimMedian: Number(stat.homogeneityDimensions[cohesionDim].median.toFixed(2)),
+        activeDimIqr: Number(stat.homogeneityDimensions[cohesionDim].iqr.toFixed(2)),
+        clrProfile: stat.clrProfile,
+        permutationReference: stat.permutationReference
       };
     });
-  }, [clustersStats]);
+  }, [clustersStats, cohesionDim]);
 
   // Pie chart data for Quranic text volume shares
   const pieWordsData = useMemo(() => {
@@ -281,7 +304,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
               }`}
             >
               <Activity className="w-3.5 h-3.5" />
-              <span>التجانس الداخلي %</span>
+              <span>التجانس متعدد الأبعاد</span>
             </button>
 
             <button
@@ -495,7 +518,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
                 مقارنة الكتلة النصية: نسبة الكلمات مقابل نسبة الآيات من كامل القرآن
               </span>
               <span className={`text-[11px] ${isLight ? 'text-[#53605E]' : 'text-ink-600 dark:text-ink-400'}`}>
-                مجموع الكلمات: 77,797 كلمة • مجموع الآيات: 6,236 آية
+                مجموع الكلمات: {totalQuranWords.toLocaleString()} كلمة • مجموع الآيات: {totalQuranAyahs.toLocaleString()} آية
               </span>
             </div>
 
@@ -573,34 +596,75 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
         )}
 
         {/* ========================================================================= */}
-        {/* CHART 4: INTRA-CLUSTER COHESION */}
+        {/* CHART 4: MULTI-DIMENSIONAL INTERNAL HOMOGENEITY & CLR PROFILE */}
         {/* ========================================================================= */}
         {activeChartTab === 'cohesion' && (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between text-xs font-mono">
-              <span className={`font-bold ${isLight ? 'text-[#0F1419]' : 'text-ink-800 dark:text-ink-200'}`}>
-                معامل التجانس الداخلي للعناقيد (متوسط تشابه جيب التمام للبصمة الحرفية)
-              </span>
-              <span className="text-emerald-500 font-bold text-[11px]">الحد الأدنى لجميع العناقيد يفوق 93%</span>
+          <div className="space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 text-xs font-mono">
+              <div>
+                <span className={`font-bold block ${isLight ? 'text-[#0F1419]' : 'text-ink-800 dark:text-ink-200'}`}>
+                  التجانس الداخلي متعدد الأبعاد للعناقيد السبعة ({activeMushaf === 'madani' ? 'ورش المدني' : 'حفص الكوفي'})
+                </span>
+                <span className={`text-[10px] ${isLight ? 'text-[#53605E]' : 'text-ink-400'}`}>
+                  كل بُعد يُقاس مستقلاً دون مؤشر مركّب، مع الوسيط والمدى الربيعي (IQR) ونتائج ضبط الطول
+                </span>
+              </div>
+
+              {/* 5 Independent Dimensions Selector */}
+              <div className={`flex flex-wrap items-center gap-1 p-1 rounded-lg border ${
+                isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
+              }`}>
+                {[
+                  { id: 'letters_jsd', label: 'الحروف (1-√JSD)' },
+                  { id: 'cadence_3d', label: 'الإيقاع (3D)' },
+                  { id: 'verse_endings', label: 'فواصل الآيات' },
+                  { id: 'diacritics', label: 'التشكيل' },
+                  { id: 'vocabulary', label: 'المفردات (Jaccard)' },
+                ].map(dim => (
+                  <button
+                    key={dim.id}
+                    type="button"
+                    onClick={() => setCohesionDim(dim.id as typeof cohesionDim)}
+                    className={`px-2 py-1 rounded text-[11px] font-mono transition-all cursor-pointer ${
+                      cohesionDim === dim.id
+                        ? (isLight ? 'bg-[#1A5C5C] text-white font-bold shadow-xs' : 'bg-[#2B7470] text-[#F4F0E7] font-bold')
+                        : (isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-ink-400 hover:text-ink-200')
+                    }`}
+                  >
+                    {dim.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <div className="h-72 w-full" dir="ltr">
+            <div className="h-68 w-full" dir="ltr">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData} margin={{ top: 15, right: 15, left: -10, bottom: 25 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke={isLight ? '#E8E2D6' : '#33433F'} vertical={false} />
-                  <XAxis 
-                    dataKey="shortLabel" 
+                  <XAxis
+                    dataKey="shortLabel"
                     stroke={isLight ? '#53605E' : '#B7C1BC'}
                     fontSize={11}
                     tick={{ fill: isLight ? '#0F1419' : '#C7CEC9', fontFamily: 'Amiri', fontSize: 12, fontWeight: 'bold' }}
                   />
-                  <YAxis stroke={isLight ? '#53605E' : '#B7C1BC'} fontSize={11} domain={[85, 100]} tickFormatter={(v) => `${v}%`} />
-                  <Tooltip 
+                  <YAxis
+                    stroke={isLight ? '#53605E' : '#B7C1BC'}
+                    fontSize={11}
+                    domain={cohesionDim === 'letters_jsd' || cohesionDim === 'diacritics' ? [80, 100] : [0, 100]}
+                    tickFormatter={(v) => `${v}%`}
+                  />
+                  <Tooltip
                     contentStyle={tooltipStyle}
-                    formatter={(val: any) => [`${val}% نسبة التجانس الداخلي`, 'التجانس']}
+                    formatter={(val: any, _name: any, item: any) => {
+                      const p = item.payload;
+                      return [
+                        `المتوسط: ${val}% | الوسيط: ${p.activeDimMedian}% | IQR: ${p.activeDimIqr}%`,
+                        'التجانس الداخلي'
+                      ];
+                    }}
                     labelFormatter={(label: any) => `العنقود ${label}`}
                   />
-                  <Bar dataKey="درجة التجانس %" radius={[4, 4, 0, 0]}>
+                  <Bar dataKey="activeDimMean" radius={[4, 4, 0, 0]}>
                     {chartData.map((entry, index) => (
                       <Cell key={`cell-${index}`} fill={entry.color} />
                     ))}
@@ -609,13 +673,67 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
               </ResponsiveContainer>
             </div>
 
+            {/* Compact Multi-Dimensional + CLR Reference Table */}
+            <div className={`overflow-x-auto rounded-lg border ${
+              isLight ? 'border-[#DED8C9] bg-[#FBF9F2]' : 'border-[#33433F] bg-[#121C1B]'
+            }`}>
+              <table className="w-full text-right text-[11px] font-mono">
+                <thead>
+                  <tr className={`border-b ${isLight ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]' : 'bg-[#172322] border-[#33433F] text-ink-300'}`}>
+                    <th className="py-2 px-2.5">العنقود</th>
+                    <th className="py-2 px-2.5 text-center">البُعد المختار (متوسط / وسيط / IQR)</th>
+                    <th className="py-2 px-2.5">السورة الأبعد عن مركز CLR (d_A)</th>
+                    <th className="py-2 px-2.5">حالة اختبار CLR (M_i &gt; 3.5)</th>
+                  </tr>
+                </thead>
+                <tbody className={`divide-y ${isLight ? 'divide-[#E8E2D6]' : 'divide-ink-800/60'}`}>
+                  {chartData.map(row => (
+                    <tr key={row.id} className={isLight ? 'hover:bg-[#F7F2E8]' : 'hover:bg-ink-900/40'}>
+                      <td className="py-1.5 px-2.5 font-bold flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: row.color }} />
+                        <span>{row.clusterName} ({row.totalSurahs})</span>
+                      </td>
+                      <td className="py-1.5 px-2.5 text-center">
+                        <strong>{row.activeDimMean}%</strong> / {row.activeDimMedian}% / {row.activeDimIqr}%
+                      </td>
+                      <td className="py-1.5 px-2.5 font-heading">
+                        #{row.clrProfile.furthestSurahNumber} {formatSurahName(row.clrProfile.furthestSurahName)}{' '}
+                        <span className="font-mono text-[10px] opacity-80">(d={row.clrProfile.maxDistance.toFixed(3)})</span>
+                      </td>
+                      <td className="py-1.5 px-2.5 text-[10px]">
+                        {!row.clrProfile.isOutlierTestEligible ? (
+                          <span className={isLight ? 'text-[#8C6B37]' : 'text-amber-400'}>
+                            غير مؤهل لاختبار الشذوذ (عينة صغيرة n={row.clrProfile.clusterSize} &lt; 6 — مسافة وصفية فقط)
+                          </span>
+                        ) : (
+                          <span className={isLight ? 'text-[#1A5C5C]' : 'text-emerald-400'}>
+                            مؤهل (M_max={row.clrProfile.maxModifiedZ?.toFixed(2)} ≤ 3.5 • لا شذوذ إحصائي)
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Stratified Length-Control & C7 Methodological Guard Note */}
             <div className={`p-3 rounded-lg border text-xs leading-relaxed font-mono flex items-start gap-2 ${
               isLight ? 'bg-[#F7F2E8] border-[#DED8C9] text-[#33433F]' : 'bg-[#121C1B] border-[#33433F] text-ink-700 dark:text-ink-300'
             }`}>
               <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-              <span>
-                <strong>التوافق الهجائي الداخلي:</strong> يوضح معدل التجانس الداخلي (Intra-Cluster Cohesion) لسور كل حزب، المحسوب من متوسط التشابه الكوزيني للحروف، توافقاً يتراوح بين <strong className="text-emerald-600 dark:text-emerald-300 font-bold">93.5% و 98.2%</strong>، وهو ينسجم مع البنية التوزيعية العامة للأبجدية عبر سور المصحف.
-              </span>
+              <div className="space-y-1">
+                <div>
+                  <strong>ضبط الطول المرجعي ({activeMushaf === 'madani' ? 'ورش المدني' : 'حفص الكوفي'} — K=5, B=5000, m=35):</strong>{' '}
+                  {activeMushaf === 'madani'
+                    ? 'يحافظ العنقود الأول (C1) على الدلالة في المفردات (q35=0.0280) والحروف 1-√JSD (q35=0.0315)، ولا تبلغ أي خلية أخرى عتبة 0.05 (بما فيها C3 تشكيل: q35=0.1738).'
+                    : 'يحافظ العنقود الأول (C1) على الدلالة في المفردات (q35=0.0280) والحروف 1-√JSD (q35=0.0280)، وتصل خلية التشكيل في C3 إلى q35=0.0327 لكن بفارق عملي هامشي (~0.17 نقطة مئوية فقط عند سقف >99.7%).'}{' '}
+                  وعند التضييق إلى <strong>K=10</strong> لا تصمد أي خلية تحت عتبة 0.05 في كلا المصحفين.
+                </div>
+                <div className="text-[11px] opacity-90">
+                  <strong>وحدة العنقود السابع (C7):</strong> يبقى عنقوداً واحداً؛ معامل Silhouette عند 77|78 هو 0.0470 فقط، والارتفاع الاستكشافي عند 107|108 (0.3602) ناتج عن أثر الطول المتطرف في السور السبع الأخيرة (108–114) وليس تقسيماً هيكلياً.
+                </div>
+              </div>
             </div>
           </div>
         )}

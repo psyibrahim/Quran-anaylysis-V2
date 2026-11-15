@@ -43,9 +43,8 @@ export interface LexicalFilterOptions {
 }
 
 /**
- * Default options:
- * تم تفعيل توحيد السوابق والزوائد افتراضياً (الواو، الفاء، الباء، اللام) لمنع تشتيت الكلمة الواحدة
- * مثل جمع "الله" و"والله" و"بالله" و"لله" تحت مظلة معجمية موحدة.
+ * Default options (L3 standard orthography):
+ * تعطيل تجريد السوابق افتراضياً صيانةً لبنية الكلمات القرآنية وجذورها من التشويه السطحي.
  */
 export const DEFAULT_LEXICAL_OPTIONS: LexicalFilterOptions = {
   excludePrepositions: false,
@@ -53,11 +52,11 @@ export const DEFAULT_LEXICAL_OPTIONS: LexicalFilterOptions = {
   excludeParticles: false,
   excludePronounsAndNouns: false,
 
-  // توحيد السوابق والزوائد مفعل افتراضياً
-  stripWawPrefix: true,
-  stripFaPrefix: true,
-  stripBaPrefix: true,
-  stripLamPrefix: true,
+  // تعطيل تجريد السوابق والزوائد افتراضياً (الوضع القياسي L3)
+  stripWawPrefix: false,
+  stripFaPrefix: false,
+  stripBaPrefix: false,
+  stripLamPrefix: false,
   stripAlPrefix: false,
 
   normalizeAlef: false,
@@ -200,17 +199,31 @@ export function stripWordPrefixes(word: string, options: LexicalFilterOptions): 
   if (!word) return '';
   let current = word;
 
-  // 0. توحيد لفظ الجلالة الشريف وكافة متعلقاته وسوابقه العاطفة وحروف الجر والقسم بصورة جذرية
-  const cleanNorm = current.replace(/[إأآٱ]/g, 'ا').replace(/ى/g, 'ي');
-  if (
-    cleanNorm === 'الله' || cleanNorm === 'والله' || cleanNorm === 'بالله' || cleanNorm === 'تالله' ||
-    cleanNorm === 'لله' || cleanNorm === 'ولله' || cleanNorm === 'فلله' || cleanNorm === 'فالله' ||
-    cleanNorm === 'وبالله' || cleanNorm === 'فبالله' || cleanNorm === 'ابالله' || cleanNorm === 'وتالله'
-  ) {
-    return 'الله';
-  }
-  if (cleanNorm === 'اللهم' || cleanNorm === 'واللهم') {
-    return 'اللهم';
+  // 0. توحيد لفظ الجلالة وسوابقه يُفعّل فقط عندما يطلب المستخدم تجريد السوابق الموافق
+  const anyPrefixStrippingActive =
+    options.stripWawPrefix ||
+    options.stripFaPrefix ||
+    options.stripBaPrefix ||
+    options.stripLamPrefix;
+
+  if (anyPrefixStrippingActive) {
+    const cleanNorm = current.replace(/[إأآٱ]/g, 'ا').replace(/ى/g, 'ي');
+    const allahTargets: string[] = [];
+    if (options.stripWawPrefix) allahTargets.push('والله');
+    if (options.stripFaPrefix) allahTargets.push('فالله');
+    if (options.stripBaPrefix) allahTargets.push('بالله');
+    if (options.stripLamPrefix) allahTargets.push('لله');
+    if (options.stripWawPrefix && options.stripLamPrefix) allahTargets.push('ولله');
+    if (options.stripFaPrefix && options.stripLamPrefix) allahTargets.push('فلله');
+    if (options.stripWawPrefix && options.stripBaPrefix) allahTargets.push('وبالله');
+    if (options.stripFaPrefix && options.stripBaPrefix) allahTargets.push('فبالله');
+
+    if (allahTargets.includes(cleanNorm)) {
+      return 'الله';
+    }
+    if (options.stripWawPrefix && cleanNorm === 'واللهم') {
+      return 'اللهم';
+    }
   }
 
   // Handle special case of "لله" -> "الله" when stripLamPrefix is active
@@ -727,3 +740,207 @@ export function findMatchingAyahsForWord(
     totalOccurrences,
   };
 }
+
+// =========================================================================
+// مقاييس التنوع المعجمي المعتمدة (HD-D, MTLD, Shannon Entropy, Hapax_V)
+// =========================================================================
+
+export type LexicalNormalizationLevel = 'L3' | 'L5';
+
+export interface MTLDResult {
+  mtld: number | null;
+  forward: number | null;
+  backward: number | null;
+  completedForward: number;
+  completedBackward: number;
+  isEligible: boolean;
+}
+
+export interface EntropyAndHapaxResult {
+  totalTokens: number;
+  uniqueTypes: number;
+  entropyBits: number;
+  hapaxCount: number;
+  /** نسبة الفرائد إلى المفردات الفريدة (V1 / V × 100) — المؤشر المعتمد لذيل التوزيع */
+  hapaxOverTypesPct: number;
+  /** نسبة الفرائد إلى إجمالي التوكنات (V1 / N × 100) — مؤشر ثانوي مسمّى بوضوح */
+  hapaxOverTokensPct: number;
+}
+
+/**
+ * استخراج توكنات السورة وفق مستوى التطبيع الصريح:
+ * - L3 (الافتراضي): التنظيف القياسي الإملائي (cleanQuranicWord) دون تجريد السوابق أو دمج الأدوات.
+ * - L5 (اختياري صريح): التوحيد المعجمي المحدود (toCanonicalLexicalLemma) للفظ الجلالة وأدوات الربط والإشارة.
+ */
+export function tokenizeSurahCorpus(
+  corpusSurah: QuranSurahCorpus | undefined,
+  level: LexicalNormalizationLevel = 'L3'
+): string[] {
+  if (!corpusSurah || !Array.isArray(corpusSurah.ayahs)) return [];
+  const tokens: string[] = [];
+  for (let i = 0; i < corpusSurah.ayahs.length; i++) {
+    const ayah = corpusSurah.ayahs[i];
+    const text = (ayah.textUthmani || ayah.textSimple || '').trim();
+    if (!text) continue;
+    const rawParts = text.split(/\s+/);
+    for (let j = 0; j < rawParts.length; j++) {
+      const cleaned = cleanArabicWord(rawParts[j]);
+      if (!cleaned) continue;
+      tokens.push(level === 'L5' ? toCanonicalLexicalLemma(cleaned) : cleaned);
+    }
+  }
+  return tokens;
+}
+
+/**
+ * حساب مؤشر التنوع المعجمي فوق الهندسي HD-D (McCarthy & Jarvis, 2010):
+ * HD-D(m) = (1/m) * Σ [ 1 - C(N - f_w, m) / C(N, m) ] * 100
+ * يُرجع null إذا كان N < m (الوحدة النصية أقصر من حجم العينة المرجعية).
+ */
+export function computeHDD(
+  freqSource: Map<string, number> | Record<string, number>,
+  totalTokens: number,
+  sampleSize: number = 42
+): number | null {
+  if (!Number.isFinite(totalTokens) || totalTokens <= 0 || sampleSize <= 0 || totalTokens < sampleSize) {
+    return null;
+  }
+
+  const counts = freqSource instanceof Map
+    ? Array.from(freqSource.values())
+    : Object.values(freqSource);
+
+  let expectedUnique = 0;
+  for (let i = 0; i < counts.length; i++) {
+    const f = counts[i];
+    if (!Number.isFinite(f) || f <= 0) continue;
+
+    const rem = totalTokens - f;
+    let pZero = 0;
+    if (rem >= sampleSize) {
+      let ratio = 1;
+      for (let t = 0; t < sampleSize; t++) {
+        ratio *= (rem - t) / (totalTokens - t);
+      }
+      pZero = ratio;
+    }
+    expectedUnique += 1 - pZero;
+  }
+
+  return (expectedUnique / sampleSize) * 100;
+}
+
+/**
+ * حساب MTLD ثنائي الاتجاه (عتبة θ = 0.72):
+ * - الفحص الأمامي ثم الخلفي بتراكم المقاطع حتى TTR_seg <= θ.
+ * - العامل المتبقي: F_rem = (1 - (V_rem / L_rem)) / (1 - θ) إذا كان V_rem < L_rem، وإلا 0.
+ * - سياسة عدم الأهلية: إذا لم يكتمل عامل واحد على الأقل في كل من الاتجاهين، يُرجع mtld = null.
+ */
+export function computeMTLD(
+  tokens: string[],
+  threshold: number = 0.72
+): MTLDResult {
+  const n = tokens.length;
+  if (n === 0 || threshold <= 0 || threshold >= 1) {
+    return {
+      mtld: null,
+      forward: null,
+      backward: null,
+      completedForward: 0,
+      completedBackward: 0,
+      isEligible: false,
+    };
+  }
+
+  const scanDirection = (reverse: boolean): { value: number | null; completed: number } => {
+    let completed = 0;
+    let segLen = 0;
+    const segTypes = new Set<string>();
+
+    for (let idx = 0; idx < n; idx++) {
+      const token = tokens[reverse ? n - 1 - idx : idx];
+      segLen += 1;
+      segTypes.add(token);
+      if (segTypes.size / segLen <= threshold) {
+        completed += 1;
+        segLen = 0;
+        segTypes.clear();
+      }
+    }
+
+    let remFactor = 0;
+    if (segLen > 0) {
+      const remTTR = segTypes.size / segLen;
+      remFactor = remTTR < 1 ? (1 - remTTR) / (1 - threshold) : 0;
+    }
+
+    const totalFactors = completed + remFactor;
+    return {
+      value: totalFactors > 0 ? n / totalFactors : null,
+      completed,
+    };
+  };
+
+  const fwd = scanDirection(false);
+  const bwd = scanDirection(true);
+  const isEligible =
+    fwd.completed >= 1 &&
+    bwd.completed >= 1 &&
+    fwd.value !== null &&
+    bwd.value !== null;
+
+  return {
+    mtld: isEligible ? (fwd.value! + bwd.value!) / 2 : null,
+    forward: fwd.value,
+    backward: bwd.value,
+    completedForward: fwd.completed,
+    completedBackward: bwd.completed,
+    isEligible,
+  };
+}
+
+/**
+ * حساب إنتروبيا شانون المعجمية (بالبت) ونسبة الفرائد Hapax_V% (V1/V) و Hapax_N% (V1/N).
+ */
+export function computeLexicalEntropyAndHapax(
+  freqSource: Map<string, number> | Record<string, number>,
+  totalTokens: number
+): EntropyAndHapaxResult {
+  if (!Number.isFinite(totalTokens) || totalTokens <= 0) {
+    return {
+      totalTokens: 0,
+      uniqueTypes: 0,
+      entropyBits: 0,
+      hapaxCount: 0,
+      hapaxOverTypesPct: 0,
+      hapaxOverTokensPct: 0,
+    };
+  }
+
+  const counts = freqSource instanceof Map
+    ? Array.from(freqSource.values())
+    : Object.values(freqSource);
+
+  let entropyBits = 0;
+  let hapaxCount = 0;
+  let uniqueTypes = 0;
+
+  for (let i = 0; i < counts.length; i++) {
+    const c = counts[i];
+    if (!Number.isFinite(c) || c <= 0) continue;
+    uniqueTypes += 1;
+    if (c === 1) hapaxCount += 1;
+    const p = c / totalTokens;
+    entropyBits -= p * Math.log2(p);
+  }
+
+  return {
+    totalTokens,
+    uniqueTypes,
+    entropyBits,
+    hapaxCount,
+    hapaxOverTypesPct: uniqueTypes > 0 ? (hapaxCount / uniqueTypes) * 100 : 0,
+    hapaxOverTokensPct: (hapaxCount / totalTokens) * 100,
+  };
+}
+

@@ -283,36 +283,36 @@ export const ClusteringMethodologyExplainer: React.FC<{ className?: string }> = 
                     isLight ? 'bg-green-100 text-green-800' : 'bg-green-500/20 text-green-400'
                   }`}>4</span>
                   <h4 className={`font-bold font-heading text-sm ${isLight ? 'text-green-800' : 'text-green-400'}`}>
-                    ثبات العناقيد ومقارنة المصحفين (الكوفي والمدني)
+                    استقلال الحساب ومقارنة النتائج بين المصحفين (الكوفي والمدني)
                   </h4>
                 </div>
                 <p className={isLight ? 'text-ink-700' : 'text-ink-300'}>
-                  تتميز <strong className={isLight ? 'text-emerald-700 font-bold' : 'text-emerald-400'}>عناقيد تحزيب الصحابة بأنها ثابتة ورصينة 100%</strong> في كلا المصحفين (الكوفي والمدني):
+                  تُحفظ حدود السور الـ 114 عبر العناقيد السبعة كما هي، بينما يُعاد حساب كل مؤشرات التجانس والتنوع المعجمي ديناميكياً وفق بيانات المصحف النشط (حفص الكوفي أو ورش المدني) دون تعميم نتائج أحدهما على الآخر:
                 </p>
                 <div className={`space-y-2 text-xs ${isLight ? 'text-ink-800' : 'text-ink-300'}`}>
-                  <div className={`p-2.5 rounded-lg border flex items-center justify-between ${
+                  <div className={`p-2.5 rounded-lg border flex items-center justify-between gap-2 ${
                     isLight ? 'bg-ink-50 border-ink-200' : 'bg-ink-950 border-ink-800'
                   }`}>
-                    <span>عدد السور في كل عنقود:</span>
-                    <span className={`font-bold ${isLight ? 'text-emerald-700' : 'text-emerald-400'}`}>متطابق تماماً (114 سورة)</span>
+                    <span>تطابق حدود السور في العناقيد:</span>
+                    <span className={`font-bold ${isLight ? 'text-emerald-700' : 'text-emerald-400'}`}>114 سورة في المصحفين</span>
                   </div>
-                  <div className={`p-2.5 rounded-lg border flex items-center justify-between ${
+                  <div className={`p-2.5 rounded-lg border flex items-center justify-between gap-2 ${
                     isLight ? 'bg-ink-50 border-ink-200' : 'bg-ink-950 border-ink-800'
                   }`}>
-                    <span>فارق عدد الآيات الإجمالي (الكوفي 6236 / المدني 6214):</span>
-                    <span className={`font-bold ${isLight ? 'text-[#1A5C5C]' : 'text-emerald-400'}`}>22 آية فقط موزعة بانتظام عبر الأحزاب</span>
+                    <span>اختبار ضبط الطول (K=5, m=35):</span>
+                    <span className={`font-bold ${isLight ? 'text-[#1A5C5C]' : 'text-emerald-400'}`}>C1 دال في المصحفين؛ C3 تشكيل دال بالكوفي فقط (0.17% فارق عملي)</span>
                   </div>
-                  <div className={`p-2.5 rounded-lg border flex items-center justify-between ${
+                  <div className={`p-2.5 rounded-lg border flex items-center justify-between gap-2 ${
                     isLight ? 'bg-ink-50 border-ink-200' : 'bg-ink-950 border-ink-800'
                   }`}>
-                    <span>ثبات البصمة المعجمية والترددية:</span>
-                    <span className={`font-bold ${isLight ? 'text-amber-800' : 'text-amber-400'}`}>تطابق يفوق 99.95% بين المصحفين</span>
+                    <span>أهلية MTLD في العنقود السابع (L3):</span>
+                    <span className={`font-bold ${isLight ? 'text-amber-800' : 'text-amber-400'}`}>16/64 سورة (كوفي) مقابل 15/64 سورة (مدني)</span>
                   </div>
                 </div>
               </div>
             )}
 
-            {/* Topic 5: Vector Similarity and Cohesion */}
+            {/* Topic 5: Multi-Dimensional Homogeneity, CLR, and Lexical Diversity */}
             {activeTopic === 'vector' && (
               <div className={`p-4 rounded-[8px] border space-y-3 ${
                 isLight ? 'bg-white border-ink-200 text-ink-800' : 'bg-[#0B1716] border-ink-800/80 text-ink-200'
@@ -322,19 +322,20 @@ export const ClusteringMethodologyExplainer: React.FC<{ className?: string }> = 
                     isLight ? 'bg-[#E8F1EF] text-[#1A5C5C]' : 'bg-[#2B7470]/20 text-[#79A9A0]'
                   }`}>5</span>
                   <h4 className={`font-bold font-heading text-sm ${isLight ? 'text-[#1A5C5C]' : 'text-[#79A9A0]'}`}>
-                    معامل التجانس الداخلي للعنقود (Intra-Cluster Cohesion)
+                    المنهج الإحصائي المعتمد للتجانس الداخلي والتنوع المعجمي
                   </h4>
                 </div>
                 <p className={isLight ? 'text-ink-700' : 'text-ink-300'}>
-                  تُحسب درجة التجانس الداخلي لكل عنقود عن طريق أخذ متوسط معاملات تشابه جيب التمام (Cosine Similarity) بين كل أزواج السور المنضوية تحت العنقود نفسه:
+                  يُقاس التجانس الداخلي في خمسة أبعاد مستقلة (الحروف بـ 1 - √JSD، الإيقاع 3D، الفواصل، التشكيل، والمفردات بجاكارد الموزون) دون دمجها في رقم واحد، ويُقاس التنوع المعجمي أساساً بـ HD-D (m=42) مع MTLD (θ=0.72) للاسترسال المحلي:
                 </p>
-                <div className={`p-3 rounded-lg border text-center font-mono text-xs dir-ltr font-bold ${
+                <div className={`p-3 rounded-lg border text-center font-mono text-xs dir-ltr font-bold space-y-1 ${
                   isLight ? 'bg-emerald-50 text-emerald-950 border-emerald-200' : 'bg-ink-950 text-emerald-300 border-ink-800'
                 }`}>
-                  Cohesion(Cluster) = [ 2 / (N × (N - 1)) ] × ∑ [ CosineSim(S_i, S_j) ]
+                  <div>Letters Homogeneity = (1 - √JSD_norm(p_i, p_j)) × 100</div>
+                  <div>HD-D(42) = (1/42) × Σ [ 1 - C(N - f_w, 42) / C(N, 42) ] × 100</div>
                 </div>
                 <p className={`text-[11px] ${isLight ? 'text-ink-600' : 'text-ink-400'}`}>
-                  تتجاوز درجة التجانس الداخلي في سائر عناقيد الصحابة نسبة 93%، وتصل في بعض العناقيد إلى 98%، مما يثبت أن السور التي رتبها الصحابة في حزب واحد تشترك في نسيج لغوي وصوتي عالي الانسجام والتناغم.
+                  بعد التحكم بطول السورة (K=5, m=35)، يبرز تميّز العنقود الأول (C1) في المفردات والحروف عبر المصحفين، بينما يعود ارتفاع التشابه العام في بقية العناقيد أساساً للبنية الأبجدية للسان العربي وتقارب الطول. كما لم تثبت أي سورة شاذة في فضاء CLR (M_i ≤ 3.5 في العناقيد المؤهلة n ≥ 6)، ويبقى العنقود السابع وحدة متصلة دون تقسيم فرعي.
                 </p>
               </div>
             )}

@@ -40,7 +40,7 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
-  const { letterStats: ctxLetterStats } = useQuranCorpus();
+  const { letterStats: ctxLetterStats, activeMushaf } = useQuranCorpus();
   const letterStats = propsLetterStats || ctxLetterStats;
 
   const [viewMode, setViewMode] = useState<'charts' | 'heatmap' | 'words' | 'cards' | 'table'>('charts');
@@ -54,8 +54,8 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
 
   // Compute stats for all 7 clusters
   const clustersStats = useMemo(() => {
-    return SAHABA_CLUSTERS.map(cDef => computeClusterStats(cDef, surahs, similarityMatrix));
-  }, [surahs, similarityMatrix]);
+    return SAHABA_CLUSTERS.map(cDef => computeClusterStats(cDef, surahs, similarityMatrix, activeMushaf));
+  }, [surahs, similarityMatrix, activeMushaf]);
 
   // Total summary across the 7 clusters
   const totalQuranWords = useMemo(() => surahs.reduce((sum, s) => sum + s.totalWords, 0) || 77797, [surahs]);
@@ -117,9 +117,9 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
             <span className={`hidden md:inline text-[11px] ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
               {viewMode === 'charts' && 'تحليل المؤشرات الإحصائية ومسارات الانحدار الإيقاعي وتوزيع الآيات والكلمات عبر الأحزاب السبعة'}
               {viewMode === 'heatmap' && 'خريطة حرارية لتوزيع نسب الحروف الهجائية عبر العناقيد ومقارنة الكثافة الصوتية'}
-              {viewMode === 'words' && 'قائمة الكلمات العشر الأكثر تكراراً ونسب انتشارها بكل عنقود من أحزاب الصحابة'}
+              {viewMode === 'words' && 'تحليل التنوع المعجمي عبر HD-D (m=42) وMTLD (θ=0.72) وقائمة الكلمات الأكثر تكراراً بكل عنقود'}
               {viewMode === 'cards' && 'بطاقات تحليلية شاملة لكل عنقود تتضمن السور التابعة ومؤشراتها النصية والإيقاعية'}
-              {viewMode === 'table' && 'جدول مقارن شامل لجميع مؤشرات العناقيد السبعة متضمنة السور والآيات والكلمات ونسب التجانس'}
+              {viewMode === 'table' && 'جدول مقارن شامل لمؤشرات العناقيد السبعة متضمناً التجانس الحرفي (1-√JSD) والمدى الربيعي والسورة الأبعد'}
             </span>
           </div>
 
@@ -133,7 +133,7 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
             {[
               { id: 'charts', label: 'لوحة الرسوم', icon: BarChart3 },
               { id: 'heatmap', label: 'خريطة الكثافة', icon: Flame },
-              { id: 'words', label: 'أكثر الكلمات تكراراً', icon: Sparkles },
+              { id: 'words', label: 'التنوع المعجمي والكلمات', icon: Sparkles },
               { id: 'cards', label: 'بطاقات العناقيد', icon: Grid },
               { id: 'table', label: 'الجدول المقارن', icon: TableIcon },
             ].map((tab) => {
@@ -375,24 +375,36 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
                     </div>
                   </div>
 
-                  {/* Intra-Cluster Cohesion & Top Letters footer */}
-                  <div className={`flex items-center justify-between text-[11px] font-mono border-t pt-2 ${
+                  {/* Intra-Cluster Homogeneity (1-√JSD), CLR Furthest & Top Letters footer */}
+                  <div className={`space-y-1.5 text-[11px] font-mono border-t pt-2 ${
                     isLight ? 'border-[#E8E2D6] text-[#53605E]' : 'border-[#33433F] text-[#B7C1BC]'
                   }`}>
-                    <div className="flex items-center gap-1.5">
-                      <span>التجانس الداخلي:</span>
-                      <span className="font-bold text-emerald-700 dark:text-emerald-400">{stat.intraClusterCohesion}%</span>
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-1.5" title={`الوسيط: ${stat.homogeneityDimensions.letters_jsd.median.toFixed(2)}% | IQR: ${stat.homogeneityDimensions.letters_jsd.iqr.toFixed(2)}%`}>
+                        <span>تجانس الحروف (1-√JSD):</span>
+                        <span className="font-bold text-emerald-700 dark:text-emerald-400">{stat.intraClusterCohesion}%</span>
+                        <span className="text-[10px] opacity-80">(IQR: {stat.homogeneityDimensions.letters_jsd.iqr.toFixed(2)}%)</span>
+                      </div>
+
+                      <div className="flex items-center gap-1 text-[10px]">
+                        <span className={isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}>الأبرز:</span>
+                        {stat.dominantLetters.slice(0, 3).map(l => (
+                          <span key={l.letter} className={`px-1 py-0.2 rounded border ${
+                            isLight ? 'bg-[#F0EDE1] border-[#DED8C9] text-[#0F1419]' : 'bg-[#163330] border-[#33433F] text-[#C5A16A]'
+                          }`}>
+                            {l.letter} ({l.percentage}%)
+                          </span>
+                        ))}
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-1 text-[10px]">
-                      <span className={isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}>الحروف المهيمنة:</span>
-                      {stat.dominantLetters.slice(0, 3).map(l => (
-                        <span key={l.letter} className={`px-1 py-0.2 rounded border ${
-                          isLight ? 'bg-[#F0EDE1] border-[#DED8C9] text-[#0F1419]' : 'bg-[#163330] border-[#33433F] text-[#C5A16A]'
-                        }`}>
-                          {l.letter} ({l.percentage}%)
-                        </span>
-                      ))}
+                    <div className="flex items-center justify-between text-[10px] opacity-90">
+                      <span className="font-heading">
+                        الأبعد عن مركز CLR: #{stat.clrProfile.furthestSurahNumber} {formatSurahName(stat.clrProfile.furthestSurahName)} (d={stat.clrProfile.maxDistance.toFixed(3)})
+                      </span>
+                      <span className={!stat.clrProfile.isOutlierTestEligible ? (isLight ? 'text-[#8C6B37]' : 'text-amber-400') : ''}>
+                        {!stat.clrProfile.isOutlierTestEligible ? 'عينة صغيرة (n<6)' : `M_max=${stat.clrProfile.maxModifiedZ?.toFixed(2)}`}
+                      </span>
                     </div>
                   </div>
 
@@ -431,7 +443,8 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
                 <th className="py-2.5 px-3 font-bold text-center">إجمالي الآيات</th>
                 <th className="py-2.5 px-3 font-bold text-center">إجمالي الكلمات</th>
                 <th className="py-2.5 px-3 font-bold text-center text-[#1A5C5C] dark:text-[#2B7470]">متوسط طول الآية</th>
-                <th className="py-2.5 px-3 font-bold text-center text-emerald-700 dark:text-emerald-400">التجانس الداخلي</th>
+                <th className="py-2.5 px-3 font-bold text-center text-emerald-700 dark:text-emerald-400">الحروف (1-√JSD)</th>
+                <th className="py-2.5 px-3 font-bold">السورة الأبعد (CLR)</th>
               </tr>
             </thead>
             <tbody className={`divide-y ${isLight ? 'divide-[#E8E2D6]' : 'divide-[#1C423E]'}`}>
@@ -442,13 +455,14 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
                 <td className="py-2 px-3 font-heading">سورة الفاتحة (1)</td>
                 <td className="py-2 px-3 text-center">1</td>
                 <td className="py-2 px-3 text-center">مكية</td>
-                <td className="py-2 px-3 text-center">7</td>
-                <td className="py-2 px-3 text-center">29</td>
-                <td className="py-2 px-3 text-center font-bold">4.14 كلمة</td>
-                <td className="py-2 px-3 text-center">100%</td>
+                <td className="py-2 px-3 text-center">{fatihahSurah.totalAyahs}</td>
+                <td className="py-2 px-3 text-center">{fatihahSurah.totalWords}</td>
+                <td className="py-2 px-3 text-center font-bold">{fatihahSurah.avgAyahLengthWords} كلمة</td>
+                <td className="py-2 px-3 text-center text-[10px]">— (سورة مفردة)</td>
+                <td className="py-2 px-3 text-[10px]">— (مستقلة)</td>
               </tr>
 
-              {clustersStats.map((stat, idx) => {
+              {clustersStats.map((stat) => {
                 const cDef = stat.clusterDef;
                 return (
                   <tr key={cDef.id} className={isLight ? 'hover:bg-[#F7F4EA] transition-colors' : 'hover:bg-[#163330] transition-colors'}>
@@ -471,8 +485,14 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
                     <td className="py-2.5 px-3 text-center font-bold text-[#1A5C5C] dark:text-[#2B7470]">
                       {stat.avgAyahWords} كلمة
                     </td>
-                    <td className="py-2.5 px-3 text-center font-bold text-emerald-700 dark:text-emerald-400">
+                    <td className="py-2.5 px-3 text-center font-bold text-emerald-700 dark:text-emerald-400" title={`الوسيط: ${stat.homogeneityDimensions.letters_jsd.median.toFixed(2)}% | IQR: ${stat.homogeneityDimensions.letters_jsd.iqr.toFixed(2)}%`}>
                       {stat.intraClusterCohesion}%
+                    </td>
+                    <td className="py-2.5 px-3 text-[11px] font-heading">
+                      #{stat.clrProfile.furthestSurahNumber} {formatSurahName(stat.clrProfile.furthestSurahName)}{' '}
+                      <span className="font-mono text-[10px] opacity-80">
+                        ({!stat.clrProfile.isOutlierTestEligible ? 'n<6' : `M=${stat.clrProfile.maxModifiedZ?.toFixed(2)}`})
+                      </span>
                     </td>
                   </tr>
                 );

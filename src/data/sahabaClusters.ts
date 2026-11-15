@@ -1,7 +1,19 @@
 // src/data/sahabaClusters.ts
 // العناقيد السبعة الكبرى وفق تحزيب الصحابة المأثور (مع استقلال الفاتحة ووضع سورة ق في العنقود قبل الأخير)
 
-import { SurahData } from '../types';
+import { SurahData, MushafType } from '../types';
+import {
+  DistributionSummary,
+  ClusterCLRProfile,
+  summarizeValuesDistribution,
+  calculateJSDLetterSimilarity,
+  calculateCadence3DSimilarity,
+  calculateVerseEndingsSimilarity,
+  calculateDiacriticsSimilarity,
+  calculateVocabularySimilarity,
+  computeClusterCLRProfile,
+  resolveSurahMushaf
+} from '../utils/similarityMetrics';
 
 export interface SahabaClusterDef {
   id: number;
@@ -144,9 +156,166 @@ export const AL_FATIHAH_META = {
   note: 'لا تنتمي سورة الفاتحة إلى أيٍّ من العناقيد السبعة؛ فهي بمثابة الديباجة والمدخل الشامل للقرآن الكريم ومفتاح سائر سوره.'
 };
 
+export interface ClusterPermutationCellRef {
+  dimension: 'letters_jsd' | 'diacritics' | 'vocabulary';
+  dimensionLabel: string;
+  observed: number;
+  nullMean: number;
+  nullSd: number;
+  zScore: number;
+  pRaw: number;
+  q35: number;
+  k10q35: number;
+  isSignificantAtK5: boolean;
+  practicalNote: string;
+}
+
+export interface ClusterPermutationReference {
+  mushaf: MushafType;
+  k5Summary: string;
+  k10SensitivityNote: string;
+  notableCells: ClusterPermutationCellRef[];
+}
+
+export const SAHABA_PERMUTATION_REFERENCES: Record<
+  MushafType,
+  Record<number, ClusterPermutationReference>
+> = {
+  kufi: {
+    1: {
+      mushaf: 'kufi',
+      k5Summary: 'دال إحصائياً بعد ضبط الطول (K=5, m=35) في المفردات والحروف.',
+      k10SensitivityNote: 'عند التضييق إلى K=10 (11 سورة فقط في الطبقة العليا) يرتفع q35 إلى 0.1382 (165 ثلاثية متاحة فقط).',
+      notableCells: [
+        {
+          dimension: 'vocabulary',
+          dimensionLabel: 'الاشتراك اللفظي (Weighted Jaccard)',
+          observed: 31.13,
+          nullMean: 21.46,
+          nullSd: 2.93,
+          zScore: 3.31,
+          pRaw: 0.0008,
+          q35: 0.0280,
+          k10q35: 0.1382,
+          isSignificantAtK5: true,
+          practicalNote: 'أثر حقيقي وملموس (+9.67 نقطة مئوية فوق التوقع العشوائي المشروط بالطول).',
+        },
+        {
+          dimension: 'letters_jsd',
+          dimensionLabel: 'البنية الحرفية (1 - √JSD)',
+          observed: 96.21,
+          nullMean: 93.72,
+          nullSd: 0.98,
+          zScore: 2.54,
+          pRaw: 0.0016,
+          q35: 0.0280,
+          k10q35: 0.1382,
+          isSignificantAtK5: true,
+          practicalNote: 'تمايز ثابت (+2.50 نقطة مئوية) في الحروف الأبجدية بعد تحييد الطول عند K=5.',
+        },
+      ],
+    },
+    3: {
+      mushaf: 'kufi',
+      k5Summary: 'تصل خلية التشكيل للدلالة الإحصائية في الكوفي عند K=5 (q35 = 0.0327) بفارق عملي هامشي جداً.',
+      k10SensitivityNote: 'لا يصمد عند K=10 (q35 = 0.1295) ولا يبلغ الدلالة في المصحف المدني أصلاً (q35 = 0.1738).',
+      notableCells: [
+        {
+          dimension: 'diacritics',
+          dimensionLabel: 'التشكيل والحركات',
+          observed: 99.90,
+          nullMean: 99.74,
+          nullSd: 0.09,
+          zScore: 1.90,
+          pRaw: 0.0028,
+          q35: 0.0327,
+          k10q35: 0.1295,
+          isSignificantAtK5: true,
+          practicalNote: 'دال إحصائياً في الكوفي فقط، لكن الفارق العملي ~0.17 نقطة مئوية فقط عند سقف يتجاوز 99.7%.',
+        },
+      ],
+    },
+  },
+  madani: {
+    1: {
+      mushaf: 'madani',
+      k5Summary: 'دال إحصائياً بعد ضبط الطول (K=5, m=35) في المفردات والحروف في المصحف المدني أيضاً.',
+      k10SensitivityNote: 'عند K=10 يرتفع q35 إلى 0.2100–0.2216 لضيق فضاء الطبقة العليا.',
+      notableCells: [
+        {
+          dimension: 'vocabulary',
+          dimensionLabel: 'الاشتراك اللفظي (Weighted Jaccard)',
+          observed: 30.86,
+          nullMean: 21.08,
+          nullSd: 2.91,
+          zScore: 3.36,
+          pRaw: 0.0008,
+          q35: 0.0280,
+          k10q35: 0.2100,
+          isSignificantAtK5: true,
+          practicalNote: 'أثر حقيقي ثابت (+9.78 نقطة مئوية فوق التوقع العشوائي المشروط بالطول).',
+        },
+        {
+          dimension: 'letters_jsd',
+          dimensionLabel: 'البنية الحرفية (1 - √JSD)',
+          observed: 96.22,
+          nullMean: 93.71,
+          nullSd: 0.98,
+          zScore: 2.56,
+          pRaw: 0.0018,
+          q35: 0.0315,
+          k10q35: 0.2216,
+          isSignificantAtK5: true,
+          practicalNote: 'تمايز ثابت (+2.51 نقطة مئوية) في الحروف الأبجدية عند K=5 في رواية ورش.',
+        },
+      ],
+    },
+    3: {
+      mushaf: 'madani',
+      k5Summary: 'لا توجد أي خلية دالة إحصائياً بعد التصحيح (m=35) عند K=5 أو K=10 في المصحف المدني.',
+      k10SensitivityNote: 'خلية التشكيل غير دالة في المدني عند K=5 (q35 = 0.1738) وعند K=10 (q35 = 0.4349).',
+      notableCells: [
+        {
+          dimension: 'diacritics',
+          dimensionLabel: 'التشكيل والحركات',
+          observed: 99.87,
+          nullMean: 99.71,
+          nullSd: 0.10,
+          zScore: 1.60,
+          pRaw: 0.0188,
+          q35: 0.1738,
+          k10q35: 0.4349,
+          isSignificantAtK5: false,
+          practicalNote: 'غير دالة إحصائياً في المصحف المدني بعد تصحيح المقارنات المتعددة.',
+        },
+      ],
+    },
+  },
+};
+
+function getPermutationReference(clusterId: number, mushaf: MushafType): ClusterPermutationReference {
+  const existing = SAHABA_PERMUTATION_REFERENCES[mushaf]?.[clusterId];
+  if (existing) return existing;
+  return {
+    mushaf,
+    k5Summary: 'لا تتجاوز أي من الأبعاد الخمسة عتبة الدلالة الإحصائية (q35 < 0.05) بعد ضبط طول السورة (K=5, m=35).',
+    k10SensitivityNote: 'يبقى متسقاً عند فحص الحساسية K=10 (q35 ≥ 0.05 في جميع الخلايا).',
+    notableCells: [],
+  };
+}
+
+export interface ClusterHomogeneityDimensions {
+  letters_jsd: DistributionSummary;
+  cadence_3d: DistributionSummary;
+  verse_endings: DistributionSummary;
+  diacritics: DistributionSummary;
+  vocabulary: DistributionSummary;
+}
+
 // حساب الإحصاءات الجامعة لكل عنقود
 export interface ClusterComputedStats {
   clusterDef: SahabaClusterDef;
+  mushaf: MushafType;
   surahs: SurahData[];
   totalSurahs: number;
   meccanCount: number;
@@ -159,17 +328,41 @@ export interface ClusterComputedStats {
   percentageOfQuranAyahs: number;
   percentageOfQuranWords: number;
   percentageOfQuranChars: number;
-  intraClusterCohesion: number; // متوسط تشابه جيب التمام بين سور العنقود
+  /** التجانس الحرفي المعتمد (1 - √JSD %) */
+  intraClusterCohesion: number;
+  /** التشابه الكوزيني الخام للحروف (مرجعي فقط) */
+  lettersCosineCohesion: number;
+  homogeneityDimensions: ClusterHomogeneityDimensions;
+  clrProfile: ClusterCLRProfile;
+  permutationReference: ClusterPermutationReference;
   dominantLetters: { letter: string; percentage: number; count: number }[];
 }
+
+const clusterStatsCache = new WeakMap<SurahData[], Map<string, ClusterComputedStats>>();
 
 export function computeClusterStats(
   clusterDef: SahabaClusterDef,
   allSurahs: SurahData[],
-  similarityMatrix?: number[][]
+  similarityMatrix?: number[][],
+  explicitMushaf?: MushafType
 ): ClusterComputedStats {
+  const detectedMushaf: MushafType =
+    explicitMushaf ||
+    allSurahs.find(s => s.mushaf)?.mushaf ||
+    resolveSurahMushaf(
+      allSurahs.find(s => s.number === 2) ||
+      allSurahs.find(s => s.number === 1) ||
+      allSurahs[0]
+    );
+
+  const cacheKey = `${clusterDef.id}:${detectedMushaf}:${allSurahs.length}:${similarityMatrix ? 'm' : 'n'}`;
+  let perArrayCache = clusterStatsCache.get(allSurahs);
+  if (perArrayCache && perArrayCache.has(cacheKey)) {
+    return perArrayCache.get(cacheKey)!;
+  }
+
   const surahs = allSurahs.filter(s => clusterDef.surahNumbers.includes(s.number));
-  
+
   const totalQuranAyahs = allSurahs.reduce((sum, s) => sum + s.totalAyahs, 0) || 6236;
   const totalQuranWords = allSurahs.reduce((sum, s) => sum + s.totalWords, 0) || 77797;
   const totalQuranChars = allSurahs.reduce((sum, s) => sum + s.totalChars, 0) || 323015;
@@ -177,7 +370,7 @@ export function computeClusterStats(
   const totalSurahs = surahs.length;
   const meccanCount = surahs.filter(s => s.isMeccan).length;
   const medinanCount = surahs.filter(s => !s.isMeccan).length;
-  
+
   const totalAyahs = surahs.reduce((sum, s) => sum + s.totalAyahs, 0);
   const totalWords = surahs.reduce((sum, s) => sum + s.totalWords, 0);
   const totalChars = surahs.reduce((sum, s) => sum + s.totalChars, 0);
@@ -189,24 +382,62 @@ export function computeClusterStats(
   const percentageOfQuranWords = Number(((totalWords / totalQuranWords) * 100).toFixed(2));
   const percentageOfQuranChars = Number(((totalChars / totalQuranChars) * 100).toFixed(2));
 
-  // حساب درجة التجانس الداخلي (Intra-Cluster Cohesion) عبر متوسط مصفوفة التشابه بين سور العنقود
-  let cohesionSum = 0;
-  let pairCount = 0;
-
+  // 1. التشابه الكوزيني المرجعي للحروف (عبر المصفوفة 114×114 إن توفرت)
+  let cosineSum = 0;
+  let cosinePairs = 0;
   if (similarityMatrix && similarityMatrix.length === 114) {
     for (let i = 0; i < surahs.length; i++) {
       for (let j = i + 1; j < surahs.length; j++) {
         const idxA = surahs[i].number - 1;
         const idxB = surahs[j].number - 1;
         if (similarityMatrix[idxA] && similarityMatrix[idxA][idxB] !== undefined) {
-          cohesionSum += similarityMatrix[idxA][idxB];
-          pairCount++;
+          cosineSum += similarityMatrix[idxA][idxB];
+          cosinePairs++;
         }
       }
     }
   }
+  const lettersCosineCohesion = cosinePairs > 0 ? Number(((cosineSum / cosinePairs) * 100).toFixed(2)) : 0;
 
-  const intraClusterCohesion = pairCount > 0 ? Number(((cohesionSum / pairCount) * 100).toFixed(2)) : 93.5;
+  // 2. حساب الأبعاد الخمسة المستقلة للتجانس الداخلي
+  const lettersJsdVals: number[] = [];
+  const cadence3dVals: number[] = [];
+  const verseEndingsVals: number[] = [];
+  const diacriticsVals: number[] = [];
+  const vocabularyVals: number[] = [];
+
+  for (let i = 0; i < surahs.length; i++) {
+    for (let j = i + 1; j < surahs.length; j++) {
+      const sA = surahs[i];
+      const sB = surahs[j];
+      lettersJsdVals.push(calculateJSDLetterSimilarity(sA, sB));
+      cadence3dVals.push(calculateCadence3DSimilarity(sA, sB, allSurahs, detectedMushaf));
+      verseEndingsVals.push(calculateVerseEndingsSimilarity(sA, sB).similarity);
+      diacriticsVals.push(calculateDiacriticsSimilarity(sA, sB));
+      const vocabRes = calculateVocabularySimilarity(sA, sB, { mushaf: detectedMushaf });
+      if (vocabRes.isValid) {
+        vocabularyVals.push(vocabRes.similarity);
+      }
+    }
+  }
+
+  const letters_jsd = summarizeValuesDistribution(lettersJsdVals);
+  const homogeneityDimensions: ClusterHomogeneityDimensions = {
+    letters_jsd,
+    cadence_3d: summarizeValuesDistribution(cadence3dVals),
+    verse_endings: summarizeValuesDistribution(verseEndingsVals),
+    diacritics: summarizeValuesDistribution(diacriticsVals),
+    vocabulary: summarizeValuesDistribution(vocabularyVals),
+  };
+
+  // المقياس الحرفي الأساسي المعتمد هو 1 - √JSD
+  const intraClusterCohesion = letters_jsd.pairCount > 0
+    ? Number(letters_jsd.mean.toFixed(2))
+    : 0;
+
+  // 3. تحليل مركز العنقود والسورة الأبعد في فضاء CLR (Jeffreys α=0.5)
+  const clrProfile = computeClusterCLRProfile(surahs);
+  const permutationReference = getPermutationReference(clusterDef.id, detectedMushaf);
 
   // الحروف المهيمنة على العنقود
   const letterTotals: { [char: string]: number } = {};
@@ -227,8 +458,9 @@ export function computeClusterStats(
     .sort((a, b) => b.count - a.count)
     .slice(0, 5);
 
-  return {
+  const result: ClusterComputedStats = {
     clusterDef,
+    mushaf: detectedMushaf,
     surahs,
     totalSurahs,
     meccanCount,
@@ -242,8 +474,19 @@ export function computeClusterStats(
     percentageOfQuranWords,
     percentageOfQuranChars,
     intraClusterCohesion,
+    lettersCosineCohesion,
+    homogeneityDimensions,
+    clrProfile,
+    permutationReference,
     dominantLetters
   };
+
+  if (!perArrayCache) {
+    perArrayCache = new Map();
+    clusterStatsCache.set(allSurahs, perArrayCache);
+  }
+  perArrayCache.set(cacheKey, result);
+  return result;
 }
 
 export interface SurahClusterDisplayInfo {

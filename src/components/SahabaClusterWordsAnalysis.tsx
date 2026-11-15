@@ -25,14 +25,19 @@ import { useTheme } from '../context/ThemeContext';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { 
   LexicalFilterOptions, 
+  LexicalNormalizationLevel,
   DEFAULT_LEXICAL_OPTIONS,
   stripWordPrefixes,
   normalizeOrthography,
   isWordExcluded,
   cleanArabicWord,
+  computeHDD,
+  computeMTLD,
+  computeLexicalEntropyAndHapax,
   MergedVariantInfo,
   WordFrequencyItem
 } from '../utils/lexicalFilters';
+import { toCanonicalLexicalLemma } from '../utils/arabic';
 import { LexicalFilterControlPanel } from './LexicalFilterControlPanel';
 import { WordVersesModal } from './WordVersesModal';
 
@@ -56,12 +61,13 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
-  const { corpus } = useQuranCorpus();
+  const { corpus, activeMushaf } = useQuranCorpus();
 
   const [selectedClusterId, setSelectedClusterId] = useState<number>(1);
   const [viewFormat, setViewFormat] = useState<'grid' | 'drilldown' | 'comparison'>('grid');
+  const [normalizationLevel, setNormalizationLevel] = useState<LexicalNormalizationLevel>('L3');
 
-  // Lexical Filtering and Normalization Criteria State (Same state & controls as Single Surah Analysis)
+  // Lexical Filtering and Normalization Criteria State (L3 default: prefixes disabled)
   const [lexicalOptions, setLexicalOptions] = useState<LexicalFilterOptions>(DEFAULT_LEXICAL_OPTIONS);
 
   // State for opening matching verses when clicking a word
@@ -74,14 +80,14 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
     corpusSurah?: QuranSurahCorpus;
   } | null>(null);
 
-  // Pre-tokenize words per surah from the active corpus to ensure high performance
+  // Pre-tokenize words per surah from the active corpus (Uthmani primary stream for exact Mushaf consistency)
   const surahsRawTokens = useMemo(() => {
     const map = new Map<number, string[]>();
     corpus.forEach(cSurah => {
       const tokens: string[] = [];
       if (cSurah.ayahs) {
         cSurah.ayahs.forEach(ayah => {
-          const text = ayah.textSimple || ayah.textUthmani || '';
+          const text = ayah.textUthmani || ayah.textSimple || '';
           const rawTokens = text.split(/\s+/);
           rawTokens.forEach(tok => {
             const cleaned = cleanArabicWord(tok);
@@ -96,33 +102,46 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
     return map;
   }, [corpus]);
 
-  // Compute full filtered lexical statistics for every single cluster
+  // Compute full lexical diversity & top-words statistics for every single cluster
   const clustersAnalysisData = useMemo(() => {
     return SAHABA_CLUSTERS.map(cDef => {
       const clusterSurahs = surahs.filter(s => cDef.surahNumbers.includes(s.number));
-      
+
       let totalOriginalTokens = 0;
       let totalFilteredTokens = 0;
       let excludedTokensCount = 0;
 
       // Word map: processedWord -> { count, surahsSet: Set<number>, variants: Record<string, number> }
-      const filteredWordMap = new Map<string, { 
-        count: number; 
-        surahsSet: Set<number>; 
+      const filteredWordMap = new Map<string, {
+        count: number;
+        surahsSet: Set<number>;
         variants: Record<string, number>;
       }>();
+      const activeFreqMap = new Map<string, number>();
 
       const originalWordSet = new Set<string>();
+      const clusterActiveTokens: string[] = [];
+
+      let mtldWeightedSum = 0;
+      let mtldWeightedTokens = 0;
+      let mtldEligibleSurahsCount = 0;
+      let hddEligibleSurahsCount = 0;
 
       clusterSurahs.forEach(s => {
         const rawTokens = surahsRawTokens.get(s.number) || [];
         totalOriginalTokens += rawTokens.length;
 
-        rawTokens.forEach(originalWord => {
-          originalWordSet.add(originalWord);
+        const surahActiveTokens: string[] = [];
 
-          // 1. Normalization & Prefix Stripping
-          let processed = stripWordPrefixes(originalWord, lexicalOptions);
+        rawTokens.forEach(originalWord => {
+          // Explicit L3 vs L5 normalization (never silently apply L5)
+          const baseWord = normalizationLevel === 'L5'
+            ? toCanonicalLexicalLemma(originalWord)
+            : originalWord;
+          originalWordSet.add(baseWord);
+
+          // 1. User-controlled prefix stripping & orthography normalization
+          let processed = stripWordPrefixes(baseWord, lexicalOptions);
           processed = normalizeOrthography(processed, lexicalOptions);
 
           // 2. Exclusion Check
@@ -131,8 +150,12 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
             return;
           }
 
-          // Word passed all filters
+          // Word passed all active filters
           totalFilteredTokens++;
+          surahActiveTokens.push(processed);
+          clusterActiveTokens.push(processed);
+          activeFreqMap.set(processed, (activeFreqMap.get(processed) || 0) + 1);
+
           const existing = filteredWordMap.get(processed);
           if (existing) {
             existing.count += 1;
@@ -146,12 +169,22 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
             });
           }
         });
+
+        if (surahActiveTokens.length >= 42) {
+          hddEligibleSurahsCount += 1;
+        }
+        const surahMtld = computeMTLD(surahActiveTokens, 0.72);
+        if (surahMtld.isEligible && surahMtld.mtld !== null) {
+          mtldEligibleSurahsCount += 1;
+          mtldWeightedSum += surahActiveTokens.length * surahMtld.mtld;
+          mtldWeightedTokens += surahActiveTokens.length;
+        }
       });
 
-      // TTR Calculations
+      // Descriptive TTR (length-dependent)
       const uniqueOriginalWords = originalWordSet.size;
-      const rawTTR = totalOriginalTokens > 0 
-        ? Number(((uniqueOriginalWords / totalOriginalTokens) * 100).toFixed(2)) 
+      const rawTTR = totalOriginalTokens > 0
+        ? Number(((uniqueOriginalWords / totalOriginalTokens) * 100).toFixed(2))
         : 0;
 
       const uniqueFilteredWords = filteredWordMap.size;
@@ -162,14 +195,29 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
       const activeTTR = lexicalOptions.ttrCalculationMode === 'filtered' ? filteredTTR : rawTTR;
       const displayTotalTokens = lexicalOptions.ttrCalculationMode === 'filtered' ? totalFilteredTokens : totalOriginalTokens;
 
+      // Primary Lexical Diversity Metrics (HD-D, MTLD, Entropy, Hapax_V)
+      const hdd42Raw = computeHDD(activeFreqMap, totalFilteredTokens, 42);
+      const hdd42 = hdd42Raw !== null ? Number(hdd42Raw.toFixed(2)) : null;
+
+      const mtldConcatRes = computeMTLD(clusterActiveTokens, 0.72);
+      const mtldConcat = mtldConcatRes.isEligible && mtldConcatRes.mtld !== null
+        ? Number(mtldConcatRes.mtld.toFixed(2))
+        : null;
+
+      const mtldSurahWeighted = mtldWeightedTokens > 0
+        ? Number((mtldWeightedSum / mtldWeightedTokens).toFixed(2))
+        : null;
+
+      const entropyHapax = computeLexicalEntropyAndHapax(activeFreqMap, totalFilteredTokens);
+
       // Sort and extract Top Words according to options.sortBy and options.topWordsCount
       const allFilteredEntries: ClusterTopWord[] = Array.from(filteredWordMap.entries()).map(([word, data]) => {
         const variantList: MergedVariantInfo[] = Object.entries(data.variants)
           .map(([variant, count]) => ({ variant, count }))
           .sort((a, b) => b.count - a.count);
 
-        const pct = displayTotalTokens > 0 
-          ? Number(((data.count / displayTotalTokens) * 100).toFixed(2)) 
+        const pct = displayTotalTokens > 0
+          ? Number(((data.count / displayTotalTokens) * 100).toFixed(2))
           : 0;
 
         return {
@@ -187,7 +235,6 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
       if (lexicalOptions.sortBy === 'alphabetical') {
         allFilteredEntries.sort((a, b) => a.word.localeCompare(b.word, 'ar'));
       } else {
-        // Frequency descending
         allFilteredEntries.sort((a, b) => {
           if (b.count !== a.count) return b.count - a.count;
           return a.word.localeCompare(b.word, 'ar');
@@ -209,11 +256,20 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
         rawTTR,
         filteredTTR,
         activeTTR,
+        hdd42,
+        hddEligibleSurahsCount,
+        mtldConcat,
+        mtldSurahWeighted,
+        mtldEligibleSurahsCount,
+        entropyBits: Number(entropyHapax.entropyBits.toFixed(3)),
+        hapaxCount: entropyHapax.hapaxCount,
+        hapaxOverTypesPct: Number(entropyHapax.hapaxOverTypesPct.toFixed(2)),
+        hapaxOverTokensPct: Number(entropyHapax.hapaxOverTokensPct.toFixed(2)),
         topWords,
         totalAvailableUniqueWords: allFilteredEntries.length
       };
     });
-  }, [surahs, corpus, surahsRawTokens, lexicalOptions]);
+  }, [surahs, corpus, surahsRawTokens, lexicalOptions, normalizationLevel]);
 
   // Selected cluster top words data
   const activeClusterData = useMemo(() => {
@@ -239,8 +295,15 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
       traditionalLabel: c.clusterDef.traditionalLabel,
       color: c.clusterDef.color,
       id: c.clusterDef.id,
+      totalSurahs: c.totalSurahs,
       totalTokens: c.displayTotalTokens,
       uniqueWords: c.uniqueFilteredWords,
+      hdd42: c.hdd42,
+      mtldConcat: c.mtldConcat,
+      mtldSurahWeighted: c.mtldSurahWeighted,
+      mtldEligibleSurahsCount: c.mtldEligibleSurahsCount,
+      entropyBits: c.entropyBits,
+      hapaxOverTypesPct: c.hapaxOverTypesPct,
       ttr: c.activeTTR,
       top1: c.topWords[0] ? `${c.topWords[0].word} (${c.topWords[0].count.toLocaleString()})` : '-',
       top2: c.topWords[1] ? `${c.topWords[1].word} (${c.topWords[1].count.toLocaleString()})` : '-',
@@ -331,58 +394,94 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
               <h3 className={`text-base font-bold font-heading flex items-center gap-2 ${
                 isLight ? 'text-[#0F1419]' : 'text-[#C5A16A]'
               }`}>
-                <span>المعجم الإحصائي وبصمة الكلمات لعناقيد الصحابة السبعة</span>
+                <span>التنوع المعجمي وبصمة الكلمات لعناقيد الصحابة السبعة</span>
+                <span className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
+                  isLight ? 'bg-[#F7F2E8] text-[#8C6B37] border-[#DED8C9]' : 'bg-[#2A2416] text-[#C5A16A] border-[#3D331D]'
+                }`}>
+                  {activeMushaf === 'madani' ? 'ورش المدني' : 'حفص الكوفي'} • {normalizationLevel}
+                </span>
               </h3>
               <p className={`text-xs font-mono mt-0.5 ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>
-                استكشاف التباين اللغوي، المعجمي، والمفرداتي بين الأحزاب السبعة مع تخصيص وتجريد كامل للسوابق وحروف المعاني
+                قياس الغنى المعجمي عبر HD-D (m=42) والاسترسال المحلي MTLD (θ=0.72) مع إنتروبيا شانون ونسبة الفرائد Hapax_V
               </p>
             </div>
           </div>
 
-          {/* View Format Selector */}
-          <div className={`flex items-center gap-1 p-1 rounded-lg border self-start md:self-auto ${
-            isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
-          }`}>
-            <button
-              onClick={() => setViewFormat('grid')}
-              className={`px-2.5 py-1 rounded text-xs font-mono font-medium transition-all cursor-pointer ${
-                viewFormat === 'grid'
-                  ? (isLight ? 'bg-[#1A5C5C] text-white shadow-xs font-bold' : 'bg-teal-500/20 text-teal-300 border border-teal-500/40 font-bold')
-                  : (isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-ink-400 hover:text-ink-200')
-              }`}
-            >
-              شبكة العناقيد (7 لوحات)
-            </button>
-            <button
-              onClick={() => setViewFormat('drilldown')}
-              className={`px-2.5 py-1 rounded text-xs font-mono font-medium transition-all cursor-pointer ${
-                viewFormat === 'drilldown'
-                  ? (isLight ? 'bg-[#1A5C5C] text-white shadow-xs font-bold' : 'bg-teal-500/20 text-teal-300 border border-teal-500/40 font-bold')
-                  : (isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-ink-400 hover:text-ink-200')
-              }`}
-            >
-              التحليل المفصل (Recharts)
-            </button>
-            <button
-              onClick={() => setViewFormat('comparison')}
-              className={`px-2.5 py-1 rounded text-xs font-mono font-medium transition-all cursor-pointer ${
-                viewFormat === 'comparison'
-                  ? (isLight ? 'bg-[#1A5C5C] text-white shadow-xs font-bold' : 'bg-teal-500/20 text-teal-300 border border-teal-500/40 font-bold')
-                  : (isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-ink-400 hover:text-ink-200')
-              }`}
-            >
-              الجدول المعجمي المقارن
-            </button>
+          {/* View Format Selector + Explicit L3/L5 Toggle */}
+          <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+            <div className={`flex items-center gap-1 p-1 rounded-lg border ${
+              isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
+            }`}>
+              <button
+                type="button"
+                onClick={() => setNormalizationLevel('L3')}
+                className={`px-2 py-1 rounded text-[11px] font-mono font-medium transition-all cursor-pointer ${
+                  normalizationLevel === 'L3'
+                    ? (isLight ? 'bg-[#1A5C5C] text-white shadow-xs font-bold' : 'bg-teal-500/20 text-teal-300 border border-teal-500/40 font-bold')
+                    : (isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-ink-400 hover:text-ink-200')
+                }`}
+                title="الرسم القياسي السطحي دون دمج الأدوات أو حذف السوابق (الوضع الافتراضي المعتمد)"
+              >
+                L3 قياسي (افتراضي)
+              </button>
+              <button
+                type="button"
+                onClick={() => setNormalizationLevel('L5')}
+                className={`px-2 py-1 rounded text-[11px] font-mono font-medium transition-all cursor-pointer ${
+                  normalizationLevel === 'L5'
+                    ? (isLight ? 'bg-[#8C6B37] text-white shadow-xs font-bold' : 'bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold')
+                    : (isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-ink-400 hover:text-ink-200')
+                }`}
+                title="توحيد معجمي محدود للفظ الجلالة وأسماء الإشارة والضمائر وحروف الربط دون مساس بجذور الأسماء والأفعال"
+              >
+                L5 توحيد محدود
+              </button>
+            </div>
+
+            <div className={`flex items-center gap-1 p-1 rounded-lg border ${
+              isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
+            }`}>
+              <button
+                onClick={() => setViewFormat('grid')}
+                className={`px-2.5 py-1 rounded text-xs font-mono font-medium transition-all cursor-pointer ${
+                  viewFormat === 'grid'
+                    ? (isLight ? 'bg-[#1A5C5C] text-white shadow-xs font-bold' : 'bg-teal-500/20 text-teal-300 border border-teal-500/40 font-bold')
+                    : (isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-ink-400 hover:text-ink-200')
+                }`}
+              >
+                شبكة العناقيد (7 لوحات)
+              </button>
+              <button
+                onClick={() => setViewFormat('drilldown')}
+                className={`px-2.5 py-1 rounded text-xs font-mono font-medium transition-all cursor-pointer ${
+                  viewFormat === 'drilldown'
+                    ? (isLight ? 'bg-[#1A5C5C] text-white shadow-xs font-bold' : 'bg-teal-500/20 text-teal-300 border border-teal-500/40 font-bold')
+                    : (isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-ink-400 hover:text-ink-200')
+                }`}
+              >
+                التحليل المفصل (Recharts)
+              </button>
+              <button
+                onClick={() => setViewFormat('comparison')}
+                className={`px-2.5 py-1 rounded text-xs font-mono font-medium transition-all cursor-pointer ${
+                  viewFormat === 'comparison'
+                    ? (isLight ? 'bg-[#1A5C5C] text-white shadow-xs font-bold' : 'bg-teal-500/20 text-teal-300 border border-teal-500/40 font-bold')
+                    : (isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-ink-400 hover:text-ink-200')
+                }`}
+              >
+                الجدول المعجمي المقارن
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Insight note */}
+        {/* Methodological Note for Lexical Diversity */}
         <div className={`mt-3 p-2.5 rounded-lg border text-xs font-mono flex items-start gap-2 ${
           isLight ? 'bg-[#F7F2E8] border-[#DED8C9] text-[#33433F]' : 'bg-[#121C1B] border-[#33433F] text-ink-300'
         }`}>
           <Info className="w-4 h-4 text-teal-500 shrink-0 mt-0.5" />
           <p className="leading-relaxed">
-            <strong>الدلالة البيانية واللغوية:</strong> يُظهر التحليل المعجمي للعناقيد هيمنة اسم الجلالة <strong>(اللَّه)</strong> وكلمات الهداية والإيمان في العناقيد الأولى (الطوال والمئين)، بينما تتصاعد كلمات اليوم الآخر، التذكير، والتعويذات في المفصل (العنقود السابع)، مما يعكس التباين الموضوعي والتدرج النظمي بين العناقيد.
+            <strong>الضابط المنهجي للتنوع المعجمي:</strong> يُعتمد <strong>HD-D (m=42)</strong> مقياساً أساسياً لتقليص تحيز طول العنقود، و<strong>MTLD (θ=0.72)</strong> كمقياس استرسال محلي تكميلي (مع استبعاد السور التي لا تكمل عاملاً واحداً). الوضع الافتراضي هو <strong>L3</strong> (الرسم القياسي دون حذف السوابق و، ف، ب، ل)؛ عند التبديل الصريح إلى <strong>L5</strong> يتقدم العنقود الرابع على السابع في HD-D عبر المصحفين (لذا لا يُدمج L5 بصمت).
           </p>
         </div>
       </div>
@@ -428,7 +527,7 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
                           {def.name}: {def.traditionalLabel}
                         </h4>
                         <span className={`text-[10px] font-mono block ${isLight ? 'text-[#53605E]' : 'text-ink-400'}`}>
-                          {def.countRule} • {c.displayTotalTokens.toLocaleString()} كلمة • {c.uniqueFilteredWords.toLocaleString()} فريدة (TTR: {c.activeTTR}%)
+                          {def.countRule} • {c.displayTotalTokens.toLocaleString()} توكن • {c.uniqueFilteredWords.toLocaleString()} نوعاً
                         </span>
                       </div>
                     </div>
@@ -445,6 +544,41 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
                       <span>تفصيل</span>
                       <ChevronRight className="w-3 h-3" />
                     </button>
+                  </div>
+
+                  {/* Primary Lexical Diversity Metrics Ribbon */}
+                  <div className={`mt-2.5 grid grid-cols-2 gap-1.5 p-2 rounded-lg border text-[10px] font-mono ${
+                    isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
+                  }`}>
+                    <div className="flex items-center justify-between">
+                      <span className={isLight ? 'text-[#53605E]' : 'text-ink-400'}>HD-D₄₂ (أساسي):</span>
+                      <strong className={isLight ? 'text-[#1A5C5C]' : 'text-emerald-400'}>
+                        {c.hdd42 !== null ? `${c.hdd42}%` : 'غير مؤهل'}
+                      </strong>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className={isLight ? 'text-[#53605E]' : 'text-ink-400'}>MTLD (تجميعي):</span>
+                      <strong className={isLight ? 'text-[#0F1419]' : 'text-ink-200'}>
+                        {c.mtldConcat !== null ? c.mtldConcat : 'غير مؤهل'}
+                      </strong>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className={isLight ? 'text-[#53605E]' : 'text-ink-400'}>إنتروبيا H:</span>
+                      <strong className={isLight ? 'text-[#0F1419]' : 'text-ink-200'}>{c.entropyBits} بت</strong>
+                    </div>
+                    <div className="flex items-center justify-between" title={`Hapax_V = ${c.hapaxCount} / ${c.uniqueFilteredWords} نوع | TTR وصفي = ${c.activeTTR}%`}>
+                      <span className={isLight ? 'text-[#53605E]' : 'text-ink-400'}>Hapax_V:</span>
+                      <strong className={isLight ? 'text-[#8C6B37]' : 'text-amber-400'}>{c.hapaxOverTypesPct}%</strong>
+                    </div>
+                    <div className={`col-span-2 pt-1 border-t flex items-center justify-between text-[9px] ${
+                      isLight ? 'border-[#E8E2D6] text-[#7B8885]' : 'border-ink-800/60 text-ink-400'
+                    }`}>
+                      <span>
+                        MTLD سور مؤهلة ({c.mtldEligibleSurahsCount}/{c.totalSurahs}):{' '}
+                        <strong>{c.mtldSurahWeighted !== null ? c.mtldSurahWeighted : 'غير مؤهل'}</strong>
+                      </span>
+                      <span>TTR وصفي: {c.activeTTR}%</span>
+                    </div>
                   </div>
 
                   {/* Top Words Table / List */}
@@ -549,7 +683,11 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
                 <span>تحليل معجم: {activeClusterData.clusterDef.name} ({activeClusterData.clusterDef.traditionalLabel})</span>
               </h4>
               <p className={`text-[11px] font-mono mt-0.5 ${isLight ? 'text-[#53605E]' : 'text-ink-400'}`}>
-                {activeClusterData.clusterDef.subtitle} • كلمات العنقود: {activeClusterData.displayTotalTokens.toLocaleString()} • المفردات المتمايزة: {activeClusterData.uniqueFilteredWords.toLocaleString()} (TTR: {activeClusterData.activeTTR}%)
+                {activeClusterData.clusterDef.subtitle} • {activeClusterData.displayTotalTokens.toLocaleString()} توكن • {activeClusterData.uniqueFilteredWords.toLocaleString()} نوعاً • HD-D₄₂:{' '}
+                <strong className={isLight ? 'text-[#1A5C5C]' : 'text-emerald-400'}>
+                  {activeClusterData.hdd42 !== null ? `${activeClusterData.hdd42}%` : 'غير مؤهل'}
+                </strong>{' '}
+                • MTLD (تجميعي): {activeClusterData.mtldConcat ?? 'غير مؤهل'} • H: {activeClusterData.entropyBits} بت • Hapax_V: {activeClusterData.hapaxOverTypesPct}%
               </p>
             </div>
 
@@ -662,13 +800,15 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
               <tr className={`border-b ${isLight ? 'bg-[#F7F4EA] text-[#0F1419] border-[#DED8C9]' : 'bg-[#121C1B] text-ink-300 border-[#33433F]'}`}>
                 <th className="py-2.5 px-3 font-bold">العنقود</th>
                 <th className="py-2.5 px-3 font-bold">المسمى الأثري</th>
-                <th className="py-2.5 px-3 font-bold text-center">الكلمات</th>
-                <th className="py-2.5 px-3 font-bold text-center">الفريدة</th>
-                <th className="py-2.5 px-3 font-bold text-center">TTR %</th>
-                <th className="py-2.5 px-3 font-bold text-amber-500">الكلمة الأولى (#1)</th>
-                <th className="py-2.5 px-3 font-bold text-teal-600 dark:text-teal-400">الكلمة الثانية (#2)</th>
-                <th className="py-2.5 px-3 font-bold text-emerald-500">الكلمة الثالثة (#3)</th>
-                <th className="py-2.5 px-3 font-bold">بقية الكلمات الأكثر تكراراً</th>
+                <th className="py-2.5 px-3 font-bold text-center">التوكنات (N)</th>
+                <th className="py-2.5 px-3 font-bold text-center">الأنواع (V)</th>
+                <th className="py-2.5 px-3 font-bold text-center text-emerald-600 dark:text-emerald-400">HD-D₄₂ %</th>
+                <th className="py-2.5 px-3 font-bold text-center">MTLD (تجميعي)</th>
+                <th className="py-2.5 px-3 font-bold text-center">MTLD (سور مؤهلة)</th>
+                <th className="py-2.5 px-3 font-bold text-center">H (بت)</th>
+                <th className="py-2.5 px-3 font-bold text-center">Hapax_V %</th>
+                <th className="py-2.5 px-3 font-bold text-center">TTR % (وصفي)</th>
+                <th className="py-2.5 px-3 font-bold">أبرز 3 كلمات</th>
               </tr>
             </thead>
             <tbody className={`divide-y ${isLight ? 'divide-[#E8E2D6]' : 'divide-ink-800/60'}`}>
@@ -688,21 +828,29 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
                     {c.uniqueWords.toLocaleString()}
                   </td>
                   <td className={`py-2.5 px-3 text-center ${isLight ? 'text-emerald-700 font-bold' : 'text-emerald-400 font-bold'}`}>
+                    {c.hdd42 !== null ? `${c.hdd42}%` : 'غير مؤهل'}
+                  </td>
+                  <td className={`py-2.5 px-3 text-center font-bold ${isLight ? 'text-[#0F1419]' : 'text-ink-200'}`}>
+                    {c.mtldConcat ?? 'غير مؤهل'}
+                  </td>
+                  <td className={`py-2.5 px-3 text-center ${isLight ? 'text-[#53605E]' : 'text-ink-300'}`}>
+                    {c.mtldSurahWeighted !== null
+                      ? `${c.mtldSurahWeighted} (${c.mtldEligibleSurahsCount}/${c.totalSurahs})`
+                      : `غير مؤهل (0/${c.totalSurahs})`}
+                  </td>
+                  <td className={`py-2.5 px-3 text-center ${isLight ? 'text-[#0F1419]' : 'text-ink-200'}`}>
+                    {c.entropyBits}
+                  </td>
+                  <td className={`py-2.5 px-3 text-center font-bold ${isLight ? 'text-[#8C6B37]' : 'text-amber-400'}`}>
+                    {c.hapaxOverTypesPct}%
+                  </td>
+                  <td className={`py-2.5 px-3 text-center ${isLight ? 'text-[#7B8885]' : 'text-ink-400'}`}>
                     {c.ttr}%
-                  </td>
-                  <td className="py-2.5 px-3 font-heading font-bold text-amber-500">
-                    {c.top1}
-                  </td>
-                  <td className={`py-2.5 px-3 font-heading font-bold ${isLight ? 'text-teal-700' : 'text-teal-400'}`}>
-                    {c.top2}
-                  </td>
-                  <td className={`py-2.5 px-3 font-heading font-bold ${isLight ? 'text-emerald-700' : 'text-emerald-400'}`}>
-                    {c.top3}
                   </td>
                   <td className="py-2.5 px-3 font-heading">
                     <div className="flex flex-wrap gap-1">
-                      {c.topWords.slice(3, lexicalOptions.topWordsCount).map((w, idx) => (
-                        <button 
+                      {c.topWords.slice(0, 3).map(w => (
+                        <button
                           key={w.word}
                           onClick={() => handleWordClick(w)}
                           className={`px-1.5 py-0.5 rounded text-[11px] font-heading transition-colors cursor-pointer ${

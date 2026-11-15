@@ -893,3 +893,299 @@ export function getClosestSurahsByCriterion(
     rank: idx + 1
   }));
 }
+
+// =========================================================================
+// دوال التجانس متعدد الأبعاد لعناقيد الصحابة السبعة (1-√JSD، الإيقاع 3D، فضاء CLR)
+// =========================================================================
+
+export interface DistributionSummary {
+  mean: number;
+  median: number;
+  q1: number;
+  q3: number;
+  iqr: number;
+  pairCount: number;
+}
+
+export function summarizeValuesDistribution(values: number[]): DistributionSummary {
+  const valid = values.filter(v => Number.isFinite(v)).slice().sort((a, b) => a - b);
+  const n = valid.length;
+  if (n === 0) {
+    return { mean: 0, median: 0, q1: 0, q3: 0, iqr: 0, pairCount: 0 };
+  }
+
+  const quantile = (sorted: number[], q: number): number => {
+    if (sorted.length === 1) return sorted[0];
+    const pos = (sorted.length - 1) * q;
+    const base = Math.floor(pos);
+    const rest = pos - base;
+    const next = sorted[base + 1] !== undefined ? sorted[base + 1] : sorted[base];
+    return sorted[base] + rest * (next - sorted[base]);
+  };
+
+  const sum = valid.reduce((acc, v) => acc + v, 0);
+  const median = quantile(valid, 0.5);
+  const q1 = quantile(valid, 0.25);
+  const q3 = quantile(valid, 0.75);
+
+  return {
+    mean: sum / n,
+    median,
+    q1,
+    q3,
+    iqr: q3 - q1,
+    pairCount: n,
+  };
+}
+
+/**
+ * تشابه التوزيع الحرفي القائم على جذر تباعد جينسن–شانون المطبّع:
+ * S_JSD = (1 - sqrt(JSD_norm(p_A, p_B))) × 100
+ */
+export function calculateJSDLetterSimilarity(
+  s1: SurahData,
+  s2: SurahData,
+  categorySymbols?: string[]
+): number {
+  const letters =
+    categorySymbols && categorySymbols.length > 0
+      ? categorySymbols
+      : (s1.letters?.plainCounts
+          ? Object.keys(s1.letters.plainCounts)
+          : (s1.letters?.plainPercentages ? Object.keys(s1.letters.plainPercentages) : ARABIC_LETTERS));
+
+  if (letters.length === 0) return 0;
+
+  const raw1: number[] = [];
+  const raw2: number[] = [];
+  let sum1 = 0;
+  let sum2 = 0;
+
+  const hasCounts1 = Boolean(s1.letters?.plainCounts && Object.keys(s1.letters.plainCounts).length > 0);
+  const hasCounts2 = Boolean(s2.letters?.plainCounts && Object.keys(s2.letters.plainCounts).length > 0);
+
+  for (let i = 0; i < letters.length; i++) {
+    const l = letters[i];
+    const v1 = hasCounts1 ? (s1.letters?.plainCounts?.[l] ?? 0) : (s1.letters?.plainPercentages?.[l] ?? 0);
+    const v2 = hasCounts2 ? (s2.letters?.plainCounts?.[l] ?? 0) : (s2.letters?.plainPercentages?.[l] ?? 0);
+    const safe1 = Number.isFinite(v1) && v1 > 0 ? v1 : 0;
+    const safe2 = Number.isFinite(v2) && v2 > 0 ? v2 : 0;
+    raw1.push(safe1);
+    raw2.push(safe2);
+    sum1 += safe1;
+    sum2 += safe2;
+  }
+
+  if (sum1 <= 0 || sum2 <= 0) return 0;
+
+  let jsdSum = 0;
+  for (let i = 0; i < letters.length; i++) {
+    const p = raw1[i] / sum1;
+    const q = raw2[i] / sum2;
+    const m = 0.5 * (p + q);
+    if (m <= 0) continue;
+    if (p > 0) jsdSum += p * Math.log(p / m);
+    if (q > 0) jsdSum += q * Math.log(q / m);
+  }
+
+  const jsdNorm = Math.max(0, Math.min(1, jsdSum / (2 * Math.LN2)));
+  return Math.max(0, Math.min(100, (1 - Math.sqrt(jsdNorm)) * 100));
+}
+
+/**
+ * تشابه الإيقاع الهندسي ثلاثي الأبعاد (Cadence 3D) بعد استبعاد avgAyahLengthChars المكرر خطياً:
+ * السمات: avgAyahLengthWords، verseLengthStdDev، avgWordLength.
+ */
+export function calculateCadence3DSimilarity(
+  s1: SurahData,
+  s2: SurahData,
+  allSurahs: SurahData[],
+  corpusId?: string
+): number {
+  const bounds = getCadenceBounds(allSurahs, corpusId);
+  const keys: (keyof Pick<CadenceBounds, 'avgAyahLengthWords' | 'verseLengthStdDev' | 'avgWordLength'>)[] = [
+    'avgAyahLengthWords',
+    'verseLengthStdDev',
+    'avgWordLength',
+  ];
+
+  let sumSq = 0;
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    const range = (bounds[k].max - bounds[k].min) || 1;
+    const v1 = ((s1[k] || 0) - bounds[k].min) / range;
+    const v2 = ((s2[k] || 0) - bounds[k].min) / range;
+    const diff = v1 - v2;
+    sumSq += diff * diff;
+  }
+
+  const dist = Math.sqrt(sumSq) / Math.sqrt(keys.length);
+  return Math.max(0, 1 - dist) * 100;
+}
+
+export interface CLRSurahDistanceItem {
+  surahNumber: number;
+  surahName: string;
+  distance: number;
+  modifiedZ: number | null;
+}
+
+export interface ClusterCLRProfile {
+  clusterSize: number;
+  dimensions: number;
+  isOutlierTestEligible: boolean;
+  eligibilityNote: string;
+  furthestSurahNumber: number | null;
+  furthestSurahName: string;
+  maxDistance: number;
+  medianDistance: number;
+  mad: number;
+  maxModifiedZ: number | null;
+  outlierThreshold: number;
+  outlierCount: number | null;
+  surahDistances: CLRSurahDistanceItem[];
+}
+
+/**
+ * تحليل مركز العنقود ومسافات السور في فضاء CLR بتنعيم جيفريز (α = 0.5 على التكرارات الخام).
+ * العتبة المعتمدة للشذوذ: M_i > 3.5، وتُقيّد الأهلية الاستدلالية بـ n >= 6 و MAD > 0.
+ */
+export function computeClusterCLRProfile(
+  clusterSurahs: SurahData[],
+  categorySymbols?: string[]
+): ClusterCLRProfile {
+  const outlierThreshold = 3.5;
+  const n = clusterSurahs.length;
+
+  const letters =
+    categorySymbols && categorySymbols.length > 0
+      ? categorySymbols
+      : (clusterSurahs[0]?.letters?.plainCounts
+          ? Object.keys(clusterSurahs[0].letters.plainCounts)
+          : ARABIC_LETTERS);
+  const D = letters.length;
+
+  if (n === 0 || D < 2) {
+    return {
+      clusterSize: n,
+      dimensions: D,
+      isOutlierTestEligible: false,
+      eligibilityNote: 'بيانات غير كافية لحساب فضاء CLR.',
+      furthestSurahNumber: null,
+      furthestSurahName: '',
+      maxDistance: 0,
+      medianDistance: 0,
+      mad: 0,
+      maxModifiedZ: null,
+      outlierThreshold,
+      outlierCount: null,
+      surahDistances: [],
+    };
+  }
+
+  // 1. Jeffreys prior smoothing on raw counts -> CLR vectors
+  const clrVectors: number[][] = [];
+  for (let i = 0; i < n; i++) {
+    const s = clusterSurahs[i];
+    const counts: number[] = [];
+    let totalCount = 0;
+
+    const hasRawCounts = Boolean(s.letters?.plainCounts && Object.keys(s.letters.plainCounts).length > 0);
+    for (let d = 0; d < D; d++) {
+      const l = letters[d];
+      const rawVal = hasRawCounts
+        ? (s.letters?.plainCounts?.[l] ?? 0)
+        : ((s.letters?.plainPercentages?.[l] ?? 0) / 100) * (s.letters?.totalLettersPlain || s.totalChars || 100);
+      const safe = Number.isFinite(rawVal) && rawVal > 0 ? rawVal : 0;
+      counts.push(safe);
+      totalCount += safe;
+    }
+
+    const denom = totalCount + 0.5 * D;
+    const logs: number[] = [];
+    let logSum = 0;
+    for (let d = 0; d < D; d++) {
+      const pHat = (counts[d] + 0.5) / denom;
+      const lg = Math.log(pHat);
+      logs.push(lg);
+      logSum += lg;
+    }
+    const meanLog = logSum / D;
+    clrVectors.push(logs.map(lg => lg - meanLog));
+  }
+
+  // 2. Arithmetic centroid in CLR space (isomorphic to closed geometric mean on simplex)
+  const centroid = new Array<number>(D).fill(0);
+  for (let i = 0; i < n; i++) {
+    for (let d = 0; d < D; d++) {
+      centroid[d] += clrVectors[i][d] / n;
+    }
+  }
+
+  // 3. Euclidean (Aitchison) distance from centroid
+  const rawDistances: number[] = [];
+  for (let i = 0; i < n; i++) {
+    let sq = 0;
+    for (let d = 0; d < D; d++) {
+      const diff = clrVectors[i][d] - centroid[d];
+      sq += diff * diff;
+    }
+    rawDistances.push(Math.sqrt(sq));
+  }
+
+  const medianOf = (arr: number[]): number => {
+    const sorted = arr.slice().sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 === 1 ? sorted[mid] : 0.5 * (sorted[mid - 1] + sorted[mid]);
+  };
+
+  const medianDistance = medianOf(rawDistances);
+  const absDevs = rawDistances.map(d => Math.abs(d - medianDistance));
+  const mad = medianOf(absDevs);
+
+  // Small clusters (n < 6) suffer MAD breakdown collapse and lack statistical reliability for outlier calls
+  const isOutlierTestEligible = n >= 6 && mad > 1e-9;
+
+  const surahDistances: CLRSurahDistanceItem[] = clusterSurahs.map((s, idx) => {
+    const d = rawDistances[idx];
+    const modifiedZ = isOutlierTestEligible ? (0.6745 * Math.abs(d - medianDistance)) / mad : null;
+    return {
+      surahNumber: s.number,
+      surahName: s.name,
+      distance: d,
+      modifiedZ,
+    };
+  });
+
+  surahDistances.sort((a, b) => b.distance - a.distance);
+  const furthest = surahDistances[0];
+
+  const validZs = surahDistances.map(x => x.modifiedZ).filter((z): z is number => z !== null);
+  const maxModifiedZ = validZs.length > 0 ? Math.max(...validZs) : null;
+  const outlierCount = isOutlierTestEligible
+    ? validZs.filter(z => z > outlierThreshold).length
+    : null;
+
+  const eligibilityNote = !isOutlierTestEligible
+    ? `عنقود صغير الحجم (n = ${n} < 6) — تُعرض المسافة الوصفية عن المركز فقط دون تعميم استدلالي حول وجود الشذوذ أو انتفائه.`
+    : outlierCount === 0
+      ? `لا تتجاوز أي سورة عتبة الشذوذ (M_i > ${outlierThreshold})؛ السورة المذكورة هي الأبعد عن مركز العنقود فقط.`
+      : `تتجاوز ${outlierCount} سورة عتبة M_i > ${outlierThreshold}.`;
+
+  return {
+    clusterSize: n,
+    dimensions: D,
+    isOutlierTestEligible,
+    eligibilityNote,
+    furthestSurahNumber: furthest?.surahNumber ?? null,
+    furthestSurahName: furthest?.surahName ?? '',
+    maxDistance: furthest?.distance ?? 0,
+    medianDistance,
+    mad,
+    maxModifiedZ,
+    outlierThreshold,
+    outlierCount,
+    surahDistances,
+  };
+}
+
