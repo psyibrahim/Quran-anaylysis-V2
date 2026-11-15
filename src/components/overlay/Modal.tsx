@@ -141,7 +141,7 @@ export const Modal: React.FC<ModalProps> = ({
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
-        className={`relative ${zModalClass} w-full ${widthClass} max-h-[calc(100vh-2rem)] max-h-[calc(100dvh-2rem)] my-auto flex flex-col rounded-[8px] border shadow-2xl overflow-hidden focus:outline-hidden transition-all ${className}`}
+        className={`relative ${zModalClass} w-full ${widthClass} max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] my-auto flex flex-col rounded-[8px] border shadow-2xl overflow-hidden focus:outline-hidden transition-all ${className}`}
       >
         {children}
       </div>

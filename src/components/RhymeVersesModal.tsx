@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   X,
   Search,
@@ -7,10 +7,14 @@ import {
   ExternalLink,
   ZoomIn,
   ZoomOut,
-  Music,
   Filter,
   ChevronRight,
-  ChevronLeft
+  ChevronLeft,
+  ChevronDown,
+  ChevronUp,
+  SlidersHorizontal,
+  ArrowUp,
+  RotateCcw
 } from 'lucide-react';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useTheme } from '../context/ThemeContext';
@@ -77,17 +81,26 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
   const [internalSearch, setInternalSearch] = useState<string>('');
   const debouncedInternalSearch = useDebouncedValue(internalSearch, 250);
   const activeInternalSearch = internalSearch ? debouncedInternalSearch : '';
+  const [isSearchOptionsOpen, setIsSearchOptionsOpen] = useState<boolean>(false);
   const [fontSize, setFontSize] = useState<number>(22);
   const [copiedAyahKey, setCopiedAyahKey] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState<number>(1);
+  const [isScrolledDown, setIsScrolledDown] = useState<boolean>(false);
+
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (isOpen) {
       setActiveSubFilter('الكل');
       setSelectedSurahFilter('all');
       setInternalSearch('');
+      setIsSearchOptionsOpen(false);
       setCopiedAyahKey(null);
       setCurrentPage(1);
+      setIsScrolledDown(false);
+      if (scrollContainerRef.current) {
+        scrollContainerRef.current.scrollTop = 0;
+      }
     }
   }, [isOpen, rhymeValue, surahNumber, effectiveScope]);
 
@@ -283,6 +296,38 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
     ? Number(((matchCount / totalScopeVerses) * 100).toFixed(effectiveScope === 'corpus' ? 2 : 1))
     : (expectedPercentage || 0);
 
+  const hasActiveFilters = Boolean(
+    internalSearch.trim() ||
+    activeSubFilter !== 'الكل' ||
+    selectedSurahFilter !== 'all'
+  );
+
+  const hasModifiedSearchMode = Boolean(
+    unifiedSearch.searchMode !== 'orthographic' ||
+    unifiedSearch.isCustomModified ||
+    unifiedSearch.isRasmCustomModified
+  );
+
+  const levelLabel =
+    rhymeType === 'level1_custom' || rhymeType === 'level1_subkey'
+      ? 'المستوى الأول (المعيار النشط)'
+      : rhymeType === 'letter'
+        ? 'المستوى الأول (حرف الروي)'
+        : 'المستوى الثاني (النهاية الصوتية)';
+
+  const scopeLabel = effectiveScope === 'corpus'
+    ? 'المصحف الكامل (114 سورة)'
+    : formatSurahName(surahDisplayName);
+
+  const mushafLabel = activeMushaf === 'madani' ? 'مصحف ورش' : 'مصحف حفص';
+
+  // Concise glyph inside focal square tile
+  const focalGlyph = useMemo(() => {
+    const raw = (rhymeValue || rhymeTitle || 'ـ').trim();
+    if (raw.length <= 5) return raw;
+    return raw.slice(0, 5);
+  }, [rhymeValue, rhymeTitle]);
+
   const handleCopyAyah = (item: MatchedRhymeAyah) => {
     const ayah = item.ayah;
     const sName = item.surahName || surahDisplayName;
@@ -293,107 +338,262 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
     setTimeout(() => setCopiedAyahKey(null), 2000);
   };
 
+  const handleResetFilters = () => {
+    setActiveSubFilter('الكل');
+    setSelectedSurahFilter('all');
+    setInternalSearch('');
+  };
+
+  const handlePageChange = (nextPage: number) => {
+    setCurrentPage(nextPage);
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleScroll = () => {
+    if (!scrollContainerRef.current) return;
+    setIsScrolledDown(scrollContainerRef.current.scrollTop > 180);
+  };
+
+  const scrollToTop = () => {
+    scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const renderPaginationControls = (compactLayout = false) => {
+    if (filteredAyahs.length <= PAGE_SIZE) return null;
+    const rangeStart = ((safePage - 1) * PAGE_SIZE) + 1;
+    const rangeEnd = Math.min(safePage * PAGE_SIZE, filteredAyahs.length);
+    return (
+      <div
+        className={`flex flex-wrap items-center justify-between gap-2 rounded-[8px] border px-3 py-2 text-xs font-mono tabular-nums ${
+          compactLayout ? 'mt-1' : ''
+        } ${
+          isLight
+            ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#53605E]'
+            : 'bg-[#121C1B] border-[#33433F] text-[#B7C1BC]'
+        }`}
+      >
+        <span>
+          عرض <strong className="text-[#0F1419] dark:text-[#F4F0E7]">{rangeStart}–{rangeEnd}</strong> من {filteredAyahs.length.toLocaleString('en-US')} آية
+        </span>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            disabled={safePage <= 1}
+            onClick={() => handlePageChange(Math.max(1, safePage - 1))}
+            className="px-2.5 py-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] hover:border-[#1A5C5C] disabled:opacity-40 cursor-pointer disabled:cursor-default inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0"
+          >
+            <ChevronRight className="w-3.5 h-3.5" />
+            <span>السابق</span>
+          </button>
+          <span className="px-2 font-bold text-[#0F1419] dark:text-[#F4F0E7] whitespace-nowrap">
+            {safePage} / {totalPages}
+          </span>
+          <button
+            type="button"
+            disabled={safePage >= totalPages}
+            onClick={() => handlePageChange(Math.min(totalPages, safePage + 1))}
+            className="px-2.5 py-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] hover:border-[#1A5C5C] disabled:opacity-40 cursor-pointer disabled:cursor-default inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0"
+          >
+            <span>التالي</span>
+            <ChevronLeft className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
       maxWidth="4xl"
       ariaLabel={`شواهد فاصلة ${rhymeTitle || rhymeValue} في ${surahDisplayName}`}
-      className={isLight ? 'bg-[#FAF8F2] border-[#DED8C9] text-[#0F1419]' : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'}
+      className={isLight ? 'bg-[#FAF8F2] border-[#DED8C9] text-[#0F1419]' : 'bg-[#101817] border-[#33433F] text-[#F4F0E7]'}
     >
-      {/* Modal Header */}
-      <div className={`p-3.5 sm:p-5 border-b shrink-0 transition-colors ${
-        isLight
-          ? 'bg-[#FBF9F2] border-[#DED8C9]'
-          : 'bg-[#162322] border-[#33433F]'
-      }`}>
-        <div className="flex items-start justify-between gap-3">
-          {/* Rhyme & Scope Identity */}
-          <div className="flex items-start gap-3">
-            <div className="p-2.5 rounded-xl bg-[#1A5C5C]/10 dark:bg-[#1A5C5C]/25 text-[#1A5C5C] dark:text-[#79A9A0] border border-[#1A5C5C]/20 shrink-0 mt-0.5">
-              <Music className="w-5 h-5" />
-            </div>
-
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-mono text-[#53605E] dark:text-[#A8BCB9]">
-                  {rhymeType === 'level1_custom' || rhymeType === 'level1_subkey'
-                    ? 'المستوى الأول (المعيار النشط):'
-                    : rhymeType === 'letter'
-                      ? 'المستوى الأول (حرف الروي):'
-                      : 'المستوى الثاني (النهاية الصوتية):'}
-                </span>
-                <span className="px-2.5 py-0.5 rounded-md font-heading font-bold text-base bg-[#1A5C5C] text-white shadow-xs">
-                  {rhymeTitle || rhymeValue}
-                </span>
-                <span className="px-2 py-0.5 rounded-md text-xs font-bold border border-[#B8935F]/40 bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A]">
-                  {effectiveScope === 'corpus' ? surahDisplayName : formatSurahName(surahDisplayName)}
-                </span>
-                <span className="px-2 py-0.5 rounded-md text-[11px] font-mono border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-                  {activeMushaf === 'madani' ? 'مصحف ورش (العد المدني)' : 'مصحف حفص (العد الكوفي)'}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2 mt-1.5 text-xs text-[#53605E] dark:text-[#A8BCB9] font-mono flex-wrap">
-                <span>الإجمالي في النطاق: <strong>{totalScopeVerses.toLocaleString('en-US')} آية</strong></span>
-                <span>•</span>
-                <span className="text-[#1A5C5C] dark:text-[#79A9A0] font-bold">
-                  المطابقة: {matchCount.toLocaleString('en-US')} آية ({matchPercentage}%)
-                </span>
-                {effectiveScope === 'corpus' && corpusSurahCounts.length > 0 && (
-                  <>
-                    <span>•</span>
-                    <span>في {corpusSurahCounts.length} سورة</span>
-                  </>
-                )}
-              </div>
-            </div>
+      {/* 1. COMPACT PINNED HEADER (Title + Unboxed Metadata + Font Size + Close) */}
+      <div
+        className={`px-3 py-2 sm:px-5 sm:py-2.5 border-b shrink-0 flex items-center justify-between gap-2 transition-colors ${
+          isLight
+            ? 'bg-[#FBF9F2] border-[#DED8C9]'
+            : 'bg-[#172322] border-[#33433F]'
+        }`}
+      >
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <div
+            className={`hidden md:flex w-9 h-9 rounded-[8px] border items-center justify-center font-heading font-bold text-base shrink-0 ${
+              isLight
+                ? 'bg-[#F7F2E8] border-[#DED8C9] text-[#8C6B37]'
+                : 'bg-[#162C29] border-[#33433F] text-[#C5A16A]'
+            }`}
+            aria-hidden="true"
+          >
+            {focalGlyph}
           </div>
 
-          {/* Top Action Controls */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            <div className={`hidden sm:flex items-center px-1.5 py-0.5 rounded-lg border text-xs ${
-              isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#101817] border-[#33433F]'
-            }`}>
-              <button
-                type="button"
-                onClick={() => setFontSize(s => Math.max(16, s - 2))}
-                disabled={fontSize <= 16}
-                className="p-1 rounded hover:bg-black/10 dark:hover:bg-white/10 disabled:opacity-30 transition-colors cursor-pointer"
-                title="تصغير خط الآيات"
-              >
-                <ZoomOut className="w-3.5 h-3.5" />
-              </button>
-              <span className="text-[11px] font-mono font-bold w-5 text-center">{fontSize}</span>
-              <button
-                type="button"
-                onClick={() => setFontSize(s => Math.min(32, s + 2))}
-                disabled={fontSize >= 32}
-                className="p-1 rounded hover:bg-black/10 dark:hover:bg-white/10 disabled:opacity-30 transition-colors cursor-pointer"
-                title="تكبير خط الآيات"
-              >
-                <ZoomIn className="w-3.5 h-3.5" />
-              </button>
+          <div className="min-w-0 flex-1">
+            <h3 className="font-heading font-bold text-base sm:text-lg leading-tight text-[#0F1419] dark:text-[#F4F0E7] truncate">
+              {rhymeTitle || rhymeValue}
+            </h3>
+            <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC] leading-tight truncate mt-0.5">
+              <span className="font-semibold text-[#1A5C5C] dark:text-[#79A9A0]">{scopeLabel}</span>
+              <span aria-hidden="true"> · </span>
+              <span>{levelLabel}</span>
+              <span aria-hidden="true"> · </span>
+              <span>{mushafLabel}</span>
             </div>
-
-            <button
-              type="button"
-              onClick={onClose}
-              className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
-                isLight
-                  ? 'border-[#DED8C9] hover:bg-[#EFECE2] text-[#53605E]'
-                  : 'border-[#33433F] hover:bg-[#1E2D2C] text-[#A8BCB9]'
-              }`}
-              title="إغلاق النافذة (Esc)"
-            >
-              <X className="w-5 h-5" />
-            </button>
           </div>
         </div>
 
-        {/* Filters & Search Toolbar */}
-        <div className="mt-3.5 pt-3 border-t border-[#DED8C9]/80 dark:border-[#33433F]/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="flex items-center gap-1.5 flex-wrap">
+        {/* Utility Controls: Text Size Stepper + Close */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <div
+            className={`flex items-center px-1 py-0.5 rounded-[6px] border ${
+              isLight
+                ? 'bg-[#F7F4EA] border-[#DED8C9]'
+                : 'bg-[#121C1B] border-[#33433F]'
+            }`}
+            aria-label="حجم خط الآيات"
+          >
+            <button
+              type="button"
+              onClick={() => setFontSize(s => Math.max(16, s - 2))}
+              disabled={fontSize <= 16}
+              className="p-1 rounded-[4px] hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-default"
+              title="تصغير خط الآيات"
+              aria-label="تصغير خط الآيات"
+            >
+              <ZoomOut className="w-3.5 h-3.5" />
+            </button>
+            <span className="text-[11px] font-mono tabular-nums font-bold px-1 text-center min-w-[2ch]">
+              {fontSize}
+            </span>
+            <button
+              type="button"
+              onClick={() => setFontSize(s => Math.min(32, s + 2))}
+              disabled={fontSize >= 32}
+              className="p-1 rounded-[4px] hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-default"
+              title="تكبير خط الآيات"
+              aria-label="تكبير خط الآيات"
+            >
+              <ZoomIn className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className={`p-1.5 rounded-[8px] border transition-colors cursor-pointer shrink-0 ${
+              isLight
+                ? 'bg-[#F7F4EA] hover:bg-[#EFECE2] border-[#DED8C9] text-[#53605E]'
+                : 'bg-[#121C1B] hover:bg-[#1F2E2D] border-[#33433F] text-[#B7C1BC]'
+            }`}
+            title="إغلاق النافذة (Esc)"
+            aria-label="إغلاق النافذة"
+          >
+            <X className="w-4 h-4 sm:w-5 sm:h-5" />
+          </button>
+        </div>
+      </div>
+
+      {/* 2. SINGLE UNIFIED SCROLLABLE WORKSPACE (Zero nested scrollbars, never crushes body at 220% zoom) */}
+      <div
+        ref={scrollContainerRef}
+        onScroll={handleScroll}
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 sm:p-5 space-y-4 focus:outline-none"
+      >
+        {/* TIER 1: Primary Quantitative Summary Strip (Heritage KPI Hierarchy) */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          {/* Focal Primary Card */}
+          <div className="p-3 sm:p-3.5 rounded-[8px] border border-[#1A5C5C] bg-[#1A5C5C] text-[#F4F0E7] flex flex-col justify-between">
+            <div className="text-[11px] font-bold text-[#F4F0E7]/85">الآيات المطابقة</div>
+            <div className="mt-1 flex items-baseline justify-between gap-2">
+              <span className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-white">
+                {matchCount.toLocaleString('en-US')} آية
+              </span>
+              <span className="text-[11px] font-mono tabular-nums text-[#E0CFAE]">
+                من {totalScopeVerses.toLocaleString('en-US')}
+              </span>
+            </div>
+          </div>
+
+          {/* Secondary Metric: Percentage & Distribution */}
+          <div className="p-3 sm:p-3.5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] flex flex-col justify-between">
+            <div className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC]">نسبة الحضور</div>
+            <div className="mt-1 flex items-baseline justify-between gap-2">
+              <span className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-[#8C6B37] dark:text-[#C5A16A]">
+                {matchPercentage}%
+              </span>
+              <span className="text-[11px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96] truncate">
+                {effectiveScope === 'corpus'
+                  ? `في ${corpusSurahCounts.length} سورة`
+                  : 'من آيات السورة'}
+              </span>
+            </div>
+          </div>
+
+          {/* Tertiary Metric: Active Filtered Display */}
+          <div className="p-3 sm:p-3.5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] flex flex-col justify-between">
+            <div className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC]">المعروض حالياً</div>
+            <div className="mt-1 flex items-baseline justify-between gap-2">
+              <span className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
+                {filteredAyahs.length.toLocaleString('en-US')} آية
+              </span>
+              <span className="text-[11px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96] truncate">
+                {hasActiveFilters
+                  ? 'مصفّاة'
+                  : subVariants.length > 1
+                    ? `${subVariants.length - 1} تفريع فرعي`
+                    : 'جميع المواضع'}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Keep canonical text indicator subtly available in DOM for numeric verification */}
+        <span className="sr-only">
+          المطابقة: {matchCount.toLocaleString('en-US')} آية ({matchPercentage}%)
+        </span>
+
+        {/* TIER 2: Filter, Search & Sub-Variants Toolbar */}
+        <div
+          className={`p-3 rounded-[8px] border space-y-3 ${
+            isLight
+              ? 'bg-[#FBF9F2] border-[#DED8C9]'
+              : 'bg-[#172322] border-[#33433F]'
+          }`}
+        >
+          {/* Search Input + Optional Surah Filter + Advanced Search Toggle */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative flex-1 min-w-[170px]">
+              <input
+                type="text"
+                value={internalSearch}
+                onChange={(e) => setInternalSearch(e.target.value)}
+                placeholder="ابحث بكلمة أو عبارة أو ( / ) أو رقم الآية..."
+                aria-label="بحث داخل الشواهد"
+                className={`w-full px-3 py-1.5 pl-8 rounded-[6px] text-xs border outline-none font-sans-arabic transition-colors ${
+                  isLight
+                    ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] placeholder-[#7B8885] focus:border-[#1A5C5C]'
+                    : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] placeholder-[#7D8C87] focus:border-[#79A9A0]'
+                }`}
+              />
+              {internalSearch ? (
+                <button
+                  type="button"
+                  onClick={() => setInternalSearch('')}
+                  className="absolute left-2 top-1/2 -translate-y-1/2 text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] p-0.5 cursor-pointer"
+                  title="مسح البحث"
+                  aria-label="مسح البحث"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              ) : (
+                <Search className="w-3.5 h-3.5 text-[#8C9895] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              )}
+            </div>
+
             {effectiveScope === 'corpus' && corpusSurahCounts.length > 1 && (
               <select
                 value={selectedSurahFilter}
@@ -402,10 +602,10 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
                   setSelectedSurahFilter(val === 'all' ? 'all' : Number(val));
                 }}
                 aria-label="تصفية المواضع حسب السورة"
-                className={`px-2.5 py-1 rounded-md text-xs font-mono font-bold border outline-none cursor-pointer ${
+                className={`px-2.5 py-1.5 rounded-[6px] text-xs font-mono font-bold border outline-none cursor-pointer max-w-full ${
                   isLight
-                    ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]'
-                    : 'bg-[#101817] border-[#33433F] text-[#F4F0E7]'
+                    ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] focus:border-[#1A5C5C]'
+                    : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] focus:border-[#79A9A0]'
                 }`}
               >
                 <option value="all">كل السور ({corpusSurahCounts.length})</option>
@@ -417,297 +617,327 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
               </select>
             )}
 
-            {subVariants.length > 1 && subVariants.map((variant) => {
-              const isSelected = activeSubFilter === variant.label;
-              return (
-                <button
-                  key={variant.label}
-                  type="button"
-                  onClick={() => setActiveSubFilter(variant.label)}
-                  className={`px-2.5 py-1 rounded-md text-xs font-mono font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
-                    isSelected
-                      ? 'bg-[#1A5C5C] text-white border-[#1A5C5C] shadow-xs'
-                      : isLight
-                        ? 'bg-[#F7F4EA] hover:bg-[#EFECE2] border-[#DED8C9] text-[#53605E]'
-                        : 'bg-[#121C1B] hover:bg-[#1E2D2C] border-[#33433F] text-[#A8BCB9]'
-                  }`}
-                >
-                  <span>{variant.label}</span>
-                  <span className={`text-[10px] px-1 rounded-full ${
-                    isSelected
-                      ? 'bg-white/20 text-white'
-                      : 'bg-black/10 dark:bg-white/10 text-inherit'
-                  }`}>
-                    {variant.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Quick Search in Filtered Verses */}
-          <div className="relative min-w-[220px]">
-            <input
-              type="text"
-              value={internalSearch}
-              onChange={(e) => setInternalSearch(e.target.value)}
-              placeholder="ابحث بكلمة أو عبارة أو ( / ) أو رقم الآية..."
-              className={`w-full px-3 py-1.5 pl-8 rounded-lg text-xs border outline-none font-sans-arabic transition-colors ${
-                isLight
-                  ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] placeholder-[#7B8885] focus:border-[#1A5C5C]'
-                  : 'bg-[#101817] border-[#33433F] text-[#F4F0E7] placeholder-[#6F7F7B] focus:border-[#79A9A0]'
+            <button
+              type="button"
+              onClick={() => setIsSearchOptionsOpen(v => !v)}
+              aria-expanded={isSearchOptionsOpen}
+              className={`px-2.5 py-1.5 rounded-[6px] border text-xs font-sans-arabic font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                isSearchOptionsOpen || hasModifiedSearchMode
+                  ? 'bg-[#1A5C5C] text-[#F4F0E7] border-[#1A5C5C]'
+                  : isLight
+                    ? 'bg-[#F7F4EA] hover:bg-[#EFECE2] border-[#DED8C9] text-[#53605E]'
+                    : 'bg-[#121C1B] hover:bg-[#1F2E2D] border-[#33433F] text-[#B7C1BC]'
               }`}
-            />
-            <Search className="w-3.5 h-3.5 text-[#8C9895] absolute left-2.5 top-2.5" />
-          </div>
-        </div>
-
-        {internalSearchParsed?.kind === 'invalid' && (
-          <p className="mt-2 text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded px-2.5 py-1">
-            {internalSearchParsed.error}
-          </p>
-        )}
-
-        <div className="mt-2.5">
-          <SearchModeControl
-            compact
-            mode={unifiedSearch.searchMode}
-            onModeChange={unifiedSearch.setSearchMode}
-            rules={unifiedSearch.orthographicRules}
-            presets={unifiedSearch.presets}
-            activePresetId={unifiedSearch.activePresetId}
-            isCustomModified={unifiedSearch.isCustomModified}
-            isSettingsOpen={unifiedSearch.isSettingsOpen}
-            onToggleSettings={() => unifiedSearch.setIsSettingsOpen(v => !v)}
-            onUpdateRule={unifiedSearch.updateRule}
-            onApplyPreset={unifiedSearch.applyPreset}
-            onSavePreset={unifiedSearch.savePreset}
-            onDeletePreset={unifiedSearch.deletePreset}
-            onResetDefaults={unifiedSearch.resetDefaultRules}
-            mushafRasmRules={unifiedSearch.mushafRasmRules}
-            isRasmCustomModified={unifiedSearch.isRasmCustomModified}
-            isRasmSettingsOpen={unifiedSearch.isRasmSettingsOpen}
-            onToggleRasmSettings={() => unifiedSearch.setIsRasmSettingsOpen(v => !v)}
-            onUpdateMushafRasmRule={unifiedSearch.updateMushafRasmRule}
-            onResetMushafRasmDefaults={unifiedSearch.resetDefaultMushafRasmRules}
-            onInsertRasmChar={(ch) => setInternalSearch(prev => prev + ch)}
-          />
-        </div>
-      </div>
-
-      {/* Pagination Bar if needed */}
-      {filteredAyahs.length > PAGE_SIZE && (
-        <div className={`px-4 sm:px-6 py-2 border-b flex items-center justify-between gap-2 text-xs font-mono ${
-          isLight ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#53605E]' : 'bg-[#101817] border-[#33433F] text-[#A8BCB9]'
-        }`}>
-          <span>
-            عرض {((safePage - 1) * PAGE_SIZE) + 1}–{Math.min(safePage * PAGE_SIZE, filteredAyahs.length)} من أصل {filteredAyahs.length.toLocaleString('en-US')} آية
-          </span>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              disabled={safePage <= 1}
-              onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-              className="px-2 py-1 rounded border border-current/25 disabled:opacity-35 cursor-pointer flex items-center gap-1"
+              title="التبديل بين البحث الإملائي ورسم المصحف الحقيقي وإعداداتهما"
             >
-              <ChevronRight className="w-3.5 h-3.5" />
-              <span>السابق</span>
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>خيارات البحث</span>
+              {isSearchOptionsOpen ? (
+                <ChevronUp className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" />
+              )}
             </button>
-            <span className="px-2 font-bold">
-              {safePage} / {totalPages}
-            </span>
-            <button
-              type="button"
-              disabled={safePage >= totalPages}
-              onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-              className="px-2 py-1 rounded border border-current/25 disabled:opacity-35 cursor-pointer flex items-center gap-1"
-            >
-              <span>التالي</span>
-              <ChevronLeft className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      )}
 
-      {/* Modal Body: Scrollable Verses List */}
-      <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3.5">
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className={`px-2.5 py-1.5 rounded-[6px] border text-xs font-sans-arabic font-bold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  isLight
+                    ? 'bg-[#F7F2E8] hover:bg-[#EFE7DA] border-[#E0CFAE] text-[#8C6B37]'
+                    : 'bg-[#262118] hover:bg-[#332B1F] border-[#6B5333] text-[#C5A16A]'
+                }`}
+                title="إعادة ضبط البحث والتصفية"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>ضبط الكل</span>
+              </button>
+            )}
+          </div>
+
+          {/* Sub-variants Interactive Filter Strip */}
+          {subVariants.length > 1 && (
+            <div className="pt-2 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-sans-arabic font-bold text-[#53605E] dark:text-[#B7C1BC] ml-1">
+                التفريعات:
+              </span>
+              {subVariants.map((variant) => {
+                const isSelected = activeSubFilter === variant.label;
+                return (
+                  <button
+                    key={variant.label}
+                    type="button"
+                    onClick={() => setActiveSubFilter(variant.label)}
+                    className={`px-2.5 py-1 rounded-[6px] text-xs font-mono tabular-nums font-bold border transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap ${
+                      isSelected
+                        ? 'bg-[#1A5C5C] text-white border-[#1A5C5C]'
+                        : isLight
+                          ? 'bg-[#F7F4EA] hover:bg-[#EFECE2] border-[#DED8C9] text-[#53605E]'
+                          : 'bg-[#121C1B] hover:bg-[#1F2E2D] border-[#33433F] text-[#B7C1BC]'
+                    }`}
+                  >
+                    <span>{variant.label}</span>
+                    <span className={isSelected ? 'text-[#E0CFAE]' : 'text-[#7B8885] dark:text-[#8B9B96]'}>
+                      ({variant.count})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {internalSearchParsed?.kind === 'invalid' && (
+            <p className="text-[11px] font-sans-arabic text-amber-800 dark:text-amber-300 bg-[#F7F2E8] dark:bg-[#262118] border border-[#E0CFAE] dark:border-[#6B5333] rounded-[6px] px-2.5 py-1.5">
+              {internalSearchParsed.error}
+            </p>
+          )}
+
+          {/* Collapsible Advanced Search Mode Controls */}
+          {isSearchOptionsOpen && (
+            <div className="pt-2.5 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70">
+              <SearchModeControl
+                compact
+                mode={unifiedSearch.searchMode}
+                onModeChange={unifiedSearch.setSearchMode}
+                rules={unifiedSearch.orthographicRules}
+                presets={unifiedSearch.presets}
+                activePresetId={unifiedSearch.activePresetId}
+                isCustomModified={unifiedSearch.isCustomModified}
+                isSettingsOpen={unifiedSearch.isSettingsOpen}
+                onToggleSettings={() => unifiedSearch.setIsSettingsOpen(v => !v)}
+                onUpdateRule={unifiedSearch.updateRule}
+                onApplyPreset={unifiedSearch.applyPreset}
+                onSavePreset={unifiedSearch.savePreset}
+                onDeletePreset={unifiedSearch.deletePreset}
+                onResetDefaults={unifiedSearch.resetDefaultRules}
+                mushafRasmRules={unifiedSearch.mushafRasmRules}
+                isRasmCustomModified={unifiedSearch.isRasmCustomModified}
+                isRasmSettingsOpen={unifiedSearch.isRasmSettingsOpen}
+                onToggleRasmSettings={() => unifiedSearch.setIsRasmSettingsOpen(v => !v)}
+                onUpdateMushafRasmRule={unifiedSearch.updateMushafRasmRule}
+                onResetMushafRasmDefaults={unifiedSearch.resetDefaultMushafRasmRules}
+                onInsertRasmChar={(ch) => setInternalSearch(prev => prev + ch)}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Top Pagination Bar */}
+        {renderPaginationControls(false)}
+
+        {/* TIER 3: Verses Results List */}
         {paginatedAyahs.length === 0 ? (
-          <div className="py-16 text-center text-sm font-sans-arabic text-[#7B8885] dark:text-[#8B9B96] space-y-2">
-            <div className="w-12 h-12 rounded-full bg-[#1A5C5C]/10 dark:bg-[#1A5C5C]/20 text-[#1A5C5C] dark:text-[#79A9A0] flex items-center justify-center mx-auto mb-3">
-              <Filter className="w-6 h-6" />
+          <div className="py-12 px-4 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-center font-sans-arabic text-[#7B8885] dark:text-[#8B9B96] space-y-2.5">
+            <div className="w-10 h-10 rounded-[8px] bg-[#1A5C5C]/10 dark:bg-[#1A5C5C]/25 text-[#1A5C5C] dark:text-[#79A9A0] flex items-center justify-center mx-auto">
+              <Filter className="w-5 h-5" />
             </div>
             <p className="font-bold text-base text-[#0F1419] dark:text-[#F4F0E7]">
               لم يتم العثور على آيات مطابقة
             </p>
             <p className="text-xs max-w-sm mx-auto leading-relaxed">
-              لا توجد آيات مطابقة لهذه الفاصلة أو لمعايير البحث الحالية في {effectiveScope === 'corpus' ? surahDisplayName : formatSurahName(surahDisplayName)}.
+              لا توجد آيات مطابقة لمعايير البحث الحالية في {scopeLabel}.
             </p>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="mt-1 px-3 py-1.5 rounded-[6px] bg-[#1A5C5C] hover:bg-[#134747] text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>إظهار جميع الشواهد ({matchCount})</span>
+              </button>
+            )}
           </div>
         ) : (
-          paginatedAyahs.map((item) => {
-            const ayah = item.ayah;
-            const itemSurahNum = item.surahNumber || surahNumber;
-            const itemSurahName = item.surahName || surahDisplayName;
-            const ayahKey = `${itemSurahNum}:${ayah.numberInSurah}`;
-            const isCopied = copiedAyahKey === ayahKey;
-            const textUthmani = ayah.textUthmani || ayah.textSimple || '';
+          <div className="space-y-3">
+            {paginatedAyahs.map((item) => {
+              const ayah = item.ayah;
+              const itemSurahNum = item.surahNumber || surahNumber;
+              const itemSurahName = item.surahName || surahDisplayName;
+              const ayahKey = `${itemSurahNum}:${ayah.numberInSurah}`;
+              const isCopied = copiedAyahKey === ayahKey;
+              const textUthmani = ayah.textUthmani || ayah.textSimple || '';
 
-            const mappedTokens = mapWhitespaceTokens(textUthmani);
-            const tokens = mappedTokens.map(t => t.text);
-            const lastTokenIdx = tokens.length - 1;
-            let internalSpans: HighlightSpanInput[] = [];
-            if (activeInternalSearch.trim() && !/^\d+$/.test(activeInternalSearch.trim())) {
-              internalSpans = searchEngine.findMatchesInText(textUthmani, activeInternalSearch, {
-                mode: unifiedSearch.searchMode,
-                orthographicRules: unifiedSearch.orthographicRules,
-                mushafRasmRules: unifiedSearch.mushafRasmRules,
-              });
-            }
+              const mappedTokens = mapWhitespaceTokens(textUthmani);
+              const tokens = mappedTokens.map(t => t.text);
+              const lastTokenIdx = tokens.length - 1;
+              let internalSpans: HighlightSpanInput[] = [];
+              if (activeInternalSearch.trim() && !/^\d+$/.test(activeInternalSearch.trim())) {
+                internalSpans = searchEngine.findMatchesInText(textUthmani, activeInternalSearch, {
+                  mode: unifiedSearch.searchMode,
+                  orthographicRules: unifiedSearch.orthographicRules,
+                  mushafRasmRules: unifiedSearch.mushafRasmRules,
+                });
+              }
 
-            return (
-              <div
-                key={ayahKey}
-                className={`p-3.5 sm:p-4 rounded-xl border transition-all ${
-                  isLight
-                    ? 'bg-[#FBF9F2] border-[#DED8C9] hover:border-[#1A5C5C]/50 hover:shadow-xs'
-                    : 'bg-[#152221] border-[#33433F] hover:border-[#79A9A0]/50 hover:shadow-xs'
-                }`}
-              >
-                {/* Verse Meta Row */}
-                <div className="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-[#DED8C9]/60 dark:border-[#33433F]/60 text-xs font-mono flex-wrap">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="px-1.5 min-w-6 h-6 rounded-md bg-[#1A5C5C]/10 dark:bg-[#1A5C5C]/25 text-[#1A5C5C] dark:text-[#79A9A0] border border-[#1A5C5C]/20 font-bold flex items-center justify-center text-xs">
-                      {effectiveScope === 'corpus' ? `${itemSurahNum}:${ayah.numberInSurah}` : ayah.numberInSurah}
-                    </span>
-                    <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                      {effectiveScope === 'corpus' ? `${formatSurahName(itemSurahName)} • الآية ${ayah.numberInSurah}` : `الآية ${ayah.numberInSurah}`}
-                    </span>
-                    <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96]">
-                      (الجزء {ayah.juz} • الصفحة {ayah.page})
-                    </span>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#1A5C5C]/10 dark:bg-[#1A5C5C]/25 text-[#1A5C5C] dark:text-[#79A9A0] border border-[#1A5C5C]/25">
-                      {item.rhymeEnding}
-                    </span>
-                    {item.harakah && (
-                      <span className="hidden sm:inline-block px-2 py-0.5 rounded text-[10px] bg-[#F7F4EA] dark:bg-[#1E2D2C] border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC]">
-                        الضبط: {item.harakah}
+              return (
+                <article
+                  key={ayahKey}
+                  className={`p-3.5 sm:p-4 rounded-[8px] border transition-colors ${
+                    isLight
+                      ? 'bg-[#FBF9F2] border-[#DED8C9] hover:border-[#1A5C5C]/50'
+                      : 'bg-[#152221] border-[#33433F] hover:border-[#79A9A0]/50'
+                  }`}
+                >
+                  {/* Clean Uncluttered Ayah Metadata Header + Actions */}
+                  <div className="flex items-center justify-between gap-2 pb-2 mb-2.5 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70 flex-wrap">
+                    <div className="flex items-center gap-2 flex-wrap text-xs">
+                      <span className="font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
+                        {effectiveScope === 'corpus'
+                          ? `${formatSurahName(itemSurahName)} (${itemSurahNum}:${ayah.numberInSurah})`
+                          : `الآية ${ayah.numberInSurah}`}
                       </span>
-                    )}
-                  </div>
+                      <span aria-hidden="true" className="text-[#7B8885] dark:text-[#8B9B96]">·</span>
+                      <span className="font-mono tabular-nums text-[11px] text-[#7B8885] dark:text-[#8B9B96]">
+                        الجزء {ayah.juz} · ص {ayah.page}
+                      </span>
+                      <span aria-hidden="true" className="text-[#7B8885] dark:text-[#8B9B96]">·</span>
+                      <span className="font-mono font-bold text-[11px] text-[#8C6B37] dark:text-[#C5A16A]">
+                        الفاصلة: {item.rhymeEnding}
+                      </span>
+                      {item.harakah && (
+                        <>
+                          <span aria-hidden="true" className="hidden sm:inline text-[#7B8885] dark:text-[#8B9B96]">·</span>
+                          <span className="hidden sm:inline font-sans-arabic text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
+                            {item.harakah}
+                          </span>
+                        </>
+                      )}
+                    </div>
 
-                  {/* Actions */}
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => handleCopyAyah(item)}
-                      className={`px-2 py-1 rounded-md border text-xs flex items-center gap-1 transition-colors cursor-pointer ${
-                        isCopied
-                          ? 'bg-emerald-600 text-white border-emerald-600'
-                          : isLight
-                            ? 'bg-[#F7F4EA] hover:bg-[#EFECE2] border-[#DED8C9] text-[#53605E]'
-                            : 'bg-[#101817] hover:bg-[#1E2D2C] border-[#33433F] text-[#A8BCB9]'
-                      }`}
-                      title="نسخ نص الآية"
-                    >
-                      {isCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                      <span className="text-[10px] hidden xs:inline">{isCopied ? 'تم النسخ' : 'نسخ'}</span>
-                    </button>
-
-                    {onOpenInReader && (
+                    {/* Direct Actions */}
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
-                        onClick={() => {
-                          onClose();
-                          onOpenInReader(itemSurahNum);
-                        }}
-                        className={`px-2 py-1 rounded-md border text-xs flex items-center gap-1 transition-colors cursor-pointer ${
-                          isLight
-                            ? 'bg-[#1A5C5C]/10 hover:bg-[#1A5C5C]/20 border-[#1A5C5C]/30 text-[#1A5C5C]'
-                            : 'bg-[#1A5C5C]/25 hover:bg-[#1A5C5C]/40 border-[#1A5C5C]/40 text-[#79A9A0]'
+                        onClick={() => handleCopyAyah(item)}
+                        className={`px-2.5 py-1 rounded-[6px] border text-xs font-sans-arabic inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+                          isCopied
+                            ? 'bg-[#1A5C5C] text-white border-[#1A5C5C]'
+                            : isLight
+                              ? 'bg-[#F7F4EA] hover:bg-[#EFECE2] border-[#DED8C9] text-[#53605E]'
+                              : 'bg-[#121C1B] hover:bg-[#1F2E2D] border-[#33433F] text-[#B7C1BC]'
                         }`}
-                        title="فتح السورة في القارئ القرآني"
+                        title="نسخ نص الآية"
                       >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        <span className="text-[10px] hidden xs:inline">في القارئ</span>
+                        {isCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                        <span className="text-[11px] font-medium">{isCopied ? 'تم النسخ' : 'نسخ'}</span>
                       </button>
-                    )}
-                  </div>
-                </div>
 
-                {/* Full Quranic Text */}
-                <div
-                  className="font-quran leading-[2.2] sm:leading-[2.4] text-right select-text"
-                  style={{ fontSize: `calc(${fontSize}px * var(--app-font-scale, 1.2) / 1.2)` }}
-                >
-                  {tokens.map((word, wIdx) => {
-                    const isLastWord = wIdx === lastTokenIdx;
-                    const tokSpan = mappedTokens[wIdx];
-                    const tokenInternalSpans = tokSpan && internalSpans.length > 0
-                      ? internalSpans
-                          .filter(sp => sp.rawStart < tokSpan.endOffset && sp.rawEnd > tokSpan.startOffset)
-                          .map(sp => ({
-                            rawStart: Math.max(0, sp.rawStart - tokSpan.startOffset),
-                            rawEnd: Math.min(word.length, sp.rawEnd - tokSpan.startOffset),
-                            term: sp.term,
-                            termIndex: sp.termIndex,
-                          }))
-                          .filter(sp => sp.rawEnd > sp.rawStart)
-                      : [];
-                    const isSearchHit = tokenInternalSpans.length > 0;
-                    if (isLastWord) {
-                      return (
-                        <span
-                          key={wIdx}
-                          className={`inline-block px-1.5 py-0.5 mx-0.5 rounded-md font-bold transition-all shadow-2xs ${
+                      {onOpenInReader && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onOpenInReader(itemSurahNum);
+                          }}
+                          className={`px-2.5 py-1 rounded-[6px] border text-xs font-sans-arabic inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
                             isLight
-                              ? 'bg-[#1A5C5C]/15 text-[#1A5C5C] border border-[#1A5C5C]/30'
-                              : 'bg-[#2B7470]/30 text-[#79A9A0] border border-[#2B7470]/50'
+                              ? 'bg-[#E8F1EF] hover:bg-[#DCE9E5] border-[#BFD8D2] text-[#1A5C5C]'
+                              : 'bg-[#162C29] hover:bg-[#1E3B37] border-[#2B7470]/50 text-[#79A9A0]'
                           }`}
-                          title={
-                            isSearchHit
-                              ? `مطابقة البحث • نمط الفاصلة: ${item.rhymeEnding || rhymeValue}`
-                              : `نمط الفاصلة: ${item.rhymeEnding || rhymeValue}`
-                          }
+                          title="فتح السورة في القارئ القرآني"
                         >
-                          {isSearchHit ? (
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span className="text-[11px] font-bold">في القارئ</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Full Quranic Text */}
+                  <div
+                    className="font-quran leading-[2.2] sm:leading-[2.35] text-right select-text"
+                    style={{ fontSize: `calc(${fontSize}px * var(--app-font-scale, 1.2) / 1.2)` }}
+                  >
+                    {tokens.map((word, wIdx) => {
+                      const isLastWord = wIdx === lastTokenIdx;
+                      const tokSpan = mappedTokens[wIdx];
+                      const tokenInternalSpans = tokSpan && internalSpans.length > 0
+                        ? internalSpans
+                            .filter(sp => sp.rawStart < tokSpan.endOffset && sp.rawEnd > tokSpan.startOffset)
+                            .map(sp => ({
+                              rawStart: Math.max(0, sp.rawStart - tokSpan.startOffset),
+                              rawEnd: Math.min(word.length, sp.rawEnd - tokSpan.startOffset),
+                              term: sp.term,
+                              termIndex: sp.termIndex,
+                            }))
+                            .filter(sp => sp.rawEnd > sp.rawStart)
+                        : [];
+                      const isSearchHit = tokenInternalSpans.length > 0;
+                      if (isLastWord) {
+                        return (
+                          <span
+                            key={wIdx}
+                            className={`inline-block px-1.5 py-0.5 mx-0.5 rounded-[4px] font-bold transition-colors ${
+                              isLight
+                                ? 'bg-[#E8F1EF] text-[#1A5C5C] border border-[#BFD8D2]'
+                                : 'bg-[#183130] text-[#79A9A0] border border-[#2B7470]/60'
+                            }`}
+                            title={
+                              isSearchHit
+                                ? `مطابقة البحث · نمط الفاصلة: ${item.rhymeEnding || rhymeValue}`
+                                : `نمط الفاصلة: ${item.rhymeEnding || rhymeValue}`
+                            }
+                          >
+                            {isSearchHit ? (
+                              <HighlightedQuranText text={word} spans={tokenInternalSpans} />
+                            ) : (
+                              word
+                            )}
+                          </span>
+                        );
+                      }
+                      if (isSearchHit) {
+                        return (
+                          <React.Fragment key={wIdx}>
                             <HighlightedQuranText text={word} spans={tokenInternalSpans} />
-                          ) : (
-                            word
-                          )}
-                        </span>
-                      );
-                    }
-                    if (isSearchHit) {
-                      return (
-                        <React.Fragment key={wIdx}>
-                          <HighlightedQuranText text={word} spans={tokenInternalSpans} />
-                          {wIdx < tokens.length - 1 ? ' ' : ''}
-                        </React.Fragment>
-                      );
-                    }
-                    return <span key={wIdx}>{word} </span>;
-                  })}
-                </div>
-              </div>
-            );
-          })
+                            {wIdx < tokens.length - 1 ? ' ' : ''}
+                          </React.Fragment>
+                        );
+                      }
+                      return <span key={wIdx}>{word} </span>;
+                    })}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
         )}
+
+        {/* Bottom Pagination Bar for Long Lists */}
+        {renderPaginationControls(true)}
       </div>
 
-      {/* Modal Footer */}
-      <div className={`p-3 sm:p-3.5 px-3.5 sm:px-5 border-t shrink-0 flex flex-wrap items-center justify-between gap-2 text-xs font-mono transition-colors ${
-        isLight
-          ? 'bg-[#FBF9F2] border-[#DED8C9] text-[#7B8885]'
-          : 'bg-[#162322] border-[#33433F] text-[#8B9B96]'
-      }`}>
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-          <span className="text-xs">بيانات القرآن المعتمدة للرواية النشطة ({activeMushaf === 'madani' ? 'ورش' : 'حفص'})</span>
+      {/* 3. COMPACT ACTION FOOTER */}
+      <div
+        className={`px-3.5 py-2 sm:px-5 border-t shrink-0 flex items-center justify-between gap-2 text-xs transition-colors ${
+          isLight
+            ? 'bg-[#FBF9F2] border-[#DED8C9] text-[#53605E]'
+            : 'bg-[#172322] border-[#33433F] text-[#B7C1BC]'
+        }`}
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          {isScrolledDown && (
+            <button
+              type="button"
+              onClick={scrollToTop}
+              className={`px-2.5 py-1 rounded-[6px] border text-xs font-sans-arabic inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+                isLight
+                  ? 'bg-[#F7F4EA] hover:bg-[#EFECE2] border-[#DED8C9] text-[#53605E]'
+                  : 'bg-[#121C1B] hover:bg-[#1F2E2D] border-[#33433F] text-[#B7C1BC]'
+              }`}
+            >
+              <ArrowUp className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#79A9A0]" />
+              <span>أعلى الشواهد</span>
+            </button>
+          )}
         </div>
+
         <button
           type="button"
           onClick={onClose}
-          className="px-3.5 py-1.5 rounded-md bg-[#1A5C5C] hover:bg-[#206561] text-white font-sans-arabic font-bold text-xs transition-colors cursor-pointer shrink-0 mr-auto sm:mr-0"
+          className="px-4 py-1.5 rounded-[6px] bg-[#1A5C5C] hover:bg-[#134747] text-white font-sans-arabic font-bold text-xs transition-colors cursor-pointer shrink-0"
         >
           إغلاق
         </button>
