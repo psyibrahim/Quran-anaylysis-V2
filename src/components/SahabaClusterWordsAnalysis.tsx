@@ -12,8 +12,7 @@ import {
   Cell,
   CartesianGrid,
 } from 'recharts';
-import { Sparkles, ChevronRight, Info, SlidersHorizontal } from 'lucide-react';
-import { LabDrawer } from './ui/ResearchLabShell';
+import { Sparkles, ChevronRight, Info, SlidersHorizontal, Search, X } from 'lucide-react';
 import { SurahData, QuranSurahCorpus, QuranAyah } from '../types';
 import { SAHABA_CLUSTERS } from '../data/sahabaClusters';
 import { useTheme } from '../context/ThemeContext';
@@ -67,8 +66,11 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
   const [viewFormat, setViewFormat] = useState<'grid' | 'drilldown' | 'comparison'>('grid');
   const [normalizationLevel, setNormalizationLevel] = useState<LexicalNormalizationLevel>('L3');
   const effectiveNormLevel: LexicalNormalizationLevel = isLemmatizationAllowed ? normalizationLevel : 'L3';
-  const [isFiltersDrawerOpen, setIsFiltersDrawerOpen] = useState<boolean>(false);
+  const [isFiltersOpen, setIsFiltersOpen] = useState<boolean>(false);
   const [showGuardNote, setShowGuardNote] = useState<boolean>(false);
+  const [customWordSearch, setCustomWordSearch] = useState<string>('');
+  const [searchMatchMode, setSearchMatchMode] = useState<'exact' | 'contains'>('exact');
+  const [searchChartMetric, setSearchChartMetric] = useState<'count' | 'per1k'>('count');
 
   const [lexicalOptions, setLexicalOptions] = useState<LexicalFilterOptions>(DEFAULT_LEXICAL_OPTIONS);
 
@@ -84,8 +86,13 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
     for (const k of keys) {
       if (effectiveLexicalOptions[k] !== DEFAULT_LEXICAL_OPTIONS[k]) count++;
     }
+    if (wordRules.tokenizationStrategy !== 'whitespace') count++;
+    if (!wordRules.stripDiacriticsInLexical) count++;
+    if (!wordRules.normalizeAlifsInLexical) count++;
+    if (!wordRules.preserveStandaloneHamzaInLexical) count++;
+    if (!wordRules.lemmatizationEnabled) count++;
     return count;
-  }, [effectiveLexicalOptions, effectiveNormLevel]);
+  }, [effectiveLexicalOptions, effectiveNormLevel, wordRules]);
 
   const [selectedWordForModal, setSelectedWordForModal] = useState<{
     word: string;
@@ -311,10 +318,116 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
         hapaxOverTypesPct: Number(entropyHapax.hapaxOverTypesPct.toFixed(2)),
         hapaxOverTokensPct: Number(entropyHapax.hapaxOverTokensPct.toFixed(2)),
         topWords,
+        allEntries: allFilteredEntries,
         totalAvailableUniqueWords: allFilteredEntries.length,
       };
     });
   }, [surahs, surahsRawTokens, effectiveLexicalOptions, effectiveNormLevel]);
+
+  const trimmedCustomQuery = customWordSearch.trim();
+
+  const customWordClusterResults = useMemo(() => {
+    if (!trimmedCustomQuery) return null;
+
+    const toSearchKey = (raw: string): string => {
+      let cleaned = cleanArabicWord(raw);
+      if (effectiveNormLevel === 'L5') {
+        cleaned = toCanonicalLexicalLemma(cleaned);
+      }
+      cleaned = stripWordPrefixes(cleaned, effectiveLexicalOptions);
+      cleaned = normalizeOrthography(cleaned, effectiveLexicalOptions);
+      return cleaned.replace(/[إأآٱ]/g, 'ا').replace(/ى/g, 'ي');
+    };
+
+    const queryKey = toSearchKey(trimmedCustomQuery);
+    if (!queryKey) return null;
+
+    const perCluster = clustersAnalysisData.map(c => {
+      const matched = c.allEntries.filter(entry => {
+        const entryKey = cleanArabicWord(entry.word)
+          .replace(/[إأآٱ]/g, 'ا')
+          .replace(/ى/g, 'ي');
+        return searchMatchMode === 'exact'
+          ? entryKey === queryKey
+          : entryKey.includes(queryKey);
+      });
+
+      const count = matched.reduce((sum, item) => sum + item.count, 0);
+      const surahSet = new Set<number>();
+      const variantTotals = new Map<string, number>();
+
+      matched.forEach(item => {
+        item.surahsList.forEach(sNum => surahSet.add(sNum));
+        if (item.mergedVariants && item.mergedVariants.length > 0) {
+          item.mergedVariants.forEach(v => {
+            variantTotals.set(v.variant, (variantTotals.get(v.variant) || 0) + v.count);
+          });
+        } else {
+          variantTotals.set(item.word, (variantTotals.get(item.word) || 0) + item.count);
+        }
+      });
+
+      const mergedVariants: MergedVariantInfo[] = Array.from(variantTotals.entries())
+        .map(([variant, vCount]) => ({ variant, count: vCount }))
+        .sort((a, b) => b.count - a.count);
+
+      const percentage =
+        c.displayTotalTokens > 0
+          ? Number(((count / c.displayTotalTokens) * 100).toFixed(2))
+          : 0;
+      const per1k =
+        c.displayTotalTokens > 0
+          ? Number(((count / c.displayTotalTokens) * 1000).toFixed(2))
+          : 0;
+
+      const clickableWordObj: ClusterTopWord = {
+        word: mergedVariants[0]?.variant || trimmedCustomQuery,
+        count,
+        percentage,
+        clusterId: c.clusterDef.id,
+        percentageInCluster: percentage,
+        surahOccurrenceCount: surahSet.size,
+        surahsList: Array.from(surahSet),
+        mergedVariants: mergedVariants.length > 0 ? mergedVariants : undefined,
+      };
+
+      return {
+        clusterId: c.clusterDef.id,
+        clusterLabel: `C${c.clusterDef.id}`,
+        clusterName: c.clusterDef.name,
+        shortTraditional: c.shortTraditional,
+        color: c.clusterDef.color,
+        totalSurahs: c.totalSurahs,
+        matchedSurahsCount: surahSet.size,
+        count,
+        percentage,
+        per1k,
+        mergedVariants,
+        clickableWordObj,
+      };
+    });
+
+    const totalOccurrences = perCluster.reduce((sum, r) => sum + r.count, 0);
+    const totalMatchedSurahs = perCluster.reduce((sum, r) => sum + r.matchedSurahsCount, 0);
+    const peakCountCluster = perCluster.reduce(
+      (best, cur) => (cur.count > best.count ? cur : best),
+      perCluster[0]
+    );
+    const peakDensityCluster = perCluster.reduce(
+      (best, cur) => (cur.per1k > best.per1k ? cur : best),
+      perCluster[0]
+    );
+
+    return {
+      query: trimmedCustomQuery,
+      queryKey,
+      perCluster,
+      totalOccurrences,
+      totalMatchedSurahs,
+      peakCountCluster,
+      peakDensityCluster,
+    };
+  }, [trimmedCustomQuery, clustersAnalysisData, effectiveNormLevel, effectiveLexicalOptions, searchMatchMode]);
 
   const activeClusterData = useMemo(() => {
     return (
@@ -497,21 +610,24 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
               ))}
             </div>
 
-            {/* Filters Drawer Button */}
+            {/* Inline Filters Panel Toggle */}
             <button
               type="button"
-              onClick={() => setIsFiltersDrawerOpen(true)}
+              aria-expanded={isFiltersOpen}
+              onClick={() => setIsFiltersOpen(prev => !prev)}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border text-[11px] font-mono cursor-pointer whitespace-nowrap transition-colors ${
-                isLight
-                  ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] hover:border-[#1A5C5C]/50'
-                  : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] hover:border-[#2B7470]/60'
+                isFiltersOpen
+                  ? 'bg-[#1A5C5C] dark:bg-[#2B7470] border-[#1A5C5C] dark:border-[#2B7470] text-[#F4F0E7] font-bold'
+                  : isLight
+                    ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] hover:border-[#1A5C5C]/50'
+                    : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] hover:border-[#2B7470]/60'
               }`}
             >
-              <SlidersHorizontal className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#79A9A0]" />
-              <span>فلاتر المفردات</span>
+              <SlidersHorizontal className={`w-3.5 h-3.5 ${isFiltersOpen ? 'text-[#F4F0E7]' : 'text-[#1A5C5C] dark:text-[#79A9A0]'}`} />
+              <span>فلاتر وضوابط المعجم</span>
               {activeFilterCount > 0 && (
-                <span className="px-1.5 rounded-[4px] font-mono text-[10px] font-bold tabular-nums bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7]">
-                  {activeFilterCount}
+                <span className="font-mono text-[10px] font-bold tabular-nums opacity-90">
+                  ({activeFilterCount})
                 </span>
               )}
             </button>
@@ -542,20 +658,17 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
         )}
       </div>
 
-      {/* Filters Drawer */}
-      <LabDrawer
-        isOpen={isFiltersDrawerOpen}
-        onClose={() => setIsFiltersDrawerOpen(false)}
-        title="ضوابط الفلترة والتوحيد المعجمي"
-        subtitle="استبعاد الأدوات والضمائر، وتجريد السوابق، وعدد الألفاظ المعروضة لكل عنقود"
-        icon={<SlidersHorizontal className="w-4 h-4" />}
-      >
+      {/* Inline Central-Engine-Synced Lexical Filters (No Side Drawer) */}
+      {isFiltersOpen && (
         <LexicalFilterControlPanel
           options={lexicalOptions}
           onChange={setLexicalOptions}
           activeSurahsCount={surahs.length}
+          embedded={true}
+          normalizationLevel={effectiveNormLevel}
+          onChangeNormalizationLevel={setNormalizationLevel}
         />
-      </LabDrawer>
+      )}
 
       {/* ========================================================================= */}
       {/* MODE 1: 7-CLUSTER COMPACT GRID (4 cols on xl) */}
@@ -739,155 +852,400 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
       )}
 
       {/* ========================================================================= */}
-      {/* MODE 2: DRILLDOWN HORIZONTAL SPLIT (Chart 7 cols + Words Grid 5 cols) */}
+      {/* MODE 2: DRILLDOWN (CUSTOM WORD SEARCH ACROSS 7 CLUSTERS + SINGLE CLUSTER) */}
       {/* ========================================================================= */}
       {viewFormat === 'drilldown' && (
         <div className={`p-3.5 rounded-[8px] border transition-colors space-y-3 ${cardClass}`}>
-          {/* Cluster Selector & Metrics Header */}
-          <div
-            className={`flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 border-b pb-3 ${
-              isLight ? 'border-[#E8E2D6]' : 'border-[#23302D]'
-            }`}
-          >
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span
-                  className="w-2.5 h-2.5 rounded-[2px] shrink-0"
-                  style={{ backgroundColor: activeClusterData.clusterDef.color }}
-                  aria-hidden="true"
+          {/* Custom Word Search Bar Across All 7 Clusters */}
+          <div className={`p-2.5 rounded-[6px] border space-y-2 ${wellClass}`}>
+            <div className="flex flex-col md:flex-row md:items-center gap-2">
+              <div className="relative flex-1 min-w-0">
+                <Search className="w-3.5 h-3.5 text-[#53605E] dark:text-[#A8BCB9] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="cluster-custom-word-search"
+                  type="text"
+                  dir="rtl"
+                  value={customWordSearch}
+                  onChange={e => setCustomWordSearch(e.target.value)}
+                  placeholder="ابحث عن كلمة مخصصة لرؤية تكرارها في كل عنقود (مثل: الله، الجنة، النار، موسى، الصلاة)..."
+                  className={`w-full pr-8 pl-8 py-1.5 rounded-[6px] border text-xs font-sans-arabic outline-none transition-colors ${
+                    isLight
+                      ? 'bg-[#FBF9F2] border-[#DED8C9] text-[#0F1419] placeholder:text-[#7B8885] focus:border-[#1A5C5C]'
+                      : 'bg-[#172322] border-[#33433F] text-[#F4F0E7] placeholder:text-[#8B9B96] focus:border-[#2B7470]'
+                  }`}
                 />
-                <h4 className="text-sm font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] truncate">
-                  {activeClusterData.clusterDef.name} ({activeClusterData.shortTraditional})
-                </h4>
+                {customWordSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setCustomWordSearch('')}
+                    aria-label="مسح البحث عن الكلمة"
+                    className="absolute left-2 top-1/2 -translate-y-1/2 p-0.5 text-[#53605E] hover:text-[#0F1419] dark:text-[#A8BCB9] dark:hover:text-[#F4F0E7] cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-mono tabular-nums text-[#53605E] dark:text-[#A8BCB9] mt-1">
-                <span>{activeClusterData.displayTotalTokens.toLocaleString('en-US')} توكن</span>
-                <span className="text-[#B8935F]">·</span>
-                <span>{activeClusterData.uniqueFilteredWords.toLocaleString('en-US')} نوع</span>
-                <span className="text-[#B8935F]">·</span>
-                <span className="text-[#1A5C5C] dark:text-[#79A9A0] font-bold">
-                  HD-D₄₂: {activeClusterData.hdd42 !== null ? `${activeClusterData.hdd42}%` : '—'}
-                </span>
-                <span className="text-[#B8935F]">·</span>
-                <span>MTLD: {activeClusterData.mtldConcat ?? '—'}</span>
-                <span className="text-[#B8935F]">·</span>
-                <span>H: {activeClusterData.entropyBits}</span>
-                <span className="text-[#B8935F]">·</span>
-                <span className="text-[#8C6B37] dark:text-[#C5A16A]">
-                  Hapax_V: {activeClusterData.hapaxOverTypesPct}%
-                </span>
+
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0 font-sans-arabic text-[11px]">
+                <div className={`inline-flex items-center gap-0.5 p-0.5 rounded-[5px] border ${isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'}`}>
+                  <button
+                    type="button"
+                    onClick={() => setSearchMatchMode('exact')}
+                    className={`px-2 py-1 rounded-[4px] transition-colors cursor-pointer whitespace-nowrap ${
+                      searchMatchMode === 'exact'
+                        ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] font-bold'
+                        : 'text-[#53605E] dark:text-[#A8BCB9]'
+                    }`}
+                  >
+                    كلمة مطابقة
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSearchMatchMode('contains')}
+                    className={`px-2 py-1 rounded-[4px] transition-colors cursor-pointer whitespace-nowrap ${
+                      searchMatchMode === 'contains'
+                        ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] font-bold'
+                        : 'text-[#53605E] dark:text-[#A8BCB9]'
+                    }`}
+                  >
+                    يحتوي اللفظ
+                  </button>
+                </div>
+
+                {customWordClusterResults && (
+                  <div className={`inline-flex items-center gap-0.5 p-0.5 rounded-[5px] border ${isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'}`}>
+                    <button
+                      type="button"
+                      onClick={() => setSearchChartMetric('count')}
+                      className={`px-2 py-1 rounded-[4px] transition-colors cursor-pointer whitespace-nowrap ${
+                        searchChartMetric === 'count'
+                          ? 'bg-[#8C6B37] dark:bg-[#C5A16A] text-[#F4F0E7] dark:text-[#101817] font-bold'
+                          : 'text-[#53605E] dark:text-[#A8BCB9]'
+                      }`}
+                    >
+                      التكرار
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSearchChartMetric('per1k')}
+                      className={`px-2 py-1 rounded-[4px] transition-colors cursor-pointer whitespace-nowrap ${
+                        searchChartMetric === 'per1k'
+                          ? 'bg-[#8C6B37] dark:bg-[#C5A16A] text-[#F4F0E7] dark:text-[#101817] font-bold'
+                          : 'text-[#53605E] dark:text-[#A8BCB9]'
+                      }`}
+                    >
+                      لكل 1000 كلمة
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 
-            <div className={`grid grid-cols-7 gap-1 p-1 rounded-[6px] border shrink-0 ${wellClass}`}>
-              {clustersAnalysisData.map(c => {
-                const isSelected = selectedClusterId === c.clusterDef.id;
-                return (
-                  <button
-                    key={c.clusterDef.id}
-                    type="button"
-                    onClick={() => setSelectedClusterId(c.clusterDef.id)}
-                    className={`px-2 py-1 rounded-[4px] text-[11px] font-mono tabular-nums whitespace-nowrap transition-colors cursor-pointer text-center ${
-                      isSelected
-                        ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] font-bold'
-                        : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
-                    }`}
-                    title={`${c.clusterDef.name} (${c.shortTraditional})`}
-                  >
-                    C{c.clusterDef.id}
-                  </button>
-                );
-              })}
-            </div>
+            {customWordClusterResults && (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-[#53605E] dark:text-[#A8BCB9]">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span className="font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] font-bold">
+                    نتائج «{customWordClusterResults.query}»:
+                  </span>
+                  <span>
+                    الإجمالي: <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">{customWordClusterResults.totalOccurrences.toLocaleString('en-US')}</strong> تكراراً
+                  </span>
+                  <span>·</span>
+                  <span>في {customWordClusterResults.totalMatchedSurahs} سورة</span>
+                  {customWordClusterResults.totalOccurrences > 0 && (
+                    <>
+                      <span>·</span>
+                      <span>
+                        أعلى تكرار: <strong className="text-[#8C6B37] dark:text-[#C5A16A]">{customWordClusterResults.peakCountCluster.clusterLabel} ({customWordClusterResults.peakCountCluster.count.toLocaleString('en-US')})</strong>
+                      </span>
+                      <span>·</span>
+                      <span>
+                        أعلى كثافة: <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">{customWordClusterResults.peakDensityCluster.clusterLabel} ({customWordClusterResults.peakDensityCluster.per1k}/1k)</strong>
+                      </span>
+                    </>
+                  )}
+                </div>
+                {customWordClusterResults.totalOccurrences === 0 && (
+                  <span className="font-sans-arabic text-[#8C6B37] dark:text-[#C5A16A]">
+                    لا توجد مطابقات — تحقق من الفلاتر النشطة أو جرّب وضع «يحتوي اللفظ».
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Horizontal 12-col Split: Bar Chart + Interactive Word Cards */}
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-3.5 items-start">
-            <div className="xl:col-span-7 h-72 w-full" dir="ltr">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData} margin={{ top: 10, right: 16, left: -10, bottom: 24 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
-                  <XAxis
-                    dataKey="word"
-                    stroke={axisStroke}
-                    tick={{
-                      fill: axisTickFill,
-                      fontFamily: 'Amiri',
-                      fontWeight: 'bold',
-                      fontSize: 13,
-                    }}
-                  />
-                  <YAxis stroke={axisStroke} fontSize={10} />
-                  <Tooltip
-                    contentStyle={tooltipStyle}
-                    formatter={(val: any, _name: any, item: any) => {
-                      const p = item.payload;
-                      const variantsStr = p.mergedVariants
-                        ? ` (مدمج: ${p.mergedVariants.map((v: any) => v.variant).join('، ')})`
-                        : '';
-                      return [
-                        `${Number(val).toLocaleString('en-US')} تكرار (${p.percentage}%) في ${p.surahCount} سورة${variantsStr}`,
-                        `${p.word}`,
-                      ];
-                    }}
-                    labelFormatter={label => `المفردة: ${label}`}
-                  />
-                  <Bar dataKey="count" radius={[4, 4, 0, 0]}>
-                    {chartData.map((entry, index) => (
-                      <Cell
-                        key={`cell-word-${index}`}
-                        fill={
-                          index === 0
-                            ? isLight
-                              ? '#8C6B37'
-                              : '#C5A16A'
-                            : isLight
-                              ? '#1A5C5C'
-                              : '#2B7470'
-                        }
-                        className="cursor-pointer hover:opacity-85"
-                        onClick={() => {
-                          const targetWordObj = activeClusterData.topWords[index];
-                          if (targetWordObj) handleWordClick(targetWordObj);
+          {customWordClusterResults ? (
+            /* CUSTOM SEARCH ACROSS ALL 7 CLUSTERS */
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-3.5 items-start">
+              <div className="xl:col-span-7 space-y-1.5">
+                <div className="flex items-center justify-between text-xs font-sans-arabic">
+                  <h4 className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                    توزيع «{customWordClusterResults.query}» عبر العناقيد السبعة (C1–C7)
+                  </h4>
+                  <span className="text-[11px] font-mono text-[#53605E] dark:text-[#A8BCB9]">
+                    {searchChartMetric === 'count' ? 'عدد التكرارات' : 'التكرار لكل 1,000 كلمة'}
+                  </span>
+                </div>
+                <div className="h-72 w-full" dir="ltr">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={customWordClusterResults.perCluster}
+                      margin={{ top: 10, right: 16, left: -10, bottom: 20 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
+                      <XAxis
+                        dataKey="clusterLabel"
+                        stroke={axisStroke}
+                        tick={{
+                          fill: axisTickFill,
+                          fontFamily: 'IBM Plex Mono',
+                          fontWeight: 'bold',
+                          fontSize: 12,
                         }}
                       />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+                      <YAxis stroke={axisStroke} fontSize={10} />
+                      <Tooltip
+                        contentStyle={tooltipStyle}
+                        formatter={(val: any, _name: any, item: any) => {
+                          const p = item.payload;
+                          const variantsPreview =
+                            p.mergedVariants && p.mergedVariants.length > 0
+                              ? ` (${p.mergedVariants
+                                  .slice(0, 4)
+                                  .map((v: MergedVariantInfo) => `${v.variant}: ${v.count}`)
+                                  .join('، ')})`
+                              : '';
+                          return [
+                            `${p.count.toLocaleString('en-US')} تكرار · ${p.per1k}/1k كلمة · ${p.percentage}% · ${p.matchedSurahsCount}/${p.totalSurahs} سور${variantsPreview}`,
+                            `${p.clusterName}`,
+                          ];
+                        }}
+                        labelFormatter={label => `العنقود: ${label}`}
+                      />
+                      <Bar dataKey={searchChartMetric} radius={[4, 4, 0, 0]}>
+                        {customWordClusterResults.perCluster.map((entry, idx) => (
+                          <Cell
+                            key={`cell-search-${entry.clusterId}-${idx}`}
+                            fill={
+                              entry.clusterId === customWordClusterResults.peakCountCluster.clusterId &&
+                              entry.count > 0
+                                ? isLight
+                                  ? '#8C6B37'
+                                  : '#C5A16A'
+                                : entry.color
+                            }
+                            className={entry.count > 0 ? 'cursor-pointer hover:opacity-85' : 'opacity-40'}
+                            onClick={() => {
+                              if (entry.count > 0) handleWordClick(entry.clickableWordObj);
+                            }}
+                          />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
 
-            <div className="xl:col-span-5 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-2 gap-1.5 font-mono tabular-nums">
-              {activeClusterData.topWords.map((w, idx) => (
-                <button
-                  key={w.word}
-                  type="button"
-                  onClick={() => handleWordClick(w)}
-                  title="انقر لعرض الآيات المطابقة"
-                  className={`p-2 rounded-[6px] border text-right cursor-pointer transition-colors ${
-                    isLight
-                      ? 'bg-[#F7F4EA] hover:bg-[#EFECE2] border-[#DED8C9]'
-                      : 'bg-[#121C1B] hover:bg-[#192826] border-[#33433F]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="font-heading font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7] truncate">
-                      {w.word}
-                    </span>
-                    <span className="text-[10px] text-[#53605E] dark:text-[#A8BCB9]">
-                      #{idx + 1}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-1 text-[11px] mt-1">
-                    <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">
-                      {w.count.toLocaleString('en-US')}
-                    </strong>
-                    <span className="text-[#53605E] dark:text-[#A8BCB9]">{w.percentage}%</span>
-                  </div>
-                </button>
-              ))}
+              <div className="xl:col-span-5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-1.5 font-mono tabular-nums">
+                {customWordClusterResults.perCluster.map(row => (
+                  <button
+                    key={row.clusterId}
+                    type="button"
+                    disabled={row.count === 0}
+                    onClick={() => row.count > 0 && handleWordClick(row.clickableWordObj)}
+                    title={row.count > 0 ? 'انقر لعرض الآيات المطابقة في هذا العنقود' : 'لا توجد مطابقات في هذا العنقود'}
+                    className={`p-2 rounded-[6px] border text-right transition-colors flex items-center justify-between gap-2 ${
+                      row.count > 0
+                        ? isLight
+                          ? 'bg-[#F7F4EA] hover:bg-[#EFECE2] border-[#DED8C9] cursor-pointer'
+                          : 'bg-[#121C1B] hover:bg-[#192826] border-[#33433F] cursor-pointer'
+                        : isLight
+                          ? 'bg-[#FBF9F2] border-[#E8E2D6] opacity-55 cursor-default'
+                          : 'bg-[#172322] border-[#23302D] opacity-55 cursor-default'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className="w-2 h-2 rounded-[2px] shrink-0"
+                          style={{ backgroundColor: row.color }}
+                          aria-hidden="true"
+                        />
+                        <span className="font-heading font-bold text-xs text-[#0F1419] dark:text-[#F4F0E7] truncate">
+                          {row.clusterLabel} · {row.shortTraditional}
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-[#53605E] dark:text-[#A8BCB9] mt-0.5 truncate">
+                        {row.matchedSurahsCount}/{row.totalSurahs} سور · {row.per1k}/1k كلمة
+                        {row.mergedVariants.length > 1 &&
+                          ` · صيغ: ${row.mergedVariants
+                            .slice(0, 3)
+                            .map(v => `${v.variant}(${v.count})`)
+                            .join('، ')}`}
+                      </div>
+                    </div>
+                    <div className="text-left shrink-0">
+                      <strong className="text-sm text-[#1A5C5C] dark:text-[#C5A16A] block leading-tight">
+                        {row.count.toLocaleString('en-US')}
+                      </strong>
+                      <span className="text-[10px] text-[#53605E] dark:text-[#A8BCB9]">
+                        {row.percentage}%
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          ) : (
+            /* DEFAULT SINGLE-CLUSTER TOP WORDS DRILLDOWN */
+            <>
+              {/* Cluster Selector & Metrics Header */}
+              <div
+                className={`flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 border-b pb-3 ${
+                  isLight ? 'border-[#E8E2D6]' : 'border-[#23302D]'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="w-2.5 h-2.5 rounded-[2px] shrink-0"
+                      style={{ backgroundColor: activeClusterData.clusterDef.color }}
+                      aria-hidden="true"
+                    />
+                    <h4 className="text-sm font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] truncate">
+                      {activeClusterData.clusterDef.name} ({activeClusterData.shortTraditional})
+                    </h4>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-mono tabular-nums text-[#53605E] dark:text-[#A8BCB9] mt-1">
+                    <span>{activeClusterData.displayTotalTokens.toLocaleString('en-US')} توكن</span>
+                    <span className="text-[#B8935F]">·</span>
+                    <span>{activeClusterData.uniqueFilteredWords.toLocaleString('en-US')} نوع</span>
+                    <span className="text-[#B8935F]">·</span>
+                    <span className="text-[#1A5C5C] dark:text-[#79A9A0] font-bold">
+                      HD-D₄₂: {activeClusterData.hdd42 !== null ? `${activeClusterData.hdd42}%` : '—'}
+                    </span>
+                    <span className="text-[#B8935F]">·</span>
+                    <span>MTLD: {activeClusterData.mtldConcat ?? '—'}</span>
+                    <span className="text-[#B8935F]">·</span>
+                    <span>H: {activeClusterData.entropyBits}</span>
+                    <span className="text-[#B8935F]">·</span>
+                    <span className="text-[#8C6B37] dark:text-[#C5A16A]">
+                      Hapax_V: {activeClusterData.hapaxOverTypesPct}%
+                    </span>
+                  </div>
+                </div>
+
+                <div className={`grid grid-cols-7 gap-1 p-1 rounded-[6px] border shrink-0 ${wellClass}`}>
+                  {clustersAnalysisData.map(c => {
+                    const isSelected = selectedClusterId === c.clusterDef.id;
+                    return (
+                      <button
+                        key={c.clusterDef.id}
+                        type="button"
+                        onClick={() => setSelectedClusterId(c.clusterDef.id)}
+                        className={`px-2 py-1 rounded-[4px] text-[11px] font-mono tabular-nums whitespace-nowrap transition-colors cursor-pointer text-center ${
+                          isSelected
+                            ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] font-bold'
+                            : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                        }`}
+                        title={`${c.clusterDef.name} (${c.shortTraditional})`}
+                      >
+                        C{c.clusterDef.id}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Horizontal 12-col Split: Bar Chart + Interactive Word Cards */}
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-3.5 items-start">
+                <div className="xl:col-span-7 h-72 w-full" dir="ltr">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={chartData} margin={{ top: 10, right: 16, left: -10, bottom: 24 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
+                      <XAxis
+                        dataKey="word"
+                        stroke={axisStroke}
+                        tick={{
+                          fill: axisTickFill,
+                          fontFamily: 'Amiri',
+                          fontWeight: 'bold',
+                          fontSize: 13,
+                        }}
+                      />
+                      <YAxis stroke={axisStroke} fontSize={10} />
+                      <Tooltip
+                        contentStyle={tooltipStyle}
+                        formatter={(val: any, _name: any, item: any) => {
+                          const p = item.payload;
+                          const variantsStr = p.mergedVariants
+                            ? ` (مدمج: ${p.mergedVariants.map((v: any) => v.variant).join('، ')})`
+                            : '';
+                          return [
+                            `${Number(val).toLocaleString('en-US')} تكرار (${p.percentage}%) في ${p.surahCount} سورة${variantsStr}`,
+                            `${p.word}`,
+                          ];
+                        }}
+                        labelFormatter={label => `المفردة: ${label}`}
+                      />
+                      <Bar dataKey="count" radius={[4, 4, 0, 0]}>
+                        {chartData.map((entry, index) => (
+                          <Cell
+                            key={`cell-word-${index}`}
+                            fill={
+                              index === 0
+                                ? isLight
+                                  ? '#8C6B37'
+                                  : '#C5A16A'
+                                : isLight
+                                  ? '#1A5C5C'
+                                  : '#2B7470'
+                            }
+                            className="cursor-pointer hover:opacity-85"
+                            onClick={() => {
+                              const targetWordObj = activeClusterData.topWords[index];
+                              if (targetWordObj) handleWordClick(targetWordObj);
+                            }}
+                          />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+
+                <div className="xl:col-span-5 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-2 gap-1.5 font-mono tabular-nums">
+                  {activeClusterData.topWords.map((w, idx) => (
+                    <button
+                      key={w.word}
+                      type="button"
+                      onClick={() => handleWordClick(w)}
+                      title="انقر لعرض الآيات المطابقة"
+                      className={`p-2 rounded-[6px] border text-right cursor-pointer transition-colors ${
+                        isLight
+                          ? 'bg-[#F7F4EA] hover:bg-[#EFECE2] border-[#DED8C9]'
+                          : 'bg-[#121C1B] hover:bg-[#192826] border-[#33433F]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-heading font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7] truncate">
+                          {w.word}
+                        </span>
+                        <span className="text-[10px] text-[#53605E] dark:text-[#A8BCB9]">
+                          #{idx + 1}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-1 text-[11px] mt-1">
+                        <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">
+                          {w.count.toLocaleString('en-US')}
+                        </strong>
+                        <span className="text-[#53605E] dark:text-[#A8BCB9]">{w.percentage}%</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
         </div>
       )}
 
@@ -1011,7 +1369,7 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
           totalSurahAyahs={selectedWordForModal.totalSurahAyahs}
           wordItem={selectedWordForModal.wordItem}
           corpusSurah={selectedWordForModal.corpusSurah}
-          lexicalOptions={lexicalOptions}
+          lexicalOptions={effectiveLexicalOptions}
           onOpenInReader={onOpenInReader}
         />
       )}
