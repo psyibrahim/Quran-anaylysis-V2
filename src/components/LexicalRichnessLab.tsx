@@ -1170,6 +1170,7 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
           surahNumber={analysis.surahNumber}
           totalSurahAyahs={currentSurah.totalAyahs || 0}
           corpusSurah={currentSurah}
+          normalizationLevel={unifyLemmas ? 'L5' : 'L3'}
           onOpenInReader={onSelectSurah}
         />
       )}

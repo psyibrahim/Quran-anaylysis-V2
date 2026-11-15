@@ -19,6 +19,7 @@ import { QuranAyah, QuranSurahCorpus } from '../types';
 import { 
   WordFrequencyItem, 
   LexicalFilterOptions, 
+  LexicalNormalizationLevel,
   findMatchingAyahsForWord, 
   MatchedAyahResult,
   cleanArabicWord
@@ -50,6 +51,7 @@ export interface WordVersesModalProps {
   wordItem?: WordFrequencyItem;
   corpusSurah?: QuranSurahCorpus;
   lexicalOptions?: LexicalFilterOptions;
+  normalizationLevel?: LexicalNormalizationLevel;
   onOpenInReader?: (surahNumber: number, verseNumber?: number) => void;
 }
 
@@ -63,6 +65,7 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
   wordItem,
   corpusSurah,
   lexicalOptions,
+  normalizationLevel = 'L3' as LexicalNormalizationLevel,
   onOpenInReader,
 }) => {
   const { theme } = useTheme();
@@ -91,9 +94,11 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
       corpusSurah.ayahs,
       word,
       lexicalOptions,
-      wordItem?.mergedVariants
+      wordItem?.mergedVariants,
+      normalizationLevel,
+      wordItem?.matchedLemmas
     );
-  }, [corpusSurah, word, lexicalOptions, wordItem?.mergedVariants]);
+  }, [corpusSurah, word, lexicalOptions, wordItem?.mergedVariants, wordItem?.matchedLemmas, normalizationLevel]);
 
   // Pre-calculate full merged variants breakdown with exact counts
   const actualMergedVariants = useMemo(() => {

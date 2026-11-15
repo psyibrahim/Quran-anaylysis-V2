@@ -236,20 +236,54 @@ export const INTRINSIC_LAM_WORDS = new Set([
   'لدى', 'لديه', 'لديهم', 'لدينا', 'لماذا', 'لهو', 'لغو', 'لحاف', 'لمزة', 'لمز'
 ]);
 
+export type LexicalTokenStage = 'raw' | 'l3' | 'l5';
+
+export interface CanonicalLemmaOptions {
+  /**
+   * مصدر النص المُمرَّر:
+   * - 'raw': توكن مصحفي خام مشكول (الافتراضي عند التمرير من النص المصحفي)
+   * - 'l3': نص منظف وفق L3 ومجرد من التشكيل
+   * - 'l5': مفتاح معجمي نهائي وفق L5 (لا يُعاد تطبيعه أو تأويله)
+   */
+  inputStage?: LexicalTokenStage;
+}
+
+export interface SameLexicalLemmaOptions {
+  firstStage?: LexicalTokenStage;
+  secondStage?: LexicalTokenStage;
+}
+
 /**
  * استخراج الأصل المعجمي الموحد للكلمة (Canonical Lexical Lemma)
  * يجمع الكلمات التي تمثل لفظاً واحداً في اللغة العربية تحت أصل معجمي واحد موحد:
  * 1. يوحد كافة تصاريف وسوابق لفظ الجلالة (الله، والله، بالله، تالله، لله، ولله، فلله، فالله، وبالله، فبالله، ابالله، وتالله) تحت "الله"
  * 2. يوحد سوابق العطف (الواو، الفاء) مع صيانة الكلمات الأصيلة
- * 3. يوحد سوابق الجر المتصلة (الباء، اللام، الكاف) وتاء القسم مع مراعاة أل التعريف وإدغام اللام (للناس -> الناس، بالحق -> الحق)
- * 4. يوحد الأسماء الموصولة والضمائر وأسماء الإشارة
+ * 3. يوحد الأسماء الموصولة وأسماء الإشارة والضمائر والأدوات ضمن قوائم مغلقة منضبطة
  */
-export function toCanonicalLexicalLemma(rawWord: string): string {
+export function toCanonicalLexicalLemma(rawWord: string, options?: CanonicalLemmaOptions): string {
   if (!rawWord) return '';
-  const w = cleanQuranicWord(rawWord);
+  const trimmed = rawWord.trim();
+  if (!trimmed) return '';
+
+  // العقد البرمجي: لا يُسمح بإعادة تطبيع مفتاح L5 محسوب مسبقاً
+  if (options?.inputStage === 'l5') {
+    return trimmed;
+  }
+
+  const treatAsUnvocalizedL3 = options?.inputStage === 'l3';
+
+  // 0. حفظ الدلالات التشكيلية اللازمة لتمييز التصادمات المعجمية قبل إزالة الحركات
+  const rawStrippedControl = trimmed.replace(/[\uFEFF\u200B-\u200D\u06D6-\u06E9\u06EB\u06ED\u0640]/g, '');
+  const hasVocalization = !treatAsUnvocalizedL3 && /[\u064B-\u065F\u0670\u06EA\u06EC]/.test(rawStrippedControl);
+  const hasTanweenFath = !treatAsUnvocalizedL3 && /[\u064B\u0657]/.test(rawStrippedControl);
+
+  // تجنب إعادة استدعاء cleanQuranicWord على نص مُنظَّف مسبقاً (حروف عربية قياسية خالصة)
+  // لمنع فقدان الهمزة الأصلية في مثل: جزءا، سوءا، ردءا، رءا، رءاه...
+  const isAlreadyCleaned = /^[\u0621-\u064A]+$/.test(trimmed) && trimmed !== 'فى';
+  const w = isAlreadyCleaned ? trimmed : cleanQuranicWord(trimmed);
   if (!w || w.length < 2) return w;
 
-  // توحيد الألف والياء لسهولة المطابقة المعجمية الجذرية
+  // توحيد الألف والياء فقط للقواعد التي لا تنشئ تصادماً معجمياً (لفظ الجلالة، الموصولات، الإشارة)
   const wNorm = w.replace(/[إأآٱ]/g, 'ا').replace(/ى/g, 'ي');
 
   // 1. لفظ الجلالة الشريف وكافة متعلقاته وسوابقه العاطفة وحروف الجر والقسم
@@ -273,19 +307,46 @@ export function toCanonicalLexicalLemma(rawWord: string): string {
   if (wNorm === 'هؤلاء' || wNorm === 'وهؤلاء' || wNorm === 'فهؤلاء') return 'هؤلاء';
   if (wNorm === 'اولئك' || wNorm === 'واولئك' || wNorm === 'فاولئك') return 'أولئك';
 
-  // 3. الضمائر
-  if (wNorm === 'هو' || wNorm === 'وهو' || wNorm === 'فهو') return 'هو';
+  // 3. الضمائر (مع حماية الفعل هَمَّ / وَهَمَّ من التحول إلى الضمير هم عند توفر التشكيل الخام)
+  if (w === 'هو' || w === 'وهو' || w === 'فهو') return 'هو';
   if (wNorm === 'هي' || wNorm === 'وهي' || wNorm === 'فهي') return 'هي';
-  if (wNorm === 'هم' || wNorm === 'وهم' || wNorm === 'فهم') return 'هم';
-  if (wNorm === 'نحن' || wNorm === 'ونحن' || wNorm === 'فنحن') return 'نحن';
+  if (w === 'هم' || w === 'وهم' || w === 'فهم') {
+    if (hasVocalization) {
+      const isHamVerb = /ه\u064E|م\u0651/.test(rawStrippedControl) || !/ه\u064F/.test(rawStrippedControl);
+      if (isHamVerb) {
+        return w === 'هم' ? 'هَمَّ' : w;
+      }
+    }
+    return 'هم';
+  }
+  if (w === 'نحن' || w === 'ونحن' || w === 'فنحن') return 'نحن';
 
-  // 4. الأدوات وحروف المعاني الشائعة
-  if (wNorm === 'لا' || wNorm === 'ولا' || wNorm === 'فلا') return 'لا';
-  if (wNorm === 'ما' || wNorm === 'وما' || wNorm === 'فما') return 'ما';
-  if (wNorm === 'ان' || wNorm === 'وان' || wNorm === 'فان') return 'إن';
-  if (wNorm === 'اذا' || wNorm === 'واذا' || wNorm === 'فاذا') return 'إذا';
-  if (wNorm === 'اذ' || wNorm === 'واذ' || wNorm === 'فاذ') return 'إذ';
-  if (wNorm === 'ثم' || wNorm === 'وثم') return 'ثم';
+  // 4. الأدوات وحروف المعاني الشائعة (مع صيانة الهمزات والفروق الصرفية)
+  if (w === 'لا' || w === 'ولا' || w === 'فلا') return 'لا';
+  if (w === 'ما' || w === 'وما' || w === 'فما') return 'ما';
+
+  // التمييز الصارم بين (إِنْ/إِنَّ) و(أَنْ/أَنَّ)، ومنع تحويل (فَانٍ) و(ءَانٍ) إلى (إن)
+  if (w === 'إن' || w === 'وإن' || w === 'فإن') return 'إن';
+  if (w === 'أن' || w === 'وأن' || w === 'فأن') return 'أن';
+  if (w === 'ان' && hasVocalization) {
+    // حالات ورش بالنقل/التسهيل الخالية من كرسي الهمزة (اِنْ/اِنَّ/ا۪ن vs اَنْ/اَنَّ)
+    if (/^ا[\u06EA\u06EC]?[\u0650\u06EA]/.test(rawStrippedControl)) return 'إن';
+    if (/^ا[\u06EC]?\u064E/.test(rawStrippedControl)) return 'أن';
+  }
+
+  // التمييز الصارم بين (إِذًا/وَإِذًا/فَإِذًا) المنوّنة و(إِذَا) الشرطية، وحماية (أَئِذَا) في ورش
+  if (w === 'إذا' || w === 'وإذا' || w === 'فإذا') {
+    return hasTanweenFath ? 'إذن' : 'إذا';
+  }
+  if (w === 'إذن' || w === 'وإذن' || w === 'فإذن') return 'إذن';
+  if (w === 'اذا' && hasVocalization && /^ا[\u06EA\u06EC]?[\u0650\u06EA]/.test(rawStrippedControl)) {
+    return hasTanweenFath ? 'إذن' : 'إذا';
+  }
+
+  if (w === 'إذ' || w === 'وإذ' || w === 'فإذ') return 'إذ';
+  if (w === 'اذ' && hasVocalization && /^ا[\u06EA\u06EC]?[\u0650\u06EA]/.test(rawStrippedControl)) return 'إذ';
+
+  if (w === 'ثم' || w === 'وثم') return 'ثم';
 
   // 5. صيانة تامة ومطلقة لأصول الكلمات وسائر المفردات:
   // يُمنع استخدام أي قواعد سطحية تحذف الحروف الأولى (ف، و، ب، ل) لمجرد ظهورها في بداية الكلمة؛
@@ -296,12 +357,12 @@ export function toCanonicalLexicalLemma(rawWord: string): string {
 /**
  * فحص ما إذا كانت كلمتان متطابقتين تحت الأصل المعجمي الواحد
  */
-export function isSameLexicalLemma(w1: string, w2: string): boolean {
+export function isSameLexicalLemma(w1: string, w2: string, options?: SameLexicalLemmaOptions): boolean {
   if (!w1 || !w2) return false;
-  const l1 = toCanonicalLexicalLemma(w1);
-  const l2 = toCanonicalLexicalLemma(w2);
+  const l1 = toCanonicalLexicalLemma(w1, options?.firstStage ? { inputStage: options.firstStage } : undefined);
+  const l2 = toCanonicalLexicalLemma(w2, options?.secondStage ? { inputStage: options.secondStage } : undefined);
   if (l1 === l2) return true;
-  return l1.replace(/[إأآٱ]/g, 'ا').replace(/ى/g, 'ي') === l2.replace(/[إأآٱ]/g, 'ا').replace(/ى/g, 'ي');
+  return l1.replace(/ى/g, 'ي') === l2.replace(/ى/g, 'ي');
 }
 
 /**

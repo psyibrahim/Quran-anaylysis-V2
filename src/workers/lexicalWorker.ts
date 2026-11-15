@@ -7,6 +7,7 @@
 import { 
   analyzeSurahLexiconAdvanced, 
   computeGlobalQuranLexicon, 
+  clearLexicalMetricsCache,
   SurahLexicalAnalysis, 
   QuranGlobalLexicalStats 
 } from '../utils/lexicalMetrics';
@@ -141,6 +142,7 @@ self.onmessage = (event: MessageEvent<LexicalWorkerRequest>) => {
       case 'CLEAR_CACHE': {
         workerSurahCache.clear();
         workerGlobalCache.clear();
+        clearLexicalMetricsCache();
         self.postMessage({
           type: 'CLEAR_CACHE_DONE',
           id: req.id

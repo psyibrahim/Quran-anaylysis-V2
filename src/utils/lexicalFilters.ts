@@ -8,7 +8,6 @@ import { QuranAyah, QuranSurahCorpus, SurahData } from '../types';
 import {
   cleanQuranicWord,
   toCanonicalLexicalLemma,
-  isSameLexicalLemma
 } from './arabic';
 
 export interface LexicalFilterOptions {
@@ -335,6 +334,7 @@ export interface WordFrequencyItem {
   count: number;
   percentage: number;
   mergedVariants?: MergedVariantInfo[];
+  matchedLemmas?: string[];
 }
 
 export interface LexicalAnalysisResult {
@@ -535,7 +535,9 @@ export function findMatchingAyahsForWord(
   ayahs: QuranAyah[] | undefined,
   targetWord: string,
   options?: LexicalFilterOptions,
-  mergedVariants?: MergedVariantInfo[]
+  mergedVariants?: MergedVariantInfo[],
+  normalizationLevel: LexicalNormalizationLevel = 'L3',
+  matchedLemmas?: string[]
 ): {
   matchingAyahs: MatchedAyahResult[];
   totalOccurrences: number;
@@ -547,14 +549,94 @@ export function findMatchingAyahsForWord(
     return { matchingAyahs, totalOccurrences };
   }
 
-  const cleanTarget = cleanArabicWord(targetWord);
+  const trimmedTarget = targetWord.trim();
+  if (!trimmedTarget) {
+    return { matchingAyahs, totalOccurrences };
+  }
+
+  // مسار L5 الصريح: المقارنة تتم حصراً بين مفاتيح L5 المحسوبة من التوكنات الخام المشكولة
+  // دون الخلط مع مفاتيح L3 السطحية أو إعادة تأويل مفتاح L5 غير المشكول
+  if (normalizationLevel === 'L5') {
+    const hasVocalizationMarks = (text: string) =>
+      /[\u064B-\u065F\u0670\u06EA\u06EC]/.test(
+        text.replace(/[\uFEFF\u200B-\u200D\u06D6-\u06E9\u06EB\u06ED\u0640]/g, '')
+      );
+    const finalizeL5 = (lemma: string): string =>
+      options ? normalizeOrthography(stripWordPrefixes(lemma, options), options) : lemma;
+
+    const targetStage = hasVocalizationMarks(trimmedTarget) ? 'raw' : 'l5';
+    const targetL5 = finalizeL5(
+      toCanonicalLexicalLemma(trimmedTarget, { inputStage: targetStage })
+    );
+    if (!targetL5) {
+      return { matchingAyahs, totalOccurrences };
+    }
+
+    const allowedL5Set = new Set<string>(
+      matchedLemmas && matchedLemmas.length > 0
+        ? matchedLemmas.map(l => finalizeL5(toCanonicalLexicalLemma(l, { inputStage: 'l5' })))
+        : [targetL5]
+    );
+
+    const isYaaCompatible = (a: string, b: string): boolean => {
+      if (a === b) return true;
+      if (a === 'على' || b === 'على' || a === 'علي' || b === 'علي') return false;
+      return a.replace(/ى$/g, 'ي') === b.replace(/ى$/g, 'ي');
+    };
+
+    ayahs.forEach(ayah => {
+      const tokens = (ayah.textUthmani || ayah.textSimple || '').trim().split(/\s+/);
+      const matchedIndices: number[] = [];
+      let ayahOccurrences = 0;
+
+      tokens.forEach((rawToken, idx) => {
+        if (!rawToken) return;
+        const stdWord = cleanArabicWord(rawToken);
+        if (!stdWord) return;
+
+        const tokenL5 = finalizeL5(toCanonicalLexicalLemma(rawToken, { inputStage: 'raw' }));
+        if (!tokenL5) return;
+
+        let isMatch = allowedL5Set.has(tokenL5);
+        if (!isMatch) {
+          for (const allowed of allowedL5Set) {
+            if (isYaaCompatible(tokenL5, allowed)) {
+              isMatch = true;
+              break;
+            }
+          }
+        }
+
+        if (isMatch) {
+          matchedIndices.push(idx);
+          ayahOccurrences++;
+        }
+      });
+
+      if (ayahOccurrences > 0) {
+        matchingAyahs.push({
+          ayah,
+          occurrencesCount: ayahOccurrences,
+          matchedTokenIndices: matchedIndices,
+        });
+        totalOccurrences += ayahOccurrences;
+      }
+    });
+
+    return {
+      matchingAyahs,
+      totalOccurrences,
+    };
+  }
+
+  const cleanTarget = cleanArabicWord(trimmedTarget);
   if (!cleanTarget) {
     return { matchingAyahs, totalOccurrences };
   }
 
-  // Pre-compute lookup sets for surface variants
+  // Pre-compute lookup sets for surface variants (L3 surface level only)
   const variantSet = new Set<string>();
-  
+
   const addVariants = (w: string) => {
     if (!w) return;
     variantSet.add(w);
@@ -562,9 +644,6 @@ export function findMatchingAyahsForWord(
     if (cleaned) {
       variantSet.add(cleaned);
       // Uthmani Dotless Yaa (ى) vs Modern Dotted Yaa (ي) compatibility:
-      // In the Uthmani text of the Quran, all final Yaas are written dotless (ى).
-      // On standard modern Arabic keyboards, users always type final Yaa with dots (ي).
-      // They are the exact same orthographic word and must always be matched bidirectionally.
       variantSet.add(cleaned.replace(/ى/g, 'ي'));
       variantSet.add(cleaned.replace(/ي/g, 'ى'));
       variantSet.add(cleaned.replace(/ى$/g, 'ي'));
@@ -588,18 +667,7 @@ export function findMatchingAyahsForWord(
   addVariants(targetWord);
   addVariants(cleanTarget);
 
-  // إذا كانت الكلمة المستهدفة هي "الله" أو أي من صيغها، نضيف كافة تصاريفها القرآنية
-  const canonTarget = toCanonicalLexicalLemma(cleanTarget);
-  if (canonTarget === 'الله') {
-    const ALLAH_CANONICAL_VARIANTS = [
-      'الله', 'والله', 'بالله', 'تالله', 'لله', 'ولله', 'فلله', 'فالله', 
-      'وبالله', 'فبالله', 'ابالله', 'وتالله'
-    ];
-    ALLAH_CANONICAL_VARIANTS.forEach(v => addVariants(v));
-  }
-
   if (mergedVariants && mergedVariants.length > 0) {
-
     mergedVariants.forEach(v => {
       addVariants(v.variant);
     });
@@ -622,7 +690,6 @@ export function findMatchingAyahsForWord(
       if (!stdWord) return; // Skip punctuation, waqf symbols, or non-letter tokens
 
       // حماية صارمة لمنع التداخل والخلط بين الكلمات (Strict Tokenization Boundaries):
-      // 1. "على" (حرف جر) لا يجوز أبداً أن يطابق "العلى" أو "الأعلى" أو "لعلي/لعلى" أو "عليم" أو "عليهم"
       if (cleanTarget === 'على' || cleanTarget.replace(/ى/g, 'ي') === 'علي') {
         if (
           stdWord === 'العلى' || stdWord === 'العليا' || stdWord === 'الاعلى' || stdWord === 'الأعلى' ||
@@ -634,7 +701,6 @@ export function findMatchingAyahsForWord(
         }
       }
 
-      // 2. "نساء" لا يجوز أبداً أن يطابق "الانسان" أو "الإنسان" أو "ينساك" أو "ننسخ"
       if (cleanTarget === 'نساء' || cleanTarget === 'النساء') {
         if (
           stdWord.includes('انسان') || stdWord.includes('إنسان') ||
@@ -666,7 +732,7 @@ export function findMatchingAyahsForWord(
           isMatch = true;
         }
       } else {
-        // Direct or variant match (strict orthography with Uthmani Yaa/Maqsura compatibility and Hamza equivalence)
+        // Direct or variant match in L3 mode (no implicit L5 lemma expansion)
         if (
           stdWord === cleanTarget ||
           stdWord === targetWord ||
@@ -710,11 +776,6 @@ export function findMatchingAyahsForWord(
               isMatch = true;
             }
           }
-        }
-
-        // 3. المطابقة المعجمية الجذرية الموحدة (Canonical Lemma Match)
-        if (!isMatch && isSameLexicalLemma(stdWord, cleanTarget)) {
-          isMatch = true;
         }
       }
 
@@ -784,9 +845,10 @@ export function tokenizeSurahCorpus(
     if (!text) continue;
     const rawParts = text.split(/\s+/);
     for (let j = 0; j < rawParts.length; j++) {
-      const cleaned = cleanArabicWord(rawParts[j]);
+      const rawToken = rawParts[j];
+      const cleaned = cleanArabicWord(rawToken);
       if (!cleaned) continue;
-      tokens.push(level === 'L5' ? toCanonicalLexicalLemma(cleaned) : cleaned);
+      tokens.push(level === 'L5' ? toCanonicalLexicalLemma(rawToken, { inputStage: 'raw' }) : cleaned);
     }
   }
   return tokens;

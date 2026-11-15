@@ -4,17 +4,31 @@ import {
   SurahLexicalAnalysis, 
   QuranGlobalLexicalStats,
   analyzeSurahLexiconAdvanced,
-  computeGlobalQuranLexicon
+  computeGlobalQuranLexicon,
+  clearLexicalMetricsCache
 } from '../utils/lexicalMetrics';
 import { LexicalWorkerRequest, LexicalWorkerResponse } from '../workers/lexicalWorker';
 
 // Multi-tier client-side memoization caches
 const globalClientSurahCache = new Map<string, SurahLexicalAnalysis>();
 const globalClientGlobalCache = new Map<string, QuranGlobalLexicalStats>();
+const activeLexicalWorkers = new Set<Worker>();
 
 export function clearClientLexicalCaches(): void {
   globalClientSurahCache.clear();
   globalClientGlobalCache.clear();
+  clearLexicalMetricsCache();
+  const clearId = `clear_${Date.now()}`;
+  activeLexicalWorkers.forEach(worker => {
+    try {
+      worker.postMessage({
+        type: 'CLEAR_CACHE',
+        id: clearId
+      } as LexicalWorkerRequest);
+    } catch {
+      // ignore already-terminated workers
+    }
+  });
 }
 
 interface UseLexicalWorkerProps {
@@ -92,7 +106,10 @@ export function useLexicalWorker({
 
   const [isWorkerCalculating, setIsWorkerCalculating] = useState<boolean>(false);
   const workerRef = useRef<Worker | null>(null);
-  const requestIdCounter = useRef<number>(0);
+  const activeSurahKeyRef = useRef<string>(surahKey);
+  const activeGlobalKeyRef = useRef<string>(globalKey);
+  activeSurahKeyRef.current = surahKey;
+  activeGlobalKeyRef.current = globalKey;
   const pendingRequests = useRef<Map<string, (data: any) => void>>(new Map());
 
   // Initialize Worker
@@ -104,6 +121,7 @@ export function useLexicalWorker({
         new URL('../workers/lexicalWorker.ts', import.meta.url),
         { type: 'module' }
       );
+      activeLexicalWorkers.add(worker);
 
       worker.onmessage = (event: MessageEvent<LexicalWorkerResponse>) => {
         const msg = event.data;
@@ -113,7 +131,9 @@ export function useLexicalWorker({
           globalClientSurahCache.set(msg.id, msg.result);
           const resolver = pendingRequests.current.get(msg.id);
           if (resolver) {
-            resolver(msg.result);
+            if (msg.id === activeSurahKeyRef.current) {
+              resolver(msg.result);
+            }
             pendingRequests.current.delete(msg.id);
           }
           setIsWorkerCalculating(false);
@@ -121,7 +141,9 @@ export function useLexicalWorker({
           globalClientGlobalCache.set(msg.id, msg.result);
           const resolver = pendingRequests.current.get(msg.id);
           if (resolver) {
-            resolver(msg.result);
+            if (msg.id === activeGlobalKeyRef.current) {
+              resolver(msg.result);
+            }
             pendingRequests.current.delete(msg.id);
           }
           setIsWorkerCalculating(false);
@@ -145,6 +167,7 @@ export function useLexicalWorker({
       }
 
       return () => {
+        activeLexicalWorkers.delete(worker);
         worker.terminate();
         workerRef.current = null;
       };

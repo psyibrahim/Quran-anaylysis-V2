@@ -128,9 +128,9 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
       return /[\u0621-\u064A\u0671]/.test(text) ? text : '';
     };
 
-    const map = new Map<number, string[]>();
+    const map = new Map<number, Array<{ raw: string; l3: string }>>();
     corpus.forEach(cSurah => {
-      const tokens: string[] = [];
+      const tokens: Array<{ raw: string; l3: string }> = [];
       if (cSurah.ayahs) {
         cSurah.ayahs.forEach(ayah => {
           const text = ayah.textUthmani || ayah.textSimple || '';
@@ -139,13 +139,13 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
             units.forEach(unit => {
               if (unit.isDetachedPrefix) return;
               const cleaned = cleanTokenByWordRules(unit.text);
-              if (cleaned.length > 0) tokens.push(cleaned);
+              if (cleaned.length > 0) tokens.push({ raw: unit.text, l3: cleaned });
             });
           } else {
             const rawTokens = text.split(/\s+/);
             rawTokens.forEach(tok => {
               const cleaned = cleanTokenByWordRules(tok);
-              if (cleaned.length > 0) tokens.push(cleaned);
+              if (cleaned.length > 0) tokens.push({ raw: tok, l3: cleaned });
             });
           }
         });
@@ -186,15 +186,31 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
 
         const surahActiveTokens: string[] = [];
 
-        rawTokens.forEach(originalWord => {
-          const baseWord =
-            effectiveNormLevel === 'L5' ? toCanonicalLexicalLemma(originalWord) : originalWord;
+        rawTokens.forEach(({ raw, l3 }) => {
+          let baseWord =
+            effectiveNormLevel === 'L5'
+              ? toCanonicalLexicalLemma(raw, { inputStage: 'raw' })
+              : l3;
+          if (effectiveNormLevel === 'L5' && !wordRules.preserveStandaloneHamzaInLexical) {
+            baseWord = baseWord.replace(/ء/g, '');
+          }
           originalWordSet.add(baseWord);
 
           let processed = stripWordPrefixes(baseWord, effectiveLexicalOptions);
           processed = normalizeOrthography(processed, effectiveLexicalOptions);
 
-          if (isWordExcluded(processed, effectiveLexicalOptions)) {
+          // صيانة اتساق استبعاد «تالله» عند توحيدها إلى «الله» في L5 دون إعادة إدخالها
+          const preL5Surface = normalizeOrthography(
+            stripWordPrefixes(l3, effectiveLexicalOptions),
+            effectiveLexicalOptions
+          );
+          const isTaaAllahExcludedInL3 =
+            effectiveNormLevel === 'L5' &&
+            baseWord === 'الله' &&
+            l3 === 'تالله' &&
+            isWordExcluded(preL5Surface, effectiveLexicalOptions);
+
+          if (isTaaAllahExcludedInL3 || isWordExcluded(processed, effectiveLexicalOptions)) {
             excludedTokensCount++;
             return;
           }
@@ -208,12 +224,12 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
           if (existing) {
             existing.count += 1;
             existing.surahsSet.add(s.number);
-            existing.variants[originalWord] = (existing.variants[originalWord] || 0) + 1;
+            existing.variants[l3] = (existing.variants[l3] || 0) + 1;
           } else {
             filteredWordMap.set(processed, {
               count: 1,
               surahsSet: new Set([s.number]),
-              variants: { [originalWord]: 1 },
+              variants: { [l3]: 1 },
             });
           }
         });
@@ -322,18 +338,36 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
         totalAvailableUniqueWords: allFilteredEntries.length,
       };
     });
-  }, [surahs, surahsRawTokens, effectiveLexicalOptions, effectiveNormLevel]);
+  }, [surahs, surahsRawTokens, effectiveLexicalOptions, effectiveNormLevel, wordRules.preserveStandaloneHamzaInLexical]);
 
   const trimmedCustomQuery = customWordSearch.trim();
 
   const customWordClusterResults = useMemo(() => {
     if (!trimmedCustomQuery) return null;
 
+    const hasVocalizationMarks = (text: string): boolean =>
+      /[\u064B-\u065F\u0670\u06EA\u06EC]/.test(
+        text.replace(/[\uFEFF\u200B-\u200D\u06D6-\u06E9\u06EB\u06ED\u0640]/g, '')
+      );
+
     const toSearchKey = (raw: string): string => {
-      let cleaned = cleanArabicWord(raw);
+      const trimmed = raw.trim();
+      if (!trimmed) return '';
       if (effectiveNormLevel === 'L5') {
-        cleaned = toCanonicalLexicalLemma(cleaned);
+        const vocalized = hasVocalizationMarks(trimmed);
+        let key: string;
+        if (!vocalized && (trimmed === 'وهم' || trimmed === 'فهم')) {
+          key = trimmed;
+        } else {
+          key = toCanonicalLexicalLemma(trimmed, {
+            inputStage: vocalized ? 'raw' : 'l3',
+          });
+        }
+        key = stripWordPrefixes(key, effectiveLexicalOptions);
+        key = normalizeOrthography(key, effectiveLexicalOptions);
+        return effectiveLexicalOptions.normalizeYaa ? key.replace(/ى/g, 'ي') : key;
       }
+      let cleaned = cleanArabicWord(trimmed);
       cleaned = stripWordPrefixes(cleaned, effectiveLexicalOptions);
       cleaned = normalizeOrthography(cleaned, effectiveLexicalOptions);
       return cleaned.replace(/[إأآٱ]/g, 'ا').replace(/ى/g, 'ي');
@@ -344,6 +378,22 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
 
     const perCluster = clustersAnalysisData.map(c => {
       const matched = c.allEntries.filter(entry => {
+        if (effectiveNormLevel === 'L5') {
+          const entryKey = effectiveLexicalOptions.normalizeYaa
+            ? entry.word.replace(/ى/g, 'ي')
+            : entry.word;
+          if (searchMatchMode === 'exact') {
+            return (
+              entryKey === queryKey ||
+              (entryKey !== 'على' &&
+                queryKey !== 'على' &&
+                entryKey !== 'علي' &&
+                queryKey !== 'علي' &&
+                entryKey.replace(/ى$/g, 'ي') === queryKey.replace(/ى$/g, 'ي'))
+            );
+          }
+          return entryKey.includes(queryKey);
+        }
         const entryKey = cleanArabicWord(entry.word)
           .replace(/[إأآٱ]/g, 'ا')
           .replace(/ى/g, 'ي');
@@ -381,7 +431,12 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
           : 0;
 
       const clickableWordObj: ClusterTopWord = {
-        word: mergedVariants[0]?.variant || trimmedCustomQuery,
+        word:
+          matched.length === 1
+            ? matched[0].word
+            : effectiveNormLevel === 'L5'
+              ? queryKey
+              : mergedVariants[0]?.variant || trimmedCustomQuery,
         count,
         percentage,
         clusterId: c.clusterDef.id,
@@ -389,6 +444,10 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
         surahOccurrenceCount: surahSet.size,
         surahsList: Array.from(surahSet),
         mergedVariants: mergedVariants.length > 0 ? mergedVariants : undefined,
+        matchedLemmas:
+          effectiveNormLevel === 'L5' && matched.length > 1
+            ? matched.map(m => m.word)
+            : undefined,
       };
 
       return {
@@ -1370,6 +1429,7 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
           wordItem={selectedWordForModal.wordItem}
           corpusSurah={selectedWordForModal.corpusSurah}
           lexicalOptions={effectiveLexicalOptions}
+          normalizationLevel={effectiveNormLevel}
           onOpenInReader={onOpenInReader}
         />
       )}
