@@ -38,6 +38,7 @@ const SimilarityClustersComponent: React.FC<SimilarityClustersProps> = ({
   const { 
     corpus, 
     letterStats: baseLetterStats, 
+    macroStats: baseMacroStats,
     activeMushaf, 
     similarityMatrix: baseSimilarityMatrix,
     surahs: corpusSurahs
@@ -46,8 +47,8 @@ const SimilarityClustersComponent: React.FC<SimilarityClustersProps> = ({
   // Resolve effective surahs and stats dynamically using getEffectiveSurahsAndStats
   const { surahs: effectiveSurahs } = useMemo(() => {
     const rawSurahs = surahs || corpusSurahs;
-    return getEffectiveSurahsAndStats(corpus, rawSurahs, baseLetterStats, activeProfile, activeMushaf);
-  }, [corpus, surahs, corpusSurahs, baseLetterStats, activeProfile, activeMushaf]);
+    return getEffectiveSurahsAndStats(corpus, rawSurahs, baseLetterStats, activeProfile, activeMushaf, baseMacroStats);
+  }, [corpus, surahs, corpusSurahs, baseLetterStats, activeProfile, activeMushaf, baseMacroStats]);
 
   // Terminal categories for dynamic labels, vector dimensions, and tooltips
   const terminalCategories = useMemo(() => {

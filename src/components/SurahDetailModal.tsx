@@ -269,6 +269,8 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
   const { 
     corpus, 
     surahs: corpusSurahs, 
+    letterStats: baseLetterStats,
+    macroStats: baseMacroStats,
     activeMushaf, 
     activeMeta,
     kufiDataset,
@@ -283,8 +285,15 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
     if (propAllSurahs && propAllSurahs.length > 0) {
       return propAllSurahs;
     }
-    return getEffectiveSurahsAndStats(corpus, corpusSurahs, {} as any, activeProfile).surahs;
-  }, [propAllSurahs, corpus, corpusSurahs, activeProfile]);
+    return getEffectiveSurahsAndStats(
+      corpus,
+      corpusSurahs,
+      baseLetterStats,
+      activeProfile,
+      activeMushaf,
+      baseMacroStats
+    ).surahs;
+  }, [propAllSurahs, corpus, corpusSurahs, baseLetterStats, activeProfile, activeMushaf, baseMacroStats]);
 
   const surah = useMemo(() => {
     if (!initialSurah) return null;

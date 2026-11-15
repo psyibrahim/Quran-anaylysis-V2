@@ -69,6 +69,8 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     activeMeta,
     corpus, 
     surahs: corpusSurahs,
+    letterStats: baseLetterStats,
+    macroStats: baseMacroStats,
     selectedReaderSurah, 
     setSelectedReaderSurah, 
     targetReaderAyah,
@@ -84,8 +86,15 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
   // Resolve dynamic surahs for accurate linguistic fingerprint card
   const effectiveSurahs = useMemo(() => {
     if (propSurahs && propSurahs.length > 0) return propSurahs;
-    return getEffectiveSurahsAndStats(corpus, corpusSurahs, {} as any, activeProfile).surahs;
-  }, [propSurahs, corpus, corpusSurahs, activeProfile]);
+    return getEffectiveSurahsAndStats(
+      corpus,
+      corpusSurahs,
+      baseLetterStats,
+      activeProfile,
+      activeMushaf,
+      baseMacroStats
+    ).surahs;
+  }, [propSurahs, corpus, corpusSurahs, baseLetterStats, activeProfile, activeMushaf, baseMacroStats]);
 
   const { theme } = useTheme();
   const isLight = theme === 'light';

@@ -58,6 +58,36 @@ function isCanonicalBaselineProfile(profile: StatisticalStandardProfile | undefi
     && (profile.wordRules?.tokenizationStrategy ?? 'whitespace') === 'whitespace';
 }
 
+function normalizeCanonicalSurahsWordCount(baseSurahs: SurahData[]): SurahData[] {
+  let changed = false;
+  const normalized = baseSurahs.map(surah => {
+    const shortest = surah.ayahs?.shortestAyah;
+    const longest = surah.ayahs?.longestAyah;
+    if (!shortest || !longest) return surah;
+
+    const shortText = shortest.textUthmani || shortest.textPlain || '';
+    const longText = longest.textUthmani || longest.textPlain || '';
+    const shortWords = shortText ? tokenizeOriginalQuranWords(shortText).length : shortest.wordCount;
+    const longWords = longText ? tokenizeOriginalQuranWords(longText).length : longest.wordCount;
+
+    if (shortWords === shortest.wordCount && longWords === longest.wordCount) {
+      return surah;
+    }
+
+    changed = true;
+    return {
+      ...surah,
+      ayahs: {
+        ...surah.ayahs,
+        shortestAyah: shortWords !== shortest.wordCount ? { ...shortest, wordCount: shortWords } : shortest,
+        longestAyah: longWords !== longest.wordCount ? { ...longest, wordCount: longWords } : longest
+      }
+    };
+  });
+
+  return changed ? normalized : baseSurahs;
+}
+
 /**
  * Clears the integration cache (useful for testing or profile reset)
  */
@@ -304,28 +334,52 @@ export function getEffectiveSurahsAndStats(
   explicitMushafType?: string,
   baseMacroStats?: MacroStatsData
 ): EffectiveStandardsResult {
-  // Memoization cache key based on mushaf, datasetVariant (fatihah vs pure), profile id and hash
+  const isBaseline = isCanonicalBaselineProfile(profile);
+  const hasCorpus = Array.isArray(corpus) && corpus.length > 0;
+  const hasBaseSurahs = Array.isArray(baseSurahs) && baseSurahs.length > 0;
+  const hasValidBaseLetterStats = !!(
+    baseLetterStats?.globalStats && Object.keys(baseLetterStats.globalStats).length > 0
+  );
+
+  // Guard against incomplete inputs before reading or writing cache
+  if (!hasCorpus || !hasBaseSurahs) {
+    const safeSurahs = hasBaseSurahs ? normalizeCanonicalSurahsWordCount(baseSurahs) : [];
+    const safeLetterStats: LetterStatsData = hasValidBaseLetterStats
+      ? baseLetterStats
+      : { letters: [], letterNames: {}, globalStats: {} };
+    const safeMacro = baseMacroStats || buildMacroStatsFromSurahs(safeSurahs, profile);
+    return {
+      surahs: safeSurahs,
+      letterStats: safeLetterStats,
+      macroStats: safeMacro,
+      isDynamic: false,
+      profile
+    };
+  }
+
+  // Memoization cache key based on mushaf, datasetVariant (fatihah vs pure), profile id, hash, and tokenization strategy
   const mushafType = explicitMushafType || detectMushafType(corpus, baseSurahs);
   const datasetVariant = detectDatasetVariant(baseSurahs, mushafType, corpus);
   const effectiveHash = profile.hash || computeStatisticalProfileHash(profile);
   const tokStrategy = profile.wordRules?.tokenizationStrategy || 'whitespace';
   const cacheKey = `${mushafType}_${datasetVariant}_${profile.id}_${effectiveHash}_${tokStrategy}`;
+  const canCache = !isBaseline || hasValidBaseLetterStats;
 
-  const cached = integrationCache.get(cacheKey);
-  if (cached) {
-    return cached;
+  if (canCache) {
+    const cached = integrationCache.get(cacheKey);
+    if (cached) {
+      return cached;
+    }
   }
 
   // C-01: The fast path is only valid when the active profile is byte-for-byte the
   // canonical baseline (same id AND same hash). A cloned profile with the same id but
   // different letter-assignment rules must always be recomputed dynamically.
-  const isBaseline = isCanonicalBaselineProfile(profile);
-
   // Zero-regression shortcut: when the canonical Baseline profile is active, check that
   // the stored dataset was generated with the SAME convention the engine applies.
   // Canonical alif totals per mushaf/variant (all reconciled from the engines):
   //   Kufi (Hafs) Fatihah = 55,714 | Kufi Pure = 55,711 | Madani (Warsh) = 55,177
-  if (isBaseline) {
+  if (isBaseline && hasValidBaseLetterStats) {
     const alifOccurrences = baseLetterStats?.globalStats?.['ا']?.totalOccurrences;
     const canonicalAlifTotals: Record<string, number[]> = {
       kufi: [55714, 55711],
@@ -337,9 +391,10 @@ export function getEffectiveSurahsAndStats(
       && expectedAlif.includes(alifOccurrences);
 
     if (isReconciledBaseline) {
-      const effectiveMacro = baseMacroStats || buildMacroStatsFromSurahs(baseSurahs, profile);
+      const normalizedSurahs = normalizeCanonicalSurahsWordCount(baseSurahs);
+      const effectiveMacro = baseMacroStats || buildMacroStatsFromSurahs(normalizedSurahs, profile);
       const result: EffectiveStandardsResult = {
-        surahs: baseSurahs,
+        surahs: normalizedSurahs,
         letterStats: baseLetterStats,
         macroStats: effectiveMacro,
         isDynamic: false,
@@ -419,8 +474,10 @@ export function getEffectiveSurahsAndStats(
     const surahAyahs = (isPureFatihah && isBasmalahFirstAyah) ? rawAyahs.slice(1) : rawAyahs;
 
     if (surahAyahs.length > 0 && baseSurah.ayahs) {
-      let minChars = Infinity;
-      let maxChars = -1;
+      let minWords = Infinity;
+      let minBaseChars = Infinity;
+      let maxWords = -1;
+      let maxBaseChars = -1;
       let shortestFound = baseSurah.ayahs.shortestAyah;
       let longestFound = baseSurah.ayahs.longestAyah;
 
@@ -428,13 +485,17 @@ export function getEffectiveSurahsAndStats(
         const a = surahAyahs[i];
         const raw = a.textUthmani || a.textSimple || '';
         const aChars = analyzeTextWithStandard(raw, profile).totalUnits;
+        const aBaseChars = isBaseline
+          ? aChars
+          : analyzeTextWithStandard(raw, BASELINE_STANDARD_PROFILE).totalUnits;
         const aOriginalWords = tokenizeOriginalQuranWords(raw).length;
         const aAnalyticalUnits = tokenizeStatisticalUnits(raw, profile).length;
         surahOriginalWordsTotal += aOriginalWords;
         surahAnalyticalUnitsTotal += aAnalyticalUnits;
 
-        if (aChars < minChars) {
-          minChars = aChars;
+        if (aOriginalWords < minWords || (aOriginalWords === minWords && aBaseChars < minBaseChars)) {
+          minWords = aOriginalWords;
+          minBaseChars = aBaseChars;
           shortestFound = {
             numberInSurah: a.numberInSurah,
             textPlain: a.textSimple,
@@ -442,11 +503,14 @@ export function getEffectiveSurahsAndStats(
             wordCount: aOriginalWords,
             analyticalUnitCount: aAnalyticalUnits,
             charCount: aChars,
-            ending: baseSurah.ayahs.shortestAyah?.ending
+            ending: baseSurah.ayahs.shortestAyah?.numberInSurah === a.numberInSurah
+              ? baseSurah.ayahs.shortestAyah.ending
+              : undefined
           };
         }
-        if (aChars > maxChars) {
-          maxChars = aChars;
+        if (aOriginalWords > maxWords || (aOriginalWords === maxWords && aBaseChars > maxBaseChars)) {
+          maxWords = aOriginalWords;
+          maxBaseChars = aBaseChars;
           longestFound = {
             numberInSurah: a.numberInSurah,
             textPlain: a.textSimple,
@@ -454,7 +518,9 @@ export function getEffectiveSurahsAndStats(
             wordCount: aOriginalWords,
             analyticalUnitCount: aAnalyticalUnits,
             charCount: aChars,
-            ending: baseSurah.ayahs.longestAyah?.ending
+            ending: baseSurah.ayahs.longestAyah?.numberInSurah === a.numberInSurah
+              ? baseSurah.ayahs.longestAyah.ending
+              : undefined
           };
         }
       }
@@ -548,8 +614,10 @@ export function getEffectiveSurahsAndStats(
     profile
   };
 
-  // Cache result for sub-millisecond retrieval on future renders
-  integrationCache.set(cacheKey, result);
+  // Cache result for sub-millisecond retrieval on future renders only when inputs were valid/complete
+  if (canCache) {
+    integrationCache.set(cacheKey, result);
+  }
 
   return result;
 }
@@ -568,17 +636,28 @@ export function getEffectiveSimilarityMatrix(
   profile: StatisticalStandardProfile = BASELINE_STANDARD_PROFILE,
   mushafType: string = 'kufi'
 ): number[][] {
+  if (!Array.isArray(surahs) || surahs.length === 0) {
+    return baseSimilarityMatrix || [];
+  }
+
   const datasetVariant = detectDatasetVariant(surahs, mushafType);
-  const cacheKey = `${mushafType}_${datasetVariant}_${profile.id}_${profile.hash}`;
-  const cached = matrixCache.get(cacheKey);
-  if (cached) {
-    return cached;
+  const effectiveHash = profile.hash || computeStatisticalProfileHash(profile);
+  const tokStrategy = profile.wordRules?.tokenizationStrategy || 'whitespace';
+  const cacheKey = `${mushafType}_${datasetVariant}_${profile.id}_${effectiveHash}_${tokStrategy}`;
+  const isBaseline = isCanonicalBaselineProfile(profile);
+  const hasBaseMatrix = Array.isArray(baseSimilarityMatrix) && baseSimilarityMatrix.length > 0;
+  const canCacheMatrix = !isBaseline || hasBaseMatrix;
+
+  if (canCacheMatrix) {
+    const cached = matrixCache.get(cacheKey);
+    if (cached) {
+      return cached;
+    }
   }
 
   // C-01: same rule as the letter-statistics fast path. A look-alike profile with the
   // baseline id but different assignment rules (different hash) must recompute.
-  const isBaseline = isCanonicalBaselineProfile(profile);
-  if (isBaseline && baseSimilarityMatrix && baseSimilarityMatrix.length > 0) {
+  if (isBaseline && hasBaseMatrix) {
     matrixCache.set(cacheKey, baseSimilarityMatrix);
     return baseSimilarityMatrix;
   }
@@ -633,7 +712,9 @@ export function getEffectiveSimilarityMatrix(
     }
   }
 
-  matrixCache.set(cacheKey, matrix);
+  if (canCacheMatrix) {
+    matrixCache.set(cacheKey, matrix);
+  }
   return matrix;
 }
 
