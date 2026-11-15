@@ -1,5 +1,5 @@
 // src/components/SahabaClustersView.tsx
-// غرفة عناقيد وتصنيف السور (تحزيب الصحابة المأثور واستقلال الفاتحة ووضع سورة ق)
+// غرفة العناقيد السبعة الكبرى (تحزيب الصحابة المأثور واستقلال الفاتحة ووضع سورة ق)
 
 import React, { useState, useMemo } from 'react';
 import {
@@ -12,7 +12,8 @@ import {
   Flame,
   Activity,
   Search,
-  GitCompare
+  GitCompare,
+  X
 } from 'lucide-react';
 import { SurahData, LetterStatsData } from '../types';
 import { SAHABA_CLUSTERS, AL_FATIHAH_META, computeClusterStats } from '../data/sahabaClusters';
@@ -26,8 +27,9 @@ import { SahabaLetterHeatmap } from './SahabaLetterHeatmap';
 import { SahabaClusterWordsAnalysis } from './SahabaClusterWordsAnalysis';
 import { formatSurahName } from '../utils/arabic';
 import { getSharedSearchEngine, parseSearchQuery } from '../search';
-import { ResearchLabShell, LabDrawer, ResearchLabNavItem } from './ui/ResearchLabShell';
+import { LabDrawer, ResearchLabNavItem } from './ui/ResearchLabShell';
 import { ToolGuideButton } from './toolGuide/ToolGuideButton';
+import { getHeatmapColorByRatio, getHeatmapStops } from '../design/heatmapPalette';
 
 interface SahabaClustersViewProps {
   surahs: SurahData[];
@@ -45,6 +47,8 @@ type ClustersNavId =
   | 'lexical'
   | 'table';
 
+type SpectrumMetric = 'rhythm' | 'wordsPct' | 'cohesion' | 'surahCount';
+
 export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
   surahs,
   similarityMatrix,
@@ -58,8 +62,9 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
   const { activeProfile, isBaselineActive } = useStatisticalStandards();
   const letterStats = propsLetterStats || ctxLetterStats;
 
-  // Default view: focused summary of the 7 clusters + Al-Fatihah
   const [activeView, setActiveView] = useState<ClustersNavId>('overview');
+  const [spectrumMetric, setSpectrumMetric] = useState<SpectrumMetric>('rhythm');
+  const [focusedClusterId, setFocusedClusterId] = useState<number | null>(null);
   const [isMethodologyDrawerOpen, setIsMethodologyDrawerOpen] = useState<boolean>(false);
   const [inspectedClusterId, setInspectedClusterId] = useState<number | null>(null);
   const [drawerSurahQuery, setDrawerSurahQuery] = useState<string>('');
@@ -82,6 +87,57 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
     () => surahs.reduce((sum, s) => sum + s.totalAyahs, 0) || 6236,
     [surahs]
   );
+
+  // Dynamic executive snapshot values
+  const snapshotMetrics = useMemo(() => {
+    const c1 = clustersStats[0];
+    const c6 = clustersStats[5];
+    const c7 = clustersStats[6];
+    const c1Avg = c1?.avgAyahWords ?? 23.8;
+    const c7Avg = c7?.avgAyahWords ?? 4.9;
+    const dropPct = c1Avg > 0 ? Math.round(((c1Avg - c7Avg) / c1Avg) * 100) : 79;
+    return {
+      c1Avg,
+      c7Avg,
+      dropPct,
+      c6Surahs: c6?.totalSurahs ?? 14,
+      c7Surahs: c7?.totalSurahs ?? 64,
+      c7SurahsPct: surahs.length > 0 ? Number((((c7?.totalSurahs ?? 64) / surahs.length) * 100).toFixed(1)) : 56.1,
+      c7WordsPct: c7?.percentageOfQuranWords ?? 13.9,
+    };
+  }, [clustersStats, surahs.length]);
+
+  // Graded spectrum values for the 7 clusters
+  const spectrumData = useMemo(() => {
+    const rawValues = clustersStats.map(stat => {
+      switch (spectrumMetric) {
+        case 'rhythm':
+          return stat.avgAyahWords;
+        case 'wordsPct':
+          return stat.percentageOfQuranWords;
+        case 'cohesion':
+          return stat.intraClusterCohesion;
+        case 'surahCount':
+          return stat.totalSurahs;
+      }
+    });
+    const minVal = Math.min(...rawValues);
+    const maxVal = Math.max(...rawValues);
+    const span = maxVal - minVal;
+
+    return clustersStats.map((stat, idx) => {
+      const val = rawValues[idx];
+      const ratio = span > 0 ? (val - minVal) / span : 0.5;
+      const heightPct = maxVal > 0 ? Math.max(20, Math.round((val / maxVal) * 100)) : 50;
+      const stop = getHeatmapColorByRatio(ratio, isLight);
+      return {
+        stat,
+        val,
+        heightPct,
+        stop,
+      };
+    });
+  }, [clustersStats, spectrumMetric, isLight]);
 
   const inspectedCluster = useMemo(() => {
     if (inspectedClusterId === null) return null;
@@ -107,11 +163,11 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
   }, [inspectedCluster, surahs, drawerSurahQuery]);
 
   const navItems: ResearchLabNavItem[] = [
-    { id: 'overview', label: 'ملخص العناقيد والفاتحة', icon: <Layers className="w-3.5 h-3.5" />, count: '7+1' },
-    { id: 'rhythm-volume', label: 'الإيقاع والحجم والنزول', icon: <BarChart3 className="w-3.5 h-3.5" /> },
+    { id: 'overview', label: 'ملخص العناقيد', icon: <Layers className="w-3.5 h-3.5" />, count: '7+1' },
+    { id: 'rhythm-volume', label: 'الإيقاع والحجم', icon: <BarChart3 className="w-3.5 h-3.5" /> },
     { id: 'homogeneity-clr', label: 'التجانس وCLR', icon: <Activity className="w-3.5 h-3.5" />, count: '5D' },
-    { id: 'heatmap', label: 'خريطة كثافة الحروف', icon: <Flame className="w-3.5 h-3.5" />, count: '28' },
-    { id: 'lexical', label: 'التنوع المعجمي والكلمات', icon: <Sparkles className="w-3.5 h-3.5" /> },
+    { id: 'heatmap', label: 'كثافة الحروف', icon: <Flame className="w-3.5 h-3.5" />, count: '28' },
+    { id: 'lexical', label: 'التنوع المعجمي', icon: <Sparkles className="w-3.5 h-3.5" /> },
     { id: 'table', label: 'الجدول البانورامي', icon: <TableIcon className="w-3.5 h-3.5" /> },
   ];
 
@@ -120,422 +176,782 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
     setInspectedClusterId(clusterId);
   };
 
+  const formatSpectrumValue = (val: number) => {
+    if (spectrumMetric === 'rhythm') return `${val}`;
+    if (spectrumMetric === 'surahCount') return `${val}`;
+    return `${val}%`;
+  };
+
+  const spectrumUnitLabel =
+    spectrumMetric === 'rhythm'
+      ? 'متوسط الكلمات / آية'
+      : spectrumMetric === 'wordsPct'
+        ? 'الحصة من كلمات المصحف'
+        : spectrumMetric === 'cohesion'
+          ? 'التجانس الحرفي (1 - √JSD)'
+          : 'عدد السور في العنقود';
+
   return (
-    <div className="space-y-4">
-      <ResearchLabShell
-        title="عناقيد السور السبعة (تحزيب الصحابة المأثور)"
-        subtitle="توزيع سور القرآن الكريم وفق التحزيب النبوي (فَمِي بِشَوْقٍ) مع استقلال سورة الفاتحة وإدراج ق في العنقود السادس"
-        metaItems={[
-          `${activeMushaf === 'madani' ? 'مصحف المدينة (ورش)' : 'مصحف الكوفي (حفص)'}`,
-          '7 أحزاب + الفاتحة',
-          `${surahs.length} سورة`,
-          `${totalQuranAyahs.toLocaleString('en-US')} آية`,
-          `${totalQuranWords.toLocaleString('en-US')} كلمة`,
-          !isBaselineActive ? `معيار نشط: ${activeProfile.name} (${categoryCount} فئة)` : null,
-        ]}
-        sidebarTitle="واجهة التحليل"
-        navItems={navItems}
-        activeNavId={activeView}
-        onSelectNav={(id) => setActiveView(id as ClustersNavId)}
-        sidebarFooter="انقر على أي عنقود في الملخص أو الجدول لفتح درج فحص سوره والانتقال المباشر للمصحف أو المقارنة."
-        drawerActions={[
-          {
-            id: 'cluster-surahs-browser',
-            label: 'استعراض السور (114)',
-            icon: <Search className="w-3.5 h-3.5" />,
-            isActive: inspectedClusterId === 0,
-            onClick: () => openClusterInspector(0),
-            title: 'فتح درج البحث واستعراض جميع السور بحسب العنقود',
-          },
-          {
-            id: 'methodology-drawer',
-            label: 'المنهجية والضوابط',
-            icon: <BookOpen className="w-3.5 h-3.5" />,
-            isActive: isMethodologyDrawerOpen,
-            onClick: () => setIsMethodologyDrawerOpen(true),
-            title: 'فتح الشرح العلمي المفصل والضوابط المنهجية',
-          },
-        ]}
-        toolGuide={
-          <ToolGuideButton
-            toolId="similarity-clusters"
-            label="دليل الأداة"
-            size="md"
-            variant="outline"
-            tooltipText="دليل عناقيد السور وتحزيب الصحابة"
-          />
-        }
+    <div className="space-y-3 w-full max-w-full min-w-0">
+      {/* Compact Room Header (Letter Extremes visual discipline) */}
+      <header
+        className={`rounded-[8px] border px-3.5 py-2.5 transition-colors ${
+          isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
+        }`}
       >
-        {/* VIEW 1 (DEFAULT): FOCUSED SUMMARY OF THE 7 CLUSTERS + AL-FATIHAH */}
-        {activeView === 'overview' && (
-          <div className="space-y-4 animate-in fade-in duration-200">
-            {/* Key Executive Snapshot Row */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div
-                className={`rounded-[8px] p-3 border ${
-                  isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 w-full">
+          <div className="flex-1 min-w-0 space-y-0.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-1 h-4 bg-[#1A5C5C] dark:bg-[#2B7470] rounded-[1px] shrink-0" />
+              <h1
+                className={`text-base sm:text-lg font-bold font-heading tracking-tight truncate ${
+                  isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'
                 }`}
               >
-                <span className={`text-[11px] font-mono block ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-                  التنظيم العام
-                </span>
-                <div className="text-lg font-bold font-mono tabular-nums mt-0.5 text-[#0F1419] dark:text-[#F4F0E7]">
-                  7 عناقيد + الفاتحة
-                </div>
-                <span className={`text-[10px] font-mono ${isLight ? 'text-[#53605E]' : 'text-[#8B9B96]'}`}>
-                  تغطية كاملة لـ 114 سورة
-                </span>
-              </div>
-
-              <div
-                className={`rounded-[8px] p-3 border ${
-                  isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
-                }`}
-              >
-                <span className={`text-[11px] font-mono block ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-                  انحدار طول الآية
-                </span>
-                <div className="text-lg font-bold font-mono tabular-nums mt-0.5 text-[#1A5C5C] dark:text-[#79A9A0]">
-                  23.8 ← 4.9 ك/آية
-                </div>
-                <span className={`text-[10px] font-mono ${isLight ? 'text-[#53605E]' : 'text-[#8B9B96]'}`}>
-                  تدرج إيقاعي تنازلي (-79%)
-                </span>
-              </div>
-
-              <div
-                className={`rounded-[8px] p-3 border ${
-                  isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
-                }`}
-              >
-                <span className={`text-[11px] font-mono block ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-                  العنقود السادس (ق)
-                </span>
-                <div className="text-lg font-bold font-mono tabular-nums mt-0.5 text-[#8C6B37] dark:text-[#C5A16A]">
-                  14 سورة
-                </div>
-                <span className={`text-[10px] font-mono ${isLight ? 'text-[#53605E]' : 'text-[#8B9B96]'}`}>
-                  الصافات (37) إلى ق (50)
-                </span>
-              </div>
-
-              <div
-                className={`rounded-[8px] p-3 border ${
-                  isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
-                }`}
-              >
-                <span className={`text-[11px] font-mono block ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-                  حزب المفصل (C7)
-                </span>
-                <div className="text-lg font-bold font-mono tabular-nums mt-0.5 text-[#0F1419] dark:text-[#F4F0E7]">
-                  64 سورة (56.1%)
-                </div>
-                <span className={`text-[10px] font-mono ${isLight ? 'text-[#53605E]' : 'text-[#8B9B96]'}`}>
-                  13.9% من كلمات المصحف
-                </span>
-              </div>
+                عناقيد السور السبعة — تحزيب الصحابة المأثور (فَمِي بِشَوْقٍ)
+              </h1>
             </div>
 
-            {/* Standalone Honored Card: Al-Fatihah */}
             <div
-              className={`rounded-[8px] p-4 border transition-colors ${
-                isLight ? 'bg-[#F7F2E8] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
+              className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono tabular-nums ${
+                isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'
               }`}
-              style={{ borderRight: '4px solid #B8935F' }}
             >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="space-y-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-mono text-xs font-bold text-[#8C6B37] dark:text-[#C5A16A]">
-                      #1
-                    </span>
-                    <h2 className="font-bold text-base font-heading text-[#0F1419] dark:text-[#F4F0E7]">
-                      {formatSurahName(fatihahSurah.name)} · أم القرآن (مستقلة عن الأحزاب السبعة)
-                    </h2>
-                  </div>
-                  <p className={`text-xs leading-relaxed ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-                    {AL_FATIHAH_META.note}
-                  </p>
-                  <div className={`text-[11px] font-mono tabular-nums ${isLight ? 'text-[#53605E]' : 'text-[#8B9B96]'}`}>
-                    {fatihahSurah.totalAyahs} آيات · {fatihahSurah.totalWords} كلمة · {fatihahSurah.totalChars} حرفاً · متوسط {fatihahSurah.avgAyahLengthWords} ك/آية
-                  </div>
-                </div>
+              <span>{activeMushaf === 'madani' ? 'مصحف المدينة (ورش)' : 'مصحف الكوفي (حفص)'}</span>
+              <span className="text-[#B8935F]" aria-hidden="true">·</span>
+              <span>7 أحزاب + الفاتحة مستقلة</span>
+              <span className="text-[#B8935F]" aria-hidden="true">·</span>
+              <span>{surahs.length} سورة</span>
+              <span className="text-[#B8935F]" aria-hidden="true">·</span>
+              <span>{totalQuranAyahs.toLocaleString('en-US')} آية</span>
+              <span className="text-[#B8935F]" aria-hidden="true">·</span>
+              <span>{totalQuranWords.toLocaleString('en-US')} كلمة</span>
+              {!isBaselineActive && (
+                <>
+                  <span className="text-[#B8935F]" aria-hidden="true">·</span>
+                  <span className="text-[#8C6B37] dark:text-[#C5A16A] font-bold">
+                    {activeProfile.name} ({categoryCount} فئة)
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
 
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0 justify-start lg:justify-end">
+            <button
+              type="button"
+              onClick={() => openClusterInspector(0)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                inspectedClusterId === 0
+                  ? isLight
+                    ? 'bg-[#E8F1EF] border-[#1A5C5C]/40 text-[#1A5C5C] font-bold'
+                    : 'bg-[#183130] border-[#2B7470]/60 text-[#79A9A0] font-bold'
+                  : isLight
+                    ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] hover:border-[#1A5C5C]/40 hover:bg-[#F1ECE0]'
+                    : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] hover:border-[#2B7470]/60 hover:bg-[#192826]'
+              }`}
+              title="استعراض والبحث في السور الـ 114 بحسب العنقود"
+            >
+              <Search className="w-3.5 h-3.5 shrink-0" />
+              <span>السور (114)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsMethodologyDrawerOpen(true)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                isMethodologyDrawerOpen
+                  ? isLight
+                    ? 'bg-[#E8F1EF] border-[#1A5C5C]/40 text-[#1A5C5C] font-bold'
+                    : 'bg-[#183130] border-[#2B7470]/60 text-[#79A9A0] font-bold'
+                  : isLight
+                    ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] hover:border-[#1A5C5C]/40 hover:bg-[#F1ECE0]'
+                    : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] hover:border-[#2B7470]/60 hover:bg-[#192826]'
+              }`}
+              title="فتح الشرح العلمي المفصل والضوابط المنهجية"
+            >
+              <BookOpen className="w-3.5 h-3.5 shrink-0" />
+              <span>المنهجية</span>
+            </button>
+
+            <ToolGuideButton
+              toolId="similarity-clusters"
+              label="دليل الأداة"
+              size="md"
+              variant="outline"
+              tooltipText="دليل عناقيد السور وتحزيب الصحابة"
+            />
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile / Tablet Compact Horizontal View Switcher (< lg) */}
+      <div className="lg:hidden">
+        <div
+          className={`p-1 rounded-[8px] border flex items-center gap-1 overflow-x-auto no-scrollbar ${
+            isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
+          }`}
+          role="tablist"
+          aria-label="أدوات العناقيد السبعة"
+        >
+          {navItems.map((item) => {
+            const isActive = item.id === activeView;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setActiveView(item.id as ClustersNavId)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  isActive
+                    ? isLight
+                      ? 'bg-[#1A5C5C] text-[#F4F0E7] font-bold'
+                      : 'bg-[#2B7470] text-[#F4F0E7] font-bold'
+                    : isLight
+                      ? 'text-[#53605E] hover:text-[#0F1419] hover:bg-[#EFECE2]'
+                      : 'text-[#A8BCB9] hover:text-[#F4F0E7] hover:bg-[#172322]'
+                }`}
+              >
+                {item.icon && <span className="shrink-0">{item.icon}</span>}
+                <span>{item.label}</span>
+                {item.count !== undefined && (
+                  <span className="font-mono text-[10px] opacity-80 tabular-nums">({item.count})</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Narrow Sticky Sidebar + Expanded Desktop Stage */}
+      <div className="flex flex-col lg:flex-row items-start gap-3.5 w-full min-w-0">
+        <aside
+          className={`hidden lg:flex flex-col w-44 xl:w-48 shrink-0 sticky top-3 rounded-[8px] border p-2 space-y-1 ${
+            isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
+          }`}
+          aria-label="أدوات غرفة العناقيد"
+        >
+          <div
+            className={`px-2 py-1 text-[11px] font-mono font-bold border-b mb-0.5 ${
+              isLight ? 'text-[#53605E] border-[#DED8C9]' : 'text-[#8B9B96] border-[#33433F]'
+            }`}
+          >
+            محاور التحليل
+          </div>
+
+          <nav className="space-y-1">
+            {navItems.map((item) => {
+              const isActive = item.id === activeView;
+              return (
                 <button
+                  key={item.id}
                   type="button"
-                  onClick={() => onSelectSurah(fatihahSurah)}
-                  className={`px-3 py-1.5 rounded-[6px] text-xs font-mono font-bold transition-colors flex items-center gap-1.5 cursor-pointer shrink-0 border ${
-                    isLight
-                      ? 'bg-[#FBF9F2] hover:bg-[#EFECE2] text-[#8C6B37] border-[#B8935F]/50'
-                      : 'bg-[#172322] hover:bg-[#1D2D2B] text-[#C5A16A] border-[#C5A16A]/40'
+                  onClick={() => setActiveView(item.id as ClustersNavId)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`w-full flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-[6px] text-xs font-sans-arabic text-right transition-colors cursor-pointer ${
+                    isActive
+                      ? isLight
+                        ? 'bg-[#1A5C5C] text-[#F4F0E7] font-bold'
+                        : 'bg-[#2B7470] text-[#F4F0E7] font-bold'
+                      : isLight
+                        ? 'text-[#0F1419] hover:bg-[#EFECE2]'
+                        : 'text-[#C7CEC9] hover:bg-[#172322] hover:text-[#F4F0E7]'
                   }`}
                 >
-                  <span>فحص الفاتحة</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
+                  <span className="flex items-center gap-1.5 min-w-0">
+                    {item.icon && <span className="shrink-0">{item.icon}</span>}
+                    <span className="truncate whitespace-nowrap">{item.label}</span>
+                  </span>
+                  {item.count !== undefined && (
+                    <span
+                      className={`font-mono text-[10px] tabular-nums shrink-0 ${
+                        isActive ? 'text-[#F4F0E7]/90' : isLight ? 'text-[#53605E]' : 'text-[#8B9B96]'
+                      }`}
+                    >
+                      {item.count}
+                    </span>
+                  )}
                 </button>
-              </div>
-            </div>
+              );
+            })}
+          </nav>
+        </aside>
 
-            {/* Clean 7-Cluster Summary Grid (without dense scrolling chip boxes) */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              {clustersStats.map((stat) => {
-                const cDef = stat.clusterDef;
-                return (
-                  <div
-                    key={cDef.id}
-                    className={`rounded-[8px] p-4 border flex flex-col justify-between gap-3 transition-colors ${
+        {/* Main Viewport Stage */}
+        <main className="flex-1 min-w-0 w-full">
+          {/* VIEW 1 (DEFAULT): GRADED SPECTRUM + CONCISE 7 CLUSTERS + AL-FATIHAH */}
+          {activeView === 'overview' && (
+            <div className="space-y-3">
+              {/* Row 1: 4-Card Macro Summary Strip (Letter Extremes style with Dark Teal Highlight Card) */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+                <div
+                  className={`p-2.5 sm:p-3 rounded-[8px] border ${
+                    isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
+                  }`}
+                >
+                  <div className="text-[10px] font-bold text-[#53605E] dark:text-[#B7C1BC] mb-0.5">
+                    التنظيم العام
+                  </div>
+                  <div className="text-sm sm:text-[15px] font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] whitespace-nowrap">
+                    7 عناقيد + الفاتحة
+                  </div>
+                  <div className="text-[10px] font-mono text-[#53605E] dark:text-[#A8BCB9] mt-0.5">
+                    {surahs.length} سورة · تغطية كاملة
+                  </div>
+                </div>
+
+                <div
+                  className={`p-2.5 sm:p-3 rounded-[8px] border ${
+                    isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
+                  }`}
+                >
+                  <div className="text-[10px] font-bold text-[#1A5C5C] dark:text-[#79A9A0] mb-0.5">
+                    انحدار طول الآية
+                  </div>
+                  <div className="text-base font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">
+                    {snapshotMetrics.c1Avg} ← {snapshotMetrics.c7Avg} ك/آ
+                  </div>
+                  <div className="text-[10px] font-mono text-[#53605E] dark:text-[#A8BCB9] mt-0.5">
+                    تدرج تنازلي (-{snapshotMetrics.dropPct}%)
+                  </div>
+                </div>
+
+                <div
+                  className={`p-2.5 sm:p-3 rounded-[8px] border ${
+                    isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
+                  }`}
+                >
+                  <div className="text-[10px] font-bold text-[#8C6B37] dark:text-[#C5A16A] mb-0.5">
+                    العنقود السادس (ق)
+                  </div>
+                  <div className="text-base font-bold font-mono tabular-nums text-[#8C6B37] dark:text-[#C5A16A]">
+                    {snapshotMetrics.c6Surahs} سورة
+                  </div>
+                  <div className="text-[10px] font-mono text-[#53605E] dark:text-[#A8BCB9] mt-0.5">
+                    الصافات (37) ← ق (50)
+                  </div>
+                </div>
+
+                {/* Highlight Card matching Letter Extremes Card 4 */}
+                <div
+                  style={{
+                    backgroundColor: isLight ? '#1A5C5C' : '#1D4E4A',
+                    borderColor: isLight ? '#B8935F' : '#C5A16A',
+                    color: '#F4F0E7',
+                  }}
+                  className="p-2.5 sm:p-3 rounded-[8px] border"
+                >
+                  <div className="text-[10px] font-bold text-[#F4F0E7]/85 mb-0.5">
+                    حزب المفصل (C7)
+                  </div>
+                  <div className="text-base font-bold font-mono tabular-nums text-[#F4F0E7] flex items-baseline gap-1.5">
+                    <span>{snapshotMetrics.c7Surahs} سورة</span>
+                    <span className="text-xs font-extrabold text-[#C5A16A]">
+                      ({snapshotMetrics.c7SurahsPct}%)
+                    </span>
+                  </div>
+                  <div className="text-[10px] font-mono text-[#F4F0E7]/90 mt-0.5 tabular-nums">
+                    {snapshotMetrics.c7WordsPct}% من كلمات المصحف
+                  </div>
+                </div>
+              </div>
+
+              {/* Row 2: Compact Standalone Al-Fatihah Bar */}
+              {fatihahSurah && (
+                <div
+                  className={`rounded-[8px] px-3.5 py-2.5 border flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition-colors ${
+                    isLight
+                      ? 'bg-[#F7F2E8] border-[#B8935F]/50'
+                      : 'bg-[#121C1B] border-[#C5A16A]/40'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+                    <span className="font-mono text-xs font-bold text-[#8C6B37] dark:text-[#C5A16A] shrink-0">
+                      #1
+                    </span>
+                    <h2 className="font-bold text-sm sm:text-base font-heading text-[#0F1419] dark:text-[#F4F0E7]">
+                      {formatSurahName(fatihahSurah.name)} · أم القرآن (مستقلة عن الأحزاب السبعة)
+                    </h2>
+                    <span className="hidden md:inline text-[#B8935F]" aria-hidden="true">·</span>
+                    <div
+                      className={`text-[11px] font-mono tabular-nums ${
+                        isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'
+                      }`}
+                    >
+                      {fatihahSurah.totalAyahs} آيات · {fatihahSurah.totalWords} كلمة · {fatihahSurah.totalChars} حرفاً · {fatihahSurah.avgAyahLengthWords} ك/آ
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onSelectSurah(fatihahSurah)}
+                    className={`px-3 py-1 rounded-[6px] text-xs font-mono font-bold transition-colors inline-flex items-center gap-1 cursor-pointer shrink-0 border whitespace-nowrap ${
                       isLight
-                        ? 'bg-[#FBF9F2] border-[#DED8C9] hover:border-[#1A5C5C]/40'
-                        : 'bg-[#172322] border-[#33433F] hover:border-[#2B7470]/60'
+                        ? 'bg-[#FBF9F2] hover:bg-[#EFECE2] text-[#8C6B37] border-[#B8935F]/60'
+                        : 'bg-[#172322] hover:bg-[#1D2D2B] text-[#C5A16A] border-[#C5A16A]/45'
                     }`}
-                    style={{ borderTop: `3px solid ${cDef.color}` }}
                   >
-                    <div className="space-y-2">
+                    <span>فحص الفاتحة</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
+              {/* Row 3: Interactive 7-Cluster Graded Spectrum Track (Inspired by Letter Extremes) */}
+              <div
+                className={`rounded-[8px] p-3 sm:p-3.5 border space-y-2.5 ${
+                  isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
+                }`}
+              >
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                      المعلَم الطيفي للعناقيد السبعة
+                    </h3>
+                    <span className="text-[11px] font-mono text-[#53605E] dark:text-[#A8BCB9]">
+                      — {spectrumUnitLabel}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <div
+                      className={`inline-flex flex-wrap items-center gap-0.5 p-0.5 rounded-[6px] border ${
+                        isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
+                      }`}
+                    >
+                      {(
+                        [
+                          { id: 'rhythm', label: 'متوسط الآية' },
+                          { id: 'wordsPct', label: 'حصة الكلمات %' },
+                          { id: 'cohesion', label: 'التجانس %' },
+                          { id: 'surahCount', label: 'عدد السور' },
+                        ] as { id: SpectrumMetric; label: string }[]
+                      ).map(tab => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setSpectrumMetric(tab.id)}
+                          className={`px-2 py-1 rounded-[4px] text-[11px] font-mono transition-colors cursor-pointer whitespace-nowrap ${
+                            spectrumMetric === tab.id
+                              ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] font-bold'
+                              : isLight
+                                ? 'text-[#53605E] hover:text-[#0F1419]'
+                                : 'text-[#A8BCB9] hover:text-[#F4F0E7]'
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {focusedClusterId !== null && (
+                      <button
+                        type="button"
+                        onClick={() => setFocusedClusterId(null)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] text-[11px] font-mono border border-[#B8935F]/45 text-[#8C6B37] dark:text-[#C5A16A] hover:bg-[#B8935F]/10 cursor-pointer whitespace-nowrap"
+                      >
+                        <X className="w-3 h-3" />
+                        <span>إلغاء التمييز</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Spectrum Track Columns */}
+                <div className="overflow-x-auto pb-1">
+                  <div className="grid grid-cols-7 gap-2 min-w-[540px] h-36 items-end pt-4 px-1">
+                    {spectrumData.map(({ stat, val, heightPct, stop }) => {
+                      const cDef = stat.clusterDef;
+                      const isSelected = focusedClusterId === cDef.id;
+                      return (
+                        <button
+                          key={cDef.id}
+                          type="button"
+                          onClick={() => setFocusedClusterId(isSelected ? null : cDef.id)}
+                          className="h-full flex flex-col justify-end items-center gap-1 group cursor-pointer text-center focus-visible:outline-none"
+                          title={`${cDef.name} (${cDef.traditionalLabel}) · ${cDef.countRule}\nانقر لتمييز البطاقة أو فحص السور`}
+                        >
+                          <span
+                            className={`text-[11px] font-mono font-bold tabular-nums transition-colors ${
+                              isSelected
+                                ? 'text-[#1A5C5C] dark:text-[#C5A16A]'
+                                : isLight
+                                  ? 'text-[#0F1419]'
+                                  : 'text-[#F4F0E7]'
+                            }`}
+                          >
+                            {formatSpectrumValue(val)}
+                          </span>
+
+                          <div className="w-full flex-1 flex items-end justify-center min-h-[32px]">
+                            <div
+                              style={{
+                                height: `${heightPct}%`,
+                                backgroundColor: stop.bg,
+                                borderColor: isSelected
+                                  ? isLight
+                                    ? '#0F1419'
+                                    : '#F4F0E7'
+                                  : stop.border,
+                              }}
+                              className={`w-full max-w-[68px] rounded-t-[4px] border transition-all flex items-end justify-center pb-1 ${
+                                isSelected ? 'ring-2 ring-[#1A5C5C] dark:ring-[#C5A16A]' : 'group-hover:opacity-90'
+                              }`}
+                            >
+                              <span
+                                style={{ color: stop.text }}
+                                className="text-[10px] font-mono font-bold tabular-nums"
+                              >
+                                C{cDef.id}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-center gap-1 w-full truncate">
+                            <span
+                              className="w-1.5 h-1.5 rounded-[1px] shrink-0"
+                              style={{ backgroundColor: cDef.color }}
+                              aria-hidden="true"
+                            />
+                            <span
+                              className={`text-[11px] font-heading font-bold truncate ${
+                                isSelected
+                                  ? 'text-[#1A5C5C] dark:text-[#C5A16A]'
+                                  : isLight
+                                    ? 'text-[#53605E]'
+                                    : 'text-[#B7C1BC]'
+                              }`}
+                            >
+                              {cDef.traditionalLabel.includes('ثَلَاثَ عَشْرَةَ')
+                                ? 'ثلاث عشرة + ق'
+                                : cDef.traditionalLabel}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Compact 7-Stop Legend Footer */}
+                <div
+                  className={`pt-2 border-t flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono ${
+                    isLight ? 'border-[#E8E2D6] text-[#53605E]' : 'border-[#23302D] text-[#A8BCB9]'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5">
+                    <span>تدرج المقياس:</span>
+                    <span className="text-[#7B8885]">أدنى</span>
+                    <div className="flex items-center gap-0.5">
+                      {getHeatmapStops(isLight).slice(1).map(s => (
+                        <span
+                          key={s.level}
+                          className="w-3.5 h-2.5 rounded-[2px] border inline-block"
+                          style={{ backgroundColor: s.bg, borderColor: s.border }}
+                        />
+                      ))}
+                    </div>
+                    <span className="text-[#7B8885]">أعلى</span>
+                  </div>
+                  <span>انقر على أي عمود لتمييز عنقوده أدناه</span>
+                </div>
+              </div>
+
+              {/* Row 4: Concise 7-Cluster Summary Grid (4 cols on xl, fits cleanly without bloat) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
+                {clustersStats.map((stat) => {
+                  const cDef = stat.clusterDef;
+                  const isFocused = focusedClusterId === cDef.id;
+                  return (
+                    <div
+                      key={cDef.id}
+                      onClick={() => setFocusedClusterId(isFocused ? null : cDef.id)}
+                      title={cDef.description}
+                      className={`rounded-[8px] p-3 border flex flex-col justify-between gap-2.5 transition-colors cursor-pointer ${
+                        isFocused
+                          ? isLight
+                            ? 'bg-[#F7F2E8] border-[#1A5C5C] ring-1 ring-[#1A5C5C]'
+                            : 'bg-[#162C29] border-[#C5A16A] ring-1 ring-[#C5A16A]'
+                          : isLight
+                            ? 'bg-[#FBF9F2] border-[#DED8C9] hover:border-[#1A5C5C]/50'
+                            : 'bg-[#172322] border-[#33433F] hover:border-[#2B7470]/60'
+                      }`}
+                    >
+                      {/* Card Header */}
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <h3 className="text-sm font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
-                            {cDef.name}: {cDef.traditionalLabel}
-                          </h3>
-                          <div className={`text-[11px] font-mono mt-0.5 ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-                            {cDef.subtitle} · {stat.totalSurahs} سور ({stat.meccanCount} مكية / {stat.medinanCount} مدنية)
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className="w-2 h-2 rounded-[2px] shrink-0"
+                              style={{ backgroundColor: cDef.color }}
+                              aria-hidden="true"
+                            />
+                            <h3 className="text-sm font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] truncate">
+                              {cDef.name} · {cDef.traditionalLabel.includes('ثَلَاثَ عَشْرَةَ') ? 'ثلاث عشرة + ق' : cDef.traditionalLabel}
+                            </h3>
+                          </div>
+                          <div
+                            className={`text-[11px] font-mono tabular-nums mt-0.5 ${
+                              isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'
+                            }`}
+                          >
+                            سور {cDef.startSurah}–{cDef.endSurah} · {stat.totalSurahs} سورة ({stat.meccanCount} مك / {stat.medinanCount} مد)
                           </div>
                         </div>
 
                         <button
                           type="button"
-                          onClick={() => openClusterInspector(cDef.id)}
-                          className={`px-2.5 py-1 rounded-[5px] text-[11px] font-mono font-bold border transition-colors cursor-pointer shrink-0 ${
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openClusterInspector(cDef.id);
+                          }}
+                          className={`px-2 py-1 rounded-[6px] text-[11px] font-mono font-bold border transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
                             isLight
                               ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#1A5C5C] hover:bg-[#E8F1EF]'
                               : 'bg-[#121C1B] border-[#33433F] text-[#79A9A0] hover:bg-[#183130]'
                           }`}
                         >
-                          عرض السور ({stat.totalSurahs})
+                          السور ({stat.totalSurahs})
                         </button>
                       </div>
 
-                      <p className={`text-xs leading-relaxed ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>
-                        {cDef.description}
-                      </p>
-                    </div>
-
-                    {/* Crisp 3-Metric Strip */}
-                    <div
-                      className={`grid grid-cols-3 gap-2 py-2 px-2.5 rounded-[6px] border text-center font-mono tabular-nums ${
-                        isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
-                      }`}
-                    >
-                      <div>
-                        <span className={`text-[10px] block ${isLight ? 'text-[#53605E]' : 'text-[#8B9B96]'}`}>
-                          الآيات
-                        </span>
-                        <strong className="text-xs text-[#0F1419] dark:text-[#F4F0E7]">
-                          {stat.totalAyahs.toLocaleString('en-US')}
-                        </strong>
-                        <span className={`text-[9px] block ${isLight ? 'text-[#7B8885]' : 'text-[#8B9B96]'}`}>
-                          ({stat.percentageOfQuranAyahs}%)
-                        </span>
-                      </div>
-
-                      <div>
-                        <span className={`text-[10px] block ${isLight ? 'text-[#53605E]' : 'text-[#8B9B96]'}`}>
-                          الكلمات
-                        </span>
-                        <strong className="text-xs text-[#0F1419] dark:text-[#F4F0E7]">
-                          {stat.totalWords.toLocaleString('en-US')}
-                        </strong>
-                        <span className={`text-[9px] block ${isLight ? 'text-[#7B8885]' : 'text-[#8B9B96]'}`}>
-                          ({stat.percentageOfQuranWords}%)
-                        </span>
-                      </div>
-
-                      <div>
-                        <span className={`text-[10px] block ${isLight ? 'text-[#53605E]' : 'text-[#8B9B96]'}`}>
-                          الإيقاع / الحروف
-                        </span>
-                        <strong className="text-xs text-[#1A5C5C] dark:text-[#79A9A0]">
-                          {stat.avgAyahWords} ك/آ
-                        </strong>
-                        <span className={`text-[9px] block ${isLight ? 'text-[#7B8885]' : 'text-[#8B9B96]'}`}>
-                          تجانس {stat.intraClusterCohesion}%
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Concise CLR & Dominant Letter Footer */}
-                    <div
-                      className={`flex items-center justify-between gap-2 text-[10px] font-mono pt-1 border-t ${
-                        isLight ? 'border-[#E8E2D6] text-[#53605E]' : 'border-[#33433F] text-[#A8BCB9]'
-                      }`}
-                    >
-                      <span className="truncate font-heading">
-                        الأبعد (CLR): #{stat.clrProfile.furthestSurahNumber}{' '}
-                        {formatSurahName(stat.clrProfile.furthestSurahName)}
-                      </span>
-                      <span className="shrink-0">
-                        {!stat.clrProfile.isOutlierTestEligible
-                          ? 'غير مؤهل (n<10)'
-                          : `M_max=${stat.clrProfile.maxModifiedZ?.toFixed(2)}`}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* VIEW 2: RHYTHM, MAKKI/MADANI & VOLUME */}
-        {activeView === 'rhythm-volume' && (
-          <SahabaClustersCharts
-            section="rhythm-volume"
-            surahs={surahs}
-            similarityMatrix={similarityMatrix}
-            onSelectSurah={onSelectSurah}
-          />
-        )}
-
-        {/* VIEW 3: MULTI-DIMENSIONAL HOMOGENEITY & CLR */}
-        {activeView === 'homogeneity-clr' && (
-          <SahabaClustersCharts
-            section="homogeneity-clr"
-            surahs={surahs}
-            similarityMatrix={similarityMatrix}
-            onSelectSurah={onSelectSurah}
-          />
-        )}
-
-        {/* VIEW 4: LETTER DENSITY HEATMAP */}
-        {activeView === 'heatmap' && (
-          <SahabaLetterHeatmap
-            surahs={surahs}
-            letterStats={letterStats}
-            onSelectSurah={onSelectSurah}
-          />
-        )}
-
-        {/* VIEW 5: LEXICAL DIVERSITY (HD-D / MTLD / TOP WORDS) */}
-        {activeView === 'lexical' && (
-          <SahabaClusterWordsAnalysis
-            surahs={surahs}
-            onSelectSurah={onSelectSurah}
-          />
-        )}
-
-        {/* VIEW 6: PANORAMIC COMPARISON TABLE */}
-        {activeView === 'table' && (
-          <div
-            className={`rounded-[8px] p-4 overflow-x-auto border transition-colors ${
-              isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
-            }`}
-          >
-            <div className="mb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h2 className="font-bold text-sm font-heading flex items-center gap-2 text-[#0F1419] dark:text-[#F4F0E7]">
-                  <BarChart3 className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
-                  <span>الجدول البانورامي المقارن للأحزاب السبعة</span>
-                </h2>
-                <p className={`text-xs font-mono mt-0.5 ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-                  التدرج الرياضي في متوسط طول الآية والتجانس الحرفي (1-√JSD) والسورة الأبعد عن مركز CLR
-                </p>
-              </div>
-            </div>
-
-            <table className="w-full text-xs font-mono text-right border-collapse tabular-nums">
-              <thead>
-                <tr
-                  className={`border-b text-xs font-bold ${
-                    isLight
-                      ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]'
-                      : 'bg-[#121C1B] border-[#33433F] text-[#C5A16A]'
-                  }`}
-                >
-                  <th className="py-2.5 px-3">العنقود</th>
-                  <th className="py-2.5 px-3">المسمى الأثري</th>
-                  <th className="py-2.5 px-3">نطاق السور</th>
-                  <th className="py-2.5 px-3 text-center">العدد</th>
-                  <th className="py-2.5 px-3 text-center">مكي / مدني</th>
-                  <th className="py-2.5 px-3 text-center">إجمالي الآيات</th>
-                  <th className="py-2.5 px-3 text-center">إجمالي الكلمات</th>
-                  <th className="py-2.5 px-3 text-center text-[#1A5C5C] dark:text-[#79A9A0]">متوسط الآية</th>
-                  <th className="py-2.5 px-3 text-center text-emerald-700 dark:text-emerald-400">الحروف (1-√JSD)</th>
-                  <th className="py-2.5 px-3">السورة الأبعد (CLR)</th>
-                </tr>
-              </thead>
-              <tbody className={`divide-y ${isLight ? 'divide-[#E8E2D6]' : 'divide-[#33433F]/60'}`}>
-                <tr
-                  onClick={() => onSelectSurah(fatihahSurah)}
-                  className={`cursor-pointer ${
-                    isLight
-                      ? 'bg-[#F7F2E8] hover:bg-[#EFECE2] text-[#8C6B37] font-medium'
-                      : 'bg-[#1E1A12] hover:bg-[#2A2416] text-[#C5A16A] font-medium'
-                  }`}
-                >
-                  <td className="py-2 px-3 font-bold">الفاتحة</td>
-                  <td className="py-2 px-3">أم القرآن</td>
-                  <td className="py-2 px-3 font-heading">سورة الفاتحة (1)</td>
-                  <td className="py-2 px-3 text-center">1</td>
-                  <td className="py-2 px-3 text-center">مكية</td>
-                  <td className="py-2 px-3 text-center">{fatihahSurah.totalAyahs}</td>
-                  <td className="py-2 px-3 text-center">{fatihahSurah.totalWords}</td>
-                  <td className="py-2 px-3 text-center font-bold">{fatihahSurah.avgAyahLengthWords} ك</td>
-                  <td className="py-2 px-3 text-center text-[10px]">— (سورة مفردة)</td>
-                  <td className="py-2 px-3 text-[10px]">— (مستقلة)</td>
-                </tr>
-
-                {clustersStats.map((stat) => {
-                  const cDef = stat.clusterDef;
-                  return (
-                    <tr
-                      key={cDef.id}
-                      onClick={() => openClusterInspector(cDef.id)}
-                      className={`cursor-pointer transition-colors ${
-                        isLight ? 'hover:bg-[#F7F4EA]' : 'hover:bg-[#121C1B]'
-                      }`}
-                    >
-                      <td className="py-2.5 px-3 font-bold flex items-center gap-2 text-[#0F1419] dark:text-[#F4F0E7]">
-                        <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: cDef.color }} />
-                        <span>{cDef.name}</span>
-                      </td>
-                      <td className="py-2.5 px-3 font-heading">{cDef.traditionalLabel}</td>
-                      <td className={`py-2.5 px-3 ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-                        {cDef.countRule}
-                      </td>
-                      <td className="py-2.5 px-3 text-center font-bold">{stat.totalSurahs}</td>
-                      <td className={`py-2.5 px-3 text-center ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-                        {stat.meccanCount} / {stat.medinanCount}
-                      </td>
-                      <td className="py-2.5 px-3 text-center">
-                        {stat.totalAyahs.toLocaleString('en-US')} ({stat.percentageOfQuranAyahs}%)
-                      </td>
-                      <td className="py-2.5 px-3 text-center">
-                        {stat.totalWords.toLocaleString('en-US')} ({stat.percentageOfQuranWords}%)
-                      </td>
-                      <td className="py-2.5 px-3 text-center font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
-                        {stat.avgAyahWords} ك
-                      </td>
-                      <td
-                        className="py-2.5 px-3 text-center font-bold text-emerald-700 dark:text-emerald-400"
-                        title={`الوسيط: ${stat.homogeneityDimensions.letters_jsd.median.toFixed(2)}% | IQR: ${stat.homogeneityDimensions.letters_jsd.iqr.toFixed(2)}%`}
+                      {/* Crisp 3-Metric Tabular Strip */}
+                      <div
+                        className={`grid grid-cols-3 gap-1.5 py-1.5 px-2 rounded-[6px] border text-center font-mono tabular-nums ${
+                          isLight ? 'bg-[#F7F4EA] border-[#E8E2D6]' : 'bg-[#121C1B] border-[#23302D]'
+                        }`}
                       >
-                        {stat.intraClusterCohesion}%
-                      </td>
-                      <td className="py-2.5 px-3 text-[11px] font-heading">
-                        #{stat.clrProfile.furthestSurahNumber} {formatSurahName(stat.clrProfile.furthestSurahName)}{' '}
-                        <span className="font-mono text-[10px] opacity-80">
-                          ({!stat.clrProfile.isOutlierTestEligible
-                            ? 'غير مؤهل: n<10'
-                            : `M=${stat.clrProfile.maxModifiedZ?.toFixed(2)}`})
+                        <div>
+                          <span className={`text-[10px] block ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
+                            الآيات
+                          </span>
+                          <strong className="text-xs text-[#0F1419] dark:text-[#F4F0E7]">
+                            {stat.totalAyahs.toLocaleString('en-US')}
+                          </strong>
+                        </div>
+
+                        <div>
+                          <span className={`text-[10px] block ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
+                            الكلمات
+                          </span>
+                          <strong className="text-xs text-[#0F1419] dark:text-[#F4F0E7]">
+                            {stat.percentageOfQuranWords}%
+                          </strong>
+                        </div>
+
+                        <div>
+                          <span className={`text-[10px] block ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
+                            ك/آ · تجانس
+                          </span>
+                          <strong className="text-xs text-[#1A5C5C] dark:text-[#79A9A0]">
+                            {stat.avgAyahWords} · {stat.intraClusterCohesion}%
+                          </strong>
+                        </div>
+                      </div>
+
+                      {/* 1-Line CLR Footer */}
+                      <div
+                        className={`flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums pt-1 border-t ${
+                          isLight ? 'border-[#E8E2D6] text-[#53605E]' : 'border-[#23302D] text-[#A8BCB9]'
+                        }`}
+                      >
+                        <span className="truncate font-heading">
+                          CLR الأبعد: #{stat.clrProfile.furthestSurahNumber}{' '}
+                          {formatSurahName(stat.clrProfile.furthestSurahName)}
                         </span>
-                      </td>
-                    </tr>
+                        <span className="shrink-0">
+                          {!stat.clrProfile.isOutlierTestEligible
+                            ? 'وصفي (n<10)'
+                            : `M=${stat.clrProfile.maxModifiedZ?.toFixed(2)}`}
+                        </span>
+                      </div>
+                    </div>
                   );
                 })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </ResearchLabShell>
+              </div>
+            </div>
+          )}
+
+          {/* VIEW 2: RHYTHM, MAKKI/MADANI & VOLUME */}
+          {activeView === 'rhythm-volume' && (
+            <SahabaClustersCharts
+              section="rhythm-volume"
+              surahs={surahs}
+              similarityMatrix={similarityMatrix}
+              onSelectSurah={onSelectSurah}
+            />
+          )}
+
+          {/* VIEW 3: MULTI-DIMENSIONAL HOMOGENEITY & CLR */}
+          {activeView === 'homogeneity-clr' && (
+            <SahabaClustersCharts
+              section="homogeneity-clr"
+              surahs={surahs}
+              similarityMatrix={similarityMatrix}
+              onSelectSurah={onSelectSurah}
+            />
+          )}
+
+          {/* VIEW 4: LETTER DENSITY HEATMAP */}
+          {activeView === 'heatmap' && (
+            <SahabaLetterHeatmap
+              surahs={surahs}
+              letterStats={letterStats}
+              onSelectSurah={onSelectSurah}
+            />
+          )}
+
+          {/* VIEW 5: LEXICAL DIVERSITY (HD-D / MTLD / TOP WORDS) */}
+          {activeView === 'lexical' && (
+            <SahabaClusterWordsAnalysis
+              surahs={surahs}
+              onSelectSurah={onSelectSurah}
+            />
+          )}
+
+          {/* VIEW 6: PANORAMIC COMPARISON TABLE */}
+          {activeView === 'table' && (
+            <div
+              className={`rounded-[8px] border overflow-hidden transition-colors ${
+                isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
+              }`}
+            >
+              <div
+                className={`px-4 py-3 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+                  isLight ? 'border-[#E8E2D6]' : 'border-[#33433F]'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <TableIcon className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
+                  <h2 className="font-bold text-sm font-heading text-[#0F1419] dark:text-[#F4F0E7]">
+                    الجدول البانورامي للأحزاب السبعة والفاتحة
+                  </h2>
+                </div>
+                <span className={`text-[11px] font-mono ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
+                  انقر على أي صف لاستعراض سور العنقود · {activeMushaf === 'madani' ? 'ورش' : 'حفص'}
+                </span>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs font-mono text-right border-collapse tabular-nums min-w-[820px]">
+                  <thead>
+                    <tr
+                      className={`border-b font-bold ${
+                        isLight
+                          ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]'
+                          : 'bg-[#121C1B] border-[#33433F] text-[#C5A16A]'
+                      }`}
+                    >
+                      <th className="py-2.5 px-3">العنقود</th>
+                      <th className="py-2.5 px-3">المسمى الأثري</th>
+                      <th className="py-2.5 px-3">نطاق السور</th>
+                      <th className="py-2.5 px-3 text-center">العدد</th>
+                      <th className="py-2.5 px-3 text-center">مكي / مدني</th>
+                      <th className="py-2.5 px-3 text-center">الآيات</th>
+                      <th className="py-2.5 px-3 text-center">الكلمات</th>
+                      <th className="py-2.5 px-3 text-center">متوسط الآية</th>
+                      <th className="py-2.5 px-3 text-center">الحروف (1-√JSD)</th>
+                      <th className="py-2.5 px-3">الأبعد (CLR)</th>
+                    </tr>
+                  </thead>
+                  <tbody className={`divide-y ${isLight ? 'divide-[#E8E2D6]' : 'divide-[#23302D]'}`}>
+                    {fatihahSurah && (
+                      <tr
+                        onClick={() => onSelectSurah(fatihahSurah)}
+                        className={`cursor-pointer transition-colors ${
+                          isLight
+                            ? 'bg-[#F7F2E8] hover:bg-[#EFECE2] text-[#8C6B37]'
+                            : 'bg-[#1E1A12] hover:bg-[#2A2416] text-[#C5A16A]'
+                        }`}
+                      >
+                        <td className="py-2.5 px-3 font-bold">الفاتحة</td>
+                        <td className="py-2.5 px-3 font-heading">أم القرآن</td>
+                        <td className="py-2.5 px-3 font-heading">سورة الفاتحة (1)</td>
+                        <td className="py-2.5 px-3 text-center">1</td>
+                        <td className="py-2.5 px-3 text-center">مكية</td>
+                        <td className="py-2.5 px-3 text-center">{fatihahSurah.totalAyahs}</td>
+                        <td className="py-2.5 px-3 text-center">{fatihahSurah.totalWords}</td>
+                        <td className="py-2.5 px-3 text-center font-bold">{fatihahSurah.avgAyahLengthWords} ك</td>
+                        <td className="py-2.5 px-3 text-center text-[11px]">—</td>
+                        <td className="py-2.5 px-3 text-[11px]">مستقلة</td>
+                      </tr>
+                    )}
+
+                    {clustersStats.map((stat) => {
+                      const cDef = stat.clusterDef;
+                      const rhythmStop = getHeatmapColorByRatio(
+                        Math.min(1, Math.max(0, (stat.avgAyahWords - 4) / 20)),
+                        isLight
+                      );
+                      return (
+                        <tr
+                          key={cDef.id}
+                          onClick={() => openClusterInspector(cDef.id)}
+                          className={`cursor-pointer transition-colors ${
+                            isLight ? 'hover:bg-[#F7F4EA]' : 'hover:bg-[#121C1B]'
+                          }`}
+                        >
+                          <td className="py-2.5 px-3 font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                            <span className="inline-flex items-center gap-2">
+                              <span
+                                className="w-2 h-2 rounded-[2px] shrink-0"
+                                style={{ backgroundColor: cDef.color }}
+                                aria-hidden="true"
+                              />
+                              <span>{cDef.name}</span>
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 font-heading text-[#0F1419] dark:text-[#F4F0E7]">
+                            {cDef.traditionalLabel.includes('ثَلَاثَ عَشْرَةَ') ? 'ثلاث عشرة (ملحقة بـ ق)' : cDef.traditionalLabel}
+                          </td>
+                          <td className={`py-2.5 px-3 ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
+                            {cDef.countRule}
+                          </td>
+                          <td className="py-2.5 px-3 text-center font-bold">{stat.totalSurahs}</td>
+                          <td className={`py-2.5 px-3 text-center ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
+                            {stat.meccanCount} / {stat.medinanCount}
+                          </td>
+                          <td className="py-2.5 px-3 text-center">
+                            {stat.totalAyahs.toLocaleString('en-US')} ({stat.percentageOfQuranAyahs}%)
+                          </td>
+                          <td className="py-2.5 px-3 text-center">
+                            {stat.totalWords.toLocaleString('en-US')} ({stat.percentageOfQuranWords}%)
+                          </td>
+                          <td
+                            className="py-2.5 px-3 text-center font-bold border-x"
+                            style={{
+                              backgroundColor: rhythmStop.bg,
+                              color: rhythmStop.text,
+                              borderColor: rhythmStop.border,
+                            }}
+                          >
+                            {stat.avgAyahWords} ك
+                          </td>
+                          <td
+                            className="py-2.5 px-3 text-center font-bold text-[#1A5C5C] dark:text-[#79A9A0]"
+                            title={`الوسيط: ${stat.homogeneityDimensions.letters_jsd.median.toFixed(2)}% | IQR: ${stat.homogeneityDimensions.letters_jsd.iqr.toFixed(2)}%`}
+                          >
+                            {stat.intraClusterCohesion}%
+                          </td>
+                          <td className="py-2.5 px-3 text-[11px] font-heading">
+                            #{stat.clrProfile.furthestSurahNumber} {formatSurahName(stat.clrProfile.furthestSurahName)}{' '}
+                            <span className="font-mono text-[10px] opacity-80">
+                              ({!stat.clrProfile.isOutlierTestEligible
+                                ? 'n<10'
+                                : `M=${stat.clrProfile.maxModifiedZ?.toFixed(2)}`})
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
 
       {/* ON-DEMAND DRAWER 1: METHODOLOGY & GUARDRAILS */}
       <LabDrawer
@@ -546,7 +962,7 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
         icon={<BookOpen className="w-4 h-4" />}
         widthClassName="w-full sm:w-[600px] md:w-[700px] max-w-full"
       >
-        <ClusteringMethodologyExplainer />
+        <ClusteringMethodologyExplainer defaultExpanded={true} />
       </LabDrawer>
 
       {/* ON-DEMAND DRAWER 2: CLUSTER SURAHS INSPECTOR & GLOBAL SURAH SEARCH */}
@@ -570,15 +986,15 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
         icon={<Layers className="w-4 h-4" />}
       >
         {inspectedCluster && (
-          <div className="space-y-4">
+          <div className="space-y-3.5">
             {/* Quick Cluster Switcher Tabs inside Drawer */}
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => openClusterInspector(0)}
-                className={`px-2 py-1 rounded-[5px] text-[11px] font-mono border cursor-pointer ${
+                className={`px-2 py-1 rounded-[6px] text-[11px] font-mono border cursor-pointer ${
                   inspectedClusterId === 0
-                    ? 'bg-[#1A5C5C] text-white border-[#1A5C5C] font-bold'
+                    ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-white border-[#1A5C5C] font-bold'
                     : isLight
                       ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#53605E]'
                       : 'bg-[#121C1B] border-[#33433F] text-[#A8BCB9]'
@@ -591,9 +1007,9 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
                   key={st.clusterDef.id}
                   type="button"
                   onClick={() => openClusterInspector(st.clusterDef.id)}
-                  className={`px-2 py-1 rounded-[5px] text-[11px] font-mono border cursor-pointer ${
+                  className={`px-2 py-1 rounded-[6px] text-[11px] font-mono border cursor-pointer ${
                     inspectedClusterId === st.clusterDef.id
-                      ? 'bg-[#1A5C5C] text-white border-[#1A5C5C] font-bold'
+                      ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-white border-[#1A5C5C] font-bold'
                       : isLight
                         ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#53605E]'
                         : 'bg-[#121C1B] border-[#33433F] text-[#A8BCB9]'
@@ -620,23 +1036,26 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
               />
             </div>
 
-            {/* Dominant Letters & CLR summary for single cluster */}
+            {/* Cluster Description, Dominant Letters & CLR summary for single cluster */}
             {inspectedCluster !== 'all' && (
               <div
-                className={`p-3 rounded-[6px] border text-xs font-mono space-y-1.5 ${
+                className={`p-3 rounded-[6px] border text-xs font-mono space-y-2 ${
                   isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
                 }`}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className={`text-xs font-sans-arabic leading-relaxed ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>
+                  {inspectedCluster.clusterDef.description}
+                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#DED8C9]/70 dark:border-[#23302D] tabular-nums">
                   <span>تجانس الحروف (1-√JSD): <strong>{inspectedCluster.intraClusterCohesion}%</strong></span>
                   <span>IQR: {inspectedCluster.homogeneityDimensions.letters_jsd.iqr.toFixed(2)}%</span>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] tabular-nums">
                   <span className={isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}>الأحرف الأبرز:</span>
                   {inspectedCluster.dominantLetters.slice(0, 4).map(l => (
                     <span
                       key={l.letter}
-                      className={`px-1.5 py-0.5 rounded border ${
+                      className={`px-1.5 py-0.5 rounded-[4px] border ${
                         isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
                       }`}
                     >
@@ -663,7 +1082,7 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
                         isSpecialQaf
                           ? isLight
                             ? 'bg-[#F7F2E8] border-[#B8935F]'
-                            : 'bg-[#2A2416] border-[#C5A16A]/60'
+                            : 'bg-[#262118] border-[#C5A16A]/60'
                           : isLight
                             ? 'bg-[#F7F4EA] border-[#DED8C9] hover:border-[#1A5C5C]/40'
                             : 'bg-[#121C1B] border-[#33433F] hover:border-[#2B7470]/60'
@@ -671,7 +1090,7 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-[#7B8885]">#{s.number}</span>
+                          <span className="font-mono text-xs font-bold text-[#7B8885] tabular-nums">#{s.number}</span>
                           <span className="font-heading font-bold text-sm truncate">{formatSurahName(s.name)}</span>
                           <span className={`text-[10px] font-mono ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
                             {s.isMeccan ? 'مكية' : 'مدنية'}
@@ -696,7 +1115,7 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
                               onCompare(1, s.number);
                             }}
                             title="مقارنة مع الفاتحة"
-                            className={`p-1.5 rounded-[5px] border text-xs cursor-pointer transition-colors ${
+                            className={`p-1.5 rounded-[6px] border text-xs cursor-pointer transition-colors ${
                               isLight
                                 ? 'bg-[#FBF9F2] border-[#DED8C9] text-[#53605E] hover:text-[#1A5C5C]'
                                 : 'bg-[#172322] border-[#33433F] text-[#A8BCB9] hover:text-[#79A9A0]'
@@ -711,7 +1130,7 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
                             setInspectedClusterId(null);
                             onSelectSurah(s);
                           }}
-                          className="px-2.5 py-1 rounded-[5px] bg-[#1A5C5C] hover:bg-[#144747] dark:bg-[#2B7470] text-white text-xs font-mono font-bold cursor-pointer transition-colors"
+                          className="px-2.5 py-1 rounded-[6px] bg-[#1A5C5C] hover:bg-[#134747] dark:bg-[#2B7470] dark:hover:bg-[#358A85] text-[#F4F0E7] text-xs font-mono font-bold cursor-pointer transition-colors"
                         >
                           تحليل
                         </button>

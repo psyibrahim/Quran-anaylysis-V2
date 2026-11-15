@@ -1,6 +1,5 @@
 // src/components/SahabaLetterHeatmap.tsx
-// خريطة حرارية تفاعلية (Interactive Heatmap) باستخدام Recharts
-// توضح كثافة الكلمات وتوزيع الحروف في العناقيد السبعة بناءً على إحصاءات الحروف لتحزيب الصحابة
+// خريطة كثافة الحروف ومقارنة المجموعات الحرفية عبر العناقيد السبعة
 
 import React, { useState, useMemo } from 'react';
 import {
@@ -14,15 +13,9 @@ import {
   Cell,
   Legend,
   ComposedChart,
-  Line
+  Line,
 } from 'recharts';
-import { 
-  Flame, 
-  BarChart3, 
-  Activity, 
-  Grid,
-  Info
-} from 'lucide-react';
+import { Flame, BarChart3, Activity, Grid, Plus, X, Trash2 } from 'lucide-react';
 import { SurahData, LetterStatsData } from '../types';
 import { SAHABA_CLUSTERS } from '../data/sahabaClusters';
 import { ARABIC_LETTERS, NOORANI_LETTERS_SET } from '../utils/arabic';
@@ -35,36 +28,59 @@ interface SahabaLetterHeatmapProps {
   onSelectSurah?: (surah: SurahData) => void;
 }
 
-// 28 Arabic letters in standard Hijai order
 const ALL_LETTERS = ARABIC_LETTERS;
 
-// Predefined letter groups for targeted analysis
-const HEATMAP_LETTER_GROUPS: { id: string; label: string; letters: string[] }[] = [
-  { id: 'all28', label: 'جميع الحروف الـ 28 كاملة', letters: ALL_LETTERS },
-  { id: 'top6', label: 'الستة الكبرى (ا، ل، ن، م، و، ي)', letters: ['ا', 'ل', 'ن', 'م', 'و', 'ي'] },
-  { id: 'throat', label: 'حروف الحلق (ء، هـ، ع، ح، غ، خ)', letters: ['ء', 'ه', 'ع', 'ح', 'غ', 'خ'] },
-  { id: 'lip', label: 'الحروف الشفوية (ب، م، و، ف)', letters: ['ب', 'م', 'و', 'ف'] },
-  { id: 'qalqala', label: 'حروف القلقلة (ق، ط، ب، ج، د)', letters: ['ق', 'ط', 'ب', 'ج', 'د'] },
-  { id: 'whispered', label: 'حروف الهمس (ف، ح، ث، هـ، ش، خ، ص، س، ك، ت)', letters: ['ف', 'ح', 'ث', 'ه', 'ش', 'خ', 'ص', 'س', 'ك', 'ت'] },
-  { id: 'elevated', label: 'حروف الاستعلاء (خ، ص، ض، غ، ط، ق، ظ)', letters: ['خ', 'ص', 'ض', 'غ', 'ط', 'ق', 'ظ'] }
+const HEATMAP_LETTER_GROUPS: { id: string; label: string; shortLabel: string; letters: string[] }[] = [
+  { id: 'all28', label: 'الـ 28 حرفاً', shortLabel: 'الكل (28)', letters: ALL_LETTERS },
+  { id: 'top6', label: 'الستة الكبرى (ا ل ن م و ي)', shortLabel: 'الستة الكبرى', letters: ['ا', 'ل', 'ن', 'م', 'و', 'ي'] },
+  { id: 'throat', label: 'الحلق (ء ه ع ح غ خ)', shortLabel: 'الحلق', letters: ['ء', 'ه', 'ع', 'ح', 'غ', 'خ'] },
+  { id: 'lip', label: 'الشفوية (ب م و ف)', shortLabel: 'الشفوية', letters: ['ب', 'م', 'و', 'ف'] },
+  { id: 'qalqala', label: 'القلقلة (ق ط ب ج د)', shortLabel: 'القلقلة', letters: ['ق', 'ط', 'ب', 'ج', 'د'] },
+  { id: 'whispered', label: 'الهمس (10 حروف)', shortLabel: 'الهمس', letters: ['ف', 'ح', 'ث', 'ه', 'ش', 'خ', 'ص', 'س', 'ك', 'ت'] },
+  { id: 'elevated', label: 'الاستعلاء (7 حروف)', shortLabel: 'الاستعلاء', letters: ['خ', 'ص', 'ض', 'غ', 'ط', 'ق', 'ظ'] },
 ];
 
-// Groups exclusively for BarChart (strictly subsets to avoid squished/unreadable 28 bars per cluster)
-const BAR_CHART_LETTER_GROUPS = HEATMAP_LETTER_GROUPS.filter(g => g.id !== 'all28');
+type AlphabetSortOrder =
+  | 'hijai'
+  | 'abjadi'
+  | 'noorani_frequency'
+  | 'frequency_desc'
+  | 'frequency_asc'
+  | 'phonetic';
 
-type AlphabetSortOrder = 'hijai' | 'abjadi' | 'noorani_frequency' | 'frequency_desc' | 'frequency_asc' | 'phonetic';
+const MANUSCRIPT_SERIES_PALETTE = [
+  '#1A5C5C',
+  '#B8935F',
+  '#2F6D80',
+  '#8C6B37',
+  '#4F8D88',
+  '#9E5A47',
+  '#2B7470',
+  '#C5A16A',
+  '#566B4F',
+  '#7A5C88',
+  '#375A56',
+  '#A67B38',
+  '#487B77',
+  '#6B5129',
+];
+
+const MAX_LETTERS_PER_ROW = 14;
 
 export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
   surahs,
   letterStats,
-  onSelectSurah
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
 
-  // State
   const [selectedHeatmapGroup, setSelectedHeatmapGroup] = useState<string>('all28');
-  const [selectedBarGroup, setSelectedBarGroup] = useState<string>('top6');
+  const [customBarLetters, setCustomBarLetters] = useState<string[]>([]);
+  const [barLetterInput, setBarLetterInput] = useState<string>('');
+  const [barInputFeedback, setBarInputFeedback] = useState<{
+    type: 'info' | 'error';
+    message: string;
+  } | null>(null);
   const [alphabetSortOrder, setAlphabetSortOrder] = useState<AlphabetSortOrder>('hijai');
   const [activeLetter, setActiveLetter] = useState<string>('ق');
   const [metricMode, setMetricMode] = useState<'density' | 'percentage' | 'rawCount'>('density');
@@ -72,14 +88,18 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
   const [selectedClusterId, setSelectedClusterId] = useState<number | null>(null);
   const [sortLetter, setSortLetter] = useState<string | null>(null);
 
-  // Compute sorted letters according to user-selected alphabet order
   const orderedAllLetters = useMemo(() => {
-    const base = letterStats?.letters && letterStats.letters.length > 0
-      ? [...letterStats.letters]
-      : [...ALL_LETTERS];
+    const base =
+      letterStats?.letters && letterStats.letters.length > 0
+        ? [...letterStats.letters]
+        : [...ALL_LETTERS];
+
     if (alphabetSortOrder === 'hijai') return base;
     if (alphabetSortOrder === 'abjadi') {
-      const abjadiOrder = ['ا', 'ب', 'ج', 'د', 'ه', 'و', 'ز', 'ح', 'ط', 'ي', 'ك', 'ل', 'م', 'ن', 'س', 'ع', 'ف', 'ص', 'ق', 'ر', 'ش', 'ت', 'ث', 'خ', 'ذ', 'ض', 'ظ', 'غ'];
+      const abjadiOrder = [
+        'ا', 'ب', 'ج', 'د', 'ه', 'و', 'ز', 'ح', 'ط', 'ي', 'ك', 'ل', 'م', 'ن',
+        'س', 'ع', 'ف', 'ص', 'ق', 'ر', 'ش', 'ت', 'ث', 'خ', 'ذ', 'ض', 'ظ', 'غ',
+      ];
       return [...base].sort((a, b) => {
         const iA = abjadiOrder.indexOf(a);
         const iB = abjadiOrder.indexOf(b);
@@ -87,7 +107,10 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
       });
     }
     if (alphabetSortOrder === 'phonetic') {
-      const phoneticOrder = ['ع', 'ح', 'ه', 'خ', 'غ', 'ق', 'ك', 'ج', 'ش', 'ي', 'ض', 'ص', 'س', 'ز', 'ط', 'د', 'ت', 'ظ', 'ذ', 'ث', 'ر', 'ل', 'ن', 'ف', 'ب', 'م', 'و', 'ا'];
+      const phoneticOrder = [
+        'ع', 'ح', 'ه', 'خ', 'غ', 'ق', 'ك', 'ج', 'ش', 'ي', 'ض', 'ص', 'س', 'ز',
+        'ط', 'د', 'ت', 'ظ', 'ذ', 'ث', 'ر', 'ل', 'ن', 'ف', 'ب', 'م', 'و', 'ا',
+      ];
       return [...base].sort((a, b) => {
         const iA = phoneticOrder.indexOf(a);
         const iB = phoneticOrder.indexOf(b);
@@ -97,7 +120,6 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
     if (alphabetSortOrder === 'noorani_frequency') {
       const nooraniLetters = base.filter(l => NOORANI_LETTERS_SET.has(l));
       const otherLetters = base.filter(l => !NOORANI_LETTERS_SET.has(l));
-
       const sortByFreqDesc = (a: string, b: string) => {
         const cA = letterStats.globalStats?.[a]?.totalOccurrences || 0;
         const cB = letterStats.globalStats?.[b]?.totalOccurrences || 0;
@@ -105,10 +127,8 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
         if (diff !== 0) return diff;
         return a.localeCompare(b, 'ar');
       };
-
       nooraniLetters.sort(sortByFreqDesc);
       otherLetters.sort(sortByFreqDesc);
-
       return [...nooraniLetters, ...otherLetters];
     }
     if (alphabetSortOrder === 'frequency_desc') {
@@ -126,25 +146,101 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
       });
     }
     return base;
-  }, [letterStats.globalStats, alphabetSortOrder]);
+  }, [letterStats.letters, letterStats.globalStats, alphabetSortOrder]);
 
-  // Active letter set for Heatmap
   const activeHeatmapLetters = useMemo(() => {
-    if (selectedHeatmapGroup === 'all28') {
-      return orderedAllLetters;
-    }
+    if (selectedHeatmapGroup === 'all28') return orderedAllLetters;
     const group = HEATMAP_LETTER_GROUPS.find(g => g.id === selectedHeatmapGroup);
     if (!group) return orderedAllLetters;
     return orderedAllLetters.filter(l => group.letters.includes(l));
   }, [selectedHeatmapGroup, orderedAllLetters]);
 
-  // Active letter set for Bar Chart (strictly subsets)
-  const activeBarLetters = useMemo(() => {
-    const group = BAR_CHART_LETTER_GROUPS.find(g => g.id === selectedBarGroup);
-    return group ? group.letters : BAR_CHART_LETTER_GROUPS[0].letters;
-  }, [selectedBarGroup]);
+  // Split 28 letters into two full-width bands of 14 letters so all cells fit on desktop without horizontal scroll
+  const heatmapBands = useMemo(() => {
+    if (activeHeatmapLetters.length <= MAX_LETTERS_PER_ROW) {
+      return [activeHeatmapLetters];
+    }
+    const bands: string[][] = [];
+    for (let i = 0; i < activeHeatmapLetters.length; i += MAX_LETTERS_PER_ROW) {
+      bands.push(activeHeatmapLetters.slice(i, i + MAX_LETTERS_PER_ROW));
+    }
+    return bands;
+  }, [activeHeatmapLetters]);
 
-  // Precompute comprehensive cluster data
+  const validBarLettersSet = useMemo(() => new Set(orderedAllLetters), [orderedAllLetters]);
+
+  const handleAddBarLetters = (rawValue: string) => {
+    const cleaned = rawValue
+      .replace(/[\u064B-\u065F\u0670\u0640\s,،;؛/|.\-_]+/g, '')
+      .trim();
+
+    if (!cleaned) {
+      setBarInputFeedback({
+        type: 'error',
+        message: 'أدخل حرفاً عربياً واحداً على الأقل للمقارنة.',
+      });
+      return;
+    }
+
+    const added: string[] = [];
+    const duplicates: string[] = [];
+    const unsupported: string[] = [];
+    const existingSet = new Set(customBarLetters);
+
+    for (const ch of Array.from(cleaned)) {
+      const normalized = /[أإآٱ]/.test(ch) && validBarLettersSet.has('ا') ? 'ا' : ch;
+      if (!validBarLettersSet.has(normalized)) {
+        if (!unsupported.includes(ch)) unsupported.push(ch);
+        continue;
+      }
+      if (existingSet.has(normalized)) {
+        if (!duplicates.includes(normalized)) duplicates.push(normalized);
+        continue;
+      }
+      existingSet.add(normalized);
+      added.push(normalized);
+    }
+
+    if (added.length > 0) {
+      setCustomBarLetters(prev => [...prev, ...added]);
+      setBarLetterInput('');
+      const notes: string[] = [];
+      if (duplicates.length > 0) {
+        notes.push(`تم تجاهل المكرر (${duplicates.join('، ')})`);
+      }
+      if (unsupported.length > 0) {
+        notes.push(`رموز غير مدرجة في الأبجدية الـ 28 (${unsupported.join('، ')})`);
+      }
+      setBarInputFeedback(
+        notes.length > 0 ? { type: 'info', message: notes.join(' · ') } : null
+      );
+      return;
+    }
+
+    const errors: string[] = [];
+    if (duplicates.length > 0) {
+      errors.push(`الحروف (${duplicates.join('، ')}) مضافة بالفعل في المقارنة.`);
+    }
+    if (unsupported.length > 0) {
+      errors.push(`رموز غير صالحة أو خارج الأبجدية الإحصائية الـ 28: (${unsupported.join('، ')}).`);
+    }
+    setBarInputFeedback({
+      type: 'error',
+      message: errors.join(' '),
+    });
+  };
+
+  const handleRemoveBarLetter = (letterToRemove: string) => {
+    setCustomBarLetters(prev => prev.filter(l => l !== letterToRemove));
+    setBarInputFeedback(null);
+  };
+
+  const handleClearBarLetters = () => {
+    setCustomBarLetters([]);
+    setBarLetterInput('');
+    setBarInputFeedback(null);
+  };
+
   const clustersData = useMemo(() => {
     return SAHABA_CLUSTERS.map(cluster => {
       const clusterSurahs = surahs.filter(s => cluster.surahNumbers.includes(s.number));
@@ -152,24 +248,22 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
       const totalAyahs = clusterSurahs.reduce((acc, s) => acc + (s.totalAyahs || 0), 0);
       const totalChars = clusterSurahs.reduce((acc, s) => acc + (s.totalChars || 0), 0);
 
-      // Letter sums for cluster
       const letterCounts: Record<string, number> = {};
-      orderedAllLetters.forEach(l => {
-        letterCounts[l] = clusterSurahs.reduce((acc, s) => acc + (s.letters?.plainCounts?.[l] || 0), 0);
-      });
-
-      // Letter densities per 100 words (words-normalized density)
       const letterDensities: Record<string, number> = {};
       const letterPercentages: Record<string, number> = {};
 
       orderedAllLetters.forEach(l => {
-        const count = letterCounts[l] || 0;
+        const count = clusterSurahs.reduce((acc, s) => acc + (s.letters?.plainCounts?.[l] || 0), 0);
+        letterCounts[l] = count;
         letterDensities[l] = totalWords > 0 ? Number(((count / totalWords) * 100).toFixed(1)) : 0;
         letterPercentages[l] = totalChars > 0 ? Number(((count / totalChars) * 100).toFixed(2)) : 0;
       });
 
       return {
         ...cluster,
+        shortTraditional: cluster.traditionalLabel.includes('ثَلَاثَ عَشْرَةَ')
+          ? 'ثلاث عشرة + ق'
+          : cluster.traditionalLabel,
         clusterSurahs,
         totalWords,
         totalAyahs,
@@ -177,41 +271,42 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
         letterCounts,
         letterDensities,
         letterPercentages,
-        wordsPerAyah: totalAyahs > 0 ? Number((totalWords / totalAyahs).toFixed(2)) : 0
+        wordsPerAyah: totalAyahs > 0 ? Number((totalWords / totalAyahs).toFixed(2)) : 0,
       };
     });
-  }, [surahs]);
+  }, [surahs, orderedAllLetters]);
 
-  // Sorted clusters list (if user clicks on a letter header to sort clusters by that letter)
   const sortedClustersData = useMemo(() => {
     if (!sortLetter) return clustersData;
     return [...clustersData].sort((a, b) => {
-      const valA = metricMode === 'density' 
-        ? a.letterDensities[sortLetter] || 0 
-        : metricMode === 'percentage' 
-        ? a.letterPercentages[sortLetter] || 0 
-        : a.letterCounts[sortLetter] || 0;
-      const valB = metricMode === 'density' 
-        ? b.letterDensities[sortLetter] || 0 
-        : metricMode === 'percentage' 
-        ? b.letterPercentages[sortLetter] || 0 
-        : b.letterCounts[sortLetter] || 0;
+      const valA =
+        metricMode === 'density'
+          ? a.letterDensities[sortLetter] || 0
+          : metricMode === 'percentage'
+            ? a.letterPercentages[sortLetter] || 0
+            : a.letterCounts[sortLetter] || 0;
+      const valB =
+        metricMode === 'density'
+          ? b.letterDensities[sortLetter] || 0
+          : metricMode === 'percentage'
+            ? b.letterPercentages[sortLetter] || 0
+            : b.letterCounts[sortLetter] || 0;
       return valB - valA;
     });
   }, [clustersData, sortLetter, metricMode]);
 
-  // Overall min and max across all clusters and letters for color scaling
   const { minVal, maxVal } = useMemo(() => {
     let min = Infinity;
     let max = -Infinity;
 
     clustersData.forEach(c => {
       activeHeatmapLetters.forEach(l => {
-        const val = metricMode === 'density' 
-          ? c.letterDensities[l] 
-          : metricMode === 'percentage' 
-          ? c.letterPercentages[l] 
-          : c.letterCounts[l];
+        const val =
+          metricMode === 'density'
+            ? c.letterDensities[l]
+            : metricMode === 'percentage'
+              ? c.letterPercentages[l]
+              : c.letterCounts[l];
 
         if (val < min) min = val;
         if (val > max) max = val;
@@ -223,170 +318,199 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
     return { minVal: min, maxVal: max };
   }, [clustersData, activeHeatmapLetters, metricMode]);
 
-  // Heatmap color stop based on the unified 7-stop palette (from LettersLab)
   const getCellColorStop = (value: number): GradedHeatmapStop => {
     if (maxVal === minVal) return getHeatmapColorByRatio(0.5, isLight);
     const ratio = Math.max(0, Math.min(1, (value - minVal) / (maxVal - minVal)));
     return getHeatmapColorByRatio(ratio, isLight, value === 0);
   };
 
-
-  // Recharts Bar chart data for cluster comparisons (using activeBarLetters)
   const clusterBarChartData = useMemo(() => {
     return clustersData.map(c => {
       const entry: Record<string, any> = {
-        name: c.name,
-        traditional: c.traditionalLabel,
+        name: `C${c.id}`,
+        shortLabel: `C${c.id} · ${c.shortTraditional}`,
+        fullName: c.name,
+        traditional: c.shortTraditional,
         totalWords: c.totalWords,
-        clusterId: c.id
+        clusterId: c.id,
       };
-      activeBarLetters.forEach(l => {
-        entry[`letter_${l}`] = metricMode === 'density' 
-          ? c.letterDensities[l] 
-          : metricMode === 'percentage' 
-          ? c.letterPercentages[l] 
-          : c.letterCounts[l];
+      customBarLetters.forEach(l => {
+        entry[`letter_${l}`] =
+          metricMode === 'density'
+            ? c.letterDensities[l]
+            : metricMode === 'percentage'
+              ? c.letterPercentages[l]
+              : c.letterCounts[l];
       });
       return entry;
     });
-  }, [clustersData, activeBarLetters, metricMode]);
+  }, [clustersData, customBarLetters, metricMode]);
 
-  // Single letter trend data across all 7 clusters
   const singleLetterChartData = useMemo(() => {
     return clustersData.map(c => ({
-      name: c.name,
-      traditional: c.traditionalLabel,
+      id: c.id,
+      name: `C${c.id} · ${c.shortTraditional}`,
+      fullName: c.name,
+      traditional: c.shortTraditional,
       color: c.color,
-      value: metricMode === 'density'
-        ? c.letterDensities[activeLetter] || 0
-        : metricMode === 'percentage'
-        ? c.letterPercentages[activeLetter] || 0
-        : c.letterCounts[activeLetter] || 0,
+      value:
+        metricMode === 'density'
+          ? c.letterDensities[activeLetter] || 0
+          : metricMode === 'percentage'
+            ? c.letterPercentages[activeLetter] || 0
+            : c.letterCounts[activeLetter] || 0,
       totalWords: c.totalWords,
       wordsPerAyah: c.wordsPerAyah,
-      isQafCluster: c.id === 6
+      isQafCluster: c.id === 6,
     }));
   }, [clustersData, activeLetter, metricMode]);
 
-  // Distinct colors for active letters when shown in BarChart
-  const LETTER_PALETTE = [
-    '#2B7470', '#34d399', '#f59e0b', '#B8935F', '#84CC16', '#16A34A',
-    '#f97316', '#D3B17B', '#4ade80', '#4F8D88', '#fbbf24', '#f43f5e'
-  ];
+  const cardClass = isLight
+    ? 'bg-[#FBF9F2] border-[#DED8C9]'
+    : 'bg-[#172322] border-[#33433F]';
+  const wellClass = isLight
+    ? 'bg-[#F7F4EA] border-[#DED8C9]'
+    : 'bg-[#121C1B] border-[#33433F]';
+
+  const axisTickFill = isLight ? '#0F1419' : '#C7CEC9';
+  const axisStroke = isLight ? '#53605E' : '#A8BCB9';
+  const gridStroke = isLight ? '#E8E2D6' : '#23302D';
+
+  const metricUnitLabel =
+    metricMode === 'density'
+      ? 'لكل 100 كلمة'
+      : metricMode === 'percentage'
+        ? 'النسبة %'
+        : 'التعداد الخام';
 
   return (
-    <div className="space-y-3.5">
-      {/* Top Header Card */}
-      <div className={`p-3 sm:p-4 rounded-[8px] border transition-colors ${
-        isLight ? 'bg-[#FBF9F2] border-[#DED8C9] shadow-xs' : 'bg-[#172322] border-[#33433F]'
-      }`}>
-        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg border flex items-center justify-center shrink-0 ${
-              isLight ? 'bg-[#1A5C5C]/10 border-[#1A5C5C]/25 text-[#1A5C5C]' : 'bg-[#16534E]/40 border-[#2B7470]/40 text-emerald-400'
-            }`}>
-              <Flame className="w-4 h-4 sm:w-5 sm:h-5 text-amber-500" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h3 className={`text-base font-bold font-heading ${isLight ? 'text-[#0F1419]' : 'text-ink-100'}`}>
-                  خريطة كثافة الحروف في عناقيد الصحابة السبعة
+    <div className="space-y-3 w-full min-w-0">
+      {/* Unified Controls Header */}
+      <div className={`p-3 rounded-[8px] border transition-colors space-y-2.5 ${cardClass}`}>
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2 min-w-0">
+            <Flame className="w-4 h-4 text-[#8C6B37] dark:text-[#C5A16A] shrink-0" />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
+                  كثافة الحروف عبر العناقيد السبعة
                 </h3>
-                <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold border ${
-                  isLight ? 'bg-[#F7F2E8] text-[#8C6B37] border-[#DED8C9]' : 'bg-[#16534E]/60 text-emerald-300 border-[#2B7470]/40'
-                }`}>
-                  مُعايرة إحصائياً للكلمات
+                <span className="text-[11px] font-mono text-[#53605E] dark:text-[#A8BCB9]">
+                  · {metricUnitLabel}
                 </span>
               </div>
-              <p className={`text-xs font-mono mt-0.5 ${isLight ? 'text-[#53605E]' : 'text-ink-400'}`}>
-                توزيع وترددات الحروف عبر تحزيب الصحابة (3، 5، 7، 9، 11، 14 مع ق، والمفصل 64)
-              </p>
             </div>
           </div>
 
-          {/* Visualization Mode Selector */}
-          <div className={`flex items-center gap-1 p-1 rounded-lg border font-mono text-xs w-full sm:w-auto overflow-x-auto ${
-            isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-ink-900/90 border-ink-800'
-          }`}>
-            <button
-              onClick={() => setViewType('grid-heatmap')}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md transition-all cursor-pointer whitespace-nowrap ${
-                viewType === 'grid-heatmap'
-                  ? (isLight ? 'bg-[#1A5C5C] text-white font-bold shadow-xs' : 'bg-[#2B7470] text-[#F4F0E7] font-bold border border-[#2B7470]/50 shadow-xs')
-                  : isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-ink-400 hover:text-ink-200'
-              }`}
-            >
-              <Grid className="w-3.5 h-3.5" />
-              <span>مصفوفة الخريطة الحرارية</span>
-            </button>
-            <button
-              onClick={() => setViewType('cluster-bars')}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md transition-all cursor-pointer whitespace-nowrap ${
-                viewType === 'cluster-bars'
-                  ? (isLight ? 'bg-[#1A5C5C] text-white font-bold shadow-xs' : 'bg-[#2B7470] text-[#F4F0E7] font-bold border border-[#2B7470]/50 shadow-xs')
-                  : isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-ink-400 hover:text-ink-200'
-              }`}
-            >
-              <BarChart3 className="w-3.5 h-3.5" />
-              <span>أعمدة الكثافة المقارنة</span>
-            </button>
-            <button
-              onClick={() => setViewType('letter-profile')}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md transition-all cursor-pointer whitespace-nowrap ${
-                viewType === 'letter-profile'
-                  ? (isLight ? 'bg-[#1A5C5C] text-white font-bold shadow-xs' : 'bg-[#2B7470] text-[#F4F0E7] font-bold border border-[#2B7470]/50 shadow-xs')
-                  : isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-ink-400 hover:text-ink-200'
-              }`}
-            >
-              <Activity className="w-3.5 h-3.5" />
-              <span>منحنى الحرف الفردي</span>
-            </button>
+          {/* Right Controls: View Switcher + Unified Metric Mode Toggle */}
+          <div className="flex flex-wrap items-center gap-2 self-start xl:self-auto">
+            <div className={`inline-flex items-center gap-0.5 p-0.5 rounded-[6px] border font-mono text-[11px] ${wellClass}`}>
+              <button
+                type="button"
+                onClick={() => setViewType('grid-heatmap')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] transition-colors cursor-pointer whitespace-nowrap ${
+                  viewType === 'grid-heatmap'
+                    ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] font-bold'
+                    : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                }`}
+              >
+                <Grid className="w-3.5 h-3.5" />
+                <span>المصفوفة</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewType('cluster-bars')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] transition-colors cursor-pointer whitespace-nowrap ${
+                  viewType === 'cluster-bars'
+                    ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] font-bold'
+                    : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                }`}
+              >
+                <BarChart3 className="w-3.5 h-3.5" />
+                <span>الأعمدة</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewType('letter-profile')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] transition-colors cursor-pointer whitespace-nowrap ${
+                  viewType === 'letter-profile'
+                    ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] font-bold'
+                    : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                }`}
+              >
+                <Activity className="w-3.5 h-3.5" />
+                <span>منحنى الحرف</span>
+              </button>
+            </div>
+
+            <div className={`inline-flex items-center gap-0.5 p-0.5 rounded-[6px] border font-mono text-[11px] ${wellClass}`}>
+              {(
+                [
+                  { id: 'density', label: 'كثافة / 100 ك', title: 'كثافة الحرف لكل 100 كلمة' },
+                  { id: 'percentage', label: 'نسبة %', title: 'النسبة المئوية من حروف العنقود' },
+                  { id: 'rawCount', label: 'التعداد', title: 'العدد الإجمالي الخام للحرف' },
+                ] as const
+              ).map(m => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setMetricMode(m.id)}
+                  title={m.title}
+                  className={`px-2 py-1 rounded-[4px] transition-colors cursor-pointer whitespace-nowrap ${
+                    metricMode === m.id
+                      ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] font-bold'
+                      : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
-        {/* Global Controls Filter Bar */}
-        <div className={`mt-3 pt-3 border-t flex flex-col md:flex-row items-start md:items-center justify-between gap-2.5 text-xs font-mono ${
-          isLight ? 'border-[#E8E2D6]' : 'border-ink-700/20'
-        }`}>
-          
-          {/* Group / Letter selector dependent on active ViewType */}
+        {/* Sub-Toolbar: Context Filters */}
+        <div
+          className={`pt-2 border-t flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono ${
+            isLight ? 'border-[#E8E2D6]' : 'border-[#23302D]'
+          }`}
+        >
           {viewType === 'grid-heatmap' && (
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Heatmap Groups Filter */}
-              <div className="flex items-center gap-1 flex-wrap">
-                <span className={`text-[10px] font-bold ${isLight ? 'text-[#0F1419]' : 'text-emerald-400'}`}>
-                  المجموعة:
-                </span>
+            <div className="flex flex-wrap items-center gap-2 w-full justify-between">
+              <div className="flex flex-wrap items-center gap-1">
                 {HEATMAP_LETTER_GROUPS.map(g => (
                   <button
                     key={g.id}
+                    type="button"
                     onClick={() => setSelectedHeatmapGroup(g.id)}
-                    className={`px-2 py-0.5 rounded text-[11px] transition-all cursor-pointer ${
+                    title={g.label}
+                    className={`px-2 py-0.5 rounded-[4px] border transition-colors cursor-pointer whitespace-nowrap ${
                       selectedHeatmapGroup === g.id
-                        ? (isLight ? 'bg-[#1A5C5C] text-white font-bold shadow-xs' : 'bg-[#2B7470] text-[#F4F0E7] border border-[#2B7470]/50 font-bold')
-                        : isLight 
-                        ? 'bg-[#F7F2E8] text-[#53605E] hover:bg-[#F2ECE0] border border-[#DED8C9]' 
-                        : 'bg-ink-900 text-ink-400 hover:bg-ink-800 border border-ink-800'
+                        ? 'bg-[#1A5C5C] dark:bg-[#2B7470] border-[#1A5C5C] dark:border-[#2B7470] text-[#F4F0E7] font-bold'
+                        : isLight
+                          ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#53605E] hover:text-[#0F1419]'
+                          : 'bg-[#121C1B] border-[#33433F] text-[#A8BCB9] hover:text-[#F4F0E7]'
                     }`}
                   >
-                    {g.label}
+                    {g.shortLabel}
                   </button>
                 ))}
               </div>
 
-              {/* Order selector for heatmap */}
-              <div className={`flex items-center gap-1 border-r pr-2 ${isLight ? 'border-[#E8E2D6]' : 'border-ink-800'}`}>
-                <span className={`text-[10px] font-bold ${isLight ? 'text-[#0F1419]' : 'text-ink-400'}`}>الترتيب:</span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[#53605E] dark:text-[#A8BCB9]">الترتيب:</span>
                 <select
                   value={alphabetSortOrder}
-                  onChange={(e) => setAlphabetSortOrder(e.target.value as AlphabetSortOrder)}
-                  className={`rounded px-1.5 py-0.5 text-[10px] font-mono border transition-colors cursor-pointer ${
-                    isLight ? 'bg-[#F7F2E8] border-[#DED8C9] text-[#0F1419]' : 'bg-ink-900 border-ink-700 text-ink-200'
+                  onChange={e => setAlphabetSortOrder(e.target.value as AlphabetSortOrder)}
+                  className={`rounded-[4px] px-2 py-0.5 text-[11px] font-mono border cursor-pointer ${
+                    isLight
+                      ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]'
+                      : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'
                   }`}
                 >
-                  <option value="hijai">الهجائي (أ، ب، ت...)</option>
+                  <option value="hijai">الهجائي (ا، ب، ت...)</option>
                   <option value="abjadi">الأبجدي (أبجد هوز...)</option>
-                  <option value="noorani_frequency">النورانية ثم بقية الحروف (حسب التكرار)</option>
+                  <option value="noorani_frequency">النورانية ثم البقية</option>
                   <option value="frequency_desc">الأكثر تكراراً</option>
                   <option value="frequency_asc">الأقل تكراراً</option>
                   <option value="phonetic">الصوتي (المخارج)</option>
@@ -396,496 +520,618 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
           )}
 
           {viewType === 'cluster-bars' && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className={`text-[10px] font-bold ${isLight ? 'text-[#0F1419]' : 'text-emerald-400'}`}>
-                مجموعة المقارنة:
-              </span>
-              {/* Strictly limited to subsets (NO ALL 28 LETTERS to prevent illegible clutter) */}
-              {BAR_CHART_LETTER_GROUPS.map(g => (
-                <button
-                  key={g.id}
-                  onClick={() => setSelectedBarGroup(g.id)}
-                  className={`px-2.5 py-1 rounded text-[11px] transition-all cursor-pointer ${
-                    selectedBarGroup === g.id
-                      ? (isLight ? 'bg-[#1A5C5C] text-white font-bold shadow-xs' : 'bg-[#2B7470] text-[#F4F0E7] border border-[#2B7470]/50 font-bold')
-                      : isLight 
-                      ? 'bg-[#F7F2E8] text-[#53605E] hover:bg-[#F2ECE0] border border-[#DED8C9]' 
-                      : 'bg-ink-900 text-ink-400 hover:bg-ink-800 border border-ink-800'
+            <div className="w-full space-y-2">
+              <form
+                onSubmit={e => {
+                  e.preventDefault();
+                  handleAddBarLetters(barLetterInput);
+                }}
+                className="flex flex-col sm:flex-row sm:items-center gap-2 w-full"
+              >
+                <label
+                  htmlFor="custom-bar-letters-input"
+                  className="text-[#53605E] dark:text-[#A8BCB9] font-sans-arabic shrink-0"
+                >
+                  حروف المقارنة المخصصة:
+                </label>
+                <div className="flex flex-1 items-center gap-1.5 min-w-0">
+                  <input
+                    id="custom-bar-letters-input"
+                    type="text"
+                    dir="rtl"
+                    value={barLetterInput}
+                    onChange={e => {
+                      setBarLetterInput(e.target.value);
+                      if (barInputFeedback) setBarInputFeedback(null);
+                    }}
+                    placeholder="اكتب حرفاً أو عدة حروف عربية (مثل: ا ل م أو ق، ص، ن)..."
+                    className={`flex-1 min-w-0 rounded-[6px] px-3 py-1.5 text-xs font-sans-arabic border outline-none transition-colors ${
+                      isLight
+                        ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] placeholder:text-[#7B8885] focus:border-[#1A5C5C]'
+                        : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] placeholder:text-[#8B9B96] focus:border-[#2B7470]'
+                    }`}
+                  />
+                  <button
+                    type="submit"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-[6px] bg-[#1A5C5C] hover:bg-[#134747] dark:bg-[#2B7470] dark:hover:bg-[#358A85] text-[#F4F0E7] text-xs font-sans-arabic font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>إضافة</span>
+                  </button>
+                  {customBarLetters.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleClearBarLetters}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] border text-xs font-sans-arabic transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                        isLight
+                          ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#53605E] hover:text-[#0F1419] hover:border-[#B8935F]'
+                          : 'bg-[#121C1B] border-[#33433F] text-[#A8BCB9] hover:text-[#F4F0E7] hover:border-[#C5A16A]'
+                      }`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>مسح الكل</span>
+                    </button>
+                  )}
+                </div>
+              </form>
+
+              {barInputFeedback && (
+                <div
+                  role="alert"
+                  className={`text-[11px] font-sans-arabic px-2.5 py-1 rounded-[4px] border ${
+                    barInputFeedback.type === 'error'
+                      ? isLight
+                        ? 'bg-[#FDF4F2] border-[#C97B6B] text-[#8E3524]'
+                        : 'bg-[#281615] border-[#8E3524] text-[#F1A396]'
+                      : isLight
+                        ? 'bg-[#F7F2E8] border-[#B8935F]/60 text-[#8C6B37]'
+                        : 'bg-[#1D1B14] border-[#C5A16A]/50 text-[#C5A16A]'
                   }`}
                 >
-                  {g.label}
-                </button>
-              ))}
+                  {barInputFeedback.message}
+                </div>
+              )}
+
+              {customBarLetters.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <span className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#A8BCB9] ml-1">
+                    المحددة ({customBarLetters.length}):
+                  </span>
+                  {customBarLetters.map((letter, idx) => {
+                    const color = MANUSCRIPT_SERIES_PALETTE[idx % MANUSCRIPT_SERIES_PALETTE.length];
+                    const name = letterStats.letterNames?.[letter] || '';
+                    return (
+                      <span
+                        key={letter}
+                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] border text-xs font-sans-arabic ${
+                          isLight
+                            ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]'
+                            : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'
+                        }`}
+                      >
+                        <span
+                          className="w-2.5 h-2.5 rounded-[2px] shrink-0"
+                          style={{ backgroundColor: color }}
+                          aria-hidden="true"
+                        />
+                        <strong className="font-heading text-sm leading-none">{letter}</strong>
+                        {name && (
+                          <span className="text-[10px] text-[#53605E] dark:text-[#A8BCB9]">
+                            ({name})
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveBarLetter(letter)}
+                          aria-label={`إزالة حرف ${letter}`}
+                          title={`إزالة حرف ${letter}`}
+                          className={`p-0.5 rounded-[2px] transition-colors cursor-pointer ${
+                            isLight
+                              ? 'text-[#7B8885] hover:text-[#8E3524] hover:bg-[#EFECE2]'
+                              : 'text-[#8B9B96] hover:text-[#F1A396] hover:bg-[#172322]'
+                          }`}
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 
           {viewType === 'letter-profile' && (
-            <div className="flex items-center gap-2">
-              <span className={`text-[10px] font-bold ${isLight ? 'text-[#0F1419]' : 'text-emerald-400'}`}>
-                الحرف المُحلل:
-              </span>
-              <span className={`font-heading font-bold text-sm ${isLight ? 'text-[#1A5C5C]' : 'text-emerald-400'}`}>
-                حرف «{activeLetter}» ({letterStats.letterNames[activeLetter]})
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2 w-full">
+              <div className="flex items-center gap-2">
+                <span className="text-[#53605E] dark:text-[#A8BCB9]">الحرف المختار:</span>
+                <span className="font-heading font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A]">
+                  «{activeLetter}» ({letterStats.letterNames[activeLetter]})
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                {orderedAllLetters.map(l => (
+                  <button
+                    key={l}
+                    type="button"
+                    onClick={() => setActiveLetter(l)}
+                    className={`w-6 h-6 rounded-[4px] font-heading text-xs font-bold border transition-colors cursor-pointer ${
+                      activeLetter === l
+                        ? 'bg-[#1A5C5C] dark:bg-[#2B7470] border-[#1A5C5C] dark:border-[#2B7470] text-[#F4F0E7]'
+                        : isLight
+                          ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#53605E] hover:text-[#0F1419]'
+                          : 'bg-[#121C1B] border-[#33433F] text-[#A8BCB9] hover:text-[#F4F0E7]'
+                    }`}
+                  >
+                    {l}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
-
-          {/* Metric Mode Toggle */}
-          <div className="flex items-center gap-1.5 self-start md:self-auto">
-            <span className={`text-[10px] font-bold ${isLight ? 'text-[#0F1419]' : 'text-amber-400'}`}>
-              المقياس:
-            </span>
-            <div className={`flex items-center p-0.5 rounded-lg border ${
-              isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-ink-900 border-ink-800'
-            }`}>
-              <button
-                onClick={() => setMetricMode('density')}
-                className={`px-2 py-0.5 rounded text-[11px] transition-all cursor-pointer ${
-                  metricMode === 'density'
-                    ? (isLight ? 'bg-[#1A5C5C] text-white font-bold shadow-xs' : 'bg-amber-500/20 text-amber-300 font-bold border border-amber-500/40')
-                    : isLight ? 'text-[#53605E]' : 'text-ink-400'
-                }`}
-                title="كثافة ظهور الحرف لكل 100 كلمة في العنقود (مُعايرة للكتلة النصية)"
-              >
-                كثافة (لكل 100 كلمة)
-              </button>
-              <button
-                onClick={() => setMetricMode('percentage')}
-                className={`px-2 py-0.5 rounded text-[11px] transition-all cursor-pointer ${
-                  metricMode === 'percentage'
-                    ? 'bg-teal-500/20 text-teal-300 font-bold border border-teal-500/40'
-                    : isLight ? 'text-ink-600' : 'text-ink-400'
-                }`}
-                title="النسبة المئوية (%) من إجمالي حروف العنقود"
-              >
-                نسبة مئوية %
-              </button>
-              <button
-                onClick={() => setMetricMode('rawCount')}
-                className={`px-2 py-0.5 rounded text-[11px] transition-all cursor-pointer ${
-                  metricMode === 'rawCount'
-                    ? 'bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/40'
-                    : isLight ? 'text-ink-600' : 'text-ink-400'
-                }`}
-                title="العدد الإجمالي الخام للحرف في العنقود"
-              >
-                التعداد الخام
-              </button>
-            </div>
-          </div>
         </div>
       </div>
 
-      {/* VIEW 1: COMPACT HIGH-DENSITY INTERACTIVE HEATMAP MATRIX (LettersLab style) */}
+      {/* VIEW 1: FULL-WIDTH NON-SCROLLING HEATMAP ROWS */}
       {viewType === 'grid-heatmap' && (
-        <div className={`rounded-[8px] p-3 sm:p-4 border transition-colors space-y-2.5 ${
-          isLight ? 'bg-[#FBF9F2] border-[#DED8C9] shadow-xs' : 'bg-[#172322] border-[#33433F]'
-        }`}>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <h4 className={`text-sm font-bold font-heading ${
-                isLight ? 'text-[#0F1419]' : 'text-ink-100'
-              }`}>
-                مصفوفة الكثافة الحرارية ({activeHeatmapLetters.length} حرفاً × 7 عناقيد)
+        <div className={`w-full rounded-[8px] p-3 border transition-colors space-y-3 ${cardClass}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+            <div className="flex flex-wrap items-center gap-2">
+              <h4 className="text-xs sm:text-sm font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
+                صفوف تكثيف الحروف ({activeHeatmapLetters.length} حرفاً × 7 عناقيد)
               </h4>
+              <span className="text-[#53605E] dark:text-[#A8BCB9]">
+                · انقر على رأس الحرف لترتيب العناقيد
+              </span>
               {sortLetter && (
-                <div className={`flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded border ${
-                  isLight ? 'bg-[#F7F2E8] text-[#8C6B37] border-[#DED8C9]' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                }`}>
-                  <span>مرتب بحرف: <strong>{sortLetter}</strong></span>
-                  <button 
-                    onClick={() => setSortLetter(null)}
-                    className="cursor-pointer font-bold hover:opacity-75"
-                  >
-                    ×
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setSortLetter(null)}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] border text-[10px] font-bold cursor-pointer ${
+                    isLight
+                      ? 'bg-[#F7F4EA] border-[#B8935F] text-[#8C6B37]'
+                      : 'bg-[#121C1B] border-[#C5A16A] text-[#C5A16A]'
+                  }`}
+                >
+                  <span>مرتب بحرف {sortLetter}</span>
+                  <span aria-hidden="true">×</span>
+                </button>
               )}
             </div>
 
-            {/* Heatmap Legend */}
-            <div className="flex items-center gap-1.5 text-[10px] font-mono self-start sm:self-auto">
-              <span className={isLight ? 'text-[#53605E]' : 'text-ink-400'}>أدنى</span>
+            {/* 7-Stop Legend */}
+            <div className="flex items-center gap-1.5 text-[10px]">
+              <span className="text-[#53605E] dark:text-[#A8BCB9]">أدنى</span>
               <div className="flex items-center gap-0.5">
-                {getHeatmapStops(isLight).map((stop) => (
+                {getHeatmapStops(isLight).map(stop => (
                   <div
                     key={stop.level}
-                    className="w-4 sm:w-5 h-3 rounded-[2px] border"
+                    className="w-4 h-2.5 rounded-[2px] border"
                     style={{ backgroundColor: stop.bg, borderColor: stop.border }}
                     title={`المستوى ${stop.level} (${stop.label})`}
                   />
                 ))}
               </div>
-              <span className={isLight ? 'text-[#53605E]' : 'text-ink-400'}>أعلى</span>
-            </div>
-
-          </div>
-
-          {/* Compact Heatmap Table Grid with Dynamic Flex-grow and Auto Overflow */}
-          <div className={`w-full flex-1 flex flex-col overflow-hidden rounded-lg border shadow-inner ${
-            isLight ? 'border-[#DED8C9]' : 'border-ink-800/80'
-          }`}>
-            <div className="w-full overflow-x-auto scrollbar-thin scrollbar-thumb-emerald-700/50">
-              <table className="w-full text-center border-collapse">
-                <thead>
-                  <tr className={isLight ? 'bg-[#F7F4EA] text-[#0F1419]' : 'bg-[#101817] text-emerald-400'}>
-                    {/* Sticky Cluster Column */}
-                    <th className={`p-2 text-right sticky right-0 z-20 min-w-[110px] sm:min-w-[135px] text-xs font-mono border-l border-b shadow-xs ${
-                      isLight ? 'bg-[#F7F4EA] border-[#E8E2D6] text-[#0F1419]' : 'bg-[#101817] border-ink-700/40 text-emerald-400'
-                    }`}>
-                      العنقود
-                    </th>
-                    {/* Words Column */}
-                    <th className={`p-1.5 sm:p-2 text-[11px] font-mono border-l border-b min-w-[65px] sm:min-w-[80px] ${
-                      isLight ? 'border-[#E8E2D6]' : 'border-ink-700/40'
-                    }`}>
-                      الكلمات
-                    </th>
-                    {/* Letter Columns */}
-                    {activeHeatmapLetters.map(letter => (
-                      <th 
-                        key={letter}
-                        onClick={() => {
-                          setSortLetter(sortLetter === letter ? null : letter);
-                          setActiveLetter(letter);
-                        }}
-                        className={`p-1 sm:p-1.5 min-w-[34px] sm:min-w-[42px] font-heading font-bold text-sm cursor-pointer transition-colors border-l border-b ${
-                          isLight ? 'border-[#E8E2D6]' : 'border-ink-700/40'
-                        } ${
-                          sortLetter === letter || activeLetter === letter
-                            ? (isLight ? 'bg-amber-100 text-amber-900 border-b-2 border-amber-600' : 'bg-emerald-500/30 text-emerald-200 border-b-2 border-emerald-400')
-                            : isLight ? 'text-[#0F1419] hover:bg-[#F2ECE0]' : 'text-ink-300 hover:bg-ink-800'
-                        }`}
-                        title={`انقر لترتيب العناقيد بحرف «${letter}» (${letterStats.letterNames[letter]})`}
-                      >
-                        <div className="leading-tight">{letter}</div>
-                        <div className={`text-[8.5px] font-mono font-normal leading-none mt-0.5 ${isLight ? 'text-[#7B8885]' : 'text-ink-400'}`}>
-                          {letterStats.letterNames[letter]?.slice(0, 3)}
-                        </div>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className={`divide-y text-xs font-mono ${isLight ? 'divide-[#E8E2D6] bg-[#F7F2E8]' : 'divide-ink-800/80 bg-[#121C1B]'}`}>
-                  {sortedClustersData.map(cluster => (
-                    <tr 
-                      key={cluster.id}
-                      className={`transition-colors ${
-                        selectedClusterId === cluster.id 
-                          ? (isLight ? 'bg-[#F2ECE0]' : 'bg-[#16534E]/30') 
-                          : (isLight ? 'hover:bg-[#F5EFE3]' : 'hover:bg-ink-800/30')
-                      }`}
-                    >
-                      {/* Sticky Cluster Meta */}
-                      <td 
-                        onClick={() => setSelectedClusterId(selectedClusterId === cluster.id ? null : cluster.id)}
-                        className={`p-2 text-right sticky right-0 z-10 border-l cursor-pointer ${
-                          isLight ? 'border-[#E8E2D6] bg-[#F7F2E8] shadow-xs' : 'border-ink-700/40 bg-[#121C1B]'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-1">
-                          <div className="flex items-center gap-1 min-w-0">
-                            <span 
-                              className="w-2.5 h-2.5 rounded-full shrink-0" 
-                              style={{ backgroundColor: cluster.color }} 
-                            />
-                            <span className={`text-xs font-bold truncate ${isLight ? 'text-[#0F1419]' : 'text-ink-200'}`}>
-                              {cluster.name}
-                            </span>
-                          </div>
-                          <span className={`text-[9.5px] px-1 py-0.2 rounded font-mono shrink-0 ${
-                            cluster.id === 6 
-                              ? (isLight ? 'bg-green-100 text-green-800 border border-green-300 font-bold' : 'bg-green-500/20 text-green-300 border border-green-500/40 font-bold') 
-                              : 'opacity-70'
-                          }`}>
-                            {cluster.traditionalLabel.split(' (')[0].includes('عَشْرَةَ') ? null : cluster.traditionalLabel}
-                          </span>
-                        </div>
-                      </td>
-
-                      {/* Total Words in Cluster */}
-                      <td className={`p-1.5 sm:p-2 border-l text-[11px] font-mono text-center font-semibold ${
-                        isLight ? 'border-[#E8E2D6] text-[#0F1419]' : 'border-ink-700/40 text-ink-300'
-                      }`}>
-                        {cluster.totalWords.toLocaleString('en-US')}
-                      </td>
-
-                      {/* Letter Cells */}
-                      {activeHeatmapLetters.map(letter => {
-                        const val = metricMode === 'density'
-                          ? cluster.letterDensities[letter]
-                          : metricMode === 'percentage'
-                          ? cluster.letterPercentages[letter]
-                          : cluster.letterCounts[letter];
-
-                        const stop = getCellColorStop(val);
-
-                        return (
-                          <td
-                            key={letter}
-                            className={`p-1 sm:p-1.5 min-w-[34px] sm:min-w-[42px] border-l transition-all cursor-pointer hover:opacity-80 ${
-                              isLight ? 'border-[#E8E2D6]' : 'border-ink-700/30'
-                            }`}
-                            style={{ backgroundColor: stop.bg }}
-                            onClick={() => setActiveLetter(letter)}
-                            title={`${cluster.name} (${cluster.traditionalLabel})\nحرف: ${letter} (${letterStats.letterNames[letter]})\nالعدد الكامل: ${cluster.letterCounts[letter]?.toLocaleString('en-US')} مرة\nالنسبة: ${cluster.letterPercentages[letter]}%\nالكثافة: ${cluster.letterDensities[letter]} لكل 100 كلمة`}
-                          >
-                            <div 
-                              className="font-mono text-[10px] font-bold leading-none"
-                              style={{ color: stop.text }}
-                            >
-                              {metricMode === 'rawCount' 
-                                ? (val ? val.toLocaleString('en-US') : '0') 
-                                : val}
-                            </div>
-                          </td>
-                        );
-                      })}
-
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <span className="text-[#53605E] dark:text-[#A8BCB9]">أعلى</span>
             </div>
           </div>
 
-          {/* Explanatory note */}
-          <div className={`flex items-center gap-2 p-2.5 rounded-lg border text-[11px] font-mono ${
-            isLight ? 'bg-[#F7F2E8] border-[#DED8C9] text-[#33433F]' : 'bg-[#121C1B] border-[#33433F] text-emerald-300'
-          }`}>
-            <Info className={`w-3.5 h-3.5 shrink-0 ${isLight ? 'text-[#1A5C5C]' : 'text-emerald-400'}`} />
-            <span>
-              <strong>توجيه تصفح:</strong> يمكنك التمرير أفقياً لرؤية جميع الحروف الـ 28. انقر فوق أي حرف في رأس الجدول لترتيب العناقيد حسب كثافته.
-            </span>
-          </div>
-        </div>
-      )}
-
-      {/* VIEW 2: RECHARTS BAR CHART (CLUSTER COMPARISON - LIMITED TO READABLE SUBSETS) */}
-      {viewType === 'cluster-bars' && (
-        <div className={`rounded-[8px] p-3 sm:p-4 border transition-colors space-y-3 ${
-          isLight ? 'bg-[#FBF9F2] border-[#DED8C9] shadow-xs' : 'bg-[#172322] border-[#33433F]'
-        }`}>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h4 className={`text-sm font-bold font-heading flex items-center gap-2 ${
-                isLight ? 'text-[#0F1419]' : 'text-ink-100'
-              }`}>
-                <BarChart3 className={`w-4 h-4 ${isLight ? 'text-[#1A5C5C]' : 'text-emerald-400'}`} />
-                <span>رسم بياني مقارن لكثافة الحروف عبر العناقيد السبعة (Bar Chart)</span>
-              </h4>
-              <p className={`text-[11px] font-mono ${isLight ? 'text-[#53605E]' : 'text-ink-400'}`}>
-                مقارنة مستويات الحضور للحروف في كل عنقود من عناقيد الصحابة (محددة بمجموعات فرعية لضمان وضوح الرسم)
-              </p>
-            </div>
-          </div>
-
-          <div className="h-[360px] w-full mt-2">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={clusterBarChartData}
-                margin={{ top: 20, right: 10, left: 0, bottom: 25 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke={isLight ? '#E8E2D6' : '#33433F'} />
-                <XAxis 
-                  dataKey="name" 
-                  stroke={isLight ? '#53605E' : '#B7C1BC'} 
-                  fontSize={10}
-                  fontFamily="sans-serif"
-                  tick={({ x, y, payload }) => (
-                    <g transform={`translate(${x},${y})`}>
-                      <text x={0} y={0} dy={16} textAnchor="middle" fill={isLight ? '#0F1419' : '#C7CEC9'} fontSize={10} fontWeight={600}>
-                        {payload.value}
-                      </text>
-                    </g>
-                  )}
-                />
-                <YAxis 
-                  stroke={isLight ? '#53605E' : '#B7C1BC'} 
-                  fontSize={10}
-                  label={{ 
-                    value: metricMode === 'density' ? 'كثافة (لكل 100 كلمة)' : metricMode === 'percentage' ? 'النسبة %' : 'التعداد', 
-                    angle: -90, 
-                    position: 'insideLeft', 
-                    fill: isLight ? '#53605E' : '#B7C1BC',
-                    fontSize: 9
-                  }} 
-                />
-                <Tooltip 
-                  content={({ active, payload, label }) => {
-                    if (!active || !payload?.length) return null;
-                    const cData = payload[0]?.payload;
-                    return (
-                      <div className={`p-2.5 rounded-[8px] border shadow-xl text-xs font-mono ${
-                        isLight ? 'bg-[#F7F2E8] border-[#DED8C9] text-[#0F1419]' : 'bg-ink-900 border-ink-700 text-ink-100'
-                      }`}>
-                        <div className="font-bold border-b pb-1 mb-1 flex items-center justify-between gap-3">
-                          <span className={isLight ? 'text-[#1A5C5C] font-bold' : 'text-emerald-400'}>{label} ({cData.traditional})</span>
-                          <span className={`font-normal ${isLight ? 'text-[#53605E]' : 'text-ink-400'}`}>{cData.totalWords?.toLocaleString()} كلمة</span>
-                        </div>
-                        <div className="space-y-1">
-                          {payload.map((entry: any) => {
-                            const char = entry.name.replace('letter_', '');
-                            return (
-                              <div key={entry.name} className="flex items-center justify-between gap-4">
-                                <span className="flex items-center gap-1">
-                                  <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: entry.color }} />
-                                  <span className="font-heading font-bold">حرف {char} ({letterStats.letterNames[char]}):</span>
-                                </span>
-                                <span className="font-bold">{entry.value}</span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    );
-                  }}
-                />
-                <Legend 
-                  verticalAlign="top" 
-                  height={32}
-                  formatter={(val) => {
-                    const char = val.replace('letter_', '');
-                    return <span className={`font-heading font-bold text-xs ${isLight ? 'text-[#0F1419]' : ''}`}>حرف {char}</span>;
-                  }}
-                />
-                {activeBarLetters.map((letter, idx) => (
-                  <Bar
-                    key={letter}
-                    dataKey={`letter_${letter}`}
-                    fill={LETTER_PALETTE[idx % LETTER_PALETTE.length]}
-                    radius={[3, 3, 0, 0]}
-                    maxBarSize={22}
-                  />
-                ))}
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      )}
-
-      {/* VIEW 3: SINGLE LETTER PROFILE ACROSS ALL 7 CLUSTERS */}
-      {viewType === 'letter-profile' && (
-        <div className={`rounded-[8px] p-3 sm:p-4 border transition-colors space-y-3 ${
-          isLight ? 'bg-[#FBF9F2] border-[#DED8C9] shadow-xs' : 'bg-[#172322] border-[#33433F]'
-        }`}>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div>
-              <h4 className={`text-sm font-bold font-heading flex items-center gap-2 ${
-                isLight ? 'text-[#0F1419]' : 'text-ink-100'
-              }`}>
-                <Activity className={`w-4 h-4 ${isLight ? 'text-[#1A5C5C]' : 'text-emerald-400'}`} />
-                <span>تدرج كثافة حرف «{activeLetter}» ({letterStats.letterNames[activeLetter]}) عبر العناقيد السبعة</span>
-              </h4>
-              <p className={`text-[11px] font-mono ${isLight ? 'text-[#53605E]' : 'text-ink-400'}`}>
-                تتبع مسار الحرف في خط المصحف وتغير كثافته من الطوال إلى المفصل
-              </p>
-            </div>
-
-            {/* Letter selector chips */}
-            <div className="flex flex-wrap items-center gap-1 max-w-full sm:max-w-md self-start sm:self-auto overflow-x-auto p-0.5">
-              {orderedAllLetters.map(l => (
-                <button
-                  key={l}
-                  onClick={() => setActiveLetter(l)}
-                  className={`w-6 h-6 sm:w-7 sm:h-7 rounded font-heading text-xs font-bold transition-all cursor-pointer ${
-                    activeLetter === l
-                      ? 'bg-[#1A5C5C] text-white shadow-xs scale-110'
-                      : isLight ? 'bg-[#F7F2E8] text-[#53605E] border border-[#DED8C9] hover:bg-[#F2ECE0]' : 'bg-ink-800 text-ink-300 hover:bg-ink-700'
+          <div className="space-y-3 w-full">
+            {heatmapBands.map((bandLetters, bandIdx) => {
+              const startIdx = bandIdx * MAX_LETTERS_PER_ROW + 1;
+              const endIdx = startIdx + bandLetters.length - 1;
+              return (
+                <div
+                  key={`band-${bandIdx}`}
+                  className={`w-full rounded-[6px] border overflow-hidden ${
+                    isLight ? 'border-[#DED8C9]' : 'border-[#33433F]'
                   }`}
                 >
-                  {l}
-                </button>
-              ))}
-            </div>
+                  {heatmapBands.length > 1 && (
+                    <div
+                      className={`px-3 py-1.5 border-b flex items-center justify-between text-[11px] font-mono tabular-nums ${
+                        isLight
+                          ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#53605E]'
+                          : 'bg-[#121C1B] border-[#33433F] text-[#A8BCB9]'
+                      }`}
+                    >
+                      <span className="font-heading font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                        {bandIdx === 0 ? 'الصف الأول' : 'الصف الثاني'} ({startIdx}–{endIdx})
+                      </span>
+                      <span>
+                        {bandLetters[0]} ← {bandLetters[bandLetters.length - 1]}
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="w-full overflow-x-auto md:overflow-x-visible">
+                    <table className="w-full min-w-[660px] md:min-w-0 md:table-fixed text-center border-collapse font-mono tabular-nums">
+                      <thead>
+                        <tr
+                          className={
+                            isLight
+                              ? 'bg-[#F7F4EA] text-[#0F1419]'
+                              : 'bg-[#121C1B] text-[#C5A16A]'
+                          }
+                        >
+                          <th
+                            className={`py-2 px-2 text-right w-[124px] lg:w-[134px] text-xs border-l border-b font-sans-arabic ${
+                              isLight
+                                ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]'
+                                : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'
+                            }`}
+                          >
+                            العنقود
+                          </th>
+                          <th
+                            className={`py-2 px-1 w-[58px] lg:w-[66px] text-[11px] border-l border-b font-sans-arabic ${
+                              isLight ? 'border-[#DED8C9]' : 'border-[#33433F]'
+                            }`}
+                          >
+                            الكلمات
+                          </th>
+                          {bandLetters.map(letter => {
+                            const isColActive = sortLetter === letter || activeLetter === letter;
+                            return (
+                              <th
+                                key={letter}
+                                onClick={() => {
+                                  setSortLetter(sortLetter === letter ? null : letter);
+                                  setActiveLetter(letter);
+                                }}
+                                className={`py-1.5 px-0.5 font-heading font-bold text-sm cursor-pointer transition-colors border-l border-b ${
+                                  isLight ? 'border-[#DED8C9]' : 'border-[#33433F]'
+                                } ${
+                                  isColActive
+                                    ? isLight
+                                      ? 'bg-[#E8F1EF] text-[#1A5C5C] border-b-2 border-b-[#1A5C5C]'
+                                      : 'bg-[#183130] text-[#C5A16A] border-b-2 border-b-[#C5A16A]'
+                                    : isLight
+                                      ? 'text-[#0F1419] hover:bg-[#EFECE2]'
+                                      : 'text-[#F4F0E7] hover:bg-[#172322]'
+                                }`}
+                                title={`ترتيب العناقيد بحرف «${letter}» (${letterStats.letterNames[letter]})`}
+                              >
+                                <div className="leading-tight text-sm">{letter}</div>
+                                <div className="text-[9px] font-sans-arabic font-normal opacity-80 truncate px-0.5">
+                                  {letterStats.letterNames[letter]}
+                                </div>
+                              </th>
+                            );
+                          })}
+                        </tr>
+                      </thead>
+                      <tbody className={`divide-y text-xs ${isLight ? 'divide-[#E8E2D6]' : 'divide-[#23302D]'}`}>
+                        {sortedClustersData.map(cluster => {
+                          const isRowSelected = selectedClusterId === cluster.id;
+                          return (
+                            <tr
+                              key={cluster.id}
+                              className={`transition-colors ${
+                                isRowSelected
+                                  ? isLight
+                                    ? 'bg-[#E8F1EF]/65'
+                                    : 'bg-[#183130]/65'
+                                  : isLight
+                                    ? 'bg-[#FBF9F2] hover:bg-[#F7F4EA]'
+                                    : 'bg-[#172322] hover:bg-[#121C1B]'
+                              }`}
+                            >
+                              <td
+                                onClick={() =>
+                                  setSelectedClusterId(isRowSelected ? null : cluster.id)
+                                }
+                                className={`py-2 px-2 text-right border-l cursor-pointer ${
+                                  isRowSelected
+                                    ? isLight
+                                      ? 'bg-[#E8F1EF] border-[#DED8C9]'
+                                      : 'bg-[#183130] border-[#33433F]'
+                                    : isLight
+                                      ? 'bg-[#FBF9F2] border-[#E8E2D6]'
+                                      : 'bg-[#172322] border-[#23302D]'
+                                }`}
+                              >
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span
+                                    className="w-2 h-2 rounded-[2px] shrink-0"
+                                    style={{ backgroundColor: cluster.color }}
+                                    aria-hidden="true"
+                                  />
+                                  <span className="text-[11px] font-bold font-heading truncate text-[#0F1419] dark:text-[#F4F0E7]">
+                                    C{cluster.id}·{cluster.id === 6 ? 'ثلاث عشرة+ق' : cluster.shortTraditional}
+                                  </span>
+                                </div>
+                              </td>
+
+                              <td
+                                className={`py-2 px-1 border-l text-[10.5px] text-center font-semibold ${
+                                  isLight
+                                    ? 'border-[#E8E2D6] text-[#0F1419]'
+                                    : 'border-[#23302D] text-[#F4F0E7]'
+                                }`}
+                              >
+                                {cluster.totalWords.toLocaleString('en-US')}
+                              </td>
+
+                              {bandLetters.map(letter => {
+                                const val =
+                                  metricMode === 'density'
+                                    ? cluster.letterDensities[letter]
+                                    : metricMode === 'percentage'
+                                      ? cluster.letterPercentages[letter]
+                                      : cluster.letterCounts[letter];
+                                const stop = getCellColorStop(val);
+
+                                return (
+                                  <td
+                                    key={letter}
+                                    className={`py-2 px-0.5 border-l transition-opacity cursor-pointer hover:opacity-85 ${
+                                      isLight ? 'border-[#E8E2D6]' : 'border-[#23302D]'
+                                    }`}
+                                    style={{ backgroundColor: stop.bg }}
+                                    onClick={() => setActiveLetter(letter)}
+                                    title={`${cluster.name} (${cluster.shortTraditional})\nحرف: ${letter} (${letterStats.letterNames[letter]})\nالعدد: ${cluster.letterCounts[letter]?.toLocaleString('en-US')} · النسبة: ${cluster.letterPercentages[letter]}% · الكثافة: ${cluster.letterDensities[letter]} / 100 ك`}
+                                  >
+                                    <div
+                                      className={`font-mono font-bold leading-none whitespace-nowrap ${
+                                        metricMode === 'rawCount' ? 'text-[9.5px] lg:text-[10px]' : 'text-[11px]'
+                                      }`}
+                                      style={{ color: stop.text }}
+                                    >
+                                      {metricMode === 'rawCount'
+                                        ? val
+                                          ? val.toLocaleString('en-US')
+                                          : '0'
+                                        : val}
+                                    </div>
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* VIEW 2: CUSTOM CLUSTER COMPARISON BARS */}
+      {viewType === 'cluster-bars' && (
+        <div className={`w-full rounded-[8px] p-3.5 border transition-colors space-y-2.5 ${cardClass}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-sm font-bold font-heading flex items-center gap-2 text-[#0F1419] dark:text-[#F4F0E7]">
+              <BarChart3 className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
+              <span>مقارنة الحروف المختارة عبر العناقيد ({metricUnitLabel})</span>
+            </h4>
+            {customBarLetters.length > 0 && (
+              <span className="text-[11px] font-mono text-[#53605E] dark:text-[#A8BCB9] tabular-nums">
+                {customBarLetters.length} {customBarLetters.length === 1 ? 'حرف' : 'حروف'} قيد المقارنة
+              </span>
+            )}
           </div>
 
-          <div className="h-[320px] sm:h-[340px] w-full mt-2">
+          {customBarLetters.length === 0 ? (
+            <div
+              className={`min-h-[260px] w-full rounded-[6px] border border-dashed flex flex-col items-center justify-center text-center px-6 py-10 space-y-2 ${wellClass}`}
+            >
+              <BarChart3 className="w-7 h-7 text-[#8C6B37] dark:text-[#C5A16A] opacity-80" />
+              <div className="text-sm font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
+                اختر الحروف التي تريد مقارنتها
+              </div>
+              <p className="text-xs font-sans-arabic text-[#53605E] dark:text-[#A8BCB9] max-w-md leading-relaxed">
+                أدخل حرفاً عربياً واحداً أو عدة حروف دفعة واحدة في الحقل أعلاه (مثل: «الم» أو «ق ط ب»)، وسيظهر توزيعها وكثافتها عبر العناقيد السبعة فوراً.
+              </p>
+            </div>
+          ) : (
+            <div className="h-[360px] sm:h-[390px] w-full" dir="ltr">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={clusterBarChartData} margin={{ top: 15, right: 14, left: 4, bottom: 20 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
+                  <XAxis
+                    dataKey="shortLabel"
+                    stroke={axisStroke}
+                    interval={0}
+                    tick={{ fill: axisTickFill, fontFamily: 'Amiri, IBM Plex Mono', fontSize: 11, fontWeight: 600 }}
+                  />
+                  <YAxis
+                    stroke={axisStroke}
+                    fontSize={10}
+                    label={{
+                      value: metricUnitLabel,
+                      angle: -90,
+                      position: 'insideLeft',
+                      fill: axisStroke,
+                      fontSize: 9,
+                    }}
+                  />
+                  <Tooltip
+                    content={({ active, payload }) => {
+                      if (!active || !payload?.length) return null;
+                      const cData = payload[0]?.payload;
+                      return (
+                        <div
+                          className={`p-2.5 rounded-[8px] border shadow-md text-xs font-mono tabular-nums ${
+                            isLight
+                              ? 'bg-[#FBF9F2] border-[#DED8C9] text-[#0F1419]'
+                              : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'
+                          }`}
+                          dir="rtl"
+                        >
+                          <div className="font-bold border-b border-[#DED8C9] dark:border-[#33433F] pb-1 mb-1 flex items-center justify-between gap-3">
+                            <span className="text-[#1A5C5C] dark:text-[#C5A16A]">
+                              {cData.fullName} ({cData.traditional})
+                            </span>
+                            <span className="font-normal text-[#53605E] dark:text-[#A8BCB9]">
+                              {cData.totalWords?.toLocaleString('en-US')} ك
+                            </span>
+                          </div>
+                          <div className="space-y-0.5">
+                            {payload.map((entry: any) => {
+                              const char = entry.name.replace('letter_', '');
+                              return (
+                                <div key={entry.name} className="flex items-center justify-between gap-4">
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <span
+                                      className="w-2 h-2 rounded-[2px]"
+                                      style={{ backgroundColor: entry.color }}
+                                    />
+                                    <span className="font-heading font-bold">
+                                      {char} ({letterStats.letterNames[char]})
+                                    </span>
+                                  </span>
+                                  <span className="font-bold">
+                                    {metricMode === 'rawCount'
+                                      ? Number(entry.value).toLocaleString('en-US')
+                                      : entry.value}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    }}
+                  />
+                  <Legend
+                    verticalAlign="top"
+                    wrapperStyle={{ paddingBottom: '10px' }}
+                    formatter={val => {
+                      const char = val.replace('letter_', '');
+                      return (
+                        <span className="font-heading font-bold text-xs text-[#0F1419] dark:text-[#F4F0E7]">
+                          حرف {char} ({letterStats.letterNames[char]})
+                        </span>
+                      );
+                    }}
+                  />
+                  {customBarLetters.map((letter, idx) => (
+                    <Bar
+                      key={letter}
+                      dataKey={`letter_${letter}`}
+                      fill={MANUSCRIPT_SERIES_PALETTE[idx % MANUSCRIPT_SERIES_PALETTE.length]}
+                      radius={[3, 3, 0, 0]}
+                      maxBarSize={
+                        customBarLetters.length <= 3
+                          ? 34
+                          : customBarLetters.length <= 6
+                            ? 22
+                            : 14
+                      }
+                      isAnimationActive={false}
+                    />
+                  ))}
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* VIEW 3: SINGLE LETTER PROFILE */}
+      {viewType === 'letter-profile' && (
+        <div className={`w-full rounded-[8px] p-3.5 border transition-colors space-y-2.5 ${cardClass}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-sm font-bold font-heading flex items-center gap-2 text-[#0F1419] dark:text-[#F4F0E7]">
+              <Activity className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
+              <span>
+                مسار حرف «{activeLetter}» ({letterStats.letterNames[activeLetter]}) عبر العناقيد ({metricUnitLabel})
+              </span>
+            </h4>
+          </div>
+
+          <div className="h-[320px] w-full" dir="ltr">
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart
-                data={singleLetterChartData}
-                margin={{ top: 20, right: 10, left: 0, bottom: 25 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke={isLight ? '#E8E2D6' : '#33433F'} />
-                <XAxis 
-                  dataKey="name" 
-                  stroke={isLight ? '#53605E' : '#B7C1BC'} 
-                  fontSize={10}
-                  tick={({ x, y, payload }) => (
-                    <g transform={`translate(${x},${y})`}>
-                      <text x={0} y={0} dy={16} textAnchor="middle" fill={isLight ? '#0F1419' : '#C7CEC9'} fontSize={10} fontWeight={600}>
-                        {payload.value}
-                      </text>
-                    </g>
-                  )}
+              <ComposedChart data={singleLetterChartData} margin={{ top: 15, right: 12, left: 0, bottom: 20 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
+                <XAxis
+                  dataKey="name"
+                  stroke={axisStroke}
+                  tick={{ fill: axisTickFill, fontFamily: 'Amiri, IBM Plex Mono', fontSize: 11 }}
+                  interval={0}
                 />
-                <YAxis 
-                  stroke={isLight ? '#53605E' : '#B7C1BC'} 
+                <YAxis
+                  stroke={axisStroke}
                   fontSize={10}
-                  label={{ 
-                    value: metricMode === 'density' ? 'كثافة (لكل 100 كلمة)' : metricMode === 'percentage' ? 'النسبة %' : 'التعداد', 
-                    angle: -90, 
-                    position: 'insideLeft', 
-                    fill: isLight ? '#53605E' : '#B7C1BC',
-                    fontSize: 9
-                  }} 
+                  label={{
+                    value: metricUnitLabel,
+                    angle: -90,
+                    position: 'insideLeft',
+                    fill: axisStroke,
+                    fontSize: 9,
+                  }}
                 />
-                <Tooltip 
-                  content={({ active, payload, label }) => {
+                <Tooltip
+                  content={({ active, payload }) => {
                     if (!active || !payload?.length) return null;
                     const cData = payload[0]?.payload;
                     return (
-                      <div className={`p-2.5 rounded-[8px] border shadow-xl text-xs font-mono ${
-                        isLight ? 'bg-[#F7F2E8] border-[#DED8C9] text-[#0F1419]' : 'bg-ink-900 border-ink-700 text-ink-100'
-                      }`}>
-                        <div className="font-bold border-b pb-1 mb-1 flex items-center justify-between gap-3">
-                          <span className={isLight ? 'text-[#1A5C5C] font-bold' : 'text-emerald-400'}>{label} ({cData.traditional})</span>
+                      <div
+                        className={`p-2.5 rounded-[8px] border shadow-md text-xs font-mono tabular-nums ${
+                          isLight
+                            ? 'bg-[#FBF9F2] border-[#DED8C9] text-[#0F1419]'
+                            : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'
+                        }`}
+                        dir="rtl"
+                      >
+                        <div className="font-bold border-b border-[#DED8C9] dark:border-[#33433F] pb-1 mb-1 flex items-center justify-between gap-3">
+                          <span className="text-[#1A5C5C] dark:text-[#C5A16A]">
+                            {cData.fullName} ({cData.traditional})
+                          </span>
                           {cData.isQafCluster && (
-                            <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${
-                              isLight ? 'bg-green-100 text-green-800 border-green-300' : 'bg-green-950/60 text-green-400 border-green-800/40'
-                            }`}>
-                              يشمل سورة ق
+                            <span className="text-[10px] font-bold text-[#8C6B37] dark:text-[#C5A16A]">
+                              يشمل ق
                             </span>
                           )}
                         </div>
-                        <div className="space-y-1">
+                        <div className="space-y-0.5">
                           <div className="flex justify-between gap-4">
-                            <span>قيمة حرف «{activeLetter}»:</span>
-                            <span className={`font-bold ${isLight ? 'text-[#1A5C5C]' : 'text-emerald-400'}`}>{cData.value}</span>
+                            <span>حرف «{activeLetter}»:</span>
+                            <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">{cData.value}</strong>
                           </div>
-                          <div className={`flex justify-between gap-4 ${isLight ? 'text-[#53605E]' : 'text-ink-400'}`}>
-                            <span>إجمالي كلمات العنقود:</span>
-                            <span>{cData.totalWords?.toLocaleString()}</span>
-                          </div>
-                          <div className={`flex justify-between gap-4 ${isLight ? 'text-[#53605E]' : 'text-ink-400'}`}>
-                            <span>معدل الكلمات للآية:</span>
-                            <span>{cData.wordsPerAyah} كلمة/آية</span>
+                          <div className="flex justify-between gap-4 text-[#53605E] dark:text-[#A8BCB9]">
+                            <span>إجمالي الكلمات:</span>
+                            <span>{cData.totalWords?.toLocaleString('en-US')}</span>
                           </div>
                         </div>
                       </div>
                     );
                   }}
                 />
-                <Bar 
-                  dataKey="value" 
-                  radius={[5, 5, 0, 0]}
-                  maxBarSize={40}
-                >
-                  {singleLetterChartData.map((entry, index) => (
-                    <Cell 
-                      key={`cell-${index}`} 
-                      fill={entry.color} 
-                      stroke={entry.isQafCluster ? (isLight ? '#15803D' : '#16A34A') : undefined}
-                      strokeWidth={entry.isQafCluster ? 2 : 0}
+                <Bar dataKey="value" radius={[4, 4, 0, 0]} maxBarSize={48} isAnimationActive={false}>
+                  {singleLetterChartData.map(entry => (
+                    <Cell
+                      key={`cell-lp-${entry.id}`}
+                      fill={
+                        selectedClusterId === entry.id || entry.isQafCluster
+                          ? isLight
+                            ? '#1A5C5C'
+                            : '#2B7470'
+                          : isLight
+                            ? '#88ADA8'
+                            : '#375A56'
+                      }
+                      stroke={entry.isQafCluster ? (isLight ? '#8C6B37' : '#C5A16A') : undefined}
+                      strokeWidth={entry.isQafCluster ? 1.5 : 0}
                     />
                   ))}
                 </Bar>
-                <Line 
-                  type="monotone" 
-                  dataKey="value" 
-                  stroke={isLight ? '#1A5C5C' : '#2B7470'} 
-                  strokeWidth={2} 
-                  dot={{ r: 3.5, fill: isLight ? '#1A5C5C' : '#2B7470', strokeWidth: 1.5, stroke: isLight ? '#F7F2E8' : '#121C1B' }}
+                <Line
+                  type="monotone"
+                  dataKey="value"
+                  stroke={isLight ? '#8C6B37' : '#C5A16A'}
+                  strokeWidth={2}
+                  isAnimationActive={false}
+                  dot={{
+                    r: 3.5,
+                    fill: isLight ? '#8C6B37' : '#C5A16A',
+                    strokeWidth: 1.5,
+                    stroke: isLight ? '#FBF9F2' : '#121C1B',
+                  }}
                 />
               </ComposedChart>
             </ResponsiveContainer>
@@ -893,26 +1139,41 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
         </div>
       )}
 
-      {/* Cluster Details Cards Footer */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 sm:gap-2">
-        {clustersData.map(c => (
-          <div
-            key={c.id}
-            onClick={() => setSelectedClusterId(selectedClusterId === c.id ? null : c.id)}
-            className={`p-2 rounded-lg border text-xs font-mono transition-all cursor-pointer ${
-              selectedClusterId === c.id
-                ? (isLight ? 'bg-[#F7F2E8] border-[#1A5C5C] ring-1 ring-[#1A5C5C] shadow-xs' : 'bg-emerald-500/10 border-emerald-500 shadow-xs')
-                : isLight ? 'bg-[#F7F2E8] border-[#DED8C9] hover:border-[#DED8C9]' : 'bg-ink-900/60 border-ink-800 hover:border-ink-700'
-            }`}
-          >
-            <div className="flex items-center gap-1.5 mb-0.5">
-              <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: c.color }} />
-              <span className={`font-bold truncate text-[11px] ${isLight ? 'text-[#0F1419]' : ''}`}>{c.name}</span>
-            </div>
-            <div className={`text-[10px] ${isLight ? 'text-[#53605E]' : 'text-ink-400'}`}>{c.traditionalLabel.includes('عَشْرَةَ') ? null : c.traditionalLabel}</div>
-            <div className={`text-[9px] ${isLight ? 'text-[#7B8885]' : 'text-ink-500'} mt-0.5`}>{c.totalWords.toLocaleString()} كلمة</div>
-          </div>
-        ))}
+      {/* Compact 7-Cluster Selector Footer Bar */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 font-mono tabular-nums">
+        {clustersData.map(c => {
+          const isSelected = selectedClusterId === c.id;
+          return (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => setSelectedClusterId(isSelected ? null : c.id)}
+              className={`p-2 rounded-[6px] border text-right transition-colors cursor-pointer ${
+                isSelected
+                  ? isLight
+                    ? 'bg-[#E8F1EF] border-[#1A5C5C] ring-1 ring-[#1A5C5C]'
+                    : 'bg-[#183130] border-[#2B7470] ring-1 ring-[#2B7470]'
+                  : isLight
+                    ? 'bg-[#FBF9F2] border-[#DED8C9] hover:border-[#1A5C5C]/50'
+                    : 'bg-[#172322] border-[#33433F] hover:border-[#2B7470]/60'
+              }`}
+            >
+              <div className="flex items-center gap-1.5">
+                <span
+                  className="w-2 h-2 rounded-[2px] shrink-0"
+                  style={{ backgroundColor: c.color }}
+                  aria-hidden="true"
+                />
+                <span className="font-bold text-[11px] font-heading text-[#0F1419] dark:text-[#F4F0E7] truncate">
+                  C{c.id} · {c.shortTraditional}
+                </span>
+              </div>
+              <div className="text-[10px] text-[#53605E] dark:text-[#A8BCB9] mt-0.5">
+                {c.totalWords.toLocaleString('en-US')} كلمة
+              </div>
+            </button>
+          );
+        })}
       </div>
     </div>
   );
