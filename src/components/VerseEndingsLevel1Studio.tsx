@@ -49,6 +49,7 @@ interface VerseEndingsLevel1StudioProps {
   onSaveProfile: (name: string, description: string) => void;
   onDeleteProfile: (profileId: string) => void;
   onResetDefault: () => void;
+  embeddedInModal?: boolean;
 }
 
 export const VerseEndingsLevel1Studio: React.FC<VerseEndingsLevel1StudioProps> = ({
@@ -61,7 +62,8 @@ export const VerseEndingsLevel1Studio: React.FC<VerseEndingsLevel1StudioProps> =
   onSelectProfile,
   onSaveProfile,
   onDeleteProfile,
-  onResetDefault
+  onResetDefault,
+  embeddedInModal = false
 }) => {
   const [isOpen, setIsOpen] = useState<boolean>(true);
   const [showSaveForm, setShowSaveForm] = useState<boolean>(false);
@@ -299,16 +301,18 @@ export const VerseEndingsLevel1Studio: React.FC<VerseEndingsLevel1StudioProps> =
             <span>التوثيق</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setIsOpen(v => !v)}
-            className={`px-2 py-1.5 rounded-[6px] border text-xs flex items-center gap-1 cursor-pointer ${
-              isDark ? 'bg-[#0E1817] border-[#33433F]' : 'bg-[#F7F4EA] border-[#DED8C9]'
-            }`}
-            aria-expanded={isOpen}
-          >
-            {isOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-          </button>
+          {!embeddedInModal && (
+            <button
+              type="button"
+              onClick={() => setIsOpen(v => !v)}
+              className={`px-2 py-1.5 rounded-[6px] border text-xs flex items-center gap-1 cursor-pointer ${
+                isDark ? 'bg-[#0E1817] border-[#33433F]' : 'bg-[#F7F4EA] border-[#DED8C9]'
+              }`}
+              aria-expanded={isOpen}
+            >
+              {isOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            </button>
+          )}
         </div>
       </div>
 
@@ -327,7 +331,7 @@ export const VerseEndingsLevel1Studio: React.FC<VerseEndingsLevel1StudioProps> =
             placeholder="اسم المعيار المخصص (مثلاً: روي + مدود بلا تشديد)..."
             required
             className={`flex-1 px-3 py-1.5 rounded-[6px] text-xs border outline-none ${
-              isDark ? 'bg-[#121C1B] border-[#33433F] text-white' : 'bg-white border-[#DED8C9] text-[#0F1419]'
+              isDark ? 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]' : 'bg-[#FBF9F2] border-[#DED8C9] text-[#0F1419]'
             }`}
           />
           <input
@@ -336,7 +340,7 @@ export const VerseEndingsLevel1Studio: React.FC<VerseEndingsLevel1StudioProps> =
             onChange={(e) => setNewDesc(e.target.value)}
             placeholder="وصف مختصر (اختياري)..."
             className={`flex-1 px-3 py-1.5 rounded-[6px] text-xs border outline-none ${
-              isDark ? 'bg-[#121C1B] border-[#33433F] text-white' : 'bg-white border-[#DED8C9] text-[#0F1419]'
+              isDark ? 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]' : 'bg-[#FBF9F2] border-[#DED8C9] text-[#0F1419]'
             }`}
           />
           <button
@@ -387,7 +391,7 @@ export const VerseEndingsLevel1Studio: React.FC<VerseEndingsLevel1StudioProps> =
       )}
 
       {/* Main 4-Group Calibration Studio */}
-      {isOpen && (
+      {(embeddedInModal || isOpen) && (
         <div className="p-4 space-y-4">
           {/* 1. Grouping Criterion (8 Options) */}
           <div className={`p-3 rounded-[6px] border ${subCardBg}`}>
@@ -441,7 +445,7 @@ export const VerseEndingsLevel1Studio: React.FC<VerseEndingsLevel1StudioProps> =
                       onChangeConfig(next, 'custom_unsaved');
                     }}
                     className={`w-full px-2 py-1.5 rounded border text-xs ${
-                      isDark ? 'bg-[#121C1B] border-[#33433F]' : 'bg-white border-[#DED8C9]'
+                      isDark ? 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]' : 'bg-[#FBF9F2] border-[#DED8C9] text-[#0F1419]'
                     }`}
                   >
                     <option value="phonological">صوتي (عند الوقف)</option>
@@ -460,7 +464,7 @@ export const VerseEndingsLevel1Studio: React.FC<VerseEndingsLevel1StudioProps> =
                         onChangeConfig(next, 'custom_unsaved');
                       }}
                       className={`w-full px-2 py-1.5 rounded border text-xs ${
-                        isDark ? 'bg-[#121C1B] border-[#33433F]' : 'bg-white border-[#DED8C9]'
+                        isDark ? 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]' : 'bg-[#FBF9F2] border-[#DED8C9] text-[#0F1419]'
                       }`}
                     >
                       <option value={1}>آخر حرف واحد</option>
@@ -803,7 +807,7 @@ export const Level1ComparisonPanel: React.FC<Level1ComparisonPanelProps> = ({
       </div>
 
       {/* Split Mapping Table */}
-      <div className={`overflow-x-auto max-h-[480px] overflow-y-auto border rounded-[6px] ${
+      <div className={`overflow-x-auto border rounded-[6px] ${
         isDark ? 'border-[#33433F]' : 'border-[#DED8C9]'
       }`}>
         <table className="w-full text-right text-xs">
@@ -975,7 +979,7 @@ export const Level1SimilarityPanel: React.FC<Level1SimilarityPanelProps> = ({
           <div className="text-xs font-bold mb-2">
             السور الأقرب إلى {selectedSurah ? formatSurahName(selectedSurah.name) : ''}
           </div>
-          <div className="space-y-1.5 max-h-[380px] overflow-y-auto">
+          <div className="space-y-1.5">
             {topSimilar.map((item, idx) => (
               <div
                 key={item.surahNumber}
@@ -1013,7 +1017,7 @@ export const Level1SimilarityPanel: React.FC<Level1SimilarityPanelProps> = ({
           <div className="text-xs font-bold mb-2">
             أعلى أزواج السور تشابهاً في المصحف وفق المعيار النشط
           </div>
-          <div className="space-y-1.5 max-h-[380px] overflow-y-auto">
+          <div className="space-y-1.5">
             {topGlobalPairs.length === 0 ? (
               <div className="py-10 text-center text-xs text-[#7B8885]">
                 لا توجد أزواج تتجاوز 50% تحت درجة التفصيل الحالية؛ جرّب التجميع الأوسع أو تفحّص أقرب السور يميناً.

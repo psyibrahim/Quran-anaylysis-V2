@@ -20,17 +20,27 @@ import {
   analyzeSurahLevel1WithConfig,
   cloneLevel1Config,
   createCustomLevel1Profile,
+  getLevel1ConfigHash,
   loadLevel1StandardsStorage,
   saveLevel1StandardsStorage
 } from '../utils/verseEndingsLevel1Engine';
 import { formatSurahName } from '../utils/arabic';
 import { getSharedSearchEngine, parseSearchQuery } from '../search';
+import { getHeatmapColorByPercentage, getHeatmapColorByRatio } from '../design/heatmapPalette';
 import { RhymeVersesModal } from './RhymeVersesModal';
 import {
   VerseEndingsLevel1Studio,
   Level1ComparisonPanel,
   Level1SimilarityPanel
 } from './VerseEndingsLevel1Studio';
+import {
+  Spectrum7LegendBar,
+  CategorySpectrumTrack,
+  SurahVerseFlowStrip,
+  Atlas114SpectrumStrip,
+  CategorySpectrumItem
+} from './VerseEndingsSpectrumTrack';
+import { Modal } from './overlay/Modal';
 import { ToolGuideButton } from './toolGuide/ToolGuideButton';
 import {
   Music,
@@ -47,7 +57,14 @@ import {
   CheckCircle2,
   AlertTriangle,
   GitCompare,
-  Grid
+  Grid,
+  SlidersHorizontal,
+  LayoutGrid,
+  LayoutList,
+  ChevronRight,
+  ChevronLeft,
+  ExternalLink,
+  X
 } from 'lucide-react';
 import {
   BarChart,
@@ -64,17 +81,42 @@ interface VerseEndingsLabProps {
   onOpenInReader?: (surahNumber: number) => void;
 }
 
+type VerseEndingsSubTab =
+  | 'ribbon'
+  | 'distribution'
+  | 'corpus-index'
+  | 'atlas'
+  | 'level1-similarity'
+  | 'level1-compare';
+
 const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
   onOpenInReader
 }) => {
   const { corpus, surahs, activeMushaf } = useQuranCorpus();
   const { theme } = useTheme();
+  const isDark = theme === 'dark';
+  const isLight = !isDark;
 
   const [analysisLevel, setAnalysisLevel] = useState<VerseEndingLevel>('phonetic');
   const [selectedSurahNumber, setSelectedSurahNumber] = useState<number>(1);
-  const [activeSubTab, setActiveSubTab] = useState<
-    'ribbon' | 'distribution' | 'corpus-index' | 'atlas' | 'level1-similarity' | 'level1-compare'
-  >('ribbon');
+  const [activeSubTab, setActiveSubTab] = useState<VerseEndingsSubTab>('ribbon');
+
+  // On-demand Calibration Modal for Level 1 Studio
+  const [isCalibrationModalOpen, setIsCalibrationModalOpen] = useState<boolean>(false);
+
+  // View modes (Cards vs Table) inspired by Maximum Letter Values Room
+  const [ribbonViewMode, setRibbonViewMode] = useState<'cards' | 'table'>('cards');
+  const [corpusViewMode, setCorpusViewMode] = useState<'table' | 'cards'>('table');
+  const [atlasViewMode, setAtlasViewMode] = useState<'table' | 'cards'>('table');
+
+  // Spectrum & category filters
+  const [ribbonTierFilter, setRibbonTierFilter] = useState<number | null>(null);
+  const [ribbonCategoryFilter, setRibbonCategoryFilter] = useState<string | null>(null);
+  const [ribbonVerseSearch, setRibbonVerseSearch] = useState<string>('');
+  const [corpusTierFilter, setCorpusTierFilter] = useState<number | null>(null);
+  const [atlasTierFilter, setAtlasTierFilter] = useState<number | null>(null);
+
+  // Atlas filters & sorting
   const [atlasFilter, setAtlasFilter] = useState<'all' | 'monorhyme' | 'birhyme' | 'multirhyme'>('all');
   const [atlasSearch, setAtlasSearch] = useState<string>('');
   const [atlasSort, setAtlasSort] = useState<'surah' | 'dominant_pct' | 'uniformity' | 'ayahs'>('surah');
@@ -141,9 +183,21 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
 
   const handleSwitchAnalysisLevel = (level: VerseEndingLevel) => {
     setAnalysisLevel(level);
+    setRibbonCategoryFilter(null);
+    setRibbonTierFilter(null);
+    setCorpusTierFilter(null);
+    setAtlasTierFilter(null);
     if (level === 'phonetic' && (activeSubTab === 'level1-similarity' || activeSubTab === 'level1-compare')) {
       setActiveSubTab('ribbon');
     }
+  };
+
+  const handleSelectSurahNumber = (num: number) => {
+    const clamped = Math.max(1, Math.min(114, num));
+    setSelectedSurahNumber(clamped);
+    setRibbonCategoryFilter(null);
+    setRibbonTierFilter(null);
+    setRibbonVerseSearch('');
   };
 
   // Corpus-wide independent index state
@@ -248,12 +302,27 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
     return analyzeCorpusLevel1WithConfig(corpus, level1Config);
   }, [corpus, level1Config]);
 
+  // Corpus tier counts for 7-stop spectrum legend
+  const corpusTierCounts = useMemo(() => {
+    const counts: Record<number, number> = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+    const cats = analysisLevel === 'rawiy' ? level1CorpusAnalysis.categories : corpusAnalysis.categories;
+    cats.forEach(c => {
+      const stop = getHeatmapColorByPercentage(c.percentage, isLight);
+      counts[stop.level] = (counts[stop.level] || 0) + 1;
+    });
+    return counts;
+  }, [analysisLevel, level1CorpusAnalysis.categories, corpusAnalysis.categories, isLight]);
+
   // Active level filtered corpus categories (Level 1 Dynamic OR Level 2 Phonetic)
   const filteredPhoneticCategories = useMemo(() => {
     const q = corpusSearch.trim();
     const list = corpusAnalysis.categories.filter(cat => {
+      if (corpusTierFilter !== null) {
+        const stop = getHeatmapColorByPercentage(cat.percentage, isLight);
+        if (stop.level !== corpusTierFilter) return false;
+      }
       if (!q) return true;
-      return cat.pattern.includes(q) || cat.rawiy.includes(q);
+      return (cat.pattern || '').includes(q) || (cat.rawiy || '').includes(q);
     });
 
     const sorted = [...list];
@@ -265,17 +334,21 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
       sorted.sort((a, b) => a.pattern.localeCompare(b.pattern, 'ar'));
     }
     return sorted;
-  }, [corpusAnalysis.categories, corpusSearch, corpusSort]);
+  }, [corpusAnalysis.categories, corpusSearch, corpusSort, corpusTierFilter, isLight]);
 
   const filteredLevel1CorpusCategories = useMemo(() => {
     const q = corpusSearch.trim();
     const list = level1CorpusAnalysis.categories.filter(cat => {
+      if (corpusTierFilter !== null) {
+        const stop = getHeatmapColorByPercentage(cat.percentage, isLight);
+        if (stop.level !== corpusTierFilter) return false;
+      }
       if (!q) return true;
       return (
-        cat.key.includes(q) ||
-        cat.label.includes(q) ||
-        cat.parentGroup.includes(q) ||
-        cat.subSegments.some(s => s.subKey.includes(q))
+        (cat.key || '').includes(q) ||
+        (cat.label || '').includes(q) ||
+        (cat.parentGroup || '').includes(q) ||
+        cat.subSegments.some(s => (s.subKey || '').includes(q))
       );
     });
 
@@ -288,7 +361,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
       sorted.sort((a, b) => a.key.localeCompare(b.key, 'ar'));
     }
     return sorted;
-  }, [level1CorpusAnalysis.categories, corpusSearch, corpusSort]);
+  }, [level1CorpusAnalysis.categories, corpusSearch, corpusSort, corpusTierFilter, isLight]);
 
   // Global Quran Atlas analysis for all 114 surahs (Level 2 static OR Level 1 dynamic)
   const globalAtlas = useMemo(() => {
@@ -299,9 +372,11 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
     return corpus.map(s => analyzeSurahLevel1WithConfig(s, level1Config));
   }, [corpus, level1Config]);
 
-  // Atlas global summary stats for active level
+  // Atlas global summary stats & 7-stop tier distribution
   const atlasStats = useMemo(() => {
     const isRawiy = analysisLevel === 'rawiy';
+    const tierCounts: Record<number, number> = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+
     if (isRawiy) {
       const total = level1GlobalAtlas.length;
       const monorhymeCount = level1GlobalAtlas.filter(s => s.rhymeType === 'monorhyme').length;
@@ -311,6 +386,8 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
       const domSurahCounts: Record<string, number> = {};
       level1GlobalAtlas.forEach(s => {
         domSurahCounts[s.dominantKey] = (domSurahCounts[s.dominantKey] || 0) + 1;
+        const stop = getHeatmapColorByRatio(s.dominantPercentage / 100, isLight, s.dominantPercentage <= 0);
+        tierCounts[stop.level] = (tierCounts[stop.level] || 0) + 1;
       });
       const sortedDominant = Object.entries(domSurahCounts).sort((a, b) => b[1] - a[1]);
       return {
@@ -319,7 +396,8 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
         birhymeCount,
         multirhymeCount,
         topEnding: sortedDominant[0]?.[0] || '-',
-        topEndingCount: sortedDominant[0]?.[1] || 0
+        topEndingCount: sortedDominant[0]?.[1] || 0,
+        tierCounts
       };
     }
 
@@ -331,6 +409,8 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
     const domSurahCounts: Record<string, number> = {};
     globalAtlas.forEach(s => {
       domSurahCounts[s.dominantEnding] = (domSurahCounts[s.dominantEnding] || 0) + 1;
+      const stop = getHeatmapColorByRatio(s.dominantEndingPercentage / 100, isLight, s.dominantEndingPercentage <= 0);
+      tierCounts[stop.level] = (tierCounts[stop.level] || 0) + 1;
     });
     const sortedDominant = Object.entries(domSurahCounts).sort((a, b) => b[1] - a[1]);
     return {
@@ -339,15 +419,14 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
       birhymeCount,
       multirhymeCount,
       topEnding: sortedDominant[0]?.[0] || 'ـُون',
-      topEndingCount: sortedDominant[0]?.[1] || 0
+      topEndingCount: sortedDominant[0]?.[1] || 0,
+      tierCounts
     };
-  }, [globalAtlas, level1GlobalAtlas, analysisLevel]);
+  }, [globalAtlas, level1GlobalAtlas, analysisLevel, isLight]);
 
-  const atlasSearchParsed = useMemo(() => parseSearchQuery(atlasSearch), [atlasSearch]);
-
-  const filteredAtlas = useMemo(() => {
+  const atlasBaseRows = useMemo(() => {
     const isRawiy = analysisLevel === 'rawiy';
-    const baseRows = isRawiy
+    return isRawiy
       ? level1GlobalAtlas.map(s => ({
           surahNumber: s.surahNumber,
           surahName: s.surahName,
@@ -372,16 +451,24 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
           uniformity: s.uniformityScore,
           rhymeType: s.rhymeType
         }));
+  }, [analysisLevel, level1GlobalAtlas, globalAtlas]);
 
+  const atlasSearchParsed = useMemo(() => parseSearchQuery(atlasSearch), [atlasSearch]);
+
+  const filteredAtlas = useMemo(() => {
     if (atlasSearch.trim() && atlasSearchParsed.kind === 'invalid') return [];
     const engine = getSharedSearchEngine();
     const ortho = { mode: 'orthographic' as const };
-    const filtered = baseRows.filter(item => {
+    const filtered = atlasBaseRows.filter(item => {
+      if (atlasTierFilter !== null) {
+        const stop = getHeatmapColorByRatio(item.dominantPct / 100, isLight, item.dominantPct <= 0);
+        if (stop.level !== atlasTierFilter) return false;
+      }
       const matchSearch =
         atlasSearch.trim() === '' ||
         engine.isTextMatch(item.surahName, atlasSearch, ortho) ||
-        item.dominantLabel.includes(atlasSearch.trim()) ||
-        engine.isTextMatch(item.dominantKey, atlasSearch, ortho) ||
+        (item.dominantLabel || '').includes(atlasSearch.trim()) ||
+        engine.isTextMatch(item.dominantKey || '', atlasSearch, ortho) ||
         atlasSearchParsed.terms.some(t => item.surahNumber.toString() === t);
       const matchFilter = atlasFilter === 'all' || item.rhymeType === atlasFilter;
       return matchSearch && matchFilter;
@@ -393,15 +480,14 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
     else if (atlasSort === 'uniformity') sorted.sort((a, b) => b.uniformity - a.uniformity);
     else if (atlasSort === 'ayahs') sorted.sort((a, b) => b.totalVerses - a.totalVerses);
     return sorted;
-  }, [analysisLevel, level1GlobalAtlas, globalAtlas, atlasSearch, atlasSearchParsed, atlasFilter, atlasSort]);
+  }, [atlasBaseRows, atlasSearch, atlasSearchParsed, atlasFilter, atlasSort, atlasTierFilter, isLight]);
 
-  const isDark = theme === 'dark';
   const isRawiyLevel = analysisLevel === 'rawiy';
   const mushafLabel = activeMushaf === 'madani'
     ? 'مصحف ورش (العد المدني — 6,214 آية)'
     : 'مصحف حفص (العد الكوفي — 6,236 آية)';
 
-  // Active level surah values (Level 1 driven by level1SurahAnalysis; Level 2 driven by fixed analysis)
+  // Active level surah values
   const activeDominantLabel = isRawiyLevel
     ? (level1SurahAnalysis?.dominantLabel || analysis.dominantLetter)
     : analysis.dominantEnding;
@@ -440,6 +526,16 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
     : corpusAnalysis.percentagesSum;
 
   const activeGroupingMeta = LEVEL1_GROUPING_LABELS[level1Config.groupingCriterion];
+  const allLevel1Profiles = useMemo(
+    () => [...BUILT_IN_LEVEL1_PRESETS, ...level1Storage.customProfiles],
+    [level1Storage.customProfiles]
+  );
+  const activeLevel1ProfileName = useMemo(() => {
+    const found = allLevel1Profiles.find(p => p.id === level1Storage.activeProfileId);
+    return found ? found.name : 'معيار مخصص (غير محفوظ)';
+  }, [allLevel1Profiles, level1Storage.activeProfileId]);
+  const activeLevel1Hash = useMemo(() => getLevel1ConfigHash(level1Config), [level1Config]);
+
   const activeLevelMeta = isRawiyLevel
     ? {
         badge: `المستوى الأول: ${activeGroupingMeta.title}`,
@@ -452,57 +548,439 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
         description: 'يحافظ على الفروق الصوتية الفعلية بين الحركات القصيرة والمدود وحروف اللين والتنوين والتشديد وهاء السكت والتاء المربوطة (ثابت لا يتأثر بإعدادات المستوى الأول).'
       };
 
+  // Current surah categories normalized for spectrum & 7-stop tier legend
+  const surahCategoriesMeta = useMemo(() => {
+    const tierCounts: Record<number, number> = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+    const categoryPctMap = new Map<string, number>();
+    const items: CategorySpectrumItem[] = [];
+
+    if (isRawiyLevel && level1SurahAnalysis) {
+      level1SurahAnalysis.categories.forEach(cat => {
+        const stop = getHeatmapColorByPercentage(cat.percentage, isLight);
+        tierCounts[stop.level] = (tierCounts[stop.level] || 0) + 1;
+        categoryPctMap.set(cat.key, cat.percentage);
+        items.push({
+          key: cat.key,
+          label: cat.label,
+          count: cat.count,
+          percentage: cat.percentage,
+          exactPercentage: cat.exactPercentage,
+          subLabel: cat.subSegments.length > 1 ? `${cat.subSegments.length} تفريعات فرعية` : undefined
+        });
+      });
+    } else {
+      analysis.exactEndings.forEach(ef => {
+        const stop = getHeatmapColorByPercentage(ef.percentage, isLight);
+        tierCounts[stop.level] = (tierCounts[stop.level] || 0) + 1;
+        categoryPctMap.set(ef.ending, ef.percentage);
+        items.push({
+          key: ef.ending,
+          label: ef.ending,
+          count: ef.count,
+          percentage: ef.percentage,
+          exactPercentage: ef.exactPercentage,
+          subLabel: ef.rawiy ? `حرف الروي: ${ef.rawiy}` : ef.unclassifiedReason
+        });
+      });
+    }
+
+    return { tierCounts, categoryPctMap, items };
+  }, [isRawiyLevel, level1SurahAnalysis, analysis.exactEndings, isLight]);
+
+  const visibleSpectrumItems = useMemo(() => {
+    if (ribbonTierFilter === null) return surahCategoriesMeta.items;
+    return surahCategoriesMeta.items.filter(item => {
+      const stop = getHeatmapColorByPercentage(item.percentage, isLight);
+      return stop.level === ribbonTierFilter;
+    });
+  }, [surahCategoriesMeta.items, ribbonTierFilter, isLight]);
+
+  const shiftVerseSet = useMemo(() => {
+    return new Set(activeShiftPoints.map(s => s.verseNumber));
+  }, [activeShiftPoints]);
+
+  const surahFlowSegments = useMemo(() => {
+    if (isRawiyLevel && level1SurahAnalysis) {
+      return level1SurahAnalysis.items.map(item => ({
+        verseNumber: item.verseNumber,
+        categoryKey: item.key,
+        categoryLabel: item.label,
+        percentage: surahCategoriesMeta.categoryPctMap.get(item.key) ?? 0,
+        lastWord: item.lastWord,
+        isShift: shiftVerseSet.has(item.verseNumber)
+      }));
+    }
+    return analysis.verseEndings.map(item => ({
+      verseNumber: item.verseNumber,
+      categoryKey: item.pattern,
+      categoryLabel: item.pattern,
+      percentage: surahCategoriesMeta.categoryPctMap.get(item.pattern) ?? 0,
+      lastWord: item.lastWord,
+      isShift: shiftVerseSet.has(item.verseNumber)
+    }));
+  }, [isRawiyLevel, level1SurahAnalysis, analysis.verseEndings, surahCategoriesMeta.categoryPctMap, shiftVerseSet]);
+
+  const filteredSurahVerses = useMemo(() => {
+    const base = isRawiyLevel && level1SurahAnalysis ? level1SurahAnalysis.items : analysis.verseEndings;
+    const q = ribbonVerseSearch.trim();
+    return base.filter(item => {
+      const key = isRawiyLevel ? (item as { key: string }).key : (item as { pattern: string }).pattern;
+      const label = isRawiyLevel ? (item as { label: string }).label : (item as { pattern: string }).pattern;
+      const pct = surahCategoriesMeta.categoryPctMap.get(key) ?? 0;
+
+      if (ribbonTierFilter !== null) {
+        const stop = getHeatmapColorByPercentage(pct, isLight);
+        if (stop.level !== ribbonTierFilter) return false;
+      }
+      if (ribbonCategoryFilter && key !== ribbonCategoryFilter) {
+        return false;
+      }
+      if (q) {
+        const rawiyText = isRawiyLevel
+          ? ((item as { canonicalRawiy?: string }).canonicalRawiy || '')
+          : ((item as { rhymeLetter?: string }).rhymeLetter || '');
+        const numMatch = String(item.verseNumber).includes(q);
+        const wordMatch = (item.lastWord || '').includes(q) || (label || '').includes(q) || rawiyText.includes(q);
+        if (!numMatch && !wordMatch) return false;
+      }
+      return true;
+    });
+  }, [
+    isRawiyLevel,
+    level1SurahAnalysis,
+    analysis.verseEndings,
+    surahCategoriesMeta.categoryPctMap,
+    ribbonTierFilter,
+    ribbonCategoryFilter,
+    ribbonVerseSearch,
+    isLight
+  ]);
+
   const chartData = useMemo(() => {
     if (isRawiyLevel && level1SurahAnalysis) {
       return level1SurahAnalysis.categories.map(cat => ({
         label: cat.label,
         count: cat.count,
-        color: cat.color
+        color: getHeatmapColorByPercentage(cat.percentage, isLight).bg
       }));
     }
     return analysis.exactEndings.map(ef => ({
       label: ef.ending,
       count: ef.count,
-      color: ef.color
+      color: getHeatmapColorByPercentage(ef.percentage, isLight).bg
     }));
-  }, [isRawiyLevel, level1SurahAnalysis, analysis]);
+  }, [isRawiyLevel, level1SurahAnalysis, analysis, isLight]);
+
+  const openCategoryVerses = (catKey: string, catLabel: string, count?: number, pct?: number) => {
+    if (isRawiyLevel) {
+      openRhymeModal(
+        `${activeGroupingMeta.title}: ${catLabel}`,
+        catKey,
+        'level1_custom',
+        analysis.surahNumber,
+        analysis.surahName,
+        count,
+        pct,
+        'surah'
+      );
+    } else {
+      openRhymeModal(
+        catLabel,
+        catKey,
+        'pattern',
+        analysis.surahNumber,
+        analysis.surahName,
+        count,
+        pct,
+        'surah'
+      );
+    }
+  };
+
+  const navItems: {
+    id: VerseEndingsSubTab;
+    label: string;
+    meta: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }[] = [
+    {
+      id: 'ribbon',
+      label: 'شريط الآيات والفواصل',
+      meta: `${analysis.totalVerses} آية`,
+      icon: List
+    },
+    {
+      id: 'distribution',
+      label: 'توزيع السورة والمخطط',
+      meta: `${activeCategoriesInSurah} فئة`,
+      icon: BarChart3
+    },
+    {
+      id: 'corpus-index',
+      label: 'فهرس المصحف الشامل',
+      meta: isRawiyLevel ? `${level1CorpusAnalysis.totalCategories} فئة` : `${corpusAnalysis.totalCategories} فئة`,
+      icon: BookOpen
+    },
+    {
+      id: 'atlas',
+      label: 'أطلس فواصل السور الـ 114',
+      meta: '114 سورة',
+      icon: Sparkles
+    },
+    ...(isRawiyLevel
+      ? [
+          {
+            id: 'level1-compare' as const,
+            label: 'مقارنة المعايير (أ مقابل ب)',
+            meta: 'مقارنة',
+            icon: GitCompare
+          },
+          {
+            id: 'level1-similarity' as const,
+            label: 'تشابه السور بالمستوى ١',
+            meta: '114×114',
+            icon: Grid
+          }
+        ]
+      : [])
+  ];
+
+  const classifiedCount = isRawiyLevel && level1SurahAnalysis ? level1SurahAnalysis.totalClassified : analysis.totalClassified;
+  const totalCount = isRawiyLevel && level1SurahAnalysis ? level1SurahAnalysis.totalVerses : analysis.totalVerses;
+  const unclassifiedCount = isRawiyLevel && level1SurahAnalysis ? level1SurahAnalysis.totalUnclassified : analysis.totalUnclassified;
 
   return (
-    <div className="w-full space-y-5 animate-fadeIn">
-      {/* Header Banner */}
-      <div
-        className="p-5 rounded-[8px] border transition-all shadow-xs"
-        style={{
-          backgroundColor: 'var(--color-surface)',
-          borderColor: 'var(--color-border)',
-          color: 'var(--color-text-primary)'
-        }}
-      >
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-          <div className="flex items-start gap-3 min-w-0 flex-1">
-            <div className="w-10 h-10 rounded-[6px] bg-[#1A5C5C]/10 dark:bg-[#1A5C5C]/25 border border-[#1A5C5C]/30 flex items-center justify-center text-[#1A5C5C] dark:text-[#C5A16A] shrink-0 mt-0.5">
-              <Music className="w-5 h-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-xl font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
-                  مختبر فواصل الآيات ذو المستويين التحليليين
+    <div className="w-full max-w-full min-w-0 animate-fadeIn">
+      <div className="flex flex-col xl:flex-row items-start gap-4 w-full max-w-full min-w-0">
+        {/* ═══════════════════════════════════════════════════════════════════
+            1. PERSISTENT RESEARCH SIDEBAR RAIL
+           ═══════════════════════════════════════════════════════════════════ */}
+        <aside
+          aria-label="أدوات التحكم والتنقل في مختبر فواصل الآيات"
+          className="w-full xl:w-[310px] xl:sticky xl:top-20 shrink-0 space-y-3"
+        >
+          {/* Lab Identity & Mushaf Context */}
+          <div className="p-3.5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] space-y-2.5">
+            <div className="flex items-start gap-2.5">
+              <div className="w-9 h-9 rounded-[6px] bg-[#1A5C5C]/10 dark:bg-[#1A5C5C]/25 border border-[#1A5C5C]/30 flex items-center justify-center text-[#1A5C5C] dark:text-[#C5A16A] shrink-0">
+                <Music className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h1 className="text-base font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] leading-snug">
+                  مختبر فواصل الآيات
                 </h1>
-                <span className="px-2 py-0.5 rounded-[4px] text-[11px] font-mono border border-[#B8935F]/40 bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] shrink-0">
-                  {activeLevelMeta.badge}
-                </span>
-                <span className="px-2 py-0.5 rounded-[4px] text-[11px] font-mono border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 shrink-0">
+                <div className="text-[11px] font-mono text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
                   {mushafLabel}
+                </div>
+              </div>
+            </div>
+
+            {/* Surah Selector + Step Navigation */}
+            <div className="pt-2.5 border-t border-[#DED8C9] dark:border-[#33433F] space-y-2">
+              <div className="flex items-center justify-between text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC]">
+                <label htmlFor="verse-endings-surah-select">السورة محل الدراسة</label>
+                <span className="font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">
+                  {selectedSurahNumber} / 114
                 </span>
               </div>
-              <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-1 leading-relaxed">
-                {activeLevelMeta.description}
-              </p>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleSelectSurahNumber(selectedSurahNumber - 1)}
+                  disabled={selectedSurahNumber <= 1}
+                  aria-label="السورة السابقة"
+                  title="السورة السابقة"
+                  className="p-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] disabled:opacity-35 cursor-pointer hover:border-[#1A5C5C] transition-colors shrink-0"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+
+                <select
+                  id="verse-endings-surah-select"
+                  value={selectedSurahNumber}
+                  onChange={(e) => handleSelectSurahNumber(Number(e.target.value))}
+                  aria-label="اختر السورة لتحليل فواصل الآيات"
+                  className="flex-1 min-w-0 px-2.5 py-1.5 rounded-[6px] text-xs font-semibold border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] outline-none cursor-pointer transition-colors truncate"
+                >
+                  {surahs.map(s => (
+                    <option key={s.number} value={s.number}>
+                      {s.number}. {formatSurahName(s.name)} ({s.totalAyahs} آية)
+                    </option>
+                  ))}
+                </select>
+
+                <button
+                  type="button"
+                  onClick={() => handleSelectSurahNumber(selectedSurahNumber + 1)}
+                  disabled={selectedSurahNumber >= 114}
+                  aria-label="السورة التالية"
+                  title="السورة التالية"
+                  className="p-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] disabled:opacity-35 cursor-pointer hover:border-[#1A5C5C] transition-colors shrink-0"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+              </div>
+
+              {onOpenInReader && (
+                <button
+                  type="button"
+                  onClick={() => onOpenInReader(selectedSurahNumber)}
+                  className="w-full px-2.5 py-1.5 rounded-[6px] text-xs font-semibold border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:border-[#1A5C5C] text-[#1A5C5C] dark:text-[#79A9A0] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                  <span>فتح {formatSurahName(analysis.surahName)} في القارئ القرآني</span>
+                </button>
+              )}
             </div>
           </div>
 
-          {/* Quick Surah Selector & Tool Guide */}
-          <div className="flex items-center gap-2.5 flex-wrap shrink-0 justify-start xl:justify-end">
+          {/* Two Independent Analytical Lenses Switcher */}
+          <div className="p-3.5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] space-y-2">
+            <div className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC]">
+              عدسة التحليل الصوتي / الإحصائي
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleSwitchAnalysisLevel('rawiy')}
+              aria-pressed={isRawiyLevel}
+              className={`w-full p-2.5 rounded-[6px] border text-right transition-colors cursor-pointer space-y-1 ${
+                isRawiyLevel
+                  ? 'border-[#1A5C5C] bg-[#1A5C5C]/10 dark:bg-[#1A5C5C]/25'
+                  : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:border-[#1A5C5C]/50'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className={`text-xs font-bold ${isRawiyLevel ? 'text-[#1A5C5C] dark:text-[#79A9A0]' : 'text-[#0F1419] dark:text-[#F4F0E7]'}`}>
+                  المستوى ١: المعايير المرنة
+                </span>
+                <span className={`text-[11px] font-mono tabular-nums font-bold px-1.5 py-0.5 rounded-[4px] whitespace-nowrap shrink-0 ${
+                  isRawiyLevel ? 'bg-[#1A5C5C] text-[#F4F0E7]' : 'bg-black/5 dark:bg-white/5 text-[#53605E] dark:text-[#B7C1BC]'
+                }`}>
+                  {level1SurahAnalysis?.categories.length ?? analysis.letterFrequencies.length} / {level1CorpusAnalysis.totalCategories}
+                </span>
+              </div>
+              <div className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] truncate">
+                {activeGroupingMeta.title} · {activeGroupingMeta.streamLabel}
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSwitchAnalysisLevel('phonetic')}
+              aria-pressed={!isRawiyLevel}
+              className={`w-full p-2.5 rounded-[6px] border text-right transition-colors cursor-pointer space-y-1 ${
+                !isRawiyLevel
+                  ? 'border-[#1A5C5C] bg-[#1A5C5C]/10 dark:bg-[#1A5C5C]/25'
+                  : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:border-[#1A5C5C]/50'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className={`text-xs font-bold ${!isRawiyLevel ? 'text-[#1A5C5C] dark:text-[#79A9A0]' : 'text-[#0F1419] dark:text-[#F4F0E7]'}`}>
+                  المستوى ٢: النهايات الصوتية الدقيقة
+                </span>
+                <span className={`text-[11px] font-mono tabular-nums font-bold px-1.5 py-0.5 rounded-[4px] whitespace-nowrap shrink-0 ${
+                  !isRawiyLevel ? 'bg-[#1A5C5C] text-[#F4F0E7]' : 'bg-black/5 dark:bg-white/5 text-[#53605E] dark:text-[#B7C1BC]'
+                }`}>
+                  {analysis.exactEndings.length} / {corpusAnalysis.totalCategories}
+                </span>
+              </div>
+              <div className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] truncate">
+                معيار ثابت للحركات والمدود والتشديد
+              </div>
+            </button>
+
+            {/* Quick Level 1 Profile Selector + On-Demand Calibration Trigger */}
+            {isRawiyLevel && (
+              <div className="pt-2 mt-1 border-t border-[#DED8C9] dark:border-[#33433F] space-y-2">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">المعيار النشط:</span>
+                  <span className="font-mono text-[#7B8885] dark:text-[#8B9B96]">{activeLevel1Hash}</span>
+                </div>
+
+                <select
+                  value={level1Storage.activeProfileId}
+                  onChange={(e) => {
+                    const found = allLevel1Profiles.find(p => p.id === e.target.value);
+                    if (found) handleSelectLevel1Profile(found);
+                  }}
+                  aria-label="تبديل المعيار القياسي للمستوى الأول"
+                  className="w-full px-2.5 py-1.5 rounded-[6px] text-xs font-semibold border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] outline-none cursor-pointer truncate"
+                >
+                  {BUILT_IN_LEVEL1_PRESETS.map(p => (
+                    <option key={p.id} value={p.id}>
+                      [قياسي] {p.name}
+                    </option>
+                  ))}
+                  {level1Storage.customProfiles.map(p => (
+                    <option key={p.id} value={p.id}>
+                      [محفوظ] {p.name}
+                    </option>
+                  ))}
+                  {!allLevel1Profiles.some(p => p.id === level1Storage.activeProfileId) && (
+                    <option value="custom_unsaved">تعديل مخصص (غير محفوظ)</option>
+                  )}
+                </select>
+
+                <button
+                  type="button"
+                  onClick={() => setIsCalibrationModalOpen(true)}
+                  className="w-full px-3 py-2 rounded-[6px] bg-[#1A5C5C] hover:bg-[#134747] text-[#F4F0E7] border border-[#B8935F]/60 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-[#C5A16A] shrink-0" />
+                  <span>ضبط معايير المستوى الأول</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Workspace Sections Navigation */}
+          <nav
+            aria-label="أقسام التحليل في مختبر الفواصل"
+            className="p-2.5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322]"
+          >
+            <div className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC] px-1.5 pb-2">
+              أقسام المختبر
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-1.5">
+              {navItems.map(item => {
+                const Icon = item.icon;
+                const isActive = activeSubTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setActiveSubTab(item.id)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`w-full px-3 py-2 rounded-[6px] text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer border ${
+                      isActive
+                        ? 'bg-[#1A5C5C] text-[#F4F0E7] border-[#1A5C5C]'
+                        : 'bg-[#F7F4EA] dark:bg-[#121C1B] border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:border-[#1A5C5C]/50'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    <span
+                      className={`text-[10px] font-mono tabular-nums shrink-0 ${
+                        isActive ? 'text-[#F4F0E7]/85' : 'text-[#7B8885] dark:text-[#8B9B96]'
+                      }`}
+                    >
+                      {item.meta}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+
+          {/* Sidebar Footer: Tool Guide */}
+          <div className="p-3 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] flex items-center justify-between gap-2">
+            <span className="text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
+              المنهجية والدليل العلمي
+            </span>
             <ToolGuideButton
               toolId="verse-endings"
               label="دليل الأداة"
@@ -510,1292 +988,1688 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
               variant="outline"
               tooltipText="دليل وشرح مختبر فواصل الآيات"
             />
-            <div className="flex items-center gap-1.5 min-w-0">
-              <label className="text-xs font-medium text-[#7B8885] dark:text-[#7D8C87] shrink-0">السورة:</label>
-              <select
-                value={selectedSurahNumber}
-                onChange={(e) => setSelectedSurahNumber(Number(e.target.value))}
-                aria-label="اختر السورة لتحليل فواصل الآيات"
-                className="px-3 py-1.5 rounded-[6px] text-sm font-semibold border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] outline-none cursor-pointer transition-colors max-w-[220px] sm:max-w-[260px] truncate"
-              >
-                {surahs.map(s => (
-                  <option key={s.number} value={s.number}>
-                    {s.number}. {formatSurahName(s.name)} ({s.totalAyahs} آية)
-                  </option>
-                ))}
-              </select>
-            </div>
           </div>
-        </div>
+        </aside>
 
-        {/* Two Independent Analytical Lenses Selector */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 mt-4">
-          <button
-            type="button"
-            onClick={() => handleSwitchAnalysisLevel('rawiy')}
-            aria-pressed={isRawiyLevel}
-            className={`p-3 rounded-[8px] border text-right transition-all cursor-pointer flex items-start justify-between gap-3 ${
-              isRawiyLevel
-                ? 'border-[#1A5C5C] bg-[#1A5C5C]/10 dark:bg-[#1A5C5C]/25 shadow-xs'
-                : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA]/70 dark:bg-[#121C1B]/70 hover:border-[#1A5C5C]/50'
-            }`}
-          >
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className={`text-xs font-bold ${isRawiyLevel ? 'text-[#1A5C5C] dark:text-[#79A9A0]' : 'text-[#0F1419] dark:text-[#F4F0E7]'}`}>
-                  المستوى الأول: مختبر المعايير المرن ({activeGroupingMeta.title})
-                </span>
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#1A5C5C]/15 text-[#1A5C5C] dark:text-[#79A9A0]">
-                  {level1CorpusAnalysis.totalCategories} فئة في المصحف
-                </span>
+        {/* ═══════════════════════════════════════════════════════════════════
+            2. WIDE MAIN ANALYTICAL WORKSPACE
+           ═══════════════════════════════════════════════════════════════════ */}
+        <section aria-label="مساحة تحليل فواصل الآيات" className="flex-1 min-w-0 w-full space-y-4">
+          {/* Top Workspace Header Banner */}
+          <div className="p-4 sm:p-5 rounded-[8px] border transition-all bg-[#FBF9F2] dark:bg-[#172322] border-[#DED8C9] dark:border-[#33433F]">
+            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-lg sm:text-xl font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
+                    {formatSurahName(analysis.surahName)} — {activeLevelMeta.badge}
+                  </h2>
+                  <span className="text-[11px] font-mono text-[#8C6B37] dark:text-[#C5A16A]">
+                    · {isRawiyLevel ? activeLevel1ProfileName : 'التصنيف الصوتي الدقيق الثابت'}
+                  </span>
+                </div>
+                <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+                  {activeLevelMeta.description}
+                </p>
               </div>
-              <p className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] mt-1">
-                {activeGroupingMeta.subtitle}
-              </p>
-            </div>
-            <span className={`text-xs font-mono font-bold shrink-0 px-2 py-1 rounded ${
-              isRawiyLevel ? 'bg-[#1A5C5C] text-white' : 'bg-black/5 dark:bg-white/5 text-[#53605E] dark:text-[#B7C1BC]'
-            }`}>
-              {level1SurahAnalysis?.categories.length ?? analysis.letterFrequencies.length} في السورة
-            </span>
-          </button>
 
-          <button
-            type="button"
-            onClick={() => handleSwitchAnalysisLevel('phonetic')}
-            aria-pressed={!isRawiyLevel}
-            className={`p-3 rounded-[8px] border text-right transition-all cursor-pointer flex items-start justify-between gap-3 ${
-              !isRawiyLevel
-                ? 'border-[#1A5C5C] bg-[#1A5C5C]/10 dark:bg-[#1A5C5C]/25 shadow-xs'
-                : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA]/70 dark:bg-[#121C1B]/70 hover:border-[#1A5C5C]/50'
-            }`}
-          >
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className={`text-xs font-bold ${!isRawiyLevel ? 'text-[#1A5C5C] dark:text-[#79A9A0]' : 'text-[#0F1419] dark:text-[#F4F0E7]'}`}>
-                  المستوى الثاني: تحليل النهايات الصوتية الدقيقة
-                </span>
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#B8935F]/20 text-[#8C6B37] dark:text-[#C5A16A]">
-                  {corpusAnalysis.totalCategories} فئة صوتية في المصحف
-                </span>
-              </div>
-              <p className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] mt-1">
-                حفظ التمييز الصوتي التام للحركات والمدود واللين والتنوين والتشديد (معيار ثابت غير متأثر بتخصيصات المستوى الأول).
-              </p>
-            </div>
-            <span className={`text-xs font-mono font-bold shrink-0 px-2 py-1 rounded ${
-              !isRawiyLevel ? 'bg-[#1A5C5C] text-white' : 'bg-black/5 dark:bg-white/5 text-[#53605E] dark:text-[#B7C1BC]'
-            }`}>
-              {analysis.exactEndings.length} في السورة
-            </span>
-          </button>
-        </div>
-
-        {/* Top 4 KPI Metric Cards for Current Surah */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))] gap-3 mt-4">
-          {/* Dominant Category */}
-          <div
-            onClick={() => {
-              if (isRawiyLevel && level1SurahAnalysis && level1SurahAnalysis.dominantKey !== '-') {
-                openRhymeModal(
-                  `${activeGroupingMeta.title}: ${level1SurahAnalysis.dominantLabel}`,
-                  level1SurahAnalysis.dominantKey,
-                  'level1_custom',
-                  analysis.surahNumber,
-                  analysis.surahName,
-                  activeDominantCount,
-                  activeDominantPct,
-                  'surah'
-                );
-              } else if (!isRawiyLevel && analysis.dominantEnding && analysis.dominantEnding !== '-') {
-                openRhymeModal(
-                  analysis.dominantEnding,
-                  analysis.dominantEnding,
-                  'pattern',
-                  analysis.surahNumber,
-                  analysis.surahName,
-                  activeDominantCount,
-                  activeDominantPct,
-                  'surah'
-                );
-              }
-            }}
-            className="p-3.5 rounded-[8px] border transition-all cursor-pointer hover:border-emerald-500/60 hover:shadow-xs group"
-            style={{
-              backgroundColor: 'var(--color-card)',
-              borderColor: 'var(--color-border)'
-            }}
-            title="انقر لعرض آيات الفئة السائدة"
-          >
-            <div className="text-[11px] flex items-center justify-between" style={{ color: 'var(--color-text-muted)' }}>
-              <span>{isRawiyLevel ? 'حرف الروي السائد' : 'نمط الفاصلة السائد'}</span>
-              <Volume2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform" />
-            </div>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 group-hover:underline truncate">
-                {activeDominantLabel}
-              </span>
-              <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 ml-auto">
-                {activeDominantPct}%
-              </span>
-            </div>
-            <div className="mt-1 text-[10px] text-emerald-600 dark:text-emerald-400 font-sans-arabic opacity-80 group-hover:opacity-100 flex items-center gap-1">
-              <Eye className="w-3 h-3" />
-              <span>عرض {activeDominantCount} آية</span>
-            </div>
-          </div>
-
-          {/* Uniformity Score */}
-          <div
-            className="p-3.5 rounded-[8px] border transition-colors"
-            style={{
-              backgroundColor: 'var(--color-card)',
-              borderColor: 'var(--color-border)'
-            }}
-          >
-            <div className="text-[11px] flex items-center justify-between" style={{ color: 'var(--color-text-muted)' }}>
-              <span>{isRawiyLevel ? 'مؤشر تجانس الروي' : 'مؤشر التجانس البنيوي'}</span>
-              <Sparkles className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
-            </div>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">
-                {activeUniformity}%
-              </span>
-              <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-                {activeUniformity >= 80 ? 'عالي التجانس' : activeUniformity >= 50 ? 'متوسط' : 'متنوع'}
-              </span>
-            </div>
-            <div className="mt-1 text-[10px] font-mono" style={{ color: 'var(--color-text-muted)' }}>
-              {activeCategoriesInSurah} {isRawiyLevel ? 'حرف روي' : 'نهاية صوتية'} في السورة
-            </div>
-          </div>
-
-          {/* Rhyme Cadence Type */}
-          <div
-            className="p-3.5 rounded-[8px] border transition-colors"
-            style={{
-              backgroundColor: 'var(--color-card)',
-              borderColor: 'var(--color-border)'
-            }}
-          >
-            <div className="text-[11px] flex items-center justify-between" style={{ color: 'var(--color-text-muted)' }}>
-              <span>طبيعة الفاصلة</span>
-              <TrendingUp className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-teal-400" />
-            </div>
-            <div className="mt-1">
-              <div className="text-sm font-bold text-[#1A5C5C] dark:text-teal-400 truncate">
-                {activeRhymeType === 'monorhyme'
-                  ? (isRawiyLevel ? 'أحادية الروي' : 'أحادية الفاصلة')
-                  : activeRhymeType === 'birhyme'
-                    ? (isRawiyLevel ? 'ثنائية الروي' : 'ثنائية الفاصلة')
-                    : 'متعددة الأنماط'}
-              </div>
-              <div className="text-[10px] truncate mt-0.5" style={{ color: 'var(--color-text-muted)' }}>
-                {activeRhymeTypeLabel}
+              <div className="flex items-center gap-2 flex-wrap shrink-0">
+                {isRawiyLevel && (
+                  <button
+                    type="button"
+                    onClick={() => setIsCalibrationModalOpen(true)}
+                    className="px-3 py-1.5 rounded-[6px] text-xs font-bold border border-[#1A5C5C]/40 bg-[#1A5C5C]/10 hover:bg-[#1A5C5C] text-[#1A5C5C] hover:text-[#F4F0E7] dark:text-[#79A9A0] dark:hover:text-[#F4F0E7] flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                    <span>تخصيص المعيار ({activeLevel1Hash})</span>
+                  </button>
+                )}
               </div>
             </div>
-          </div>
 
-          {/* Shift Points & Statistical Accounting */}
-          <div
-            className="p-3.5 rounded-[8px] border transition-colors"
-            style={{
-              backgroundColor: 'var(--color-card)',
-              borderColor: 'var(--color-border)'
-            }}
-          >
-            <div className="text-[11px] flex items-center justify-between" style={{ color: 'var(--color-text-muted)' }}>
-              <span>التحولات والحفظ العددي</span>
-              <Layers className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" />
-            </div>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
-                {activeShiftPoints.length}
-              </span>
-              <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-                نقطة تحول
-              </span>
-            </div>
-            <div className="mt-1 text-[10px] font-mono text-emerald-700 dark:text-emerald-300">
-              مصنّف {isRawiyLevel && level1SurahAnalysis ? level1SurahAnalysis.totalClassified : analysis.totalClassified}/
-              {isRawiyLevel && level1SurahAnalysis ? level1SurahAnalysis.totalVerses : analysis.totalVerses} • غير مصنف{' '}
-              {isRawiyLevel && level1SurahAnalysis ? level1SurahAnalysis.totalUnclassified : analysis.totalUnclassified}
-            </div>
-          </div>
-        </div>
-
-        {/* Sub-tab Navigation */}
-        <div className="flex items-center gap-2 flex-wrap mt-4 pt-3 border-t border-[#DED8C9] dark:border-[#33433F]">
-          <button
-            onClick={() => setActiveSubTab('ribbon')}
-            className={`px-3 py-1.5 rounded-[6px] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-              activeSubTab === 'ribbon'
-                ? 'bg-[#1A5C5C] text-[#F4F0E7] shadow-xs'
-                : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
-            }`}
-          >
-            <List className="w-3.5 h-3.5" />
-            شريط الآيات والفواصل ({analysis.totalVerses})
-          </button>
-          <button
-            onClick={() => setActiveSubTab('distribution')}
-            className={`px-3 py-1.5 rounded-[6px] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-              activeSubTab === 'distribution'
-                ? 'bg-[#1A5C5C] text-[#F4F0E7] shadow-xs'
-                : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
-            }`}
-          >
-            <BarChart3 className="w-3.5 h-3.5" />
-            توزيع السورة ({activeCategoriesInSurah})
-          </button>
-          <button
-            onClick={() => setActiveSubTab('corpus-index')}
-            className={`px-3 py-1.5 rounded-[6px] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-              activeSubTab === 'corpus-index'
-                ? 'bg-[#1A5C5C] text-[#F4F0E7] shadow-xs'
-                : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
-            }`}
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            فهرس المصحف الشامل ({isRawiyLevel ? `${level1CorpusAnalysis.totalCategories} فئة` : `${corpusAnalysis.totalCategories} فئة`})
-          </button>
-          <button
-            onClick={() => setActiveSubTab('atlas')}
-            className={`px-3 py-1.5 rounded-[6px] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-              activeSubTab === 'atlas'
-                ? 'bg-[#1A5C5C] text-[#F4F0E7] shadow-xs'
-                : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            أطلس فواصل السور الـ 114
-          </button>
-
-          {isRawiyLevel && (
-            <>
+            {/* Macro Summary Strip (4 KPI Cards — Maximum Letter Values Room Identity) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 mt-4">
+              {/* Card 1: Focal Anchor Card (Deep Teal + Gold Border) */}
               <button
-                onClick={() => setActiveSubTab('level1-compare')}
-                className={`px-3 py-1.5 rounded-[6px] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-                  activeSubTab === 'level1-compare'
-                    ? 'bg-[#1A5C5C] text-[#F4F0E7] shadow-xs'
-                    : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
-                }`}
+                type="button"
+                onClick={() => {
+                  if (isRawiyLevel && level1SurahAnalysis && level1SurahAnalysis.dominantKey !== '-') {
+                    openRhymeModal(
+                      `${activeGroupingMeta.title}: ${level1SurahAnalysis.dominantLabel}`,
+                      level1SurahAnalysis.dominantKey,
+                      'level1_custom',
+                      analysis.surahNumber,
+                      analysis.surahName,
+                      activeDominantCount,
+                      activeDominantPct,
+                      'surah'
+                    );
+                  } else if (!isRawiyLevel && analysis.dominantEnding && analysis.dominantEnding !== '-') {
+                    openRhymeModal(
+                      analysis.dominantEnding,
+                      analysis.dominantEnding,
+                      'pattern',
+                      analysis.surahNumber,
+                      analysis.surahName,
+                      activeDominantCount,
+                      activeDominantPct,
+                      'surah'
+                    );
+                  }
+                }}
+                style={{
+                  backgroundColor: isLight ? '#1A5C5C' : '#1D4E4A',
+                  borderColor: isLight ? '#B8935F' : '#C5A16A',
+                  color: '#F4F0E7'
+                }}
+                className="p-3.5 rounded-[8px] border text-right transition-transform hover:scale-[1.01] cursor-pointer flex flex-col justify-between group"
+                title="انقر لعرض آيات الفئة السائدة"
               >
-                <GitCompare className="w-3.5 h-3.5" />
-                مقارنة المعايير (أ مقابل ب)
+                <div className="text-[11px] font-bold text-[#F4F0E7]/85 flex items-center justify-between w-full">
+                  <span>{isRawiyLevel ? 'حرف الروي السائد' : 'نمط الفاصلة السائد'}</span>
+                  <Volume2 className="w-3.5 h-3.5 text-[#C5A16A] shrink-0" />
+                </div>
+                <div className="mt-1.5 flex items-baseline justify-between gap-2">
+                  <span className="text-xl font-bold font-heading text-[#F4F0E7] truncate group-hover:underline">
+                    {activeDominantLabel}
+                  </span>
+                  <span className="text-sm font-mono tabular-nums font-bold text-[#C5A16A] shrink-0">
+                    {activeDominantPct}%
+                  </span>
+                </div>
+                <div className="mt-1 text-[10px] font-mono text-[#F4F0E7]/90 flex items-center gap-1">
+                  <Eye className="w-3 h-3 text-[#C5A16A]" />
+                  <span>عرض {activeDominantCount} آية من {totalCount}</span>
+                </div>
               </button>
-              <button
-                onClick={() => setActiveSubTab('level1-similarity')}
-                className={`px-3 py-1.5 rounded-[6px] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-                  activeSubTab === 'level1-similarity'
-                    ? 'bg-[#1A5C5C] text-[#F4F0E7] shadow-xs'
-                    : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
-                }`}
-              >
-                <Grid className="w-3.5 h-3.5" />
-                تشابه السور بالمستوى ١
-              </button>
-            </>
-          )}
-        </div>
-      </div>
 
-      {/* Flexible Statistical Criteria Studio (ONLY for Level 1) */}
-      {isRawiyLevel && (
-        <VerseEndingsLevel1Studio
-          config={level1Config}
-          activeProfileId={level1Storage.activeProfileId}
-          customProfiles={level1Storage.customProfiles}
-          corpusAnalysis={level1CorpusAnalysis}
-          isDark={isDark}
-          onChangeConfig={handleChangeLevel1Config}
-          onSelectProfile={handleSelectLevel1Profile}
-          onSaveProfile={handleSaveLevel1Profile}
-          onDeleteProfile={handleDeleteLevel1Profile}
-          onResetDefault={handleResetLevel1Default}
-        />
-      )}
+              {/* Card 2: Uniformity Score */}
+              <div className="p-3.5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] flex flex-col justify-between">
+                <div className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC] flex items-center justify-between">
+                  <span>{isRawiyLevel ? 'مؤشر تجانس الروي' : 'مؤشر التجانس البنيوي'}</span>
+                  <Sparkles className="w-3.5 h-3.5 text-[#8C6B37] dark:text-[#C5A16A] shrink-0" />
+                </div>
+                <div className="mt-1.5 flex items-baseline gap-2">
+                  <span className="text-2xl font-bold font-mono tabular-nums text-[#8C6B37] dark:text-[#C5A16A]">
+                    {activeUniformity}%
+                  </span>
+                  <span className="text-xs text-[#53605E] dark:text-[#B7C1BC]">
+                    {activeUniformity >= 80 ? 'عالي التجانس' : activeUniformity >= 50 ? 'متوسط' : 'متنوع'}
+                  </span>
+                </div>
+                <div className="mt-1 text-[10px] font-mono tabular-nums text-[#7B8885] dark:text-[#8B9B96]">
+                  {activeCategoriesInSurah} {isRawiyLevel ? 'فئة روي' : 'نهاية صوتية'} في السورة
+                </div>
+              </div>
 
-      {/* Sub-tab 1: Ribbon & Verse by Verse Details */}
-      {activeSubTab === 'ribbon' && (
-        <div className={`p-4 sm:p-5 rounded-[8px] border transition-all ${
-          isDark ? 'bg-[#172322] border-[#33433F]' : 'bg-[#FBF9F2] border-[#DED8C9] shadow-xs'
-        }`}>
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
-            <div>
-              <h2 className="text-sm font-bold flex items-center gap-2">
-                <span>
-                  {isRawiyLevel
-                    ? `مسار المستوى الأول (${activeGroupingMeta.title}) في ${formatSurahName(analysis.surahName)}`
-                    : `مسار النهايات الصوتية الدقيقة في ${formatSurahName(analysis.surahName)}`}
-                </span>
-                <span className="text-xs text-ink-400">({analysis.totalVerses} آية)</span>
-              </h2>
-              <p className="text-xs text-ink-400 mt-0.5">
-                {activeLevelMeta.title} — تعرض كل بطاقة تصنيف المعيار النشط بجانب الروي والنهاية الصوتية الدقيقة.
-              </p>
-            </div>
+              {/* Card 3: Rhyme Cadence Type */}
+              <div className="p-3.5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] flex flex-col justify-between">
+                <div className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC] flex items-center justify-between">
+                  <span>طبيعة الفاصلة</span>
+                  <TrendingUp className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#79A9A0] shrink-0" />
+                </div>
+                <div className="mt-1.5">
+                  <div className="text-sm font-bold text-[#1A5C5C] dark:text-[#79A9A0] truncate">
+                    {activeRhymeType === 'monorhyme'
+                      ? (isRawiyLevel ? 'أحادية الفئة' : 'أحادية الفاصلة')
+                      : activeRhymeType === 'birhyme'
+                        ? (isRawiyLevel ? 'ثنائية الفئات' : 'ثنائية الفاصلة')
+                        : 'متعددة الأنماط'}
+                  </div>
+                  <div className="text-[10px] truncate mt-1 text-[#53605E] dark:text-[#B7C1BC]" title={activeRhymeTypeLabel}>
+                    {activeRhymeTypeLabel}
+                  </div>
+                </div>
+              </div>
 
-            {/* Interactive Legend for Active Level */}
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {isRawiyLevel && level1SurahAnalysis
-                ? level1SurahAnalysis.categories.map(cat => (
-                    <button
-                      key={cat.key}
-                      type="button"
-                      onClick={() => openRhymeModal(
-                        `${activeGroupingMeta.title}: ${cat.label}`,
-                        cat.key,
-                        'level1_custom',
-                        analysis.surahNumber,
-                        analysis.surahName,
-                        cat.count,
-                        cat.percentage,
-                        'surah'
-                      )}
-                      className={`flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-md border font-mono cursor-pointer transition-all hover:scale-105 active:scale-95 shadow-2xs ${
-                        isDark ? 'bg-ink-800/50 hover:bg-ink-700/60 border-ink-700/50 text-ink-200' : 'bg-[#FAF7EE] hover:bg-[#F3EFE3] border-[#DED8C9] text-ink-800'
-                      }`}
-                      title={`انقر لعرض آيات «${cat.label}» (${cat.count} آية)`}
-                    >
-                      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: cat.color }}></span>
-                      <span className="font-bold">{cat.label}</span>
-                      <span className="text-xs font-semibold" style={{ color: cat.color }}>{cat.percentage}%</span>
-                      <span className="text-[10px] text-ink-400">({cat.count})</span>
-                    </button>
-                  ))
-                : analysis.exactEndings.map(ef => (
-                    <button
-                      key={ef.ending}
-                      type="button"
-                      onClick={() => openRhymeModal(
-                        ef.ending,
-                        ef.ending,
-                        'pattern',
-                        analysis.surahNumber,
-                        analysis.surahName,
-                        ef.count,
-                        ef.percentage,
-                        'surah'
-                      )}
-                      className={`flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-md border font-mono cursor-pointer transition-all hover:scale-105 active:scale-95 shadow-2xs ${
-                        isDark ? 'bg-ink-800/50 hover:bg-ink-700/60 border-ink-700/50 text-ink-200' : 'bg-[#FAF7EE] hover:bg-[#F3EFE3] border-[#DED8C9] text-ink-800'
-                      }`}
-                      title={`انقر لعرض آيات النهاية الصوتية «${ef.ending}» (${ef.count} آية)`}
-                    >
-                      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: ef.color }}></span>
-                      <span className="font-bold">{ef.ending}</span>
-                      <span className="text-xs font-semibold" style={{ color: ef.color }}>{ef.percentage}%</span>
-                      <span className="text-[10px] text-ink-400">({ef.count})</span>
-                    </button>
-                  ))}
+              {/* Card 4: Shift Points & Statistical Conservation */}
+              <div className="p-3.5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] flex flex-col justify-between">
+                <div className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC] flex items-center justify-between">
+                  <span>التحولات والحفظ العددي</span>
+                  <Layers className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#79A9A0] shrink-0" />
+                </div>
+                <div className="mt-1.5 flex items-baseline gap-2">
+                  <span className="text-2xl font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
+                    {activeShiftPoints.length}
+                  </span>
+                  <span className="text-xs text-[#53605E] dark:text-[#B7C1BC]">نقطة تحول</span>
+                </div>
+                <div className="mt-1 text-[10px] font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">
+                  مصنّف {classifiedCount}/{totalCount} · غير مصنف {unclassifiedCount}
+                </div>
+              </div>
             </div>
           </div>
 
-          {/* Verse Endings Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[600px] overflow-y-auto pr-1">
-            {(isRawiyLevel && level1SurahAnalysis ? level1SurahAnalysis.items : analysis.verseEndings).map((item) => {
-              const isL1 = isRawiyLevel && level1SurahAnalysis;
-              const badgeValue = isL1 ? (item as any).label : (item as any).pattern;
-              const isDominant = isL1
-                ? (item as any).key === level1SurahAnalysis?.dominantKey
-                : (item as any).pattern === analysis.dominantEnding;
+          {/* ═════════════════════════════════════════════════════════════════
+              SUB-TAB 1: RIBBON & VERSE BY VERSE DETAILS
+             ═════════════════════════════════════════════════════════════════ */}
+          {activeSubTab === 'ribbon' && (
+            <div className="space-y-4">
+              {/* 7-Stop Graded Spectrum Legend & Tier Filter */}
+              <Spectrum7LegendBar
+                isLight={isLight}
+                mode="percentage"
+                tierCounts={surahCategoriesMeta.tierCounts}
+                selectedTier={ribbonTierFilter}
+                onSelectTier={(tier) => {
+                  setRibbonTierFilter(tier);
+                  setRibbonCategoryFilter(null);
+                }}
+                title={`مقياس التدرج السباعي لكثافة الفواصل في ${formatSurahName(analysis.surahName)}`}
+                subtitle="يعكس اللون نسبة حضور كل فاصلة داخل السورة؛ انقر على أي مستوى لتصفية الأنماط والآيات ضمن هذا النطاق:"
+                unitLabel="فئة"
+              />
 
-              return (
-                <div
-                  key={item.verseNumber}
-                  onClick={() => {
-                    if (isL1 && level1SurahAnalysis) {
-                      const l1Item = item as typeof level1SurahAnalysis.items[number];
-                      const cat = level1SurahAnalysis.categories.find(c => c.key === l1Item.key);
-                      openRhymeModal(
-                        `${activeGroupingMeta.title}: ${l1Item.label}`,
-                        l1Item.key,
-                        'level1_custom',
-                        analysis.surahNumber,
-                        analysis.surahName,
-                        cat?.count,
-                        cat?.percentage,
-                        'surah'
-                      );
-                    } else {
-                      const l2Item = item as typeof analysis.verseEndings[number];
-                      const ef = analysis.exactEndings.find(e => e.ending === l2Item.pattern);
-                      openRhymeModal(
-                        l2Item.pattern,
-                        l2Item.pattern,
-                        'pattern',
-                        analysis.surahNumber,
-                        analysis.surahName,
-                        ef?.count,
-                        ef?.percentage,
-                        'surah'
-                      );
-                    }
-                  }}
-                  className={`p-2.5 rounded-[8px] border flex items-center justify-between gap-3 transition-all cursor-pointer group ${
-                    isDark
-                      ? 'bg-ink-800/40 border-ink-800 hover:border-[#79A9A0]/60 hover:bg-ink-800/80'
-                      : 'bg-[#FCFAF5] border-[#DED8C9]/80 hover:bg-[#F4F9F7] hover:border-[#1A5C5C]/50'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-6 h-6 rounded-md bg-[#1A5C5C]/10 dark:bg-[#1A5C5C]/25 text-[#1A5C5C] dark:text-[#2B7470] border border-[#1A5C5C]/20 text-xs font-mono font-bold flex items-center justify-center shrink-0">
-                      {item.verseNumber}
-                    </span>
-                    <div className="min-w-0 truncate">
-                      <div className="text-sm font-semibold truncate font-serif group-hover:text-[#1A5C5C] dark:group-hover:text-[#79A9A0] transition-colors">
-                        ... {item.lastWord}
-                      </div>
-                      <div className="text-[10px] text-ink-400 flex items-center gap-1.5">
-                        {isL1 ? (
-                          <>
-                            <span>المعيار: {(item as any).label}</span>
-                            {level1Config.granularity === 'subdivided' && (item as any).subKey !== (item as any).key && (
-                              <>
-                                <span>·</span>
-                                <span>فرعي: {(item as any).subKey}</span>
-                              </>
-                            )}
-                            <span>·</span>
-                            <span>{item.harakah}</span>
-                          </>
-                        ) : (
-                          <>
-                            <span>الروي: {(item as any).rhymeLetter}</span>
-                            <span>•</span>
-                            <span>النهاية: {(item as any).pattern}</span>
-                            <span>•</span>
-                            <span>{item.harakah}</span>
-                          </>
-                        )}
-                      </div>
+              {/* Visual Category Spectrum Track */}
+              <CategorySpectrumTrack
+                isLight={isLight}
+                title={`الطيف المقارن لفواصل ${formatSurahName(analysis.surahName)} (${visibleSpectrumItems.length} فئة)`}
+                subtitle="انقر على عمود أي فاصلة لتصفية الآيات أدناه، ثم استعرض الشواهد القرآنية الكاملة:"
+                items={visibleSpectrumItems}
+                activeKey={ribbonCategoryFilter}
+                onSelectCategory={(item) =>
+                  setRibbonCategoryFilter(prev => (prev === item.key ? null : item.key))
+                }
+                onOpenVerses={(item) => openCategoryVerses(item.key, item.label, item.count, item.percentage)}
+              />
+
+              {/* Sequential Surah Verse Flow Strip */}
+              <SurahVerseFlowStrip
+                isLight={isLight}
+                surahName={analysis.surahName}
+                segments={surahFlowSegments}
+                activeCategoryKey={ribbonCategoryFilter}
+                onSelectCategoryKey={setRibbonCategoryFilter}
+              />
+
+              {/* Controls, Quick Category Ribbon, & Cards/Table Switcher */}
+              <div className="p-4 sm:p-5 rounded-[8px] border bg-[#FBF9F2] border-[#DED8C9] dark:bg-[#172322] dark:border-[#33433F] space-y-4">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7] flex items-center gap-2 flex-wrap">
+                      <span>
+                        {isRawiyLevel
+                          ? `مسار المستوى الأول (${activeGroupingMeta.title}) في ${formatSurahName(analysis.surahName)}`
+                          : `مسار النهايات الصوتية الدقيقة في ${formatSurahName(analysis.surahName)}`}
+                      </span>
+                      <span className="text-xs font-mono tabular-nums text-[#7B8885] dark:text-[#8B9B96]">
+                        ({filteredSurahVerses.length} / {analysis.totalVerses} آية)
+                      </span>
+                    </h3>
+                    <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
+                      {activeLevelMeta.title} — انقر على أي بطاقة أو صف لعرض شواهد الفاصلة كاملة.
+                    </p>
+                  </div>
+
+                  {/* Verse Search + View Mode Switcher */}
+                  <div className="flex items-center gap-2 flex-wrap shrink-0">
+                    <div className="relative">
+                      <input
+                        type="text"
+                        value={ribbonVerseSearch}
+                        onChange={(e) => setRibbonVerseSearch(e.target.value)}
+                        placeholder="تصفية برقم الآية أو الكلمة..."
+                        aria-label="تصفية آيات السورة"
+                        className="px-3 py-1.5 pl-8 rounded-[6px] text-xs border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] placeholder-[#7B8885] dark:placeholder-[#8B9B96] outline-none focus:border-[#1A5C5C]"
+                      />
+                      <Search className="w-3.5 h-3.5 text-[#7B8885] absolute left-2.5 top-2" />
+                    </div>
+
+                    <div className="flex items-center gap-1 p-0.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
+                      <button
+                        type="button"
+                        onClick={() => setRibbonViewMode('cards')}
+                        className={`flex items-center gap-1 px-2.5 py-1 rounded-[4px] text-xs cursor-pointer transition-colors ${
+                          ribbonViewMode === 'cards'
+                            ? 'bg-[#1A5C5C] text-[#F4F0E7] font-bold'
+                            : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                        }`}
+                      >
+                        <LayoutGrid className="w-3.5 h-3.5" />
+                        <span>البطاقات</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRibbonViewMode('table')}
+                        className={`flex items-center gap-1 px-2.5 py-1 rounded-[4px] text-xs cursor-pointer transition-colors ${
+                          ribbonViewMode === 'table'
+                            ? 'bg-[#1A5C5C] text-[#F4F0E7] font-bold'
+                            : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                        }`}
+                      >
+                        <LayoutList className="w-3.5 h-3.5" />
+                        <span>الجدول</span>
+                      </button>
                     </div>
                   </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span
-                      className={`px-2.5 py-1 rounded-md text-xs font-bold font-mono flex items-center justify-center min-w-[38px] transition-transform group-hover:scale-105 shadow-2xs ${
-                        isDominant
-                          ? (isDark ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-700/60' : 'bg-[#1A5C5C] text-white border border-[#1A5C5C] font-extrabold')
-                          : (isDark ? 'bg-ink-800 text-ink-300 border border-ink-700' : 'bg-[#FAF7EE] text-[#53605E] border border-[#DED8C9]')
-                      }`}
-                    >
-                      {badgeValue}
-                    </span>
-                  </div>
                 </div>
-              );
-            })}
-          </div>
 
-          {activeShiftPoints.length > 0 && (
-            <div className="mt-4 p-3 rounded-[8px] bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 text-xs flex items-center gap-2.5">
-              <Info className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
-              <span>
-                {isRawiyLevel ? 'تحولات فئة المستوى الأول عند الآيات: ' : 'تحولات النهاية الصوتية عند الآيات: '}
-                {activeShiftPoints
-                  .map(p =>
-                    isRawiyLevel
-                      ? `[الآية ${p.verseNumber}: من ${(p as any).fromKey} إلى ${(p as any).toKey}]`
-                      : `[الآية ${p.verseNumber}: من ${(p as any).fromEnding} إلى ${(p as any).toEnding}]`
-                  )
-                  .join('، ')}
-              </span>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Sub-tab 2: Distribution & Independent Patterns Table */}
-      {activeSubTab === 'distribution' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {/* BarChart for Active Level */}
-          <div className={`p-4 sm:p-5 rounded-[8px] border ${isDark ? 'bg-[#172322] border-[#33433F]' : 'bg-[#FBF9F2] border-[#DED8C9]'}`}>
-            <h2 className="text-sm font-bold mb-1 flex items-center gap-2">
-              <BarChart3 className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
-              {isRawiyLevel
-                ? `تكرار حروف الروي في ${formatSurahName(analysis.surahName)}`
-                : `تكرار النهايات الصوتية الدقيقة في ${formatSurahName(analysis.surahName)}`}
-            </h2>
-            <p className="text-xs text-ink-400 mb-4">
-              {activeLevelMeta.title} — التوزيع الكامل لإجمالي {analysis.totalVerses} آية دون دمج أو إسقاط.
-            </p>
-
-            <div className="h-[280px] w-full" dir="ltr">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 24 }}>
-                  <XAxis dataKey="label" stroke="#6F7F7B" fontSize={11} tickLine={false} />
-                  <YAxis stroke="#6F7F7B" fontSize={11} tickLine={false} />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: isDark ? '#172322' : '#FBF9F2',
-                      borderColor: isDark ? '#33433F' : '#DED8C9',
-                      borderRadius: '8px',
-                      fontSize: 'var(--font-small-base)',
-                      direction: 'rtl',
-                      color: isDark ? '#F4F0E7' : '#0F1419'
-                    }}
-                    formatter={(val: any) => [`${val} آية`, 'التكرار']}
-                  />
-                  <Bar dataKey="count" radius={[4, 4, 0, 0]}>
-                    {chartData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-
-            {/* Complementary Level Cross-Reference Strip */}
-            <div className="mt-4 pt-3 border-t border-[#DED8C9] dark:border-[#33433F]">
-              <div className="text-xs font-bold mb-2 text-[#53605E] dark:text-[#B7C1BC]">
-                {isRawiyLevel
-                  ? `المستوى الموازي (النهايات الصوتية الدقيقة في السورة — ${analysis.exactEndings.length}):`
-                  : `المستوى الموازي (حروف الروي الصوتي في السورة — ${analysis.letterFrequencies.length}):`}
-              </div>
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {isRawiyLevel
-                  ? analysis.exactEndings.map(ef => (
+                {/* Interactive Category Quick Ribbon */}
+                <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t border-[#DED8C9] dark:border-[#33433F]">
+                  <span className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC] ml-1">
+                    شواهد الفئات:
+                  </span>
+                  {surahCategoriesMeta.items.map(cat => {
+                    const stop = getHeatmapColorByPercentage(cat.percentage, isLight);
+                    const isFiltered = ribbonCategoryFilter === cat.key;
+                    return (
                       <button
-                        key={ef.ending}
-                        type="button"
-                        onClick={() => openRhymeModal(
-                          ef.ending,
-                          ef.ending,
-                          'pattern',
-                          analysis.surahNumber,
-                          analysis.surahName,
-                          ef.count,
-                          ef.percentage,
-                          'surah'
-                        )}
-                        className={`px-2 py-1 rounded border text-[11px] font-mono cursor-pointer transition-colors ${
-                          isDark
-                            ? 'bg-[#121C1B] border-[#33433F] hover:border-[#79A9A0] text-[#F4F0E7]'
-                            : 'bg-[#F7F4EA] border-[#DED8C9] hover:border-[#1A5C5C] text-[#0F1419]'
-                        }`}
-                      >
-                        <span className="font-bold">{ef.ending}</span> ({ef.count} • {ef.percentage}%)
-                      </button>
-                    ))
-                  : analysis.letterFrequencies.map(lf => (
-                      <button
-                        key={lf.letter}
-                        type="button"
-                        onClick={() => openRhymeModal(
-                          `حرف الروي: ${lf.letter} (${lf.letterName})`,
-                          lf.letter,
-                          'letter',
-                          analysis.surahNumber,
-                          analysis.surahName,
-                          lf.count,
-                          lf.percentage,
-                          'surah'
-                        )}
-                        className={`px-2 py-1 rounded border text-[11px] font-mono cursor-pointer transition-colors ${
-                          isDark
-                            ? 'bg-[#121C1B] border-[#33433F] hover:border-[#79A9A0] text-[#F4F0E7]'
-                            : 'bg-[#F7F4EA] border-[#DED8C9] hover:border-[#1A5C5C] text-[#0F1419]'
-                        }`}
-                      >
-                        <span className="font-bold">{lf.letter}</span> ({lf.count} • {lf.percentage}%)
-                      </button>
-                    ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Complete Active-Level Categories Table (Zero Threshold) */}
-          <div className={`p-4 sm:p-5 rounded-[8px] border flex flex-col justify-between ${isDark ? 'bg-[#172322] border-[#33433F]' : 'bg-[#FBF9F2] border-[#DED8C9]'}`}>
-            <div>
-              <h2 className="text-sm font-bold mb-1 flex items-center gap-2">
-                <Layers className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
-                {isRawiyLevel
-                  ? 'جدول حروف الروي المكتشفة في السورة'
-                  : 'جدول النهايات الصوتية الدقيقة في السورة'}
-              </h2>
-              <p className="text-xs text-ink-400 mb-4">
-                يُظهر هذا الجدول كل فئة مستقلة بلا حد أدنى للتكرار (حتى الفئات ذات الآية الواحدة).
-              </p>
-
-              <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
-                {isRawiyLevel && level1SurahAnalysis
-                  ? level1SurahAnalysis.categories.map(cat => (
-                      <div
                         key={cat.key}
-                        onClick={() => openRhymeModal(
-                          `${activeGroupingMeta.title}: ${cat.label}`,
-                          cat.key,
-                          'level1_custom',
-                          analysis.surahNumber,
-                          analysis.surahName,
-                          cat.count,
-                          cat.percentage,
-                          'surah'
-                        )}
-                        className="space-y-1.5 p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer group"
+                        type="button"
+                        onClick={() => openCategoryVerses(cat.key, cat.label, cat.count, cat.percentage)}
+                        style={{
+                          borderBottomColor: stop.bg,
+                          borderBottomWidth: '3px'
+                        }}
+                        className={`flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-[6px] border font-mono tabular-nums cursor-pointer transition-colors ${
+                          isFiltered
+                            ? 'bg-[#1A5C5C]/15 border-[#1A5C5C] text-[#1A5C5C] dark:text-[#79A9A0]'
+                            : 'bg-[#F7F4EA] hover:bg-[#EFECE2] dark:bg-[#121C1B] dark:hover:bg-[#1D2D2B] border-[#DED8C9] dark:border-[#33433F] text-[#0F1419] dark:text-[#F4F0E7]'
+                        }`}
                         title={`انقر لعرض آيات «${cat.label}» (${cat.count} آية)`}
                       >
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-mono font-bold flex items-center gap-2 group-hover:text-[#1A5C5C] dark:group-hover:text-[#79A9A0] transition-colors">
-                            <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: cat.color }}></span>
-                            <span className="text-sm">{cat.label}</span>
-                            <span className="text-[10px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96]">
-                              {cat.subSegments.length > 1 ? `· ${cat.subSegments.length} تفريعات` : ''}
-                            </span>
-                          </span>
-                          <span className="font-mono text-[var(--color-text-secondary)] group-hover:font-bold">
-                            {cat.count} آية ({cat.percentage}%)
-                          </span>
-                        </div>
-                        <div className="w-full h-2 rounded-full bg-[var(--color-border)] overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all duration-500"
-                            style={{ width: `${cat.exactPercentage}%`, backgroundColor: cat.color }}
-                          ></div>
-                        </div>
-                        {level1Config.granularity === 'subdivided' && cat.subSegments.length > 1 && (
-                          <div className="text-[10px] font-mono text-[#53605E] dark:text-[#A8BCB9] flex flex-wrap gap-x-2.5 gap-y-0.5 pr-4">
-                            {cat.subSegments.map(sub => (
-                              <span key={sub.subKey}>
-                                {sub.subKey}: {sub.count} ({sub.percentage}%)
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    ))
-                  : analysis.exactEndings.map(ef => (
-                      <div
-                        key={ef.ending}
-                        onClick={() => openRhymeModal(
-                          ef.ending,
-                          ef.ending,
-                          'pattern',
-                          analysis.surahNumber,
-                          analysis.surahName,
-                          ef.count,
-                          ef.percentage,
-                          'surah'
-                        )}
-                        className="space-y-1.5 p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer group"
-                        title={`انقر لعرض آيات «${ef.ending}» (${ef.count} آية)`}
-                      >
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-mono font-bold flex items-center gap-2 group-hover:text-[#1A5C5C] dark:group-hover:text-[#79A9A0] transition-colors">
-                            <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: ef.color }}></span>
-                            <span className="text-sm">{ef.ending}</span>
-                            {ef.rawiy && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#79A9A0]">
-                                الروي: {ef.rawiy}
-                              </span>
-                            )}
-                            {ef.isUnclassified && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300">
-                                {ef.unclassifiedReason}
-                              </span>
-                            )}
-                          </span>
-                          <span className="font-mono text-[var(--color-text-secondary)] group-hover:font-bold">
-                            {ef.count} آية ({ef.percentage}%)
-                          </span>
-                        </div>
-                        <div className="w-full h-2 rounded-full bg-[var(--color-border)] overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all duration-500"
-                            style={{ width: `${ef.exactPercentage}%`, backgroundColor: ef.color }}
-                          ></div>
-                        </div>
-                      </div>
-                    ))}
-              </div>
-            </div>
-
-            {/* Mathematical Integrity Bar */}
-            <div className="mt-4 p-3 rounded-[8px] bg-[var(--color-surface-secondary)] border border-[var(--color-border)] text-[var(--color-text-primary)] text-xs font-mono space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="text-[var(--color-primary)] font-bold flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  التحقق الرياضي للسورة:
-                </span>
-                <span>
-                  مصنّف ({analysis.totalClassified}) + غير مصنف ({analysis.totalUnclassified}) = {analysis.totalVerses} آية
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-[11px] opacity-85">
-                <span>المجموع الرياضي الدقيق للنسب:</span>
-                <span>
-                  {activeSurahExactSum}%
-                  {activeSurahRoundedSum !== 100 && (
-                    <span className="opacity-70 mr-1.5">(مجموع القيم المقرّبة: {activeSurahRoundedSum}%)</span>
-                  )}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Sub-tab 3: Full-Mushaf Two-Level Index */}
-      {activeSubTab === 'corpus-index' && (
-        <div className={`p-4 sm:p-5 rounded-[8px] border transition-colors space-y-4 ${
-          !isDark ? 'bg-[#FAF8F2] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
-        }`}>
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-[#DED8C9] dark:border-[#33433F] pb-3">
-            <div>
-              <h2 className="text-sm font-bold flex items-center gap-2 text-[#0F1419] dark:text-[#F4F0E7]">
-                <BookOpen className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
-                <span>
-                  {isRawiyLevel
-                    ? 'فهرس حروف الروي الصوتي في المصحف الكامل'
-                    : 'فهرس النهايات الصوتية الدقيقة في المصحف الكامل'}
-                </span>
-                <span className="text-[11px] font-mono px-2 py-0.5 rounded-[4px] bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#79A9A0] border border-[#1A5C5C]/25">
-                  {isRawiyLevel
-                    ? `${filteredLevel1CorpusCategories.length} / ${level1CorpusAnalysis.totalCategories} فئة`
-                    : `${filteredPhoneticCategories.length} / ${corpusAnalysis.totalCategories} فئة`}
-                </span>
-              </h2>
-              <p className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-mono mt-0.5">
-                {activeLevelMeta.title} — مستخلص من المتن القرآني الكامل ({mushafLabel}) بلا دمج وبلا حد أدنى للتكرار.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2 flex-wrap text-xs">
-              <div className="relative">
-                <input
-                  type="text"
-                  placeholder={isRawiyLevel ? 'ابحث بفئة أو مقطع فرعي (مثل: ـُون، ن)...' : 'ابحث بنمط صوتي (مثل: ـُون، ـِف، ـيَهْ)...'}
-                  value={corpusSearch}
-                  onChange={(e) => setCorpusSearch(e.target.value)}
-                  className={`px-3 py-1.5 pl-8 rounded-[6px] text-xs border outline-none font-sans-arabic transition-colors ${
-                    !isDark
-                      ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] placeholder-[#7B8885] focus:border-[#1A5C5C]'
-                      : 'bg-[#101817] border-[#33433F] text-[#F4F0E7] placeholder-[#8B9B96] focus:border-[#79A9A0]'
-                  }`}
-                />
-                <Search className="w-3.5 h-3.5 text-[#7B8885] dark:text-[#8B9B96] absolute left-2.5 top-2.5" />
-              </div>
-
-              <select
-                value={corpusSort}
-                onChange={(e) => setCorpusSort(e.target.value as any)}
-                aria-label="ترتيب فئات المصحف"
-                className={`px-2.5 py-1.5 rounded-[6px] text-xs font-bold border outline-none transition-colors cursor-pointer ${
-                  !isDark
-                    ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]'
-                    : 'bg-[#101817] border-[#33433F] text-[#F4F0E7]'
-                }`}
-              >
-                <option value="count_desc">الأكثر تكراراً (تنازلي)</option>
-                <option value="count_asc">الأقل تكراراً (تصاعدي)</option>
-                <option value="pattern_asc">الترتيب الهجائي</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Conservation & Integrity Cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono">
-            <div className={`p-3 rounded-[6px] border ${!isDark ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#0E201E] border-[#33433F]'}`}>
-              <div className="text-[11px] text-[#7B8885] dark:text-[#8B9B96]">إجمالي الآيات المصنّفة:</div>
-              <div className="mt-1 text-lg font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
-                {(isRawiyLevel ? level1CorpusAnalysis.totalClassified : corpusAnalysis.totalClassified).toLocaleString('en-US')} / {(isRawiyLevel ? level1CorpusAnalysis.totalVerses : corpusAnalysis.totalVerses).toLocaleString('en-US')}
-              </div>
-            </div>
-            <div className={`p-3 rounded-[6px] border ${!isDark ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#0E201E] border-[#33433F]'}`}>
-              <div className="text-[11px] text-[#7B8885] dark:text-[#8B9B96]">فئة «غير مصنف»:</div>
-              <div className={`mt-1 text-lg font-bold flex items-center gap-1.5 ${
-                (isRawiyLevel ? level1CorpusAnalysis.totalUnclassified : corpusAnalysis.totalUnclassified) === 0
-                  ? 'text-emerald-600 dark:text-emerald-400'
-                  : 'text-amber-600 dark:text-amber-400'
-              }`}>
-                {(isRawiyLevel ? level1CorpusAnalysis.totalUnclassified : corpusAnalysis.totalUnclassified) === 0 ? <CheckCircle2 className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
-                <span>{isRawiyLevel ? level1CorpusAnalysis.totalUnclassified : corpusAnalysis.totalUnclassified} آية</span>
-              </div>
-            </div>
-            <div className={`p-3 rounded-[6px] border ${!isDark ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#0E201E] border-[#33433F]'}`}>
-              <div className="text-[11px] text-[#7B8885] dark:text-[#8B9B96]">
-                {isRawiyLevel ? `فئات المعيار (${activeGroupingMeta.title}):` : 'النهايات الصوتية الدقيقة:'}
-              </div>
-              <div className="mt-1 text-lg font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                {isRawiyLevel ? `${level1CorpusAnalysis.totalCategories} فئة` : `${corpusAnalysis.totalCategories} فئة`}
-              </div>
-            </div>
-            <div className={`p-3 rounded-[6px] border ${!isDark ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#0E201E] border-[#33433F]'}`}>
-              <div className="text-[11px] text-[#7B8885] dark:text-[#8B9B96]">المجموع الرياضي الدقيق:</div>
-              <div className="mt-1 text-lg font-bold text-[#8C6B37] dark:text-[#C5A16A]">
-                {activeCorpusExactSum}%
-              </div>
-              {activeCorpusRoundedSum !== 100 && (
-                <div className="text-[10px] text-[#7B8885] dark:text-[#8B9B96]">
-                  مجموع القيم المقرّبة: {activeCorpusRoundedSum}%
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* All Categories Table for Active Level */}
-          <div className={`overflow-x-auto max-h-[520px] overflow-y-auto border rounded-[6px] ${
-            !isDark ? 'border-[#DED8C9]' : 'border-[#33433F]'
-          }`}>
-            {isRawiyLevel ? (
-              <table className="w-full text-right text-xs">
-                <thead className={`sticky top-0 border-b text-[11px] z-10 font-mono ${
-                  !isDark ? 'bg-[#FAF8F2] border-[#DED8C9] text-[#7B8885]' : 'bg-[#121C1B] border-[#33433F] text-[#A8BCB9]'
-                }`}>
-                  <tr>
-                    <th className="py-2.5 px-3">#</th>
-                    <th className="py-2.5 px-3">الفئة</th>
-                    <th className="py-2.5 px-3">الأساس</th>
-                    <th className="py-2.5 px-3">عدد الآيات</th>
-                    <th className="py-2.5 px-3">النسبة المئوية</th>
-                    <th className="py-2.5 px-3">عدد السور</th>
-                    <th className="py-2.5 px-3">التفريعات / الشواهد الفرعية</th>
-                    <th className="py-2.5 px-3 text-center">المواضع</th>
-                  </tr>
-                </thead>
-                <tbody className={`divide-y font-mono ${!isDark ? 'divide-[#DED8C9]/60' : 'divide-[#33433F]/60'}`}>
-                  {filteredLevel1CorpusCategories.map((cat, idx) => (
-                    <tr
-                      key={cat.key}
-                      onClick={() => openRhymeModal(
-                        `${activeGroupingMeta.title}: ${cat.label}`,
-                        cat.key,
-                        'level1_custom',
-                        0,
-                        'المصحف الكامل',
-                        cat.count,
-                        cat.percentage,
-                        'corpus'
-                      )}
-                      className={`transition-colors cursor-pointer ${
-                        !isDark ? 'hover:bg-[#F7F4EA]' : 'hover:bg-[#0E201E]'
-                      }`}
+                        <span className="font-bold">{cat.label}</span>
+                        <span className="text-[#8C6B37] dark:text-[#C5A16A] font-semibold">{cat.percentage}%</span>
+                        <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96]">({cat.count})</span>
+                      </button>
+                    );
+                  })}
+                  {(ribbonCategoryFilter || ribbonTierFilter !== null || ribbonVerseSearch.trim()) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRibbonCategoryFilter(null);
+                        setRibbonTierFilter(null);
+                        setRibbonVerseSearch('');
+                      }}
+                      className="text-[11px] px-2 py-1 rounded-[6px] border border-[#8C6B37]/40 text-[#8C6B37] dark:text-[#C5A16A] flex items-center gap-1 cursor-pointer"
                     >
-                      <td className="py-2.5 px-3 text-[#7B8885] dark:text-[#8B9B96] tabular-nums">{idx + 1}</td>
-                      <td className="py-2.5 px-3">
-                        <span className="inline-flex items-center gap-2 font-bold text-sm text-[#1A5C5C] dark:text-[#79A9A0]">
-                          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: cat.color }}></span>
-                          <span>{cat.label}</span>
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 text-[11px] text-[#7B8885] dark:text-[#8B9B96]">
-                        {cat.basisType === 'orthographic' ? 'حرفي' : 'صوتي'}
-                      </td>
-                      <td className="py-2.5 px-3 font-bold tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
-                        {cat.count.toLocaleString('en-US')}
-                      </td>
-                      <td className="py-2.5 px-3 tabular-nums text-[#8C6B37] dark:text-[#C5A16A] font-semibold">
-                        {cat.percentage}%
-                      </td>
-                      <td className="py-2.5 px-3 tabular-nums text-[#7B8885] dark:text-[#8B9B96]">
-                        {cat.surahsCount}
-                      </td>
-                      <td className="py-2.5 px-3 font-mono text-[11px] text-[#53605E] dark:text-[#B7C1BC] max-w-[340px]">
-                        <div className="flex items-center gap-x-2.5 gap-y-1 flex-wrap">
-                          {cat.subSegments.slice(0, 5).map(sub => (
-                            <span key={sub.subKey} className="text-[11px]">
-                              {sub.subKey} ({sub.count})
-                            </span>
-                          ))}
-                          {cat.subSegments.length > 5 && (
-                            <span className="text-[10px] text-[#7B8885]">
-                              +{cat.subSegments.length - 5} تفريعات أخرى
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="py-2.5 px-3 text-center">
+                      <X className="w-3 h-3" />
+                      <span>إعادة ضبط التصفية</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* Verses Presentation: Cards OR Table */}
+                {filteredSurahVerses.length === 0 ? (
+                  <div className="py-12 text-center text-xs text-[#7B8885] dark:text-[#8B9B96] space-y-2">
+                    <p className="font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7]">
+                      لا توجد آيات مطابقة للتصفية الحالية
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRibbonCategoryFilter(null);
+                        setRibbonTierFilter(null);
+                        setRibbonVerseSearch('');
+                      }}
+                      className="px-3 py-1.5 rounded-[6px] bg-[#1A5C5C] text-[#F4F0E7] text-xs font-bold cursor-pointer"
+                    >
+                      عرض كل آيات السورة
+                    </button>
+                  </div>
+                ) : ribbonViewMode === 'cards' ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {filteredSurahVerses.map((item) => {
+                      const isL1 = isRawiyLevel && level1SurahAnalysis;
+                      const catKey = isL1 ? (item as { key: string }).key : (item as { pattern: string }).pattern;
+                      const badgeValue = isL1 ? (item as { label: string }).label : (item as { pattern: string }).pattern;
+                      const isDominant = isL1
+                        ? catKey === level1SurahAnalysis?.dominantKey
+                        : catKey === analysis.dominantEnding;
+                      const pct = surahCategoriesMeta.categoryPctMap.get(catKey) ?? 0;
+                      const stop = getHeatmapColorByPercentage(pct, isLight);
+                      const isShift = shiftVerseSet.has(item.verseNumber);
+
+                      return (
                         <button
+                          key={item.verseNumber}
                           type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openRhymeModal(
+                          onClick={() => {
+                            const catInfo = surahCategoriesMeta.items.find(c => c.key === catKey);
+                            openCategoryVerses(catKey, badgeValue, catInfo?.count, catInfo?.percentage);
+                          }}
+                          className="p-3 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:border-[#1A5C5C] dark:hover:border-[#79A9A0] flex items-center justify-between gap-2.5 text-right transition-colors cursor-pointer group"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              style={{
+                                backgroundColor: stop.bg,
+                                color: stop.text,
+                                borderColor: stop.border
+                              }}
+                              className="w-7 h-7 rounded-[6px] border text-xs font-mono tabular-nums font-bold flex items-center justify-center shrink-0"
+                            >
+                              {item.verseNumber}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="text-sm font-semibold truncate font-serif text-[#0F1419] dark:text-[#F4F0E7] group-hover:text-[#1A5C5C] dark:group-hover:text-[#79A9A0] transition-colors">
+                                ... {item.lastWord}
+                              </div>
+                              <div className="text-[10px] text-[#53605E] dark:text-[#B7C1BC] flex items-center gap-1.5 flex-wrap">
+                                {isL1 ? (
+                                  <>
+                                    <span>المعيار: {badgeValue}</span>
+                                    {level1Config.granularity === 'subdivided' && (item as { subKey?: string }).subKey !== catKey && (
+                                      <>
+                                        <span>·</span>
+                                        <span>فرعي: {(item as { subKey?: string }).subKey}</span>
+                                      </>
+                                    )}
+                                    <span>·</span>
+                                    <span>{item.harakah}</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <span>الروي: {item.rhymeLetter}</span>
+                                    <span>·</span>
+                                    <span>{item.harakah}</span>
+                                  </>
+                                )}
+                                {isShift && (
+                                  <>
+                                    <span>·</span>
+                                    <span className="text-[#8C6B37] dark:text-[#C5A16A] font-bold">تحول</span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          <span
+                            style={isDominant ? {
+                              backgroundColor: isLight ? '#1A5C5C' : '#2B7470',
+                              color: '#F4F0E7',
+                              borderColor: isLight ? '#B8935F' : '#C5A16A'
+                            } : {
+                              backgroundColor: stop.bg,
+                              color: stop.text,
+                              borderColor: stop.border
+                            }}
+                            className="px-2.5 py-1 rounded-[4px] border text-xs font-bold font-mono shrink-0 min-w-[40px] text-center"
+                          >
+                            {badgeValue}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto border border-[#DED8C9] dark:border-[#33433F] rounded-[6px]">
+                    <table className="w-full text-right text-xs border-collapse">
+                      <thead className="border-b border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] font-mono">
+                        <tr>
+                          <th className="py-2.5 px-3 w-14 text-center">الآية</th>
+                          <th className="py-2.5 px-3">خاتمة الآية</th>
+                          <th className="py-2.5 px-3">{isRawiyLevel ? 'فئة المعيار النشط' : 'النهاية الصوتية'}</th>
+                          <th className="py-2.5 px-3">حرف الروي</th>
+                          <th className="py-2.5 px-3">الضبط</th>
+                          <th className="py-2.5 px-3 text-center">نسبة الفئة بالسورة</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#DED8C9]/70 dark:divide-[#33433F]/70 font-mono">
+                        {filteredSurahVerses.map((item) => {
+                          const isL1 = isRawiyLevel && level1SurahAnalysis;
+                          const catKey = isL1 ? (item as { key: string }).key : (item as { pattern: string }).pattern;
+                          const badgeValue = isL1 ? (item as { label: string }).label : (item as { pattern: string }).pattern;
+                          const pct = surahCategoriesMeta.categoryPctMap.get(catKey) ?? 0;
+                          const stop = getHeatmapColorByPercentage(pct, isLight);
+                          const isShift = shiftVerseSet.has(item.verseNumber);
+
+                          return (
+                            <tr
+                              key={item.verseNumber}
+                              onClick={() => {
+                                const catInfo = surahCategoriesMeta.items.find(c => c.key === catKey);
+                                openCategoryVerses(catKey, badgeValue, catInfo?.count, catInfo?.percentage);
+                              }}
+                              className="cursor-pointer transition-colors hover:bg-[#F7F4EA] dark:hover:bg-[#121C1B]"
+                            >
+                              <td className="py-2 px-3 text-center font-bold tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">
+                                {item.verseNumber}
+                                {isShift && <span className="text-[#8C6B37] dark:text-[#C5A16A] mr-1">*</span>}
+                              </td>
+                              <td className="py-2 px-3 font-serif font-semibold text-sm text-[#0F1419] dark:text-[#F4F0E7]">
+                                ... {item.lastWord}
+                              </td>
+                              <td className="py-2 px-3">
+                                <span
+                                  style={{ backgroundColor: stop.bg, color: stop.text, borderColor: stop.border }}
+                                  className="px-2 py-0.5 rounded-[4px] border font-bold inline-block"
+                                >
+                                  {badgeValue}
+                                </span>
+                              </td>
+                              <td className="py-2 px-3 text-[#53605E] dark:text-[#B7C1BC]">
+                                {isL1
+                                  ? ((item as { canonicalRawiy?: string }).canonicalRawiy || '-')
+                                  : ((item as { rhymeLetter?: string }).rhymeLetter || '-')}
+                              </td>
+                              <td className="py-2 px-3 font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">{item.harakah}</td>
+                              <td className="py-2 px-3 text-center tabular-nums font-bold text-[#8C6B37] dark:text-[#C5A16A]">
+                                {pct}%
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {activeShiftPoints.length > 0 && (
+                  <div className="p-3 rounded-[6px] bg-[#F7F2E8] dark:bg-[#262118]/70 border border-[#B8935F]/40 text-[#8C6B37] dark:text-[#E2C391] text-xs flex items-start gap-2.5">
+                    <Info className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span className="leading-relaxed">
+                      {isRawiyLevel ? 'تحولات فئة المستوى الأول عند الآيات: ' : 'تحولات النهاية الصوتية عند الآيات: '}
+                      {activeShiftPoints
+                        .map(p =>
+                          isRawiyLevel
+                            ? `[الآية ${p.verseNumber}: من ${(p as { fromKey: string }).fromKey} إلى ${(p as { toKey: string }).toKey}]`
+                            : `[الآية ${p.verseNumber}: من ${(p as { fromEnding: string }).fromEnding} إلى ${(p as { toEnding: string }).toEnding}]`
+                        )
+                        .join('، ')}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* ═════════════════════════════════════════════════════════════════
+              SUB-TAB 2: DISTRIBUTION & INDEPENDENT PATTERNS TABLE + BAR CHART
+             ═════════════════════════════════════════════════════════════════ */}
+          {activeSubTab === 'distribution' && (
+            <div className="space-y-4">
+              {/* BarChart for Active Level */}
+              <div className="p-4 sm:p-5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7] flex items-center gap-2">
+                      <BarChart3 className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
+                      <span>
+                        {isRawiyLevel
+                          ? `مخطط تكرار فئات المستوى الأول في ${formatSurahName(analysis.surahName)}`
+                          : `مخطط تكرار النهايات الصوتية الدقيقة في ${formatSurahName(analysis.surahName)}`}
+                      </span>
+                    </h3>
+                    <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
+                      {activeLevelMeta.title} — التوزيع الكامل لإجمالي {analysis.totalVerses} آية دون دمج أو إسقاط.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="h-[280px] w-full" dir="ltr">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={chartData} margin={{ top: 10, right: 12, left: -16, bottom: 24 }}>
+                      <XAxis dataKey="label" stroke="#6F7F7B" fontSize={11} tickLine={false} />
+                      <YAxis stroke="#6F7F7B" fontSize={11} tickLine={false} />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: isDark ? '#172322' : '#FBF9F2',
+                          borderColor: isDark ? '#33433F' : '#DED8C9',
+                          borderRadius: '8px',
+                          fontSize: '12px',
+                          direction: 'rtl',
+                          color: isDark ? '#F4F0E7' : '#0F1419'
+                        }}
+                        formatter={(val: number) => [`${val} آية`, 'التكرار']}
+                      />
+                      <Bar dataKey="count" radius={[4, 4, 0, 0]}>
+                        {chartData.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.color} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+
+                {/* Complementary Level Cross-Reference Strip */}
+                <div className="pt-3 border-t border-[#DED8C9] dark:border-[#33433F]">
+                  <div className="text-xs font-bold mb-2 text-[#53605E] dark:text-[#B7C1BC]">
+                    {isRawiyLevel
+                      ? `المستوى الموازي (النهايات الصوتية الدقيقة في السورة — ${analysis.exactEndings.length}):`
+                      : `المستوى الموازي (حروف الروي الصوتي في السورة — ${analysis.letterFrequencies.length}):`}
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {isRawiyLevel
+                      ? analysis.exactEndings.map(ef => (
+                          <button
+                            key={ef.ending}
+                            type="button"
+                            onClick={() => openRhymeModal(
+                              ef.ending,
+                              ef.ending,
+                              'pattern',
+                              analysis.surahNumber,
+                              analysis.surahName,
+                              ef.count,
+                              ef.percentage,
+                              'surah'
+                            )}
+                            className="px-2 py-1 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:border-[#1A5C5C] text-[11px] font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer transition-colors"
+                          >
+                            <span className="font-bold">{ef.ending}</span> ({ef.count} · {ef.percentage}%)
+                          </button>
+                        ))
+                      : analysis.letterFrequencies.map(lf => (
+                          <button
+                            key={lf.letter}
+                            type="button"
+                            onClick={() => openRhymeModal(
+                              `حرف الروي: ${lf.letter} (${lf.letterName})`,
+                              lf.letter,
+                              'letter',
+                              analysis.surahNumber,
+                              analysis.surahName,
+                              lf.count,
+                              lf.percentage,
+                              'surah'
+                            )}
+                            className="px-2 py-1 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:border-[#1A5C5C] text-[11px] font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer transition-colors"
+                          >
+                            <span className="font-bold">{lf.letter}</span> ({lf.count} · {lf.percentage}%)
+                          </button>
+                        ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Complete Active-Level Categories Breakdown (Zero Threshold) */}
+              <div className="p-4 sm:p-5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] space-y-4">
+                <div>
+                  <h3 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7] flex items-center gap-2">
+                    <Layers className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
+                    <span>
+                      {isRawiyLevel
+                        ? 'جدول فئات المستوى الأول المكتشفة في السورة'
+                        : 'جدول النهايات الصوتية الدقيقة في السورة'}
+                    </span>
+                  </h3>
+                  <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
+                    يُظهر هذا الجدول كل فئة مستقلة بلا حد أدنى للتكرار (حتى الفئات ذات الآية الواحدة).
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  {isRawiyLevel && level1SurahAnalysis
+                    ? level1SurahAnalysis.categories.map(cat => {
+                        const stop = getHeatmapColorByPercentage(cat.percentage, isLight);
+                        return (
+                          <button
+                            key={cat.key}
+                            type="button"
+                            onClick={() => openRhymeModal(
                               `${activeGroupingMeta.title}: ${cat.label}`,
                               cat.key,
                               'level1_custom',
-                              0,
-                              'المصحف الكامل',
+                              analysis.surahNumber,
+                              analysis.surahName,
                               cat.count,
                               cat.percentage,
-                              'corpus'
-                            );
-                          }}
-                          className="px-2.5 py-1 rounded-[4px] bg-[#EFECE2] hover:bg-[#1A5C5C] hover:text-white dark:bg-[#122B2A] dark:hover:bg-[#2B7470] text-[#1A5C5C] dark:text-[#79A9A0] border border-[#DED8C9] dark:border-[#33433F] text-xs font-bold transition-colors cursor-pointer"
-                        >
-                          عرض {cat.count} آية
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <table className="w-full text-right text-xs">
-                <thead className={`sticky top-0 border-b text-[11px] z-10 font-mono ${
-                  !isDark ? 'bg-[#FAF8F2] border-[#DED8C9] text-[#7B8885]' : 'bg-[#121C1B] border-[#33433F] text-[#A8BCB9]'
-                }`}>
-                  <tr>
-                    <th className="py-2.5 px-3">#</th>
-                    <th className="py-2.5 px-3">النهاية الصوتية</th>
-                    <th className="py-2.5 px-3">حرف الروي</th>
-                    <th className="py-2.5 px-3">عدد الآيات</th>
-                    <th className="py-2.5 px-3">النسبة المئوية</th>
-                    <th className="py-2.5 px-3">عدد السور</th>
-                    <th className="py-2.5 px-3">شواهد سريعة (سورة:آية)</th>
-                    <th className="py-2.5 px-3 text-center">المواضع</th>
-                  </tr>
-                </thead>
-                <tbody className={`divide-y font-mono ${!isDark ? 'divide-[#DED8C9]/60' : 'divide-[#33433F]/60'}`}>
-                  {filteredPhoneticCategories.map((cat, idx) => (
-                    <tr
-                      key={cat.pattern}
-                      onClick={() => openRhymeModal(
-                        cat.pattern,
-                        cat.pattern,
-                        'pattern',
-                        0,
-                        'المصحف الكامل',
-                        cat.count,
-                        cat.percentage,
-                        'corpus'
-                      )}
-                      className={`transition-colors cursor-pointer ${
-                        !isDark ? 'hover:bg-[#F7F4EA]' : 'hover:bg-[#0E201E]'
-                      }`}
-                    >
-                      <td className="py-2.5 px-3 text-[#7B8885] dark:text-[#8B9B96] tabular-nums">{idx + 1}</td>
-                      <td className="py-2.5 px-3">
-                        <span className="inline-flex items-center gap-2 font-bold text-sm text-[#1A5C5C] dark:text-[#79A9A0]">
-                          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: cat.color }}></span>
-                          <span>{cat.pattern}</span>
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3">
-                        <span className="px-2 py-0.5 rounded bg-[#F7F4EA] dark:bg-[#1E2D2C] border border-[#DED8C9] dark:border-[#33433F] text-[11px] font-bold">
-                          {cat.rawiy}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 font-bold tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
-                        {cat.count.toLocaleString('en-US')}
-                      </td>
-                      <td className="py-2.5 px-3 tabular-nums text-[#8C6B37] dark:text-[#C5A16A] font-semibold">
-                        {cat.percentage}%
-                      </td>
-                      <td className="py-2.5 px-3 tabular-nums text-[#7B8885] dark:text-[#8B9B96]">
-                        {cat.surahsCount}
-                      </td>
-                      <td className="py-2.5 px-3 font-sans-arabic text-[11px] text-[#53605E] dark:text-[#B7C1BC] max-w-[260px] truncate">
-                        {cat.sampleOccurrences.slice(0, 3).map(o => `${formatSurahName(o.surahName)} (${o.surahNumber}:${o.verseNumber})`).join(' • ')}
-                      </td>
-                      <td className="py-2.5 px-3 text-center">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openRhymeModal(
-                              cat.pattern,
-                              cat.pattern,
+                              'surah'
+                            )}
+                            className="p-3 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:border-[#1A5C5C] text-right transition-colors cursor-pointer space-y-2 group"
+                            title={`انقر لعرض آيات «${cat.label}» (${cat.count} آية)`}
+                          >
+                            <div className="flex items-center justify-between text-xs gap-2">
+                              <span className="font-mono font-bold flex items-center gap-2 min-w-0">
+                                <span
+                                  style={{ backgroundColor: stop.bg, color: stop.text, borderColor: stop.border }}
+                                  className="px-2 py-0.5 rounded-[4px] border text-sm shrink-0"
+                                >
+                                  {cat.label}
+                                </span>
+                                {cat.subSegments.length > 1 && (
+                                  <span className="text-[10px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96] truncate">
+                                    {cat.subSegments.length} تفريعات
+                                  </span>
+                                )}
+                              </span>
+                              <span className="font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] font-bold shrink-0">
+                                {cat.count} آية ({cat.percentage}%)
+                              </span>
+                            </div>
+                            <div className="w-full h-1.5 rounded-full bg-[#DED8C9] dark:bg-[#33433F] overflow-hidden">
+                              <div
+                                className="h-full rounded-full"
+                                style={{ width: `${cat.exactPercentage}%`, backgroundColor: stop.bg }}
+                              />
+                            </div>
+                            {level1Config.granularity === 'subdivided' && cat.subSegments.length > 1 && (
+                              <div className="text-[10px] font-mono text-[#53605E] dark:text-[#A8BCB9] flex flex-wrap gap-x-2.5 gap-y-0.5">
+                                {cat.subSegments.map(sub => (
+                                  <span key={sub.subKey}>
+                                    {sub.subKey}: {sub.count} ({sub.percentage}%)
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </button>
+                        );
+                      })
+                    : analysis.exactEndings.map(ef => {
+                        const stop = getHeatmapColorByPercentage(ef.percentage, isLight);
+                        return (
+                          <button
+                            key={ef.ending}
+                            type="button"
+                            onClick={() => openRhymeModal(
+                              ef.ending,
+                              ef.ending,
                               'pattern',
-                              0,
-                              'المصحف الكامل',
-                              cat.count,
-                              cat.percentage,
-                              'corpus'
-                            );
-                          }}
-                          className="px-2.5 py-1 rounded-[4px] bg-[#EFECE2] hover:bg-[#1A5C5C] hover:text-white dark:bg-[#122B2A] dark:hover:bg-[#2B7470] text-[#1A5C5C] dark:text-[#79A9A0] border border-[#DED8C9] dark:border-[#33433F] text-xs font-bold transition-colors cursor-pointer"
-                        >
-                          عرض {cat.count} آية
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Sub-tab 4: Quran 114 Surahs Atlas */}
-      {activeSubTab === 'atlas' && (
-        <div className={`p-4 sm:p-5 rounded-[8px] border transition-colors space-y-4 ${
-          !isDark ? 'bg-[#FAF8F2] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
-        }`}>
-          {/* Atlas Header & Control Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#DED8C9] dark:border-[#33433F] pb-3">
-            <div>
-              <h2 className="text-sm font-bold flex items-center gap-2 text-[#0F1419] dark:text-[#F4F0E7]">
-                <Sparkles className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
-                <span>أطلس فواصل القرآن الكريم كاملاً</span>
-                <span className="text-[11px] font-mono px-2 py-0.5 rounded-[4px] bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#79A9A0] border border-[#1A5C5C]/25">
-                  {filteredAtlas.length} سورة
-                </span>
-              </h2>
-              <p className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-mono mt-0.5">
-                {activeLevelMeta.title} عبر سور القرآن الـ 114 ({mushafLabel})
-              </p>
-            </div>
-
-            {/* Filters Toolbar */}
-            <div className="flex items-center gap-2 flex-wrap text-xs">
-              <div className="flex flex-col gap-1">
-                <div className="relative">
-                  <input
-                    type="text"
-                    placeholder="ابحث بسورة أو نمط..."
-                    value={atlasSearch}
-                    onChange={(e) => setAtlasSearch(e.target.value)}
-                    className={`px-3 py-1.5 pl-8 rounded-[6px] text-xs border outline-none font-sans-arabic transition-colors ${
-                      !isDark
-                        ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] placeholder-[#7B8885] focus:border-[#1A5C5C]'
-                        : 'bg-[#101817] border-[#33433F] text-[#F4F0E7] placeholder-[#8B9B96] focus:border-[#79A9A0]'
-                    }`}
-                  />
-                  <Search className="w-3.5 h-3.5 text-[#7B8885] dark:text-[#8B9B96] absolute left-2.5 top-2.5" />
+                              analysis.surahNumber,
+                              analysis.surahName,
+                              ef.count,
+                              ef.percentage,
+                              'surah'
+                            )}
+                            className="p-3 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:border-[#1A5C5C] text-right transition-colors cursor-pointer space-y-2 group"
+                            title={`انقر لعرض آيات «${ef.ending}» (${ef.count} آية)`}
+                          >
+                            <div className="flex items-center justify-between text-xs gap-2">
+                              <span className="font-mono font-bold flex items-center gap-2 min-w-0 flex-wrap">
+                                <span
+                                  style={{ backgroundColor: stop.bg, color: stop.text, borderColor: stop.border }}
+                                  className="px-2 py-0.5 rounded-[4px] border text-sm shrink-0"
+                                >
+                                  {ef.ending}
+                                </span>
+                                {ef.rawiy && (
+                                  <span className="text-[10px] px-1.5 py-0.5 rounded-[4px] bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#79A9A0]">
+                                    الروي: {ef.rawiy}
+                                  </span>
+                                )}
+                                {ef.isUnclassified && (
+                                  <span className="text-[10px] px-1.5 py-0.5 rounded-[4px] bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                                    {ef.unclassifiedReason}
+                                  </span>
+                                )}
+                              </span>
+                              <span className="font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] font-bold shrink-0">
+                                {ef.count} آية ({ef.percentage}%)
+                              </span>
+                            </div>
+                            <div className="w-full h-1.5 rounded-full bg-[#DED8C9] dark:bg-[#33433F] overflow-hidden">
+                              <div
+                                className="h-full rounded-full"
+                                style={{ width: `${ef.exactPercentage}%`, backgroundColor: stop.bg }}
+                              />
+                            </div>
+                          </button>
+                        );
+                      })}
                 </div>
-                {atlasSearch.trim() && atlasSearchParsed.kind === 'invalid' && (
-                  <p className="text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300">
-                    {atlasSearchParsed.error}
-                  </p>
+
+                {/* Mathematical Integrity Verification Bar */}
+                <div className="p-3 rounded-[6px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] text-xs font-mono tabular-nums space-y-1">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                    <span className="text-[#1A5C5C] dark:text-[#79A9A0] font-bold flex items-center gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>التحقق الرياضي للسورة:</span>
+                    </span>
+                    <span className="text-[#0F1419] dark:text-[#F4F0E7]">
+                      مصنّف ({classifiedCount}) + غير مصنف ({unclassifiedCount}) = {totalCount} آية
+                    </span>
+                  </div>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
+                    <span>المجموع الرياضي الدقيق للنسب:</span>
+                    <span>
+                      {activeSurahExactSum}%
+                      {activeSurahRoundedSum !== 100 && (
+                        <span className="opacity-80 mr-1.5">(مجموع القيم المقرّبة: {activeSurahRoundedSum}%)</span>
+                      )}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ═════════════════════════════════════════════════════════════════
+              SUB-TAB 3: FULL-MUSHAF TWO-LEVEL INDEX
+             ═════════════════════════════════════════════════════════════════ */}
+          {activeSubTab === 'corpus-index' && (
+            <div className="space-y-4">
+              {/* 4 Conservation & Integrity Macro Cards */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono tabular-nums">
+                <div className="p-3 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322]">
+                  <div className="text-[11px] font-sans-arabic font-bold text-[#53605E] dark:text-[#B7C1BC]">
+                    إجمالي الآيات المصنّفة
+                  </div>
+                  <div className="mt-1 text-lg font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
+                    {(isRawiyLevel ? level1CorpusAnalysis.totalClassified : corpusAnalysis.totalClassified).toLocaleString('en-US')} / {(isRawiyLevel ? level1CorpusAnalysis.totalVerses : corpusAnalysis.totalVerses).toLocaleString('en-US')}
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322]">
+                  <div className="text-[11px] font-sans-arabic font-bold text-[#53605E] dark:text-[#B7C1BC]">
+                    فئة «غير مصنف»
+                  </div>
+                  <div
+                    className={`mt-1 text-lg font-bold flex items-center gap-1.5 ${
+                      (isRawiyLevel ? level1CorpusAnalysis.totalUnclassified : corpusAnalysis.totalUnclassified) === 0
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-amber-700 dark:text-amber-400'
+                    }`}
+                  >
+                    {(isRawiyLevel ? level1CorpusAnalysis.totalUnclassified : corpusAnalysis.totalUnclassified) === 0 ? (
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    ) : (
+                      <AlertTriangle className="w-4 h-4 shrink-0" />
+                    )}
+                    <span>{isRawiyLevel ? level1CorpusAnalysis.totalUnclassified : corpusAnalysis.totalUnclassified} آية</span>
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322]">
+                  <div className="text-[11px] font-sans-arabic font-bold text-[#53605E] dark:text-[#B7C1BC]">
+                    {isRawiyLevel ? `فئات المعيار (${activeGroupingMeta.title})` : 'النهايات الصوتية الدقيقة'}
+                  </div>
+                  <div className="mt-1 text-lg font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                    {isRawiyLevel ? `${level1CorpusAnalysis.totalCategories} فئة` : `${corpusAnalysis.totalCategories} فئة`}
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    backgroundColor: isLight ? '#1A5C5C' : '#1D4E4A',
+                    borderColor: isLight ? '#B8935F' : '#C5A16A',
+                    color: '#F4F0E7'
+                  }}
+                  className="p-3 rounded-[8px] border"
+                >
+                  <div className="text-[11px] font-sans-arabic font-bold text-[#F4F0E7]/85">
+                    المجموع الرياضي الدقيق
+                  </div>
+                  <div className="mt-1 text-lg font-bold text-[#C5A16A]">
+                    {activeCorpusExactSum}%
+                  </div>
+                  {activeCorpusRoundedSum !== 100 && (
+                    <div className="text-[10px] text-[#F4F0E7]/80">
+                      مجموع المقرّب: {activeCorpusRoundedSum}%
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* 7-Stop Graded Spectrum Filter for Corpus Categories */}
+              <Spectrum7LegendBar
+                isLight={isLight}
+                mode="percentage"
+                tierCounts={corpusTierCounts}
+                selectedTier={corpusTierFilter}
+                onSelectTier={setCorpusTierFilter}
+                title="مقياس الكثافة السباعي لفئات المصحف الكامل"
+                subtitle="انقر على أي شريحة نسبة مئوية لتصفية فئات المصحف ذات الثقل الإحصائي الموافق:"
+                unitLabel="فئة"
+              />
+
+              {/* Corpus Index Workspace Panel */}
+              <div className="p-4 sm:p-5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] space-y-4">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-[#DED8C9] dark:border-[#33433F] pb-3">
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold flex items-center gap-2 text-[#0F1419] dark:text-[#F4F0E7] flex-wrap">
+                      <BookOpen className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0] shrink-0" />
+                      <span>
+                        {isRawiyLevel
+                          ? 'فهرس فئات المستوى الأول في المصحف الكامل'
+                          : 'فهرس النهايات الصوتية الدقيقة في المصحف الكامل'}
+                      </span>
+                      <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-[4px] bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#79A9A0] border border-[#1A5C5C]/25">
+                        {isRawiyLevel
+                          ? `${filteredLevel1CorpusCategories.length} / ${level1CorpusAnalysis.totalCategories} فئة`
+                          : `${filteredPhoneticCategories.length} / ${corpusAnalysis.totalCategories} فئة`}
+                      </span>
+                    </h3>
+                    <p className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-mono mt-0.5">
+                      {activeLevelMeta.title} · مستخلص من المتن القرآني الكامل ({mushafLabel}) بلا دمج وبلا حد أدنى.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-wrap text-xs">
+                    <div className="relative">
+                      <input
+                        type="text"
+                        placeholder={isRawiyLevel ? 'ابحث بفئة أو مقطع فرعي...' : 'ابحث بنمط صوتي (مثل: ـُون، ـِف)...'}
+                        value={corpusSearch}
+                        onChange={(e) => setCorpusSearch(e.target.value)}
+                        aria-label="بحث في فهرس المصحف الشامل"
+                        className="px-3 py-1.5 pl-8 rounded-[6px] text-xs border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] placeholder-[#7B8885] dark:placeholder-[#8B9B96] outline-none focus:border-[#1A5C5C]"
+                      />
+                      <Search className="w-3.5 h-3.5 text-[#7B8885] dark:text-[#8B9B96] absolute left-2.5 top-2" />
+                    </div>
+
+                    <select
+                      value={corpusSort}
+                      onChange={(e) => setCorpusSort(e.target.value as 'count_desc' | 'count_asc' | 'pattern_asc')}
+                      aria-label="ترتيب فئات المصحف"
+                      className="px-2.5 py-1.5 rounded-[6px] text-xs font-bold border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] outline-none cursor-pointer"
+                    >
+                      <option value="count_desc">الأكثر تكراراً (تنازلي)</option>
+                      <option value="count_asc">الأقل تكراراً (تصاعدي)</option>
+                      <option value="pattern_asc">الترتيب الهجائي</option>
+                    </select>
+
+                    <div className="flex items-center gap-1 p-0.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
+                      <button
+                        type="button"
+                        onClick={() => setCorpusViewMode('table')}
+                        className={`flex items-center gap-1 px-2.5 py-1 rounded-[4px] text-xs cursor-pointer transition-colors ${
+                          corpusViewMode === 'table'
+                            ? 'bg-[#1A5C5C] text-[#F4F0E7] font-bold'
+                            : 'text-[#53605E] dark:text-[#B7C1BC]'
+                        }`}
+                      >
+                        <LayoutList className="w-3.5 h-3.5" />
+                        <span>الجدول</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCorpusViewMode('cards')}
+                        className={`flex items-center gap-1 px-2.5 py-1 rounded-[4px] text-xs cursor-pointer transition-colors ${
+                          corpusViewMode === 'cards'
+                            ? 'bg-[#1A5C5C] text-[#F4F0E7] font-bold'
+                            : 'text-[#53605E] dark:text-[#B7C1BC]'
+                        }`}
+                      >
+                        <LayoutGrid className="w-3.5 h-3.5" />
+                        <span>البطاقات</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Table or Cards presentation for Corpus Categories */}
+                {corpusViewMode === 'cards' ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {isRawiyLevel
+                      ? filteredLevel1CorpusCategories.map((cat) => {
+                          const stop = getHeatmapColorByPercentage(cat.percentage, isLight);
+                          return (
+                            <div
+                              key={cat.key}
+                              className="p-3.5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] flex flex-col justify-between space-y-3"
+                            >
+                              <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#DED8C9] dark:border-[#33433F]">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <span
+                                    style={{ backgroundColor: stop.bg, color: stop.text, borderColor: stop.border }}
+                                    className="px-2.5 py-1 rounded-[6px] border font-heading font-bold text-base shrink-0"
+                                  >
+                                    {cat.label}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <div className="text-xs font-mono font-bold tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
+                                      {cat.count.toLocaleString('en-US')} آية
+                                    </div>
+                                    <div className="text-[10px] font-mono text-[#53605E] dark:text-[#B7C1BC]">
+                                      {cat.basisType === 'orthographic' ? 'حرفي' : 'صوتي'} · {cat.surahsCount} سورة
+                                    </div>
+                                  </div>
+                                </div>
+                                <span
+                                  style={{ backgroundColor: stop.bg, color: stop.text, borderColor: stop.border }}
+                                  className="px-2 py-0.5 rounded-[4px] border text-[11px] font-mono tabular-nums font-bold shrink-0"
+                                >
+                                  {cat.percentage}%
+                                </span>
+                              </div>
+
+                              <div className="text-[11px] font-mono text-[#53605E] dark:text-[#B7C1BC] flex flex-wrap gap-x-2 gap-y-1">
+                                {cat.subSegments.slice(0, 4).map(sub => (
+                                  <span key={sub.subKey}>
+                                    {sub.subKey} ({sub.count})
+                                  </span>
+                                ))}
+                                {cat.subSegments.length > 4 && (
+                                  <span className="text-[#7B8885]">+{cat.subSegments.length - 4} تفريعات</span>
+                                )}
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => openRhymeModal(
+                                  `${activeGroupingMeta.title}: ${cat.label}`,
+                                  cat.key,
+                                  'level1_custom',
+                                  0,
+                                  'المصحف الكامل',
+                                  cat.count,
+                                  cat.percentage,
+                                  'corpus'
+                                )}
+                                className="w-full py-1.5 px-3 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] hover:bg-[#1A5C5C] hover:text-[#F4F0E7] text-[#1A5C5C] dark:text-[#79A9A0] text-xs font-bold transition-colors cursor-pointer"
+                              >
+                                عرض {cat.count.toLocaleString('en-US')} آية
+                              </button>
+                            </div>
+                          );
+                        })
+                      : filteredPhoneticCategories.map((cat) => {
+                          const stop = getHeatmapColorByPercentage(cat.percentage, isLight);
+                          return (
+                            <div
+                              key={cat.pattern}
+                              className="p-3.5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] flex flex-col justify-between space-y-3"
+                            >
+                              <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#DED8C9] dark:border-[#33433F]">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <span
+                                    style={{ backgroundColor: stop.bg, color: stop.text, borderColor: stop.border }}
+                                    className="px-2.5 py-1 rounded-[6px] border font-heading font-bold text-base shrink-0"
+                                  >
+                                    {cat.pattern}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <div className="text-xs font-mono font-bold tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
+                                      {cat.count.toLocaleString('en-US')} آية
+                                    </div>
+                                    <div className="text-[10px] font-mono text-[#53605E] dark:text-[#B7C1BC]">
+                                      الروي: {cat.rawiy} · {cat.surahsCount} سورة
+                                    </div>
+                                  </div>
+                                </div>
+                                <span
+                                  style={{ backgroundColor: stop.bg, color: stop.text, borderColor: stop.border }}
+                                  className="px-2 py-0.5 rounded-[4px] border text-[11px] font-mono tabular-nums font-bold shrink-0"
+                                >
+                                  {cat.percentage}%
+                                </span>
+                              </div>
+
+                              <div className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] truncate">
+                                {cat.sampleOccurrences.slice(0, 2).map(o => `${formatSurahName(o.surahName)} (${o.surahNumber}:${o.verseNumber})`).join(' · ')}
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => openRhymeModal(
+                                  cat.pattern,
+                                  cat.pattern,
+                                  'pattern',
+                                  0,
+                                  'المصحف الكامل',
+                                  cat.count,
+                                  cat.percentage,
+                                  'corpus'
+                                )}
+                                className="w-full py-1.5 px-3 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] hover:bg-[#1A5C5C] hover:text-[#F4F0E7] text-[#1A5C5C] dark:text-[#79A9A0] text-xs font-bold transition-colors cursor-pointer"
+                              >
+                                عرض {cat.count.toLocaleString('en-US')} آية
+                              </button>
+                            </div>
+                          );
+                        })}
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto border rounded-[6px] border-[#DED8C9] dark:border-[#33433F]">
+                    {isRawiyLevel ? (
+                      <table className="w-full text-right text-xs border-collapse">
+                        <thead className="sticky top-0 border-b text-[11px] z-10 font-mono bg-[#F7F4EA] dark:bg-[#121C1B] border-[#DED8C9] dark:border-[#33433F] text-[#7B8885] dark:text-[#A8BCB9]">
+                          <tr>
+                            <th className="py-2.5 px-3">#</th>
+                            <th className="py-2.5 px-3">الفئة</th>
+                            <th className="py-2.5 px-3">الأساس</th>
+                            <th className="py-2.5 px-3">عدد الآيات</th>
+                            <th className="py-2.5 px-3">النسبة المئوية</th>
+                            <th className="py-2.5 px-3">عدد السور</th>
+                            <th className="py-2.5 px-3">التفريعات / الشواهد الفرعية</th>
+                            <th className="py-2.5 px-3 text-center">المواضع</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y font-mono divide-[#DED8C9]/60 dark:divide-[#33433F]/60">
+                          {filteredLevel1CorpusCategories.map((cat, idx) => {
+                            const stop = getHeatmapColorByPercentage(cat.percentage, isLight);
+                            return (
+                              <tr
+                                key={cat.key}
+                                onClick={() => openRhymeModal(
+                                  `${activeGroupingMeta.title}: ${cat.label}`,
+                                  cat.key,
+                                  'level1_custom',
+                                  0,
+                                  'المصحف الكامل',
+                                  cat.count,
+                                  cat.percentage,
+                                  'corpus'
+                                )}
+                                className="transition-colors cursor-pointer hover:bg-[#F7F4EA] dark:hover:bg-[#0E201E]"
+                              >
+                                <td className="py-2.5 px-3 text-[#7B8885] dark:text-[#8B9B96] tabular-nums">{idx + 1}</td>
+                                <td className="py-2.5 px-3">
+                                  <span
+                                    style={{ backgroundColor: stop.bg, color: stop.text, borderColor: stop.border }}
+                                    className="inline-flex items-center px-2 py-0.5 rounded-[4px] border font-bold text-sm"
+                                  >
+                                    {cat.label}
+                                  </span>
+                                </td>
+                                <td className="py-2.5 px-3 text-[11px] text-[#7B8885] dark:text-[#8B9B96]">
+                                  {cat.basisType === 'orthographic' ? 'حرفي' : 'صوتي'}
+                                </td>
+                                <td className="py-2.5 px-3 font-bold tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
+                                  {cat.count.toLocaleString('en-US')}
+                                </td>
+                                <td className="py-2.5 px-3 tabular-nums text-[#8C6B37] dark:text-[#C5A16A] font-semibold">
+                                  {cat.percentage}%
+                                </td>
+                                <td className="py-2.5 px-3 tabular-nums text-[#7B8885] dark:text-[#8B9B96]">
+                                  {cat.surahsCount}
+                                </td>
+                                <td className="py-2.5 px-3 font-mono text-[11px] text-[#53605E] dark:text-[#B7C1BC] max-w-[340px]">
+                                  <div className="flex items-center gap-x-2.5 gap-y-1 flex-wrap">
+                                    {cat.subSegments.slice(0, 5).map(sub => (
+                                      <span key={sub.subKey} className="text-[11px]">
+                                        {sub.subKey} ({sub.count})
+                                      </span>
+                                    ))}
+                                    {cat.subSegments.length > 5 && (
+                                      <span className="text-[10px] text-[#7B8885]">
+                                        +{cat.subSegments.length - 5} تفريعات أخرى
+                                      </span>
+                                    )}
+                                  </div>
+                                </td>
+                                <td className="py-2.5 px-3 text-center">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openRhymeModal(
+                                        `${activeGroupingMeta.title}: ${cat.label}`,
+                                        cat.key,
+                                        'level1_custom',
+                                        0,
+                                        'المصحف الكامل',
+                                        cat.count,
+                                        cat.percentage,
+                                        'corpus'
+                                      );
+                                    }}
+                                    className="px-2.5 py-1 rounded-[4px] bg-[#EFECE2] hover:bg-[#1A5C5C] hover:text-[#F4F0E7] dark:bg-[#122B2A] dark:hover:bg-[#2B7470] text-[#1A5C5C] dark:text-[#79A9A0] border border-[#DED8C9] dark:border-[#33433F] text-xs font-bold transition-colors cursor-pointer"
+                                  >
+                                    عرض {cat.count} آية
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    ) : (
+                      <table className="w-full text-right text-xs border-collapse">
+                        <thead className="sticky top-0 border-b text-[11px] z-10 font-mono bg-[#F7F4EA] dark:bg-[#121C1B] border-[#DED8C9] dark:border-[#33433F] text-[#7B8885] dark:text-[#A8BCB9]">
+                          <tr>
+                            <th className="py-2.5 px-3">#</th>
+                            <th className="py-2.5 px-3">النهاية الصوتية</th>
+                            <th className="py-2.5 px-3">حرف الروي</th>
+                            <th className="py-2.5 px-3">عدد الآيات</th>
+                            <th className="py-2.5 px-3">النسبة المئوية</th>
+                            <th className="py-2.5 px-3">عدد السور</th>
+                            <th className="py-2.5 px-3">شواهد سريعة (سورة:آية)</th>
+                            <th className="py-2.5 px-3 text-center">المواضع</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y font-mono divide-[#DED8C9]/60 dark:divide-[#33433F]/60">
+                          {filteredPhoneticCategories.map((cat, idx) => {
+                            const stop = getHeatmapColorByPercentage(cat.percentage, isLight);
+                            return (
+                              <tr
+                                key={cat.pattern}
+                                onClick={() => openRhymeModal(
+                                  cat.pattern,
+                                  cat.pattern,
+                                  'pattern',
+                                  0,
+                                  'المصحف الكامل',
+                                  cat.count,
+                                  cat.percentage,
+                                  'corpus'
+                                )}
+                                className="transition-colors cursor-pointer hover:bg-[#F7F4EA] dark:hover:bg-[#0E201E]"
+                              >
+                                <td className="py-2.5 px-3 text-[#7B8885] dark:text-[#8B9B96] tabular-nums">{idx + 1}</td>
+                                <td className="py-2.5 px-3">
+                                  <span
+                                    style={{ backgroundColor: stop.bg, color: stop.text, borderColor: stop.border }}
+                                    className="inline-flex items-center px-2 py-0.5 rounded-[4px] border font-bold text-sm"
+                                  >
+                                    {cat.pattern}
+                                  </span>
+                                </td>
+                                <td className="py-2.5 px-3">
+                                  <span className="px-2 py-0.5 rounded-[4px] bg-[#F7F4EA] dark:bg-[#1E2D2C] border border-[#DED8C9] dark:border-[#33433F] text-[11px] font-bold">
+                                    {cat.rawiy}
+                                  </span>
+                                </td>
+                                <td className="py-2.5 px-3 font-bold tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
+                                  {cat.count.toLocaleString('en-US')}
+                                </td>
+                                <td className="py-2.5 px-3 tabular-nums text-[#8C6B37] dark:text-[#C5A16A] font-semibold">
+                                  {cat.percentage}%
+                                </td>
+                                <td className="py-2.5 px-3 tabular-nums text-[#7B8885] dark:text-[#8B9B96]">
+                                  {cat.surahsCount}
+                                </td>
+                                <td className="py-2.5 px-3 font-sans-arabic text-[11px] text-[#53605E] dark:text-[#B7C1BC] max-w-[260px] truncate">
+                                  {cat.sampleOccurrences.slice(0, 3).map(o => `${formatSurahName(o.surahName)} (${o.surahNumber}:${o.verseNumber})`).join(' · ')}
+                                </td>
+                                <td className="py-2.5 px-3 text-center">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openRhymeModal(
+                                        cat.pattern,
+                                        cat.pattern,
+                                        'pattern',
+                                        0,
+                                        'المصحف الكامل',
+                                        cat.count,
+                                        cat.percentage,
+                                        'corpus'
+                                      );
+                                    }}
+                                    className="px-2.5 py-1 rounded-[4px] bg-[#EFECE2] hover:bg-[#1A5C5C] hover:text-[#F4F0E7] dark:bg-[#122B2A] dark:hover:bg-[#2B7470] text-[#1A5C5C] dark:text-[#79A9A0] border border-[#DED8C9] dark:border-[#33433F] text-xs font-bold transition-colors cursor-pointer"
+                                  >
+                                    عرض {cat.count} آية
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    )}
+                  </div>
                 )}
               </div>
-
-              <select
-                value={atlasFilter}
-                onChange={(e) => setAtlasFilter(e.target.value as any)}
-                aria-label="تصفية فواصل السور حسب النمط"
-                className={`px-2.5 py-1.5 rounded-[6px] text-xs font-bold border outline-none transition-colors cursor-pointer ${
-                  !isDark
-                    ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]'
-                    : 'bg-[#101817] border-[#33433F] text-[#F4F0E7]'
-                }`}
-              >
-                <option value="all">كل التصنيفات ({atlasStats.total})</option>
-                <option value="monorhyme">{isRawiyLevel ? `أحادية الفئة (${atlasStats.monorhymeCount})` : `أحادية الفاصلة (${atlasStats.monorhymeCount})`}</option>
-                <option value="birhyme">{isRawiyLevel ? `ثنائية الفئات (${atlasStats.birhymeCount})` : `ثنائية الفاصلة (${atlasStats.birhymeCount})`}</option>
-                <option value="multirhyme">متعددة الأنماط ({atlasStats.multirhymeCount})</option>
-              </select>
-
-              <select
-                value={atlasSort}
-                onChange={(e) => setAtlasSort(e.target.value as any)}
-                aria-label="ترتيب جدول الفواصل"
-                className={`px-2.5 py-1.5 rounded-[6px] text-xs font-bold border outline-none transition-colors cursor-pointer ${
-                  !isDark
-                    ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]'
-                    : 'bg-[#101817] border-[#33433F] text-[#F4F0E7]'
-                }`}
-              >
-                <option value="surah">الترتيب المصحفي (1 ← 114)</option>
-                <option value="dominant_pct">الأعلى نسبة هيمنة</option>
-                <option value="uniformity">الأعلى تجانساً</option>
-                <option value="ayahs">الأكثر آيات</option>
-              </select>
             </div>
-          </div>
+          )}
 
-          {/* 4 Summary KPI Cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className={`p-3 rounded-[6px] border flex flex-col justify-between transition-colors ${
-              !isDark ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#0E201E] border-[#33433F]'
-            }`}>
-              <span className="text-[11px] font-mono text-[#7B8885] dark:text-[#8B9B96]">إجمالي السور:</span>
-              <div className="mt-1 flex items-baseline gap-1.5">
-                <span className="text-xl font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
-                  {atlasStats.total}
-                </span>
-                <span className="text-[10px] text-[#7B8885] font-mono">سورة</span>
+          {/* ═════════════════════════════════════════════════════════════════
+              SUB-TAB 4: QURAN 114 SURAHS ATLAS
+             ═════════════════════════════════════════════════════════════════ */}
+          {activeSubTab === 'atlas' && (
+            <div className="space-y-4">
+              {/* 4 Summary KPI Cards */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+                <div className="p-3 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] flex flex-col justify-between">
+                  <span className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC]">إجمالي السور</span>
+                  <div className="mt-1 flex items-baseline gap-1.5">
+                    <span className="text-xl font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
+                      {atlasStats.total}
+                    </span>
+                    <span className="text-[10px] text-[#7B8885] font-mono">سورة</span>
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] flex flex-col justify-between">
+                  <span className="text-[11px] font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
+                    {isRawiyLevel ? 'أحادية الفئة' : 'أحادية الفاصلة'}
+                  </span>
+                  <div className="mt-1 flex items-baseline gap-1.5">
+                    <span className="text-xl font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">
+                      {atlasStats.monorhymeCount}
+                    </span>
+                    <span className="text-[10px] text-[#1A5C5C] dark:text-[#79A9A0] font-mono">سورة (≥85%)</span>
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] flex flex-col justify-between">
+                  <span className="text-[11px] font-bold text-[#8C6B37] dark:text-[#C5A16A]">
+                    {isRawiyLevel ? 'ثنائية الفئات' : 'ثنائية الفاصلة'}
+                  </span>
+                  <div className="mt-1 flex items-baseline gap-1.5">
+                    <span className="text-xl font-bold font-mono tabular-nums text-[#8C6B37] dark:text-[#C5A16A]">
+                      {atlasStats.birhymeCount}
+                    </span>
+                    <span className="text-[10px] text-[#8C6B37] dark:text-[#C5A16A] font-mono">سورة</span>
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    backgroundColor: isLight ? '#1A5C5C' : '#1D4E4A',
+                    borderColor: isLight ? '#B8935F' : '#C5A16A',
+                    color: '#F4F0E7'
+                  }}
+                  className="p-3 rounded-[8px] border flex flex-col justify-between"
+                >
+                  <span className="text-[11px] font-bold text-[#F4F0E7]/85">
+                    {isRawiyLevel ? 'الفئة الأكثر هيمنة' : 'النمط الأكثر هيمنة'}
+                  </span>
+                  <div className="mt-1 flex items-baseline gap-1.5">
+                    <span className="text-xl font-bold font-heading text-[#F4F0E7]">
+                      «{atlasStats.topEnding}»
+                    </span>
+                    <span className="text-[10px] text-[#C5A16A] font-mono tabular-nums">
+                      سائد في {atlasStats.topEndingCount} سورة
+                    </span>
+                  </div>
+                </div>
               </div>
-            </div>
 
-            <div className={`p-3 rounded-[6px] border flex flex-col justify-between transition-colors ${
-              !isDark ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#0E201E] border-[#33433F]'
-            }`}>
-              <span className="text-[11px] font-mono text-[#1A5C5C] dark:text-[#79A9A0] font-bold">
-                {isRawiyLevel ? 'أحادية الفئة:' : 'أحادية الفاصلة:'}
-              </span>
-              <div className="mt-1 flex items-baseline gap-1.5">
-                <span className="text-xl font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">
-                  {atlasStats.monorhymeCount}
-                </span>
-                <span className="text-[10px] text-[#1A5C5C] dark:text-[#79A9A0] font-mono">سورة (≥85%)</span>
-              </div>
-            </div>
+              {/* 7-Stop Uniformity Spectrum Filter */}
+              <Spectrum7LegendBar
+                isLight={isLight}
+                mode="uniformity"
+                tierCounts={atlasStats.tierCounts}
+                selectedTier={atlasTierFilter}
+                onSelectTier={setAtlasTierFilter}
+                title="مقياس التدرج السباعي لهيمنة الفواصل عبر السور الـ 114"
+                subtitle="تتدرج الشرائح من التنوع الواسع حتى الأحادية الصريحة (≥ 85٪)؛ انقر لتصفية سور الأطلس:"
+                unitLabel="سورة"
+              />
 
-            <div className={`p-3 rounded-[6px] border flex flex-col justify-between transition-colors ${
-              !isDark ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#0E201E] border-[#33433F]'
-            }`}>
-              <span className="text-[11px] font-mono text-[#8C6B37] dark:text-[#C5A16A] font-bold">
-                {isRawiyLevel ? 'ثنائية الفئات:' : 'ثنائية الفاصلة:'}
-              </span>
-              <div className="mt-1 flex items-baseline gap-1.5">
-                <span className="text-xl font-bold font-mono tabular-nums text-[#8C6B37] dark:text-[#C5A16A]">
-                  {atlasStats.birhymeCount}
-                </span>
-                <span className="text-[10px] text-[#8C6B37] dark:text-[#C5A16A] font-mono">سورة</span>
-              </div>
-            </div>
+              {/* 114 Surahs Spectrum Strip */}
+              <Atlas114SpectrumStrip
+                isLight={isLight}
+                surahs={atlasBaseRows}
+                selectedSurahNumber={selectedSurahNumber}
+                onSelectSurah={(num) => {
+                  handleSelectSurahNumber(num);
+                  setActiveSubTab('ribbon');
+                }}
+              />
 
-            <div className={`p-3 rounded-[6px] border flex flex-col justify-between transition-colors ${
-              !isDark ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#0E201E] border-[#33433F]'
-            }`}>
-              <span className="text-[11px] font-mono text-[#7B8885] dark:text-[#8B9B96]">
-                {isRawiyLevel ? 'الفئة الأكثر هيمنة:' : 'النمط الأكثر هيمنة:'}
-              </span>
-              <div className="mt-1 flex items-baseline gap-1.5">
-                <span className="text-xl font-bold font-mono text-[#1A5C5C] dark:text-[#79A9A0]">
-                  «{atlasStats.topEnding}»
-                </span>
-                <span className="text-[10px] text-[#7B8885] font-mono tabular-nums">
-                  سائد في {atlasStats.topEndingCount} سورة
-                </span>
-              </div>
-            </div>
-          </div>
+              {/* Atlas Table / Cards Panel */}
+              <div className="p-4 sm:p-5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] space-y-4">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-[#DED8C9] dark:border-[#33433F] pb-3">
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold flex items-center gap-2 text-[#0F1419] dark:text-[#F4F0E7] flex-wrap">
+                      <Sparkles className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0] shrink-0" />
+                      <span>أطلس فواصل القرآن الكريم كاملاً</span>
+                      <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-[4px] bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#79A9A0] border border-[#1A5C5C]/25">
+                        {filteredAtlas.length} سورة
+                      </span>
+                    </h3>
+                    <p className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-mono mt-0.5">
+                      {activeLevelMeta.title} عبر سور القرآن الـ 114 ({mushafLabel})
+                    </p>
+                  </div>
 
-          {/* Surahs Table */}
-          <div className={`overflow-x-auto max-h-[500px] overflow-y-auto border rounded-[6px] ${
-            !isDark ? 'border-[#DED8C9]' : 'border-[#33433F]'
-          }`}>
-            <table className="w-full text-right text-xs">
-              <thead className={`sticky top-0 border-b text-[11px] z-10 font-mono ${
-                !isDark ? 'bg-[#FAF8F2] border-[#DED8C9] text-[#7B8885]' : 'bg-[#121C1B] border-[#33433F] text-[#A8BCB9]'
-              }`}>
-                <tr>
-                  <th className="py-2.5 px-3">#</th>
-                  <th className="py-2.5 px-3">السورة</th>
-                  <th className="py-2.5 px-3">عدد الآيات</th>
-                  <th className="py-2.5 px-3 text-[#1A5C5C] dark:text-[#79A9A0]">
-                    {isRawiyLevel ? 'الفئة السائدة' : 'النمط السائد'}
-                  </th>
-                  <th className="py-2.5 px-3 text-[#1A5C5C] dark:text-[#79A9A0]">نسبة الهيمنة</th>
-                  <th className="py-2.5 px-3">عدد الفئات</th>
-                  <th className="py-2.5 px-3">التجانس</th>
-                  <th className="py-2.5 px-3">التصنيف</th>
-                  <th className="py-2.5 px-3 text-center">الإجراء</th>
-                </tr>
-              </thead>
-              <tbody className={`divide-y font-mono ${!isDark ? 'divide-[#DED8C9]/60' : 'divide-[#33433F]/60'}`}>
-                {filteredAtlas.map((item) => (
-                  <tr
-                    key={item.surahNumber}
-                    className={`transition-colors cursor-pointer ${
-                      item.surahNumber === selectedSurahNumber
-                        ? !isDark ? 'bg-[#1A5C5C]/10 border-r-2 border-r-[#1A5C5C]' : 'bg-[#2B7470]/20 border-r-2 border-r-[#79A9A0]'
-                        : !isDark ? 'hover:bg-[#F7F4EA]' : 'hover:bg-[#0E201E]'
-                    }`}
-                    onClick={() => {
-                      setSelectedSurahNumber(item.surahNumber);
-                      setActiveSubTab('ribbon');
-                    }}
-                  >
-                    <td className="py-2.5 px-3 text-[#7B8885] dark:text-[#8B9B96] tabular-nums">{item.surahNumber}</td>
-                    <td className="py-2.5 px-3 font-serif font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7]">
-                      {formatSurahName(item.surahName)}
-                    </td>
-                    <td className="py-2.5 px-3 text-[#7B8885] dark:text-[#8B9B96] tabular-nums">{item.totalVerses}</td>
-                    <td className="py-2.5 px-3">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openRhymeModal(
-                            isRawiyLevel ? `${activeGroupingMeta.title}: ${item.dominantLabel}` : item.dominantLabel,
-                            item.dominantKey,
-                            isRawiyLevel ? 'level1_custom' : 'pattern',
-                            item.surahNumber,
-                            item.surahName,
-                            item.dominantCount,
-                            item.dominantPct,
-                            'surah'
-                          );
-                        }}
-                        className="px-2 py-0.5 rounded-[4px] bg-[#1A5C5C]/10 hover:bg-[#1A5C5C] hover:text-white text-[#1A5C5C] dark:text-[#79A9A0] font-bold border border-[#1A5C5C]/25 text-xs font-mono transition-all cursor-pointer shadow-2xs"
-                        title={`عرض آيات «${item.dominantLabel}» في ${formatSurahName(item.surahName)}`}
-                      >
-                        {item.dominantLabel}
-                      </button>
-                    </td>
-                    <td className="py-2.5 px-3 text-[#1A5C5C] dark:text-[#79A9A0] font-bold tabular-nums">
-                      {item.dominantPct}%
-                    </td>
-                    <td className="py-2.5 px-3 text-[#7B8885] dark:text-[#8B9B96] tabular-nums">
-                      {item.categoriesCount}
-                    </td>
-                    <td className="py-2.5 px-3">
-                      <div className="flex items-center gap-2">
-                        <div className="w-16 h-1.5 rounded-full bg-[#DED8C9] dark:bg-[#33433F] overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-[#1A5C5C] dark:bg-[#2B7470] transition-all"
-                            style={{ width: `${item.uniformity}%` }}
-                          ></div>
-                        </div>
-                        <span className="text-xs font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] font-semibold">
-                          {item.uniformity}%
-                        </span>
+                  {/* Filters & View Mode Toolbar */}
+                  <div className="flex items-center gap-2 flex-wrap text-xs">
+                    <div className="flex flex-col gap-1">
+                      <div className="relative">
+                        <input
+                          type="text"
+                          placeholder="ابحث بسورة أو نمط..."
+                          value={atlasSearch}
+                          onChange={(e) => setAtlasSearch(e.target.value)}
+                          aria-label="بحث في أطلس السور"
+                          className="px-3 py-1.5 pl-8 rounded-[6px] text-xs border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] placeholder-[#7B8885] dark:placeholder-[#8B9B96] outline-none focus:border-[#1A5C5C]"
+                        />
+                        <Search className="w-3.5 h-3.5 text-[#7B8885] dark:text-[#8B9B96] absolute left-2.5 top-2" />
                       </div>
-                    </td>
-                    <td className="py-2.5 px-3 font-sans-arabic text-xs">
-                      {item.rhymeType === 'monorhyme' ? (
-                        <span className="px-2 py-0.5 rounded-[4px] bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#79A9A0] border border-[#1A5C5C]/30 text-[10px] font-bold">
-                          أحادية صريحة
-                        </span>
-                      ) : item.rhymeType === 'birhyme' ? (
-                        <span className="px-2 py-0.5 rounded-[4px] bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] border border-[#B8935F]/30 text-[10px] font-bold">
-                          {isRawiyLevel ? 'ثنائية الفئات' : 'ثنائية الفاصلة'}
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded-[4px] bg-[#EFECE2] dark:bg-[#122B2A] text-[#7B8885] dark:text-[#8B9B96] border border-[#DED8C9] dark:border-[#33433F] text-[10px]">
-                          متعددة الأنماط
-                        </span>
+                      {atlasSearch.trim() && atlasSearchParsed.kind === 'invalid' && (
+                        <p className="text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300">
+                          {atlasSearchParsed.error}
+                        </p>
                       )}
-                    </td>
-                    <td className="py-2.5 px-3 text-center">
+                    </div>
+
+                    <select
+                      value={atlasFilter}
+                      onChange={(e) => setAtlasFilter(e.target.value as 'all' | 'monorhyme' | 'birhyme' | 'multirhyme')}
+                      aria-label="تصفية فواصل السور حسب النمط"
+                      className="px-2.5 py-1.5 rounded-[6px] text-xs font-bold border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] outline-none cursor-pointer"
+                    >
+                      <option value="all">كل التصنيفات ({atlasStats.total})</option>
+                      <option value="monorhyme">{isRawiyLevel ? `أحادية الفئة (${atlasStats.monorhymeCount})` : `أحادية الفاصلة (${atlasStats.monorhymeCount})`}</option>
+                      <option value="birhyme">{isRawiyLevel ? `ثنائية الفئات (${atlasStats.birhymeCount})` : `ثنائية الفاصلة (${atlasStats.birhymeCount})`}</option>
+                      <option value="multirhyme">متعددة الأنماط ({atlasStats.multirhymeCount})</option>
+                    </select>
+
+                    <select
+                      value={atlasSort}
+                      onChange={(e) => setAtlasSort(e.target.value as 'surah' | 'dominant_pct' | 'uniformity' | 'ayahs')}
+                      aria-label="ترتيب جدول الفواصل"
+                      className="px-2.5 py-1.5 rounded-[6px] text-xs font-bold border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] outline-none cursor-pointer"
+                    >
+                      <option value="surah">الترتيب المصحفي (1 ← 114)</option>
+                      <option value="dominant_pct">الأعلى نسبة هيمنة</option>
+                      <option value="uniformity">الأعلى تجانساً</option>
+                      <option value="ayahs">الأكثر آيات</option>
+                    </select>
+
+                    <div className="flex items-center gap-1 p-0.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
                       <button
                         type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedSurahNumber(item.surahNumber);
-                          setActiveSubTab('ribbon');
-                        }}
-                        className="px-2.5 py-1 rounded-[4px] bg-[#EFECE2] hover:bg-[#1A5C5C] hover:text-white dark:bg-[#122B2A] dark:hover:bg-[#2B7470] text-[#1A5C5C] dark:text-[#79A9A0] border border-[#DED8C9] dark:border-[#33433F] text-xs font-bold transition-colors cursor-pointer"
+                        onClick={() => setAtlasViewMode('table')}
+                        className={`flex items-center gap-1 px-2.5 py-1 rounded-[4px] text-xs cursor-pointer transition-colors ${
+                          atlasViewMode === 'table'
+                            ? 'bg-[#1A5C5C] text-[#F4F0E7] font-bold'
+                            : 'text-[#53605E] dark:text-[#B7C1BC]'
+                        }`}
                       >
-                        تحليل الفواصل
+                        <LayoutList className="w-3.5 h-3.5" />
+                        <span>الجدول</span>
                       </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                      <button
+                        type="button"
+                        onClick={() => setAtlasViewMode('cards')}
+                        className={`flex items-center gap-1 px-2.5 py-1 rounded-[4px] text-xs cursor-pointer transition-colors ${
+                          atlasViewMode === 'cards'
+                            ? 'bg-[#1A5C5C] text-[#F4F0E7] font-bold'
+                            : 'text-[#53605E] dark:text-[#B7C1BC]'
+                        }`}
+                      >
+                        <LayoutGrid className="w-3.5 h-3.5" />
+                        <span>البطاقات</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {atlasViewMode === 'cards' ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {filteredAtlas.map((item) => {
+                      const stop = getHeatmapColorByRatio(item.dominantPct / 100, isLight, item.dominantPct <= 0);
+                      const isCurrent = item.surahNumber === selectedSurahNumber;
+                      return (
+                        <div
+                          key={item.surahNumber}
+                          className={`p-3.5 rounded-[8px] border flex flex-col justify-between space-y-3 transition-colors ${
+                            isCurrent
+                              ? 'border-[#1A5C5C] bg-[#1A5C5C]/5 dark:bg-[#1A5C5C]/15'
+                              : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#DED8C9] dark:border-[#33433F]">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-xs font-mono tabular-nums font-bold text-[#7B8885] dark:text-[#8B9B96]">
+                                  {item.surahNumber}.
+                                </span>
+                                <span className="font-heading font-bold text-base text-[#0F1419] dark:text-[#F4F0E7] truncate">
+                                  {formatSurahName(item.surahName)}
+                                </span>
+                              </div>
+                              <div className="text-[11px] font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
+                                {item.totalVerses} آية · {item.categoriesCount} فئة
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => openRhymeModal(
+                                isRawiyLevel ? `${activeGroupingMeta.title}: ${item.dominantLabel}` : item.dominantLabel,
+                                item.dominantKey,
+                                isRawiyLevel ? 'level1_custom' : 'pattern',
+                                item.surahNumber,
+                                item.surahName,
+                                item.dominantCount,
+                                item.dominantPct,
+                                'surah'
+                              )}
+                              style={{ backgroundColor: stop.bg, color: stop.text, borderColor: stop.border }}
+                              className="px-2.5 py-1 rounded-[4px] border text-xs font-mono font-bold cursor-pointer shrink-0"
+                              title={`عرض آيات «${item.dominantLabel}»`}
+                            >
+                              {item.dominantLabel} · {item.dominantPct}%
+                            </button>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between text-[11px] font-mono">
+                              <span className="text-[#53605E] dark:text-[#B7C1BC]">التجانس البنيوي:</span>
+                              <span className="font-bold tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">{item.uniformity}%</span>
+                            </div>
+                            <div className="w-full h-1.5 rounded-full bg-[#DED8C9] dark:bg-[#33433F] overflow-hidden">
+                              <div
+                                className="h-full rounded-full"
+                                style={{ width: `${item.uniformity}%`, backgroundColor: stop.bg }}
+                              />
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                handleSelectSurahNumber(item.surahNumber);
+                                setActiveSubTab('ribbon');
+                              }}
+                              className="flex-1 py-1.5 px-2.5 rounded-[6px] bg-[#1A5C5C] hover:bg-[#134747] text-[#F4F0E7] text-xs font-bold cursor-pointer transition-colors"
+                            >
+                              تحليل الفواصل
+                            </button>
+                            {onOpenInReader && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenInReader(item.surahNumber)}
+                                title="فتح في القارئ القرآني"
+                                className="py-1.5 px-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#1A5C5C] dark:text-[#79A9A0] text-xs font-bold cursor-pointer"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto border rounded-[6px] border-[#DED8C9] dark:border-[#33433F]">
+                    <table className="w-full text-right text-xs border-collapse">
+                      <thead className="sticky top-0 border-b text-[11px] z-10 font-mono bg-[#F7F4EA] dark:bg-[#121C1B] border-[#DED8C9] dark:border-[#33433F] text-[#7B8885] dark:text-[#A8BCB9]">
+                        <tr>
+                          <th className="py-2.5 px-3">#</th>
+                          <th className="py-2.5 px-3">السورة</th>
+                          <th className="py-2.5 px-3">عدد الآيات</th>
+                          <th className="py-2.5 px-3 text-[#1A5C5C] dark:text-[#79A9A0]">
+                            {isRawiyLevel ? 'الفئة السائدة' : 'النمط السائد'}
+                          </th>
+                          <th className="py-2.5 px-3 text-[#1A5C5C] dark:text-[#79A9A0]">نسبة الهيمنة</th>
+                          <th className="py-2.5 px-3">عدد الفئات</th>
+                          <th className="py-2.5 px-3">التجانس</th>
+                          <th className="py-2.5 px-3">التصنيف</th>
+                          <th className="py-2.5 px-3 text-center">الإجراء</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y font-mono divide-[#DED8C9]/60 dark:divide-[#33433F]/60">
+                        {filteredAtlas.map((item) => {
+                          const stop = getHeatmapColorByRatio(item.dominantPct / 100, isLight, item.dominantPct <= 0);
+                          return (
+                            <tr
+                              key={item.surahNumber}
+                              className={`transition-colors cursor-pointer ${
+                                item.surahNumber === selectedSurahNumber
+                                  ? 'bg-[#1A5C5C]/10 dark:bg-[#2B7470]/20'
+                                  : 'hover:bg-[#F7F4EA] dark:hover:bg-[#0E201E]'
+                              }`}
+                              onClick={() => {
+                                handleSelectSurahNumber(item.surahNumber);
+                                setActiveSubTab('ribbon');
+                              }}
+                            >
+                              <td className="py-2.5 px-3 text-[#7B8885] dark:text-[#8B9B96] tabular-nums">{item.surahNumber}</td>
+                              <td className="py-2.5 px-3 font-serif font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7]">
+                                {formatSurahName(item.surahName)}
+                              </td>
+                              <td className="py-2.5 px-3 text-[#7B8885] dark:text-[#8B9B96] tabular-nums">{item.totalVerses}</td>
+                              <td className="py-2.5 px-3">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openRhymeModal(
+                                      isRawiyLevel ? `${activeGroupingMeta.title}: ${item.dominantLabel}` : item.dominantLabel,
+                                      item.dominantKey,
+                                      isRawiyLevel ? 'level1_custom' : 'pattern',
+                                      item.surahNumber,
+                                      item.surahName,
+                                      item.dominantCount,
+                                      item.dominantPct,
+                                      'surah'
+                                    );
+                                  }}
+                                  style={{ backgroundColor: stop.bg, color: stop.text, borderColor: stop.border }}
+                                  className="px-2 py-0.5 rounded-[4px] border font-bold text-xs font-mono cursor-pointer"
+                                  title={`عرض آيات «${item.dominantLabel}» في ${formatSurahName(item.surahName)}`}
+                                >
+                                  {item.dominantLabel}
+                                </button>
+                              </td>
+                              <td className="py-2.5 px-3 text-[#1A5C5C] dark:text-[#79A9A0] font-bold tabular-nums">
+                                {item.dominantPct}%
+                              </td>
+                              <td className="py-2.5 px-3 text-[#7B8885] dark:text-[#8B9B96] tabular-nums">
+                                {item.categoriesCount}
+                              </td>
+                              <td className="py-2.5 px-3">
+                                <div className="flex items-center gap-2">
+                                  <div className="w-16 h-1.5 rounded-full bg-[#DED8C9] dark:bg-[#33433F] overflow-hidden">
+                                    <div
+                                      className="h-full rounded-full"
+                                      style={{ width: `${item.uniformity}%`, backgroundColor: stop.bg }}
+                                    />
+                                  </div>
+                                  <span className="text-xs font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] font-semibold">
+                                    {item.uniformity}%
+                                  </span>
+                                </div>
+                              </td>
+                              <td className="py-2.5 px-3 font-sans-arabic text-xs">
+                                {item.rhymeType === 'monorhyme' ? (
+                                  <span className="px-2 py-0.5 rounded-[4px] bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#79A9A0] border border-[#1A5C5C]/30 text-[10px] font-bold">
+                                    أحادية صريحة
+                                  </span>
+                                ) : item.rhymeType === 'birhyme' ? (
+                                  <span className="px-2 py-0.5 rounded-[4px] bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] border border-[#B8935F]/30 text-[10px] font-bold">
+                                    {isRawiyLevel ? 'ثنائية الفئات' : 'ثنائية الفاصلة'}
+                                  </span>
+                                ) : (
+                                  <span className="px-2 py-0.5 rounded-[4px] bg-[#EFECE2] dark:bg-[#122B2A] text-[#7B8885] dark:text-[#8B9B96] border border-[#DED8C9] dark:border-[#33433F] text-[10px]">
+                                    متعددة الأنماط
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-3 text-center">
+                                <div className="flex items-center justify-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleSelectSurahNumber(item.surahNumber);
+                                      setActiveSubTab('ribbon');
+                                    }}
+                                    className="px-2.5 py-1 rounded-[4px] bg-[#EFECE2] hover:bg-[#1A5C5C] hover:text-[#F4F0E7] dark:bg-[#122B2A] dark:hover:bg-[#2B7470] text-[#1A5C5C] dark:text-[#79A9A0] border border-[#DED8C9] dark:border-[#33433F] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+                                  >
+                                    تحليل الفواصل
+                                  </button>
+                                  {onOpenInReader && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        onOpenInReader(item.surahNumber);
+                                      }}
+                                      title="فتح السورة في القارئ القرآني"
+                                      className="p-1 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#1A5C5C] cursor-pointer"
+                                    >
+                                      <ExternalLink className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* ═════════════════════════════════════════════════════════════════
+              SUB-TAB 5: DIRECT LEVEL 1 CRITERION COMPARATOR (A vs B)
+             ═════════════════════════════════════════════════════════════════ */}
+          {isRawiyLevel && activeSubTab === 'level1-compare' && (
+            <Level1ComparisonPanel
+              corpus={corpus}
+              currentConfig={level1Config}
+              customProfiles={level1Storage.customProfiles}
+              isDark={isDark}
+            />
+          )}
+
+          {/* ═════════════════════════════════════════════════════════════════
+              SUB-TAB 6: LEVEL 1 REACTIVE SURAH SIMILARITY MATRIX
+             ═════════════════════════════════════════════════════════════════ */}
+          {isRawiyLevel && activeSubTab === 'level1-similarity' && (
+            <Level1SimilarityPanel
+              corpus={corpus}
+              selectedSurahNumber={selectedSurahNumber}
+              config={level1Config}
+              isDark={isDark}
+              onSelectSurah={handleSelectSurahNumber}
+            />
+          )}
+        </section>
+      </div>
+
+      {/* ═════════════════════════════════════════════════════════════════════
+          ON-DEMAND LEVEL 1 CALIBRATION MODAL
+         ═════════════════════════════════════════════════════════════════════ */}
+      <Modal
+        isOpen={isCalibrationModalOpen}
+        onClose={() => setIsCalibrationModalOpen(false)}
+        maxWidth="5xl"
+        ariaLabel="ضبط معايير المستوى الأول لمختبر فواصل الآيات"
+        className={isLight ? 'bg-[#FAF8F2] border-[#DED8C9] text-[#0F1419]' : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'}
+      >
+        <div className="px-4 py-3 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <SlidersHorizontal className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0] shrink-0" />
+            <h2 className="text-sm font-bold truncate">
+              استوديو معايرة المستوى الأول — المعايير الإحصائية المرنة
+            </h2>
           </div>
+          <button
+            type="button"
+            onClick={() => setIsCalibrationModalOpen(false)}
+            className="p-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
+            title="إغلاق نافذة المعايرة (Esc)"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
-      )}
 
-      {/* Sub-tab 5: Direct Level 1 Criterion Comparator (A vs B) */}
-      {isRawiyLevel && activeSubTab === 'level1-compare' && (
-        <Level1ComparisonPanel
-          corpus={corpus}
-          currentConfig={level1Config}
-          customProfiles={level1Storage.customProfiles}
-          isDark={isDark}
-        />
-      )}
+        <div className="flex-1 overflow-y-auto p-3 sm:p-4">
+          <VerseEndingsLevel1Studio
+            config={level1Config}
+            activeProfileId={level1Storage.activeProfileId}
+            customProfiles={level1Storage.customProfiles}
+            corpusAnalysis={level1CorpusAnalysis}
+            isDark={isDark}
+            onChangeConfig={handleChangeLevel1Config}
+            onSelectProfile={handleSelectLevel1Profile}
+            onSaveProfile={handleSaveLevel1Profile}
+            onDeleteProfile={handleDeleteLevel1Profile}
+            onResetDefault={handleResetLevel1Default}
+            embeddedInModal
+          />
+        </div>
 
-      {/* Sub-tab 6: Level 1 Reactive Surah Similarity Matrix */}
-      {isRawiyLevel && activeSubTab === 'level1-similarity' && (
-        <Level1SimilarityPanel
-          corpus={corpus}
-          selectedSurahNumber={selectedSurahNumber}
-          config={level1Config}
-          isDark={isDark}
-          onSelectSurah={(surahNum) => {
-            setSelectedSurahNumber(surahNum);
-          }}
-        />
-      )}
+        <div className="px-4 py-2.5 border-t border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] flex items-center justify-between gap-2 text-xs shrink-0">
+          <span className="font-mono text-[#53605E] dark:text-[#B7C1BC]">
+            البصمة النشطة: {activeLevel1Hash} · {level1CorpusAnalysis.totalCategories} فئة في المصحف
+          </span>
+          <button
+            type="button"
+            onClick={() => setIsCalibrationModalOpen(false)}
+            className="px-4 py-1.5 rounded-[6px] bg-[#1A5C5C] hover:bg-[#134747] text-[#F4F0E7] font-bold cursor-pointer"
+          >
+            اعتماد وعرض النتائج
+          </button>
+        </div>
+      </Modal>
 
       {/* Dedicated Interactive Rhyme Verses Modal */}
       <RhymeVersesModal

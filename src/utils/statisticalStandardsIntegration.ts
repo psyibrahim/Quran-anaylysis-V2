@@ -58,6 +58,81 @@ function isCanonicalBaselineProfile(profile: StatisticalStandardProfile | undefi
     && (profile.wordRules?.tokenizationStrategy ?? 'whitespace') === 'whitespace';
 }
 
+function selectSurahAyahExtremes(
+  surahAyahs: QuranSurahCorpus['ayahs'],
+  baseAyahs: SurahData['ayahs'],
+  profile: StatisticalStandardProfile,
+  isBaseline: boolean,
+  includeAnalyticalUnits: boolean
+): {
+  shortestAyah: SurahData['ayahs']['shortestAyah'];
+  longestAyah: SurahData['ayahs']['longestAyah'];
+  totalWords: number;
+  totalAnalyticalUnits: number;
+} {
+  let minWords = Infinity;
+  let minBaseChars = Infinity;
+  let maxWords = -1;
+  let maxBaseChars = -1;
+  let shortestFound = baseAyahs.shortestAyah;
+  let longestFound = baseAyahs.longestAyah;
+  let totalWords = 0;
+  let totalAnalyticalUnits = 0;
+
+  for (let i = 0; i < surahAyahs.length; i++) {
+    const a = surahAyahs[i];
+    const raw = a.textUthmani || a.textSimple || '';
+    const aChars = analyzeTextWithStandard(raw, profile).totalUnits;
+    const aBaseChars = isBaseline
+      ? aChars
+      : analyzeTextWithStandard(raw, BASELINE_STANDARD_PROFILE).totalUnits;
+    const aOriginalWords = tokenizeOriginalQuranWords(raw).length;
+    const aAnalyticalUnits = includeAnalyticalUnits
+      ? tokenizeStatisticalUnits(raw, profile).length
+      : aOriginalWords;
+    totalWords += aOriginalWords;
+    totalAnalyticalUnits += aAnalyticalUnits;
+
+    if (aOriginalWords < minWords || (aOriginalWords === minWords && aBaseChars < minBaseChars)) {
+      minWords = aOriginalWords;
+      minBaseChars = aBaseChars;
+      shortestFound = {
+        numberInSurah: a.numberInSurah,
+        textPlain: a.textSimple,
+        textUthmani: a.textUthmani,
+        wordCount: aOriginalWords,
+        ...(includeAnalyticalUnits ? { analyticalUnitCount: aAnalyticalUnits } : {}),
+        charCount: aChars,
+        ending: baseAyahs.shortestAyah?.numberInSurah === a.numberInSurah
+          ? baseAyahs.shortestAyah.ending
+          : undefined
+      };
+    }
+    if (aOriginalWords > maxWords || (aOriginalWords === maxWords && aBaseChars > maxBaseChars)) {
+      maxWords = aOriginalWords;
+      maxBaseChars = aBaseChars;
+      longestFound = {
+        numberInSurah: a.numberInSurah,
+        textPlain: a.textSimple,
+        textUthmani: a.textUthmani,
+        wordCount: aOriginalWords,
+        ...(includeAnalyticalUnits ? { analyticalUnitCount: aAnalyticalUnits } : {}),
+        charCount: aChars,
+        ending: baseAyahs.longestAyah?.numberInSurah === a.numberInSurah
+          ? baseAyahs.longestAyah.ending
+          : undefined
+      };
+    }
+  }
+
+  return {
+    shortestAyah: shortestFound,
+    longestAyah: longestFound,
+    totalWords,
+    totalAnalyticalUnits
+  };
+}
+
 function normalizeCanonicalSurahsWordCount(baseSurahs: SurahData[]): SurahData[] {
   let changed = false;
   const normalized = baseSurahs.map(surah => {
@@ -86,6 +161,56 @@ function normalizeCanonicalSurahsWordCount(baseSurahs: SurahData[]): SurahData[]
   });
 
   return changed ? normalized : baseSurahs;
+}
+
+function reconcileCanonicalWarshAyahExtremes(
+  baseSurahs: SurahData[],
+  corpus: QuranSurahCorpus[]
+): SurahData[] {
+  const corpusMap = new Map<number, QuranSurahCorpus>();
+  corpus.forEach(s => corpusMap.set(s.number, s));
+
+  let changed = false;
+  const reconciled = baseSurahs.map(surah => {
+    const sCorpus = corpusMap.get(surah.number);
+    const surahAyahs = sCorpus?.ayahs || [];
+    if (surahAyahs.length === 0 || !surah.ayahs) {
+      return normalizeCanonicalSurahsWordCount([surah])[0];
+    }
+
+    const { shortestAyah, longestAyah } = selectSurahAyahExtremes(
+      surahAyahs,
+      surah.ayahs,
+      BASELINE_STANDARD_PROFILE,
+      true,
+      false
+    );
+
+    const prevShort = surah.ayahs.shortestAyah;
+    const prevLong = surah.ayahs.longestAyah;
+    if (
+      prevShort?.numberInSurah === shortestAyah?.numberInSurah &&
+      prevShort?.wordCount === shortestAyah?.wordCount &&
+      prevShort?.charCount === shortestAyah?.charCount &&
+      prevLong?.numberInSurah === longestAyah?.numberInSurah &&
+      prevLong?.wordCount === longestAyah?.wordCount &&
+      prevLong?.charCount === longestAyah?.charCount
+    ) {
+      return surah;
+    }
+
+    changed = true;
+    return {
+      ...surah,
+      ayahs: {
+        ...surah.ayahs,
+        shortestAyah,
+        longestAyah
+      }
+    };
+  });
+
+  return changed ? reconciled : baseSurahs;
 }
 
 /**
@@ -391,7 +516,9 @@ export function getEffectiveSurahsAndStats(
       && expectedAlif.includes(alifOccurrences);
 
     if (isReconciledBaseline) {
-      const normalizedSurahs = normalizeCanonicalSurahsWordCount(baseSurahs);
+      const normalizedSurahs = mushafType === 'madani'
+        ? reconcileCanonicalWarshAyahExtremes(baseSurahs, corpus)
+        : normalizeCanonicalSurahsWordCount(baseSurahs);
       const effectiveMacro = baseMacroStats || buildMacroStatsFromSurahs(normalizedSurahs, profile);
       const result: EffectiveStandardsResult = {
         surahs: normalizedSurahs,
@@ -474,61 +601,19 @@ export function getEffectiveSurahsAndStats(
     const surahAyahs = (isPureFatihah && isBasmalahFirstAyah) ? rawAyahs.slice(1) : rawAyahs;
 
     if (surahAyahs.length > 0 && baseSurah.ayahs) {
-      let minWords = Infinity;
-      let minBaseChars = Infinity;
-      let maxWords = -1;
-      let maxBaseChars = -1;
-      let shortestFound = baseSurah.ayahs.shortestAyah;
-      let longestFound = baseSurah.ayahs.longestAyah;
-
-      for (let i = 0; i < surahAyahs.length; i++) {
-        const a = surahAyahs[i];
-        const raw = a.textUthmani || a.textSimple || '';
-        const aChars = analyzeTextWithStandard(raw, profile).totalUnits;
-        const aBaseChars = isBaseline
-          ? aChars
-          : analyzeTextWithStandard(raw, BASELINE_STANDARD_PROFILE).totalUnits;
-        const aOriginalWords = tokenizeOriginalQuranWords(raw).length;
-        const aAnalyticalUnits = tokenizeStatisticalUnits(raw, profile).length;
-        surahOriginalWordsTotal += aOriginalWords;
-        surahAnalyticalUnitsTotal += aAnalyticalUnits;
-
-        if (aOriginalWords < minWords || (aOriginalWords === minWords && aBaseChars < minBaseChars)) {
-          minWords = aOriginalWords;
-          minBaseChars = aBaseChars;
-          shortestFound = {
-            numberInSurah: a.numberInSurah,
-            textPlain: a.textSimple,
-            textUthmani: a.textUthmani,
-            wordCount: aOriginalWords,
-            analyticalUnitCount: aAnalyticalUnits,
-            charCount: aChars,
-            ending: baseSurah.ayahs.shortestAyah?.numberInSurah === a.numberInSurah
-              ? baseSurah.ayahs.shortestAyah.ending
-              : undefined
-          };
-        }
-        if (aOriginalWords > maxWords || (aOriginalWords === maxWords && aBaseChars > maxBaseChars)) {
-          maxWords = aOriginalWords;
-          maxBaseChars = aBaseChars;
-          longestFound = {
-            numberInSurah: a.numberInSurah,
-            textPlain: a.textSimple,
-            textUthmani: a.textUthmani,
-            wordCount: aOriginalWords,
-            analyticalUnitCount: aAnalyticalUnits,
-            charCount: aChars,
-            ending: baseSurah.ayahs.longestAyah?.numberInSurah === a.numberInSurah
-              ? baseSurah.ayahs.longestAyah.ending
-              : undefined
-          };
-        }
-      }
-
+      const extremes = selectSurahAyahExtremes(
+        surahAyahs,
+        baseSurah.ayahs,
+        profile,
+        isBaseline,
+        true
+      );
+      surahOriginalWordsTotal = extremes.totalWords;
+      surahAnalyticalUnitsTotal = extremes.totalAnalyticalUnits;
       updatedAyahsRecord = {
         ...baseSurah.ayahs,
-        shortestAyah: shortestFound,
-        longestAyah: longestFound
+        shortestAyah: extremes.shortestAyah,
+        longestAyah: extremes.longestAyah
       };
     } else {
       surahOriginalWordsTotal = baseSurah.totalWords;
