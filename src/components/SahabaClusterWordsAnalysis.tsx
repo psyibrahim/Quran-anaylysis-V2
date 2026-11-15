@@ -600,10 +600,10 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
     <div className="space-y-3">
       {/* Compact Unified Toolbar */}
       <div className={`p-3 rounded-[8px] border transition-colors space-y-2 ${cardClass}`}>
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <Sparkles className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0] shrink-0" />
-            <div className="min-w-0">
+        <div className="flex flex-col gap-2.5">
+          <div className="flex items-start sm:items-center gap-2 min-w-0 w-full">
+            <Sparkles className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0] shrink-0 mt-0.5 sm:mt-0" />
+            <div className="min-w-0 flex-1">
               <h3 className="text-sm font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
                 التنوع المعجمي وبصمة الكلمات ({activeMushaf === 'madani' ? 'ورش' : 'حفص'} · {getLexicalNormalizationLabel(effectiveNormLevel)})
               </h3>
@@ -614,7 +614,7 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0 self-start lg:self-auto">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0 w-full">
             {/* Normalization Level Switch */}
             <div className={`inline-flex items-center gap-0.5 p-0.5 rounded-[6px] border font-sans-arabic text-[11px] ${wellClass}`}>
               <button
@@ -951,7 +951,7 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 shrink-0 font-sans-arabic text-[11px]">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full font-sans-arabic text-[11px]">
                 <div className={`inline-flex items-center gap-0.5 p-0.5 rounded-[5px] border ${isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'}`}>
                   <button
                     type="button"
@@ -1166,7 +1166,7 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
             <>
               {/* Cluster Selector & Metrics Header */}
               <div
-                className={`flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 border-b pb-3 ${
+                className={`flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 border-b pb-3 ${
                   isLight ? 'border-[#E8E2D6]' : 'border-[#23302D]'
                 }`}
               >
@@ -1437,6 +1437,7 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
           lexicalOptions={effectiveLexicalOptions}
           normalizationLevel={effectiveNormLevel}
           onOpenInReader={onOpenInReader}
+          designVariant="rhyme-reference"
         />
       )}
     </div>
