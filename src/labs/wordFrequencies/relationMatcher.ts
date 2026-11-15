@@ -1,4 +1,5 @@
 import {
+  CountFrequencyRelationResult,
   FrequencyRelationDefinition,
   FrequencyRelationResult,
   FrequencyRelationType,
@@ -71,6 +72,67 @@ function computeExpectedCount(
 }
 
 /**
+ * إيجاد العلاقات الترددية انطلاقاً من عدد مرجعي محدد (مثل مجموع نتائج البحث القرآني الشامل)
+ * داخل مستودع واحد فقط مع الحفاظ الصارم على القسمة الصحيحة بلا تقريب.
+ */
+export function findFrequencyRelationsForCount(
+  repo: WordFrequencyRepository,
+  targetCount: number,
+  relationType: FrequencyRelationType,
+  excludedKeys?: ReadonlySet<string>,
+  registry: FrequencyRelationRegistry = DEFAULT_RELATION_REGISTRY
+): CountFrequencyRelationResult {
+  const def = registry.get(relationType);
+  if (!def) {
+    throw new Error(`نوع العلاقة الترددية غير مسجل: ${relationType}`);
+  }
+
+  if (!Number.isInteger(targetCount) || targetCount <= 0) {
+    return {
+      riwayah: repo.riwayah,
+      level: repo.level,
+      policyId: repo.policyId,
+      relationType,
+      targetCount: 0,
+      expectedCount: null,
+      matches: [],
+    };
+  }
+
+  const expectedCount = computeExpectedCount(targetCount, relationType);
+
+  if (relationType === 'half' && targetCount % 2 !== 0) {
+    return {
+      riwayah: repo.riwayah,
+      level: repo.level,
+      policyId: repo.policyId,
+      relationType,
+      targetCount,
+      expectedCount: null,
+      matches: [],
+    };
+  }
+
+  const matches: WordFrequencyRecord[] = [];
+  for (const candidate of repo.sortedByCountDesc) {
+    if (excludedKeys && excludedKeys.has(candidate.key)) continue;
+    if (def.matches(targetCount, candidate.count)) {
+      matches.push(candidate);
+    }
+  }
+
+  return {
+    riwayah: repo.riwayah,
+    level: repo.level,
+    policyId: repo.policyId,
+    relationType,
+    targetCount,
+    expectedCount,
+    matches,
+  };
+}
+
+/**
  * إيجاد العلاقات الترددية داخل مستودع واحد فقط (نفس الرواية ونفس المستوى ونفس policyId).
  * لا تقارن روايتين ولا مستويين مختلفين أبداً.
  */
@@ -94,41 +156,21 @@ export function findFrequencyRelations(
     throw new Error('تضارب هوية السجل: يُمنع حساب علاقات بين روايتين أو مستويين أو سياستين مختلفتين.');
   }
 
-  const def = registry.get(relationType);
-  if (!def) {
-    throw new Error(`نوع العلاقة الترددية غير مسجل: ${relationType}`);
-  }
-
-  const expectedCount = computeExpectedCount(targetRecord.count, relationType);
-
-  // التحقق الصارم: علاقة النصف مع عدد فردي تعيد صفراً بلا تقريب
-  if (relationType === 'half' && targetRecord.count % 2 !== 0) {
-    return {
-      riwayah: repo.riwayah,
-      level: repo.level,
-      policyId: repo.policyId,
-      relationType,
-      targetRecord,
-      expectedCount: null,
-      matches: [],
-    };
-  }
-
-  const matches: WordFrequencyRecord[] = [];
-  for (const candidate of repo.sortedByCountDesc) {
-    if (candidate.key === targetRecord.key) continue;
-    if (def.matches(targetRecord.count, candidate.count)) {
-      matches.push(candidate);
-    }
-  }
+  const res = findFrequencyRelationsForCount(
+    repo,
+    targetRecord.count,
+    relationType,
+    new Set([targetRecord.key]),
+    registry
+  );
 
   return {
-    riwayah: repo.riwayah,
-    level: repo.level,
-    policyId: repo.policyId,
-    relationType,
+    riwayah: res.riwayah,
+    level: res.level,
+    policyId: res.policyId,
+    relationType: res.relationType,
     targetRecord,
-    expectedCount,
-    matches,
+    expectedCount: res.expectedCount,
+    matches: res.matches,
   };
 }

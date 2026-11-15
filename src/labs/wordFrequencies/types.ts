@@ -197,6 +197,16 @@ export interface FrequencyRelationResult {
   readonly matches: readonly WordFrequencyRecord[];
 }
 
+export interface CountFrequencyRelationResult {
+  readonly riwayah: Riwayah;
+  readonly level: FrequencyLevel;
+  readonly policyId: string;
+  readonly relationType: FrequencyRelationType;
+  readonly targetCount: number;
+  readonly expectedCount: number | null;
+  readonly matches: readonly WordFrequencyRecord[];
+}
+
 export interface LexicalLemmaLookupResult {
   readonly status: 'unavailable';
   readonly lemma: null;

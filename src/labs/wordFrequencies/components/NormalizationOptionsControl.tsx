@@ -15,6 +15,7 @@ import {
 } from '../types';
 import {
   DEFAULT_CONSERVATIVE_POLICY,
+  DEFAULT_LAB_ORTHOGRAPHIC_POLICY,
   isSamePolicy,
 } from '../orthographicPolicy';
 import { previewOrthographicCollisions } from '../repositoryBuilder';
@@ -43,14 +44,14 @@ const ALEF_OPTIONS: ReadonlyArray<{
   },
   {
     value: 'wasl_only',
-    label: 'توحيد ألف الوصل فقط (الافتراضي)',
+    label: 'توحيد ألف الوصل فقط',
     description: 'تُردّ ألف الوصل (ٱ) إلى ألف مجردة (ا) مع إبقاء (أ، إ، آ) منفصلة دون أي تصادم داخلي.',
   },
   {
     value: 'all_alefs',
-    label: 'توحيد الألفات والهمزات الشامل',
+    label: 'توحيد الألفات والهمزات الشامل (الافتراضي)',
     description: 'تُوحَّد جميع صور الألف (أ، إ، آ، ٱ ← ا) في مفتاح واحد.',
-    caution: 'تحذير: يدمج كلمات متباينة دلالياً مثل (إنّ / أنّ) و(إيمان / أيمان) و(أكل / اكل).',
+    caution: 'ملاحظة: يدمج كلمات مثل (إنّ / أنّ) و(إيمان / أيمان) و(أكل / اكل) في عدّ واحد.',
   },
 ];
 
@@ -62,7 +63,7 @@ const HAMZA_SEAT_OPTIONS: ReadonlyArray<{
 }> = [
   {
     value: 'preserve',
-    label: 'الحفاظ على كراسي الهمزة (الافتراضي)',
+    label: 'الحفاظ على كراسي الهمزة',
     description: 'تبقى (ؤ، ئ، ٔ، ٕ) متميزة عن الواو والياء لتجنب فقدان الهمزة الأصلية.',
   },
   {
@@ -73,9 +74,9 @@ const HAMZA_SEAT_OPTIONS: ReadonlyArray<{
   },
   {
     value: 'merge_to_carrier_unsafe',
-    label: 'دمج كراسي الهمزة في حروفها (ؤ←و، ئ←ي)',
+    label: 'دمج كراسي الهمزة في حروفها (ؤ←و، ئ←ي) (الافتراضي)',
     description: 'يُزال أثر الهمزة وتُسند إلى الواو والياء وتُحذف الهمزة التركيبية.',
-    caution: 'تحذير: يؤدي إلى تصادمات دلالية مثل (سُئِلَ / سَيْل) و(يَسْـَٔلُك / يَسْلُك).',
+    caution: 'ملاحظة: قد يجمع بين صيغ مختلفة مثل (سُئِلَ / سَيْل) و(يَسْـَٔلُك / يَسْلُك).',
   },
 ];
 
@@ -106,14 +107,14 @@ const YAA_OPTIONS: ReadonlyArray<{
 }> = [
   {
     value: 'preserve',
-    label: 'الفصل (الافتراضي)',
+    label: 'الفصل',
     description: 'تبقى الألف المقصورة (ى) والياء (ي) والياء المردودة (ے) مستقلة.',
   },
   {
     value: 'warsh_yeh_barree_only',
-    label: 'توحيد الياء الورشية المردودة (ے ← ي) فقط',
+    label: 'توحيد الياء الورشية المردودة (ے ← ي) فقط (الافتراضي)',
     description: 'خاص برواية ورش؛ يُبقي الألف المقصورة (ى) منفصلة عن الياء.',
-    caution: 'ملاحظة: يدمج في ورش صيغاً مثل (وَلِيّ / وَلِے) و(اَيُّ / اِے)؛ راجع المعاينة قبل الاعتماد.',
+    caution: 'ملاحظة: يدمج في ورش صيغاً مثل (وَلِيّ / وَلِے) و(اَيُّ / اِے)؛ راجع المعاينة عند التعديل.',
   },
   {
     value: 'unify_all',
@@ -130,12 +131,12 @@ const DAGGER_ALIF_OPTIONS: ReadonlyArray<{
 }> = [
   {
     value: 'preserve',
-    label: 'الحفاظ على الألف الخنجرية (الافتراضي)',
+    label: 'الحفاظ على الألف الخنجرية',
     description: 'تبقى الألف الخنجرية محفوظة للتمييز الدقيق بين مثل (مَٰلِك / مَلِك) و(قَٰلَ / قُلْ).',
   },
   {
     value: 'contextual_alif',
-    label: 'تطبيق التحويل السياقي الموثق للألف الخنجرية',
+    label: 'تطبيق التحويل السياقي الموثق للألف الخنجرية (الافتراضي)',
     description: 'تحويل الألف الخنجرية إلى ألف صريحة في مواضعها الآمنة (مثل كِتَٰب ← كتاب، ٱلصَّلَوٰة ← ٱلصلاة، علىٰ ← على) دون حذف عشوائي.',
   },
 ];
@@ -147,12 +148,12 @@ const SMALL_LETTERS_OPTIONS: ReadonlyArray<{
 }> = [
   {
     value: 'preserve',
-    label: 'الحفاظ على الواو والياء والنون الصغيرة (الافتراضي)',
+    label: 'الحفاظ على الواو والياء والنون الصغيرة',
     description: 'تبقى جميع الرموز الصغيرة سواء المتطرفة للصلة أو المتوسطة الأصلية (مثل دَاوُۥدَ، ٱلنَّبِيِّۦنَ).',
   },
   {
     value: 'strip_terminal_sila_keep_medial',
-    label: 'تجريد واو/ياء الصلة المتطرفة مع حفظ المتوسطة الأصلية',
+    label: 'تجريد واو/ياء الصلة المتطرفة مع حفظ المتوسطة الأصلية (الافتراضي)',
     description: 'يزيل صلة هاء الضمير وميم الجمع في آخر الكلمة فقط (مثل لَهُۥ ← له، عَلَيْهِمُۥ ← عليهم) مع الحفاظ التام على المتوسطة.',
   },
 ];
@@ -179,7 +180,8 @@ export const NormalizationOptionsControl: React.FC<NormalizationOptionsControlPr
   }, [isOpen, appliedPolicy]);
 
   const hasChanges = !isSamePolicy(draftPolicy, appliedPolicy);
-  const isAlreadyConservativeDefault = isSamePolicy(draftPolicy, DEFAULT_CONSERVATIVE_POLICY);
+  const isAlreadyDefault = isSamePolicy(draftPolicy, DEFAULT_LAB_ORTHOGRAPHIC_POLICY);
+  const isAlreadyConservative = isSamePolicy(draftPolicy, DEFAULT_CONSERVATIVE_POLICY);
 
   const collisionPreview: CollisionPreviewReport | null = useMemo(() => {
     if (!isOpen || !hasChanges) return null;
@@ -200,6 +202,10 @@ export const NormalizationOptionsControl: React.FC<NormalizationOptionsControlPr
   };
 
   const handleResetToDefault = () => {
+    setDraftPolicy({ ...DEFAULT_LAB_ORTHOGRAPHIC_POLICY });
+  };
+
+  const handleSelectConservative = () => {
     setDraftPolicy({ ...DEFAULT_CONSERVATIVE_POLICY });
   };
 
@@ -660,11 +666,20 @@ export const NormalizationOptionsControl: React.FC<NormalizationOptionsControlPr
             <button
               type="button"
               onClick={handleResetToDefault}
-              disabled={isAlreadyConservativeDefault}
+              disabled={isAlreadyDefault}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-semibold border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap shrink-0"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>استعادة الافتراضي المحافظ</span>
+              <span>استعادة الوضع الافتراضي</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSelectConservative}
+              disabled={isAlreadyConservative}
+              className="px-3 py-1.5 rounded-[6px] text-xs font-semibold border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+            >
+              الوضع المحافظ (بلا تصادم)
             </button>
 
             {canRevertToPrevious && (

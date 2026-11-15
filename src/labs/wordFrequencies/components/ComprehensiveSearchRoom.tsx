@@ -38,6 +38,8 @@ import {
   ResearchFormEntry,
 } from '../frequencyComparison';
 
+export type UnifiedSearchController = ReturnType<typeof useUnifiedSearchState>;
+
 export interface ComprehensiveSearchRoomProps {
   riwayah: Riwayah;
   onChangeRiwayah: (next: Riwayah) => void;
@@ -49,6 +51,7 @@ export interface ComprehensiveSearchRoomProps {
   submittedQuery: string;
   onSubmitQuery: (query: string) => void;
   onClearAll: () => void;
+  unifiedSearch?: UnifiedSearchController;
   onOpenInReader?: (surahNumber: number, verseNumber?: number) => void;
 }
 
@@ -128,9 +131,11 @@ export const ComprehensiveSearchRoom: React.FC<ComprehensiveSearchRoomProps> = (
   submittedQuery,
   onSubmitQuery,
   onClearAll,
+  unifiedSearch: unifiedSearchProp,
   onOpenInReader,
 }) => {
-  const unifiedSearch = useUnifiedSearchState('orthographic');
+  const fallbackUnifiedSearch = useUnifiedSearchState('orthographic');
+  const unifiedSearch = unifiedSearchProp ?? fallbackUnifiedSearch;
   const inputRefsMap = useRef<Record<string, HTMLInputElement | null>>({});
   const lastFocusedGroupIdRef = useRef<string>('group_a');
   const detailPanelRef = useRef<HTMLElement>(null);

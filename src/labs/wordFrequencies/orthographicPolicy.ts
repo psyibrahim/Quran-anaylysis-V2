@@ -21,6 +21,24 @@ export const DEFAULT_CONSERVATIVE_POLICY: OrthographicPolicyConfig = {
   smallLettersPolicy: 'preserve',
 };
 
+/**
+ * السياسة الإملائية الافتراضية المعتمدة لمختبر الترددات القرآنية:
+ * - الألفات وألف الوصل: توحيد جميع الألفات (أ، إ، آ، ٱ ← ا)
+ * - كراسي الهمزة: دمج الكراسي في حروفها (ؤ←و، ئ←ي)
+ * - التاء المربوطة والهاء: فصل التاء المربوطة عن الهاء (ة ≠ ه)
+ * - الياء والألف المقصورة: توحيد الياء الورشية المردودة فقط (ے ← ي)
+ * - الألف الخنجرية: التحويل السياقي الموثق للألف الخنجرية
+ * - الواو والياء الصغيرتان: تجريد صلة الضمير المتطرفة مع حفظ المتوسطة
+ */
+export const DEFAULT_LAB_ORTHOGRAPHIC_POLICY: OrthographicPolicyConfig = {
+  alefPolicy: 'all_alefs',
+  hamzaSeatPolicy: 'merge_to_carrier_unsafe',
+  taaMarbutaPolicy: 'separate',
+  yaaPolicy: 'warsh_yeh_barree_only',
+  daggerAlifPolicy: 'contextual_alif',
+  smallLettersPolicy: 'strip_terminal_sila_keep_medial',
+};
+
 export function normalizePolicyConfig(
   partial?: Partial<OrthographicPolicyConfig>
 ): OrthographicPolicyConfig {

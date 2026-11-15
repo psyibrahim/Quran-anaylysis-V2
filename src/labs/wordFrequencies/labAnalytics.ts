@@ -157,3 +157,225 @@ export function describePolicyInArabic(
     { axisAr: 'الواو والياء الصغيرتان', valueAr: smallLabels[policy.smallLettersPolicy] },
   ];
 }
+
+export type TopWordsBreakdownMode = 'repository_keys' | 'raw_forms';
+
+export interface CustomDisplayFormGroup {
+  readonly id: string;
+  readonly label: string;
+  readonly memberKeys: readonly string[];
+}
+
+export interface TopWordsMemberDetail {
+  readonly key: string;
+  readonly count: number;
+  readonly primaryRawForm: string;
+  readonly rawFormsCount: number;
+}
+
+export interface TopWordsDisplayRow {
+  readonly rowId: string;
+  readonly isCustomGroup: boolean;
+  readonly displayKey: string;
+  readonly count: number;
+  readonly sharePercent: number;
+  readonly primaryRawForm: string;
+  readonly members: readonly TopWordsMemberDetail[];
+  readonly sourceRecordKey: string;
+}
+
+export interface CustomGroupPreviewSummary {
+  readonly label: string;
+  readonly members: readonly TopWordsMemberDetail[];
+  readonly membersCount: number;
+  readonly totalCount: number;
+  readonly sharePercent: number;
+  readonly totalRawFormsCount: number;
+}
+
+const rawFormsSortedCache = new WeakMap<
+  WordFrequencyRepository,
+  readonly TopWordsDisplayRow[]
+>();
+
+function getSortedRawFormRows(
+  repo: WordFrequencyRepository
+): readonly TopWordsDisplayRow[] {
+  const cached = rawFormsSortedCache.get(repo);
+  if (cached) return cached;
+
+  const totalWords = repo.totalWords || 1;
+  const rows: TopWordsDisplayRow[] = [];
+
+  for (const rec of repo.sortedByCountDesc) {
+    for (const rf of rec.rawForms) {
+      rows.push({
+        rowId: `raw:${rec.key}:${rf.rawText}`,
+        isCustomGroup: false,
+        displayKey: rf.rawText,
+        count: rf.count,
+        sharePercent: (rf.count / totalWords) * 100,
+        primaryRawForm: rec.key,
+        members: [
+          {
+            key: rec.key,
+            count: rf.count,
+            primaryRawForm: rf.rawText,
+            rawFormsCount: 1,
+          },
+        ],
+        sourceRecordKey: rec.key,
+      });
+    }
+  }
+
+  rows.sort(
+    (a, b) => b.count - a.count || a.displayKey.localeCompare(b.displayKey)
+  );
+  rawFormsSortedCache.set(repo, rows);
+  return rows;
+}
+
+/**
+ * معاينة الصيغ الداخلة في مجموعة دمج مؤقتة قبل اعتمادها في الجدول،
+ * دون أي تعديل على مفاتيح المستودع أو تكراراتها الأصلية.
+ */
+export function previewCustomFormGroup(
+  repo: WordFrequencyRepository,
+  label: string,
+  memberKeys: readonly string[]
+): CustomGroupPreviewSummary {
+  const seen = new Set<string>();
+  const members: TopWordsMemberDetail[] = [];
+  let totalCount = 0;
+  let totalRawFormsCount = 0;
+
+  for (const key of memberKeys) {
+    if (seen.has(key)) continue;
+    const rec = repo.recordsByKey.get(key);
+    if (!rec) continue;
+    seen.add(key);
+    totalCount += rec.count;
+    totalRawFormsCount += rec.rawForms.length;
+    members.push({
+      key: rec.key,
+      count: rec.count,
+      primaryRawForm: rec.rawForms[0]?.rawText ?? rec.key,
+      rawFormsCount: rec.rawForms.length,
+    });
+  }
+
+  members.sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
+  const resolvedLabel =
+    label.trim() ||
+    (members.length > 0
+      ? `مجموعة: ${members[0].key}${members.length > 1 ? ` (+${members.length - 1})` : ''}`
+      : 'مجموعة فارغة');
+
+  return {
+    label: resolvedLabel,
+    members,
+    membersCount: members.length,
+    totalCount,
+    sharePercent: repo.totalWords > 0 ? (totalCount / repo.totalWords) * 100 : 0,
+    totalRawFormsCount,
+  };
+}
+
+export interface BuildTopWordsDisplayOptions {
+  readonly limit: number;
+  readonly groupingEnabled: boolean;
+  readonly customGroups: readonly CustomDisplayFormGroup[];
+  readonly breakdownMode: TopWordsBreakdownMode;
+}
+
+/**
+ * بناء صفوف جدول «أكثر الكلمات تكراراً» للعرض المؤقت:
+ * - عند تعطيل الدمج: تعرض الصيغ مستقلة بتكرارها الحقيقي (مفاتيح المستوى النشط أو الصيغ القرآنية الأصلية منفصلة)
+ * - عند تفعيل الدمج: تُجمع تكرارات الصيغ المختارة في سطر مجموعة واحد مؤقت مع إبقاء بقية الصيغ مستقلة
+ */
+export function buildTopWordsDisplayRows(
+  repo: WordFrequencyRepository,
+  options: BuildTopWordsDisplayOptions
+): readonly TopWordsDisplayRow[] {
+  const { limit, groupingEnabled, customGroups, breakdownMode } = options;
+  const totalWords = repo.totalWords || 1;
+
+  if (!groupingEnabled && breakdownMode === 'raw_forms') {
+    return getSortedRawFormRows(repo).slice(0, limit);
+  }
+
+  const claimedKeys = new Set<string>();
+  const mergedRows: TopWordsDisplayRow[] = [];
+
+  if (groupingEnabled && customGroups.length > 0) {
+    for (const group of customGroups) {
+      const unclaimedKeys = group.memberKeys.filter(k => !claimedKeys.has(k));
+      const preview = previewCustomFormGroup(repo, group.label, unclaimedKeys);
+      if (preview.membersCount === 0) continue;
+
+      for (const m of preview.members) {
+        claimedKeys.add(m.key);
+      }
+
+      mergedRows.push({
+        rowId: `group:${group.id}`,
+        isCustomGroup: true,
+        displayKey: preview.label,
+        count: preview.totalCount,
+        sharePercent: preview.sharePercent,
+        primaryRawForm: preview.members.map(m => m.primaryRawForm).slice(0, 3).join(' · '),
+        members: preview.members,
+        sourceRecordKey: preview.members[0].key,
+      });
+    }
+  }
+
+  if (mergedRows.length === 0) {
+    return repo.sortedByCountDesc.slice(0, limit).map(rec => ({
+      rowId: `key:${rec.key}`,
+      isCustomGroup: false,
+      displayKey: rec.key,
+      count: rec.count,
+      sharePercent: (rec.count / totalWords) * 100,
+      primaryRawForm: rec.rawForms[0]?.rawText ?? rec.key,
+      members: [
+        {
+          key: rec.key,
+          count: rec.count,
+          primaryRawForm: rec.rawForms[0]?.rawText ?? rec.key,
+          rawFormsCount: rec.rawForms.length,
+        },
+      ],
+      sourceRecordKey: rec.key,
+    }));
+  }
+
+  const combined: TopWordsDisplayRow[] = [...mergedRows];
+  for (const rec of repo.sortedByCountDesc) {
+    if (claimedKeys.has(rec.key)) continue;
+    combined.push({
+      rowId: `key:${rec.key}`,
+      isCustomGroup: false,
+      displayKey: rec.key,
+      count: rec.count,
+      sharePercent: (rec.count / totalWords) * 100,
+      primaryRawForm: rec.rawForms[0]?.rawText ?? rec.key,
+      members: [
+        {
+          key: rec.key,
+          count: rec.count,
+          primaryRawForm: rec.rawForms[0]?.rawText ?? rec.key,
+          rawFormsCount: rec.rawForms.length,
+        },
+      ],
+      sourceRecordKey: rec.key,
+    });
+  }
+
+  combined.sort(
+    (a, b) => b.count - a.count || a.displayKey.localeCompare(b.displayKey)
+  );
+  return combined.slice(0, limit);
+}
+
