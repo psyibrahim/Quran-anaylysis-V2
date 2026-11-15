@@ -8,6 +8,8 @@ import {
 import { formatSurahName } from '../utils/arabic';
 import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { WordVersesModal } from './WordVersesModal';
+import { LexicalNormalizationExplainer } from './LexicalNormalizationExplainer';
+import { LEXICAL_NORMALIZATION_LEVELS } from '../utils/lexicalNormalizationMeta';
 import { useLexicalWorker } from '../hooks/useLexicalWorker';
 import { ToolGuideButton } from './toolGuide/ToolGuideButton';
 import { ResearchLabShell, LabDrawer, ResearchLabNavItem } from './ui/ResearchLabShell';
@@ -200,7 +202,7 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
           activeMushaf === 'madani' ? 'مصحف المدينة (ورش)' : 'المصحف الكوفي (حفص)',
           `${selectedSurahNumber}. ${formatSurahName(analysis.surahName)}`,
           excludeStopwords ? 'المفردات الدلالية' : 'كافة الكلمات',
-          unifyLemmas ? 'توحيد معجمي' : 'رسم خام',
+          unifyLemmas ? LEXICAL_NORMALIZATION_LEVELS.L5.label : LEXICAL_NORMALIZATION_LEVELS.L3.label,
           isWorkerCalculating ? (
             <span className="inline-flex items-center gap-1 text-[#8C6B37] dark:text-[#C5A16A]">
               <Loader2 className="w-3 h-3 animate-spin" />
@@ -1059,7 +1061,7 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
                 }`}
               >
                 <CheckCircle2 className="w-3 h-3 text-[#C5A16A]" />
-                <span>توحيد معجمي</span>
+                <span>{LEXICAL_NORMALIZATION_LEVELS.L5.label}</span>
               </button>
 
               <button
@@ -1071,12 +1073,10 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
                     : isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-[#A8BCB9] hover:text-[#F4F0E7]'
                 }`}
               >
-                <span>رسم خام</span>
+                <span>{LEXICAL_NORMALIZATION_LEVELS.L3.label}</span>
               </button>
             </div>
-            <p className={`text-[11px] leading-relaxed ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-              «توحيد معجمي» يجمع تنويعات الكلمة المتصلة بحروف العطف والجر (الله، والله، بالله، لله) تحت أصل واحد لضبط رتب قانون زيف، بينما «رسم خام» يعامل كل رسم سطحي كمفردة مستقلة.
-            </p>
+            <LexicalNormalizationExplainer activeLevel={unifyLemmas ? 'L5' : 'L3'} />
           </div>
 
           {activeFilterCount > 0 && (
@@ -1089,7 +1089,7 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
                 }}
                 className="w-full py-2 rounded-[6px] text-xs font-bold border border-[#1A5C5C]/40 text-[#1A5C5C] dark:text-[#79A9A0] hover:bg-[#1A5C5C]/10 transition-colors cursor-pointer"
               >
-                استعادة الإعدادات الافتراضية (كافة الكلمات + توحيد معجمي)
+                استعادة الإعدادات الافتراضية (كافة الكلمات + {LEXICAL_NORMALIZATION_LEVELS.L5.label})
               </button>
             </div>
           )}
@@ -1152,9 +1152,9 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
           </div>
 
           <div className={`p-4 rounded-[8px] border transition-all ${isLight ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]' : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'}`}>
-            <h3 className={`font-bold text-sm mb-1 ${isLight ? 'text-[#8C6B37]' : 'text-[#C5A16A]'}`}>4. التوحيد المعجمي وضبط السوابق (Canonical Lemma Normalization)</h3>
+            <h3 className={`font-bold text-sm mb-1 ${isLight ? 'text-[#8C6B37]' : 'text-[#C5A16A]'}`}>4. مستويا التطبيع الإملائي القياسي والتوحيد المعجمي المحدود</h3>
             <p className={isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}>
-              في الدراسات اللسانية الحاسوبية وقانون زيف، تُحسب الرتب على مستوى الكلمات المعجمية (Lemmas) وليس السوابق اللفظية العارضة كحروف العطف (الواو والفاء) وحروف الجر المتصلة (الباء واللام والكاف) وتاء القسم. يضمن خيار «توحيد معجمي» تجميع كافة تنويعات اللفظ الواحد (مثل: الله، والله، بالله، تالله، لله، ولله) تحت أصل معجمي واحد موحد.
+              يحوّل «{LEXICAL_NORMALIZATION_LEVELS.L3.label}» الرسم العثماني إلى الإملاء القياسي الحديث فقط مع إبقاء كل كلمة بسوابقها نوعاً مستقلاً، بينما يضيف «{LEXICAL_NORMALIZATION_LEVELS.L5.label}» تجميع تنويعات فئات مغلقة محددة (مثل لفظ الجلالة: الله، والله، بالله، تالله، لله، ولله، وأسماء الموصول والإشارة والضمائر والأدوات) مع صيانة الفروق التشكيلية كالفصل بين الفعل (هَمَّ/وَهَمَّ) والضمير (هم) دون المساس بالأسماء والأفعال العامة أو استخراج الجذور.
             </p>
           </div>
         </div>

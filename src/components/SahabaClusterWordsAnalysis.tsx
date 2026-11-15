@@ -34,7 +34,12 @@ import {
   WordFrequencyItem,
 } from '../utils/lexicalFilters';
 import { toCanonicalLexicalLemma } from '../utils/arabic';
+import {
+  getLexicalNormalizationLabel,
+  LEXICAL_NORMALIZATION_LEVELS,
+} from '../utils/lexicalNormalizationMeta';
 import { LexicalFilterControlPanel } from './LexicalFilterControlPanel';
+import { LexicalNormalizationExplainer } from './LexicalNormalizationExplainer';
 import { WordVersesModal } from './WordVersesModal';
 
 interface SahabaClusterWordsAnalysisProps {
@@ -600,7 +605,7 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
             <Sparkles className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0] shrink-0" />
             <div className="min-w-0">
               <h3 className="text-sm font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
-                التنوع المعجمي وبصمة الكلمات ({activeMushaf === 'madani' ? 'ورش' : 'حفص'} · {effectiveNormLevel})
+                التنوع المعجمي وبصمة الكلمات ({activeMushaf === 'madani' ? 'ورش' : 'حفص'} · {getLexicalNormalizationLabel(effectiveNormLevel)})
               </h3>
               <p className="text-[11px] font-mono text-[#53605E] dark:text-[#A8BCB9]">
                 HD-D (m=42) · MTLD (θ=0.72) · H · Hapax_V · {isCliticsActive ? 'فصل اللواصق الصرفي' : 'تجزئة الفراغ'}
@@ -610,19 +615,19 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 shrink-0 self-start lg:self-auto">
-            {/* L3 / L5 Switch */}
+            {/* Normalization Level Switch */}
             <div className={`inline-flex items-center gap-0.5 p-0.5 rounded-[6px] border font-sans-arabic text-[11px] ${wellClass}`}>
               <button
                 type="button"
                 onClick={() => setNormalizationLevel('L3')}
-                title="الرسم القياسي السطحي دون دمج الأدوات أو حذف السوابق"
+                title={LEXICAL_NORMALIZATION_LEVELS.L3.shortDefinition}
                 className={`px-2 py-1 rounded-[4px] transition-colors cursor-pointer whitespace-nowrap ${
                   effectiveNormLevel === 'L3'
                     ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] font-bold'
                     : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
                 }`}
               >
-                L3 قياسي
+                {LEXICAL_NORMALIZATION_LEVELS.L3.label}
               </button>
               <button
                 type="button"
@@ -630,8 +635,8 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
                 onClick={() => isLemmatizationAllowed && setNormalizationLevel('L5')}
                 title={
                   isLemmatizationAllowed
-                    ? 'توحيد معجمي محدود للفظ الجلالة وأسماء الإشارة والضمائر وحروف الربط'
-                    : 'التجذير/التوحيد المعجمي (L5) معطّل في قواعد الكلمات للمعيار النشط'
+                    ? LEXICAL_NORMALIZATION_LEVELS.L5.shortDefinition
+                    : `${LEXICAL_NORMALIZATION_LEVELS.L5.label} معطّل في قواعد الكلمات للمعيار النشط`
                 }
                 className={`px-2 py-1 rounded-[4px] transition-colors whitespace-nowrap ${
                   !isLemmatizationAllowed
@@ -641,7 +646,7 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
                       : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer'
                 }`}
               >
-                L5 محدود
+                {LEXICAL_NORMALIZATION_LEVELS.L5.label}
               </button>
             </div>
 
@@ -691,12 +696,13 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
               )}
             </button>
 
-            {/* On-demand L3/L5 Note Toggle */}
+            {/* On-demand Normalization Explainer Toggle */}
             <button
               type="button"
+              aria-expanded={showGuardNote}
               onClick={() => setShowGuardNote(prev => !prev)}
-              title="ملاحظة مقارنة L3 مقابل L5"
-              className={`inline-flex items-center gap-1 px-2 py-1 rounded-[6px] border text-[11px] font-mono cursor-pointer whitespace-nowrap transition-colors ${
+              title="شرح الفرق بين مستويي التطبيع المعجمي بالأمثلة القرآنية"
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-[6px] border text-[11px] font-sans-arabic cursor-pointer whitespace-nowrap transition-colors ${
                 showGuardNote
                   ? 'bg-[#1A5C5C] dark:bg-[#2B7470] border-[#1A5C5C] dark:border-[#2B7470] text-[#F4F0E7] font-bold'
                   : isLight
@@ -705,16 +711,16 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
               }`}
             >
               <Info className="w-3.5 h-3.5" />
-              <span>L3/L5</span>
+              <span>شرح المستويين</span>
             </button>
           </div>
         </div>
 
-        {showGuardNote && (
-          <div className={`px-3 py-2 rounded-[6px] border text-[11px] font-mono leading-relaxed ${wellClass} text-[#53605E] dark:text-[#A8BCB9]`}>
-            الوضع الافتراضي <strong className="text-[#0F1419] dark:text-[#F4F0E7]">L3</strong> يحافظ على الرسم القياسي دون دمج السوابق (و، ف، ب، ل)؛ عند التبديل الصريح إلى <strong className="text-[#8C6B37] dark:text-[#C5A16A]">L5</strong> يتقدم العنقود الرابع على السابع في HD-D عبر المصحفين.
-          </div>
-        )}
+        <LexicalNormalizationExplainer
+          activeLevel={effectiveNormLevel}
+          controlledExpanded={showGuardNote}
+          onToggleExpanded={() => setShowGuardNote(prev => !prev)}
+        />
       </div>
 
       {/* Inline Central-Engine-Synced Lexical Filters (No Side Drawer) */}

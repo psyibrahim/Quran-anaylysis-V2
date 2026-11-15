@@ -25,6 +25,10 @@ import {
 import { clearClientLexicalCaches } from '../src/hooks/useLexicalWorker';
 import { SAHABA_CLUSTERS } from '../src/data/sahabaClusters';
 import { BASELINE_STANDARD_PROFILE } from '../src/utils/statisticalStandardsEngine';
+import {
+  LEXICAL_NORMALIZATION_EXAMPLES,
+  LEXICAL_NORMALIZATION_LEVELS,
+} from '../src/utils/lexicalNormalizationMeta';
 import { QuranSurahCorpus } from '../src/types';
 
 describe('L5 Canonical Lexical Lemma — Collision Fixes, Double-Clean Idempotency & Full Corpus Audit', () => {
@@ -568,5 +572,53 @@ describe('L5 Canonical Lexical Lemma — Collision Fixes, Double-Clean Idempoten
     const resL5AllAfterClear = analyzeSurahLexiconAdvanced(yusufHafs, false, true, 'kufi');
     assert.notStrictEqual(resL5AllAfterClear, resL5All);
     assert.deepStrictEqual(resL5AllAfterClear, resL5All);
+  });
+
+  test('13. UI normalization labels & Quranic examples match actual corpus tokens and engine L3/L5 outputs', () => {
+    // 1. Default engine level stays L3 (التطبيع الإملائي القياسي)
+    assert.strictEqual(LEXICAL_NORMALIZATION_LEVELS.L3.isDefaultEngine, true);
+    assert.strictEqual(LEXICAL_NORMALIZATION_LEVELS.L5.isDefaultEngine, false);
+    assert.strictEqual(LEXICAL_NORMALIZATION_LEVELS.L3.label, 'التطبيع الإملائي القياسي');
+    assert.strictEqual(LEXICAL_NORMALIZATION_LEVELS.L5.label, 'التوحيد المعجمي المحدود');
+
+    // tokenizeSurahCorpus default matches explicit 'L3'
+    const baqarah = kufiCorpus.find(s => s.number === 2)!;
+    assert.deepStrictEqual(tokenizeSurahCorpus(baqarah), tokenizeSurahCorpus(baqarah, 'L3'));
+
+    // 2. Every displayed Quranic example exists at its cited Surah:Ayah in Hafs corpus and produces exact L3 & L5 outputs
+    for (const group of LEXICAL_NORMALIZATION_EXAMPLES) {
+      assert.ok(group.tokens.length > 0);
+      for (const ex of group.tokens) {
+        const match = ex.ref.match(/(\d+):(\d+)$/);
+        assert.ok(match, `Invalid ref format: ${ex.ref}`);
+        const surahNum = Number(match[1]);
+        const ayahNum = Number(match[2]);
+        const surah = kufiCorpus.find(s => s.number === surahNum)!;
+        const ayah = surah.ayahs.find(a => a.numberInSurah === ayahNum)!;
+        const ayahTokens = (ayah.textUthmani || '').trim().split(/\s+/);
+        assert.ok(
+          ayahTokens.includes(ex.raw),
+          `Token "${ex.raw}" must exist verbatim at ${ex.ref}`
+        );
+        assert.strictEqual(
+          cleanQuranicWord(ex.raw),
+          ex.l3,
+          `L3 output mismatch for ${ex.raw} (${ex.ref})`
+        );
+        assert.strictEqual(
+          toCanonicalLexicalLemma(ex.raw, { inputStage: 'raw' }),
+          ex.l5,
+          `L5 output mismatch for ${ex.raw} (${ex.ref})`
+        );
+      }
+    }
+
+    // 3. Statistical outputs remain completely unchanged
+    const gL3 = computeGlobalQuranLexicon(kufiCorpus, false, false, 'kufi');
+    const gL5 = computeGlobalQuranLexicon(kufiCorpus, false, true, 'kufi');
+    assert.strictEqual(gL3.totalTokens, 77430);
+    assert.strictEqual(gL3.uniqueTypes, 14878);
+    assert.strictEqual(gL5.totalTokens, 77430);
+    assert.strictEqual(gL5.uniqueTypes, 14845);
   });
 });

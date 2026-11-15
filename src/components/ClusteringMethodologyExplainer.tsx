@@ -278,7 +278,7 @@ export const ClusteringMethodologyExplainer: React.FC<{ className?: string; defa
                     <span className="font-bold text-[#1A5C5C] dark:text-[#79A9A0]">C1 دال في المصحفين؛ C3 تشكيل دال بالكوفي فقط (0.17%)</span>
                   </div>
                   <div className={`p-2.5 rounded-[6px] border flex items-center justify-between gap-2 ${isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'}`}>
-                    <span>أهلية MTLD في العنقود السابع (L3):</span>
+                    <span>أهلية MTLD في العنقود السابع (التطبيع الإملائي القياسي):</span>
                     <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">16/64 سورة (كوفي) مقابل 15/64 سورة (مدني)</span>
                   </div>
                   {!isBaselineActive && (

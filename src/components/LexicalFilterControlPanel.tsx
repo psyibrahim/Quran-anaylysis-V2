@@ -23,6 +23,8 @@ import {
 import { WordStatisticalRules } from '../types/statisticalStandards';
 import { useTheme } from '../context/ThemeContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
+import { LEXICAL_NORMALIZATION_LEVELS } from '../utils/lexicalNormalizationMeta';
+import { LexicalNormalizationExplainer } from './LexicalNormalizationExplainer';
 
 interface LexicalFilterControlPanelProps {
   options: LexicalFilterOptions;
@@ -408,10 +410,10 @@ export const LexicalFilterControlPanel: React.FC<LexicalFilterControlPanelProps>
                   },
                   {
                     key: 'lemmatizationEnabled' as const,
-                    label: 'إتاحة التوحيد المعجمي (L5)',
+                    label: `إتاحة ${LEXICAL_NORMALIZATION_LEVELS.L5.label}`,
                     desc: isLemmatizationAllowed
-                      ? 'يسمح بتشغيل وضع L5 المحدود'
-                      : 'يُقيد التحليل على الوضع القياسي L3 فقط',
+                      ? `يسمح بتشغيل ${LEXICAL_NORMALIZATION_LEVELS.L5.label} للفئات المغلقة`
+                      : `يُقيد التحليل على ${LEXICAL_NORMALIZATION_LEVELS.L3.label} فقط`,
                     checked: isLemmatizationAllowed,
                   },
                 ].map(item => (
@@ -440,33 +442,45 @@ export const LexicalFilterControlPanel: React.FC<LexicalFilterControlPanelProps>
 
                 {onChangeNormalizationLevel && normalizationLevel && (
                   <div className={`p-2.5 rounded-[6px] border flex flex-col justify-between gap-1.5 ${wellClass}`}>
-                    <div className="font-bold text-xs">مستوى التطبيع النشط (L3 / L5)</div>
+                    <div className="font-bold text-xs">مستوى التطبيع المعجمي النشط</div>
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
                         onClick={() => onChangeNormalizationLevel('L3')}
-                        className={`flex-1 py-1 rounded-[4px] border text-[11px] cursor-pointer ${getOptionButtonClass(
+                        title={LEXICAL_NORMALIZATION_LEVELS.L3.shortDefinition}
+                        className={`flex-1 py-1 px-1.5 rounded-[4px] border text-[10.5px] cursor-pointer ${getOptionButtonClass(
                           !isLemmatizationAllowed || normalizationLevel === 'L3'
                         )}`}
                       >
-                        L3 قياسي
+                        {LEXICAL_NORMALIZATION_LEVELS.L3.label}
                       </button>
                       <button
                         type="button"
                         disabled={!isLemmatizationAllowed}
                         onClick={() => isLemmatizationAllowed && onChangeNormalizationLevel('L5')}
-                        className={`flex-1 py-1 rounded-[4px] border text-[11px] ${
+                        title={
+                          isLemmatizationAllowed
+                            ? LEXICAL_NORMALIZATION_LEVELS.L5.shortDefinition
+                            : `${LEXICAL_NORMALIZATION_LEVELS.L5.label} معطّل في قواعد الكلمات للمعيار النشط`
+                        }
+                        className={`flex-1 py-1 px-1.5 rounded-[4px] border text-[10.5px] ${
                           !isLemmatizationAllowed
                             ? 'opacity-40 cursor-not-allowed border-[#DED8C9] dark:border-[#33433F]'
                             : `cursor-pointer ${getOptionButtonClass(normalizationLevel === 'L5', true)}`
                         }`}
                       >
-                        L5 محدود
+                        {LEXICAL_NORMALIZATION_LEVELS.L5.label}
                       </button>
                     </div>
                   </div>
                 )}
               </div>
+
+              {onChangeNormalizationLevel && normalizationLevel && (
+                <LexicalNormalizationExplainer
+                  activeLevel={isLemmatizationAllowed ? normalizationLevel : 'L3'}
+                />
+              )}
             </div>
           )}
 
