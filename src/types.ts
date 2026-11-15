@@ -29,6 +29,7 @@ export interface VerseRecord {
   textUthmani: string;
   textPlain: string;
   wordCount: number;
+  analyticalUnitCount?: number;
   charCount: number;
   ending?: string;
 }
@@ -72,11 +73,14 @@ export interface SurahData {
   isMeccan: boolean;
   totalAyahs: number;
   totalWords: number;
+  totalAnalyticalUnits?: number;
   totalChars: number;
   uniqueWordsCount: number;
   vocabularyDiversity: number;
   avgWordLength: number;
+  avgAnalyticalUnitLength?: number;
   avgAyahLengthWords: number;
+  avgAyahLengthAnalyticalUnits?: number;
   avgAyahLengthChars: number;
   verseLengthStdDev: number;
   isUniform: boolean;
@@ -133,6 +137,7 @@ export interface GroupStats {
   surahsCount: number;
   totalVerses: number;
   totalWords: number;
+  totalAnalyticalUnits?: number;
   totalChars: number;
   avgAyahLengthWords: number;
   avgAyahLengthChars: number;
@@ -149,6 +154,7 @@ export interface MacroStatsData {
   totalSurahs: number;
   totalQuranVerses: number;
   totalQuranWords: number;
+  totalQuranAnalyticalUnits?: number;
   totalQuranChars: number;
 }
 

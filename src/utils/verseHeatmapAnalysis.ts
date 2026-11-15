@@ -3,7 +3,8 @@ import {
   StatisticalStandardProfile,
   BASELINE_STANDARD_PROFILE,
   analyzeTextWithStandard,
-  tokenizeWordsWithStandard
+  tokenizeOriginalQuranWords,
+  tokenizeStatisticalUnitsDetailed
 } from './statisticalStandardsEngine';
 
 export type HeatmapMetricKey = 
@@ -20,6 +21,7 @@ export interface VerseWordItem {
   countInSurah: number;
   isTopKeyword: boolean;
   isHapax: boolean; // appears only once in the surah
+  isDetachedPrefix?: boolean;
 }
 
 export interface VerseHeatmapItem {
@@ -30,14 +32,16 @@ export interface VerseHeatmapItem {
   textSimple: string;
   snippet: string;
   words: VerseWordItem[];
-  wordCount: number;
+  wordCount: number; // Original Quranic words (excluding standalone waqf marks)
+  analyticalUnitCount: number; // Analytical units under active profile (including detached clitics, excluding waqf marks)
+  detachedPrefixesCount: number;
   charCount: number;
-  lexicalDensity: number; // chars per word
-  frequencyScore: number; // sum of surah frequencies of all words in this verse
-  avgFrequencyScore: number; // frequencyScore / wordCount (normalized commonality)
-  uniqueWordsCount: number;
+  lexicalDensity: number; // chars per word/unit according to active strategy
+  frequencyScore: number; // sum of surah frequencies of lexical words in this verse
+  avgFrequencyScore: number; // frequencyScore / lexical words count
+  uniqueWordsCount: number; // unique lexical vocabulary items in this verse
   topKeywordsCount: number;
-  rareWordsCount: number; // words appearing only once
+  rareWordsCount: number; // lexical words appearing only once
   
   // Normalized values (calculated based on chosen active metric)
   metricValue: number;
@@ -51,7 +55,9 @@ export interface HeatmapAnalysisResult {
   items: VerseHeatmapItem[];
   metricKey: HeatmapMetricKey;
   totalVerses: number;
-  totalWords: number;
+  totalWords: number; // Original Quranic words
+  totalAnalyticalUnits: number; // Analytical units under active profile
+  detachedPrefixesCount: number;
   uniqueVocabularyCount: number;
   minVal: number;
   maxVal: number;
@@ -88,6 +94,8 @@ export function analyzeSurahVerseHeatmap(
       metricKey,
       totalVerses: 0,
       totalWords: 0,
+      totalAnalyticalUnits: 0,
+      detachedPrefixesCount: 0,
       uniqueVocabularyCount: 0,
       minVal: 0,
       maxVal: 0,
@@ -101,25 +109,29 @@ export function analyzeSurahVerseHeatmap(
     };
   }
 
-  // 1. Build Surah-Wide Vocabulary Frequency Map
+  const isCliticsActive = profile.wordRules.tokenizationStrategy === 'morphological_clitics';
+
+  // 1. Build Surah-Wide Lexical Vocabulary Frequency Map
+  // Detached functional prefixes (clitics) are excluded from lexical vocabulary statistics.
   const vocabFreq = new Map<string, { count: number; sampleRaw: string }>();
 
   ayahs.forEach(ayah => {
     const rawText = ayah.textUthmani || ayah.textSimple || '';
-    const rawWords = tokenizeWordsWithStandard(rawText, profile);
-    rawWords.forEach(rw => {
-      const clean = cleanArabicWord(rw);
+    const detailedUnits = tokenizeStatisticalUnitsDetailed(rawText, profile);
+    detailedUnits.forEach(unit => {
+      if (unit.isDetachedPrefix) return;
+      const clean = cleanArabicWord(unit.text);
       if (!clean) return;
       const existing = vocabFreq.get(clean);
       if (existing) {
         existing.count++;
       } else {
-        vocabFreq.set(clean, { count: 1, sampleRaw: rw });
+        vocabFreq.set(clean, { count: 1, sampleRaw: unit.text });
       }
     });
   });
 
-  // Top 10 Keywords in the Surah
+  // Top 10 Lexical Keywords in the Surah
   const sortedKeywords = Array.from(vocabFreq.entries())
     .map(([clean, data]) => ({ clean, sampleRaw: data.sampleRaw, count: data.count }))
     .sort((a, b) => b.count - a.count);
@@ -128,26 +140,56 @@ export function analyzeSurahVerseHeatmap(
 
   // 2. Process each Ayah
   let totalSurahWords = 0;
+  let totalSurahAnalyticalUnits = 0;
+  let totalSurahDetachedPrefixes = 0;
 
   const rawItems = ayahs.map((ayah) => {
     const rawText = ayah.textUthmani || ayah.textSimple || '';
-    const rawWords = tokenizeWordsWithStandard(rawText, profile);
-    const wordsCount = rawWords.length;
-    totalSurahWords += wordsCount;
+    const originalWords = tokenizeOriginalQuranWords(rawText);
+    const detailedUnits = tokenizeStatisticalUnitsDetailed(rawText, profile);
+
+    const originalWordsCount = originalWords.length;
+    const analyticalUnitCount = detailedUnits.length;
+    const ayahDetachedPrefixesCount = detailedUnits.filter(u => u.isDetachedPrefix).length;
+
+    totalSurahWords += originalWordsCount;
+    totalSurahAnalyticalUnits += analyticalUnitCount;
+    totalSurahDetachedPrefixes += ayahDetachedPrefixesCount;
 
     // Calculate characters according to active statistical profile
     const charCount = analyzeTextWithStandard(rawText, profile).totalUnits;
-    const lexicalDensity = wordsCount > 0 ? Number((charCount / wordsCount).toFixed(2)) : 0;
+    const densityDenominator = isCliticsActive ? analyticalUnitCount : originalWordsCount;
+    const lexicalDensity = densityDenominator > 0
+      ? Number((charCount / densityDenominator).toFixed(2))
+      : 0;
 
     const verseWordItems: VerseWordItem[] = [];
     let frequencyScore = 0;
+    let lexicalTokensCount = 0;
     let topKeywordsCount = 0;
     let rareWordsCount = 0;
     const distinctSet = new Set<string>();
 
-    rawWords.forEach(rw => {
-      const clean = cleanArabicWord(rw);
-      const freq = vocabFreq.get(clean)?.count || 1;
+    detailedUnits.forEach(unit => {
+      const clean = cleanArabicWord(unit.text);
+      if (!clean) return;
+
+      if (unit.isDetachedPrefix) {
+        verseWordItems.push({
+          raw: unit.text,
+          clean,
+          countInSurah: 0,
+          isTopKeyword: false,
+          isHapax: false,
+          isDetachedPrefix: true
+        });
+        return;
+      }
+
+      const freq = vocabFreq.get(clean)?.count || 0;
+      if (freq === 0) return;
+
+      lexicalTokensCount++;
       frequencyScore += freq;
       distinctSet.add(clean);
       const isTopKeyword = top10KeywordsSet.has(clean);
@@ -155,16 +197,19 @@ export function analyzeSurahVerseHeatmap(
       if (freq === 1) rareWordsCount++;
 
       verseWordItems.push({
-        raw: rw,
+        raw: unit.text,
         clean,
         countInSurah: freq,
         isTopKeyword,
-        isHapax: freq === 1
+        isHapax: freq === 1,
+        isDetachedPrefix: false
       });
     });
 
-    const avgFrequencyScore = wordsCount > 0 ? Number((frequencyScore / wordsCount).toFixed(2)) : 0;
-    const snippet = rawWords.slice(0, 8).join(' ') + (rawWords.length > 8 ? '...' : '');
+    const avgFrequencyScore = lexicalTokensCount > 0
+      ? Number((frequencyScore / lexicalTokensCount).toFixed(2))
+      : 0;
+    const snippet = originalWords.slice(0, 8).join(' ') + (originalWords.length > 8 ? '...' : '');
 
     return {
       verseNumber: ayah.numberInSurah,
@@ -174,7 +219,9 @@ export function analyzeSurahVerseHeatmap(
       textSimple: ayah.textSimple,
       snippet,
       words: verseWordItems,
-      wordCount: wordsCount,
+      wordCount: originalWordsCount,
+      analyticalUnitCount,
+      detachedPrefixesCount: ayahDetachedPrefixesCount,
       charCount,
       lexicalDensity,
       frequencyScore,
@@ -193,13 +240,13 @@ export function analyzeSurahVerseHeatmap(
   // 3. Extract Chosen Metric Values and Compute Statistical Distribution
   const metricValues = rawItems.map(item => {
     switch (metricKey) {
-      case 'wordCount': return item.wordCount;
+      case 'wordCount': return isCliticsActive ? item.analyticalUnitCount : item.wordCount;
       case 'frequencyScore': return item.frequencyScore;
       case 'avgFrequencyScore': return item.avgFrequencyScore;
       case 'topKeywordsCount': return item.topKeywordsCount;
       case 'charCount': return item.charCount;
       case 'lexicalDensity': return item.lexicalDensity;
-      default: return item.wordCount;
+      default: return isCliticsActive ? item.analyticalUnitCount : item.wordCount;
     }
   });
 
@@ -264,6 +311,8 @@ export function analyzeSurahVerseHeatmap(
     metricKey,
     totalVerses: ayahs.length,
     totalWords: totalSurahWords,
+    totalAnalyticalUnits: totalSurahAnalyticalUnits,
+    detachedPrefixesCount: totalSurahDetachedPrefixes,
     uniqueVocabularyCount: vocabFreq.size,
     minVal,
     maxVal,

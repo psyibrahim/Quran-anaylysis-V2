@@ -15,7 +15,7 @@ import {
 import { SurahData, QuranAyah } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
-import { analyzeTextWithStandard, tokenizeWordsWithStandard } from '../utils/statisticalStandardsEngine';
+import { analyzeTextWithStandard, tokenizeOriginalQuranWords, tokenizeStatisticalUnits } from '../utils/statisticalStandardsEngine';
 import { formatSurahName } from '../utils/arabic';
 import { ChartMidpointMarker } from './ChartMidpointMarker';
 
@@ -41,19 +41,38 @@ export const VerseLengthHistogram: React.FC<VerseLengthHistogramProps> = ({
 
   const { activeProfile } = useStatisticalStandards();
 
-  const [metricType, setMetricType] = useState<'words' | 'chars'>('words');
+  const isCliticsActive = activeProfile.wordRules.tokenizationStrategy === 'morphological_clitics';
+  const [metricType, setMetricType] = useState<'words' | 'analyticalUnits' | 'chars'>('words');
+  const effectiveMetricType: 'words' | 'analyticalUnits' | 'chars' =
+    !isCliticsActive && metricType === 'analyticalUnits' ? 'words' : metricType;
   const [viewMode, setViewMode] = useState<'histogram' | 'sequence'>('histogram');
+
+  const unitLabel =
+    effectiveMetricType === 'words'
+      ? 'كلمة قرآنية'
+      : effectiveMetricType === 'analyticalUnits'
+      ? 'وحدة تحليلية'
+      : 'حرف';
+
+  const unitAxisLabel =
+    effectiveMetricType === 'words'
+      ? 'الكلمات القرآنية'
+      : effectiveMetricType === 'analyticalUnits'
+      ? 'الوحدات التحليلية'
+      : 'الحروف';
 
   // Compute lengths array for all ayahs according to active statistical profile
   const verseLengths = useMemo(() => {
     if (ayahs && ayahs.length > 0) {
       return ayahs.map(a => {
         const raw = a.textUthmani || a.textSimple || '';
-        const words = tokenizeWordsWithStandard(raw, activeProfile).length;
+        const words = tokenizeOriginalQuranWords(raw).length;
+        const analyticalUnits = tokenizeStatisticalUnits(raw, activeProfile).length;
         const chars = analyzeTextWithStandard(raw, activeProfile).totalUnits;
         return {
           verseNumber: a.numberInSurah,
           words,
+          analyticalUnits,
           chars,
           textUthmani: a.textUthmani
         };
@@ -65,15 +84,36 @@ export const VerseLengthHistogram: React.FC<VerseLengthHistogramProps> = ({
 
   // Statistical calculations
   const stats = useMemo(() => {
-    const vals = verseLengths.map(v => metricType === 'words' ? v.words : v.chars);
+    const vals = verseLengths.map(v =>
+      effectiveMetricType === 'words'
+        ? v.words
+        : effectiveMetricType === 'analyticalUnits'
+        ? v.analyticalUnits
+        : v.chars
+    );
     if (vals.length === 0) {
       return {
-        mean: metricType === 'words' ? surah.avgAyahLengthWords : surah.avgAyahLengthChars,
+        mean:
+          effectiveMetricType === 'words'
+            ? surah.avgAyahLengthWords
+            : effectiveMetricType === 'analyticalUnits'
+            ? (surah.avgAyahLengthAnalyticalUnits ?? surah.avgAyahLengthWords)
+            : surah.avgAyahLengthChars,
         median: 0,
         stdDev: surah.verseLengthStdDev,
         cv: 0,
-        min: metricType === 'words' ? surah.ayahs.shortestAyah.wordCount : surah.ayahs.shortestAyah.charCount,
-        max: metricType === 'words' ? surah.ayahs.longestAyah.wordCount : surah.ayahs.longestAyah.charCount,
+        min:
+          effectiveMetricType === 'words'
+            ? surah.ayahs.shortestAyah.wordCount
+            : effectiveMetricType === 'analyticalUnits'
+            ? (surah.ayahs.shortestAyah.analyticalUnitCount ?? surah.ayahs.shortestAyah.wordCount)
+            : surah.ayahs.shortestAyah.charCount,
+        max:
+          effectiveMetricType === 'words'
+            ? surah.ayahs.longestAyah.wordCount
+            : effectiveMetricType === 'analyticalUnits'
+            ? (surah.ayahs.longestAyah.analyticalUnitCount ?? surah.ayahs.longestAyah.wordCount)
+            : surah.ayahs.longestAyah.charCount,
         uniformityText: surah.isUniform ? 'إيقاع فائق التماثل والانتظام' : 'إيقاع تعبيري متدرج التنوع'
       };
     }
@@ -105,7 +145,7 @@ export const VerseLengthHistogram: React.FC<VerseLengthHistogramProps> = ({
       max: sorted[sorted.length - 1],
       uniformityText
     };
-  }, [verseLengths, metricType, surah]);
+  }, [verseLengths, effectiveMetricType, surah]);
 
   // Generate dynamic histogram bins based on values
   const binsData = useMemo(() => {
@@ -117,11 +157,17 @@ export const VerseLengthHistogram: React.FC<VerseLengthHistogramProps> = ({
       }));
     }
 
-    const vals = verseLengths.map(v => metricType === 'words' ? v.words : v.chars);
+    const vals = verseLengths.map(v =>
+      effectiveMetricType === 'words'
+        ? v.words
+        : effectiveMetricType === 'analyticalUnits'
+        ? v.analyticalUnits
+        : v.chars
+    );
     const maxVal = Math.max(...vals);
 
     let binStep = 5;
-    if (metricType === 'words') {
+    if (effectiveMetricType === 'words' || effectiveMetricType === 'analyticalUnits') {
       if (maxVal > 80) binStep = 15;
       else if (maxVal > 40) binStep = 10;
       else if (maxVal > 20) binStep = 5;
@@ -154,7 +200,7 @@ export const VerseLengthHistogram: React.FC<VerseLengthHistogramProps> = ({
     }
 
     return bins;
-  }, [verseLengths, metricType, surah]);
+  }, [verseLengths, effectiveMetricType, surah]);
 
   return (
     <div className="sci-bg sci-border rounded-[8px] p-4 sm:p-5 space-y-4 shadow-sm transition-colors duration-200">
@@ -174,22 +220,34 @@ export const VerseLengthHistogram: React.FC<VerseLengthHistogramProps> = ({
         {/* View & Metric Controls */}
         <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
           
-          {/* Unit Toggle: Words vs Chars */}
+          {/* Unit Toggle: Words / Analytical Units / Chars */}
           <div className="flex items-center bg-[var(--color-surface-secondary)] p-0.5 rounded-lg border border-[var(--color-border)]">
             <button
               onClick={() => setMetricType('words')}
               className={`px-2.5 py-1 rounded text-xs transition-all ${
-                metricType === 'words'
+                effectiveMetricType === 'words'
                   ? 'bg-[var(--color-primary)] text-white border border-[var(--color-primary)] font-bold'
                   : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
               }`}
             >
-              طول بالكلمات
+              طول بالكلمات القرآنية
             </button>
+            {isCliticsActive && (
+              <button
+                onClick={() => setMetricType('analyticalUnits')}
+                className={`px-2.5 py-1 rounded text-xs transition-all ${
+                  effectiveMetricType === 'analyticalUnits'
+                    ? 'bg-[var(--color-primary)] text-white border border-[var(--color-primary)] font-bold'
+                    : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+                }`}
+              >
+                طول بالوحدات التحليلية
+              </button>
+            )}
             <button
               onClick={() => setMetricType('chars')}
               className={`px-2.5 py-1 rounded text-xs transition-all ${
-                metricType === 'chars'
+                effectiveMetricType === 'chars'
                   ? 'bg-[var(--color-primary)] text-white border border-[var(--color-primary)] font-bold'
                   : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
               }`}
@@ -232,7 +290,7 @@ export const VerseLengthHistogram: React.FC<VerseLengthHistogramProps> = ({
         <div className="p-2.5 rounded-lg bg-[var(--color-surface-secondary)] border border-[var(--color-border)]">
           <div className="text-[10px] text-[var(--color-primary)] uppercase font-bold">المتوسط الحسابي (μ)</div>
           <div className="text-base font-bold text-[var(--color-text-primary)] mt-0.5">
-            {stats.mean} {metricType === 'words' ? 'كلمة' : 'حرف'}
+            {stats.mean} {unitLabel}
           </div>
           <div className="text-[10px] text-[var(--color-text-secondary)]">معدل طول الآية</div>
         </div>
@@ -240,7 +298,7 @@ export const VerseLengthHistogram: React.FC<VerseLengthHistogramProps> = ({
         <div className="p-2.5 rounded-lg bg-[var(--color-surface-secondary)] border border-[var(--color-border)]">
           <div className="text-[10px] text-[var(--color-primary)] uppercase font-bold">الوسيط الإحصائي (M)</div>
           <div className="text-base font-bold text-teal-800 dark:text-teal-300 mt-0.5">
-            {stats.median} {metricType === 'words' ? 'كلمة' : 'حرف'}
+            {stats.median} {unitLabel}
           </div>
           <div className="text-[10px] text-[var(--color-text-secondary)]">القيمة المنصفة للأطوال</div>
         </div>
@@ -266,7 +324,7 @@ export const VerseLengthHistogram: React.FC<VerseLengthHistogramProps> = ({
           <div className="text-base font-bold text-emerald-800 dark:text-emerald-300 mt-0.5">
             {stats.min} ← {stats.max}
           </div>
-          <div className="text-[10px] text-[var(--color-text-secondary)]">{metricType === 'words' ? 'كلمة' : 'حرف'}</div>
+          <div className="text-[10px] text-[var(--color-text-secondary)]">{unitLabel}</div>
         </div>
 
         <div className="p-2.5 rounded-lg bg-[var(--color-surface-secondary)] border border-[var(--color-border)]">
@@ -286,7 +344,7 @@ export const VerseLengthHistogram: React.FC<VerseLengthHistogramProps> = ({
         {viewMode === 'histogram' ? (
           <div>
             <div className="flex items-center justify-between text-xs font-mono text-[var(--color-text-secondary)] mb-2">
-              <span>الفئات الإحصائية (طول الآية بـ {metricType === 'words' ? 'الكلمات' : 'الحروف'})</span>
+              <span>الفئات الإحصائية (طول الآية بـ {unitAxisLabel})</span>
               <span className="text-[var(--color-primary)] font-semibold">عدد الآيات الواقعة في كل فئة</span>
             </div>
 
@@ -319,7 +377,7 @@ export const VerseLengthHistogram: React.FC<VerseLengthHistogramProps> = ({
                       `${val} آية (${item.payload.percentage}% من السورة)`,
                       'العدد'
                     ]}
-                    labelFormatter={(lbl) => `فئة الطول: ${lbl} ${metricType === 'words' ? 'كلمة' : 'حرف'}`}
+                    labelFormatter={(lbl) => `فئة الطول: ${lbl} ${unitLabel}`}
                   />
                   <Bar dataKey="count" radius={[3, 3, 0, 0]}>
                     {binsData.map((entry, index) => {
@@ -373,7 +431,7 @@ export const VerseLengthHistogram: React.FC<VerseLengthHistogramProps> = ({
                       direction: 'rtl'
                     }}
                     formatter={(val: any) => [
-                      `${val} ${metricType === 'words' ? 'كلمة' : 'حرف'}`,
+                      `${val} ${unitLabel}`,
                       'طول الآية'
                     ]}
                     labelFormatter={(v) => `الآية رقم ${v}`}
@@ -391,7 +449,7 @@ export const VerseLengthHistogram: React.FC<VerseLengthHistogramProps> = ({
                   />
                   <Area 
                     type="monotone" 
-                    dataKey={metricType === 'words' ? 'words' : 'chars'} 
+                    dataKey={effectiveMetricType === 'words' ? 'words' : effectiveMetricType === 'analyticalUnits' ? 'analyticalUnits' : 'chars'} 
                     stroke={isLight ? '#1A5C5C' : '#2B7470'} 
                     fill={isLight ? 'rgba(26, 92, 92, 0.18)' : 'rgba(47, 168, 157, 0.2)'} 
                     strokeWidth={2}

@@ -20,7 +20,7 @@ import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useTheme } from '../context/ThemeContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
 import { getEffectiveSurahsAndStats } from '../utils/statisticalStandardsIntegration';
-import { analyzeTextWithStandard, tokenizeWordsWithStandard, BASELINE_28_CATEGORIES } from '../utils/statisticalStandardsEngine';
+import { analyzeTextWithStandard, tokenizeOriginalQuranWords, tokenizeStatisticalUnits, BASELINE_28_CATEGORIES } from '../utils/statisticalStandardsEngine';
 import { formatSurahName } from '../utils/arabic';
 import { SurahData } from '../types';
 import {
@@ -566,15 +566,19 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     return baseSurahAyahs.filter(a => ayahMatchSpansMap.has(a.numberInSurah));
   }, [baseSurahAyahs, activeSearchQuery, ayahMatchSpansMap, readerSearchData.parsedQuery]);
 
-  // إحصائيات الآيات المحسوبة بدقة وفق معيار العد الإحصائي النشط
+  const isCliticsActive = activeProfile.wordRules.tokenizationStrategy === 'morphological_clitics';
+
+  // إحصائيات الآيات المحسوبة بدقة وفق معيار العد الإحصائي النشط (مع الفصل بين الكلمات القرآنية والوحدات التحليلية)
   const ayahStatsMap = useMemo(() => {
-    const map = new Map<number, { wordsCount: number; charsCount: number }>();
+    const map = new Map<number, { wordsCount: number; analyticalUnitsCount: number; charsCount: number }>();
     for (const ayah of filteredAyahs) {
       const rawText = ayah.textUthmani || ayah.textSimple || '';
       const analysis = analyzeTextWithStandard(rawText, activeProfile);
-      const words = tokenizeWordsWithStandard(rawText, activeProfile);
+      const originalWords = tokenizeOriginalQuranWords(rawText);
+      const analyticalUnits = tokenizeStatisticalUnits(rawText, activeProfile);
       map.set(ayah.numberInSurah, {
-        wordsCount: words.length,
+        wordsCount: originalWords.length,
+        analyticalUnitsCount: analyticalUnits.length,
         charsCount: analysis.totalUnits
       });
     }
@@ -937,7 +941,12 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
             <span className="text-sm font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] leading-none">
               {currentStatsSurah.totalWords?.toLocaleString() || 0}
             </span>
-            <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96] mt-0.5 font-medium">عدد الكلمات</span>
+            <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96] mt-0.5 font-medium">كلمة قرآنية</span>
+            {isCliticsActive && currentStatsSurah.totalAnalyticalUnits !== undefined && (
+              <span className="text-[9px] text-[#1A5C5C] dark:text-[#79A9A0] font-mono tabular-nums mt-0.5">
+                {currentStatsSurah.totalAnalyticalUnits.toLocaleString()} وحدة تحليلية
+              </span>
+            )}
           </div>
           <div className="p-1.5 rounded-[5px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9]/80 dark:border-[#33433F] text-center flex flex-col items-center justify-center">
             <span className="text-sm font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] leading-none">
@@ -1867,14 +1876,19 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                   </span>
                 </div>
 
-                {/* Stat 2: عدد الكلمات */}
+                {/* Stat 2: الكلمات القرآنية (والوحدات التحليلية عند التفعيل) */}
                 <div className="p-2 sm:p-2.5 rounded-[6px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9]/80 dark:border-[#33433F] text-center flex flex-col items-center justify-center transition-colors">
                   <span className="text-lg font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] leading-none">
                     {currentStatsSurah.totalWords?.toLocaleString() || 0}
                   </span>
                   <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic mt-1 font-medium">
-                    عدد الكلمات
+                    كلمة قرآنية
                   </span>
+                  {isCliticsActive && currentStatsSurah.totalAnalyticalUnits !== undefined && (
+                    <span className="text-[10px] text-[#1A5C5C] dark:text-[#79A9A0] font-mono tabular-nums mt-0.5">
+                      {currentStatsSurah.totalAnalyticalUnits.toLocaleString()} وحدة تحليلية
+                    </span>
+                  )}
                 </div>
 
                 {/* Stat 3: عدد الحروف */}
@@ -1974,8 +1988,9 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                 {filteredAyahs.map((ayah) => {
                   const isHovered = activeAyahHover === ayah.numberInSurah;
                   const isHighlighted = highlightedAyah === ayah.numberInSurah;
-                  const ayahStat = ayahStatsMap.get(ayah.numberInSurah) || { wordsCount: 0, charsCount: 0 };
+                  const ayahStat = ayahStatsMap.get(ayah.numberInSurah) || { wordsCount: 0, analyticalUnitsCount: 0, charsCount: 0 };
                   const wordsCount = ayahStat.wordsCount;
+                  const analyticalUnitsCount = ayahStat.analyticalUnitsCount;
                   const charsCount = ayahStat.charsCount;
 
                   return (
@@ -2014,7 +2029,13 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                         </div>
 
                         <div className="flex items-center gap-3 text-[11px] font-mono tabular-nums text-[#7B8885] dark:text-[#8B9B96]">
-                          <span>{wordsCount} كلمة</span>
+                          <span>{wordsCount} كلمة قرآنية</span>
+                          {isCliticsActive && (
+                            <>
+                              <span>·</span>
+                              <span className="text-[#1A5C5C] dark:text-[#79A9A0]">{analyticalUnitsCount} وحدة تحليلية</span>
+                            </>
+                          )}
                           <span>·</span>
                           <span>{charsCount} حرفاً</span>
                         </div>
@@ -2065,7 +2086,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                               ? 'bg-[#B8935F]/20'
                               : ''
                           }`}
-                          title={`الآية ${ayah.numberInSurah} (${ayahStatsMap.get(ayah.numberInSurah)?.wordsCount ?? 0} كلمات · ${ayahStatsMap.get(ayah.numberInSurah)?.charsCount ?? 0} حرفاً)`}
+                          title={`الآية ${ayah.numberInSurah} (${ayahStatsMap.get(ayah.numberInSurah)?.wordsCount ?? 0} كلمة قرآنية${isCliticsActive ? ` · ${ayahStatsMap.get(ayah.numberInSurah)?.analyticalUnitsCount ?? 0} وحدة تحليلية` : ''} · ${ayahStatsMap.get(ayah.numberInSurah)?.charsCount ?? 0} حرفاً)`}
                         >
                           {renderHighlightedVerseTokens(ayah.textUthmani || ayah.textSimple || '', ayah.numberInSurah)}
                         </span>

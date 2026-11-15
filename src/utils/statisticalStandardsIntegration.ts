@@ -27,7 +27,8 @@ import {
   BASELINE_STANDARD_PROFILE,
   UNIFIED_ALIF_FAMILY_PROFILE,
   analyzeTextWithStandard,
-  tokenizeWordsWithStandard,
+  tokenizeOriginalQuranWords,
+  tokenizeStatisticalUnits,
   getTerminalCategories,
   computeStatisticalProfileHash
 } from './statisticalStandardsEngine';
@@ -53,7 +54,8 @@ const matrixCache = new Map<string, number[][]>();
 function isCanonicalBaselineProfile(profile: StatisticalStandardProfile | undefined): boolean {
   return !!profile
     && profile.id === BASELINE_STANDARD_PROFILE.id
-    && profile.hash === BASELINE_STANDARD_PROFILE.hash;
+    && profile.hash === BASELINE_STANDARD_PROFILE.hash
+    && (profile.wordRules?.tokenizationStrategy ?? 'whitespace') === 'whitespace';
 }
 
 /**
@@ -148,6 +150,7 @@ export function buildMacroStatsFromSurahs(
     const count = group.length || 1;
     const totalVerses = group.reduce((sum, s) => sum + (s.totalAyahs || 0), 0);
     const totalWords = group.reduce((sum, s) => sum + (s.totalWords || 0), 0);
+    const totalAnalyticalUnits = group.reduce((sum, s) => sum + (s.totalAnalyticalUnits ?? s.totalWords ?? 0), 0);
     const totalChars = group.reduce((sum, s) => sum + (s.totalChars || 0), 0);
 
     const avgAyahLengthWords = Number((group.reduce((sum, s) => sum + (s.avgAyahLengthWords || 0), 0) / count).toFixed(2));
@@ -185,6 +188,7 @@ export function buildMacroStatsFromSurahs(
       surahsCount: group.length,
       totalVerses,
       totalWords,
+      totalAnalyticalUnits,
       totalChars,
       avgAyahLengthWords,
       avgAyahLengthChars,
@@ -205,6 +209,7 @@ export function buildMacroStatsFromSurahs(
     totalSurahs: surahs.length,
     totalQuranVerses: meccan.totalVerses + medinan.totalVerses,
     totalQuranWords: meccan.totalWords + medinan.totalWords,
+    totalQuranAnalyticalUnits: (meccan.totalAnalyticalUnits ?? meccan.totalWords) + (medinan.totalAnalyticalUnits ?? medinan.totalWords),
     totalQuranChars: meccan.totalChars + medinan.totalChars
   };
 }
@@ -303,7 +308,8 @@ export function getEffectiveSurahsAndStats(
   const mushafType = explicitMushafType || detectMushafType(corpus, baseSurahs);
   const datasetVariant = detectDatasetVariant(baseSurahs, mushafType, corpus);
   const effectiveHash = profile.hash || computeStatisticalProfileHash(profile);
-  const cacheKey = `${mushafType}_${datasetVariant}_${profile.id}_${effectiveHash}`;
+  const tokStrategy = profile.wordRules?.tokenizationStrategy || 'whitespace';
+  const cacheKey = `${mushafType}_${datasetVariant}_${profile.id}_${effectiveHash}_${tokStrategy}`;
 
   const cached = integrationCache.get(cacheKey);
   if (cached) {
@@ -403,8 +409,10 @@ export function getEffectiveSurahsAndStats(
       totalLettersPlain: totalUnits
     };
 
-    // Recompute shortest and longest ayah under the active standard
+    // Recompute shortest and longest ayah and analytical units under the active standard
     let updatedAyahsRecord = baseSurah.ayahs;
+    let surahOriginalWordsTotal = 0;
+    let surahAnalyticalUnitsTotal = 0;
     const rawAyahs = sCorpus.ayahs || [];
     const firstText = rawAyahs[0]?.textSimple || rawAyahs[0]?.textUthmani || '';
     const isBasmalahFirstAyah = firstText.replace(/[\u064B-\u065F\u0670\uFEFF\s]/g, '').startsWith('بسم');
@@ -420,7 +428,10 @@ export function getEffectiveSurahsAndStats(
         const a = surahAyahs[i];
         const raw = a.textUthmani || a.textSimple || '';
         const aChars = analyzeTextWithStandard(raw, profile).totalUnits;
-        const aWords = tokenizeWordsWithStandard(raw, profile).length;
+        const aOriginalWords = tokenizeOriginalQuranWords(raw).length;
+        const aAnalyticalUnits = tokenizeStatisticalUnits(raw, profile).length;
+        surahOriginalWordsTotal += aOriginalWords;
+        surahAnalyticalUnitsTotal += aAnalyticalUnits;
 
         if (aChars < minChars) {
           minChars = aChars;
@@ -428,7 +439,8 @@ export function getEffectiveSurahsAndStats(
             numberInSurah: a.numberInSurah,
             textPlain: a.textSimple,
             textUthmani: a.textUthmani,
-            wordCount: aWords,
+            wordCount: aOriginalWords,
+            analyticalUnitCount: aAnalyticalUnits,
             charCount: aChars,
             ending: baseSurah.ayahs.shortestAyah?.ending
           };
@@ -439,7 +451,8 @@ export function getEffectiveSurahsAndStats(
             numberInSurah: a.numberInSurah,
             textPlain: a.textSimple,
             textUthmani: a.textUthmani,
-            wordCount: aWords,
+            wordCount: aOriginalWords,
+            analyticalUnitCount: aAnalyticalUnits,
             charCount: aChars,
             ending: baseSurah.ayahs.longestAyah?.ending
           };
@@ -451,16 +464,33 @@ export function getEffectiveSurahsAndStats(
         shortestAyah: shortestFound,
         longestAyah: longestFound
       };
+    } else {
+      surahOriginalWordsTotal = baseSurah.totalWords;
+      surahAnalyticalUnitsTotal = baseSurah.totalWords;
     }
+
+    const totalWords = surahOriginalWordsTotal || baseSurah.totalWords;
+    const totalAnalyticalUnits = surahAnalyticalUnitsTotal || totalWords;
 
     return {
       ...baseSurah,
+      totalWords,
+      totalAnalyticalUnits,
       totalChars: totalUnits,
+      avgAyahLengthWords: baseSurah.totalAyahs > 0
+        ? Number((totalWords / baseSurah.totalAyahs).toFixed(2))
+        : baseSurah.avgAyahLengthWords,
+      avgAyahLengthAnalyticalUnits: baseSurah.totalAyahs > 0
+        ? Number((totalAnalyticalUnits / baseSurah.totalAyahs).toFixed(2))
+        : baseSurah.avgAyahLengthWords,
       avgAyahLengthChars: baseSurah.totalAyahs > 0
         ? Number((totalUnits / baseSurah.totalAyahs).toFixed(2))
         : baseSurah.avgAyahLengthChars,
-      avgWordLength: baseSurah.totalWords > 0
-        ? Number((totalUnits / baseSurah.totalWords).toFixed(2))
+      avgWordLength: totalWords > 0
+        ? Number((totalUnits / totalWords).toFixed(2))
+        : baseSurah.avgWordLength,
+      avgAnalyticalUnitLength: totalAnalyticalUnits > 0
+        ? Number((totalUnits / totalAnalyticalUnits).toFixed(2))
         : baseSurah.avgWordLength,
       letters: updatedFingerprint,
       ayahs: updatedAyahsRecord

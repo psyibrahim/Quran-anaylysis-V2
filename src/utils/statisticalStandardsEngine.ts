@@ -1531,6 +1531,128 @@ export function countStatisticalUnits(
   };
 }
 
+const CLITIC_COMBINING_MARK_RE = /[\u0610-\u061A\u0640\u064B-\u065F\u0670\u06D6-\u06ED\u200F\uFEFF]/;
+const CLITIC_TASHKEEL_CHECK_RE = /[\u064B-\u0652\u0670\u06E1]/;
+const CLITIC_VOWEL_RE = /[\u064B-\u0650]/;
+const CLITIC_ARABIC_LETTER_RE = /^[\u0621-\u063A\u0641-\u064A\u0671\u06CC\u06D2]$/;
+
+interface CliticGraphemeCluster {
+  base: string;
+  marks: string;
+  raw: string;
+}
+
+function splitTokenIntoClusters(token: string): CliticGraphemeCluster[] {
+  const clusters: CliticGraphemeCluster[] = [];
+  for (const ch of token) {
+    if (CLITIC_COMBINING_MARK_RE.test(ch)) {
+      if (clusters.length > 0) {
+        const last = clusters[clusters.length - 1];
+        last.marks += ch;
+        last.raw += ch;
+      } else {
+        clusters.push({ base: '', marks: ch, raw: ch });
+      }
+    } else {
+      clusters.push({ base: ch, marks: '', raw: ch });
+    }
+  }
+  return clusters;
+}
+
+function splitConservativeClitics(token: string): string[] {
+  const clusters = splitTokenIntoClusters(token);
+  if (clusters.length < 3 || clusters[0].base === '') {
+    return [token];
+  }
+
+  const hasTashkeel = CLITIC_TASHKEEL_CHECK_RE.test(token);
+  const first = clusters[0];
+  const hasConj = first.base === 'و' || first.base === 'ف';
+  const pos = hasConj ? 1 : 0;
+
+  // Case 1: (و|ف)? (ب|ك)? + ال... (requires >= 2 base Arabic letters in the stem after ال)
+  const hasPrep = pos < clusters.length && (clusters[pos].base === 'ب' || clusters[pos].base === 'ك');
+  const alifIdx = hasPrep ? pos + 1 : pos;
+
+  if (
+    (hasConj || hasPrep) &&
+    alifIdx + 3 < clusters.length &&
+    (clusters[alifIdx].base === 'ا' || clusters[alifIdx].base === 'ٱ') &&
+    clusters[alifIdx + 1].base === 'ل' &&
+    !clusters.slice(0, alifIdx + 2).some(c => !CLITIC_ARABIC_LETTER_RE.test(c.base))
+  ) {
+    const alif = clusters[alifIdx];
+    const laam = clusters[alifIdx + 1];
+    const stemClusters = clusters.slice(alifIdx + 2);
+    const stemLetterCount = stemClusters.filter(c => CLITIC_ARABIC_LETTER_RE.test(c.base)).length;
+
+    if (stemLetterCount >= 2) {
+      const plainAlifClean =
+        alif.base === 'ٱ' || !/[\u064B-\u0655\u0670\u06E1]/.test(alif.marks);
+      const laamSukunOrShaddah = /[\u0652\u06E1\u0651]/.test(laam.marks);
+      const laamHasVowel = CLITIC_VOWEL_RE.test(laam.marks);
+      const nextCluster = stemClusters[0];
+      const isWarshNaql = laamHasVowel && nextCluster.base === 'ا';
+
+      const confident =
+        plainAlifClean &&
+        (alif.base === 'ٱ' ||
+          !hasTashkeel ||
+          laamSukunOrShaddah ||
+          !laamHasVowel ||
+          isWarshNaql);
+
+      if (confident) {
+        const parts: string[] = [];
+        if (hasConj) parts.push(first.raw);
+        if (hasPrep) parts.push(clusters[pos].raw);
+        parts.push(clusters.slice(alifIdx).map(c => c.raw).join(''));
+        return parts;
+      }
+    }
+  }
+
+  // Case 2: (و|ف)? + لل... (elided alif of ال after لِ/لَ)
+  if (
+    pos + 2 < clusters.length &&
+    clusters[pos].base === 'ل' &&
+    clusters[pos + 1].base === 'ل' &&
+    !clusters.slice(0, pos + 2).some(c => !CLITIC_ARABIC_LETTER_RE.test(c.base))
+  ) {
+    const l1 = clusters[pos];
+    const l2 = clusters[pos + 1];
+    const stemAfterL2 = clusters.slice(pos + 2);
+    const stemLetterCount = stemAfterL2.filter(c => CLITIC_ARABIC_LETTER_RE.test(c.base)).length;
+    const isAllahForm = stemLetterCount === 1 && stemAfterL2[0]?.base === 'ه';
+
+    if (stemLetterCount >= 2 || isAllahForm) {
+      const l1Valid = !hasTashkeel || (!/[\u0652\u06E1]/.test(l1.marks) && CLITIC_VOWEL_RE.test(l1.marks));
+      const l2SukunOrShaddah = /[\u0652\u06E1\u0651]/.test(l2.marks);
+      const l2HasVowel = CLITIC_VOWEL_RE.test(l2.marks);
+      const nextCluster = stemAfterL2[0];
+      const isWarshNaql = l2HasVowel && nextCluster.base === 'ا';
+
+      const confident =
+        l1Valid &&
+        (!hasTashkeel ||
+          l2SukunOrShaddah ||
+          !l2HasVowel ||
+          isWarshNaql);
+
+      if (confident) {
+        const parts: string[] = [];
+        if (hasConj) parts.push(first.raw);
+        parts.push(clusters[pos].raw);
+        parts.push(clusters.slice(pos + 1).map(c => c.raw).join(''));
+        return parts;
+      }
+    }
+  }
+
+  return [token];
+}
+
 /**
  * Tokenize a text into statistical words respecting the standard profile.
  */
@@ -1547,24 +1669,91 @@ export function tokenizeWordsWithStandard(
       .filter(w => w.length > 0);
   }
 
-  // Morphological clitics separation: separate attached prepositions and conjunctions
-  // (و، ف، ب، ل، ك) when prefixed to words of length >= 3
+  // Conservative structural clitic separation:
+  // Splits clear conjunction/preposition prefixes (و، ف، ب، ك، ل) only when
+  // anchored by a clear definite-article structure (ال / ٱل / elided للـ),
+  // ignoring diacritics/waqf marks for length checks while preserving them intact.
   const tokens = rawText.trim().split(/\s+/).filter(w => w.length > 0);
   const decomposed: string[] = [];
 
   tokens.forEach(token => {
-    // Check if token starts with waw, faa, baa, laam, or kaaf
-    if (/^[وفبلك]/.test(token) && token.length >= 3) {
-      const prefix = token[0];
-      const remainder = token.slice(1);
-      decomposed.push(prefix);
-      decomposed.push(remainder);
-    } else {
-      decomposed.push(token);
+    const parts = splitConservativeClitics(token);
+    for (let i = 0; i < parts.length; i++) {
+      decomposed.push(parts[i]);
     }
   });
 
   return decomposed;
+}
+
+const GENUINE_ARABIC_WORD_RE = /[\u0621-\u063A\u0641-\u064A\u0671\u06CC\u06D2]/;
+
+/**
+ * Returns true if a token contains at least one genuine Arabic letter
+ * (excludes standalone waqf/pause/rub markers such as ۚ, ۖ, ۞, ۩).
+ */
+export function isGenuineArabicWordToken(token: string): boolean {
+  if (!token) return false;
+  return GENUINE_ARABIC_WORD_RE.test(token);
+}
+
+/**
+ * Extracts original orthographic Quranic words (whitespace-separated),
+ * strictly excluding standalone waqf/pause/rub markers.
+ */
+export function tokenizeOriginalQuranWords(rawText: string): string[] {
+  if (!rawText) return [];
+  return rawText
+    .trim()
+    .split(/\s+/)
+    .filter(w => w.length > 0 && isGenuineArabicWordToken(w));
+}
+
+/**
+ * Tokenizes text into statistical analytical units according to the active profile,
+ * strictly excluding standalone waqf/pause/rub markers.
+ * Attached waqf marks (e.g. بِالْغَيْبِۖ in Warsh) remain attached to their host token.
+ */
+export function tokenizeStatisticalUnits(
+  rawText: string,
+  profile: StatisticalStandardProfile
+): string[] {
+  if (!rawText) return [];
+  return tokenizeWordsWithStandard(rawText, profile).filter(isGenuineArabicWordToken);
+}
+
+export interface StatisticalTokenUnit {
+  text: string;
+  isDetachedPrefix: boolean;
+}
+
+/**
+ * Tokenizes text into analytical units with explicit provenance distinguishing
+ * detached functional prefixes (clitics) from lexical stem words, while
+ * strictly excluding standalone waqf/pause/rub markers.
+ */
+export function tokenizeStatisticalUnitsDetailed(
+  rawText: string,
+  profile: StatisticalStandardProfile
+): StatisticalTokenUnit[] {
+  const originalWords = tokenizeOriginalQuranWords(rawText);
+  if (originalWords.length === 0) return [];
+
+  if (profile.wordRules.tokenizationStrategy === 'whitespace') {
+    return originalWords.map(w => ({ text: w, isDetachedPrefix: false }));
+  }
+
+  const units: StatisticalTokenUnit[] = [];
+  for (let i = 0; i < originalWords.length; i++) {
+    const parts = splitConservativeClitics(originalWords[i]);
+    for (let j = 0; j < parts.length; j++) {
+      units.push({
+        text: parts[j],
+        isDetachedPrefix: parts.length > 1 && j < parts.length - 1
+      });
+    }
+  }
+  return units;
 }
 
 /**

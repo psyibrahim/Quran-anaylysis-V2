@@ -79,11 +79,11 @@ const AVAILABLE_METRICS: MetricDefinition[] = [
   },
   {
     id: 'totalWords',
-    label: 'إجمالي الكلمات',
+    label: 'إجمالي الكلمات القرآنية',
     category: 'أساسية',
     getValue: (s) => s.totalWords.toLocaleString('en-US'),
-    suffix: 'كلمة',
-    description: 'المجموع الكلي لألفاظ السورة',
+    suffix: 'كلمة قرآنية',
+    description: 'المجموع الكلي للكلمات القرآنية الأصلية بالسورة (دون علامات الوقف)',
     colorClass: 'text-teal-300'
   },
   {
@@ -276,6 +276,7 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
   } = useQuranCorpus();
 
   const { activeProfile } = useStatisticalStandards();
+  const isCliticsActive = activeProfile.wordRules.tokenizationStrategy === 'morphological_clitics';
 
   // Dynamically resolve the effective surahs list and current surah based on the active statistical standard
   const allSurahs = useMemo(() => {
@@ -610,8 +611,13 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
               <strong className="text-[#1A5C5C] dark:text-[#F4F0E7] text-base font-bold">{surah.totalAyahs}</strong>
             </div>
             <div className="p-3 rounded-[6px] bg-[#F7F4EA] dark:bg-[#101817] border border-[#DED8C9] dark:border-[#33433F] text-center min-w-[100px]">
-              <span className="text-[#53605E] dark:text-[#B7C1BC] block text-[11px] mb-0.5">الكلمات</span>
+              <span className="text-[#53605E] dark:text-[#B7C1BC] block text-[11px] mb-0.5">الكلمات القرآنية</span>
               <strong className="text-[#1A5C5C] dark:text-[#F4F0E7] text-base font-bold">{surah.totalWords.toLocaleString('en-US')}</strong>
+              {isCliticsActive && surah.totalAnalyticalUnits !== undefined && (
+                <span className="block text-[10px] text-[#7B8885] dark:text-[#8B9B96] mt-0.5">
+                  {surah.totalAnalyticalUnits.toLocaleString('en-US')} وحدة تحليلية
+                </span>
+              )}
             </div>
             <div className="p-3 rounded-[6px] bg-[#F7F4EA] dark:bg-[#101817] border border-[#DED8C9] dark:border-[#33433F] text-center min-w-[100px]">
               <span className="text-[#53605E] dark:text-[#B7C1BC] block text-[11px] mb-0.5">الحروف</span>
@@ -1361,7 +1367,13 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
                     </span>
                   </div>
                   <div className={`flex items-center gap-3 text-[10px] pt-0.5 ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-                    <span>{surah.ayahs.shortestAyah.wordCount} كلمات</span>
+                    <span>{surah.ayahs.shortestAyah.wordCount} كلمة قرآنية</span>
+                    {isCliticsActive && surah.ayahs.shortestAyah.analyticalUnitCount !== undefined && (
+                      <>
+                        <span>•</span>
+                        <span>{surah.ayahs.shortestAyah.analyticalUnitCount} وحدة تحليلية</span>
+                      </>
+                    )}
                     <span>•</span>
                     <span>{surah.ayahs.shortestAyah.charCount} حرف</span>
                   </div>
@@ -1391,7 +1403,13 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
                     </span>
                   </div>
                   <div className={`flex items-center gap-3 text-[10px] pt-0.5 ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-                    <span>{surah.ayahs.longestAyah.wordCount} كلمة</span>
+                    <span>{surah.ayahs.longestAyah.wordCount} كلمة قرآنية</span>
+                    {isCliticsActive && surah.ayahs.longestAyah.analyticalUnitCount !== undefined && (
+                      <>
+                        <span>•</span>
+                        <span>{surah.ayahs.longestAyah.analyticalUnitCount} وحدة تحليلية</span>
+                      </>
+                    )}
                     <span>•</span>
                     <span>{surah.ayahs.longestAyah.charCount} حرف</span>
                   </div>
@@ -1540,7 +1558,10 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
           <div className={`flex items-center gap-2 text-xs ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
             <span className="font-bold text-[#1A5C5C] dark:text-[#C5A16A]">{formatSurahName(surah.name)} (#{surah.number})</span>
             <span>•</span>
-            <span>{surah.totalAyahs} آية • {surah.totalWords.toLocaleString('en-US')} كلمة</span>
+            <span>
+              {surah.totalAyahs} آية • {surah.totalWords.toLocaleString('en-US')} كلمة قرآنية
+              {isCliticsActive && surah.totalAnalyticalUnits !== undefined && ` • ${surah.totalAnalyticalUnits.toLocaleString('en-US')} وحدة تحليلية`}
+            </span>
           </div>
 
           <div className="flex items-center gap-2 shrink-0 ml-auto">

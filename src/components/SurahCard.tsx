@@ -120,7 +120,7 @@ export const SurahCard: React.FC<SurahCardProps> = ({
             </span>
           </div>
           <div className="p-1 rounded-[4px] border-x border-[#E8E2D6] dark:border-[#23302D]">
-            <span className="block text-[10px] text-[#7B8885] dark:text-[#7D8C87] font-sans-arabic mb-0.5">الكلمات</span>
+            <span className="block text-[10px] text-[#7B8885] dark:text-[#7D8C87] font-sans-arabic mb-0.5">كلمة قرآنية</span>
             <span className="font-mono font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
               {surah.totalWords.toLocaleString()}
             </span>
