@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import {
   WordHighlightRange,
   ColorPaletteItem,
@@ -10,27 +10,44 @@ import {
   parseVerseTokens,
   VerseDisplayToken,
   findRangeForWord,
-  applyHighlightRange,
-  removeHighlightRange,
   resolveColorItem,
   resolveUnifiedRoleFromColorId,
   getUnifiedHighlightStyle,
 } from '../../utils/mutashabihatColorEngine';
+import {
+  ManualWordSelectionState,
+  createInitialSelectionState,
+  makeWordSelectionId,
+  applyNormalWordClick,
+  applyCtrlWordClick,
+  applyShiftWordClick,
+  clearWordSelection,
+  undoWordSelection,
+  groupSelectedWordsIntoRuns,
+  applyColorToWordRuns,
+  removeColorFromWordRuns,
+} from '../../utils/manualWordSelection';
 import { isDarkThemeActive } from '../../search/cssHighlightRegistry';
-import { 
-  RotateCcw, 
-  RotateCw, 
-  Eye, 
-  EyeOff, 
-  ZoomIn, 
-  ZoomOut, 
-  X, 
-  Trash2, 
-  BookmarkCheck, 
-  Check, 
+import {
+  RotateCcw,
+  Undo2,
+  Redo2,
+  Eye,
+  EyeOff,
+  ZoomIn,
+  ZoomOut,
+  X,
+  Trash2,
+  Check,
   HelpCircle,
-  Copy 
+  Copy,
 } from 'lucide-react';
+
+export interface SelectionSummaryInfo {
+  totalWords: number;
+  verseCount: number;
+  previewText: string;
+}
 
 interface QuranVerseColorWorkbenchProps {
   textUthmani: string;
@@ -42,31 +59,105 @@ interface QuranVerseColorWorkbenchProps {
   readOnly?: boolean;
   fontSize?: number;
   compact?: boolean;
+  verseId?: string;
+  selectionState?: ManualWordSelectionState;
+  onWordSelect?: (
+    wordId: string,
+    meta: {
+      shiftKey: boolean;
+      ctrlOrMetaKey: boolean;
+      existingRangeWordIds?: string[];
+    }
+  ) => void;
+  onSelectionUndo?: () => void;
+  onSelectionClear?: () => void;
+  onApplyColorToSelection?: (colorId: string, note?: string) => void;
+  onRemoveColorFromSelection?: () => void;
+  isActionToolbarOwner?: boolean;
+  selectionSummary?: SelectionSummaryInfo | null;
 }
 
 export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> = ({
   textUthmani,
   ranges,
-  palette,
-  selectedColorId,
+  palette: _palette,
+  selectedColorId: _selectedColorId,
   onRangesChange,
   onSelectColor,
   readOnly = false,
   fontSize: externalFontSize,
-  compact = false
+  compact = false,
+  verseId,
+  selectionState: controlledSelectionState,
+  onWordSelect,
+  onSelectionUndo,
+  onSelectionClear,
+  onApplyColorToSelection,
+  onRemoveColorFromSelection,
+  isActionToolbarOwner = true,
+  selectionSummary: externalSelectionSummary,
 }) => {
+  const resolvedVerseId = verseId || 'standalone';
+
   // All display tokens (real words + authentic waqf marks in authentic positions)
   const tokens = useMemo<VerseDisplayToken[]>(() => parseVerseTokens(textUthmani), [textUthmani]);
 
   // Words parsed purely from the authentic text (real words only)
   const words = useMemo(() => getUthmaniWords(textUthmani), [textUthmani]);
 
-  // Current selection indices [start, end] inclusive (0-indexed)
-  const [selection, setSelection] = useState<[number, number] | null>(null);
+  const localOrderedWordIds = useMemo(
+    () => words.map((_, idx) => makeWordSelectionId(resolvedVerseId, idx)),
+    [words, resolvedVerseId]
+  );
 
-  // Undo / Redo history stacks
+  // Local fallback selection state (when used standalone without parent studio controller)
+  const [localSelectionState, setLocalSelectionState] = useState<ManualWordSelectionState>(
+    createInitialSelectionState
+  );
+
+  const activeSelectionState = controlledSelectionState ?? localSelectionState;
+  const isControlledSelection = Boolean(controlledSelectionState);
+
+  // Color Undo / Redo history stacks (kept intact independently from Selection Undo)
   const [undoStack, setUndoStack] = useState<WordHighlightRange[][]>([]);
   const [redoStack, setRedoStack] = useState<WordHighlightRange[][]>([]);
+  const lastCommittedRangesRef = useRef<WordHighlightRange[]>(ranges);
+  const prevVerseIdRef = useRef<string>(resolvedVerseId);
+
+  const areRangesEqual = (a: WordHighlightRange[], b: WordHighlightRange[]): boolean => {
+    if (a === b) return true;
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (
+        a[i].id !== b[i].id ||
+        a[i].colorId !== b[i].colorId ||
+        a[i].startIndex !== b[i].startIndex ||
+        a[i].endIndex !== b[i].endIndex ||
+        a[i].note !== b[i].note
+      ) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  useEffect(() => {
+    if (prevVerseIdRef.current !== resolvedVerseId) {
+      prevVerseIdRef.current = resolvedVerseId;
+      lastCommittedRangesRef.current = ranges;
+      setUndoStack([]);
+      setRedoStack([]);
+      return;
+    }
+    if (!areRangesEqual(ranges, lastCommittedRangesRef.current)) {
+      const prevCommitted = lastCommittedRangesRef.current;
+      lastCommittedRangesRef.current = ranges;
+      setUndoStack((prev) => [...prev, prevCommitted]);
+      setRedoStack([]);
+    } else {
+      lastCommittedRangesRef.current = ranges;
+    }
+  }, [ranges, resolvedVerseId]);
 
   // Visual settings
   const [fontSize, setFontSize] = useState<number>(22); // px
@@ -75,19 +166,22 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
   const [copied, setCopied] = useState<boolean>(false);
 
   const handleCopyVerse = useCallback(() => {
-    const rawReconstructed = tokens.map(t => t.text + t.separatorAfter).join('');
+    const rawReconstructed = tokens.map((t) => t.text + t.separatorAfter).join('');
     if (navigator?.clipboard?.writeText) {
-      navigator.clipboard.writeText(rawReconstructed).then(() => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      }).catch(() => {});
+      navigator.clipboard
+        .writeText(rawReconstructed)
+        .then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        })
+        .catch(() => {});
     }
   }, [tokens]);
 
   // Theme state for accurate light/dark hatching & green fill
   const [isDark, setIsDark] = useState<boolean>(() => isDarkThemeActive());
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
     const observer = new MutationObserver(() => {
       setIsDark(isDarkThemeActive());
@@ -102,113 +196,141 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
   // Always restrict interactive choices to the 3 unified criteria only
   const unifiedPalette = DEFAULT_COLOR_PALETTE;
 
-  // Active color item
-  const activeColor = useMemo(() => {
-    if (!selectedColorId) return unifiedPalette[0] || null;
-    return unifiedPalette.find(c => c.id === selectedColorId) || unifiedPalette[0] || null;
-  }, [selectedColorId, unifiedPalette]);
+  // Push new color state to color undo stack
+  const pushColorState = useCallback(
+    (newRanges: WordHighlightRange[]) => {
+      setUndoStack((prev) => [...prev, ranges]);
+      setRedoStack([]);
+      lastCommittedRangesRef.current = newRanges;
+      onRangesChange(newRanges);
+    },
+    [ranges, onRangesChange]
+  );
 
-  // Push new state to undo stack
-  const pushState = useCallback((newRanges: WordHighlightRange[]) => {
-    setUndoStack(prev => [...prev, ranges]);
-    setRedoStack([]); // Clear redo on new action
-    onRangesChange(newRanges);
-  }, [ranges, onRangesChange]);
-
-  const handleUndo = () => {
+  const handleColorUndo = () => {
     if (undoStack.length === 0) return;
     const previous = undoStack[undoStack.length - 1];
-    setUndoStack(prev => prev.slice(0, prev.length - 1));
-    setRedoStack(prev => [...prev, ranges]);
+    setUndoStack((prev) => prev.slice(0, prev.length - 1));
+    setRedoStack((prev) => [...prev, ranges]);
+    lastCommittedRangesRef.current = previous;
     onRangesChange(previous);
   };
 
-  const handleRedo = () => {
+  const handleColorRedo = () => {
     if (redoStack.length === 0) return;
     const next = redoStack[redoStack.length - 1];
-    setRedoStack(prev => prev.slice(0, prev.length - 1));
-    setUndoStack(prev => [...prev, ranges]);
+    setRedoStack((prev) => prev.slice(0, prev.length - 1));
+    setUndoStack((prev) => [...prev, ranges]);
+    lastCommittedRangesRef.current = next;
     onRangesChange(next);
   };
 
-  // Word click handler
+  // Multi-step Selection Undo handler (NEVER alters applied colors)
+  const handleSelectionUndo = () => {
+    if (readOnly || activeSelectionState.history.length === 0) return;
+    if (onSelectionUndo) {
+      onSelectionUndo();
+      return;
+    }
+    setLocalSelectionState((prev) => undoWordSelection(prev));
+  };
+
+  const handleClearSelection = () => {
+    if (onSelectionClear) {
+      onSelectionClear();
+      return;
+    }
+    setLocalSelectionState((prev) => clearWordSelection(prev));
+  };
+
+  // Word click handler: normal click, Ctrl/Meta+Click (sparse toggle), cumulative Shift+Click
   const handleWordClick = (wordIdx: number, e: React.MouseEvent) => {
     if (readOnly) return;
 
-    // If Shift was pressed or we already have an active selection, extend the range
-    if (e.shiftKey && selection !== null) {
-      const min = Math.min(selection[0], wordIdx);
-      const max = Math.max(selection[1], wordIdx);
-      setSelection([min, max]);
-      return;
-    }
+    const wordId = makeWordSelectionId(resolvedVerseId, wordIdx);
+    const isShift = e.shiftKey;
+    const isCtrlOrMeta = e.ctrlKey || e.metaKey;
 
-    if (selection !== null && selection[0] !== selection[1] && wordIdx >= selection[0] && wordIdx <= selection[1]) {
-      // Clicked inside selected multi-word range -> deselect
-      setSelection(null);
-      return;
-    }
-
-    // If word is already part of an existing range, select that whole range
     const existingRange = findRangeForWord(ranges, wordIdx);
-    if (existingRange && (selection === null || selection[0] !== existingRange.startIndex || selection[1] !== existingRange.endIndex)) {
-      setSelection([existingRange.startIndex, existingRange.endIndex]);
-      setRangeNoteInput(existingRange.note || '');
-      if (resolveUnifiedRoleFromColorId(existingRange.colorId)) {
-        onSelectColor(existingRange.colorId);
+    const existingRangeWordIds = existingRange
+      ? Array.from(
+          { length: existingRange.endIndex - existingRange.startIndex + 1 },
+          (_, offset) => makeWordSelectionId(resolvedVerseId, existingRange.startIndex + offset)
+        )
+      : undefined;
+
+    if (!isShift && !isCtrlOrMeta) {
+      if (existingRange) {
+        setRangeNoteInput(existingRange.note || '');
+        if (resolveUnifiedRoleFromColorId(existingRange.colorId)) {
+          onSelectColor(existingRange.colorId);
+        }
+      } else {
+        setRangeNoteInput('');
       }
+    }
+
+    if (onWordSelect) {
+      onWordSelect(wordId, {
+        shiftKey: isShift,
+        ctrlOrMetaKey: isCtrlOrMeta,
+        existingRangeWordIds,
+      });
       return;
     }
 
-    // If single word selected again, deselect
-    if (selection && selection[0] === wordIdx && selection[1] === wordIdx) {
-      setSelection(null);
-      return;
-    }
-
-    // Default: select this word
-    setSelection([wordIdx, wordIdx]);
-    setRangeNoteInput('');
+    setLocalSelectionState((prev) => {
+      if (isShift) {
+        return applyShiftWordClick(prev, wordId, localOrderedWordIds);
+      }
+      if (isCtrlOrMeta) {
+        return applyCtrlWordClick(prev, wordId);
+      }
+      return applyNormalWordClick(prev, wordId, existingRangeWordIds);
+    });
   };
 
-  // Expand or shrink selection
-  const handleExtendToWord = (wordIdx: number) => {
-    if (selection === null) {
-      setSelection([wordIdx, wordIdx]);
-      return;
-    }
-    const min = Math.min(selection[0], wordIdx);
-    const max = Math.max(selection[1], wordIdx);
-    setSelection([min, max]);
-  };
-
-  // Apply color to the current selection
+  // Apply color to selected words (sparse or contiguous, single-verse or multi-verse)
   const handleApplyColor = (colorId: string) => {
-    if (selection === null || words.length === 0) return;
-    const [start, end] = selection;
-    const newRange: WordHighlightRange = {
-      id: `range_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-      colorId,
-      startIndex: start,
-      endIndex: end,
-      note: rangeNoteInput.trim() || undefined,
-      indexedBy: 'word',
-      updatedAt: new Date().toISOString()
-    };
+    if (onApplyColorToSelection) {
+      onApplyColorToSelection(colorId, rangeNoteInput.trim() || undefined);
+      setRangeNoteInput('');
+      return;
+    }
 
-    const nextRanges = applyHighlightRange(ranges, newRange, words.length);
-    pushState(nextRanges);
-    setSelection(null);
+    if (words.length === 0) return;
+    const runs = groupSelectedWordsIntoRuns(
+      activeSelectionState.selectedIds,
+      resolvedVerseId,
+      words.length
+    );
+    if (runs.length === 0) return;
+
+    const nextRanges = applyColorToWordRuns(ranges, runs, colorId, words.length, rangeNoteInput);
+    pushColorState(nextRanges);
+    setLocalSelectionState((prev) => clearWordSelection(prev));
     setRangeNoteInput('');
   };
 
-  // Remove highlight from current selection
+  // Remove highlight from selected words (sparse or contiguous)
   const handleRemoveColor = () => {
-    if (selection === null || words.length === 0) return;
-    const [start, end] = selection;
-    const nextRanges = removeHighlightRange(ranges, start, end, words.length);
-    pushState(nextRanges);
-    setSelection(null);
+    if (onRemoveColorFromSelection) {
+      onRemoveColorFromSelection();
+      setRangeNoteInput('');
+      return;
+    }
+
+    if (words.length === 0) return;
+    const runs = groupSelectedWordsIntoRuns(
+      activeSelectionState.selectedIds,
+      resolvedVerseId,
+      words.length
+    );
+    if (runs.length === 0) return;
+
+    const nextRanges = removeColorFromWordRuns(ranges, runs, words.length);
+    pushColorState(nextRanges);
+    setLocalSelectionState((prev) => clearWordSelection(prev));
     setRangeNoteInput('');
   };
 
@@ -216,51 +338,118 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
   const handleClearAll = () => {
     if (ranges.length === 0) return;
     if (window.confirm('هل تريد مسح جميع التلوينات من هذه الآية؟')) {
-      pushState([]);
-      setSelection(null);
+      pushColorState([]);
+      handleClearSelection();
     }
   };
 
-  // Selection statistics
-  const selectionInfo = useMemo(() => {
-    if (selection === null) return null;
-    const count = selection[1] - selection[0] + 1;
-    const selectedWordsText = words.slice(selection[0], selection[1] + 1).join(' ');
-    const existingRange = findRangeForWord(ranges, selection[0]);
-    return { count, selectedWordsText, existingRange };
-  }, [selection, words, ranges]);
+  // Local verse selection stats (fallback when externalSelectionSummary is not provided)
+  const localRunsInVerse = useMemo(
+    () =>
+      groupSelectedWordsIntoRuns(
+        activeSelectionState.selectedIds,
+        resolvedVerseId,
+        words.length
+      ),
+    [activeSelectionState.selectedIds, resolvedVerseId, words.length]
+  );
+
+  const localSelectedIndices = useMemo(() => {
+    const list: number[] = [];
+    for (const run of localRunsInVerse) {
+      for (let i = run.startIndex; i <= run.endIndex; i++) {
+        list.push(i);
+      }
+    }
+    return list;
+  }, [localRunsInVerse]);
+
+  const effectiveSelectionSummary: SelectionSummaryInfo | null = useMemo(() => {
+    if (isControlledSelection) {
+      if (externalSelectionSummary && externalSelectionSummary.totalWords > 0) {
+        return externalSelectionSummary;
+      }
+      if (activeSelectionState.selectedIds.size === 0) return null;
+    }
+    if (localSelectedIndices.length === 0) return null;
+    const previewParts = localRunsInVerse.map((run) =>
+      words.slice(run.startIndex, run.endIndex + 1).join(' ')
+    );
+    return {
+      totalWords: localSelectedIndices.length,
+      verseCount: 1,
+      previewText: previewParts.join(' · '),
+    };
+  }, [
+    isControlledSelection,
+    externalSelectionSummary,
+    activeSelectionState.selectedIds.size,
+    localSelectedIndices.length,
+    localRunsInVerse,
+    words,
+  ]);
+
+  const canUndoSelection = !readOnly && activeSelectionState.history.length > 0;
+  const shouldShowActionToolbar =
+    !readOnly &&
+    isActionToolbarOwner &&
+    effectiveSelectionSummary !== null &&
+    effectiveSelectionSummary.totalWords > 0;
 
   const currentFontSize = externalFontSize ?? fontSize;
 
   return (
-    <div className={`w-full font-sans-arabic ${
-      compact 
-        ? 'space-y-2' 
-        : 'bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] p-4 sm:p-5 shadow-xs space-y-3'
-    }`}>
+    <div
+      className={`w-full font-sans-arabic ${
+        compact
+          ? 'space-y-2'
+          : 'bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] p-4 sm:p-5 shadow-xs space-y-3'
+      }`}
+    >
       {/* Top Toolbar: Rendered in standard mode or streamlined 1-line bar when actively editing in compact mode */}
       {compact ? (
         !readOnly && (
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs py-1 px-2 bg-[#F1ECE0]/75 dark:bg-[#142825]/80 rounded-[6px] border border-[#DED8C9]/80 dark:border-[#33433F]/80">
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
+              {/* Primary Per-Verse Selection Undo Arrow */}
               <button
                 type="button"
-                onClick={handleUndo}
-                disabled={undoStack.length === 0}
-                className="p-1 rounded-[4px] hover:bg-[#DED8C9]/45 dark:hover:bg-[#1D3531] text-[#53605E] dark:text-[#B7C1BC] disabled:opacity-30 cursor-pointer"
-                title="تراجع عن آخر تلوين (Ctrl+Z)"
+                data-testid="selection-undo-btn"
+                onClick={handleSelectionUndo}
+                disabled={!canUndoSelection}
+                className="p-1 rounded-[4px] hover:bg-[#DED8C9]/45 dark:hover:bg-[#1D3531] text-[#53605E] dark:text-[#B7C1BC] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                title="تراجع عن آخر خطوة تحديد"
+                aria-label="تراجع عن آخر خطوة تحديد"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
               </button>
+
+              <span className="h-3.5 w-px bg-[#DED8C9] dark:bg-[#33433F] mx-0.5" />
+
+              {/* Preserved Color Undo / Redo Buttons */}
               <button
                 type="button"
-                onClick={handleRedo}
-                disabled={redoStack.length === 0}
-                className="p-1 rounded-[4px] hover:bg-[#DED8C9]/45 dark:hover:bg-[#1D3531] text-[#53605E] dark:text-[#B7C1BC] disabled:opacity-30 cursor-pointer"
-                title="إعادة التلوين (Ctrl+Y)"
+                data-testid="color-undo-btn"
+                onClick={handleColorUndo}
+                disabled={undoStack.length === 0}
+                className="p-1 rounded-[4px] hover:bg-[#DED8C9]/45 dark:hover:bg-[#1D3531] text-[#53605E] dark:text-[#B7C1BC] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                title="تراجع عن آخر تلوين (Ctrl+Z)"
+                aria-label="تراجع عن آخر تلوين"
               >
-                <RotateCw className="w-3.5 h-3.5" />
+                <Undo2 className="w-3.5 h-3.5" />
               </button>
+              <button
+                type="button"
+                data-testid="color-redo-btn"
+                onClick={handleColorRedo}
+                disabled={redoStack.length === 0}
+                className="p-1 rounded-[4px] hover:bg-[#DED8C9]/45 dark:hover:bg-[#1D3531] text-[#53605E] dark:text-[#B7C1BC] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                title="إعادة التلوين (Ctrl+Y)"
+                aria-label="إعادة التلوين"
+              >
+                <Redo2 className="w-3.5 h-3.5" />
+              </button>
+
               <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] tabular-nums px-1">
                 {ranges.length} مقاطع ملونة
               </span>
@@ -288,27 +477,45 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
       ) : (
         /* Standard Standalone Top Toolbar */
         <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70 text-xs">
-          <div className="flex items-center gap-1.5">
-            {/* Undo Button */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* Primary Per-Verse Selection Undo Arrow */}
             <button
               type="button"
-              onClick={handleUndo}
-              disabled={undoStack.length === 0 || readOnly}
-              className="p-1.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#F1ECE0] disabled:opacity-40 cursor-pointer"
-              title="تراجع عن آخر تلوين (Ctrl+Z)"
+              data-testid="selection-undo-btn"
+              onClick={handleSelectionUndo}
+              disabled={!canUndoSelection}
+              className="p-1.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#F1ECE0] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              title="تراجع عن آخر خطوة تحديد"
+              aria-label="تراجع عن آخر خطوة تحديد"
             >
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
 
-            {/* Redo Button */}
+            <span className="h-4 w-px bg-[#DED8C9] dark:bg-[#33433F] mx-0.5" />
+
+            {/* Preserved Color Undo / Redo Buttons */}
             <button
               type="button"
-              onClick={handleRedo}
-              disabled={redoStack.length === 0 || readOnly}
-              className="p-1.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#F1ECE0] disabled:opacity-40 cursor-pointer"
-              title="إعادة التلوين (Ctrl+Y)"
+              data-testid="color-undo-btn"
+              onClick={handleColorUndo}
+              disabled={undoStack.length === 0 || readOnly}
+              className="p-1.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#F1ECE0] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              title="تراجع عن آخر تلوين (Ctrl+Z)"
+              aria-label="تراجع عن آخر تلوين"
             >
-              <RotateCw className="w-3.5 h-3.5" />
+              <Undo2 className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              type="button"
+              data-testid="color-redo-btn"
+              onClick={handleColorRedo}
+              disabled={redoStack.length === 0 || readOnly}
+              className="p-1.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#F1ECE0] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              title="إعادة التلوين (Ctrl+Y)"
+              aria-label="إعادة التلوين"
+            >
+              <Redo2 className="w-3.5 h-3.5" />
             </button>
 
             <span className="h-4 w-px bg-[#DED8C9] dark:bg-[#33433F] mx-1" />
@@ -317,16 +524,18 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
             <div className="flex items-center gap-1 text-[#53605E] dark:text-[#B7C1BC]">
               <button
                 type="button"
-                onClick={() => setFontSize(prev => Math.max(16, prev - 2))}
+                onClick={() => setFontSize((prev) => Math.max(16, prev - 2))}
                 className="p-1.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:bg-[#F1ECE0] cursor-pointer"
                 title="تصغير خط الآية"
               >
                 <ZoomOut className="w-3.5 h-3.5" />
               </button>
-              <span className="font-mono text-[11px] px-1 text-[#0F1419] dark:text-[#F4F0E7] tabular-nums font-bold">{currentFontSize}px</span>
+              <span className="font-mono text-[11px] px-1 text-[#0F1419] dark:text-[#F4F0E7] tabular-nums font-bold">
+                {currentFontSize}px
+              </span>
               <button
                 type="button"
-                onClick={() => setFontSize(prev => Math.min(36, prev + 2))}
+                onClick={() => setFontSize((prev) => Math.min(36, prev + 2))}
                 className="p-1.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:bg-[#F1ECE0] cursor-pointer"
                 title="تكبير خط الآية"
               >
@@ -364,7 +573,11 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
               }`}
               title="نسخ نص الآية الشريفة كاملاً إلى الحافظة"
             >
-              {copied ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+              {copied ? (
+                <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              ) : (
+                <Copy className="w-3.5 h-3.5" />
+              )}
               <span>{copied ? 'تم النسخ' : 'نسخ الآية'}</span>
             </button>
           </div>
@@ -383,24 +596,30 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
       )}
 
       {/* Main Authentic Quranic Verse Canvas */}
-      <div 
+      <div
+        data-testid="manual-coloring-verse-canvas"
+        data-verse-id={resolvedVerseId}
+        onMouseDown={(e) => {
+          if (!readOnly && (e.shiftKey || e.ctrlKey || e.metaKey || e.detail > 1)) {
+            e.preventDefault();
+          }
+        }}
         className={`${
-          compact 
-            ? 'py-1 select-text transition-all'
-            : 'p-4 sm:p-5 rounded-[8px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] select-text transition-all'
-        }`}
+          compact
+            ? 'py-1 transition-all'
+            : 'p-4 sm:p-5 rounded-[8px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] transition-all'
+        } ${readOnly ? 'select-text' : 'select-none'}`}
         dir="rtl"
       >
-        <div 
-          className={`font-quran text-[#0F1419] dark:text-[#F4F0E7] text-right flex flex-wrap items-center select-text isolate ${
-            compact ? 'leading-[2.1] gap-y-1' : 'leading-[2.4] gap-y-2'
-          }`}
+        <div
+          className={`font-quran text-[#0F1419] dark:text-[#F4F0E7] text-right flex flex-wrap items-center isolate ${
+            readOnly ? 'select-text' : 'select-none'
+          } ${compact ? 'leading-[2.1] gap-y-1' : 'leading-[2.4] gap-y-2'}`}
           style={{ fontSize: `calc(${currentFontSize}px * var(--app-font-scale, 1.2) / 1.2)` }}
         >
           {tokens.map((token, tIdx) => {
             // Standalone Waqf mark or symbol (NOT a word)
             if (!token.isWord) {
-              // Find adjacent previous and next real word indices to see if this waqf mark sits inside a highlighted range
               let prevWordIdx = -1;
               for (let i = tIdx - 1; i >= 0; i--) {
                 if (tokens[i].isWord) {
@@ -416,7 +635,6 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
                 }
               }
 
-              // Check if both previous and next words share the same unified highlight range
               let waqfRole: UnifiedHighlightRole | null = null;
               if (!hideHighlights && prevWordIdx >= 0 && nextWordIdx >= 0) {
                 const prevRange = findRangeForWord(ranges, prevWordIdx);
@@ -432,8 +650,8 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
                 <React.Fragment key={`token_frag_${tIdx}`}>
                   <span
                     className={`relative isolate inline-block pointer-events-none cursor-default text-[#7B8885] dark:text-[#8B9B96] font-normal ${
-                      isGluedToPrev ? 'ms-0 pe-0.5 ps-0' : 'px-1'
-                    }`}
+                      readOnly ? '' : 'select-none'
+                    } ${isGluedToPrev ? 'ms-0 pe-0.5 ps-0' : 'px-1'}`}
                   >
                     {waqfRole && (
                       <span
@@ -456,8 +674,10 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
 
             // Real Quranic lexical word
             const wIdx = token.wordIndex;
+            const wordId = makeWordSelectionId(resolvedVerseId, wIdx);
             const range = findRangeForWord(ranges, wIdx);
-            const isWordSelected = selection !== null && wIdx >= selection[0] && wIdx <= selection[1];
+            const isWordSelected = !readOnly && activeSelectionState.selectedIds.has(wordId);
+            const isAnchorWord = !readOnly && activeSelectionState.anchorId === wordId;
 
             // Resolve unified role ONLY; unclassifiable legacy ranges remain unhighlighted
             const role: UnifiedHighlightRole | null =
@@ -476,17 +696,27 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
             return (
               <React.Fragment key={`word_frag_${wIdx}`}>
                 <span
+                  data-testid={`quran-word-${wIdx}`}
+                  data-word-id={wordId}
+                  data-word-index={wIdx}
+                  data-selected={isWordSelected ? 'true' : 'false'}
+                  data-anchor={isAnchorWord ? 'true' : 'false'}
+                  aria-pressed={readOnly ? undefined : isWordSelected}
                   onClick={(e) => handleWordClick(wIdx, e)}
                   title={
                     range
                       ? role && colorItem
                         ? `«${token.text}» (كلمة ${wIdx + 1} من ${words.length}) — المعيار: ${colorItem.name}${range.note ? ` (${range.note})` : ''}`
                         : `«${token.text}» (كلمة ${wIdx + 1} من ${words.length}) — نطاق محفوظ غير مصنف ضمن المعايير الثلاثة${range.note ? ` (${range.note})` : ''}`
-                      : `«${token.text}» (كلمة ${wIdx + 1} من ${words.length}) — انقر للتحديد، أو مع Shift لتحديد مقطع`
+                      : `«${token.text}» (كلمة ${wIdx + 1} من ${words.length}) — انقر للتحديد، Ctrl للتحديد المتفرق، Shift لتمديد المقطع`
                   }
-                  className={`relative isolate inline-block ${spacingClasses} py-0.5 rounded-[4px] cursor-pointer transition-colors duration-150 ${
+                  className={`relative isolate inline-block ${spacingClasses} py-0.5 rounded-[4px] ${
+                    readOnly ? 'cursor-default' : 'cursor-pointer select-none'
+                  } transition-colors duration-150 ${
                     isWordSelected
-                      ? 'ring-2 ring-[#1A5C5C] dark:ring-[#C5A16A] bg-[#1A5C5C]/20 dark:bg-[#C5A16A]/25 font-bold z-10'
+                      ? 'ring-2 ring-[#1A5C5C] dark:ring-[#C5A16A] ring-offset-1 ring-offset-[#F7F4EA] dark:ring-offset-[#121C1B] bg-[#1A5C5C]/20 dark:bg-[#C5A16A]/25 font-bold z-10'
+                      : readOnly
+                      ? ''
                       : 'hover:bg-[#DED8C9]/35 dark:hover:bg-[#33433F]/40'
                   }`}
                 >
@@ -517,23 +747,32 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
       </div>
 
       {/* Interactive Selection Action Toolbar */}
-      {!readOnly && selection !== null && (
-        <div className="p-3 sm:p-3.5 rounded-[8px] bg-[#F1ECE0]/85 dark:bg-[#142825]/90 border border-[#DED8C9] dark:border-[#33433F] space-y-2.5">
+      {shouldShowActionToolbar && effectiveSelectionSummary && (
+        <div
+          data-testid="selection-action-toolbar"
+          className="p-3 sm:p-3.5 rounded-[8px] bg-[#F1ECE0]/85 dark:bg-[#142825]/90 border border-[#DED8C9] dark:border-[#33433F] space-y-2.5"
+        >
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 pb-2 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
               <span className="w-1.5 h-3.5 rounded-xs bg-[#1A5C5C] dark:bg-[#C5A16A] shrink-0" />
               <span className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                المقطع المحدد: ({selectionInfo?.count} {selectionInfo?.count === 1 ? 'كلمة' : 'كلمات'})
+                المحدد: ({effectiveSelectionSummary.totalWords}{' '}
+                {effectiveSelectionSummary.totalWords === 1 ? 'كلمة' : 'كلمات'}
+                {effectiveSelectionSummary.verseCount > 1
+                  ? ` في ${effectiveSelectionSummary.verseCount} آيات`
+                  : ''}
+                )
               </span>
-              <span className="text-xs font-quran text-[#1A5C5C] dark:text-[#C5A16A] font-bold px-2 py-0.5 rounded-[4px] bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F]">
-                « {selectionInfo?.selectedWordsText} »
+              <span className="text-xs font-quran text-[#1A5C5C] dark:text-[#C5A16A] font-bold px-2 py-0.5 rounded-[4px] bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] max-w-full break-words">
+                « {effectiveSelectionSummary.previewText} »
               </span>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => setSelection(null)}
+                data-testid="clear-selection-btn"
+                onClick={handleClearSelection}
                 className="inline-flex items-center gap-1 text-xs text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7] cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
@@ -545,7 +784,7 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
           {/* Unified 3-Criteria Palette Row for 1-Click Coloring */}
           <div className="space-y-1.5">
             <span className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC] block">
-              اختر المعيار لتمييز هذا المقطع:
+              اختر المعيار لتمييز الكلمات المحددة:
             </span>
             <div className="flex flex-wrap items-center gap-2">
               {unifiedPalette.map((colorItem) => {
@@ -554,6 +793,7 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
                   <button
                     key={colorItem.id}
                     type="button"
+                    data-testid={`apply-color-${colorItem.id}`}
                     onClick={() => handleApplyColor(colorItem.id)}
                     className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-xs font-bold hover:border-[#1A5C5C] dark:hover:border-[#C5A16A] transition-colors cursor-pointer"
                   >
@@ -570,9 +810,10 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
               {/* Remove Color Action */}
               <button
                 type="button"
+                data-testid="remove-color-selection-btn"
                 onClick={handleRemoveColor}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] border border-rose-500/30 dark:border-rose-900/40 bg-rose-500/10 dark:bg-rose-950/30 text-xs font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-500/20 transition-colors cursor-pointer"
-                title="إزالة أي تمييز عن هذا المقطع المحدد"
+                title="إزالة أي تمييز عن الكلمات المحددة"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>إزالة التمييز</span>
@@ -594,12 +835,12 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
       )}
 
       {/* Guide notice if no selection (rendered in full standalone mode; compact mode shows it once in parent studio) */}
-      {!compact && !readOnly && selection === null && (
+      {!compact && !readOnly && effectiveSelectionSummary === null && (
         <div className="flex items-center justify-between text-[11px] text-[#53605E] dark:text-[#B7C1BC] bg-[#F1ECE0]/65 dark:bg-[#142825]/70 p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F]">
           <div className="flex items-center gap-2">
             <HelpCircle className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A]" />
             <span>
-              طريقة التحديد: انقر على كلمة لتحديدها، أو انقر على الكلمة الأولى ثم انقر مع Shift على الكلمة الأخيرة لتحديد مقطع كامل وتلوينه.
+              طريقة التحديد: انقر لتحديد كلمة، أو Ctrl+نقر لكلمات متفرقة، أو Shift+نقر لإضافة مقطع متصل إلى التحديد.
             </span>
           </div>
           <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96] tabular-nums shrink-0">
@@ -610,3 +851,4 @@ export const QuranVerseColorWorkbench: React.FC<QuranVerseColorWorkbenchProps> =
     </div>
   );
 };
+

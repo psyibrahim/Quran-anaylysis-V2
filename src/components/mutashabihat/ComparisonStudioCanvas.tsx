@@ -21,7 +21,23 @@ import {
 import { DiffHighlightedQuranText, getDiffRoleVisualStyle } from './DiffHighlightedQuranText';
 import { isDarkThemeActive } from '../../search/cssHighlightRegistry';
 import { formatSurahName } from '../../utils/arabic';
-import { QuranVerseColorWorkbench } from './QuranVerseColorWorkbench';
+import { QuranVerseColorWorkbench, SelectionSummaryInfo } from './QuranVerseColorWorkbench';
+import { getUthmaniWords } from '../../utils/mutashabihatColorEngine';
+import {
+  ManualWordSelectionState,
+  createInitialSelectionState,
+  makeWordSelectionId,
+  parseWordSelectionId,
+  applyNormalWordClick,
+  applyCtrlWordClick,
+  applyShiftWordClick,
+  clearWordSelection,
+  undoWordSelection,
+  reconcileSelectionWithOrderedWords,
+  groupSelectedWordsIntoRuns,
+  applyColorToWordRuns,
+  removeColorFromWordRuns,
+} from '../../utils/manualWordSelection';
 import { ColorPaletteManager } from './ColorPaletteManager';
 import { MushafPositionsSlot } from './MushafPositionsSlot';
 import { ResearchCard } from '../ui/ResearchCard';
@@ -75,6 +91,8 @@ interface ComparisonStudioCanvasProps {
   initialShowDiff?: boolean;
   initialColoringMode?: boolean;
 }
+
+const EMPTY_RANGES: WordHighlightRange[] = [];
 
 const DiffLegendSwatch: React.FC<{ role: VisualDiffRole; dark: boolean }> = ({ role, dark }) => (
   <span
@@ -160,6 +178,11 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
   const confirmDeleteLockRef = useRef<boolean>(false);
   const cancelDeleteBtnRef = useRef<HTMLButtonElement | null>(null);
 
+  // Unified manual word selection state shared across all verses in this group
+  const [manualSelectionState, setManualSelectionState] = useState<ManualWordSelectionState>(
+    createInitialSelectionState
+  );
+
   useEffect(() => {
     setInternalNotesMap(loadPersonalNotesForGroup(group.id));
     setAddingNoteVerseKey(null);
@@ -170,6 +193,7 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
     setPendingDelete(null);
     setIsConfirmingDelete(false);
     confirmDeleteLockRef.current = false;
+    setManualSelectionState(createInitialSelectionState());
   }, [group.id]);
 
   useEffect(() => {
@@ -365,6 +389,202 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
   const totalSavedRangesCount = useMemo(() => {
     return occurrences.reduce((acc, o) => acc + (o.ranges?.length || 0), 0);
   }, [occurrences]);
+
+  // Stable verse IDs and per-occurrence words for cross-verse selection & Shift range extension
+  const occurrenceMetaList = useMemo(() => {
+    const counts = new Map<string, number>();
+    return occurrences.map((occ) => {
+      const base = `${occ.surahNumber}:${occ.verseNumber}`;
+      const seen = counts.get(base) || 0;
+      counts.set(base, seen + 1);
+      const verseId = seen === 0 ? base : `${base}#${seen}`;
+      const words = getUthmaniWords(occ.textUthmani);
+      return { verseId, words, occ };
+    });
+  }, [occurrences]);
+
+  const allGroupWordIds = useMemo(() => {
+    const ids: string[] = [];
+    for (const meta of occurrenceMetaList) {
+      for (let i = 0; i < meta.words.length; i++) {
+        ids.push(makeWordSelectionId(meta.verseId, i));
+      }
+    }
+    return ids;
+  }, [occurrenceMetaList]);
+
+  useEffect(() => {
+    setManualSelectionState((prev) => reconcileSelectionWithOrderedWords(prev, allGroupWordIds));
+  }, [allGroupWordIds]);
+
+  // Ordered word IDs in current visual viewport order (for Shift+Click within or across verses)
+  const visibleOrderedWordIds = useMemo(() => {
+    if (viewMode === 'pair' && locA && locB) {
+      const ids: string[] = [];
+      const metaA = occurrenceMetaList[safeIdxA];
+      const metaB = occurrenceMetaList[safeIdxB];
+      if (metaA) {
+        for (let i = 0; i < metaA.words.length; i++) {
+          ids.push(makeWordSelectionId(metaA.verseId, i));
+        }
+      }
+      if (metaB && safeIdxB !== safeIdxA) {
+        for (let i = 0; i < metaB.words.length; i++) {
+          ids.push(makeWordSelectionId(metaB.verseId, i));
+        }
+      }
+      return ids;
+    }
+    return allGroupWordIds;
+  }, [viewMode, locA, locB, safeIdxA, safeIdxB, occurrenceMetaList, allGroupWordIds]);
+
+  const visibleVerseIds = useMemo(() => {
+    if (viewMode === 'pair') {
+      const set = new Set<string>();
+      if (occurrenceMetaList[safeIdxA]) set.add(occurrenceMetaList[safeIdxA].verseId);
+      if (occurrenceMetaList[safeIdxB]) set.add(occurrenceMetaList[safeIdxB].verseId);
+      return set;
+    }
+    return new Set(occurrenceMetaList.map((m) => m.verseId));
+  }, [viewMode, safeIdxA, safeIdxB, occurrenceMetaList]);
+
+  const actionToolbarOwnerVerseId = useMemo(() => {
+    if (manualSelectionState.selectedIds.size === 0) return null;
+    if (manualSelectionState.anchorId) {
+      const parsedAnchor = parseWordSelectionId(manualSelectionState.anchorId);
+      if (parsedAnchor && visibleVerseIds.has(parsedAnchor.verseId)) {
+        return parsedAnchor.verseId;
+      }
+    }
+    const selectedArr: string[] = Array.from(manualSelectionState.selectedIds);
+    for (let i = selectedArr.length - 1; i >= 0; i--) {
+      const parsed = parseWordSelectionId(selectedArr[i]);
+      if (parsed && visibleVerseIds.has(parsed.verseId)) {
+        return parsed.verseId;
+      }
+    }
+    return null;
+  }, [manualSelectionState.selectedIds, manualSelectionState.anchorId, visibleVerseIds]);
+
+  const selectionSummaryAcrossVerses: SelectionSummaryInfo | null = useMemo(() => {
+    if (manualSelectionState.selectedIds.size === 0) return null;
+    const verseWordParts: string[] = [];
+    let totalWords = 0;
+    let verseCount = 0;
+
+    for (const meta of occurrenceMetaList) {
+      const runs = groupSelectedWordsIntoRuns(
+        manualSelectionState.selectedIds,
+        meta.verseId,
+        meta.words.length
+      );
+      if (runs.length === 0) continue;
+      verseCount++;
+      for (const run of runs) {
+        totalWords += run.endIndex - run.startIndex + 1;
+        verseWordParts.push(meta.words.slice(run.startIndex, run.endIndex + 1).join(' '));
+      }
+    }
+
+    if (totalWords === 0) return null;
+    const joined = verseWordParts.join(' · ');
+    const previewWords = joined.split(/\s+/);
+    const previewText =
+      previewWords.length > 18 ? `${previewWords.slice(0, 18).join(' ')} ...` : joined;
+
+    return {
+      totalWords,
+      verseCount,
+      previewText,
+    };
+  }, [manualSelectionState.selectedIds, occurrenceMetaList]);
+
+  const handleStudioWordSelect = (
+    wordId: string,
+    meta: {
+      shiftKey: boolean;
+      ctrlOrMetaKey: boolean;
+      existingRangeWordIds?: string[];
+    }
+  ) => {
+    setManualSelectionState((prev) => {
+      if (meta.shiftKey) {
+        return applyShiftWordClick(prev, wordId, visibleOrderedWordIds);
+      }
+      if (meta.ctrlOrMetaKey) {
+        return applyCtrlWordClick(prev, wordId);
+      }
+      return applyNormalWordClick(prev, wordId, meta.existingRangeWordIds);
+    });
+  };
+
+  const handleStudioSelectionUndo = () => {
+    setManualSelectionState((prev) => undoWordSelection(prev));
+  };
+
+  const handleStudioSelectionClear = () => {
+    setManualSelectionState((prev) => clearWordSelection(prev));
+  };
+
+  const handleStudioApplyColorToSelection = (colorId: string, note?: string) => {
+    if (manualSelectionState.selectedIds.size === 0) return;
+    const nextOccurrences = occurrences.map((occ, idx) => {
+      const meta = occurrenceMetaList[idx];
+      if (!meta) return occ;
+      const runs = groupSelectedWordsIntoRuns(
+        manualSelectionState.selectedIds,
+        meta.verseId,
+        meta.words.length
+      );
+      if (runs.length === 0) return occ;
+      const nextRanges = applyColorToWordRuns(
+        occ.ranges || [],
+        runs,
+        colorId,
+        meta.words.length,
+        note
+      );
+      return { ...occ, ranges: nextRanges };
+    });
+
+    if (onUpdateGroup) {
+      onUpdateGroup({ occurrences: nextOccurrences });
+    } else {
+      nextOccurrences.forEach((occ, idx) => {
+        if (occ !== occurrences[idx]) {
+          onUpdateOccurrenceRanges(idx, occ.ranges || []);
+        }
+      });
+    }
+    setManualSelectionState((prev) => clearWordSelection(prev));
+  };
+
+  const handleStudioRemoveColorFromSelection = () => {
+    if (manualSelectionState.selectedIds.size === 0) return;
+    const nextOccurrences = occurrences.map((occ, idx) => {
+      const meta = occurrenceMetaList[idx];
+      if (!meta) return occ;
+      const runs = groupSelectedWordsIntoRuns(
+        manualSelectionState.selectedIds,
+        meta.verseId,
+        meta.words.length
+      );
+      if (runs.length === 0) return occ;
+      const nextRanges = removeColorFromWordRuns(occ.ranges || [], runs, meta.words.length);
+      return { ...occ, ranges: nextRanges };
+    });
+
+    if (onUpdateGroup) {
+      onUpdateGroup({ occurrences: nextOccurrences });
+    } else {
+      nextOccurrences.forEach((occ, idx) => {
+        if (occ !== occurrences[idx]) {
+          onUpdateOccurrenceRanges(idx, occ.ranges || []);
+        }
+      });
+    }
+    setManualSelectionState((prev) => clearWordSelection(prev));
+  };
 
   const handleToggleDiff = () => {
     const next = !showDiff;
@@ -649,7 +869,7 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
             compact={true}
           />
           <p className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] px-1">
-            الأولوية للتلوين اليدوي حالياً (يُعلّق إبراز الفروق الآلي تلقائياً لمنع التداخل) · انقر على كلمة أو مع Shift لتحديد مقطع وتلوينه.
+            الأولوية للتلوين اليدوي حالياً (يُعلّق إبراز الفروق الآلي تلقائياً لمنع التداخل) · انقر لتحديد كلمة، Ctrl+نقر لكلمات متفرقة (داخل الآية أو عبر الآيات)، Shift+نقر لإضافة مقطع متصل.
           </p>
         </div>
       )}
@@ -1001,7 +1221,7 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                   {isColoringMode ? (
                     <QuranVerseColorWorkbench
                       textUthmani={loc.textUthmani}
-                      ranges={loc.ranges || []}
+                      ranges={loc.ranges || EMPTY_RANGES}
                       palette={palette}
                       selectedColorId={selectedColorId}
                       onRangesChange={(newRanges) => onUpdateOccurrenceRanges(idx, newRanges)}
@@ -1009,6 +1229,17 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                       readOnly={false}
                       fontSize={fontSize}
                       compact={true}
+                      verseId={occurrenceMetaList[idx]?.verseId}
+                      selectionState={manualSelectionState}
+                      onWordSelect={handleStudioWordSelect}
+                      onSelectionUndo={handleStudioSelectionUndo}
+                      onSelectionClear={handleStudioSelectionClear}
+                      onApplyColorToSelection={handleStudioApplyColorToSelection}
+                      onRemoveColorFromSelection={handleStudioRemoveColorFromSelection}
+                      isActionToolbarOwner={
+                        actionToolbarOwnerVerseId === occurrenceMetaList[idx]?.verseId
+                      }
+                      selectionSummary={selectionSummaryAcrossVerses}
                     />
                   ) : diffWords ? (
                     <DiffHighlightedQuranText
@@ -1330,7 +1561,7 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                       {isColoringMode ? (
                         <QuranVerseColorWorkbench
                           textUthmani={entry.loc.textUthmani}
-                          ranges={entry.loc.ranges || []}
+                          ranges={entry.loc.ranges || EMPTY_RANGES}
                           palette={palette}
                           selectedColorId={selectedColorId}
                           onRangesChange={(newRanges) => onUpdateOccurrenceRanges(entry.idx, newRanges)}
@@ -1338,6 +1569,17 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
                           readOnly={false}
                           fontSize={fontSize}
                           compact={true}
+                          verseId={occurrenceMetaList[entry.idx]?.verseId}
+                          selectionState={manualSelectionState}
+                          onWordSelect={handleStudioWordSelect}
+                          onSelectionUndo={handleStudioSelectionUndo}
+                          onSelectionClear={handleStudioSelectionClear}
+                          onApplyColorToSelection={handleStudioApplyColorToSelection}
+                          onRemoveColorFromSelection={handleStudioRemoveColorFromSelection}
+                          isActionToolbarOwner={
+                            actionToolbarOwnerVerseId === occurrenceMetaList[entry.idx]?.verseId
+                          }
+                          selectionSummary={selectionSummaryAcrossVerses}
                         />
                       ) : entry.words ? (
                         <DiffHighlightedQuranText
