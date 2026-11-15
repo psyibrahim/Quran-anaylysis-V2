@@ -11,6 +11,7 @@ import {
   ArrowLeft,
   ChevronRight,
   ChevronLeft,
+  BookOpen,
 } from 'lucide-react';
 import { useSafeQuranCorpus } from '../../../context/QuranCorpusContext';
 import {
@@ -45,8 +46,14 @@ import {
   searchRepositoryRecords,
 } from '../labAnalytics';
 import { NormalizationOptionsControl } from './NormalizationOptionsControl';
+import { ComprehensiveSearchRoom } from './ComprehensiveSearchRoom';
 
-type LabSection = 'overview' | 'explorer' | 'relations' | 'normalization';
+type LabSection =
+  | 'overview'
+  | 'explorer'
+  | 'relations'
+  | 'normalization'
+  | 'comprehensive_search';
 
 export interface WordFrequenciesLabProps {
   onOpenInReader?: (surahNumber: number, verseNumber?: number) => void;
@@ -87,6 +94,8 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
   const [topWordsLimit, setTopWordsLimit] = useState<number>(TOP_WORDS_PAGE_SIZE);
   const [occurrencesPage, setOccurrencesPage] = useState<number>(1);
   const [relationType, setRelationType] = useState<FrequencyRelationType>('equal');
+  const [comprehensiveQueryInput, setComprehensiveQueryInput] = useState<string>('');
+  const [comprehensiveSubmittedQuery, setComprehensiveSubmittedQuery] = useState<string>('');
 
   // المستودع الرسومي الثابت للرواية المختارة
   const graphicRepository = useMemo(
@@ -340,6 +349,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
               { id: 'explorer', label: 'ب. مستكشف الكلمات', icon: Search },
               { id: 'relations', label: 'ج. العلاقات الترددية', icon: GitFork },
               { id: 'normalization', label: 'د. إعدادات التطبيع', icon: SlidersHorizontal },
+              { id: 'comprehensive_search', label: 'هـ. البحث القرآني الشامل', icon: BookOpen },
             ] as const
           ).map(tab => {
             const active = activeSection === tab.id;
@@ -1072,6 +1082,26 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
             )}
           </section>
         </div>
+      )}
+
+      {/* هـ. البحث القرآني الشامل */}
+      {activeSection === 'comprehensive_search' && (
+        <ComprehensiveSearchRoom
+          riwayah={riwayah}
+          onChangeRiwayah={handleChangeRiwayah}
+          activeRepository={activeRepository}
+          level={level}
+          surahNamesMap={surahNamesMap}
+          queryInput={comprehensiveQueryInput}
+          onQueryInputChange={setComprehensiveQueryInput}
+          submittedQuery={comprehensiveSubmittedQuery}
+          onSubmitQuery={q => setComprehensiveSubmittedQuery(q)}
+          onClearAll={() => {
+            setComprehensiveQueryInput('');
+            setComprehensiveSubmittedQuery('');
+          }}
+          onOpenInReader={onOpenInReader}
+        />
       )}
     </div>
   );

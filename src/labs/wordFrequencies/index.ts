@@ -6,8 +6,12 @@ export * from './relationMatcher';
 export * from './lexicalProvider';
 export * from './corpusLoader';
 export * from './labAnalytics';
+export * from './comprehensiveSearch';
+export * from './frequencyComparison';
 export { NormalizationOptionsControl } from './components/NormalizationOptionsControl';
 export type { NormalizationOptionsControlProps } from './components/NormalizationOptionsControl';
+export { ComprehensiveSearchRoom } from './components/ComprehensiveSearchRoom';
+export type { ComprehensiveSearchRoomProps } from './components/ComprehensiveSearchRoom';
 export { WordFrequenciesLab } from './components/WordFrequenciesLab';
 export type { WordFrequenciesLabProps } from './components/WordFrequenciesLab';
 
