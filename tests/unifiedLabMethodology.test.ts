@@ -170,3 +170,38 @@ test('4. Overview, Word Explorer, and Relations share one synchronized search & 
   assert.equal(/جذر|إحصاء جذري/i.test(labSrc), false);
   assert.equal(/جذر|إحصاء جذري/i.test(cardSrc), false);
 });
+
+test('5. Forms expose sibling X exclusion controls and word-click Quran occurrences popup modal across all rooms', () => {
+  const rootDir = process.cwd();
+  const labSrc = fs.readFileSync(
+    path.resolve(rootDir, 'src/labs/wordFrequencies/components/WordFrequenciesLab.tsx'),
+    'utf8'
+  );
+  const cardSrc = fs.readFileSync(
+    path.resolve(rootDir, 'src/labs/wordFrequencies/components/TopWordsRankingCard.tsx'),
+    'utf8'
+  );
+  const modalSrc = fs.readFileSync(
+    path.resolve(rootDir, 'src/labs/wordFrequencies/components/FormOccurrencesModal.tsx'),
+    'utf8'
+  );
+
+  // ربط النافذة المنبثقة لعرض الآيات والمواضع دون مغادرة المختبر
+  assert.ok(labSrc.includes('<FormOccurrencesModal'));
+  assert.ok(labSrc.includes('openFormOccurrencesModal('));
+  assert.ok(labSrc.includes('onOpenFormOccurrences={openFormOccurrencesModal}'));
+  assert.ok(cardSrc.includes('onOpenFormOccurrences('));
+
+  // وجود علامة X لإقصاء كل صيغة بجانب زر عرض المواضع (دون تداخل button داخل button)
+  assert.ok(labSrc.includes('aria-label={included ? `إقصاء ${item.key}` : `استعادة ${item.key}`}'));
+  assert.ok(labSrc.includes('aria-label={included ? `إقصاء ${entry.key}` : `استعادة ${entry.key}`}'));
+  assert.ok(labSrc.includes('<X className="w-3.5 h-3.5" />'));
+  assert.ok(labSrc.includes('<X className="w-3 h-3" />'));
+
+  // تحقق من مكونات نافذة المواضع وتظليل الآيات القرآنية الحقيقية
+  assert.ok(modalSrc.includes('getRawCorpusForRiwayah(riwayah)'));
+  assert.ok(modalSrc.includes('tokenizeAyah('));
+  assert.ok(modalSrc.includes('data-testid="form-occurrences-modal-body"'));
+  assert.equal(/جذر|إحصاء جذري/i.test(modalSrc), false);
+});
+

@@ -8,6 +8,7 @@ import {
   ChevronRight,
   ChevronLeft,
   X,
+  RotateCcw,
 } from 'lucide-react';
 import { useSafeQuranCorpus } from '../../../context/QuranCorpusContext';
 import { useUnifiedSearchState } from '../../../hooks/useUnifiedSearchState';
@@ -18,6 +19,7 @@ import {
   FrequencyRelationType,
   OrthographicPolicyConfig,
   Riwayah,
+  WordOccurrence,
 } from '../types';
 import {
   DEFAULT_LAB_ORTHOGRAPHIC_POLICY,
@@ -27,6 +29,7 @@ import {
   getSharedGraphicRepository,
   getSharedOrthographicRepository,
 } from '../corpusLoader';
+import { getOccurrencesForKey } from '../repositoryBuilder';
 import { DEFAULT_RELATION_REGISTRY } from '../relationMatcher';
 import {
   buildWordFamilyGroups,
@@ -40,6 +43,7 @@ import {
 import { computeGroupedFrequencyDistributionSummary } from '../labAnalytics';
 import { NormalizationOptionsControl } from './NormalizationOptionsControl';
 import { TopWordsRankingCard } from './TopWordsRankingCard';
+import { FormOccurrencesModal } from './FormOccurrencesModal';
 
 type LabSection = 'overview' | 'explorer' | 'relations';
 
@@ -95,6 +99,10 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
   );
   const [showAllRelationFilterChips, setShowAllRelationFilterChips] = useState<boolean>(false);
   const [groupingMode, setGroupingMode] = useState<RelationGroupingMode>('affixes');
+  const [modalOccurrencesState, setModalOccurrencesState] = useState<{
+    title: string;
+    occurrences: readonly WordOccurrence[];
+  } | null>(null);
 
   const unifiedSearch = useUnifiedSearchState('orthographic');
   const explorerSearchInputRef = useRef<HTMLInputElement | null>(null);
@@ -178,6 +186,30 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
     setExcludedRelationFormKeys(new Set());
     setShowAllRelationFilterChips(false);
   }, [comprehensiveSubmittedQuery, riwayah, groupingMode, level, activeRepository.policyId]);
+
+  useEffect(() => {
+    setModalOccurrencesState(null);
+  }, [riwayah, level, activeRepository.policyId]);
+
+  const openFormOccurrencesModal = (
+    title: string,
+    occurrences: readonly WordOccurrence[]
+  ) => {
+    setModalOccurrencesState({ title, occurrences });
+  };
+
+  const resolveOccurrencesForKeys = (keys: readonly string[]): WordOccurrence[] => {
+    const occMap = new Map<number, WordOccurrence>();
+    for (const k of keys) {
+      const occs = getOccurrencesForKey(activeRepository, k);
+      for (const occ of occs) {
+        if (!occMap.has(occ.id)) {
+          occMap.set(occ.id, occ);
+        }
+      }
+    }
+    return Array.from(occMap.values()).sort((a, b) => a.id - b.id);
+  };
 
   const handleApplyPolicy = (nextPolicy: OrthographicPolicyConfig) => {
     if (isSamePolicy(nextPolicy, appliedPolicy)) return;
@@ -633,9 +665,25 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
             <div className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] p-5">
               <div className="text-xs text-[#53605E] dark:text-[#B7C1BC]">أكثر كلمة تكراراً</div>
               <div className="flex items-baseline gap-2.5 mt-1.5">
-                <span className="text-3xl font-quran text-[#0F1419] dark:text-[#F4F0E7]">
-                  {topFamilyGroup?.displayKey ?? '—'}
-                </span>
+                {topFamilyGroup ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openFormOccurrencesModal(
+                        topFamilyGroup.displayKey,
+                        resolveOccurrencesForKeys(topFamilyGroup.forms.map(f => f.key))
+                      )
+                    }
+                    title="عرض المواضع في القرآن الكريم"
+                    className="text-3xl font-quran text-[#0F1419] dark:text-[#F4F0E7] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer transition-colors"
+                  >
+                    {topFamilyGroup.displayKey}
+                  </button>
+                ) : (
+                  <span className="text-3xl font-quran text-[#0F1419] dark:text-[#F4F0E7]">
+                    —
+                  </span>
+                )}
                 <span className="text-lg font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#C5A16A]">
                   ({topFamilyGroup?.totalCount.toLocaleString('en-US') ?? '0'})
                 </span>
@@ -699,6 +747,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
               groupingMode={groupingMode}
               onChangeGroupingMode={setGroupingMode}
               activeFamilyGroups={activeFamilyGroups}
+              onOpenFormOccurrences={openFormOccurrencesModal}
             />
           </div>
         </div>
@@ -815,24 +864,51 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                       {explorerFormItems.slice(0, 60).map(item => {
                         const included = !excludedExplorerFormKeys.has(item.key);
                         return (
-                          <button
+                          <div
                             key={item.key}
-                            type="button"
-                            onClick={() => toggleExplorerFormFilter(item.key)}
-                            aria-pressed={included}
-                            className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 text-right cursor-pointer transition-colors ${
+                            className={`w-full flex items-center justify-between gap-2 px-3 py-2 transition-colors ${
                               included
                                 ? 'bg-[#E8F1EF]/55 dark:bg-[#183130]/70 text-[#0F1419] dark:text-[#F4F0E7]'
                                 : 'opacity-50 hover:bg-[#F7F4EA] dark:hover:bg-[#172322]/70'
                             }`}
                           >
-                            <span className={`font-quran text-base truncate ${included ? '' : 'line-through'}`}>
-                              {item.key}
-                            </span>
-                            <span className="font-mono tabular-nums text-xs font-bold text-[#1A5C5C] dark:text-[#C5A16A] shrink-0">
-                              {item.count.toLocaleString('en-US')}
-                            </span>
-                          </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openFormOccurrencesModal(item.key, item.matchedOccurrences)
+                              }
+                              title="عرض المواضع في القرآن الكريم"
+                              className="flex-1 min-w-0 flex items-center justify-between gap-2 text-right cursor-pointer hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] transition-colors"
+                            >
+                              <span
+                                className={`font-quran text-base truncate ${included ? '' : 'line-through'}`}
+                              >
+                                {item.key}
+                              </span>
+                              <span className="font-mono tabular-nums text-xs font-bold text-[#1A5C5C] dark:text-[#C5A16A] shrink-0">
+                                {item.count.toLocaleString('en-US')}
+                              </span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => toggleExplorerFormFilter(item.key)}
+                              aria-pressed={!included}
+                              aria-label={included ? `إقصاء ${item.key}` : `استعادة ${item.key}`}
+                              title={included ? 'إقصاء الصيغة' : 'استعادة الصيغة'}
+                              className={`p-1 rounded-[4px] transition-colors cursor-pointer shrink-0 ${
+                                included
+                                  ? 'text-[#7B8885] hover:text-rose-700 hover:bg-rose-50 dark:text-[#8B9B96] dark:hover:text-rose-300 dark:hover:bg-rose-950/40'
+                                  : 'text-[#1A5C5C] hover:bg-[#E8F1EF] dark:text-[#C5A16A] dark:hover:bg-[#183130]'
+                              }`}
+                            >
+                              {included ? (
+                                <X className="w-3.5 h-3.5" />
+                              ) : (
+                                <RotateCcw className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          </div>
                         );
                       })}
                     </div>
@@ -896,9 +972,19 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                   {/* رأس الكلمة المدمجة */}
                   <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E8E2D6] dark:border-[#23302D]">
                     <div className="flex items-baseline gap-3 flex-wrap">
-                      <span className="text-3xl font-quran text-[#0F1419] dark:text-[#F4F0E7]">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openFormOccurrencesModal(
+                            explorerSubmittedQuery.trim() || selectedFamilyGroup?.displayKey || '',
+                            mergedExplorerSummary.mergedOccurrences
+                          )
+                        }
+                        title="عرض المواضع في القرآن الكريم"
+                        className="text-3xl font-quran text-[#0F1419] dark:text-[#F4F0E7] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer transition-colors"
+                      >
                         {explorerSubmittedQuery.trim() || selectedFamilyGroup?.displayKey}
-                      </span>
+                      </button>
                       <span
                         className="text-lg font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#C5A16A]"
                         data-testid="explorer-merged-count"
@@ -963,22 +1049,48 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                       ).map(item => {
                         const included = !excludedExplorerFormKeys.has(item.key);
                         return (
-                          <button
+                          <div
                             key={item.key}
-                            type="button"
-                            onClick={() => toggleExplorerFormFilter(item.key)}
-                            aria-pressed={included}
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] border text-xs transition-colors cursor-pointer ${
+                            className={`inline-flex items-center rounded-[4px] border text-xs transition-colors ${
                               included
                                 ? 'border-[#1A5C5C]/45 dark:border-[#C5A16A]/45 bg-[#E8F1EF]/65 dark:bg-[#183130] text-[#0F1419] dark:text-[#F4F0E7]'
-                                : 'border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF]/60 dark:bg-[#121C1B]/60 text-[#7B8885] opacity-55 line-through'
+                                : 'border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF]/60 dark:bg-[#121C1B]/60 text-[#7B8885] opacity-60'
                             }`}
                           >
-                            <span className="font-quran text-sm">{item.key}</span>
-                            <span className="font-mono tabular-nums text-[11px] text-[#1A5C5C] dark:text-[#C5A16A]">
-                              ({item.count.toLocaleString('en-US')})
-                            </span>
-                          </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openFormOccurrencesModal(item.key, item.matchedOccurrences)
+                              }
+                              title="عرض المواضع في القرآن الكريم"
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 cursor-pointer hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] transition-colors ${
+                                included ? '' : 'line-through'
+                              }`}
+                            >
+                              <span className="font-quran text-sm">{item.key}</span>
+                              <span className="font-mono tabular-nums text-[11px] text-[#1A5C5C] dark:text-[#C5A16A]">
+                                ({item.count.toLocaleString('en-US')})
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleExplorerFormFilter(item.key)}
+                              aria-pressed={!included}
+                              aria-label={included ? `إقصاء ${item.key}` : `استعادة ${item.key}`}
+                              title={included ? 'إقصاء الصيغة' : 'استعادة الصيغة'}
+                              className={`pl-1.5 pr-1 py-1 border-r border-[#DED8C9]/70 dark:border-[#33433F]/70 transition-colors cursor-pointer ${
+                                included
+                                  ? 'text-[#7B8885] hover:text-rose-700 dark:text-[#8B9B96] dark:hover:text-rose-300'
+                                  : 'text-[#1A5C5C] hover:text-[#134747] dark:text-[#C5A16A]'
+                              }`}
+                            >
+                              {included ? (
+                                <X className="w-3 h-3" />
+                              ) : (
+                                <RotateCcw className="w-3 h-3" />
+                              )}
+                            </button>
+                          </div>
                         );
                       })}
                       {explorerFormItems.length > 36 && (
@@ -1011,17 +1123,27 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                           ? mergedExplorerSummary.mergedRawForms
                           : mergedExplorerSummary.mergedRawForms.slice(0, 30)
                         ).map(rf => (
-                          <div
+                          <button
                             key={rf.rawText}
-                            className="inline-flex items-baseline gap-1.5 border-b border-[#E8E2D6] dark:border-[#23302D] pb-0.5"
+                            type="button"
+                            onClick={() =>
+                              openFormOccurrencesModal(
+                                rf.rawText,
+                                mergedExplorerSummary.mergedOccurrences.filter(
+                                  occ => occ.rawText === rf.rawText
+                                )
+                              )
+                            }
+                            title="عرض المواضع في القرآن الكريم"
+                            className="inline-flex items-baseline gap-1.5 border-b border-[#E8E2D6] dark:border-[#23302D] pb-0.5 hover:border-[#1A5C5C] dark:hover:border-[#C5A16A] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] cursor-pointer transition-colors"
                           >
-                            <span className="font-quran text-lg text-[#0F1419] dark:text-[#F4F0E7]">
+                            <span className="font-quran text-lg text-inherit">
                               {rf.rawText}
                             </span>
                             <span className="font-mono tabular-nums text-xs text-[#53605E] dark:text-[#B7C1BC]">
                               ({rf.count.toLocaleString('en-US')})
                             </span>
-                          </div>
+                          </button>
                         ))}
                         {mergedExplorerSummary.mergedRawForms.length > 30 && (
                           <button
@@ -1107,8 +1229,15 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                                   <td className="py-2.5 px-3 font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
                                     {occ.wordIndex}
                                   </td>
-                                  <td className="py-2.5 px-3 font-quran text-base text-[#0F1419] dark:text-[#F4F0E7]">
-                                    {occ.rawText}
+                                  <td className="py-2.5 px-3">
+                                    <button
+                                      type="button"
+                                      onClick={() => openFormOccurrencesModal(occ.rawText, [occ])}
+                                      title="عرض الآية كاملة في نافذة منبثقة"
+                                      className="font-quran text-base text-[#0F1419] dark:text-[#F4F0E7] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer transition-colors"
+                                    >
+                                      {occ.rawText}
+                                    </button>
                                   </td>
                                   {onOpenInReader && (
                                     <td className="py-2.5 px-3">
@@ -1298,22 +1427,48 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                     ).map(entry => {
                       const included = !excludedRelationFormKeys.has(entry.key);
                       return (
-                        <button
+                        <div
                           key={entry.key}
-                          type="button"
-                          onClick={() => toggleRelationFormFilter(entry.key)}
-                          aria-pressed={included}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] border text-xs transition-colors cursor-pointer ${
+                          className={`inline-flex items-center rounded-[4px] border text-xs transition-colors ${
                             included
                               ? 'border-[#1A5C5C]/45 dark:border-[#C5A16A]/45 bg-[#E8F1EF]/65 dark:bg-[#183130] text-[#0F1419] dark:text-[#F4F0E7]'
-                              : 'border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF]/60 dark:bg-[#121C1B]/60 text-[#7B8885] opacity-55 line-through'
+                              : 'border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF]/60 dark:bg-[#121C1B]/60 text-[#7B8885] opacity-60'
                           }`}
                         >
-                          <span className="font-quran text-sm">{entry.key}</span>
-                          <span className="font-mono tabular-nums text-[11px] text-[#1A5C5C] dark:text-[#C5A16A]">
-                            ({entry.matchedCount.toLocaleString('en-US')})
-                          </span>
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openFormOccurrencesModal(entry.key, entry.matchedOccurrences)
+                            }
+                            title="عرض المواضع في القرآن الكريم"
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 cursor-pointer hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] transition-colors ${
+                              included ? '' : 'line-through'
+                            }`}
+                          >
+                            <span className="font-quran text-sm">{entry.key}</span>
+                            <span className="font-mono tabular-nums text-[11px] text-[#1A5C5C] dark:text-[#C5A16A]">
+                              ({entry.matchedCount.toLocaleString('en-US')})
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => toggleRelationFormFilter(entry.key)}
+                            aria-pressed={!included}
+                            aria-label={included ? `إقصاء ${entry.key}` : `استعادة ${entry.key}`}
+                            title={included ? 'إقصاء الصيغة' : 'استعادة الصيغة'}
+                            className={`pl-1.5 pr-1 py-1 border-r border-[#DED8C9]/70 dark:border-[#33433F]/70 transition-colors cursor-pointer ${
+                              included
+                                ? 'text-[#7B8885] hover:text-rose-700 dark:text-[#8B9B96] dark:hover:text-rose-300'
+                                : 'text-[#1A5C5C] hover:text-[#134747] dark:text-[#C5A16A]'
+                            }`}
+                          >
+                            {included ? (
+                              <X className="w-3 h-3" />
+                            ) : (
+                              <RotateCcw className="w-3 h-3" />
+                            )}
+                          </button>
+                        </div>
                       );
                     })}
                     {relationScopedEntries.length > 36 && (
@@ -1394,9 +1549,19 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                               className="hover:bg-[#F7F4EA]/70 dark:hover:bg-[#172322]/60 transition-colors"
                             >
                               <td className="py-2.5 px-3 align-top">
-                                <div className="font-quran text-base text-[#0F1419] dark:text-[#F4F0E7]">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openFormOccurrencesModal(
+                                      match.displayKey,
+                                      resolveOccurrencesForKeys(match.forms.map(f => f.key))
+                                    )
+                                  }
+                                  title="عرض المواضع في القرآن الكريم"
+                                  className="font-quran text-base text-[#0F1419] dark:text-[#F4F0E7] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer text-right transition-colors"
+                                >
                                   {match.displayKey}
-                                </div>
+                                </button>
                                 {match.forms.length > 1 && (
                                   <div className="text-[10px] font-mono tabular-nums text-[#7B8885]">
                                     {match.forms.length} صيغ
@@ -1421,7 +1586,19 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                                       key={form.key}
                                       className="inline-flex items-baseline gap-1"
                                     >
-                                      <span className="font-quran text-sm">{form.key}</span>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          openFormOccurrencesModal(
+                                            form.key,
+                                            resolveOccurrencesForKeys([form.key])
+                                          )
+                                        }
+                                        title="عرض المواضع في القرآن الكريم"
+                                        className="font-quran text-sm hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer transition-colors"
+                                      >
+                                        {form.key}
+                                      </button>
                                       <span className="font-mono tabular-nums text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
                                         ({form.count.toLocaleString('en-US')})
                                       </span>
@@ -1454,6 +1631,15 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
           </section>
         </div>
       )}
+
+      <FormOccurrencesModal
+        isOpen={Boolean(modalOccurrencesState)}
+        onClose={() => setModalOccurrencesState(null)}
+        title={modalOccurrencesState?.title ?? ''}
+        occurrences={modalOccurrencesState?.occurrences ?? []}
+        riwayah={riwayah}
+        surahNamesMap={surahNamesMap}
+      />
     </div>
   );
 };

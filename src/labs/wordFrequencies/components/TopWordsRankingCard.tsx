@@ -16,7 +16,9 @@ import {
   OrthographicPolicyConfig,
   Riwayah,
   WordFrequencyRepository,
+  WordOccurrence,
 } from '../types';
+import { getOccurrencesForKey } from '../repositoryBuilder';
 import {
   executeGroupedComprehensiveSearch,
   RelationGroupingMode,
@@ -47,6 +49,7 @@ export interface TopWordsRankingCardProps {
   groupingMode?: RelationGroupingMode;
   onChangeGroupingMode?: (mode: RelationGroupingMode) => void;
   activeFamilyGroups?: readonly WordFamilyGroup[];
+  onOpenFormOccurrences?: (title: string, occurrences: readonly WordOccurrence[]) => void;
 }
 
 export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
@@ -61,6 +64,7 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
   groupingMode: externalGroupingMode,
   onChangeGroupingMode,
   activeFamilyGroups,
+  onOpenFormOccurrences,
 }) => {
   const localUnifiedSearch = useUnifiedSearchState('orthographic');
   const unifiedSearch = externalUnifiedSearch ?? localUnifiedSearch;
@@ -233,6 +237,26 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
   };
 
   const draftKeySet = useMemo(() => new Set(draftMemberKeys), [draftMemberKeys]);
+
+  const resolveKeyOccurrences = (key: string): WordOccurrence[] =>
+    getOccurrencesForKey(activeRepository, key);
+
+  const resolveRowOccurrences = (row: TopWordsDisplayRow): WordOccurrence[] => {
+    if (row.isCustomGroup || row.isFamilyGroup) {
+      const occMap = new Map<number, WordOccurrence>();
+      for (const member of row.members) {
+        for (const occ of getOccurrencesForKey(activeRepository, member.key)) {
+          if (!occMap.has(occ.id)) occMap.set(occ.id, occ);
+        }
+      }
+      return Array.from(occMap.values()).sort((a, b) => a.id - b.id);
+    }
+    const keyOccs = getOccurrencesForKey(activeRepository, row.sourceRecordKey);
+    if (breakdownMode === 'raw_forms') {
+      return keyOccs.filter(occ => occ.rawText === row.displayKey);
+    }
+    return keyOccs;
+  };
 
   return (
     <section
@@ -434,29 +458,48 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
                     const selected = draftKeySet.has(entry.key);
                     const claimedElsewhere = keysClaimedByOtherGroups.has(entry.key);
                     return (
-                      <button
+                      <div
                         key={entry.key}
-                        type="button"
-                        disabled={claimedElsewhere}
-                        onClick={() => toggleDraftKey(entry.key)}
-                        className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-[4px] border text-xs transition-colors ${
+                        className={`inline-flex items-center rounded-[4px] border text-xs transition-colors ${
                           claimedElsewhere
-                            ? 'opacity-45 cursor-not-allowed border-[#DED8C9] bg-[#EFECE2]'
+                            ? 'opacity-45 border-[#DED8C9] bg-[#EFECE2]'
                             : selected
-                              ? 'border-[#1A5C5C] bg-[#1A5C5C] text-white dark:bg-[#2B7470] cursor-pointer'
-                              : 'border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] hover:border-[#1A5C5C] cursor-pointer'
+                              ? 'border-[#1A5C5C] bg-[#1A5C5C] text-white dark:bg-[#2B7470]'
+                              : 'border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B]'
                         }`}
                       >
-                        {selected ? (
-                          <Check className="w-3 h-3 shrink-0" />
-                        ) : (
-                          <Plus className="w-3 h-3 shrink-0" />
-                        )}
-                        <span className="font-quran text-sm">{entry.key}</span>
-                        <span className="font-mono tabular-nums text-[10px] opacity-85">
-                          ({entry.repositoryTotalCount.toLocaleString('en-US')})
-                        </span>
-                      </button>
+                        <button
+                          type="button"
+                          disabled={claimedElsewhere}
+                          onClick={() => toggleDraftKey(entry.key)}
+                          aria-label={selected ? `إقصاء ${entry.key}` : `إضافة ${entry.key}`}
+                          title={selected ? 'إقصاء من المجموعة' : 'إضافة إلى المجموعة'}
+                          className={`px-1.5 py-1 flex items-center justify-center ${
+                            claimedElsewhere ? 'cursor-not-allowed' : 'cursor-pointer'
+                          }`}
+                        >
+                          {selected ? (
+                            <Check className="w-3 h-3 shrink-0" />
+                          ) : (
+                            <Plus className="w-3 h-3 shrink-0" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onOpenFormOccurrences
+                              ? onOpenFormOccurrences(entry.key, entry.matchedOccurrences)
+                              : !claimedElsewhere && toggleDraftKey(entry.key)
+                          }
+                          title="عرض المواضع في القرآن الكريم"
+                          className="inline-flex items-center gap-1 pl-2 py-1 cursor-pointer hover:underline"
+                        >
+                          <span className="font-quran text-sm">{entry.key}</span>
+                          <span className="font-mono tabular-nums text-[10px] opacity-85">
+                            ({entry.repositoryTotalCount.toLocaleString('en-US')})
+                          </span>
+                        </button>
+                      </div>
                     );
                   })}
                 </div>
@@ -492,7 +535,20 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
                     key={m.key}
                     className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs"
                   >
-                    <span className="font-quran text-sm">{m.key}</span>
+                    {onOpenFormOccurrences ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onOpenFormOccurrences(m.key, resolveKeyOccurrences(m.key))
+                        }
+                        title="عرض المواضع في القرآن الكريم"
+                        className="font-quran text-sm hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer"
+                      >
+                        {m.key}
+                      </button>
+                    ) : (
+                      <span className="font-quran text-sm">{m.key}</span>
+                    )}
                     <span className="font-mono tabular-nums text-[11px] text-[#1A5C5C] dark:text-[#C5A16A]">
                       {m.count.toLocaleString('en-US')}
                     </span>
@@ -611,9 +667,25 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
                     </td>
                     <td className="py-2.5 px-3">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-quran text-base text-[#0F1419] dark:text-[#F4F0E7]">
-                          {row.displayKey}
-                        </span>
+                        {onOpenFormOccurrences ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onOpenFormOccurrences(
+                                row.displayKey,
+                                resolveRowOccurrences(row)
+                              )
+                            }
+                            title="عرض المواضع في القرآن الكريم"
+                            className="font-quran text-base text-[#0F1419] dark:text-[#F4F0E7] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer text-right transition-colors"
+                          >
+                            {row.displayKey}
+                          </button>
+                        ) : (
+                          <span className="font-quran text-base text-[#0F1419] dark:text-[#F4F0E7]">
+                            {row.displayKey}
+                          </span>
+                        )}
                         {hasMultipleForms && (
                           <button
                             type="button"
@@ -701,7 +773,12 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
                             <button
                               key={m.key}
                               type="button"
-                              onClick={() => onInspectWord(m.key)}
+                              onClick={() =>
+                                onOpenFormOccurrences
+                                  ? onOpenFormOccurrences(m.key, resolveKeyOccurrences(m.key))
+                                  : onInspectWord(m.key)
+                              }
+                              title="عرض المواضع في القرآن الكريم"
                               className="inline-flex items-baseline gap-1 hover:underline cursor-pointer"
                             >
                               <span className="font-quran text-sm text-[#0F1419] dark:text-[#F4F0E7]">

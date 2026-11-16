@@ -15,4 +15,6 @@ export { TopWordsRankingCard } from './components/TopWordsRankingCard';
 export type { TopWordsRankingCardProps } from './components/TopWordsRankingCard';
 export { WordFrequenciesLab } from './components/WordFrequenciesLab';
 export type { WordFrequenciesLabProps } from './components/WordFrequenciesLab';
+export { FormOccurrencesModal } from './components/FormOccurrencesModal';
+export type { FormOccurrencesModalProps } from './components/FormOccurrencesModal';
 
