@@ -96,7 +96,7 @@ test('3. describePolicyInArabic returns complete descriptions for all 6 axes inc
   assert.ok(customItems.some(i => i.valueAr.includes('ة ← ه')));
 });
 
-test('4. WordFrequenciesLab is wired into ActiveTab, Navbar linguistics group, and App.tsx routing', () => {
+test('4. WordFrequenciesLab is wired into ActiveTab, Navbar similarity group, and App.tsx routing', () => {
   const rootDir = process.cwd();
   const typesSrc = fs.readFileSync(path.resolve(rootDir, 'src/types.ts'), 'utf8');
   const navbarSrc = fs.readFileSync(path.resolve(rootDir, 'src/components/Navbar.tsx'), 'utf8');
@@ -112,13 +112,19 @@ test('4. WordFrequenciesLab is wired into ActiveTab, Navbar linguistics group, a
     navbarSrc.indexOf("id: 'linguistics'"),
     navbarSrc.indexOf("id: 'similarity'")
   );
-  assert.ok(
+  const similaritySection = navbarSrc.slice(navbarSrc.indexOf("id: 'similarity'"));
+  assert.equal(
     linguisticsSection.includes("id: 'word-frequencies'"),
-    'Navbar linguistics group must register word-frequencies'
+    false,
+    'Navbar linguistics group must not contain word-frequencies after relocation'
   );
   assert.ok(
-    linguisticsSection.includes("label: 'مختبر الترددات القرآنية'"),
-    'Navbar must expose Arabic lab label'
+    similaritySection.includes("id: 'word-frequencies'"),
+    'Navbar similarity group (التشابه والتنقيب) must register word-frequencies'
+  );
+  assert.ok(
+    similaritySection.includes("label: 'مختبر الترددات القرآنية'"),
+    'Navbar must expose Arabic lab label inside similarity group'
   );
 
   assert.ok(appSrc.includes("'word-frequencies'"), 'App.tsx must register word-frequencies family');

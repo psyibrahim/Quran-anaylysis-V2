@@ -418,5 +418,25 @@ test('8. Frequency Relations supports direct numeric input (ASCII & Arabic-Indic
   assert.equal(/جذر|إحصاء جذري/i.test(labSrc), false);
 });
 
+test('9. Relations form modal supports excluding and restoring individual occurrence results inside clicked forms', () => {
+  const rootDir = process.cwd();
+  const labSrc = fs.readFileSync(
+    path.resolve(rootDir, 'src/labs/wordFrequencies/components/WordFrequenciesLab.tsx'),
+    'utf8'
+  );
+  const modalSrc = fs.readFileSync(
+    path.resolve(rootDir, 'src/labs/wordFrequencies/components/FormOccurrencesModal.tsx'),
+    'utf8'
+  );
 
-
+  assert.ok(labSrc.includes('excludedRelationOccurrenceIds'));
+  assert.ok(labSrc.includes('excludedCompareOccurrenceIds'));
+  assert.ok(labSrc.includes('onToggleExcludeOccurrences={'));
+  assert.ok(labSrc.includes('onClearExcludedOccurrences={'));
+  assert.ok(modalSrc.includes('onToggleExcludeOccurrences'));
+  assert.ok(modalSrc.includes('إقصاء هذه النتيجة'));
+  assert.ok(modalSrc.includes('استعادة هذه النتيجة'));
+  assert.ok(modalSrc.includes('استعادة الكل'));
+  assert.equal(/جذر|إحصاء جذري/i.test(labSrc), false);
+  assert.equal(/جذر|إحصاء جذري/i.test(modalSrc), false);
+});

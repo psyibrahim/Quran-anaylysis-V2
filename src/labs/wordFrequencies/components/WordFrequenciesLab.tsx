@@ -114,10 +114,16 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
   const [excludedRelationFormKeys, setExcludedRelationFormKeys] = useState<Set<string>>(
     () => new Set()
   );
+  const [excludedRelationOccurrenceIds, setExcludedRelationOccurrenceIds] = useState<Set<number>>(
+    () => new Set()
+  );
   const [showAllRelationFilterChips, setShowAllRelationFilterChips] = useState<boolean>(false);
   const [compareQueryInput, setCompareQueryInput] = useState<string>('');
   const [compareSubmittedQuery, setCompareSubmittedQuery] = useState<string>('');
   const [excludedCompareFormKeys, setExcludedCompareFormKeys] = useState<Set<string>>(
+    () => new Set()
+  );
+  const [excludedCompareOccurrenceIds, setExcludedCompareOccurrenceIds] = useState<Set<number>>(
     () => new Set()
   );
   const [showAllCompareFilterChips, setShowAllCompareFilterChips] = useState<boolean>(false);
@@ -125,6 +131,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
   const [modalOccurrencesState, setModalOccurrencesState] = useState<{
     title: string;
     occurrences: readonly WordOccurrence[];
+    scope: 'readonly' | 'relations-target' | 'relations-compare';
   } | null>(null);
   const [cooccurrenceInfoOpen, setCooccurrenceInfoOpen] = useState<boolean>(false);
 
@@ -208,11 +215,13 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
 
   useEffect(() => {
     setExcludedRelationFormKeys(new Set());
+    setExcludedRelationOccurrenceIds(new Set());
     setShowAllRelationFilterChips(false);
   }, [comprehensiveSubmittedQuery, riwayah, groupingMode, level, activeRepository.policyId]);
 
   useEffect(() => {
     setExcludedCompareFormKeys(new Set());
+    setExcludedCompareOccurrenceIds(new Set());
     setShowAllCompareFilterChips(false);
   }, [compareSubmittedQuery, riwayah, groupingMode, level, activeRepository.policyId]);
 
@@ -222,9 +231,10 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
 
   const openFormOccurrencesModal = (
     title: string,
-    occurrences: readonly WordOccurrence[]
+    occurrences: readonly WordOccurrence[],
+    scope: 'readonly' | 'relations-target' | 'relations-compare' = 'readonly'
   ) => {
-    setModalOccurrencesState({ title, occurrences });
+    setModalOccurrencesState({ title, occurrences, scope });
   };
 
   const resolveOccurrencesForKeys = (keys: readonly string[]): WordOccurrence[] => {
@@ -362,15 +372,25 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
   );
 
   const relationTargetTotalCount = useMemo(
-    () => activeRelationEntries.reduce((sum, entry) => sum + entry.matchedCount, 0),
-    [activeRelationEntries]
+    () =>
+      activeRelationEntries.reduce((sum, entry) => {
+        if (excludedRelationOccurrenceIds.size === 0) {
+          return sum + entry.matchedCount;
+        }
+        let count = 0;
+        for (const occ of entry.matchedOccurrences) {
+          if (!excludedRelationOccurrenceIds.has(occ.id)) count++;
+        }
+        return sum + count;
+      }, 0),
+    [activeRelationEntries, excludedRelationOccurrenceIds]
   );
 
   const effectiveRelationTargetCount = isNumericRelationMode
     ? (submittedRelationNumber ?? 0)
     : relationTargetTotalCount;
 
-  const activeRelationOccurrences = useMemo(() => {
+  const allActiveFormRelationOccurrences = useMemo(() => {
     const occMap = new Map<number, WordOccurrence>();
     for (const entry of activeRelationEntries) {
       for (const occ of entry.matchedOccurrences) {
@@ -381,6 +401,15 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
     }
     return Array.from(occMap.values()).sort((a, b) => a.id - b.id);
   }, [activeRelationEntries]);
+
+  const activeRelationOccurrences = useMemo(() => {
+    if (excludedRelationOccurrenceIds.size === 0) {
+      return allActiveFormRelationOccurrences;
+    }
+    return allActiveFormRelationOccurrences.filter(
+      occ => !excludedRelationOccurrenceIds.has(occ.id)
+    );
+  }, [allActiveFormRelationOccurrences, excludedRelationOccurrenceIds]);
 
   const effectiveNumericTolerance =
     relationCriterion === 'near'
@@ -522,7 +551,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
     [compareScopedEntries, excludedCompareFormKeys]
   );
 
-  const activeCompareOccurrences = useMemo(() => {
+  const allActiveFormCompareOccurrences = useMemo(() => {
     const occMap = new Map<number, WordOccurrence>();
     for (const entry of activeCompareEntries) {
       for (const occ of entry.matchedOccurrences) {
@@ -533,6 +562,15 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
     }
     return Array.from(occMap.values()).sort((a, b) => a.id - b.id);
   }, [activeCompareEntries]);
+
+  const activeCompareOccurrences = useMemo(() => {
+    if (excludedCompareOccurrenceIds.size === 0) {
+      return allActiveFormCompareOccurrences;
+    }
+    return allActiveFormCompareOccurrences.filter(
+      occ => !excludedCompareOccurrenceIds.has(occ.id)
+    );
+  }, [allActiveFormCompareOccurrences, excludedCompareOccurrenceIds]);
 
   const twoWordComparisonResult = useMemo(() => {
     if (relationCriterion !== 'compare' || !compareSubmittedQuery.trim()) {
@@ -554,6 +592,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
       setComprehensiveQueryInput(key);
       setComprehensiveSubmittedQuery(key);
       setExcludedRelationFormKeys(new Set());
+      setExcludedRelationOccurrenceIds(new Set());
     } else if (targetSection === 'explorer') {
       setExplorerQueryInput(key);
       setExplorerSubmittedQuery(key);
@@ -574,6 +613,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
       setComprehensiveQueryInput(grp.displayKey);
       setComprehensiveSubmittedQuery(grp.displayKey);
       setExcludedRelationFormKeys(new Set());
+      setExcludedRelationOccurrenceIds(new Set());
     }
     setActiveSection(targetSection);
   };
@@ -589,6 +629,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
         ? new Set(excludedExplorerFormKeys)
         : new Set()
     );
+    setExcludedRelationOccurrenceIds(new Set());
     setActiveSection('relations');
   };
 
@@ -668,6 +709,35 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
     });
   };
 
+  const toggleExcludedOccurrenceSet = (
+    setter: React.Dispatch<React.SetStateAction<Set<number>>>,
+    occurrenceIds: readonly number[]
+  ) => {
+    if (occurrenceIds.length === 0) return;
+    setter(prev => {
+      const next = new Set(prev);
+      const allExcluded = occurrenceIds.every(id => next.has(id));
+      if (allExcluded) {
+        for (const id of occurrenceIds) next.delete(id);
+      } else {
+        for (const id of occurrenceIds) next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const clearExcludedOccurrenceSet = (
+    setter: React.Dispatch<React.SetStateAction<Set<number>>>,
+    occurrenceIds: readonly number[]
+  ) => {
+    if (occurrenceIds.length === 0) return;
+    setter(prev => {
+      const next = new Set(prev);
+      for (const id of occurrenceIds) next.delete(id);
+      return next;
+    });
+  };
+
   const renderNumericRelationsResults = () => (
     <>
       {/* سطر الملخص المرجعي للعلاقات العددية */}
@@ -692,7 +762,8 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                 onClick={() =>
                   openFormOccurrencesModal(
                     comprehensiveSubmittedQuery,
-                    activeRelationOccurrences
+                    allActiveFormRelationOccurrences,
+                    'relations-target'
                   )
                 }
                 title="عرض المواضع في القرآن الكريم"
@@ -2103,8 +2174,14 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                     <div className="flex items-center gap-3 text-[11px]">
                       <button
                         type="button"
-                        onClick={() => setExcludedRelationFormKeys(new Set())}
-                        disabled={excludedRelationFormKeys.size === 0}
+                        onClick={() => {
+                          setExcludedRelationFormKeys(new Set());
+                          setExcludedRelationOccurrenceIds(new Set());
+                        }}
+                        disabled={
+                          excludedRelationFormKeys.size === 0 &&
+                          excludedRelationOccurrenceIds.size === 0
+                        }
                         className="font-semibold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
                       >
                         تحديد الكل
@@ -2130,6 +2207,12 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                       : relationScopedEntries.slice(0, 36)
                     ).map(entry => {
                       const included = !excludedRelationFormKeys.has(entry.key);
+                      const activeCountForEntry = entry.matchedOccurrences.reduce(
+                        (cnt, occ) =>
+                          excludedRelationOccurrenceIds.has(occ.id) ? cnt : cnt + 1,
+                        0
+                      );
+                      const hasExcludedOccs = activeCountForEntry < entry.matchedCount;
                       return (
                         <div
                           key={entry.key}
@@ -2142,7 +2225,11 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                           <button
                             type="button"
                             onClick={() =>
-                              openFormOccurrencesModal(entry.key, entry.matchedOccurrences)
+                              openFormOccurrencesModal(
+                                entry.key,
+                                entry.matchedOccurrences,
+                                'relations-target'
+                              )
                             }
                             title="عرض المواضع في القرآن الكريم"
                             className={`inline-flex items-center gap-1.5 px-2.5 py-1 cursor-pointer hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] transition-colors ${
@@ -2151,7 +2238,11 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                           >
                             <span className="font-quran text-sm">{entry.key}</span>
                             <span className="font-mono tabular-nums text-[11px] text-[#1A5C5C] dark:text-[#C5A16A]">
-                              ({entry.matchedCount.toLocaleString('en-US')})
+                              (
+                              {hasExcludedOccs
+                                ? `${activeCountForEntry.toLocaleString('en-US')}/${entry.matchedCount.toLocaleString('en-US')}`
+                                : entry.matchedCount.toLocaleString('en-US')}
+                              )
                             </span>
                           </button>
                           <button
@@ -2219,8 +2310,14 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                             <div className="flex items-center gap-3 text-[11px]">
                               <button
                                 type="button"
-                                onClick={() => setExcludedCompareFormKeys(new Set())}
-                                disabled={excludedCompareFormKeys.size === 0}
+                                onClick={() => {
+                                  setExcludedCompareFormKeys(new Set());
+                                  setExcludedCompareOccurrenceIds(new Set());
+                                }}
+                                disabled={
+                                  excludedCompareFormKeys.size === 0 &&
+                                  excludedCompareOccurrenceIds.size === 0
+                                }
                                 className="font-semibold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
                               >
                                 تحديد الكل
@@ -2246,6 +2343,12 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                               : compareScopedEntries.slice(0, 36)
                             ).map(entry => {
                               const included = !excludedCompareFormKeys.has(entry.key);
+                              const activeCountForEntry = entry.matchedOccurrences.reduce(
+                                (cnt, occ) =>
+                                  excludedCompareOccurrenceIds.has(occ.id) ? cnt : cnt + 1,
+                                0
+                              );
+                              const hasExcludedOccs = activeCountForEntry < entry.matchedCount;
                               return (
                                 <div
                                   key={entry.key}
@@ -2258,7 +2361,11 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                                   <button
                                     type="button"
                                     onClick={() =>
-                                      openFormOccurrencesModal(entry.key, entry.matchedOccurrences)
+                                      openFormOccurrencesModal(
+                                        entry.key,
+                                        entry.matchedOccurrences,
+                                        'relations-compare'
+                                      )
                                     }
                                     title="عرض المواضع في القرآن الكريم"
                                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 cursor-pointer hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] transition-colors ${
@@ -2267,7 +2374,11 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                                   >
                                     <span className="font-quran text-sm">{entry.key}</span>
                                     <span className="font-mono tabular-nums text-[11px] text-[#1A5C5C] dark:text-[#C5A16A]">
-                                      ({entry.matchedCount.toLocaleString('en-US')})
+                                      (
+                                      {hasExcludedOccs
+                                        ? `${activeCountForEntry.toLocaleString('en-US')}/${entry.matchedCount.toLocaleString('en-US')}`
+                                        : entry.matchedCount.toLocaleString('en-US')}
+                                      )
                                     </span>
                                   </button>
                                   <button
@@ -2316,7 +2427,8 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                                 onClick={() =>
                                   openFormOccurrencesModal(
                                     comprehensiveSubmittedQuery,
-                                    activeRelationOccurrences
+                                    allActiveFormRelationOccurrences,
+                                    'relations-target'
                                   )
                                 }
                                 title="عرض المواضع في القرآن الكريم"
@@ -2338,7 +2450,8 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                                 onClick={() =>
                                   openFormOccurrencesModal(
                                     compareSubmittedQuery,
-                                    activeCompareOccurrences
+                                    allActiveFormCompareOccurrences,
+                                    'relations-compare'
                                   )
                                 }
                                 title="عرض المواضع في القرآن الكريم"
@@ -2408,7 +2521,8 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                           onClick={() =>
                             openFormOccurrencesModal(
                               comprehensiveSubmittedQuery,
-                              activeRelationOccurrences
+                              allActiveFormRelationOccurrences,
+                              'relations-target'
                             )
                           }
                           title="عرض المواضع في القرآن الكريم"
@@ -2579,6 +2693,27 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
         occurrences={modalOccurrencesState?.occurrences ?? []}
         riwayah={riwayah}
         surahNamesMap={surahNamesMap}
+        excludedOccurrenceIds={
+          modalOccurrencesState?.scope === 'relations-target'
+            ? excludedRelationOccurrenceIds
+            : modalOccurrencesState?.scope === 'relations-compare'
+              ? excludedCompareOccurrenceIds
+              : undefined
+        }
+        onToggleExcludeOccurrences={
+          modalOccurrencesState?.scope === 'relations-target'
+            ? ids => toggleExcludedOccurrenceSet(setExcludedRelationOccurrenceIds, ids)
+            : modalOccurrencesState?.scope === 'relations-compare'
+              ? ids => toggleExcludedOccurrenceSet(setExcludedCompareOccurrenceIds, ids)
+              : undefined
+        }
+        onClearExcludedOccurrences={
+          modalOccurrencesState?.scope === 'relations-target'
+            ? ids => clearExcludedOccurrenceSet(setExcludedRelationOccurrenceIds, ids)
+            : modalOccurrencesState?.scope === 'relations-compare'
+              ? ids => clearExcludedOccurrenceSet(setExcludedCompareOccurrenceIds, ids)
+              : undefined
+        }
       />
 
       <CooccurrenceRatioInfoModal
