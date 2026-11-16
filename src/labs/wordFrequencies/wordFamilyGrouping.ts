@@ -37,8 +37,10 @@ import {
 } from './relationMatcher';
 import { getOccurrencesForKey } from './repositoryBuilder';
 import {
+  ExtendedRelationCriterion,
   FrequencyLevel,
   FrequencyRelationType,
+  RatioDirection,
   RawFormCount,
   Riwayah,
   WordFrequencyRecord,
@@ -1005,3 +1007,492 @@ export function mergeExplorerFormItems(
     graphicVariantsCount,
   };
 }
+
+export function greatestCommonDivisor(a: number, b: number): number {
+  let x = Math.abs(Math.trunc(a));
+  let y = Math.abs(Math.trunc(b));
+  while (y !== 0) {
+    const t = y;
+    y = x % y;
+    x = t;
+  }
+  return x;
+}
+
+export interface ExtendedGroupedRelationInput {
+  readonly repository: WordFrequencyRepository;
+  readonly targetCount: number;
+  readonly criterion: Exclude<ExtendedRelationCriterion, 'cooccurrence' | 'compare'>;
+  readonly searchMode: SearchMode;
+  readonly groupingMode: RelationGroupingMode;
+  readonly orthographicRules?: Partial<OrthographicRulesConfig>;
+  readonly mushafRasmRules?: Partial<MushafRasmRulesConfig>;
+  readonly excludedKeys?: ReadonlySet<string>;
+  readonly ratioDirection?: RatioDirection;
+  readonly ratioFactor?: number;
+  readonly complementTarget?: number;
+  readonly tolerance?: number;
+}
+
+export interface ExtendedGroupedRelationMatch {
+  readonly group: WordFamilyGroup;
+  readonly delta: number;
+}
+
+export interface ExtendedGroupedRelationResult {
+  readonly riwayah: Riwayah;
+  readonly level: FrequencyLevel;
+  readonly policyId: string;
+  readonly searchMode: SearchMode;
+  readonly groupingMode: RelationGroupingMode;
+  readonly criterion: Exclude<ExtendedRelationCriterion, 'cooccurrence' | 'compare'>;
+  readonly targetCount: number;
+  readonly expectedCount: number | null;
+  readonly rawExpectedCount: number | null;
+  readonly effectiveTolerance: number;
+  readonly isExactMatchOnly: boolean;
+  readonly matches: readonly ExtendedGroupedRelationMatch[];
+}
+
+export function findExtendedGroupedFrequencyRelations(
+  input: ExtendedGroupedRelationInput
+): ExtendedGroupedRelationResult {
+  const {
+    repository,
+    targetCount,
+    criterion,
+    searchMode,
+    groupingMode,
+    orthographicRules,
+    mushafRasmRules,
+    excludedKeys,
+    ratioDirection = 'multiply',
+    ratioFactor = 3,
+    complementTarget = 114,
+    tolerance = 0,
+  } = input;
+
+  const effTolerance =
+    criterion === 'near'
+      ? Math.max(1, Math.trunc(tolerance || 2))
+      : Math.max(0, Math.trunc(tolerance || 0));
+
+  if (!Number.isInteger(targetCount) || targetCount <= 0) {
+    return {
+      riwayah: repository.riwayah,
+      level: repository.level,
+      policyId: repository.policyId,
+      searchMode,
+      groupingMode,
+      criterion,
+      targetCount: 0,
+      expectedCount: null,
+      rawExpectedCount: null,
+      effectiveTolerance: effTolerance,
+      isExactMatchOnly: effTolerance === 0,
+      matches: [],
+    };
+  }
+
+  let rawExpected: number;
+  if (criterion === 'equal' || criterion === 'near') {
+    rawExpected = targetCount;
+  } else if (criterion === 'half') {
+    rawExpected = targetCount / 2;
+  } else if (criterion === 'double') {
+    rawExpected = targetCount * 2;
+  } else if (criterion === 'ratio') {
+    const safeFactor = Math.max(2, Math.trunc(ratioFactor || 3));
+    rawExpected = ratioDirection === 'divide' ? targetCount / safeFactor : targetCount * safeFactor;
+  } else {
+    const safeComplement = Math.max(1, Math.trunc(complementTarget || 114));
+    rawExpected = safeComplement - targetCount;
+  }
+
+  if (effTolerance === 0 && (!Number.isInteger(rawExpected) || rawExpected <= 0)) {
+    return {
+      riwayah: repository.riwayah,
+      level: repository.level,
+      policyId: repository.policyId,
+      searchMode,
+      groupingMode,
+      criterion,
+      targetCount,
+      expectedCount: null,
+      rawExpectedCount: rawExpected > 0 ? rawExpected : null,
+      effectiveTolerance: 0,
+      isExactMatchOnly: true,
+      matches: [],
+    };
+  }
+
+  const roundedExpected = Math.round(rawExpected);
+  const expectedCount =
+    effTolerance === 0
+      ? rawExpected
+      : roundedExpected > 0
+        ? roundedExpected
+        : rawExpected + effTolerance >= 1
+          ? 1
+          : null;
+
+  if (expectedCount === null) {
+    return {
+      riwayah: repository.riwayah,
+      level: repository.level,
+      policyId: repository.policyId,
+      searchMode,
+      groupingMode,
+      criterion,
+      targetCount,
+      expectedCount: null,
+      rawExpectedCount: null,
+      effectiveTolerance: effTolerance,
+      isExactMatchOnly: effTolerance === 0,
+      matches: [],
+    };
+  }
+
+  const allGroups = buildWordFamilyGroups(
+    repository,
+    searchMode,
+    groupingMode,
+    orthographicRules,
+    mushafRasmRules
+  );
+
+  const matches: ExtendedGroupedRelationMatch[] = [];
+  for (const group of allGroups) {
+    if (effTolerance === 0) {
+      if (group.totalCount !== rawExpected) continue;
+    } else {
+      if (Math.abs(group.totalCount - rawExpected) > effTolerance) continue;
+    }
+    if (excludedKeys && group.forms.some(f => excludedKeys.has(f.key))) {
+      continue;
+    }
+    const delta = Number.isInteger(rawExpected)
+      ? group.totalCount - rawExpected
+      : Number((group.totalCount - rawExpected).toFixed(2));
+    matches.push({ group, delta });
+  }
+
+  matches.sort(
+    (a, b) =>
+      Math.abs(a.delta) - Math.abs(b.delta) ||
+      b.group.forms.length - a.group.forms.length ||
+      b.group.totalCount - a.group.totalCount ||
+      a.group.displayKey.localeCompare(b.group.displayKey)
+  );
+
+  return {
+    riwayah: repository.riwayah,
+    level: repository.level,
+    policyId: repository.policyId,
+    searchMode,
+    groupingMode,
+    criterion,
+    targetCount,
+    expectedCount,
+    rawExpectedCount: rawExpected,
+    effectiveTolerance: effTolerance,
+    isExactMatchOnly: effTolerance === 0,
+    matches,
+  };
+}
+
+const groupAyahSetsCache = new WeakMap<
+  WordFrequencyRepository,
+  Map<string, Map<string, ReadonlySet<number>>>
+>();
+
+function encodeAyahKey(surah: number, ayah: number): number {
+  return surah * 1000 + ayah;
+}
+
+function getGroupAyahSets(
+  repository: WordFrequencyRepository,
+  searchMode: SearchMode,
+  groupingMode: RelationGroupingMode,
+  orthographicRules?: Partial<OrthographicRulesConfig>,
+  mushafRasmRules?: Partial<MushafRasmRulesConfig>
+): Map<string, ReadonlySet<number>> {
+  const sig = `${groupingMode}|${buildNormSignature(searchMode, orthographicRules, mushafRasmRules)}`;
+  let perRepo = groupAyahSetsCache.get(repository);
+  if (!perRepo) {
+    perRepo = new Map();
+    groupAyahSetsCache.set(repository, perRepo);
+  }
+  const hit = perRepo.get(sig);
+  if (hit) return hit;
+
+  const groups = buildWordFamilyGroups(
+    repository,
+    searchMode,
+    groupingMode,
+    orthographicRules,
+    mushafRasmRules
+  );
+
+  const result = new Map<string, ReadonlySet<number>>();
+  for (const group of groups) {
+    const set = new Set<number>();
+    for (const form of group.forms) {
+      for (const id of form.record.occurrenceIds) {
+        const occ = repository.registry.getOccurrence(id);
+        if (occ) {
+          set.add(encodeAyahKey(occ.surah, occ.ayah));
+        }
+      }
+    }
+    result.set(group.id, set);
+  }
+
+  if (perRepo.size >= 8) {
+    const oldest = perRepo.keys().next().value;
+    if (oldest) perRepo.delete(oldest);
+  }
+  perRepo.set(sig, result);
+  return result;
+}
+
+export type CooccurrenceSortMode = 'shared_count' | 'jaccard';
+
+export interface GroupedAyahCooccurrenceInput {
+  readonly repository: WordFrequencyRepository;
+  readonly targetOccurrences: readonly WordOccurrence[];
+  readonly searchMode: SearchMode;
+  readonly groupingMode: RelationGroupingMode;
+  readonly orthographicRules?: Partial<OrthographicRulesConfig>;
+  readonly mushafRasmRules?: Partial<MushafRasmRulesConfig>;
+  readonly excludedKeys?: ReadonlySet<string>;
+  readonly excludeCommonParticles?: boolean;
+  readonly sortBy?: CooccurrenceSortMode;
+}
+
+export interface GroupedAyahCooccurrenceMatch {
+  readonly group: WordFamilyGroup;
+  readonly sharedAyahsCount: number;
+  readonly candidateAyahsCount: number;
+  readonly targetOverlapPercent: number;
+  readonly jaccardPercent: number;
+  readonly sharedAyahKeys: readonly number[];
+}
+
+export interface GroupedAyahCooccurrenceResult {
+  readonly targetAyahsCount: number;
+  readonly matches: readonly GroupedAyahCooccurrenceMatch[];
+}
+
+export function findGroupedAyahCooccurrences(
+  input: GroupedAyahCooccurrenceInput
+): GroupedAyahCooccurrenceResult {
+  const {
+    repository,
+    targetOccurrences,
+    searchMode,
+    groupingMode,
+    orthographicRules,
+    mushafRasmRules,
+    excludedKeys,
+    excludeCommonParticles = true,
+    sortBy = 'shared_count',
+  } = input;
+
+  const targetAyahSet = new Set<number>();
+  for (const occ of targetOccurrences) {
+    targetAyahSet.add(encodeAyahKey(occ.surah, occ.ayah));
+  }
+  const targetAyahsCount = targetAyahSet.size;
+  if (targetAyahsCount === 0) {
+    return { targetAyahsCount: 0, matches: [] };
+  }
+
+  const allGroups = buildWordFamilyGroups(
+    repository,
+    searchMode,
+    groupingMode,
+    orthographicRules,
+    mushafRasmRules
+  );
+  const ayahSetsByGroupId = getGroupAyahSets(
+    repository,
+    searchMode,
+    groupingMode,
+    orthographicRules,
+    mushafRasmRules
+  );
+
+  const targetAyahArr = Array.from(targetAyahSet);
+  const matches: GroupedAyahCooccurrenceMatch[] = [];
+
+  for (const group of allGroups) {
+    if (excludedKeys && group.forms.some(f => excludedKeys.has(f.key))) {
+      continue;
+    }
+    if (excludeCommonParticles) {
+      const normalizedDisplay = normalizeWordForSearchMode(
+        group.displayKey,
+        'orthographic',
+        DEFAULT_ORTHOGRAPHIC_RULES
+      );
+      if (
+        FUNCTION_NON_STEMS.has(group.baseStem) ||
+        FUNCTION_NON_STEMS.has(group.displayKey) ||
+        FUNCTION_NON_STEMS.has(normalizedDisplay)
+      ) {
+        continue;
+      }
+    }
+
+    const candidateAyahSet = ayahSetsByGroupId.get(group.id);
+    if (!candidateAyahSet || candidateAyahSet.size === 0) continue;
+
+    const sharedAyahKeys: number[] = [];
+    for (let i = 0; i < targetAyahArr.length; i++) {
+      const ak = targetAyahArr[i];
+      if (candidateAyahSet.has(ak)) {
+        sharedAyahKeys.push(ak);
+      }
+    }
+
+    if (sharedAyahKeys.length === 0) continue;
+
+    const sharedAyahsCount = sharedAyahKeys.length;
+    const candidateAyahsCount = candidateAyahSet.size;
+    const unionCount = targetAyahsCount + candidateAyahsCount - sharedAyahsCount;
+    const targetOverlapPercent = Number(((sharedAyahsCount / targetAyahsCount) * 100).toFixed(1));
+    const jaccardPercent =
+      unionCount > 0 ? Number(((sharedAyahsCount / unionCount) * 100).toFixed(1)) : 0;
+
+    matches.push({
+      group,
+      sharedAyahsCount,
+      candidateAyahsCount,
+      targetOverlapPercent,
+      jaccardPercent,
+      sharedAyahKeys,
+    });
+  }
+
+  matches.sort((a, b) => {
+    if (sortBy === 'jaccard') {
+      return (
+        b.jaccardPercent - a.jaccardPercent ||
+        b.sharedAyahsCount - a.sharedAyahsCount ||
+        b.group.totalCount - a.group.totalCount
+      );
+    }
+    return (
+      b.sharedAyahsCount - a.sharedAyahsCount ||
+      b.jaccardPercent - a.jaccardPercent ||
+      b.group.totalCount - a.group.totalCount
+    );
+  });
+
+  return { targetAyahsCount, matches };
+}
+
+export function resolveCooccurrenceOccurrences(
+  repository: WordFrequencyRepository,
+  targetOccurrences: readonly WordOccurrence[],
+  candidateGroup: WordFamilyGroup,
+  sharedAyahKeys: readonly number[]
+): WordOccurrence[] {
+  const sharedSet = new Set<number>(sharedAyahKeys);
+  const occMap = new Map<number, WordOccurrence>();
+
+  for (const occ of targetOccurrences) {
+    if (sharedSet.has(encodeAyahKey(occ.surah, occ.ayah))) {
+      occMap.set(occ.id, occ);
+    }
+  }
+  for (const form of candidateGroup.forms) {
+    for (const occ of getOccurrencesForKey(repository, form.key)) {
+      if (sharedSet.has(encodeAyahKey(occ.surah, occ.ayah))) {
+        occMap.set(occ.id, occ);
+      }
+    }
+  }
+
+  return Array.from(occMap.values()).sort((a, b) => a.id - b.id);
+}
+
+export interface TwoWordComparisonResult {
+  readonly countA: number;
+  readonly countB: number;
+  readonly ayahsCountA: number;
+  readonly ayahsCountB: number;
+  readonly gcd: number;
+  readonly ratioA: number;
+  readonly ratioB: number;
+  readonly decimalRatioAtoB: number | null;
+  readonly decimalRatioBtoA: number | null;
+  readonly difference: number;
+  readonly sharedAyahsCount: number;
+  readonly sharedOccurrences: readonly WordOccurrence[];
+}
+
+export function compareTwoWordSelections(
+  occurrencesA: readonly WordOccurrence[],
+  occurrencesB: readonly WordOccurrence[]
+): TwoWordComparisonResult {
+  const mapA = new Map<number, WordOccurrence>();
+  const mapB = new Map<number, WordOccurrence>();
+  const ayahsA = new Set<number>();
+  const ayahsB = new Set<number>();
+
+  for (const occ of occurrencesA) {
+    if (!mapA.has(occ.id)) {
+      mapA.set(occ.id, occ);
+      ayahsA.add(encodeAyahKey(occ.surah, occ.ayah));
+    }
+  }
+  for (const occ of occurrencesB) {
+    if (!mapB.has(occ.id)) {
+      mapB.set(occ.id, occ);
+      ayahsB.add(encodeAyahKey(occ.surah, occ.ayah));
+    }
+  }
+
+  const countA = mapA.size;
+  const countB = mapB.size;
+  const gcd = greatestCommonDivisor(countA, countB);
+  const ratioA = gcd > 0 ? countA / gcd : countA;
+  const ratioB = gcd > 0 ? countB / gcd : countB;
+
+  const sharedAyahSet = new Set<number>();
+  for (const ak of ayahsA) {
+    if (ayahsB.has(ak)) {
+      sharedAyahSet.add(ak);
+    }
+  }
+
+  const sharedOccMap = new Map<number, WordOccurrence>();
+  for (const occ of mapA.values()) {
+    if (sharedAyahSet.has(encodeAyahKey(occ.surah, occ.ayah))) {
+      sharedOccMap.set(occ.id, occ);
+    }
+  }
+  for (const occ of mapB.values()) {
+    if (sharedAyahSet.has(encodeAyahKey(occ.surah, occ.ayah))) {
+      sharedOccMap.set(occ.id, occ);
+    }
+  }
+
+  return {
+    countA,
+    countB,
+    ayahsCountA: ayahsA.size,
+    ayahsCountB: ayahsB.size,
+    gcd,
+    ratioA,
+    ratioB,
+    decimalRatioAtoB: countB > 0 ? Number((countA / countB).toFixed(3)) : null,
+    decimalRatioBtoA: countA > 0 ? Number((countB / countA).toFixed(3)) : null,
+    difference: Math.abs(countA - countB),
+    sharedAyahsCount: sharedAyahSet.size,
+    sharedOccurrences: Array.from(sharedOccMap.values()).sort((a, b) => a.id - b.id),
+  };
+}
+

@@ -178,6 +178,16 @@ export interface WordFrequencyRepository {
 
 export type BuiltInFrequencyRelationType = 'equal' | 'half' | 'double';
 
+export type RatioDirection = 'multiply' | 'divide';
+
+export type ExtendedRelationCriterion =
+  | BuiltInFrequencyRelationType
+  | 'ratio'
+  | 'complement'
+  | 'near'
+  | 'cooccurrence'
+  | 'compare';
+
 export type FrequencyRelationType = BuiltInFrequencyRelationType | (string & {});
 
 export interface FrequencyRelationDefinition {

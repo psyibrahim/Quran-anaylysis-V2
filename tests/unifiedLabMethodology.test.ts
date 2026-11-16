@@ -6,12 +6,17 @@ import path from 'node:path';
 import {
   buildGroupedFamilyTopWordsRows,
   buildWordFamilyGroups,
+  compareTwoWordSelections,
   computeGroupedFrequencyDistributionSummary,
   DEFAULT_LAB_ORTHOGRAPHIC_POLICY,
   executeGroupedComprehensiveSearch,
   familyGroupToExplorerFormItems,
+  findExtendedGroupedFrequencyRelations,
+  findGroupedAyahCooccurrences,
   getSharedOrthographicRepository,
+  greatestCommonDivisor,
   mergeExplorerFormItems,
+  resolveCooccurrenceOccurrences,
 } from '../src/labs/wordFrequencies';
 import { DEFAULT_MUSHAF_RASM_RULES, DEFAULT_ORTHOGRAPHIC_RULES } from '../src/search';
 
@@ -204,4 +209,165 @@ test('5. Forms expose sibling X exclusion controls and word-click Quran occurren
   assert.ok(modalSrc.includes('data-testid="form-occurrences-modal-body"'));
   assert.equal(/جذر|إحصاء جذري/i.test(modalSrc), false);
 });
+
+test('6. Extended frequency criteria: multipliers/divisors, optional tolerance, complement sum, ayah co-occurrence, and two-word GCD ratio', () => {
+  const hafsRepo = getSharedOrthographicRepository('hafs', DEFAULT_LAB_ORTHOGRAPHIC_POLICY);
+
+  // أ. المضاعفات والأجزاء الصحيحة + التقريب الاختياري
+  const tripleRes = findExtendedGroupedFrequencyRelations({
+    repository: hafsRepo,
+    targetCount: 25,
+    criterion: 'ratio',
+    ratioDirection: 'multiply',
+    ratioFactor: 3,
+    tolerance: 0,
+    searchMode: 'orthographic',
+    groupingMode: 'affixes',
+    orthographicRules: DEFAULT_ORTHOGRAPHIC_RULES,
+  });
+  assert.equal(tripleRes.expectedCount, 75);
+  assert.ok(tripleRes.matches.every(m => m.group.totalCount === 75 && m.delta === 0));
+
+  const strictThirdFail = findExtendedGroupedFrequencyRelations({
+    repository: hafsRepo,
+    targetCount: 25,
+    criterion: 'ratio',
+    ratioDirection: 'divide',
+    ratioFactor: 3,
+    tolerance: 0,
+    searchMode: 'orthographic',
+    groupingMode: 'affixes',
+    orthographicRules: DEFAULT_ORTHOGRAPHIC_RULES,
+  });
+  assert.equal(strictThirdFail.expectedCount, null);
+  assert.equal(strictThirdFail.matches.length, 0);
+
+  const tolerantThird = findExtendedGroupedFrequencyRelations({
+    repository: hafsRepo,
+    targetCount: 25,
+    criterion: 'ratio',
+    ratioDirection: 'divide',
+    ratioFactor: 3,
+    tolerance: 1,
+    searchMode: 'orthographic',
+    groupingMode: 'affixes',
+    orthographicRules: DEFAULT_ORTHOGRAPHIC_RULES,
+  });
+  assert.equal(tolerantThird.expectedCount, 8);
+  assert.ok(tolerantThird.matches.length > 0);
+  assert.ok(
+    tolerantThird.matches.every(
+      m => Math.abs(m.group.totalCount - 25 / 3) <= 1
+    )
+  );
+
+  // ب. التكامل الترددي (25 + 89 = 114)
+  const complementRes = findExtendedGroupedFrequencyRelations({
+    repository: hafsRepo,
+    targetCount: 25,
+    criterion: 'complement',
+    complementTarget: 114,
+    tolerance: 0,
+    searchMode: 'orthographic',
+    groupingMode: 'affixes',
+    orthographicRules: DEFAULT_ORTHOGRAPHIC_RULES,
+  });
+  assert.equal(complementRes.expectedCount, 89);
+  assert.ok(complementRes.matches.every(m => m.group.totalCount === 89));
+
+  // ج. التقارب الترددي بهامش محدود (±2 حول 25)
+  const nearRes = findExtendedGroupedFrequencyRelations({
+    repository: hafsRepo,
+    targetCount: 25,
+    criterion: 'near',
+    tolerance: 2,
+    searchMode: 'orthographic',
+    groupingMode: 'affixes',
+    orthographicRules: DEFAULT_ORTHOGRAPHIC_RULES,
+  });
+  assert.ok(nearRes.matches.length > 0);
+  assert.ok(nearRes.matches.every(m => Math.abs(m.group.totalCount - 25) <= 2));
+  assert.equal(Math.abs(nearRes.matches[0].delta), 0);
+
+  // د. الاقتران في الآيات المشتركة ومقارنة كلمتين (آدم 25 <-> عيسى 25، مشتركان في آل عمران 59)
+  const adamSearch = executeGroupedComprehensiveSearch({
+    query: 'آدم',
+    riwayah: 'hafs',
+    repository: hafsRepo,
+    searchMode: 'orthographic',
+    groupingMode: 'affixes',
+    orthographicRules: DEFAULT_ORTHOGRAPHIC_RULES,
+  });
+  const isaSearch = executeGroupedComprehensiveSearch({
+    query: 'عيسى',
+    riwayah: 'hafs',
+    repository: hafsRepo,
+    searchMode: 'orthographic',
+    groupingMode: 'affixes',
+    orthographicRules: DEFAULT_ORTHOGRAPHIC_RULES,
+  });
+
+  const adamOccs = adamSearch.scopedEntries.flatMap(e => e.matchedOccurrences);
+  const isaOccs = isaSearch.scopedEntries.flatMap(e => e.matchedOccurrences);
+
+  const cooc = findGroupedAyahCooccurrences({
+    repository: hafsRepo,
+    targetOccurrences: adamOccs,
+    searchMode: 'orthographic',
+    groupingMode: 'affixes',
+    orthographicRules: DEFAULT_ORTHOGRAPHIC_RULES,
+    excludedKeys: new Set(adamSearch.scopedEntries.map(e => e.key)),
+    excludeCommonParticles: true,
+    sortBy: 'shared_count',
+  });
+  assert.ok(cooc.targetAyahsCount >= 24);
+  const isaCooc = cooc.matches.find(m => m.group.displayKey === 'عيسى');
+  assert.ok(isaCooc && isaCooc.sharedAyahsCount >= 1);
+
+  const sharedModalOccs = resolveCooccurrenceOccurrences(
+    hafsRepo,
+    adamOccs,
+    isaCooc.group,
+    isaCooc.sharedAyahKeys
+  );
+  assert.ok(
+    sharedModalOccs.some(o => o.surah === 3 && o.ayah === 59),
+    'Shared ayahs must highlight occurrences in 3:59'
+  );
+
+  // هـ. مقارنة كلمتين وحساب القاسم المشترك الأعظم والنسبة المختزلة
+  const comparison = compareTwoWordSelections(adamOccs, isaOccs);
+  assert.equal(comparison.countA, 25);
+  assert.equal(comparison.countB, 25);
+  assert.equal(comparison.ratioA, 1);
+  assert.equal(comparison.ratioB, 1);
+  assert.equal(comparison.difference, 0);
+  assert.ok(comparison.sharedAyahsCount >= 1);
+  assert.equal(greatestCommonDivisor(50, 75), 25);
+});
+
+test('7. WordFrequenciesLab exposes expanded relation criteria controls cleanly without root statistics', () => {
+  const rootDir = process.cwd();
+  const labSrc = fs.readFileSync(
+    path.resolve(rootDir, 'src/labs/wordFrequencies/components/WordFrequenciesLab.tsx'),
+    'utf8'
+  );
+  const groupingSrc = fs.readFileSync(
+    path.resolve(rootDir, 'src/labs/wordFrequencies/wordFamilyGrouping.ts'),
+    'utf8'
+  );
+
+  assert.ok(labSrc.includes('data-testid="relations-criterion-bar"'));
+  assert.ok(labSrc.includes('data-testid="relations-parameter-strip"'));
+  assert.ok(labSrc.includes('data-testid="relations-cooccurrence-table"'));
+  assert.ok(labSrc.includes('data-testid="relations-compare-panel"'));
+  assert.ok(labSrc.includes('مضاعف / جزء'));
+  assert.ok(labSrc.includes('تكامل (+)'));
+  assert.ok(labSrc.includes('تقارب (±)'));
+  assert.ok(labSrc.includes('اقتران الآيات'));
+  assert.ok(labSrc.includes('مقارنة كلمتين'));
+  assert.equal(/جذر|إحصاء جذري/i.test(labSrc), false);
+  assert.equal(/جذر|إحصاء جذري/i.test(groupingSrc), false);
+});
+
 

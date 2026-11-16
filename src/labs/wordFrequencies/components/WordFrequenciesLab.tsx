@@ -15,9 +15,10 @@ import { useUnifiedSearchState } from '../../../hooks/useUnifiedSearchState';
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
 import { SearchModeControl } from '../../../components/search/SearchModeControl';
 import {
+  ExtendedRelationCriterion,
   FrequencyLevel,
-  FrequencyRelationType,
   OrthographicPolicyConfig,
+  RatioDirection,
   Riwayah,
   WordOccurrence,
 } from '../types';
@@ -33,12 +34,17 @@ import { getOccurrencesForKey } from '../repositoryBuilder';
 import { DEFAULT_RELATION_REGISTRY } from '../relationMatcher';
 import {
   buildWordFamilyGroups,
+  compareTwoWordSelections,
+  CooccurrenceSortMode,
   executeGroupedComprehensiveSearch,
   familyGroupToExplorerFormItems,
+  findExtendedGroupedFrequencyRelations,
+  findGroupedAyahCooccurrences,
   findGroupedFrequencyRelationsForCount,
   MergedExplorerFormItem,
   mergeExplorerFormItems,
   RelationGroupingMode,
+  resolveCooccurrenceOccurrences,
 } from '../wordFamilyGrouping';
 import { computeGroupedFrequencyDistributionSummary } from '../labAnalytics';
 import { NormalizationOptionsControl } from './NormalizationOptionsControl';
@@ -91,13 +97,27 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
   const [showAllExplorerRawForms, setShowAllExplorerRawForms] = useState<boolean>(false);
   const [topWordsLimit, setTopWordsLimit] = useState<number>(TOP_WORDS_PAGE_SIZE);
   const [occurrencesPage, setOccurrencesPage] = useState<number>(1);
-  const [relationType, setRelationType] = useState<FrequencyRelationType>('equal');
+  const [relationCriterion, setRelationCriterion] = useState<ExtendedRelationCriterion>('equal');
+  const [ratioDirection, setRatioDirection] = useState<RatioDirection>('multiply');
+  const [ratioFactor, setRatioFactor] = useState<number>(3);
+  const [complementTarget, setComplementTarget] = useState<number>(114);
+  const [relationTolerance, setRelationTolerance] = useState<number>(0);
+  const [cooccurrenceSortBy, setCooccurrenceSortBy] =
+    useState<CooccurrenceSortMode>('shared_count');
+  const [cooccurrenceExcludeParticles, setCooccurrenceExcludeParticles] =
+    useState<boolean>(true);
   const [comprehensiveQueryInput, setComprehensiveQueryInput] = useState<string>('');
   const [comprehensiveSubmittedQuery, setComprehensiveSubmittedQuery] = useState<string>('');
   const [excludedRelationFormKeys, setExcludedRelationFormKeys] = useState<Set<string>>(
     () => new Set()
   );
   const [showAllRelationFilterChips, setShowAllRelationFilterChips] = useState<boolean>(false);
+  const [compareQueryInput, setCompareQueryInput] = useState<string>('');
+  const [compareSubmittedQuery, setCompareSubmittedQuery] = useState<string>('');
+  const [excludedCompareFormKeys, setExcludedCompareFormKeys] = useState<Set<string>>(
+    () => new Set()
+  );
+  const [showAllCompareFilterChips, setShowAllCompareFilterChips] = useState<boolean>(false);
   const [groupingMode, setGroupingMode] = useState<RelationGroupingMode>('affixes');
   const [modalOccurrencesState, setModalOccurrencesState] = useState<{
     title: string;
@@ -186,6 +206,11 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
     setExcludedRelationFormKeys(new Set());
     setShowAllRelationFilterChips(false);
   }, [comprehensiveSubmittedQuery, riwayah, groupingMode, level, activeRepository.policyId]);
+
+  useEffect(() => {
+    setExcludedCompareFormKeys(new Set());
+    setShowAllCompareFilterChips(false);
+  }, [compareSubmittedQuery, riwayah, groupingMode, level, activeRepository.policyId]);
 
   useEffect(() => {
     setModalOccurrencesState(null);
@@ -330,22 +355,73 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
     [activeRelationEntries]
   );
 
-  const relationResult = useMemo(() => {
-    if (activeRelationEntries.length === 0 || relationTargetTotalCount <= 0) {
+  const activeRelationOccurrences = useMemo(() => {
+    const occMap = new Map<number, WordOccurrence>();
+    for (const entry of activeRelationEntries) {
+      for (const occ of entry.matchedOccurrences) {
+        if (!occMap.has(occ.id)) {
+          occMap.set(occ.id, occ);
+        }
+      }
+    }
+    return Array.from(occMap.values()).sort((a, b) => a.id - b.id);
+  }, [activeRelationEntries]);
+
+  const effectiveNumericTolerance =
+    relationCriterion === 'near'
+      ? Math.max(1, Math.trunc(relationTolerance || 2))
+      : Math.max(0, Math.trunc(relationTolerance || 0));
+
+  const numericRelationResult = useMemo(() => {
+    if (
+      relationCriterion === 'cooccurrence' ||
+      relationCriterion === 'compare' ||
+      activeRelationEntries.length === 0 ||
+      relationTargetTotalCount <= 0
+    ) {
       return null;
     }
     try {
       const excludedKeys = new Set<string>(activeRelationEntries.map(e => e.key));
-      return findGroupedFrequencyRelationsForCount({
+      if (
+        (relationCriterion === 'equal' ||
+          relationCriterion === 'half' ||
+          relationCriterion === 'double') &&
+        effectiveNumericTolerance === 0
+      ) {
+        const base = findGroupedFrequencyRelationsForCount({
+          repository: activeRepository,
+          targetCount: relationTargetTotalCount,
+          relationType: relationCriterion,
+          searchMode: unifiedSearch.searchMode,
+          groupingMode,
+          orthographicRules: unifiedSearch.orthographicRules,
+          mushafRasmRules: unifiedSearch.mushafRasmRules,
+          excludedKeys,
+          registry: DEFAULT_RELATION_REGISTRY,
+        });
+        return {
+          targetCount: base.targetCount,
+          expectedCount: base.expectedCount,
+          effectiveTolerance: 0,
+          isExactMatchOnly: true,
+          matches: base.matches.map(group => ({ group, delta: 0 })),
+        };
+      }
+
+      return findExtendedGroupedFrequencyRelations({
         repository: activeRepository,
         targetCount: relationTargetTotalCount,
-        relationType,
+        criterion: relationCriterion,
         searchMode: unifiedSearch.searchMode,
         groupingMode,
         orthographicRules: unifiedSearch.orthographicRules,
         mushafRasmRules: unifiedSearch.mushafRasmRules,
         excludedKeys,
-        registry: DEFAULT_RELATION_REGISTRY,
+        ratioDirection,
+        ratioFactor,
+        complementTarget,
+        tolerance: effectiveNumericTolerance,
       });
     } catch {
       return null;
@@ -354,14 +430,99 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
     activeRepository,
     activeRelationEntries,
     relationTargetTotalCount,
-    relationType,
+    relationCriterion,
+    effectiveNumericTolerance,
+    ratioDirection,
+    ratioFactor,
+    complementTarget,
     unifiedSearch.searchMode,
     groupingMode,
     unifiedSearch.orthographicRules,
     unifiedSearch.mushafRasmRules,
   ]);
 
-  const relationDefinitions = DEFAULT_RELATION_REGISTRY.list();
+  const cooccurrenceResult = useMemo(() => {
+    if (relationCriterion !== 'cooccurrence' || activeRelationOccurrences.length === 0) {
+      return null;
+    }
+    return findGroupedAyahCooccurrences({
+      repository: activeRepository,
+      targetOccurrences: activeRelationOccurrences,
+      searchMode: unifiedSearch.searchMode,
+      groupingMode,
+      orthographicRules: unifiedSearch.orthographicRules,
+      mushafRasmRules: unifiedSearch.mushafRasmRules,
+      excludedKeys: new Set(activeRelationEntries.map(e => e.key)),
+      excludeCommonParticles: cooccurrenceExcludeParticles,
+      sortBy: cooccurrenceSortBy,
+    });
+  }, [
+    relationCriterion,
+    activeRepository,
+    activeRelationOccurrences,
+    activeRelationEntries,
+    unifiedSearch.searchMode,
+    groupingMode,
+    unifiedSearch.orthographicRules,
+    unifiedSearch.mushafRasmRules,
+    cooccurrenceExcludeParticles,
+    cooccurrenceSortBy,
+  ]);
+
+  const groupedCompareSearch = useMemo(() => {
+    if (relationCriterion !== 'compare' || !compareSubmittedQuery.trim()) {
+      return null;
+    }
+    return executeGroupedComprehensiveSearch({
+      query: compareSubmittedQuery,
+      riwayah,
+      repository: activeRepository,
+      searchMode: unifiedSearch.searchMode,
+      groupingMode,
+      orthographicRules: unifiedSearch.orthographicRules,
+      mushafRasmRules: unifiedSearch.mushafRasmRules,
+    });
+  }, [
+    relationCriterion,
+    compareSubmittedQuery,
+    riwayah,
+    activeRepository,
+    unifiedSearch.searchMode,
+    groupingMode,
+    unifiedSearch.orthographicRules,
+    unifiedSearch.mushafRasmRules,
+  ]);
+
+  const compareScopedEntries = groupedCompareSearch?.scopedEntries ?? [];
+  const activeCompareEntries = useMemo(
+    () => compareScopedEntries.filter(entry => !excludedCompareFormKeys.has(entry.key)),
+    [compareScopedEntries, excludedCompareFormKeys]
+  );
+
+  const activeCompareOccurrences = useMemo(() => {
+    const occMap = new Map<number, WordOccurrence>();
+    for (const entry of activeCompareEntries) {
+      for (const occ of entry.matchedOccurrences) {
+        if (!occMap.has(occ.id)) {
+          occMap.set(occ.id, occ);
+        }
+      }
+    }
+    return Array.from(occMap.values()).sort((a, b) => a.id - b.id);
+  }, [activeCompareEntries]);
+
+  const twoWordComparisonResult = useMemo(() => {
+    if (relationCriterion !== 'compare' || !compareSubmittedQuery.trim()) {
+      return null;
+    }
+    return compareTwoWordSelections(activeRelationOccurrences, activeCompareOccurrences);
+  }, [
+    relationCriterion,
+    compareSubmittedQuery,
+    activeRelationOccurrences,
+    activeCompareOccurrences,
+  ]);
+
   const topFamilyGroup = activeFamilyGroups[0];
 
   const inspectWord = (key: string, targetSection: LabSection = 'explorer') => {
@@ -462,6 +623,18 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
 
   const toggleRelationFormFilter = (key: string) => {
     setExcludedRelationFormKeys(prev => {
+      const next = new Set(prev);
+      if (next.has(key)) {
+        next.delete(key);
+      } else {
+        next.add(key);
+      }
+      return next;
+    });
+  };
+
+  const toggleCompareFormFilter = (key: string) => {
+    setExcludedCompareFormKeys(prev => {
       const next = new Set(prev);
       if (next.has(key)) {
         next.delete(key);
@@ -1274,79 +1447,347 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
       {activeSection === 'relations' && (
         <div className="space-y-5" data-testid="relations-section">
           <section className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] p-5 space-y-5">
-            {/* شريط بحث واحد مع أزرار العلاقة العددية */}
-            <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-              <form
-                onSubmit={e => {
-                  e.preventDefault();
-                  setComprehensiveSubmittedQuery(comprehensiveQueryInput.trim());
-                }}
-                className="flex-1 flex items-center gap-2 min-w-0"
-              >
-                <div className="relative flex-1 min-w-0">
-                  <Search className="w-4 h-4 text-[#7B8885] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    ref={relationSearchInputRef}
-                    id="wf-relation-search"
-                    type="text"
-                    value={comprehensiveQueryInput}
-                    onChange={e => setComprehensiveQueryInput(e.target.value)}
-                    placeholder="ابحث عن كلمة لمطابقة علاقاتها الترددية (مثل: آدم، عيسى، دنيا)..."
-                    className="w-full pr-9 pl-8 py-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-sm text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#C5A16A]"
-                  />
-                  {comprehensiveQueryInput && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setComprehensiveQueryInput('');
-                        setComprehensiveSubmittedQuery('');
-                      }}
-                      aria-label="مسح البحث"
-                      className="p-1 rounded text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] absolute left-2 top-1/2 -translate-y-1/2 cursor-pointer"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-                <button
-                  type="submit"
-                  disabled={!comprehensiveQueryInput.trim()}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-[6px] bg-[#1A5C5C] hover:bg-[#134747] dark:bg-[#2B7470] dark:hover:bg-[#358A85] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+            {/* شريط البحث وأزرار المعايير الترددية */}
+            <div className="space-y-3">
+              <div className="flex flex-col xl:flex-row xl:items-center gap-3">
+                <form
+                  onSubmit={e => {
+                    e.preventDefault();
+                    setComprehensiveSubmittedQuery(comprehensiveQueryInput.trim());
+                  }}
+                  className="flex-1 flex items-center gap-2 min-w-0"
                 >
-                  <Search className="w-3.5 h-3.5" />
-                  <span>بحث</span>
-                </button>
-              </form>
+                  <div className="relative flex-1 min-w-0">
+                    <Search className="w-4 h-4 text-[#7B8885] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      ref={relationSearchInputRef}
+                      id="wf-relation-search"
+                      type="text"
+                      value={comprehensiveQueryInput}
+                      onChange={e => setComprehensiveQueryInput(e.target.value)}
+                      placeholder="ابحث عن كلمة مرجعية (مثل: آدم، عيسى، دنيا)..."
+                      className="w-full pr-9 pl-8 py-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-sm text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#C5A16A]"
+                    />
+                    {comprehensiveQueryInput && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setComprehensiveQueryInput('');
+                          setComprehensiveSubmittedQuery('');
+                        }}
+                        aria-label="مسح البحث"
+                        className="p-1 rounded text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] absolute left-2 top-1/2 -translate-y-1/2 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={!comprehensiveQueryInput.trim()}
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-[6px] bg-[#1A5C5C] hover:bg-[#134747] dark:bg-[#2B7470] dark:hover:bg-[#358A85] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+                  >
+                    <Search className="w-3.5 h-3.5" />
+                    <span>بحث</span>
+                  </button>
+                </form>
 
+                {/* شريط المعايير الموسع */}
+                <div
+                  className="inline-flex flex-wrap items-center p-0.5 rounded-[6px] bg-[#F1ECE0] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F]"
+                  role="group"
+                  aria-label="نوع العلاقة العددية"
+                  data-testid="relations-criterion-bar"
+                >
+                  {(
+                    [
+                      { id: 'equal', label: 'التساوي (=)' },
+                      { id: 'half', label: 'النصف (½)' },
+                      { id: 'double', label: 'الضعف (×2)' },
+                      { id: 'ratio', label: 'مضاعف / جزء' },
+                      { id: 'complement', label: 'تكامل (+)' },
+                      { id: 'near', label: 'تقارب (±)' },
+                      { id: 'cooccurrence', label: 'اقتران الآيات' },
+                      { id: 'compare', label: 'مقارنة كلمتين' },
+                    ] as const
+                  ).map(item => {
+                    const active = relationCriterion === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setRelationCriterion(item.id);
+                          if (item.id === 'near' && relationTolerance === 0) {
+                            setRelationTolerance(2);
+                          }
+                        }}
+                        aria-pressed={active}
+                        className={`px-3 py-1.5 rounded-[4px] text-xs font-bold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                          active
+                            ? 'bg-[#1A5C5C] text-white dark:bg-[#2B7470] dark:text-[#F4F0E7]'
+                            : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* منتقي المعامل السياقي الهادئ */}
               <div
-                className="inline-flex items-center p-0.5 rounded-[6px] bg-[#F1ECE0] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] shrink-0"
-                role="group"
-                aria-label="نوع العلاقة العددية"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#E8E2D6] dark:border-[#23302D] bg-[#FFFFFF]/70 dark:bg-[#121C1B]/60 px-3.5 py-2.5 text-xs"
+                data-testid="relations-parameter-strip"
               >
-                {relationDefinitions.map(def => {
-                  const active = relationType === def.type;
-                  return (
+                {relationCriterion === 'ratio' && (
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="font-semibold text-[#53605E] dark:text-[#B7C1BC]">
+                      المعامل:
+                    </span>
+                    <div className="inline-flex items-center p-0.5 rounded-[5px] bg-[#F1ECE0] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F]">
+                      <button
+                        type="button"
+                        onClick={() => setRatioDirection('multiply')}
+                        className={`px-2.5 py-1 rounded-[4px] font-bold cursor-pointer whitespace-nowrap ${
+                          ratioDirection === 'multiply'
+                            ? 'bg-[#1A5C5C] text-white dark:bg-[#2B7470]'
+                            : 'text-[#53605E] dark:text-[#B7C1BC]'
+                        }`}
+                      >
+                        مضاعف (×)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRatioDirection('divide')}
+                        className={`px-2.5 py-1 rounded-[4px] font-bold cursor-pointer whitespace-nowrap ${
+                          ratioDirection === 'divide'
+                            ? 'bg-[#1A5C5C] text-white dark:bg-[#2B7470]'
+                            : 'text-[#53605E] dark:text-[#B7C1BC]'
+                        }`}
+                      >
+                        جزء (÷)
+                      </button>
+                    </div>
+                    <div className="inline-flex items-center gap-1">
+                      {[3, 4, 5, 7, 10].map(f => (
+                        <button
+                          key={f}
+                          type="button"
+                          onClick={() => setRatioFactor(f)}
+                          className={`px-2 py-1 rounded-[4px] font-mono tabular-nums border cursor-pointer transition-colors ${
+                            ratioFactor === f
+                              ? 'border-[#1A5C5C] bg-[#E8F1EF] text-[#1A5C5C] dark:border-[#C5A16A] dark:bg-[#183130] dark:text-[#C5A16A] font-bold'
+                              : 'border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC]'
+                          }`}
+                        >
+                          {ratioDirection === 'multiply' ? `×${f}` : `÷${f}`}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="number"
+                      min={2}
+                      max={500}
+                      aria-label="معامل رقمي مخصص"
+                      value={ratioFactor}
+                      onChange={e =>
+                        setRatioFactor(Math.max(2, Math.trunc(Number(e.target.value) || 2)))
+                      }
+                      className="w-16 px-2 py-1 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] font-mono tabular-nums text-center text-[#0F1419] dark:text-[#F4F0E7]"
+                    />
+                  </div>
+                )}
+
+                {relationCriterion === 'complement' && (
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="font-semibold text-[#53605E] dark:text-[#B7C1BC]">
+                      العدد المكمّل المستهدف:
+                    </span>
+                    <div className="inline-flex items-center gap-1">
+                      {[114, 365, 100].map(target => (
+                        <button
+                          key={target}
+                          type="button"
+                          onClick={() => setComplementTarget(target)}
+                          className={`px-2.5 py-1 rounded-[4px] font-mono tabular-nums border cursor-pointer transition-colors ${
+                            complementTarget === target
+                              ? 'border-[#1A5C5C] bg-[#E8F1EF] text-[#1A5C5C] dark:border-[#C5A16A] dark:bg-[#183130] dark:text-[#C5A16A] font-bold'
+                              : 'border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC]'
+                          }`}
+                        >
+                          {target}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="number"
+                      min={1}
+                      max={100000}
+                      aria-label="العدد المرجعي للتكامل"
+                      value={complementTarget}
+                      onChange={e =>
+                        setComplementTarget(
+                          Math.max(1, Math.trunc(Number(e.target.value) || 114))
+                        )
+                      }
+                      className="w-20 px-2 py-1 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] font-mono tabular-nums text-center text-[#0F1419] dark:text-[#F4F0E7]"
+                    />
+                  </div>
+                )}
+
+                {relationCriterion === 'cooccurrence' && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 w-full">
+                    <div className="inline-flex items-center gap-2">
+                      <span className="font-semibold text-[#53605E] dark:text-[#B7C1BC]">
+                        الترتيب:
+                      </span>
+                      <div className="inline-flex items-center p-0.5 rounded-[5px] bg-[#F1ECE0] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F]">
+                        <button
+                          type="button"
+                          onClick={() => setCooccurrenceSortBy('shared_count')}
+                          className={`px-2.5 py-1 rounded-[4px] font-semibold cursor-pointer whitespace-nowrap ${
+                            cooccurrenceSortBy === 'shared_count'
+                              ? 'bg-[#1A5C5C] text-white dark:bg-[#2B7470]'
+                              : 'text-[#53605E] dark:text-[#B7C1BC]'
+                          }`}
+                        >
+                          الأكثر آيات مشتركة
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCooccurrenceSortBy('jaccard')}
+                          className={`px-2.5 py-1 rounded-[4px] font-semibold cursor-pointer whitespace-nowrap ${
+                            cooccurrenceSortBy === 'jaccard'
+                              ? 'bg-[#1A5C5C] text-white dark:bg-[#2B7470]'
+                              : 'text-[#53605E] dark:text-[#B7C1BC]'
+                          }`}
+                        >
+                          أعلى نسبة تلازم
+                        </button>
+                      </div>
+                    </div>
+
+                    <label className="inline-flex items-center gap-2 cursor-pointer text-[#0F1419] dark:text-[#F4F0E7] font-semibold">
+                      <input
+                        type="checkbox"
+                        checked={cooccurrenceExcludeParticles}
+                        onChange={e => setCooccurrenceExcludeParticles(e.target.checked)}
+                        className="accent-[#1A5C5C] dark:accent-[#C5A16A] rounded cursor-pointer"
+                      />
+                      <span>استثناء الأدوات الشائعة</span>
+                    </label>
+                  </div>
+                )}
+
+                {relationCriterion === 'compare' && (
+                  <form
+                    onSubmit={e => {
+                      e.preventDefault();
+                      setCompareSubmittedQuery(compareQueryInput.trim());
+                    }}
+                    className="flex flex-wrap items-center gap-2 w-full"
+                  >
+                    <span className="font-semibold text-[#53605E] dark:text-[#B7C1BC] whitespace-nowrap">
+                      الكلمة الثانية:
+                    </span>
+                    <div className="relative flex-1 min-w-[200px]">
+                      <input
+                        id="wf-relation-compare-search"
+                        type="text"
+                        value={compareQueryInput}
+                        onChange={e => setCompareQueryInput(e.target.value)}
+                        placeholder="أدخل الكلمة الثانية لحساب النسبة (مثل: عيسى، آخرة، نور)..."
+                        className="w-full pr-3 pl-8 py-1.5 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#C5A16A]"
+                      />
+                      {compareQueryInput && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCompareQueryInput('');
+                            setCompareSubmittedQuery('');
+                          }}
+                          aria-label="مسح الكلمة الثانية"
+                          className="p-1 text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] absolute left-1.5 top-1/2 -translate-y-1/2 cursor-pointer"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
                     <button
-                      key={def.type}
-                      type="button"
-                      onClick={() => setRelationType(def.type)}
-                      className={`px-3.5 py-2 rounded-[4px] text-xs font-bold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
-                        active
-                          ? 'bg-[#1A5C5C] text-white dark:bg-[#2B7470] dark:text-[#F4F0E7]'
-                          : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
-                      }`}
+                      type="submit"
+                      disabled={!compareQueryInput.trim()}
+                      className="px-3 py-1.5 rounded-[5px] bg-[#1A5C5C] hover:bg-[#134747] dark:bg-[#2B7470] text-white font-bold cursor-pointer disabled:opacity-45 whitespace-nowrap"
                     >
-                      {def.labelAr}
+                      مقارنة
                     </button>
-                  );
-                })}
+                    <div className="flex items-center gap-1">
+                      {(['عيسى', 'آخرة', 'نور'] as const).map(sample => (
+                        <button
+                          key={sample}
+                          type="button"
+                          onClick={() => {
+                            setCompareQueryInput(sample);
+                            setCompareSubmittedQuery(sample);
+                          }}
+                          className="px-2 py-1 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] font-quran text-xs hover:border-[#1A5C5C] cursor-pointer"
+                        >
+                          {sample}
+                        </button>
+                      ))}
+                    </div>
+                  </form>
+                )}
+
+                {relationCriterion !== 'cooccurrence' && relationCriterion !== 'compare' && (
+                  <div className="flex flex-wrap items-center gap-2 mr-auto">
+                    <span className="font-semibold text-[#53605E] dark:text-[#B7C1BC]">
+                      هامش التقارب:
+                    </span>
+                    <div className="inline-flex items-center gap-1">
+                      {(relationCriterion === 'near' ? [1, 2, 5] : [0, 1, 2, 5]).map(tol => {
+                        const active = effectiveNumericTolerance === tol;
+                        return (
+                          <button
+                            key={tol}
+                            type="button"
+                            onClick={() => setRelationTolerance(tol)}
+                            aria-pressed={active}
+                            className={`px-2.5 py-1 rounded-[4px] border font-mono tabular-nums cursor-pointer transition-colors whitespace-nowrap ${
+                              active
+                                ? 'border-[#1A5C5C] bg-[#E8F1EF] text-[#1A5C5C] dark:border-[#C5A16A] dark:bg-[#183130] dark:text-[#C5A16A] font-bold'
+                                : 'border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC]'
+                            }`}
+                          >
+                            {tol === 0 ? 'دقيق (±0)' : `±${tol}`}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <input
+                      type="number"
+                      min={relationCriterion === 'near' ? 1 : 0}
+                      max={500}
+                      aria-label="هامش تقارب مخصص"
+                      value={effectiveNumericTolerance}
+                      onChange={e => {
+                        const minTol = relationCriterion === 'near' ? 1 : 0;
+                        setRelationTolerance(
+                          Math.max(minTol, Math.trunc(Number(e.target.value) || minTol))
+                        );
+                      }}
+                      className="w-14 px-1.5 py-1 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] font-mono tabular-nums text-center text-[#0F1419] dark:text-[#F4F0E7]"
+                    />
+                  </div>
+                )}
               </div>
             </div>
 
             {!comprehensiveSubmittedQuery.trim() ? (
               <div className="py-10 px-4 text-center space-y-3 border border-dashed border-[#DED8C9] dark:border-[#33433F] rounded-[6px] bg-[#FFFFFF]/60 dark:bg-[#121C1B]/50">
                 <p className="text-xs text-[#53605E] dark:text-[#B7C1BC]">
-                  أدخل كلمة للبحث عن نظائرها المساوية أو النصفية أو المضاعفة في التكرار.
+                  أدخل كلمة لاكتشاف علاقاتها العددية (التساوي، النصف، الضعف، المضاعفات والأجزاء، التكامل، التقارب) أو اقترانها في الآيات ومقارنتها بكلمة أخرى.
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
                   <span className="text-[#7B8885] dark:text-[#7D8C87]">أمثلة:</span>
@@ -1388,7 +1829,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
               </div>
             ) : (
               <div className="pt-4 border-t border-[#E8E2D6] dark:border-[#23302D] space-y-4">
-                {/* تصفية الصيغ */}
+                {/* تصفية الصيغ المرجعية */}
                 <div className="space-y-2" data-testid="relations-quick-filter">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-semibold text-[#53605E] dark:text-[#B7C1BC]">
@@ -1485,146 +1926,549 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                   </div>
                 </div>
 
-                {/* سطر الملخص المرجعي */}
-                <div className="flex flex-wrap items-center justify-between gap-3 bg-[#F1ECE0]/70 dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#23302D] rounded-[6px] px-4 py-3">
-                  <div className="flex flex-wrap items-center gap-3 text-sm">
-                    <span className="font-quran text-xl text-[#0F1419] dark:text-[#F4F0E7]">
-                      «{comprehensiveSubmittedQuery}»
-                    </span>
-                    <span className="text-[#B8935F]" aria-hidden="true">·</span>
-                    <span className="font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
-                      المجموع = {relationTargetTotalCount.toLocaleString('en-US')}
-                    </span>
-                  </div>
-
-                  <div className="text-xs font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
-                    {activeRelationEntries.length === 0 ? (
-                      <span className="text-[#B45309] dark:text-[#F59E0B] font-sans-arabic font-semibold">
-                        اختر صيغةً واحدة على الأقل
-                      </span>
-                    ) : !relationResult || relationResult.expectedCount === null ? (
-                      <span className="text-[#B45309] dark:text-[#F59E0B] font-sans-arabic font-semibold">
-                        العدد فردي ولا يقبل القسمة الصحيحة على 2
-                      </span>
+                {/* عرض النتائج بحسب المعيار المختار */}
+                {relationCriterion === 'compare' ? (
+                  <div className="space-y-4" data-testid="relations-compare-panel">
+                    {!compareSubmittedQuery.trim() ? (
+                      <div className="py-8 text-center text-xs text-[#53605E] dark:text-[#B7C1BC] border border-dashed border-[#DED8C9] dark:border-[#33433F] rounded-[6px]">
+                        أدخل الكلمة الثانية في الشريط أعلاه لحساب النسبة المختزلة والآيات المشتركة مع «{comprehensiveSubmittedQuery}».
+                      </div>
+                    ) : groupedCompareSearch?.baseResult.parsedQuery.kind === 'invalid' ? (
+                      <div className="rounded-[6px] border border-rose-300 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/30 p-3 text-xs font-semibold text-rose-800 dark:text-rose-200">
+                        {groupedCompareSearch.baseResult.parsedQuery.error ||
+                          'صيغة الكلمة الثانية غير صالحة.'}
+                      </div>
+                    ) : compareScopedEntries.length === 0 ? (
+                      <div className="py-6 text-center text-xs text-[#53605E] dark:text-[#B7C1BC] border border-dashed border-[#DED8C9] dark:border-[#33433F] rounded-[6px]">
+                        لم يُعثر على صيغ مطابقة للكلمة «{compareSubmittedQuery}» في{' '}
+                        {riwayah === 'hafs' ? 'حفص' : 'ورش'}.
+                      </div>
                     ) : (
-                      <span>
-                        المطلوب = <strong>{relationResult.expectedCount.toLocaleString('en-US')}</strong>
-                        <span className="text-[#B8935F] mx-2">·</span>
-                        النتائج: <strong>{relationResult.matches.length.toLocaleString('en-US')}</strong>
-                      </span>
-                    )}
-                  </div>
-                </div>
+                      <>
+                        {/* صيغ الكلمة الثانية مع إقصاء X وفتح المواضع */}
+                        <div className="space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span className="font-semibold text-[#53605E] dark:text-[#B7C1BC]">
+                              صيغ الكلمة الثانية «{compareSubmittedQuery}» (
+                              {activeCompareEntries.length.toLocaleString('en-US')} من{' '}
+                              {compareScopedEntries.length.toLocaleString('en-US')})
+                            </span>
+                            <div className="flex items-center gap-3 text-[11px]">
+                              <button
+                                type="button"
+                                onClick={() => setExcludedCompareFormKeys(new Set())}
+                                disabled={excludedCompareFormKeys.size === 0}
+                                className="font-semibold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                              >
+                                تحديد الكل
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExcludedCompareFormKeys(
+                                    new Set(compareScopedEntries.map(e => e.key))
+                                  )
+                                }
+                                disabled={activeCompareEntries.length === 0}
+                                className="font-semibold text-[#53605E] dark:text-[#B7C1BC] hover:underline disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                              >
+                                إلغاء الكل
+                              </button>
+                            </div>
+                          </div>
 
-                {activeRelationEntries.length === 0 ? (
-                  <div className="py-6 text-center text-xs text-[#53605E] dark:text-[#B7C1BC] border border-dashed border-[#DED8C9] dark:border-[#33433F] rounded-[6px]">
-                    فعّل صيغةً على الأقل لعرض العلاقات الترددية.
-                  </div>
-                ) : relationResult && relationResult.matches.length === 0 ? (
-                  <div className="py-6 text-center text-xs text-[#53605E] dark:text-[#B7C1BC] border border-dashed border-[#DED8C9] dark:border-[#33433F] rounded-[6px]">
-                    {relationResult.expectedCount === null
-                      ? `المجموع (${relationResult.targetCount}) فردي، ولا توجد علاقة نصف عددية صحيحة.`
-                      : `لا توجد كلمات بتكرار ${relationResult.expectedCount.toLocaleString('en-US')} في ${riwayah === 'hafs' ? 'حفص' : 'ورش'}.`}
-                  </div>
-                ) : (
-                  relationResult && (
-                    <div className="overflow-x-auto border border-[#E8E2D6] dark:border-[#23302D] rounded-[6px] bg-[#FFFFFF] dark:bg-[#121C1B]">
-                      <table
-                        className="w-full text-right border-collapse text-xs"
-                        data-testid="relations-results-table"
-                      >
-                        <thead className="bg-[#F1ECE0]/80 dark:bg-[#172322] border-b border-[#DED8C9] dark:border-[#23302D] text-[#53605E] dark:text-[#B7C1BC]">
-                          <tr>
-                            <th className="py-2.5 px-3 font-semibold">الكلمة المطابقة</th>
-                            <th className="py-2.5 px-3 font-semibold">التكرار</th>
-                            <th className="py-2.5 px-3 font-semibold">المعادلة</th>
-                            <th className="py-2.5 px-3 font-semibold">الصيغ المجمعة</th>
-                            <th className="py-2.5 px-3 font-semibold">استعراض</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#E8E2D6] dark:divide-[#23302D]">
-                          {relationResult.matches.slice(0, 80).map(match => (
-                            <tr
-                              key={match.id}
-                              className="hover:bg-[#F7F4EA]/70 dark:hover:bg-[#172322]/60 transition-colors"
-                            >
-                              <td className="py-2.5 px-3 align-top">
+                          <div className="flex flex-wrap gap-1.5">
+                            {(showAllCompareFilterChips
+                              ? compareScopedEntries
+                              : compareScopedEntries.slice(0, 36)
+                            ).map(entry => {
+                              const included = !excludedCompareFormKeys.has(entry.key);
+                              return (
+                                <div
+                                  key={entry.key}
+                                  className={`inline-flex items-center rounded-[4px] border text-xs transition-colors ${
+                                    included
+                                      ? 'border-[#1A5C5C]/45 dark:border-[#C5A16A]/45 bg-[#E8F1EF]/65 dark:bg-[#183130] text-[#0F1419] dark:text-[#F4F0E7]'
+                                      : 'border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF]/60 dark:bg-[#121C1B]/60 text-[#7B8885] opacity-60'
+                                  }`}
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openFormOccurrencesModal(entry.key, entry.matchedOccurrences)
+                                    }
+                                    title="عرض المواضع في القرآن الكريم"
+                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 cursor-pointer hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] transition-colors ${
+                                      included ? '' : 'line-through'
+                                    }`}
+                                  >
+                                    <span className="font-quran text-sm">{entry.key}</span>
+                                    <span className="font-mono tabular-nums text-[11px] text-[#1A5C5C] dark:text-[#C5A16A]">
+                                      ({entry.matchedCount.toLocaleString('en-US')})
+                                    </span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleCompareFormFilter(entry.key)}
+                                    aria-pressed={!included}
+                                    aria-label={included ? `إقصاء ${entry.key}` : `استعادة ${entry.key}`}
+                                    title={included ? 'إقصاء الصيغة' : 'استعادة الصيغة'}
+                                    className={`pl-1.5 pr-1 py-1 border-r border-[#DED8C9]/70 dark:border-[#33433F]/70 transition-colors cursor-pointer ${
+                                      included
+                                        ? 'text-[#7B8885] hover:text-rose-700 dark:text-[#8B9B96] dark:hover:text-rose-300'
+                                        : 'text-[#1A5C5C] hover:text-[#134747] dark:text-[#C5A16A]'
+                                    }`}
+                                  >
+                                    {included ? (
+                                      <X className="w-3 h-3" />
+                                    ) : (
+                                      <RotateCcw className="w-3 h-3" />
+                                    )}
+                                  </button>
+                                </div>
+                              );
+                            })}
+                            {compareScopedEntries.length > 36 && (
+                              <button
+                                type="button"
+                                onClick={() => setShowAllCompareFilterChips(v => !v)}
+                                className="px-2.5 py-1 rounded-[4px] text-[11px] font-semibold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
+                              >
+                                {showAllCompareFilterChips
+                                  ? 'عرض أقل'
+                                  : `+ ${(compareScopedEntries.length - 36).toLocaleString('en-US')} صيغة`}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {twoWordComparisonResult && (
+                          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                            <div className="rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] p-4 space-y-1">
+                              <div className="text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
+                                الكلمة الأولى «{comprehensiveSubmittedQuery}»
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openFormOccurrencesModal(
+                                    comprehensiveSubmittedQuery,
+                                    activeRelationOccurrences
+                                  )
+                                }
+                                title="عرض المواضع في القرآن الكريم"
+                                className="text-2xl font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
+                              >
+                                {twoWordComparisonResult.countA.toLocaleString('en-US')}
+                              </button>
+                              <div className="text-[11px] font-mono tabular-nums text-[#7B8885]">
+                                {twoWordComparisonResult.ayahsCountA.toLocaleString('en-US')} آية
+                              </div>
+                            </div>
+
+                            <div className="rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] p-4 space-y-1">
+                              <div className="text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
+                                الكلمة الثانية «{compareSubmittedQuery}»
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openFormOccurrencesModal(
+                                    compareSubmittedQuery,
+                                    activeCompareOccurrences
+                                  )
+                                }
+                                title="عرض المواضع في القرآن الكريم"
+                                className="text-2xl font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
+                              >
+                                {twoWordComparisonResult.countB.toLocaleString('en-US')}
+                              </button>
+                              <div className="text-[11px] font-mono tabular-nums text-[#7B8885]">
+                                {twoWordComparisonResult.ayahsCountB.toLocaleString('en-US')} آية
+                              </div>
+                            </div>
+
+                            <div className="rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] p-4 space-y-1">
+                              <div className="text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
+                                النسبة المختزلة والفارق
+                              </div>
+                              <div className="text-2xl font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
+                                {twoWordComparisonResult.ratioA} : {twoWordComparisonResult.ratioB}
+                              </div>
+                              <div className="text-[11px] font-mono tabular-nums text-[#7B8885]">
+                                الفارق: {twoWordComparisonResult.difference.toLocaleString('en-US')}
+                                {twoWordComparisonResult.decimalRatioAtoB !== null &&
+                                  ` · (${twoWordComparisonResult.decimalRatioAtoB}×)`}
+                              </div>
+                            </div>
+
+                            <div className="rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] p-4 space-y-1">
+                              <div className="text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
+                                الآيات المشتركة بينهما
+                              </div>
+                              {twoWordComparisonResult.sharedAyahsCount > 0 ? (
                                 <button
                                   type="button"
                                   onClick={() =>
                                     openFormOccurrencesModal(
-                                      match.displayKey,
-                                      resolveOccurrencesForKeys(match.forms.map(f => f.key))
+                                      `${comprehensiveSubmittedQuery} + ${compareSubmittedQuery}`,
+                                      twoWordComparisonResult.sharedOccurrences
                                     )
                                   }
-                                  title="عرض المواضع في القرآن الكريم"
-                                  className="font-quran text-base text-[#0F1419] dark:text-[#F4F0E7] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer text-right transition-colors"
+                                  title="عرض الآيات المشتركة مع تظليل الكلمتين"
+                                  className="text-2xl font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
                                 >
-                                  {match.displayKey}
+                                  {twoWordComparisonResult.sharedAyahsCount.toLocaleString('en-US')} آية
                                 </button>
-                                {match.forms.length > 1 && (
-                                  <div className="text-[10px] font-mono tabular-nums text-[#7B8885]">
-                                    {match.forms.length} صيغ
-                                  </div>
-                                )}
-                              </td>
-                              <td className="py-2.5 px-3 font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#C5A16A] align-top whitespace-nowrap">
-                                {match.totalCount.toLocaleString('en-US')}
-                              </td>
-                              <td className="py-2.5 px-3 font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC] align-top whitespace-nowrap">
-                                {relationType === 'equal' &&
-                                  `${match.totalCount} = ${relationResult.targetCount}`}
-                                {relationType === 'half' &&
-                                  `${match.totalCount} = ${relationResult.targetCount} ÷ 2`}
-                                {relationType === 'double' &&
-                                  `${match.totalCount} = ${relationResult.targetCount} × 2`}
-                              </td>
-                              <td className="py-2.5 px-3 align-top">
-                                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[#0F1419] dark:text-[#F4F0E7]">
-                                  {match.forms.map((form, idx) => (
-                                    <span
-                                      key={form.key}
-                                      className="inline-flex items-baseline gap-1"
-                                    >
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          openFormOccurrencesModal(
-                                            form.key,
-                                            resolveOccurrencesForKeys([form.key])
-                                          )
-                                        }
-                                        title="عرض المواضع في القرآن الكريم"
-                                        className="font-quran text-sm hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer transition-colors"
-                                      >
-                                        {form.key}
-                                      </button>
-                                      <span className="font-mono tabular-nums text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
-                                        ({form.count.toLocaleString('en-US')})
-                                      </span>
-                                      {idx < match.forms.length - 1 && (
-                                        <span className="text-[#B8935F]">·</span>
-                                      )}
-                                    </span>
-                                  ))}
+                              ) : (
+                                <div className="text-2xl font-bold font-mono tabular-nums text-[#7B8885]">
+                                  0
                                 </div>
-                              </td>
-                              <td className="py-2.5 px-3 align-top">
-                                <button
-                                  type="button"
-                                  onClick={() => inspectFamily(match.id, 'explorer')}
-                                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer whitespace-nowrap"
-                                >
-                                  <span>عرض المواضع</span>
-                                  <ArrowLeft className="w-3 h-3" />
-                                </button>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                              )}
+                              <div className="text-[11px] text-[#7B8885]">
+                                {twoWordComparisonResult.sharedAyahsCount > 0
+                                  ? 'اضغط لعرض الآيات مظللةً'
+                                  : 'لم تجتمعا في آية واحدة'}
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                ) : relationCriterion === 'cooccurrence' ? (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 bg-[#F1ECE0]/70 dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#23302D] rounded-[6px] px-4 py-3">
+                      <div className="flex flex-wrap items-center gap-3 text-sm">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openFormOccurrencesModal(
+                              comprehensiveSubmittedQuery,
+                              activeRelationOccurrences
+                            )
+                          }
+                          title="عرض المواضع في القرآن الكريم"
+                          className="font-quran text-xl text-[#0F1419] dark:text-[#F4F0E7] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer"
+                        >
+                          «{comprehensiveSubmittedQuery}»
+                        </button>
+                        <span className="text-[#B8935F]" aria-hidden="true">·</span>
+                        <span className="font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                          {(cooccurrenceResult?.targetAyahsCount ?? 0).toLocaleString('en-US')} آية مرجعية
+                        </span>
+                      </div>
+                      <div className="text-xs font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
+                        الكلمات المقترنة:{' '}
+                        <strong>
+                          {(cooccurrenceResult?.matches.length ?? 0).toLocaleString('en-US')}
+                        </strong>
+                      </div>
                     </div>
-                  )
+
+                    {activeRelationEntries.length === 0 ? (
+                      <div className="py-6 text-center text-xs text-[#53605E] dark:text-[#B7C1BC] border border-dashed border-[#DED8C9] dark:border-[#33433F] rounded-[6px]">
+                        فعّل صيغةً على الأقل لعرض الاقتران في الآيات.
+                      </div>
+                    ) : !cooccurrenceResult || cooccurrenceResult.matches.length === 0 ? (
+                      <div className="py-6 text-center text-xs text-[#53605E] dark:text-[#B7C1BC] border border-dashed border-[#DED8C9] dark:border-[#33433F] rounded-[6px]">
+                        لا توجد كلمات مقترنة ضمن الإعدادات الحالية.
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto border border-[#E8E2D6] dark:border-[#23302D] rounded-[6px] bg-[#FFFFFF] dark:bg-[#121C1B]">
+                        <table
+                          className="w-full text-right border-collapse text-xs"
+                          data-testid="relations-cooccurrence-table"
+                        >
+                          <thead className="bg-[#F1ECE0]/80 dark:bg-[#172322] border-b border-[#DED8C9] dark:border-[#23302D] text-[#53605E] dark:text-[#B7C1BC]">
+                            <tr>
+                              <th className="py-2.5 px-3 font-semibold">الكلمة المقترنة</th>
+                              <th className="py-2.5 px-3 font-semibold">الآيات المشتركة</th>
+                              <th className="py-2.5 px-3 font-semibold">نسبة التلازم</th>
+                              <th className="py-2.5 px-3 font-semibold">التكرار الكلي</th>
+                              <th className="py-2.5 px-3 font-semibold">الصيغ المجمعة</th>
+                              <th className="py-2.5 px-3 font-semibold">استعراض</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#E8E2D6] dark:divide-[#23302D]">
+                            {cooccurrenceResult.matches.slice(0, 80).map(item => (
+                              <tr
+                                key={item.group.id}
+                                className="hover:bg-[#F7F4EA]/70 dark:hover:bg-[#172322]/60 transition-colors"
+                              >
+                                <td className="py-2.5 px-3 align-top">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openFormOccurrencesModal(
+                                        `${comprehensiveSubmittedQuery} + ${item.group.displayKey}`,
+                                        resolveCooccurrenceOccurrences(
+                                          activeRepository,
+                                          activeRelationOccurrences,
+                                          item.group,
+                                          item.sharedAyahKeys
+                                        )
+                                      )
+                                    }
+                                    title="عرض الآيات المشتركة مع تظليل الكلمتين"
+                                    className="font-quran text-base text-[#0F1419] dark:text-[#F4F0E7] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer text-right transition-colors"
+                                  >
+                                    {item.group.displayKey}
+                                  </button>
+                                </td>
+                                <td className="py-2.5 px-3 align-top whitespace-nowrap">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openFormOccurrencesModal(
+                                        `${comprehensiveSubmittedQuery} + ${item.group.displayKey}`,
+                                        resolveCooccurrenceOccurrences(
+                                          activeRepository,
+                                          activeRelationOccurrences,
+                                          item.group,
+                                          item.sharedAyahKeys
+                                        )
+                                      )
+                                    }
+                                    title="فتح الآيات المشتركة في نافذة منبثقة"
+                                    className="font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
+                                  >
+                                    {item.sharedAyahsCount.toLocaleString('en-US')} آية
+                                  </button>
+                                </td>
+                                <td className="py-2.5 px-3 font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC] align-top whitespace-nowrap">
+                                  {item.targetOverlapPercent}% ({item.jaccardPercent}% تلازم)
+                                </td>
+                                <td className="py-2.5 px-3 font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC] align-top whitespace-nowrap">
+                                  {item.group.totalCount.toLocaleString('en-US')}
+                                </td>
+                                <td className="py-2.5 px-3 align-top">
+                                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[#0F1419] dark:text-[#F4F0E7]">
+                                    {item.group.forms.slice(0, 8).map((form, idx) => (
+                                      <span
+                                        key={form.key}
+                                        className="inline-flex items-baseline gap-1"
+                                      >
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            openFormOccurrencesModal(
+                                              form.key,
+                                              resolveOccurrencesForKeys([form.key])
+                                            )
+                                          }
+                                          title="عرض المواضع في القرآن الكريم"
+                                          className="font-quran text-sm hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer transition-colors"
+                                        >
+                                          {form.key}
+                                        </button>
+                                        <span className="font-mono tabular-nums text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
+                                          ({form.count.toLocaleString('en-US')})
+                                        </span>
+                                        {idx < Math.min(item.group.forms.length, 8) - 1 && (
+                                          <span className="text-[#B8935F]">·</span>
+                                        )}
+                                      </span>
+                                    ))}
+                                  </div>
+                                </td>
+                                <td className="py-2.5 px-3 align-top">
+                                  <button
+                                    type="button"
+                                    onClick={() => inspectFamily(item.group.id, 'explorer')}
+                                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer whitespace-nowrap"
+                                  >
+                                    <span>عرض المواضع</span>
+                                    <ArrowLeft className="w-3 h-3" />
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    {/* سطر الملخص المرجعي للعلاقات العددية */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 bg-[#F1ECE0]/70 dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#23302D] rounded-[6px] px-4 py-3">
+                      <div className="flex flex-wrap items-center gap-3 text-sm">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openFormOccurrencesModal(
+                              comprehensiveSubmittedQuery,
+                              activeRelationOccurrences
+                            )
+                          }
+                          title="عرض المواضع في القرآن الكريم"
+                          className="font-quran text-xl text-[#0F1419] dark:text-[#F4F0E7] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer"
+                        >
+                          «{comprehensiveSubmittedQuery}»
+                        </button>
+                        <span className="text-[#B8935F]" aria-hidden="true">·</span>
+                        <span className="font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                          المجموع = {relationTargetTotalCount.toLocaleString('en-US')}
+                        </span>
+                      </div>
+
+                      <div className="text-xs font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
+                        {activeRelationEntries.length === 0 ? (
+                          <span className="text-[#B45309] dark:text-[#F59E0B] font-sans-arabic font-semibold">
+                            اختر صيغةً واحدة على الأقل
+                          </span>
+                        ) : !numericRelationResult || numericRelationResult.expectedCount === null ? (
+                          <span className="text-[#B45309] dark:text-[#F59E0B] font-sans-arabic font-semibold">
+                            {relationCriterion === 'complement'
+                              ? `المجموع (${relationTargetTotalCount}) يساوي أو يتجاوز الهدف (${complementTarget})`
+                              : relationCriterion === 'ratio' && ratioDirection === 'divide'
+                                ? `العدد (${relationTargetTotalCount}) لا يقبل القسمة الصحيحة على ${ratioFactor}`
+                                : 'العدد فردي ولا يقبل القسمة الصحيحة على 2'}
+                          </span>
+                        ) : (
+                          <span>
+                            المطلوب ={' '}
+                            <strong>
+                              {numericRelationResult.expectedCount.toLocaleString('en-US')}
+                            </strong>
+                            {numericRelationResult.effectiveTolerance > 0 && (
+                              <span className="text-[#53605E] dark:text-[#B7C1BC] mr-1">
+                                (±{numericRelationResult.effectiveTolerance})
+                              </span>
+                            )}
+                            <span className="text-[#B8935F] mx-2">·</span>
+                            النتائج:{' '}
+                            <strong>
+                              {numericRelationResult.matches.length.toLocaleString('en-US')}
+                            </strong>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {activeRelationEntries.length === 0 ? (
+                      <div className="py-6 text-center text-xs text-[#53605E] dark:text-[#B7C1BC] border border-dashed border-[#DED8C9] dark:border-[#33433F] rounded-[6px]">
+                        فعّل صيغةً على الأقل لعرض العلاقات الترددية.
+                      </div>
+                    ) : numericRelationResult && numericRelationResult.matches.length === 0 ? (
+                      <div className="py-6 text-center text-xs text-[#53605E] dark:text-[#B7C1BC] border border-dashed border-[#DED8C9] dark:border-[#33433F] rounded-[6px]">
+                        {numericRelationResult.expectedCount === null
+                          ? 'لا توجد نتيجة صحيحة موجبة لهذا الحساب ضمن الدقة المطلوبة (يمكنك تفعيل هامش تقارب اختياري إن رغبت).'
+                          : `لا توجد كلمات بتكرار ${numericRelationResult.expectedCount.toLocaleString('en-US')} في ${riwayah === 'hafs' ? 'حفص' : 'ورش'}.`}
+                      </div>
+                    ) : (
+                      numericRelationResult && (
+                        <div className="overflow-x-auto border border-[#E8E2D6] dark:border-[#23302D] rounded-[6px] bg-[#FFFFFF] dark:bg-[#121C1B]">
+                          <table
+                            className="w-full text-right border-collapse text-xs"
+                            data-testid="relations-results-table"
+                          >
+                            <thead className="bg-[#F1ECE0]/80 dark:bg-[#172322] border-b border-[#DED8C9] dark:border-[#23302D] text-[#53605E] dark:text-[#B7C1BC]">
+                              <tr>
+                                <th className="py-2.5 px-3 font-semibold">الكلمة المطابقة</th>
+                                <th className="py-2.5 px-3 font-semibold">التكرار</th>
+                                <th className="py-2.5 px-3 font-semibold">المعادلة</th>
+                                <th className="py-2.5 px-3 font-semibold">الصيغ المجمعة</th>
+                                <th className="py-2.5 px-3 font-semibold">استعراض</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#E8E2D6] dark:divide-[#23302D]">
+                              {numericRelationResult.matches.slice(0, 80).map(({ group: match, delta }) => (
+                                <tr
+                                  key={match.id}
+                                  className="hover:bg-[#F7F4EA]/70 dark:hover:bg-[#172322]/60 transition-colors"
+                                >
+                                  <td className="py-2.5 px-3 align-top">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        openFormOccurrencesModal(
+                                          match.displayKey,
+                                          resolveOccurrencesForKeys(match.forms.map(f => f.key))
+                                        )
+                                      }
+                                      title="عرض المواضع في القرآن الكريم"
+                                      className="font-quran text-base text-[#0F1419] dark:text-[#F4F0E7] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer text-right transition-colors"
+                                    >
+                                      {match.displayKey}
+                                    </button>
+                                    {match.forms.length > 1 && (
+                                      <div className="text-[10px] font-mono tabular-nums text-[#7B8885]">
+                                        {match.forms.length} صيغ
+                                      </div>
+                                    )}
+                                  </td>
+                                  <td className="py-2.5 px-3 font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#C5A16A] align-top whitespace-nowrap">
+                                    {match.totalCount.toLocaleString('en-US')}
+                                    {delta !== 0 && (
+                                      <span className="text-[11px] font-normal text-[#7B8885] mr-1">
+                                        ({delta > 0 ? `+${delta}` : delta})
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="py-2.5 px-3 font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC] align-top whitespace-nowrap">
+                                    {relationCriterion === 'equal' &&
+                                      `${match.totalCount} = ${numericRelationResult.targetCount}`}
+                                    {relationCriterion === 'half' &&
+                                      `${match.totalCount} ≈ ${numericRelationResult.targetCount} ÷ 2`}
+                                    {relationCriterion === 'double' &&
+                                      `${match.totalCount} = ${numericRelationResult.targetCount} × 2`}
+                                    {relationCriterion === 'ratio' &&
+                                      `${match.totalCount} ${delta === 0 ? '=' : '≈'} ${numericRelationResult.targetCount} ${ratioDirection === 'multiply' ? '×' : '÷'} ${ratioFactor}`}
+                                    {relationCriterion === 'complement' &&
+                                      `${numericRelationResult.targetCount} + ${match.totalCount} = ${numericRelationResult.targetCount + match.totalCount}`}
+                                    {relationCriterion === 'near' &&
+                                      `${match.totalCount} ≈ ${numericRelationResult.targetCount} (${delta > 0 ? `+${delta}` : delta === 0 ? '±0' : delta})`}
+                                  </td>
+                                  <td className="py-2.5 px-3 align-top">
+                                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[#0F1419] dark:text-[#F4F0E7]">
+                                      {match.forms.map((form, idx) => (
+                                        <span
+                                          key={form.key}
+                                          className="inline-flex items-baseline gap-1"
+                                        >
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              openFormOccurrencesModal(
+                                                form.key,
+                                                resolveOccurrencesForKeys([form.key])
+                                              )
+                                            }
+                                            title="عرض المواضع في القرآن الكريم"
+                                            className="font-quran text-sm hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer transition-colors"
+                                          >
+                                            {form.key}
+                                          </button>
+                                          <span className="font-mono tabular-nums text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
+                                            ({form.count.toLocaleString('en-US')})
+                                          </span>
+                                          {idx < match.forms.length - 1 && (
+                                            <span className="text-[#B8935F]">·</span>
+                                          )}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  </td>
+                                  <td className="py-2.5 px-3 align-top">
+                                    <button
+                                      type="button"
+                                      onClick={() => inspectFamily(match.id, 'explorer')}
+                                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer whitespace-nowrap"
+                                    >
+                                      <span>عرض المواضع</span>
+                                      <ArrowLeft className="w-3 h-3" />
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )
+                    )}
+                  </>
                 )}
               </div>
             )}
