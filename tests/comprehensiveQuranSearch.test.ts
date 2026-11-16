@@ -342,34 +342,23 @@ test('10. Switching Graphic vs Orthographic statistical levels updates frequency
   assert.notEqual(rOrthoCons.policyId, rOrthoCustom.policyId);
 });
 
-test('11. Existing four sections remain intact and central search/standards engines are untouched', () => {
+test('11. Existing four sections remain intact, standalone room removed, and central search/standards engines remain untouched', () => {
   const rootDir = process.cwd();
   const labSrc = fs.readFileSync(
     path.resolve(rootDir, 'src/labs/wordFrequencies/components/WordFrequenciesLab.tsx'),
     'utf8'
   );
-  const roomSrc = fs.readFileSync(
-    path.resolve(rootDir, 'src/labs/wordFrequencies/components/ComprehensiveSearchRoom.tsx'),
-    'utf8'
-  );
 
-  // الأقسام الأربعة القديمة باقية
+  // الأقسام الأربعة باقية
   assert.ok(labSrc.includes('أ. نظرة عامة'));
   assert.ok(labSrc.includes('ب. مستكشف الكلمات'));
   assert.ok(labSrc.includes('ج. العلاقات الترددية'));
   assert.ok(labSrc.includes('د. إعدادات التطبيع'));
-  // والغرفة المستقلة الجديدة مضافة
-  assert.ok(labSrc.includes('هـ. البحث القرآني الشامل'));
-  assert.ok(labSrc.includes('ComprehensiveSearchRoom'));
+  // إزالة غرفة البحث الشامل المستقلة تماماً
+  assert.equal(labSrc.includes('هـ. البحث القرآني الشامل'), false);
+  assert.equal(labSrc.includes('ComprehensiveSearchRoom'), false);
+  assert.equal(labSrc.includes("'comprehensive_search'"), false);
 
   // عدم وجود أي إحصاء جذري
   assert.equal(/جذر|إحصاء جذري/i.test(labSrc), false);
-  assert.equal(/جذر|إحصاء جذري/i.test(roomSrc), false);
-
-  // عرض نتائج البحث كبطاقات صغيرة مستقلة مع مجموع المجموعة وتفاصيل المواضع عند الطلب
-  assert.ok(roomSrc.includes('data-testid="search-results-cards"'));
-  assert.ok(roomSrc.includes('grid grid-cols-2'));
-  assert.ok(roomSrc.includes('المواضع'));
-  assert.ok(roomSrc.includes('مجموع المجموعة:'));
-  assert.ok(roomSrc.includes('فتح الآية في قارئ المصحف'));
 });

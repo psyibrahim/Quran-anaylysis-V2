@@ -80,14 +80,10 @@ test('2. Frequency relations compute strictly from comprehensive search totals a
   assert.ok(doubleRes.matches.every(m => m.count === filteredTotal * 2));
 });
 
-test('3. WordFrequenciesLab wires unifiedSearch, grouping toggle, inline forms table, and preserves no-root rules', () => {
+test('3. WordFrequenciesLab integrates unifiedSearch, grouping toggle, and inline forms table in Relations with ComprehensiveSearchRoom removed', () => {
   const rootDir = process.cwd();
   const labSrc = fs.readFileSync(
     path.resolve(rootDir, 'src/labs/wordFrequencies/components/WordFrequenciesLab.tsx'),
-    'utf8'
-  );
-  const roomSrc = fs.readFileSync(
-    path.resolve(rootDir, 'src/labs/wordFrequencies/components/ComprehensiveSearchRoom.tsx'),
     'utf8'
   );
   const groupingSrc = fs.readFileSync(
@@ -95,11 +91,17 @@ test('3. WordFrequenciesLab wires unifiedSearch, grouping toggle, inline forms t
     'utf8'
   );
 
-  // مشاركة حالة البحث الموحد والسياسة الافتراضية الجديدة
+  // مشاركة حالة البحث الموحد والسياسة الافتراضية الجديدة والتحقق من محو الغرفة المستقلة تماماً
   assert.ok(labSrc.includes('DEFAULT_LAB_ORTHOGRAPHIC_POLICY'));
   assert.ok(labSrc.includes('const unifiedSearch = useUnifiedSearchState'));
-  assert.ok(labSrc.includes('unifiedSearch={unifiedSearch}'));
-  assert.ok(roomSrc.includes('unifiedSearch?: UnifiedSearchController'));
+  assert.equal(
+    fs.existsSync(
+      path.resolve(rootDir, 'src/labs/wordFrequencies/components/ComprehensiveSearchRoom.tsx')
+    ),
+    false
+  );
+  assert.equal(labSrc.includes('ComprehensiveSearchRoom'), false);
+  assert.equal(labSrc.includes('comprehensive_search'), false);
 
   // استخدام البحث الشامل وتجميع اللواصق والضمائر والمبدل السريع والجدول البسيط
   assert.ok(labSrc.includes('executeGroupedComprehensiveSearch'));

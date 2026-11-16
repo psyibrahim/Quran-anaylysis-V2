@@ -11,7 +11,6 @@ import {
   ArrowLeft,
   ChevronRight,
   ChevronLeft,
-  BookOpen,
   X,
 } from 'lucide-react';
 import { useSafeQuranCorpus } from '../../../context/QuranCorpusContext';
@@ -54,15 +53,13 @@ import {
   searchRepositoryRecords,
 } from '../labAnalytics';
 import { NormalizationOptionsControl } from './NormalizationOptionsControl';
-import { ComprehensiveSearchRoom } from './ComprehensiveSearchRoom';
 import { TopWordsRankingCard } from './TopWordsRankingCard';
 
 type LabSection =
   | 'overview'
   | 'explorer'
   | 'relations'
-  | 'normalization'
-  | 'comprehensive_search';
+  | 'normalization';
 
 export interface WordFrequenciesLabProps {
   onOpenInReader?: (surahNumber: number, verseNumber?: number) => void;
@@ -467,7 +464,6 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
               { id: 'explorer', label: 'ب. مستكشف الكلمات', icon: Search },
               { id: 'relations', label: 'ج. العلاقات الترددية', icon: GitFork },
               { id: 'normalization', label: 'د. إعدادات التطبيع', icon: SlidersHorizontal },
-              { id: 'comprehensive_search', label: 'هـ. البحث القرآني الشامل', icon: BookOpen },
             ] as const
           ).map(tab => {
             const active = activeSection === tab.id;
@@ -1374,27 +1370,6 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
             )}
           </section>
         </div>
-      )}
-
-      {/* هـ. البحث القرآني الشامل */}
-      {activeSection === 'comprehensive_search' && (
-        <ComprehensiveSearchRoom
-          riwayah={riwayah}
-          onChangeRiwayah={handleChangeRiwayah}
-          activeRepository={activeRepository}
-          level={level}
-          surahNamesMap={surahNamesMap}
-          queryInput={comprehensiveQueryInput}
-          onQueryInputChange={setComprehensiveQueryInput}
-          submittedQuery={comprehensiveSubmittedQuery}
-          onSubmitQuery={q => setComprehensiveSubmittedQuery(q)}
-          onClearAll={() => {
-            setComprehensiveQueryInput('');
-            setComprehensiveSubmittedQuery('');
-          }}
-          unifiedSearch={unifiedSearch}
-          onOpenInReader={onOpenInReader}
-        />
       )}
     </div>
   );

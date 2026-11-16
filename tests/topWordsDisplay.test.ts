@@ -236,11 +236,11 @@ test('5. Overview page preserves all original sections/tabs and TopWordsRankingC
     'utf8'
   );
 
-  // الحفاظ على تبويبات المختبر الخمسة دون إضافة أو حذف
+  // الحفاظ على تبويبات المختبر الأربعة دون الغرفة المحذوفة
   const tabIds = Array.from(
-    labSrc.matchAll(/id:\s*'(overview|explorer|relations|normalization|comprehensive_search)'/g)
+    labSrc.matchAll(/id:\s*'(overview|explorer|relations|normalization)'/g)
   );
-  assert.equal(tabIds.length, 5);
+  assert.equal(tabIds.length, 4);
 
   // الحفاظ على بقية عناصر صفحة نظرة عامة كما هي تماماً
   assert.ok(labSrc.includes('إجمالي الكلمات'));

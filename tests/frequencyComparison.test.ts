@@ -349,48 +349,19 @@ test('10. Comparison operations do not mutate repositories, levels, or policyId,
     path.resolve(rootDir, 'src/labs/wordFrequencies/components/WordFrequenciesLab.tsx'),
     'utf8'
   );
-  const roomSrc = fs.readFileSync(
-    path.resolve(rootDir, 'src/labs/wordFrequencies/components/ComprehensiveSearchRoom.tsx'),
-    'utf8'
-  );
   const compSrc = fs.readFileSync(
     path.resolve(rootDir, 'src/labs/wordFrequencies/frequencyComparison.ts'),
     'utf8'
   );
 
-  // عدم إضافة تبويب جديد في WordFrequenciesLab (التبويبات الخمسة نفسها فقط)
-  const tabIds = Array.from(labSrc.matchAll(/id:\s*'(overview|explorer|relations|normalization|comprehensive_search)'/g));
-  assert.equal(tabIds.length, 5);
-
-  // التحقق من البنية المصححة: طرفان/مجموعات مستقلة + بطاقات صغيرة + مقارنة المجموعات دون مصفوفة نتائج البحث الأول
-  assert.ok(roomSrc.includes('data-testid="search-results-cards"'));
-  assert.ok(roomSrc.includes('data-testid="group-comparison-results"'));
-  assert.ok(roomSrc.includes('المجموعة أ'));
-  assert.ok(roomSrc.includes('المجموعة ب (الطرف الثاني)'));
-  assert.ok(roomSrc.includes('إضافة طرف مقارنة'));
-  assert.ok(roomSrc.includes('تحديد الكل'));
-  assert.ok(roomSrc.includes('إلغاء التحديد'));
-  assert.ok(roomSrc.includes('إقصاء'));
-  assert.ok(roomSrc.includes('مجموع المجموعة:'));
-  assert.equal(
-    roomSrc.includes('مصفوفة المقارنة الجماعية'),
-    false,
-    'Intra-search-results comparison matrix must not be the primary room function'
-  );
-
-  // عدم استخدام جدول داخل بطاقات نتائج البحث
-  const cardsBlockStart = roomSrc.indexOf('data-testid="search-results-cards"');
-  const groupSummaryStart = roomSrc.indexOf('الصيغ المكوّنة لـ');
-  assert.ok(cardsBlockStart !== -1 && groupSummaryStart > cardsBlockStart);
-  assert.equal(
-    roomSrc.slice(cardsBlockStart, groupSummaryStart).includes('<table'),
-    false,
-    'Search results must use compact cards, not a table'
-  );
+  // التحقق من بقاء التبويبات الأربعة فقط وإزالة غرفة البحث الشامل المستقلة
+  const tabIds = Array.from(labSrc.matchAll(/id:\s*'(overview|explorer|relations|normalization)'/g));
+  assert.equal(tabIds.length, 4);
+  assert.equal(labSrc.includes('comprehensive_search'), false);
+  assert.equal(labSrc.includes('ComprehensiveSearchRoom'), false);
 
   // عدم وجود أي إحصاء جذري
   assert.equal(/جذر|إحصاء جذري/i.test(labSrc), false);
-  assert.equal(/جذر|إحصاء جذري/i.test(roomSrc), false);
   assert.equal(/جذر|إحصاء جذري/i.test(compSrc), false);
 });
 
