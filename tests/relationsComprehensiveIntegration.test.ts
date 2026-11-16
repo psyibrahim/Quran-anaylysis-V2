@@ -103,11 +103,11 @@ test('3. WordFrequenciesLab integrates unifiedSearch, grouping toggle, and inlin
   assert.equal(labSrc.includes('ComprehensiveSearchRoom'), false);
   assert.equal(labSrc.includes('comprehensive_search'), false);
 
-  // استخدام البحث الشامل وتجميع اللواصق والضمائر والمبدل السريع والجدول البسيط
+  // استخدام البحث الشامل وتجميع اللواصق والضمائر والمبدل الموحد والجدول البسيط
   assert.ok(labSrc.includes('executeGroupedComprehensiveSearch'));
   assert.ok(labSrc.includes('findGroupedFrequencyRelationsForCount'));
   assert.ok(labSrc.includes('data-testid="relations-quick-filter"'));
-  assert.ok(labSrc.includes('data-testid="relations-grouping-toggle"'));
+  assert.ok(labSrc.includes('data-testid="shared-grouping-toggle"'));
   assert.ok(labSrc.includes('data-testid="relations-results-table"'));
   assert.ok(labSrc.includes('الكلمة بلواصقها وضمائرها'));
   assert.ok(labSrc.includes('الاحتواء الجزئي'));
@@ -115,9 +115,8 @@ test('3. WordFrequenciesLab integrates unifiedSearch, grouping toggle, and inlin
 
   // الحفاظ على بساطة قسم العلاقات دون نقل أطراف المقارنة المتعددة
   const relationsStart = labSrc.indexOf('data-testid="relations-section"');
-  const normalizationStart = labSrc.indexOf("{activeSection === 'normalization'");
-  assert.ok(relationsStart !== -1 && normalizationStart > relationsStart);
-  const relationsBlock = labSrc.slice(relationsStart, normalizationStart);
+  assert.ok(relationsStart !== -1);
+  const relationsBlock = labSrc.slice(relationsStart);
   assert.equal(relationsBlock.includes('إضافة طرف مقارنة'), false);
   assert.equal(relationsBlock.includes('المجموعة ب'), false);
 

@@ -349,11 +349,11 @@ test('11. Existing four sections remain intact, standalone room removed, and cen
     'utf8'
   );
 
-  // الأقسام الأربعة باقية
-  assert.ok(labSrc.includes('أ. نظرة عامة'));
-  assert.ok(labSrc.includes('ب. مستكشف الكلمات'));
-  assert.ok(labSrc.includes('ج. العلاقات الترددية'));
-  assert.ok(labSrc.includes('د. إعدادات التطبيع'));
+  // التبويبات الثلاثة النظيفة
+  assert.ok(labSrc.includes("label: 'نظرة عامة'"));
+  assert.ok(labSrc.includes("label: 'مستكشف الكلمات'"));
+  assert.ok(labSrc.includes("label: 'العلاقات الترددية'"));
+  assert.equal(labSrc.includes("id: 'normalization'"), false);
   // إزالة غرفة البحث الشامل المستقلة تماماً
   assert.equal(labSrc.includes('هـ. البحث القرآني الشامل'), false);
   assert.equal(labSrc.includes('ComprehensiveSearchRoom'), false);

@@ -4,6 +4,7 @@ import {
   WordFrequencyRepository,
 } from './types';
 import { buildGraphicKey } from './unicodePolicy';
+import { WordFamilyGroup } from './wordFamilyGrouping';
 
 export interface FrequencyBucketSummary {
   readonly id: string;
@@ -48,6 +49,45 @@ export function computeFrequencyDistributionSummary(
     totalOccurrencesCount: b.occs,
     wordsSharePercent: Number(((b.unique / totalUnique) * 100).toFixed(2)),
     occurrencesSharePercent: Number(((b.occs / totalWords) * 100).toFixed(2)),
+  }));
+}
+
+/**
+ * حساب ملخص التوزيع الترددي على مستوى الصيغ المجمعة بالمنهجية الموحدة
+ * (الكلمة بلواصقها وضمائرها أو الاحتواء الجزئي) دون تعديل المستودع الأصلي.
+ */
+export function computeGroupedFrequencyDistributionSummary(
+  groups: readonly WordFamilyGroup[],
+  totalWords: number
+): readonly FrequencyBucketSummary[] {
+  const buckets = [
+    { id: 'hapax', labelAr: 'تكرار واحد (1)', min: 1, max: 1, unique: 0, occs: 0 },
+    { id: 'low', labelAr: 'منخفض (2 – 5)', min: 2, max: 5, unique: 0, occs: 0 },
+    { id: 'medium', labelAr: 'متوسط (6 – 20)', min: 6, max: 20, unique: 0, occs: 0 },
+    { id: 'high', labelAr: 'مرتفع (21 – 100)', min: 21, max: 100, unique: 0, occs: 0 },
+    { id: 'very_high', labelAr: 'غزير (أكثر من 100)', min: 101, max: Number.POSITIVE_INFINITY, unique: 0, occs: 0 },
+  ];
+
+  for (const grp of groups) {
+    for (const b of buckets) {
+      if (grp.totalCount >= b.min && grp.totalCount <= b.max) {
+        b.unique++;
+        b.occs += grp.totalCount;
+        break;
+      }
+    }
+  }
+
+  const totalGroups = groups.length || 1;
+  const safeTotalWords = totalWords || 1;
+
+  return buckets.map(b => ({
+    id: b.id,
+    labelAr: b.labelAr,
+    uniqueWordsCount: b.unique,
+    totalOccurrencesCount: b.occs,
+    wordsSharePercent: Number(((b.unique / totalGroups) * 100).toFixed(2)),
+    occurrencesSharePercent: Number(((b.occs / safeTotalWords) * 100).toFixed(2)),
   }));
 }
 
@@ -158,7 +198,7 @@ export function describePolicyInArabic(
   ];
 }
 
-export type TopWordsBreakdownMode = 'repository_keys' | 'raw_forms';
+export type TopWordsBreakdownMode = 'grouped_families' | 'repository_keys' | 'raw_forms';
 
 export interface CustomDisplayFormGroup {
   readonly id: string;
@@ -176,6 +216,8 @@ export interface TopWordsMemberDetail {
 export interface TopWordsDisplayRow {
   readonly rowId: string;
   readonly isCustomGroup: boolean;
+  readonly isFamilyGroup?: boolean;
+  readonly familyGroupId?: string;
   readonly displayKey: string;
   readonly count: number;
   readonly sharePercent: number;
@@ -287,19 +329,50 @@ export interface BuildTopWordsDisplayOptions {
   readonly groupingEnabled: boolean;
   readonly customGroups: readonly CustomDisplayFormGroup[];
   readonly breakdownMode: TopWordsBreakdownMode;
+  readonly familyGroups?: readonly WordFamilyGroup[];
+}
+
+export function buildGroupedFamilyTopWordsRows(
+  groups: readonly WordFamilyGroup[],
+  totalWords: number,
+  limit: number
+): readonly TopWordsDisplayRow[] {
+  const safeTotalWords = totalWords || 1;
+  return groups.slice(0, limit).map(group => ({
+    rowId: `family:${group.id}`,
+    isCustomGroup: false,
+    isFamilyGroup: true,
+    familyGroupId: group.id,
+    displayKey: group.displayKey,
+    count: group.totalCount,
+    sharePercent: (group.totalCount / safeTotalWords) * 100,
+    primaryRawForm: group.forms.map(f => f.primaryRawForm).slice(0, 3).join(' · '),
+    members: group.forms.map(f => ({
+      key: f.key,
+      count: f.count,
+      primaryRawForm: f.primaryRawForm,
+      rawFormsCount: f.record.rawForms.length,
+    })),
+    sourceRecordKey: group.primaryRecordKey,
+  }));
 }
 
 /**
- * بناء صفوف جدول «أكثر الكلمات تكراراً» للعرض المؤقت:
+ * بناء صفوف جدول «أكثر الكلمات تكراراً» للعرض:
+ * - في وضع 'grouped_families': يعرض المجموعات العائلية الموحدة (الكلمة بلواصقها وضمائرها أو الاحتواء الجزئي)
  * - عند تعطيل الدمج: تعرض الصيغ مستقلة بتكرارها الحقيقي (مفاتيح المستوى النشط أو الصيغ القرآنية الأصلية منفصلة)
- * - عند تفعيل الدمج: تُجمع تكرارات الصيغ المختارة في سطر مجموعة واحد مؤقت مع إبقاء بقية الصيغ مستقلة
+ * - عند تفعيل الدمج المخصص: تُجمع تكرارات الصيغ المختارة في سطر مجموعة واحد مؤقت مع إبقاء بقية الصيغ مستقلة
  */
 export function buildTopWordsDisplayRows(
   repo: WordFrequencyRepository,
   options: BuildTopWordsDisplayOptions
 ): readonly TopWordsDisplayRow[] {
-  const { limit, groupingEnabled, customGroups, breakdownMode } = options;
+  const { limit, groupingEnabled, customGroups, breakdownMode, familyGroups } = options;
   const totalWords = repo.totalWords || 1;
+
+  if (!groupingEnabled && breakdownMode === 'grouped_families' && familyGroups) {
+    return buildGroupedFamilyTopWordsRows(familyGroups, totalWords, limit);
+  }
 
   if (!groupingEnabled && breakdownMode === 'raw_forms') {
     return getSortedRawFormRows(repo).slice(0, limit);

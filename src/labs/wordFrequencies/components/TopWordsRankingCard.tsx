@@ -11,14 +11,17 @@ import {
   X,
 } from 'lucide-react';
 import { useUnifiedSearchState } from '../../../hooks/useUnifiedSearchState';
-import { SearchModeControl } from '../../../components/search/SearchModeControl';
 import {
   FrequencyLevel,
   OrthographicPolicyConfig,
   Riwayah,
   WordFrequencyRepository,
 } from '../types';
-import { executeComprehensiveQuranSearch } from '../comprehensiveSearch';
+import {
+  executeGroupedComprehensiveSearch,
+  RelationGroupingMode,
+  WordFamilyGroup,
+} from '../wordFamilyGrouping';
 import {
   buildTopWordsDisplayRows,
   CustomDisplayFormGroup,
@@ -26,45 +29,54 @@ import {
   TopWordsBreakdownMode,
   TopWordsDisplayRow,
 } from '../labAnalytics';
-import { NormalizationOptionsControl } from './NormalizationOptionsControl';
 
 export interface TopWordsRankingCardProps {
   riwayah: Riwayah;
   level: FrequencyLevel;
   activeRepository: WordFrequencyRepository;
-  graphicRepository: WordFrequencyRepository;
-  appliedPolicy: OrthographicPolicyConfig;
-  previousPolicy: OrthographicPolicyConfig | null;
-  onApplyPolicy: (nextPolicy: OrthographicPolicyConfig) => void;
-  onRevertToPreviousPolicy: () => void;
+  graphicRepository?: WordFrequencyRepository;
+  appliedPolicy?: OrthographicPolicyConfig;
+  previousPolicy?: OrthographicPolicyConfig | null;
+  onApplyPolicy?: (nextPolicy: OrthographicPolicyConfig) => void;
+  onRevertToPreviousPolicy?: () => void;
   topWordsLimit: number;
   onChangeTopWordsLimit: (limit: number) => void;
   onInspectWord: (key: string) => void;
+  onInspectFamily?: (groupId: string) => void;
+  unifiedSearch?: ReturnType<typeof useUnifiedSearchState>;
+  groupingMode?: RelationGroupingMode;
+  onChangeGroupingMode?: (mode: RelationGroupingMode) => void;
+  activeFamilyGroups?: readonly WordFamilyGroup[];
 }
 
 export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
   riwayah,
   level,
   activeRepository,
-  graphicRepository,
-  appliedPolicy,
-  previousPolicy,
-  onApplyPolicy,
-  onRevertToPreviousPolicy,
   topWordsLimit,
   onChangeTopWordsLimit,
   onInspectWord,
+  onInspectFamily,
+  unifiedSearch: externalUnifiedSearch,
+  groupingMode: externalGroupingMode,
+  onChangeGroupingMode,
+  activeFamilyGroups,
 }) => {
-  const unifiedSearch = useUnifiedSearchState('orthographic');
+  const localUnifiedSearch = useUnifiedSearchState('orthographic');
+  const unifiedSearch = externalUnifiedSearch ?? localUnifiedSearch;
+  const [localGroupingMode] = useState<RelationGroupingMode>('affixes');
+  const groupingMode = externalGroupingMode ?? localGroupingMode;
+
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const [breakdownMode, setBreakdownMode] =
-    useState<TopWordsBreakdownMode>('repository_keys');
+  const [breakdownMode, setBreakdownMode] = useState<TopWordsBreakdownMode>(
+    activeFamilyGroups ? 'grouped_families' : 'repository_keys'
+  );
   const [groupingEnabled, setGroupingEnabled] = useState(false);
   const [customGroups, setCustomGroups] = useState<CustomDisplayFormGroup[]>([]);
   const [expandedGroupIds, setExpandedGroupIds] = useState<Record<string, boolean>>({});
 
-  // لوحة إعدادات التصنيف وبناء مجموعة الدمج المؤقتة
+  // لوحة بناء مجموعة دمج اختيارية (مخفية افتراضياً لراحة العين)
   const [isBuilderOpen, setIsBuilderOpen] = useState(false);
   const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
   const [draftLabel, setDraftLabel] = useState('');
@@ -72,7 +84,7 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
   const [searchQueryInput, setSearchQueryInput] = useState('');
   const [submittedSearchQuery, setSubmittedSearchQuery] = useState('');
 
-  // عزل كامل عند تغيير الرواية أو المستوى الإحصائي أو سياسة التطبيع
+  // عزل كامل عند تغيير الرواية أو المستوى أو سياسة التطبيع
   useEffect(() => {
     setCustomGroups([]);
     setGroupingEnabled(false);
@@ -84,14 +96,14 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
     setSubmittedSearchQuery('');
   }, [riwayah, level, activeRepository.policyId]);
 
-  // البحث داخل المستودع النشط عبر المحرك المركزي نفسه (بالنمطين الإملائي والعثماني)
-  const formSearchResult = useMemo(() => {
+  const groupedFormSearch = useMemo(() => {
     if (!submittedSearchQuery.trim()) return null;
-    return executeComprehensiveQuranSearch({
+    return executeGroupedComprehensiveSearch({
       query: submittedSearchQuery,
       riwayah,
       repository: activeRepository,
       searchMode: unifiedSearch.searchMode,
+      groupingMode,
       orthographicRules: unifiedSearch.orthographicRules,
       mushafRasmRules: unifiedSearch.mushafRasmRules,
     });
@@ -100,11 +112,13 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
     riwayah,
     activeRepository,
     unifiedSearch.searchMode,
+    groupingMode,
     unifiedSearch.orthographicRules,
     unifiedSearch.mushafRasmRules,
   ]);
 
-  // المفاتيح المحجوزة في مجموعات أخرى معتمدة (لعدم الازدواجية في العدّ)
+  const formSearchEntries = groupedFormSearch?.scopedEntries ?? [];
+
   const keysClaimedByOtherGroups = useMemo(() => {
     const claimed = new Set<string>();
     for (const grp of customGroups) {
@@ -126,30 +140,14 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
         groupingEnabled,
         customGroups,
         breakdownMode,
+        familyGroups: activeFamilyGroups,
       }),
-    [activeRepository, topWordsLimit, groupingEnabled, customGroups, breakdownMode]
+    [activeRepository, topWordsLimit, groupingEnabled, customGroups, breakdownMode, activeFamilyGroups]
   );
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmittedSearchQuery(searchQueryInput.trim());
-  };
-
-  const handleInsertRasmChar = (ch: string) => {
-    const el = searchInputRef.current;
-    if (!el) {
-      setSearchQueryInput(prev => prev + ch);
-      return;
-    }
-    const start = el.selectionStart ?? searchQueryInput.length;
-    const end = el.selectionEnd ?? searchQueryInput.length;
-    const nextValue =
-      searchQueryInput.slice(0, start) + ch + searchQueryInput.slice(end);
-    setSearchQueryInput(nextValue);
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(start + ch.length, start + ch.length);
-    });
   };
 
   const toggleDraftKey = (key: string) => {
@@ -160,10 +158,10 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
   };
 
   const handleSelectAllSearchHits = () => {
-    if (!formSearchResult) return;
+    if (!groupedFormSearch) return;
     setDraftMemberKeys(prev => {
       const next = new Set(prev);
-      for (const entry of formSearchResult.entries) {
+      for (const entry of formSearchEntries) {
         if (!keysClaimedByOtherGroups.has(entry.key)) {
           next.add(entry.key);
         }
@@ -238,30 +236,25 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
 
   return (
     <section
-      className="lg:col-span-7 rounded-[8px] border border-[#DED8C9] dark:border-[#23302D] bg-[#FBF9F2] dark:bg-[#172322] p-4 space-y-3 min-w-0"
+      className="lg:col-span-7 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] p-5 space-y-4 min-w-0"
       data-testid="top-words-ranking-card"
     >
-      {/* الترويسة الأصلية للبطاقة + خيارات العرض والتجميع */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-            أكثر الكلمات تكراراً
-          </h2>
-          <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
-            مرتبة تنازلياً حسب التكرار الفعلي في {riwayah === 'hafs' ? 'حفص' : 'ورش'}.
-          </p>
-        </div>
+      {/* ترويسة هادئة مع عدد الصفوف */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+          أكثر الكلمات تكراراً
+        </h2>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="inline-flex items-center gap-1 p-0.5 rounded-[6px] bg-[#F1ECE0] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F]">
           {[25, 50, 100].map(lim => (
             <button
               key={lim}
               type="button"
               onClick={() => onChangeTopWordsLimit(lim)}
-              className={`px-2.5 py-1 rounded-[5px] text-xs font-mono tabular-nums cursor-pointer transition-colors ${
+              className={`px-2.5 py-1 rounded-[4px] text-xs font-mono tabular-nums cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                 topWordsLimit === lim
                   ? 'bg-[#1A5C5C] text-white dark:bg-[#2B7470]'
-                  : 'bg-[#EFECE2] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC]'
+                  : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
               }`}
             >
               {lim}
@@ -270,13 +263,31 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
         </div>
       </div>
 
-      {/* شريط التحكم في التصنيف وعرض الصيغ منفصلة أو مدمجة اختيارياً */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E8E2D6] dark:border-[#23302D] text-[11px]">
+      {/* شريط عرض مبسط في سطر واحد */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#E8E2D6] dark:border-[#23302D] text-[11px]">
         <div
-          className="inline-flex flex-wrap items-center gap-1"
+          className="inline-flex flex-wrap items-center p-0.5 rounded-[6px] bg-[#F1ECE0] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F]"
           role="group"
-          aria-label="سياسة عرض وتجميع الصيغ في جدول أكثر الكلمات تكراراً"
+          aria-label="نمط عرض الكلمات"
         >
+          {activeFamilyGroups && (
+            <button
+              type="button"
+              onClick={() => {
+                setGroupingEnabled(false);
+                setBreakdownMode('grouped_families');
+              }}
+              aria-pressed={!groupingEnabled && breakdownMode === 'grouped_families'}
+              className={`px-2.5 py-1 rounded-[4px] font-semibold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                !groupingEnabled && breakdownMode === 'grouped_families'
+                  ? 'bg-[#1A5C5C] text-white dark:bg-[#2B7470]'
+                  : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+              }`}
+            >
+              التجميع الموحد
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => {
@@ -284,13 +295,13 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
               setBreakdownMode('repository_keys');
             }}
             aria-pressed={!groupingEnabled && breakdownMode === 'repository_keys'}
-            className={`px-2.5 py-1 rounded-[5px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+            className={`px-2.5 py-1 rounded-[4px] font-semibold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
               !groupingEnabled && breakdownMode === 'repository_keys'
                 ? 'bg-[#1A5C5C] text-white dark:bg-[#2B7470]'
-                : 'bg-[#EFECE2] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
             }`}
           >
-            عرض مستقل (تعطيل الدمج)
+            صيغ مستقلة
           </button>
 
           <button
@@ -300,13 +311,13 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
               setBreakdownMode('raw_forms');
             }}
             aria-pressed={!groupingEnabled && breakdownMode === 'raw_forms'}
-            className={`px-2.5 py-1 rounded-[5px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+            className={`px-2.5 py-1 rounded-[4px] font-semibold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
               !groupingEnabled && breakdownMode === 'raw_forms'
                 ? 'bg-[#1A5C5C] text-white dark:bg-[#2B7470]'
-                : 'bg-[#EFECE2] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
             }`}
           >
-            الصيغ القرآنية الأصلية منفصلة
+            الصيغ الأصلية
           </button>
 
           {customGroups.length > 0 && (
@@ -317,63 +328,43 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
                 setGroupingEnabled(true);
               }}
               aria-pressed={groupingEnabled}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[5px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] font-semibold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                 groupingEnabled
                   ? 'bg-[#1A5C5C] text-white dark:bg-[#2B7470]'
-                  : 'bg-[#E8F1EF] dark:bg-[#183130] text-[#1A5C5C] dark:text-[#C5A16A] border border-[#1A5C5C]/30'
+                  : 'text-[#1A5C5C] dark:text-[#C5A16A]'
               }`}
             >
               <Layers className="w-3 h-3" />
-              <span>تفعيل الدمج ({customGroups.length})</span>
+              <span>مخصص ({customGroups.length})</span>
             </button>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setIsBuilderOpen(v => !v)}
-            aria-expanded={isBuilderOpen}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[5px] font-bold border cursor-pointer transition-colors whitespace-nowrap ${
-              isBuilderOpen
-                ? 'border-[#1A5C5C] bg-[#E8F1EF] dark:bg-[#183130] text-[#1A5C5C] dark:text-[#C5A16A]'
-                : 'border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] hover:border-[#1A5C5C]'
-            }`}
-          >
-            <Plus className="w-3 h-3" />
-            <span>دمج صيغ مخصص</span>
-          </button>
-
-          <NormalizationOptionsControl
-            riwayah={riwayah}
-            graphicRepository={graphicRepository}
-            appliedPolicy={appliedPolicy}
-            previousPolicy={previousPolicy}
-            onApplyPolicy={onApplyPolicy}
-            onRevertToPrevious={onRevertToPreviousPolicy}
-            buttonLabel="التطبيع"
-            compact
-          />
-        </div>
+        <button
+          type="button"
+          onClick={() => setIsBuilderOpen(v => !v)}
+          aria-expanded={isBuilderOpen}
+          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] font-semibold border cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+            isBuilderOpen
+              ? 'border-[#1A5C5C] bg-[#E8F1EF] dark:bg-[#183130] text-[#1A5C5C] dark:text-[#C5A16A]'
+              : 'border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+          }`}
+        >
+          <Plus className="w-3 h-3" />
+          <span>دمج مخصص</span>
+        </button>
       </div>
 
-      {/* لوحة بناء ومعاينة مجموعة الدمج الاختيارية المؤقتة */}
+      {/* لوحة دمج اختيارية هادئة تظهر فقط عند فتحها */}
       {isBuilderOpen && (
         <div
-          className="rounded-[6px] border border-[#1A5C5C]/35 dark:border-[#C5A16A]/35 bg-[#FFFFFF] dark:bg-[#121C1B] p-3.5 space-y-3"
+          className="rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] p-3.5 space-y-3"
           data-testid="top-words-group-builder"
         >
-          <div className="flex flex-wrap items-start justify-between gap-2 pb-2 border-b border-[#E8E2D6] dark:border-[#23302D]">
-            <div>
-              <h3 className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                {editingGroupId
-                  ? 'تعديل مجموعة الدمج المؤقتة'
-                  : 'إنشاء مجموعة دمج اختيارية (مؤقتة للعرض والتحليل فقط)'}
-              </h3>
-              <p className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
-                ابحث بالنمط الإملائي أو العثماني أو اختر من صفوف الجدول أدناه، ثم عاين المجموع قبل الاعتماد. لا تتغير مفاتيح المستودع الأصلية.
-              </p>
-            </div>
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#E8E2D6] dark:border-[#23302D]">
+            <h3 className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+              {editingGroupId ? 'تعديل المجموعة المخصصة' : 'دمج صيغ مختارة للعرض'}
+            </h3>
             <button
               type="button"
               onClick={handleCancelDraft}
@@ -384,31 +375,6 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
             </button>
           </div>
 
-          {/* ضوابط نمط البحث المركزية */}
-          <SearchModeControl
-            mode={unifiedSearch.searchMode}
-            onModeChange={unifiedSearch.setSearchMode}
-            rules={unifiedSearch.orthographicRules}
-            presets={unifiedSearch.presets}
-            activePresetId={unifiedSearch.activePresetId}
-            isCustomModified={unifiedSearch.isCustomModified}
-            isSettingsOpen={unifiedSearch.isSettingsOpen}
-            onToggleSettings={() => unifiedSearch.setIsSettingsOpen(v => !v)}
-            onUpdateRule={unifiedSearch.updateRule}
-            onApplyPreset={unifiedSearch.applyPreset}
-            onSavePreset={unifiedSearch.savePreset}
-            onDeletePreset={unifiedSearch.deletePreset}
-            onResetDefaults={unifiedSearch.resetDefaultRules}
-            mushafRasmRules={unifiedSearch.mushafRasmRules}
-            isRasmCustomModified={unifiedSearch.isRasmCustomModified}
-            isRasmSettingsOpen={unifiedSearch.isRasmSettingsOpen}
-            onToggleRasmSettings={() => unifiedSearch.setIsRasmSettingsOpen(v => !v)}
-            onUpdateMushafRasmRule={unifiedSearch.updateMushafRasmRule}
-            onResetMushafRasmDefaults={unifiedSearch.resetDefaultMushafRasmRules}
-            onInsertRasmChar={handleInsertRasmChar}
-          />
-
-          {/* نموذج البحث عن صيغ لإدخالها في المجموعة */}
           <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
             <div className="relative flex-1 min-w-0">
               <Search className="w-3.5 h-3.5 text-[#7B8885] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -417,45 +383,54 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
                 type="text"
                 value={searchQueryInput}
                 onChange={e => setSearchQueryInput(e.target.value)}
-                placeholder="ابحث عن صيغ لإضافتها للمجموعة (مثال: الله)..."
-                className="w-full pr-8 pl-3 py-1.5 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#172322] text-xs text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
+                placeholder="ابحث عن صيغ لإضافتها..."
+                className="w-full pr-8 pl-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-xs text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
               />
             </div>
             <button
               type="submit"
               disabled={!searchQueryInput.trim()}
-              className="px-3 py-1.5 rounded-[5px] bg-[#1A5C5C] hover:bg-[#144848] dark:bg-[#2B7470] text-white text-xs font-bold cursor-pointer disabled:opacity-45 whitespace-nowrap"
+              className="px-3 py-1.5 rounded-[6px] bg-[#1A5C5C] hover:bg-[#134747] dark:bg-[#2B7470] text-white text-xs font-bold cursor-pointer disabled:opacity-45 whitespace-nowrap"
             >
-              بحث عن الصيغ
+              بحث
             </button>
           </form>
 
-          {/* نتائج البحث لاختيار الصيغ منها */}
-          {formSearchResult && (
-            <div className="space-y-2 rounded-[5px] border border-[#E8E2D6] dark:border-[#23302D] bg-[#FAF8F2] dark:bg-[#172322] p-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          {groupedFormSearch && (
+            <div className="space-y-2 rounded-[6px] border border-[#E8E2D6] dark:border-[#23302D] bg-[#FBF9F2] dark:bg-[#172322] p-2.5">
+              <div className="flex items-center justify-between gap-2 text-[11px]">
                 <span className="text-[#53605E] dark:text-[#B7C1BC]">
-                  الصيغ المطابقة لـ «{submittedSearchQuery}» (
-                  {formSearchResult.entries.length.toLocaleString('en-US')}):
+                  النتائج ({formSearchEntries.length.toLocaleString('en-US')})
                 </span>
-                {formSearchResult.entries.length > 0 && (
+                {formSearchEntries.length > 0 && (
                   <button
                     type="button"
                     onClick={handleSelectAllSearchHits}
                     className="font-bold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
                   >
-                    إضافة جميع النتائج للمعاينة
+                    إضافة الكل
                   </button>
                 )}
               </div>
 
-              {formSearchResult.entries.length === 0 ? (
-                <div className="text-[11px] text-[#7B8885]">
-                  لا توجد صيغ مطابقة في هذا المستوى والنمط.
+              {formSearchEntries.length === 0 ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#7B8885]">
+                  <span>لا توجد صيغ مطابقة وفق المنهجية الحالية.</span>
+                  {groupedFormSearch.baseResult.entries.length > 0 &&
+                    groupingMode === 'affixes' &&
+                    onChangeGroupingMode && (
+                      <button
+                        type="button"
+                        onClick={() => onChangeGroupingMode('partial')}
+                        className="font-bold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
+                      >
+                        تجربة الاحتواء الجزئي
+                      </button>
+                    )}
                 </div>
               ) : (
-                <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">
-                  {formSearchResult.entries.slice(0, 60).map(entry => {
+                <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
+                  {formSearchEntries.slice(0, 60).map(entry => {
                     const selected = draftKeySet.has(entry.key);
                     const claimedElsewhere = keysClaimedByOtherGroups.has(entry.key);
                     return (
@@ -489,18 +464,16 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
             </div>
           )}
 
-          {/* معاينة الصيغ الداخلة في المجموعة قبل الاعتماد */}
           <div
-            className="rounded-[5px] border border-[#DED8C9] dark:border-[#235251] bg-[#FAF8F2]/80 dark:bg-[#172322]/70 p-3 space-y-2.5"
+            className="rounded-[6px] border border-[#E8E2D6] dark:border-[#23302D] bg-[#FBF9F2] dark:bg-[#172322] p-3 space-y-2"
             data-testid="top-words-group-preview"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                معاينة المجموعة قبل الاعتماد ({draftPreview.membersCount.toLocaleString('en-US')} صيغة)
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                المعاينة ({draftPreview.membersCount.toLocaleString('en-US')} صيغ)
               </span>
-              <span className="font-mono tabular-nums text-xs font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
-                المجموع المتوقع: {draftPreview.totalCount.toLocaleString('en-US')} (
-                {draftPreview.sharePercent.toFixed(2)}%)
+              <span className="font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                {draftPreview.totalCount.toLocaleString('en-US')} ({draftPreview.sharePercent.toFixed(2)}%)
               </span>
             </div>
 
@@ -508,24 +481,18 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
               type="text"
               value={draftLabel}
               onChange={e => setDraftLabel(e.target.value)}
-              placeholder="اسم المجموعة في الجدول (اختياري، مثل: صيغ لفظ الجلالة المختارة)..."
-              className="w-full px-2.5 py-1.5 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#0F1419] dark:text-[#F4F0E7]"
+              placeholder="اسم المجموعة (اختياري)..."
+              className="w-full px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#0F1419] dark:text-[#F4F0E7]"
             />
 
-            {draftPreview.membersCount === 0 ? (
-              <div className="text-[11px] text-[#7B8885]">
-                اختر صيغةً أو أكثر من نتائج البحث أعلاه أو عبر زر «+ للمجموعة» في الجدول لمعاينة مجموعها.
-              </div>
-            ) : (
+            {draftPreview.membersCount > 0 && (
               <div className="flex flex-wrap gap-1.5">
                 {draftPreview.members.map(m => (
                   <span
                     key={m.key}
                     className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs"
                   >
-                    <span className="font-quran text-sm text-[#0F1419] dark:text-[#F4F0E7]">
-                      {m.key}
-                    </span>
+                    <span className="font-quran text-sm">{m.key}</span>
                     <span className="font-mono tabular-nums text-[11px] text-[#1A5C5C] dark:text-[#C5A16A]">
                       {m.count.toLocaleString('en-US')}
                     </span>
@@ -533,7 +500,7 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
                       type="button"
                       onClick={() => toggleDraftKey(m.key)}
                       aria-label={`استبعاد ${m.key}`}
-                      className="text-rose-700 dark:text-rose-400 hover:opacity-80 cursor-pointer"
+                      className="text-rose-700 dark:text-rose-400 cursor-pointer"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -542,11 +509,11 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+            <div className="flex items-center justify-end gap-2 pt-1">
               <button
                 type="button"
                 onClick={handleCancelDraft}
-                className="px-3 py-1.5 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] text-xs font-semibold text-[#53605E] dark:text-[#B7C1BC] cursor-pointer"
+                className="px-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] text-xs font-semibold text-[#53605E] dark:text-[#B7C1BC] cursor-pointer"
               >
                 إلغاء
               </button>
@@ -554,21 +521,17 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
                 type="button"
                 disabled={draftPreview.membersCount === 0}
                 onClick={handleCommitDraftGroup}
-                className="px-3 py-1.5 rounded-[5px] bg-[#1A5C5C] hover:bg-[#144848] dark:bg-[#2B7470] text-white text-xs font-bold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                className="px-3 py-1.5 rounded-[6px] bg-[#1A5C5C] hover:bg-[#134747] dark:bg-[#2B7470] text-white text-xs font-bold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
               >
-                {editingGroupId ? 'حفظ تعديل المجموعة' : 'اعتماد الدمج في الجدول'}
+                {editingGroupId ? 'حفظ' : 'اعتماد'}
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* شريط المجموعات المعتمدة حالياً مع خيار التعديل أو الفصل السريع */}
       {customGroups.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-          <span className="font-semibold text-[#53605E] dark:text-[#B7C1BC]">
-            المجموعات المنشأة:
-          </span>
           {customGroups.map(grp => {
             const preview = previewCustomFormGroup(
               activeRepository,
@@ -578,7 +541,7 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
             return (
               <span
                 key={grp.id}
-                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] border border-[#DED8C9] dark:border-[#235251] bg-[#FFFFFF] dark:bg-[#121C1B]"
+                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B]"
               >
                 <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
                   {preview.label}
@@ -589,16 +552,16 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
                 <button
                   type="button"
                   onClick={() => handleStartEditGroup(grp.id)}
-                  title="تعديل صيغ المجموعة"
-                  className="text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
+                  title="تعديل"
+                  className="text-[#1A5C5C] dark:text-[#C5A16A] cursor-pointer"
                 >
                   <Pencil className="w-3 h-3" />
                 </button>
                 <button
                   type="button"
                   onClick={() => handleRemoveCustomGroup(grp.id)}
-                  title="فصل المجموعة وإلغاء دمجها"
-                  className="text-rose-700 dark:text-rose-400 hover:underline cursor-pointer"
+                  title="إلغاء"
+                  className="text-rose-700 dark:text-rose-400 cursor-pointer"
                 >
                   <Unlink2 className="w-3 h-3" />
                 </button>
@@ -609,24 +572,20 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
       )}
 
       {/* جدول أكثر الكلمات تكراراً */}
-      <div className="overflow-x-auto border border-[#E8E2D6] dark:border-[#23302D] rounded-[6px]">
+      <div className="overflow-x-auto border border-[#E8E2D6] dark:border-[#23302D] rounded-[6px] bg-[#FFFFFF] dark:bg-[#121C1B]">
         <table className="w-full text-right border-collapse text-xs">
-          <thead className="bg-[#F1ECE0] dark:bg-[#121C1B] border-b border-[#DED8C9] dark:border-[#23302D] text-[#53605E] dark:text-[#B7C1BC]">
+          <thead className="bg-[#F1ECE0]/80 dark:bg-[#172322] border-b border-[#DED8C9] dark:border-[#23302D] text-[#53605E] dark:text-[#B7C1BC]">
             <tr>
-              <th className="py-2 px-3 font-semibold">#</th>
-              <th className="py-2 px-3 font-semibold">
+              <th className="py-2.5 px-3 font-semibold">#</th>
+              <th className="py-2.5 px-3 font-semibold">
                 {breakdownMode === 'raw_forms' && !groupingEnabled
-                  ? 'الصيغة القرآنية الأصلية'
-                  : 'المفتاح الإحصائي'}
+                  ? 'الصيغة القرآنية'
+                  : 'الكلمة'}
               </th>
-              <th className="py-2 px-3 font-semibold">التكرار</th>
-              <th className="py-2 px-3 font-semibold">النسبة</th>
-              <th className="py-2 px-3 font-semibold">
-                {breakdownMode === 'raw_forms' && !groupingEnabled
-                  ? 'المفتاح المرتبط'
-                  : 'أبرز صيغة قرآنية'}
-              </th>
-              <th className="py-2 px-3 font-semibold">إجراء</th>
+              <th className="py-2.5 px-3 font-semibold">التكرار</th>
+              <th className="py-2.5 px-3 font-semibold">النسبة</th>
+              <th className="py-2.5 px-3 font-semibold hidden sm:table-cell">الصيغة الأبرز</th>
+              <th className="py-2.5 px-3 font-semibold">استعراض</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#E8E2D6] dark:divide-[#23302D]">
@@ -635,6 +594,8 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
               const isInDraft = !row.isCustomGroup && draftKeySet.has(row.sourceRecordKey);
               const claimedElsewhere =
                 !row.isCustomGroup && keysClaimedByOtherGroups.has(row.sourceRecordKey);
+              const hasMultipleForms =
+                (row.isCustomGroup || row.isFamilyGroup) && row.members.length > 1;
 
               return (
                 <React.Fragment key={row.rowId}>
@@ -642,18 +603,18 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
                     className={
                       row.isCustomGroup
                         ? 'bg-[#E8F1EF]/55 dark:bg-[#183130]/70 hover:bg-[#E8F1EF] dark:hover:bg-[#183130]'
-                        : 'hover:bg-[#FAF7EF] dark:hover:bg-[#1F2E2D]/50'
+                        : 'hover:bg-[#F7F4EA]/70 dark:hover:bg-[#172322]/60 transition-colors'
                     }
                   >
-                    <td className="py-2 px-3 font-mono tabular-nums text-[#7B8885]">
+                    <td className="py-2.5 px-3 font-mono tabular-nums text-[#7B8885]">
                       {idx + 1}
                     </td>
-                    <td className="py-2 px-3">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                    <td className="py-2.5 px-3">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="font-quran text-base text-[#0F1419] dark:text-[#F4F0E7]">
                           {row.displayKey}
                         </span>
-                        {row.isCustomGroup && (
+                        {hasMultipleForms && (
                           <button
                             type="button"
                             onClick={() =>
@@ -662,9 +623,9 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
                                 [row.rowId]: !isExpanded,
                               }))
                             }
-                            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[4px] bg-[#1A5C5C]/12 dark:bg-[#C5A16A]/15 text-[10px] font-bold text-[#1A5C5C] dark:text-[#C5A16A] cursor-pointer"
+                            className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
                           >
-                            <span>مجموعة ({row.members.length} صيغ)</span>
+                            <span>({row.members.length} صيغ)</span>
                             {isExpanded ? (
                               <ChevronUp className="w-3 h-3" />
                             ) : (
@@ -674,16 +635,16 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
                         )}
                       </div>
                     </td>
-                    <td className="py-2 px-3 font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                    <td className="py-2.5 px-3 font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
                       {row.count.toLocaleString('en-US')}
                     </td>
-                    <td className="py-2 px-3 font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
+                    <td className="py-2.5 px-3 font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
                       {row.sharePercent.toFixed(2)}%
                     </td>
-                    <td className="py-2 px-3 font-quran text-sm text-[#53605E] dark:text-[#B7C1BC]">
+                    <td className="py-2.5 px-3 font-quran text-sm text-[#53605E] dark:text-[#B7C1BC] hidden sm:table-cell">
                       {row.primaryRawForm}
                     </td>
-                    <td className="py-2 px-3">
+                    <td className="py-2.5 px-3">
                       <div className="inline-flex items-center gap-2 whitespace-nowrap">
                         {row.isCustomGroup ? (
                           <>
@@ -706,10 +667,14 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
                           <>
                             <button
                               type="button"
-                              onClick={() => onInspectWord(row.sourceRecordKey)}
+                              onClick={() =>
+                                row.isFamilyGroup && row.familyGroupId && onInspectFamily
+                                  ? onInspectFamily(row.familyGroupId)
+                                  : onInspectWord(row.sourceRecordKey)
+                              }
                               className="text-xs font-semibold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
                             >
-                              المواضع والعلاقات
+                              المواضع
                             </button>
                             {isBuilderOpen &&
                               breakdownMode === 'repository_keys' &&
@@ -719,7 +684,7 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
                                   onClick={() => toggleDraftKey(row.sourceRecordKey)}
                                   className="text-[11px] font-bold text-[#0F1419] dark:text-[#F4F0E7] hover:underline cursor-pointer"
                                 >
-                                  {isInDraft ? '✓ بالمعاينة' : '+ للمجموعة'}
+                                  {isInDraft ? '✓ مضافة' : '+ إضافة'}
                                 </button>
                               )}
                           </>
@@ -728,25 +693,21 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
                     </td>
                   </tr>
 
-                  {/* تفاصيل الصيغ الأصلية المكونة للمجموعة عند التوسيع */}
-                  {row.isCustomGroup && isExpanded && (
-                    <tr className="bg-[#FAF8F2] dark:bg-[#121C1B]/80">
+                  {hasMultipleForms && isExpanded && (
+                    <tr className="bg-[#FBF9F2] dark:bg-[#172322]/70">
                       <td colSpan={6} className="py-2 px-4">
-                        <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                          <span className="font-semibold text-[#53605E] dark:text-[#B7C1BC]">
-                            الصيغ الأصلية وتكراراتها الحقيقية (دون حذف من المستودع):
-                          </span>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
                           {row.members.map(m => (
                             <button
                               key={m.key}
                               type="button"
                               onClick={() => onInspectWord(m.key)}
-                              className="inline-flex items-baseline gap-1 px-2 py-0.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#172322] hover:border-[#1A5C5C] cursor-pointer"
+                              className="inline-flex items-baseline gap-1 hover:underline cursor-pointer"
                             >
                               <span className="font-quran text-sm text-[#0F1419] dark:text-[#F4F0E7]">
                                 {m.key}
                               </span>
-                              <span className="font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                              <span className="font-mono tabular-nums text-[11px] text-[#1A5C5C] dark:text-[#C5A16A]">
                                 ({m.count.toLocaleString('en-US')})
                               </span>
                             </button>

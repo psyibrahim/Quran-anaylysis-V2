@@ -131,11 +131,13 @@ test('4. WordFrequenciesLab is wired into ActiveTab, Navbar linguistics group, a
     'App.tsx must render WordFrequenciesLab with onOpenInReader'
   );
 
-  // التحقق من وجود الأقسام الأربعة المطلوبة وتعطيل المستوى المعجمي وغياب الإحصاء الجذري
-  assert.ok(labSrc.includes('أ. نظرة عامة'));
-  assert.ok(labSrc.includes('ب. مستكشف الكلمات'));
-  assert.ok(labSrc.includes('ج. العلاقات الترددية'));
-  assert.ok(labSrc.includes('د. إعدادات التطبيع'));
-  assert.ok(labSrc.includes('DISABLED_LEXICAL_LEMMA_PROVIDER'));
+  // التحقق من التبويبات الثلاثة النظيفة وإزالة العناصر المشتتة والإحصاء الجذري
+  assert.ok(labSrc.includes("label: 'نظرة عامة'"));
+  assert.ok(labSrc.includes("label: 'مستكشف الكلمات'"));
+  assert.ok(labSrc.includes("label: 'العلاقات الترددية'"));
+  assert.equal(labSrc.includes("id: 'normalization'"), false);
+  assert.equal(labSrc.includes('DISABLED_LEXICAL_LEMMA_PROVIDER'), false);
+  assert.equal(labSrc.includes('معرّف السياسة'), false);
+  assert.ok(labSrc.includes('data-testid="shared-grouping-toggle"'));
   assert.equal(/جذر|إحصاء جذري/i.test(labSrc), false, 'Must never include root-based statistics');
 });

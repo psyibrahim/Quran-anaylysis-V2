@@ -354,9 +354,9 @@ test('10. Comparison operations do not mutate repositories, levels, or policyId,
     'utf8'
   );
 
-  // التحقق من بقاء التبويبات الأربعة فقط وإزالة غرفة البحث الشامل المستقلة
-  const tabIds = Array.from(labSrc.matchAll(/id:\s*'(overview|explorer|relations|normalization)'/g));
-  assert.equal(tabIds.length, 4);
+  // التحقق من التبويبات الثلاثة النظيفة وإزالة غرفة البحث الشامل المستقلة
+  const tabIds = Array.from(labSrc.matchAll(/id:\s*'(overview|explorer|relations)'/g));
+  assert.equal(tabIds.length, 3);
   assert.equal(labSrc.includes('comprehensive_search'), false);
   assert.equal(labSrc.includes('ComprehensiveSearchRoom'), false);
 

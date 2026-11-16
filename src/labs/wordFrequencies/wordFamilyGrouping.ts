@@ -35,12 +35,15 @@ import {
   DEFAULT_RELATION_REGISTRY,
   FrequencyRelationRegistry,
 } from './relationMatcher';
+import { getOccurrencesForKey } from './repositoryBuilder';
 import {
   FrequencyLevel,
   FrequencyRelationType,
+  RawFormCount,
   Riwayah,
   WordFrequencyRecord,
   WordFrequencyRepository,
+  WordOccurrence,
 } from './types';
 
 export type RelationGroupingMode = 'affixes' | 'partial';
@@ -909,5 +912,96 @@ export function findGroupedFrequencyRelationsForCount(
     targetCount,
     expectedCount,
     matches,
+  };
+}
+
+export interface MergedExplorerFormItem {
+  readonly key: string;
+  readonly count: number;
+  readonly primaryRawForm: string;
+  readonly record: WordFrequencyRecord;
+  readonly matchedOccurrences: readonly WordOccurrence[];
+  readonly matchedRawForms: readonly RawFormCount[];
+}
+
+export interface MergedWordFormsSummary {
+  readonly activeCount: number;
+  readonly totalFormCount: number;
+  readonly activeFormsCount: number;
+  readonly totalFormsCount: number;
+  readonly mergedOccurrences: readonly WordOccurrence[];
+  readonly mergedRawForms: readonly RawFormCount[];
+  readonly isMergedCollision: boolean;
+  readonly graphicVariantsCount: number;
+}
+
+/**
+ * تحويل مجموعة صيغ عائلية إلى عناصر موحّدة لعارض مستكشف الكلمات
+ */
+export function familyGroupToExplorerFormItems(
+  group: WordFamilyGroup,
+  repository: WordFrequencyRepository
+): readonly MergedExplorerFormItem[] {
+  return group.forms.map(form => ({
+    key: form.key,
+    count: form.count,
+    primaryRawForm: form.primaryRawForm,
+    record: form.record,
+    matchedOccurrences: getOccurrencesForKey(repository, form.key),
+    matchedRawForms: form.record.rawForms,
+  }));
+}
+
+/**
+ * دمج مواضع وصيغ العناصر النشطة في مستكشف الكلمات مع منع تكرار أي موضع في المصحف
+ */
+export function mergeExplorerFormItems(
+  items: readonly MergedExplorerFormItem[],
+  excludedKeys: ReadonlySet<string>
+): MergedWordFormsSummary {
+  const allOccMap = new Map<number, WordOccurrence>();
+  const activeOccMap = new Map<number, WordOccurrence>();
+  let activeFormsCount = 0;
+  let isMergedCollision = false;
+  let graphicVariantsCount = 0;
+
+  for (const item of items) {
+    for (const occ of item.matchedOccurrences) {
+      if (!allOccMap.has(occ.id)) {
+        allOccMap.set(occ.id, occ);
+      }
+    }
+    if (excludedKeys.has(item.key)) continue;
+
+    activeFormsCount++;
+    if (item.record.isMergedCollision) isMergedCollision = true;
+    graphicVariantsCount += item.record.graphicVariants.length;
+
+    for (const occ of item.matchedOccurrences) {
+      if (!activeOccMap.has(occ.id)) {
+        activeOccMap.set(occ.id, occ);
+      }
+    }
+  }
+
+  const mergedOccurrences = Array.from(activeOccMap.values()).sort((a, b) => a.id - b.id);
+  const rawFormCounts = new Map<string, number>();
+  for (const occ of mergedOccurrences) {
+    rawFormCounts.set(occ.rawText, (rawFormCounts.get(occ.rawText) || 0) + 1);
+  }
+
+  const mergedRawForms: RawFormCount[] = Array.from(rawFormCounts.entries())
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([rawText, count]) => ({ rawText, count }));
+
+  return {
+    activeCount: mergedOccurrences.length,
+    totalFormCount: allOccMap.size,
+    activeFormsCount,
+    totalFormsCount: items.length,
+    mergedOccurrences,
+    mergedRawForms,
+    isMergedCollision,
+    graphicVariantsCount,
   };
 }

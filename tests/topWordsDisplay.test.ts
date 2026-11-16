@@ -236,27 +236,28 @@ test('5. Overview page preserves all original sections/tabs and TopWordsRankingC
     'utf8'
   );
 
-  // الحفاظ على تبويبات المختبر الأربعة دون الغرفة المحذوفة
+  // التبويبات الثلاثة النظيفة ونقل التطبيع إلى نافذة جانبية
   const tabIds = Array.from(
-    labSrc.matchAll(/id:\s*'(overview|explorer|relations|normalization)'/g)
+    labSrc.matchAll(/id:\s*'(overview|explorer|relations)'/g)
   );
-  assert.equal(tabIds.length, 4);
+  assert.equal(tabIds.length, 3);
+  assert.equal(labSrc.includes("id: 'normalization'"), false);
 
-  // الحفاظ على بقية عناصر صفحة نظرة عامة كما هي تماماً
+  // المؤشرات الثلاثة الرئيسية دون بطاقة تصادمات + المكونات الأساسية
   assert.ok(labSrc.includes('إجمالي الكلمات'));
-  assert.ok(labSrc.includes('عدد المفردات الإحصائية'));
+  assert.ok(labSrc.includes('عدد المفردات'));
   assert.ok(labSrc.includes('أكثر كلمة تكراراً'));
-  assert.ok(labSrc.includes('مجموعات الدمج الإملائي'));
+  assert.equal(labSrc.includes('مجموعات الدمج الإملائي'), false);
   assert.ok(labSrc.includes('ملخص التوزيع الترددي للمفردات'));
   assert.ok(labSrc.includes('<TopWordsRankingCard'));
 
-  // التحقق من وجود ضوابط العرض المستقل والدمج الاختياري والمعاينة وإعادة الاستخدام داخل TopWordsRankingCard
-  assert.ok(cardSrc.includes('عرض مستقل (تعطيل الدمج)'));
-  assert.ok(cardSrc.includes('الصيغ القرآنية الأصلية منفصلة'));
-  assert.ok(cardSrc.includes('دمج صيغ مخصص'));
+  // ضوابط العرض المبسطة داخل TopWordsRankingCard دون تكرار التطبيع
+  assert.ok(cardSrc.includes('التجميع الموحد'));
+  assert.ok(cardSrc.includes('صيغ مستقلة'));
+  assert.ok(cardSrc.includes('الصيغ الأصلية'));
+  assert.ok(cardSrc.includes('دمج مخصص'));
   assert.ok(cardSrc.includes('data-testid="top-words-group-preview"'));
-  assert.ok(cardSrc.includes('SearchModeControl'));
-  assert.ok(cardSrc.includes('NormalizationOptionsControl'));
+  assert.equal(cardSrc.includes('NormalizationOptionsControl'), false);
 
   // عدم وجود أي إحصاء أو تجميع جذري
   assert.equal(/جذر|إحصاء جذري/i.test(labSrc), false);
