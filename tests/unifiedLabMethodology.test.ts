@@ -13,9 +13,11 @@ import {
   familyGroupToExplorerFormItems,
   findExtendedGroupedFrequencyRelations,
   findGroupedAyahCooccurrences,
+  findGroupedFrequencyRelationsForCount,
   getSharedOrthographicRepository,
   greatestCommonDivisor,
   mergeExplorerFormItems,
+  parseRelationNumericInput,
   resolveCooccurrenceOccurrences,
 } from '../src/labs/wordFrequencies';
 import { DEFAULT_MUSHAF_RASM_RULES, DEFAULT_ORTHOGRAPHIC_RULES } from '../src/search';
@@ -379,5 +381,42 @@ test('7. WordFrequenciesLab exposes expanded relation criteria controls cleanly 
   assert.equal(/جذر|إحصاء جذري/i.test(groupingSrc), false);
   assert.equal(/جذر|إحصاء جذري/i.test(infoModalSrc), false);
 });
+
+test('8. Frequency Relations supports direct numeric input (ASCII & Arabic-Indic digits) to list matching words', () => {
+  assert.equal(parseRelationNumericInput('25'), 25);
+  assert.equal(parseRelationNumericInput('  114 '), 114);
+  assert.equal(parseRelationNumericInput('٢٥'), 25);
+  assert.equal(parseRelationNumericInput('٠'), 0);
+  assert.equal(parseRelationNumericInput('آدم'), null);
+  assert.equal(parseRelationNumericInput('25آدم'), null);
+  assert.equal(parseRelationNumericInput(''), null);
+
+  const hafsRepo = getSharedOrthographicRepository('hafs', DEFAULT_LAB_ORTHOGRAPHIC_POLICY);
+  const direct25 = findGroupedFrequencyRelationsForCount({
+    repository: hafsRepo,
+    targetCount: 25,
+    relationType: 'equal',
+    searchMode: 'orthographic',
+    groupingMode: 'affixes',
+    orthographicRules: DEFAULT_ORTHOGRAPHIC_RULES,
+    excludedKeys: undefined,
+  });
+
+  assert.equal(direct25.expectedCount, 25);
+  assert.ok(direct25.matches.length >= 2);
+  assert.ok(direct25.matches.every(g => g.totalCount === 25));
+  assert.ok(direct25.matches.some(g => g.displayKey === 'ءادم' || g.displayKey === 'آدم'));
+  assert.ok(direct25.matches.some(g => g.displayKey === 'عيسى'));
+
+  const labSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/labs/wordFrequencies/components/WordFrequenciesLab.tsx'),
+    'utf8'
+  );
+  assert.ok(labSrc.includes('parseRelationNumericInput'));
+  assert.ok(labSrc.includes('isNumericRelationMode'));
+  assert.ok(labSrc.includes('relations-numeric-banner'));
+  assert.equal(/جذر|إحصاء جذري/i.test(labSrc), false);
+});
+
 
 

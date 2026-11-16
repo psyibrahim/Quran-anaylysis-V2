@@ -1054,6 +1054,20 @@ export interface ExtendedGroupedRelationResult {
   readonly matches: readonly ExtendedGroupedRelationMatch[];
 }
 
+/**
+ * تحويل المدخل الرقمي (بالأرقام الإنجليزية أو العربية الهندية) إلى عدد صحيح إذا كان الاستعلام رقماً صرفاً.
+ */
+export function parseRelationNumericInput(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const ascii = trimmed
+    .replace(/[\u0660-\u0669]/g, ch => String(ch.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, ch => String(ch.charCodeAt(0) - 0x06f0));
+  if (!/^\d+$/.test(ascii)) return null;
+  const parsed = Number(ascii);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
 export function findExtendedGroupedFrequencyRelations(
   input: ExtendedGroupedRelationInput
 ): ExtendedGroupedRelationResult {

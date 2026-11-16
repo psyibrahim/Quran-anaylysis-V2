@@ -44,6 +44,7 @@ import {
   findGroupedFrequencyRelationsForCount,
   MergedExplorerFormItem,
   mergeExplorerFormItems,
+  parseRelationNumericInput,
   RelationGroupingMode,
   resolveCooccurrenceOccurrences,
 } from '../wordFamilyGrouping';
@@ -324,10 +325,16 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
     return mergedExplorerSummary.mergedOccurrences.slice(start, start + OCCURRENCES_PAGE_SIZE);
   }, [mergedExplorerSummary.mergedOccurrences, occurrencesPage]);
 
+  const submittedRelationNumber = useMemo(
+    () => parseRelationNumericInput(comprehensiveSubmittedQuery),
+    [comprehensiveSubmittedQuery]
+  );
+  const isNumericRelationMode = submittedRelationNumber !== null;
+
   // البحث الموحد في العلاقات الترددية
   const groupedRelationSearch = useMemo(() => {
     return executeGroupedComprehensiveSearch({
-      query: comprehensiveSubmittedQuery,
+      query: isNumericRelationMode ? '' : comprehensiveSubmittedQuery,
       riwayah,
       repository: activeRepository,
       searchMode: unifiedSearch.searchMode,
@@ -336,6 +343,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
       mushafRasmRules: unifiedSearch.mushafRasmRules,
     });
   }, [
+    isNumericRelationMode,
     comprehensiveSubmittedQuery,
     riwayah,
     activeRepository,
@@ -358,6 +366,10 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
     [activeRelationEntries]
   );
 
+  const effectiveRelationTargetCount = isNumericRelationMode
+    ? (submittedRelationNumber ?? 0)
+    : relationTargetTotalCount;
+
   const activeRelationOccurrences = useMemo(() => {
     const occMap = new Map<number, WordOccurrence>();
     for (const entry of activeRelationEntries) {
@@ -376,16 +388,21 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
       : Math.max(0, Math.trunc(relationTolerance || 0));
 
   const numericRelationResult = useMemo(() => {
+    const hasValidTarget = isNumericRelationMode
+      ? (submittedRelationNumber ?? 0) > 0
+      : activeRelationEntries.length > 0 && relationTargetTotalCount > 0;
+
     if (
       relationCriterion === 'cooccurrence' ||
       relationCriterion === 'compare' ||
-      activeRelationEntries.length === 0 ||
-      relationTargetTotalCount <= 0
+      !hasValidTarget
     ) {
       return null;
     }
     try {
-      const excludedKeys = new Set<string>(activeRelationEntries.map(e => e.key));
+      const excludedKeys = isNumericRelationMode
+        ? undefined
+        : new Set<string>(activeRelationEntries.map(e => e.key));
       if (
         (relationCriterion === 'equal' ||
           relationCriterion === 'half' ||
@@ -394,7 +411,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
       ) {
         const base = findGroupedFrequencyRelationsForCount({
           repository: activeRepository,
-          targetCount: relationTargetTotalCount,
+          targetCount: effectiveRelationTargetCount,
           relationType: relationCriterion,
           searchMode: unifiedSearch.searchMode,
           groupingMode,
@@ -414,7 +431,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
 
       return findExtendedGroupedFrequencyRelations({
         repository: activeRepository,
-        targetCount: relationTargetTotalCount,
+        targetCount: effectiveRelationTargetCount,
         criterion: relationCriterion,
         searchMode: unifiedSearch.searchMode,
         groupingMode,
@@ -432,6 +449,9 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
   }, [
     activeRepository,
     activeRelationEntries,
+    effectiveRelationTargetCount,
+    isNumericRelationMode,
+    submittedRelationNumber,
     relationTargetTotalCount,
     relationCriterion,
     effectiveNumericTolerance,
@@ -647,6 +667,204 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
       return next;
     });
   };
+
+  const renderNumericRelationsResults = () => (
+    <>
+      {/* سطر الملخص المرجعي للعلاقات العددية */}
+      <div
+        className="flex flex-wrap items-center justify-between gap-3 bg-[#F1ECE0]/70 dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#23302D] rounded-[6px] px-4 py-3"
+        data-testid={isNumericRelationMode ? 'relations-numeric-banner' : undefined}
+      >
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          {isNumericRelationMode ? (
+            <>
+              <span className="text-xs px-2 py-0.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#53605E] dark:text-[#B7C1BC] font-semibold">
+                بحث برقم مباشر
+              </span>
+              <span className="font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                العدد المرجعي = {effectiveRelationTargetCount.toLocaleString('en-US')}
+              </span>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  openFormOccurrencesModal(
+                    comprehensiveSubmittedQuery,
+                    activeRelationOccurrences
+                  )
+                }
+                title="عرض المواضع في القرآن الكريم"
+                className="font-quran text-xl text-[#0F1419] dark:text-[#F4F0E7] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer"
+              >
+                «{comprehensiveSubmittedQuery}»
+              </button>
+              <span className="text-[#B8935F]" aria-hidden="true">·</span>
+              <span className="font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                المجموع = {relationTargetTotalCount.toLocaleString('en-US')}
+              </span>
+            </>
+          )}
+        </div>
+
+        <div className="text-xs font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
+          {!isNumericRelationMode && activeRelationEntries.length === 0 ? (
+            <span className="text-[#B45309] dark:text-[#F59E0B] font-sans-arabic font-semibold">
+              اختر صيغةً واحدة على الأقل
+            </span>
+          ) : !numericRelationResult || numericRelationResult.expectedCount === null ? (
+            <span className="text-[#B45309] dark:text-[#F59E0B] font-sans-arabic font-semibold">
+              {relationCriterion === 'complement'
+                ? `المجموع (${effectiveRelationTargetCount}) يساوي أو يتجاوز الهدف (${complementTarget})`
+                : relationCriterion === 'ratio' && ratioDirection === 'divide'
+                  ? `العدد (${effectiveRelationTargetCount}) لا يقبل القسمة الصحيحة على ${ratioFactor}`
+                  : 'العدد فردي ولا يقبل القسمة الصحيحة على 2'}
+            </span>
+          ) : (
+            <span>
+              المطلوب ={' '}
+              <strong>
+                {numericRelationResult.expectedCount.toLocaleString('en-US')}
+              </strong>
+              {numericRelationResult.effectiveTolerance > 0 && (
+                <span className="text-[#53605E] dark:text-[#B7C1BC] mr-1">
+                  (±{numericRelationResult.effectiveTolerance})
+                </span>
+              )}
+              <span className="text-[#B8935F] mx-2">·</span>
+              النتائج:{' '}
+              <strong>
+                {numericRelationResult.matches.length.toLocaleString('en-US')}
+              </strong>
+            </span>
+          )}
+        </div>
+      </div>
+
+      {!isNumericRelationMode && activeRelationEntries.length === 0 ? (
+        <div className="py-6 text-center text-xs text-[#53605E] dark:text-[#B7C1BC] border border-dashed border-[#DED8C9] dark:border-[#33433F] rounded-[6px]">
+          فعّل صيغةً على الأقل لعرض العلاقات الترددية.
+        </div>
+      ) : numericRelationResult && numericRelationResult.matches.length === 0 ? (
+        <div className="py-6 text-center text-xs text-[#53605E] dark:text-[#B7C1BC] border border-dashed border-[#DED8C9] dark:border-[#33433F] rounded-[6px]">
+          {numericRelationResult.expectedCount === null
+            ? 'لا توجد نتيجة صحيحة موجبة لهذا الحساب ضمن الدقة المطلوبة (يمكنك تفعيل هامش تقارب اختياري إن رغبت).'
+            : `لا توجد كلمات بتكرار ${numericRelationResult.expectedCount.toLocaleString('en-US')} في ${riwayah === 'hafs' ? 'حفص' : 'ورش'}.`}
+        </div>
+      ) : (
+        numericRelationResult && (
+          <div className="overflow-x-auto border border-[#E8E2D6] dark:border-[#23302D] rounded-[6px] bg-[#FFFFFF] dark:bg-[#121C1B]">
+            <table
+              className="w-full text-right border-collapse text-xs"
+              data-testid="relations-results-table"
+            >
+              <thead className="bg-[#F1ECE0]/80 dark:bg-[#172322] border-b border-[#DED8C9] dark:border-[#23302D] text-[#53605E] dark:text-[#B7C1BC]">
+                <tr>
+                  <th className="py-2.5 px-3 font-semibold">الكلمة المطابقة</th>
+                  <th className="py-2.5 px-3 font-semibold">التكرار</th>
+                  <th className="py-2.5 px-3 font-semibold">المعادلة</th>
+                  <th className="py-2.5 px-3 font-semibold">الصيغ المجمعة</th>
+                  <th className="py-2.5 px-3 font-semibold">استعراض</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E8E2D6] dark:divide-[#23302D]">
+                {numericRelationResult.matches.slice(0, 80).map(({ group: match, delta }) => (
+                  <tr
+                    key={match.id}
+                    className="hover:bg-[#F7F4EA]/70 dark:hover:bg-[#172322]/60 transition-colors"
+                  >
+                    <td className="py-2.5 px-3 align-top">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openFormOccurrencesModal(
+                            match.displayKey,
+                            resolveOccurrencesForKeys(match.forms.map(f => f.key))
+                          )
+                        }
+                        title="عرض المواضع في القرآن الكريم"
+                        className="font-quran text-base text-[#0F1419] dark:text-[#F4F0E7] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer text-right transition-colors"
+                      >
+                        {match.displayKey}
+                      </button>
+                      {match.forms.length > 1 && (
+                        <div className="text-[10px] font-mono tabular-nums text-[#7B8885]">
+                          {match.forms.length} صيغ
+                        </div>
+                      )}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#C5A16A] align-top whitespace-nowrap">
+                      {match.totalCount.toLocaleString('en-US')}
+                      {delta !== 0 && (
+                        <span className="text-[11px] font-normal text-[#7B8885] mr-1">
+                          ({delta > 0 ? `+${delta}` : delta})
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC] align-top whitespace-nowrap">
+                      {relationCriterion === 'equal' &&
+                        `${match.totalCount} = ${numericRelationResult.targetCount}`}
+                      {relationCriterion === 'half' &&
+                        `${match.totalCount} ≈ ${numericRelationResult.targetCount} ÷ 2`}
+                      {relationCriterion === 'double' &&
+                        `${match.totalCount} = ${numericRelationResult.targetCount} × 2`}
+                      {relationCriterion === 'ratio' &&
+                        `${match.totalCount} ${delta === 0 ? '=' : '≈'} ${numericRelationResult.targetCount} ${ratioDirection === 'multiply' ? '×' : '÷'} ${ratioFactor}`}
+                      {relationCriterion === 'complement' &&
+                        `${numericRelationResult.targetCount} + ${match.totalCount} = ${numericRelationResult.targetCount + match.totalCount}`}
+                      {relationCriterion === 'near' &&
+                        `${match.totalCount} ≈ ${numericRelationResult.targetCount} (${delta > 0 ? `+${delta}` : delta === 0 ? '±0' : delta})`}
+                    </td>
+                    <td className="py-2.5 px-3 align-top">
+                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[#0F1419] dark:text-[#F4F0E7]">
+                        {match.forms.map((form, idx) => (
+                          <span
+                            key={form.key}
+                            className="inline-flex items-baseline gap-1"
+                          >
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openFormOccurrencesModal(
+                                  form.key,
+                                  resolveOccurrencesForKeys([form.key])
+                                )
+                              }
+                              title="عرض المواضع في القرآن الكريم"
+                              className="font-quran text-sm hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer transition-colors"
+                            >
+                              {form.key}
+                            </button>
+                            <span className="font-mono tabular-nums text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
+                              ({form.count.toLocaleString('en-US')})
+                            </span>
+                            {idx < match.forms.length - 1 && (
+                              <span className="text-[#B8935F]">·</span>
+                            )}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-3 align-top">
+                      <button
+                        type="button"
+                        onClick={() => inspectFamily(match.id, 'explorer')}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer whitespace-nowrap"
+                      >
+                        <span>عرض المواضع</span>
+                        <ArrowLeft className="w-3 h-3" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
+      )}
+    </>
+  );
 
   return (
     <div className="w-full max-w-full min-w-0 space-y-5" dir="rtl">
@@ -1456,7 +1674,14 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                 <form
                   onSubmit={e => {
                     e.preventDefault();
-                    setComprehensiveSubmittedQuery(comprehensiveQueryInput.trim());
+                    const trimmed = comprehensiveQueryInput.trim();
+                    if (
+                      parseRelationNumericInput(trimmed) !== null &&
+                      (relationCriterion === 'cooccurrence' || relationCriterion === 'compare')
+                    ) {
+                      setRelationCriterion('equal');
+                    }
+                    setComprehensiveSubmittedQuery(trimmed);
                   }}
                   className="flex-1 flex items-center gap-2 min-w-0"
                 >
@@ -1468,7 +1693,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                       type="text"
                       value={comprehensiveQueryInput}
                       onChange={e => setComprehensiveQueryInput(e.target.value)}
-                      placeholder="ابحث عن كلمة مرجعية (مثل: آدم، عيسى، دنيا)..."
+                      placeholder="ابحث عن كلمة مرجعية أو أدخل رقماً (مثل: آدم، 25، 114)..."
                       className="w-full pr-9 pl-8 py-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-sm text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#C5A16A]"
                     />
                     {comprehensiveQueryInput && (
@@ -1790,24 +2015,59 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
             {!comprehensiveSubmittedQuery.trim() ? (
               <div className="py-10 px-4 text-center space-y-3 border border-dashed border-[#DED8C9] dark:border-[#33433F] rounded-[6px] bg-[#FFFFFF]/60 dark:bg-[#121C1B]/50">
                 <p className="text-xs text-[#53605E] dark:text-[#B7C1BC]">
-                  أدخل كلمة لاكتشاف علاقاتها العددية (التساوي، النصف، الضعف، المضاعفات والأجزاء، التكامل، التقارب) أو اقترانها في الآيات ومقارنتها بكلمة أخرى.
+                  أدخل كلمة مرجعية أو رقماً ترددياً لإيجاد الكلمات المطابقة لذلك التكرار أو لاستكشاف العلاقات العددية (التساوي، النصف، الضعف، المضاعفات والأجزاء، التكامل، التقارب) واقتران الآيات.
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
                   <span className="text-[#7B8885] dark:text-[#7D8C87]">أمثلة:</span>
-                  {(['آدم', 'عيسى', 'دنيا'] as const).map(sample => (
-                    <button
-                      key={sample}
-                      type="button"
-                      onClick={() => {
-                        setComprehensiveQueryInput(sample);
-                        setComprehensiveSubmittedQuery(sample);
-                      }}
-                      className="px-3 py-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] hover:border-[#1A5C5C] font-quran text-sm text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer"
-                    >
-                      {sample}
-                    </button>
-                  ))}
+                  {(['آدم', 'عيسى', 'دنيا', '25', '114'] as const).map(sample => {
+                    const isNumSample = parseRelationNumericInput(sample) !== null;
+                    return (
+                      <button
+                        key={sample}
+                        type="button"
+                        onClick={() => {
+                          if (
+                            isNumSample &&
+                            (relationCriterion === 'cooccurrence' ||
+                              relationCriterion === 'compare')
+                          ) {
+                            setRelationCriterion('equal');
+                          }
+                          setComprehensiveQueryInput(sample);
+                          setComprehensiveSubmittedQuery(sample);
+                        }}
+                        className={`px-3 py-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] hover:border-[#1A5C5C] text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer ${
+                          isNumSample ? 'font-mono tabular-nums text-xs font-bold' : 'font-quran text-sm'
+                        }`}
+                      >
+                        {sample}
+                      </button>
+                    );
+                  })}
                 </div>
+              </div>
+            ) : isNumericRelationMode ? (
+              <div className="pt-4 border-t border-[#E8E2D6] dark:border-[#23302D] space-y-4">
+                {submittedRelationNumber === 0 ? (
+                  <div className="py-6 text-center text-xs text-[#53605E] dark:text-[#B7C1BC] border border-dashed border-[#DED8C9] dark:border-[#33433F] rounded-[6px]">
+                    أدخل رقماً صحيحاً أكبر من 0 (مثل 7 أو 25 أو 114) لعرض الكلمات التي تكررت بهذا العدد.
+                  </div>
+                ) : relationCriterion === 'cooccurrence' || relationCriterion === 'compare' ? (
+                  <div className="py-6 px-4 text-center space-y-3 text-xs text-[#53605E] dark:text-[#B7C1BC] border border-dashed border-[#DED8C9] dark:border-[#33433F] rounded-[6px]">
+                    <p>
+                      معيار «{relationCriterion === 'cooccurrence' ? 'اقتران الآيات' : 'مقارنة كلمتين'}» يتطلب كلمةً مرجعيةً في المصحف. للبحث بالرقم المباشر ({submittedRelationNumber?.toLocaleString('en-US')})، استخدم أحد المعايير العددية.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setRelationCriterion('equal')}
+                      className="px-3.5 py-1.5 rounded-[6px] bg-[#1A5C5C] hover:bg-[#134747] dark:bg-[#2B7470] text-white font-bold cursor-pointer"
+                    >
+                      عرض الكلمات ذات التكرار {submittedRelationNumber?.toLocaleString('en-US')}
+                    </button>
+                  </div>
+                ) : (
+                  renderNumericRelationsResults()
+                )}
               </div>
             ) : relationSearchResult.parsedQuery.kind === 'invalid' ? (
               <div className="rounded-[6px] border border-rose-300 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/30 p-3 text-xs font-semibold text-rose-800 dark:text-rose-200">
@@ -2304,185 +2564,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                     )}
                   </div>
                 ) : (
-                  <>
-                    {/* سطر الملخص المرجعي للعلاقات العددية */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 bg-[#F1ECE0]/70 dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#23302D] rounded-[6px] px-4 py-3">
-                      <div className="flex flex-wrap items-center gap-3 text-sm">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            openFormOccurrencesModal(
-                              comprehensiveSubmittedQuery,
-                              activeRelationOccurrences
-                            )
-                          }
-                          title="عرض المواضع في القرآن الكريم"
-                          className="font-quran text-xl text-[#0F1419] dark:text-[#F4F0E7] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer"
-                        >
-                          «{comprehensiveSubmittedQuery}»
-                        </button>
-                        <span className="text-[#B8935F]" aria-hidden="true">·</span>
-                        <span className="font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
-                          المجموع = {relationTargetTotalCount.toLocaleString('en-US')}
-                        </span>
-                      </div>
-
-                      <div className="text-xs font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
-                        {activeRelationEntries.length === 0 ? (
-                          <span className="text-[#B45309] dark:text-[#F59E0B] font-sans-arabic font-semibold">
-                            اختر صيغةً واحدة على الأقل
-                          </span>
-                        ) : !numericRelationResult || numericRelationResult.expectedCount === null ? (
-                          <span className="text-[#B45309] dark:text-[#F59E0B] font-sans-arabic font-semibold">
-                            {relationCriterion === 'complement'
-                              ? `المجموع (${relationTargetTotalCount}) يساوي أو يتجاوز الهدف (${complementTarget})`
-                              : relationCriterion === 'ratio' && ratioDirection === 'divide'
-                                ? `العدد (${relationTargetTotalCount}) لا يقبل القسمة الصحيحة على ${ratioFactor}`
-                                : 'العدد فردي ولا يقبل القسمة الصحيحة على 2'}
-                          </span>
-                        ) : (
-                          <span>
-                            المطلوب ={' '}
-                            <strong>
-                              {numericRelationResult.expectedCount.toLocaleString('en-US')}
-                            </strong>
-                            {numericRelationResult.effectiveTolerance > 0 && (
-                              <span className="text-[#53605E] dark:text-[#B7C1BC] mr-1">
-                                (±{numericRelationResult.effectiveTolerance})
-                              </span>
-                            )}
-                            <span className="text-[#B8935F] mx-2">·</span>
-                            النتائج:{' '}
-                            <strong>
-                              {numericRelationResult.matches.length.toLocaleString('en-US')}
-                            </strong>
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {activeRelationEntries.length === 0 ? (
-                      <div className="py-6 text-center text-xs text-[#53605E] dark:text-[#B7C1BC] border border-dashed border-[#DED8C9] dark:border-[#33433F] rounded-[6px]">
-                        فعّل صيغةً على الأقل لعرض العلاقات الترددية.
-                      </div>
-                    ) : numericRelationResult && numericRelationResult.matches.length === 0 ? (
-                      <div className="py-6 text-center text-xs text-[#53605E] dark:text-[#B7C1BC] border border-dashed border-[#DED8C9] dark:border-[#33433F] rounded-[6px]">
-                        {numericRelationResult.expectedCount === null
-                          ? 'لا توجد نتيجة صحيحة موجبة لهذا الحساب ضمن الدقة المطلوبة (يمكنك تفعيل هامش تقارب اختياري إن رغبت).'
-                          : `لا توجد كلمات بتكرار ${numericRelationResult.expectedCount.toLocaleString('en-US')} في ${riwayah === 'hafs' ? 'حفص' : 'ورش'}.`}
-                      </div>
-                    ) : (
-                      numericRelationResult && (
-                        <div className="overflow-x-auto border border-[#E8E2D6] dark:border-[#23302D] rounded-[6px] bg-[#FFFFFF] dark:bg-[#121C1B]">
-                          <table
-                            className="w-full text-right border-collapse text-xs"
-                            data-testid="relations-results-table"
-                          >
-                            <thead className="bg-[#F1ECE0]/80 dark:bg-[#172322] border-b border-[#DED8C9] dark:border-[#23302D] text-[#53605E] dark:text-[#B7C1BC]">
-                              <tr>
-                                <th className="py-2.5 px-3 font-semibold">الكلمة المطابقة</th>
-                                <th className="py-2.5 px-3 font-semibold">التكرار</th>
-                                <th className="py-2.5 px-3 font-semibold">المعادلة</th>
-                                <th className="py-2.5 px-3 font-semibold">الصيغ المجمعة</th>
-                                <th className="py-2.5 px-3 font-semibold">استعراض</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-[#E8E2D6] dark:divide-[#23302D]">
-                              {numericRelationResult.matches.slice(0, 80).map(({ group: match, delta }) => (
-                                <tr
-                                  key={match.id}
-                                  className="hover:bg-[#F7F4EA]/70 dark:hover:bg-[#172322]/60 transition-colors"
-                                >
-                                  <td className="py-2.5 px-3 align-top">
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        openFormOccurrencesModal(
-                                          match.displayKey,
-                                          resolveOccurrencesForKeys(match.forms.map(f => f.key))
-                                        )
-                                      }
-                                      title="عرض المواضع في القرآن الكريم"
-                                      className="font-quran text-base text-[#0F1419] dark:text-[#F4F0E7] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer text-right transition-colors"
-                                    >
-                                      {match.displayKey}
-                                    </button>
-                                    {match.forms.length > 1 && (
-                                      <div className="text-[10px] font-mono tabular-nums text-[#7B8885]">
-                                        {match.forms.length} صيغ
-                                      </div>
-                                    )}
-                                  </td>
-                                  <td className="py-2.5 px-3 font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#C5A16A] align-top whitespace-nowrap">
-                                    {match.totalCount.toLocaleString('en-US')}
-                                    {delta !== 0 && (
-                                      <span className="text-[11px] font-normal text-[#7B8885] mr-1">
-                                        ({delta > 0 ? `+${delta}` : delta})
-                                      </span>
-                                    )}
-                                  </td>
-                                  <td className="py-2.5 px-3 font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC] align-top whitespace-nowrap">
-                                    {relationCriterion === 'equal' &&
-                                      `${match.totalCount} = ${numericRelationResult.targetCount}`}
-                                    {relationCriterion === 'half' &&
-                                      `${match.totalCount} ≈ ${numericRelationResult.targetCount} ÷ 2`}
-                                    {relationCriterion === 'double' &&
-                                      `${match.totalCount} = ${numericRelationResult.targetCount} × 2`}
-                                    {relationCriterion === 'ratio' &&
-                                      `${match.totalCount} ${delta === 0 ? '=' : '≈'} ${numericRelationResult.targetCount} ${ratioDirection === 'multiply' ? '×' : '÷'} ${ratioFactor}`}
-                                    {relationCriterion === 'complement' &&
-                                      `${numericRelationResult.targetCount} + ${match.totalCount} = ${numericRelationResult.targetCount + match.totalCount}`}
-                                    {relationCriterion === 'near' &&
-                                      `${match.totalCount} ≈ ${numericRelationResult.targetCount} (${delta > 0 ? `+${delta}` : delta === 0 ? '±0' : delta})`}
-                                  </td>
-                                  <td className="py-2.5 px-3 align-top">
-                                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[#0F1419] dark:text-[#F4F0E7]">
-                                      {match.forms.map((form, idx) => (
-                                        <span
-                                          key={form.key}
-                                          className="inline-flex items-baseline gap-1"
-                                        >
-                                          <button
-                                            type="button"
-                                            onClick={() =>
-                                              openFormOccurrencesModal(
-                                                form.key,
-                                                resolveOccurrencesForKeys([form.key])
-                                              )
-                                            }
-                                            title="عرض المواضع في القرآن الكريم"
-                                            className="font-quran text-sm hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer transition-colors"
-                                          >
-                                            {form.key}
-                                          </button>
-                                          <span className="font-mono tabular-nums text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
-                                            ({form.count.toLocaleString('en-US')})
-                                          </span>
-                                          {idx < match.forms.length - 1 && (
-                                            <span className="text-[#B8935F]">·</span>
-                                          )}
-                                        </span>
-                                      ))}
-                                    </div>
-                                  </td>
-                                  <td className="py-2.5 px-3 align-top">
-                                    <button
-                                      type="button"
-                                      onClick={() => inspectFamily(match.id, 'explorer')}
-                                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer whitespace-nowrap"
-                                    >
-                                      <span>عرض المواضع</span>
-                                      <ArrowLeft className="w-3 h-3" />
-                                    </button>
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      )
-                    )}
-                  </>
+                  renderNumericRelationsResults()
                 )}
               </div>
             )}
