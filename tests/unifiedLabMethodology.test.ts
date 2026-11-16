@@ -357,10 +357,19 @@ test('7. WordFrequenciesLab exposes expanded relation criteria controls cleanly 
     'utf8'
   );
 
+  const infoModalSrc = fs.readFileSync(
+    path.resolve(rootDir, 'src/labs/wordFrequencies/components/CooccurrenceRatioInfoModal.tsx'),
+    'utf8'
+  );
+
   assert.ok(labSrc.includes('data-testid="relations-criterion-bar"'));
   assert.ok(labSrc.includes('data-testid="relations-parameter-strip"'));
   assert.ok(labSrc.includes('data-testid="relations-cooccurrence-table"'));
   assert.ok(labSrc.includes('data-testid="relations-compare-panel"'));
+  assert.ok(labSrc.includes('data-testid="cooccurrence-ratio-info-trigger"'));
+  assert.ok(labSrc.includes('<CooccurrenceRatioInfoModal'));
+  assert.ok(infoModalSrc.includes('ما معنى أن نسبة التلازم هناك نسبتين؟ ولماذا ليس هناك نسبة واحدة؟'));
+  assert.ok(infoModalSrc.includes('data-testid="cooccurrence-ratio-info-modal-body"'));
   assert.ok(labSrc.includes('مضاعف / جزء'));
   assert.ok(labSrc.includes('تكامل (+)'));
   assert.ok(labSrc.includes('تقارب (±)'));
@@ -368,6 +377,7 @@ test('7. WordFrequenciesLab exposes expanded relation criteria controls cleanly 
   assert.ok(labSrc.includes('مقارنة كلمتين'));
   assert.equal(/جذر|إحصاء جذري/i.test(labSrc), false);
   assert.equal(/جذر|إحصاء جذري/i.test(groupingSrc), false);
+  assert.equal(/جذر|إحصاء جذري/i.test(infoModalSrc), false);
 });
 
 

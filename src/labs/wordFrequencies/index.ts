@@ -17,4 +17,7 @@ export { WordFrequenciesLab } from './components/WordFrequenciesLab';
 export type { WordFrequenciesLabProps } from './components/WordFrequenciesLab';
 export { FormOccurrencesModal } from './components/FormOccurrencesModal';
 export type { FormOccurrencesModalProps } from './components/FormOccurrencesModal';
+export { CooccurrenceRatioInfoModal } from './components/CooccurrenceRatioInfoModal';
+export type { CooccurrenceRatioInfoModalProps } from './components/CooccurrenceRatioInfoModal';
+
 

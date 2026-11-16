@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   X,
   RotateCcw,
+  Info,
 } from 'lucide-react';
 import { useSafeQuranCorpus } from '../../../context/QuranCorpusContext';
 import { useUnifiedSearchState } from '../../../hooks/useUnifiedSearchState';
@@ -50,6 +51,7 @@ import { computeGroupedFrequencyDistributionSummary } from '../labAnalytics';
 import { NormalizationOptionsControl } from './NormalizationOptionsControl';
 import { TopWordsRankingCard } from './TopWordsRankingCard';
 import { FormOccurrencesModal } from './FormOccurrencesModal';
+import { CooccurrenceRatioInfoModal } from './CooccurrenceRatioInfoModal';
 
 type LabSection = 'overview' | 'explorer' | 'relations';
 
@@ -123,6 +125,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
     title: string;
     occurrences: readonly WordOccurrence[];
   } | null>(null);
+  const [cooccurrenceInfoOpen, setCooccurrenceInfoOpen] = useState<boolean>(false);
 
   const unifiedSearch = useUnifiedSearchState('orthographic');
   const explorerSearchInputRef = useRef<HTMLInputElement | null>(null);
@@ -2184,7 +2187,18 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                             <tr>
                               <th className="py-2.5 px-3 font-semibold">الكلمة المقترنة</th>
                               <th className="py-2.5 px-3 font-semibold">الآيات المشتركة</th>
-                              <th className="py-2.5 px-3 font-semibold">نسبة التلازم</th>
+                              <th className="py-2.5 px-3 font-semibold">
+                                <button
+                                  type="button"
+                                  onClick={() => setCooccurrenceInfoOpen(true)}
+                                  data-testid="cooccurrence-ratio-info-trigger"
+                                  title="ما معنى أن نسبة التلازم هناك نسبتين؟"
+                                  className="inline-flex items-center gap-1.5 font-semibold text-[#53605E] dark:text-[#B7C1BC] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] underline decoration-dotted underline-offset-4 cursor-pointer transition-colors"
+                                >
+                                  <span>نسبة التلازم</span>
+                                  <Info className="w-3.5 h-3.5 shrink-0" />
+                                </button>
+                              </th>
                               <th className="py-2.5 px-3 font-semibold">التكرار الكلي</th>
                               <th className="py-2.5 px-3 font-semibold">الصيغ المجمعة</th>
                               <th className="py-2.5 px-3 font-semibold">استعراض</th>
@@ -2483,6 +2497,11 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
         occurrences={modalOccurrencesState?.occurrences ?? []}
         riwayah={riwayah}
         surahNamesMap={surahNamesMap}
+      />
+
+      <CooccurrenceRatioInfoModal
+        isOpen={cooccurrenceInfoOpen}
+        onClose={() => setCooccurrenceInfoOpen(false)}
       />
     </div>
   );
