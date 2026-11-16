@@ -1,0 +1,404 @@
+import {
+  BASELINE_STANDARD_PROFILE,
+  DOTLESS_CATEGORIES_PROFILE,
+  resolveTerminalCategory,
+} from './statisticalStandardsEngine';
+import { StatisticalStandardProfile } from '../types/statisticalStandards';
+import { HighlightSpanInput } from '../search/highlightSpans';
+
+/**
+ * المعرّف الوحيد المعتمد لمعيار «الفئات غير المنقوطة».
+ */
+export const DOTLESS_STANDARD_PROFILE_ID = DOTLESS_CATEGORIES_PROFILE.id;
+
+export type DotlessNoonMode = 'dotted' | 'dotless';
+
+export interface QuranReaderDisplayPreferences {
+  dotlessEnabled: boolean;
+  dotlessNoonMode: DotlessNoonMode;
+  stripTashkeel: boolean;
+}
+
+export interface QuranDisplayTransformOptions {
+  /** إزالة النقاط (مرتبطة حصرياً بتفعيل معيار الفئات غير المنقوطة واختيار المستخدم) */
+  removeDots: boolean;
+  /** طريقة عرض النون أثناء إزالة النقاط: منقوطة (افتراضي) أو غير منقوطة */
+  noonMode: DotlessNoonMode;
+  /** إزالة التشكيل (خيار مستقل يعمل مع جميع المعايير الإحصائية) */
+  stripTashkeel: boolean;
+}
+
+export const QURAN_DISPLAY_STORAGE_KEYS = {
+  dotlessEnabled: 'quran_reader_dotless_enabled',
+  dotlessNoonMode: 'quran_reader_dotless_noon_mode',
+  stripTashkeel: 'quran_reader_strip_tashkeel',
+} as const;
+
+export const DEFAULT_QURAN_DISPLAY_PREFS: QuranReaderDisplayPreferences = {
+  dotlessEnabled: false,
+  dotlessNoonMode: 'dotted',
+  stripTashkeel: false,
+};
+
+/**
+ * قراءة تفضيلات العرض من التخزين المحلي دون حفظ أي نصوص محوّلة.
+ */
+export function loadQuranDisplayPreferences(
+  storage?: Pick<Storage, 'getItem'> | null
+): QuranReaderDisplayPreferences {
+  const target =
+    storage ?? (typeof window !== 'undefined' ? window.localStorage : null);
+  if (!target) {
+    return { ...DEFAULT_QURAN_DISPLAY_PREFS };
+  }
+
+  try {
+    const rawDotless = target.getItem(QURAN_DISPLAY_STORAGE_KEYS.dotlessEnabled);
+    const rawNoon = target.getItem(QURAN_DISPLAY_STORAGE_KEYS.dotlessNoonMode);
+    const rawTashkeel = target.getItem(QURAN_DISPLAY_STORAGE_KEYS.stripTashkeel);
+
+    return {
+      dotlessEnabled: rawDotless === 'true',
+      dotlessNoonMode: rawNoon === 'dotless' ? 'dotless' : 'dotted',
+      stripTashkeel: rawTashkeel === 'true',
+    };
+  } catch {
+    return { ...DEFAULT_QURAN_DISPLAY_PREFS };
+  }
+}
+
+/**
+ * حفظ تفضيلات العرض البصري فقط (أعلام منطقية/اختيارات) في التخزين المحلي.
+ */
+export function saveQuranDisplayPreferences(
+  prefs: QuranReaderDisplayPreferences,
+  storage?: Pick<Storage, 'setItem'> | null
+): void {
+  const target =
+    storage ?? (typeof window !== 'undefined' ? window.localStorage : null);
+  if (!target) return;
+
+  try {
+    target.setItem(
+      QURAN_DISPLAY_STORAGE_KEYS.dotlessEnabled,
+      prefs.dotlessEnabled ? 'true' : 'false'
+    );
+    target.setItem(
+      QURAN_DISPLAY_STORAGE_KEYS.dotlessNoonMode,
+      prefs.dotlessNoonMode === 'dotless' ? 'dotless' : 'dotted'
+    );
+    target.setItem(
+      QURAN_DISPLAY_STORAGE_KEYS.stripTashkeel,
+      prefs.stripTashkeel ? 'true' : 'false'
+    );
+  } catch {
+    // تجاهل أخطاء التخزين المقيد بأمان
+  }
+}
+
+/**
+ * علامات الضبط العثمانية الصغرى (الياء الصغرى السفلية/العلوية) التي ليست حروفاً أساسية
+ * ولا يُمسّ بها عند التحويل البصري للنص القرآني.
+ */
+const UTHMANI_SMALL_CONTROL_MARKS = new Set(['\u06E6', '\u06E7']);
+
+/**
+ * التحقق الحصري مما إذا كان المعيار الإحصائي النشط حالياً هو معيار الفئات غير المنقوطة.
+ */
+export function isDotlessCategoriesStandardActive(
+  profile?: StatisticalStandardProfile | null
+): boolean {
+  return Boolean(profile && profile.id === DOTLESS_STANDARD_PROFILE_ID);
+}
+
+/**
+ * حساب خيارات العرض الفعلية المشتقة من المعيار النشط وتفضيلات المستخدم.
+ */
+export function resolveEffectiveDisplayOptions(
+  activeProfile: StatisticalStandardProfile | null | undefined,
+  prefs: QuranReaderDisplayPreferences
+): QuranDisplayTransformOptions {
+  const dotlessStandardActive = isDotlessCategoriesStandardActive(activeProfile);
+  const removeDots = dotlessStandardActive && prefs.dotlessEnabled;
+  return {
+    removeDots,
+    noonMode: removeDots ? prefs.dotlessNoonMode : 'dotted',
+    stripTashkeel: prefs.stripTashkeel,
+  };
+}
+
+/**
+ * بناء خريطة التحويل البصري غير المنقوط مباشرة من خريطة معيار «الفئات غير المنقوطة»
+ * المعتمد في المشروع (DOTLESS_CATEGORIES_PROFILE) دون إنشاء خريطة موازية.
+ */
+const DOTLESS_VISUAL_CHAR_MAP: ReadonlyMap<string, string> = (() => {
+  const map = new Map<string, string>();
+  const dotlessRules = DOTLESS_CATEGORIES_PROFILE.mappingRules;
+
+  for (const [grapheme, dotlessRule] of Object.entries(dotlessRules)) {
+    if (!grapheme || grapheme.length !== 1) continue;
+    if (UTHMANI_SMALL_CONTROL_MARKS.has(grapheme)) continue;
+    if (dotlessRule.action === 'contextual' || dotlessRule.action === 'exclude') continue;
+
+    const resolvedBaseline = resolveTerminalCategory(grapheme, BASELINE_STANDARD_PROFILE);
+    const resolved = resolveTerminalCategory(grapheme, DOTLESS_CATEGORIES_PROFILE);
+    if (resolvedBaseline.terminalCategoryId === resolved.terminalCategoryId) {
+      continue;
+    }
+
+    const targetSymbol = resolved.terminalCategory?.symbol;
+    if (!targetSymbol || targetSymbol === grapheme) continue;
+
+    if (grapheme === '\u0626') {
+      // الياء المهموزة: إزالة نقطتي كرسي الياء مع الحفاظ على الهمزة الفوقية
+      map.set(grapheme, `${targetSymbol}\u0654`);
+    } else if (grapheme === '\u0624') {
+      // الواو المهموزة: الواو غير منقوطة أصلاً فتبقى الهمزة عليها دون مساس
+      continue;
+    } else {
+      map.set(grapheme, targetSymbol);
+    }
+  }
+
+  return map;
+})();
+
+/**
+ * المحارف الواجب إزالتها عند تفعيل «بدون تشكيل» (النص القرآني المجرّد)،
+ * بناءً على الفحص الشامل لمصدري حفص (quranCorpus.json) وورش (quranCorpus_madani.json):
+ *
+ * 1) الحركات والتنوين والشدة والسكون والمدة وضبط ورش الحركي:
+ *    U+064B..U+0653 (ً ٌ ٍ َ ُ ِ ّ ْ ٓ) و U+0656..U+065F (ٖ ٗ ٞ)
+ * 2) الصفر المستدير والقائم:
+ *    U+06DF (۟ مثل ءَامَنُوا۟) و U+06E0 (۠ مثل أَنَا۠)
+ * 3) علامات الضبط والتجويد الصغيرة فوق/تحت الحروف:
+ *    U+06E2 (ۢ الميم الصغيرة العلوية)، U+06E3 (ۣ السين السفلية)،
+ *    U+06EA (۪ الإمالة/نقل ورش)، U+06EB (۫ الإشمام)، U+06EC (۬ التسهيل/وصل ورش)،
+ *    U+06ED (ۭ الميم الصغيرة السفلية)
+ * 4) علامات الوقف والمواضع المصحفية المستقلة والصغيرة:
+ *    U+06D6 (ۖ صلى)، U+06D7 (ۗ قلى)، U+06D8 (ۘ مـ)، U+06D9 (ۙ لا)،
+ *    U+06DA (ۚ ج)، U+06DB (ۛ تعانق)، U+06DC (ۜ سكت/سين علوية)،
+ *    U+06DE (۞ الحزب)، U+06E9 (۩ السجدة)
+ *
+ * يُحفظ صراحةً دون حذف لأنها عناصر بنية الكلمة أو حروفها:
+ * - الحروف الأبجدية الأصلية (U+0621..U+063A, U+0641..U+064A, U+06D2 ے)
+ * - ألف الوصل (U+0671 ٱ) والألف الخنجرية (U+0670 ٰ)
+ * - الواو الصغيرة (U+06E5 ۥ)، الياء الصغيرة (U+06E6 ۦ و U+06E7 ۧ)، النون الصغيرة (U+06E8 ۨ)
+ * - الهمزتان المركبتان (U+0654 ٔ و U+0655 ٕ) والكشيدة الحاملة لهما (U+0640 ـ)
+ */
+const REMOVABLE_DISPLAY_MARKS = new Set<number>([
+  0x064b, 0x064c, 0x064d, 0x064e, 0x064f, 0x0650, 0x0651, 0x0652, 0x0653,
+  0x0656, 0x0657, 0x0658, 0x0659, 0x065a, 0x065b, 0x065c, 0x065d, 0x065e, 0x065f,
+  0x06d6, 0x06d7, 0x06d8, 0x06d9, 0x06da, 0x06db, 0x06dc,
+  0x06de, 0x06df, 0x06e0,
+  0x06e2, 0x06e3,
+  0x06e9, 0x06ea, 0x06eb, 0x06ec, 0x06ed,
+]);
+
+export function isRemovableTashkeelChar(char: string): boolean {
+  if (!char) return false;
+  return REMOVABLE_DISPLAY_MARKS.has(char.charCodeAt(0));
+}
+
+/**
+ * علامات تُتخطى أثناء فحص اتصال النون بالحرف التالي داخل الكلمة الواحدة.
+ */
+function isSkippedMarkForJoining(char: string): boolean {
+  if (!char) return false;
+  const code = char.charCodeAt(0);
+  return (
+    (code >= 0x064b && code <= 0x065f) ||
+    code === 0x0670 ||
+    (code >= 0x0610 && code <= 0x061a) ||
+    (code >= 0x06d6 && code <= 0x06ed) ||
+    (code >= 0x200b && code <= 0x200f) ||
+    code === 0xfeff
+  );
+}
+
+/**
+ * فحص ما إذا كان المحرف يقبل الاتصال من جهة اليمين (أي يتصل بحرف النون الذي يسبقه).
+ * تشمل جميع الحروف العربية الأصلية والتطويل (باستثناء الهمزة الصريحة ء U+0621).
+ */
+function isRightJoiningArabicLetter(char: string): boolean {
+  if (!char) return false;
+  const code = char.charCodeAt(0);
+  if (code >= 0x0622 && code <= 0x064a) return true;
+  if (
+    code === 0x066e ||
+    code === 0x066f ||
+    code === 0x0671 ||
+    code === 0x06a1 ||
+    code === 0x06ba ||
+    code === 0x06d2 ||
+    code === 0x06ce
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * تحديد الشكل البصري المتصل لحرف النون بدون نقطة (استثناء عرض خاص بالنون فقط):
+ * - في المواضع الابتدائية والوسطية (المتصلة بما بعدها يساراً): نستخدم النبرة غير المنقوطة ٮ (U+066E)
+ *   لضمان اتصالها الخطي الكامل بالحروف المجاورة وحمل التشكيل دون تشويه.
+ * - في المواضع النهائية والمنفردة: نستخدم النون غير المنقوطة ں (U+06BA) للحفاظ على صورة النون
+ *   العميقة المتصلة بما قبلها أو المنفردة في آخر الكلمة.
+ */
+function resolveDotlessNoonGlyph(rawText: string, index: number): string {
+  for (let j = index + 1; j < rawText.length; j++) {
+    const nextChar = rawText[j];
+    if (isSkippedMarkForJoining(nextChar)) continue;
+    return isRightJoiningArabicLetter(nextChar) ? '\u066E' : '\u06BA';
+  }
+  return '\u06BA';
+}
+
+export interface DotlessDisplayTransformResult {
+  text: string;
+  mapSpan: (span: HighlightSpanInput) => HighlightSpanInput;
+}
+
+/**
+ * دالة التحويل البصري الموحّدة في مسار واحد (Single-Pass) انطلاقاً من النص القرآني الأصلي:
+ * - تضمن عدم تراكم التحويلات نهائياً.
+ * - تحفظ خريطة إزاحة UTF-16 دقيقة لبقاء تظليل البحث مطابقاً في جميع التوليفات.
+ */
+export function transformQuranTextForDisplay(
+  rawText: string,
+  options: QuranDisplayTransformOptions
+): DotlessDisplayTransformResult {
+  if (!rawText || (!options.removeDots && !options.stripTashkeel)) {
+    return {
+      text: rawText,
+      mapSpan: (span) => span,
+    };
+  }
+
+  let output = '';
+  const sourceToDisplayOffset = new Int32Array(rawText.length + 1);
+  let hasChanged = false;
+  let hasEmittedContent = false;
+  let removedSinceLastEmit = false;
+
+  for (let i = 0; i < rawText.length; i++) {
+    sourceToDisplayOffset[i] = output.length;
+    const ch = rawText[i];
+
+    if (options.stripTashkeel) {
+      if (isRemovableTashkeelChar(ch)) {
+        hasChanged = true;
+        removedSinceLastEmit = true;
+        continue;
+      }
+
+      if (ch === ' ') {
+        let onlyRemovableOrSpacesAhead = true;
+        let hasRemovableAhead = false;
+        for (let j = i + 1; j < rawText.length; j++) {
+          const next = rawText[j];
+          if (next === ' ') continue;
+          if (isRemovableTashkeelChar(next)) {
+            hasRemovableAhead = true;
+            continue;
+          }
+          onlyRemovableOrSpacesAhead = false;
+          break;
+        }
+
+        const isLeadingRedundant = !hasEmittedContent && removedSinceLastEmit;
+        const isDuplicateBetweenRemoved = output.endsWith(' ') && removedSinceLastEmit;
+        const isTrailingBeforeRemoved = onlyRemovableOrSpacesAhead && hasRemovableAhead;
+
+        if (isLeadingRedundant || isDuplicateBetweenRemoved || isTrailingBeforeRemoved) {
+          hasChanged = true;
+          continue;
+        }
+      }
+    }
+
+    if (options.removeDots) {
+      if (ch === '\u0646') {
+        if (options.noonMode === 'dotless') {
+          output += resolveDotlessNoonGlyph(rawText, i);
+          hasChanged = true;
+        } else {
+          output += ch;
+        }
+        hasEmittedContent = true;
+        removedSinceLastEmit = false;
+        continue;
+      }
+
+      const replacement = DOTLESS_VISUAL_CHAR_MAP.get(ch);
+      if (replacement !== undefined) {
+        output += replacement;
+        if (replacement !== ch) {
+          hasChanged = true;
+        }
+        hasEmittedContent = true;
+        removedSinceLastEmit = false;
+        continue;
+      }
+    }
+
+    output += ch;
+    if (ch !== ' ' && ch !== '\uFEFF' && ch !== '\u200F') {
+      hasEmittedContent = true;
+      removedSinceLastEmit = false;
+    }
+  }
+  sourceToDisplayOffset[rawText.length] = output.length;
+
+  if (!hasChanged) {
+    return {
+      text: rawText,
+      mapSpan: (span) => span,
+    };
+  }
+
+  return {
+    text: output,
+    mapSpan: (span: HighlightSpanInput): HighlightSpanInput => {
+      const clampedStart = Math.max(0, Math.min(Math.floor(span.rawStart), rawText.length));
+      const clampedEnd = Math.max(
+        clampedStart,
+        Math.min(Math.floor(span.rawEnd), rawText.length)
+      );
+      const mappedStart = sourceToDisplayOffset[clampedStart];
+      const mappedEnd = sourceToDisplayOffset[clampedEnd];
+      if (mappedStart === span.rawStart && mappedEnd === span.rawEnd) {
+        return span;
+      }
+      return {
+        ...span,
+        rawStart: mappedStart,
+        rawEnd: mappedEnd,
+      };
+    },
+  };
+}
+
+/**
+ * تحويل بصري مؤقت من النص القرآني الأصلي إلى نص غير منقوط (للتوافق الخلفي والاختبارات).
+ */
+export function transformQuranTextToDotlessDisplay(
+  rawText: string,
+  noonMode: DotlessNoonMode = 'dotted'
+): DotlessDisplayTransformResult {
+  return transformQuranTextForDisplay(rawText, {
+    removeDots: true,
+    noonMode,
+    stripTashkeel: false,
+  });
+}
+
+/**
+ * إرجاع النص القرآني المحوّل بصرياً إلى الرسم غير المنقوط دون تعديل المصدر الأصلي.
+ */
+export function toDotlessQuranText(
+  rawText: string,
+  noonMode: DotlessNoonMode = 'dotted'
+): string {
+  return transformQuranTextToDotlessDisplay(rawText, noonMode).text;
+}

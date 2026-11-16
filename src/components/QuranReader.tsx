@@ -21,6 +21,14 @@ import { useTheme } from '../context/ThemeContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
 import { getEffectiveSurahsAndStats } from '../utils/statisticalStandardsIntegration';
 import { analyzeTextWithStandard, tokenizeOriginalQuranWords, tokenizeStatisticalUnits, BASELINE_28_CATEGORIES } from '../utils/statisticalStandardsEngine';
+import {
+  DotlessNoonMode,
+  isDotlessCategoriesStandardActive,
+  loadQuranDisplayPreferences,
+  resolveEffectiveDisplayOptions,
+  saveQuranDisplayPreferences,
+  transformQuranTextForDisplay,
+} from '../utils/dotlessDisplay';
 import { formatSurahName } from '../utils/arabic';
 import { SurahData } from '../types';
 import {
@@ -82,6 +90,58 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
   } = useQuranCorpus();
 
   const { activeProfile } = useStatisticalStandards();
+  const isDotlessStandardActive = isDotlessCategoriesStandardActive(activeProfile);
+
+  const [dotlessEnabled, setDotlessEnabled] = useState<boolean>(() => {
+    if (!isDotlessCategoriesStandardActive(activeProfile)) return false;
+    return loadQuranDisplayPreferences().dotlessEnabled;
+  });
+  const [dotlessNoonMode, setDotlessNoonMode] = useState<DotlessNoonMode>(
+    () => loadQuranDisplayPreferences().dotlessNoonMode
+  );
+  const [stripTashkeel, setStripTashkeel] = useState<boolean>(
+    () => loadQuranDisplayPreferences().stripTashkeel
+  );
+
+  // عند الانتقال إلى أي معيار إحصائي آخر يُعاد خيار إزالة النقاط إلى وضعه الافتراضي (منقوط)
+  const prevProfileIdRef = useRef<string>(activeProfile.id);
+  useEffect(() => {
+    if (
+      prevProfileIdRef.current !== activeProfile.id &&
+      !isDotlessCategoriesStandardActive(activeProfile)
+    ) {
+      setDotlessEnabled(false);
+    }
+    prevProfileIdRef.current = activeProfile.id;
+  }, [activeProfile]);
+
+  useEffect(() => {
+    saveQuranDisplayPreferences({
+      dotlessEnabled,
+      dotlessNoonMode,
+      stripTashkeel,
+    });
+  }, [dotlessEnabled, dotlessNoonMode, stripTashkeel]);
+
+  const effectiveDisplayOptions = useMemo(
+    () =>
+      resolveEffectiveDisplayOptions(activeProfile, {
+        dotlessEnabled,
+        dotlessNoonMode,
+        stripTashkeel,
+      }),
+    [activeProfile, dotlessEnabled, dotlessNoonMode, stripTashkeel]
+  );
+
+  const isDotlessDisplayActive = effectiveDisplayOptions.removeDots;
+  const basmalahDisplayText = useMemo(
+    () =>
+      transformQuranTextForDisplay(
+        'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
+        effectiveDisplayOptions
+      ).text,
+    [effectiveDisplayOptions]
+  );
 
   // Resolve dynamic surahs for accurate linguistic fingerprint card
   const effectiveSurahs = useMemo(() => {
@@ -607,17 +667,21 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
 
   // تظليل الجزء المطابق بدقة UTF-16 عبر المحرك الموحد دون تقطيع اتصال الحروف
   const renderHighlightedVerseTokens = useCallback((rawAyahText: string, ayahNumber: number) => {
+    const transformed = transformQuranTextForDisplay(rawAyahText, effectiveDisplayOptions);
+    const displayText = transformed.text;
+
     if (!activeSearchQuery.trim() || /^\d+$/.test(activeSearchQuery.trim())) {
-      return rawAyahText;
+      return displayText;
     }
 
     const spans = ayahMatchSpansMap.get(ayahNumber);
     if (!spans || spans.length === 0) {
-      return rawAyahText;
+      return displayText;
     }
 
-    return <HighlightedQuranText text={rawAyahText} spans={spans} />;
-  }, [activeSearchQuery, ayahMatchSpansMap]);
+    const displaySpans = spans.map(transformed.mapSpan);
+    return <HighlightedQuranText text={displayText} spans={displaySpans} />;
+  }, [activeSearchQuery, ayahMatchSpansMap, effectiveDisplayOptions]);
 
   // التمرير التلقائي السلس والتمييز البصري المؤقت للآية المستهدفة
   useEffect(() => {
@@ -931,8 +995,8 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
         {/* Noble Basmalah Header (where applicable) */}
         {currentCorpusSurah.number === 1 ? (
           <div className="py-1 px-2 rounded-[5px] border border-[#B8935F]/40 bg-[#F7F2E8] dark:bg-[#1D2B29] text-center">
-            <p className="font-quran text-lg text-[#1A5C5C] dark:text-[#C5A16A] leading-relaxed">
-              بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
+            <p className={`font-quran ${isDotlessDisplayActive ? 'font-quran-dotless' : ''} text-lg text-[#1A5C5C] dark:text-[#C5A16A] leading-relaxed`}>
+              {basmalahDisplayText}
             </p>
           </div>
         ) : currentCorpusSurah.number === 9 ? (
@@ -943,8 +1007,8 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
           </div>
         ) : (
           <div className="py-1 px-2 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-center">
-            <p className="font-quran text-lg text-[#0F1419] dark:text-[#F4F0E7] leading-relaxed">
-              بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
+            <p className={`font-quran ${isDotlessDisplayActive ? 'font-quran-dotless' : ''} text-lg text-[#0F1419] dark:text-[#F4F0E7] leading-relaxed`}>
+              {basmalahDisplayText}
             </p>
           </div>
         )}
@@ -1931,13 +1995,72 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                 </div>
               ) : (
                 <div className="pt-2.5 sm:pt-3 text-center border-t border-[#DED8C9]/60 dark:border-[#33433F]/60">
-                  <p className="font-quran text-xl text-[#1A5C5C] dark:text-[#C5A16A] leading-relaxed select-text">
-                    بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
+                  <p className={`font-quran ${isDotlessDisplayActive ? 'font-quran-dotless' : ''} text-xl text-[#1A5C5C] dark:text-[#C5A16A] leading-relaxed select-text`}>
+                    {basmalahDisplayText}
                   </p>
                 </div>
               )}
             </div>
           )}
+
+          {/* Quran Reader Visual Display Controls Bar (isolated from raw corpus & stats) */}
+          <div
+            aria-label="خيارات عرض النص القرآني"
+            className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] font-sans-arabic"
+          >
+            <div className="flex flex-wrap items-center gap-3">
+              {isDotlessStandardActive && (
+                <>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC] whitespace-nowrap">
+                      النقط:
+                    </span>
+                    <SegmentedControl<'dotted' | 'dotless'>
+                      size="sm"
+                      value={dotlessEnabled ? 'dotless' : 'dotted'}
+                      onChange={(val) => setDotlessEnabled(val === 'dotless')}
+                      options={[
+                        { value: 'dotted', label: 'منقوط' },
+                        { value: 'dotless', label: 'غير منقوط' },
+                      ]}
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC] whitespace-nowrap">
+                      النون:
+                    </span>
+                    <SegmentedControl<DotlessNoonMode>
+                      size="sm"
+                      disabled={!dotlessEnabled}
+                      value={dotlessEnabled ? dotlessNoonMode : 'dotted'}
+                      onChange={(val) => setDotlessNoonMode(val)}
+                      options={[
+                        { value: 'dotted', label: 'منقوطة' },
+                        { value: 'dotless', label: 'غير منقوطة' },
+                      ]}
+                    />
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC] whitespace-nowrap">
+                التشكيل:
+              </span>
+              <SegmentedControl<'keep' | 'strip'>
+                size="sm"
+                value={stripTashkeel ? 'strip' : 'keep'}
+                onChange={(val) => setStripTashkeel(val === 'strip')}
+                options={[
+                  { value: 'keep', label: 'بالتشكيل' },
+                  { value: 'strip', label: 'بدون تشكيل' },
+                ]}
+              />
+            </div>
+          </div>
+
           <div
             ref={containerRef}
             className="bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] overflow-hidden"
@@ -2063,7 +2186,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
 
                       {/* Quranic Text Display */}
                       <div
-                        className="font-quran text-right leading-[2.4] sm:leading-[2.6]"
+                        className={`font-quran ${isDotlessDisplayActive ? 'font-quran-dotless' : ''} text-right leading-[2.4] sm:leading-[2.6]`}
                         style={{ fontSize: `calc(${fontSize}px * var(--app-font-scale, 1.2) / 1.2)` }}
                       >
                         <span className="text-[#0F1419] dark:text-[#F4F0E7]">
@@ -2086,7 +2209,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
             {readingMode === 'mushaf' && (
               <div className="p-5 sm:p-8 md:p-10">
                 <div
-                  className="font-quran leading-[2.5] sm:leading-[2.8] text-justify text-right text-[#0F1419] dark:text-[#F4F0E7]"
+                  className={`font-quran ${isDotlessDisplayActive ? 'font-quran-dotless' : ''} leading-[2.5] sm:leading-[2.8] text-justify text-right text-[#0F1419] dark:text-[#F4F0E7]`}
                   style={{ fontSize: `calc(${fontSize}px * var(--app-font-scale, 1.2) / 1.2)` }}
                 >
                   {filteredAyahs.map((ayah) => {

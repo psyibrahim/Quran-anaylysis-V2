@@ -222,6 +222,12 @@
 .font-quran-hafs  { font-family: var(--font-quran-hafs); }
 .font-quran-warsh { font-family: var(--font-quran-warsh); }
 
+/* خط العرض البصري غير المنقوط (يُفعَّل حصرياً مع معيار الفئات غير المنقوطة لضمان اتصال ڡ وٮ في حفص وورش) */
+.font-quran-dotless {
+  --font-quran: 'Amiri Quran', 'Scheherazade New', 'Amiri', serif;
+  font-family: var(--font-quran);
+}
+
 /* العناوين وأسماء السور والحروف */
 .font-heading {
   font-family: var(--font-heading);

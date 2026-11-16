@@ -15,6 +15,7 @@ interface SegmentedControlProps<T extends string = string> {
   className?: string;
   fullWidth?: boolean;
   buttonClassName?: string;
+  disabled?: boolean;
 }
 
 export function SegmentedControl<T extends string = string>({
@@ -25,6 +26,7 @@ export function SegmentedControl<T extends string = string>({
   className = '',
   fullWidth = false,
   buttonClassName = '',
+  disabled = false,
 }: SegmentedControlProps<T>) {
   const isSm = size === 'sm';
   const isCustomLayout = className.includes('grid') || className.includes('flex-col') || className.includes('flex-wrap');
@@ -33,7 +35,7 @@ export function SegmentedControl<T extends string = string>({
     <div
       className={`max-w-full p-0.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0] dark:bg-[#121C1B] ${
         isCustomLayout ? '' : (fullWidth ? 'flex flex-wrap items-center w-full' : 'inline-flex flex-wrap items-center')
-      } ${className}`}
+      } ${disabled ? 'opacity-55' : ''} ${className}`}
     >
       {options.map((opt) => {
         const isSelected = opt.value === value;
@@ -41,8 +43,13 @@ export function SegmentedControl<T extends string = string>({
           <button
             key={opt.value}
             type="button"
-            onClick={() => onChange(opt.value)}
-            className={`inline-flex items-center justify-center gap-1.5 font-sans-arabic rounded-[4px] font-medium transition-colors duration-150 cursor-pointer min-w-0 ${
+            disabled={disabled}
+            onClick={() => {
+              if (!disabled) onChange(opt.value);
+            }}
+            className={`inline-flex items-center justify-center gap-1.5 font-sans-arabic rounded-[4px] font-medium transition-colors duration-150 ${
+              disabled ? 'cursor-not-allowed' : 'cursor-pointer'
+            } min-w-0 ${
               fullWidth ? 'flex-1 text-center' : ''
             } ${
               isSm ? 'px-2 py-1 text-xs min-h-[30px]' : 'px-3 py-1.5 text-sm min-h-[36px]'
