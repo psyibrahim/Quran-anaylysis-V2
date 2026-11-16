@@ -7,11 +7,14 @@ import {
   DEFAULT_LAB_ORTHOGRAPHIC_POLICY,
   DEFAULT_RELATION_REGISTRY,
   executeComprehensiveQuranSearch,
+  executeGroupedComprehensiveSearch,
+  filterComprehensiveEntriesByGroupingMode,
   findFrequencyRelationsForCount,
+  findGroupedFrequencyRelationsForCount,
   getSharedOrthographicRepository,
   verifyRepositoryIntegrity,
 } from '../src/labs/wordFrequencies';
-import { DEFAULT_ORTHOGRAPHIC_RULES } from '../src/search';
+import { DEFAULT_MUSHAF_RASM_RULES, DEFAULT_ORTHOGRAPHIC_RULES } from '../src/search';
 
 test('1. DEFAULT_LAB_ORTHOGRAPHIC_POLICY matches the exact 6-axis default specification and produces valid Hafs & Warsh repositories', () => {
   assert.deepEqual(DEFAULT_LAB_ORTHOGRAPHIC_POLICY, {
@@ -77,7 +80,7 @@ test('2. Frequency relations compute strictly from comprehensive search totals a
   assert.ok(doubleRes.matches.every(m => m.count === filteredTotal * 2));
 });
 
-test('3. WordFrequenciesLab wires unifiedSearch and query between Relations and ComprehensiveSearchRoom with simple UI', () => {
+test('3. WordFrequenciesLab wires unifiedSearch, grouping toggle, inline forms table, and preserves no-root rules', () => {
   const rootDir = process.cwd();
   const labSrc = fs.readFileSync(
     path.resolve(rootDir, 'src/labs/wordFrequencies/components/WordFrequenciesLab.tsx'),
@@ -87,6 +90,10 @@ test('3. WordFrequenciesLab wires unifiedSearch and query between Relations and 
     path.resolve(rootDir, 'src/labs/wordFrequencies/components/ComprehensiveSearchRoom.tsx'),
     'utf8'
   );
+  const groupingSrc = fs.readFileSync(
+    path.resolve(rootDir, 'src/labs/wordFrequencies/wordFamilyGrouping.ts'),
+    'utf8'
+  );
 
   // مشاركة حالة البحث الموحد والسياسة الافتراضية الجديدة
   assert.ok(labSrc.includes('DEFAULT_LAB_ORTHOGRAPHIC_POLICY'));
@@ -94,10 +101,14 @@ test('3. WordFrequenciesLab wires unifiedSearch and query between Relations and 
   assert.ok(labSrc.includes('unifiedSearch={unifiedSearch}'));
   assert.ok(roomSrc.includes('unifiedSearch?: UnifiedSearchController'));
 
-  // استخدام البحث الشامل والتصفية السريعة والشريط المدمج في تبويب العلاقات الترددية
-  assert.ok(labSrc.includes('executeComprehensiveQuranSearch'));
-  assert.ok(labSrc.includes('findFrequencyRelationsForCount'));
+  // استخدام البحث الشامل وتجميع اللواصق والضمائر والمبدل السريع والجدول البسيط
+  assert.ok(labSrc.includes('executeGroupedComprehensiveSearch'));
+  assert.ok(labSrc.includes('findGroupedFrequencyRelationsForCount'));
   assert.ok(labSrc.includes('data-testid="relations-quick-filter"'));
+  assert.ok(labSrc.includes('data-testid="relations-grouping-toggle"'));
+  assert.ok(labSrc.includes('data-testid="relations-results-table"'));
+  assert.ok(labSrc.includes('الكلمة بلواصقها وضمائرها'));
+  assert.ok(labSrc.includes('الاحتواء الجزئي'));
   assert.ok(labSrc.includes('<SearchModeControl'));
 
   // الحفاظ على بساطة قسم العلاقات دون نقل أطراف المقارنة المتعددة
@@ -110,4 +121,197 @@ test('3. WordFrequenciesLab wires unifiedSearch and query between Relations and 
 
   // الحفاظ على حظر الإحصاء الجذري
   assert.equal(/جذر|إحصاء جذري/i.test(labSrc), false);
+  assert.equal(/جذر|إحصاء جذري/i.test(groupingSrc), false);
+});
+
+test('4. Bidirectional word-family symmetry: آدم <-> عيسى (25) & دنيا <-> آخرة (115) in affixes mode without partial bleed', () => {
+  const hafsRepo = getSharedOrthographicRepository('hafs', DEFAULT_LAB_ORTHOGRAPHIC_POLICY);
+  const initialKeysCount = hafsRepo.uniqueKeysCount;
+  const initialTotalWords = hafsRepo.totalWords;
+
+  // البحث عن «آدم» بمنهج اللواصق والضمائر
+  const adamRaw = executeComprehensiveQuranSearch({
+    query: 'آدم',
+    riwayah: 'hafs',
+    repository: hafsRepo,
+    searchMode: 'orthographic',
+    orthographicRules: { ...DEFAULT_ORTHOGRAPHIC_RULES, matchScope: 'partial' },
+  });
+  const adamAffixEntries = filterComprehensiveEntriesByGroupingMode(
+    adamRaw.entries,
+    'آدم',
+    'affixes',
+    'orthographic',
+    DEFAULT_ORTHOGRAPHIC_RULES
+  );
+  const adamPartialEntries = filterComprehensiveEntriesByGroupingMode(
+    adamRaw.entries,
+    'آدم',
+    'partial',
+    'orthographic',
+    DEFAULT_ORTHOGRAPHIC_RULES
+  );
+
+  // في اللواصق: ٢٥ فقط (استبعاد نادمين/النادمين)، وفي الاحتواء الجزئي: ٣٠
+  const adamAffixTotal = adamAffixEntries.reduce((s, e) => s + e.matchedCount, 0);
+  const adamPartialTotal = adamPartialEntries.reduce((s, e) => s + e.matchedCount, 0);
+  assert.equal(adamAffixTotal, 25);
+  assert.equal(adamPartialTotal, 30);
+  assert.equal(adamAffixEntries.some(e => e.key === 'نادمين' || e.key === 'النادمين'), false);
+
+  // مطابقة ترددية من «آدم» يجب أن تُظهر «عيسى» بتردد ٢٥ وصيغه الأربع
+  const adamMatches = findGroupedFrequencyRelationsForCount({
+    repository: hafsRepo,
+    targetCount: adamAffixTotal,
+    relationType: 'equal',
+    searchMode: 'orthographic',
+    groupingMode: 'affixes',
+    orthographicRules: DEFAULT_ORTHOGRAPHIC_RULES,
+    excludedKeys: new Set(adamAffixEntries.map(e => e.key)),
+  });
+  const isaGroup = adamMatches.matches.find(m => m.displayKey === 'عيسى');
+  assert.ok(isaGroup, 'عيسى must appear when searching آدم');
+  assert.equal(isaGroup.totalCount, 25);
+  assert.deepEqual(
+    isaGroup.forms.map(f => [f.key, f.count]),
+    [
+      ['عيسى', 12],
+      ['وعيسى', 7],
+      ['ياعيسى', 4],
+      ['بعيسى', 2],
+    ]
+  );
+
+  // التناظر العكسي: البحث عن «عيسى» يجب أن يُظهر «آدم» بتردد ٢٥ وصيغه الأربع
+  const isaRaw = executeComprehensiveQuranSearch({
+    query: 'عيسى',
+    riwayah: 'hafs',
+    repository: hafsRepo,
+    searchMode: 'orthographic',
+    orthographicRules: { ...DEFAULT_ORTHOGRAPHIC_RULES, matchScope: 'partial' },
+  });
+  const isaAffixEntries = filterComprehensiveEntriesByGroupingMode(
+    isaRaw.entries,
+    'عيسى',
+    'affixes',
+    'orthographic',
+    DEFAULT_ORTHOGRAPHIC_RULES
+  );
+  const isaTotal = isaAffixEntries.reduce((s, e) => s + e.matchedCount, 0);
+  assert.equal(isaTotal, 25);
+
+  const isaMatches = findGroupedFrequencyRelationsForCount({
+    repository: hafsRepo,
+    targetCount: isaTotal,
+    relationType: 'equal',
+    searchMode: 'orthographic',
+    groupingMode: 'affixes',
+    orthographicRules: DEFAULT_ORTHOGRAPHIC_RULES,
+    excludedKeys: new Set(isaAffixEntries.map(e => e.key)),
+  });
+  const adamGroup = isaMatches.matches.find(
+    m => m.displayKey === 'ءادم' || m.baseStem === 'ادم'
+  );
+  assert.ok(adamGroup, 'آدم (ءادم) must appear when searching عيسى');
+  assert.equal(adamGroup.totalCount, 25);
+  assert.deepEqual(
+    adamGroup.forms.map(f => [f.key, f.count]),
+    [
+      ['ءادم', 15],
+      ['لءادم', 5],
+      ['ياادم', 4],
+      ['وياادم', 1],
+    ]
+  );
+
+  // التحقق من عمومية المنهجية: دنيا (115) <-> آخرة (115)
+  const dunyaRaw = executeComprehensiveQuranSearch({
+    query: 'دنيا',
+    riwayah: 'hafs',
+    repository: hafsRepo,
+    searchMode: 'orthographic',
+    orthographicRules: { ...DEFAULT_ORTHOGRAPHIC_RULES, matchScope: 'partial' },
+  });
+  const dunyaAffix = filterComprehensiveEntriesByGroupingMode(
+    dunyaRaw.entries,
+    'دنيا',
+    'affixes',
+    'orthographic',
+    DEFAULT_ORTHOGRAPHIC_RULES
+  );
+  const dunyaTotal = dunyaAffix.reduce((s, e) => s + e.matchedCount, 0);
+  assert.equal(dunyaTotal, 115);
+
+  const dunyaMatches = findGroupedFrequencyRelationsForCount({
+    repository: hafsRepo,
+    targetCount: dunyaTotal,
+    relationType: 'equal',
+    searchMode: 'orthographic',
+    groupingMode: 'affixes',
+    orthographicRules: DEFAULT_ORTHOGRAPHIC_RULES,
+    excludedKeys: new Set(dunyaAffix.map(e => e.key)),
+  });
+  const akhiraGroup = dunyaMatches.matches.find(m => m.baseStem === 'اخرة');
+  assert.ok(akhiraGroup, 'آخرة must appear when searching دنيا at 115');
+  assert.equal(akhiraGroup.totalCount, 115);
+
+  // ضمان عدم تعديل المستودع الأصلي إطلاقاً
+  assert.equal(hafsRepo.uniqueKeysCount, initialKeysCount);
+  assert.equal(hafsRepo.totalWords, initialTotalWords);
+});
+
+test('5. Word-family grouping handles ة->ت connected pronouns, strict half/double arithmetic, and Warsh/mushaf_rasm isolation', () => {
+  const hafsRepo = getSharedOrthographicRepository('hafs', DEFAULT_LAB_ORTHOGRAPHIC_POLICY);
+  const warshRepo = getSharedOrthographicRepository('warsh', DEFAULT_LAB_ORTHOGRAPHIC_POLICY);
+
+  // ملائكة (73 = 38+14+9+6+5+1 بما فيها وملايكته)
+  const malaikaSearch = executeGroupedComprehensiveSearch({
+    query: 'ملائكة',
+    riwayah: 'hafs',
+    repository: hafsRepo,
+    searchMode: 'orthographic',
+    groupingMode: 'affixes',
+    orthographicRules: DEFAULT_ORTHOGRAPHIC_RULES,
+  });
+  const malaikaAffix = malaikaSearch.scopedEntries;
+  const malaikaTotal = malaikaAffix.reduce((s, e) => s + e.matchedCount, 0);
+  assert.equal(malaikaTotal, 73);
+
+  // رفض النصف العددي للعدد الفردي (73 -> null بلا تقريب)
+  const oddHalf = findGroupedFrequencyRelationsForCount({
+    repository: hafsRepo,
+    targetCount: malaikaTotal,
+    relationType: 'half',
+    searchMode: 'orthographic',
+    groupingMode: 'affixes',
+    orthographicRules: DEFAULT_ORTHOGRAPHIC_RULES,
+    excludedKeys: new Set(malaikaAffix.map(e => e.key)),
+  });
+  assert.equal(oddHalf.expectedCount, null);
+  assert.equal(oddHalf.matches.length, 0);
+
+  // التحقق من الضعف على عدد زوجي (18 -> 36)
+  const doubleRes = findGroupedFrequencyRelationsForCount({
+    repository: hafsRepo,
+    targetCount: 18,
+    relationType: 'double',
+    searchMode: 'orthographic',
+    groupingMode: 'affixes',
+    orthographicRules: DEFAULT_ORTHOGRAPHIC_RULES,
+  });
+  assert.equal(doubleRes.expectedCount, 36);
+  assert.ok(doubleRes.matches.every(g => g.totalCount === 36));
+
+  // التحقق من دعم وضع رسم المصحف الحقيقي وعزل ورش عن حفص
+  const warshRasmRes = findGroupedFrequencyRelationsForCount({
+    repository: warshRepo,
+    targetCount: 25,
+    relationType: 'equal',
+    searchMode: 'mushaf_rasm',
+    groupingMode: 'affixes',
+    mushafRasmRules: DEFAULT_MUSHAF_RASM_RULES,
+  });
+  assert.equal(warshRasmRes.riwayah, 'warsh');
+  assert.equal(warshRasmRes.searchMode, 'mushaf_rasm');
+  assert.ok(warshRasmRes.matches.every(m => m.forms.every(f => f.record.riwayah === 'warsh')));
 });

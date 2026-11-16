@@ -3,6 +3,7 @@ export * from './unicodePolicy';
 export * from './orthographicPolicy';
 export * from './repositoryBuilder';
 export * from './relationMatcher';
+export * from './wordFamilyGrouping';
 export * from './lexicalProvider';
 export * from './corpusLoader';
 export * from './labAnalytics';

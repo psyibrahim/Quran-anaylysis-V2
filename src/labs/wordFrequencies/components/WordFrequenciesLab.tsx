@@ -41,9 +41,12 @@ import {
 } from '../repositoryBuilder';
 import {
   DEFAULT_RELATION_REGISTRY,
-  findFrequencyRelationsForCount,
 } from '../relationMatcher';
-import { executeComprehensiveQuranSearch } from '../comprehensiveSearch';
+import {
+  executeGroupedComprehensiveSearch,
+  findGroupedFrequencyRelationsForCount,
+  RelationGroupingMode,
+} from '../wordFamilyGrouping';
 import { DISABLED_LEXICAL_LEMMA_PROVIDER } from '../lexicalProvider';
 import {
   computeFrequencyDistributionSummary,
@@ -106,6 +109,8 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
     () => new Set()
   );
   const [showAllRelationFilterChips, setShowAllRelationFilterChips] = useState<boolean>(false);
+  const [relationGroupingMode, setRelationGroupingMode] =
+    useState<RelationGroupingMode>('affixes');
 
   const unifiedSearch = useUnifiedSearchState('orthographic');
   const relationSearchInputRef = useRef<HTMLInputElement | null>(null);
@@ -169,7 +174,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
   useEffect(() => {
     setExcludedRelationFormKeys(new Set());
     setShowAllRelationFilterChips(false);
-  }, [comprehensiveSubmittedQuery, riwayah]);
+  }, [comprehensiveSubmittedQuery, riwayah, relationGroupingMode]);
 
   const handleResetToDefaultPolicy = () => {
     if (isSamePolicy(appliedPolicy, DEFAULT_LAB_ORTHOGRAPHIC_POLICY)) return;
@@ -209,13 +214,14 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
     return selectedOccurrences.slice(start, start + OCCURRENCES_PAGE_SIZE);
   }, [selectedOccurrences, occurrencesPage]);
 
-  // البحث القرآني الشامل المغذي لقسم العلاقات الترددية (متزامن مع غرفة البحث الشامل)
-  const relationSearchResult = useMemo(() => {
-    return executeComprehensiveQuranSearch({
+  // البحث القرآني الشامل المغذي لقسم العلاقات الترددية (متزامن مع غرفة البحث الشامل ومراعٍ لتجميع اللواصق والضمائر)
+  const groupedRelationSearch = useMemo(() => {
+    return executeGroupedComprehensiveSearch({
       query: comprehensiveSubmittedQuery,
       riwayah,
       repository: activeRepository,
       searchMode: unifiedSearch.searchMode,
+      groupingMode: relationGroupingMode,
       orthographicRules: unifiedSearch.orthographicRules,
       mushafRasmRules: unifiedSearch.mushafRasmRules,
     });
@@ -224,13 +230,17 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
     riwayah,
     activeRepository,
     unifiedSearch.searchMode,
+    relationGroupingMode,
     unifiedSearch.orthographicRules,
     unifiedSearch.mushafRasmRules,
   ]);
 
+  const relationSearchResult = groupedRelationSearch.baseResult;
+  const relationScopedEntries = groupedRelationSearch.scopedEntries;
+
   const activeRelationEntries = useMemo(
-    () => relationSearchResult.entries.filter(entry => !excludedRelationFormKeys.has(entry.key)),
-    [relationSearchResult.entries, excludedRelationFormKeys]
+    () => relationScopedEntries.filter(entry => !excludedRelationFormKeys.has(entry.key)),
+    [relationScopedEntries, excludedRelationFormKeys]
   );
 
   const relationTargetTotalCount = useMemo(
@@ -244,17 +254,30 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
     }
     try {
       const excludedKeys = new Set<string>(activeRelationEntries.map(e => e.key));
-      return findFrequencyRelationsForCount(
-        activeRepository,
-        relationTargetTotalCount,
+      return findGroupedFrequencyRelationsForCount({
+        repository: activeRepository,
+        targetCount: relationTargetTotalCount,
         relationType,
+        searchMode: unifiedSearch.searchMode,
+        groupingMode: relationGroupingMode,
+        orthographicRules: unifiedSearch.orthographicRules,
+        mushafRasmRules: unifiedSearch.mushafRasmRules,
         excludedKeys,
-        DEFAULT_RELATION_REGISTRY
-      );
+        registry: DEFAULT_RELATION_REGISTRY,
+      });
     } catch {
       return null;
     }
-  }, [activeRepository, activeRelationEntries, relationTargetTotalCount, relationType]);
+  }, [
+    activeRepository,
+    activeRelationEntries,
+    relationTargetTotalCount,
+    relationType,
+    unifiedSearch.searchMode,
+    relationGroupingMode,
+    unifiedSearch.orthographicRules,
+    unifiedSearch.mushafRasmRules,
+  ]);
 
   const activeCollisions = useMemo(
     () => getCollisionReport(activeRepository),
@@ -916,6 +939,39 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
               </form>
 
               <div className="lg:col-span-6 flex flex-wrap items-center gap-2 lg:justify-end">
+                {/* مبدل سريع بين منهج اللواصق والضمائر ومنهج الاحتواء الجزئي */}
+                <div
+                  className="inline-flex items-center p-0.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#EFECE2] dark:bg-[#121C1B]"
+                  role="group"
+                  aria-label="منهج تجميع الصيغ"
+                  data-testid="relations-grouping-toggle"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setRelationGroupingMode('affixes')}
+                    aria-pressed={relationGroupingMode === 'affixes'}
+                    className={`px-2.5 py-1.5 rounded-[4px] text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                      relationGroupingMode === 'affixes'
+                        ? 'bg-[#1A5C5C] text-white dark:bg-[#2B7470] dark:text-[#F4F0E7]'
+                        : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                    }`}
+                  >
+                    الكلمة بلواصقها وضمائرها
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRelationGroupingMode('partial')}
+                    aria-pressed={relationGroupingMode === 'partial'}
+                    className={`px-2.5 py-1.5 rounded-[4px] text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                      relationGroupingMode === 'partial'
+                        ? 'bg-[#1A5C5C] text-white dark:bg-[#2B7470] dark:text-[#F4F0E7]'
+                        : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                    }`}
+                  >
+                    الاحتواء الجزئي
+                  </button>
+                </div>
+
                 {relationDefinitions.map(def => {
                   const active = relationType === def.type;
                   return (
@@ -939,11 +995,11 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
             {!comprehensiveSubmittedQuery.trim() ? (
               <div className="py-7 px-4 text-center space-y-3 border border-dashed border-[#DED8C9] dark:border-[#33433F] rounded-[6px] bg-[#FFFFFF]/60 dark:bg-[#121C1B]/50">
                 <p className="text-xs text-[#53605E] dark:text-[#B7C1BC]">
-                  أدخل كلمة أو صيغة واضغط «بحث» لاستخراج جميع صيغها من كامل المصحف وحساب علاقاتها الترددية من مجموع تكراراتها.
+                  أدخل كلمة أو صيغة واضغط «بحث» لاستخراج صيغها من كامل المصحف ومطابقة علاقاتها الترددية مع الصيغ المجمعة للكلمات الأخرى.
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
                   <span className="text-[#7B8885] dark:text-[#7D8C87]">أمثلة سريعة:</span>
-                  {(['الله', 'رحمة', 'علم'] as const).map(sample => (
+                  {(['آدم', 'عيسى', 'دنيا'] as const).map(sample => (
                     <button
                       key={sample}
                       type="button"
@@ -962,10 +1018,22 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
               <div className="rounded-[6px] border border-rose-300 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/30 p-3 text-xs font-semibold text-rose-800 dark:text-rose-200">
                 {relationSearchResult.parsedQuery.error || 'صيغة استعلام البحث غير صالحة.'}
               </div>
-            ) : relationSearchResult.entries.length === 0 ? (
-              <div className="py-6 text-center text-xs text-[#53605E] dark:text-[#B7C1BC] border border-dashed border-[#DED8C9] dark:border-[#33433F] rounded-[6px]">
-                لم يُعثر على صيغ مطابقة للاستعلام «{comprehensiveSubmittedQuery}» في{' '}
-                {riwayah === 'hafs' ? 'حفص' : 'ورش'}.
+            ) : relationScopedEntries.length === 0 ? (
+              <div className="py-6 text-center space-y-2 text-xs text-[#53605E] dark:text-[#B7C1BC] border border-dashed border-[#DED8C9] dark:border-[#33433F] rounded-[6px]">
+                <div>
+                  {relationSearchResult.entries.length > 0 && relationGroupingMode === 'affixes'
+                    ? `لم يُعثر على صيغ باللواصق والضمائر للاستعلام «${comprehensiveSubmittedQuery}»، رغم وجود ${relationSearchResult.entries.length.toLocaleString('en-US')} صيغة بالاحتواء الجزئي.`
+                    : `لم يُعثر على صيغ مطابقة للاستعلام «${comprehensiveSubmittedQuery}» في ${riwayah === 'hafs' ? 'حفص' : 'ورش'}.`}
+                </div>
+                {relationSearchResult.entries.length > 0 && relationGroupingMode === 'affixes' && (
+                  <button
+                    type="button"
+                    onClick={() => setRelationGroupingMode('partial')}
+                    className="px-3 py-1 rounded-[5px] border border-[#1A5C5C] dark:border-[#C5A16A] text-[#1A5C5C] dark:text-[#C5A16A] font-semibold hover:bg-[#E8F1EF] dark:hover:bg-[#183130] cursor-pointer"
+                  >
+                    التبديل إلى الاحتواء الجزئي
+                  </button>
+                )}
               </div>
             ) : (
               <div className="pt-4 border-t border-[#E8E2D6] dark:border-[#23302D] space-y-4">
@@ -979,7 +1047,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                       </span>{' '}
                       من{' '}
                       <span className="font-mono tabular-nums">
-                        {relationSearchResult.entries.length.toLocaleString('en-US')}
+                        {relationScopedEntries.length.toLocaleString('en-US')}
                       </span>
                       ):
                     </span>
@@ -997,7 +1065,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                         type="button"
                         onClick={() =>
                           setExcludedRelationFormKeys(
-                            new Set(relationSearchResult.entries.map(e => e.key))
+                            new Set(relationScopedEntries.map(e => e.key))
                           )
                         }
                         disabled={activeRelationEntries.length === 0}
@@ -1010,8 +1078,8 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
 
                   <div className="flex flex-wrap gap-1.5">
                     {(showAllRelationFilterChips
-                      ? relationSearchResult.entries
-                      : relationSearchResult.entries.slice(0, 36)
+                      ? relationScopedEntries
+                      : relationScopedEntries.slice(0, 36)
                     ).map(entry => {
                       const included = !excludedRelationFormKeys.has(entry.key);
                       return (
@@ -1033,7 +1101,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                         </button>
                       );
                     })}
-                    {relationSearchResult.entries.length > 36 && (
+                    {relationScopedEntries.length > 36 && (
                       <button
                         type="button"
                         onClick={() => setShowAllRelationFilterChips(v => !v)}
@@ -1041,7 +1109,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                       >
                         {showAllRelationFilterChips
                           ? 'عرض أقل'
-                          : `عرض جميع الصيغ (${relationSearchResult.entries.length.toLocaleString('en-US')})`}
+                          : `عرض جميع الصيغ (${relationScopedEntries.length.toLocaleString('en-US')})`}
                       </button>
                     )}
                   </div>
@@ -1093,43 +1161,68 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                 ) : (
                   relationResult && (
                     <div className="overflow-x-auto border border-[#E8E2D6] dark:border-[#23302D] rounded-[6px] bg-[#FFFFFF] dark:bg-[#121C1B]">
-                      <table className="w-full text-right border-collapse text-xs">
+                      <table
+                        className="w-full text-right border-collapse text-xs"
+                        data-testid="relations-results-table"
+                      >
                         <thead className="bg-[#F1ECE0] dark:bg-[#172322] border-b border-[#DED8C9] dark:border-[#23302D] text-[#53605E] dark:text-[#B7C1BC]">
                           <tr>
                             <th className="py-2 px-3 font-semibold">الكلمة المطابقة</th>
                             <th className="py-2 px-3 font-semibold">التكرار</th>
                             <th className="py-2 px-3 font-semibold">المعادلة العددية</th>
-                            <th className="py-2 px-3 font-semibold">أبرز صيغة قرآنية</th>
+                            <th className="py-2 px-3 font-semibold">الصيغ المجمعة</th>
                             <th className="py-2 px-3 font-semibold">تفاصيل</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#E8E2D6] dark:divide-[#23302D]">
                           {relationResult.matches.slice(0, 80).map(match => (
                             <tr
-                              key={match.key}
+                              key={match.id}
                               className="hover:bg-[#FAF7EF] dark:hover:bg-[#172322]/60"
                             >
-                              <td className="py-2 px-3 font-quran text-base text-[#0F1419] dark:text-[#F4F0E7]">
-                                {match.key}
+                              <td className="py-2 px-3 align-top">
+                                <div className="font-quran text-base text-[#0F1419] dark:text-[#F4F0E7]">
+                                  {match.displayKey}
+                                </div>
+                                {match.forms.length > 1 && (
+                                  <div className="text-[10px] font-mono tabular-nums text-[#7B8885] dark:text-[#8B9B96]">
+                                    {match.forms.length} صيغ مجمعة
+                                  </div>
+                                )}
                               </td>
-                              <td className="py-2 px-3 font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
-                                {match.count.toLocaleString('en-US')}
+                              <td className="py-2 px-3 font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#C5A16A] align-top whitespace-nowrap">
+                                {match.totalCount.toLocaleString('en-US')}
                               </td>
-                              <td className="py-2 px-3 font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
+                              <td className="py-2 px-3 font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC] align-top whitespace-nowrap">
                                 {relationType === 'equal' &&
-                                  `${match.count} = ${relationResult.targetCount}`}
+                                  `${match.totalCount} = ${relationResult.targetCount}`}
                                 {relationType === 'half' &&
-                                  `${match.count} = ${relationResult.targetCount} ÷ 2`}
+                                  `${match.totalCount} = ${relationResult.targetCount} ÷ 2`}
                                 {relationType === 'double' &&
-                                  `${match.count} = ${relationResult.targetCount} × 2`}
+                                  `${match.totalCount} = ${relationResult.targetCount} × 2`}
                               </td>
-                              <td className="py-2 px-3 font-quran text-sm text-[#53605E] dark:text-[#B7C1BC]">
-                                {match.rawForms[0]?.rawText ?? match.key}
+                              <td className="py-2 px-3 align-top">
+                                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[#0F1419] dark:text-[#F4F0E7]">
+                                  {match.forms.map((form, idx) => (
+                                    <span
+                                      key={form.key}
+                                      className="inline-flex items-baseline gap-1"
+                                    >
+                                      <span className="font-quran text-sm">{form.key}</span>
+                                      <span className="font-mono tabular-nums text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
+                                        ({form.count.toLocaleString('en-US')})
+                                      </span>
+                                      {idx < match.forms.length - 1 && (
+                                        <span className="text-[#9AA5A1] dark:text-[#5B6B67]">·</span>
+                                      )}
+                                    </span>
+                                  ))}
+                                </div>
                               </td>
-                              <td className="py-2 px-3">
+                              <td className="py-2 px-3 align-top">
                                 <button
                                   type="button"
-                                  onClick={() => inspectWord(match.key, 'explorer')}
+                                  onClick={() => inspectWord(match.primaryRecordKey, 'explorer')}
                                   className="inline-flex items-center gap-1 text-xs font-semibold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer whitespace-nowrap"
                                 >
                                   <span>عرض المواضع</span>
