@@ -196,6 +196,17 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [showScrollTop, setShowScrollTop] = useState(false);
 
+  useEffect(() => {
+    if (!mobileDrawerOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileDrawerOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileDrawerOpen]);
+
   // إعادة ضبط الإقصاءات عند تبديل الرواية (حفص / ورش) لاختلاف الصيغ اللفظية والرسم
   useEffect(() => {
     resetPanelSelectionsAndExclusions();
@@ -2166,7 +2177,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
         <div className="fixed inset-0 z-50 xl:hidden">
           {/* Backdrop */}
           <div 
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
+            className="fixed inset-0 bg-black/65 backdrop-blur-xs transition-opacity cursor-pointer"
             onClick={() => setMobileDrawerOpen(false)}
             aria-hidden="true"
           />
@@ -2176,10 +2187,10 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
             role="dialog"
             aria-modal="true"
             aria-labelledby="mobile-drawer-title"
-            className="fixed inset-x-0 bottom-0 max-h-[85vh] bg-[#FBF9F2] dark:bg-[#172322] border-t-2 border-[#1A5C5C] dark:border-[#2B7470] rounded-t-[16px] shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-bottom duration-200"
+            className="fixed inset-x-0 bottom-0 max-h-[85vh] bg-[#F7F4EA] dark:bg-[#101817] text-[#0F1419] dark:text-[#F4F0E7] font-sans-arabic border-t border-[#DED8C9] dark:border-[#33433F] rounded-t-[8px] shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-bottom duration-200"
           >
             {/* Drawer Header */}
-            <div className="p-3.5 border-b border-[#DED8C9] dark:border-[#33433F] flex items-center justify-between bg-[#F7F4EA] dark:bg-[#121C1B]">
+            <div className="p-3.5 border-b border-[#DED8C9] dark:border-[#33433F] flex items-center justify-between bg-[#FBF9F2] dark:bg-[#172322]">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-[6px] bg-[#1A5C5C]/10 dark:bg-[#1A5C5C]/30 border border-[#B8935F]/40 flex items-center justify-center text-[#1A5C5C] dark:text-[#C5A16A]">
                   <Sparkles className="w-4 h-4" />
@@ -2188,7 +2199,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                   <h3 id="mobile-drawer-title" className="font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7]">
                     تحليلات {formatSurahName(currentCorpusSurah.name)}
                   </h3>
-                  <p className="text-[10px] text-[#7B8885] font-sans">
+                  <p className="text-[10px] text-[#53605E] dark:text-[#B7C1BC] font-sans">
                     السورة {currentCorpusSurah.number} · {currentCorpusSurah.isMeccan ? 'مكية' : 'مدنية'} · {currentCorpusSurah.totalAyahs} آية
                   </p>
                 </div>
@@ -2197,7 +2208,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
               <button
                 type="button"
                 onClick={() => setMobileDrawerOpen(false)}
-                className="p-1.5 rounded-[6px] text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#DED8C9]/40 dark:hover:bg-[#33433F]/40 cursor-pointer"
+                className="p-1.5 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#DED8C9]/50 dark:hover:bg-[#23302D] cursor-pointer"
                 aria-label="إغلاق اللوحة"
               >
                 <X className="w-5 h-5" />
@@ -2216,7 +2227,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       {resultsDrawerOpen && hasActiveTextSearch && (
         <div className="fixed inset-0 z-50 xl:hidden">
           <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
+            className="fixed inset-0 bg-black/65 backdrop-blur-xs transition-opacity cursor-pointer"
             onClick={() => setResultsDrawerOpen(false)}
             aria-hidden="true"
           />
@@ -2224,7 +2235,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label="لوحة نتائج البحث وإدارتها"
-            className="fixed inset-x-0 top-2 bottom-0 sm:top-4 md:inset-4 bg-[#FBF9F2] dark:bg-[#172322] border-t md:border border-[#DED8C9] dark:border-[#33433F] rounded-t-[12px] md:rounded-[12px] shadow-2xl flex flex-col overflow-hidden p-0"
+            className="fixed inset-x-0 top-2 bottom-0 sm:top-4 md:inset-4 bg-[#F7F4EA] dark:bg-[#101817] text-[#0F1419] dark:text-[#F4F0E7] font-sans-arabic border-t md:border border-[#DED8C9] dark:border-[#33433F] rounded-t-[8px] md:rounded-[8px] shadow-2xl flex flex-col overflow-hidden p-0"
           >
             <SearchResultsSidebarPanel
               variant="drawer"

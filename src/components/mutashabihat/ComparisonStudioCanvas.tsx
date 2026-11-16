@@ -1669,15 +1669,26 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
         onClose={closeDeleteConfirmation}
         maxWidth="sm"
         ariaLabel={pendingDelete?.kind === 'verse' ? 'تأكيد حذف الآية' : 'تأكيد حذف الملاحظة'}
-        className="bg-[#FBF9F2] dark:bg-[#172322] border-[#DED8C9] dark:border-[#33433F] font-sans-arabic text-xs"
+        className="text-xs"
       >
         {pendingDelete && (
           <div>
-            <div className="px-4 py-2.5 bg-[#F1ECE0]/85 dark:bg-[#142825] border-b border-[#DED8C9] dark:border-[#33433F] flex items-center gap-2 text-[#BE123C] dark:text-[#F43F5E]">
-              <Trash2 className="w-4 h-4 shrink-0" />
-              <h3 className="font-bold text-sm">
-                {pendingDelete.kind === 'verse' ? 'تأكيد حذف الآية' : 'تأكيد حذف الملاحظة'}
-              </h3>
+            <div className="px-4 py-3 bg-[#FBF9F2] dark:bg-[#172322] border-b border-[#DED8C9] dark:border-[#33433F] flex items-center justify-between gap-2 text-[#BE123C] dark:text-[#F43F5E]">
+              <div className="flex items-center gap-2">
+                <Trash2 className="w-4 h-4 shrink-0" />
+                <h3 className="font-bold text-sm">
+                  {pendingDelete.kind === 'verse' ? 'تأكيد حذف الآية' : 'تأكيد حذف الملاحظة'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={closeDeleteConfirmation}
+                className="p-1.5 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#DED8C9]/50 dark:hover:bg-[#23302D] transition-colors cursor-pointer"
+                aria-label="إغلاق"
+                title="إغلاق (Esc)"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
             <div className="p-4 space-y-3" data-testid="delete-confirmation-dialog">
               <p className="text-sm font-medium text-[#0F1419] dark:text-[#F4F0E7] leading-relaxed">

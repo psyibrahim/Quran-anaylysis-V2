@@ -163,7 +163,7 @@ export const DropdownMenu: React.FC<DropdownMenuProps> = ({
           : { top: `${coords.top}px` }
         )
       }}
-      className={`z-overlay-dropdown overflow-y-auto overflow-x-hidden overscroll-contain rounded-[8px] border shadow-2xl animate-in fade-in zoom-in-95 duration-100 outline-none ${className}`}
+      className={`z-overlay-dropdown overflow-y-auto overflow-x-hidden overscroll-contain rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#0F1419] dark:text-[#F4F0E7] font-sans-arabic shadow-2xl animate-in fade-in zoom-in-95 duration-100 outline-none ${className}`}
       onClick={(e) => e.stopPropagation()}
     >
       {children}

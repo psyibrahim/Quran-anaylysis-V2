@@ -321,18 +321,10 @@ export const LabDrawer: React.FC<LabDrawerProps> = ({
       side="end"
       widthClassName={widthClassName}
       ariaLabel={title}
-      className={`border-s ${
-        isLight
-          ? 'bg-[#FBF9F2] border-[#DED8C9] text-[#0F1419]'
-          : 'bg-[#172322] border-[#33433F] text-[#F4F0E7]'
-      }`}
+      className="border-s"
     >
       <div
-        className={`px-4 sm:px-5 py-3.5 border-b flex items-start justify-between gap-3 shrink-0 ${
-          isLight
-            ? 'bg-[#F7F4EA] border-[#DED8C9]'
-            : 'bg-[#121C1B] border-[#33433F]'
-        }`}
+        className="px-4 sm:px-5 py-3.5 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] flex items-start justify-between gap-3 shrink-0"
       >
         <div className="min-w-0 space-y-0.5">
           <div className="flex items-center gap-2">

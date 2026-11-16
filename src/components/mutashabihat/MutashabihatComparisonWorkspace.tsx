@@ -41,6 +41,7 @@ import {
 } from 'lucide-react';
 import { comparePairLocations } from '../../utils/mutashabihatDiff';
 import { formatSurahName } from '../../utils/arabic';
+import { Modal } from '../overlay/Modal';
 import { 
   getOrCreateReviewRecord, 
   recordReviewSession, 
@@ -1285,27 +1286,31 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
       </div>
 
       {/* 7. IN-PLACE ADD OCCURRENCE MODAL */}
-      {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs font-sans-arabic">
-          <div className="relative bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] max-w-lg w-full overflow-hidden shadow-xl">
-            <ManuscriptCorner position="top-right" className="text-[#B8935F]/45 dark:text-[#C5A16A]/35 z-10" />
-            <ManuscriptCorner position="bottom-left" className="text-[#B8935F]/45 dark:text-[#C5A16A]/35 z-10" />
-            <div className="flex items-center justify-between px-4 py-3 bg-[#F1ECE0]/85 dark:bg-[#142825] border-b border-[#DED8C9] dark:border-[#33433F]">
-              <div className="flex items-center gap-1.5">
-                <Plus className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A]" />
-                <h3 className="font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7]">
-                  إضافة موضع قرآني جديد للمقارنة
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsAddModalOpen(false)}
-                className="p-1 rounded-[4px] text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="p-4 sm:p-5 space-y-3">
+      <Modal
+        isOpen={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
+        maxWidth="lg"
+        ariaLabel="إضافة موضع قرآني جديد للمقارنة"
+      >
+        <ManuscriptCorner position="top-right" className="text-[#B8935F]/45 dark:text-[#C5A16A]/35 z-10" />
+        <ManuscriptCorner position="bottom-left" className="text-[#B8935F]/45 dark:text-[#C5A16A]/35 z-10" />
+        <div className="flex items-center justify-between px-4 py-3.5 bg-[#FBF9F2] dark:bg-[#172322] border-b border-[#DED8C9] dark:border-[#33433F]">
+          <div className="flex items-center gap-1.5">
+            <Plus className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A]" />
+            <h3 className="font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7]">
+              إضافة موضع قرآني جديد للمقارنة
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsAddModalOpen(false)}
+            aria-label="إغلاق"
+            className="p-1.5 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#DED8C9]/50 dark:hover:bg-[#23302D] cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="p-4 sm:p-5 space-y-3 overflow-y-auto">
 
             <div className="space-y-2.5 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1386,18 +1391,32 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
               </button>
             </div>
             </div>
-          </div>
-        </div>
-      )}
+      </Modal>
 
       {/* 8. DELETE CONFIRMATION MODAL */}
-      {deletingIndex !== null && currentGroup.occurrences[deletingIndex] && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs font-sans-arabic">
-          <div className="relative bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-rose-500/40 dark:border-rose-900/60 max-w-sm w-full overflow-hidden shadow-xl text-xs">
+      <Modal
+        isOpen={Boolean(deletingIndex !== null && currentGroup.occurrences[deletingIndex])}
+        onClose={() => setDeletingIndex(null)}
+        maxWidth="sm"
+        ariaLabel="تأكيد حذف الموضع"
+        className="text-xs"
+      >
+        {deletingIndex !== null && currentGroup.occurrences[deletingIndex] && (
+          <>
             <ManuscriptCorner position="top-right" className="text-[#B8935F]/45 dark:text-[#C5A16A]/35 z-10" />
-            <div className="flex items-center gap-1.5 px-4 py-3 bg-[#F1ECE0]/85 dark:bg-[#142825] border-b border-[#DED8C9] dark:border-[#33433F] text-rose-700 dark:text-rose-400">
-              <Trash2 className="w-4 h-4" />
-              <h3 className="font-bold text-sm">تأكيد حذف الموضع</h3>
+            <div className="flex items-center justify-between gap-1.5 px-4 py-3 bg-[#FBF9F2] dark:bg-[#172322] border-b border-[#DED8C9] dark:border-[#33433F] text-[#BE123C] dark:text-[#F43F5E]">
+              <div className="flex items-center gap-1.5">
+                <Trash2 className="w-4 h-4 shrink-0" />
+                <h3 className="font-bold text-sm">تأكيد حذف الموضع</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeletingIndex(null)}
+                aria-label="إغلاق"
+                className="p-1.5 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#DED8C9]/50 dark:hover:bg-[#23302D] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
             <div className="p-4 space-y-3">
               <p className="text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
@@ -1411,22 +1430,22 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
                 <button
                   type="button"
                   onClick={() => setDeletingIndex(null)}
-                  className="px-2.5 py-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] cursor-pointer"
+                  className="px-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#53605E] dark:text-[#B7C1BC] cursor-pointer"
                 >
                   تراجع
                 </button>
                 <button
                   type="button"
                   onClick={() => handleConfirmDeleteOccurrence(deletingIndex)}
-                  className="px-3 py-1 rounded-[6px] font-bold bg-rose-700 text-[#F4F0E7] hover:bg-rose-800 transition-colors cursor-pointer shadow-2xs"
+                  className="px-3 py-1.5 rounded-[6px] font-bold bg-[#BE123C] text-[#F4F0E7] hover:bg-rose-800 transition-colors cursor-pointer shadow-2xs"
                 >
                   تأكيد الحذف
                 </button>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </Modal>
     </div>
   );
 };

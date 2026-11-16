@@ -31,6 +31,7 @@ import { ResearchCard } from '../ui/ResearchCard';
 import { ResearchButton } from '../ui/ResearchButton';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { ManuscriptCorner } from '../ui/ManuscriptCorner';
+import { Modal } from '../overlay/Modal';
 import {
   Plus,
   Download,
@@ -616,59 +617,78 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
       </div>
 
       {/* Delete Group Confirmation Modal */}
-      {confirmDeleteOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs font-sans-arabic">
-          <div className="relative w-full max-w-sm bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] overflow-hidden shadow-xl text-xs">
-            <div className="px-4 py-2.5 bg-[#F1ECE0]/85 dark:bg-[#142825] border-b border-[#DED8C9] dark:border-[#33433F] flex items-center gap-2 text-[#BE123C] dark:text-[#F43F5E]">
-              <Trash2 className="w-4 h-4" />
-              <h3 className="font-bold text-sm">حذف المجموعة</h3>
-            </div>
-            <div className="p-4 space-y-3">
-              <p className="text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
-                هل تريد حذف المجموعة «{activeGroup.title}» نهائياً من مجموعاتك المحفوظة؟
-              </p>
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E8E2D6] dark:border-[#23302D]">
-                <button
-                  type="button"
-                  onClick={() => setConfirmDeleteOpen(false)}
-                  className="px-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0] dark:bg-[#142825] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="button"
-                  onClick={handleConfirmDeleteGroup}
-                  className="px-3 py-1.5 rounded-[6px] font-bold bg-[#BE123C] text-[#F4F0E7] hover:bg-rose-800 cursor-pointer"
-                >
-                  حذف المجموعة
-                </button>
-              </div>
-            </div>
+      <Modal
+        isOpen={confirmDeleteOpen}
+        onClose={() => setConfirmDeleteOpen(false)}
+        maxWidth="sm"
+        ariaLabel="حذف المجموعة"
+        className="text-xs"
+      >
+        <div className="px-4 py-3 bg-[#FBF9F2] dark:bg-[#172322] border-b border-[#DED8C9] dark:border-[#33433F] flex items-center justify-between gap-2 text-[#BE123C] dark:text-[#F43F5E]">
+          <div className="flex items-center gap-2">
+            <Trash2 className="w-4 h-4 shrink-0" />
+            <h3 className="font-bold text-sm">حذف المجموعة</h3>
+          </div>
+          <button
+            type="button"
+            onClick={() => setConfirmDeleteOpen(false)}
+            aria-label="إغلاق"
+            className="p-1.5 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#DED8C9]/50 dark:hover:bg-[#23302D] cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="p-4 space-y-3">
+          <p className="text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+            هل تريد حذف المجموعة «{activeGroup.title}» نهائياً من مجموعاتك المحفوظة؟
+          </p>
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E8E2D6] dark:border-[#23302D]">
+            <button
+              type="button"
+              onClick={() => setConfirmDeleteOpen(false)}
+              className="px-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
+            >
+              إلغاء
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmDeleteGroup}
+              className="px-3 py-1.5 rounded-[6px] font-bold bg-[#BE123C] text-[#F4F0E7] hover:bg-rose-800 cursor-pointer"
+            >
+              حذف المجموعة
+            </button>
           </div>
         </div>
-      )}
+      </Modal>
 
       {/* Backup & Export/Import Modal */}
-      {isBackupModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs font-sans-arabic">
-          <div className="relative w-full max-w-lg bg-[#FBF9F2] dark:bg-[#172322] rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] overflow-hidden shadow-xl">
-            <ManuscriptCorner position="top-right" />
-            <ManuscriptCorner position="bottom-left" />
-            <div className="flex items-center justify-between px-5 py-3 bg-[#F1ECE0]/85 dark:bg-[#142825] border-b border-[#DED8C9] dark:border-[#33433F]">
-              <h3 className="font-bold text-base font-heading text-[#0F1419] dark:text-[#F4F0E7]">
-                تصدير واستيراد المجموعات والتلوينات
-              </h3>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsBackupModalOpen(false);
-                  setBackupMessage(null);
-                }}
-                className="text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      <Modal
+        isOpen={isBackupModalOpen}
+        onClose={() => {
+          setIsBackupModalOpen(false);
+          setBackupMessage(null);
+        }}
+        maxWidth="lg"
+        ariaLabel="تصدير واستيراد المجموعات والتلوينات"
+      >
+        <ManuscriptCorner position="top-right" />
+        <ManuscriptCorner position="bottom-left" />
+        <div className="flex items-center justify-between px-5 py-3.5 bg-[#FBF9F2] dark:bg-[#172322] border-b border-[#DED8C9] dark:border-[#33433F]">
+          <h3 className="font-bold text-base font-heading text-[#0F1419] dark:text-[#F4F0E7]">
+            تصدير واستيراد المجموعات والتلوينات
+          </h3>
+          <button
+            type="button"
+            onClick={() => {
+              setIsBackupModalOpen(false);
+              setBackupMessage(null);
+            }}
+            aria-label="إغلاق"
+            className="p-1.5 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#DED8C9]/50 dark:hover:bg-[#23302D] cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
 
             <div className="p-5 space-y-3.5">
               {backupMessage && (
@@ -732,9 +752,7 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+      </Modal>
     </div>
   );
 };

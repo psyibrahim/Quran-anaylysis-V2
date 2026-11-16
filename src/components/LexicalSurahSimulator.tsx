@@ -759,15 +759,11 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
           ariaLabel={`شواهد ومقارنة آيات سورة ${inspectedSurahData.surahName}`}
         >
           <div 
-            className={`p-4 sm:p-6 space-y-5 text-right transition-colors ${
-              isLight 
-                ? 'bg-gradient-to-b from-[#FBF9F2] via-[#F8F5EC] to-[#F4EFE6] text-[#0F1419]' 
-                : 'bg-gradient-to-b from-[#172322] via-[#152220] to-[#121C1B] text-[#F4F0E7]'
-            }`} 
+            className="flex flex-col flex-1 min-h-0 text-right" 
             dir="rtl"
           >
             {/* Modal Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#DED8C9] dark:border-[#2E4542] pb-4">
+            <div className="px-4 sm:px-6 py-4 bg-[#FBF9F2] dark:bg-[#172322] flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#DED8C9] dark:border-[#33433F] shrink-0">
               <div className="flex items-start sm:items-center gap-3">
                 {/* Surah Number Emblem */}
                 <div className="w-12 h-12 rounded-[8px] bg-gradient-to-br from-[#1A5C5C] to-[#134747] dark:from-[#2B7470] dark:to-[#173F3D] text-white flex flex-col items-center justify-center shadow-sm shrink-0 border border-[#B8935F]/40">
@@ -801,11 +797,11 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
               {/* Action Buttons: Surah Navigation, Quran Reader, Close */}
               <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
                 {/* Surah prev / next */}
-                <div className="inline-flex rounded-[6px] bg-[#FAF8F2] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#2E4542] p-0.5">
+                <div className="inline-flex rounded-[6px] bg-[#F7F4EA] dark:bg-[#101817] border border-[#DED8C9] dark:border-[#33433F] p-0.5">
                   <button
                     type="button"
                     onClick={() => handleNavigateSurah('prev')}
-                    className="p-1.5 rounded-[4px] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#EFECE2] dark:hover:bg-[#1C2C2B] transition-colors cursor-pointer"
+                    className="p-1.5 rounded-[4px] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#DED8C9]/50 dark:hover:bg-[#23302D] transition-colors cursor-pointer"
                     title="السورة السابقة"
                   >
                     <ChevronRight className="w-4 h-4" />
@@ -813,7 +809,7 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
                   <button
                     type="button"
                     onClick={() => handleNavigateSurah('next')}
-                    className="p-1.5 rounded-[4px] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#EFECE2] dark:hover:bg-[#1C2C2B] transition-colors cursor-pointer"
+                    className="p-1.5 rounded-[4px] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#DED8C9]/50 dark:hover:bg-[#23302D] transition-colors cursor-pointer"
                     title="السورة التالية"
                   >
                     <ChevronLeft className="w-4 h-4" />
@@ -839,13 +835,17 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
                 <button
                   type="button"
                   onClick={() => setInspectingSurah(null)}
-                  className="p-1.5 rounded-[6px] bg-[#FAF8F2] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#2E4542] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#EFECE2] dark:hover:bg-[#1C2C2B] transition-colors cursor-pointer"
+                  className="p-1.5 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#DED8C9]/50 dark:hover:bg-[#23302D] transition-colors cursor-pointer"
                   title="إغلاق والعودة إلى المنحنى"
+                  aria-label="إغلاق"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
+
+            {/* Scrollable Body */}
+            <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-5">
 
             {/* Counts Breakdown per Word Banner */}
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5">
@@ -1381,9 +1381,10 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
                 </div>
               )}
             </div>
+            </div>
 
             {/* Modal Footer */}
-            <div className="pt-3 border-t border-[#DED8C9] dark:border-[#2E4542] flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="px-4 sm:px-6 py-3 bg-[#FBF9F2] dark:bg-[#172322] border-t border-[#DED8C9] dark:border-[#33433F] flex flex-wrap items-center justify-between gap-3 text-xs shrink-0">
               <div className="text-[#53605E] dark:text-[#B7C1BC] font-mono text-[11px]">
                 <span>المعروض: <strong className="text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">{modalComparisonRows.length}</strong> من إجمالي {inspectedSurahData.allAyahs.length} آية</span>
               </div>
@@ -1392,7 +1393,7 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
                 <button
                   type="button"
                   onClick={() => setInspectingSurah(null)}
-                  className="px-4 py-1.5 rounded-[6px] bg-[#FAF8F2] dark:bg-[#162725] border border-[#DED8C9] dark:border-[#2E4542] text-xs font-bold text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#EFECE2] dark:hover:bg-[#1C2C2B] transition-colors cursor-pointer"
+                  className="px-4 py-1.5 rounded-[6px] bg-[#F7F4EA] dark:bg-[#101817] border border-[#DED8C9] dark:border-[#33433F] text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#EFECE2] dark:hover:bg-[#1E2B2A] transition-colors cursor-pointer"
                 >
                   إغلاق والعودة للمنحنى
                 </button>

@@ -10,7 +10,8 @@ import {
   GitCompare,
   ArrowRight,
   CheckCircle2,
-  Filter
+  Filter,
+  X
 } from 'lucide-react';
 import { WordComparisonReport, QuranSurahCorpus } from '../types';
 import { useTheme } from '../context/ThemeContext';
@@ -479,10 +480,31 @@ export const LexicalHizbSimulator: React.FC<LexicalHizbSimulatorProps> = ({
         <Modal
           isOpen={Boolean(inspectingHizb)}
           onClose={() => setInspectingHizb(null)}
-          title={`تفصيل التردد في الحزب ${activeInspectionData.point.hizbNumber} (الجزء ${activeInspectionData.point.juzNumber})`}
-          maxWidth="max-w-3xl"
+          ariaLabel={`تفصيل التردد في الحزب ${activeInspectionData.point.hizbNumber} (الجزء ${activeInspectionData.point.juzNumber})`}
+          maxWidth="3xl"
         >
-          <div className="space-y-4 text-right" dir="rtl">
+          {/* Unified Header */}
+          <div className="px-5 py-3.5 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] flex items-center justify-between gap-3 shrink-0" dir="rtl">
+            <div className="min-w-0">
+              <h3 className="text-base font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] truncate">
+                تفصيل التردد في الحزب {activeInspectionData.point.hizbNumber} (الجزء {activeInspectionData.point.juzNumber})
+              </h3>
+              <p className="text-[11px] font-mono text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
+                سورة {activeInspectionData.point.definition.surahName} [الآية {activeInspectionData.point.definition.startAyah}]
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setInspectingHizb(null)}
+              className="p-1.5 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#DED8C9]/50 dark:hover:bg-[#23302D] transition-colors cursor-pointer shrink-0"
+              aria-label="إغلاق"
+              title="إغلاق (Esc)"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="p-4 sm:p-5 space-y-4 text-right overflow-y-auto flex-1 min-h-0" dir="rtl">
             {/* Hizb Header Banner */}
             <div className={`p-3.5 rounded-[8px] border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
               isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#101817] border-[#33433F]'
@@ -617,10 +639,21 @@ export const LexicalHizbSimulator: React.FC<LexicalHizbSimulatorProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="p-6 text-center text-xs text-[#7B8885] dark:text-[#8B9B96] border border-dashed rounded-[8px]">
+              <div className="p-6 text-center text-xs text-[#7B8885] dark:text-[#8B9B96] border border-dashed border-[#DED8C9] dark:border-[#33433F] rounded-[8px]">
                 لم ترد لفظة «{activeInspectionData.profile.word}» في الحزب {inspectingHizb}.
               </div>
             )}
+          </div>
+
+          {/* Unified Footer */}
+          <div className="px-5 py-3 border-t border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] flex items-center justify-end shrink-0" dir="rtl">
+            <button
+              type="button"
+              onClick={() => setInspectingHizb(null)}
+              className="px-4 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817] hover:bg-[#EFECE2] dark:hover:bg-[#1E2B2A] text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] transition-colors cursor-pointer"
+            >
+              إغلاق
+            </button>
           </div>
         </Modal>
       )}

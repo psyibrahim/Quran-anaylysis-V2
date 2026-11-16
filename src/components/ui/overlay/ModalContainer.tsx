@@ -38,7 +38,7 @@ export const ModalContainer: React.FC<ModalContainerProps> = ({
   descriptionId,
   children,
   maxWidthClassName = 'max-w-4xl',
-  backdropClassName = 'bg-black/75 backdrop-blur-xs',
+  backdropClassName = 'bg-black/65 backdrop-blur-xs',
   dialogClassName = '',
   closeOnBackdropClick = true,
   closeOnEscape = true,
@@ -62,7 +62,7 @@ export const ModalContainer: React.FC<ModalContainerProps> = ({
   return (
     <OverlayPortal>
       <div
-        className={`fixed inset-0 z-overlay-modal flex flex-col items-center justify-start p-2.5 sm:p-4 md:p-6 overflow-y-auto overscroll-contain animate-in fade-in duration-150 select-none ${backdropClassName}`}
+        className={`fixed inset-0 z-overlay-modal flex flex-col items-center justify-start p-2.5 sm:p-4 md:p-6 overflow-y-auto overscroll-contain animate-in fade-in duration-150 select-none ${closeOnBackdropClick ? 'cursor-pointer' : ''} ${backdropClassName}`}
         onClick={(e) => {
           if (closeOnBackdropClick && e.target === e.currentTarget) {
             onClose();
@@ -76,7 +76,7 @@ export const ModalContainer: React.FC<ModalContainerProps> = ({
           aria-modal="true"
           aria-labelledby={titleId}
           aria-describedby={descriptionId}
-          className={`relative w-full ${maxWidthClassName} my-auto shrink-0 flex flex-col rounded-[10px] border shadow-2xl overflow-hidden transition-all duration-150 max-h-[calc(100vh-2rem)] max-h-[calc(100dvh-2rem)] ${dialogClassName}`}
+          className={`relative w-full ${maxWidthClassName} my-auto shrink-0 flex flex-col rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817] text-[#0F1419] dark:text-[#F4F0E7] font-sans-arabic shadow-2xl overflow-hidden cursor-auto transition-all duration-150 max-h-[calc(100vh-2rem)] max-h-[calc(100dvh-2rem)] ${dialogClassName}`}
           onClick={(e) => e.stopPropagation()}
         >
           {children}

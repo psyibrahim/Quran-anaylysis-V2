@@ -106,7 +106,7 @@ export const Popover: React.FC<PopoverProps> = ({
           : { top: `${coords.top}px` }
         )
       }}
-      className={`z-overlay-popover overflow-y-auto overflow-x-hidden overscroll-contain rounded-[8px] border shadow-2xl animate-in fade-in zoom-in-95 duration-100 ${className}`}
+      className={`z-overlay-popover overflow-y-auto overflow-x-hidden overscroll-contain rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#0F1419] dark:text-[#F4F0E7] font-sans-arabic shadow-2xl animate-in fade-in zoom-in-95 duration-100 ${className}`}
       onClick={(e) => e.stopPropagation()}
     >
       {showArrow && (

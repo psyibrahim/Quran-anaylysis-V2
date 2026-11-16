@@ -52,11 +52,7 @@ export const SectionHelpModal: React.FC<SectionHelpModalProps> = ({ guide, isOpe
       side="left"
       widthClassName="w-full sm:w-[500px] md:w-[560px] max-w-[96vw]"
       ariaLabelledBy={`help-drawer-title-${guide.id}`}
-      className={`border-r shadow-2xl ${
-        isLight 
-          ? 'bg-[#FAF8F2] border-[#DED8C9] text-[#0F1419]' 
-          : 'bg-[#0E201E] border-[#33433F] text-[#F4F0E7]'
-      }`}
+      className="border-r"
     >
       {/* Sticky Header: Clearly visible at the top */}
       <header className={`p-4 sm:p-5 border-b shrink-0 flex items-start justify-between gap-3 ${
@@ -124,9 +120,7 @@ export const SectionHelpModal: React.FC<SectionHelpModalProps> = ({ guide, isOpe
       </header>
 
       {/* Scrollable Content Body */}
-      <div className={`flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-4 font-sans-arabic text-sm leading-relaxed scrollbar-thin ${
-        isLight ? 'bg-[#FAF8F2]' : 'bg-[#0E201E]'
-      }`}>
+      <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-4 font-sans-arabic text-sm leading-relaxed scrollbar-thin">
         
         {/* Card 1: ما هو هذا المكان؟ */}
         <section className={`p-4 sm:p-5 rounded-[8px] border transition-all ${

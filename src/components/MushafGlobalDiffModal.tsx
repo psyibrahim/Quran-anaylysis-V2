@@ -276,14 +276,9 @@ export const MushafGlobalDiffModal: React.FC<MushafGlobalDiffModalProps> = ({
       onClose={onClose}
       maxWidth="6xl"
       ariaLabel="معجم البحث الشامل في فروق الفرش والرسم والفواصل"
-      className={`rounded-[8px] border shadow-xl overflow-hidden transition-all ${
-        isLight ? 'bg-[#FBF9F2] border-[#DED8C9] text-[#0F1419]' : 'bg-[#172322] border-[#33433F] text-[#C5A16A]'
-      }`}
     >
       {/* Header */}
-        <div className={`p-4 sm:p-5 border-b flex items-center justify-between gap-3 ${
-          isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
-        }`}>
+        <div className="p-4 sm:p-5 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3">
             <div className={`w-10 h-10 rounded-[8px] flex items-center justify-center border shadow-xs ${
               isLight ? 'bg-[#F0EDE1] border-[#DED8C9] text-[#1A5C5C]' : 'bg-[#163330] border-[#33433F] text-[#2B7470]'

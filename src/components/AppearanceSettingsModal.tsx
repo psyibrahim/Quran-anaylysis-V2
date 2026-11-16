@@ -1,21 +1,19 @@
-import React, { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
-import { 
-  X, 
-  Sliders, 
-  Maximize2, 
-  RotateCcw, 
-  ZoomIn, 
-  ZoomOut, 
-  Type, 
-  Monitor, 
-  Check, 
+import React, { useState } from 'react';
+import {
+  X,
+  Sliders,
+  Maximize2,
+  RotateCcw,
+  ZoomIn,
+  ZoomOut,
+  Type,
+  Monitor,
+  Check,
   Sparkles,
-  Layers,
   CheckCircle2
 } from 'lucide-react';
 import { useAppearance, UI_SCALE_PRESETS, FONT_SCALE_PRESETS } from '../context/AppearanceContext';
-import { useTheme } from '../context/ThemeContext';
+import { Modal } from './overlay/Modal';
 
 export const AppearanceSettingsModal: React.FC = () => {
   const {
@@ -33,21 +31,7 @@ export const AppearanceSettingsModal: React.FC = () => {
     zoomOut,
   } = useAppearance();
 
-  const { theme } = useTheme();
   const [maximizeFeedback, setMaximizeFeedback] = useState<string | null>(null);
-
-  // Close on Escape key
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isSettingsModalOpen) {
-        setIsSettingsModalOpen(false);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isSettingsModalOpen, setIsSettingsModalOpen]);
-
-  if (!isSettingsModalOpen) return null;
 
   const handleManualMaximize = () => {
     const ok = maximizeWindow();
@@ -57,49 +41,42 @@ export const AppearanceSettingsModal: React.FC = () => {
 
   const isDefault = uiScale === 100 && fontScale === 100 && autoMaximize;
 
-  if (!isSettingsModalOpen || typeof document === 'undefined') return null;
-
-  return createPortal(
-    <div 
-      className="fixed inset-0 z-[99999] flex flex-col items-center justify-start p-2.5 sm:p-5 bg-black/60 backdrop-blur-xs font-sans-arabic overflow-y-auto overscroll-contain"
-      onClick={() => setIsSettingsModalOpen(false)}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="appearance-settings-title"
+  return (
+    <Modal
+      isOpen={isSettingsModalOpen}
+      onClose={() => setIsSettingsModalOpen(false)}
+      maxWidth="2xl"
+      ariaLabel="إعدادات المظهر وتكبير الواجهة والخطوط"
+      ariaDescribedBy="appearance-settings-title"
     >
-      <div 
-        className="w-full max-w-2xl max-h-[calc(100vh-2.5rem)] max-h-[calc(100dvh-2.5rem)] my-auto flex flex-col bg-[#FAF8F2] dark:bg-[#112220] rounded-[10px] border border-[#DED8C9] dark:border-[#235251] shadow-2xl overflow-hidden text-right"
-        onClick={(e) => e.stopPropagation()}
-        dir="rtl"
-      >
-        {/* Modal Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#DED8C9] dark:border-[#235251] bg-[#F1ECE0] dark:bg-[#0D1D1C] shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-[6px] bg-[#1A5C5C]/10 dark:bg-[#B8935F]/15 border border-[#1A5C5C]/20 dark:border-[#B8935F]/30 text-[#1A5C5C] dark:text-[#C5A16A]">
-              <Sliders className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 id="appearance-settings-title" className="text-base font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                إعدادات المظهر وتكبير الواجهة والخطوط
-              </h2>
-              <p className="text-[11px] text-[#53605E] dark:text-[#A8BCB9] mt-0.5">
-                تخصيص أبعاد الواجهة وحجم الخطوط لراحة القراءة على شاشات الحواسيب والأجهزة المختلفة
-              </p>
-            </div>
+      {/* Modal Header */}
+      <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] shrink-0">
+        <div className="flex items-center gap-2.5">
+          <div className="p-2 rounded-[6px] bg-[#1A5C5C]/10 dark:bg-[#C5A16A]/15 border border-[#1A5C5C]/20 dark:border-[#C5A16A]/30 text-[#1A5C5C] dark:text-[#C5A16A]">
+            <Sliders className="w-4 h-4" />
           </div>
-
-          <button
-            type="button"
-            onClick={() => setIsSettingsModalOpen(false)}
-            className="p-1.5 rounded-[6px] text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#E2DDCF] dark:hover:bg-[#163836] transition-colors cursor-pointer"
-            aria-label="إغلاق نافذة الإعدادات"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div>
+            <h2 id="appearance-settings-title" className="text-base font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+              إعدادات المظهر وتكبير الواجهة والخطوط
+            </h2>
+            <p className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
+              تخصيص أبعاد الواجهة وحجم الخطوط لراحة القراءة على شاشات الحواسيب والأجهزة المختلفة
+            </p>
+          </div>
         </div>
 
-        {/* Modal Body (Scrollable) */}
-        <div className="p-4 sm:p-6 space-y-6 overflow-y-auto">
+        <button
+          type="button"
+          onClick={() => setIsSettingsModalOpen(false)}
+          className="p-1.5 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#DED8C9]/50 dark:hover:bg-[#23302D] transition-colors cursor-pointer"
+          aria-label="إغلاق نافذة الإعدادات"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Modal Body (Scrollable) */}
+      <div className="p-4 sm:p-6 space-y-6 overflow-y-auto text-right">
 
           {/* 1. Full UI Scale Section */}
           <div className="p-4 rounded-[8px] bg-[#F7F4EA] dark:bg-[#142A28] border border-[#DED8C9] dark:border-[#235251] space-y-3.5">
@@ -341,31 +318,28 @@ export const AppearanceSettingsModal: React.FC = () => {
 
         </div>
 
-        {/* Modal Footer */}
-        <div className="flex items-center justify-between px-5 py-3 border-t border-[#DED8C9] dark:border-[#235251] bg-[#F1ECE0] dark:bg-[#0D1D1C] shrink-0">
-          <button
-            type="button"
-            onClick={resetDefaults}
-            disabled={isDefault}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-medium text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#E2DDCF] dark:hover:bg-[#163836] transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-            title="استعادة القيم القياسية (100% للواجهة والخط)"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>إعادة ضبط المظهر</span>
-          </button>
+      {/* Modal Footer */}
+      <div className="flex items-center justify-between px-5 py-3 border-t border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] shrink-0">
+        <button
+          type="button"
+          onClick={resetDefaults}
+          disabled={isDefault}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-medium text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#DED8C9]/50 dark:hover:bg-[#23302D] transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          title="استعادة القيم القياسية (100% للواجهة والخط)"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          <span>إعادة ضبط المظهر</span>
+        </button>
 
-          <button
-            type="button"
-            onClick={() => setIsSettingsModalOpen(false)}
-            className="flex items-center gap-1.5 px-5 py-1.5 rounded-[6px] text-xs font-bold bg-[#1A5C5C] hover:bg-[#164B4B] text-white dark:bg-[#2B7470] dark:hover:bg-[#348B86] shadow-sm transition-colors cursor-pointer"
-          >
-            <Check className="w-4 h-4" />
-            <span>حفظ وإغلاق</span>
-          </button>
-        </div>
-
+        <button
+          type="button"
+          onClick={() => setIsSettingsModalOpen(false)}
+          className="flex items-center gap-1.5 px-5 py-1.5 rounded-[6px] text-xs font-bold bg-[#1A5C5C] hover:bg-[#134747] text-white dark:bg-[#2B7470] dark:hover:bg-[#358A85] shadow-sm transition-colors cursor-pointer"
+        >
+          <Check className="w-4 h-4" />
+          <span>حفظ وإغلاق</span>
+        </button>
       </div>
-    </div>,
-    document.body
+    </Modal>
   );
 };

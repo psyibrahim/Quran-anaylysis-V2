@@ -232,13 +232,10 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
       onClose={onClose}
       maxWidth="4xl"
       ariaLabel={`ترتيب السور بحسب ورود حرف ${letterName}`}
-      className={isLight ? 'bg-white border-ink-300 text-ink-900 shadow-2xl shadow-ink-300/60' : 'bg-ink-950 border-ink-800 text-ink-100 shadow-2xl shadow-black'}
     >
 
         {/* 1. MODAL HEADER (PINNED AT TOP) */}
-        <div className={`p-3 sm:p-3.5 border-b flex items-center justify-between gap-3 shrink-0 ${
-          isLight ? 'bg-ink-50 border-ink-200' : 'bg-ink-900 border-ink-800'
-        }`}>
+        <div className="p-3 sm:p-4 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3">
             <div className={`w-10 h-10 sm:w-11 sm:h-11 rounded-[8px] flex items-center justify-center font-heading font-bold text-2xl shrink-0 shadow-sm border ${
               isLight 

@@ -15,7 +15,6 @@
  */
 
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import {
   SlidersHorizontal,
@@ -28,7 +27,9 @@ import {
   CheckSquare,
   Square,
   ArrowLeft,
+  X,
 } from 'lucide-react';
+import { Modal } from './overlay/Modal';
 import { useTheme } from '../context/ThemeContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
@@ -1720,31 +1721,32 @@ export const StatisticalStandardsLab: React.FC = () => {
       {/* =================================================================== */}
       {/* ADD CATEGORY MODAL (Shared across workflow & researcher views)       */}
       {/* =================================================================== */}
-      {showNewCatModal &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-xs flex flex-col items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setShowNewCatModal(false);
-            }}
+      <Modal
+        isOpen={showNewCatModal}
+        onClose={() => setShowNewCatModal(false)}
+        maxWidth="md"
+        ariaLabel="إضافة فئة إحصائية جديدة"
+      >
+        <div className="px-5 py-3.5 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] flex items-center justify-between gap-3 shrink-0">
+          <h3 className="text-base font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+            إضافة فئة إحصائية جديدة
+          </h3>
+          <button
+            type="button"
+            onClick={() => setShowNewCatModal(false)}
+            aria-label="إغلاق"
+            className="p-1.5 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#DED8C9]/50 dark:hover:bg-[#23302D] cursor-pointer"
           >
-            <div
-              dir="rtl"
-              className={`w-full max-w-md p-5 rounded-[8px] border shadow-xl flex flex-col text-right font-sans-arabic ${
-                isDark
-                  ? 'bg-[#172322] border-[#33433F] text-[#F4F0E7]'
-                  : 'bg-[#FBF9F2] border-[#DED8C9] text-[#0F1419]'
-              }`}
-            >
-              <h3 className="text-base font-bold mb-3 text-[#1A5C5C] dark:text-[#C5A16A]">
-                إضافة فئة إحصائية جديدة
-              </h3>
+            <X className="w-4 h-4" />
+          </button>
+        </div>
 
-              {newCatError && (
-                <div className="mb-3 p-2 rounded-[6px] bg-[#BE123C]/10 border border-[#BE123C]/25 text-xs text-[#BE123C] dark:text-[#F43F5E]">
-                  {newCatError}
-                </div>
-              )}
+        <div className="p-5 overflow-y-auto text-right">
+          {newCatError && (
+            <div className="mb-3 p-2 rounded-[6px] bg-[#BE123C]/10 border border-[#BE123C]/25 text-xs text-[#BE123C] dark:text-[#F43F5E]">
+              {newCatError}
+            </div>
+          )}
 
               <div className="space-y-3 text-xs">
                 <div>
@@ -1812,29 +1814,27 @@ export const StatisticalStandardsLab: React.FC = () => {
                   />
                 </div>
               </div>
+        </div>
 
-              <div className="flex justify-end gap-2 mt-4 pt-3 border-t border-[#DED8C9] dark:border-[#33433F]">
-                <ResearchButton
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setShowNewCatModal(false)}
-                >
-                  إلغاء
-                </ResearchButton>
-                <ResearchButton
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  onClick={handleAddCategory}
-                >
-                  حفظ الفئة
-                </ResearchButton>
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
+        <div className="flex justify-end gap-2 px-5 py-3 border-t border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] shrink-0">
+          <ResearchButton
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => setShowNewCatModal(false)}
+          >
+            إلغاء
+          </ResearchButton>
+          <ResearchButton
+            type="button"
+            variant="primary"
+            size="sm"
+            onClick={handleAddCategory}
+          >
+            حفظ الفئة
+          </ResearchButton>
+        </div>
+      </Modal>
     </>
   );
 };

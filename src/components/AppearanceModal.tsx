@@ -56,7 +56,6 @@ export const AppearanceModal: React.FC = () => {
       maxWidth="2xl"
       ariaLabel="إعدادات حجم الواجهة والخطوط وتسهيل القراءة"
       ariaDescribedBy="appearance-settings-title"
-      className={isLight ? 'bg-[#FAF8F2] border-[#DED8C9] text-[#0F1419]' : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'}
     >
       <ManuscriptCorner position="top-right" />
       <ManuscriptCorner position="top-left" />
@@ -65,9 +64,7 @@ export const AppearanceModal: React.FC = () => {
 
 
         {/* Modal Header */}
-        <div className={`p-3.5 sm:p-5 border-b shrink-0 flex items-center justify-between gap-3 ${
-          isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#162322] border-[#33433F]'
-        }`}>
+        <div className="p-3.5 sm:p-5 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] shrink-0 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-[8px] bg-[#1A5C5C]/10 dark:bg-[#1A5C5C]/25 text-[#1A5C5C] dark:text-[#C5A16A] border border-[#1A5C5C]/20 flex items-center justify-center shrink-0">
               <SlidersHorizontal className="w-5 h-5 text-[#1A5C5C] dark:text-[#B8935F]" />

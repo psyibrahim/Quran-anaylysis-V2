@@ -410,7 +410,6 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
       onClose={onClose}
       maxWidth="4xl"
       ariaLabel={`شواهد فاصلة ${rhymeTitle || rhymeValue} في ${surahDisplayName}`}
-      className={isLight ? 'bg-[#FAF8F2] border-[#DED8C9] text-[#0F1419]' : 'bg-[#101817] border-[#33433F] text-[#F4F0E7]'}
     >
       {/* 1. COMPACT PINNED HEADER (Title + Unboxed Metadata + Font Size + Close) */}
       <div

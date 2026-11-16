@@ -184,11 +184,7 @@ export const GlobalStandardsSwitcher: React.FC<GlobalStandardsSwitcherProps> = (
         triggerRef={buttonRef}
         width={380}
         placement={align === 'left' ? 'bottom-start' : 'bottom-end'}
-        className={`p-2.5 sm:p-3 border shadow-2xl backdrop-blur-xl flex flex-col max-h-[82vh] ${
-          isLight
-            ? 'bg-[#FFFFFF]/98 border-[#DED8C9] text-[#0F1419] shadow-slate-900/20'
-            : 'bg-[#152322]/98 border-[#2E4542] text-[#F4F0E7] shadow-black/60'
-        }`}
+        className="p-2.5 sm:p-3 flex flex-col max-h-[82vh]"
         ariaLabel="مكتبة معايير العد الإحصائي"
       >
         {/* Header */}

@@ -594,7 +594,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
         triggerRef={pop.triggerEl || null}
         width={320}
         placement="bottom"
-        className="p-3 bg-[#FAF8F2] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] shadow-2xl text-right font-sans-arabic"
+        className="p-3 text-right"
         ariaLabel="التحكم باللفظ القرآني"
       >
         {/* Header */}

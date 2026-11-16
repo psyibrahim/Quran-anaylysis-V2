@@ -194,16 +194,9 @@ export const ToolGuideModal: React.FC = () => {
       ariaLabel={title}
       closeOnBackdropClick={true}
       closeOnEscape={true}
-      className={`rounded-[8px] border shadow-2xl overflow-hidden flex flex-col ${
-        isDark 
-          ? 'bg-[#101817] border-[#33433F] text-[#F4F0E7]' 
-          : 'bg-[#FBF9F2] border-[#DED8C9] text-[#0F1419]'
-      }`}
     >
       {/* 1. Header with Title & Navigation Switcher */}
-      <div className={`flex items-center justify-between px-4 sm:px-6 py-3.5 border-b shrink-0 relative ${
-        isDark ? 'border-[#33433F] bg-[#142625]' : 'border-[#DED8C9] bg-[#F7F4EA]'
-      }`}>
+      <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] shrink-0 relative">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-[6px] bg-[#1A5C5C] text-[#F4F0E7] flex items-center justify-center font-bold shadow-xs shrink-0">
             <ToolIcon className="w-5 h-5 text-[#F4F0E7]" />

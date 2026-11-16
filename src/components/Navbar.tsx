@@ -617,10 +617,10 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClose={() => setOpenGroupDropdown(null)}
               placement="bottom-start"
               width={280}
-              className="p-1.5 divide-y divide-[#EFECE2] dark:divide-[#23302D] bg-[#FAF8F2] dark:bg-[#122B2A] border border-[#DED8C9] dark:border-[#235251] shadow-2xl"
+              className="p-1.5 divide-y divide-[#DED8C9]/50 dark:divide-[#33433F]/50"
               ariaLabel={`قائمة أدوات قسم ${group.label}`}
             >
-              <div className="px-2.5 py-1.5 mb-1 bg-[#FAF8F2] dark:bg-[#111E1D] rounded-t-[6px] border-b border-[#EFECE2] dark:border-[#23302D] flex items-center justify-between">
+              <div className="px-2.5 py-1.5 mb-1 bg-[#F7F4EA] dark:bg-[#101817] rounded-t-[6px] border-b border-[#DED8C9] dark:border-[#33433F] flex items-center justify-between">
                 <span className="text-xs font-bold text-[#1A5C5C] dark:text-[#C5A16A] font-sans-arabic flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#1A5C5C] dark:bg-[#C5A16A]" />
                   <span>{group.label}</span>

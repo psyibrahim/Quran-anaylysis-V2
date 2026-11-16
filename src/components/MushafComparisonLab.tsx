@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
-import { createPortal } from 'react-dom';
+import { Modal } from './overlay/Modal';
 import {
   ArrowRightLeft,
   CheckCircle2,
@@ -1148,16 +1148,15 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
           </div>
 
           {/* Word Difference Explanation Modal */}
-          {activeWordTooltip && createPortal(
-            <div 
-              className="fixed inset-0 z-[100] flex flex-col items-center justify-start p-3 sm:p-4 bg-black/60 backdrop-blur-xs overflow-y-auto overscroll-contain animate-in fade-in duration-150"
-              onClick={(e) => {
-                if (e.target === e.currentTarget) setActiveWordTooltip(null);
-              }}
-            >
-              <div className="max-w-md w-full bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] p-4 sm:p-5 shadow-2xl space-y-3.5 my-auto max-h-[calc(100vh-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto flex flex-col">
-                
-                <div className="flex items-center justify-between pb-2 border-b border-[#DED8C9]/80 dark:border-[#33433F] shrink-0">
+          <Modal
+            isOpen={Boolean(activeWordTooltip)}
+            onClose={() => setActiveWordTooltip(null)}
+            maxWidth="md"
+            ariaLabel="تفصيل الفرق اللفظي والقرائي"
+          >
+            {activeWordTooltip && (
+              <>
+                <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] shrink-0">
                   <div className="flex items-center gap-2 text-xs font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
                     <Sparkles className="w-4 h-4 text-[#B8935F]" />
                     <span>تفصيل الفرق اللفظي والقرائي</span>
@@ -1165,59 +1164,60 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
                   <button
                     type="button"
                     onClick={() => setActiveWordTooltip(null)}
-                    className="p-1 rounded text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
+                    aria-label="إغلاق"
+                    className="p-1.5 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#DED8C9]/50 dark:hover:bg-[#23302D] cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 </div>
 
-                <div className="flex items-center justify-around py-3 px-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] shrink-0">
-                  <div className="text-center">
-                    <div className="text-[10px] font-mono text-[#7B8885] mb-1 font-bold">المصحف الكوفي (حفص)</div>
-                    <div className="font-quran-hafs text-2xl font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
-                      {activeWordTooltip.word}
+                <div className="p-4 sm:p-5 space-y-3.5 overflow-y-auto">
+                  <div className="flex items-center justify-around py-3 px-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] shrink-0">
+                    <div className="text-center">
+                      <div className="text-[10px] font-mono text-[#7B8885] mb-1 font-bold">المصحف الكوفي (حفص)</div>
+                      <div className="font-quran-hafs text-2xl font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                        {activeWordTooltip.word}
+                      </div>
+                    </div>
+
+                    <ArrowRightLeft className="w-4 h-4 text-[#B8935F] shrink-0" />
+
+                    <div className="text-center">
+                      <div className="text-[10px] font-mono text-[#7B8885] mb-1 font-bold">المصحف المدني (ورش)</div>
+                      <div className="font-quran-warsh text-2xl font-bold text-[#2E7D5A] dark:text-[#52B788]">
+                        {activeWordTooltip.partner || '—'}
+                      </div>
                     </div>
                   </div>
 
-                  <ArrowRightLeft className="w-4 h-4 text-[#B8935F] shrink-0" />
-
-                  <div className="text-center">
-                    <div className="text-[10px] font-mono text-[#7B8885] mb-1 font-bold">المصحف المدني (ورش)</div>
-                    <div className="font-quran-warsh text-2xl font-bold text-[#2E7D5A] dark:text-[#52B788]">
-                      {activeWordTooltip.partner || '—'}
+                  <div className="space-y-1.5 text-xs font-sans-arabic">
+                    <div>
+                      <span className="text-[#7B8885]">التصنيف: </span>
+                      <span className="px-2 py-0.5 rounded-[4px] bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] font-bold">
+                        {activeWordTooltip.type}
+                      </span>
                     </div>
+                    {activeWordTooltip.explanation && (
+                      <p className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] leading-relaxed text-[#53605E] dark:text-[#B7C1BC]">
+                        <strong className="text-[#0F1419] dark:text-[#F4F0E7]">التوجيه: </strong>
+                        {activeWordTooltip.explanation}
+                      </p>
+                    )}
                   </div>
                 </div>
 
-                <div className="space-y-1.5 text-xs font-sans-arabic overflow-y-auto flex-1">
-                  <div>
-                    <span className="text-[#7B8885]">التصنيف: </span>
-                    <span className="px-2 py-0.5 rounded-[4px] bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] font-bold">
-                      {activeWordTooltip.type}
-                    </span>
-                  </div>
-                  {activeWordTooltip.explanation && (
-                    <p className="p-2.5 rounded-[6px] border border-[#DED8C9]/60 dark:border-[#33433F]/60 bg-[#F7F4EA]/60 dark:bg-[#121C1B]/60 leading-relaxed text-[#53605E] dark:text-[#B7C1BC]">
-                      <strong className="text-[#0F1419] dark:text-[#F4F0E7]">التوجيه: </strong>
-                      {activeWordTooltip.explanation}
-                    </p>
-                  )}
-                </div>
-
-                <div className="pt-2 flex justify-end shrink-0 border-t border-[#DED8C9]/60 dark:border-[#33433F]/60">
+                <div className="px-5 py-3 flex justify-end shrink-0 border-t border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322]">
                   <button
                     type="button"
                     onClick={() => setActiveWordTooltip(null)}
-                    className="px-4 py-1.5 rounded-[6px] text-xs font-bold border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#DED8C9]/40 cursor-pointer"
+                    className="px-4 py-1.5 rounded-[6px] text-xs font-bold bg-[#1A5C5C] hover:bg-[#134747] dark:bg-[#2B7470] text-white cursor-pointer"
                   >
                     إغلاق
                   </button>
                 </div>
-
-              </div>
-            </div>,
-            document.body
-          )}
+              </>
+            )}
+          </Modal>
 
         </div>
 

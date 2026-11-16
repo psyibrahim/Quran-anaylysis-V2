@@ -162,7 +162,7 @@ export const Drawer: React.FC<DrawerProps> = ({
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
-        className={`fixed ${sidePositionClass} ${zDrawerClass} h-full h-[100dvh] max-h-screen ${widthClassName} flex flex-col shadow-2xl focus:outline-hidden ${slideAnimationClass} ease-out ${className}`}
+        className={`fixed ${sidePositionClass} ${zDrawerClass} h-full h-[100dvh] max-h-screen ${widthClassName} flex flex-col border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817] text-[#0F1419] dark:text-[#F4F0E7] font-sans-arabic shadow-2xl focus:outline-hidden ${slideAnimationClass} ease-out ${className}`}
       >
         {children}
       </aside>

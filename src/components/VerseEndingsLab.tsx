@@ -2682,7 +2682,6 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
         onClose={() => setIsCalibrationModalOpen(false)}
         maxWidth="5xl"
         ariaLabel="ضبط معايير المستوى الأول لمختبر فواصل الآيات"
-        className={isLight ? 'bg-[#FAF8F2] border-[#DED8C9] text-[#0F1419]' : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'}
       >
         <div className="px-4 py-3 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2 min-w-0">

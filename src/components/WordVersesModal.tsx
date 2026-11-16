@@ -329,7 +329,6 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
         onClose={onClose}
         maxWidth="4xl"
         ariaLabel={`شواهد لفظ ${word} في ${surahName}`}
-        className={isLight ? 'bg-[#FAF8F2] border-[#DED8C9] text-[#0F1419]' : 'bg-[#101817] border-[#33433F] text-[#F4F0E7]'}
       >
         {/* 1. COMPACT PINNED HEADER */}
         <div
@@ -869,13 +868,10 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
       onClose={onClose}
       maxWidth="4xl"
       ariaLabel={`شواهد لفظ ${word} في ${surahName}`}
-      className={isLight ? 'bg-white border-ink-200 text-ink-900 shadow-xl' : 'bg-[#101817] border-ink-800 text-ink-100 shadow-xl'}
     >
         {/* HEADER SECTION (COLLAPSIBLE / COMPACT) */}
 
-          <div className={`border-b transition-all shrink-0 ${
-            isLight ? 'bg-ink-50/95 border-ink-200' : 'bg-[#121C1B] border-ink-800/80'
-          }`}>
+          <div className="border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] transition-all shrink-0">
             {/* PRIMARY COMPACT BAR (Always visible and ultra-clean on mobile) */}
             <div className="p-2.5 sm:p-3.5 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0 flex-1">

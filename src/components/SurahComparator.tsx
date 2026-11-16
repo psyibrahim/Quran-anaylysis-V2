@@ -280,9 +280,7 @@ const ComparatorSurahPicker: React.FC<ComparatorSurahPickerProps> = ({
         id={`comparator-surah-popover-${index}`}
         placement="bottom-start"
         width={310}
-        className={`p-2.5 font-sans border text-xs shadow-xl ${
-          isLight ? 'bg-[#FCFAF6] border-[#DED8C9] text-[#0F1419]' : 'bg-[#152221] border-[#33433F] text-[#F4F0E7]'
-        }`}
+        className="p-2.5 text-xs"
         ariaLabel={`اختيار سورة للمقارنة (${index + 1})`}
       >
         {/* Search Input */}
@@ -505,9 +503,7 @@ const ComparatorPresetsDropdown: React.FC<ComparatorPresetsDropdownProps> = ({
         id="comparator-presets-dropdown"
         placement="bottom-start"
         width={300}
-        className={`p-2 font-mono text-xs border shadow-xl ${
-          isLight ? 'bg-[#FCFAF6] border-[#DED8C9] text-[#0F1419]' : 'bg-[#152221] border-[#33433F] text-[#F4F0E7]'
-        }`}
+        className="p-2 font-mono text-xs"
         ariaLabel="نماذج المقارنة المقترحة"
       >
         <div className="space-y-2.5">

@@ -47,6 +47,7 @@ export const Modal: React.FC<ModalProps> = ({
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
   const previouslyFocusedElementRef = useRef<HTMLElement | null>(null);
+  const mouseDownOnBackdropRef = useRef(false);
 
   // Register in central overlay stack for Escape handling and body scroll locking
   useOverlayRegistration({
@@ -117,21 +118,29 @@ export const Modal: React.FC<ModalProps> = ({
 
   return createPortal(
     <div
-      className={`fixed inset-0 ${zBackdropClass} flex flex-col items-center justify-start p-2 sm:p-4 md:p-5 overflow-y-auto overscroll-contain animate-in fade-in duration-150 ${backdropClassName}`}
+      className={`fixed inset-0 ${zBackdropClass} isolate flex flex-col items-center justify-start p-2.5 sm:p-4 md:p-5 overflow-y-auto overscroll-contain animate-in fade-in duration-150 ${closeOnBackdropClick ? 'cursor-pointer' : ''} ${backdropClassName}`}
+      onMouseDown={(e) => {
+        mouseDownOnBackdropRef.current = e.target === e.currentTarget;
+      }}
       onClick={(e) => {
-        if (closeOnBackdropClick && e.target === e.currentTarget) {
+        if (
+          closeOnBackdropClick &&
+          mouseDownOnBackdropRef.current &&
+          e.target === e.currentTarget
+        ) {
           onClose();
         }
+        mouseDownOnBackdropRef.current = false;
       }}
       dir="rtl"
     >
-      {/* Backdrop dark blur layer */}
-      <div 
-        className="fixed inset-0 bg-black/75 backdrop-blur-xs -z-10 transition-opacity" 
-        aria-hidden="true" 
+      {/* Unified dimmed backdrop */}
+      <div
+        className="fixed inset-0 bg-black/65 backdrop-blur-xs -z-10 transition-opacity pointer-events-none"
+        aria-hidden="true"
       />
 
-      {/* Modal Dialog Card */}
+      {/* Unified Modal Dialog Card */}
       <div
         ref={modalRef}
         role="dialog"
@@ -139,9 +148,13 @@ export const Modal: React.FC<ModalProps> = ({
         aria-label={ariaLabel}
         aria-describedby={ariaDescribedBy}
         tabIndex={-1}
+        onMouseDown={(e) => {
+          mouseDownOnBackdropRef.current = false;
+          e.stopPropagation();
+        }}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
-        className={`relative ${zModalClass} w-full ${widthClass} max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] my-auto flex flex-col rounded-[8px] border shadow-2xl overflow-hidden focus:outline-hidden transition-all ${className}`}
+        className={`relative ${zModalClass} w-full ${widthClass} max-h-[calc(100dvh-1.25rem)] sm:max-h-[calc(100dvh-2rem)] my-auto flex flex-col rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817] text-[#0F1419] dark:text-[#F4F0E7] font-sans-arabic shadow-2xl overflow-hidden focus:outline-hidden cursor-auto transition-all ${className}`}
       >
         {children}
       </div>

@@ -100,31 +100,31 @@ export const QueryDrawer: React.FC = () => {
       side="left"
       widthClassName="w-full sm:w-[560px] md:w-[650px] max-w-full"
       ariaLabelledBy="query-drawer-title"
-      className="border-r border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#0F1419] dark:text-[#F4F0E7]"
+      className="border-r"
     >
-      {/* Header: Deep scholarly teal header matching visual spec */}
-      <header className="p-4 sm:p-5 bg-[#173F3E] text-[#F4F0E7] border-b border-[#235251] shrink-0 flex items-start justify-between gap-3">
+      {/* Unified Header */}
+      <header className="p-4 sm:p-5 bg-[#FBF9F2] dark:bg-[#172322] text-[#0F1419] dark:text-[#F4F0E7] border-b border-[#DED8C9] dark:border-[#33433F] shrink-0 flex items-start justify-between gap-3">
         <div className="space-y-1.5 min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[11px] font-mono font-medium border border-[#B8935F]/40 bg-[#122B2A] text-[#C5A16A]">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[11px] font-mono font-medium border border-[#B8935F]/40 bg-[#C5A16A]/15 text-[#8C6B37] dark:text-[#C5A16A]">
               <Layers className="w-3 h-3 text-[#B8935F]" />
               <span>{activeGuide.category}</span>
             </span>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[11px] font-mono border border-[#235251] bg-[#122B2A] text-[#A8BCB9]">
-              <HelpCircle className="w-3 h-3 text-[#79A9A0]" />
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[11px] font-mono border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817] text-[#1A5C5C] dark:text-[#79A9A0]">
+              <HelpCircle className="w-3 h-3 text-[#1A5C5C] dark:text-[#79A9A0]" />
               <span>{activeGuide.badge}</span>
             </span>
-            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#1A5C5C]/50 text-[#D8E6E3]">
+            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#1A5C5C]/10 dark:bg-[#1A5C5C]/25 text-[#1A5C5C] dark:text-[#C5A16A]">
               قاعدة معرفة موثقة
             </span>
           </div>
           <h3 
             id="query-drawer-title"
-            className="text-lg font-bold font-sans-arabic leading-snug text-[#F4F0E7]"
+            className="text-lg font-bold font-sans-arabic leading-snug text-[#0F1419] dark:text-[#F4F0E7]"
           >
             {activeGuide.title}
           </h3>
-          <p className="text-xs text-[#A8BCB9] leading-relaxed">
+          <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
             {activeGuide.subtitle}
           </p>
         </div>
@@ -133,17 +133,17 @@ export const QueryDrawer: React.FC = () => {
           <button
             type="button"
             onClick={handleCopySummary}
-            className="p-1.5 sm:px-2.5 sm:py-1 rounded-[6px] border border-[#235251] bg-[#122B2A] hover:bg-[#1A3837] text-xs font-mono text-[#F4F0E7] transition-colors flex items-center gap-1.5 cursor-pointer"
+            className="p-1.5 sm:px-2.5 sm:py-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817] hover:bg-[#EFECE2] dark:hover:bg-[#23302D] text-xs font-mono text-[#0F1419] dark:text-[#F4F0E7] transition-colors flex items-center gap-1.5 cursor-pointer"
             title="نسخ المرجع المعرفي كاملاً إلى الحافظة"
           >
             {copied ? (
               <>
                 <Check className="w-3.5 h-3.5 text-[#C5A16A]" />
-                <span className="hidden sm:inline text-[#C5A16A]">تم النسخ</span>
+                <span className="hidden sm:inline text-[#8C6B37] dark:text-[#C5A16A]">تم النسخ</span>
               </>
             ) : (
               <>
-                <Copy className="w-3.5 h-3.5 text-[#A8BCB9]" />
+                <Copy className="w-3.5 h-3.5 text-[#53605E] dark:text-[#B7C1BC]" />
                 <span className="hidden sm:inline">نسخ الدليل</span>
               </>
             )}
@@ -152,7 +152,7 @@ export const QueryDrawer: React.FC = () => {
           <button
             type="button"
             onClick={closeQuery}
-            className="p-1.5 rounded-[6px] border border-[#235251] bg-[#122B2A] hover:bg-[#1A3837] text-[#A8BCB9] hover:text-[#F4F0E7] transition-colors cursor-pointer"
+            className="p-1.5 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#DED8C9]/50 dark:hover:bg-[#23302D] transition-colors cursor-pointer"
             title="إغلاق لوحة المنهجية (Esc)"
             aria-label="إغلاق"
           >
@@ -162,7 +162,7 @@ export const QueryDrawer: React.FC = () => {
       </header>
 
       {/* Search & Category Filter Toolbar */}
-      <div className="p-3 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] flex flex-col gap-2 shrink-0">
+      <div className="p-3 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817] flex flex-col gap-2 shrink-0">
         <div className="space-y-1">
           <div className="relative">
             <Search className="w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-[#7B8885]" />
@@ -375,12 +375,12 @@ export const QueryDrawer: React.FC = () => {
       </div>
 
       {/* Footer */}
-      <footer className="p-3 px-5 border-t border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] shrink-0 flex items-center justify-between text-xs font-mono text-[#7B8885] dark:text-[#8B9B96]">
+      <footer className="p-3 px-5 border-t border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] shrink-0 flex items-center justify-between text-xs font-mono text-[#53605E] dark:text-[#B7C1BC]">
         <span>مختبر بصمة السور · قاعدة المعرفة والرياضيات (35 استعلاماً موثقاً)</span>
         <button
           type="button"
           onClick={closeQuery}
-          className="hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
+          className="px-3 py-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817] hover:bg-[#EFECE2] dark:hover:bg-[#1E2B2A] text-[#0F1419] dark:text-[#F4F0E7] font-bold transition-colors cursor-pointer"
         >
           إغلاق (Esc)
         </button>

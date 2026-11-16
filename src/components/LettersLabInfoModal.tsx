@@ -198,15 +198,9 @@ export const LettersLabInfoModal: React.FC<LettersLabInfoModalProps> = ({ isOpen
       maxWidth="4xl"
       ariaLabel="المنهجية الرياضية ونمذجة الفضاء المتجهي لمختبر الحروف"
       ariaDescribedBy="letters-lab-info-modal-title"
-      className={isLight ? 'bg-white border-ink-200 text-ink-900 shadow-ink-900/30' : 'bg-[#0B1716] border-ink-800 text-ink-100 shadow-black/90'}
     >
         {/* Header */}
-        <header className={`p-4 sm:p-5 border-b shrink-0 flex items-start justify-between gap-3 ${
-
-          isLight 
-            ? 'bg-gradient-to-r from-teal-50/50 via-ink-50 to-white border-ink-200' 
-            : 'bg-gradient-to-r from-teal-950/30 via-ink-900 to-[#0B1716] border-ink-800'
-        }`}>
+        <header className="p-4 sm:p-5 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] shrink-0 flex items-start justify-between gap-3">
           <div className="space-y-1 min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
               <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-mono font-bold border ${
