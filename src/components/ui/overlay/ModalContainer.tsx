@@ -63,11 +63,14 @@ export const ModalContainer: React.FC<ModalContainerProps> = ({
     <OverlayPortal>
       <div
         className={`fixed inset-0 z-overlay-modal flex flex-col items-center justify-start p-2.5 sm:p-4 md:p-6 overflow-y-auto overscroll-contain animate-in fade-in duration-150 select-none ${closeOnBackdropClick ? 'cursor-pointer' : ''} ${backdropClassName}`}
+        onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => {
+          e.stopPropagation();
           if (closeOnBackdropClick && e.target === e.currentTarget) {
             onClose();
           }
         }}
+        onKeyDown={(e) => e.stopPropagation()}
         dir="rtl"
       >
         <div

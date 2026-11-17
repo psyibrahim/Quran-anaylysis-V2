@@ -490,7 +490,7 @@ export const LexicalHizbSimulator: React.FC<LexicalHizbSimulatorProps> = ({
                 تفصيل التردد في الحزب {activeInspectionData.point.hizbNumber} (الجزء {activeInspectionData.point.juzNumber})
               </h3>
               <p className="text-[11px] font-mono text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
-                سورة {activeInspectionData.point.definition.surahName} [الآية {activeInspectionData.point.definition.startAyah}]
+                {formatSurahName(activeInspectionData.point.definition.surahName)} [الآية {activeInspectionData.point.definition.startAyah}]
               </p>
             </div>
             <button
@@ -516,7 +516,7 @@ export const LexicalHizbSimulator: React.FC<LexicalHizbSimulatorProps> = ({
                   </span>
                 </div>
                 <div className="text-xs text-[#53605E] dark:text-[#A8BCB9] mt-0.5 font-mono">
-                  يبدأ عند سورة {activeInspectionData.point.definition.surahName} [الآية {activeInspectionData.point.definition.startAyah}]
+                  يبدأ عند {formatSurahName(activeInspectionData.point.definition.surahName)} [الآية {activeInspectionData.point.definition.startAyah}]
                 </div>
               </div>
 

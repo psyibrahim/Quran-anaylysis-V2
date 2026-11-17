@@ -30,7 +30,7 @@ import {
 import { SurahData, LetterStatsData } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
-import { ARABIC_LETTERS, ABJAD_HAWWAZ_LETTERS, formatSurahName, formatStatValue } from '../utils/arabic';
+import { ARABIC_LETTERS, ABJAD_HAWWAZ_LETTERS, formatSurahName, formatStatValue, getCleanSurahName } from '../utils/arabic';
 import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { ChartMidpointMarker } from './ChartMidpointMarker';
 import { ResearchCard } from './ui/ResearchCard';
@@ -366,7 +366,7 @@ export const CumulativeLetterDistribution: React.FC<CumulativeLetterDistribution
         const char = currentParetoItem[`${activeSurahs[0]?.name}_letter`] || currentParetoItem.letter;
         return {
           paretoTitle: `الرتبة #${currentParetoItem.rank}: الحرف «${char}»`,
-          paretoSubtitle: `سورة ${formatSurahName(activeSurahs[0]?.name)}`
+          paretoSubtitle: formatSurahName(activeSurahs[0]?.name)
         };
       } else {
         return {
@@ -1172,7 +1172,7 @@ export const CumulativeLetterDistribution: React.FC<CumulativeLetterDistribution
                         #{inspectedSurahData.number}
                       </span>
                       <strong className="text-sm font-bold font-sans text-[#0F1419] dark:text-[#F4F0E7]">
-                        سورة {formatSurahName(inspectedSurahData.rawName)}
+                        {formatSurahName(inspectedSurahData.rawName)}
                       </strong>
                       <span className={`text-[10px] px-1.5 py-0.2 rounded-[4px] border ${
                         inspectedSurahData.type === 'مكية'
@@ -1250,7 +1250,7 @@ export const CumulativeLetterDistribution: React.FC<CumulativeLetterDistribution
                             : 'bg-[#FBF9F2] dark:bg-[#172322] border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC]'
                         }`}
                       >
-                        أعلى سورة: {formatSurahName(topSurah.rawName)} ({topSurah.countInSurah})
+                        أعلى سورة: {getCleanSurahName(topSurah.rawName)} ({topSurah.countInSurah})
                       </button>
                     )}
 
@@ -1464,7 +1464,7 @@ export const CumulativeLetterDistribution: React.FC<CumulativeLetterDistribution
                         style={{ backgroundColor: isLight ? color.hex : color.darkHex }} 
                       />
                       <strong className="text-sm font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
-                        سورة {formatSurahName(c.surah.name)}
+                        {formatSurahName(c.surah.name)}
                       </strong>
                     </div>
                     <span className="text-[10px] font-mono text-[#7B8885] dark:text-[#7D8C87]">

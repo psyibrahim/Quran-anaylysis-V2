@@ -62,6 +62,7 @@ import { Popover } from './overlay/Popover';
 import { LexicalHizbSimulator } from './LexicalHizbSimulator';
 import { LexicalSurahSimulator } from './LexicalSurahSimulator';
 import { ResearchLabShell, LabDrawer, ResearchLabNavItem } from './ui/ResearchLabShell';
+import { formatSurahName } from '../utils/arabic';
 
 interface WordComparatorLabProps {
   onOpenInReader?: (surahNumber: number) => void;
@@ -609,7 +610,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
               </span>
             </div>
             <div className="text-[11px] font-mono text-[#7B8885]">
-              سورة {pop.surahName} [{pop.verseNumber}] · موضع #{pop.wordIndex + 1}
+              {formatSurahName(pop.surahName)} [{pop.verseNumber}] · موضع #{pop.wordIndex + 1}
             </div>
           </div>
           <button
@@ -2141,7 +2142,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                             >
                               <div className="space-y-0.5 overflow-hidden">
                                 <div className="font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] truncate">
-                                  سورة {inst.surahName} [{inst.verseNumber}]
+                                  {formatSurahName(inst.surahName)} [{inst.verseNumber}]
                                 </div>
                                 <div className="flex items-center gap-1 text-[11px] text-[#7B8885]">
                                   <span className="font-mushaf text-[#1A5C5C] dark:text-[#79A9A0] font-bold">«{inst.tokenRaw}»</span>
@@ -2220,7 +2221,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DED8C9]/60 dark:border-[#33433F]/60 pb-1.5">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-xs font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
-                            سورة {ayah.surahName}
+                            {formatSurahName(ayah.surahName)}
                           </span>
                           <span className="text-[11px] font-mono text-[#7B8885]">
                             [الآية {ayah.verseNumber} · جزء {ayah.juz} · ص {ayah.page}]

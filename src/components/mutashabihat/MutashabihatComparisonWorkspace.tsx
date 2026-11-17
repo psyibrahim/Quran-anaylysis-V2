@@ -1423,7 +1423,7 @@ export const MutashabihatComparisonWorkspace: React.FC<MutashabihatComparisonWor
                 هل أنت متأكد من حذف الموضع ({deletingIndex + 1}) من هذه المقارنة؟
                 <br />
                 <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                  سورة {formatSurahName(currentGroup.occurrences[deletingIndex].surahName)} - الآية {currentGroup.occurrences[deletingIndex].verseNumber}
+                  {formatSurahName(currentGroup.occurrences[deletingIndex].surahName)} - الآية {currentGroup.occurrences[deletingIndex].verseNumber}
                 </span>
               </p>
               <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-[#DED8C9] dark:border-[#33433F]">

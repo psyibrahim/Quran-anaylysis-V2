@@ -72,7 +72,7 @@ export const MushafPositionsSlot: React.FC<MushafPositionsSlotProps> = ({
                     {idx + 1}.
                   </span>
                   <span className="font-bold">
-                    سورة {formatSurahName(loc.surahName)} · الآية {loc.verseNumber}
+                    {formatSurahName(loc.surahName)} · الآية {loc.verseNumber}
                   </span>
                   <span className="text-[#B8935F] dark:text-[#C5A16A]" aria-hidden="true">·</span>
                   <span className="text-[#53605E] dark:text-[#B7C1BC] tabular-nums">

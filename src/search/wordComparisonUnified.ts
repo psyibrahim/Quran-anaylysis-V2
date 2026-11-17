@@ -23,9 +23,10 @@ import { normalizeOrthographicText } from './orthographicNormalizer';
 import { DEFAULT_ORTHOGRAPHIC_RULES } from './presetsStorage';
 import { mapWhitespaceTokens } from './tokenizer';
 import { parseSearchQuery } from './queryParser';
+import { getCleanSurahName } from '../utils/arabic';
 
 function formatSurahTitle(rawName: string): string {
-  return rawName.replace(/^سُورَةُ\s+/, '').trim() || rawName;
+  return getCleanSurahName(rawName) || rawName;
 }
 
 function cleanSurfaceDisplay(token: string): string {

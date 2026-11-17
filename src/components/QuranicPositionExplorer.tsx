@@ -2108,7 +2108,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                       «{committedWordTextQuery}»
                     </span>
                     <span className="text-xs font-mono px-2 py-0.5 rounded-[4px] bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] border border-[#B8935F]/30 font-sans-arabic">
-                      {searchScope === 'surah' && activeSurahBounds ? `في سورة ${formatSurahName(activeSurahBounds.surahName)}` : `في عموم ${activeMeta.name}`}
+                      {searchScope === 'surah' && activeSurahBounds ? `في ${formatSurahName(activeSurahBounds.surahName)}` : `في عموم ${activeMeta.name}`}
                     </span>
                   </div>
 
@@ -2509,7 +2509,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <span className="text-xs text-[#7B8885] dark:text-[#8B9B96] font-bold font-sans-arabic block mb-1">
-                  ملخص النطاق المستكشف {rangeResult.surahScope ? `(داخل سورة ${formatSurahName(rangeResult.startLocation.surahName)})` : '(في عموم المصحف)'}:
+                  ملخص النطاق المستكشف {rangeResult.surahScope ? `(داخل ${formatSurahName(rangeResult.startLocation.surahName)})` : '(في عموم المصحف)'}:
                 </span>
                 <div className="text-xl font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
                   من {rangeResult.rangeType === 'char' ? 'الحرف' : rangeResult.rangeType === 'word' ? 'الكلمة' : 'الآية'} {rangeResult.localStart !== undefined ? rangeResult.localStart.toLocaleString() : rangeResult.start.toLocaleString()} إلى {rangeResult.localEnd !== undefined ? rangeResult.localEnd.toLocaleString() : rangeResult.end.toLocaleString()}

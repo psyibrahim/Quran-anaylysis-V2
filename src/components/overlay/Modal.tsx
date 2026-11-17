@@ -120,9 +120,11 @@ export const Modal: React.FC<ModalProps> = ({
     <div
       className={`fixed inset-0 ${zBackdropClass} isolate flex flex-col items-center justify-start p-2.5 sm:p-4 md:p-5 overflow-y-auto overscroll-contain animate-in fade-in duration-150 ${closeOnBackdropClick ? 'cursor-pointer' : ''} ${backdropClassName}`}
       onMouseDown={(e) => {
+        e.stopPropagation();
         mouseDownOnBackdropRef.current = e.target === e.currentTarget;
       }}
       onClick={(e) => {
+        e.stopPropagation();
         if (
           closeOnBackdropClick &&
           mouseDownOnBackdropRef.current &&
@@ -131,6 +133,9 @@ export const Modal: React.FC<ModalProps> = ({
           onClose();
         }
         mouseDownOnBackdropRef.current = false;
+      }}
+      onKeyDown={(e) => {
+        e.stopPropagation();
       }}
       dir="rtl"
     >

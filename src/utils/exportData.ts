@@ -5,7 +5,7 @@
  */
 
 import { SurahData, LetterStatsData } from '../types';
-import { ARABIC_LETTERS, ARABIC_LETTER_NAMES } from './arabic';
+import { ARABIC_LETTERS, ARABIC_LETTER_NAMES, formatSurahName } from './arabic';
 
 /**
  * Triggers a browser file download of a given text content with UTF-8 BOM for Arabic Excel compatibility.
@@ -151,7 +151,7 @@ export function exportSurahSummaryToCSV(surah: SurahData, letterCounts: Record<s
   });
 
   const summaryMeta = [
-    `"تقرير سورة: ${surah.name}"`,
+    `"تقرير ${formatSurahName(surah.name)}"`,
     `"الرقم في المصحف: ${surah.number}"`,
     `"مكان النزول: ${surah.revelationType === 'Meccan' ? 'مكية' : 'مدنية'}"`,
     `"عدد الآيات: ${surah.totalAyahs}"`,

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { 
   Flame, 
   Sparkles, 
@@ -10,18 +10,33 @@ import {
   ChevronRight, 
   ChevronLeft, 
   Eye, 
-  Compass
+  Compass,
+  GitMerge,
+  RotateCcw,
+  Check
 } from 'lucide-react';
 import { QuranAyah, SurahData } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
+import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
+import { SearchModeControl } from './search/SearchModeControl';
+import { VerseWordBreakdownModal } from './VerseWordBreakdownModal';
 import { formatSurahName } from '../utils/arabic';
 import { 
   analyzeSurahVerseHeatmap, 
   HeatmapMetricKey, 
   VerseHeatmapItem 
 } from '../utils/verseHeatmapAnalysis';
+import {
+  buildBreakdownGroupId,
+  deriveDefaultQueryForWord,
+  evaluateWordBreakdownQuery,
+  indexSurahForWordBreakdown,
+  normalizeTokenForBreakdown,
+  WordBreakdownExclusionState,
+  WordBreakdownGroupingMode
+} from '../utils/verseWordBreakdownEngine';
 
 export interface VerseHeatmapProps {
   surah?: SurahData;
@@ -175,6 +190,74 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
   const [hoveredVerse, setHoveredVerse] = useState<VerseHeatmapItem | null>(null);
 
   const { activeProfile } = useStatisticalStandards();
+  const unifiedSearch = useUnifiedSearchState('orthographic');
+
+  // Word Breakdown interactive controls & exclusions (scoped to active Surah)
+  const [breakdownGroupingMode, setBreakdownGroupingMode] = useState<WordBreakdownGroupingMode>('exact');
+  const [showBreakdownSearchRules, setShowBreakdownSearchRules] = useState<boolean>(false);
+  const [isMergeSelectMode, setIsMergeSelectMode] = useState<boolean>(false);
+  const [selectedMergeTerms, setSelectedMergeTerms] = useState<string[]>([]);
+  const [exclusionsByGroupId, setExclusionsByGroupId] = useState<Record<string, WordBreakdownExclusionState>>({});
+  const [breakdownModalQuery, setBreakdownModalQuery] = useState<string | null>(null);
+
+  useEffect(() => {
+    setExclusionsByGroupId({});
+    setSelectedMergeTerms([]);
+    setIsMergeSelectMode(false);
+    setBreakdownModalQuery(null);
+  }, [selectedSurahNumber]);
+
+  const emptyExclusionState = useMemo<WordBreakdownExclusionState>(
+    () => ({
+      excludedFormKeys: new Set<string>(),
+      excludedOccurrenceIds: new Set<string>(),
+      excludedRawForms: new Set<string>(),
+    }),
+    []
+  );
+
+  const getExclusionsForGroup = useCallback(
+    (groupId: string): WordBreakdownExclusionState => exclusionsByGroupId[groupId] ?? emptyExclusionState,
+    [exclusionsByGroupId, emptyExclusionState]
+  );
+
+  const handleUpdateExclusions = useCallback(
+    (
+      groupId: string,
+      updater: (prev: WordBreakdownExclusionState) => WordBreakdownExclusionState
+    ) => {
+      setExclusionsByGroupId(prev => {
+        const current = prev[groupId] ?? emptyExclusionState;
+        const next = updater(current);
+        return { ...prev, [groupId]: next };
+      });
+    },
+    [emptyExclusionState]
+  );
+
+  const hasSurahBreakdownExclusions = useMemo(() => {
+    return Object.values<WordBreakdownExclusionState>(exclusionsByGroupId).some(
+      st =>
+        st.excludedFormKeys.size > 0 ||
+        st.excludedOccurrenceIds.size > 0 ||
+        (st.excludedRawForms?.size ?? 0) > 0
+    );
+  }, [exclusionsByGroupId]);
+
+  const surahBreakdownIndex = useMemo(() => {
+    return indexSurahForWordBreakdown(currentAyahs, {
+      searchMode: unifiedSearch.searchMode,
+      orthographicRules: unifiedSearch.orthographicRules,
+      mushafRasmRules: unifiedSearch.mushafRasmRules,
+      profile: activeProfile,
+    });
+  }, [
+    currentAyahs,
+    unifiedSearch.searchMode,
+    unifiedSearch.orthographicRules,
+    unifiedSearch.mushafRasmRules,
+    activeProfile,
+  ]);
 
   // Perform Analysis
   const analysis = useMemo(() => {
@@ -185,6 +268,76 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
   const activeVerseItem = useMemo(() => {
     return analysis.items.find(it => it.verseNumber === selectedVerseNumber) || analysis.items[0] || null;
   }, [analysis.items, selectedVerseNumber]);
+
+  // Live recalculated counts & stems for every non-detached word in the active verse
+  const activeVerseBreakdown = useMemo(() => {
+    if (!activeVerseItem) {
+      return {
+        byWordIdx: [] as Array<{ term: string; activeCount: number; totalCount: number; formsCount: number } | null>,
+        mergeCandidates: [] as Array<{ raw: string; normalized: string }>,
+      };
+    }
+
+    const evalCache = new Map<string, { activeCount: number; totalCount: number; formsCount: number }>();
+    const seenCandidates = new Set<string>();
+    const mergeCandidates: Array<{ raw: string; normalized: string }> = [];
+
+    const byWordIdx = activeVerseItem.words.map(w => {
+      if (w.isDetachedPrefix) return null;
+
+      const normToken = normalizeTokenForBreakdown(
+        w.raw,
+        unifiedSearch.searchMode,
+        unifiedSearch.orthographicRules,
+        unifiedSearch.mushafRasmRules
+      );
+      if (normToken && !seenCandidates.has(normToken)) {
+        seenCandidates.add(normToken);
+        mergeCandidates.push({ raw: w.raw, normalized: normToken });
+      }
+
+      const term =
+        deriveDefaultQueryForWord(
+          w.raw,
+          breakdownGroupingMode,
+          unifiedSearch.searchMode,
+          unifiedSearch.orthographicRules,
+          unifiedSearch.mushafRasmRules
+        ) || normToken;
+
+      if (!term) {
+        return { term: w.clean, activeCount: w.countInSurah, totalCount: w.countInSurah, formsCount: 1 };
+      }
+
+      const groupId = buildBreakdownGroupId(breakdownGroupingMode, term);
+      let cached = evalCache.get(groupId);
+      if (!cached) {
+        const res = evaluateWordBreakdownQuery(
+          surahBreakdownIndex,
+          term,
+          breakdownGroupingMode,
+          getExclusionsForGroup(groupId)
+        );
+        cached = {
+          activeCount: res.activeCount,
+          totalCount: res.totalCount,
+          formsCount: res.totalFormsCount,
+        };
+        evalCache.set(groupId, cached);
+      }
+      return { term, ...cached };
+    });
+
+    return { byWordIdx, mergeCandidates };
+  }, [
+    activeVerseItem,
+    breakdownGroupingMode,
+    unifiedSearch.searchMode,
+    unifiedSearch.orthographicRules,
+    unifiedSearch.mushafRasmRules,
+    surahBreakdownIndex,
+    getExclusionsForGroup,
+  ]);
 
   // Filtered & Sorted items for grid display
   const displayedItems = useMemo(() => {
@@ -988,8 +1141,8 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
           </div>
 
           {/* Interactive Word-by-Word Frequency Breakdown */}
-          <div className="space-y-2 pt-1 font-mono">
-            <div className="flex items-center justify-between text-xs">
+          <div className="space-y-2.5 pt-1 font-mono">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className={`font-bold flex items-center gap-1.5 ${
                 isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'
               }`}>
@@ -997,8 +1150,133 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
                 <span>سحابة مفردات الآية وترددها بالسورة (Word Breakdown):</span>
               </span>
               <span className={`text-[10px] ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-                انقر أو مرر على أي كلمة لعرض عدد تكراراتها في كامل السورة
+                انقر على أي كلمة لفحص صيغها ومواضعها في السورة أو إقصاء خيارات منها
               </span>
+            </div>
+
+            {/* شريط التحكم بطريقة الاحتساب والدمج وقواعد الإملاء والرسم */}
+            <div className={`p-2.5 rounded-[8px] border space-y-2 ${
+              isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
+            }`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className={`text-[11px] font-bold font-sans-arabic ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>
+                    احتساب الكلمة:
+                  </span>
+                  <div className={`inline-flex p-0.5 rounded-[6px] border ${
+                    isLight ? 'bg-[#F1ECE0] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
+                  }`}>
+                    {(
+                      [
+                        { key: 'exact', label: 'صيغة مطابقة' },
+                        { key: 'affixes', label: 'بلواصقها وضمائرها' },
+                        { key: 'partial', label: 'احتواء جزئي' },
+                      ] as const
+                    ).map(opt => (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => {
+                          setBreakdownGroupingMode(opt.key);
+                          setSelectedMergeTerms([]);
+                        }}
+                        className={`px-2.5 py-1 rounded-[4px] text-[11px] font-sans-arabic font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                          breakdownGroupingMode === opt.key
+                            ? 'bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470]'
+                            : isLight
+                            ? 'text-[#53605E] hover:text-[#0F1419]'
+                            : 'text-[#B7C1BC] hover:text-[#F4F0E7]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 font-sans-arabic">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMergeSelectMode(v => !v);
+                      setSelectedMergeTerms([]);
+                    }}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] border text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                      isMergeSelectMode
+                        ? 'bg-[#1A5C5C] text-[#F4F0E7] border-[#1A5C5C] dark:bg-[#2B7470] dark:border-[#2B7470]'
+                        : isLight
+                        ? 'bg-white border-[#DED8C9] text-[#53605E] hover:border-[#1A5C5C]'
+                        : 'bg-[#121C1B] border-[#33433F] text-[#B7C1BC] hover:border-[#4FB7B2]'
+                    }`}
+                  >
+                    <GitMerge className="w-3.5 h-3.5" />
+                    <span>{isMergeSelectMode ? 'إلغاء وضع الدمج' : 'دمج عدة كلمات'}</span>
+                  </button>
+
+                  {isMergeSelectMode && selectedMergeTerms.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setBreakdownModalQuery(selectedMergeTerms.join(' / '))}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] bg-[#B8935F] hover:bg-[#9E7B4A] text-white text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                    >
+                      <span>فحص المدمج ({selectedMergeTerms.length})</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setShowBreakdownSearchRules(v => !v)}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] border text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                      showBreakdownSearchRules
+                        ? 'bg-[#B8935F]/20 border-[#B8935F] text-[#8C6B37] dark:text-[#C5A16A]'
+                        : isLight
+                        ? 'bg-white border-[#DED8C9] text-[#53605E] hover:border-[#1A5C5C]'
+                        : 'bg-[#121C1B] border-[#33433F] text-[#B7C1BC] hover:border-[#4FB7B2]'
+                    }`}
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                    <span>قواعد الإملاء والرسم</span>
+                  </button>
+
+                  {hasSurahBreakdownExclusions && (
+                    <button
+                      type="button"
+                      onClick={() => setExclusionsByGroupId({})}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] border border-[#1A5C5C]/40 dark:border-[#C5A16A]/40 text-[11px] font-bold text-[#1A5C5C] dark:text-[#C5A16A] hover:bg-[#E8F1EF] dark:hover:bg-[#183130] cursor-pointer whitespace-nowrap"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>استعادة الإقصاءات</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {showBreakdownSearchRules && (
+                <div className={`pt-2 border-t ${isLight ? 'border-[#E8E2D6]' : 'border-[#23302D]'}`}>
+                  <SearchModeControl
+                    compact
+                    mode={unifiedSearch.searchMode}
+                    onModeChange={unifiedSearch.setSearchMode}
+                    rules={unifiedSearch.orthographicRules}
+                    presets={unifiedSearch.presets}
+                    activePresetId={unifiedSearch.activePresetId}
+                    isCustomModified={unifiedSearch.isCustomModified}
+                    isSettingsOpen={unifiedSearch.isSettingsOpen}
+                    onToggleSettings={() => unifiedSearch.setIsSettingsOpen(v => !v)}
+                    onUpdateRule={unifiedSearch.updateRule}
+                    onApplyPreset={unifiedSearch.applyPreset}
+                    onSavePreset={unifiedSearch.savePreset}
+                    onDeletePreset={unifiedSearch.deletePreset}
+                    onResetDefaults={unifiedSearch.resetDefaultRules}
+                    mushafRasmRules={unifiedSearch.mushafRasmRules}
+                    isRasmCustomModified={unifiedSearch.isRasmCustomModified}
+                    isRasmSettingsOpen={unifiedSearch.isRasmSettingsOpen}
+                    onToggleRasmSettings={() => unifiedSearch.setIsRasmSettingsOpen(v => !v)}
+                    onUpdateMushafRasmRule={unifiedSearch.updateMushafRasmRule}
+                    onResetMushafRasmDefaults={unifiedSearch.resetDefaultMushafRasmRules}
+                  />
+                </div>
+              )}
             </div>
 
             <div className={`flex flex-wrap items-center gap-1.5 p-3 rounded-[8px] border ${
@@ -1022,32 +1300,66 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
                   );
                 }
 
-                const isHighFreq = w.countInSurah > 10;
+                const breakdownStats = activeVerseBreakdown.byWordIdx[wIdx];
+                const effectiveTerm = breakdownStats?.term || w.clean;
+                const effectiveCount = breakdownStats ? breakdownStats.activeCount : w.countInSurah;
+                const rawTotalCount = breakdownStats ? breakdownStats.totalCount : w.countInSurah;
+                const hasExcludedItems = effectiveCount < rawTotalCount;
+                const isSelectedForMerge = isMergeSelectMode && selectedMergeTerms.includes(effectiveTerm);
+
+                const isHighFreq = effectiveCount > 10;
+                const isEffectiveHapax = effectiveCount === 1;
+
                 return (
-                  <div
+                  <button
                     key={wIdx}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-mono transition-all select-none ${
-                      w.isTopKeyword
-                        ? 'bg-[#F7F2E8] text-[#8C6B37] dark:bg-[#262118] dark:text-[#C5A16A] border-[#C5A16A]/50 font-bold shadow-2xs'
+                    type="button"
+                    onClick={() => {
+                      if (isMergeSelectMode) {
+                        setSelectedMergeTerms(prev =>
+                          prev.includes(effectiveTerm)
+                            ? prev.filter(t => t !== effectiveTerm)
+                            : [...prev, effectiveTerm]
+                        );
+                      } else {
+                        setBreakdownModalQuery(effectiveTerm);
+                      }
+                    }}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-mono transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A5C5C] ${
+                      isSelectedForMerge
+                        ? 'bg-[#1A5C5C] text-[#F4F0E7] border-[#1A5C5C] dark:bg-[#2B7470] dark:border-[#4FB7B2] shadow-2xs'
+                        : hasExcludedItems
+                        ? 'border-dashed border-[#B8935F] bg-[#F7F2E8]/70 dark:bg-[#262118]/70 text-[#8C6B37] dark:text-[#C5A16A]'
+                        : w.isTopKeyword
+                        ? 'bg-[#F7F2E8] text-[#8C6B37] dark:bg-[#262118] dark:text-[#C5A16A] border-[#C5A16A]/50 font-bold shadow-2xs hover:border-[#B8935F]'
                         : isHighFreq
-                        ? 'bg-[#E8F1EF] text-[#1A5C5C] dark:bg-[#163331] dark:text-[#4FB7B2] border-[#1A5C5C]/35 font-medium'
-                        : w.isHapax
-                        ? isLight ? 'bg-[#EDE8D8] text-[#53605E] border-[#DED8C9]' : 'bg-[#172322] text-[#A8BCB9] border-[#33433F]'
-                        : isLight ? 'bg-white text-[#0F1419] border-[#DED8C9] shadow-2xs' : 'bg-[#172322] text-[#F4F0E7] border-[#33433F]'
+                        ? 'bg-[#E8F1EF] text-[#1A5C5C] dark:bg-[#163331] dark:text-[#4FB7B2] border-[#1A5C5C]/35 font-medium hover:border-[#1A5C5C]'
+                        : isEffectiveHapax
+                        ? isLight ? 'bg-[#EDE8D8] text-[#53605E] border-[#DED8C9] hover:border-[#1A5C5C]' : 'bg-[#172322] text-[#A8BCB9] border-[#33433F] hover:border-[#4FB7B2]'
+                        : isLight ? 'bg-white text-[#0F1419] border-[#DED8C9] shadow-2xs hover:border-[#1A5C5C]' : 'bg-[#172322] text-[#F4F0E7] border-[#33433F] hover:border-[#4FB7B2]'
                     }`}
-                    title={`الكلمة: «${w.clean}» — تكررت ${w.countInSurah} مرة في ${formatSurahName(currentSurahData.name)}${w.isTopKeyword ? ' (من الكلمات المحورية)' : ''}`}
+                    title={
+                      isMergeSelectMode
+                        ? `تحديد «${effectiveTerm}» للدمج (${effectiveCount} مرة في ${formatSurahName(currentSurahData.name)})`
+                        : `انقر لفحص «${effectiveTerm}» وإقصاء خيارات منها — ${effectiveCount}${hasExcludedItems ? ` من أصل ${rawTotalCount}` : ''} مرة في ${formatSurahName(currentSurahData.name)}`
+                    }
                   >
+                    {isSelectedForMerge && <Check className="w-3 h-3 shrink-0" />}
                     <span className={`font-heading font-bold text-sm ${
-                      isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'
+                      isSelectedForMerge
+                        ? 'text-white'
+                        : isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'
                     }`}>{w.raw}</span>
-                    <span className={`text-[10px] px-1 py-0.2 rounded font-mono ${
-                      w.isTopKeyword 
-                        ? 'bg-[#C5A16A]/20 text-[#8C6B37] dark:text-[#C5A16A]' 
+                    <span className={`text-[10px] px-1 py-0.2 rounded font-mono tabular-nums ${
+                      isSelectedForMerge
+                        ? 'bg-white/20 text-white'
+                        : w.isTopKeyword
+                        ? 'bg-[#C5A16A]/20 text-[#8C6B37] dark:text-[#C5A16A]'
                         : isLight ? 'bg-[#DED8C9]/70 text-[#0F1419]' : 'bg-[#101817] text-[#F4F0E7]'
                     }`}>
-                      ×{w.countInSurah}
+                      ×{effectiveCount}{hasExcludedItems ? `/${rawTotalCount}` : ''}
                     </span>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -1159,6 +1471,24 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
 
       </div>
 
+      {breakdownModalQuery !== null && activeVerseItem && (
+        <VerseWordBreakdownModal
+          isOpen={true}
+          onClose={() => setBreakdownModalQuery(null)}
+          surahName={formatSurahName(currentSurahData.name)}
+          surahNumber={selectedSurahNumber}
+          surahIndex={surahBreakdownIndex}
+          initialQuery={breakdownModalQuery}
+          activeVerseNumber={activeVerseItem.verseNumber}
+          activeVerseWords={activeVerseBreakdown.mergeCandidates}
+          groupingMode={breakdownGroupingMode}
+          onChangeGroupingMode={setBreakdownGroupingMode}
+          searchState={unifiedSearch}
+          getExclusionsForGroup={getExclusionsForGroup}
+          onUpdateExclusions={handleUpdateExclusions}
+          onOpenInReader={onOpenInReader}
+        />
+      )}
     </div>
   );
 };

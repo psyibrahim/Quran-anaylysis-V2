@@ -218,7 +218,7 @@ export const MushafDiffTable: React.FC<MushafDiffTableProps> = ({ onOpenSurah })
                       type="button"
                       onClick={() => handleSelectSurah(item.number)}
                       className="px-3 py-1 rounded-[5px] text-xs font-bold transition-all cursor-pointer bg-[#1A5C5C]/10 hover:bg-[#1A5C5C] text-[#1A5C5C] hover:text-white border border-[#1A5C5C]/30 flex items-center gap-1 mx-auto"
-                      title={`مقارنة سورة ${formatSurahName(item.name)} متزامناً بين المصحفين`}
+                      title={`مقارنة ${formatSurahName(item.name)} متزامناً بين المصحفين`}
                     >
                       <BookOpen className="w-3.5 h-3.5" />
                       <span>مقارنة متزامنة ←</span>

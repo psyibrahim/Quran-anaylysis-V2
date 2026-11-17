@@ -337,7 +337,7 @@ const SurahExplorerComponent: React.FC<SurahExplorerProps> = ({
                 </div>
                 <div className="text-base font-bold text-[#F4F0E7] flex items-center gap-1.5 flex-wrap">
                   <span className="font-heading font-black text-lg text-[#F4F0E7]">
-                    سورة {formatSurahName(corpusSummary.maxAyahsSurah?.name || 'البقرة')}
+                    {formatSurahName(corpusSummary.maxAyahsSurah?.name || 'البقرة')}
                   </span>
                   <span className="font-mono text-xs font-extrabold text-[#C5A16A] tabular-nums">
                     ({corpusSummary.maxAyahsSurah?.totalAyahs} آية · {corpusSummary.maxWordsSurah?.totalWords.toLocaleString()} ك)
@@ -941,9 +941,21 @@ const SurahExplorerComponent: React.FC<SurahExplorerProps> = ({
                       <span>العنقود</span>
                     </MathTooltip>
                   </th>
-                  <th className="p-2.5">الآيات</th>
-                  <th className="p-2.5">الكلمات</th>
-                  <th className="p-2.5">الحروف</th>
+                  <th className="p-2.5">
+                    <MathTooltip metricId="totalAyahs" showUnderline={true}>
+                      <span>الآيات</span>
+                    </MathTooltip>
+                  </th>
+                  <th className="p-2.5">
+                    <MathTooltip metricId="totalWords" showUnderline={true}>
+                      <span>الكلمات</span>
+                    </MathTooltip>
+                  </th>
+                  <th className="p-2.5">
+                    <MathTooltip metricId="totalChars" showUnderline={true}>
+                      <span>الحروف</span>
+                    </MathTooltip>
+                  </th>
                   <th className="p-2.5">
                     <MathTooltip metricId="ttr" showUnderline={true}>
                       <span>تنوع المفردات</span>

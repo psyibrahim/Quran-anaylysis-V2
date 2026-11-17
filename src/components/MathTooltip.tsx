@@ -91,6 +91,7 @@ export const MathTooltip: React.FC<MathTooltipProps> = ({
         title={title}
         symbol={metric.symbol}
         englishName={metric.englishName}
+        statisticalQuestion={metric.statisticalQuestion}
         meaning={meaning}
         howCalculated={howCalculated}
         currentValue={value}

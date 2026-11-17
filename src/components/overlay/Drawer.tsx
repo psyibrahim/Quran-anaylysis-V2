@@ -137,18 +137,24 @@ export const Drawer: React.FC<DrawerProps> = ({
   return createPortal(
     <div
       className={`fixed inset-0 ${zBackdropClass} isolate animate-in fade-in duration-200 ${backdropClassName}`}
+      onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => {
+        e.stopPropagation();
         if (closeOnBackdropClick && e.target === e.currentTarget) {
           onClose();
         }
       }}
+      onKeyDown={(e) => e.stopPropagation()}
       dir={resolvedDir}
     >
       {/* Backdrop dark blur layer */}
       <div 
         className="fixed inset-0 bg-black/65 backdrop-blur-xs transition-opacity cursor-pointer" 
         aria-hidden="true" 
-        onClick={closeOnBackdropClick ? onClose : undefined}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (closeOnBackdropClick) onClose();
+        }}
       />
 
       {/* Drawer Panel */}

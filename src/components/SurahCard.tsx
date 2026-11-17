@@ -114,20 +114,26 @@ export const SurahCard: React.FC<SurahCardProps> = ({
         {/* Zone 2: Core Statistical Metric Grid (3-Column Layout strictly maintained for tests) */}
         <div className="grid grid-cols-3 gap-1.5 mb-3 text-center bg-[#F7F4EA] dark:bg-[#121C1B] p-2 rounded-[6px] border border-[#E8E2D6] dark:border-[#23302D]">
           <div className="p-1 rounded-[4px]">
-            <span className="block text-[10px] text-[#7B8885] dark:text-[#7D8C87] font-sans-arabic mb-0.5">الآيات</span>
-            <span className="font-mono font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
+            <MathTooltip metricId="totalAyahs" value={`${surah.totalAyahs} آية`} showUnderline={true} as="span">
+              <span className="text-[10px] text-[#7B8885] dark:text-[#7D8C87] font-sans-arabic mb-0.5">الآيات</span>
+            </MathTooltip>
+            <span className="block font-mono font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
               {surah.totalAyahs}
             </span>
           </div>
           <div className="p-1 rounded-[4px] border-x border-[#E8E2D6] dark:border-[#23302D]">
-            <span className="block text-[10px] text-[#7B8885] dark:text-[#7D8C87] font-sans-arabic mb-0.5">كلمة قرآنية</span>
-            <span className="font-mono font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
+            <MathTooltip metricId="totalWords" value={`${surah.totalWords.toLocaleString()} كلمة قرآنية`} showUnderline={true} as="span">
+              <span className="text-[10px] text-[#7B8885] dark:text-[#7D8C87] font-sans-arabic mb-0.5">كلمة قرآنية</span>
+            </MathTooltip>
+            <span className="block font-mono font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
               {surah.totalWords.toLocaleString()}
             </span>
           </div>
           <div className="p-1 rounded-[4px]">
-            <span className="block text-[10px] text-[#7B8885] dark:text-[#7D8C87] font-sans-arabic mb-0.5">الحروف</span>
-            <span className="font-mono font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
+            <MathTooltip metricId="totalChars" value={`${surah.totalChars.toLocaleString()} وحدة حرفية`} showUnderline={true} as="span">
+              <span className="text-[10px] text-[#7B8885] dark:text-[#7D8C87] font-sans-arabic mb-0.5">الحروف</span>
+            </MathTooltip>
+            <span className="block font-mono font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
               {surah.totalChars.toLocaleString()}
             </span>
           </div>
@@ -193,7 +199,7 @@ export const SurahCard: React.FC<SurahCardProps> = ({
                   <div
                     key={char}
                     className="flex flex-col items-center justify-center p-1.5 rounded-[6px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#2E423E] hover:border-[#1A5C5C]/50 dark:hover:border-[#C5A16A]/50 transition-colors"
-                    title={`حرف «${char}»: ورد ${count ? count.toLocaleString() : 0} مرة بنسبة ${formattedPct}% في سورة ${surah.name}`}
+                    title={`حرف «${char}»: ورد ${count ? count.toLocaleString() : 0} مرة بنسبة ${formattedPct}% في ${formatSurahName(surah.name)}`}
                   >
                     <div className="flex items-center gap-1 mb-0.5">
                       <span className="font-heading font-bold text-base text-[#0F1419] dark:text-[#F4F0E7] leading-none">
@@ -239,7 +245,7 @@ export const SurahCard: React.FC<SurahCardProps> = ({
               onClick={() => onOpenInReader(surah.number)}
               className="p-1.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#EFECE2] dark:hover:bg-[#1C3331] transition-colors cursor-pointer"
               title="فتح في قراءة المصحف"
-              aria-label={`فتح سورة ${surah.name} في المصحف`}
+              aria-label={`فتح ${formatSurahName(surah.name)} في المصحف`}
             >
               <BookOpen className="w-3.5 h-3.5" />
             </button>
@@ -250,7 +256,7 @@ export const SurahCard: React.FC<SurahCardProps> = ({
             onClick={() => onCompareWith(surah.number)}
             className="p-1.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#EFECE2] dark:hover:bg-[#1C3331] transition-colors cursor-pointer"
             title="مقارنة مع سورة أخرى"
-            aria-label={`مقارنة سورة ${surah.name} مع سورة أخرى`}
+            aria-label={`مقارنة ${formatSurahName(surah.name)} مع سورة أخرى`}
           >
             <GitCompare className="w-3.5 h-3.5" />
           </button>

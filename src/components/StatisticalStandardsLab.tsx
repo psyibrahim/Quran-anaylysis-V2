@@ -49,7 +49,7 @@ import {
   formatMappingChain,
 } from '../utils/statisticalStandardsEngine';
 import { getEffectiveSurahsAndStats } from '../utils/statisticalStandardsIntegration';
-import { formatStatValue, formatSurahName } from '../utils/arabic';
+import { formatStatValue, formatSurahName, getCleanSurahName } from '../utils/arabic';
 import { ResearchCard } from './ui/ResearchCard';
 import { ResearchButton } from './ui/ResearchButton';
 import { SegmentedControl } from './ui/SegmentedControl';
@@ -1555,7 +1555,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                         {item.maxSurah && (
                           <div
                             className="text-[10px] text-[#7B8885] dark:text-[#7D8C87] truncate pt-0.5"
-                            title={`أعلى سورة: ${item.maxSurah.name}`}
+                            title={`أعلى سورة: ${getCleanSurahName(item.maxSurah.name)}`}
                           >
                             الأعلى: {formatSurahName(item.maxSurah.name)} (
                             {item.maxSurah.count})

@@ -8,6 +8,7 @@ export interface TermExplainerModalProps {
   title: string;
   symbol?: string;
   englishName?: string;
+  statisticalQuestion?: string;
   meaning: string;
   howCalculated: string;
   currentValue?: string | number;
@@ -21,10 +22,12 @@ export const TermExplainerModal: React.FC<TermExplainerModalProps> = ({
   title,
   symbol,
   englishName,
+  statisticalQuestion,
   meaning,
   howCalculated,
   currentValue,
   formula,
+  range,
 }) => {
   return (
     <Modal
@@ -84,6 +87,18 @@ export const TermExplainerModal: React.FC<TermExplainerModalProps> = ({
           </div>
         )}
 
+        {statisticalQuestion && (
+          <div className="p-3.5 rounded-[6px] border border-[#1A5C5C]/30 dark:border-[#C5A16A]/35 bg-[#FBF9F2] dark:bg-[#172322] space-y-1.5">
+            <div className="flex items-center gap-1.5 text-xs font-bold font-heading text-[#1A5C5C] dark:text-[#C5A16A]">
+              <HelpCircle className="w-3.5 h-3.5 shrink-0" />
+              <span>السؤال الإحصائي الذي يجيب عنه الرقم:</span>
+            </div>
+            <p className="text-sm font-semibold leading-relaxed text-[#0F1419] dark:text-[#F4F0E7] font-sans-arabic">
+              {statisticalQuestion}
+            </p>
+          </div>
+        )}
+
         <div className="p-3.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] space-y-1.5">
           <div className="flex items-center gap-1.5 text-xs font-bold font-heading text-[#1A5C5C] dark:text-[#79A9A0]">
             <BookOpen className="w-3.5 h-3.5 shrink-0" />
@@ -108,6 +123,13 @@ export const TermExplainerModal: React.FC<TermExplainerModalProps> = ({
               <div className="py-1.5 px-2.5 rounded-[6px] font-mono text-[11px] dir-ltr text-center select-all border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0]/75 dark:bg-[#121C1B] text-[#1A5C5C] dark:text-[#C5A16A]">
                 {formula}
               </div>
+            </div>
+          )}
+
+          {range && (
+            <div className="pt-1 text-[11px] font-mono text-[#53605E] dark:text-[#B7C1BC] flex items-center justify-between gap-2">
+              <span>المدى / الوحدة:</span>
+              <span className="font-bold text-[#1A5C5C] dark:text-[#C5A16A]">{range}</span>
             </div>
           )}
         </div>

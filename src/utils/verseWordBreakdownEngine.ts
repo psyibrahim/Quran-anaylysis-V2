@@ -1,0 +1,810 @@
+import { QuranAyah } from '../types';
+import {
+  areRasmBasesEquivalent,
+  decomposeRasmClusters,
+  DEFAULT_MUSHAF_RASM_RULES,
+  DEFAULT_ORTHOGRAPHIC_RULES,
+  matchRasmClusters,
+  MushafRasmRulesConfig,
+  normalizeOrthographicText,
+  OrthographicRulesConfig,
+  parseSearchQuery,
+  RASM_ALEF_CHARS,
+  RASM_HAMZA_SEAT_CHARS,
+  RASM_TAA_CHARS,
+  RasmCluster,
+  resolveMushafRasmRules,
+  resolveOrthographicRules,
+  SearchMode,
+} from '../search';
+import { tokenizeAyah } from '../search/tokenizer';
+import {
+  BASELINE_STANDARD_PROFILE,
+  StatisticalStandardProfile,
+  tokenizeStatisticalUnitsDetailed,
+} from './statisticalStandardsEngine';
+
+export type WordBreakdownGroupingMode = 'exact' | 'affixes' | 'partial';
+
+export interface WordBreakdownOccurrence {
+  /** Unique occurrence id inside the Surah: `${ayahNumber}:${unitIndex}` */
+  readonly id: string;
+  readonly surahNumber: number;
+  readonly ayahNumber: number;
+  /** 1-based word index from `tokenizeAyah` for accurate verse highlighting */
+  readonly wordIndex: number;
+  /** Original unit surface text in the active Mushaf */
+  readonly rawText: string;
+  /** Normalized form key under active SearchMode + normalization rules */
+  readonly normalizedKey: string;
+}
+
+export interface WordBreakdownRawFormCount {
+  readonly rawText: string;
+  readonly count: number;
+  readonly totalCount: number;
+}
+
+export interface WordBreakdownFormGroup {
+  readonly key: string;
+  readonly count: number;
+  readonly totalCount: number;
+  readonly primaryRawForm: string;
+  readonly rawForms: readonly WordBreakdownRawFormCount[];
+  readonly occurrences: readonly WordBreakdownOccurrence[];
+}
+
+export interface WordBreakdownExclusionState {
+  readonly excludedFormKeys: ReadonlySet<string>;
+  readonly excludedOccurrenceIds: ReadonlySet<string>;
+  readonly excludedRawForms?: ReadonlySet<string>;
+}
+
+export interface SurahBreakdownIndex {
+  readonly surahNumber: number;
+  readonly occurrences: readonly WordBreakdownOccurrence[];
+  readonly byNormalizedKey: ReadonlyMap<string, readonly WordBreakdownOccurrence[]>;
+  readonly ayahTexts: ReadonlyMap<number, string>;
+  readonly searchMode: SearchMode;
+  readonly orthographicRules: OrthographicRulesConfig;
+  readonly mushafRasmRules: MushafRasmRulesConfig;
+}
+
+export interface WordBreakdownQueryResult {
+  readonly query: string;
+  readonly terms: readonly string[];
+  readonly isValid: boolean;
+  readonly error?: string;
+  readonly groupingMode: WordBreakdownGroupingMode;
+  readonly forms: readonly WordBreakdownFormGroup[];
+  readonly totalCount: number;
+  readonly activeCount: number;
+  readonly totalFormsCount: number;
+  readonly activeFormsCount: number;
+  readonly activeRawForms: readonly WordBreakdownRawFormCount[];
+  readonly allMatchedOccurrences: readonly WordBreakdownOccurrence[];
+  readonly activeOccurrences: readonly WordBreakdownOccurrence[];
+}
+
+// السوابق العربية المتصلة المعتمدة (متوافقة مع مختبر الترددات القرآنية)
+const ALL_PROCLITICS: readonly string[] = [
+  'افبال', 'فبال', 'وبال', 'فكال', 'وكال',
+  'أفبال', 'ابال', 'أبال',
+  'افبٱل', 'فبٱل', 'وبٱل', 'فكٱل', 'وكٱل',
+  'ابٱل', 'أبٱل',
+  'وال', 'فال', 'بال', 'كال', 'ولل', 'فلل', 'ويا', 'فيا',
+  'وٱل', 'فٱل', 'بٱل', 'كٱل',
+  'ال', 'ٱل', 'لل', 'يا', 'وب', 'ول', 'فب', 'فل',
+  'و', 'ف', 'ب', 'ل',
+].sort((a, b) => b.length - a.length);
+
+const ALL_PROCLITIC_SET = new Set<string>(ALL_PROCLITICS);
+
+// الضمائر المتصلة
+const ENCLITICS: readonly string[] = [
+  'هما', 'كما', 'هم', 'هن', 'كم', 'كن', 'ها', 'نا', 'ني', 'ه', 'ك', 'ي',
+].sort((a, b) => b.length - a.length);
+
+const ENCLITIC_SET = new Set<string>(ENCLITICS);
+
+// كلمات وأدوات وظيفية لا يُجرد منها أصل عند اشتقاق الكلمة الافتراضية
+const FUNCTION_NON_STEMS = new Set<string>([
+  'من', 'في', 'عن', 'ان', 'او', 'ام', 'بل', 'قد', 'لم', 'لن', 'لو', 'هل', 'ما', 'لا', 'اذ', 'كل', 'كم', 'كي', 'ال', 'ٱل', 'يا',
+  'الا', 'إلا', 'الى', 'إلى', 'على', 'ولا', 'فلا', 'وان', 'فان', 'بان', 'لان', 'كان', 'لولا', 'اما', 'إما', 'انما', 'كانما', 'حتى', 'لدى',
+  'لعل', 'ليت', 'لكن', 'هما', 'هم', 'هن', 'كن', 'انهم', 'انكم', 'اننا', 'انه', 'انها', 'وانه', 'فانه',
+  'ليس', 'منها', 'منهم', 'منكم', 'فيها', 'فيهم', 'عنهم', 'عنها', 'لهم', 'لكم', 'لنا', 'لها', 'بهم', 'بكم', 'بها', 'بنا',
+  'عليهم', 'عليكم', 'علينا', 'عليه', 'عليها', 'اليهم', 'اليكم', 'الينا', 'اليه', 'اليها',
+]);
+
+// أسماء ثنائية الحروف يصح تجريد لواصقها عند اشتقاق الاستعلام الافتراضي
+const BILATERAL_NOUN_STEMS = new Set<string>(['رب', 'يد', 'اب', 'اخ', 'دم', 'فم', 'حم']);
+
+// صيغ لفظ الجلالة الخاصة في العربية والرسم العثماني (بما فيها تالله، اللهم، لله، ولله، فلله)
+const ALLAH_ORTHO_FORMS = new Set<string>([
+  'الله', 'والله', 'فالله', 'بالله', 'كالله', 'تالله', 'وتالله', 'فتالله', 'ابالله', 'وبالله', 'فبالله',
+  'لله', 'ولله', 'فلله',
+  'اللهم', 'واللهم', 'فاللهم', 'فللهم',
+]);
+
+const ALLAH_RASM_BASE_FORMS = new Set<string>([
+  'الله', 'ٱلله',
+  'والله', 'وٱلله', 'فالله', 'فٱلله', 'بالله', 'بٱلله', 'كالله', 'كٱلله',
+  'تالله', 'تٱلله', 'وتالله', 'وتٱلله', 'فتالله', 'فتٱلله',
+  'ابالله', 'ابٱلله', 'وبالله', 'وبٱلله', 'فبالله', 'فبٱلله',
+  'لله', 'ولله', 'فلله',
+  'اللهم', 'ٱللهم', 'واللهم', 'وٱللهم', 'فاللهم', 'فٱللهم', 'فللهم',
+]);
+
+function stripEdgePunctuation(raw: string): string {
+  return raw
+    .replace(/[\u06D6-\u06DC\u06DE-\u06ED\uFEFF\u200E\u200F]/g, '')
+    .replace(/[.,،:؛!؟"'\(\)«»\-_\/\\\[\]۝۩۞]/g, '')
+    .trim();
+}
+
+export function normalizeTokenForBreakdown(
+  rawText: string,
+  searchMode: SearchMode,
+  orthographicRules?: Partial<OrthographicRulesConfig>,
+  mushafRasmRules?: Partial<MushafRasmRulesConfig>
+): string {
+  const cleanedRaw = stripEdgePunctuation(rawText);
+  if (!cleanedRaw) return '';
+
+  if (searchMode === 'orthographic') {
+    const resolved = resolveOrthographicRules({ ...orthographicRules, matchScope: 'partial' });
+    return normalizeOrthographicText(cleanedRaw, resolved).text.trim();
+  }
+
+  const resolvedRasm = resolveMushafRasmRules(mushafRasmRules);
+  const clusters = decomposeRasmClusters(cleanedRaw);
+  let out = '';
+  for (const c of clusters) {
+    if (c.isSpace) continue;
+    const ch = c.rasmBase;
+    if (resolvedRasm.unifyAlef && RASM_ALEF_CHARS.has(ch)) {
+      out += 'ا';
+    } else if (resolvedRasm.unifyAlifMaqsuraWithAlef && (ch === 'ى' || ch === 'ا')) {
+      out += 'ا';
+    } else if (resolvedRasm.unifyHamzaSeats && RASM_HAMZA_SEAT_CHARS.has(ch)) {
+      out += 'ء';
+    } else if (resolvedRasm.unifyTaaMaftuhaAndMarbuta && RASM_TAA_CHARS.has(ch)) {
+      out += 'ة';
+    } else {
+      out += ch;
+    }
+    if (c.hasDaggerAlif && ch !== '\u0670') {
+      out += '\u0670';
+    }
+  }
+  return out;
+}
+
+function toAllahBareCheckKey(text: string): string {
+  return text
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640\uFEFF\u200E\u200F]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .trim();
+}
+
+function isAllahFamilyTerm(
+  text: string,
+  searchMode: SearchMode,
+  orthographicRules?: Partial<OrthographicRulesConfig>
+): boolean {
+  if (!text) return false;
+  if (searchMode === 'orthographic') {
+    const resolved = resolveOrthographicRules({ ...orthographicRules, matchScope: 'partial' });
+    const norm = normalizeOrthographicText(text, resolved).text.trim();
+    if (ALLAH_ORTHO_FORMS.has(norm)) return true;
+  }
+  const bare = toAllahBareCheckKey(text);
+  return ALLAH_RASM_BASE_FORMS.has(bare);
+}
+
+function isExactWordMatchInRasm(
+  rawWord: string,
+  queryTerm: string,
+  mushafRasmRules?: Partial<MushafRasmRulesConfig>
+): boolean {
+  const wClusters = decomposeRasmClusters(stripEdgePunctuation(rawWord));
+  const qClusters = decomposeRasmClusters(stripEdgePunctuation(queryTerm));
+  if (wClusters.length === 0 || qClusters.length === 0) return false;
+  if (wClusters.length !== qClusters.length) return false;
+
+  const resolved = resolveMushafRasmRules(mushafRasmRules);
+  for (let i = 0; i < qClusters.length; i++) {
+    const wc = wClusters[i];
+    const qc = qClusters[i];
+    if (wc.isSpace !== qc.isSpace) return false;
+    if (!areRasmBasesEquivalent(wc.rasmBase, qc.rasmBase, resolved)) return false;
+    if (qc.hasDaggerAlif !== wc.hasDaggerAlif) return false;
+  }
+  return true;
+}
+
+function isValidAffixPairForOrthographicStem(
+  wordNorm: string,
+  stemNorm: string
+): boolean {
+  if (!wordNorm || !stemNorm) return false;
+  if (wordNorm === stemNorm) return true;
+
+  // حالة عائلة لفظ الجلالة (الله، والله، بالله، تالله، اللهم، لله، ولله، فلله...)
+  if (ALLAH_ORTHO_FORMS.has(stemNorm) && ALLAH_ORTHO_FORMS.has(wordNorm)) {
+    return true;
+  }
+
+  const candidateStems = new Set<string>([stemNorm]);
+  if (stemNorm.endsWith('ة')) {
+    candidateStems.add(`${stemNorm.slice(0, -1)}ت`);
+  }
+  if (stemNorm.endsWith('ى')) {
+    candidateStems.add(`${stemNorm.slice(0, -1)}ا`);
+  }
+
+  for (const sForm of candidateStems) {
+    const usesTransformedEnd = sForm !== stemNorm;
+    let searchIdx = 0;
+    while (searchIdx <= wordNorm.length - sForm.length) {
+      const idx = wordNorm.indexOf(sForm, searchIdx);
+      if (idx === -1) break;
+
+      const prefix = wordNorm.slice(0, idx);
+      const suffix = wordNorm.slice(idx + sForm.length);
+
+      const prefixOk = prefix === '' || ALL_PROCLITIC_SET.has(prefix);
+      const suffixOk = usesTransformedEnd
+        ? suffix.length > 0 && suffix !== 'ني' && ENCLITIC_SET.has(suffix)
+        : suffix === '' || ENCLITIC_SET.has(suffix);
+
+      if (prefixOk && suffixOk) {
+        return true;
+      }
+      searchIdx = idx + 1;
+    }
+  }
+
+  return false;
+}
+
+function isValidAffixForMushafRasmEntry(
+  rawSurface: string,
+  term: string,
+  mushafRasmRules?: Partial<MushafRasmRulesConfig>
+): boolean {
+  const cleanSurface = stripEdgePunctuation(rawSurface);
+  const cleanTerm = stripEdgePunctuation(term);
+  if (!cleanSurface || !cleanTerm) return false;
+
+  // حالة عائلة لفظ الجلالة في رسم المصحف الحقيقي (الله، ٱلله، والله، بالله، تٱلله، ٱللهم، لله، ولله...)
+  const termBare = toAllahBareCheckKey(cleanTerm);
+  const surfaceBare = toAllahBareCheckKey(cleanSurface);
+  if (ALLAH_RASM_BASE_FORMS.has(termBare) && ALLAH_RASM_BASE_FORMS.has(surfaceBare)) {
+    return true;
+  }
+
+  const tClusters = decomposeRasmClusters(cleanSurface);
+  const qClusters = decomposeRasmClusters(cleanTerm);
+  if (tClusters.length === 0 || qClusters.length === 0) return false;
+
+  const resolved = resolveMushafRasmRules(mushafRasmRules);
+  const qLen = qClusters.length;
+  const tLen = tClusters.length;
+
+  const checkSpanAt = (startIdx: number, endIdx: number): boolean => {
+    const prefixClusters = tClusters.slice(0, startIdx);
+    const suffixClusters = tClusters.slice(endIdx);
+
+    const prefixBase = prefixClusters.map(c => c.rasmBase).join('');
+    const suffixBase = suffixClusters.map(c => c.rasmBase).join('');
+
+    const isVocativeDaggerYa =
+      prefixClusters.length === 1 &&
+      prefixClusters[0].rasmBase === 'ي' &&
+      prefixClusters[0].hasDaggerAlif;
+    const isConjunctionVocativeDaggerYa =
+      prefixClusters.length === 2 &&
+      (prefixClusters[0].rasmBase === 'و' || prefixClusters[0].rasmBase === 'ف') &&
+      prefixClusters[1].rasmBase === 'ي' &&
+      prefixClusters[1].hasDaggerAlif;
+
+    const prefixOk =
+      prefixBase === '' ||
+      ALL_PROCLITIC_SET.has(prefixBase) ||
+      isVocativeDaggerYa ||
+      isConjunctionVocativeDaggerYa;
+
+    const suffixOk = suffixBase === '' || ENCLITIC_SET.has(suffixBase);
+    return prefixOk && suffixOk;
+  };
+
+  if (tLen >= qLen) {
+    for (let i = 0; i <= tLen - qLen; i++) {
+      let ok = true;
+      for (let k = 0; k < qLen; k++) {
+        const qc = qClusters[k];
+        const tc = tClusters[i + k];
+        if (qc.isSpace !== tc.isSpace) {
+          ok = false;
+          break;
+        }
+        if (qc.isSpace) continue;
+        if (!areRasmBasesEquivalent(qc.rasmBase, tc.rasmBase, resolved)) {
+          ok = false;
+          break;
+        }
+        if (qc.hasDaggerAlif && !tc.hasDaggerAlif) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok && checkSpanAt(i, i + qLen)) {
+        return true;
+      }
+    }
+  }
+
+  const directSpans = matchRasmClusters(tClusters, qClusters, resolved);
+  if (directSpans.length > 0 && tLen === qLen) return true;
+
+  if (cleanTerm.endsWith('ة')) {
+    const tVariant = `${cleanTerm.slice(0, -1)}ت`;
+    const tVarClusters: RasmCluster[] = decomposeRasmClusters(tVariant);
+    if (tLen >= tVarClusters.length) {
+      for (let i = 0; i <= tLen - tVarClusters.length; i++) {
+        let ok = true;
+        for (let k = 0; k < tVarClusters.length; k++) {
+          if (!areRasmBasesEquivalent(tVarClusters[k].rasmBase, tClusters[i + k].rasmBase, resolved)) {
+            ok = false;
+            break;
+          }
+          if (tVarClusters[k].hasDaggerAlif && !tClusters[i + k].hasDaggerAlif) {
+            ok = false;
+            break;
+          }
+        }
+        if (ok) {
+          const suffixBase = tClusters.slice(i + tVarClusters.length).map(c => c.rasmBase).join('');
+          const prefixBase = tClusters.slice(0, i).map(c => c.rasmBase).join('');
+          if (
+            (prefixBase === '' || ALL_PROCLITIC_SET.has(prefixBase)) &&
+            suffixBase.length > 0 &&
+            suffixBase !== 'ني' &&
+            ENCLITIC_SET.has(suffixBase)
+          ) {
+            return true;
+          }
+        }
+      }
+    }
+  }
+
+  return false;
+}
+
+/**
+ * تحديد الصيغة المرجعية الافتراضية لكلمة عند النقر عليها في سحابة المفردات
+ */
+export function deriveDefaultQueryForWord(
+  rawWord: string,
+  groupingMode: WordBreakdownGroupingMode,
+  searchMode: SearchMode,
+  orthographicRules?: Partial<OrthographicRulesConfig>,
+  mushafRasmRules?: Partial<MushafRasmRulesConfig>
+): string {
+  const norm = normalizeTokenForBreakdown(rawWord, searchMode, orthographicRules, mushafRasmRules);
+  if (!norm) return '';
+  if (groupingMode === 'exact') return norm;
+
+  if (isAllahFamilyTerm(rawWord, searchMode, orthographicRules)) {
+    return searchMode === 'mushaf_rasm' && !resolveMushafRasmRules(mushafRasmRules).unifyAlef
+      ? 'ٱلله'
+      : 'الله';
+  }
+
+  // في وضع رسم المصحف بدون توحيد، نبدأ بالتجريد الإملائي المحافظ للكشف عن السوابق/الضمائر فقط إن تطابق مع الكلمة
+  const plainForStem =
+    searchMode === 'orthographic'
+      ? norm
+      : decomposeRasmClusters(stripEdgePunctuation(rawWord))
+          .filter(c => !c.isSpace)
+          .map(c => c.rasmBase)
+          .join('');
+
+  if (FUNCTION_NON_STEMS.has(plainForStem) || FUNCTION_NON_STEMS.has(toAllahBareCheckKey(plainForStem))) {
+    return norm;
+  }
+
+  const tryStrip = (candidate: string): string | null => {
+    const prefixes = ['', ...ALL_PROCLITICS];
+    const suffixes = ['', ...ENCLITICS];
+
+    let bestStem: string | null = null;
+    for (const p of prefixes) {
+      if (p && !candidate.startsWith(p)) continue;
+      const afterP = candidate.slice(p.length);
+      for (const s of suffixes) {
+        if (s && !afterP.endsWith(s)) continue;
+        const core = afterP.slice(0, afterP.length - s.length);
+        if (!core || FUNCTION_NON_STEMS.has(toAllahBareCheckKey(core))) continue;
+        const bareCore = toAllahBareCheckKey(core);
+        const minLen = BILATERAL_NOUN_STEMS.has(bareCore) ? 2 : 3;
+        if (core.length < minLen) continue;
+        if (!bestStem || core.length < bestStem.length) {
+          bestStem = core;
+        }
+      }
+    }
+    return bestStem;
+  };
+
+  const derived = tryStrip(plainForStem);
+  if (derived && derived !== plainForStem) {
+    const matchesSelf =
+      searchMode === 'orthographic'
+        ? isValidAffixPairForOrthographicStem(norm, derived)
+        : isValidAffixForMushafRasmEntry(rawWord, derived, mushafRasmRules);
+    if (matchesSelf) return derived;
+  }
+
+  return norm;
+}
+
+export function buildBreakdownGroupId(
+  groupingMode: WordBreakdownGroupingMode,
+  query: string
+): string {
+  const parsed = parseSearchQuery(query);
+  const canonicalTerms =
+    parsed.terms.length > 0
+      ? Array.from(new Set(parsed.terms.map(t => t.trim()).filter(Boolean))).sort()
+      : [query.trim()];
+  return `${groupingMode}::${canonicalTerms.join(' / ')}`;
+}
+
+/**
+ * فهرسة السورة النشطة لاستكشاف مفردات الآيات وتطبيق التجميع والإقصاء وقواعد الإملاء والرسم
+ */
+export function indexSurahForWordBreakdown(
+  ayahs: readonly QuranAyah[],
+  options: {
+    searchMode: SearchMode;
+    orthographicRules?: Partial<OrthographicRulesConfig>;
+    mushafRasmRules?: Partial<MushafRasmRulesConfig>;
+    profile?: StatisticalStandardProfile;
+  }
+): SurahBreakdownIndex {
+  const {
+    searchMode,
+    orthographicRules,
+    mushafRasmRules,
+    profile = BASELINE_STANDARD_PROFILE,
+  } = options;
+
+  const resolvedOrtho = resolveOrthographicRules({ ...orthographicRules, matchScope: 'partial' });
+  const resolvedRasm = resolveMushafRasmRules(mushafRasmRules);
+
+  const occurrences: WordBreakdownOccurrence[] = [];
+  const byNormalizedKey = new Map<string, WordBreakdownOccurrence[]>();
+  const ayahTexts = new Map<number, string>();
+  const surahNumber = ayahs[0]?.surahNumber ?? 1;
+  const isCliticsActive = profile.wordRules.tokenizationStrategy === 'morphological_clitics';
+
+  for (const ayah of ayahs) {
+    const rawAyahText = ayah.textUthmani || ayah.textSimple || '';
+    ayahTexts.set(ayah.numberInSurah, rawAyahText);
+
+    const ayahTokens = tokenizeAyah(rawAyahText, surahNumber, ayah.numberInSurah).filter(
+      t => t.type === 'word' && t.wordIndex !== null
+    );
+
+    if (!isCliticsActive) {
+      for (let i = 0; i < ayahTokens.length; i++) {
+        const tok = ayahTokens[i];
+        const normKey = normalizeTokenForBreakdown(
+          tok.rawText,
+          searchMode,
+          resolvedOrtho,
+          resolvedRasm
+        );
+        if (!normKey) continue;
+
+        const occ: WordBreakdownOccurrence = {
+          id: `${ayah.numberInSurah}:${tok.wordIndex}`,
+          surahNumber,
+          ayahNumber: ayah.numberInSurah,
+          wordIndex: tok.wordIndex!,
+          rawText: tok.rawText,
+          normalizedKey: normKey,
+        };
+        occurrences.push(occ);
+        const list = byNormalizedKey.get(normKey);
+        if (list) {
+          list.push(occ);
+        } else {
+          byNormalizedKey.set(normKey, [occ]);
+        }
+      }
+      continue;
+    }
+
+    // عند تفعيل معيار فصل السوابق: نُفهرس الوحدات المعجمية غير المفصولة مع ربطها برقم الكلمة الأصلية للإبراز
+    const detailedUnits = tokenizeStatisticalUnitsDetailed(rawAyahText, profile);
+    let origTokenCursor = 0;
+    let unitSeq = 0;
+
+    for (const unit of detailedUnits) {
+      if (unit.isDetachedPrefix) {
+        continue;
+      }
+      const normKey = normalizeTokenForBreakdown(
+        unit.text,
+        searchMode,
+        resolvedOrtho,
+        resolvedRasm
+      );
+      if (!normKey) continue;
+
+      let matchedIdx = origTokenCursor;
+      while (
+        matchedIdx < ayahTokens.length &&
+        !ayahTokens[matchedIdx].rawText.includes(unit.text)
+      ) {
+        matchedIdx++;
+      }
+      if (matchedIdx < ayahTokens.length) {
+        origTokenCursor = matchedIdx;
+      }
+      const mappedWordIndex = ayahTokens[origTokenCursor]?.wordIndex ?? unitSeq + 1;
+      unitSeq++;
+
+      const occ: WordBreakdownOccurrence = {
+        id: `${ayah.numberInSurah}:u${unitSeq}:${mappedWordIndex}`,
+        surahNumber,
+        ayahNumber: ayah.numberInSurah,
+        wordIndex: mappedWordIndex,
+        rawText: unit.text,
+        normalizedKey: normKey,
+      };
+      occurrences.push(occ);
+      const list = byNormalizedKey.get(normKey);
+      if (list) {
+        list.push(occ);
+      } else {
+        byNormalizedKey.set(normKey, [occ]);
+      }
+    }
+  }
+
+  return {
+    surahNumber,
+    occurrences,
+    byNormalizedKey,
+    ayahTexts,
+    searchMode,
+    orthographicRules: resolvedOrtho,
+    mushafRasmRules: resolvedRasm,
+  };
+}
+
+function doesOccurrenceMatchTerm(
+  occ: WordBreakdownOccurrence,
+  term: string,
+  normTerm: string,
+  groupingMode: WordBreakdownGroupingMode,
+  index: SurahBreakdownIndex
+): boolean {
+  if (!term.trim() || !normTerm) return false;
+
+  if (index.searchMode === 'orthographic') {
+    if (groupingMode === 'exact') {
+      return occ.normalizedKey === normTerm;
+    }
+    if (groupingMode === 'affixes') {
+      return isValidAffixPairForOrthographicStem(occ.normalizedKey, normTerm);
+    }
+    return occ.normalizedKey.includes(normTerm);
+  }
+
+  // رسم المصحف الحقيقي
+  if (groupingMode === 'exact') {
+    return isExactWordMatchInRasm(occ.rawText, term, index.mushafRasmRules);
+  }
+  if (groupingMode === 'affixes') {
+    return isValidAffixForMushafRasmEntry(occ.rawText, term, index.mushafRasmRules);
+  }
+
+  const wClusters = decomposeRasmClusters(occ.rawText);
+  const qClusters = decomposeRasmClusters(term);
+  return qClusters.length > 0 && matchRasmClusters(wClusters, qClusters, index.mushafRasmRules).length > 0;
+}
+
+/**
+ * تقييم استعلام (كلمة واحدة أو عدة كلمات مفصولة بـ /) داخل السورة النشطة مع تطبيق الإقصاءات
+ */
+export function evaluateWordBreakdownQuery(
+  index: SurahBreakdownIndex,
+  query: string,
+  groupingMode: WordBreakdownGroupingMode,
+  exclusions?: Partial<WordBreakdownExclusionState>
+): WordBreakdownQueryResult {
+  const parsed = parseSearchQuery(query);
+  if (parsed.kind === 'empty') {
+    return {
+      query,
+      terms: [],
+      isValid: true,
+      groupingMode,
+      forms: [],
+      totalCount: 0,
+      activeCount: 0,
+      totalFormsCount: 0,
+      activeFormsCount: 0,
+      activeRawForms: [],
+      allMatchedOccurrences: [],
+      activeOccurrences: [],
+    };
+  }
+  if (parsed.kind === 'invalid') {
+    return {
+      query,
+      terms: [],
+      isValid: false,
+      error: parsed.error || 'صيغة الاستعلام غير صالحة.',
+      groupingMode,
+      forms: [],
+      totalCount: 0,
+      activeCount: 0,
+      totalFormsCount: 0,
+      activeFormsCount: 0,
+      activeRawForms: [],
+      allMatchedOccurrences: [],
+      activeOccurrences: [],
+    };
+  }
+
+  const terms = parsed.terms.map(t => t.trim()).filter(Boolean);
+  const preparedTerms = terms
+    .map(term => ({
+      raw: term,
+      norm: normalizeTokenForBreakdown(
+        term,
+        index.searchMode,
+        index.orthographicRules,
+        index.mushafRasmRules
+      ),
+    }))
+    .filter(t => t.norm.length > 0);
+
+  if (preparedTerms.length === 0) {
+    return {
+      query,
+      terms,
+      isValid: true,
+      groupingMode,
+      forms: [],
+      totalCount: 0,
+      activeCount: 0,
+      totalFormsCount: 0,
+      activeFormsCount: 0,
+      activeRawForms: [],
+      allMatchedOccurrences: [],
+      activeOccurrences: [],
+    };
+  }
+
+  const excludedForms = exclusions?.excludedFormKeys;
+  const excludedOccs = exclusions?.excludedOccurrenceIds;
+  const excludedRaws = exclusions?.excludedRawForms;
+
+  // جمع المواضع المطابقة لأي مصطلح دون تكرار عبر occ.id
+  const matchedOccs: WordBreakdownOccurrence[] = [];
+  const formBuckets = new Map<string, WordBreakdownOccurrence[]>();
+
+  for (const occ of index.occurrences) {
+    let matched = false;
+    for (const pt of preparedTerms) {
+      if (doesOccurrenceMatchTerm(occ, pt.raw, pt.norm, groupingMode, index)) {
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) continue;
+
+    matchedOccs.push(occ);
+    const bucket = formBuckets.get(occ.normalizedKey);
+    if (bucket) {
+      bucket.push(occ);
+    } else {
+      formBuckets.set(occ.normalizedKey, [occ]);
+    }
+  }
+
+  const isOccExcluded = (occ: WordBreakdownOccurrence): boolean => {
+    if (excludedForms?.has(occ.normalizedKey)) return true;
+    if (excludedOccs?.has(occ.id)) return true;
+    if (excludedRaws?.has(occ.rawText)) return true;
+    return false;
+  };
+
+  const forms: WordBreakdownFormGroup[] = [];
+  let activeFormsCount = 0;
+
+  for (const [formKey, occs] of formBuckets.entries()) {
+    const isFormExcluded = Boolean(excludedForms?.has(formKey));
+    const rawMap = new Map<string, { totalCount: number; count: number }>();
+
+    for (const occ of occs) {
+      const entry = rawMap.get(occ.rawText) ?? { totalCount: 0, count: 0 };
+      entry.totalCount += 1;
+      if (!isOccExcluded(occ)) {
+        entry.count += 1;
+      }
+      rawMap.set(occ.rawText, entry);
+    }
+
+    const rawForms: WordBreakdownRawFormCount[] = Array.from(rawMap.entries())
+      .map(([rawText, counts]) => ({
+        rawText,
+        count: counts.count,
+        totalCount: counts.totalCount,
+      }))
+      .sort((a, b) => b.totalCount - a.totalCount || a.rawText.localeCompare(b.rawText));
+
+    const activeInForm = isFormExcluded
+      ? 0
+      : occs.reduce((sum, occ) => sum + (isOccExcluded(occ) ? 0 : 1), 0);
+
+    if (!isFormExcluded && activeInForm > 0) {
+      activeFormsCount += 1;
+    }
+
+    forms.push({
+      key: formKey,
+      count: activeInForm,
+      totalCount: occs.length,
+      primaryRawForm: rawForms[0]?.rawText ?? formKey,
+      rawForms,
+      occurrences: occs,
+    });
+  }
+
+  forms.sort((a, b) => b.totalCount - a.totalCount || a.key.localeCompare(b.key));
+
+  const activeOccurrences = matchedOccs.filter(occ => !isOccExcluded(occ));
+
+  const activeRawMap = new Map<string, { totalCount: number; count: number }>();
+  for (const occ of matchedOccs) {
+    if (excludedForms?.has(occ.normalizedKey)) continue;
+    const prev = activeRawMap.get(occ.rawText) ?? { totalCount: 0, count: 0 };
+    prev.totalCount += 1;
+    if (!isOccExcluded(occ)) {
+      prev.count += 1;
+    }
+    activeRawMap.set(occ.rawText, prev);
+  }
+
+  const activeRawForms: WordBreakdownRawFormCount[] = Array.from(activeRawMap.entries())
+    .map(([rawText, counts]) => ({
+      rawText,
+      count: counts.count,
+      totalCount: counts.totalCount,
+    }))
+    .sort((a, b) => b.totalCount - a.totalCount || a.rawText.localeCompare(b.rawText));
+
+  return {
+    query,
+    terms,
+    isValid: true,
+    groupingMode,
+    forms,
+    totalCount: matchedOccs.length,
+    activeCount: activeOccurrences.length,
+    totalFormsCount: forms.length,
+    activeFormsCount,
+    activeRawForms,
+    allMatchedOccurrences: matchedOccs,
+    activeOccurrences,
+  };
+}
