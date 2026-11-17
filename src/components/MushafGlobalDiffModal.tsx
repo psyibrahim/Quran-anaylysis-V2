@@ -232,6 +232,8 @@ export const MushafGlobalDiffModal: React.FC<MushafGlobalDiffModalProps> = ({
   const [isComputing, setIsComputing] = useState<boolean>(
     !cachedDiffs || cachedDiffs.length === 0
   );
+  const [computedSurahCount, setComputedSurahCount] = useState<number>(0);
+  const [visibleCount, setVisibleCount] = useState<number>(50);
 
   useEffect(() => {
     if (cachedDiffs && cachedDiffs.length > 0) {
@@ -240,18 +242,59 @@ export const MushafGlobalDiffModal: React.FC<MushafGlobalDiffModalProps> = ({
       return;
     }
 
-    if (!isOpen) return;
+    if (!isOpen || actualKufiCorpus.length === 0) return;
+
+    let cancelled = false;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    let rafId: number | null = null;
+    const accumulated: GlobalDiffItem[] = [];
+    let index = 0;
 
     setIsComputing(true);
-    const timer = setTimeout(() => {
-      const results = computeAllGlobalDiffs(actualKufiCorpus, actualMadaniCorpus);
-      setAllGlobalDiffs(results);
-      setIsComputing(false);
-      onDiffsComputed?.(results);
-    }, 35);
+    setComputedSurahCount(0);
 
-    return () => clearTimeout(timer);
+    const processChunk = () => {
+      if (cancelled) return;
+      const chunkStart = performance.now();
+      while (index < actualKufiCorpus.length) {
+        const kSurah = actualKufiCorpus[index];
+        const mSurah = actualMadaniCorpus.find(s => s.number === kSurah.number);
+        if (mSurah) {
+          accumulated.push(...computeAllGlobalDiffs([kSurah], [mSurah]));
+        }
+        index += 1;
+        if (performance.now() - chunkStart >= 14) {
+          break;
+        }
+      }
+
+      if (cancelled) return;
+      setComputedSurahCount(index);
+
+      if (index < actualKufiCorpus.length) {
+        timerId = setTimeout(processChunk, 0);
+      } else {
+        setAllGlobalDiffs(accumulated);
+        setIsComputing(false);
+        onDiffsComputed?.(accumulated);
+      }
+    };
+
+    rafId = requestAnimationFrame(() => {
+      if (cancelled) return;
+      timerId = setTimeout(processChunk, 0);
+    });
+
+    return () => {
+      cancelled = true;
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      if (timerId !== null) clearTimeout(timerId);
+    };
   }, [isOpen, cachedDiffs, actualKufiCorpus, actualMadaniCorpus, onDiffsComputed]);
+
+  useEffect(() => {
+    setVisibleCount(50);
+  }, [isOpen, activeSearchQuery, selectedType, selectedVerificationFilter, selectedSurahFilter]);
 
   const searchParsed = useMemo(() => parseSearchQuery(searchQuery), [searchQuery]);
 
@@ -438,8 +481,10 @@ export const MushafGlobalDiffModal: React.FC<MushafGlobalDiffModalProps> = ({
           </button>
 
           <button
+            type="button"
             onClick={onClose}
-            className={`p-2 rounded-[8px] transition-all ${
+            aria-label="إغلاق"
+            className={`p-2 rounded-[8px] transition-all cursor-pointer ${
               isLight
                 ? 'hover:bg-[#F0EDE1] text-[#53605E]'
                 : 'hover:bg-[#163330] text-[#B7C1BC]'
@@ -597,12 +642,23 @@ export const MushafGlobalDiffModal: React.FC<MushafGlobalDiffModalProps> = ({
       </div>
 
       {/* Results List */}
-      <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3">
+      <div
+        className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3"
+        onScroll={e => {
+          const el = e.currentTarget;
+          if (
+            visibleCount < filteredItems.length &&
+            el.scrollHeight - el.scrollTop - el.clientHeight < 300
+          ) {
+            setVisibleCount(prev => Math.min(filteredItems.length, prev + 50));
+          }
+        }}
+      >
         {isComputing ? (
           <div className="py-24 text-center space-y-3">
             <div className="w-9 h-9 border-3 border-[#1A5C5C] dark:border-[#C5A16A] border-t-transparent rounded-full animate-spin mx-auto" />
             <p className="text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
-              جاري فهرسة وتحليل مواضع الاختلاف بين المصحفين عبر الـ 114 سورة...
+              جاري فهرسة وتحليل مواضع الاختلاف بين المصحفين ({computedSurahCount} / {actualKufiCorpus.length} سورة)...
             </p>
             <p className="text-xs text-[#7B8885] dark:text-[#8B9B96]">
               تُجرى هذه العملية مرة واحدة فقط وتُحفظ محلياً داخل جلسة المقارنة
@@ -619,7 +675,7 @@ export const MushafGlobalDiffModal: React.FC<MushafGlobalDiffModalProps> = ({
             </p>
           </div>
         ) : (
-          filteredItems.map(item => {
+          filteredItems.slice(0, visibleCount).map(item => {
             const catMeta = item.primaryCategory
               ? getCategoryVisualMeta(
                   item.primaryCategory,
@@ -763,6 +819,21 @@ export const MushafGlobalDiffModal: React.FC<MushafGlobalDiffModalProps> = ({
               </div>
             );
           })
+        )}
+        {!isComputing && visibleCount < filteredItems.length && (
+          <div className="pt-2 pb-1 text-center">
+            <button
+              type="button"
+              onClick={() => setVisibleCount(prev => Math.min(filteredItems.length, prev + 100))}
+              className={`px-4 py-2 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+                isLight
+                  ? 'bg-[#FBF9F2] hover:bg-[#F0EDE1] border-[#DED8C9] text-[#1A5C5C]'
+                  : 'bg-[#163330] hover:bg-[#1C423E] border-[#33433F] text-[#C5A16A]'
+              }`}
+            >
+              عرض المزيد ({filteredItems.length - visibleCount} موضعاً متبقياً)
+            </button>
+          </div>
         )}
       </div>
 
