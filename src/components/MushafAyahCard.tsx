@@ -3,10 +3,18 @@ import {
   ArrowRightLeft,
   Split,
   GitMerge,
-  Sparkles
+  Sparkles,
 } from 'lucide-react';
 import { QuranAyah } from '../types';
-import { AyahShiftInfo, WordTokenAnalysis } from '../utils/mushafVerseDiff';
+import {
+  AyahShiftInfo,
+  DiffCategory,
+  getCategoryVisualMeta,
+  VerificationStatus,
+  WordDiffType,
+  WordDisplayProjection,
+  WordTokenAnalysis,
+} from '../utils/mushafVerseDiff';
 import { ColoringMode, WordDiffDepth } from './MushafDifferenceToolbar';
 
 export interface WordClickInfo {
@@ -14,6 +22,11 @@ export interface WordClickInfo {
   partner?: string;
   type: string;
   explanation?: string;
+  primaryCategory?: DiffCategory;
+  secondaryTags?: DiffCategory[];
+  verificationStatus?: VerificationStatus;
+  sourceRef?: string;
+  hasDaggerAlifDiff?: boolean;
 }
 
 export interface MushafAyahCardProps {
@@ -24,6 +37,7 @@ export interface MushafAyahCardProps {
   isSelected: boolean;
   shiftInfo?: AyahShiftInfo;
   wordTokens?: WordTokenAnalysis[];
+  wordProjections?: WordDisplayProjection[];
   coloringMode: ColoringMode;
   wordDiffDepth: WordDiffDepth;
   showCrossVerseStops: boolean;
@@ -35,8 +49,22 @@ export interface MushafAyahCardProps {
 const fontClasses: Record<'normal' | 'large' | 'xlarge', string> = {
   normal: 'text-lg leading-[2.2]',
   large: 'text-xl leading-[2.4]',
-  xlarge: 'text-2xl leading-[2.6]'
+  xlarge: 'text-2xl leading-[2.6]',
 };
+
+function mapLegacyTypeToCategory(legacyType: WordDiffType): DiffCategory {
+  switch (legacyType) {
+    case 'reading_diff':
+      return 'canonical_qiraah';
+    case 'lexical_diff':
+      return 'lexical_variant';
+    case 'orthographic_diff':
+      return 'rasm_orthography';
+    case 'identical':
+    default:
+      return 'identical';
+  }
+}
 
 export const MushafAyahCardComponent: React.FC<MushafAyahCardProps> = ({
   id,
@@ -46,12 +74,13 @@ export const MushafAyahCardComponent: React.FC<MushafAyahCardProps> = ({
   isSelected,
   shiftInfo,
   wordTokens = [],
+  wordProjections,
   coloringMode,
   wordDiffDepth,
   showCrossVerseStops,
   fontSize,
   onSelectAyah,
-  onWordClick
+  onWordClick,
 }) => {
   const isKufi = mushaf === 'kufi';
 
@@ -59,7 +88,10 @@ export const MushafAyahCardComponent: React.FC<MushafAyahCardProps> = ({
     if (isKufi) {
       onSelectAyah(ayahNum);
     } else {
-      const target = (ayah.numberInHafs && ayah.numberInHafs.length > 0) ? ayah.numberInHafs[0] : ayahNum;
+      const target =
+        ayah.numberInHafs && ayah.numberInHafs.length > 0
+          ? ayah.numberInHafs[0]
+          : ayahNum;
       onSelectAyah(target);
     }
   };
@@ -69,12 +101,10 @@ export const MushafAyahCardComponent: React.FC<MushafAyahCardProps> = ({
       ? 'bg-[#1A5C5C]/10 border-[#1A5C5C] ring-1 ring-[#1A5C5C]'
       : 'bg-[#2E7D5A]/10 border-[#2E7D5A] ring-1 ring-[#2E7D5A]'
     : shiftInfo && shiftInfo.type !== 'exact'
-      ? isKufi
-        ? 'bg-[#F7F2E8] dark:bg-[#1D2B29] border-[#B8935F]/40 hover:border-[#1A5C5C]'
-        : 'bg-[#F7F2E8] dark:bg-[#1D2B29] border-[#B8935F]/40 hover:border-[#2E7D5A]'
-      : isKufi
-        ? 'bg-[#F7F4EA]/70 dark:bg-[#121C1B]/70 border-[#DED8C9]/60 dark:border-[#33433F]/60 hover:border-[#1A5C5C]/40'
-        : 'bg-[#F7F4EA]/70 dark:bg-[#121C1B]/70 border-[#DED8C9]/60 dark:border-[#33433F]/60 hover:border-[#2E7D5A]/40';
+    ? 'bg-[#F7F2E8] dark:bg-[#1D2B29] border-[#B8935F]/40 hover:border-[#1A5C5C]'
+    : isKufi
+    ? 'bg-[#F7F4EA]/70 dark:bg-[#121C1B]/70 border-[#DED8C9]/60 dark:border-[#33433F]/60 hover:border-[#1A5C5C]/40'
+    : 'bg-[#F7F4EA]/70 dark:bg-[#121C1B]/70 border-[#DED8C9]/60 dark:border-[#33433F]/60 hover:border-[#2E7D5A]/40';
 
   const fontClass = fontClasses[fontSize] || fontClasses.large;
   const fontFamily = isKufi ? 'font-quran-hafs' : 'font-quran-warsh';
@@ -94,13 +124,16 @@ export const MushafAyahCardComponent: React.FC<MushafAyahCardProps> = ({
 
           {/* Counterpart label */}
           {isKufi ? (
-            shiftInfo && shiftInfo.mappedNumbers.length > 0 && shiftInfo.type !== 'exact' && (
+            shiftInfo &&
+            shiftInfo.mappedNumbers.length > 0 &&
+            shiftInfo.type !== 'exact' && (
               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-[3px] bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] font-bold">
                 ورش: {shiftInfo.mappedNumbers.join('، ')}
               </span>
             )
           ) : (
-            ayah.numberInHafs && ayah.numberInHafs.length > 0 && (
+            ayah.numberInHafs &&
+            ayah.numberInHafs.length > 0 && (
               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-[3px] bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] font-bold">
                 حفص: {ayah.numberInHafs.join('، ')}
               </span>
@@ -123,7 +156,9 @@ export const MushafAyahCardComponent: React.FC<MushafAyahCardProps> = ({
           {isKufi && shiftInfo?.type === 'shifted' && (
             <span className="text-[10px] px-1.5 py-0.5 rounded-[3px] bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] font-bold flex items-center gap-1">
               <ArrowRightLeft className="w-2.5 h-2.5" />
-              <span>زحزحة ({shiftInfo.shiftOffset > 0 ? `+${shiftInfo.shiftOffset}` : shiftInfo.shiftOffset})</span>
+              <span>
+                زحزحة ({shiftInfo.shiftOffset > 0 ? `+${shiftInfo.shiftOffset}` : shiftInfo.shiftOffset})
+              </span>
             </span>
           )}
 
@@ -135,62 +170,126 @@ export const MushafAyahCardComponent: React.FC<MushafAyahCardProps> = ({
           )}
         </div>
 
-        <span className="text-[10px] text-[#7B8885] font-mono">{isKufi ? 'حفص' : 'ورش'}</span>
+        <span className="text-[10px] text-[#7B8885] font-mono">
+          {isKufi ? 'حفص' : 'ورش'}
+        </span>
       </div>
 
       {/* Quranic Text Content */}
       {coloringMode === 'none' || wordTokens.length === 0 ? (
-        <p className={`${fontFamily} text-right select-text text-[#0F1419] dark:text-[#F4F0E7] ${fontClass}`}>
+        <p
+          className={`${fontFamily} text-right select-text text-[#0F1419] dark:text-[#F4F0E7] ${fontClass}`}
+        >
           {ayah.textUthmani}
         </p>
       ) : (
-        <p className={`${fontFamily} text-right select-text text-[#0F1419] dark:text-[#F4F0E7] ${fontClass}`}>
-          {wordTokens.map((token, wIdx) => {
-            const isLexical = token.type === 'lexical_diff';
-            const isReading = token.type === 'reading_diff';
-            const isOrtho = token.type === 'orthographic_diff' && wordDiffDepth === 'all';
-            const isHighlight = 
-              (coloringMode === 'all' || coloringMode === 'words') ? (isLexical || isReading || isOrtho) :
-              coloringMode === 'lexical' ? isLexical :
-              coloringMode === 'farsh' ? (isReading || isOrtho) :
-              false;
+        <p
+          className={`${fontFamily} text-right select-text text-[#0F1419] dark:text-[#F4F0E7] ${fontClass}`}
+        >
+          {wordTokens.map((token, tokIdx) => {
+            if (token.kind === 'symbol') {
+              return (
+                <span
+                  key={`${mushaf}-sym-${ayahNum}-${tokIdx}`}
+                  className="inline-block mx-0.5 text-[#7B8885] dark:text-[#8B9B96]"
+                >
+                  {token.raw}
+                </span>
+              );
+            }
 
-            const crossBreak = showCrossVerseStops 
-              ? shiftInfo?.crossVerseBreaks.find(b => b.wordIndex === wIdx)
-              : undefined;
+            const wIdx = token.wordIndex ?? tokIdx;
+            const proj = wordProjections ? wordProjections[wIdx] : undefined;
 
-            let wordStyle = 'inline-block mx-0.5 transition-colors rounded-[3px]';
-            if (isHighlight) {
-              if (isLexical) {
-                wordStyle += ' bg-[#A84B4B]/15 text-[#A84B4B] dark:text-[#E8BBB0] px-1 py-0.5 border-b-2 border-[#A84B4B] cursor-pointer';
-              } else if (isReading) {
-                wordStyle += ' bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] px-1 py-0.5 border-b-2 border-[#B8935F] cursor-pointer';
-              } else if (isOrtho) {
-                wordStyle += ' bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#79A9A0] px-1 py-0.5 border-b border-dashed border-[#1A5C5C] cursor-pointer';
+            let highlightCat: DiffCategory | null = null;
+            let highlightStatus: VerificationStatus = token.verificationStatus ?? 'verified';
+
+            if (proj) {
+              highlightCat = coloringMode === 'shift' ? null : proj.highlightColorCategory;
+              if (proj.primaryUnit) {
+                highlightStatus = proj.primaryUnit.verificationStatus;
+              }
+            } else {
+              // Fallback when caller omits explicit wordProjections (e.g. unit tests passing tokens directly)
+              const fallbackCat =
+                token.primaryCategory && token.primaryCategory !== 'identical'
+                  ? token.primaryCategory
+                  : mapLegacyTypeToCategory(token.type);
+              const isLex =
+                fallbackCat === 'lexical_variant' || fallbackCat === 'insertion_omission';
+              const isQiraah = fallbackCat === 'canonical_qiraah';
+              const isOrthoOrDia =
+                (fallbackCat === 'rasm_orthography' || fallbackCat === 'diacritic_diff') &&
+                (wordDiffDepth === 'all' || !token.unit || token.verificationStatus !== 'non_substantive');
+              const matchesMode =
+                coloringMode === 'all' || coloringMode === 'words'
+                  ? isLex || isQiraah || isOrthoOrDia
+                  : coloringMode === 'lexical'
+                  ? isLex
+                  : coloringMode === 'farsh'
+                  ? isQiraah || isOrthoOrDia
+                  : false;
+              if (matchesMode && !token.unit?.facets.isPerformanceOnly) {
+                highlightCat = fallbackCat;
               }
             }
 
+            const isHighlight = highlightCat !== null && highlightCat !== 'identical';
+            const visualMeta = isHighlight
+              ? getCategoryVisualMeta(highlightCat, highlightStatus)
+              : null;
+
+            const crossBreak = showCrossVerseStops
+              ? shiftInfo?.crossVerseBreaks.find(b => b.wordIndex === wIdx)
+              : undefined;
+
+            const wordStyle =
+              'inline-block mx-0.5 transition-colors rounded-[3px]' +
+              (visualMeta ? ` ${visualMeta.wordHighlightClass}` : '');
+
+            const activeUnit = proj?.primaryUnit ?? token.unit;
+            const displayTypeLabel = visualMeta?.labelAr ?? 'تطابق';
+            const partnerDisplay = activeUnit
+              ? isKufi
+                ? activeUnit.madaniText
+                : activeUnit.kufiText
+              : token.partner;
+            const explanationDisplay =
+              activeUnit?.verificationMeta.explanationAr ?? token.explanation;
+
             return (
-              <React.Fragment key={`${mushaf}-w-${ayahNum}-${wIdx}`}>
+              <React.Fragment key={`${mushaf}-w-${ayahNum}-${tokIdx}`}>
                 <span
-                  onClick={(e) => {
+                  onClick={e => {
                     if (isHighlight) {
                       e.stopPropagation();
                       onWordClick({
-                        word: token.clean || token.raw,
-                        partner: token.partner,
-                        type: isLexical ? 'اختلاف رسم/حرف' : isReading ? 'اختلاف قراءة/فرش' : 'اختلاف ضبط عثماني',
-                        explanation: token.explanation
+                        word:
+                          (isKufi ? activeUnit?.kufiText : activeUnit?.madaniText) ||
+                          token.clean ||
+                          token.raw,
+                        partner: partnerDisplay,
+                        type: displayTypeLabel,
+                        explanation: explanationDisplay,
+                        primaryCategory: activeUnit?.primaryCategory ?? highlightCat ?? undefined,
+                        secondaryTags: activeUnit?.secondaryTags ?? token.secondaryTags,
+                        verificationStatus: activeUnit?.verificationStatus ?? highlightStatus,
+                        sourceRef: activeUnit?.verificationMeta.sourceRef ?? token.sourceRef,
+                        hasDaggerAlifDiff: activeUnit?.facets.hasDaggerAlifDiff,
                       });
                     }
                   }}
                   className={wordStyle}
-                  title={isHighlight ? (token.explanation || `${token.clean} ↔ ${token.partner}`) : undefined}
+                  title={
+                    isHighlight
+                      ? explanationDisplay || `${token.clean} ↔ ${partnerDisplay || ''}`
+                      : undefined
+                  }
                 >
                   {token.raw}
                 </span>
                 {crossBreak && (
-                  <span 
+                  <span
                     className={`inline-flex items-center gap-1 mx-1.5 px-2 py-0.5 rounded-full text-[11px] font-mono font-bold border align-middle ${
                       isKufi
                         ? 'bg-[#1A5C5C]/15 text-[#1A5C5C] dark:text-[#C5A16A] border-[#1A5C5C]/30'

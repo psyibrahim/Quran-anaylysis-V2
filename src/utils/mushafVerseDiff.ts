@@ -1,18 +1,62 @@
 /**
  * mushafVerseDiff.ts
- * Rigorous mathematical and textual divergence engine comparing Kufi (Hafs) and Madani (Warsh) Mushafs.
- * Provides verse-level shift detection (زحزحة الترقيم وفواصل الآي) and word-level diff analysis (فروق الفرش والرسم).
+ * Unified V2 Mushaf Divergence API wrapping the modular V2 pipeline:
+ *   normalization (allowlist + L0-L3 + isolated L4) ->
+ *   bounded N:M alignment (with interior verse boundaries) ->
+ *   farshCatalog-backed DifferenceUnit classification ->
+ *   per-Mushaf DisplayProjection.
  */
 
 import { QuranAyah } from '../types';
+import { classifyAlignedSpan } from './mushafDiff/classification';
+import {
+  analyzeSurahDivergenceV2,
+  AyahRenderToken,
+  V2AyahEntry,
+  V2SurahAnalysis,
+} from './mushafDiff/engine';
+import { tokenizeAyahText } from './mushafDiff/normalization';
+import {
+  buildDisplayProjection,
+  DEFAULT_LAYER_VISIBILITY,
+  getCategoryVisualMeta,
+  getVerificationStatusLabelAr,
+} from './mushafDiff/projection';
+import {
+  AlignedSpan,
+  DiffCategory,
+  DifferenceUnit,
+  LayerVisibilityConfig,
+  VerificationStatus,
+  WordDisplayProjection,
+} from './mushafDiff/types';
+
+export type {
+  AyahRenderToken,
+  DiffCategory,
+  DifferenceUnit,
+  LayerVisibilityConfig,
+  V2AyahEntry,
+  V2SurahAnalysis,
+  VerificationStatus,
+  WordDisplayProjection,
+};
+
+export {
+  buildDisplayProjection,
+  DEFAULT_LAYER_VISIBILITY,
+  getCategoryVisualMeta,
+  getVerificationStatusLabelAr,
+};
 
 export type VerseShiftType = 'exact' | 'shifted' | 'split' | 'merged';
 export type WordDiffType = 'identical' | 'lexical_diff' | 'reading_diff' | 'orthographic_diff';
 
 export interface CrossVerseBreak {
-  wordIndex: number; // 0-indexed word after which counterpart ended
+  wordIndex: number; // 0-indexed word inside ayah (local QuranWordUnit index) after which counterpart ended
   counterpartAyahNumber: number;
   counterpartMushaf: 'kufi' | 'madani';
+  anchorConfidence?: 'exact_token' | 'interpolated_interior';
   label: string;
 }
 
@@ -21,8 +65,8 @@ export interface AyahShiftInfo {
   surahNumber: number;
   numberInSurah: number;
   type: VerseShiftType;
-  shiftOffset: number; // e.g. 0, +1, -1, +2
-  mappedNumbers: number[]; // the counterpart ayah numbers
+  shiftOffset: number;
+  mappedNumbers: number[];
   isSplitPart?: boolean;
   isMergedMulti?: boolean;
   badgeLabel: string;
@@ -34,22 +78,31 @@ export interface AyahShiftInfo {
   lexicalDiffCount: number;
   hasReadingDiff: boolean;
   readingDiffCount: number;
+  /** Unique V2 DifferenceUnits intersecting this ayah */
+  differenceUnits: DifferenceUnit[];
 }
 
 export interface WordTokenAnalysis {
+  kind: 'word' | 'symbol';
   raw: string;
   clean: string;
+  wordIndex?: number;
   type: WordDiffType;
+  primaryCategory: DiffCategory;
+  secondaryTags: DiffCategory[];
+  verificationStatus: VerificationStatus;
+  unit?: DifferenceUnit;
   partner?: string;
   partnerType?: WordDiffType;
   explanation?: string;
+  sourceRef?: string;
 }
 
 export interface SurahDivergenceAnalysis {
   surahNumber: number;
   kufiAyahsCount: number;
   madaniAyahsCount: number;
-  ayahDifference: number; // madani - kufi
+  ayahDifference: number;
   exactMatchesCount: number;
   shiftedVersesCount: number;
   splitVersesCount: number;
@@ -61,275 +114,262 @@ export interface SurahDivergenceAnalysis {
   madaniShiftMap: Map<number, AyahShiftInfo>;
   kufiWordDiffs: Map<number, WordTokenAnalysis[]>;
   madaniWordDiffs: Map<number, WordTokenAnalysis[]>;
-  divergentAyahNumbers: number[]; // Kufi ayah numbers that have shift, split, merge, or word diff
-}
-
-// Helper: normalize arabic word for phonetic and consonantal comparison
-export function stripAllDiacriticsAndStops(word: string): string {
-  return word
-    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u08F0-\u08FF\uFE70-\uFEFF]/g, '')
-    .replace(/[ٱإأآء]/g, 'ا')
-    .replace(/[يىئ]/g, 'ي')
-    .replace(/ة/g, 'ه')
-    .replace(/[ۖۗۚۛۜ۝]/g, '')
-    .replace(/[^\u0621-\u064A]/g, '');
-}
-
-// Clean Quranic token preserving base letters and core vowels
-export function cleanQuranToken(token: string): string {
-  return token.replace(/[ۖۗۚۛۜ۝]/g, '').trim();
+  divergentAyahNumbers: number[];
+  /** Full Phase 2/3 V2 analysis */
+  v2Analysis: V2SurahAnalysis;
 }
 
 /**
- * Compare two words and classify the divergence type:
- * - identical: Exact string equality
- * - lexical_diff: Different base consonants/letters or added/removed words (e.g. ووصى vs وأوصى, وسارعوا vs سارعوا, تكون vs يكون)
- * - reading_diff: Dagger alifs, reading variants, or significant vowel/hamza changes (e.g. مالك vs ملك, يخادعون vs يخدعون)
- * - orthographic_diff: Standard Maghribi/Warsh vs Hafs orthography (alif wasla dots, tanween variants, etc.)
+ * Clean Quranic token using explicit V2 allowlist normalization.
  */
-export function classifyWordDifference(wordK: string, wordM: string): { type: WordDiffType; explanation?: string } {
-  if (!wordK || !wordM) {
-    return { type: 'lexical_diff', explanation: wordK ? 'واردة في الكوفي دون المدني' : 'واردة في المدني دون الكوفي' };
+export function cleanQuranToken(token: string): string {
+  const { words } = tokenizeAyahText(token, 1);
+  return words[0]?.cleanQuranic ?? '';
+}
+
+function mapCategoryToLegacyType(category: DiffCategory, isPerformanceOnly: boolean): WordDiffType {
+  if (isPerformanceOnly) return 'identical';
+  switch (category) {
+    case 'canonical_qiraah':
+      return 'reading_diff';
+    case 'lexical_variant':
+    case 'insertion_omission':
+    case 'verse_boundary':
+      return 'lexical_diff';
+    case 'rasm_orthography':
+    case 'diacritic_diff':
+      return 'orthographic_diff';
+    case 'encoding_convention':
+    case 'waqf_and_mushaf_symbols':
+    case 'identical':
+    default:
+      return 'identical';
   }
+}
 
-  const cleanK = cleanQuranToken(wordK);
-  const cleanM = cleanQuranToken(wordM);
+/**
+ * Classify a single word pair through the V2 pipeline (allowlist + farshCatalog + zero heuristics).
+ */
+export function classifyWordPair(
+  wordK: string,
+  wordM: string,
+  surahNumber = 0,
+  ayahNumber = 1
+): {
+  unit: DifferenceUnit | null;
+  primaryCategory: DiffCategory;
+  verificationStatus: VerificationStatus;
+  secondaryTags: DiffCategory[];
+  legacyType: WordDiffType;
+  explanation?: string;
+  sourceRef?: string;
+} {
+  const kTok = tokenizeAyahText(wordK || '', ayahNumber).words;
+  const mTok = tokenizeAyahText(wordM || '', ayahNumber).words;
 
-  if (cleanK === cleanM) {
-    return { type: 'identical' };
-  }
+  const span: AlignedSpan = {
+    spanId: `pair-s${surahNumber}-a${ayahNumber}`,
+    relationKind:
+      kTok.length === 1 && mTok.length === 0
+        ? '1:0'
+        : kTok.length === 0 && mTok.length === 1
+        ? '0:1'
+        : '1:1',
+    kufiUnits: kTok,
+    madaniUnits: mTok,
+    alignmentCost: { rawCost: 0, normalizedCost: 0, justification: 'exact_l1' },
+    internalVerseBoundaries: [],
+    differenceUnits: [],
+  };
 
-  // Check hamza variations (e.g. مومنون vs مؤمنون, يومنون vs يؤمنون)
-  const isHamzaDiff = ((cleanK.includes('ؤ') || cleanK.includes('ء')) && cleanM.includes('و')) ||
-                      (cleanK.includes('و') && (cleanM.includes('ؤ') || cleanM.includes('ء'))) ||
-                      (cleanK.includes('ئ') && cleanM.includes('ي')) ||
-                      (cleanK.includes('ي') && cleanM.includes('ئ')) ||
-                      (cleanK.includes('أ') && cleanM.includes('ا')) ||
-                      (cleanK.includes('ا') && cleanM.includes('أ'));
+  const units = classifyAlignedSpan(span, { surahNumber, spanIndex: 0 });
+  const primary = units.find(u => u.primaryCategory !== 'waqf_and_mushaf_symbols') ?? units[0] ?? null;
 
-  const baseK = stripAllDiacriticsAndStops(cleanK);
-  const baseM = stripAllDiacriticsAndStops(cleanM);
-
-  // If hamza substitution / ibdal where consonant frames match
-  if (isHamzaDiff && (baseK.replace(/ؤ/g, 'و').replace(/ئ/g, 'ي') === baseM.replace(/ؤ/g, 'و').replace(/ئ/g, 'ي'))) {
+  if (!primary) {
     return {
-      type: 'reading_diff',
-      explanation: `اختلاف تحقيق الهمز وإبداله: (${cleanK}) عند حفص مقابل (${cleanM}) عند ورش`
+      unit: null,
+      primaryCategory: 'identical',
+      verificationStatus: 'non_substantive',
+      secondaryTags: [],
+      legacyType: 'identical',
     };
   }
 
-  // If dagger alif differs (e.g. مَٰلِكِ vs مَلِكِ, or يُخَٰدِعُونَ vs يَخْدَعُونَ)
-  const hasDaggerK = cleanK.includes('\u0670');
-  const hasDaggerM = cleanM.includes('\u0670');
-  if (hasDaggerK !== hasDaggerM) {
-    return {
-      type: 'reading_diff',
-      explanation: hasDaggerK 
-        ? `حفص: (${cleanK}) بإثبات الألف الخنجرية | ورش: (${cleanM}) بالقصر وحذف الألف`
-        : `ورش: (${cleanM}) بإثبات الألف الخنجرية | حفص: (${cleanK}) بالقصر وحذف الألف`
-    };
-  }
-
-  // If base consonants differ:
-  if (baseK !== baseM) {
-    return {
-      type: 'lexical_diff',
-      explanation: `اختلاف في رسم الكلمة وحروفها: (${cleanK}) في الكوفي مقابل (${cleanM}) في المدني`
-    };
-  }
-
-  // Diacritic / wasla / regional orthography
   return {
-    type: 'orthographic_diff',
-    explanation: `اختلاف ضبط ورسم عثماني مغربي: (${cleanK}) ↔ (${cleanM})`
+    unit: primary,
+    primaryCategory: primary.primaryCategory,
+    verificationStatus: primary.verificationStatus,
+    secondaryTags: primary.secondaryTags,
+    legacyType: mapCategoryToLegacyType(primary.primaryCategory, primary.facets.isPerformanceOnly),
+    explanation: primary.verificationMeta.explanationAr,
+    sourceRef: primary.verificationMeta.sourceRef,
   };
 }
 
 /**
- * Align words between a Kufi text segment and a Madani text segment using LCS.
+ * Backwards-compatible helper delegating strictly to V2 `classifyWordPair`.
  */
-export function alignAndDiffVerseWords(textKufi: string, textMadani: string): {
-  tokensKufi: WordTokenAnalysis[];
-  tokensMadani: WordTokenAnalysis[];
-  diffCount: number;
-} {
-  const wordsK = textKufi.trim().split(/\s+/).filter(Boolean);
-  const wordsM = textMadani.trim().split(/\s+/).filter(Boolean);
+export function classifyWordDifference(
+  wordK: string,
+  wordM: string,
+  surahNumber = 0,
+  ayahNumber = 1
+): { type: WordDiffType; explanation?: string; unit?: DifferenceUnit | null } {
+  const res = classifyWordPair(wordK, wordM, surahNumber, ayahNumber);
+  return {
+    type: res.legacyType,
+    explanation: res.explanation,
+    unit: res.unit,
+  };
+}
 
-  const n = wordsK.length;
-  const m = wordsM.length;
+function buildRenderWordTokens(
+  entry: V2AyahEntry,
+  mushaf: 'kufi' | 'madani'
+): WordTokenAnalysis[] {
+  const unitByWordIdx = new Map<number, DifferenceUnit>();
+  const priority = (u: DifferenceUnit): number => {
+    if (u.primaryCategory === 'canonical_qiraah') return 100;
+    if (u.primaryCategory === 'lexical_variant' || u.primaryCategory === 'insertion_omission') return 90;
+    if (u.primaryCategory === 'rasm_orthography') return 80;
+    if (u.primaryCategory === 'diacritic_diff') return 70;
+    if (u.primaryCategory === 'encoding_convention') return 30;
+    if (u.primaryCategory === 'waqf_and_mushaf_symbols') return 20;
+    return 10;
+  };
 
-  // Pre-normalize words once before matrix and comparison loops to eliminate O(n*m) regex re-evaluations
-  const normK = wordsK.map(w => stripAllDiacriticsAndStops(w));
-  const normM = wordsM.map(w => stripAllDiacriticsAndStops(w));
-
-  const dp: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
-
-  for (let i = 1; i <= n; i++) {
-    const bK = normK[i - 1];
-    for (let j = 1; j <= m; j++) {
-      const bM = normM[j - 1];
-      if (bK === bM && bK.length > 0) {
-        dp[i][j] = dp[i - 1][j - 1] + 1;
-      } else {
-        dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);
+  for (const unit of entry.differenceUnits) {
+    const indices = mushaf === 'kufi' ? unit.affectedKufiIndices : unit.affectedMadaniIndices;
+    for (const wIdx of indices) {
+      const existing = unitByWordIdx.get(wIdx);
+      if (!existing || priority(unit) > priority(existing)) {
+        unitByWordIdx.set(wIdx, unit);
       }
     }
   }
 
-  let i = n;
-  let j = m;
-  const rawPairs: { k: string; m: string; idxK: number; idxM: number }[] = [];
-
-  while (i > 0 || j > 0) {
-    const bK = i > 0 ? normK[i - 1] : '';
-    const bM = j > 0 ? normM[j - 1] : '';
-
-    if (i > 0 && j > 0 && bK === bM && bK.length > 0) {
-      rawPairs.unshift({ k: wordsK[i - 1], m: wordsM[j - 1], idxK: i - 1, idxM: j - 1 });
-      i--;
-      j--;
-    } else if (j > 0 && (i === 0 || dp[i][j - 1] >= dp[i - 1][j])) {
-      rawPairs.unshift({ k: '', m: wordsM[j - 1], idxK: -1, idxM: j - 1 });
-      j--;
-    } else {
-      rawPairs.unshift({ k: wordsK[i - 1], m: '', idxK: i - 1, idxM: -1 });
-      i--;
+  return entry.renderTokens.map(rt => {
+    if (rt.kind === 'symbol') {
+      return {
+        kind: 'symbol',
+        raw: rt.raw,
+        clean: '',
+        type: 'identical',
+        primaryCategory: 'waqf_and_mushaf_symbols',
+        secondaryTags: [],
+        verificationStatus: 'non_substantive',
+      };
     }
+
+    const wIdx = rt.wordIndex!;
+    const unit = unitByWordIdx.get(wIdx);
+    if (!unit) {
+      return {
+        kind: 'word',
+        raw: rt.raw,
+        clean: rt.clean,
+        wordIndex: wIdx,
+        type: 'identical',
+        primaryCategory: 'identical',
+        secondaryTags: [],
+        verificationStatus: 'non_substantive',
+      };
+    }
+
+    const partnerText = mushaf === 'kufi' ? unit.madaniText : unit.kufiText;
+    return {
+      kind: 'word',
+      raw: rt.raw,
+      clean: rt.clean,
+      wordIndex: wIdx,
+      type: mapCategoryToLegacyType(unit.primaryCategory, unit.facets.isPerformanceOnly),
+      primaryCategory: unit.primaryCategory,
+      secondaryTags: unit.secondaryTags,
+      verificationStatus: unit.verificationStatus,
+      unit,
+      partner: partnerText,
+      explanation: unit.verificationMeta.explanationAr,
+      sourceRef: unit.verificationMeta.sourceRef,
+    };
+  });
+}
+
+function summarizeAyahUnits(units: DifferenceUnit[]) {
+  const uniqueSubstantive: DifferenceUnit[] = [];
+  const seen = new Set<string>();
+
+  for (const u of units) {
+    if (seen.has(u.unitId)) continue;
+    seen.add(u.unitId);
+    if (u.facets.isPerformanceOnly) continue;
+    if (u.verificationStatus === 'non_substantive') continue;
+    if (u.primaryCategory === 'verse_boundary') continue;
+    uniqueSubstantive.push(u);
   }
 
-  // Consolidate adjacent substitutions
-  const tokensKufi: WordTokenAnalysis[] = [];
-  const tokensMadani: WordTokenAnalysis[] = [];
-  let diffCount = 0;
+  const lexicalCount = uniqueSubstantive.filter(
+    u => u.primaryCategory === 'lexical_variant' || u.primaryCategory === 'insertion_omission'
+  ).length;
 
-  let p = 0;
-  while (p < rawPairs.length) {
-    const pair = rawPairs[p];
+  const readingCount = uniqueSubstantive.filter(
+    u =>
+      u.primaryCategory === 'canonical_qiraah' ||
+      u.primaryCategory === 'rasm_orthography' ||
+      u.primaryCategory === 'diacritic_diff'
+  ).length;
 
-    if (pair.k && pair.m) {
-      const diff = classifyWordDifference(pair.k, pair.m);
-      if (diff.type !== 'identical') diffCount++;
-
-      tokensKufi.push({
-        raw: pair.k,
-        clean: cleanQuranToken(pair.k),
-        type: diff.type,
-        partner: pair.m,
-        explanation: diff.explanation
-      });
-      tokensMadani.push({
-        raw: pair.m,
-        clean: cleanQuranToken(pair.m),
-        type: diff.type,
-        partner: pair.k,
-        explanation: diff.explanation
-      });
-      p++;
-    } else if (pair.k && !pair.m) {
-      // Look ahead for replacement
-      if (p + 1 < rawPairs.length && !rawPairs[p + 1].k && rawPairs[p + 1].m) {
-        const nextM = rawPairs[p + 1].m;
-        const diff = classifyWordDifference(pair.k, nextM);
-        diffCount++;
-
-        tokensKufi.push({
-          raw: pair.k,
-          clean: cleanQuranToken(pair.k),
-          type: diff.type,
-          partner: nextM,
-          explanation: diff.explanation
-        });
-        tokensMadani.push({
-          raw: nextM,
-          clean: cleanQuranToken(nextM),
-          type: diff.type,
-          partner: pair.k,
-          explanation: diff.explanation
-        });
-        p += 2;
-      } else {
-        diffCount++;
-        tokensKufi.push({
-          raw: pair.k,
-          clean: cleanQuranToken(pair.k),
-          type: 'lexical_diff',
-          partner: '',
-          explanation: `كلمة واردة في الكوفي وغير موجودة في هذا الموضع بالمدني`
-        });
-        p++;
-      }
-    } else if (!pair.k && pair.m) {
-      if (p + 1 < rawPairs.length && rawPairs[p + 1].k && !rawPairs[p + 1].m) {
-        const nextK = rawPairs[p + 1].k;
-        const diff = classifyWordDifference(nextK, pair.m);
-        diffCount++;
-
-        tokensKufi.push({
-          raw: nextK,
-          clean: cleanQuranToken(nextK),
-          type: diff.type,
-          partner: pair.m,
-          explanation: diff.explanation
-        });
-        tokensMadani.push({
-          raw: pair.m,
-          clean: cleanQuranToken(pair.m),
-          type: diff.type,
-          partner: nextK,
-          explanation: diff.explanation
-        });
-        p += 2;
-      } else {
-        diffCount++;
-        tokensMadani.push({
-          raw: pair.m,
-          clean: cleanQuranToken(pair.m),
-          type: 'lexical_diff',
-          partner: '',
-          explanation: `كلمة واردة في المدني وغير موجودة في هذا الموضع بالكوفي`
-        });
-        p++;
-      }
-    }
-  }
-
-  return { tokensKufi, tokensMadani, diffCount };
+  return {
+    uniqueSubstantive,
+    wordDiffCount: uniqueSubstantive.length,
+    lexicalDiffCount: lexicalCount,
+    readingDiffCount: readingCount,
+  };
 }
 
 /**
- * Compute the complete divergence analysis for a given Surah.
+ * Recompute per-ayah DisplayProjections across a surah without re-running alignment/DP.
+ */
+export function computeSurahProjections(
+  v2Analysis: V2SurahAnalysis,
+  visibilityConfig: LayerVisibilityConfig
+): {
+  kufiProjections: Map<number, WordDisplayProjection[]>;
+  madaniProjections: Map<number, WordDisplayProjection[]>;
+} {
+  const kufiProjections = new Map<number, WordDisplayProjection[]>();
+  const madaniProjections = new Map<number, WordDisplayProjection[]>();
+
+  v2Analysis.kufiAyahEntries.forEach((entry, ayahNum) => {
+    kufiProjections.set(
+      ayahNum,
+      buildDisplayProjection(entry.words.length, entry.differenceUnits, 'kufi', visibilityConfig)
+    );
+  });
+
+  v2Analysis.madaniAyahEntries.forEach((entry, ayahNum) => {
+    madaniProjections.set(
+      ayahNum,
+      buildDisplayProjection(entry.words.length, entry.differenceUnits, 'madani', visibilityConfig)
+    );
+  });
+
+  return { kufiProjections, madaniProjections };
+}
+
+/**
+ * Compute complete V2 divergence analysis for a given Surah.
  */
 export function analyzeSurahDivergence(
   surahNumber: number,
   kufiAyahs: QuranAyah[],
-  madaniAyahs: QuranAyah[]
+  madaniAyahs: QuranAyah[],
+  visibilityConfig: LayerVisibilityConfig = DEFAULT_LAYER_VISIBILITY
 ): SurahDivergenceAnalysis {
-  // 1. Build bidirectional mappings
-  const kufiToMadani = new Map<number, number[]>();
-  const madaniToKufi = new Map<number, number[]>();
-
-  madaniAyahs.forEach(mA => {
-    const mNum = mA.numberInSurah;
-    const hNums = mA.numberInHafs || [mNum];
-    madaniToKufi.set(mNum, hNums);
-
-    hNums.forEach(hNum => {
-      const existing = kufiToMadani.get(hNum) || [];
-      if (!existing.includes(mNum)) {
-        existing.push(mNum);
-        kufiToMadani.set(hNum, existing);
-      }
-    });
-  });
-
-  // Ensure all Kufi ayahs have an entry (fallback to identity if any edge case)
-  kufiAyahs.forEach(kA => {
-    const kNum = kA.numberInSurah;
-    if (!kufiToMadani.has(kNum)) {
-      kufiToMadani.set(kNum, [Math.min(kNum, madaniAyahs.length)]);
-    }
-  });
+  const {
+    analysis: v2Analysis,
+    kufiToMadani,
+    madaniToKufi,
+  } = analyzeSurahDivergenceV2(surahNumber, kufiAyahs, madaniAyahs, visibilityConfig);
 
   const kufiShiftMap = new Map<number, AyahShiftInfo>();
   const madaniShiftMap = new Map<number, AyahShiftInfo>();
@@ -340,52 +380,37 @@ export function analyzeSurahDivergence(
   let shiftedVersesCount = 0;
   let splitVersesCount = 0;
   let mergedVersesCount = 0;
-  let totalWordDifferences = 0;
-  let totalLexicalDifferences = 0;
-  let totalReadingDifferences = 0;
   const divergentAyahNumbersSet = new Set<number>();
 
-  // 2. Classify Kufi Ayahs
+  // 1. Build Kufi ayah metadata and local V2 word diffs
   kufiAyahs.forEach(kA => {
     const kNum = kA.numberInSurah;
-    const mappedM = kufiToMadani.get(kNum) || [kNum];
+    const mappedM = kufiToMadani.get(kNum) ?? (surahNumber === 1 && kNum === 1 ? [] : [kNum]);
+    const entry = v2Analysis.kufiAyahEntries.get(kNum);
 
     let type: VerseShiftType = 'exact';
     let shiftOffset = 0;
     let badgeLabel = 'مطابقة تامة';
     let description = 'متطابقة تماماً في الترقيم وفواصل الآي';
-    const crossVerseBreaks: CrossVerseBreak[] = [];
 
-    if (mappedM.length > 1) {
-      // 1 Kufi ayah split into multiple Madani ayahs
+    if (surahNumber === 1 && kNum === 1 && mappedM.length === 0) {
+      type = 'shifted';
+      shiftOffset = -1;
+      badgeLabel = 'بسملة معدودة آية في الكوفي';
+      description = 'تُعدّ البسملة الآية الأولى في الفاتحة عند الكوفيين، ولا تُعدّ آية في المصحف المدني.';
+      divergentAyahNumbersSet.add(kNum);
+    } else if (mappedM.length > 1) {
       type = 'split';
       splitVersesCount++;
       shiftOffset = mappedM[0] - kNum;
       badgeLabel = `انقسام إلى ${mappedM.length} آيات مدنية`;
       description = `عدّها الكوفيون آية واحدة، بينما قسمها أهل المدينة إلى الآيات: (${mappedM.join(', ')})`;
       divergentAyahNumbersSet.add(kNum);
-
-      // Locate cross breaks inside Kufi text where Madani ayahs end
-      let cumulativeWordCount = 0;
-      for (let pIdx = 0; pIdx < mappedM.length - 1; pIdx++) {
-        const mAyahPart = madaniAyahs[mappedM[pIdx] - 1];
-        if (mAyahPart) {
-          const partWords = mAyahPart.textUthmani.trim().split(/\s+/).filter(Boolean);
-          cumulativeWordCount += partWords.length;
-          crossVerseBreaks.push({
-            wordIndex: cumulativeWordCount - 1,
-            counterpartAyahNumber: mappedM[pIdx],
-            counterpartMushaf: 'madani',
-            label: `فاصلة مدنية: نهاية آية ${mappedM[pIdx]} (ورش)`
-          });
-        }
-      }
     } else {
       const mNum = mappedM[0];
       const reverseK = madaniToKufi.get(mNum) || [mNum];
 
       if (reverseK.length > 1) {
-        // Part of a merged Madani ayah
         type = 'merged';
         mergedVersesCount++;
         shiftOffset = mNum - kNum;
@@ -394,7 +419,6 @@ export function analyzeSurahDivergence(
         description = `جمعها أهل المدينة مع الآيات (${reverseK.join(', ')}) لتشكل معاً الآية المدنية رقم ${mNum}`;
         divergentAyahNumbersSet.add(kNum);
       } else if (mNum !== kNum) {
-        // Pure number shift
         type = 'shifted';
         shiftedVersesCount++;
         shiftOffset = mNum - kNum;
@@ -407,25 +431,23 @@ export function analyzeSurahDivergence(
       }
     }
 
-    // Word diff analysis
-    // Compare with the text of its counterpart(s)
-    const counterpartText = mappedM
-      .map(mN => madaniAyahs[mN - 1]?.textUthmani || '')
-      .filter(Boolean)
-      .join(' ');
+    const tokens = entry ? buildRenderWordTokens(entry, 'kufi') : [];
+    kufiWordDiffs.set(kNum, tokens);
 
-    const { tokensKufi, diffCount } = alignAndDiffVerseWords(kA.textUthmani, counterpartText);
-    kufiWordDiffs.set(kNum, tokensKufi);
-    totalWordDifferences += diffCount;
+    const units = entry?.differenceUnits ?? [];
+    const stats = summarizeAyahUnits(units);
 
-    const lexCount = tokensKufi.filter(t => t.type === 'lexical_diff').length;
-    const readCount = tokensKufi.filter(t => t.type === 'reading_diff' || t.type === 'orthographic_diff').length;
-    totalLexicalDifferences += lexCount;
-    totalReadingDifferences += readCount;
-
-    if (diffCount > 0) {
+    if (stats.wordDiffCount > 0) {
       divergentAyahNumbersSet.add(kNum);
     }
+
+    const crossVerseBreaks: CrossVerseBreak[] = (entry?.crossVerseBreaks ?? []).map(b => ({
+      wordIndex: b.wordIndex,
+      counterpartAyahNumber: b.counterpartAyahNumber,
+      counterpartMushaf: b.counterpartMushaf,
+      anchorConfidence: b.anchorConfidence,
+      label: b.label,
+    }));
 
     kufiShiftMap.set(kNum, {
       mushaf: 'kufi',
@@ -437,48 +459,32 @@ export function analyzeSurahDivergence(
       badgeLabel,
       description,
       crossVerseBreaks,
-      hasWordDiff: diffCount > 0,
-      wordDiffCount: diffCount,
-      hasLexicalDiff: lexCount > 0,
-      lexicalDiffCount: lexCount,
-      hasReadingDiff: readCount > 0,
-      readingDiffCount: readCount
+      hasWordDiff: stats.wordDiffCount > 0,
+      wordDiffCount: stats.wordDiffCount,
+      hasLexicalDiff: stats.lexicalDiffCount > 0,
+      lexicalDiffCount: stats.lexicalDiffCount,
+      hasReadingDiff: stats.readingDiffCount > 0,
+      readingDiffCount: stats.readingDiffCount,
+      differenceUnits: units,
     });
   });
 
-  // 3. Classify Madani Ayahs
+  // 2. Build Madani ayah metadata and local V2 word diffs
   madaniAyahs.forEach(mA => {
     const mNum = mA.numberInSurah;
     const mappedK = madaniToKufi.get(mNum) || [mNum];
+    const entry = v2Analysis.madaniAyahEntries.get(mNum);
 
     let type: VerseShiftType = 'exact';
     let shiftOffset = 0;
     let badgeLabel = 'مطابقة تامة';
     let description = 'متطابقة تماماً في الترقيم وفواصل الآي';
-    const crossVerseBreaks: CrossVerseBreak[] = [];
 
     if (mappedK.length > 1) {
-      // Merged multiple Kufi ayahs into 1 Madani ayah
       type = 'merged';
       shiftOffset = mNum - mappedK[0];
       badgeLabel = `تضم ${mappedK.length} آيات كوفية`;
       description = `آية مدنية جامعة تضم الآيات الكوفية: (${mappedK.join(', ')})`;
-
-      // Cross breaks inside Madani text where Kufi ayahs ended
-      let cumulativeWordCount = 0;
-      for (let pIdx = 0; pIdx < mappedK.length - 1; pIdx++) {
-        const kAyahPart = kufiAyahs[mappedK[pIdx] - 1];
-        if (kAyahPart) {
-          const partWords = kAyahPart.textUthmani.trim().split(/\s+/).filter(Boolean);
-          cumulativeWordCount += partWords.length;
-          crossVerseBreaks.push({
-            wordIndex: cumulativeWordCount - 1,
-            counterpartAyahNumber: mappedK[pIdx],
-            counterpartMushaf: 'kufi',
-            label: `فاصلة كوفية: نهاية آية ${mappedK[pIdx]} (حفص)`
-          });
-        }
-      }
     } else {
       const kNum = mappedK[0];
       const reverseM = kufiToMadani.get(kNum) || [kNum];
@@ -498,16 +504,19 @@ export function analyzeSurahDivergence(
       }
     }
 
-    const counterpartText = mappedK
-      .map(kN => kufiAyahs[kN - 1]?.textUthmani || '')
-      .filter(Boolean)
-      .join(' ');
+    const tokens = entry ? buildRenderWordTokens(entry, 'madani') : [];
+    madaniWordDiffs.set(mNum, tokens);
 
-    const { tokensMadani, diffCount } = alignAndDiffVerseWords(counterpartText, mA.textUthmani);
-    madaniWordDiffs.set(mNum, tokensMadani);
+    const units = entry?.differenceUnits ?? [];
+    const stats = summarizeAyahUnits(units);
 
-    const lexCountM = tokensMadani.filter(t => t.type === 'lexical_diff').length;
-    const readCountM = tokensMadani.filter(t => t.type === 'reading_diff' || t.type === 'orthographic_diff').length;
+    const crossVerseBreaks: CrossVerseBreak[] = (entry?.crossVerseBreaks ?? []).map(b => ({
+      wordIndex: b.wordIndex,
+      counterpartAyahNumber: b.counterpartAyahNumber,
+      counterpartMushaf: b.counterpartMushaf,
+      anchorConfidence: b.anchorConfidence,
+      label: b.label,
+    }));
 
     madaniShiftMap.set(mNum, {
       mushaf: 'madani',
@@ -519,14 +528,25 @@ export function analyzeSurahDivergence(
       badgeLabel,
       description,
       crossVerseBreaks,
-      hasWordDiff: diffCount > 0,
-      wordDiffCount: diffCount,
-      hasLexicalDiff: lexCountM > 0,
-      lexicalDiffCount: lexCountM,
-      hasReadingDiff: readCountM > 0,
-      readingDiffCount: readCountM
+      hasWordDiff: stats.wordDiffCount > 0,
+      wordDiffCount: stats.wordDiffCount,
+      hasLexicalDiff: stats.lexicalDiffCount > 0,
+      lexicalDiffCount: stats.lexicalDiffCount,
+      hasReadingDiff: stats.readingDiffCount > 0,
+      readingDiffCount: stats.readingDiffCount,
+      differenceUnits: units,
     });
   });
+
+  // Zero-double-counting surah-wide substantive totals from v2Analysis.summary
+  const sum = v2Analysis.summary;
+  const totalLexicalDifferences =
+    sum.byPrimaryCategory.lexical_variant + sum.byPrimaryCategory.insertion_omission;
+  const totalReadingDifferences =
+    sum.byPrimaryCategory.canonical_qiraah +
+    sum.byPrimaryCategory.rasm_orthography +
+    sum.byPrimaryCategory.diacritic_diff;
+  const totalWordDifferences = totalLexicalDifferences + totalReadingDifferences;
 
   return {
     surahNumber,
@@ -544,6 +564,7 @@ export function analyzeSurahDivergence(
     madaniShiftMap,
     kufiWordDiffs,
     madaniWordDiffs,
-    divergentAyahNumbers: Array.from(divergentAyahNumbersSet).sort((a, b) => a - b)
+    divergentAyahNumbers: Array.from(divergentAyahNumbersSet).sort((a, b) => a - b),
+    v2Analysis,
   };
 }

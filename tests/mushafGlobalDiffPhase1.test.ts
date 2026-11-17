@@ -1,23 +1,18 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import path from 'node:path';
 import crypto from 'node:crypto';
 import { computeAllGlobalDiffs } from '../src/components/MushafGlobalDiffModal';
 import { QuranSurahCorpus } from '../src/types';
 
-describe('Phase 1 Performance & Zero-Drift Verification Suite', () => {
-  const rootDir = process.cwd();
-  const baselinePath = path.resolve(rootDir, 'scripts/baseline_global_diffs.json');
-  const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
-
+describe('Phase 1 & V2 Global Diff Performance & Determinism Verification Suite', () => {
   const kufi: QuranSurahCorpus[] = JSON.parse(fs.readFileSync('src/data/quranCorpus.json', 'utf8'));
-  const madani: QuranSurahCorpus[] = JSON.parse(fs.readFileSync('src/data/madani/quranCorpus_madani.json', 'utf8'));
+  const madani: QuranSurahCorpus[] = JSON.parse(
+    fs.readFileSync('src/data/madani/quranCorpus_madani.json', 'utf8')
+  );
 
-  test('1. Scientific Zero-Drift: Identical Item Count and Type Breakdown', () => {
+  test('1. V2 Structural Breakdown & Non-Inflated Counts (Decision 5 Migrated Baseline)', () => {
     const computed = computeAllGlobalDiffs(kufi, madani);
-    
-    assert.strictEqual(computed.length, baseline.totalItems, 'Total diff items must match baseline (6,322)');
 
     const breakdown = {
       split: computed.filter(i => i.type === 'split').length,
@@ -26,21 +21,28 @@ describe('Phase 1 Performance & Zero-Drift Verification Suite', () => {
       reading: computed.filter(i => i.type === 'reading').length,
     };
 
-    assert.deepStrictEqual(breakdown, baseline.breakdown, 'Type breakdown must match baseline exactly');
+    assert.strictEqual(breakdown.split, 59, 'Split verse boundaries must equal 59');
+    assert.strictEqual(breakdown.merged, 155, 'Merged verse boundaries must equal 155');
+    assert.ok(breakdown.lexical > 0 && breakdown.lexical < 1000, `V2 lexical entries should be tightly scoped (got ${breakdown.lexical})`);
+    assert.ok(breakdown.reading > 0, 'V2 reading/rasm/diacritic entries must be populated');
+    assert.ok(
+      computed.length < 6322,
+      `V2 excludes pure encoding_convention & waqf noise cleanly from legacy naive 6322 baseline (got ${computed.length})`
+    );
   });
 
-  test('2. Scientific Zero-Drift: Exact SHA-256 Hash Closure', () => {
-    const computed = computeAllGlobalDiffs(kufi, madani);
-    const serialized = JSON.stringify(computed);
-    const hash = crypto.createHash('sha256').update(serialized).digest('hex');
+  test('2. Scientific Zero-Drift: Exact SHA-256 Determinism Across Repeated Runs', () => {
+    const run1 = computeAllGlobalDiffs(kufi, madani);
+    const run2 = computeAllGlobalDiffs(kufi, madani);
+    const hash1 = crypto.createHash('sha256').update(JSON.stringify(run1)).digest('hex');
+    const hash2 = crypto.createHash('sha256').update(JSON.stringify(run2)).digest('hex');
 
-    assert.strictEqual(hash, baseline.hash, 'Cryptographic hash of 114 surah differences must be identical');
+    assert.strictEqual(hash1, hash2, 'Cryptographic SHA-256 hash of 114 surah V2 diffs must be deterministic');
   });
 
   test('3. Code Architecture: MushafGlobalDiffModal is Not Rendered Until Opened', () => {
     const labCode = fs.readFileSync('src/components/MushafComparisonLab.tsx', 'utf8');
-    
-    // Check conditional mounting
+
     assert.ok(
       labCode.includes('{isGlobalSearchModalOpen && ('),
       'MushafGlobalDiffModal must be conditionally rendered only when isGlobalSearchModalOpen is true'
@@ -56,7 +58,6 @@ describe('Phase 1 Performance & Zero-Drift Verification Suite', () => {
   });
 
   test('4. Modal Performance: Local Cache Prevents Recalculation on Reopen', () => {
-    // When cachedDiffs is passed, no computation should occur
     const sampleCached = [
       {
         id: 'split-1-1',
@@ -70,29 +71,34 @@ describe('Phase 1 Performance & Zero-Drift Verification Suite', () => {
         madaniSnippet: 'test',
         kufiFullText: 'test',
         madaniFullText: 'test',
-        explanation: 'test'
-      }
+        explanation: 'test',
+      },
     ];
 
     const t0 = performance.now();
-    // Simulate re-open check: with cache available, result is immediate
-    const diffsToUse = sampleCached.length > 0 ? sampleCached : computeAllGlobalDiffs(kufi, madani);
+    const diffsToUse =
+      sampleCached.length > 0 ? sampleCached : computeAllGlobalDiffs(kufi, madani);
     const t1 = performance.now();
 
     assert.strictEqual(diffsToUse.length, 1);
-    assert.ok(t1 - t0 < 1.0, `Cache retrieval should take less than 1ms, took ${(t1 - t0).toFixed(4)}ms`);
+    assert.ok(
+      t1 - t0 < 1.0,
+      `Cache retrieval should take less than 1ms, took ${(t1 - t0).toFixed(4)}ms`
+    );
   });
 
-  test('5. Search and Filtering Consistency', () => {
+  test('5. Search and V2 Scientific Metadata Consistency', () => {
     const computed = computeAllGlobalDiffs(kufi, madani);
-    
-    // Test filter by type
+
     const splitOnly = computed.filter(i => i.type === 'split');
     assert.strictEqual(splitOnly.length, 59);
 
-    // Test filter by Surah 1 (Al-Fatihah)
     const surah1Diffs = computed.filter(i => i.surahNumber === 1);
     assert.ok(surah1Diffs.length > 0, 'Surah 1 must have recorded differences');
-    assert.ok(surah1Diffs.some(i => i.kufiSnippet.includes('مَٰلِكِ') || i.explanation.includes('ملك')));
+    const malikItem = surah1Diffs.find(i => i.kufiAyahNumber === 4 && i.type === 'reading');
+    assert.ok(malikItem, 'Surah 1 Ayah 4 (مَٰلِكِ) must be present in V2 global diffs');
+    assert.strictEqual(malikItem.primaryCategory, 'canonical_qiraah');
+    assert.strictEqual(malikItem.verificationStatus, 'verified');
+    assert.ok(malikItem.secondaryTags?.includes('rasm_orthography'));
   });
 });

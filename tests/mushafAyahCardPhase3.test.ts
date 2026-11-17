@@ -97,7 +97,7 @@ describe('Phase 3: MushafAyahCard Extraction & Re-rendering Optimization Suite',
     // Test coloringMode = none
     const noColorProps = { ...baseProps, coloringMode: 'none' as const };
     const noColorHtml = renderToStaticMarkup(React.createElement(MushafAyahCard, noColorProps));
-    assert.ok(!noColorHtml.includes('border-b-2 border-[#B8935F]'), 'Must not render diff highlights in coloringMode=none');
+    assert.ok(!noColorHtml.includes('border-[#9A7234]') && !noColorHtml.includes('border-[#A84B4B]'), 'Must not render diff highlights in coloringMode=none');
 
     // Test isSelected = true
     const selectedProps = { ...baseProps, isSelected: true };

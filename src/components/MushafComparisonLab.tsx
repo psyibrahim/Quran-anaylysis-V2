@@ -17,9 +17,14 @@ import { getEffectiveSurahsAndStats } from '../utils/statisticalStandardsIntegra
 import { getTerminalCategories } from '../utils/statisticalStandardsEngine';
 import { useTheme } from '../context/ThemeContext';
 import { QuranAyah } from '../types';
-import { 
-  analyzeSurahDivergence, 
-  SurahDivergenceAnalysis
+import {
+  analyzeSurahDivergence,
+  computeSurahProjections,
+  DEFAULT_LAYER_VISIBILITY,
+  getCategoryVisualMeta,
+  getVerificationStatusLabelAr,
+  LayerVisibilityConfig,
+  SurahDivergenceAnalysis,
 } from '../utils/mushafVerseDiff';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { MushafShiftRibbon } from './MushafShiftRibbon';
@@ -119,17 +124,15 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
   // Shift & Divergence Highlighting State
   const [coloringMode, setColoringMode] = useState<ColoringMode>('all');
   const [wordDiffDepth, setWordDiffDepth] = useState<WordDiffDepth>('reading_only');
+  const [layerVisibility, setLayerVisibility] = useState<LayerVisibilityConfig>(
+    DEFAULT_LAYER_VISIBILITY
+  );
   const [showCrossVerseStops, setShowCrossVerseStops] = useState<boolean>(true);
   const [ayahFilter, setAyahFilter] = useState<AyahFilterMode>('all');
   const [isRangeActive, setIsRangeActive] = useState<boolean>(false);
   const [rangeStartAyah, setRangeStartAyah] = useState<number>(1);
   const [rangeEndAyah, setRangeEndAyah] = useState<number>(7);
-  const [activeWordTooltip, setActiveWordTooltip] = useState<{
-    word: string;
-    partner?: string;
-    type: string;
-    explanation?: string;
-  } | null>(null);
+  const [activeWordTooltip, setActiveWordTooltip] = useState<WordClickInfo | null>(null);
 
   const kufiScrollRef = useRef<HTMLDivElement | null>(null);
   const madaniScrollRef = useRef<HTMLDivElement | null>(null);
@@ -274,7 +277,7 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
     return 'موحّد';
   }, [kufiEffective.profile.hash, madaniEffective.profile.hash, kufiEffective.isDynamic, madaniEffective.isDynamic]);
 
-  // Divergence analysis computed for current surah
+  // Divergence analysis computed once per Surah/dataset (independent of visual filter toggles)
   const divergenceAnalysis: SurahDivergenceAnalysis = useMemo(() => {
     return analyzeSurahDivergence(
       selectedSurahNum,
@@ -282,6 +285,62 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
       displayedMadaniAyahs
     );
   }, [selectedSurahNum, kufiCorpusSurah, displayedMadaniAyahs]);
+
+  // Effective LayerVisibility merging macro ColoringMode + granular LayerVisibilityConfig
+  const effectiveLayerVisibility: LayerVisibilityConfig = useMemo(() => {
+    if (coloringMode === 'none' || coloringMode === 'shift') {
+      return {
+        canonical_qiraah: false,
+        lexical_variant: false,
+        insertion_omission: false,
+        rasm_orthography: false,
+        diacritic_diff: false,
+        encoding_convention: false,
+        waqf_and_mushaf_symbols: false,
+        daggerAlifOnly: false,
+        performanceSilatMeemJam: false,
+        performanceMaddBadal: false,
+        performanceTajweedMarks: false,
+        verificationStatusFilter: layerVisibility.verificationStatusFilter,
+      };
+    }
+
+    if (coloringMode === 'lexical') {
+      return {
+        ...layerVisibility,
+        canonical_qiraah: false,
+        diacritic_diff: false,
+        encoding_convention: false,
+        waqf_and_mushaf_symbols: false,
+        lexical_variant: true,
+        insertion_omission: true,
+        rasm_orthography: true,
+      };
+    }
+
+    if (coloringMode === 'farsh') {
+      return {
+        ...layerVisibility,
+        lexical_variant: false,
+        insertion_omission: false,
+        encoding_convention: false,
+        waqf_and_mushaf_symbols: false,
+        canonical_qiraah: true,
+        rasm_orthography: true,
+        diacritic_diff: true,
+      };
+    }
+
+    return {
+      ...layerVisibility,
+      encoding_convention: layerVisibility.encoding_convention || wordDiffDepth === 'all',
+    };
+  }, [coloringMode, wordDiffDepth, layerVisibility]);
+
+  // Lightweight projection recomputation ONLY when visual toggles change
+  const projectionMaps = useMemo(() => {
+    return computeSurahProjections(divergenceAnalysis.v2Analysis, effectiveLayerVisibility);
+  }, [divergenceAnalysis.v2Analysis, effectiveLayerVisibility]);
 
   // Jump to next/previous divergent ayah
   const handleJumpNextDiff = () => {
@@ -558,9 +617,8 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
     }
 
     const shift = divergenceAnalysis.kufiShiftMap.get(highlightedAyah);
-    const wordTokens = divergenceAnalysis.kufiWordDiffs.get(highlightedAyah) || [];
-    const hasWordDiffs = wordTokens.some(t => t.type !== 'identical');
-    const hasShiftDiffs = shift && shift.type !== 'exact';
+    const hasWordDiffs = Boolean(shift?.hasWordDiff);
+    const hasShiftDiffs = Boolean(shift && shift.type !== 'exact');
 
     if (!hasWordDiffs && !hasShiftDiffs) {
       setAnalyzedAyahNum(null);
@@ -571,13 +629,6 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
     }
   };
 
-  // Font size classes
-  const fontClasses = {
-    normal: 'text-lg leading-[2.2]',
-    large: 'text-xl leading-[2.4]',
-    xlarge: 'text-2xl leading-[2.6]'
-  };
-
   // Active analyzed ayah (only populated when user clicks "عرض الفروق")
   const activeKufiAyah = analyzedAyahNum ? kufiCorpusSurah?.ayahs[analyzedAyahNum - 1] : undefined;
   const activeKufiShiftInfo = analyzedAyahNum ? divergenceAnalysis.kufiShiftMap.get(analyzedAyahNum) : undefined;
@@ -586,33 +637,45 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
     .map(num => displayedMadaniAyahs.find(a => a.numberInSurah === num))
     .filter(Boolean) as QuranAyah[];
   const activeKufiTokens = analyzedAyahNum ? divergenceAnalysis.kufiWordDiffs.get(analyzedAyahNum) : undefined;
-  const activeMadaniTokens = activeMappedMadaniNums.length > 0 
-    ? divergenceAnalysis.madaniWordDiffs.get(activeMappedMadaniNums[0]) 
+  const activeMadaniTokens = activeMappedMadaniNums.length > 0
+    ? divergenceAnalysis.madaniWordDiffs.get(activeMappedMadaniNums[0])
     : undefined;
 
   const highlightedShift = highlightedAyah ? divergenceAnalysis.kufiShiftMap.get(highlightedAyah) : undefined;
-  const highlightedWordTokens = highlightedAyah ? divergenceAnalysis.kufiWordDiffs.get(highlightedAyah) || [] : [];
-  const highlightedHasDiff = (highlightedShift && highlightedShift.type !== 'exact') || highlightedWordTokens.some(t => t.type !== 'identical');
+  const highlightedHasDiff = Boolean(
+    (highlightedShift && highlightedShift.type !== 'exact') || highlightedShift?.hasWordDiff
+  );
 
-  // Export surah differences to CSV
+  // Export surah differences to CSV using unique V2 DifferenceUnits (no double counting)
   const handleExportSurahDiffsCSV = () => {
     const diffRows: DiffExportRow[] = [];
-    divergenceAnalysis.kufiWordDiffs.forEach((tokens, ayahNum) => {
-      const diffTokens = tokens.filter(t => t.type !== 'identical');
-      const shift = divergenceAnalysis.kufiShiftMap.get(ayahNum);
-      const mAyahNums = shift?.mappedNumbers || [ayahNum];
+    divergenceAnalysis.kufiShiftMap.forEach((shift, ayahNum) => {
+      const uniqueSubstantiveUnits = shift.differenceUnits.filter(
+        u => !u.facets.isPerformanceOnly && u.verificationStatus !== 'non_substantive' && u.primaryCategory !== 'verse_boundary'
+      );
+      const mAyahNums = shift.mappedNumbers || [ayahNum];
       const kText = kufiCorpusSurah?.ayahs[ayahNum - 1]?.textUthmani || '';
       const mText = mAyahNums.map(n => madaniCorpusSurah?.ayahs[n - 1]?.textUthmani || '').join(' ');
-      
-      if (diffTokens.length > 0 || (shift && shift.type !== 'exact')) {
+
+      if (uniqueSubstantiveUnits.length > 0 || shift.type !== 'exact') {
         diffRows.push({
           surahNumber: selectedSurahNum,
           surahName: currentComparison.name,
           ayahNumber: ayahNum,
-          diffType: shift?.type === 'split' ? 'انقسام فواصل' : shift?.type === 'merged' ? 'دمج فواصل' : shift?.type === 'shifted' ? 'زحزحة ترقيم' : 'فروق فرش ورسم',
+          diffType:
+            shift.type === 'split'
+              ? 'انقسام فواصل'
+              : shift.type === 'merged'
+              ? 'دمج فواصل'
+              : shift.type === 'shifted'
+              ? 'زحزحة ترقيم'
+              : 'فروق قراءات ورسم',
           kufiText: kText,
           madaniText: mText,
-          details: diffTokens.map(t => `${t.raw} ⟵ ${t.partner || ''} (${t.explanation || ''})`).join(' ؛ ') || shift?.description || ''
+          details:
+            uniqueSubstantiveUnits
+              .map(u => `${u.kufiText || '—'} ⟵ ${u.madaniText || '—'} (${u.verificationMeta.explanationAr})`)
+              .join(' ؛ ') || shift.description || '',
         });
       }
     });
@@ -627,8 +690,9 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
       const shift = divergenceAnalysis.kufiShiftMap.get(ayahNum);
       const mAyahNums = shift?.mappedNumbers || [ayahNum];
       const mText = mAyahNums.map(n => madaniCorpusSurah?.ayahs[n - 1]?.textUthmani || '').join(' ');
-      const tokens = divergenceAnalysis.kufiWordDiffs.get(ayahNum) || [];
-      const diffTokens = tokens.filter(t => t.type !== 'identical');
+      const uniqueSubstantiveUnits = (shift?.differenceUnits || []).filter(
+        u => !u.facets.isPerformanceOnly && u.verificationStatus !== 'non_substantive' && u.primaryCategory !== 'verse_boundary'
+      );
 
       return `
         <tr>
@@ -637,7 +701,7 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
           <td><span class="badge" style="background:#DCE9E5;color:#164B4B;">${shift?.badgeLabel || 'فروق فرش'}</span></td>
           <td class="font-quran-hafs" style="color:#121C1B;">${kAyah?.textUthmani || ''}</td>
           <td class="font-quran-warsh" style="color:#047857;">${mText}</td>
-          <td style="font-size:11px;color:#53605E;">${diffTokens.map(t => t.explanation).filter(Boolean).join(' ؛ ') || shift?.description || ''}</td>
+          <td style="font-size:11px;color:#53605E;">${uniqueSubstantiveUnits.map(u => u.verificationMeta.explanationAr).filter(Boolean).join(' ؛ ') || shift?.description || ''}</td>
         </tr>
       `;
     }).join('');
@@ -925,6 +989,8 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
             setWordDiffDepth={setWordDiffDepth}
             showCrossVerseStops={showCrossVerseStops}
             setShowCrossVerseStops={setShowCrossVerseStops}
+            layerVisibility={layerVisibility}
+            setLayerVisibility={setLayerVisibility}
             ayahFilter={ayahFilter}
             setAyahFilter={setAyahFilter}
             isRangeActive={isRangeActive}
@@ -1099,6 +1165,7 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
                     const isSelected = highlightedAyah === ayahNum;
                     const shiftInfo = divergenceAnalysis.kufiShiftMap.get(ayahNum);
                     const wordTokens = divergenceAnalysis.kufiWordDiffs.get(ayahNum);
+                    const wordProjections = projectionMaps.kufiProjections.get(ayahNum);
 
                     return (
                       <MushafAyahCard
@@ -1110,6 +1177,7 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
                         isSelected={isSelected}
                         shiftInfo={shiftInfo}
                         wordTokens={wordTokens}
+                        wordProjections={wordProjections}
                         coloringMode={coloringMode}
                         wordDiffDepth={wordDiffDepth}
                         showCrossVerseStops={showCrossVerseStops}
@@ -1153,10 +1221,11 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
                 ) : (
                   filteredMadaniAyahs.map((ayah, index) => {
                     const ayahNum = ayah.numberInSurah ?? (index + 1);
-                    const isSelected = highlightedAyah === ayahNum || 
+                    const isSelected = highlightedAyah === ayahNum ||
                       (highlightedAyah !== null && ayah.numberInHafs?.includes(highlightedAyah));
                     const shiftInfo = divergenceAnalysis.madaniShiftMap.get(ayahNum);
                     const wordTokens = divergenceAnalysis.madaniWordDiffs.get(ayahNum);
+                    const wordProjections = projectionMaps.madaniProjections.get(ayahNum);
 
                     return (
                       <MushafAyahCard
@@ -1168,6 +1237,7 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
                         isSelected={isSelected}
                         shiftInfo={shiftInfo}
                         wordTokens={wordTokens}
+                        wordProjections={wordProjections}
                         coloringMode={coloringMode}
                         wordDiffDepth={wordDiffDepth}
                         showCrossVerseStops={showCrossVerseStops}
@@ -1227,17 +1297,49 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
                     </div>
                   </div>
 
-                  <div className="space-y-1.5 text-xs font-sans-arabic">
-                    <div>
-                      <span className="text-[#7B8885]">التصنيف: </span>
-                      <span className="px-2 py-0.5 rounded-[4px] bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] font-bold">
+                  <div className="space-y-2 text-xs font-sans-arabic">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[#7B8885]">التصنيف الأساسي: </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-[4px] font-bold ${
+                          activeWordTooltip.primaryCategory
+                            ? getCategoryVisualMeta(
+                                activeWordTooltip.primaryCategory,
+                                activeWordTooltip.verificationStatus ?? 'verified'
+                              ).chipClass
+                            : 'bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A]'
+                        }`}
+                      >
                         {activeWordTooltip.type}
                       </span>
+
+                      {activeWordTooltip.verificationStatus && (
+                        <span className="px-2 py-0.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] font-bold">
+                          {getVerificationStatusLabelAr(activeWordTooltip.verificationStatus)}
+                        </span>
+                      )}
+
+                      {activeWordTooltip.secondaryTags?.map(tag => (
+                        <span
+                          key={tag}
+                          className="px-2 py-0.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC]"
+                        >
+                          +{getCategoryVisualMeta(tag, activeWordTooltip.verificationStatus ?? 'verified').labelAr}
+                        </span>
+                      ))}
                     </div>
+
                     {activeWordTooltip.explanation && (
                       <p className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] leading-relaxed text-[#53605E] dark:text-[#B7C1BC]">
                         <strong className="text-[#0F1419] dark:text-[#F4F0E7]">التوجيه: </strong>
                         {activeWordTooltip.explanation}
+                      </p>
+                    )}
+
+                    {activeWordTooltip.sourceRef && (
+                      <p className="p-2 rounded-[6px] border border-[#1A5C5C]/25 bg-[#1A5C5C]/5 text-[#1A5C5C] dark:text-[#C5A16A] font-medium">
+                        <strong>المرجع العلمي: </strong>
+                        {activeWordTooltip.sourceRef}
                       </p>
                     )}
                   </div>

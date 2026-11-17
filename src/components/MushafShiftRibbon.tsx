@@ -1,9 +1,5 @@
 import React from 'react';
-import {
-  ChevronRight,
-  ChevronLeft
-} from 'lucide-react';
-import { useTheme } from '../context/ThemeContext';
+import { ChevronRight, ChevronLeft } from 'lucide-react';
 import { SurahDivergenceAnalysis } from '../utils/mushafVerseDiff';
 
 interface MushafShiftRibbonProps {
@@ -19,11 +15,8 @@ export const MushafShiftRibbon: React.FC<MushafShiftRibbonProps> = ({
   highlightedAyah,
   onSelectAyah,
   onJumpNextDiff,
-  onJumpPrevDiff
+  onJumpPrevDiff,
 }) => {
-  const { theme } = useTheme();
-  const isLight = theme === 'light';
-
   const totalVerses = Math.max(analysis.kufiAyahsCount, analysis.madaniAyahsCount);
   if (totalVerses === 0) return null;
 
@@ -32,23 +25,28 @@ export const MushafShiftRibbon: React.FC<MushafShiftRibbonProps> = ({
     if (!kufiInfo) {
       return {
         bg: 'bg-[#DED8C9]/40 dark:bg-[#33433F]/40 text-[#7B8885]',
-        label: `الآية ${ayahNum}`
+        hasWordDot: false,
+        label: `الآية ${ayahNum}`,
       };
     }
+
+    const extraWordLabel = kufiInfo.hasWordDiff
+      ? ` · (+${kufiInfo.wordDiffCount} فرق لفظي/رسمي)`
+      : '';
 
     if (kufiInfo.type === 'split') {
       return {
         bg: 'bg-[#1A5C5C] text-white',
-        border: 'border-[#134747]',
-        label: `الآية ${ayahNum}: انقسام فاصلة (تقابل المدني: ${kufiInfo.mappedNumbers.join('، ')})`
+        hasWordDot: kufiInfo.hasWordDiff,
+        label: `الآية ${ayahNum}: انقسام فاصلة (تقابل المدني: ${kufiInfo.mappedNumbers.join('، ')})${extraWordLabel}`,
       };
     }
 
     if (kufiInfo.type === 'merged') {
       return {
         bg: 'bg-[#2E6F7E] text-white',
-        border: 'border-[#1E4E59]',
-        label: `الآية ${ayahNum}: دمج فواصل (ضمن آية ${kufiInfo.mappedNumbers.join('، ')} بالمدني)`
+        hasWordDot: kufiInfo.hasWordDiff,
+        label: `الآية ${ayahNum}: دمج فواصل (ضمن آية ${kufiInfo.mappedNumbers.join('، ')} بالمدني)${extraWordLabel}`,
       };
     }
 
@@ -56,22 +54,26 @@ export const MushafShiftRibbon: React.FC<MushafShiftRibbonProps> = ({
       const sign = kufiInfo.shiftOffset > 0 ? `+${kufiInfo.shiftOffset}` : `${kufiInfo.shiftOffset}`;
       return {
         bg: 'bg-[#B8935F] text-white',
-        border: 'border-[#8C6B37]',
-        label: `الآية ${ayahNum}: زحزحة بالترقيم (${sign}) تقابل آية ${kufiInfo.mappedNumbers[0]} بالمدني`
+        hasWordDot: kufiInfo.hasWordDiff,
+        label:
+          kufiInfo.mappedNumbers.length > 0
+            ? `الآية ${ayahNum}: زحزحة بالترقيم (${sign}) تقابل آية ${kufiInfo.mappedNumbers[0]} بالمدني${extraWordLabel}`
+            : `الآية ${ayahNum}: ${kufiInfo.badgeLabel}${extraWordLabel}`,
       };
     }
 
     if (kufiInfo.hasWordDiff) {
       return {
         bg: 'bg-[#A84B4B] text-white',
-        border: 'border-[#873636]',
-        label: `الآية ${ayahNum}: مطابقة بالعد مع وجود اختلاف لفظي/قرائي`
+        hasWordDot: false,
+        label: `الآية ${ayahNum}: مطابقة بالعد مع ${kufiInfo.wordDiffCount} فرق لفظي/قرائي`,
       };
     }
 
     return {
       bg: 'bg-[#2E7D5A]/20 text-[#2E7D5A] dark:text-[#52B788] border border-[#2E7D5A]/30',
-      label: `الآية ${ayahNum}: متطابقة في الفاصلة والعد`
+      hasWordDot: false,
+      label: `الآية ${ayahNum}: متطابقة في الفاصلة والعد`,
     };
   };
 
@@ -79,7 +81,6 @@ export const MushafShiftRibbon: React.FC<MushafShiftRibbonProps> = ({
 
   return (
     <div className="bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] p-3.5 sm:p-4 space-y-3 shadow-xs">
-      
       {/* Header and Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70">
         <div className="flex items-center gap-2">
@@ -95,7 +96,10 @@ export const MushafShiftRibbon: React.FC<MushafShiftRibbonProps> = ({
         {hasDiffs && (
           <div className="flex items-center gap-1.5 self-end sm:self-auto">
             <span className="text-[11px] font-mono text-[#7B8885] ml-1">
-              مواضع الاختلاف: <strong className="text-[#1A5C5C] dark:text-[#C5A16A]">{analysis.divergentAyahNumbers.length}</strong>
+              مواضع الاختلاف:{' '}
+              <strong className="text-[#1A5C5C] dark:text-[#C5A16A]">
+                {analysis.divergentAyahNumbers.length}
+              </strong>
             </span>
             <button
               type="button"
@@ -143,7 +147,7 @@ export const MushafShiftRibbon: React.FC<MushafShiftRibbonProps> = ({
 
       {/* Verse Minimap Grid */}
       <div className="flex flex-wrap gap-1 p-1 bg-[#F7F4EA]/50 dark:bg-[#121C1B]/50 rounded-[6px] border border-[#DED8C9]/60 dark:border-[#33433F]/60">
-        {Array.from({ length: totalVerses }, (_, i) => i + 1).map((ayahNum) => {
+        {Array.from({ length: totalVerses }, (_, i) => i + 1).map(ayahNum => {
           const status = getVerseStatus(ayahNum);
           const isSelected = highlightedAyah === ayahNum;
 
@@ -153,18 +157,23 @@ export const MushafShiftRibbon: React.FC<MushafShiftRibbonProps> = ({
               type="button"
               onClick={() => onSelectAyah(ayahNum)}
               title={status.label}
-              className={`h-6 min-w-[24px] px-1 rounded-[3px] text-[10px] font-mono font-bold transition-all cursor-pointer flex items-center justify-center ${status.bg} ${
-                isSelected 
-                  ? 'ring-2 ring-[#0F1419] dark:ring-[#F4F0E7] scale-110 z-10 shadow-xs' 
+              className={`relative h-6 min-w-[24px] px-1 rounded-[3px] text-[10px] font-mono font-bold transition-all cursor-pointer flex items-center justify-center ${status.bg} ${
+                isSelected
+                  ? 'ring-2 ring-[#0F1419] dark:ring-[#F4F0E7] scale-110 z-10 shadow-xs'
                   : 'hover:opacity-90'
               }`}
             >
               {ayahNum}
+              {status.hasWordDot && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-0.5 -left-0.5 w-1.5 h-1.5 rounded-full bg-[#A84B4B] ring-1 ring-[#FBF9F2]"
+                />
+              )}
             </button>
           );
         })}
       </div>
-
     </div>
   );
 };

@@ -2,7 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert';
 import { runCorpusAudit } from '../scripts/audit_kufi_madani_diff.cjs';
 import { buildQuranicPositionIndex } from '../src/utils/quranicPositionIndex';
-import { classifyWordDifference } from '../src/utils/mushafVerseDiff';
+import { classifyWordDifference, classifyWordPair } from '../src/utils/mushafVerseDiff';
 import kufiCorpus from '../src/data/quranCorpus.json';
 import madaniCorpus from '../src/data/madani/quranCorpus_madani.json';
 
@@ -77,11 +77,20 @@ describe('Quranic Corpora Mathematical Closure & Integrity Test Suite', () => {
     assert.strictEqual(baqarahV3.diffWords, 0, 'Word difference must be exactly 0');
   });
 
-  test('8. Robust Word Classifier on Equal-Length Qiraah Variants', () => {
-    const diffResult = classifyWordDifference('يُؤْمِنُونَ', 'يُومِنُونَ');
+  test('8. Robust V2 Word Classifier on Equal-Length Qiraah Variants', () => {
+    const diffResult = classifyWordDifference('يُؤْمِنُونَ', 'يُومِنُونَ', 2, 3);
     assert.strictEqual(diffResult.type, 'reading_diff', 'Must classify يُؤْمِنُونَ vs يُومِنُونَ as reading_diff');
 
-    const malikDiff = classifyWordDifference('مَٰلِكِ', 'مَلِكِ');
+    const v2Ibdal = classifyWordPair('يُؤْمِنُونَ', 'يُومِنُونَ', 2, 3);
+    assert.strictEqual(v2Ibdal.primaryCategory, 'canonical_qiraah');
+    assert.strictEqual(v2Ibdal.verificationStatus, 'verified');
+
+    const malikDiff = classifyWordDifference('مَٰلِكِ', 'مَلِكِ', 1, 4);
     assert.strictEqual(malikDiff.type, 'reading_diff', 'Must classify مَٰلِكِ vs مَلِكِ as reading_diff');
+
+    const v2Malik = classifyWordPair('مَٰلِكِ', 'مَلِكِ', 1, 4);
+    assert.strictEqual(v2Malik.primaryCategory, 'canonical_qiraah');
+    assert.ok(v2Malik.secondaryTags.includes('rasm_orthography'), '1:4 مالك must include rasm_orthography secondary tag');
+    assert.strictEqual(v2Malik.verificationStatus, 'verified');
   });
 });
