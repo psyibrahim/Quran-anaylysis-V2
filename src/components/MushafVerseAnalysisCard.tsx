@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import {
   AyahShiftInfo,
+  CrossVerseBreak,
   DifferenceUnit,
   getCategoryVisualMeta,
   getVerificationStatusLabelAr,
@@ -29,8 +30,11 @@ const countArabicWords = (text: string): number => {
 interface MushafVerseAnalysisCardProps {
   kufiAyahNum: number;
   kufiAyah?: QuranAyah;
+  kufiAyahs?: QuranAyah[];
   madaniAyahs: QuranAyah[];
   kufiShiftInfo?: AyahShiftInfo;
+  madaniShiftInfo?: AyahShiftInfo;
+  sourceMushaf?: 'kufi' | 'madani';
   kufiWordTokens?: WordTokenAnalysis[];
   madaniWordTokens?: WordTokenAnalysis[];
   onClose: () => void;
@@ -39,28 +43,113 @@ interface MushafVerseAnalysisCardProps {
   hasDivergences: boolean;
 }
 
+function getActiveWordRangeForTarget(
+  shiftInfo: AyahShiftInfo | undefined,
+  targetCounterpartNums: number[],
+  totalWords: number
+): [number, number] | null {
+  if (!shiftInfo || shiftInfo.crossVerseBreaks.length === 0 || targetCounterpartNums.length !== 1) {
+    return null;
+  }
+  const targetNum = targetCounterpartNums[0];
+  const sortedBreaks = [...shiftInfo.crossVerseBreaks].sort((a, b) => a.wordIndex - b.wordIndex);
+  const mapped = shiftInfo.mappedNumbers;
+  const targetPos = mapped.indexOf(targetNum);
+  if (targetPos === -1 || mapped.length <= 1) return null;
+
+  const startIdx = targetPos === 0 ? 0 : (sortedBreaks[targetPos - 1]?.wordIndex ?? -1) + 1;
+  const endIdx = targetPos < sortedBreaks.length ? sortedBreaks[targetPos].wordIndex : totalWords - 1;
+  return [startIdx, endIdx];
+}
+
+function renderSegmentedTokens(
+  tokens: WordTokenAnalysis[],
+  breaks: CrossVerseBreak[],
+  activeRange: [number, number] | null,
+  mushaf: 'kufi' | 'madani'
+) {
+  const breakByWordIdx = new Map<number, CrossVerseBreak>();
+  for (const b of breaks) {
+    breakByWordIdx.set(b.wordIndex, b);
+  }
+
+  return tokens.map((tok, idx) => {
+    if (tok.kind === 'symbol') {
+      return (
+        <span key={`${mushaf}-sym-${idx}`} className="inline-block mx-0.5 text-[#7B8885]">
+          {tok.raw}
+        </span>
+      );
+    }
+    const wIdx = tok.wordIndex ?? idx;
+    const isOutsideSelected =
+      activeRange !== null && (wIdx < activeRange[0] || wIdx > activeRange[1]);
+    const crossBreak = breakByWordIdx.get(wIdx);
+
+    return (
+      <React.Fragment key={`${mushaf}-tok-${idx}`}>
+        <span
+          className={`inline-block mx-0.5 ${
+            isOutsideSelected ? 'opacity-40' : ''
+          }`}
+        >
+          {tok.raw}
+        </span>
+        {crossBreak && (
+          <span
+            className={`inline-flex items-center gap-1 mx-1.5 px-2 py-0.5 rounded-full text-[11px] font-mono font-bold border align-middle ${
+              mushaf === 'kufi'
+                ? 'bg-[#1A5C5C]/15 text-[#1A5C5C] dark:text-[#C5A16A] border-[#1A5C5C]/30'
+                : 'bg-[#2E7D5A]/15 text-[#2E7D5A] dark:text-[#52B788] border-[#2E7D5A]/30'
+            }`}
+            title={crossBreak.label}
+          >
+            <span>۝</span>
+            <span>{crossBreak.label}</span>
+          </span>
+        )}
+      </React.Fragment>
+    );
+  });
+}
+
 export const MushafVerseAnalysisCard: React.FC<MushafVerseAnalysisCardProps> = ({
   kufiAyahNum,
   kufiAyah,
+  kufiAyahs,
   madaniAyahs,
   kufiShiftInfo,
+  madaniShiftInfo,
+  sourceMushaf = 'kufi',
+  kufiWordTokens,
+  madaniWordTokens,
   onClose,
   onNextDiff,
   onPrevDiff,
   hasDivergences,
 }) => {
-  if (!kufiAyah || !kufiShiftInfo) return null;
+  const resolvedKufiAyahs =
+    kufiAyahs && kufiAyahs.length > 0 ? kufiAyahs : kufiAyah ? [kufiAyah] : [];
+  const activeShiftInfo =
+    sourceMushaf === 'madani' && madaniShiftInfo
+      ? madaniShiftInfo
+      : kufiShiftInfo ?? madaniShiftInfo;
 
-  const kufiWordsCount = countArabicWords(kufiAyah.textUthmani);
+  if (resolvedKufiAyahs.length === 0 || !activeShiftInfo) return null;
+
+  const kufiWordsCount = resolvedKufiAyahs.reduce(
+    (sum, a) => sum + countArabicWords(a.textUthmani),
+    0
+  );
   const madaniWordsCount = madaniAyahs.reduce(
     (sum, a) => sum + countArabicWords(a.textUthmani),
     0
   );
 
-  // Deduplicate unique DifferenceUnits intersecting this ayah (no double counting!)
+  // Deduplicate unique DifferenceUnits intersecting this selection (no double counting!)
   const substantiveUnits: DifferenceUnit[] = [];
   const seenIds = new Set<string>();
-  for (const unit of kufiShiftInfo.differenceUnits || []) {
+  for (const unit of activeShiftInfo.differenceUnits || []) {
     if (seenIds.has(unit.unitId)) continue;
     seenIds.add(unit.unitId);
     if (unit.facets.isPerformanceOnly) continue;
@@ -70,31 +159,39 @@ export const MushafVerseAnalysisCard: React.FC<MushafVerseAnalysisCardProps> = (
   }
 
   const getTypeBadge = () => {
-    switch (kufiShiftInfo.type) {
+    switch (activeShiftInfo.type) {
       case 'split':
         return {
           icon: <Split className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A]" />,
           bg: 'bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#C5A16A] border-[#1A5C5C]/30',
-          title: `انقسام فاصلة (تقابل الآيات المدنية: ${kufiShiftInfo.mappedNumbers.join('، ')})`,
+          title:
+            activeShiftInfo.mushaf === 'kufi'
+              ? `انقسام فاصلة (تقابل الآيات المدنية: ${activeShiftInfo.mappedNumbers.join('، ')})`
+              : activeShiftInfo.badgeLabel,
         };
       case 'merged':
         return {
           icon: <GitMerge className="w-3.5 h-3.5 text-[#2E6F7E] dark:text-[#68B6C7]" />,
           bg: 'bg-[#2E6F7E]/10 text-[#2E6F7E] dark:text-[#68B6C7] border-[#2E6F7E]/30',
-          title: `دمج فواصل (ضمن الآية المدنية رقم ${kufiShiftInfo.mappedNumbers.join('، ')})`,
+          title:
+            activeShiftInfo.mushaf === 'kufi'
+              ? `دمج فواصل (ضمن الآية المدنية رقم ${activeShiftInfo.mappedNumbers.join('، ')})`
+              : `آية مدنية جامعة (${activeShiftInfo.mappedNumbers.join('، ')} حفص)`,
         };
       case 'shifted': {
         const sign =
-          kufiShiftInfo.shiftOffset > 0
-            ? `+${kufiShiftInfo.shiftOffset}`
-            : `${kufiShiftInfo.shiftOffset}`;
+          activeShiftInfo.shiftOffset > 0
+            ? `+${activeShiftInfo.shiftOffset}`
+            : `${activeShiftInfo.shiftOffset}`;
         return {
           icon: <ArrowRightLeft className="w-3.5 h-3.5 text-[#B8935F] dark:text-[#C5A16A]" />,
           bg: 'bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] border-[#B8935F]/40',
           title:
-            kufiShiftInfo.mappedNumbers.length > 0
-              ? `زحزحة في الترقيم (${sign}) تقابل آية ${kufiShiftInfo.mappedNumbers[0]} بالمدني`
-              : kufiShiftInfo.badgeLabel,
+            activeShiftInfo.mappedNumbers.length > 0
+              ? activeShiftInfo.mushaf === 'kufi'
+                ? `زحزحة في الترقيم (${sign}) تقابل آية ${activeShiftInfo.mappedNumbers[0]} بالمدني`
+                : `زحزحة في الترقيم (${sign}) تقابل آية ${activeShiftInfo.mappedNumbers[0]} بالكوفي`
+              : activeShiftInfo.badgeLabel,
         };
       }
       default:
@@ -108,6 +205,35 @@ export const MushafVerseAnalysisCard: React.FC<MushafVerseAnalysisCardProps> = (
 
   const badge = getTypeBadge();
 
+  const kufiNumsLabel =
+    resolvedKufiAyahs.length > 0
+      ? resolvedKufiAyahs.map(a => `آية ${a.numberInSurah}`).join('، ')
+      : `آية ${kufiAyahNum}`;
+
+  const showMadaniBreaks =
+    madaniAyahs.length === 1 &&
+    Boolean(madaniShiftInfo?.crossVerseBreaks.length) &&
+    Boolean(madaniWordTokens && madaniWordTokens.length > 0);
+  const madaniActiveRange = showMadaniBreaks
+    ? getActiveWordRangeForTarget(
+        madaniShiftInfo,
+        resolvedKufiAyahs.map(a => a.numberInSurah),
+        madaniWordsCount
+      )
+    : null;
+
+  const showKufiBreaks =
+    resolvedKufiAyahs.length === 1 &&
+    Boolean(kufiShiftInfo?.crossVerseBreaks.length) &&
+    Boolean(kufiWordTokens && kufiWordTokens.length > 0);
+  const kufiActiveRange = showKufiBreaks
+    ? getActiveWordRangeForTarget(
+        kufiShiftInfo,
+        madaniAyahs.map(a => a.numberInSurah),
+        kufiWordsCount
+      )
+    : null;
+
   return (
     <div className="bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] p-3 sm:p-3.5 shadow-xs space-y-2.5 animate-in fade-in duration-150">
       {/* 1. Header Bar */}
@@ -116,7 +242,7 @@ export const MushafVerseAnalysisCard: React.FC<MushafVerseAnalysisCardProps> = (
           <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-[5px] border border-[#1A5C5C]/30 bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#C5A16A] text-xs font-bold font-mono">
             <BookOpen className="w-3.5 h-3.5" />
             <span>
-              آية {kufiAyahNum} (حفص) ↔{' '}
+              {kufiNumsLabel} (حفص) ↔{' '}
               {madaniAyahs.length > 0
                 ? madaniAyahs.map(a => `آية ${a.numberInSurah}`).join('، ')
                 : 'غير معدودة آية'}{' '}
@@ -166,10 +292,10 @@ export const MushafVerseAnalysisCard: React.FC<MushafVerseAnalysisCardProps> = (
       </div>
 
       {/* 2. Scholarly Explanation of Verse Shift / Alignment */}
-      {kufiShiftInfo.description && (
+      {activeShiftInfo.description && (
         <div className="py-1 px-2.5 rounded-[5px] border border-[#DED8C9]/70 dark:border-[#33433F]/70 bg-[#F7F4EA]/60 dark:bg-[#121C1B]/60 text-xs text-[#53605E] dark:text-[#B7C1BC]">
           <strong className="text-[#0F1419] dark:text-[#F4F0E7] ml-1">توجيه الفاصلة:</strong>
-          <span>{kufiShiftInfo.description}</span>
+          <span>{activeShiftInfo.description}</span>
         </div>
       )}
 
@@ -264,15 +390,39 @@ export const MushafVerseAnalysisCard: React.FC<MushafVerseAnalysisCardProps> = (
         <div className="p-2.5 rounded-[5px] border border-[#1A5C5C]/25 bg-[#F7F4EA]/80 dark:bg-[#121C1B]/80 space-y-1">
           <div className="flex items-center justify-between text-xs border-b border-[#DED8C9]/50 dark:border-[#33433F]/50 pb-1">
             <span className="font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
-              المصحف الكوفي (حفص) · آية {kufiAyahNum}
+              المصحف الكوفي (حفص) ·{' '}
+              {resolvedKufiAyahs.map(a => `آية ${a.numberInSurah}`).join(' و ')}
             </span>
             <span className="text-[10px] font-mono text-[#7B8885]">
               {kufiWordsCount} كلمة
             </span>
           </div>
-          <p className="font-quran-hafs text-lg text-right leading-relaxed text-[#0F1419] dark:text-[#F4F0E7]">
-            {kufiAyah.textUthmani}
-          </p>
+          <div className="space-y-1">
+            {showKufiBreaks && kufiWordTokens && kufiShiftInfo ? (
+              <p className="font-quran-hafs text-lg text-right leading-relaxed text-[#0F1419] dark:text-[#F4F0E7]">
+                {renderSegmentedTokens(
+                  kufiWordTokens,
+                  kufiShiftInfo.crossVerseBreaks,
+                  kufiActiveRange,
+                  'kufi'
+                )}
+              </p>
+            ) : (
+              resolvedKufiAyahs.map((kA, idx) => (
+                <p
+                  key={`k-${kA.numberInSurah}-${idx}`}
+                  className="font-quran-hafs text-lg text-right leading-relaxed text-[#0F1419] dark:text-[#F4F0E7]"
+                >
+                  {resolvedKufiAyahs.length > 1 && (
+                    <span className="inline-block ml-1.5 px-1 py-0.2 rounded text-[10px] font-mono font-bold bg-[#1A5C5C]/15 text-[#1A5C5C] dark:text-[#C5A16A]">
+                      آية {kA.numberInSurah}:
+                    </span>
+                  )}
+                  {kA.textUthmani}
+                </p>
+              ))
+            )}
+          </div>
         </div>
 
         <div className="p-2.5 rounded-[5px] border border-[#2E7D5A]/25 bg-[#F7F4EA]/80 dark:bg-[#121C1B]/80 space-y-1">
@@ -291,6 +441,15 @@ export const MushafVerseAnalysisCard: React.FC<MushafVerseAnalysisCardProps> = (
             {madaniAyahs.length === 0 ? (
               <p className="text-xs text-[#7B8885] italic py-2">
                 لا تُعدّ هذه البسملة آية مستقلة في العدّ المدني.
+              </p>
+            ) : showMadaniBreaks && madaniWordTokens && madaniShiftInfo ? (
+              <p className="font-quran-warsh text-lg text-right leading-relaxed text-[#0F1419] dark:text-[#F4F0E7]">
+                {renderSegmentedTokens(
+                  madaniWordTokens,
+                  madaniShiftInfo.crossVerseBreaks,
+                  madaniActiveRange,
+                  'madani'
+                )}
               </p>
             ) : (
               madaniAyahs.map((mA, idx) => (

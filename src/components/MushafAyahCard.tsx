@@ -45,7 +45,7 @@ export interface MushafAyahCardProps {
   wordDiffDepth: WordDiffDepth;
   showCrossVerseStops: boolean;
   fontSize: 'normal' | 'large' | 'xlarge';
-  onSelectAyah: (ayahNum: number) => void;
+  onSelectAyah: (ayahNum: number, mushaf?: 'kufi' | 'madani') => void;
   onWordClick: (info: WordClickInfo) => void;
 }
 
@@ -88,15 +88,7 @@ export const MushafAyahCardComponent: React.FC<MushafAyahCardProps> = ({
   const isKufi = mushaf === 'kufi';
 
   const handleClick = () => {
-    if (isKufi) {
-      onSelectAyah(ayahNum);
-    } else {
-      const target =
-        ayah.numberInHafs && ayah.numberInHafs.length > 0
-          ? ayah.numberInHafs[0]
-          : ayahNum;
-      onSelectAyah(target);
-    }
+    onSelectAyah(ayahNum, mushaf);
   };
 
   const cardBorderAndBg = isSelected

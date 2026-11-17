@@ -568,3 +568,54 @@ export function analyzeSurahDivergence(
     v2Analysis,
   };
 }
+
+export interface VerseSelectionState {
+  sourceMushaf: 'kufi' | 'madani';
+  anchorAyah: number;
+}
+
+export interface VerseSelectionRange {
+  sourceMushaf: 'kufi' | 'madani';
+  anchorAyah: number;
+  primaryKufiAyah: number | null;
+  primaryMadaniAyah: number | null;
+  selectedKufiAyahs: number[];
+  selectedMadaniAyahs: number[];
+}
+
+/**
+ * Resolve an ayah click/jump from either Mushaf into exact counterpart verse sets
+ * without conflating Kufi and Madani numbering when shifts or merges exist.
+ */
+export function resolveAyahSelection(
+  selection: VerseSelectionState | null,
+  analysis: SurahDivergenceAnalysis
+): VerseSelectionRange | null {
+  if (!selection) return null;
+
+  if (selection.sourceMushaf === 'kufi') {
+    const kNum = selection.anchorAyah;
+    const shift = analysis.kufiShiftMap.get(kNum);
+    const mappedM = shift ? [...shift.mappedNumbers] : [];
+    return {
+      sourceMushaf: 'kufi',
+      anchorAyah: kNum,
+      primaryKufiAyah: kNum,
+      primaryMadaniAyah: mappedM[0] ?? null,
+      selectedKufiAyahs: [kNum],
+      selectedMadaniAyahs: mappedM,
+    };
+  }
+
+  const mNum = selection.anchorAyah;
+  const shift = analysis.madaniShiftMap.get(mNum);
+  const mappedK = shift ? [...shift.mappedNumbers] : [];
+  return {
+    sourceMushaf: 'madani',
+    anchorAyah: mNum,
+    primaryKufiAyah: mappedK[0] ?? null,
+    primaryMadaniAyah: mNum,
+    selectedKufiAyahs: mappedK,
+    selectedMadaniAyahs: [mNum],
+  };
+}

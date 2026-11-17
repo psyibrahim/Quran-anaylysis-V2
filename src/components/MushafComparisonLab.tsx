@@ -24,7 +24,9 @@ import {
   getCategoryVisualMeta,
   getVerificationStatusLabelAr,
   LayerVisibilityConfig,
+  resolveAyahSelection,
   SurahDivergenceAnalysis,
+  VerseSelectionState,
 } from '../utils/mushafVerseDiff';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { MushafShiftRibbon } from './MushafShiftRibbon';
@@ -116,8 +118,8 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
 
   // Synchronized scrolling state
   const [isSyncLocked, setIsSyncLocked] = useState<boolean>(true);
-  const [highlightedAyah, setHighlightedAyah] = useState<number | null>(null);
-  const [analyzedAyahNum, setAnalyzedAyahNum] = useState<number | null>(null);
+  const [selectionState, setSelectionState] = useState<VerseSelectionState | null>(null);
+  const [analyzedSelection, setAnalyzedSelection] = useState<VerseSelectionState | null>(null);
   const [noDiffMessage, setNoDiffMessage] = useState<string | null>(null);
   const [fontSize, setFontSize] = useState<'normal' | 'large' | 'xlarge'>('large');
 
@@ -342,6 +344,23 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
     return computeSurahProjections(divergenceAnalysis.v2Analysis, effectiveLayerVisibility);
   }, [divergenceAnalysis.v2Analysis, effectiveLayerVisibility]);
 
+  const selectionRange = useMemo(
+    () => resolveAyahSelection(selectionState, divergenceAnalysis),
+    [selectionState, divergenceAnalysis]
+  );
+
+  const selectedKufiSet = useMemo(
+    () => new Set(selectionRange?.selectedKufiAyahs || []),
+    [selectionRange]
+  );
+
+  const selectedMadaniSet = useMemo(
+    () => new Set(selectionRange?.selectedMadaniAyahs || []),
+    [selectionRange]
+  );
+
+  const highlightedAyah = selectionRange?.primaryKufiAyah ?? null;
+
   // Jump to next/previous divergent ayah
   const handleJumpNextDiff = () => {
     const diffs = divergenceAnalysis.divergentAyahNumbers;
@@ -349,9 +368,9 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
     const current = highlightedAyah || 0;
     const next = diffs.find(n => n > current);
     const target = next !== undefined ? next : diffs[0];
-    handleJumpToAyah(target);
-    if (analyzedAyahNum !== null) {
-      setAnalyzedAyahNum(target);
+    handleJumpToAyah(target, 'kufi');
+    if (analyzedSelection !== null) {
+      setAnalyzedSelection({ sourceMushaf: 'kufi', anchorAyah: target });
     }
   };
 
@@ -362,9 +381,9 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
     const reversed = [...diffs].reverse();
     const prev = reversed.find(n => n < current);
     const target = prev !== undefined ? prev : diffs[diffs.length - 1];
-    handleJumpToAyah(target);
-    if (analyzedAyahNum !== null) {
-      setAnalyzedAyahNum(target);
+    handleJumpToAyah(target, 'kufi');
+    if (analyzedSelection !== null) {
+      setAnalyzedSelection({ sourceMushaf: 'kufi', anchorAyah: target });
     }
   };
 
@@ -515,8 +534,8 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
 
     if (kufiScrollRef.current) kufiScrollRef.current.scrollTop = 0;
     if (madaniScrollRef.current) madaniScrollRef.current.scrollTop = 0;
-    setHighlightedAyah(null);
-    setAnalyzedAyahNum(null);
+    setSelectionState(null);
+    setAnalyzedSelection(null);
     setNoDiffMessage(null);
   }, [selectedSurahNum]);
 
@@ -533,10 +552,12 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
   }, []);
 
   // Jump to specific ayah smoothly in both panels without opening diffs card automatically
-  const handleJumpToAyah = useCallback((ayahNum: number) => {
-    setHighlightedAyah(ayahNum);
+  const handleJumpToAyah = useCallback((ayahNum: number, mushaf: 'kufi' | 'madani' = 'kufi') => {
+    const nextSelection: VerseSelectionState = { sourceMushaf: mushaf, anchorAyah: ayahNum };
+    const resolved = resolveAyahSelection(nextSelection, divergenceAnalysis);
+    setSelectionState(nextSelection);
     // When verse selection changes, close any previously opened difference card or message
-    setAnalyzedAyahNum(null);
+    setAnalyzedSelection(null);
     setNoDiffMessage(null);
 
     // Cancel any active sync frames before programmatic smooth scroll
@@ -552,8 +573,9 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
     pendingSyncRef.current = null;
     isProgrammaticScrollRef.current = true;
 
-    // Scroll Kufi panel
-    const kTarget = document.getElementById(`kufi-ayah-${ayahNum}`);
+    // Scroll Kufi panel to exact resolved Kufi target (no Madani-number guessing)
+    const targetKufiNum = resolved?.selectedKufiAyahs[0] ?? (mushaf === 'kufi' ? ayahNum : null);
+    const kTarget = targetKufiNum !== null ? document.getElementById(`kufi-ayah-${targetKufiNum}`) : null;
     if (kTarget && kufiScrollRef.current) {
       const container = kufiScrollRef.current;
       const kRect = kTarget.getBoundingClientRect();
@@ -562,19 +584,9 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
       container.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
     }
 
-    // Scroll Madani panel
-    let mTarget = document.getElementById(`madani-ayah-${ayahNum}`);
-    if (!mTarget && displayedMadaniAyahs.length > 0) {
-      const mAyah = displayedMadaniAyahs.find(a => a.numberInHafs?.includes(ayahNum));
-      if (mAyah) {
-        mTarget = document.getElementById(`madani-ayah-${mAyah.numberInSurah}`);
-      } else {
-        const clampedIndex = Math.min(ayahNum - 1, displayedMadaniAyahs.length - 1);
-        if (clampedIndex >= 0) {
-          mTarget = document.getElementById(`madani-ayah-${displayedMadaniAyahs[clampedIndex].numberInSurah}`);
-        }
-      }
-    }
+    // Scroll Madani panel to exact resolved Madani target (no Kufi-number collision)
+    const targetMadaniNum = resolved?.selectedMadaniAyahs[0] ?? (mushaf === 'madani' ? ayahNum : null);
+    const mTarget = targetMadaniNum !== null ? document.getElementById(`madani-ayah-${targetMadaniNum}`) : null;
     if (mTarget && madaniScrollRef.current) {
       const container = madaniScrollRef.current;
       const mRect = mTarget.getBoundingClientRect();
@@ -595,56 +607,87 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
     setTimeout(() => {
       isProgrammaticScrollRef.current = false;
     }, 600);
-  }, [displayedMadaniAyahs]);
+  }, [divergenceAnalysis]);
 
   // Stable word click callback to prevent card re-renders
   const handleWordClick = useCallback((tooltipData: WordClickInfo) => {
     setActiveWordTooltip(tooltipData);
   }, []);
 
+  const isSameSelection = (a: VerseSelectionState | null, b: VerseSelectionState | null) =>
+    Boolean(a && b && a.sourceMushaf === b.sourceMushaf && a.anchorAyah === b.anchorAyah);
+
+  const isDiffCardOpenForSelection = isSameSelection(analyzedSelection, selectionState);
+
+  // Check whether current selection (from Kufi or Madani side) has any verse-boundary or word diffs
+  const selectedShiftInfo = useMemo(() => {
+    if (!selectionState) return undefined;
+    return selectionState.sourceMushaf === 'madani'
+      ? divergenceAnalysis.madaniShiftMap.get(selectionState.anchorAyah)
+      : divergenceAnalysis.kufiShiftMap.get(selectionState.anchorAyah);
+  }, [selectionState, divergenceAnalysis]);
+
+  const highlightedHasDiff = Boolean(
+    (selectedShiftInfo && selectedShiftInfo.type !== 'exact') || selectedShiftInfo?.hasWordDiff
+  );
+
   // Dedicated handler to toggle differences view on demand
   const handleToggleShowDiffs = () => {
-    if (!highlightedAyah) {
+    if (!selectionState) {
       setNoDiffMessage('يرجى تحديد آية من الخريطة أو المتن أولاً لعرض فروقها.');
       return;
     }
 
-    // Toggle off if already showing differences for this verse
-    if (analyzedAyahNum === highlightedAyah) {
-      setAnalyzedAyahNum(null);
+    // Toggle off if already showing differences for this exact selection
+    if (isSameSelection(analyzedSelection, selectionState)) {
+      setAnalyzedSelection(null);
       setNoDiffMessage(null);
       return;
     }
 
-    const shift = divergenceAnalysis.kufiShiftMap.get(highlightedAyah);
-    const hasWordDiffs = Boolean(shift?.hasWordDiff);
-    const hasShiftDiffs = Boolean(shift && shift.type !== 'exact');
+    const hasWordDiffs = Boolean(selectedShiftInfo?.hasWordDiff);
+    const hasShiftDiffs = Boolean(selectedShiftInfo && selectedShiftInfo.type !== 'exact');
 
     if (!hasWordDiffs && !hasShiftDiffs) {
-      setAnalyzedAyahNum(null);
-      setNoDiffMessage(`الآية (${highlightedAyah}): لا توجد فروق لفظية أو قرائية أو فواصل بين المصحفين (تطابق تام).`);
+      setAnalyzedSelection(null);
+      const label =
+        selectionState.sourceMushaf === 'madani'
+          ? `آية ورش (${selectionState.anchorAyah})`
+          : `الآية (${selectionState.anchorAyah})`;
+      setNoDiffMessage(`${label}: لا توجد فروق لفظية أو قرائية أو فواصل بين المصحفين (تطابق تام).`);
     } else {
       setNoDiffMessage(null);
-      setAnalyzedAyahNum(highlightedAyah);
+      setAnalyzedSelection(selectionState);
     }
   };
 
-  // Active analyzed ayah (only populated when user clicks "عرض الفروق")
-  const activeKufiAyah = analyzedAyahNum ? kufiCorpusSurah?.ayahs[analyzedAyahNum - 1] : undefined;
-  const activeKufiShiftInfo = analyzedAyahNum ? divergenceAnalysis.kufiShiftMap.get(analyzedAyahNum) : undefined;
-  const activeMappedMadaniNums = activeKufiShiftInfo?.mappedNumbers || (analyzedAyahNum ? [analyzedAyahNum] : []);
-  const activeMadaniAyahs = activeMappedMadaniNums
+  // Active analyzed ayah range (only populated when user clicks "عرض الفروق")
+  const analyzedRange = useMemo(
+    () => resolveAyahSelection(analyzedSelection, divergenceAnalysis),
+    [analyzedSelection, divergenceAnalysis]
+  );
+  const activeKufiAyahs = (analyzedRange?.selectedKufiAyahs || [])
+    .map(num => kufiCorpusSurah?.ayahs[num - 1])
+    .filter(Boolean) as QuranAyah[];
+  const activeMadaniAyahs = (analyzedRange?.selectedMadaniAyahs || [])
     .map(num => displayedMadaniAyahs.find(a => a.numberInSurah === num))
     .filter(Boolean) as QuranAyah[];
-  const activeKufiTokens = analyzedAyahNum ? divergenceAnalysis.kufiWordDiffs.get(analyzedAyahNum) : undefined;
-  const activeMadaniTokens = activeMappedMadaniNums.length > 0
-    ? divergenceAnalysis.madaniWordDiffs.get(activeMappedMadaniNums[0])
-    : undefined;
-
-  const highlightedShift = highlightedAyah ? divergenceAnalysis.kufiShiftMap.get(highlightedAyah) : undefined;
-  const highlightedHasDiff = Boolean(
-    (highlightedShift && highlightedShift.type !== 'exact') || highlightedShift?.hasWordDiff
-  );
+  const activeKufiShiftInfo =
+    analyzedRange && analyzedRange.selectedKufiAyahs.length === 1
+      ? divergenceAnalysis.kufiShiftMap.get(analyzedRange.selectedKufiAyahs[0])
+      : undefined;
+  const activeMadaniShiftInfo =
+    analyzedRange && analyzedRange.selectedMadaniAyahs.length === 1
+      ? divergenceAnalysis.madaniShiftMap.get(analyzedRange.selectedMadaniAyahs[0])
+      : undefined;
+  const activeKufiTokens =
+    analyzedRange && analyzedRange.selectedKufiAyahs.length === 1
+      ? divergenceAnalysis.kufiWordDiffs.get(analyzedRange.selectedKufiAyahs[0])
+      : undefined;
+  const activeMadaniTokens =
+    analyzedRange && analyzedRange.selectedMadaniAyahs.length === 1
+      ? divergenceAnalysis.madaniWordDiffs.get(analyzedRange.selectedMadaniAyahs[0])
+      : undefined;
 
   // Export surah differences to CSV using unique V2 DifferenceUnits (no double counting)
   const handleExportSurahDiffsCSV = () => {
@@ -1028,10 +1071,16 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
               <span className="text-xs font-bold font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">
                 الآية المحددة:
               </span>
-              {highlightedAyah ? (
-                <div className="flex items-center gap-2">
+              {selectionRange ? (
+                <div className="flex items-center gap-2 flex-wrap">
                   <span className="px-2.5 py-0.5 rounded-[5px] bg-[#1A5C5C]/10 border border-[#1A5C5C]/30 text-[#1A5C5C] dark:text-[#C5A16A] text-xs font-mono font-bold">
-                    الآية {highlightedAyah}
+                    {selectionRange.selectedKufiAyahs.length > 0
+                      ? `حفص: ${selectionRange.selectedKufiAyahs.join('، ')}`
+                      : 'حفص: —'}
+                    {' ↔ '}
+                    {selectionRange.selectedMadaniAyahs.length > 0
+                      ? `ورش: ${selectionRange.selectedMadaniAyahs.join('، ')}`
+                      : 'ورش: غير معدودة'}
                   </span>
                   {highlightedHasDiff ? (
                     <span className="text-[11px] px-2 py-0.5 rounded-[4px] bg-[#B8935F]/15 border border-[#B8935F]/30 text-[#8C6B37] dark:text-[#C5A16A] font-medium">
@@ -1055,9 +1104,9 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
                 type="button"
                 onClick={handleToggleShowDiffs}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-bold cursor-pointer transition-all ${
-                  analyzedAyahNum === highlightedAyah && analyzedAyahNum !== null
+                  isDiffCardOpenForSelection
                     ? 'bg-[#1A5C5C] text-white shadow-xs dark:bg-[#2B7470]'
-                    : highlightedAyah
+                    : selectionRange
                     ? 'border border-[#1A5C5C]/40 bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#C5A16A] hover:bg-[#1A5C5C]/20'
                     : 'border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#7B8885] hover:text-[#0F1419]'
                 }`}
@@ -1065,23 +1114,21 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>
-                  {analyzedAyahNum === highlightedAyah && analyzedAyahNum !== null
-                    ? 'إخفاء الفروق'
-                    : 'عرض الفروق'}
+                  {isDiffCardOpenForSelection ? 'إخفاء الفروق' : 'عرض الفروق'}
                 </span>
-                {highlightedAyah ? (
+                {selectionState ? (
                   <span className="font-mono text-[11px] opacity-80">
-                    ({highlightedAyah})
+                    ({selectionState.anchorAyah})
                   </span>
                 ) : null}
               </button>
 
-              {highlightedAyah && (
+              {selectionState && (
                 <button
                   type="button"
                   onClick={() => {
-                    setHighlightedAyah(null);
-                    setAnalyzedAyahNum(null);
+                    setSelectionState(null);
+                    setAnalyzedSelection(null);
                     setNoDiffMessage(null);
                   }}
                   className="p-1.5 text-xs text-[#7B8885] hover:text-[#A84B4B] rounded-[4px] cursor-pointer"
@@ -1112,16 +1159,19 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
           )}
 
           {/* Active Highlighted Ayah Analysis Card: ONLY shown on demand via 'عرض الفروق' button */}
-          {analyzedAyahNum && activeKufiAyah && (
+          {analyzedSelection && activeKufiAyahs.length > 0 && (
             <MushafVerseAnalysisCard
-              kufiAyahNum={analyzedAyahNum}
-              kufiAyah={activeKufiAyah}
+              kufiAyahNum={activeKufiAyahs[0].numberInSurah}
+              kufiAyah={activeKufiAyahs[0]}
+              kufiAyahs={activeKufiAyahs}
               madaniAyahs={activeMadaniAyahs}
               kufiShiftInfo={activeKufiShiftInfo}
+              madaniShiftInfo={activeMadaniShiftInfo}
+              sourceMushaf={analyzedSelection.sourceMushaf}
               kufiWordTokens={activeKufiTokens}
               madaniWordTokens={activeMadaniTokens}
               onClose={() => {
-                setAnalyzedAyahNum(null);
+                setAnalyzedSelection(null);
                 setNoDiffMessage(null);
               }}
               onNextDiff={handleJumpNextDiff}
@@ -1162,7 +1212,7 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
                 ) : (
                   filteredKufiAyahs.map((ayah) => {
                     const ayahNum = ayah.numberInSurah;
-                    const isSelected = highlightedAyah === ayahNum;
+                    const isSelected = selectedKufiSet.has(ayahNum);
                     const shiftInfo = divergenceAnalysis.kufiShiftMap.get(ayahNum);
                     const wordTokens = divergenceAnalysis.kufiWordDiffs.get(ayahNum);
                     const wordProjections = projectionMaps.kufiProjections.get(ayahNum);
@@ -1221,8 +1271,7 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
                 ) : (
                   filteredMadaniAyahs.map((ayah, index) => {
                     const ayahNum = ayah.numberInSurah ?? (index + 1);
-                    const isSelected = highlightedAyah === ayahNum ||
-                      (highlightedAyah !== null && ayah.numberInHafs?.includes(highlightedAyah));
+                    const isSelected = selectedMadaniSet.has(ayahNum);
                     const shiftInfo = divergenceAnalysis.madaniShiftMap.get(ayahNum);
                     const wordTokens = divergenceAnalysis.madaniWordDiffs.get(ayahNum);
                     const wordProjections = projectionMaps.madaniProjections.get(ayahNum);
