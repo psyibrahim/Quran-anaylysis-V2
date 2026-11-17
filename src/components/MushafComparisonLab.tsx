@@ -92,7 +92,7 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
 
   // Selected state
   const [selectedSurahNum, setSelectedSurahNum] = useState<number>(initialSurahNumber || selectedReaderSurah || 1);
-  const [filterMode, setFilterMode] = useState<'all' | 'diff' | 'same'>('diff');
+  const [filterMode, setFilterMode] = useState<'all' | 'diff' | 'same'>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const debouncedSearchQuery = useDebouncedValue(searchQuery, 280);
   const activeSearchQuery = searchQuery ? debouncedSearchQuery : '';
@@ -142,7 +142,15 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
   const scrollSourceRef = useRef<'kufi' | 'madani' | null>(null);
   const syncRafIdRef = useRef<number | null>(null);
   const scrollResetTimeoutRef = useRef<number | null>(null);
+  const programmaticScrollTimeoutRef = useRef<number | null>(null);
   const pendingSyncRef = useRef<{ target: 'kufi' | 'madani'; ratio: number } | null>(null);
+  const [pendingScrollJump, setPendingScrollJump] = useState<{
+    surahNum: number;
+    sourceMushaf: 'kufi' | 'madani';
+    anchorAyah: number;
+    nonce: number;
+  } | null>(null);
+  const jumpNonceRef = useRef<number>(0);
 
   // Compute 114 surah comparisons between Kufi and Madani under the same active standard
   const comparisonList = useMemo(() => {
@@ -529,8 +537,18 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
       clearTimeout(scrollResetTimeoutRef.current);
       scrollResetTimeoutRef.current = null;
     }
+    if (programmaticScrollTimeoutRef.current !== null) {
+      clearTimeout(programmaticScrollTimeoutRef.current);
+      programmaticScrollTimeoutRef.current = null;
+    }
     scrollSourceRef.current = null;
     pendingSyncRef.current = null;
+    isProgrammaticScrollRef.current = false;
+
+    // Preserve selection & scroll jump when navigating directly to a surah+ayah (e.g. from Global Diff Modal)
+    if (pendingScrollJump && pendingScrollJump.surahNum === selectedSurahNum) {
+      return;
+    }
 
     if (kufiScrollRef.current) kufiScrollRef.current.scrollTop = 0;
     if (madaniScrollRef.current) madaniScrollRef.current.scrollTop = 0;
@@ -548,19 +566,41 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
       if (scrollResetTimeoutRef.current !== null) {
         clearTimeout(scrollResetTimeoutRef.current);
       }
+      if (programmaticScrollTimeoutRef.current !== null) {
+        clearTimeout(programmaticScrollTimeoutRef.current);
+      }
     };
   }, []);
 
-  // Jump to specific ayah smoothly in both panels without opening diffs card automatically
-  const handleJumpToAyah = useCallback((ayahNum: number, mushaf: 'kufi' | 'madani' = 'kufi') => {
-    const nextSelection: VerseSelectionState = { sourceMushaf: mushaf, anchorAyah: ayahNum };
-    const resolved = resolveAyahSelection(nextSelection, divergenceAnalysis);
-    setSelectionState(nextSelection);
-    // When verse selection changes, close any previously opened difference card or message
-    setAnalyzedSelection(null);
-    setNoDiffMessage(null);
+  // Compute exact CSS-layout-pixel offsetTop inside scroll container (immune to documentElement.style.zoom)
+  const getLayoutOffsetTopInContainer = useCallback((target: HTMLElement, container: HTMLElement): number => {
+    let offsetTop = 0;
+    let current: HTMLElement | null = target;
+    while (current && current !== container) {
+      offsetTop += current.offsetTop;
+      current = current.offsetParent as HTMLElement | null;
+    }
+    if (current === container) {
+      return offsetTop;
+    }
+    const zoomStr = typeof getComputedStyle !== 'undefined' ? getComputedStyle(document.documentElement).zoom : '1';
+    const zoom = parseFloat(zoomStr || '1');
+    const safeZoom = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
+    const tRect = target.getBoundingClientRect();
+    const cRect = container.getBoundingClientRect();
+    return container.scrollTop + (tRect.top - cRect.top) / safeZoom;
+  }, []);
 
-    // Cancel any active sync frames before programmatic smooth scroll
+  // Execute queued scroll jump AFTER React commits selection/filter/surah DOM updates
+  useEffect(() => {
+    if (!pendingScrollJump || pendingScrollJump.surahNum !== selectedSurahNum) return;
+
+    const { sourceMushaf, anchorAyah } = pendingScrollJump;
+    const resolved = resolveAyahSelection({ sourceMushaf, anchorAyah }, divergenceAnalysis);
+    const targetKufiNum = resolved?.selectedKufiAyahs[0] ?? (sourceMushaf === 'kufi' ? anchorAyah : null);
+    const targetMadaniNum = resolved?.selectedMadaniAyahs[0] ?? (sourceMushaf === 'madani' ? anchorAyah : null);
+
+    // Cancel any active sync frames or pending reset timers before programmatic jump
     if (syncRafIdRef.current !== null) {
       cancelAnimationFrame(syncRafIdRef.current);
       syncRafIdRef.current = null;
@@ -569,31 +609,31 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
       clearTimeout(scrollResetTimeoutRef.current);
       scrollResetTimeoutRef.current = null;
     }
+    if (programmaticScrollTimeoutRef.current !== null) {
+      clearTimeout(programmaticScrollTimeoutRef.current);
+      programmaticScrollTimeoutRef.current = null;
+    }
     scrollSourceRef.current = null;
     pendingSyncRef.current = null;
     isProgrammaticScrollRef.current = true;
 
-    // Scroll Kufi panel to exact resolved Kufi target (no Madani-number guessing)
-    const targetKufiNum = resolved?.selectedKufiAyahs[0] ?? (mushaf === 'kufi' ? ayahNum : null);
-    const kTarget = targetKufiNum !== null ? document.getElementById(`kufi-ayah-${targetKufiNum}`) : null;
-    if (kTarget && kufiScrollRef.current) {
-      const container = kufiScrollRef.current;
-      const kRect = kTarget.getBoundingClientRect();
-      const cRect = container.getBoundingClientRect();
-      const targetTop = container.scrollTop + (kRect.top - cRect.top) - 20;
-      container.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
-    }
+    const scrollPanelToAyah = (container: HTMLDivElement | null, targetEl: HTMLElement | null) => {
+      if (!container || !targetEl) return;
+      const layoutTop = getLayoutOffsetTopInContainer(targetEl, container);
+      const maxScroll = Math.max(0, container.scrollHeight - container.clientHeight);
+      const targetTop = Math.min(maxScroll, Math.max(0, Math.round(layoutTop - 16)));
+      if (typeof container.scrollTo === 'function') {
+        container.scrollTo({ top: targetTop, behavior: 'instant' as ScrollBehavior });
+      } else {
+        container.scrollTop = targetTop;
+      }
+    };
 
-    // Scroll Madani panel to exact resolved Madani target (no Kufi-number collision)
-    const targetMadaniNum = resolved?.selectedMadaniAyahs[0] ?? (mushaf === 'madani' ? ayahNum : null);
+    const kTarget = targetKufiNum !== null ? document.getElementById(`kufi-ayah-${targetKufiNum}`) : null;
     const mTarget = targetMadaniNum !== null ? document.getElementById(`madani-ayah-${targetMadaniNum}`) : null;
-    if (mTarget && madaniScrollRef.current) {
-      const container = madaniScrollRef.current;
-      const mRect = mTarget.getBoundingClientRect();
-      const cRect = container.getBoundingClientRect();
-      const targetTop = container.scrollTop + (mRect.top - cRect.top) - 20;
-      container.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
-    }
+
+    scrollPanelToAyah(kufiScrollRef.current, kTarget);
+    scrollPanelToAyah(madaniScrollRef.current, mTarget);
 
     // Ensure the dual reading canvas is smoothly in view if below or outside viewport
     const canvas = document.getElementById('mushaf-dual-reading-canvas');
@@ -604,10 +644,49 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
       }
     }
 
-    setTimeout(() => {
+    programmaticScrollTimeoutRef.current = window.setTimeout(() => {
       isProgrammaticScrollRef.current = false;
-    }, 600);
-  }, [divergenceAnalysis]);
+      programmaticScrollTimeoutRef.current = null;
+    }, 100);
+
+    setPendingScrollJump(null);
+  }, [pendingScrollJump, selectedSurahNum, divergenceAnalysis, filteredKufiAyahs, filteredMadaniAyahs, getLayoutOffsetTopInContainer]);
+
+  // Jump to specific ayah reliably in both panels without opening diffs card automatically
+  const handleJumpToAyah = useCallback((ayahNum: number, mushaf: 'kufi' | 'madani' = 'kufi', targetSurahNum?: number) => {
+    const effectiveSurah = targetSurahNum ?? selectedSurahNum;
+    const nextSelection: VerseSelectionState = { sourceMushaf: mushaf, anchorAyah: ayahNum };
+    setSelectionState(nextSelection);
+    // When verse selection changes, close any previously opened difference card or message
+    setAnalyzedSelection(null);
+    setNoDiffMessage(null);
+
+    // If jumping within the current surah, ensure target ayahs are not hidden by active filters or custom range
+    if (effectiveSurah === selectedSurahNum) {
+      const resolved = resolveAyahSelection(nextSelection, divergenceAnalysis);
+      const targetKufiNum = resolved?.selectedKufiAyahs[0] ?? (mushaf === 'kufi' ? ayahNum : null);
+      const targetMadaniNum = resolved?.selectedMadaniAyahs[0] ?? (mushaf === 'madani' ? ayahNum : null);
+
+      const kufiVisible = targetKufiNum === null || filteredKufiAyahs.some(a => a.numberInSurah === targetKufiNum);
+      const madaniVisible = targetMadaniNum === null || filteredMadaniAyahs.some(a => a.numberInSurah === targetMadaniNum);
+
+      if (!kufiVisible || !madaniVisible) {
+        if (ayahFilter !== 'all') setAyahFilter('all');
+        if (isRangeActive) setIsRangeActive(false);
+      }
+    } else {
+      if (ayahFilter !== 'all') setAyahFilter('all');
+      if (isRangeActive) setIsRangeActive(false);
+    }
+
+    jumpNonceRef.current += 1;
+    setPendingScrollJump({
+      surahNum: effectiveSurah,
+      sourceMushaf: mushaf,
+      anchorAyah: ayahNum,
+      nonce: jumpNonceRef.current,
+    });
+  }, [selectedSurahNum, divergenceAnalysis, filteredKufiAyahs, filteredMadaniAyahs, ayahFilter, isRangeActive]);
 
   // Stable word click callback to prevent card re-renders
   const handleWordClick = useCallback((tooltipData: WordClickInfo) => {
@@ -905,6 +984,17 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
                 <div className="inline-flex p-0.5 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs">
                   <button
                     type="button"
+                    onClick={() => setFilterMode('all')}
+                    className={`px-2 py-0.5 rounded-[4px] font-bold cursor-pointer transition-colors ${
+                      filterMode === 'all'
+                        ? 'bg-[#1A5C5C] text-white'
+                        : 'text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC]'
+                    }`}
+                  >
+                    الكل (114)
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setFilterMode('diff')}
                     className={`px-2 py-0.5 rounded-[4px] font-bold cursor-pointer transition-colors ${
                       filterMode === 'diff'
@@ -924,17 +1014,6 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
                     }`}
                   >
                     المتطابقة ({totalSameSurahs})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFilterMode('all')}
-                    className={`px-2 py-0.5 rounded-[4px] font-bold cursor-pointer transition-colors ${
-                      filterMode === 'all'
-                        ? 'bg-[#1A5C5C] text-white'
-                        : 'text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC]'
-                    }`}
-                  >
-                    الكل (114)
                   </button>
                 </div>
 
@@ -1019,6 +1098,8 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
           <MushafShiftRibbon
             analysis={divergenceAnalysis}
             highlightedAyah={highlightedAyah}
+            highlightedMushaf={selectionState?.sourceMushaf}
+            highlightedAnchorAyah={selectionState?.anchorAyah ?? null}
             onSelectAyah={handleJumpToAyah}
             onJumpNextDiff={handleJumpNextDiff}
             onJumpPrevDiff={handleJumpPrevDiff}
@@ -1203,7 +1284,7 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
               <div
                 ref={kufiScrollRef}
                 onScroll={handleKufiScroll}
-                className="p-3.5 space-y-2.5 overflow-y-auto max-h-[640px] scroll-smooth"
+                className="relative p-3.5 space-y-2.5 overflow-y-auto max-h-[640px]"
               >
                 {filteredKufiAyahs.length === 0 ? (
                   <div className="p-8 text-center text-xs text-[#7B8885]">
@@ -1262,7 +1343,7 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
               <div
                 ref={madaniScrollRef}
                 onScroll={handleMadaniScroll}
-                className="p-3.5 space-y-2.5 overflow-y-auto max-h-[640px] scroll-smooth"
+                className="relative p-3.5 space-y-2.5 overflow-y-auto max-h-[640px]"
               >
                 {filteredMadaniAyahs.length === 0 ? (
                   <div className="p-8 text-center text-xs text-[#7B8885]">
@@ -1423,7 +1504,7 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
             setFilterMode('all');
             setSelectedSurahNum(surahNum);
             setSelectedReaderSurah(surahNum);
-            handleJumpToAyah(ayahNum);
+            handleJumpToAyah(ayahNum, 'kufi', surahNum);
           }}
         />
       )}

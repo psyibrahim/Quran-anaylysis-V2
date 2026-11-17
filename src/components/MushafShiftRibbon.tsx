@@ -5,7 +5,9 @@ import { SurahDivergenceAnalysis } from '../utils/mushafVerseDiff';
 interface MushafShiftRibbonProps {
   analysis: SurahDivergenceAnalysis;
   highlightedAyah: number | null;
-  onSelectAyah: (ayahNum: number) => void;
+  highlightedMushaf?: 'kufi' | 'madani';
+  highlightedAnchorAyah?: number | null;
+  onSelectAyah: (ayahNum: number, mushaf?: 'kufi' | 'madani') => void;
   onJumpNextDiff: () => void;
   onJumpPrevDiff: () => void;
 }
@@ -13,6 +15,8 @@ interface MushafShiftRibbonProps {
 export const MushafShiftRibbon: React.FC<MushafShiftRibbonProps> = ({
   analysis,
   highlightedAyah,
+  highlightedMushaf,
+  highlightedAnchorAyah,
   onSelectAyah,
   onJumpNextDiff,
   onJumpPrevDiff,
@@ -23,7 +27,17 @@ export const MushafShiftRibbon: React.FC<MushafShiftRibbonProps> = ({
   const getVerseStatus = (ayahNum: number) => {
     const kufiInfo = analysis.kufiShiftMap.get(ayahNum);
     if (!kufiInfo) {
+      const madaniInfo = analysis.madaniShiftMap.get(ayahNum);
+      if (madaniInfo) {
+        return {
+          mushaf: 'madani' as const,
+          bg: 'bg-[#2E6F7E] text-white',
+          hasWordDot: madaniInfo.hasWordDiff,
+          label: `الآية ${ayahNum} (ورش فقط · تقابل حفص: ${madaniInfo.mappedNumbers.join('، ')})`,
+        };
+      }
       return {
+        mushaf: 'kufi' as const,
         bg: 'bg-[#DED8C9]/40 dark:bg-[#33433F]/40 text-[#7B8885]',
         hasWordDot: false,
         label: `الآية ${ayahNum}`,
@@ -36,6 +50,7 @@ export const MushafShiftRibbon: React.FC<MushafShiftRibbonProps> = ({
 
     if (kufiInfo.type === 'split') {
       return {
+        mushaf: 'kufi' as const,
         bg: 'bg-[#1A5C5C] text-white',
         hasWordDot: kufiInfo.hasWordDiff,
         label: `الآية ${ayahNum}: انقسام فاصلة (تقابل المدني: ${kufiInfo.mappedNumbers.join('، ')})${extraWordLabel}`,
@@ -44,6 +59,7 @@ export const MushafShiftRibbon: React.FC<MushafShiftRibbonProps> = ({
 
     if (kufiInfo.type === 'merged') {
       return {
+        mushaf: 'kufi' as const,
         bg: 'bg-[#2E6F7E] text-white',
         hasWordDot: kufiInfo.hasWordDiff,
         label: `الآية ${ayahNum}: دمج فواصل (ضمن آية ${kufiInfo.mappedNumbers.join('، ')} بالمدني)${extraWordLabel}`,
@@ -53,6 +69,7 @@ export const MushafShiftRibbon: React.FC<MushafShiftRibbonProps> = ({
     if (kufiInfo.type === 'shifted') {
       const sign = kufiInfo.shiftOffset > 0 ? `+${kufiInfo.shiftOffset}` : `${kufiInfo.shiftOffset}`;
       return {
+        mushaf: 'kufi' as const,
         bg: 'bg-[#B8935F] text-white',
         hasWordDot: kufiInfo.hasWordDiff,
         label:
@@ -64,6 +81,7 @@ export const MushafShiftRibbon: React.FC<MushafShiftRibbonProps> = ({
 
     if (kufiInfo.hasWordDiff) {
       return {
+        mushaf: 'kufi' as const,
         bg: 'bg-[#A84B4B] text-white',
         hasWordDot: false,
         label: `الآية ${ayahNum}: مطابقة بالعد مع ${kufiInfo.wordDiffCount} فرق لفظي/قرائي`,
@@ -71,6 +89,7 @@ export const MushafShiftRibbon: React.FC<MushafShiftRibbonProps> = ({
     }
 
     return {
+      mushaf: 'kufi' as const,
       bg: 'bg-[#2E7D5A]/20 text-[#2E7D5A] dark:text-[#52B788] border border-[#2E7D5A]/30',
       hasWordDot: false,
       label: `الآية ${ayahNum}: متطابقة في الفاصلة والعد`,
@@ -149,13 +168,18 @@ export const MushafShiftRibbon: React.FC<MushafShiftRibbonProps> = ({
       <div className="flex flex-wrap gap-1 p-1 bg-[#F7F4EA]/50 dark:bg-[#121C1B]/50 rounded-[6px] border border-[#DED8C9]/60 dark:border-[#33433F]/60">
         {Array.from({ length: totalVerses }, (_, i) => i + 1).map(ayahNum => {
           const status = getVerseStatus(ayahNum);
-          const isSelected = highlightedAyah === ayahNum;
+          const isSelected =
+            status.mushaf === 'madani'
+              ? highlightedMushaf === 'madani' && highlightedAnchorAyah === ayahNum
+              : highlightedAyah === ayahNum;
 
           return (
             <button
               key={ayahNum}
               type="button"
-              onClick={() => onSelectAyah(ayahNum)}
+              data-ribbon-ayah={ayahNum}
+              data-ribbon-mushaf={status.mushaf}
+              onClick={() => onSelectAyah(ayahNum, status.mushaf)}
               title={status.label}
               className={`relative h-6 min-w-[24px] px-1 rounded-[3px] text-[10px] font-mono font-bold transition-all cursor-pointer flex items-center justify-center ${status.bg} ${
                 isSelected
