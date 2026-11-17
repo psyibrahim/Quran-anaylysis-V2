@@ -14,6 +14,7 @@ import {
 import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
 import { getEffectiveSurahsAndStats } from '../utils/statisticalStandardsIntegration';
+import { getTerminalCategories } from '../utils/statisticalStandardsEngine';
 import { useTheme } from '../context/ThemeContext';
 import { QuranAyah } from '../types';
 import { 
@@ -238,6 +239,40 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
   const totalDiffSurahs = comparisonList.filter(c => c.diff.isDifferent).length;
   const totalSameSurahs = comparisonList.filter(c => !c.diff.isDifferent).length;
   const totalAyahsInSurah = Math.max(kufiCorpusSurah?.ayahs.length || 0, displayedMadaniAyahs.length);
+
+  const kufiTotalAyahs = useMemo(
+    () => comparisonList.reduce((sum, s) => sum + s.kufi.ayahs, 0),
+    [comparisonList]
+  );
+  const madaniTotalAyahs = useMemo(
+    () => comparisonList.reduce((sum, s) => sum + s.madani.ayahs, 0),
+    [comparisonList]
+  );
+  const ayahsCountGap = Math.abs(kufiTotalAyahs - madaniTotalAyahs);
+
+  const statisticalStandardLabel = useMemo(() => {
+    const unitCount = getTerminalCategories(activeProfile).length;
+    const unitWord = /فئة|الفئات|وحد/.test(activeProfile.name) ? 'فئة' : 'حرفًا';
+    const shortName =
+      isBaselineActive && !kufiEffective.isDynamic && !madaniEffective.isDynamic
+        ? 'الكانوني'
+        : activeProfile.name
+            .replace(/^المعيار\s+المرجعي\s+/, '')
+            .replace(/^معيار\s+/, '')
+            .replace(/\s*—\s*\d+\s*(?:حرفًا|حرفاً|فئة)\s*$/, '')
+            .trim();
+    return `${shortName} · ${unitCount} ${unitWord}`;
+  }, [activeProfile, isBaselineActive, kufiEffective.isDynamic, madaniEffective.isDynamic]);
+
+  const comparisonStandardLabel = useMemo(() => {
+    if (kufiEffective.profile.hash !== madaniEffective.profile.hash) {
+      return 'مستقل لكل مصحف';
+    }
+    if (kufiEffective.isDynamic || madaniEffective.isDynamic) {
+      return 'موحّد · ديناميكي';
+    }
+    return 'موحّد';
+  }, [kufiEffective.profile.hash, madaniEffective.profile.hash, kufiEffective.isDynamic, madaniEffective.isDynamic]);
 
   // Divergence analysis computed for current surah
   const divergenceAnalysis: SurahDivergenceAnalysis = useMemo(() => {
@@ -640,70 +675,72 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
   return (
     <div className="space-y-4 pb-12 animate-in fade-in duration-200">
       
-      {/* 1. Master Header: Dignified, Compact, Real Metrics */}
-      <div className="bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] p-4 sm:p-5 shadow-xs">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          
-          <div>
-            <div className="flex items-center gap-2 mb-1 flex-wrap">
-              <span className="w-1.5 h-4 bg-[#1A5C5C] dark:bg-[#C5A16A] rounded-xs" />
-              <h2 className="text-xl font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
-                مقارنة المصحفين الكوفي والمدني
-              </h2>
-              <ToolGuideButton toolId="mushaf-direct" size="sm" />
-              <span className="text-xs text-[#7B8885] dark:text-[#8B9B96] hidden sm:inline">
-                (مصحف الكوفة برواية حفص ↔ مصحف المدينة برواية ورش)
-              </span>
-            </div>
-            
-            <p className="text-xs text-[#53605E] dark:text-[#B7C1BC]">
-              مقارنة نصية ومحاذاة آلية دقيقة لفحص فواصل الآي وزحزحة الترقيم وفروق الرسم والفرش عبر القرآن الكريم.
-            </p>
-
-            {/* C-01: transparency badge — both mushafs use the same active statistical standard */}
-            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
-              <span className="text-[#7B8885] dark:text-[#8B9B96]">المعيار الإحصائي المطبّق على المصحفين:</span>
-              <span className="px-2 py-0.5 rounded-[4px] bg-[#1A5C5C]/10 dark:bg-[#C5A16A]/15 text-[#1A5C5C] dark:text-[#C5A16A] font-bold">
-                {activeProfile.name}
-              </span>
-              <span className="px-2 py-0.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC]">
-                {isBaselineActive ? 'المعيار الأساسي (تطبيق موحّد)' : 'تطبيق موحّد على المصحفين'}
-              </span>
-              {(kufiEffective.isDynamic || madaniEffective.isDynamic) && (
-                <span className="px-2 py-0.5 rounded-[4px] bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A]">
-                  محسوب ديناميكياً وفق الإسناد النشط
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <ToolGuideButton 
-              toolId="mushaf-direct" 
-              label="دليل الأداة" 
-              size="md" 
-              variant="outline" 
+      {/* 1. Master Header: Compact, Academic, Dynamic Metrics */}
+      <div className="bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] px-4 py-3 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="w-1.5 h-4 bg-[#1A5C5C] dark:bg-[#C5A16A] rounded-xs shrink-0" />
+            <h2 className="text-xl font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+              مقارنة المصحفين: الكوفي والمدني
+            </h2>
+            <ToolGuideButton
+              toolId="mushaf-direct"
+              label="دليل الأداة"
+              size="sm"
+              variant="outline"
               tooltipText="دليل وشرح أداة مقارنة المصاحف"
             />
-            <div className="flex items-center gap-2 text-xs font-mono px-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
-              <span className="text-[#1A5C5C] dark:text-[#C5A16A] font-bold">الكوفي: 6,236</span>
-              <span className="text-[#B8935F]">·</span>
-              <span className="text-[#2E7D5A] dark:text-[#52B788] font-bold">المدني: 6,214</span>
-              <span className="text-[#B8935F]">·</span>
-              <span className="text-[#A84B4B] font-bold">فارق الآيات: -22 آية</span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setIsGlobalSearchModalOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[#B8935F]/40 bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] text-xs font-bold hover:bg-[#B8935F]/20 cursor-pointer transition-colors shadow-2xs"
-              title="استعراض سجل الفروق الشامل والبحث في مواضع الاختلاف في الـ 114 سورة"
-            >
-              <Search className="w-3.5 h-3.5" />
-              <span>سجل الفروق الشامل (114 سورة)</span>
-            </button>
           </div>
 
+          <button
+            type="button"
+            onClick={() => setIsGlobalSearchModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[#B8935F]/40 bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] text-xs font-bold hover:bg-[#B8935F]/20 cursor-pointer transition-colors shadow-2xs shrink-0"
+            title={`استعراض سجل الفروق الشامل والبحث في مواضع الاختلاف في الـ ${comparisonList.length} سورة`}
+          >
+            <Search className="w-3.5 h-3.5 shrink-0" />
+            <span>سجل الفروق الشامل · {comparisonList.length} سورة</span>
+          </button>
+        </div>
+
+        <div className="mt-2.5 pt-2.5 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-xs text-[#53605E] dark:text-[#B7C1BC]">الكوفي (حفص):</span>
+              <span className="text-sm font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#C5A16A]">
+                {kufiTotalAyahs.toLocaleString('en-US')}
+              </span>
+            </div>
+            <span className="text-[#DED8C9] dark:text-[#33433F]" aria-hidden="true">|</span>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-xs text-[#53605E] dark:text-[#B7C1BC]">المدني (ورش):</span>
+              <span className="text-sm font-bold font-mono tabular-nums text-[#2E7D5A] dark:text-[#52B788]">
+                {madaniTotalAyahs.toLocaleString('en-US')}
+              </span>
+            </div>
+            <span className="text-[#DED8C9] dark:text-[#33433F]" aria-hidden="true">|</span>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-xs text-[#53605E] dark:text-[#B7C1BC]">فرق الآيات:</span>
+              <span className="text-sm font-bold font-mono tabular-nums text-[#A84B4B] dark:text-[#E07A7A]">
+                {ayahsCountGap.toLocaleString('en-US')}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-0.5 text-xs leading-snug">
+            <div className="flex flex-wrap items-baseline gap-1.5">
+              <span className="text-[#7B8885] dark:text-[#8B9B96]">المعيار الإحصائي:</span>
+              <span className="font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                {statisticalStandardLabel}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-baseline gap-1.5">
+              <span className="text-[#7B8885] dark:text-[#8B9B96]">معيار المقارنة:</span>
+              <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                {comparisonStandardLabel}
+              </span>
+            </div>
+          </div>
         </div>
       </div>
 
