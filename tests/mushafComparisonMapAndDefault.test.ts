@@ -204,4 +204,24 @@ describe('Mushaf Comparison Room: Default 114-Surah Scope & Map Navigation Regre
     // Must queue scroll jump until after React commits filter/selection/surah changes
     assert.ok(labSource.includes('pendingScrollJump'));
   });
+
+  test('6. Differences view ("عرض الفروق") renders inside independent shared Modal without Popover or inline layout displacement', () => {
+    const labSource = fs.readFileSync(
+      path.resolve(rootDir, 'src/components/MushafComparisonLab.tsx'),
+      'utf8'
+    );
+
+    assert.ok(labSource.includes("import { Modal } from './overlay/Modal'"));
+    assert.ok(!labSource.includes('Popover'), 'MushafComparisonLab must not use Popover for verse diffs');
+    assert.ok(labSource.includes('id="mushaf-verse-diffs-modal"'));
+
+    // Ensure MushafVerseAnalysisCard appears only once (inside Modal) and not duplicated in flow
+    const cardOccurrences = labSource.match(/<MushafVerseAnalysisCard\b/g) || [];
+    assert.strictEqual(cardOccurrences.length, 1, 'MushafVerseAnalysisCard must not be duplicated');
+
+    const modalIndex = labSource.indexOf('id="mushaf-verse-diffs-modal"');
+    const cardIndex = labSource.indexOf('<MushafVerseAnalysisCard');
+    const canvasIndex = labSource.indexOf('id="mushaf-dual-reading-canvas"');
+    assert.ok(modalIndex > 0 && cardIndex > modalIndex && cardIndex < canvasIndex);
+  });
 });

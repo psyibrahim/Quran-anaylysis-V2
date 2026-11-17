@@ -227,7 +227,9 @@ export function useFloatingPosition(
 
     let cssZoom = 1;
     if (typeof document !== 'undefined' && document.documentElement) {
-      const zoomVal = (document.documentElement.style as any).zoom;
+      const zoomVal =
+        (document.documentElement.style as any).zoom ||
+        (typeof getComputedStyle === 'function' ? getComputedStyle(document.documentElement).zoom : '');
       if (zoomVal) {
         const parsed = parseFloat(zoomVal);
         if (!isNaN(parsed) && parsed > 0) cssZoom = parsed;
@@ -246,12 +248,27 @@ export function useFloatingPosition(
     let effectiveViewportWidth = viewportWidth;
     let effectiveViewportHeight = viewportHeight;
     if (cssZoom !== 1) {
-      if (typeof document !== 'undefined' && document.documentElement && document.documentElement.clientWidth > 0) {
-        effectiveViewportWidth = document.documentElement.clientWidth;
-        effectiveViewportHeight = document.documentElement.clientHeight;
+      const rawViewportW = typeof window !== 'undefined'
+        ? Math.min(window.innerWidth, window.visualViewport?.width || window.innerWidth)
+        : viewportWidth;
+      const rawViewportH = typeof window !== 'undefined'
+        ? Math.min(window.innerHeight, window.visualViewport?.height || window.innerHeight)
+        : viewportHeight;
+      const clientW = typeof document !== 'undefined' && document.documentElement ? document.documentElement.clientWidth : 0;
+      const clientH = typeof document !== 'undefined' && document.documentElement ? document.documentElement.clientHeight : 0;
+
+      // Legacy Chromium reports clientWidth already divided by cssZoom; standardized CSS Zoom reports clientWidth unscaled (~rawViewportW).
+      const expectedZoomedW = rawViewportW / cssZoom;
+      const clientIsAlreadyScaled =
+        clientW > 0 &&
+        Math.abs(clientW - expectedZoomedW) < Math.abs(clientW - rawViewportW);
+
+      if (clientIsAlreadyScaled) {
+        effectiveViewportWidth = clientW;
+        effectiveViewportHeight = clientH > 0 ? clientH : rawViewportH / cssZoom;
       } else {
-        effectiveViewportWidth = viewportWidth / cssZoom;
-        effectiveViewportHeight = viewportHeight / cssZoom;
+        effectiveViewportWidth = (clientW > 0 ? Math.min(rawViewportW, clientW) : rawViewportW) / cssZoom;
+        effectiveViewportHeight = (clientH > 0 ? Math.min(rawViewportH, clientH) : rawViewportH) / cssZoom;
       }
     }
 

@@ -710,17 +710,22 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
     (selectedShiftInfo && selectedShiftInfo.type !== 'exact') || selectedShiftInfo?.hasWordDiff
   );
 
-  // Dedicated handler to toggle differences view on demand
+  const handleCloseDiffModal = useCallback(() => {
+    setAnalyzedSelection(null);
+    setNoDiffMessage(null);
+  }, []);
+
+  // Dedicated handler to open/toggle differences modal on demand
   const handleToggleShowDiffs = () => {
-    if (!selectionState) {
-      setNoDiffMessage('يرجى تحديد آية من الخريطة أو المتن أولاً لعرض فروقها.');
+    if (noDiffMessage !== null || isSameSelection(analyzedSelection, selectionState)) {
+      setAnalyzedSelection(null);
+      setNoDiffMessage(null);
       return;
     }
 
-    // Toggle off if already showing differences for this exact selection
-    if (isSameSelection(analyzedSelection, selectionState)) {
+    if (!selectionState) {
       setAnalyzedSelection(null);
-      setNoDiffMessage(null);
+      setNoDiffMessage('يرجى تحديد آية من الخريطة أو المتن أولاً لعرض فروقها.');
       return;
     }
 
@@ -1184,18 +1189,18 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
               <button
                 type="button"
                 onClick={handleToggleShowDiffs}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-bold cursor-pointer transition-all ${
-                  isDiffCardOpenForSelection
-                    ? 'bg-[#1A5C5C] text-white shadow-xs dark:bg-[#2B7470]'
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border text-xs font-bold cursor-pointer transition-all ${
+                  isDiffCardOpenForSelection || Boolean(noDiffMessage)
+                    ? 'border-[#1A5C5C] dark:border-[#2B7470] bg-[#1A5C5C] text-white shadow-xs dark:bg-[#2B7470]'
                     : selectionRange
-                    ? 'border border-[#1A5C5C]/40 bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#C5A16A] hover:bg-[#1A5C5C]/20'
-                    : 'border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#7B8885] hover:text-[#0F1419]'
+                    ? 'border-[#1A5C5C]/40 bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#C5A16A] hover:bg-[#1A5C5C]/20'
+                    : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#7B8885] hover:text-[#0F1419]'
                 }`}
                 title="عرض الفروق اللفظية والقرائية والفواصل للآية المحددة"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>
-                  {isDiffCardOpenForSelection ? 'إخفاء الفروق' : 'عرض الفروق'}
+                  {isDiffCardOpenForSelection || Boolean(noDiffMessage) ? 'إخفاء الفروق' : 'عرض الفروق'}
                 </span>
                 {selectionState ? (
                   <span className="font-mono text-[11px] opacity-80">
@@ -1221,45 +1226,52 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
             </div>
           </div>
 
-          {/* No Difference / Guidance Alert Message */}
-          {noDiffMessage && (
-            <div className="flex items-center justify-between p-3 rounded-[6px] border border-[#B8935F]/30 bg-[#F7F2E8] dark:bg-[#1C2623] text-xs font-sans-arabic text-[#53605E] dark:text-[#D5DDD9]">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-[#2E7D5A] shrink-0" />
-                <span>{noDiffMessage}</span>
+          {/* Independent Modal for Ayah Differences Analysis & Guidance */}
+          <Modal
+            id="mushaf-verse-diffs-modal"
+            isOpen={Boolean(noDiffMessage || (analyzedSelection && activeKufiAyahs.length > 0))}
+            onClose={handleCloseDiffModal}
+            maxWidth={analyzedSelection && activeKufiAyahs.length > 0 ? '4xl' : 'md'}
+            ariaLabel="تحليل الفروق للآية المحددة"
+          >
+            {noDiffMessage && (
+              <div className="p-4 flex items-center justify-between gap-3 text-xs font-sans-arabic text-[#53605E] dark:text-[#D5DDD9] bg-[#FBF9F2] dark:bg-[#172322]">
+                <div className="flex items-center gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-[#2E7D5A] shrink-0" />
+                  <span className="leading-relaxed">{noDiffMessage}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCloseDiffModal}
+                  className="p-1.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer shrink-0"
+                  title="إغلاق الرسالة"
+                  aria-label="إغلاق"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setNoDiffMessage(null)}
-                className="text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] p-1 cursor-pointer"
-                title="إغلاق الرسالة"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
+            )}
 
-          {/* Active Highlighted Ayah Analysis Card: ONLY shown on demand via 'عرض الفروق' button */}
-          {analyzedSelection && activeKufiAyahs.length > 0 && (
-            <MushafVerseAnalysisCard
-              kufiAyahNum={activeKufiAyahs[0].numberInSurah}
-              kufiAyah={activeKufiAyahs[0]}
-              kufiAyahs={activeKufiAyahs}
-              madaniAyahs={activeMadaniAyahs}
-              kufiShiftInfo={activeKufiShiftInfo}
-              madaniShiftInfo={activeMadaniShiftInfo}
-              sourceMushaf={analyzedSelection.sourceMushaf}
-              kufiWordTokens={activeKufiTokens}
-              madaniWordTokens={activeMadaniTokens}
-              onClose={() => {
-                setAnalyzedSelection(null);
-                setNoDiffMessage(null);
-              }}
-              onNextDiff={handleJumpNextDiff}
-              onPrevDiff={handleJumpPrevDiff}
-              hasDivergences={divergenceAnalysis.divergentAyahNumbers.length > 0}
-            />
-          )}
+            {analyzedSelection && activeKufiAyahs.length > 0 && (
+              <div className="overflow-y-auto [&>div]:border-0 [&>div]:shadow-none [&>div]:rounded-none">
+                <MushafVerseAnalysisCard
+                  kufiAyahNum={activeKufiAyahs[0].numberInSurah}
+                  kufiAyah={activeKufiAyahs[0]}
+                  kufiAyahs={activeKufiAyahs}
+                  madaniAyahs={activeMadaniAyahs}
+                  kufiShiftInfo={activeKufiShiftInfo}
+                  madaniShiftInfo={activeMadaniShiftInfo}
+                  sourceMushaf={analyzedSelection.sourceMushaf}
+                  kufiWordTokens={activeKufiTokens}
+                  madaniWordTokens={activeMadaniTokens}
+                  onClose={handleCloseDiffModal}
+                  onNextDiff={handleJumpNextDiff}
+                  onPrevDiff={handleJumpPrevDiff}
+                  hasDivergences={divergenceAnalysis.divergentAyahNumbers.length > 0}
+                />
+              </div>
+            )}
+          </Modal>
 
           {/* Side-by-Side Dual Synchronized Reading Canvas */}
           <div id="mushaf-dual-reading-canvas" className="grid grid-cols-1 md:grid-cols-2 gap-4">
