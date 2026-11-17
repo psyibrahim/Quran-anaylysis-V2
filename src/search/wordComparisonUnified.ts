@@ -32,6 +32,7 @@ function formatSurahTitle(rawName: string): string {
 function cleanSurfaceDisplay(token: string): string {
   return token
     .replace(/[\u06D6-\u06DC\u06DE\u06DF\u06E0\u06E9\uFEFF\u200E\u200F]/g, '')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
@@ -297,9 +298,12 @@ export function computeUnifiedWordComparison(
         seenTokIdxPerAyah.set(ayahKey, seenSet);
       }
 
-      // Find all whitespace tokens overlapping this provenance [rawMatchStart, rawMatchEnd)
+      // Find all non-mark whitespace tokens overlapping this provenance [rawMatchStart, rawMatchEnd)
       const overlappingTokens = wsTokens.filter(
-        t => t.startOffset < m.rawMatchEnd && t.endOffset > m.rawMatchStart
+        t =>
+          t.startOffset < m.rawMatchEnd &&
+          t.endOffset > m.rawMatchStart &&
+          cleanSurfaceDisplay(t.text).length > 0
       );
       if (overlappingTokens.length === 0) continue;
 

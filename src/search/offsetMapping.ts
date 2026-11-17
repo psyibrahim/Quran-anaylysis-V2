@@ -44,12 +44,27 @@ export class OffsetProvenanceBuilder {
   private normChars: string[] = [];
   private offsetMap: number[] = [];
   private rawSpanEnds: number[] = [];
+  private slotDiacritics: number[] = [];
 
-  public append(normStr: string, rawStart: number, rawEnd: number): void {
+  public append(
+    normStr: string,
+    rawStart: number,
+    rawEnd: number,
+    slotMasks: number | number[] = 0
+  ): void {
     for (let i = 0; i < normStr.length; i++) {
       this.normChars.push(normStr[i]);
       this.offsetMap.push(rawStart);
       this.rawSpanEnds.push(rawEnd);
+      const mask = Array.isArray(slotMasks) ? (slotMasks[i] ?? 0) : (i === 0 ? slotMasks : 0);
+      this.slotDiacritics.push(mask);
+    }
+  }
+
+  public addLastSlotDiacritic(bitmask: number): void {
+    if (bitmask !== 0 && this.slotDiacritics.length > 0) {
+      const last = this.slotDiacritics.length - 1;
+      this.slotDiacritics[last] |= bitmask;
     }
   }
 
@@ -67,6 +82,7 @@ export class OffsetProvenanceBuilder {
       text: this.normChars.join(''),
       offsetMap: this.offsetMap,
       rawSpanEnds: this.rawSpanEnds,
+      slotDiacritics: this.slotDiacritics,
     };
   }
 

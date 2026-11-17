@@ -13,7 +13,7 @@ export const DEFAULT_ORTHOGRAPHIC_RULES: OrthographicRulesConfig = {
   unifyHamzaSeats: false,
   unifyTaaMarbutaAndHaa: false,
   unifyAlifMaqsuraAndYaa: false,
-  ignoreDiacriticsAndMarks: true,
+  ignoreDiacriticsAndMarks: false,
   matchScope: 'partial',
 };
 

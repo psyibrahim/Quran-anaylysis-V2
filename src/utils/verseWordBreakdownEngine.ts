@@ -4,6 +4,8 @@ import {
   decomposeRasmClusters,
   DEFAULT_MUSHAF_RASM_RULES,
   DEFAULT_ORTHOGRAPHIC_RULES,
+  getSharedSearchEngine,
+  hasExplicitWrittenDiacritics,
   matchRasmClusters,
   MushafRasmRulesConfig,
   normalizeOrthographicText,
@@ -16,6 +18,7 @@ import {
   resolveMushafRasmRules,
   resolveOrthographicRules,
   SearchMode,
+  UnifiedQuranSearchEngine,
 } from '../search';
 import { tokenizeAyah } from '../search/tokenizer';
 import {
@@ -152,7 +155,7 @@ export function normalizeTokenForBreakdown(
   if (!cleanedRaw) return '';
 
   if (searchMode === 'orthographic') {
-    const resolved = resolveOrthographicRules({ ...orthographicRules, matchScope: 'partial' });
+    const resolved = resolveOrthographicRules(orthographicRules);
     return normalizeOrthographicText(cleanedRaw, resolved).text.trim();
   }
 
@@ -194,7 +197,7 @@ function isAllahFamilyTerm(
 ): boolean {
   if (!text) return false;
   if (searchMode === 'orthographic') {
-    const resolved = resolveOrthographicRules({ ...orthographicRules, matchScope: 'partial' });
+    const resolved = resolveOrthographicRules(orthographicRules);
     const norm = normalizeOrthographicText(text, resolved).text.trim();
     if (ALLAH_ORTHO_FORMS.has(norm)) return true;
   }
@@ -482,7 +485,7 @@ export function indexSurahForWordBreakdown(
     profile = BASELINE_STANDARD_PROFILE,
   } = options;
 
-  const resolvedOrtho = resolveOrthographicRules({ ...orthographicRules, matchScope: 'partial' });
+  const resolvedOrtho = resolveOrthographicRules(orthographicRules);
   const resolvedRasm = resolveMushafRasmRules(mushafRasmRules);
 
   const occurrences: WordBreakdownOccurrence[] = [];
@@ -588,23 +591,65 @@ export function indexSurahForWordBreakdown(
   };
 }
 
+interface PreparedBreakdownTerm {
+  readonly raw: string;
+  readonly norm: string;
+  readonly hasWrittenDiacritics: boolean;
+}
+
 function doesOccurrenceMatchTerm(
   occ: WordBreakdownOccurrence,
-  term: string,
-  normTerm: string,
+  pt: PreparedBreakdownTerm,
   groupingMode: WordBreakdownGroupingMode,
-  index: SurahBreakdownIndex
+  index: SurahBreakdownIndex,
+  engine: UnifiedQuranSearchEngine
 ): boolean {
+  const term = pt.raw;
+  const normTerm = pt.norm;
   if (!term.trim() || !normTerm) return false;
 
   if (index.searchMode === 'orthographic') {
-    if (groupingMode === 'exact') {
-      return occ.normalizedKey === normTerm;
+    const effectiveMode: WordBreakdownGroupingMode =
+      index.orthographicRules.matchScope === 'whole_word' ? 'exact' : groupingMode;
+
+    if (effectiveMode === 'exact') {
+      if (occ.normalizedKey !== normTerm) return false;
+      if (!pt.hasWrittenDiacritics) return true;
+      return engine.isTextMatch(stripEdgePunctuation(occ.rawText), term, {
+        mode: 'orthographic',
+        orthographicRules: { ...index.orthographicRules, matchScope: 'whole_word' },
+      });
     }
-    if (groupingMode === 'affixes') {
-      return isValidAffixPairForOrthographicStem(occ.normalizedKey, normTerm);
+
+    if (effectiveMode === 'affixes') {
+      if (!isValidAffixPairForOrthographicStem(occ.normalizedKey, normTerm)) return false;
+      if (!pt.hasWrittenDiacritics) return true;
+      const cleanOcc = stripEdgePunctuation(occ.rawText);
+      if (
+        engine.isTextMatch(cleanOcc, term, {
+          mode: 'orthographic',
+          orthographicRules: { ...index.orthographicRules, matchScope: 'partial' },
+        })
+      ) {
+        return true;
+      }
+      const trimmedTerm = term.trim();
+      if (trimmedTerm.endsWith('ة') && trimmedTerm.length >= 2) {
+        const tVariant = `${trimmedTerm.slice(0, -1)}ت`;
+        return engine.isTextMatch(cleanOcc, tVariant, {
+          mode: 'orthographic',
+          orthographicRules: { ...index.orthographicRules, matchScope: 'partial' },
+        });
+      }
+      return false;
     }
-    return occ.normalizedKey.includes(normTerm);
+
+    if (!occ.normalizedKey.includes(normTerm)) return false;
+    if (!pt.hasWrittenDiacritics) return true;
+    return engine.isTextMatch(stripEdgePunctuation(occ.rawText), term, {
+      mode: 'orthographic',
+      orthographicRules: { ...index.orthographicRules, matchScope: 'partial' },
+    });
   }
 
   // رسم المصحف الحقيقي
@@ -664,17 +709,34 @@ export function evaluateWordBreakdownQuery(
     };
   }
 
+  const engine = getSharedSearchEngine();
   const terms = parsed.terms.map(t => t.trim()).filter(Boolean);
-  const preparedTerms = terms
-    .map(term => ({
-      raw: term,
-      norm: normalizeTokenForBreakdown(
-        term,
-        index.searchMode,
-        index.orthographicRules,
-        index.mushafRasmRules
-      ),
-    }))
+  const preparedTerms: PreparedBreakdownTerm[] = terms
+    .map(term => {
+      const cleanTerm = stripEdgePunctuation(term);
+      const normRes =
+        index.searchMode === 'orthographic'
+          ? normalizeOrthographicText(cleanTerm, index.orthographicRules)
+          : null;
+      const norm =
+        index.searchMode === 'orthographic'
+          ? (normRes?.text.trim() ?? '')
+          : normalizeTokenForBreakdown(
+              term,
+              index.searchMode,
+              index.orthographicRules,
+              index.mushafRasmRules
+            );
+      const hasWrittenDiacritics =
+        index.searchMode === 'orthographic' &&
+        !index.orthographicRules.ignoreDiacriticsAndMarks &&
+        hasExplicitWrittenDiacritics(normRes?.slotDiacritics);
+      return {
+        raw: term,
+        norm,
+        hasWrittenDiacritics,
+      };
+    })
     .filter(t => t.norm.length > 0);
 
   if (preparedTerms.length === 0) {
@@ -705,7 +767,7 @@ export function evaluateWordBreakdownQuery(
   for (const occ of index.occurrences) {
     let matched = false;
     for (const pt of preparedTerms) {
-      if (doesOccurrenceMatchTerm(occ, pt.raw, pt.norm, groupingMode, index)) {
+      if (doesOccurrenceMatchTerm(occ, pt, groupingMode, index, engine)) {
         matched = true;
         break;
       }

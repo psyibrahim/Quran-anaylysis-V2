@@ -258,7 +258,8 @@ export function classifyMatchWithEngine(
 
   const rules = resolveOrthographicRules(orthographicRules ?? DEFAULT_ORTHOGRAPHIC_RULES);
   const normFull = normalizeOrthographicText(surfaceSpan.surfaceForm, rules).text;
-  const normMatched = normalizeOrthographicText(cleanMatched, rules).text;
+  const normMatchedRes = normalizeOrthographicText(cleanMatched, rules);
+  const normMatched = normMatchedRes.text;
   const isWholeWord =
     rules.matchScope === 'whole_word' ||
     (normFull.length > 0 && normFull === normMatched);
@@ -270,6 +271,7 @@ export function classifyMatchWithEngine(
   } else {
     for (const ruleEntry of ORTHO_ABLATABLE_RULES) {
       if (!rules[ruleEntry.key]) continue;
+      if (ruleEntry.key === 'ignoreDiacriticsAndMarks') continue;
       const ablatedRules: OrthographicRulesConfig = {
         ...rules,
         [ruleEntry.key]: false,
@@ -279,6 +281,22 @@ export function classifyMatchWithEngine(
       if (normMatchedWithout !== normQueryWithout) {
         reasonIds.push(ruleEntry.reasonId);
       }
+    }
+
+    const normQueryRes = normalizeOrthographicText(cleanQuery, rules);
+    const mSlots = normMatchedRes.slotDiacritics || [];
+    const qSlots = normQueryRes.slotDiacritics || [];
+    let hasDiacriticDiff = mSlots.length !== qSlots.length;
+    if (!hasDiacriticDiff) {
+      for (let i = 0; i < mSlots.length; i++) {
+        if (mSlots[i] !== qSlots[i]) {
+          hasDiacriticDiff = true;
+          break;
+        }
+      }
+    }
+    if (hasDiacriticDiff || rules.ignoreDiacriticsAndMarks) {
+      reasonIds.push('ignore_diacritics_and_marks');
     }
 
     if (reasonIds.length === 0) {

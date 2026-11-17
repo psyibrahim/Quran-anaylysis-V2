@@ -18,7 +18,11 @@ import {
 } from './types';
 import { tokenizeAyah } from './tokenizer';
 import { OffsetProvenanceBuilder } from './offsetMapping';
-import { normalizeOrthographicText } from './orthographicNormalizer';
+import {
+  hasExplicitWrittenDiacritics,
+  matchSlotDiacritics,
+  normalizeOrthographicText,
+} from './orthographicNormalizer';
 import {
   DEFAULT_ORTHOGRAPHIC_RULES,
   resolveOrthographicRules,
@@ -123,8 +127,12 @@ export class UnifiedQuranSearchEngine {
     reading: QuranReading,
     rules: OrthographicRulesConfig
   ): AyahOrthoEntry[] {
-    // Match scope doesn't change the normalized text itself, only boundary checks
-    const normSig = serializeRulesSignature({ ...rules, matchScope: 'partial' });
+    // Both matchScope and ignoreDiacriticsAndMarks are applied over the same clean base text + slotDiacritics
+    const normSig = serializeRulesSignature({
+      ...rules,
+      ignoreDiacriticsAndMarks: false,
+      matchScope: 'partial',
+    });
     const cacheKey = `${reading}:${normSig}`;
     const cached = this.orthoCache.get(cacheKey);
     if (cached) {
@@ -177,15 +185,19 @@ export class UnifiedQuranSearchEngine {
     }
 
     const rules = resolveOrthographicRules(options.orthographicRules);
-    const normQuery = normalizeOrthographicText(trimmed, rules).text;
-    if (!normQuery) return [];
+    const normQuery = normalizeOrthographicText(trimmed, rules);
+    if (!normQuery.text) return [];
     const normTarget = normalizeOrthographicText(targetText, rules);
-    if (!normTarget.text.includes(normQuery)) return [];
+    if (!normTarget.text.includes(normQuery.text)) return [];
+
+    const checkWrittenDiacritics =
+      !rules.ignoreDiacriticsAndMarks && hasExplicitWrittenDiacritics(normQuery.slotDiacritics);
 
     const ranges = this.findNormalizedMatches(
-      normTarget.text,
+      normTarget,
       normQuery,
-      rules.matchScope === 'whole_word'
+      rules.matchScope === 'whole_word',
+      checkWrittenDiacritics
     );
 
     return ranges.map(r => {
@@ -249,18 +261,21 @@ export class UnifiedQuranSearchEngine {
   }
 
   private findNormalizedMatches(
-    normText: string,
-    normQuery: string,
-    wholeWordOnly: boolean
+    normTarget: NormalizedResult,
+    normQuery: NormalizedResult,
+    wholeWordOnly: boolean,
+    checkWrittenDiacritics: boolean
   ): Array<{ start: number; end: number }> {
+    const normText = normTarget.text;
+    const queryText = normQuery.text;
     const ranges: Array<{ start: number; end: number }> = [];
     let pos = 0;
 
-    while (pos <= normText.length - normQuery.length) {
-      const idx = normText.indexOf(normQuery, pos);
+    while (pos <= normText.length - queryText.length) {
+      const idx = normText.indexOf(queryText, pos);
       if (idx === -1) break;
 
-      const end = idx + normQuery.length;
+      const end = idx + queryText.length;
       if (wholeWordOnly) {
         const startOk = idx === 0 || normText[idx - 1] === ' ';
         const endOk = end === normText.length || normText[end] === ' ';
@@ -268,6 +283,14 @@ export class UnifiedQuranSearchEngine {
           pos = idx + 1;
           continue;
         }
+      }
+
+      if (
+        checkWrittenDiacritics &&
+        !matchSlotDiacritics(normTarget.slotDiacritics, normQuery.slotDiacritics, idx)
+      ) {
+        pos = idx + 1;
+        continue;
       }
 
       ranges.push({ start: idx, end });
@@ -332,17 +355,23 @@ export class UnifiedQuranSearchEngine {
       }
     } else {
       const rules = resolveOrthographicRules(options.orthographicRules ?? DEFAULT_ORTHOGRAPHIC_RULES);
-      const normQuery = normalizeOrthographicText(term, rules).text;
-      if (normQuery) {
+      const normQuery = normalizeOrthographicText(term, rules);
+      if (normQuery.text) {
         const wholeWordOnly = rules.matchScope === 'whole_word';
+        const checkWrittenDiacritics =
+          !rules.ignoreDiacriticsAndMarks && hasExplicitWrittenDiacritics(normQuery.slotDiacritics);
         const entries = this.getOrthoEntries(reading, rules);
 
         for (const entry of entries) {
           if (surahFilterSet && !surahFilterSet.has(entry.surahNumber)) continue;
-          const normText = entry.normalized.text;
-          if (!normText.includes(normQuery)) continue;
+          if (!entry.normalized.text.includes(normQuery.text)) continue;
 
-          const normRanges = this.findNormalizedMatches(normText, normQuery, wholeWordOnly);
+          const normRanges = this.findNormalizedMatches(
+            entry.normalized,
+            normQuery,
+            wholeWordOnly,
+            checkWrittenDiacritics
+          );
           if (normRanges.length === 0) continue;
 
           const ayahKey = `${entry.surahNumber}:${entry.ayahNumber}`;

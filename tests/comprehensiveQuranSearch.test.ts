@@ -122,7 +122,7 @@ test('3. Prefix, infix, and suffix partial sequence searches work identically in
 test('4. Vocalized and unvocalized queries match QuranReader behavior accurately', () => {
   const hafsOrtho = getSharedOrthographicRepository('hafs', DEFAULT_CONSERVATIVE_POLICY);
 
-  // استعلام مشكول وغير مشكول مع تجاهل التشكيل الافتراضي
+  // استعلام مشكول وغير مشكول مع تفعيل خيار تجاهل التشكيل صراحةً
   const unvocalized = executeComprehensiveQuranSearch({
     query: 'رحمة',
     riwayah: 'hafs',
@@ -130,15 +130,26 @@ test('4. Vocalized and unvocalized queries match QuranReader behavior accurately
     searchMode: 'orthographic',
     orthographicRules: DEFAULT_ORTHOGRAPHIC_RULES,
   });
-  const vocalized = executeComprehensiveQuranSearch({
+  const vocalizedIgnored = executeComprehensiveQuranSearch({
+    query: 'رَحْمَة',
+    riwayah: 'hafs',
+    repository: hafsOrtho,
+    searchMode: 'orthographic',
+    orthographicRules: { ...DEFAULT_ORTHOGRAPHIC_RULES, ignoreDiacriticsAndMarks: true },
+  });
+  assert.equal(vocalizedIgnored.totalMatchedOccurrencesCount, unvocalized.totalMatchedOccurrencesCount);
+  assert.equal(vocalizedIgnored.matchedWordsCount, unvocalized.matchedWordsCount);
+
+  // بالوضع الافتراضي: "رحمة" غير المشكولة تطابق الكل (80)، بينما "رَحْمَة" تستبعد "بِٱلْمَرْحَمَةِ" (90:17) وتطابق 79
+  const vocalizedStrict = executeComprehensiveQuranSearch({
     query: 'رَحْمَة',
     riwayah: 'hafs',
     repository: hafsOrtho,
     searchMode: 'orthographic',
     orthographicRules: DEFAULT_ORTHOGRAPHIC_RULES,
   });
-  assert.equal(vocalized.totalMatchedOccurrencesCount, unvocalized.totalMatchedOccurrencesCount);
-  assert.equal(vocalized.matchedWordsCount, unvocalized.matchedWordsCount);
+  assert.equal(unvocalized.totalMatchedOccurrencesCount, 80);
+  assert.equal(vocalizedStrict.totalMatchedOccurrencesCount, 79);
 
   // استعلام مشكول في نمط الرسم العثماني (الحركات متجاهلة دائماً في الرسم العثماني)
   const rasmVocalized = executeComprehensiveQuranSearch({

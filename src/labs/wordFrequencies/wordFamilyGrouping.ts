@@ -414,7 +414,7 @@ export function filterComprehensiveEntriesByGroupingMode(
   orthographicRules?: Partial<OrthographicRulesConfig>,
   mushafRasmRules?: Partial<MushafRasmRulesConfig>
 ): readonly ComprehensiveSearchWordEntry[] {
-  if (groupingMode === 'partial' || entries.length === 0) {
+  if (entries.length === 0) {
     return entries;
   }
 
@@ -424,6 +424,7 @@ export function filterComprehensiveEntriesByGroupingMode(
   }
 
   if (searchMode === 'mushaf_rasm') {
+    if (groupingMode === 'partial') return entries;
     return entries.filter(entry =>
       parsed.terms.some(term => {
         const samples = entry.matchedRawForms.length
@@ -436,12 +437,28 @@ export function filterComprehensiveEntriesByGroupingMode(
     );
   }
 
-  const resolvedOrtho = resolveOrthographicRules({ ...orthographicRules, matchScope: 'partial' });
+  const resolvedOrtho = resolveOrthographicRules(orthographicRules);
+  if (groupingMode === 'partial' && resolvedOrtho.matchScope !== 'whole_word') {
+    return entries;
+  }
+
   const normTerms = parsed.terms
     .map(term => normalizeOrthographicText(term, resolvedOrtho).text)
     .filter(Boolean);
 
   if (normTerms.length === 0) return entries;
+
+  if (resolvedOrtho.matchScope === 'whole_word') {
+    return entries.filter(entry => {
+      const samples = entry.matchedRawForms.length
+        ? entry.matchedRawForms.map(rf => rf.rawText)
+        : [entry.primaryOriginalForm];
+      return samples.some(sample => {
+        const sampleNorm = normalizeOrthographicText(sample, resolvedOrtho).text;
+        return normTerms.some(termNorm => sampleNorm === termNorm);
+      });
+    });
+  }
 
   return entries.filter(entry => {
     const samples = entry.matchedRawForms.length
@@ -487,10 +504,10 @@ export function executeGroupedComprehensiveSearch(
   readonly scopedEntries: readonly ComprehensiveSearchWordEntry[];
 } {
   const { groupingMode, ...searchInput } = input;
-  const effectiveOrthoRules =
-    searchInput.searchMode === 'orthographic'
-      ? { ...searchInput.orthographicRules, matchScope: 'partial' as const }
-      : searchInput.orthographicRules;
+  const effectiveOrthoRules = searchInput.orthographicRules;
+  const resolvedOrtho = resolveOrthographicRules(effectiveOrthoRules);
+  const isWholeWordScope =
+    searchInput.searchMode === 'orthographic' && resolvedOrtho.matchScope === 'whole_word';
 
   const baseResult = executeComprehensiveQuranSearch({
     ...searchInput,
@@ -498,6 +515,7 @@ export function executeGroupedComprehensiveSearch(
   });
 
   if (
+    isWholeWordScope ||
     groupingMode === 'partial' ||
     baseResult.parsedQuery.kind === 'empty' ||
     baseResult.parsedQuery.kind === 'invalid' ||

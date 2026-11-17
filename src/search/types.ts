@@ -61,6 +61,7 @@ export interface NormalizedResult {
   text: string;
   offsetMap: number[];
   rawSpanEnds: number[];
+  slotDiacritics?: number[];
 }
 
 export interface MatchProvenance {

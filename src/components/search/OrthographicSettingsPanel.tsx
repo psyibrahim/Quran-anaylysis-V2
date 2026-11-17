@@ -46,7 +46,7 @@ const RULE_ITEMS: RuleToggleItem[] = [
   {
     key: 'ignoreDiacriticsAndMarks',
     title: 'تجاهل التشكيل وعلامات الضبط',
-    example: 'الحركات والوقف والتمثيل العثماني',
+    example: 'عند تفعيله تُهمل حتى الحركات المكتوبة في الاستعلام',
   },
 ];
 

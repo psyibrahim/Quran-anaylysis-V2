@@ -10,6 +10,69 @@ import { OffsetProvenanceBuilder } from './offsetMapping';
 import { DEFAULT_ORTHOGRAPHIC_RULES } from './presetsStorage';
 import { CONTROL_CHARS, tokenizeAyah } from './tokenizer';
 
+export const DIACRITIC_FATHA = 1 << 0;
+export const DIACRITIC_DAMMA = 1 << 1;
+export const DIACRITIC_KASRA = 1 << 2;
+export const DIACRITIC_SUKUN = 1 << 3;
+export const DIACRITIC_SHADDAH = 1 << 4;
+export const DIACRITIC_TANWEEN_FATH = 1 << 5;
+export const DIACRITIC_TANWEEN_DAMM = 1 << 6;
+export const DIACRITIC_TANWEEN_KASR = 1 << 7;
+export const DIACRITIC_MADDAH = 1 << 8;
+export const DIACRITIC_DAGGER_ALIF = 1 << 9;
+
+export function getDiacriticBitMask(ch: string): number {
+  switch (ch) {
+    case '\u064E':
+      return DIACRITIC_FATHA;
+    case '\u064F':
+      return DIACRITIC_DAMMA;
+    case '\u0650':
+      return DIACRITIC_KASRA;
+    case '\u0652':
+      return DIACRITIC_SUKUN;
+    case '\u0651':
+      return DIACRITIC_SHADDAH;
+    case '\u064B':
+    case '\u0657':
+      return DIACRITIC_TANWEEN_FATH;
+    case '\u064C':
+    case '\u065E':
+      return DIACRITIC_TANWEEN_DAMM;
+    case '\u064D':
+    case '\u0656':
+      return DIACRITIC_TANWEEN_KASR;
+    case '\u0653':
+      return DIACRITIC_MADDAH;
+    default:
+      return 0;
+  }
+}
+
+export function hasExplicitWrittenDiacritics(slotDiacritics?: readonly number[]): boolean {
+  if (!slotDiacritics) return false;
+  for (let i = 0; i < slotDiacritics.length; i++) {
+    if (slotDiacritics[i] !== 0) return true;
+  }
+  return false;
+}
+
+export function matchSlotDiacritics(
+  targetSlots: readonly number[] | undefined,
+  querySlots: readonly number[] | undefined,
+  targetStart: number
+): boolean {
+  if (!querySlots || querySlots.length === 0) return true;
+  if (!targetSlots || targetStart + querySlots.length > targetSlots.length) return false;
+  for (let k = 0; k < querySlots.length; k++) {
+    const qMask = querySlots[k];
+    if (qMask !== 0 && (targetSlots[targetStart + k] & qMask) !== qMask) {
+      return false;
+    }
+  }
+  return true;
+}
+
 const HARAKAT_AND_MARKS = new Set<string>([
   '\u064B', '\u064C', '\u064D', '\u064E', '\u064F', '\u0650', '\u0651', '\u0652',
   '\u0653', '\u0656', '\u0657', '\u0658', '\u065E',
@@ -82,17 +145,14 @@ function normalizeTokenIntoBuilder(
 ): void {
   const tokenSlice = rawText.slice(tokStart, tokEnd);
   const bareToken = extractBareLetters(tokenSlice);
-  const convertOpenTaa = rules.ignoreDiacriticsAndMarks && isOpenTaaWord(bareToken);
-  const isDawudQueryDoubleWaw = rules.ignoreDiacriticsAndMarks && /(^|[وفبل])داوود$/.test(bareToken);
+  const convertOpenTaa = isOpenTaaWord(bareToken);
+  const isDawudQueryDoubleWaw = /(^|[وفبل])داوود$/.test(bareToken);
 
   const isBareUthmaniWawAlifTaa =
-    rules.ignoreDiacriticsAndMarks &&
     /^(?:[وفبلك]?(?:ال)?)?(?:صلو|زكو|حيو|مشكو|نجو|غدو|منو)[ةه]$/.test(bareToken);
   const isUthmaniRibaWord =
-    rules.ignoreDiacriticsAndMarks &&
     /^(?:[وفبلك]?ال)?ربوا$/.test(bareToken);
   const isUthmaniSingleLamLayl =
-    rules.ignoreDiacriticsAndMarks &&
     /^(?:[وفب]?(?:[بلك])?)?اليل$/.test(bareToken);
 
   let seenLetters = '';
@@ -121,7 +181,7 @@ function normalizeTokenIntoBuilder(
     }
 
     // 1. Waw + Dagger Alif OR bare Uthmani Waw-Alif nouns (الصلوة -> الصلاة، الزكوة -> الزكاة، الربوا -> الربا)
-    if (rules.ignoreDiacriticsAndMarks && ch === 'و') {
+    if (ch === 'و') {
       // Handle modern user spelling "داوود" -> "داود" in-place without corrupting offsetMap
       if (isDawudQueryDoubleWaw && !skippedFirstWawInDawud && seenLetters.endsWith('داو')) {
         skippedFirstWawInDawud = true;
@@ -144,8 +204,12 @@ function normalizeTokenIntoBuilder(
         }
         if (m < tokEnd && rawText[m] === 'ا' && isUthmaniRibaWord) {
           let n = m + 1;
-          while (n < tokEnd && /[\u06DF\u064B-\u065F]/.test(rawText[n])) n++;
-          builder.append('ا', i, n);
+          let extraMask = 0;
+          while (n < tokEnd && /[\u06DF\u064B-\u065F]/.test(rawText[n])) {
+            extraMask |= getDiacriticBitMask(rawText[n]);
+            n++;
+          }
+          builder.append('ا', i, n, extraMask);
           seenLetters += 'ا';
           lastEmittedLetter = 'ا';
           i = n;
@@ -163,8 +227,12 @@ function normalizeTokenIntoBuilder(
       }
       if (isUthmaniRibaWord && k < tokEnd && rawText[k] === 'ا') {
         let n = k + 1;
-        while (n < tokEnd && /[\u06DF\u064B-\u065F]/.test(rawText[n])) n++;
-        builder.append('ا', i, n);
+        let extraMask = 0;
+        while (n < tokEnd && /[\u06DF\u064B-\u065F]/.test(rawText[n])) {
+          extraMask |= getDiacriticBitMask(rawText[n]);
+          n++;
+        }
+        builder.append('ا', i, n, extraMask);
         seenLetters += 'ا';
         lastEmittedLetter = 'ا';
         i = n;
@@ -174,18 +242,15 @@ function normalizeTokenIntoBuilder(
 
     // 2. Dagger Alif (\u0670)
     if (ch === '\u0670') {
-      if (!rules.ignoreDiacriticsAndMarks) {
-        builder.append(ch, i, i + 1);
-        i++;
-        continue;
-      }
       if (lastEmittedLetter === 'ى' || rawText[i - 1] === 'ى' || rawText[i - 1] === '\u06D2') {
+        builder.addLastSlotDiacritic(DIACRITIC_DAGGER_ALIF);
         builder.extendLastSpanEnd(i + 1);
         i++;
         continue;
       }
       const afterPlain = extractBareLetters(rawText.slice(i + 1, tokEnd));
       if (shouldDropDaggerAlif(bareToken, seenLetters, afterPlain)) {
+        builder.addLastSlotDiacritic(DIACRITIC_DAGGER_ALIF);
         builder.extendLastSpanEnd(i + 1);
       } else {
         builder.append('ا', i, i + 1);
@@ -198,11 +263,6 @@ function normalizeTokenIntoBuilder(
 
     // 3. Small high Yeh (\u06E6) and Small high Waw (\u06E5)
     if (ch === '\u06E6' || ch === '\u06E5') {
-      if (!rules.ignoreDiacriticsAndMarks) {
-        builder.append(ch, i, i + 1);
-        i++;
-        continue;
-      }
       const afterPlain = extractBareLetters(rawText.slice(i + 1, tokEnd));
       if (seenLetters.endsWith('ه') && afterPlain.length === 0) {
         builder.extendLastSpanEnd(i + 1);
@@ -221,12 +281,16 @@ function normalizeTokenIntoBuilder(
     // 4. Combining Hamza Above/Below (\u0654 / \u0655)
     if (ch === '\u0654' || ch === '\u0655') {
       // Check if followed by Alef or Dagger Alif (e.g. يَٰٓـَٔادَمُ، بِـَٔايَٰتِ، ٱلْـَٰٔنَ -> آ / ا), excluding tanween (\u064B-\u064D)
-      if (rules.ignoreDiacriticsAndMarks && ch === '\u0654') {
+      if (ch === '\u0654') {
         let nextIdx = i + 1;
-        while (nextIdx < tokEnd && /[\u064E-\u0653]/.test(rawText[nextIdx])) nextIdx++;
+        let mergedMask = 0;
+        while (nextIdx < tokEnd && /[\u064E-\u0653]/.test(rawText[nextIdx])) {
+          mergedMask |= getDiacriticBitMask(rawText[nextIdx]);
+          nextIdx++;
+        }
         if (nextIdx < tokEnd && (rawText[nextIdx] === 'ا' || rawText[nextIdx] === '\u0670')) {
           const emitted = rules.unifyAlef ? 'ا' : 'آ';
-          builder.append(emitted, i, nextIdx + 1);
+          builder.append(emitted, i, nextIdx + 1, mergedMask);
           seenLetters += 'ا';
           lastEmittedLetter = emitted;
           i = nextIdx + 1;
@@ -261,16 +325,13 @@ function normalizeTokenIntoBuilder(
       continue;
     }
 
-    // 5. Harakat & Annotation Marks
+    // 5. Harakat & Annotation Marks (always record bitmask on slot while keeping base .text clean)
     if (HARAKAT_AND_MARKS.has(ch)) {
       if (ch === '\u064E' || ch === '\u064F' || ch === '\u0650') {
         lastConsumedVowel = ch;
       }
-      if (!rules.ignoreDiacriticsAndMarks && ch !== '\u0640') {
-        builder.append(ch, i, i + 1);
-      } else {
-        builder.extendLastSpanEnd(i + 1);
-      }
+      builder.addLastSlotDiacritic(getDiacriticBitMask(ch));
+      builder.extendLastSpanEnd(i + 1);
       i++;
       continue;
     }
@@ -287,17 +348,19 @@ function normalizeTokenIntoBuilder(
 
     // 7. Standalone Hamza (ء) before Alef/Dagger-Alif in Uthmani Madda spellings (ءَادَمَ، ءَامَنُوا، ٱلْءَاخِرَةِ، ٱلْقُرْءَانُ -> آ / ا)
     if (ch === 'ء') {
-      if (rules.ignoreDiacriticsAndMarks) {
-        let nextIdx = i + 1;
-        while (nextIdx < tokEnd && /[\u064E-\u0653]/.test(rawText[nextIdx])) nextIdx++;
-        if (nextIdx < tokEnd && (rawText[nextIdx] === 'ا' || rawText[nextIdx] === '\u0670')) {
-          const emitted = rules.unifyAlef ? 'ا' : 'آ';
-          builder.append(emitted, i, nextIdx + 1);
-          seenLetters += 'ا';
-          lastEmittedLetter = emitted;
-          i = nextIdx + 1;
-          continue;
-        }
+      let nextIdx = i + 1;
+      let mergedMask = 0;
+      while (nextIdx < tokEnd && /[\u064E-\u0653]/.test(rawText[nextIdx])) {
+        mergedMask |= getDiacriticBitMask(rawText[nextIdx]);
+        nextIdx++;
+      }
+      if (nextIdx < tokEnd && (rawText[nextIdx] === 'ا' || rawText[nextIdx] === '\u0670')) {
+        const emitted = rules.unifyAlef ? 'ا' : 'آ';
+        builder.append(emitted, i, nextIdx + 1, mergedMask);
+        seenLetters += 'ا';
+        lastEmittedLetter = emitted;
+        i = nextIdx + 1;
+        continue;
       }
       builder.append('ء', i, i + 1);
       seenLetters += 'ء';
@@ -382,7 +445,7 @@ export function normalizeOrthographicText(
   rawText: string,
   rules: OrthographicRulesConfig = DEFAULT_ORTHOGRAPHIC_RULES
 ): NormalizedResult {
-  if (!rawText) return { text: '', offsetMap: [], rawSpanEnds: [] };
+  if (!rawText) return { text: '', offsetMap: [], rawSpanEnds: [], slotDiacritics: [] };
 
   const tokens = tokenizeAyah(rawText, 0, 0);
   const builder = new OffsetProvenanceBuilder();
