@@ -461,7 +461,7 @@ export function classifyVerseEnding(rawText: string): ClassifiedVerseEnding {
     rhymeLetter = 'ا';
     pattern = 'ـَى';
   } else if (last.ch === 'ا') {
-    if (pen && pen.ch === 'و') {
+    if (pen && pen.ch === 'و' && !pen.shaddah && !pen.fatha && !pen.damma && !pen.kasra && !pen.sukun) {
       // Silent Alif Fariqah after plural Waw -> phonetic final sound at pause is و (-ū)
       rhymeLetter = 'و';
       pattern = 'ـُوا';
@@ -491,14 +491,18 @@ export function classifyVerseEnding(rawText: string): ClassifiedVerseEnding {
       pattern = 'ـَاه';
     } else if (pen && pen.ch === 'ي' && pen.fatha && !last.damma && !last.kasra) {
       pattern = 'ـيَهْ';
-    } else if (pen && pen.ch === 'و' && !pen.fatha && !pen.sukun) {
-      pattern = 'ـُوه';
-    } else if (pen && pen.ch === 'ي' && !pen.fatha && !pen.sukun) {
-      pattern = 'ـِيه';
+    } else if (pen && pen.ch === 'و' && !pen.shaddah && !pen.fatha && !pen.damma && !pen.kasra) {
+      if (!pen.sukun && prePen?.damma) pattern = 'ـُوه';
+      else if (pen.sukun || prePen?.fatha) pattern = 'ـَوْه';
+      else pattern = 'ـوه';
+    } else if (pen && pen.ch === 'ي' && !pen.shaddah && !pen.fatha && !pen.damma && !pen.kasra) {
+      if (!pen.sukun && prePen?.kasra) pattern = 'ـِيه';
+      else if (pen.sukun || prePen?.fatha) pattern = 'ـَيْه';
+      else pattern = 'ـيه';
     } else if (pen && pen.ch === 'ا') {
       pattern = 'ـَاه';
     } else {
-      const v = pen?.kasra ? '\u0650' : pen?.damma ? '\u064F' : '\u064E';
+      const v = pen?.kasra ? '\u0650' : pen?.damma ? '\u064F' : pen?.fatha ? '\u064E' : '';
       pattern = `ـ${v}ه`;
     }
   } else if (last.ch === 'م' && pen && (pen.ch === 'ه' || pen.ch === 'ك')) {
@@ -515,17 +519,19 @@ export function classifyVerseEnding(rawText: string): ClassifiedVerseEnding {
 
     if (pen && pen.ch === 'ا') {
       pattern = `ـَا${coda}${sh}`;
-    } else if (pen && pen.ch === 'و') {
-      const isLeen = !pen.damma && (pen.sukun || !!prePen?.fatha) && !prePen?.damma;
-      pattern = isLeen ? `ـَوْ${coda}${sh}` : `ـُو${coda}${sh}`;
-    } else if (pen && pen.ch === 'ي') {
-      const isLeen = !pen.kasra && (pen.sukun || !!prePen?.fatha) && !prePen?.kasra;
-      pattern = isLeen ? `ـَيْ${coda}${sh}` : `ـِي${coda}${sh}`;
+    } else if (pen && pen.ch === 'و' && !pen.shaddah && !pen.fatha && !pen.damma && !pen.kasra) {
+      const isLeen = (pen.sukun || !!prePen?.fatha) && !prePen?.damma;
+      const isMadd = !pen.sukun && !!prePen?.damma;
+      pattern = isLeen ? `ـَوْ${coda}${sh}` : isMadd ? `ـُو${coda}${sh}` : `ـو${coda}${sh}`;
+    } else if (pen && pen.ch === 'ي' && !pen.shaddah && !pen.fatha && !pen.damma && !pen.kasra) {
+      const isLeen = (pen.sukun || !!prePen?.fatha) && !prePen?.kasra;
+      const isMadd = !pen.sukun && !!prePen?.kasra;
+      pattern = isLeen ? `ـَيْ${coda}${sh}` : isMadd ? `ـِي${coda}${sh}` : `ـي${coda}${sh}`;
     } else if (pen?.sukun) {
-      const preV = prePen?.kasra ? '\u0650' : prePen?.damma ? '\u064F' : '\u064E';
-      pattern = `ـ${preV}ـ\u0652${coda}${sh}`;
+      const preV = prePen?.kasra ? '\u0650' : prePen?.damma ? '\u064F' : prePen?.fatha ? '\u064E' : '';
+      pattern = preV ? `ـ${preV}ـ\u0652${coda}${sh}` : `ـْ${coda}${sh}`;
     } else {
-      const pv = pen?.kasra ? '\u0650' : pen?.damma ? '\u064F' : '\u064E';
+      const pv = pen?.kasra ? '\u0650' : pen?.damma ? '\u064F' : pen?.fatha ? '\u064E' : '';
       pattern = `ـ${pv}${coda}${sh}`;
     }
   }

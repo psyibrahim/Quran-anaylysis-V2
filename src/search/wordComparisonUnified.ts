@@ -35,7 +35,7 @@ function cleanSurfaceDisplay(token: string): string {
     .trim();
 }
 
-function classifyAffixes(
+export function classifyAffixes(
   tokenRaw: string,
   queryWord: string
 ): {
@@ -79,8 +79,12 @@ function classifyAffixes(
     prefix = 'sa';
   }
 
+  const cleanRaw = tokenRaw
+    .replace(/[\u06D6-\u06E4\u06E8-\u06ED\u0610-\u061A\u0640\uFEFF\u200B-\u200F]/g, '')
+    .trim();
+
   let suffix: keyof WordAffixStats['suffixes'] = 'bare';
-  if (/[\u064B\u064C\u064D]/.test(tokenRaw.slice(-2))) {
+  if (/[\u064B\u064C\u064D\u0656\u0657\u065E][\u0627\u0670\u0649\u064A]?$/.test(cleanRaw)) {
     suffix = 'tanween';
   } else if (
     (normToken.endsWith('ها') ||
@@ -107,17 +111,24 @@ function classifyAffixes(
     !baseQuery.endsWith('نا')
   ) {
     suffix = 'pronounYa';
-  } else if (
-    (normToken.endsWith('ون') ||
-      normToken.endsWith('ين') ||
-      normToken.endsWith('ات') ||
-      normToken.endsWith('ان')) &&
-    !baseQuery.endsWith('ون') &&
-    !baseQuery.endsWith('ين') &&
-    !baseQuery.endsWith('ات') &&
-    !baseQuery.endsWith('ان')
-  ) {
-    suffix = 'pluralNun';
+  } else {
+    const isPluralYeen =
+      normToken.endsWith('ين') &&
+      !baseQuery.endsWith('ين') &&
+      !/\u064E\u064A\u0652?\u0646[\u064B-\u0652]?$|\u064A\u0651[\u064B-\u0652]*\u0646[\u064B-\u0652]?$|\u0646[\u064F\u0650]$/.test(
+        cleanRaw
+      );
+    const isPluralWoon =
+      normToken.endsWith('ون') &&
+      !baseQuery.endsWith('ون') &&
+      !/\u064E\u0648\u0652?\u0646[\u064B-\u0652]?$|\u0648\u0651[\u064B-\u0652]*\u0646[\u064B-\u0652]?$|\u0646[\u064F\u0650]$/.test(
+        cleanRaw
+      );
+    const isPluralAat = normToken.endsWith('ات') && !baseQuery.endsWith('ات');
+
+    if (isPluralWoon || isPluralYeen || isPluralAat) {
+      suffix = 'pluralNun';
+    }
   }
 
   return { prefix, suffix };

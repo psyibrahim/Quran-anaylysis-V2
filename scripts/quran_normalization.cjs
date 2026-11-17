@@ -287,7 +287,7 @@ function extractVerseEnding(rawText) {
   if (last.ch === 'ى') return 'ـَى';
 
   if (last.ch === 'ا') {
-    if (pen && pen.ch === 'و') return 'ـُوا';
+    if (pen && pen.ch === 'و' && !pen.shaddah && !pen.fatha && !pen.damma && !pen.kasra && !pen.sukun) return 'ـُوا';
     if (pen && pen.ch === 'ه') return 'ـهَا';
     if (pen) return `ـ${normC(pen.ch)}${pen.shaddah ? '\u0651' : ''}َا`;
     return 'ـَا';
@@ -302,10 +302,18 @@ function extractVerseEnding(rawText) {
     // Implicit long Alif in Lafz al-Jalalah (لِّلَّهِ / ٱللَّهِ / لِّلهِ) -> ـَاه at pause
     if (plainBare === 'لله' || plainBare.endsWith('الله')) return 'ـَاه';
     if (pen && pen.ch === 'ي' && pen.fatha && !last.damma && !last.kasra) return 'ـيَهْ';
-    if (pen && pen.ch === 'و' && !pen.fatha && !pen.sukun) return 'ـُوه';
-    if (pen && pen.ch === 'ي' && !pen.fatha && !pen.sukun) return 'ـِيه';
+    if (pen && pen.ch === 'و' && !pen.shaddah && !pen.fatha && !pen.damma && !pen.kasra) {
+      if (!pen.sukun && prePen?.damma) return 'ـُوه';
+      if (pen.sukun || prePen?.fatha) return 'ـَوْه';
+      return 'ـوه';
+    }
+    if (pen && pen.ch === 'ي' && !pen.shaddah && !pen.fatha && !pen.damma && !pen.kasra) {
+      if (!pen.sukun && prePen?.kasra) return 'ـِيه';
+      if (pen.sukun || prePen?.fatha) return 'ـَيْه';
+      return 'ـيه';
+    }
     if (pen && pen.ch === 'ا') return 'ـَاه';
-    const v = pen?.kasra ? '\u0650' : pen?.damma ? '\u064F' : '\u064E';
+    const v = pen?.kasra ? '\u0650' : pen?.damma ? '\u064F' : pen?.fatha ? '\u064E' : '';
     return `ـ${v}ه`;
   }
 
@@ -319,21 +327,23 @@ function extractVerseEnding(rawText) {
   const sh = last.shaddah ? '\u0651' : '';
 
   if (pen && pen.ch === 'ا') return `ـَا${coda}${sh}`;
-  if (pen && pen.ch === 'و') {
-    const isLeen = !pen.damma && (pen.sukun || !!prePen?.fatha) && !prePen?.damma;
-    return isLeen ? `ـَوْ${coda}${sh}` : `ـُو${coda}${sh}`;
+  if (pen && pen.ch === 'و' && !pen.shaddah && !pen.fatha && !pen.damma && !pen.kasra) {
+    const isLeen = (pen.sukun || !!prePen?.fatha) && !prePen?.damma;
+    const isMadd = !pen.sukun && !!prePen?.damma;
+    return isLeen ? `ـَوْ${coda}${sh}` : isMadd ? `ـُو${coda}${sh}` : `ـو${coda}${sh}`;
   }
-  if (pen && pen.ch === 'ي') {
-    const isLeen = !pen.kasra && (pen.sukun || !!prePen?.fatha) && !prePen?.kasra;
-    return isLeen ? `ـَيْ${coda}${sh}` : `ـِي${coda}${sh}`;
+  if (pen && pen.ch === 'ي' && !pen.shaddah && !pen.fatha && !pen.damma && !pen.kasra) {
+    const isLeen = (pen.sukun || !!prePen?.fatha) && !prePen?.kasra;
+    const isMadd = !pen.sukun && !!prePen?.kasra;
+    return isLeen ? `ـَيْ${coda}${sh}` : isMadd ? `ـِي${coda}${sh}` : `ـي${coda}${sh}`;
   }
 
   if (pen?.sukun) {
-    const preV = prePen?.kasra ? '\u0650' : prePen?.damma ? '\u064F' : '\u064E';
-    return `ـ${preV}ـ\u0652${coda}${sh}`;
+    const preV = prePen?.kasra ? '\u0650' : prePen?.damma ? '\u064F' : prePen?.fatha ? '\u064E' : '';
+    return preV ? `ـ${preV}ـ\u0652${coda}${sh}` : `ـْ${coda}${sh}`;
   }
 
-  const pv = pen?.kasra ? '\u0650' : pen?.damma ? '\u064F' : '\u064E';
+  const pv = pen?.kasra ? '\u0650' : pen?.damma ? '\u064F' : pen?.fatha ? '\u064E' : '';
   return `ـ${pv}${coda}${sh}`;
 }
 

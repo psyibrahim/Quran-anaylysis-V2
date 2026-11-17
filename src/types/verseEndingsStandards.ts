@@ -174,6 +174,8 @@ export interface VerseEndingFeatures {
       | 'madd_yaa'
       | 'leen_waw'
       | 'leen_yaa'
+      | 'unmarked_waw'
+      | 'unmarked_yaa'
       | 'sukun_consonant'
       | 'short_vowel'
       | 'pronoun_prefix';
@@ -189,6 +191,8 @@ export interface VerseEndingFeatures {
       | 'madd_yaa'
       | 'leen_waw'
       | 'leen_yaa'
+      | 'unmarked_waw'
+      | 'unmarked_yaa'
       | 'sukun_consonant'
       | 'short_vowel';
     stemPrevVowelMark: 'fatha' | 'damma' | 'kasra' | 'sukun' | 'none';

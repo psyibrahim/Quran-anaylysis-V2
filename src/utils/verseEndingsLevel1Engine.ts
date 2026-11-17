@@ -174,8 +174,34 @@ function detectAttachedPronoun(
   const bare = units.map(u => u.ch).join('');
   if (LAFZ_AL_JALALAH_PROTECTED.has(bare)) return null;
 
+  const hasDefiniteArticle = (() => {
+    const startsAt = (i: number): boolean => {
+      if (units.length <= i + 2) return false;
+      const uAlif = units[i];
+      const uLam = units[i + 1];
+      const uNext = units[i + 2];
+      return (
+        uAlif.ch === 'ا' &&
+        uLam.ch === 'ل' &&
+        !uAlif.fatha &&
+        !uAlif.damma &&
+        Boolean(uNext.shaddah || (!uAlif.kasra && uLam.sukun))
+      );
+    };
+    if (startsAt(0)) return true;
+    const first = units[0];
+    if (
+      (first.ch === 'و' || first.ch === 'ف' || first.ch === 'ب' || first.ch === 'ك') &&
+      startsAt(1)
+    ) {
+      return true;
+    }
+    return false;
+  })();
+
   const pen = units[units.length - 2];
   const prePen = units.length >= 3 ? units[units.length - 3] : null;
+  const prePrePen = units.length >= 4 ? units[units.length - 4] : null;
 
   // Check multi-letter pronouns longest-first with morphological/diacritic guards
   const multiCandidates = ['همو', 'كما', 'هما', 'هم', 'كم', 'هن', 'كن', 'ها', 'نا', 'ني'] as const;
@@ -201,18 +227,33 @@ function detectAttachedPronoun(
       // Genuine ـهَا always has fatha on ه (rejects tanween / non-pronoun ه)
       if (!pen.fatha) continue;
     } else if (suffix === 'نا') {
-      // Rejects pausal Alif on الظنونا (33:10 \u06DF) and plural forms ending in ـينا / ـونا
-      if (rawLastWord.includes('\u06DF') || bare.endsWith('ينا') || bare.endsWith('ونا')) continue;
+      // Structural non-pronoun guards (no hardcoded suffix blacklists like endsWith('ينا'|'ونا')):
+      // - Hafs pausal silent Alif marker (\u06DF) on ٱلظُّنُونَا۠ (33:10)
+      // - Definite article الـ (mutually exclusive with attached possessive -نا, e.g. Warsh اِ۬لظُّنُونَاۖ)
+      if (rawLastWord.includes('\u06DF') || hasDefiniteArticle) continue;
       if (!pen.fatha || !prePen) continue;
-      const preVocalized =
-        prePen.sukun ||
-        prePen.fatha ||
-        prePen.damma ||
-        prePen.kasra ||
-        prePen.shaddah ||
-        prePen.ch === 'ا' ||
-        prePen.ch === 'ي';
-      if (!preVocalized) continue;
+      const preIsConsonantalOrShort =
+        prePen.sukun || prePen.fatha || prePen.damma || prePen.kasra || prePen.shaddah;
+      const preIsValidMaddOrLeen =
+        (prePen.ch === 'ا' &&
+          (!prePrePen ||
+            prePrePen.fatha ||
+            prePrePen.shaddah ||
+            prePrePen.daggerAlif ||
+            rawLastWord.includes('\u06EA'))) ||
+        (prePen.ch === 'ي' &&
+          (prePen.sukun || Boolean(prePrePen?.fatha) || Boolean(prePrePen?.kasra))) ||
+        (prePen.ch === 'و' &&
+          (prePen.sukun || Boolean(prePrePen?.fatha) || Boolean(prePrePen?.damma)));
+      if (!preIsConsonantalOrShort && !preIsValidMaddOrLeen) continue;
+      // If ن carries shaddah (e.g. بَيَّنَّا), first ن belongs to the stem
+      if (pen.shaddah) {
+        return {
+          suffix: 'ـنا',
+          bareSuffix: 'نا',
+          stemUnitsCount: units.length - 1
+        };
+      }
     } else if (suffix === 'ني') {
       // Genuine object -ني attaches to verbs after fatha (rejects nouns like لِسَانِے and عَيْنِيَ)
       if (units.length < 5 || !pen.kasra || !prePen?.fatha || last.fatha || last.damma || last.kasra) {
@@ -357,6 +398,8 @@ function inferSegmentFromPhonUnits(
     | 'madd_yaa'
     | 'leen_waw'
     | 'leen_yaa'
+    | 'unmarked_waw'
+    | 'unmarked_yaa'
     | 'sukun_consonant'
     | 'short_vowel';
   prevVowelMark: 'fatha' | 'damma' | 'kasra' | 'sukun' | 'none';
@@ -418,10 +461,22 @@ function inferSegmentFromPhonUnits(
   const pen = phonUnits.length >= 2 ? phonUnits[phonUnits.length - 2] : null;
   const prePen = phonUnits.length >= 3 ? phonUnits[phonUnits.length - 3] : null;
 
+  const alifFariqahPen = Boolean(
+    !endsWithTanweenFath &&
+      last.ch === 'ا' &&
+      pen &&
+      pen.ch === 'و' &&
+      !pen.shaddah &&
+      !pen.fatha &&
+      !pen.damma &&
+      !pen.kasra &&
+      !pen.sukun
+  );
+
   let spokenCoda = HAMZA_CHARS.has(last.ch) ? 'ء' : last.ch;
   if (last.ch === 'ة') spokenCoda = 'ه';
   else if (last.ch === 'ى') spokenCoda = 'ا';
-  else if (!endsWithTanweenFath && last.ch === 'ا' && pen && pen.ch === 'و') spokenCoda = 'و';
+  else if (alifFariqahPen) spokenCoda = 'و';
 
   let prevSegmentKind:
     | 'none'
@@ -430,6 +485,8 @@ function inferSegmentFromPhonUnits(
     | 'madd_yaa'
     | 'leen_waw'
     | 'leen_yaa'
+    | 'unmarked_waw'
+    | 'unmarked_yaa'
     | 'sukun_consonant'
     | 'short_vowel' = 'short_vowel';
   let prevVowelMark: 'fatha' | 'damma' | 'kasra' | 'sukun' | 'none' = 'none';
@@ -441,7 +498,7 @@ function inferSegmentFromPhonUnits(
   if (!pen) {
     prevSegmentKind = 'none';
     prevLetterShaddah = false;
-  } else if (!endsWithTanweenFath && last.ch === 'ا' && pen.ch === 'و') {
+  } else if (alifFariqahPen) {
     // Silent Alif Fariqah after plural Waw (تَعُولُوا۟ -> ـُو)
     prevSegmentKind = 'madd_waw';
     prevVowelMark = 'damma';
@@ -456,7 +513,7 @@ function inferSegmentFromPhonUnits(
     prevSegmentKind = 'madd_alif';
     prevVowelMark = 'fatha';
   } else if (last.ch === 'ة') {
-    // Taa Marbutah preceded by Alif/daggerAlif vs short vowel (ٱلْقَارِعَةُ -> ـَة)
+    // Taa Marbutah preceded by Alif/daggerAlif vs verified Madd vs unmarked glide vs short vowel
     if (pen.ch === 'ا' || pen.daggerAlif) {
       prevSegmentKind = 'madd_alif';
       prevVowelMark = 'fatha';
@@ -465,18 +522,34 @@ function inferSegmentFromPhonUnits(
         prevLetterShaddah = prePenShaddah;
       }
     } else if (pen.ch === 'و' && !pen.shaddah && !pen.fatha && !pen.damma && !pen.kasra) {
-      prevSegmentKind = 'madd_waw';
-      prevVowelMark = 'damma';
+      if (!pen.sukun && prePen?.damma) {
+        prevSegmentKind = 'madd_waw';
+        prevVowelMark = 'damma';
+      } else if (pen.sukun || prePen?.fatha) {
+        prevSegmentKind = 'leen_waw';
+        prevVowelMark = 'fatha';
+      } else {
+        prevSegmentKind = 'unmarked_waw';
+        prevVowelMark = 'none';
+      }
       prevLetter = prePenLetter;
       prevLetterShaddah = prePenShaddah;
     } else if (pen.ch === 'ي' && !pen.shaddah && !pen.fatha && !pen.damma && !pen.kasra) {
-      prevSegmentKind = 'madd_yaa';
-      prevVowelMark = 'kasra';
+      if (!pen.sukun && prePen?.kasra) {
+        prevSegmentKind = 'madd_yaa';
+        prevVowelMark = 'kasra';
+      } else if (pen.sukun || prePen?.fatha) {
+        prevSegmentKind = 'leen_yaa';
+        prevVowelMark = 'fatha';
+      } else {
+        prevSegmentKind = 'unmarked_yaa';
+        prevVowelMark = 'none';
+      }
       prevLetter = prePenLetter;
       prevLetterShaddah = prePenShaddah;
     } else {
       prevSegmentKind = 'short_vowel';
-      prevVowelMark = pen.kasra ? 'kasra' : pen.damma ? 'damma' : 'fatha';
+      prevVowelMark = pen.kasra ? 'kasra' : pen.damma ? 'damma' : pen.fatha ? 'fatha' : 'none';
     }
   } else if (pen.ch === 'ا' || pen.daggerAlif) {
     prevSegmentKind = 'madd_alif';
@@ -492,8 +565,17 @@ function inferSegmentFromPhonUnits(
       prevVowelMark = pen.kasra ? 'kasra' : pen.damma ? 'damma' : 'fatha';
     } else {
       const isLeen = (pen.sukun || !!prePen?.fatha) && !prePen?.damma;
-      prevSegmentKind = isLeen ? 'leen_waw' : 'madd_waw';
-      prevVowelMark = isLeen ? 'fatha' : 'damma';
+      const isMadd = !pen.sukun && !!prePen?.damma;
+      if (isLeen) {
+        prevSegmentKind = 'leen_waw';
+        prevVowelMark = 'fatha';
+      } else if (isMadd) {
+        prevSegmentKind = 'madd_waw';
+        prevVowelMark = 'damma';
+      } else {
+        prevSegmentKind = 'unmarked_waw';
+        prevVowelMark = 'none';
+      }
       prevLetter = prePenLetter;
       prevLetterShaddah = prePenShaddah;
     }
@@ -504,8 +586,17 @@ function inferSegmentFromPhonUnits(
       prevVowelMark = pen.kasra ? 'kasra' : pen.damma ? 'damma' : 'fatha';
     } else {
       const isLeen = (pen.sukun || !!prePen?.fatha) && !prePen?.kasra;
-      prevSegmentKind = isLeen ? 'leen_yaa' : 'madd_yaa';
-      prevVowelMark = isLeen ? 'fatha' : 'kasra';
+      const isMadd = !pen.sukun && !!prePen?.kasra;
+      if (isLeen) {
+        prevSegmentKind = 'leen_yaa';
+        prevVowelMark = 'fatha';
+      } else if (isMadd) {
+        prevSegmentKind = 'madd_yaa';
+        prevVowelMark = 'kasra';
+      } else {
+        prevSegmentKind = 'unmarked_yaa';
+        prevVowelMark = 'none';
+      }
       prevLetter = prePenLetter;
       prevLetterShaddah = prePenShaddah;
     }
@@ -520,7 +611,7 @@ function inferSegmentFromPhonUnits(
           : 'none';
   } else {
     prevSegmentKind = 'short_vowel';
-    prevVowelMark = pen.kasra ? 'kasra' : pen.damma ? 'damma' : 'fatha';
+    prevVowelMark = pen.kasra ? 'kasra' : pen.damma ? 'damma' : pen.fatha ? 'fatha' : 'none';
   }
 
   return {
@@ -796,9 +887,12 @@ function renderUnitMarks(
   return out;
 }
 
-function isOrthographicWeakCarrier(unit: OrthographicLetterUnit): boolean {
+function isOrthographicWeakCarrier(
+  unit: OrthographicLetterUnit,
+  prevUnit: OrthographicLetterUnit | null
+): boolean {
   if (unit.ch === 'ا') return true;
-  if (unit.ch === 'و' || unit.ch === 'ي') {
+  if (unit.ch === 'و') {
     return (
       !unit.shaddah &&
       !unit.fatha &&
@@ -806,7 +900,20 @@ function isOrthographicWeakCarrier(unit: OrthographicLetterUnit): boolean {
       !unit.kasra &&
       !unit.tanweenFath &&
       !unit.tanweenDamm &&
-      !unit.tanweenKasr
+      !unit.tanweenKasr &&
+      (unit.sukun || Boolean(prevUnit?.damma) || Boolean(prevUnit?.fatha))
+    );
+  }
+  if (unit.ch === 'ي') {
+    return (
+      !unit.shaddah &&
+      !unit.fatha &&
+      !unit.damma &&
+      !unit.kasra &&
+      !unit.tanweenFath &&
+      !unit.tanweenDamm &&
+      !unit.tanweenKasr &&
+      (unit.sukun || Boolean(prevUnit?.kasra) || Boolean(prevUnit?.fatha))
     );
   }
   return false;
@@ -848,13 +955,14 @@ function classifyOrthographicSlice(
     }
   }
 
-  // 4. Collapse non-consonantal weak Madd/Leen carriers before final consonant
+  // 4. Collapse verified non-consonantal weak Madd/Leen carriers before final consonant
   let collapsedPreCodaMadd = false;
   if (normalization.collapseMaddAndLeen && units.length >= 3) {
+    const prePen = units[units.length - 3];
     const pen = units[units.length - 2];
     const last = units[units.length - 1];
     if (
-      isOrthographicWeakCarrier(pen) &&
+      isOrthographicWeakCarrier(pen, prePen) &&
       last.ch !== 'ا' &&
       last.ch !== 'و' &&
       last.ch !== 'ي'
@@ -1081,6 +1189,8 @@ function buildPhonologicalSegment(
     ) {
       return resolveMaddOrLeenToken(prevKind, modeOverride);
     }
+    if (prevKind === 'unmarked_waw') return 'ـو';
+    if (prevKind === 'unmarked_yaa') return 'ـي';
     if (prevKind === 'sukun_consonant') {
       const vChar = rules.includeInternalShortVowels
         ? prevVowel === 'kasra'
@@ -1126,8 +1236,8 @@ function buildPhonologicalSegment(
       key = `ـْ${key}`;
     }
     if (rules.includeInternalShortVowels && prevKind === 'short_vowel') {
-      const sv = prevVowel === 'kasra' ? 'ـِ' : prevVowel === 'damma' ? 'ـُ' : 'ـَ';
-      key = `${sv}${key}`;
+      const sv = prevVowel === 'kasra' ? 'ـِ' : prevVowel === 'damma' ? 'ـُ' : prevVowel === 'fatha' ? 'ـَ' : '';
+      if (sv) key = `${sv}${key}`;
     }
     if (
       config.diacritics.preserveMadd &&

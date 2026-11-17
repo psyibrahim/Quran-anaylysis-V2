@@ -378,16 +378,32 @@ export const PROTECTED_SINGULARS = new Set([
  * Recognized dual nouns in the Quran.
  */
 export const KNOWN_DUAL_STEMS = new Set([
-  'بحرين', 'البحرين', 'رجلين', 'الرجلين', 'رجلان', 'الرجلان',
+  'بحرين', 'البحرين', 'مغربين', 'المغربين', 'المشرقين',
+  'رجلين', 'الرجلين', 'رجلان', 'الرجلان',
   'عينين', 'العينين', 'عينان', 'العينان',
   'زوجين', 'الزوجين', 'زوجان', 'الزوجان',
   'طرفين', 'الطرفين', 'طرفي', 'الطرفي',
   'فيتين', 'الفيتين', 'فئتين', 'الفئتين', 'فئتان', 'الفئتان',
   'جنتين', 'الجنتين', 'جنتان', 'الجنتان',
   'قريتين', 'القريتين', 'قريتان', 'القريتان',
-  'ابنين', 'ابنان', 'شفتين', 'يدين', 'اليدين', 'يدان', 'اليدان',
+  'ابنين', 'ابنان', 'ابنتين',
+  'شفتين', 'الشفتين', 'نجدين', 'النجدين',
+  'يدين', 'اليدين', 'يدان', 'اليدان',
   'قدمين', 'القدمين', 'قدمان', 'القدمان',
-  'الوالدين', 'والدين', 'مرتين', 'مرتان',
+  'الوالدين', 'والدين', 'مرتين', 'مرتان', 'كرتين',
+  'طائفتين', 'الطائفتين', 'طائفتان', 'الطائفتان',
+  'فريقين', 'الفريقين', 'فريقان', 'الفريقان',
+  'حسنيين', 'الحسنيين', 'أختين', 'الأختين', 'اختين', 'الاختين', 'أختان',
+  'أنثيين', 'الأنثيين', 'انثيين', 'الانثيين',
+  'أجلين', 'الأجلين', 'اجلين', 'الاجلين',
+  'سدين', 'السدين', 'صدفين', 'الصدفين', 'قرنين', 'القرنين',
+  'ثقلان', 'الثقلان', 'ثقلين', 'الثقلين',
+  'مئتين', 'مائتين', 'ألفين', 'الفين', 'شهيدين',
+  'حولين', 'شهرين', 'عامين', 'يومين', 'ضعفين', 'كفلين',
+  'غلامين', 'لغلامين', 'يتيمين', 'بشرين', 'امرأتين', 'امراتين',
+  'هاتين', 'هذان', 'هذين', 'آيتين', 'ءايتين', 'ايتين',
+  'قوسين', 'كعبين', 'الكعبين', 'حزبين', 'الحزبين', 'قلبين', 'دائبين', 'عبدين',
+  'الذكرين', 'ءالذكرين',
   'اثنين', 'الاثنين', 'اثنتين', 'الاثنتين', 'اثنان', 'الاثنان', 'اثنتان', 'الاثنتان',
   'كلاهما', 'كلتاهما', 'كليهما', 'كلتيهما', 'يدا', 'عيني', 'طرفي', 'يديه', 'عينيه', 'طرفيه'
 ]);
@@ -403,7 +419,7 @@ export interface DualDetectionResult {
 /**
  * Systematic Dual Detection Engine for Quranic tokens
  */
-export function detectQuranicDual(w: string): DualDetectionResult {
+export function detectQuranicDual(w: string, rawWord?: string): DualDetectionResult {
   if (!w) return { isDual: false, dualType: 'none', confidence: 'unmodified' };
   const stripped = stripCoordinationPrefix(w);
 
@@ -416,8 +432,13 @@ export function detectQuranicDual(w: string): DualDetectionResult {
     return { isDual: true, dualType: 'pronoun', confidence: 'confident', stem: stripped, notes: 'اسم ملحق بالمثنى مضاف إلى ضمير' };
   }
 
-  // 2. Explicit dual list (both nominative & oblique)
-  if (KNOWN_DUAL_STEMS.has(stripped)) {
+  const vocalizedSource = (rawWord || w)
+    .replace(/[\u06D6-\u06DC\u06DE-\u06ED\u0610-\u061A\u0640\uFEFF\u200B-\u200F]/g, '')
+    .trim();
+  const isExplicitPluralYeen = /\u0650\u064A\u0646[\u064E\u064F\u0650]?$/.test(vocalizedSource);
+
+  // 2. Explicit dual list (both nominative & oblique; never override explicit vocalized ـِينَ plural)
+  if (KNOWN_DUAL_STEMS.has(stripped) && !isExplicitPluralYeen) {
     const isNom = stripped.endsWith('ان') || stripped.endsWith('ا');
     return { 
       isDual: true, 
@@ -439,7 +460,27 @@ export function detectQuranicDual(w: string): DualDetectionResult {
     return { isDual: true, dualType: 'construct_ay', confidence: 'confident', stem: stripped, notes: 'مثنى مضاف إلى ضمير الغيبة حذفت نونه' };
   }
 
-  // 4. Nominative Dual pattern in -aan (ان) on nouns
+  // 4. Vocalized oblique dual (-ayni: ـَيْنِ / pausal ـَيْنْ) when raw/vocalized diacritics are available
+  if (
+    stripped.endsWith('ين') &&
+    /\u064E\u064A\u0652?\u0646[\u0650\u0652]?$/.test(vocalizedSource) &&
+    !PROTECTED_SINGULARS.has(stripped)
+  ) {
+    const baseWithoutPref = stripped
+      .slice(0, -2)
+      .replace(/^(?:ال|[بلك]ال?)/, '');
+    if (baseWithoutPref.length >= 2) {
+      return {
+        isDual: true,
+        dualType: 'oblique_ayn',
+        confidence: 'confident',
+        stem: stripped,
+        notes: 'مثنى منصوب أو مجرور بالياء المفتوح ما قبلها المكسورة نونها'
+      };
+    }
+  }
+
+  // 5. Nominative Dual pattern in -aan (ان) on nouns
   if (stripped.length >= 5 && stripped.endsWith('ان') && !NON_DUAL_AAN_NOUNS.has(stripped)) {
     // Check it's not an imperfect verb
     if (!stripped.startsWith('ي') && !stripped.startsWith('ت') && !stripped.startsWith('ن')) {
@@ -489,12 +530,12 @@ export function stripCoordinationPrefix(w: string): string {
  * Regularize sound masculine plural inflection cases (ون / ين) ONLY when strictly proven.
  * Preserves duals, five verbs, proper names, broken plurals, decade numerals, and radical nun words.
  */
-export function stemNounToken(w: string): string {
+export function stemNounToken(w: string, rawWord?: string): string {
   if (!w) return '';
   const stripped = stripCoordinationPrefix(w);
 
   // 1. Dual protection: DUALS MUST NEVER BE STRIPPED TO SINGULAR!
-  const dualCheck = detectQuranicDual(stripped);
+  const dualCheck = detectQuranicDual(stripped, rawWord);
   if (dualCheck.isDual) {
     return stripped;
   }
@@ -521,9 +562,10 @@ export function stemNounToken(w: string): string {
   }
 
   // 4. Sound masculine plural (جمع المذكر السالم الحقيقي):
-  // Participles and descriptive nouns: e.g. المفلحون/المفلحين، المؤمنون/المؤمنين، الصابرون/الصابرين، الصابئون/الصابئين
+  // Require core lexical stem >= 3 chars after stripping prefix الـ and suffix ون/ين (protects العين، الدين، البين)
   if (stripped.length >= 5 && (stripped.endsWith('ون') || stripped.endsWith('ين'))) {
-    if (stripped.startsWith('ال') || stripped.startsWith('م') || stripped.startsWith('ص') || stripped.startsWith('ك') || stripped.startsWith('ظ') || stripped.startsWith('خ')) {
+    const coreBody = stripped.startsWith('ال') ? stripped.slice(2, -2) : stripped.slice(0, -2);
+    if (coreBody.length >= 3 && (stripped.startsWith('ال') || stripped.startsWith('م') || stripped.startsWith('ص') || stripped.startsWith('ك') || stripped.startsWith('ظ') || stripped.startsWith('خ'))) {
       return stripped.slice(0, -2);
     }
   }
@@ -581,7 +623,7 @@ export function analyzeQuranWordToken(rawWord: string): QuranWordLayers & QuranW
   }
 
   // 3. Dual Detection (المثنى)
-  const dualCheck = detectQuranicDual(conservative);
+  const dualCheck = detectQuranicDual(conservative, rawWord);
   if (dualCheck.isDual) {
     pos = 'noun';
     gramNumber = 'dual';
@@ -623,8 +665,16 @@ export function analyzeQuranWordToken(rawWord: string): QuranWordLayers & QuranW
     evidence = 'فعل مضارع من الأفعال الخمسة مسند لواو الجماعة محمي من تجريد الفاعل وعلامة الرفع';
     transformations.push('حماية الفعل المضارع المسند لواو الجماعة من التجريد الخاطئ');
   }
-  // 8. Sound masculine plural
-  else if (stem.length >= 5 && (stem.endsWith('ون') || stem.endsWith('ين')) && (stem.startsWith('ال') || stem.startsWith('م') || stem.startsWith('ص') || stem.startsWith('ك') || stem.startsWith('ظ'))) {
+  // 8. Sound masculine plural (core stem >= 3 chars; reject vocalized non-plural يّ/ـَيْن/ـَوْن)
+  else if (
+    stem.length >= 5 &&
+    (stem.endsWith('ون') || stem.endsWith('ين')) &&
+    (stem.startsWith('ال') || stem.startsWith('م') || stem.startsWith('ص') || stem.startsWith('ك') || stem.startsWith('ظ') || stem.startsWith('خ')) &&
+    (stem.startsWith('ال') ? stem.slice(2, -2) : stem.slice(0, -2)).length >= 3 &&
+    !/\u064E[\u064A\u0648]\u0652?\u0646[\u064B-\u0652]?$|\u064A\u0651[\u064B-\u0652]*\u0646[\u064B-\u0652]?$/.test(
+      rawWord.replace(/[\u06D6-\u06DC\u06DE-\u06ED\u0640\uFEFF]/g, '')
+    )
+  ) {
     pos = 'noun';
     gramNumber = 'sound_plural';
     pluralType = 'masculine_sound';
