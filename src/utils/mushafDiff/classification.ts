@@ -172,11 +172,15 @@ function isCanonicalHamzaIbdal(k: ClassifiableWordUnit, m: ClassifiableWordUnit)
   if (kl3 === ml3) return false;
 
   const hasWawIbdalPair =
-    (kl3.includes('ؤ') && ml3.includes('و') && !ml3.includes('ؤ')) ||
-    (ml3.includes('ؤ') && kl3.includes('و') && !kl3.includes('ؤ'));
+    (k.normalized.l2.includes('ؤ\u0652') && ml3.includes('و') && !ml3.includes('ؤ')) ||
+    (m.normalized.l2.includes('ؤ\u0652') && kl3.includes('و') && !kl3.includes('ؤ'));
   const hasYaaIbdalPair =
-    (kl3.includes('ئ') && ml3.includes('ي') && !ml3.includes('ئ')) ||
-    (ml3.includes('ئ') && kl3.includes('ي') && !kl3.includes('ئ'));
+    ((k.normalized.l2.includes('ئ\u0652') || k.normalized.l2.includes('\u0654\u0652')) &&
+      ml3.includes('ي') &&
+      !ml3.includes('ئ')) ||
+    ((m.normalized.l2.includes('ئ\u0652') || m.normalized.l2.includes('\u0654\u0652')) &&
+      kl3.includes('ي') &&
+      !kl3.includes('ئ'));
   const hasAlifIbdalPair =
     (k.normalized.l2.includes('أ\u0652') && ml3.includes('ا')) ||
     (m.normalized.l2.includes('أ\u0652') && kl3.includes('ا'));
@@ -197,7 +201,10 @@ function isCanonicalHamzaIbdal(k: ClassifiableWordUnit, m: ClassifiableWordUnit)
  * Check if L3 differs ONLY because one side writes dagger alif (ٰ) and the other writes explicit alif (ا).
  */
 function isDaggerVsExplicitAlifEquiv(k: ClassifiableWordUnit, m: ClassifiableWordUnit): boolean {
-  if (k.features.hasDaggerAlif === m.features.hasDaggerAlif && !k.normalized.l3.includes('ا') && !m.normalized.l3.includes('ا')) {
+  const hasDaggerDiff =
+    k.features.hasDaggerAlif !== m.features.hasDaggerAlif ||
+    k.features.daggerAlifBaseIndices.join(',') !== m.features.daggerAlifBaseIndices.join(',');
+  if (!hasDaggerDiff) {
     return false;
   }
   const expandDaggerToExplicitAlif = (l2: string) =>
@@ -242,7 +249,7 @@ function isPureHamzaSeatDiff(k: ClassifiableWordUnit, m: ClassifiableWordUnit): 
     s
       .replace(/ٱ/g, 'ا')
       .replace(/[\u064A\u0649]ء/g, 'ء') // يـٔ / ےـٔ -> ء (normalized from \u0654 -> ء in L3)
-      .replace(/[\u0621\u0623\u0625\u0624\u0626]/g, 'ء');
+      .replace(/[\u0621\u0624\u0626]/g, 'ء');
   const kSkel = canonicalBaseSkeleton(k);
   const mSkel = canonicalBaseSkeleton(m);
   if (kSkel === mSkel) return false;

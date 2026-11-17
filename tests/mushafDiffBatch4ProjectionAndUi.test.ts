@@ -15,6 +15,8 @@ import {
 import { MushafAyahCard } from '../src/components/MushafAyahCard';
 import { MushafVerseAnalysisCard } from '../src/components/MushafVerseAnalysisCard';
 import { MushafShiftRibbon } from '../src/components/MushafShiftRibbon';
+import { MushafDifferenceToolbar } from '../src/components/MushafDifferenceToolbar';
+import { computeAllGlobalDiffs } from '../src/components/MushafGlobalDiffModal';
 
 describe('Mushaf Diff V2 — Batch 4: Independent DisplayProjection & Migrated UI Consumers', () => {
   const rootDir = process.cwd();
@@ -238,5 +240,58 @@ describe('Mushaf Diff V2 — Batch 4: Independent DisplayProjection & Migrated U
       })
     );
     assert.ok(ribbonHtml.includes('خريطة فواصل الآيات'));
+  });
+
+  test('7. MushafDifferenceToolbar renders granular layer controls & GlobalDiff preserves dominant verificationStatus', () => {
+    const toolbarHtml = renderToStaticMarkup(
+      React.createElement(MushafDifferenceToolbar, {
+        coloringMode: 'all',
+        setColoringMode: () => {},
+        wordDiffDepth: 'reading_only',
+        setWordDiffDepth: () => {},
+        showCrossVerseStops: true,
+        setShowCrossVerseStops: () => {},
+        layerVisibility: DEFAULT_LAYER_VISIBILITY,
+        setLayerVisibility: () => {},
+        ayahFilter: 'all',
+        setAyahFilter: () => {},
+        isRangeActive: false,
+        setIsRangeActive: () => {},
+        rangeStartAyah: 1,
+        setRangeStartAyah: () => {},
+        rangeEndAyah: 7,
+        setRangeEndAyah: () => {},
+        divergentCount: 2,
+        wordDiffCount: 1,
+        totalVersesCount: 7,
+        highlightedAyah: null,
+        onJumpToAyah: () => {},
+        onJumpNextDiff: () => {},
+        onJumpPrevDiff: () => {},
+        divergentAyahNumbers: [1, 4],
+        isSyncLocked: true,
+        setIsSyncLocked: () => {},
+        fontSize: 'large',
+        setFontSize: () => {},
+        viewMode: 'advanced',
+        setViewMode: () => {},
+        onOpenGlobalSearch: () => {},
+        onExportCSV: () => {},
+        onPrint: () => {},
+      })
+    );
+    assert.ok(toolbarHtml.includes('سجل الفروق (114)'));
+    assert.ok(toolbarHtml.includes('خيارات متقدمة'));
+
+    // Al-Baqarah 2:140 has dominant lexical_variant (candidate) alongside verified rasm_orthography (إِبْرَٰهِۦمَ)
+    const s2Only = computeAllGlobalDiffs([kufi[1]], [madani[1]]);
+    const v2_140 = s2Only.find(d => d.kufiAyahNumber === 140 && d.type === 'lexical');
+    assert.ok(v2_140, 'Expected Al-Baqarah 2:140 lexical record');
+    assert.strictEqual(v2_140.primaryCategory, 'lexical_variant');
+    assert.strictEqual(
+      v2_140.verificationStatus,
+      'candidate',
+      'Dominant candidate lexical_variant must NOT be promoted to verified by a co-occurring verified unit'
+    );
   });
 });

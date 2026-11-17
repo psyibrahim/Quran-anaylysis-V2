@@ -125,6 +125,25 @@ describe('Mushaf Diff V2 — Batch 3: Scientific Classification & Zero Double-Co
     assert.strictEqual(synthUnits[0].primaryCategory, 'diacritic_diff');
     assert.strictEqual(synthUnits[0].facets.isQiraahCandidate, true);
     assert.strictEqual(synthUnits[0].verificationStatus, 'candidate');
+
+    // Non-sukun hamza change (2:67 هُزُوًۭا vs هُزُؤاٗ) MUST stay candidate lexical_variant, NEVER canonical_qiraah
+    const { units: s2v67 } = analyzePair(2, 67);
+    const huzuwan = s2v67.find(u => u.kufiText.includes('هُزُو'));
+    assert.ok(huzuwan);
+    assert.strictEqual(huzuwan.primaryCategory, 'lexical_variant');
+    assert.strictEqual(huzuwan.verificationStatus, 'candidate');
+
+    // أ vs إ vocalization diff (3:49 أَنِّىٓ vs إِنِّيَ) MUST stay candidate, NEVER verified pure hamza seat rasm
+    const { units: s3v49 } = analyzePair(3, 49);
+    const anni = s3v49.find(u => u.kufiText.includes('أَنِّىٓ'));
+    assert.ok(anni);
+    assert.strictEqual(anni.verificationStatus, 'candidate');
+
+    // 2:35 ٱسْكُنْ vs اُ۟سْكُنَ has NO dagger alif -> MUST NOT match dagger-alif rule
+    const { units: s2v35 } = analyzePair(2, 35);
+    const uskun = s2v35.find(u => u.kufiText === 'ٱسْكُنْ');
+    assert.ok(uskun);
+    assert.strictEqual(uskun.facets.hasDaggerAlifDiff, false);
   });
 
   test('4. Strict separation: lexical_variant vs insertion_omission and dagger alif dual behavior', () => {

@@ -1283,7 +1283,7 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
                     <div className="text-center">
                       <div className="text-[10px] font-mono text-[#7B8885] mb-1 font-bold">المصحف الكوفي (حفص)</div>
                       <div className="font-quran-hafs text-2xl font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
-                        {activeWordTooltip.word}
+                        {activeWordTooltip.kufiText || activeWordTooltip.word || '—'}
                       </div>
                     </div>
 
@@ -1292,7 +1292,7 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
                     <div className="text-center">
                       <div className="text-[10px] font-mono text-[#7B8885] mb-1 font-bold">المصحف المدني (ورش)</div>
                       <div className="font-quran-warsh text-2xl font-bold text-[#2E7D5A] dark:text-[#52B788]">
-                        {activeWordTooltip.partner || '—'}
+                        {activeWordTooltip.madaniText || activeWordTooltip.partner || '—'}
                       </div>
                     </div>
                   </div>

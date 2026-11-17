@@ -165,10 +165,7 @@ export function computeAllGlobalDiffs(
       const allSecondary = Array.from(
         new Set(units.flatMap(u => u.secondaryTags))
       );
-      const hasVerified = units.some(u => u.verificationStatus === 'verified');
-      const dominantStatus: VerificationStatus = hasVerified
-        ? 'verified'
-        : dominant.verificationStatus;
+      const dominantStatus: VerificationStatus = dominant.verificationStatus;
 
       const kSnippet = units.map(u => u.kufiText || '—').join(' | ');
       const mSnippet = units.map(u => u.madaniText || '—').join(' | ');

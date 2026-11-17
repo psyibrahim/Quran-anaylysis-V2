@@ -20,6 +20,9 @@ import { ColoringMode, WordDiffDepth } from './MushafDifferenceToolbar';
 export interface WordClickInfo {
   word: string;
   partner?: string;
+  kufiText?: string;
+  madaniText?: string;
+  clickedMushaf?: 'kufi' | 'madani';
   type: string;
   explanation?: string;
   primaryCategory?: DiffCategory;
@@ -263,12 +266,19 @@ export const MushafAyahCardComponent: React.FC<MushafAyahCardProps> = ({
                   onClick={e => {
                     if (isHighlight) {
                       e.stopPropagation();
+                      const kufiWordDisplay =
+                        activeUnit?.kufiText ?? (isKufi ? token.clean || token.raw : partnerDisplay);
+                      const madaniWordDisplay =
+                        activeUnit?.madaniText ?? (isKufi ? partnerDisplay : token.clean || token.raw);
                       onWordClick({
                         word:
                           (isKufi ? activeUnit?.kufiText : activeUnit?.madaniText) ||
                           token.clean ||
                           token.raw,
                         partner: partnerDisplay,
+                        kufiText: kufiWordDisplay,
+                        madaniText: madaniWordDisplay,
+                        clickedMushaf: mushaf,
                         type: displayTypeLabel,
                         explanation: explanationDisplay,
                         primaryCategory: activeUnit?.primaryCategory ?? highlightCat ?? undefined,
