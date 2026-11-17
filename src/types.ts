@@ -254,23 +254,30 @@ export interface WordFormVariant {
   count: number;
   percentage: number;
   isExcluded?: boolean;
+  groupIndex?: number;
+  itemIndex?: number;
+  queryText?: string;
 }
 
 export interface WordOccurItem {
   wordIndex: number;
+  wordIndices?: number[];
   tokenRaw: string;
   tokenClean: string;
   occurrenceId?: string;
   slotIndex?: number;
+  groupIndex?: number;
+  itemIndex?: number;
+  queryText?: string;
   isExcluded?: boolean;
   exclusionType?: 'instance' | 'variant';
   rawMatchStart?: number;
   rawMatchEnd?: number;
-  matchSpans?: Array<{ rawStart: number; rawEnd: number }>;
+  matchSpans?: Array<{ rawStart: number; rawEnd: number; itemIndex?: number; queryText?: string }>;
 }
 
 export interface ExcludedWordInstance {
-  instanceKey: string; // `${surahNumber}:${verseNumber}:${wordIndex}`
+  instanceKey: string; // scoped key e.g. `group:${g}:item:${i}::${surah}:${ayah}:${wordIndex}`
   surahNumber: number;
   surahName: string;
   verseNumber: number;
@@ -279,6 +286,8 @@ export interface ExcludedWordInstance {
   tokenClean: string;
   queryWord: string;
   slotIndex?: number;
+  groupIndex?: number;
+  itemIndex?: number;
 }
 
 export interface WordAyahMatch {
@@ -289,24 +298,124 @@ export interface WordAyahMatch {
   juz: number;
   page: number;
   textUthmani: string;
-  matchedWords: Record<string, WordOccurItem[]>; // active matches: wordQuery -> occurrences
+  matchedWords: Record<string, WordOccurItem[]>; // active matches keyed by group display label
   excludedWords?: Record<string, WordOccurItem[]>; // excluded occurrences in this verse
-  matchedSlots?: WordOccurItem[][]; // active matches indexed by query slot
-  excludedSlots?: WordOccurItem[][]; // excluded matches indexed by query slot
+  matchedSlots?: WordOccurItem[][]; // active matches indexed by groupIndex
+  excludedSlots?: WordOccurItem[][]; // excluded matches indexed by groupIndex
+  groupUniquePositionsCount?: number[]; // deduplicated physical positions per group in this ayah
+  groupTotalMatchesCount?: number[]; // raw item-level match events per group in this ayah
+  itemMatchesInAyah?: Record<string, WordOccurItem[]>; // active matches keyed by `${groupIndex}:${itemIndex}`
   numberInHafs?: number[]; // Hafs verse numbers mapping for non-Hafs corpora (Warsh/Madani)
 }
 
-export interface WordSingleStats {
+export interface QueryItem {
+  id: string;
+  groupId: string;
+  groupIndex: number;
+  itemIndex: number;
+  globalIndex: number;
+  rawQuery: string;
+  normalizedQuery: string;
+  kind: 'single_word' | 'phrase';
+  wordCount: number;
+}
+
+export interface QueryGroup {
+  id: string;
+  groupIndex: number;
+  label: string;
+  rawInput: string;
+  displayLabel: string;
+  items: QueryItem[];
+  isValid: boolean;
+  error?: string;
+}
+
+export interface Occurrence {
+  id: string;
+  positionSignature: string;
+  tokenSpanKey: string;
+  occurrenceKey: string;
+  scopedInstanceKey: string;
+  groupId: string;
+  groupIndex: number;
+  itemId: string;
+  itemIndex: number;
+  queryText: string;
+  kind: 'single_word' | 'phrase';
+  surahNumber: number;
+  surahName: string;
+  isMeccan: boolean;
+  verseNumber: number;
+  wordIndex: number;
+  wordIndices: number[];
+  rawMatchStart: number;
+  rawMatchEnd: number;
+  matchedSlice: string;
+  tokenRaw: string;
+  tokenClean: string;
+  isExcluded: boolean;
+  exclusionType?: 'instance' | 'variant';
+}
+
+export interface QueryItemStatistics {
+  itemId: string;
+  groupId: string;
+  groupIndex: number;
+  itemIndex: number;
   query: string;
-  slotIndex?: number;
-  totalOccurrences: number;
+  kind: 'single_word' | 'phrase';
+  totalMatches: number;
+  uniquePositionsCount: number;
   ayahCount: number;
   surahCount: number;
   meccanCount: number;
   medinanCount: number;
   firstOccurrence: { surah: number; surahName: string; ayah: number } | null;
   lastOccurrence: { surah: number; surahName: string; ayah: number } | null;
+  variants: WordFormVariant[];
+}
+
+export interface QueryGroupStatistics {
+  groupId: string;
+  groupIndex: number;
+  label: string;
+  displayLabel: string;
+  totalMatches: number;
+  uniquePositionsCount: number;
+  overlappingPositionsCount: number;
+  ayahCount: number;
+  surahCount: number;
+  meccanCount: number;
+  medinanCount: number;
+  uniqueMeccanPositionsCount: number;
+  uniqueMedinanPositionsCount: number;
+  firstOccurrence: { surah: number; surahName: string; ayah: number } | null;
+  lastOccurrence: { surah: number; surahName: string; ayah: number } | null;
+  variants: WordFormVariant[];
+  items: QueryItemStatistics[];
+}
+
+export interface WordSingleStats {
+  query: string;
+  slotIndex?: number;
+  groupId?: string;
+  groupIndex?: number;
+  label?: string;
+  totalOccurrences: number; // equals uniquePositionsCount for group-level reporting
+  totalMatches?: number;
+  uniquePositionsCount?: number;
+  overlappingPositionsCount?: number;
+  ayahCount: number;
+  surahCount: number;
+  meccanCount: number;
+  medinanCount: number;
+  uniqueMeccanPositionsCount?: number;
+  uniqueMedinanPositionsCount?: number;
+  firstOccurrence: { surah: number; surahName: string; ayah: number } | null;
+  lastOccurrence: { surah: number; surahName: string; ayah: number } | null;
   variants?: WordFormVariant[];
+  items?: QueryItemStatistics[];
 }
 
 export interface WordPairCooccurrence {
@@ -314,6 +423,8 @@ export interface WordPairCooccurrence {
   wordB: string;
   slotA?: number;
   slotB?: number;
+  groupAId?: string;
+  groupBId?: string;
   sharedAyahCount: number;
   sharedSurahCount: number;
   jaccardSimilarity: number;
@@ -326,7 +437,10 @@ export interface WordPairCooccurrence {
 export interface WordAffixStats {
   query: string;
   slotIndex?: number;
+  groupId?: string;
+  groupIndex?: number;
   totalTokens: number;
+  phraseMatchesCount?: number;
   prefixes: {
     bare: number;
     al: number;
@@ -373,6 +487,36 @@ export interface SurahWordBreakdownRow {
   hasAllWords: boolean;
 }
 
+export interface ComparisonStatistics {
+  groups: QueryGroupStatistics[];
+  cooccurrences: WordPairCooccurrence[];
+  affixStats: WordAffixStats[];
+  dispersionSurahs: WordDispersionSurahItem[];
+  surahRows: SurahWordBreakdownRow[];
+  summary: {
+    totalGroups: number;
+    totalItems: number;
+    totalMatches: number;
+    uniquePositionsCount: number;
+    overlappingPositionsCount: number;
+    uniqueAyahsCount: number;
+    uniqueSurahsCount: number;
+    excludedOccurrencesCount: number;
+  };
+}
+
+export interface ComparisonSession {
+  sessionId: string;
+  reading: 'hafs' | 'warsh';
+  mode: 'orthographic' | 'mushaf_rasm';
+  scope: 'all' | 'meccan' | 'medinan';
+  queryGroups: QueryGroup[];
+  invalidQueries: Array<{ query: string; error: string }>;
+  occurrences: Occurrence[];
+  statistics: ComparisonStatistics;
+  matchingAyahs: WordAyahMatch[];
+}
+
 export interface WordComparisonReport {
   words: string[];
   matchMode: 'orthographic' | 'mushaf_rasm';
@@ -384,6 +528,8 @@ export interface WordComparisonReport {
   surahRows: SurahWordBreakdownRow[];
   matchingAyahs: WordAyahMatch[];
   invalidQueries?: Array<{ query: string; error: string }>;
+  session?: ComparisonSession;
 }
+
 
 

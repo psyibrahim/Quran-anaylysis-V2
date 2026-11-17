@@ -103,15 +103,18 @@ const HighlightedAyahText: React.FC<{
 
     if (ayah.matchedSlots) {
       ayah.matchedSlots.forEach((items, slotIdx) => {
-        const queryWord =
-          Object.keys(ayah.matchedWords || {}).find(k => wordColorMap[k] === wordColorMap[`slot:${slotIdx}`]) ||
-          items[0]?.tokenClean ||
-          '';
-        items.forEach(it => pushItem(it, slotIdx, queryWord));
+        items.forEach(it => {
+          const queryWord =
+            it.queryText ||
+            Object.keys(ayah.matchedWords || {}).find(k => wordColorMap[k] === wordColorMap[`slot:${slotIdx}`]) ||
+            it.tokenClean ||
+            '';
+          pushItem(it, slotIdx, queryWord);
+        });
       });
     } else {
       Object.entries(ayah.matchedWords || {}).forEach(([queryWord, items], slotIdx) => {
-        (items as WordOccurItem[])?.forEach(it => pushItem(it, slotIdx, queryWord));
+        (items as WordOccurItem[])?.forEach(it => pushItem(it, slotIdx, it.queryText || queryWord));
       });
     }
 
@@ -1066,15 +1069,30 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
                   {modalComparisonRows.map((ayah) => {
                     const ayahKey = `${ayah.surahNumber}:${ayah.verseNumber}`;
                     const isCopied = copiedAyahKey === ayahKey;
-                    const matchedWordsKeys = Object.keys(ayah.matchedWords || {});
-                    const isShared = matchedWordsKeys.length > 1;
+                    const countSlotInAyah = (slotIdx: number, wLabel: string): number => {
+                      if (typeof ayah.groupUniquePositionsCount?.[slotIdx] === 'number') {
+                        return ayah.groupUniquePositionsCount[slotIdx];
+                      }
+                      const items = ayah.matchedSlots?.[slotIdx] ?? ayah.matchedWords?.[wLabel] ?? [];
+                      if (items.length === 0) return 0;
+                      return new Set(items.map((it, i) => it.occurrenceId || `${it.wordIndex}:${i}`)).size;
+                    };
+                    const activeSlotEntries = report.words
+                      .map((w, idx) => ({ idx, label: w, count: countSlotInAyah(idx, w) }))
+                      .filter(e => e.count > 0);
+                    const matchedWordsKeys = activeSlotEntries.length > 0
+                      ? activeSlotEntries.map(e => e.label)
+                      : Object.keys(ayah.matchedWords || {});
+                    const isShared = activeSlotEntries.length > 1 || matchedWordsKeys.length > 1;
 
-                    // If more than 2 words compared, we handle multi-column or 2 primary words
+                    // If more than 2 groups compared, we handle multi-column or 2 primary groups
                     const primaryWords = report.words.length >= 2 ? report.words.slice(0, 2) : report.words;
-                    const hasWordA = Boolean(ayah.matchedWords?.[primaryWords[0]]?.length);
-                    const hasWordB = primaryWords[1] ? Boolean(ayah.matchedWords?.[primaryWords[1]]?.length) : false;
+                    const countA = countSlotInAyah(0, primaryWords[0]);
+                    const countB = primaryWords[1] ? countSlotInAyah(1, primaryWords[1]) : 0;
+                    const hasWordA = countA > 0;
+                    const hasWordB = countB > 0;
 
-                    // Case 1: Verse contains BOTH words (or co-occurring multi-word)
+                    // Case 1: Verse contains BOTH words (or co-occurring multi-group)
                     // Rendered as a unified, full-width synchronous row to avoid duplicate text
                     if (isShared) {
                       return (
@@ -1137,12 +1155,11 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
                           {/* Occurrence badges in this verse */}
                           <div className="mt-3 pt-2 border-t border-[#DED8C9]/60 dark:border-[#2F4340]/60 flex flex-wrap items-center gap-2 font-mono text-[11px]">
                             <span className="text-[#7B8885] dark:text-[#7D8C87]">إحصاء الموضع:</span>
-                            {matchedWordsKeys.map(k => {
-                              const occ = ayah.matchedWords[k]?.length || 0;
-                              const th = wordColorMap[k];
+                            {activeSlotEntries.map(ent => {
+                              const th = wordColorMap[`slot:${ent.idx}`] || wordColorMap[ent.label];
                               return (
-                                <span key={k} className={`px-2 py-0.5 rounded-[4px] border ${th?.badge || 'bg-black/5'}`}>
-                                  ورد «{k}» {occ} مرة
+                                <span key={`${ent.idx}-${ent.label}`} className={`px-2 py-0.5 rounded-[4px] border ${th?.badge || 'bg-black/5'}`}>
+                                  ورد «{ent.label}» {ent.count} مرة
                                 </span>
                               );
                             })}
@@ -1207,13 +1224,13 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
                                   </div>
                                 </div>
 
-                                <HighlightedAyahText ayah={ayah} wordColorMap={wordColorMap} targetWord={primaryWords[0]} />
+                                <HighlightedAyahText ayah={ayah} wordColorMap={wordColorMap} targetWord="slot:0" />
                               </div>
 
                               <div className="mt-2.5 pt-1.5 border-t border-[#DED8C9]/40 dark:border-[#2E4542]/40 flex items-center justify-between text-[10px] font-mono">
                                 <span className="text-[#53605E] dark:text-[#B7C1BC]">تكرار «{primaryWords[0]}»:</span>
                                 <strong className="text-[#1A5C5C] dark:text-[#79A9A0] tabular-nums">
-                                  {ayah.matchedWords[primaryWords[0]]?.length || 0} مرة
+                                  {countA} مرة
                                 </strong>
                               </div>
                             </>
@@ -1279,13 +1296,13 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
                                     </div>
                                   </div>
 
-                                  <HighlightedAyahText ayah={ayah} wordColorMap={wordColorMap} targetWord={primaryWords[1]} />
+                                  <HighlightedAyahText ayah={ayah} wordColorMap={wordColorMap} targetWord="slot:1" />
                                 </div>
 
                                 <div className="mt-2.5 pt-1.5 border-t border-[#DED8C9]/40 dark:border-[#2E4542]/40 flex items-center justify-between text-[10px] font-mono">
                                   <span className="text-[#53605E] dark:text-[#B7C1BC]">تكرار «{primaryWords[1]}»:</span>
                                   <strong className="text-[#8C6B37] dark:text-[#C5A16A] tabular-nums">
-                                    {ayah.matchedWords[primaryWords[1]]?.length || 0} مرة
+                                    {countB} مرة
                                   </strong>
                                 </div>
                               </>
@@ -1313,8 +1330,13 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
                   {modalComparisonRows.map((ayah) => {
                     const ayahKey = `${ayah.surahNumber}:${ayah.verseNumber}`;
                     const isCopied = copiedAyahKey === ayahKey;
-                    const matchedWordsKeys = Object.keys(ayah.matchedWords || {});
-                    const isShared = matchedWordsKeys.length > 1;
+                    const activeSlotCount = ayah.matchedSlots
+                      ? ayah.matchedSlots.filter(items => items.length > 0).length
+                      : Object.keys(ayah.matchedWords || {}).length;
+                    const matchedWordsKeys = ayah.matchedSlots
+                      ? report.words.filter((_, idx) => (ayah.matchedSlots?.[idx]?.length || 0) > 0)
+                      : Object.keys(ayah.matchedWords || {});
+                    const isShared = activeSlotCount > 1;
 
                     return (
                       <div

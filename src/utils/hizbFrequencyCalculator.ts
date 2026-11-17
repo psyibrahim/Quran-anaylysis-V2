@@ -68,6 +68,54 @@ export interface HizbComparisonSummary {
  * 2. In each Hizb: meccanCount + medinanCount === totalCount.
  * 3. Excluded variants or individual instances are never counted.
  */
+function countActiveGroupPositionsInAyah(
+  ayah: WordAyahMatch,
+  slotIdx: number,
+  word: string
+): number {
+  const activeOccurs = ayah.matchedSlots?.[slotIdx] ?? ayah.matchedWords[word];
+  if (!activeOccurs || activeOccurs.length === 0) return 0;
+
+  if (typeof ayah.groupUniquePositionsCount?.[slotIdx] === 'number') {
+    return ayah.groupUniquePositionsCount[slotIdx];
+  }
+
+  const occBounds = new Map<string, { start: number; end: number }>();
+  let fallbackCount = 0;
+  for (let i = 0; i < activeOccurs.length; i++) {
+    const o = activeOccurs[i];
+    const key = o.occurrenceId || `${o.wordIndex}:${i}`;
+    if (typeof o.rawMatchStart === 'number' && typeof o.rawMatchEnd === 'number') {
+      const prev = occBounds.get(key);
+      if (!prev) {
+        occBounds.set(key, { start: o.rawMatchStart, end: o.rawMatchEnd });
+      } else {
+        prev.start = Math.min(prev.start, o.rawMatchStart);
+        prev.end = Math.max(prev.end, o.rawMatchEnd);
+      }
+    } else if (!occBounds.has(key)) {
+      occBounds.set(key, { start: -1, end: -1 });
+      fallbackCount++;
+    }
+  }
+
+  const intervals = Array.from(occBounds.values()).filter(iv => iv.end > iv.start && iv.start >= 0);
+  if (intervals.length === 0) return fallbackCount || occBounds.size;
+
+  intervals.sort((a, b) => a.start - b.start || b.end - a.end);
+  let merged = 0;
+  let currentEnd = -1;
+  for (const iv of intervals) {
+    if (currentEnd === -1 || iv.start >= currentEnd) {
+      merged++;
+      currentEnd = iv.end;
+    } else if (iv.end > currentEnd) {
+      currentEnd = iv.end;
+    }
+  }
+  return merged + fallbackCount;
+}
+
 export function computeHizbFrequencyProfile(
   matchingAyahs: WordAyahMatch[],
   words: string[],
@@ -102,7 +150,10 @@ export function computeHizbFrequencyProfile(
         continue;
       }
 
-      const countInVerse = activeOccurrences.length;
+      const countInVerse = countActiveGroupPositionsInAyah(ayah, slotIdx, word);
+      if (countInVerse <= 0) {
+        continue;
+      }
       const hizbNumber = getHizbForVerse(ayah.surahNumber, ayah.verseNumber, ayah.numberInHafs);
       const point = points[hizbNumber - 1];
 
@@ -119,10 +170,16 @@ export function computeHizbFrequencyProfile(
 
       point.ayahMatches.push(ayah);
 
-      // Track variants
+      // Track deduplicated variants & unique occurrence tokens (avoid 4x phrase token inflation)
+      const seenVariantOccIds = new Set<string>();
+      const uniqueTokens: string[] = [];
       for (const occ of activeOccurrences) {
+        const occKey = `${occ.itemIndex ?? 0}:${occ.occurrenceId || occ.wordIndex}`;
+        if (seenVariantOccIds.has(occKey)) continue;
+        seenVariantOccIds.add(occKey);
         const clean = occ.tokenClean || occ.tokenRaw;
         point.matchedVariants[clean] = (point.matchedVariants[clean] || 0) + 1;
+        uniqueTokens.push(occ.tokenRaw);
       }
 
       // Track surah contributions
@@ -143,7 +200,7 @@ export function computeHizbFrequencyProfile(
         verseNumber: ayah.verseNumber,
         count: countInVerse,
         textUthmani: ayah.textUthmani,
-        tokens: activeOccurrences.map((o) => o.tokenRaw)
+        tokens: uniqueTokens
       });
     }
 

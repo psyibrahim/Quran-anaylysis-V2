@@ -772,10 +772,10 @@ test('Case 5-8: 2-word, 3-word, long phrases (10+ words), waqf pause tolerance, 
   assert.equal(engine.search('محمد عيسى موسى', { reading: 'hafs', mode: 'orthographic' }).totalMatches, 0);
 });
 
-test('Case 9: strict independence of / results and unified comparison phrase/multi-word handling', () => {
+test('Case 9: strict QueryGroup cohesion for / inputs and unified comparison phrase/multi-word handling', () => {
   const hafsCorpus = engine.getCorpus('hafs');
 
-  // Compare phrase + slash-separated multi-word inside computeUnifiedWordComparison
+  // Compare phrase group + slash-separated multi-item group inside computeUnifiedWordComparison
   const report = computeUnifiedWordComparison(
     hafsCorpus,
     ['الحمد لله', 'محمد / عيسى'],
@@ -785,21 +785,30 @@ test('Case 9: strict independence of / results and unified comparison phrase/mul
     'all'
   );
 
-  // '/' is split into independent queries, while phrase stays one query
-  assert.deepEqual(report.words, ['الحمد لله', 'محمد', 'عيسى']);
-  assert.equal(report.singleStats.length, 3);
+  // Box 0 -> Group 'الحمد لله'; Box 1 -> ONE QueryGroup 'محمد / عيسى' with 2 QueryItems
+  assert.deepEqual(report.words, ['الحمد لله', 'محمد / عيسى']);
+  assert.equal(report.singleStats.length, 2);
+  assert.ok(report.session);
+  assert.equal(report.session.queryGroups.length, 2);
+  assert.equal(report.session.queryGroups[0].items.length, 1);
+  assert.equal(report.session.queryGroups[1].items.length, 2);
 
-  const phraseStat = report.singleStats.find(s => s.query === 'الحمد لله')!;
-  const muhammadStat = report.singleStats.find(s => s.query === 'محمد')!;
-  const isaStat = report.singleStats.find(s => s.query === 'عيسى')!;
+  const phraseStat = report.singleStats[0];
+  const prophetsGroupStat = report.singleStats[1];
+  const muhammadItem = prophetsGroupStat.items!.find(i => i.query === 'محمد')!;
+  const isaItem = prophetsGroupStat.items!.find(i => i.query === 'عيسى')!;
 
-  assert.equal(muhammadStat.totalOccurrences, 4);
-  assert.ok(isaStat.totalOccurrences >= 25);
+  assert.equal(muhammadItem.totalMatches, 4);
+  assert.ok(isaItem.totalMatches >= 25);
+  assert.equal(prophetsGroupStat.totalOccurrences, prophetsGroupStat.uniquePositionsCount);
+  assert.equal(prophetsGroupStat.totalMatches, muhammadItem.totalMatches + isaItem.totalMatches);
+
   // Phrase count equals number of phrase occurrences (NOT multiplied by 2 words)
   const fatihaTwo = report.matchingAyahs.find(a => a.surahNumber === 1 && a.verseNumber === 2)!;
   const occIds = new Set(fatihaTwo.matchedWords['الحمد لله'].map(it => it.occurrenceId));
   assert.equal(occIds.size, 1);
   assert.equal(fatihaTwo.matchedWords['الحمد لله'].length, 2);
+  assert.equal(fatihaTwo.groupUniquePositionsCount?.[0], 1);
   assert.equal(
     phraseStat.totalOccurrences,
     report.matchingAyahs.reduce((sum, ay) => {

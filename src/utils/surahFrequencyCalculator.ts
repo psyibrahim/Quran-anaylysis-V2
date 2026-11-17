@@ -105,6 +105,55 @@ function getSurahsMetadata(corpus?: QuranSurahCorpus[]): SurahMeta[] {
  * 3. Surahs with zero occurrences are represented as points with totalCount = 0 (never omitted or reduced).
  * 4. All words share the same unified Y scale ceiling (unifiedYMax).
  */
+function countActiveGroupPositionsInAyah(
+  ayah: WordAyahMatch,
+  slotIdx: number,
+  word: string
+): number {
+  const activeOccurs = ayah.matchedSlots?.[slotIdx] ?? ayah.matchedWords[word];
+  if (!activeOccurs || activeOccurs.length === 0) return 0;
+
+  if (typeof ayah.groupUniquePositionsCount?.[slotIdx] === 'number') {
+    return ayah.groupUniquePositionsCount[slotIdx];
+  }
+
+  // Fallback for synthetic WordAyahMatch objects: deduplicate by occurrenceId & overlapping raw intervals
+  const occBounds = new Map<string, { start: number; end: number }>();
+  let fallbackCount = 0;
+  for (let i = 0; i < activeOccurs.length; i++) {
+    const o = activeOccurs[i];
+    const key = o.occurrenceId || `${o.wordIndex}:${i}`;
+    if (typeof o.rawMatchStart === 'number' && typeof o.rawMatchEnd === 'number') {
+      const prev = occBounds.get(key);
+      if (!prev) {
+        occBounds.set(key, { start: o.rawMatchStart, end: o.rawMatchEnd });
+      } else {
+        prev.start = Math.min(prev.start, o.rawMatchStart);
+        prev.end = Math.max(prev.end, o.rawMatchEnd);
+      }
+    } else if (!occBounds.has(key)) {
+      occBounds.set(key, { start: -1, end: -1 });
+      fallbackCount++;
+    }
+  }
+
+  const intervals = Array.from(occBounds.values()).filter(iv => iv.end > iv.start && iv.start >= 0);
+  if (intervals.length === 0) return fallbackCount || occBounds.size;
+
+  intervals.sort((a, b) => a.start - b.start || b.end - a.end);
+  let merged = 0;
+  let currentEnd = -1;
+  for (const iv of intervals) {
+    if (currentEnd === -1 || iv.start >= currentEnd) {
+      merged++;
+      currentEnd = iv.end;
+    } else if (iv.end > currentEnd) {
+      currentEnd = iv.end;
+    }
+  }
+  return merged + fallbackCount;
+}
+
 export function computeSurahFrequencyProfile(
   matchingAyahs: WordAyahMatch[],
   words: string[],
@@ -112,7 +161,7 @@ export function computeSurahFrequencyProfile(
 ): SurahComparisonSummary {
   const surahsMeta = getSurahsMetadata(corpus);
 
-  // Pre-index occurrences per slot index and surah
+  // Pre-index occurrences per group/slot index and surah
   const slotSurahMaps: Array<Map<number, { count: number; ayahs: WordAyahMatch[] }>> = words.map(
     () => new Map()
   );
@@ -121,9 +170,11 @@ export function computeSurahFrequencyProfile(
     words.forEach((word, slotIdx) => {
       const activeOccurs = ayah.matchedSlots?.[slotIdx] ?? ayah.matchedWords[word];
       if (activeOccurs && activeOccurs.length > 0) {
+        const countInVerse = countActiveGroupPositionsInAyah(ayah, slotIdx, word);
+        if (countInVerse <= 0) return;
         const slotMap = slotSurahMaps[slotIdx];
         const entry = slotMap.get(ayah.surahNumber) || { count: 0, ayahs: [] };
-        entry.count += activeOccurs.length;
+        entry.count += countInVerse;
         entry.ayahs.push(ayah);
         slotMap.set(ayah.surahNumber, entry);
       }

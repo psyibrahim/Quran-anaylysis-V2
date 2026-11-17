@@ -147,8 +147,10 @@ export const LexicalHizbSimulator: React.FC<LexicalHizbSimulatorProps> = ({
         {summary.pairwiseComparisons.length > 0 && (
           <div className="mt-4 pt-4 border-t border-[#DED8C9]/60 dark:border-[#33433F]/60 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
             {summary.pairwiseComparisons.map((pair, idx) => {
-              const themeA = wordColorMap[pair.wordA];
-              const themeB = wordColorMap[pair.wordB];
+              const slotAIdx = summary.activeWords.indexOf(pair.wordA);
+              const slotBIdx = summary.activeWords.indexOf(pair.wordB, Math.max(0, slotAIdx + 1));
+              const themeA = (slotAIdx >= 0 ? wordColorMap[`slot:${slotAIdx}`] : undefined) || wordColorMap[pair.wordA];
+              const themeB = (slotBIdx >= 0 ? wordColorMap[`slot:${slotBIdx}`] : undefined) || wordColorMap[pair.wordB];
               return (
                 <div 
                   key={idx}
