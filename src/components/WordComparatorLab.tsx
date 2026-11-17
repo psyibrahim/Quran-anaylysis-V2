@@ -39,7 +39,6 @@ import {
   Check,
   BookOpen,
   Layers,
-  SlidersHorizontal,
   Table as TableIcon,
   ArrowUpDown,
   Download,
@@ -147,8 +146,8 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
   const [activeTab, setActiveTab] = useState<WordComparatorTab>('overview');
 
   // حالة الكلمات المدخلة في الحقول
-  const [wordInputs, setWordInputs] = useState<string[]>(['الدنيا', 'الآخرة']);
-  const [evaluatedWords, setEvaluatedWords] = useState<string[]>(['الدنيا', 'الآخرة']);
+  const [wordInputs, setWordInputs] = useState<string[]>(['دنيا', 'آخرة']);
+  const [evaluatedWords, setEvaluatedWords] = useState<string[]>(['دنيا', 'آخرة']);
   const [focusedWordIndex, setFocusedWordIndex] = useState<number>(0);
   const [isComputing, setIsComputing] = useState<boolean>(false);
   const {
@@ -172,8 +171,6 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
     resetDefaultRules,
     resetDefaultMushafRasmRules,
   } = useUnifiedSearchState('orthographic');
-  const [scope, setScope] = useState<'all' | 'meccan' | 'medinan'>('all');
-  const [isAdvancedDrawerOpen, setIsAdvancedDrawerOpen] = useState<boolean>(false);
   const [isPresetsDrawerOpen, setIsPresetsDrawerOpen] = useState<boolean>(false);
 
   // تصفية وعرض جدول السور
@@ -438,12 +435,12 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
       searchMode,
       orthographicRules,
       activeReading,
-      scope,
+      'all',
       excludedVariants,
       excludedInstanceKeys,
       mushafRasmRules
     );
-  }, [corpus, evaluatedWords, searchMode, orthographicRules, mushafRasmRules, activeReading, scope, excludedVariants, excludedInstanceKeys]);
+  }, [corpus, evaluatedWords, searchMode, orthographicRules, mushafRasmRules, activeReading, excludedVariants, excludedInstanceKeys]);
 
   // تعيين الثيم اللوني لكل خانة ولكل كلمة
   const wordColorMap = useMemo(() => {
@@ -919,12 +916,6 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
     );
   };
 
-  const advancedSettingsCount =
-    (searchMode !== 'orthographic' ? 1 : 0) +
-    (isCustomModified ? 1 : 0) +
-    (isRasmCustomModified ? 1 : 0) +
-    (scope !== 'all' ? 1 : 0);
-
   const wordComparatorNavItems: ResearchLabNavItem[] = [
     {
       id: 'overview',
@@ -980,22 +971,6 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
         </label>
 
         <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
-          <button
-            type="button"
-            onClick={() => setIsAdvancedDrawerOpen(true)}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[5px] border transition-colors cursor-pointer ${
-              advancedSettingsCount > 0
-                ? 'bg-[#1A5C5C]/10 border-[#1A5C5C]/40 text-[#1A5C5C] dark:text-[#79A9A0] font-bold'
-                : 'bg-[#F7F4EA] dark:bg-[#121C1B] border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
-            }`}
-          >
-            <SlidersHorizontal className="w-3 h-3" />
-            <span>
-              {searchMode === 'mushaf_rasm' ? 'رسم المصحف' : 'الإملائي'} ·{' '}
-              {scope === 'all' ? '114 سورة' : scope === 'meccan' ? 'المكية' : 'المدنية'}
-            </span>
-          </button>
-
           <button
             type="button"
             onClick={() => setIsPresetsDrawerOpen(true)}
@@ -1105,6 +1080,37 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
           </div>
         );
       })()}
+      <div className="pt-2 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70">
+        <SearchModeControl
+          mode={searchMode}
+          onModeChange={(nextMode) => {
+            setSearchMode(nextMode);
+            setVariantFilter(null);
+          }}
+          rules={orthographicRules}
+          presets={orthoPresets}
+          activePresetId={activePresetId}
+          isCustomModified={isCustomModified}
+          isSettingsOpen={isSettingsOpen}
+          onToggleSettings={() => setIsSettingsOpen(prev => !prev)}
+          onUpdateRule={updateRule}
+          onApplyPreset={applyPreset}
+          onSavePreset={savePreset}
+          onDeletePreset={deletePreset}
+          onResetDefaults={resetDefaultRules}
+          mushafRasmRules={mushafRasmRules}
+          isRasmCustomModified={isRasmCustomModified}
+          isRasmSettingsOpen={isRasmSettingsOpen}
+          onToggleRasmSettings={() => setIsRasmSettingsOpen(prev => !prev)}
+          onUpdateMushafRasmRule={updateMushafRasmRule}
+          onResetMushafRasmDefaults={resetDefaultMushafRasmRules}
+          onInsertRasmChar={(ch) => {
+            const targetIdx = Math.min(focusedWordIndex, Math.max(0, wordInputs.length - 1));
+            handleUpdateWord(targetIdx, (wordInputs[targetIdx] || '') + ch);
+          }}
+          compact={true}
+        />
+      </div>
     </div>
   );
 
@@ -1116,7 +1122,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
         metaItems={[
           `${activeDataset.meta.canonicalName} (${activeDataset.meta.totalVerses} آية)`,
           searchMode === 'mushaf_rasm' ? 'رسم المصحف' : 'البحث الإملائي',
-          scope === 'all' ? '114 سورة' : scope === 'meccan' ? 'السور المكية' : 'السور المدنية',
+          '114 سورة',
           `${report.words.length} ألفاظ قيد الفحص`,
         ]}
         headerRowClassName="flex flex-col lg:flex-row lg:items-center justify-between gap-4 w-full"
@@ -1127,15 +1133,6 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
         onSelectNav={(id) => setActiveTab(id as WordComparatorTab)}
         sidebarTitle="محاور الاستقصاء"
         drawerActions={[
-          {
-            id: 'advanced-search',
-            label: 'ضوابط البحث والنطاق',
-            icon: <SlidersHorizontal className="w-3.5 h-3.5" />,
-            activeCount: advancedSettingsCount,
-            isActive: isAdvancedDrawerOpen,
-            onClick: () => setIsAdvancedDrawerOpen(true),
-            title: 'تعديل نمط البحث الإملائي أو رسم المصحف ونطاق السور',
-          },
           {
             id: 'presets',
             label: 'النماذج المتداولة',
@@ -2380,99 +2377,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
         </div>
       )}
 
-      {/* Drawer 1: Advanced Search Rules & Scope */}
-      <LabDrawer
-        isOpen={isAdvancedDrawerOpen}
-        onClose={() => setIsAdvancedDrawerOpen(false)}
-        title="ضوابط البحث المتقدمة والنطاق"
-        subtitle="إعدادات المحرك الموحّد (الإملائي / رسم المصحف) وتقييد نطاق السور"
-        icon={<SlidersHorizontal className="w-4 h-4" />}
-        widthClassName="w-full sm:w-[560px] max-w-full"
-      >
-        <div className="space-y-5">
-          {/* Unified Two-Mode Search Control */}
-          <div className="space-y-2">
-            <label className="block text-xs font-bold text-[#53605E] dark:text-[#A8BCB9]">
-              نمط البحث القرآني الموحّد:
-            </label>
-            <SearchModeControl
-              mode={searchMode}
-              onModeChange={(nextMode) => {
-                setSearchMode(nextMode);
-                setVariantFilter(null);
-              }}
-              rules={orthographicRules}
-              presets={orthoPresets}
-              activePresetId={activePresetId}
-              isCustomModified={isCustomModified}
-              isSettingsOpen={isSettingsOpen}
-              onToggleSettings={() => setIsSettingsOpen(prev => !prev)}
-              onUpdateRule={updateRule}
-              onApplyPreset={applyPreset}
-              onSavePreset={savePreset}
-              onDeletePreset={deletePreset}
-              onResetDefaults={resetDefaultRules}
-              mushafRasmRules={mushafRasmRules}
-              isRasmCustomModified={isRasmCustomModified}
-              isRasmSettingsOpen={isRasmSettingsOpen}
-              onToggleRasmSettings={() => setIsRasmSettingsOpen(prev => !prev)}
-              onUpdateMushafRasmRule={updateMushafRasmRule}
-              onResetMushafRasmDefaults={resetDefaultMushafRasmRules}
-              onInsertRasmChar={(ch) => {
-                const targetIdx = Math.min(focusedWordIndex, Math.max(0, wordInputs.length - 1));
-                handleUpdateWord(targetIdx, (wordInputs[targetIdx] || '') + ch);
-              }}
-            />
-          </div>
-
-          {/* Scope Selector */}
-          <div className="space-y-2 pt-4 border-t border-[#DED8C9] dark:border-[#33433F]">
-            <label className="block text-xs font-bold text-[#53605E] dark:text-[#A8BCB9]">
-              نطاق البحث بالمصحف:
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-1 rounded-[6px] bg-[#EFECE2] dark:bg-[#122B2A] border border-[#DED8C9] dark:border-[#235251]">
-              <button
-                type="button"
-                onClick={() => setScope('all')}
-                className={`px-2 py-2 text-[11px] font-bold rounded-[4px] transition-colors cursor-pointer text-center flex items-center justify-center ${
-                  scope === 'all'
-                    ? 'bg-[#1A5C5C] text-white shadow-2xs dark:bg-[#2B7470]'
-                    : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419]'
-                }`}
-              >
-                كامل القرآن (114)
-              </button>
-              <button
-                type="button"
-                onClick={() => setScope('meccan')}
-                className={`px-2 py-2 text-[11px] font-bold rounded-[4px] transition-colors cursor-pointer text-center flex items-center justify-center ${
-                  scope === 'meccan'
-                    ? 'bg-[#1A5C5C] text-white shadow-2xs dark:bg-[#2B7470]'
-                    : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419]'
-                }`}
-              >
-                السور المكية فقط
-              </button>
-              <button
-                type="button"
-                onClick={() => setScope('medinan')}
-                className={`px-2 py-2 text-[11px] font-bold rounded-[4px] transition-colors cursor-pointer text-center flex items-center justify-center ${
-                  scope === 'medinan'
-                    ? 'bg-[#1A5C5C] text-white shadow-2xs dark:bg-[#2B7470]'
-                    : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419]'
-                }`}
-              >
-                السور المدنية فقط
-              </button>
-            </div>
-            <p className="text-[11px] text-[#7B8885] dark:text-[#8B9B96]">
-              النطاق الحالي يشمل {scope === 'all' ? '114 سورة' : scope === 'meccan' ? 'السور المكية' : 'السور المدنية'}.
-            </p>
-          </div>
-        </div>
-      </LabDrawer>
-
-      {/* Drawer 2: Popular Word Comparison Presets */}
+      {/* Drawer: Popular Word Comparison Presets */}
       <LabDrawer
         isOpen={isPresetsDrawerOpen}
         onClose={() => setIsPresetsDrawerOpen(false)}

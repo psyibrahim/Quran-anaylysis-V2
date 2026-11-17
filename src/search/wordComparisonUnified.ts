@@ -851,6 +851,7 @@ export function downloadCSVFile(csvContent: string, fileName: string): void {
 
 export const POPULAR_WORD_COMPARISON_PRESETS: Array<{ label: string; words: string[] }> = [
   { label: 'الدنيا والآخرة', words: ['الدنيا', 'الآخرة'] },
+  { label: 'عيسى وآدم', words: ['عيسى', 'آدم'] },
   { label: 'الشمس والقمر', words: ['الشمس', 'القمر'] },
   { label: 'الجنة والنار', words: ['الجنة', 'النار'] },
   { label: 'الملائكة والشياطين', words: ['الملائكة', 'الشياطين'] },
