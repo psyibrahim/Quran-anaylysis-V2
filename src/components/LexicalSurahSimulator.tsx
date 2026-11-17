@@ -51,6 +51,7 @@ interface LexicalSurahSimulatorProps {
 }
 
 type AyahComparisonLayout = 'parallel' | 'sequential';
+type SurahChartViewMode = 'sequential' | 'halves';
 
 const INLINE_FALLBACK_HIGHLIGHTS = [
   'bg-[#1A5C5C]/24 dark:bg-[#2B7470]/38 text-inherit',
@@ -169,6 +170,9 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
 
   // Selected Surah for Ayah Inspection Modal
   const [inspectingSurah, setInspectingSurah] = useState<number | null>(null);
+
+  // Chart view mode: continuous sequential (1-114) vs two halves (1-57 | 58-114)
+  const [chartViewMode, setChartViewMode] = useState<SurahChartViewMode>('sequential');
 
   // Layout mode inside inspection modal: parallel comparison vs sequential
   const [ayahLayout, setAyahLayout] = useState<AyahComparisonLayout>('parallel');
@@ -345,14 +349,7 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
   const svgWidth = 1000;
   const svgHeight = 170;
   const margin = { top: 20, right: 40, bottom: 35, left: 50 };
-  const innerWidth = svgWidth - margin.left - margin.right;
   const innerHeight = svgHeight - margin.top - margin.bottom;
-
-  // Coordinate functions (RTL: Surah 1 on Right, Surah 114 on Left)
-  const getX = (surahNum: number) => {
-    const ratio = (surahNum - 1) / 113;
-    return margin.right + (1 - ratio) * innerWidth;
-  };
 
   const getY = (count: number) => {
     const ratio = Math.min(1, Math.max(0, count / yCeiling));
@@ -385,6 +382,31 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
             </span>
           </div>
 
+          {/* View Mode Switcher: Sequential (1-114) vs Two Halves (1-57 | 58-114) */}
+          <div className="inline-flex p-0.5 rounded-[6px] bg-[#EFECE2] dark:bg-[#0E1A19] border border-[#DED8C9] dark:border-[#235251] text-[11px] shrink-0">
+            <button
+              type="button"
+              onClick={() => setChartViewMode('sequential')}
+              className={`px-2.5 py-1 rounded-[4px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                chartViewMode === 'sequential'
+                  ? 'bg-[#1A5C5C] text-white shadow-2xs dark:bg-[#2B7470]'
+                  : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+              }`}
+            >
+              العرض المتسلسل (1–114)
+            </button>
+            <button
+              type="button"
+              onClick={() => setChartViewMode('halves')}
+              className={`px-2.5 py-1 rounded-[4px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                chartViewMode === 'halves'
+                  ? 'bg-[#1A5C5C] text-white shadow-2xs dark:bg-[#2B7470]'
+                  : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+              }`}
+            >
+              عرض النصفين (1–57 | 58–114)
+            </button>
+          </div>
         </div>
 
         {/* Tier 2: Word Toggles + Comparative Summary Metrics */}
@@ -453,11 +475,197 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
           const isDup = summary.wordProfiles.filter(p => p.word === prof.word).length > 1;
           const label = isDup ? `${prof.word} (ك${idx + 1})` : prof.word;
 
-          // Generate polyline path
-          const pathPoints = prof.points.map((pt) => `${getX(pt.surahNumber)},${getY(pt.totalCount)}`).join(' ');
-
           // Active hovered point for this word
           const hoveredPoint = hoveredSurah ? prof.points[hoveredSurah - 1] : null;
+
+          const renderSegmentSvg = (
+            pointsSlice: SurahDataPoint[],
+            startSurah: number,
+            endSurah: number,
+            xTicks: number[],
+            startCaption: string,
+            endCaption: string,
+            segWidth: number,
+            minContainerClass: string
+          ) => {
+            const segInnerWidth = segWidth - margin.left - margin.right;
+            const span = Math.max(1, endSurah - startSurah);
+            const getSegX = (surahNum: number) => {
+              const ratio = (surahNum - startSurah) / span;
+              return margin.right + (1 - ratio) * segInnerWidth;
+            };
+            const segPathPoints = pointsSlice
+              .map((pt) => `${getSegX(pt.surahNumber)},${getY(pt.totalCount)}`)
+              .join(' ');
+            const colWidth = segInnerWidth / span;
+
+            return (
+              <div className="w-full overflow-x-auto pb-1" dir="ltr">
+                <div className={minContainerClass}>
+                  <svg
+                    viewBox={`0 0 ${segWidth} ${svgHeight}`}
+                    className="w-full h-auto select-none overflow-visible"
+                    onMouseLeave={() => setHoveredSurah(null)}
+                  >
+                    {/* Background Grid Lines (Horizontal Y-Ticks) */}
+                    <g className="grid-y opacity-30">
+                      {yAxisTicks.map((tickVal) => {
+                        const y = getY(tickVal);
+                        return (
+                          <line
+                            key={tickVal}
+                            x1={margin.right}
+                            y1={y}
+                            x2={margin.right + segInnerWidth}
+                            y2={y}
+                            stroke={isLight ? '#DED8C9' : '#33433F'}
+                            strokeDasharray={tickVal === 0 ? 'none' : '3 3'}
+                            strokeWidth={tickVal === 0 ? '1.5' : '1'}
+                          />
+                        );
+                      })}
+                    </g>
+
+                    {/* Vertical Grid Lines */}
+                    <g className="grid-x opacity-20">
+                      {xTicks.map((sNum) => {
+                        const x = getSegX(sNum);
+                        const isEdgeOrMajor = sNum === startSurah || sNum === endSurah || sNum % 20 === 0;
+                        return (
+                          <line
+                            key={sNum}
+                            x1={x}
+                            y1={margin.top}
+                            x2={x}
+                            y2={margin.top + innerHeight}
+                            stroke={isLight ? '#8B9B96' : '#53605E'}
+                            strokeDasharray={isEdgeOrMajor ? 'none' : '2 4'}
+                            strokeOpacity={isEdgeOrMajor ? 0.8 : 0.3}
+                          />
+                        );
+                      })}
+                    </g>
+
+                    {/* Y-Axis Labels */}
+                    <g className="y-labels text-[10px] font-mono select-none" fill={isLight ? '#7B8885' : '#8B9B96'} textAnchor="start">
+                      {yAxisTicks.map((tickVal) => {
+                        const y = getY(tickVal);
+                        return (
+                          <text key={tickVal} x={margin.right + segInnerWidth + 6} y={y + 3}>
+                            {tickVal}
+                          </text>
+                        );
+                      })}
+                    </g>
+
+                    {/* X-Axis Labels */}
+                    <g className="x-labels text-[10px] font-mono select-none" fill={isLight ? '#53605E' : '#A8BCB9'} textAnchor="middle">
+                      {xTicks.map((sNum) => {
+                        const x = getSegX(sNum);
+                        return (
+                          <text key={sNum} x={x} y={margin.top + innerHeight + 16}>
+                            {sNum}
+                          </text>
+                        );
+                      })}
+                      <text x={getSegX(startSurah)} y={margin.top + innerHeight + 28} fill={isLight ? '#1A5C5C' : '#C5A16A'} fontWeight="bold" textAnchor="end">
+                        {startCaption}
+                      </text>
+                      <text x={getSegX(endSurah)} y={margin.top + innerHeight + 28} fill={isLight ? '#1A5C5C' : '#C5A16A'} fontWeight="bold" textAnchor="start">
+                        {endCaption}
+                      </text>
+                    </g>
+
+                    {/* Synchronized Vertical Guide Bar */}
+                    {hoveredSurah && hoveredSurah >= startSurah && hoveredSurah <= endSurah && (
+                      <line
+                        x1={getSegX(hoveredSurah)}
+                        y1={margin.top}
+                        x2={getSegX(hoveredSurah)}
+                        y2={margin.top + innerHeight}
+                        stroke={strokeColor}
+                        strokeWidth="1.5"
+                        strokeDasharray="4 2"
+                        opacity={0.8}
+                      />
+                    )}
+
+                    {/* Shaded Area Under Line */}
+                    <polygon
+                      points={`${getSegX(startSurah)},${getY(0)} ${segPathPoints} ${getSegX(endSurah)},${getY(0)}`}
+                      fill={strokeColor}
+                      fillOpacity={isLight ? 0.08 : 0.15}
+                    />
+
+                    {/* Frequency Polyline Path */}
+                    <polyline
+                      points={segPathPoints}
+                      fill="none"
+                      stroke={strokeColor}
+                      strokeWidth="2.2"
+                      strokeLinejoin="round"
+                      strokeLinecap="round"
+                    />
+
+                    {/* Data Points */}
+                    {pointsSlice.map((pt) => {
+                      const cx = getSegX(pt.surahNumber);
+                      const cy = getY(pt.totalCount);
+                      const isHovered = hoveredSurah === pt.surahNumber;
+                      const hasCount = pt.totalCount > 0;
+
+                      return (
+                        <g
+                          key={pt.surahNumber}
+                          className="cursor-pointer"
+                          onMouseEnter={() => setHoveredSurah(pt.surahNumber)}
+                          onTouchStart={() => setHoveredSurah(pt.surahNumber)}
+                          onClick={() => setInspectingSurah(pt.surahNumber)}
+                        >
+                          <rect
+                            x={cx - colWidth / 2}
+                            y={margin.top}
+                            width={colWidth}
+                            height={innerHeight}
+                            fill="transparent"
+                          />
+
+                          {(hasCount || isHovered) && (
+                            <circle
+                              cx={cx}
+                              cy={cy}
+                              r={isHovered ? 5.5 : hasCount ? 3.5 : 2}
+                              fill={hasCount ? strokeColor : (isLight ? '#FAF8F2' : '#121C1B')}
+                              stroke={strokeColor}
+                              strokeWidth={isHovered ? 2 : 1}
+                              className="transition-all duration-100"
+                            />
+                          )}
+
+                          {isHovered && hasCount && (
+                            <text
+                              x={cx}
+                              y={Math.max(margin.top + 10, cy - 8)}
+                              textAnchor="middle"
+                              className="text-[11px] font-mono font-bold"
+                              fill={strokeColor}
+                            >
+                              {pt.totalCount}
+                            </text>
+                          )}
+                        </g>
+                      );
+                    })}
+                  </svg>
+                </div>
+              </div>
+            );
+          };
+
+          const half1Points = prof.points.slice(0, 57);
+          const half2Points = prof.points.slice(57, 114);
+          const half1Sum = half1Points.reduce((acc, pt) => acc + pt.totalCount, 0);
+          const half2Sum = half2Points.reduce((acc, pt) => acc + pt.totalCount, 0);
 
           return (
             <div
@@ -467,7 +675,7 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
               }`}
             >
               {/* Chart Top Legend */}
-              <div className="flex items-center justify-between gap-3 mb-2 px-1">
+              <div className="flex items-center justify-between gap-3 mb-2 px-1 flex-wrap">
                 <div className="flex items-center gap-2">
                   <span className={`w-3 h-3 rounded-full ${colorTheme?.dot || 'bg-[#1A5C5C]'}`} />
                   <span className="font-bold font-heading text-sm text-[#0F1419] dark:text-[#F4F0E7]">
@@ -488,166 +696,54 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
                 )}
               </div>
 
-              {/* Chart SVG Canvas */}
-              <div className="w-full overflow-x-auto pb-1" dir="ltr">
-                <div className="min-w-[720px]">
-                  <svg 
-                    viewBox={`0 0 ${svgWidth} ${svgHeight}`} 
-                    className="w-full h-auto select-none overflow-visible"
-                    onMouseLeave={() => setHoveredSurah(null)}
-                  >
-                    {/* Background Grid Lines (Horizontal Y-Ticks) */}
-                    <g className="grid-y opacity-30">
-                      {yAxisTicks.map((tickVal) => {
-                        const y = getY(tickVal);
-                        return (
-                          <line 
-                            key={tickVal} 
-                            x1={margin.right} 
-                            y1={y} 
-                            x2={margin.right + innerWidth} 
-                            y2={y} 
-                            stroke={isLight ? '#DED8C9' : '#33433F'} 
-                            strokeDasharray={tickVal === 0 ? 'none' : '3 3'}
-                            strokeWidth={tickVal === 0 ? '1.5' : '1'}
-                          />
-                        );
-                      })}
-                    </g>
-
-                    {/* Vertical Grid Lines across 114 Surahs */}
-                    <g className="grid-x opacity-20">
-                      {[1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 114].map((sNum) => {
-                        const x = getX(sNum);
-                        return (
-                          <line 
-                            key={sNum}
-                            x1={x}
-                            y1={margin.top}
-                            x2={x}
-                            y2={margin.top + innerHeight}
-                            stroke={isLight ? '#8B9B96' : '#53605E'}
-                            strokeDasharray={sNum === 1 || sNum === 114 || sNum % 20 === 0 ? 'none' : '2 4'}
-                            strokeOpacity={sNum === 1 || sNum === 114 || sNum % 20 === 0 ? 0.8 : 0.3}
-                          />
-                        );
-                      })}
-                    </g>
-
-                    {/* Y-Axis Labels */}
-                    <g className="y-labels text-[10px] font-mono select-none" fill={isLight ? '#7B8885' : '#8B9B96'} textAnchor="start">
-                      {yAxisTicks.map((tickVal) => {
-                        const y = getY(tickVal);
-                        return (
-                          <text key={tickVal} x={margin.right + innerWidth + 6} y={y + 3}>
-                            {tickVal}
-                          </text>
-                        );
-                      })}
-                    </g>
-
-                    {/* X-Axis Labels */}
-                    <g className="x-labels text-[10px] font-mono select-none" fill={isLight ? '#53605E' : '#A8BCB9'} textAnchor="middle">
-                      {[1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 114].map(sNum => {
-                        const x = getX(sNum);
-                        return (
-                          <text key={sNum} x={x} y={margin.top + innerHeight + 16}>
-                            {sNum}
-                          </text>
-                        );
-                      })}
-                      <text x={getX(1)} y={margin.top + innerHeight + 28} fill={isLight ? '#1A5C5C' : '#C5A16A'} fontWeight="bold" textAnchor="end">
-                        سورة 1 (الفاتحة)
-                      </text>
-                      <text x={getX(114)} y={margin.top + innerHeight + 28} fill={isLight ? '#1A5C5C' : '#C5A16A'} fontWeight="bold" textAnchor="start">
-                        سورة 114 (الناس)
-                      </text>
-                    </g>
-
-                    {/* Synchronized Vertical Guide Bar */}
-                    {hoveredSurah && (
-                      <line 
-                        x1={getX(hoveredSurah)}
-                        y1={margin.top}
-                        x2={getX(hoveredSurah)}
-                        y2={margin.top + innerHeight}
-                        stroke={strokeColor}
-                        strokeWidth="1.5"
-                        strokeDasharray="4 2"
-                        opacity={0.8}
-                      />
+              {chartViewMode === 'sequential' ? (
+                renderSegmentSvg(
+                  prof.points,
+                  1,
+                  114,
+                  [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 114],
+                  'سورة 1 (الفاتحة)',
+                  'سورة 114 (الناس)',
+                  svgWidth,
+                  'min-w-[720px]'
+                )
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 pt-1">
+                  <div className={`p-2.5 rounded-[8px] border ${isLight ? 'bg-[#F7F4EA]/70 border-[#DED8C9]/80' : 'bg-[#121C1B]/60 border-[#2F4340]'}`}>
+                    <div className="flex items-center justify-between gap-2 mb-1.5 px-1 text-[11px] font-mono">
+                      <span className="font-bold text-[#1A5C5C] dark:text-[#C5A16A]">النصف الأول (1–57)</span>
+                      <span className="text-[#53605E] dark:text-[#A8BCB9] tabular-nums">{half1Sum} تكرار</span>
+                    </div>
+                    {renderSegmentSvg(
+                      half1Points,
+                      1,
+                      57,
+                      [1, 10, 20, 30, 40, 50, 57],
+                      'سورة 1 (الفاتحة)',
+                      'سورة 57 (الحديد)',
+                      540,
+                      'min-w-[420px]'
                     )}
+                  </div>
 
-                    {/* Shaded Area Under Line */}
-                    <polygon 
-                      points={`${getX(1)},${getY(0)} ${pathPoints} ${getX(114)},${getY(0)}`}
-                      fill={strokeColor}
-                      fillOpacity={isLight ? 0.08 : 0.15}
-                    />
-
-                    {/* Frequency Polyline Path */}
-                    <polyline 
-                      points={pathPoints}
-                      fill="none"
-                      stroke={strokeColor}
-                      strokeWidth="2.2"
-                      strokeLinejoin="round"
-                      strokeLinecap="round"
-                    />
-
-                    {/* Data Points */}
-                    {prof.points.map((pt) => {
-                      const cx = getX(pt.surahNumber);
-                      const cy = getY(pt.totalCount);
-                      const isHovered = hoveredSurah === pt.surahNumber;
-                      const hasCount = pt.totalCount > 0;
-                      const colWidth = innerWidth / 113;
-
-                      return (
-                        <g 
-                          key={pt.surahNumber}
-                          className="cursor-pointer"
-                          onMouseEnter={() => setHoveredSurah(pt.surahNumber)}
-                          onTouchStart={() => setHoveredSurah(pt.surahNumber)}
-                          onClick={() => setInspectingSurah(pt.surahNumber)}
-                        >
-                          <rect 
-                            x={cx - colWidth / 2}
-                            y={margin.top}
-                            width={colWidth}
-                            height={innerHeight}
-                            fill="transparent"
-                          />
-
-                          {(hasCount || isHovered) && (
-                            <circle 
-                              cx={cx}
-                              cy={cy}
-                              r={isHovered ? 5.5 : hasCount ? 3.5 : 2}
-                              fill={hasCount ? strokeColor : (isLight ? '#FAF8F2' : '#121C1B')}
-                              stroke={strokeColor}
-                              strokeWidth={isHovered ? 2 : 1}
-                              className="transition-all duration-100"
-                            />
-                          )}
-
-                          {isHovered && hasCount && (
-                            <text 
-                              x={cx}
-                              y={Math.max(margin.top + 10, cy - 8)}
-                              textAnchor="middle"
-                              className="text-[11px] font-mono font-bold"
-                              fill={strokeColor}
-                            >
-                              {pt.totalCount}
-                            </text>
-                          )}
-                        </g>
-                      );
-                    })}
-                  </svg>
+                  <div className={`p-2.5 rounded-[8px] border ${isLight ? 'bg-[#F7F4EA]/70 border-[#DED8C9]/80' : 'bg-[#121C1B]/60 border-[#2F4340]'}`}>
+                    <div className="flex items-center justify-between gap-2 mb-1.5 px-1 text-[11px] font-mono">
+                      <span className="font-bold text-[#1A5C5C] dark:text-[#C5A16A]">النصف الثاني (58–114)</span>
+                      <span className="text-[#53605E] dark:text-[#A8BCB9] tabular-nums">{half2Sum} تكرار</span>
+                    </div>
+                    {renderSegmentSvg(
+                      half2Points,
+                      58,
+                      114,
+                      [58, 60, 70, 80, 90, 100, 110, 114],
+                      'سورة 58 (المجادلة)',
+                      'سورة 114 (الناس)',
+                      540,
+                      'min-w-[420px]'
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           );
         })}

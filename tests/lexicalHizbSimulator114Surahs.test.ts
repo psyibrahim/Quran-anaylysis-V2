@@ -116,7 +116,7 @@ describe('Lexical Hizb Simulator: 114 Surahs View & Heritage Theme Architecture 
   });
 
   test('5. View Modes Contract: Contains both Halves mode and Sequential mode toggle controls', () => {
-    const filePath = path.resolve(__dirname, '../src/components/LexicalHizbSimulator.tsx');
+    const filePath = path.resolve(__dirname, '../src/components/LexicalSurahSimulator.tsx');
     const content = fs.readFileSync(filePath, 'utf-8');
 
     assert.ok(content.includes("'halves'"), 'Must define halves view mode');
