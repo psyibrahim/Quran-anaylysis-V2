@@ -19,6 +19,7 @@ import {
   ExcludedWordInstance
 } from '../types';
 import {
+  ComparisonVerseInspectionTarget,
   computeUnifiedWordComparison,
   downloadCSVFile,
   exportComparisonReportToCSV,
@@ -27,6 +28,7 @@ import {
   mapWhitespaceTokens,
   parseSearchQuery,
   POPULAR_WORD_COMPARISON_PRESETS,
+  resolveComparisonTargetVerses,
 } from '../search';
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
 import { HighlightedQuranText } from './search/HighlightedQuranText';
@@ -52,11 +54,14 @@ import {
   X,
   ChevronDown,
   ChevronUp,
+  ChevronLeft,
+  ChevronRight,
   AlertCircle,
   TrendingUp,
   Sparkles
 } from 'lucide-react';
 import { ToolGuideButton } from './toolGuide/ToolGuideButton';
+import { Modal } from './overlay/Modal';
 import { Popover } from './overlay/Popover';
 import { LexicalHizbSimulator } from './LexicalHizbSimulator';
 import { LexicalSurahSimulator } from './LexicalSurahSimulator';
@@ -223,6 +228,14 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
     selectedEntryIdx?: number;
   } | null>(null);
   const [copiedAyahKey, setCopiedAyahKey] = useState<string | null>(null);
+  const [directVersesTarget, setDirectVersesTarget] = useState<ComparisonVerseInspectionTarget | null>(null);
+  const [directModalPage, setDirectModalPage] = useState<number>(1);
+  const DIRECT_MODAL_PAGE_SIZE = 30;
+
+  const handleOpenDirectVerses = useCallback((target: ComparisonVerseInspectionTarget) => {
+    setDirectModalPage(1);
+    setDirectVersesTarget(target);
+  }, []);
 
   // إغلاق النافذة المنبثقة للتوكن عند النقر في أي مكان آخر
   useEffect(() => {
@@ -267,6 +280,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
     setExcludedVariants([]);
     setExcludedInstances({});
     setActiveTokenPopover(null);
+    setDirectVersesTarget(null);
     setTimeout(() => {
       setEvaluatedWords([...wordInputs]);
       setIsComputing(false);
@@ -305,6 +319,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
       setVariantFilter(null);
       setVerseFilterWord('all');
       setActiveTokenPopover(null);
+      setDirectVersesTarget(null);
       setIsComputing(false);
     }
   };
@@ -318,6 +333,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
     setExcludedVariants([]);
     setExcludedInstances({});
     setActiveTokenPopover(null);
+    setDirectVersesTarget(null);
     setIsComputing(false);
   };
 
@@ -495,6 +511,11 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
       mushafRasmRules
     );
   }, [corpus, evaluatedWords, searchMode, orthographicRules, mushafRasmRules, activeReading, excludedVariants, excludedInstanceKeys]);
+
+  const directVersesData = useMemo(() => {
+    if (!directVersesTarget) return null;
+    return resolveComparisonTargetVerses(report, directVersesTarget);
+  }, [report, directVersesTarget]);
 
   // تعيين الثيم اللوني لكل مجموعة مقارنة
   const wordColorMap = useMemo(() => {
@@ -1547,9 +1568,21 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                                   </button>
                                 )}
                                 <span className={`w-2 h-2 rounded-full shrink-0 ${colorTheme.dot}`}></span>
-                                <span className="font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7]">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleOpenDirectVerses({
+                                      kind: 'group',
+                                      groupIndex: idx,
+                                      queryText: st.query,
+                                      title: st.query,
+                                    })
+                                  }
+                                  title="عرض آيات هذه المجموعة مباشرة في نافذة منبثقة"
+                                  className="font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer text-right transition-colors"
+                                >
                                   {st.query}
-                                </span>
+                                </button>
                                 <span className="text-[10px] font-mono text-[#7B8885]">
                                   (ك{idx + 1}
                                   {hasSubItems
@@ -1562,7 +1595,21 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                               </div>
                             </td>
                             <td className="py-3 px-3 text-center font-mono font-bold text-sm tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
-                              {uniquePos.toLocaleString('en-US')}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleOpenDirectVerses({
+                                    kind: 'group',
+                                    groupIndex: idx,
+                                    queryText: st.query,
+                                    title: st.query,
+                                  })
+                                }
+                                title="عرض آيات هذه المجموعة مباشرة في نافذة منبثقة"
+                                className="hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer"
+                              >
+                                {uniquePos.toLocaleString('en-US')}
+                              </button>
                               {overlapCount > 0 && (
                                 <span className="block text-[10px] font-sans-arabic text-[#1A5C5C] dark:text-[#79A9A0] font-normal">
                                   من {totalMatches.toLocaleString('en-US')} تطابق ({overlapCount} متداخل)
@@ -1629,16 +1676,44 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                               <td className="py-2 pr-8 pl-3">
                                 <div className="flex items-center gap-1.5">
                                   <span className="text-[#7B8885] font-mono">↳</span>
-                                  <span className="font-bold text-[#0F1419] dark:text-[#E5E0D5]">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleOpenDirectVerses({
+                                        kind: 'item',
+                                        groupIndex: idx,
+                                        itemIndex: item.itemIndex,
+                                        queryText: item.query,
+                                        title: item.query,
+                                      })
+                                    }
+                                    title="عرض آيات هذا العنصر مباشرة في نافذة منبثقة"
+                                    className="font-bold text-[#0F1419] dark:text-[#E5E0D5] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer text-right transition-colors"
+                                  >
                                     {item.query}
-                                  </span>
+                                  </button>
                                   <span className="text-[10px] font-mono text-[#7B8885]">
                                     ({item.kind === 'phrase' ? 'عبارة' : 'كلمة'})
                                   </span>
                                 </div>
                               </td>
                               <td className="py-2 px-3 text-center font-mono tabular-nums font-bold text-[#53605E] dark:text-[#A8BCB9]">
-                                {item.totalMatches.toLocaleString('en-US')}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleOpenDirectVerses({
+                                      kind: 'item',
+                                      groupIndex: idx,
+                                      itemIndex: item.itemIndex,
+                                      queryText: item.query,
+                                      title: item.query,
+                                    })
+                                  }
+                                  title="عرض آيات هذا العنصر مباشرة في نافذة منبثقة"
+                                  className="hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer"
+                                >
+                                  {item.totalMatches.toLocaleString('en-US')}
+                                </button>
                               </td>
                               <td className="py-2 px-3 text-center font-mono tabular-nums text-[#7B8885] dark:text-[#8B9B96]">
                                 {item.surahCount.toLocaleString('en-US')}
@@ -1710,7 +1785,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                     </button>
                   )}
                   <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96]">
-                    انقر لتصفية الآيات، أو اضغط زر الإقصاء لاستبعاد أي صيغة من النتائج
+                    انقر على أي صيغة لعرض آياتها مباشرة، أو اضغط زر الإقصاء لاستبعادها من النتائج
                   </span>
                 </div>
               </div>
@@ -1788,8 +1863,17 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                                 className={`h-full ${colorTheme.dot} ${opacityClass} transition-all cursor-pointer hover:brightness-110 ${
                                   isFiltered ? 'ring-2 ring-[#B8935F] z-10' : ''
                                 }`}
-                                title={`${v.surfaceClean}${hasMultipleItems && v.queryText ? ` [${v.queryText}]` : ''}: ${v.count} (${v.percentage}%) - انقر للانتقال لشواهدها`}
-                                onClick={() => handleInspectVariantVerses(v.surfaceClean, idx, v.itemIndex, v.queryText)}
+                                title={`${v.surfaceClean}${hasMultipleItems && v.queryText ? ` [${v.queryText}]` : ''}: ${v.count} (${v.percentage}%) - انقر لعرض الآيات مباشرة`}
+                                onClick={() =>
+                                  handleOpenDirectVerses({
+                                    kind: 'variant',
+                                    groupIndex: idx,
+                                    itemIndex: v.itemIndex,
+                                    surfaceClean: v.surfaceClean,
+                                    queryText: v.queryText,
+                                    title: v.surfaceClean,
+                                  })
+                                }
                               />
                             );
                           })}
@@ -1830,17 +1914,20 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                                 type="button"
                                 onClick={() => {
                                   if (isExcluded) return;
-                                  if (isFiltered) {
-                                    setVariantFilter(null);
-                                  } else {
-                                    handleInspectVariantVerses(v.surfaceClean, idx, v.itemIndex, v.queryText);
-                                  }
+                                  handleOpenDirectVerses({
+                                    kind: 'variant',
+                                    groupIndex: idx,
+                                    itemIndex: v.itemIndex,
+                                    surfaceClean: v.surfaceClean,
+                                    queryText: v.queryText,
+                                    title: v.surfaceClean,
+                                  });
                                 }}
                                 disabled={isExcluded}
                                 className={`flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed ${
                                   isExcluded ? 'line-through text-[#7B8885] dark:text-[#8B9B96]' : ''
                                 }`}
-                                title={isExcluded ? `صيغة مقصاة: ${v.surfaceClean}` : `انقر للانتقال لشواهد (${v.surfaceClean})`}
+                                title={isExcluded ? `صيغة مقصاة: ${v.surfaceClean}` : `انقر لعرض آيات (${v.surfaceClean}) مباشرة`}
                               >
                                 <span className="font-bold font-heading">{v.surfaceClean}</span>
                                 {hasMultipleItems && v.queryText && (
@@ -2864,6 +2951,214 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
           ))}
         </div>
       </LabDrawer>
+
+      {/* Direct Form / Item / Group Verses Citations Modal */}
+      {(() => {
+        const isDirectOpen = Boolean(directVersesData);
+        const totalVerses = directVersesData?.verses.length ?? 0;
+        const totalPages = Math.max(1, Math.ceil(totalVerses / DIRECT_MODAL_PAGE_SIZE));
+        const safePage = Math.min(directModalPage, totalPages);
+        const startIdx = (safePage - 1) * DIRECT_MODAL_PAGE_SIZE;
+        const visibleVerses = directVersesData
+          ? directVersesData.verses.slice(startIdx, startIdx + DIRECT_MODAL_PAGE_SIZE)
+          : [];
+        const targetLabel =
+          directVersesTarget?.title ||
+          (directVersesTarget?.kind === 'variant'
+            ? directVersesTarget.surfaceClean
+            : directVersesTarget?.queryText) ||
+          '';
+        const scopeBadge =
+          directVersesTarget?.kind === 'variant'
+            ? 'صيغة مطابقة'
+            : directVersesTarget?.kind === 'item'
+              ? 'عنصر مقارنة'
+              : 'مجموعة مقارنة';
+        const slotTheme =
+          WORD_COLOR_THEMES[(directVersesTarget?.groupIndex ?? 0) % WORD_COLOR_THEMES.length] ||
+          WORD_COLOR_THEMES[0];
+
+        return (
+          <Modal
+            isOpen={isDirectOpen}
+            onClose={() => setDirectVersesTarget(null)}
+            maxWidth="3xl"
+            ariaLabel={`آيات ${targetLabel} في القرآن الكريم`}
+            className="bg-[#F7F4EA] dark:bg-[#101817] border-[#DED8C9] dark:border-[#33433F] text-[#0F1419] dark:text-[#F4F0E7]"
+          >
+            {/* Header */}
+            <div
+              className="shrink-0 flex items-center justify-between gap-3 px-5 py-4 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322]"
+              data-testid="word-comparator-direct-verses-modal"
+            >
+              <div className="min-w-0 flex items-center gap-2.5 flex-wrap">
+                <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${slotTheme.dot}`} />
+                <h2 className="font-mushaf text-xl sm:text-2xl font-bold text-[#0F1419] dark:text-[#F4F0E7] truncate">
+                  {targetLabel}
+                </h2>
+                <span className="px-2 py-0.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#EFECE2] dark:bg-[#122B2A] text-[10px] font-bold text-[#53605E] dark:text-[#B7C1BC]">
+                  {scopeBadge}
+                </span>
+                <span className="px-2 py-0.5 rounded-[4px] bg-[#E8F1EF] dark:bg-[#183130] text-[10px] font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                  {activeReading === 'warsh' ? 'برواية ورش' : 'برواية حفص'}
+                </span>
+                {directVersesData && (
+                  <span className="text-xs font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
+                    {directVersesData.totalMatches.toLocaleString('en-US')} موضع
+                    <span className="text-[#B8935F] mx-1.5" aria-hidden="true">·</span>
+                    {directVersesData.totalAyahs.toLocaleString('en-US')} آية
+                  </span>
+                )}
+                {directVersesData?.hasPhraseMatches && (
+                  <span className="px-2 py-0.5 rounded-[4px] bg-[#B8935F]/15 text-[10px] font-bold text-[#8C6B37] dark:text-[#C5A16A]">
+                    عبارة متصلة كاملة
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {directVersesTarget?.kind === 'variant' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const t = directVersesTarget;
+                      setDirectVersesTarget(null);
+                      handleInspectVariantVerses(t.surfaceClean, t.groupIndex, t.itemIndex, t.queryText);
+                    }}
+                    className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] text-[11px] font-semibold text-[#1A5C5C] dark:text-[#79A9A0] hover:bg-[#EFECE2] dark:hover:bg-[#122B2A] cursor-pointer"
+                  >
+                    <span>فتح في جدول الشواهد</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setDirectVersesTarget(null)}
+                  aria-label="إغلاق نافذة الآيات"
+                  className="p-1.5 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#DED8C9]/50 dark:hover:bg-[#23302D] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Body */}
+            <div
+              className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-3"
+              data-testid="word-comparator-direct-verses-body"
+            >
+              {visibleVerses.length === 0 ? (
+                <div className="py-10 text-center text-xs text-[#53605E] dark:text-[#B7C1BC]">
+                  لا توجد آيات مطابقة لهذا الاختيار ضمن الإعدادات والاستبعادات النشطة.
+                </div>
+              ) : (
+                visibleVerses.map(entry => {
+                  const ayahKey = `${entry.ayah.surahNumber}:${entry.ayah.verseNumber}`;
+                  const isCopied = copiedAyahKey === ayahKey;
+                  const markCls = slotTheme.inlineHighlight;
+                  return (
+                    <article
+                      key={ayahKey}
+                      className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] p-4 space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-xs text-[#53605E] dark:text-[#B7C1BC] border-b border-[#E8E2D6] dark:border-[#23302D] pb-2">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                            {formatSurahName(entry.ayah.surahName)}
+                          </span>
+                          <span className="text-[#B8935F]" aria-hidden="true">·</span>
+                          <span className="font-mono tabular-nums">
+                            الآية {entry.ayah.verseNumber.toLocaleString('en-US')}
+                          </span>
+                          <span className="text-[11px] font-mono text-[#7B8885]">
+                            (جزء {entry.ayah.juz} · ص {entry.ayah.page})
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          {entry.matchCount > 1 && (
+                            <span className="px-2 py-0.5 rounded-[4px] bg-[#E8F1EF] dark:bg-[#183130] font-mono tabular-nums text-[11px] font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                              {entry.matchCount} مواضع في الآية
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleCopyAyah(entry.ayah)}
+                            title="نسخ الشاهد القرآني مع التوثيق"
+                            className="p-1 rounded-[4px] text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
+                          >
+                            {isCopied ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-600" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                          {onOpenInReader && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenInReader(entry.ayah.surahNumber)}
+                              title="الانتقال إلى قراءة المصحف"
+                              className="p-1 rounded-[4px] text-[#7B8885] hover:text-[#1A5C5C] dark:hover:text-[#79A9A0] cursor-pointer"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <p className="font-mushaf text-xl leading-[2.4] text-[#0F1419] dark:text-[#F4F0E7] select-text">
+                        <HighlightedQuranText
+                          text={entry.ayah.textUthmani}
+                          spans={[...entry.highlightSpans]}
+                          getMarkClassName={() => markCls}
+                        />
+                      </p>
+                    </article>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="shrink-0 flex items-center justify-between gap-3 px-5 py-3 border-t border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322]">
+              <div className="flex items-center gap-2 text-xs">
+                {totalPages > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setDirectModalPage(p => Math.max(1, p - 1))}
+                      disabled={safePage <= 1}
+                      className="p-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] disabled:opacity-40 cursor-pointer"
+                      aria-label="الصفحة السابقة"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
+                      {safePage} / {totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setDirectModalPage(p => Math.min(totalPages, p + 1))}
+                      disabled={safePage >= totalPages}
+                      className="p-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] disabled:opacity-40 cursor-pointer"
+                      aria-label="الصفحة التالية"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setDirectVersesTarget(null)}
+                className="px-4 py-1.5 rounded-[6px] bg-[#1A5C5C] hover:bg-[#134747] dark:bg-[#2B7470] text-white text-xs font-bold cursor-pointer"
+              >
+                إغلاق
+              </button>
+            </div>
+          </Modal>
+        );
+      })()}
 
       {/* Unified Token Action Popover Portal */}
       {renderTokenPopover()}

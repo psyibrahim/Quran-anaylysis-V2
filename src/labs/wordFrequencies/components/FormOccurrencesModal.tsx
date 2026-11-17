@@ -2,8 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, RotateCcw, X } from 'lucide-react';
 import { Modal } from '../../../components/overlay/Modal';
 import { tokenizeAyah } from '../../../search/tokenizer';
+import { getOccurrenceToRecordArray } from '../comprehensiveSearch';
 import { getRawCorpusForRiwayah } from '../corpusLoader';
-import { Riwayah, WordOccurrence } from '../types';
+import {
+  buildModalFormBreakdown,
+  createEmptySessionExclusions,
+  SessionWordExclusions,
+} from '../sessionExclusions';
+import { Riwayah, WordFrequencyRepository, WordOccurrence } from '../types';
 
 export interface FormOccurrencesModalProps {
   isOpen: boolean;
@@ -15,24 +21,38 @@ export interface FormOccurrencesModalProps {
   excludedOccurrenceIds?: ReadonlySet<number>;
   onToggleExcludeOccurrences?: (occurrenceIds: readonly number[]) => void;
   onClearExcludedOccurrences?: (occurrenceIds: readonly number[]) => void;
+  baseRepository?: WordFrequencyRepository;
+  sessionExclusions?: SessionWordExclusions;
+  onToggleExcludeKey?: (key: string) => void;
+  onToggleExcludeRawForm?: (rawText: string) => void;
+  onRestoreAllInScope?: (
+    keys: readonly string[],
+    rawTexts: readonly string[],
+    occurrenceIds: readonly number[]
+  ) => void;
 }
 
 interface GroupedAyahOccurrences {
   key: string;
   surah: number;
   ayah: number;
-  wordIndices: Set<number>;
+  activeWordIndices: Set<number>;
+  excludedWordIndices: Set<number>;
+  allWordIndices: Set<number>;
   occurrenceIds: number[];
-  matchCount: number;
+  activeCount: number;
+  totalCount: number;
 }
 
 const MODAL_PAGE_SIZE = 30;
+const EMPTY_EXCLUSIONS = createEmptySessionExclusions();
 
 function renderHighlightedAyah(
   ayahText: string,
   surah: number,
   ayah: number,
-  wordIndices: ReadonlySet<number>
+  activeWordIndices: ReadonlySet<number>,
+  excludedWordIndices: ReadonlySet<number>
 ): React.ReactNode {
   if (!ayahText) return null;
   const tokens = tokenizeAyah(ayahText, surah, ayah);
@@ -45,7 +65,7 @@ function renderHighlightedAyah(
       parts.push(ayahText.slice(cursor, tok.startOffset));
     }
     const slice = ayahText.slice(tok.startOffset, tok.endOffset);
-    if (tok.wordIndex !== null && wordIndices.has(tok.wordIndex)) {
+    if (tok.wordIndex !== null && activeWordIndices.has(tok.wordIndex)) {
       parts.push(
         <mark
           key={`${surah}:${ayah}:${i}`}
@@ -53,6 +73,15 @@ function renderHighlightedAyah(
         >
           {slice}
         </mark>
+      );
+    } else if (tok.wordIndex !== null && excludedWordIndices.has(tok.wordIndex)) {
+      parts.push(
+        <span
+          key={`${surah}:${ayah}:${i}`}
+          className="px-1 py-0.5 rounded-[4px] line-through decoration-rose-500/70 text-[#7B8885] dark:text-[#8B9B96] bg-[#EFECE2]/70 dark:bg-[#23302D]/60"
+        >
+          {slice}
+        </span>
       );
     } else {
       parts.push(slice);
@@ -77,6 +106,11 @@ export const FormOccurrencesModal: React.FC<FormOccurrencesModalProps> = ({
   excludedOccurrenceIds,
   onToggleExcludeOccurrences,
   onClearExcludedOccurrences,
+  baseRepository,
+  sessionExclusions,
+  onToggleExcludeKey,
+  onToggleExcludeRawForm,
+  onRestoreAllInScope,
 }) => {
   const [page, setPage] = useState(1);
 
@@ -85,6 +119,45 @@ export const FormOccurrencesModal: React.FC<FormOccurrencesModalProps> = ({
       setPage(1);
     }
   }, [isOpen, title, occurrences]);
+
+  const effectiveSessionExclusions: SessionWordExclusions = useMemo(() => {
+    if (!excludedOccurrenceIds || excludedOccurrenceIds.size === 0) {
+      return sessionExclusions ?? EMPTY_EXCLUSIONS;
+    }
+    const mergedIds = new Set<number>(sessionExclusions?.excludedOccurrenceIds ?? []);
+    for (const id of excludedOccurrenceIds) {
+      mergedIds.add(id);
+    }
+    return {
+      excludedKeys: sessionExclusions?.excludedKeys ?? new Set<string>(),
+      excludedRawForms: sessionExclusions?.excludedRawForms ?? new Set<string>(),
+      excludedOccurrenceIds: mergedIds,
+    };
+  }, [sessionExclusions, excludedOccurrenceIds]);
+
+  const occToRecord = useMemo(
+    () => (baseRepository ? getOccurrenceToRecordArray(baseRepository) : null),
+    [baseRepository]
+  );
+
+  const isOccurrenceExcluded = useMemo(() => {
+    const { excludedKeys, excludedRawForms, excludedOccurrenceIds: exIds } =
+      effectiveSessionExclusions;
+    return (occ: WordOccurrence): boolean => {
+      if (exIds.has(occ.id)) return true;
+      if (excludedRawForms.has(occ.rawText)) return true;
+      if (excludedKeys.size > 0 && occToRecord) {
+        const key = occToRecord[occ.id]?.key ?? occ.rawText;
+        if (excludedKeys.has(key)) return true;
+      }
+      return false;
+    };
+  }, [effectiveSessionExclusions, occToRecord]);
+
+  const breakdown = useMemo(() => {
+    if (!isOpen || !baseRepository || occurrences.length === 0) return null;
+    return buildModalFormBreakdown(baseRepository, occurrences, effectiveSessionExclusions);
+  }, [isOpen, baseRepository, occurrences, effectiveSessionExclusions]);
 
   const ayahLookup = useMemo(() => {
     const map = new Map<string, { surahName?: string; textUthmani: string }>();
@@ -111,46 +184,76 @@ export const FormOccurrencesModal: React.FC<FormOccurrencesModalProps> = ({
           key,
           surah: occ.surah,
           ayah: occ.ayah,
-          wordIndices: new Set<number>(),
+          activeWordIndices: new Set<number>(),
+          excludedWordIndices: new Set<number>(),
+          allWordIndices: new Set<number>(),
           occurrenceIds: [],
-          matchCount: 0,
+          activeCount: 0,
+          totalCount: 0,
         };
         groups.set(key, entry);
       }
       if (!entry.occurrenceIds.includes(occ.id)) {
         entry.occurrenceIds.push(occ.id);
       }
-      if (!entry.wordIndices.has(occ.wordIndex)) {
-        entry.wordIndices.add(occ.wordIndex);
-        entry.matchCount += 1;
+      const excluded = isOccurrenceExcluded(occ);
+      if (!entry.allWordIndices.has(occ.wordIndex)) {
+        entry.allWordIndices.add(occ.wordIndex);
+        entry.totalCount += 1;
+        if (excluded) {
+          entry.excludedWordIndices.add(occ.wordIndex);
+        } else {
+          entry.activeWordIndices.add(occ.wordIndex);
+          entry.activeCount += 1;
+        }
+      } else if (!excluded && entry.excludedWordIndices.has(occ.wordIndex)) {
+        entry.excludedWordIndices.delete(occ.wordIndex);
+        entry.activeWordIndices.add(occ.wordIndex);
+        entry.activeCount += 1;
       }
     }
     return Array.from(groups.values());
-  }, [occurrences]);
+  }, [occurrences, isOccurrenceExcluded]);
 
   const allOccurrenceIds = useMemo(() => occurrences.map(occ => occ.id), [occurrences]);
+  const allScopeKeys = useMemo(
+    () => (breakdown ? breakdown.forms.map(f => f.key) : []),
+    [breakdown]
+  );
+  const allScopeRawTexts = useMemo(
+    () =>
+      breakdown
+        ? breakdown.forms.flatMap(f => f.words.map(w => w.rawText))
+        : Array.from(new Set(occurrences.map(o => o.rawText))),
+    [breakdown, occurrences]
+  );
 
   const activeOccurrencesCount = useMemo(() => {
-    if (!excludedOccurrenceIds || excludedOccurrenceIds.size === 0) return occurrences.length;
     let count = 0;
     for (const occ of occurrences) {
-      if (!excludedOccurrenceIds.has(occ.id)) count++;
+      if (!isOccurrenceExcluded(occ)) count++;
     }
     return count;
-  }, [occurrences, excludedOccurrenceIds]);
+  }, [occurrences, isOccurrenceExcluded]);
 
   const activeAyahsCount = useMemo(() => {
-    if (!excludedOccurrenceIds || excludedOccurrenceIds.size === 0) return groupedAyahs.length;
     let count = 0;
     for (const group of groupedAyahs) {
-      if (group.occurrenceIds.some(id => !excludedOccurrenceIds.has(id))) {
-        count++;
-      }
+      if (group.activeCount > 0) count++;
     }
     return count;
-  }, [groupedAyahs, excludedOccurrenceIds]);
+  }, [groupedAyahs]);
 
   const hasExcludedInModal = activeOccurrencesCount < occurrences.length;
+
+  const handleRestoreAll = () => {
+    if (onClearExcludedOccurrences) {
+      onClearExcludedOccurrences(allOccurrenceIds);
+    }
+    if (onRestoreAllInScope) {
+      onRestoreAllInScope(allScopeKeys, allScopeRawTexts, allOccurrenceIds);
+    }
+  };
 
   const totalPages = Math.max(1, Math.ceil(groupedAyahs.length / MODAL_PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -158,6 +261,8 @@ export const FormOccurrencesModal: React.FC<FormOccurrencesModalProps> = ({
     const start = (safePage - 1) * MODAL_PAGE_SIZE;
     return groupedAyahs.slice(start, start + MODAL_PAGE_SIZE);
   }, [groupedAyahs, safePage]);
+
+  const canRestoreAll = Boolean(onClearExcludedOccurrences || onRestoreAllInScope);
 
   return (
     <Modal
@@ -181,10 +286,10 @@ export const FormOccurrencesModal: React.FC<FormOccurrencesModalProps> = ({
             <span className="text-[#B8935F] mx-1.5" aria-hidden="true">·</span>
             {activeAyahsCount.toLocaleString('en-US')} آية
           </span>
-          {hasExcludedInModal && onClearExcludedOccurrences && (
+          {hasExcludedInModal && canRestoreAll && (
             <button
               type="button"
-              onClick={() => onClearExcludedOccurrences(allOccurrenceIds)}
+              onClick={handleRestoreAll}
               className="text-[11px] font-semibold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
             >
               استعادة الكل
@@ -202,11 +307,209 @@ export const FormOccurrencesModal: React.FC<FormOccurrencesModalProps> = ({
         </button>
       </div>
 
-      {/* قائمة الآيات */}
+      {/* محتوى النافذة: جدول الصيغ والكلمات + قائمة الآيات */}
       <div
-        className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-3"
+        className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4"
         data-testid="form-occurrences-modal-body"
       >
+        {/* جدول الصيغ والكلمات التفاعلي لإقصاء/استعادة كلمة مفردة بدقة */}
+        {breakdown && breakdown.forms.length > 0 && (
+          <section
+            className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] overflow-hidden"
+            data-testid="modal-forms-table"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 border-b border-[#E8E2D6] dark:border-[#23302D] bg-[#F1ECE0]/60 dark:bg-[#121C1B]">
+              <div className="flex items-center gap-2 flex-wrap text-xs">
+                <h3 className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                  جدول الصيغ والكلمات
+                </h3>
+                <span className="font-mono tabular-nums text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
+                  ({breakdown.activeFormsCount.toLocaleString('en-US')} من{' '}
+                  {breakdown.forms.length.toLocaleString('en-US')} صيغة ·{' '}
+                  {breakdown.activeWordsCount.toLocaleString('en-US')} من{' '}
+                  {breakdown.totalWordsCount.toLocaleString('en-US')} لفظ قرآني)
+                </span>
+              </div>
+              {hasExcludedInModal && canRestoreAll && (
+                <button
+                  type="button"
+                  onClick={handleRestoreAll}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>استعادة الكل</span>
+                </button>
+              )}
+            </div>
+
+            <div className="overflow-x-auto max-h-64 overflow-y-auto">
+              <table className="w-full text-right border-collapse text-xs">
+                <thead className="sticky top-0 z-10 bg-[#FBF9F2] dark:bg-[#172322] border-b border-[#E8E2D6] dark:border-[#23302D] text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
+                  <tr>
+                    <th className="py-2 px-3 font-semibold">الصيغة / الكلمة المحددة</th>
+                    <th className="py-2 px-3 font-semibold">التكرار</th>
+                    <th className="py-2 px-3 font-semibold">النسبة</th>
+                    <th className="py-2 px-3 font-semibold text-left">الإجراء</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E8E2D6] dark:divide-[#23302D]">
+                  {breakdown.forms.map(form => {
+                    const formHasPartialExclusion =
+                      !form.isKeyExcluded && form.activeCount < form.totalCount;
+                    const showSeparateWordRows =
+                      form.words.length > 1 ||
+                      (form.words.length === 1 && form.words[0].rawText !== form.key);
+
+                    return (
+                      <React.Fragment key={form.key}>
+                        <tr
+                          className={`transition-colors ${
+                            form.isKeyExcluded
+                              ? 'bg-[#EFECE2]/60 dark:bg-[#121C1B]/50 opacity-65'
+                              : 'hover:bg-[#F7F4EA]/70 dark:hover:bg-[#121C1B]/50'
+                          }`}
+                        >
+                          <td className="py-2 px-3">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span
+                                className={`font-quran text-base text-[#0F1419] dark:text-[#F4F0E7] ${
+                                  form.isKeyExcluded ? 'line-through text-[#7B8885]' : ''
+                                }`}
+                              >
+                                {form.key}
+                              </span>
+                              <span className="text-[10px] font-mono tabular-nums text-[#7B8885]">
+                                ({form.ayahsCount.toLocaleString('en-US')} آية)
+                              </span>
+                              {form.isKeyExcluded && (
+                                <span className="px-1.5 py-0.5 rounded-[4px] bg-rose-100/80 dark:bg-rose-950/40 text-[10px] font-semibold text-rose-700 dark:text-rose-300">
+                                  مُقصى
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-2 px-3 font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                            {form.isKeyExcluded || formHasPartialExclusion
+                              ? `${form.activeCount.toLocaleString('en-US')} / ${form.totalCount.toLocaleString('en-US')}`
+                              : form.activeCount.toLocaleString('en-US')}
+                          </td>
+                          <td className="py-2 px-3 font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
+                            {form.sharePercent.toFixed(1)}%
+                          </td>
+                          <td className="py-2 px-3 text-left">
+                            {onToggleExcludeKey && (
+                              <button
+                                type="button"
+                                onClick={() => onToggleExcludeKey(form.key)}
+                                aria-pressed={form.isKeyExcluded}
+                                aria-label={
+                                  form.isKeyExcluded
+                                    ? `استعادة صيغة ${form.key}`
+                                    : `إقصاء صيغة ${form.key}`
+                                }
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[11px] font-semibold transition-colors cursor-pointer ${
+                                  form.isKeyExcluded
+                                    ? 'text-[#1A5C5C] bg-[#E8F1EF] hover:bg-[#D5E7E3] dark:text-[#C5A16A] dark:bg-[#183130]'
+                                    : 'text-[#7B8885] hover:text-rose-700 hover:bg-rose-50 dark:text-[#8B9B96] dark:hover:text-rose-300 dark:hover:bg-rose-950/40'
+                                }`}
+                              >
+                                {form.isKeyExcluded ? (
+                                  <>
+                                    <RotateCcw className="w-3 h-3" />
+                                    <span>استعادة</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <X className="w-3 h-3" />
+                                    <span>إقصاء</span>
+                                  </>
+                                )}
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+
+                        {showSeparateWordRows &&
+                          form.words.map(word => {
+                            const wordExcludedDirectly = word.isRawFormExcluded;
+                            return (
+                              <tr
+                                key={`${form.key}::${word.rawText}`}
+                                className={`bg-[#FFFFFF]/75 dark:bg-[#121C1B]/65 text-[11px] ${
+                                  word.isExcluded ? 'opacity-60' : ''
+                                }`}
+                              >
+                                <td className="py-1.5 pr-7 pl-3">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="text-[#B8935F] font-mono">↳</span>
+                                    <span
+                                      className={`font-quran text-sm text-[#0F1419] dark:text-[#F4F0E7] ${
+                                        word.isExcluded ? 'line-through text-[#7B8885]' : ''
+                                      }`}
+                                    >
+                                      {word.rawText}
+                                    </span>
+                                    {word.isExcluded && (
+                                      <span className="px-1.5 py-0.5 rounded-[4px] bg-[#E8E2D6]/80 dark:bg-[#23302D] text-[10px] font-semibold text-[#7B8885] dark:text-[#B7C1BC]">
+                                        {word.isKeyExcluded && !wordExcludedDirectly
+                                          ? 'مُقصى ضمن الصيغة'
+                                          : 'مُقصى'}
+                                      </span>
+                                    )}
+                                  </div>
+                                </td>
+                                <td className="py-1.5 px-3 font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
+                                  {word.isExcluded || word.activeCount < word.totalCount
+                                    ? `${word.activeCount.toLocaleString('en-US')} / ${word.totalCount.toLocaleString('en-US')}`
+                                    : word.activeCount.toLocaleString('en-US')}
+                                </td>
+                                <td className="py-1.5 px-3 font-mono tabular-nums text-[#7B8885] dark:text-[#8B9B96]">
+                                  {word.sharePercent.toFixed(1)}%
+                                </td>
+                                <td className="py-1.5 px-3 text-left">
+                                  {onToggleExcludeRawForm && !word.isKeyExcluded && (
+                                    <button
+                                      type="button"
+                                      onClick={() => onToggleExcludeRawForm(word.rawText)}
+                                      aria-pressed={wordExcludedDirectly}
+                                      aria-label={
+                                        wordExcludedDirectly
+                                          ? `استعادة كلمة ${word.rawText}`
+                                          : `إقصاء كلمة ${word.rawText}`
+                                      }
+                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[11px] font-semibold transition-colors cursor-pointer ${
+                                        wordExcludedDirectly
+                                          ? 'text-[#1A5C5C] bg-[#E8F1EF] hover:bg-[#D5E7E3] dark:text-[#C5A16A] dark:bg-[#183130]'
+                                          : 'text-[#7B8885] hover:text-rose-700 hover:bg-rose-50 dark:text-[#8B9B96] dark:hover:text-rose-300 dark:hover:bg-rose-950/40'
+                                      }`}
+                                    >
+                                      {wordExcludedDirectly ? (
+                                        <>
+                                          <RotateCcw className="w-3 h-3" />
+                                          <span>استعادة</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <X className="w-3 h-3" />
+                                          <span>إقصاء</span>
+                                        </>
+                                      )}
+                                    </button>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                      </React.Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
+        {/* قائمة الآيات */}
         {visibleAyahs.length === 0 ? (
           <div className="py-10 text-center text-xs text-[#53605E] dark:text-[#B7C1BC]">
             لا توجد مواضع متاحة لهذه الصيغة.
@@ -216,11 +519,7 @@ export const FormOccurrencesModal: React.FC<FormOccurrencesModalProps> = ({
             const ayahData = ayahLookup.get(item.key);
             const resolvedSurahName =
               surahNamesMap.get(item.surah) || ayahData?.surahName || `سورة ${item.surah}`;
-            const isItemExcluded = Boolean(
-              excludedOccurrenceIds &&
-                item.occurrenceIds.length > 0 &&
-                item.occurrenceIds.every(id => excludedOccurrenceIds.has(id))
-            );
+            const isItemExcluded = item.totalCount > 0 && item.activeCount === 0;
 
             return (
               <article
@@ -247,9 +546,11 @@ export const FormOccurrencesModal: React.FC<FormOccurrencesModalProps> = ({
                     )}
                   </div>
                   <div className="flex items-center gap-2.5 shrink-0">
-                    {item.matchCount > 1 && (
+                    {item.totalCount > 1 && (
                       <span className="font-mono tabular-nums text-[11px] text-[#7B8885] dark:text-[#8B9B96]">
-                        {item.matchCount} مواضع في الآية
+                        {item.activeCount !== item.totalCount
+                          ? `${item.activeCount} من ${item.totalCount} مواضع في الآية`
+                          : `${item.totalCount} مواضع في الآية`}
                       </span>
                     )}
                     {onToggleExcludeOccurrences && (
@@ -295,7 +596,8 @@ export const FormOccurrencesModal: React.FC<FormOccurrencesModalProps> = ({
                         ayahData.textUthmani,
                         item.surah,
                         item.ayah,
-                        item.wordIndices
+                        item.activeWordIndices,
+                        item.excludedWordIndices
                       )
                     : 'النص غير متاح'}
                 </p>

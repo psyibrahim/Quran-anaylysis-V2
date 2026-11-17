@@ -33,6 +33,7 @@ import { DEFAULT_ORTHOGRAPHIC_RULES } from './presetsStorage';
 import { mapWhitespaceTokens, tokenizeAyah } from './tokenizer';
 import { parseSearchQuery } from './queryParser';
 import { stripWaqfAndControlMarks } from './searchResultGrouping';
+import { HighlightSpanInput } from './highlightSpans';
 import { getCleanSurahName } from '../utils/arabic';
 
 function formatSurahTitle(rawName: string): string {
@@ -1239,3 +1240,132 @@ export const POPULAR_WORD_COMPARISON_PRESETS: Array<{ label: string; words: stri
   { label: 'البر والبحر', words: ['البر', 'البحر'] },
   { label: 'السماوات والأرض', words: ['السماوات', 'الأرض'] },
 ];
+
+export type ComparisonVerseInspectionTarget =
+  | {
+      readonly kind: 'variant';
+      readonly groupIndex: number;
+      readonly itemIndex?: number;
+      readonly surfaceClean: string;
+      readonly queryText?: string;
+      readonly title?: string;
+    }
+  | {
+      readonly kind: 'item';
+      readonly groupIndex: number;
+      readonly itemIndex: number;
+      readonly queryText: string;
+      readonly title?: string;
+    }
+  | {
+      readonly kind: 'group';
+      readonly groupIndex: number;
+      readonly queryText: string;
+      readonly title?: string;
+    };
+
+export interface ComparisonTargetAyahEntry {
+  readonly ayah: WordAyahMatch;
+  readonly occurrences: readonly Occurrence[];
+  readonly matchCount: number;
+  readonly highlightSpans: readonly HighlightSpanInput[];
+}
+
+export interface ComparisonTargetVersesResult {
+  readonly target: ComparisonVerseInspectionTarget;
+  readonly totalMatches: number;
+  readonly totalAyahs: number;
+  readonly hasPhraseMatches: boolean;
+  readonly verses: readonly ComparisonTargetAyahEntry[];
+}
+
+/**
+ * استخلاص الآيات والمواضع المطابقة بدقة لعنصر/صيغة/مجموعة نقر عليها المستخدم
+ * مباشرةً من مخرجات المحرك الموحّد (report.session.occurrences و report.matchingAyahs)
+ * دون إعادة تنفيذ البحث أو توسيع النطاق إلى بقية عناصر المجموعة.
+ */
+export function resolveComparisonTargetVerses(
+  report: WordComparisonReport,
+  target: ComparisonVerseInspectionTarget
+): ComparisonTargetVersesResult {
+  const ayahMap = new Map<string, WordAyahMatch>();
+  for (const ay of report.matchingAyahs) {
+    ayahMap.set(`${ay.surahNumber}:${ay.verseNumber}`, ay);
+  }
+
+  const allOccs = report.session?.occurrences ?? [];
+  const matchedOccs: Occurrence[] = [];
+
+  for (const occ of allOccs) {
+    if (occ.isExcluded) continue;
+    if (occ.groupIndex !== target.groupIndex) continue;
+
+    if (target.kind === 'variant') {
+      if (target.itemIndex !== undefined && occ.itemIndex !== target.itemIndex) continue;
+      if (occ.tokenClean !== target.surfaceClean) continue;
+      matchedOccs.push(occ);
+    } else if (target.kind === 'item') {
+      if (occ.itemIndex !== target.itemIndex) continue;
+      matchedOccs.push(occ);
+    } else {
+      matchedOccs.push(occ);
+    }
+  }
+
+  matchedOccs.sort(
+    (a, b) =>
+      a.surahNumber - b.surahNumber ||
+      a.verseNumber - b.verseNumber ||
+      a.rawMatchStart - b.rawMatchStart ||
+      a.rawMatchEnd - b.rawMatchEnd ||
+      a.itemIndex - b.itemIndex
+  );
+
+  const groupedByAyah = new Map<string, { ayah: WordAyahMatch; occurrences: Occurrence[] }>();
+  let hasPhraseMatches = false;
+
+  for (const occ of matchedOccs) {
+    const key = `${occ.surahNumber}:${occ.verseNumber}`;
+    const ayah = ayahMap.get(key);
+    if (!ayah) continue;
+
+    if (occ.kind === 'phrase') {
+      hasPhraseMatches = true;
+    }
+
+    let bucket = groupedByAyah.get(key);
+    if (!bucket) {
+      bucket = { ayah, occurrences: [] };
+      groupedByAyah.set(key, bucket);
+    }
+    bucket.occurrences.push(occ);
+  }
+
+  const verses: ComparisonTargetAyahEntry[] = [];
+  for (const { ayah, occurrences } of groupedByAyah.values()) {
+    const highlightSpans: HighlightSpanInput[] = occurrences
+      .filter(occ => occ.rawMatchEnd > occ.rawMatchStart)
+      .map(occ => ({
+        rawStart: occ.rawMatchStart,
+        rawEnd: occ.rawMatchEnd,
+        term: occ.queryText,
+        termIndex: occ.groupIndex,
+      }));
+
+    verses.push({
+      ayah,
+      occurrences,
+      matchCount: occurrences.length,
+      highlightSpans,
+    });
+  }
+
+  return {
+    target,
+    totalMatches: matchedOccs.length,
+    totalAyahs: verses.length,
+    hasPhraseMatches,
+    verses,
+  };
+}
+

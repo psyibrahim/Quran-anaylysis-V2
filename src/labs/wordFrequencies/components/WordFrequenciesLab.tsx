@@ -49,6 +49,16 @@ import {
   resolveCooccurrenceOccurrences,
 } from '../wordFamilyGrouping';
 import { computeGroupedFrequencyDistributionSummary } from '../labAnalytics';
+import {
+  buildEffectiveRepositoryWithExclusions,
+  createEmptySessionExclusions,
+  hasActiveSessionExclusions,
+  restoreScopeInSessionExclusions,
+  SessionWordExclusions,
+  toggleExcludedKeyInSession,
+  toggleExcludedOccurrencesInSession,
+  toggleExcludedRawFormInSession,
+} from '../sessionExclusions';
 import { NormalizationOptionsControl } from './NormalizationOptionsControl';
 import { TopWordsRankingCard } from './TopWordsRankingCard';
 import { FormOccurrencesModal } from './FormOccurrencesModal';
@@ -133,6 +143,9 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
     occurrences: readonly WordOccurrence[];
     scope: 'readonly' | 'relations-target' | 'relations-compare';
   } | null>(null);
+  const [sessionExclusions, setSessionExclusions] = useState<SessionWordExclusions>(() =>
+    createEmptySessionExclusions()
+  );
   const [cooccurrenceInfoOpen, setCooccurrenceInfoOpen] = useState<boolean>(false);
 
   const unifiedSearch = useUnifiedSearchState('orthographic');
@@ -152,13 +165,29 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
     [riwayah]
   );
 
-  // المستودع النشط حسب الرواية والمستوى وسياسة التطبيع
-  const activeRepository = useMemo(() => {
+  // المستودع الأساسي المرجعي للرواية والمستوى وسياسة التطبيع (غير قابل للتعديل)
+  const baseRepository = useMemo(() => {
     if (level === 'graphic') {
       return graphicRepository;
     }
     return getSharedOrthographicRepository(riwayah, appliedPolicy);
   }, [riwayah, level, appliedPolicy, graphicRepository]);
+
+  // المستودع الفعلي لجلسة التحليل الحالية بعد تطبيق الإقصاءات الدقيقة
+  const activeRepository = useMemo(
+    () => buildEffectiveRepositoryWithExclusions(baseRepository, sessionExclusions),
+    [baseRepository, sessionExclusions]
+  );
+
+  useEffect(() => {
+    setSessionExclusions(createEmptySessionExclusions());
+  }, [riwayah]);
+
+  useEffect(() => {
+    setSessionExclusions(prev =>
+      prev.excludedKeys.size === 0 ? prev : { ...prev, excludedKeys: new Set<string>() }
+    );
+  }, [level, baseRepository.policyId]);
 
   // خريطة أسماء السور
   const surahNamesMap = useMemo(() => {
@@ -168,24 +197,45 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
     return SURAH_SHORT_NAMES_FALLBACK;
   }, [corpusCtx?.surahs]);
 
-  // مجموعات الصيغ الموحدة المشتركة بين الغرف الثلاث
-  const activeFamilyGroups = useMemo(
+  const baseFamilyGroups = useMemo(
     () =>
       buildWordFamilyGroups(
-        activeRepository,
+        baseRepository,
         unifiedSearch.searchMode,
         groupingMode,
         unifiedSearch.orthographicRules,
         unifiedSearch.mushafRasmRules
       ),
     [
-      activeRepository,
+      baseRepository,
       unifiedSearch.searchMode,
       groupingMode,
       unifiedSearch.orthographicRules,
       unifiedSearch.mushafRasmRules,
     ]
   );
+
+  // مجموعات الصيغ الموحدة المشتركة بين الغرف الثلاث (متزامنة مع إقصاءات الجلسة)
+  const activeFamilyGroups = useMemo(() => {
+    if (!hasActiveSessionExclusions(sessionExclusions)) {
+      return baseFamilyGroups;
+    }
+    return buildWordFamilyGroups(
+      activeRepository,
+      unifiedSearch.searchMode,
+      groupingMode,
+      unifiedSearch.orthographicRules,
+      unifiedSearch.mushafRasmRules
+    );
+  }, [
+    activeRepository,
+    baseFamilyGroups,
+    sessionExclusions,
+    unifiedSearch.searchMode,
+    groupingMode,
+    unifiedSearch.orthographicRules,
+    unifiedSearch.mushafRasmRules,
+  ]);
 
   const selectedFamilyGroup = useMemo(() => {
     if (selectedFamilyId) {
@@ -240,7 +290,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
   const resolveOccurrencesForKeys = (keys: readonly string[]): WordOccurrence[] => {
     const occMap = new Map<number, WordOccurrence>();
     for (const k of keys) {
-      const occs = getOccurrencesForKey(activeRepository, k);
+      const occs = getOccurrencesForKey(baseRepository, k);
       for (const occ of occs) {
         if (!occMap.has(occ.id)) {
           occMap.set(occ.id, occ);
@@ -298,6 +348,46 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
     unifiedSearch.orthographicRules,
     unifiedSearch.mushafRasmRules,
   ]);
+
+  const baseGroupedExplorerSearch = useMemo(() => {
+    if (!explorerSubmittedQuery.trim()) return null;
+    if (!hasActiveSessionExclusions(sessionExclusions)) {
+      return groupedExplorerSearch;
+    }
+    return executeGroupedComprehensiveSearch({
+      query: explorerSubmittedQuery,
+      riwayah,
+      repository: baseRepository,
+      searchMode: unifiedSearch.searchMode,
+      groupingMode,
+      orthographicRules: unifiedSearch.orthographicRules,
+      mushafRasmRules: unifiedSearch.mushafRasmRules,
+    });
+  }, [
+    explorerSubmittedQuery,
+    sessionExclusions,
+    groupedExplorerSearch,
+    riwayah,
+    baseRepository,
+    unifiedSearch.searchMode,
+    groupingMode,
+    unifiedSearch.orthographicRules,
+    unifiedSearch.mushafRasmRules,
+  ]);
+
+  const resolveExplorerBaseOccurrences = (
+    key: string,
+    fallback: readonly WordOccurrence[]
+  ): readonly WordOccurrence[] => {
+    if (explorerSubmittedQuery.trim() && baseGroupedExplorerSearch) {
+      const found = baseGroupedExplorerSearch.scopedEntries.find(e => e.key === key);
+      if (found) return found.matchedOccurrences;
+    }
+    if (!explorerSubmittedQuery.trim()) {
+      return resolveOccurrencesForKeys([key]);
+    }
+    return fallback;
+  };
 
   const explorerFormItems: readonly MergedExplorerFormItem[] = useMemo(() => {
     if (explorerSubmittedQuery.trim() && groupedExplorerSearch) {
@@ -1098,6 +1188,75 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
         </div>
       </header>
 
+      {/* شريط إقصاءات الجلسة الدقيق (يبقى ظاهراً عبر الأقسام مع إمكانية الاستعادة الفورية) */}
+      {hasActiveSessionExclusions(sessionExclusions) && (
+        <div
+          className="rounded-[8px] border border-[#B8935F]/45 bg-[#FBF9F2] dark:bg-[#172322] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+          data-testid="session-exclusions-bar"
+        >
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A] shrink-0">
+              إقصاءات الجلسة النشطة:
+            </span>
+            {Array.from<string>(sessionExclusions.excludedKeys).map(k => (
+              <button
+                key={`ex-key:${k}`}
+                type="button"
+                onClick={() => setSessionExclusions(prev => toggleExcludedKeyInSession(prev, k))}
+                title={`استعادة صيغة ${k}`}
+                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] hover:border-[#1A5C5C] cursor-pointer"
+              >
+                <span className="font-quran text-sm">{k}</span>
+                <span className="text-[10px] text-[#7B8885]">(صيغة)</span>
+                <RotateCcw className="w-3 h-3 text-[#1A5C5C] dark:text-[#C5A16A]" />
+              </button>
+            ))}
+            {Array.from<string>(sessionExclusions.excludedRawForms).map(rf => (
+              <button
+                key={`ex-raw:${rf}`}
+                type="button"
+                onClick={() =>
+                  setSessionExclusions(prev => toggleExcludedRawFormInSession(prev, rf))
+                }
+                title={`استعادة كلمة ${rf}`}
+                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] hover:border-[#1A5C5C] cursor-pointer"
+              >
+                <span className="font-quran text-sm">{rf}</span>
+                <span className="text-[10px] text-[#7B8885]">(كلمة)</span>
+                <RotateCcw className="w-3 h-3 text-[#1A5C5C] dark:text-[#C5A16A]" />
+              </button>
+            ))}
+            {sessionExclusions.excludedOccurrenceIds.size > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setSessionExclusions(prev => ({
+                    ...prev,
+                    excludedOccurrenceIds: new Set<number>(),
+                  }))
+                }
+                title="استعادة المواضع الفردية المستبعدة"
+                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] hover:border-[#1A5C5C] cursor-pointer"
+              >
+                <span className="font-mono tabular-nums">
+                  {sessionExclusions.excludedOccurrenceIds.size.toLocaleString('en-US')} موضع فردي
+                </span>
+                <RotateCcw className="w-3 h-3 text-[#1A5C5C] dark:text-[#C5A16A]" />
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setSessionExclusions(createEmptySessionExclusions())}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-[#1A5C5C] hover:bg-[#134747] dark:bg-[#2B7470] text-white text-[11px] font-bold cursor-pointer shrink-0"
+          >
+            <RotateCcw className="w-3 h-3" />
+            <span>استعادة كافة الإقصاءات</span>
+          </button>
+        </div>
+      )}
+
       {/* ١. نظرة عامة */}
       {activeSection === 'overview' && (
         <div className="space-y-5" data-testid="overview-section">
@@ -1133,12 +1292,14 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                 {topFamilyGroup ? (
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      const baseGrp = baseFamilyGroups.find(g => g.id === topFamilyGroup.id);
+                      const keys = (baseGrp ?? topFamilyGroup).forms.map(f => f.key);
                       openFormOccurrencesModal(
                         topFamilyGroup.displayKey,
-                        resolveOccurrencesForKeys(topFamilyGroup.forms.map(f => f.key))
-                      )
-                    }
+                        resolveOccurrencesForKeys(keys)
+                      );
+                    }}
                     title="عرض المواضع في القرآن الكريم"
                     className="text-3xl font-quran text-[#0F1419] dark:text-[#F4F0E7] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer transition-colors"
                   >
@@ -1154,7 +1315,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                 </span>
               </div>
               <div className="text-xs text-[#7B8885] dark:text-[#7D8C87] mt-1.5 font-mono tabular-nums">
-                {topFamilyGroup
+                {topFamilyGroup && activeRepository.totalWords > 0
                   ? `${((topFamilyGroup.totalCount / activeRepository.totalWords) * 100).toFixed(2)}% من النص`
                   : ''}
               </div>
@@ -1204,6 +1365,8 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
               riwayah={riwayah}
               level={level}
               activeRepository={activeRepository}
+              baseRepository={baseRepository}
+              baseFamilyGroups={baseFamilyGroups}
               topWordsLimit={topWordsLimit}
               onChangeTopWordsLimit={setTopWordsLimit}
               onInspectWord={key => inspectWord(key, 'explorer')}
@@ -1340,7 +1503,10 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                             <button
                               type="button"
                               onClick={() =>
-                                openFormOccurrencesModal(item.key, item.matchedOccurrences)
+                                openFormOccurrencesModal(
+                                  item.key,
+                                  resolveExplorerBaseOccurrences(item.key, item.matchedOccurrences)
+                                )
                               }
                               title="عرض المواضع في القرآن الكريم"
                               className="flex-1 min-w-0 flex items-center justify-between gap-2 text-right cursor-pointer hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] transition-colors"
@@ -1439,12 +1605,45 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                     <div className="flex items-baseline gap-3 flex-wrap">
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          if (!explorerSubmittedQuery.trim() && selectedFamilyGroup) {
+                            const baseGrp = baseFamilyGroups.find(
+                              g => g.id === selectedFamilyGroup.id
+                            );
+                            const keys = (baseGrp ?? selectedFamilyGroup).forms
+                              .map(f => f.key)
+                              .filter(k => !excludedExplorerFormKeys.has(k));
+                            openFormOccurrencesModal(
+                              selectedFamilyGroup.displayKey,
+                              resolveOccurrencesForKeys(keys)
+                            );
+                            return;
+                          }
+                          if (explorerSubmittedQuery.trim() && baseGroupedExplorerSearch) {
+                            const baseItems: MergedExplorerFormItem[] =
+                              baseGroupedExplorerSearch.scopedEntries.map(entry => ({
+                                key: entry.key,
+                                count: entry.matchedCount,
+                                primaryRawForm: entry.primaryOriginalForm,
+                                record: entry.record,
+                                matchedOccurrences: entry.matchedOccurrences,
+                                matchedRawForms: entry.matchedRawForms,
+                              }));
+                            const baseMerged = mergeExplorerFormItems(
+                              baseItems,
+                              excludedExplorerFormKeys
+                            );
+                            openFormOccurrencesModal(
+                              explorerSubmittedQuery.trim(),
+                              baseMerged.mergedOccurrences
+                            );
+                            return;
+                          }
                           openFormOccurrencesModal(
                             explorerSubmittedQuery.trim() || selectedFamilyGroup?.displayKey || '',
                             mergedExplorerSummary.mergedOccurrences
-                          )
-                        }
+                          );
+                        }}
                         title="عرض المواضع في القرآن الكريم"
                         className="text-3xl font-quran text-[#0F1419] dark:text-[#F4F0E7] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer transition-colors"
                       >
@@ -1457,7 +1656,11 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                         {mergedExplorerSummary.activeCount.toLocaleString('en-US')} مرة
                       </span>
                       <span className="text-xs font-mono tabular-nums text-[#7B8885]">
-                        ({((mergedExplorerSummary.activeCount / activeRepository.totalWords) * 100).toFixed(2)}%)
+                        (
+                        {activeRepository.totalWords > 0
+                          ? ((mergedExplorerSummary.activeCount / activeRepository.totalWords) * 100).toFixed(2)
+                          : '0.00'}
+                        %)
                       </span>
                     </div>
 
@@ -1525,7 +1728,10 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                             <button
                               type="button"
                               onClick={() =>
-                                openFormOccurrencesModal(item.key, item.matchedOccurrences)
+                                openFormOccurrencesModal(
+                                  item.key,
+                                  resolveExplorerBaseOccurrences(item.key, item.matchedOccurrences)
+                                )
                               }
                               title="عرض المواضع في القرآن الكريم"
                               className={`inline-flex items-center gap-1.5 px-2.5 py-1 cursor-pointer hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] transition-colors ${
@@ -2693,26 +2899,43 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
         occurrences={modalOccurrencesState?.occurrences ?? []}
         riwayah={riwayah}
         surahNamesMap={surahNamesMap}
+        baseRepository={baseRepository}
+        sessionExclusions={sessionExclusions}
+        onToggleExcludeKey={key =>
+          setSessionExclusions(prev => toggleExcludedKeyInSession(prev, key))
+        }
+        onToggleExcludeRawForm={rawText =>
+          setSessionExclusions(prev => toggleExcludedRawFormInSession(prev, rawText))
+        }
+        onRestoreAllInScope={(keys, rawTexts, occIds) =>
+          setSessionExclusions(prev =>
+            restoreScopeInSessionExclusions(prev, keys, rawTexts, occIds)
+          )
+        }
         excludedOccurrenceIds={
           modalOccurrencesState?.scope === 'relations-target'
             ? excludedRelationOccurrenceIds
             : modalOccurrencesState?.scope === 'relations-compare'
               ? excludedCompareOccurrenceIds
-              : undefined
+              : sessionExclusions.excludedOccurrenceIds
         }
         onToggleExcludeOccurrences={
           modalOccurrencesState?.scope === 'relations-target'
             ? ids => toggleExcludedOccurrenceSet(setExcludedRelationOccurrenceIds, ids)
             : modalOccurrencesState?.scope === 'relations-compare'
               ? ids => toggleExcludedOccurrenceSet(setExcludedCompareOccurrenceIds, ids)
-              : undefined
+              : ids =>
+                  setSessionExclusions(prev => toggleExcludedOccurrencesInSession(prev, ids))
         }
         onClearExcludedOccurrences={
           modalOccurrencesState?.scope === 'relations-target'
             ? ids => clearExcludedOccurrenceSet(setExcludedRelationOccurrenceIds, ids)
             : modalOccurrencesState?.scope === 'relations-compare'
               ? ids => clearExcludedOccurrenceSet(setExcludedCompareOccurrenceIds, ids)
-              : undefined
+              : ids =>
+                  setSessionExclusions(prev =>
+                    restoreScopeInSessionExclusions(prev, [], [], ids)
+                  )
         }
       />
 

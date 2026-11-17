@@ -49,6 +49,8 @@ export interface TopWordsRankingCardProps {
   groupingMode?: RelationGroupingMode;
   onChangeGroupingMode?: (mode: RelationGroupingMode) => void;
   activeFamilyGroups?: readonly WordFamilyGroup[];
+  baseRepository?: WordFrequencyRepository;
+  baseFamilyGroups?: readonly WordFamilyGroup[];
   onOpenFormOccurrences?: (title: string, occurrences: readonly WordOccurrence[]) => void;
 }
 
@@ -64,6 +66,8 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
   groupingMode: externalGroupingMode,
   onChangeGroupingMode,
   activeFamilyGroups,
+  baseRepository,
+  baseFamilyGroups,
   onOpenFormOccurrences,
 }) => {
   const localUnifiedSearch = useUnifiedSearchState('orthographic');
@@ -238,20 +242,29 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
 
   const draftKeySet = useMemo(() => new Set(draftMemberKeys), [draftMemberKeys]);
 
+  const modalLookupRepo = baseRepository ?? activeRepository;
+
   const resolveKeyOccurrences = (key: string): WordOccurrence[] =>
-    getOccurrencesForKey(activeRepository, key);
+    getOccurrencesForKey(modalLookupRepo, key);
 
   const resolveRowOccurrences = (row: TopWordsDisplayRow): WordOccurrence[] => {
     if (row.isCustomGroup || row.isFamilyGroup) {
+      const baseGroup =
+        row.isFamilyGroup && row.familyGroupId && baseFamilyGroups
+          ? baseFamilyGroups.find(g => g.id === row.familyGroupId)
+          : undefined;
+      const memberKeys = baseGroup
+        ? baseGroup.forms.map(m => m.key)
+        : row.members.map(m => m.key);
       const occMap = new Map<number, WordOccurrence>();
-      for (const member of row.members) {
-        for (const occ of getOccurrencesForKey(activeRepository, member.key)) {
+      for (const key of memberKeys) {
+        for (const occ of getOccurrencesForKey(modalLookupRepo, key)) {
           if (!occMap.has(occ.id)) occMap.set(occ.id, occ);
         }
       }
       return Array.from(occMap.values()).sort((a, b) => a.id - b.id);
     }
-    const keyOccs = getOccurrencesForKey(activeRepository, row.sourceRecordKey);
+    const keyOccs = getOccurrencesForKey(modalLookupRepo, row.sourceRecordKey);
     if (breakdownMode === 'raw_forms') {
       return keyOccs.filter(occ => occ.rawText === row.displayKey);
     }
