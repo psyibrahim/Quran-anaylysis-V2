@@ -375,38 +375,54 @@ export const PROTECTED_SINGULARS = new Set([
 ]);
 
 /**
- * Recognized dual nouns in the Quran.
+ * Canonical unvocalized dual stems whose oblique (-ين) or short (<5-char -ان) surface form
+ * cannot be structurally disambiguated from plural -ين or non-dual nouns without lexical knowledge.
+ * Definite (الـ), prepositional ([بلك]ال? / للـ), and initial-hamza variants are resolved by rule
+ * in `detectQuranicDual` rather than duplicated here.
  */
 export const KNOWN_DUAL_STEMS = new Set([
-  'بحرين', 'البحرين', 'مغربين', 'المغربين', 'المشرقين',
-  'رجلين', 'الرجلين', 'رجلان', 'الرجلان',
-  'عينين', 'العينين', 'عينان', 'العينان',
-  'زوجين', 'الزوجين', 'زوجان', 'الزوجان',
-  'طرفين', 'الطرفين', 'طرفي', 'الطرفي',
-  'فيتين', 'الفيتين', 'فئتين', 'الفئتين', 'فئتان', 'الفئتان',
-  'جنتين', 'الجنتين', 'جنتان', 'الجنتان',
-  'قريتين', 'القريتين', 'قريتان', 'القريتان',
-  'ابنين', 'ابنان', 'ابنتين',
-  'شفتين', 'الشفتين', 'نجدين', 'النجدين',
-  'يدين', 'اليدين', 'يدان', 'اليدان',
-  'قدمين', 'القدمين', 'قدمان', 'القدمان',
-  'الوالدين', 'والدين', 'مرتين', 'مرتان', 'كرتين',
-  'طائفتين', 'الطائفتين', 'طائفتان', 'الطائفتان',
-  'فريقين', 'الفريقين', 'فريقان', 'الفريقان',
-  'حسنيين', 'الحسنيين', 'أختين', 'الأختين', 'اختين', 'الاختين', 'أختان',
-  'أنثيين', 'الأنثيين', 'انثيين', 'الانثيين',
-  'أجلين', 'الأجلين', 'اجلين', 'الاجلين',
-  'سدين', 'السدين', 'صدفين', 'الصدفين', 'قرنين', 'القرنين',
-  'ثقلان', 'الثقلان', 'ثقلين', 'الثقلين',
-  'مئتين', 'مائتين', 'ألفين', 'الفين', 'شهيدين',
-  'حولين', 'شهرين', 'عامين', 'يومين', 'ضعفين', 'كفلين',
-  'غلامين', 'لغلامين', 'يتيمين', 'بشرين', 'امرأتين', 'امراتين',
-  'هاتين', 'هذان', 'هذين', 'آيتين', 'ءايتين', 'ايتين',
-  'قوسين', 'كعبين', 'الكعبين', 'حزبين', 'الحزبين', 'قلبين', 'دائبين', 'عبدين',
-  'الذكرين', 'ءالذكرين',
-  'اثنين', 'الاثنين', 'اثنتين', 'الاثنتين', 'اثنان', 'الاثنان', 'اثنتان', 'الاثنتان',
-  'كلاهما', 'كلتاهما', 'كليهما', 'كلتيهما', 'يدا', 'عيني', 'طرفي', 'يديه', 'عينيه', 'طرفيه'
+  'بحرين', 'مغربين', 'رجلين', 'عينين', 'زوجين', 'طرفين', 'فئتين', 'جنتين', 'قريتين',
+  'ابنين', 'ابنتين', 'شفتين', 'نجدين', 'يدين', 'يدان', 'قدمين', 'والدين', 'مرتين',
+  'كرتين', 'طائفتين', 'فريقين', 'حسنيين', 'اختين', 'انثيين', 'اجلين', 'سدين', 'صدفين',
+  'قرنين', 'ثقلين', 'مئتين', 'مائتين', 'الفين', 'شهيدين', 'حولين', 'شهرين', 'عامين',
+  'يومين', 'ضعفين', 'كفلين', 'غلامين', 'يتيمين', 'بشرين', 'امراتين', 'هاتين', 'هذان',
+  'هذين', 'ايتين', 'قوسين', 'كعبين', 'حزبين', 'قلبين', 'دائبين', 'عبدين',
+  'المشرقين', 'الذكرين'
 ]);
+
+function normalizeDualLookupKey(s: string): string {
+  return s
+    .replace(/^ء(?=ال)/, '')
+    .replace(/^ءا/, 'ا')
+    .replace(/^[أإآء]/, 'ا')
+    .replace(/[أإآ]/g, 'ا');
+}
+
+function matchesCanonicalDualStem(stripped: string): boolean {
+  const norm = normalizeDualLookupKey(stripped);
+  let defNormalized = norm;
+  if (defNormalized.startsWith('لل') && defNormalized.length >= 6) {
+    defNormalized = 'ال' + defNormalized.slice(2);
+  } else if (/^[بلك]ال/.test(defNormalized) && defNormalized.length >= 7) {
+    defNormalized = defNormalized.slice(1);
+  }
+
+  const candidates = [defNormalized];
+  if (defNormalized.startsWith('ال') && defNormalized.length >= 6) {
+    candidates.push(defNormalized.slice(2));
+  } else if (/^[بلك]/.test(defNormalized) && defNormalized.length >= 6) {
+    candidates.push(defNormalized.slice(1));
+  }
+
+  for (const c of candidates) {
+    if (KNOWN_DUAL_STEMS.has(c)) {
+      // Keep definite-only entries strict so indefinite مُشْرِقِينَ stays plural
+      if (c === 'المشرقين' && defNormalized !== 'المشرقين') continue;
+      return true;
+    }
+  }
+  return false;
+}
 
 export interface DualDetectionResult {
   isDual: boolean;
@@ -437,8 +453,8 @@ export function detectQuranicDual(w: string, rawWord?: string): DualDetectionRes
     .trim();
   const isExplicitPluralYeen = /\u0650\u064A\u0646[\u064E\u064F\u0650]?$/.test(vocalizedSource);
 
-  // 2. Explicit dual list (both nominative & oblique; never override explicit vocalized ـِينَ plural)
-  if (KNOWN_DUAL_STEMS.has(stripped) && !isExplicitPluralYeen) {
+  // 2. Canonical dual lookup with rule-based prefix & hamza normalization (never override explicit vocalized ـِينَ plural)
+  if (matchesCanonicalDualStem(stripped) && !isExplicitPluralYeen) {
     const isNom = stripped.endsWith('ان') || stripped.endsWith('ا');
     return { 
       isDual: true, 

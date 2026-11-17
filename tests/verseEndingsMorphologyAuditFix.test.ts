@@ -17,6 +17,7 @@ import {
   type Level1StandardConfig
 } from '../src/types/verseEndingsStandards';
 import {
+  KNOWN_DUAL_STEMS,
   analyzeQuranWordToken,
   detectQuranicDual,
   stemNounToken
@@ -94,6 +95,16 @@ describe('Verse Endings & Morphology Structural Audit Fixes', () => {
     assert.equal(classifyLevel1VerseEnding('بين', rawiyPrevCfg).key, 'ـين');
     assert.equal(classifyLevel1VerseEnding('بين', collapseCfg).key, 'ـين');
     assert.equal(classifyLevel1VerseEnding('بين', last2OrthoCfg).key, 'ـين');
+    const preserveMaddOffCfg: Level1StandardConfig = {
+      ...rawiyPrevCfg,
+      diacritics: { ...rawiyPrevCfg.diacritics, preserveMadd: false }
+    };
+    const allCollapsedCfg: Level1StandardConfig = {
+      ...collapseCfg,
+      diacritics: { ...collapseCfg.diacritics, preserveMadd: false }
+    };
+    assert.equal(classifyLevel1VerseEnding('بين', preserveMaddOffCfg).key, 'ـين');
+    assert.equal(classifyLevel1VerseEnding('بين', allCollapsedCfg).key, 'ـين');
 
     // True Madd Yaa (kasra + unvocalized ي) still classifies as Madd Yaa
     const maddL2 = classifyVerseEnding('مُبِين');
@@ -193,17 +204,39 @@ describe('Verse Endings & Morphology Structural Audit Fixes', () => {
       );
     }
 
-    // Other attached pronouns continue working structurally
+    // Other attached pronouns & structural non-pronoun guards
     assert.equal(extractVerseEndingFeatures('قُلُوبُهُمْ').orthographic.attachedPronoun?.bareSuffix, 'هم');
+    assert.equal(extractVerseEndingFeatures('عَلَيْهِمُو').orthographic.attachedPronoun?.bareSuffix, 'همو');
     assert.equal(extractVerseEndingFeatures('بُيُوتِكُمْ').orthographic.attachedPronoun?.bareSuffix, 'كم');
+    assert.equal(extractVerseEndingFeatures('رَبُّكُمَا').orthographic.attachedPronoun?.bareSuffix, 'كما');
+    assert.equal(extractVerseEndingFeatures('أَمْرِهِمَا').orthographic.attachedPronoun?.bareSuffix, 'هما');
     assert.equal(extractVerseEndingFeatures('وَسُقْيَٰهَا').orthographic.attachedPronoun?.bareSuffix, 'ها');
     assert.equal(extractVerseEndingFeatures('صَدْرِى').orthographic.attachedPronoun?.bareSuffix, 'ي');
     assert.equal(extractVerseEndingFeatures('نَفْسِهِ').orthographic.attachedPronoun?.bareSuffix, 'ه');
     assert.equal(extractVerseEndingFeatures('مَكَانَكَ').orthographic.attachedPronoun?.bareSuffix, 'ك');
+    assert.equal(extractVerseEndingFeatures('كَٱلْعِهْنِ').orthographic.attachedPronoun, null);
+    assert.equal(extractVerseEndingFeatures('كِتَٰبِيَهْ').orthographic.attachedPronoun, null);
   });
 
   test('5. Dual vs sound masculine plural & المغربين across mutashabihatEngine & wordComparisonUnified', () => {
-    const dualCases = ['ٱلْمَغْرِبَيْنِ', 'ٱلْمَشْرِقَيْنِ', 'مُسْلِمَيْنِ', 'مُؤْمِنَيْنِ', 'بَحْرَيْنِ', 'رَجُلَانِ'];
+    // KNOWN_DUAL_STEMS must remain a compact canonical core (not a bloated exception list)
+    assert.ok(
+      KNOWN_DUAL_STEMS.size <= 60,
+      `Expected compact canonical KNOWN_DUAL_STEMS (<= 60), got ${KNOWN_DUAL_STEMS.size}`
+    );
+
+    const dualCases = [
+      'ٱلْمَغْرِبَيْنِ',
+      'ٱلْمَشْرِقَيْنِ',
+      'وَبِٱلْوَٰلِدَيْنِ',
+      'كَامِلَيْنِ',
+      'مُتَتَابِعَيْنِ',
+      'خَٰلِدَيْنِ',
+      'مُسْلِمَيْنِ',
+      'مُؤْمِنَيْنِ',
+      'بَحْرَيْنِ',
+      'رَجُلَانِ'
+    ];
     for (const d of dualCases) {
       const analysis = analyzeQuranWordToken(d);
       assert.equal(analysis.morphology.grammaticalNumber, 'dual', `${d} must be dual`);
@@ -213,13 +246,25 @@ describe('Verse Endings & Morphology Structural Audit Fixes', () => {
       assert.equal(detectQuranicDual(norm, d).isDual, true);
     }
 
+    // Unvocalized prefixed duals must resolve via prefix-normalization rules without duplicating stems
+    for (const uDual of ['بالمغربين', 'للمغربين', 'للمشرقين', 'بالمشرقين', 'للوالدين', 'بالوالدين', 'لغلامين', 'لبشرين', 'ءالذكرين', 'مئتين']) {
+      assert.equal(detectQuranicDual(uDual).isDual, true, `Unvocalized ${uDual} must resolve as dual`);
+      assert.equal(stemNounToken(uDual), uDual, `Unvocalized ${uDual} must not truncate -ين`);
+    }
+
+    // Non-duals with similar shapes must remain non-dual
+    assert.equal(detectQuranicDual('ميتين').isDual, false);
+    assert.equal(detectQuranicDual('مَيِّتِينَ').isDual, false);
+    assert.equal(detectQuranicDual('مُشْرِقِينَ').isDual, false);
+    assert.equal(detectQuranicDual('ٱلْخَٰلِدِينَ').isDual, false);
+
     // Short 5-letter ال*ين singulars must never truncate to 1-letter stems (الع / الد)
     assert.equal(stemNounToken('العين', 'ٱلْعَيْنِ'), 'العين');
     assert.equal(stemNounToken('الدين', 'ٱلدِّينِ'), 'الدين');
     assert.notEqual(analyzeQuranWordToken('ٱلْعَيْنِ').morphology.grammaticalNumber, 'plural');
 
     // True sound masculine plurals are still detected & stemmed properly
-    for (const p of ['ٱلْمُسْلِمِينَ', 'ٱلْمُفْلِحُونَ', 'مُشْرِقِينَ']) {
+    for (const p of ['ٱلْمُسْلِمِينَ', 'ٱلْمُفْلِحُونَ', 'مُشْرِقِينَ', 'ٱلْخَٰلِدِينَ']) {
       const analysis = analyzeQuranWordToken(p);
       assert.equal(analysis.morphology.grammaticalNumber, 'plural');
       assert.equal(analysis.morphology.pluralType, 'masculine_sound');
