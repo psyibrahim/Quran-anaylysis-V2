@@ -1,6 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useTheme } from '../context/ThemeContext';
+import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
+import { isAnalyticalSplitActive } from '../utils/statisticalStandardsEngine';
 import { SurahData, LetterStatsData, GlobalLetterStat } from '../types';
 import {
   MUQATTAAT_SURAHS,
@@ -37,6 +39,8 @@ const OpeningsAndFamiliesLabComponent: React.FC<OpeningsAndFamiliesLabProps> = (
 }) => {
   const { theme } = useTheme();
   const { corpus } = useQuranCorpus();
+  const { activeProfile } = useStatisticalStandards();
+  const isSplitActive = isAnalyticalSplitActive(activeProfile);
   const isDark = theme === 'dark';
   const isLight = !isDark;
 
@@ -69,7 +73,10 @@ const OpeningsAndFamiliesLabComponent: React.FC<OpeningsAndFamiliesLabProps> = (
   const familyStats = useMemo(() => {
     const familySurahs = surahs.filter(s => currentFamily.surahNumbers.includes(s.number));
     const totalAyahs = familySurahs.reduce((acc, s) => acc + (s.totalAyahs || 0), 0);
-    const totalWords = familySurahs.reduce((acc, s) => acc + (s.totalWords || 0), 0);
+    const totalWords = familySurahs.reduce(
+      (acc, s) => acc + (isSplitActive ? (s.totalAnalyticalUnits ?? s.totalWords ?? 0) : (s.totalWords || 0)),
+      0
+    );
     const totalChars = familySurahs.reduce((acc, s) => acc + (s.totalChars || s.letters?.totalLettersPlain || 0), 0);
     const avgVerseLength = totalAyahs > 0 ? Number((totalWords / totalAyahs).toFixed(1)) : 0;
 
@@ -81,7 +88,7 @@ const OpeningsAndFamiliesLabComponent: React.FC<OpeningsAndFamiliesLabProps> = (
       totalChars,
       avgVerseLength
     };
-  }, [surahs, currentFamily]);
+  }, [surahs, currentFamily, isSplitActive]);
 
   // Muqatta'at letter frequency analysis inside the selected surah
   const openingLettersStats = useMemo(() => {

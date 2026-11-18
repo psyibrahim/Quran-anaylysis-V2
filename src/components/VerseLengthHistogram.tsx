@@ -15,7 +15,7 @@ import {
 import { SurahData, QuranAyah } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
-import { analyzeTextWithStandard, tokenizeOriginalQuranWords, tokenizeStatisticalUnits } from '../utils/statisticalStandardsEngine';
+import { analyzeTextWithStandard, tokenizeOriginalQuranWords, tokenizeStatisticalUnits, isAnalyticalSplitActive, isWawConjunctionActive } from '../utils/statisticalStandardsEngine';
 import { formatSurahName } from '../utils/arabic';
 import { ChartMidpointMarker } from './ChartMidpointMarker';
 
@@ -127,7 +127,8 @@ export const VerseLengthHistogram: React.FC<VerseLengthHistogramProps> = ({
 
   const { activeProfile } = useStatisticalStandards();
 
-  const isCliticsActive = activeProfile.wordRules.tokenizationStrategy === 'morphological_clitics';
+  const isCliticsActive = isAnalyticalSplitActive(activeProfile);
+  const isWawConjunction = isWawConjunctionActive(activeProfile);
   const [metricType, setMetricType] = useState<'words' | 'analyticalUnits' | 'chars'>('words');
   const effectiveMetricType: 'words' | 'analyticalUnits' | 'chars' =
     !isCliticsActive && metricType === 'analyticalUnits' ? 'words' : metricType;
@@ -301,7 +302,7 @@ export const VerseLengthHistogram: React.FC<VerseLengthHistogramProps> = ({
                     : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
                 }`}
               >
-                طول بالوحدات التحليلية
+                {isWawConjunction ? 'وحدات (فصل الواو)' : 'طول بالوحدات التحليلية'}
               </button>
             )}
             <button

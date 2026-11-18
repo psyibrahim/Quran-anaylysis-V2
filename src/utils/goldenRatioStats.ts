@@ -81,9 +81,17 @@ export interface QuranGoldenRatioGlobalStats {
   highConvergenceSurahsCount: number; // >= 80%
 }
 
-export function calculateQuranGoldenRatioStats(surahs: SurahData[]): QuranGoldenRatioGlobalStats {
+export function calculateQuranGoldenRatioStats(
+  surahs: SurahData[],
+  useAnalyticalUnits: boolean = false
+): QuranGoldenRatioGlobalStats {
+  const getWords = (s: SurahData) =>
+    useAnalyticalUnits ? (s.totalAnalyticalUnits ?? s.totalWords) : s.totalWords;
+  const getTtr = (s: SurahData) =>
+    useAnalyticalUnits ? (s.analyticalVocabularyDiversity ?? s.vocabularyDiversity) : s.vocabularyDiversity;
+
   const totalSurahs = surahs.length || 114;
-  const totalWords = surahs.reduce((acc, s) => acc + s.totalWords, 0);
+  const totalWords = surahs.reduce((acc, s) => acc + getWords(s), 0);
   const totalAyahs = surahs.reduce((acc, s) => acc + s.totalAyahs, 0);
   
   const meanWordsPerSurah = Number((totalWords / totalSurahs).toFixed(2));
@@ -91,14 +99,14 @@ export function calculateQuranGoldenRatioStats(surahs: SurahData[]): QuranGolden
   const grandWordsToAyahsRatio = Number((totalWords / Math.max(1, totalAyahs)).toFixed(2));
   
   // Median calculation
-  const sortedWords = [...surahs].map(s => s.totalWords).sort((a, b) => a - b);
+  const sortedWords = [...surahs].map(s => getWords(s)).sort((a, b) => a - b);
   const mid = Math.floor(sortedWords.length / 2);
   const medianWordsPerSurah = sortedWords.length % 2 !== 0
     ? sortedWords[mid]
     : Number(((sortedWords[mid - 1] + sortedWords[mid]) / 2).toFixed(1));
     
   // Standard Deviation
-  const variance = surahs.reduce((acc, s) => acc + Math.pow(s.totalWords - meanWordsPerSurah, 2), 0) / totalSurahs;
+  const variance = surahs.reduce((acc, s) => acc + Math.pow(getWords(s) - meanWordsPerSurah, 2), 0) / totalSurahs;
   const stdDevWords = Number(Math.sqrt(variance).toFixed(2));
   
   // Benchmarks based on PHI
@@ -160,8 +168,9 @@ export function calculateQuranGoldenRatioStats(surahs: SurahData[]): QuranGolden
   ];
 
   const surahStats: SurahGoldenStat[] = surahs.map((surah) => {
-    const ratioToMean = Number((surah.totalWords / meanWordsPerSurah).toFixed(4));
-    const differenceFromMean = surah.totalWords - meanWordsPerSurah;
+    const surahWords = getWords(surah);
+    const ratioToMean = Number((surahWords / meanWordsPerSurah).toFixed(4));
+    const differenceFromMean = surahWords - meanWordsPerSurah;
     
     // Find nearest golden tier
     let bestTier = goldenTiers[0];
@@ -190,7 +199,7 @@ export function calculateQuranGoldenRatioStats(surahs: SurahData[]): QuranGolden
     
     // Internal Golden Cut
     const internalGoldenAyah = Math.max(1, Math.min(surah.totalAyahs, Math.round(surah.totalAyahs * PHI_INV)));
-    const internalGoldenWord = Math.max(1, Math.min(surah.totalWords, Math.round(surah.totalWords * PHI_INV)));
+    const internalGoldenWord = Math.max(1, Math.min(surahWords, Math.round(surahWords * PHI_INV)));
     const majorAyahs = internalGoldenAyah;
     const minorAyahs = Math.max(1, surah.totalAyahs - internalGoldenAyah);
     const internalAyahsPhiRatio = Number((majorAyahs / minorAyahs).toFixed(4));
@@ -211,11 +220,11 @@ export function calculateQuranGoldenRatioStats(surahs: SurahData[]): QuranGolden
       englishName: surah.englishName,
       isMeccan: surah.isMeccan ?? (surah.revelationType === 'Meccan'),
       revelationType: surah.revelationType,
-      totalWords: surah.totalWords,
+      totalWords: surahWords,
       totalAyahs: surah.totalAyahs,
       totalChars: surah.totalChars,
-      ttr: surah.vocabularyDiversity,
-      avgAyahWords: Number((surah.totalWords / Math.max(1, surah.totalAyahs)).toFixed(2)),
+      ttr: getTtr(surah),
+      avgAyahWords: Number((surahWords / Math.max(1, surah.totalAyahs)).toFixed(2)),
       ratioToMean,
       differenceFromMean: Math.round(differenceFromMean),
       nearestTier: bestTier,

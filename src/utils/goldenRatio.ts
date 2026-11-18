@@ -4,7 +4,9 @@ import { StatisticalStandardProfile } from '../types/statisticalStandards';
 import {
   BASELINE_STANDARD_PROFILE,
   analyzeTextWithStandard,
-  getTerminalCategories
+  getTerminalCategories,
+  isAnalyticalSplitActive,
+  tokenizeWordsWithStandard
 } from './statisticalStandardsEngine';
 
 export interface GoldenAyahDetail {
@@ -398,6 +400,7 @@ export function calculateSurahGoldenRatio(
         }
       }
 
+      const isSplitActive = isAnalyticalSplitActive(activeProfile);
       const wordsCountInAyah = validSimTokens.length;
       const simToUthMap = alignSimpleToUthmani(
         validSimTokens.map(t => t.raw),
@@ -406,33 +409,71 @@ export function calculateSurahGoldenRatio(
 
       const ayahWords: typeof allWords = [];
       for (let w = 0; w < wordsCountInAyah; w++) {
-        wordCounter++;
         const simWordObj = validSimTokens[w];
         const wordSim = simWordObj.raw;
         const uthWordIdx = simToUthMap[w] ?? Math.min(w, Math.max(0, validUthTokens.length - 1));
         const uthWordObj = validUthTokens[uthWordIdx] || { raw: wordSim, tokenIndex: simWordObj.tokenIndex };
         const wordUth = uthWordObj.raw;
 
-        const wordItem = {
-          globalWordIndex: wordCounter,
-          wordIndexInAyah: w + 1,
-          uthWordIndexInAyah: uthWordIdx + 1,
-          uthTokenIndexInAyah: uthWordObj.tokenIndex,
-          simTokenIndexInAyah: simWordObj.tokenIndex,
-          totalWordsInAyah: wordsCountInAyah,
-          ayahNumber: ayah.numberInSurah,
-          numberInQuran: ayah.numberInQuran,
-          wordTextUthmani: wordUth,
-          wordTextSimple: wordSim,
-          hostAyahTextUthmani: ayah.textUthmani,
-          hostAyahTextSimple: ayah.textSimple,
-          hostAyahWordsUthmani: rawUthTokens,
-          hostAyahWordsSimple: rawSimTokens,
-          juz: ayah.juz,
-          page: ayah.page
-        };
-        allWords.push(wordItem);
-        ayahWords.push(wordItem);
+        if (isSplitActive) {
+          const uthParts = tokenizeWordsWithStandard(wordUth, activeProfile);
+          const simParts = tokenizeWordsWithStandard(wordSim, activeProfile);
+          const countParts = Math.max(1, uthParts.length);
+          for (let p = 0; p < countParts; p++) {
+            wordCounter++;
+            const partUth = uthParts[p] || wordUth;
+            const partSim = simParts[p] || partUth;
+            const wordItem = {
+              globalWordIndex: wordCounter,
+              wordIndexInAyah: ayahWords.length + 1,
+              uthWordIndexInAyah: uthWordIdx + 1,
+              uthTokenIndexInAyah: uthWordObj.tokenIndex,
+              simTokenIndexInAyah: simWordObj.tokenIndex,
+              totalWordsInAyah: wordsCountInAyah, // backfilled below after loop
+              ayahNumber: ayah.numberInSurah,
+              numberInQuran: ayah.numberInQuran,
+              wordTextUthmani: partUth,
+              wordTextSimple: partSim,
+              hostAyahTextUthmani: ayah.textUthmani,
+              hostAyahTextSimple: ayah.textSimple,
+              hostAyahWordsUthmani: rawUthTokens,
+              hostAyahWordsSimple: rawSimTokens,
+              juz: ayah.juz,
+              page: ayah.page
+            };
+            allWords.push(wordItem);
+            ayahWords.push(wordItem);
+          }
+        } else {
+          wordCounter++;
+          const wordItem = {
+            globalWordIndex: wordCounter,
+            wordIndexInAyah: w + 1,
+            uthWordIndexInAyah: uthWordIdx + 1,
+            uthTokenIndexInAyah: uthWordObj.tokenIndex,
+            simTokenIndexInAyah: simWordObj.tokenIndex,
+            totalWordsInAyah: wordsCountInAyah,
+            ayahNumber: ayah.numberInSurah,
+            numberInQuran: ayah.numberInQuran,
+            wordTextUthmani: wordUth,
+            wordTextSimple: wordSim,
+            hostAyahTextUthmani: ayah.textUthmani,
+            hostAyahTextSimple: ayah.textSimple,
+            hostAyahWordsUthmani: rawUthTokens,
+            hostAyahWordsSimple: rawSimTokens,
+            juz: ayah.juz,
+            page: ayah.page
+          };
+          allWords.push(wordItem);
+          ayahWords.push(wordItem);
+        }
+      }
+
+      if (isSplitActive && ayahWords.length > 0) {
+        const effectiveAyahUnits = ayahWords.length;
+        for (const aw of ayahWords) {
+          aw.totalWordsInAyah = effectiveAyahUnits;
+        }
       }
 
       // Analyze units in this ayah using the active statistical profile
@@ -497,7 +538,7 @@ export function calculateSurahGoldenRatio(
           uthWordIndexInAyah: parentWord ? parentWord.uthWordIndexInAyah : 1,
           uthTokenIndexInAyah: parentWord ? parentWord.uthTokenIndexInAyah : 0,
           simTokenIndexInAyah: parentWord ? parentWord.simTokenIndexInAyah : 0,
-          totalWordsInAyah: wordsCountInAyah,
+          totalWordsInAyah: ayahWords.length || wordsCountInAyah,
           ayahNumber: ayah.numberInSurah,
           numberInQuran: ayah.numberInQuran,
           wordTextUthmani: parentWord ? parentWord.wordTextUthmani : (span?.text || unit.unitChar),
@@ -511,7 +552,9 @@ export function calculateSurahGoldenRatio(
     }
   }
 
-  const effectiveTotalWords = allWords.length > 0 ? allWords.length : totalWords;
+  const effectiveTotalWords = allWords.length > 0
+    ? allWords.length
+    : (isAnalyticalSplitActive(activeProfile) ? (surah.totalAnalyticalUnits ?? totalWords) : totalWords);
   const effectiveTotalChars = allChars.length > 0 ? allChars.length : surah.totalChars;
 
   // Golden cut for words
@@ -555,15 +598,19 @@ export function calculateSurahGoldenRatio(
     if (targetAyah) {
       goldenAyahTextUthmani = targetAyah.textUthmani;
       goldenAyahTextSimple = targetAyah.textSimple;
-      const targetSimTokens = targetAyah.textSimple.trim().split(/\s+/).filter(Boolean);
-      let targetAyahWords = 0;
-      for (const tok of targetSimTokens) {
-        const cleanLetters = cleanArabicLetters(tok);
-        if (cleanLetters.length > 0) {
-          targetAyahWords++;
+      if (isAnalyticalSplitActive(activeProfile)) {
+        goldenAyahWordCount = tokenizeWordsWithStandard(targetAyah.textUthmani || targetAyah.textSimple || '', activeProfile).length;
+      } else {
+        const targetSimTokens = targetAyah.textSimple.trim().split(/\s+/).filter(Boolean);
+        let targetAyahWords = 0;
+        for (const tok of targetSimTokens) {
+          const cleanLetters = cleanArabicLetters(tok);
+          if (cleanLetters.length > 0) {
+            targetAyahWords++;
+          }
         }
+        goldenAyahWordCount = targetAyahWords;
       }
-      goldenAyahWordCount = targetAyahWords;
       // Exact statistical units in this ayah under active profile
       const targetAyahAnalysis = analyzeTextWithStandard(targetAyah.textUthmani || targetAyah.textSimple, activeProfile);
       goldenAyahCharCount = targetAyahAnalysis.totalUnits;

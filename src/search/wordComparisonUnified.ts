@@ -34,6 +34,7 @@ import { mapWhitespaceTokens, tokenizeAyah } from './tokenizer';
 import { parseSearchQuery } from './queryParser';
 import { stripWaqfAndControlMarks } from './searchResultGrouping';
 import { HighlightSpanInput } from './highlightSpans';
+import { countUniquePhysicalSpans } from './queryMatchAggregation';
 import { getCleanSurahName } from '../utils/arabic';
 
 function formatSurahTitle(rawName: string): string {
@@ -149,33 +150,7 @@ export function countMergedUniquePositions(
     rawMatchEnd: number;
   }>
 ): number {
-  if (occs.length === 0) return 0;
-
-  const byAyah = new Map<string, Array<{ start: number; end: number }>>();
-  for (const occ of occs) {
-    const key = `${occ.surahNumber}:${occ.verseNumber}`;
-    let list = byAyah.get(key);
-    if (!list) {
-      list = [];
-      byAyah.set(key, list);
-    }
-    list.push({ start: occ.rawMatchStart, end: occ.rawMatchEnd });
-  }
-
-  let uniqueCount = 0;
-  for (const intervals of byAyah.values()) {
-    intervals.sort((a, b) => a.start - b.start || b.end - a.end);
-    let currentEnd = -1;
-    for (const iv of intervals) {
-      if (currentEnd === -1 || iv.start >= currentEnd) {
-        uniqueCount++;
-        currentEnd = iv.end;
-      } else if (iv.end > currentEnd) {
-        currentEnd = iv.end;
-      }
-    }
-  }
-  return uniqueCount;
+  return countUniquePhysicalSpans(occs);
 }
 
 /**

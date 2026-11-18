@@ -1,6 +1,11 @@
 import { QuranSurahCorpus } from '../types';
+import { WordStatisticalRules } from '../types/statisticalStandards';
 import { toCanonicalLexicalLemma, cleanQuranicWord, LexicalTokenStage } from './arabic';
 import { normalizeOrthographicText, DEFAULT_ORTHOGRAPHIC_RULES } from '../search';
+import {
+  BASELINE_STANDARD_PROFILE,
+  tokenizeStatisticalUnitsDetailed,
+} from './statisticalStandardsEngine';
 import { 
   ARABIC_PREPOSITIONS, 
   ARABIC_CONJUNCTIONS, 
@@ -204,11 +209,12 @@ export function analyzeSurahLexiconAdvanced(
   surah: QuranSurahCorpus, 
   excludeStopwords: boolean = false,
   unifyLemmas: boolean = true,
-  corpusId?: string
+  corpusId?: string,
+  tokenizationStrategy: WordStatisticalRules['tokenizationStrategy'] = 'whitespace'
 ): SurahLexicalAnalysis {
   const ayahs = surah.ayahs || [];
   const cid = corpusId || surah.mushaf || getCorpusId(surah);
-  const cacheKey = `${cid}_${surah.number}_${excludeStopwords ? 1 : 0}_${unifyLemmas ? 1 : 0}_${ayahs.length}`;
+  const cacheKey = `${cid}_${surah.number}_${excludeStopwords ? 1 : 0}_${unifyLemmas ? 1 : 0}_${tokenizationStrategy}_${ayahs.length}`;
   const cached = surahAnalysisCache.get(cacheKey);
   if (cached) {
     return cached;
@@ -219,35 +225,57 @@ export function analyzeSurahLexiconAdvanced(
   let totalTokens = 0;
   let stopwordsExcludedCount = 0;
 
+  const useAnalyticalTokenizer = tokenizationStrategy !== 'whitespace';
+  const isMorphClitics = tokenizationStrategy === 'morphological_clitics';
+  const tokenProfile = useAnalyticalTokenizer
+    ? {
+        ...BASELINE_STANDARD_PROFILE,
+        wordRules: {
+          ...BASELINE_STANDARD_PROFILE.wordRules,
+          tokenizationStrategy,
+        },
+      }
+    : null;
+
+  const processToken = (rawTok: string) => {
+    const clean = getCachedCleanWord(rawTok);
+    // التحقق من وجود كلمة صالحة (صيانة الحروف المقطعة الأحادية ص، ق، ن والواو المفصولة)
+    if (!clean || clean.length < 1) return;
+
+    const lemma = unifyLemmas ? getCachedLemma(rawTok, true) : clean;
+    if (!lemma || lemma.length < 1) return;
+
+    if (
+      excludeStopwords &&
+      (unifyLemmas
+        ? isArabicFunctionWord(lemma, { inputStage: 'l5', surfaceL3: clean })
+        : isArabicFunctionWord(rawTok, { inputStage: 'raw', surfaceL3: clean }))
+    ) {
+      stopwordsExcludedCount++;
+      return;
+    }
+
+    wordCounts[lemma] = (wordCounts[lemma] || 0) + 1;
+    totalTokens++;
+
+    if (!wordVariants[lemma]) {
+      wordVariants[lemma] = {};
+    }
+    wordVariants[lemma][clean] = (wordVariants[lemma][clean] || 0) + 1;
+  };
+
   ayahs.forEach(ayah => {
     const text = ayah.textUthmani || ayah.textSimple || '';
-    const rawTokens = text.replace(/[\u06DD\u06DE\uFD3E\uFD3F\d\(\)\[\]«»]/g, ' ').split(/\s+/).filter(Boolean);
-    rawTokens.forEach(t => {
-      const clean = getCachedCleanWord(t);
-      // التحقق من وجود كلمة صالحة (صيانة الحروف المقطعة الأحادية ص، ق، ن والمفردات الصالحة)
-      if (!clean || clean.length < 1) return;
-
-      const lemma = unifyLemmas ? getCachedLemma(t, true) : clean;
-      if (!lemma || lemma.length < 1) return;
-
-      if (
-        excludeStopwords &&
-        (unifyLemmas
-          ? isArabicFunctionWord(lemma, { inputStage: 'l5', surfaceL3: clean })
-          : isArabicFunctionWord(t, { inputStage: 'raw', surfaceL3: clean }))
-      ) {
-        stopwordsExcludedCount++;
-        return;
-      }
-
-      wordCounts[lemma] = (wordCounts[lemma] || 0) + 1;
-      totalTokens++;
-
-      if (!wordVariants[lemma]) {
-        wordVariants[lemma] = {};
-      }
-      wordVariants[lemma][clean] = (wordVariants[lemma][clean] || 0) + 1;
-    });
+    if (tokenProfile) {
+      const units = tokenizeStatisticalUnitsDetailed(text, tokenProfile);
+      units.forEach(unit => {
+        if (unit.isDetachedPrefix && isMorphClitics) return;
+        processToken(unit.text);
+      });
+    } else {
+      const rawTokens = text.replace(/[\u06DD\u06DE\uFD3E\uFD3F\d\(\)\[\]«»]/g, ' ').split(/\s+/).filter(Boolean);
+      rawTokens.forEach(processToken);
+    }
   });
 
   const uniqueTypes = Object.keys(wordCounts).length;
@@ -475,10 +503,11 @@ export function computeGlobalQuranLexicon(
   corpus: QuranSurahCorpus[],
   excludeStopwords: boolean = false,
   unifyLemmas: boolean = true,
-  corpusId?: string
+  corpusId?: string,
+  tokenizationStrategy: WordStatisticalRules['tokenizationStrategy'] = 'whitespace'
 ): QuranGlobalLexicalStats {
   const cid = corpusId || getCorpusId(corpus);
-  const globalCacheKey = `${cid}_global_${corpus.length}_${excludeStopwords ? 1 : 0}_${unifyLemmas ? 1 : 0}`;
+  const globalCacheKey = `${cid}_global_${corpus.length}_${excludeStopwords ? 1 : 0}_${unifyLemmas ? 1 : 0}_${tokenizationStrategy}`;
   const cachedGlobal = globalLexiconCache.get(globalCacheKey);
   if (cachedGlobal) {
     return cachedGlobal;
@@ -490,7 +519,7 @@ export function computeGlobalQuranLexicon(
   const surahRankings: QuranGlobalLexicalStats['surahRankings'] = [];
 
   corpus.forEach(surah => {
-    const analysis = analyzeSurahLexiconAdvanced(surah, excludeStopwords, unifyLemmas, cid);
+    const analysis = analyzeSurahLexiconAdvanced(surah, excludeStopwords, unifyLemmas, cid, tokenizationStrategy);
     surahRankings.push({
       surahNumber: surah.number,
       surahName: surah.name,

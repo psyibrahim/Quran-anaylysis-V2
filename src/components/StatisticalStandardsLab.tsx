@@ -47,6 +47,10 @@ import {
   validateMappingChain,
   resolveTerminalCategory,
   formatMappingChain,
+  tokenizeStatisticalUnits,
+  tokenizeOriginalQuranWords,
+  isAnalyticalSplitActive,
+  getWordTokenizationLabel,
 } from '../utils/statisticalStandardsEngine';
 import { getEffectiveSurahsAndStats } from '../utils/statisticalStandardsIntegration';
 import { formatStatValue, formatSurahName, getCleanSurahName } from '../utils/arabic';
@@ -1438,6 +1442,25 @@ export const StatisticalStandardsLab: React.FC = () => {
                     </span>
                   </div>
                 </div>
+                {isAnalyticalSplitActive(activeProfile) && previewInputText.trim().length > 0 && (() => {
+                  const previewWordUnits = tokenizeStatisticalUnits(previewInputText, activeProfile);
+                  const baseWordCount = tokenizeOriginalQuranWords(previewInputText).length;
+                  return (
+                    <div className="pt-1.5 border-t border-dashed border-[#DED8C9] dark:border-[#33433F] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                          {getWordTokenizationLabel(activeProfile.wordRules.tokenizationStrategy)}:
+                        </span>
+                        <span className="font-mono text-[#0F1419] dark:text-[#F4F0E7]">
+                          {previewWordUnits.join(' + ')}
+                        </span>
+                      </div>
+                      <span className="font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC] shrink-0">
+                        الوحدات الكلامية: <strong className="text-[#1A5C5C] dark:text-[#C5A16A]">{previewWordUnits.length}</strong> (بدل {baseWordCount})
+                      </span>
+                    </div>
+                  );
+                })()}
               </div>
             </ResearchCard>
           </div>

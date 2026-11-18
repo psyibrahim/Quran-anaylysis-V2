@@ -37,6 +37,7 @@ import {
   validateMappingChain,
   resolveTerminalCategory,
   formatMappingChain,
+  getWordTokenizationLabel,
 } from '../../utils/statisticalStandardsEngine';
 import { ResearchCard } from '../ui/ResearchCard';
 import { ResearchButton } from '../ui/ResearchButton';
@@ -362,9 +363,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
           <span>
             تجزئة الكلمات:{' '}
             <strong className="text-[#0F1419] dark:text-[#F4F0E7]">
-              {activeProfile.wordRules.tokenizationStrategy === 'morphological_clitics'
-                ? 'فصل السوابق'
-                : 'الفراغ الأبيض'}
+              {getWordTokenizationLabel(activeProfile.wordRules.tokenizationStrategy)}
             </strong>
           </span>
         </div>
@@ -933,6 +932,44 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                       </span>
                       <p className="text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
                         حروف العطف والجر المتصلة تُحسب مع الكلمة ككتلة رسمية واحدة.
+                      </p>
+                    </div>
+                  </label>
+
+                  <label
+                    className={`flex items-start gap-3 p-3.5 rounded-[8px] border cursor-pointer transition-colors ${
+                      activeProfile.wordRules.tokenizationStrategy ===
+                      'waw_conjunction'
+                        ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/50 dark:bg-[#183130]'
+                        : isDark
+                          ? 'border-[#33433F] bg-[#142825]'
+                          : 'border-[#DED8C9] bg-[#FFFFFF]'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="advTokenStrategy"
+                      checked={
+                        activeProfile.wordRules.tokenizationStrategy ===
+                        'waw_conjunction'
+                      }
+                      onChange={() => {
+                        updateActiveProfileRules((prev) => ({
+                          ...prev,
+                          wordRules: {
+                            ...prev.wordRules,
+                            tokenizationStrategy: 'waw_conjunction',
+                          },
+                        }));
+                      }}
+                      className="mt-0.5 text-[#1A5C5C]"
+                    />
+                    <div className="space-y-1">
+                      <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7] block">
+                        فصل واو العطف فقط (Waw Conjunction Tokenization)
+                      </span>
+                      <p className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+                        يفصل واو العطف المتصلة ببداية الكلمة كوحدة إحصائية مستقلة (مثال: «وَالْأَرْضِ» ← «وَ + الْأَرْضِ»، «وَبِالْحَقِّ» ← «وَ + بِالْحَقِّ»)، مع إبقاء الباء والفاء والكاف واللام متصلة، وصيانة الواو الأصلية بالكامل (مثل: وَلَد، وَجَد، وَزْن، وَعْد).
                       </p>
                     </div>
                   </label>

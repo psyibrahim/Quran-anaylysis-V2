@@ -181,11 +181,24 @@ function computeCosineSimilarity(vecA: number[], vecB: number[]): number {
  */
 export function computeHawameemReport(
   allSurahs: SurahData[],
-  letterStats: LetterStatsData
+  letterStats: LetterStatsData,
+  useAnalyticalWords: boolean = false
 ): HawameemAggregateReport {
-  const hawameemSurahs = allSurahs.filter(s => 
+  const rawHawameemSurahs = allSurahs.filter(s => 
     (HAWAMEEM_SURAH_NUMBERS as readonly number[]).includes(s.number)
   );
+  const hawameemSurahs = useAnalyticalWords
+    ? rawHawameemSurahs.map(s => {
+        const effectiveWords = s.totalAnalyticalUnits ?? s.totalWords;
+        return {
+          ...s,
+          totalWords: effectiveWords,
+          vocabularyDiversity: s.analyticalVocabularyDiversity ?? s.vocabularyDiversity,
+          avgAyahLengthWords:
+            s.totalAyahs > 0 ? Number((effectiveWords / s.totalAyahs).toFixed(2)) : s.avgAyahLengthWords
+        };
+      })
+    : rawHawameemSurahs;
 
   // Quran Global letter totals
   let quranTotalLetters = 0;

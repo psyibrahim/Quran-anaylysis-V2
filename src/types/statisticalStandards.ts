@@ -77,7 +77,7 @@ export interface ExcludedSymbolsPolicy {
 }
 
 export interface WordStatisticalRules {
-  tokenizationStrategy: 'whitespace' | 'morphological_clitics';
+  tokenizationStrategy: 'whitespace' | 'waw_conjunction' | 'morphological_clitics';
   stripDiacriticsInLexical: boolean;
   normalizeAlifsInLexical: boolean;
   normalizeTaaMarbutaToHaaInLexical: boolean;

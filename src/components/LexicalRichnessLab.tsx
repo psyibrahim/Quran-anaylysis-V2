@@ -3,6 +3,11 @@ import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useTheme } from '../context/ThemeContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
 import {
+  getWordTokenizationLabel,
+  isAnalyticalSplitActive,
+  isWawConjunctionActive
+} from '../utils/statisticalStandardsEngine';
+import {
   ZipfTierPoint
 } from '../utils/lexicalMetrics';
 import { formatSurahName } from '../utils/arabic';
@@ -68,6 +73,10 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
     return corpus.find(c => c.number === selectedSurahNumber) || corpus[0];
   }, [corpus, selectedSurahNumber]);
 
+  const isSplitActive = isAnalyticalSplitActive(activeProfile);
+  const isWawConjunction = isWawConjunctionActive(activeProfile);
+  const tokenizationLabel = getWordTokenizationLabel(activeProfile.wordRules.tokenizationStrategy);
+
   // Web Worker offloaded text processing & intensive memoization
   const { 
     surahAnalysis: analysis, 
@@ -79,7 +88,8 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
     excludeStopwords,
     unifyLemmas,
     enableGlobalAtlas: activeTab === 'ttr-atlas',
-    corpusId: activeMushaf
+    corpusId: activeMushaf,
+    tokenizationStrategy: activeProfile.wordRules.tokenizationStrategy
   });
 
   const atlasSearchParsed = useMemo(() => parseSearchQuery(atlasSearch), [atlasSearch]);
@@ -184,10 +194,16 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
       <TrendingDown className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
       <div className="space-y-1">
         <div className="font-bold">
-          تنبيه منهجي: مؤشرات التنوع المعجمي وقانون زيف تستند للتوكنات اللفظية
+          {isSplitActive
+            ? `تطبيق معيار تجزئة الكلمة (${tokenizationLabel}) في التنوع المعجمي وزيف`
+            : 'تنبيه منهجي: مؤشرات التنوع المعجمي وقانون زيف تستند للتوكنات اللفظية'}
         </div>
         <div className="text-[11px] leading-relaxed opacity-90">
-          المعيار الإحصائي الخطي النشط حالياً هو ({activeProfile.name}). نلفت انتباه الباحث إلى أن حسابات التنوع المعجمي (TTR) ومؤشر هيردان ومنحنيات قانون زيف تعتمد على التوكنات اللفظية القرآنية الصرفة ومفردات السور، وهي مستقلة تماماً عن تصنيفات ومعايير عد الحروف الخطية الفردية.
+          {isWawConjunction
+            ? `المعيار النشط حالياً هو (${activeProfile.name} — ${tokenizationLabel}). تُحسب واو العطف المفصولة وحدةً إحصائية مستقلة في مؤشرات TTR وهيردان وإنتروبيا شانون ومنحنى زيف (وتُستبعد عند تفعيل فلتر استبعاد حروف المعاني).`
+            : isSplitActive
+            ? `المعيار النشط حالياً هو (${activeProfile.name} — ${tokenizationLabel}). تُطبّق قواعد فصل اللواصق الصرفي على الوحدات اللفظية المحسوبة في هذا المختبر، بينما تبقى معايير عد الحروف الخطية مستقلة.`
+            : `المعيار الإحصائي الخطي النشط حالياً هو (${activeProfile.name}). نلفت انتباه الباحث إلى أن حسابات التنوع المعجمي (TTR) ومؤشر هيردان ومنحنيات قانون زيف تعتمد على التوكنات اللفظية القرآنية ومفردات السور، وهي مستقلة تماماً عن تصنيفات عد الحروف الخطية الفردية.`}
         </div>
       </div>
     </div>
@@ -201,6 +217,7 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
         metaItems={[
           activeMushaf === 'madani' ? 'مصحف المدينة (ورش)' : 'المصحف الكوفي (حفص)',
           `${selectedSurahNumber}. ${formatSurahName(analysis.surahName)}`,
+          tokenizationLabel,
           excludeStopwords ? 'المفردات الدلالية' : 'كافة الكلمات',
           unifyLemmas ? LEXICAL_NORMALIZATION_LEVELS.L5.label : LEXICAL_NORMALIZATION_LEVELS.L3.label,
           isWorkerCalculating ? (
@@ -235,11 +252,14 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
                   : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] focus:border-[#2B7470]'
               }`}
             >
-              {surahs.map(s => (
-                <option key={s.number} value={s.number}>
-                  {s.number}. {formatSurahName(s.name)} ({s.totalWords} كلمة)
-                </option>
-              ))}
+              {surahs.map(s => {
+                const countVal = isSplitActive ? (s.totalAnalyticalUnits ?? s.totalWords) : s.totalWords;
+                return (
+                  <option key={s.number} value={s.number}>
+                    {s.number}. {formatSurahName(s.name)} ({countVal} {isSplitActive ? 'وحدة' : 'كلمة'})
+                  </option>
+                );
+              })}
             </select>
           </div>
         }

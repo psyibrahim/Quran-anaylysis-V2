@@ -29,9 +29,12 @@ import {
   analyzeTextWithStandard,
   tokenizeOriginalQuranWords,
   tokenizeStatisticalUnits,
+  tokenizeStatisticalUnitsDetailed,
+  isAnalyticalSplitActive,
   getTerminalCategories,
   computeStatisticalProfileHash
 } from './statisticalStandardsEngine';
+import { cleanQuranicWord } from './arabic';
 
 export interface EffectiveStandardsResult {
   surahs: SurahData[];
@@ -309,8 +312,10 @@ export function buildMacroStatsFromSurahs(
     const totalChars = group.reduce((sum, s) => sum + (s.totalChars || 0), 0);
 
     const avgAyahLengthWords = Number((group.reduce((sum, s) => sum + (s.avgAyahLengthWords || 0), 0) / count).toFixed(2));
+    const avgAyahLengthAnalyticalUnits = Number((group.reduce((sum, s) => sum + (s.avgAyahLengthAnalyticalUnits ?? s.avgAyahLengthWords ?? 0), 0) / count).toFixed(2));
     const avgAyahLengthChars = Number((group.reduce((sum, s) => sum + (s.avgAyahLengthChars || 0), 0) / count).toFixed(2));
     const avgVocabDiversity = Number((group.reduce((sum, s) => sum + (s.vocabularyDiversity || 0), 0) / count).toFixed(2));
+    const avgAnalyticalVocabDiversity = Number((group.reduce((sum, s) => sum + (s.analyticalVocabularyDiversity ?? s.vocabularyDiversity ?? 0), 0) / count).toFixed(2));
     const avgWordLength = Number((group.reduce((sum, s) => sum + (s.avgWordLength || 0), 0) / count).toFixed(2));
 
     const letterPercentages: Record<string, number> = {};
@@ -346,8 +351,10 @@ export function buildMacroStatsFromSurahs(
       totalAnalyticalUnits,
       totalChars,
       avgAyahLengthWords,
+      avgAyahLengthAnalyticalUnits,
       avgAyahLengthChars,
       avgVocabDiversity,
+      avgAnalyticalVocabDiversity,
       avgWordLength,
       avgVersesPerSurah: Number((totalVerses / count).toFixed(1)),
       letterPercentages,
@@ -618,10 +625,33 @@ export function getEffectiveSurahsAndStats(
     const totalWords = surahOriginalWordsTotal || baseSurah.totalWords;
     const totalAnalyticalUnits = surahAnalyticalUnitsTotal || totalWords;
 
+    let uniqueAnalyticalUnitsCount = baseSurah.uniqueWordsCount;
+    let analyticalVocabularyDiversity = baseSurah.vocabularyDiversity;
+    if (isAnalyticalSplitActive(profile) && surahAyahs.length > 0) {
+      const uniqueUnitSet = new Set<string>();
+      const excludeMorphPrefixes = profile.wordRules.tokenizationStrategy === 'morphological_clitics';
+      for (let i = 0; i < surahAyahs.length; i++) {
+        const raw = surahAyahs[i].textUthmani || surahAyahs[i].textSimple || '';
+        const unitsDetailed = tokenizeStatisticalUnitsDetailed(raw, profile);
+        for (let u = 0; u < unitsDetailed.length; u++) {
+          const item = unitsDetailed[u];
+          if (excludeMorphPrefixes && item.isDetachedPrefix) continue;
+          const cleaned = cleanQuranicWord(item.text);
+          if (cleaned) uniqueUnitSet.add(cleaned);
+        }
+      }
+      uniqueAnalyticalUnitsCount = uniqueUnitSet.size;
+      analyticalVocabularyDiversity = totalAnalyticalUnits > 0
+        ? Number(((uniqueAnalyticalUnitsCount / totalAnalyticalUnits) * 100).toFixed(2))
+        : baseSurah.vocabularyDiversity;
+    }
+
     return {
       ...baseSurah,
       totalWords,
       totalAnalyticalUnits,
+      uniqueAnalyticalUnitsCount,
+      analyticalVocabularyDiversity,
       totalChars: totalUnits,
       avgAyahLengthWords: baseSurah.totalAyahs > 0
         ? Number((totalWords / baseSurah.totalAyahs).toFixed(2))

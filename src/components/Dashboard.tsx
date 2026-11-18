@@ -22,6 +22,7 @@ import { ResearchCard } from './ui/ResearchCard';
 import { ToolGuideButton } from './toolGuide/ToolGuideButton';
 
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
+import { isAnalyticalSplitActive, getWordTokenizationLabel } from '../utils/statisticalStandardsEngine';
 
 interface DashboardProps {
   surahs?: SurahData[];
@@ -92,17 +93,36 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const meccanPercentSurahs = Number(((effectiveMacroStats.meccan.surahsCount / effectiveMacroStats.totalSurahs) * 100).toFixed(1));
   const medinanPercentSurahs = Number(((effectiveMacroStats.medinan.surahsCount / effectiveMacroStats.totalSurahs) * 100).toFixed(1));
   
-  const meccanPercentWords = Number(((effectiveMacroStats.meccan.totalWords / effectiveMacroStats.totalQuranWords) * 100).toFixed(1));
-  const medinanPercentWords = Number(((effectiveMacroStats.medinan.totalWords / effectiveMacroStats.totalQuranWords) * 100).toFixed(1));
+  const isSplitActive = isAnalyticalSplitActive(activeProfile);
+  const wordUnitLabel = isSplitActive ? 'وحدة كلامية' : 'كلمة';
+  const effectiveTotalQuranWords = isSplitActive
+    ? (effectiveMacroStats.totalQuranAnalyticalUnits ?? effectiveMacroStats.totalQuranWords)
+    : effectiveMacroStats.totalQuranWords;
+  const effectiveMeccanWords = isSplitActive
+    ? (effectiveMacroStats.meccan.totalAnalyticalUnits ?? effectiveMacroStats.meccan.totalWords)
+    : effectiveMacroStats.meccan.totalWords;
+  const effectiveMedinanWords = isSplitActive
+    ? (effectiveMacroStats.medinan.totalAnalyticalUnits ?? effectiveMacroStats.medinan.totalWords)
+    : effectiveMacroStats.medinan.totalWords;
+  const effectiveMeccanAvgWords = isSplitActive
+    ? (effectiveMacroStats.meccan.avgAyahLengthAnalyticalUnits ?? effectiveMacroStats.meccan.avgAyahLengthWords)
+    : effectiveMacroStats.meccan.avgAyahLengthWords;
+  const effectiveMedinanAvgWords = isSplitActive
+    ? (effectiveMacroStats.medinan.avgAyahLengthAnalyticalUnits ?? effectiveMacroStats.medinan.avgAyahLengthWords)
+    : effectiveMacroStats.medinan.avgAyahLengthWords;
+
+  const meccanPercentWords = Number(((effectiveMeccanWords / (effectiveTotalQuranWords || 1)) * 100).toFixed(1));
+  const medinanPercentWords = Number(((effectiveMedinanWords / (effectiveTotalQuranWords || 1)) * 100).toFixed(1));
 
   // 3. Top longest and shortest surahs
+  const getSurahWordValue = (s: SurahData) => isSplitActive ? (s.totalAnalyticalUnits ?? s.totalWords) : s.totalWords;
   const longestSurahs = useMemo(() => {
-    return [...effectiveSurahs].sort((a, b) => b.totalWords - a.totalWords).slice(0, 5);
-  }, [effectiveSurahs]);
+    return [...effectiveSurahs].sort((a, b) => getSurahWordValue(b) - getSurahWordValue(a)).slice(0, 5);
+  }, [effectiveSurahs, isSplitActive]);
 
   const shortestSurahs = useMemo(() => {
-    return [...effectiveSurahs].sort((a, b) => a.totalWords - b.totalWords).slice(0, 5);
-  }, [effectiveSurahs]);
+    return [...effectiveSurahs].sort((a, b) => getSurahWordValue(a) - getSurahWordValue(b)).slice(0, 5);
+  }, [effectiveSurahs, isSplitActive]);
 
   return (
     <div className="w-full space-y-6 pb-32 select-none">
@@ -159,17 +179,22 @@ export const Dashboard: React.FC<DashboardProps> = ({
         {/* Total Words */}
         <ResearchCard padding="md" className="space-y-1">
           <div className="flex items-center justify-between text-[#7B8885] dark:text-[#8B9B96] text-xs">
-            <span>إجمالي الكلمات</span>
+            <span>{isSplitActive ? `إجمالي الوحدات (${getWordTokenizationLabel(activeProfile.wordRules.tokenizationStrategy)})` : 'إجمالي الكلمات'}</span>
             <FileText className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
           </div>
           <div className="flex items-baseline gap-2 pt-1">
             <span className="text-3xl font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
-              {effectiveMacroStats.totalQuranWords.toLocaleString()}
+              {effectiveTotalQuranWords.toLocaleString()}
             </span>
-            <span className="text-xs text-[#7B8885]">كلمة</span>
+            <span className="text-xs text-[#7B8885]">{wordUnitLabel}</span>
           </div>
           <div className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] pt-1 border-t border-[#DED8C9]/40 dark:border-[#33433F]/50">
-            معدل <strong className="font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">{(effectiveMacroStats.totalQuranWords / effectiveMacroStats.totalQuranVerses).toFixed(1)}</strong> كلمة لكل آية
+            معدل <strong className="font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">{(effectiveTotalQuranWords / effectiveMacroStats.totalQuranVerses).toFixed(1)}</strong> {wordUnitLabel} لكل آية
+            {isSplitActive && (
+              <span className="block text-[10px] text-[#7B8885] font-mono tabular-nums mt-0.5">
+                الأصل الرسمي بالفراغات: {effectiveMacroStats.totalQuranWords.toLocaleString()} كلمة
+              </span>
+            )}
           </div>
         </ResearchCard>
 
@@ -203,7 +228,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <span className="text-xs text-[#7B8885]">{!isBaselineActive ? 'وحدة إحصائية' : 'حرفاً'}</span>
           </div>
           <div className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] pt-1 border-t border-[#DED8C9]/40 dark:border-[#33433F]/50">
-            معدل <strong className="font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">{(effectiveTotalChars / effectiveMacroStats.totalQuranWords).toFixed(2)}</strong> أحرف لكل كلمة
+            معدل <strong className="font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">{(effectiveTotalChars / (effectiveTotalQuranWords || 1)).toFixed(2)}</strong> أحرف لكل {isSplitActive ? 'وحدة' : 'كلمة'}
           </div>
         </ResearchCard>
 
@@ -309,14 +334,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   <span className="text-center font-bold text-[#0F1419] dark:text-[#F4F0E7]">{effectiveMacroStats.medinan.totalVerses.toLocaleString()}</span>
                 </div>
                 <div className="grid grid-cols-3 p-2 items-center">
-                  <span className="text-[#53605E] dark:text-[#B7C1BC] font-sans">عدد الكلمات</span>
-                  <span className="text-center font-bold text-[#0F1419] dark:text-[#F4F0E7]">{effectiveMacroStats.meccan.totalWords.toLocaleString()}</span>
-                  <span className="text-center font-bold text-[#0F1419] dark:text-[#F4F0E7]">{effectiveMacroStats.medinan.totalWords.toLocaleString()}</span>
+                  <span className="text-[#53605E] dark:text-[#B7C1BC] font-sans">{isSplitActive ? 'عدد الوحدات الكلامية' : 'عدد الكلمات'}</span>
+                  <span className="text-center font-bold text-[#0F1419] dark:text-[#F4F0E7]">{effectiveMeccanWords.toLocaleString()}</span>
+                  <span className="text-center font-bold text-[#0F1419] dark:text-[#F4F0E7]">{effectiveMedinanWords.toLocaleString()}</span>
                 </div>
                 <div className="grid grid-cols-3 p-2 items-center">
                   <span className="text-[#53605E] dark:text-[#B7C1BC] font-sans">متوسط طول الآية</span>
-                  <span className="text-center font-bold text-[#1A5C5C] dark:text-[#79A9A0]">{effectiveMacroStats.meccan.avgAyahLengthWords.toFixed(1)} كلمة</span>
-                  <span className="text-center font-bold text-[#B8935F]">{effectiveMacroStats.medinan.avgAyahLengthWords.toFixed(1)} كلمة</span>
+                  <span className="text-center font-bold text-[#1A5C5C] dark:text-[#79A9A0]">{effectiveMeccanAvgWords.toFixed(1)} {isSplitActive ? 'وحدة' : 'كلمة'}</span>
+                  <span className="text-center font-bold text-[#B8935F]">{effectiveMedinanAvgWords.toFixed(1)} {isSplitActive ? 'وحدة' : 'كلمة'}</span>
                 </div>
                 <div className="grid grid-cols-3 p-2 items-center">
                   <span className="text-[#53605E] dark:text-[#B7C1BC] font-sans">متوسط آيات السورة</span>
@@ -329,7 +354,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
           <div className="p-2.5 rounded-[6px] border border-[#1A5C5C]/30 bg-[#F1ECE0] dark:bg-[#152322] text-[#53605E] dark:text-[#B7C1BC] text-xs leading-relaxed">
             <span className="font-bold text-[#1A5C5C] dark:text-[#79A9A0]">ملاحظة لغوية: </span>
-            تتميز السور المكية بالإيجاز وقِصر الآيات وقوة الفواصل الإيقاعية، بينما تمتاز السور المدنية بالتفصيل والتشريع؛ لذا يبلغ متوسط طول الآية في المدني أكثر من ضعف المكي ({effectiveMacroStats.medinan.avgAyahLengthWords.toFixed(1)} مقابل {effectiveMacroStats.meccan.avgAyahLengthWords.toFixed(1)} كلمة).
+            تتميز السور المكية بالإيجاز وقِصر الآيات وقوة الفواصل الإيقاعية، بينما تمتاز السور المدنية بالتفصيل والتشريع؛ لذا يبلغ متوسط طول الآية في المدني أكثر من ضعف المكي ({effectiveMedinanAvgWords.toFixed(1)} مقابل {effectiveMeccanAvgWords.toFixed(1)} {isSplitActive ? 'وحدة' : 'كلمة'}).
           </div>
         </ResearchCard>
 
@@ -471,7 +496,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
                 <div className="text-left font-mono tabular-nums">
                   <div className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                    {s.totalWords.toLocaleString()} كلمة
+                    {getSurahWordValue(s).toLocaleString()} {isSplitActive ? 'وحدة' : 'كلمة'}
                   </div>
                   <div className="text-[10px] text-[#7B8885]">
                     {s.totalChars.toLocaleString()} حرفاً
@@ -487,7 +512,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           <div className="flex items-center gap-2 border-b border-[#DED8C9] dark:border-[#33433F] pb-2">
             <Sparkles className="w-4 h-4 text-[#B8935F]" />
             <h3 className="text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
-              أوجز 5 سور في القرآن الكريم (حسب الكلمات)
+              أوجز 5 سور في القرآن الكريم (حسب {isSplitActive ? 'الوحدات' : 'الكلمات'})
             </h3>
           </div>
 
@@ -514,7 +539,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
                 <div className="text-left font-mono tabular-nums">
                   <div className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                    {s.totalWords.toLocaleString()} كلمة
+                    {getSurahWordValue(s).toLocaleString()} {isSplitActive ? 'وحدة' : 'كلمة'}
                   </div>
                   <div className="text-[10px] text-[#7B8885]">
                     {s.totalChars.toLocaleString()} حرفاً

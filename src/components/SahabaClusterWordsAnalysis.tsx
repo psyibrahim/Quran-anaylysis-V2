@@ -18,7 +18,11 @@ import { SAHABA_CLUSTERS } from '../data/sahabaClusters';
 import { useTheme } from '../context/ThemeContext';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
-import { tokenizeStatisticalUnitsDetailed } from '../utils/statisticalStandardsEngine';
+import {
+  getWordTokenizationLabel,
+  isAnalyticalSplitActive,
+  tokenizeStatisticalUnitsDetailed
+} from '../utils/statisticalStandardsEngine';
 import {
   LexicalFilterOptions,
   LexicalNormalizationLevel,
@@ -64,7 +68,8 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
   const { corpus, activeMushaf } = useQuranCorpus();
   const { activeProfile, isBaselineActive } = useStatisticalStandards();
   const wordRules = activeProfile.wordRules;
-  const isCliticsActive = wordRules.tokenizationStrategy === 'morphological_clitics';
+  const isSplitActive = isAnalyticalSplitActive(activeProfile);
+  const isMorphClitics = wordRules.tokenizationStrategy === 'morphological_clitics';
   const isLemmatizationAllowed = wordRules.lemmatizationEnabled !== false;
 
   const [selectedClusterId, setSelectedClusterId] = useState<number>(1);
@@ -139,10 +144,10 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
       if (cSurah.ayahs) {
         cSurah.ayahs.forEach(ayah => {
           const text = ayah.textUthmani || ayah.textSimple || '';
-          if (isCliticsActive) {
+          if (isSplitActive) {
             const units = tokenizeStatisticalUnitsDetailed(text, activeProfile);
             units.forEach(unit => {
-              if (unit.isDetachedPrefix) return;
+              if (unit.isDetachedPrefix && isMorphClitics) return;
               const cleaned = cleanTokenByWordRules(unit.text);
               if (cleaned.length > 0) tokens.push({ raw: unit.text, l3: cleaned });
             });
@@ -158,7 +163,7 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
       map.set(cSurah.number, tokens);
     });
     return map;
-  }, [corpus, activeProfile, isCliticsActive, wordRules.stripDiacriticsInLexical, wordRules.normalizeAlifsInLexical, wordRules.preserveStandaloneHamzaInLexical]);
+  }, [corpus, activeProfile, isSplitActive, isMorphClitics, wordRules.stripDiacriticsInLexical, wordRules.normalizeAlifsInLexical, wordRules.preserveStandaloneHamzaInLexical]);
 
   const clustersAnalysisData = useMemo(() => {
     return SAHABA_CLUSTERS.map(cDef => {
@@ -608,7 +613,7 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
                 التنوع المعجمي وبصمة الكلمات ({activeMushaf === 'madani' ? 'ورش' : 'حفص'} · {getLexicalNormalizationLabel(effectiveNormLevel)})
               </h3>
               <p className="text-[11px] font-mono text-[#53605E] dark:text-[#A8BCB9]">
-                HD-D (m=42) · MTLD (θ=0.72) · H · Hapax_V · {isCliticsActive ? 'فصل اللواصق الصرفي' : 'تجزئة الفراغ'}
+                HD-D (m=42) · MTLD (θ=0.72) · H · Hapax_V · {getWordTokenizationLabel(wordRules.tokenizationStrategy)}
                 {!isBaselineActive ? ` · ${activeProfile.name}` : ''}
               </p>
             </div>

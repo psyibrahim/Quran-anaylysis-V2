@@ -12,6 +12,7 @@ import {
 import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useTheme } from '../context/ThemeContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
+import { getWordTokenizationLabel } from '../utils/statisticalStandardsEngine';
 import {
   WordComparisonReport,
   WordAyahMatch,
@@ -1205,19 +1206,20 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
     },
   ];
 
-  const topNoticeNode = !isBaselineActive ? (
-    <div className="p-3 rounded-[6px] border border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
-      <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-      <div className="space-y-1">
-        <div className="font-bold">
-          تنبيه منهجي: معالجة الألفاظ والمعجم مستقلة عن معايير تجزئة الحروف
-        </div>
-        <div className="text-[11px] leading-relaxed opacity-90">
-          المعيار الإحصائي الخطي المعتمد حالياً هو ({activeProfile.name}). يعمل مختبر مقارنة الألفاظ وفق محرك البحث القرآني الموحّد (البحث الإملائي ورسم المصحف الحقيقي) على مستوى النص والتوكن القرآني، ولا يتأثر بتجزئة أو إعادة تصنيف وحدات الحروف الإحصائية الفردية.
+  const topNoticeNode =
+    !isBaselineActive || activeProfile.wordRules.tokenizationStrategy !== 'whitespace' ? (
+      <div className="p-3 rounded-[6px] border border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
+        <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+        <div className="space-y-1">
+          <div className="font-bold">
+            تنبيه منهجي: محرك مقارنة الكلمات والمحاكيات يعتمد التقطيع الإملائي الرسمي بالفراغات
+          </div>
+          <div className="text-[11px] leading-relaxed opacity-90">
+            المعيار الإحصائي المعتمد حالياً هو ({activeProfile.name} — {getWordTokenizationLabel(activeProfile.wordRules.tokenizationStrategy)}). يعمل مختبر مقارنة الكلمات ومحاكي السور ومحاكي الأحزاب والأرباع وفق محرك البحث القرآني الموحّد على التوكنات الإملائية المفصولة بالفراغات في رسم المصحف، ولا يطبّق فصل واو العطف أو فصل اللواصق الصرفي أو إعادة تصنيف الحروف الفردية.
+          </div>
         </div>
       </div>
-    </div>
-  ) : undefined;
+    ) : undefined;
 
   const wordInputsSubBar = (
     <div

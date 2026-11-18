@@ -4,7 +4,9 @@ import { normalizeOrthographicText, DEFAULT_ORTHOGRAPHIC_RULES } from '../search
 import {
   StatisticalStandardProfile,
   BASELINE_STANDARD_PROFILE,
-  analyzeTextWithStandard
+  analyzeTextWithStandard,
+  isAnalyticalSplitActive,
+  tokenizeWordsWithStandard
 } from './statisticalStandardsEngine';
 
 export interface LetterUnit {
@@ -49,7 +51,8 @@ export interface IndexedWord {
   indexInSurah: number; // 1-based index of word in surah
   totalWordsInVerse: number;
   totalWordsInSurah: number;
-  token: string; // Original Uthmani word token
+  orthographicWordIndex?: number; // 1-based original orthographic word index in verse
+  token: string; // Original Uthmani word token or analytical unit
   startChar: number; // 1-based global character index of 1st letter
   endChar: number; // 1-based global character index of last letter
   startCharInSurah: number; // 1-based local character index in surah
@@ -399,14 +402,32 @@ export function buildQuranicPositionIndex(
 
       const textUthmani = ayah.textUthmani || ayah.textSimple || '';
 
+      const isSplitActive = isAnalyticalSplitActive(profile);
       // Tokenize by whitespace and filter genuine tokens with Arabic characters
-      const rawTokens = textUthmani.trim().split(/\s+/).filter(tok => /[\u0621-\u064A\u0671\u0670]/.test(tok));
+      const origTokens = textUthmani.trim().split(/\s+/).filter(tok => /[\u0621-\u064A\u0671\u0670]/.test(tok));
+      const expandedTokens: Array<{ token: string; orthographicWordIndex: number }> = [];
+      for (let origIdx = 0; origIdx < origTokens.length; origIdx++) {
+        const origTok = origTokens[origIdx];
+        if (isSplitActive) {
+          const parts = tokenizeWordsWithStandard(origTok, profile);
+          if (parts.length > 0) {
+            for (const part of parts) {
+              expandedTokens.push({ token: part, orthographicWordIndex: origIdx + 1 });
+            }
+          } else {
+            expandedTokens.push({ token: origTok, orthographicWordIndex: origIdx + 1 });
+          }
+        } else {
+          expandedTokens.push({ token: origTok, orthographicWordIndex: origIdx + 1 });
+        }
+      }
+
       const verseWords: IndexedWord[] = [];
 
-      for (let wIdx = 0; wIdx < rawTokens.length; wIdx++) {
+      for (let wIdx = 0; wIdx < expandedTokens.length; wIdx++) {
         globalWordIndex++;
         surahWordCounter++;
-        const token = rawTokens[wIdx];
+        const { token, orthographicWordIndex } = expandedTokens[wIdx];
         const wordStartChar = globalCharIndex + 1;
         const wordStartCharInSurah = surahCharCounter + 1;
 
@@ -437,8 +458,9 @@ export function buildQuranicPositionIndex(
           globalVerseIndex,
           indexInVerse: wIdx + 1,
           indexInSurah: surahWordCounter,
-          totalWordsInVerse: rawTokens.length,
+          totalWordsInVerse: expandedTokens.length,
           totalWordsInSurah: 0, // backfilled after surah completes
+          orthographicWordIndex,
           token,
           startChar: wordStartChar,
           endChar: wordEndChar,

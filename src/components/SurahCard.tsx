@@ -5,6 +5,8 @@ import { formatSurahName, formatStatValue } from '../utils/arabic';
 import { getSurahClusterDisplayInfo } from '../data/sahabaClusters';
 import { MathTooltip } from './MathTooltip';
 import { ManuscriptCorner } from './ui/ManuscriptCorner';
+import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
+import { isAnalyticalSplitActive } from '../utils/statisticalStandardsEngine';
 
 export interface SurahCardProps {
   surah: SurahData;
@@ -21,6 +23,11 @@ export const SurahCard: React.FC<SurahCardProps> = ({
   onCompareWith,
   onOpenInReader
 }) => {
+  const { activeProfile } = useStatisticalStandards();
+  const isSplitActive = isAnalyticalSplitActive(activeProfile);
+  const effectiveWords = isSplitActive ? (surah.totalAnalyticalUnits ?? surah.totalWords) : surah.totalWords;
+  const effectiveTTR = isSplitActive ? (surah.analyticalVocabularyDiversity ?? surah.vocabularyDiversity) : surah.vocabularyDiversity;
+  const effectiveAvgAyah = isSplitActive ? (surah.avgAyahLengthAnalyticalUnits ?? surah.avgAyahLengthWords) : surah.avgAyahLengthWords;
   const clusterInfo = getSurahClusterDisplayInfo(surah.number);
   const isMeccan = surah.isMeccan;
 
@@ -122,11 +129,11 @@ export const SurahCard: React.FC<SurahCardProps> = ({
             </span>
           </div>
           <div className="p-1 rounded-[4px] border-x border-[#E8E2D6] dark:border-[#23302D]">
-            <MathTooltip metricId="totalWords" value={`${surah.totalWords.toLocaleString()} كلمة قرآنية`} showUnderline={true} as="span">
-              <span className="text-[10px] text-[#7B8885] dark:text-[#7D8C87] font-sans-arabic mb-0.5">كلمة قرآنية</span>
+            <MathTooltip metricId="totalWords" value={`${effectiveWords.toLocaleString()} ${isSplitActive ? 'وحدة كلامية' : 'كلمة قرآنية'}`} showUnderline={true} as="span">
+              <span className="text-[10px] text-[#7B8885] dark:text-[#7D8C87] font-sans-arabic mb-0.5">{isSplitActive ? 'وحدة كلامية' : 'كلمة قرآنية'}</span>
             </MathTooltip>
             <span className="block font-mono font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
-              {surah.totalWords.toLocaleString()}
+              {effectiveWords.toLocaleString()}
             </span>
           </div>
           <div className="p-1 rounded-[4px]">
@@ -143,23 +150,23 @@ export const SurahCard: React.FC<SurahCardProps> = ({
         <div className="space-y-1.5 text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC] border-t border-[#E8E2D6] dark:border-[#23302D] pt-2 mb-3">
           {/* TTR Diversity Metric (Contract requires metricId="ttr" and {surah.vocabularyDiversity}%) */}
           <div className="flex items-center justify-between">
-            <MathTooltip metricId="ttr" value={`${surah.vocabularyDiversity}%`} showUnderline={true} as="span">
+            <MathTooltip metricId="ttr" value={`${effectiveTTR}%`} showUnderline={true} as="span">
               <span>تنوع المفردات (TTR):</span>
             </MathTooltip>
             <div className="flex items-center gap-1.5">
               <span className="font-mono font-bold text-[#1A5C5C] dark:text-[#79A9A0] tabular-nums">
-                {surah.vocabularyDiversity}%
+                {effectiveTTR}%
               </span>
             </div>
           </div>
 
           {/* Average Ayah Length */}
           <div className="flex items-center justify-between">
-            <MathTooltip metricId="avgAyahLengthWords" value={`${surah.avgAyahLengthWords} كلمة/آية`} showUnderline={true} as="span">
+            <MathTooltip metricId="avgAyahLengthWords" value={`${effectiveAvgAyah} ${isSplitActive ? 'وحدة/آية' : 'كلمة/آية'}`} showUnderline={true} as="span">
               <span>متوسط الآية:</span>
             </MathTooltip>
             <span className="font-mono font-bold text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
-              {surah.avgAyahLengthWords} ك
+              {effectiveAvgAyah} {isSplitActive ? 'و' : 'ك'}
             </span>
           </div>
 

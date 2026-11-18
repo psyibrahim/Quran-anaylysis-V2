@@ -22,9 +22,17 @@ import {
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
+import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
 import { SurahData } from '../types';
 import { formatSurahName, cleanQuranicWord } from '../utils/arabic';
 import { getSharedSearchEngine, parseSearchQuery } from '../search';
+import { getEffectiveSurahsAndStats } from '../utils/statisticalStandardsIntegration';
+import {
+  isAnalyticalSplitActive,
+  isWawConjunctionActive,
+  tokenizeOriginalQuranWords,
+  tokenizeStatisticalUnitsDetailed,
+} from '../utils/statisticalStandardsEngine';
 
 interface SimpleQuranDashboardProps {
   onSwitchToAdvanced: () => void;
@@ -41,7 +49,18 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
-  const { surahs, corpus, activeMushaf, activeMeta, setActiveMushaf } = useQuranCorpus();
+  const { surahs: baseSurahs, letterStats, macroStats, corpus, activeMushaf, activeMeta, setActiveMushaf } = useQuranCorpus();
+  const { activeProfile } = useStatisticalStandards();
+  const isSplitActive = isAnalyticalSplitActive(activeProfile);
+  const isWawConjunction = isWawConjunctionActive(activeProfile);
+
+  const surahs = useMemo(() => {
+    return getEffectiveSurahsAndStats(corpus, baseSurahs, letterStats, activeProfile, activeMushaf, macroStats).surahs;
+  }, [corpus, baseSurahs, letterStats, activeProfile, activeMushaf, macroStats]);
+
+  const getSurahWords = (s: SurahData) => isSplitActive ? (s.totalAnalyticalUnits ?? s.totalWords) : s.totalWords;
+  const getSurahAvgWords = (s: SurahData) => isSplitActive ? (s.avgAyahLengthAnalyticalUnits ?? s.avgAyahLengthWords) : s.avgAyahLengthWords;
+  const getSurahTTR = (s: SurahData) => isSplitActive ? (s.analyticalVocabularyDiversity ?? s.vocabularyDiversity) : s.vocabularyDiversity;
 
   // State
   const [selectedSurahNumber, setSelectedSurahNumber] = useState<number>(1);
@@ -81,20 +100,22 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
   // Verses analysis for the active surah
   const verseAnalysis = useMemo(() => {
     const surahCorpus = corpus.find(c => c.number === currentSurah.number);
+    const activeSurahTotalWords = getSurahWords(currentSurah);
     if (!surahCorpus || !surahCorpus.ayahs || surahCorpus.ayahs.length === 0) {
       return {
         ayahsList: [],
         longestAyah: null,
         shortestAyah: null,
         lengthBuckets: { short: 0, medium: 0, long: 0, veryLong: 0 },
-        totalWords: currentSurah.totalWords
+        totalWords: activeSurahTotalWords
       };
     }
 
     const ayahsList = surahCorpus.ayahs.map(a => {
-      const rawText = a.textSimple || a.textUthmani || '';
-      // Accurate word counting by filtering standalone waqf punctuation
-      const words = rawText.trim().split(/\s+/).filter(w => !/^[\u06D6-\u06ED\u06DF-\u06E4\u06E9\u06EA\uFD3E\uFD3F]$/.test(w));
+      const rawText = a.textUthmani || a.textSimple || '';
+      const words = isSplitActive
+        ? tokenizeStatisticalUnitsDetailed(rawText, activeProfile).map(u => u.text)
+        : tokenizeOriginalQuranWords(rawText);
       const wordCount = words.length;
       return {
         numberInSurah: a.numberInSurah,
@@ -124,30 +145,43 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
       longestAyah: longest,
       shortestAyah: shortest,
       lengthBuckets,
-      totalWords: currentSurah.totalWords
+      totalWords: activeSurahTotalWords
     };
-  }, [corpus, currentSurah]);
+  }, [corpus, currentSurah, activeProfile, isSplitActive]);
 
   // Vocabulary analysis for the active surah (Top Words + Hapax Legomena)
   const vocabAnalysis = useMemo(() => {
     const surahCorpus = corpus.find(c => c.number === currentSurah.number);
     if (!surahCorpus || !surahCorpus.ayahs) {
       return {
-        totalUniqueWords: currentSurah.uniqueWordsCount || 0,
+        totalUniqueWords: isSplitActive ? (currentSurah.uniqueAnalyticalUnitsCount ?? currentSurah.uniqueWordsCount ?? 0) : (currentSurah.uniqueWordsCount || 0),
         hapaxCount: 0,
         hapaxSample: [],
         topWords: currentSurah.words?.topWords || []
       };
     }
 
+    const activeTotal = getSurahWords(currentSurah) || 1;
+    const isMorphClitics = activeProfile.wordRules.tokenizationStrategy === 'morphological_clitics';
     const wordFreqMap = new Map<string, number>();
     surahCorpus.ayahs.forEach(a => {
-      const tokens = (a.textSimple || '').trim().split(/\s+/);
-      tokens.forEach(tok => {
-        const clean = cleanQuranicWord(tok);
-        if (!clean || clean.length < 2) return;
-        wordFreqMap.set(clean, (wordFreqMap.get(clean) || 0) + 1);
-      });
+      if (isSplitActive) {
+        const units = tokenizeStatisticalUnitsDetailed(a.textUthmani || a.textSimple || '', activeProfile);
+        units.forEach(u => {
+          if (isMorphClitics && u.isDetachedPrefix) return;
+          const clean = cleanQuranicWord(u.text);
+          if (!clean) return;
+          if (clean.length < 2 && !(isWawConjunction && u.splitKind === 'waw_conjunction')) return;
+          wordFreqMap.set(clean, (wordFreqMap.get(clean) || 0) + 1);
+        });
+      } else {
+        const tokens = (a.textSimple || '').trim().split(/\s+/);
+        tokens.forEach(tok => {
+          const clean = cleanQuranicWord(tok);
+          if (!clean || clean.length < 2) return;
+          wordFreqMap.set(clean, (wordFreqMap.get(clean) || 0) + 1);
+        });
+      }
     });
 
     const hapax: string[] = [];
@@ -160,7 +194,7 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
       sortedWords.push({
         word: w,
         count,
-        percentage: Number(((count / (currentSurah.totalWords || 1)) * 100).toFixed(2))
+        percentage: Number(((count / activeTotal) * 100).toFixed(2))
       });
     }
 
@@ -172,12 +206,18 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
       hapaxSample: hapax.slice(0, 30),
       topWords: sortedWords.slice(0, 16)
     };
-  }, [corpus, currentSurah]);
+  }, [corpus, currentSurah, activeProfile, isSplitActive, isWawConjunction]);
 
   // Comparison metrics between currentSurah and comparisonSurah
   const comparisonMetrics = useMemo(() => {
     const sA = currentSurah;
     const sB = comparisonSurah;
+    const wordsA = getSurahWords(sA);
+    const wordsB = getSurahWords(sB);
+    const avgA = getSurahAvgWords(sA);
+    const avgB = getSurahAvgWords(sB);
+    const ttrA = getSurahTTR(sA);
+    const ttrB = getSurahTTR(sB);
 
     return [
       {
@@ -190,27 +230,27 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
       },
       {
         id: 'totalWords',
-        label: 'إجمالي الكلمات',
-        valA: sA.totalWords,
-        valB: sB.totalWords,
-        unit: 'كلمة',
-        note: `نسبة الكلمات: ${(sA.totalWords / (sB.totalWords || 1)).toFixed(2)}x`
+        label: isSplitActive ? 'إجمالي الوحدات' : 'إجمالي الكلمات',
+        valA: wordsA,
+        valB: wordsB,
+        unit: isSplitActive ? 'وحدة' : 'كلمة',
+        note: `نسبة الكلمات: ${(wordsA / (wordsB || 1)).toFixed(2)}x`
       },
       {
         id: 'avgAyahLength',
         label: 'متوسط طول الآية',
-        valA: Number(sA.avgAyahLengthWords.toFixed(1)),
-        valB: Number(sB.avgAyahLengthWords.toFixed(1)),
-        unit: 'كلمة/آية',
-        note: sA.avgAyahLengthWords > sB.avgAyahLengthWords ? `إيقاع ${sA.name} أكثر تفصيلاً وبسطاً` : `إيقاع ${sB.name} أكثر تفصيلاً وبسطاً`
+        valA: Number(avgA.toFixed(1)),
+        valB: Number(avgB.toFixed(1)),
+        unit: isSplitActive ? 'وحدة/آية' : 'كلمة/آية',
+        note: avgA > avgB ? `إيقاع ${sA.name} أكثر تفصيلاً وبسطاً` : `إيقاع ${sB.name} أكثر تفصيلاً وبسطاً`
       },
       {
         id: 'ttr',
         label: 'نسبة التنوع المعجمي',
-        valA: Number(sA.vocabularyDiversity.toFixed(1)),
-        valB: Number(sB.vocabularyDiversity.toFixed(1)),
+        valA: Number(ttrA.toFixed(1)),
+        valB: Number(ttrB.toFixed(1)),
         unit: '%',
-        note: sA.vocabularyDiversity > sB.vocabularyDiversity ? `${sA.name} أغنى بمفردات غير مكررة` : `${sB.name} أغنى بمفردات غير مكررة`
+        note: ttrA > ttrB ? `${sA.name} أغنى بمفردات غير مكررة` : `${sB.name} أغنى بمفردات غير مكررة`
       },
       {
         id: 'totalLetters',
@@ -218,10 +258,10 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
         valA: sA.totalChars,
         valB: sB.totalChars,
         unit: 'حرف',
-        note: `متوسط طول الكلمة: ${(sA.totalChars / (sA.totalWords || 1)).toFixed(2)} حرف`
+        note: `متوسط طول الوحدة: ${(sA.totalChars / (wordsA || 1)).toFixed(2)} حرف`
       }
     ];
-  }, [currentSurah, comparisonSurah]);
+  }, [currentSurah, comparisonSurah, isSplitActive]);
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
@@ -388,12 +428,12 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
           <div className={`p-3.5 rounded-[8px] border transition-all ${
             isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
           }`}>
-            <span className={`text-[11px] font-bold block mb-1 ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>إجمالي الكلمات</span>
+            <span className={`text-[11px] font-bold block mb-1 ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>{isSplitActive ? 'إجمالي الوحدات الكلامية' : 'إجمالي الكلمات'}</span>
             <div className="flex items-baseline gap-1">
               <span className="text-2xl font-black font-mono text-emerald-600 dark:text-emerald-400">
-                {currentSurah.totalWords.toLocaleString('en-US')}
+                {getSurahWords(currentSurah).toLocaleString('en-US')}
               </span>
-              <span className={`text-[11px] font-bold ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>كلمة</span>
+              <span className={`text-[11px] font-bold ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>{isSplitActive ? 'وحدة' : 'كلمة'}</span>
             </div>
             <span className={`text-[10px] block mt-1 ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>
               {currentSurah.totalChars.toLocaleString('en-US')} حرفاً
@@ -407,12 +447,12 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
             <span className={`text-[11px] font-bold block mb-1 ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>متوسط طول الآية</span>
             <div className="flex items-baseline gap-1">
               <span className="text-2xl font-black font-mono text-[#8C6B37] dark:text-[#C5A16A]">
-                {currentSurah.avgAyahLengthWords.toFixed(1)}
+                {getSurahAvgWords(currentSurah).toFixed(1)}
               </span>
-              <span className={`text-[11px] font-bold ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>كلمة/آية</span>
+              <span className={`text-[11px] font-bold ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>{isSplitActive ? 'وحدة/آية' : 'كلمة/آية'}</span>
             </div>
             <span className={`text-[10px] block mt-1 ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>
-              {currentSurah.avgAyahLengthWords > 12 ? 'فواصل طويلة تشريعية' : 'فواصل إيقاعية سريعة'}
+              {getSurahAvgWords(currentSurah) > 12 ? 'فواصل طويلة تشريعية' : 'فواصل إيقاعية سريعة'}
             </span>
           </div>
 
@@ -423,11 +463,11 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
             <span className={`text-[11px] font-bold block mb-1 ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>التنوع المعجمي (TTR)</span>
             <div className="flex items-baseline gap-1">
               <span className="text-2xl font-black font-mono text-[#1A5C5C] dark:text-[#79A9A0]">
-                {currentSurah.vocabularyDiversity.toFixed(1)}%
+                {getSurahTTR(currentSurah).toFixed(1)}%
               </span>
             </div>
             <span className={`text-[10px] block mt-1 ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`} title="نسبة الكلمات المختلفة غير المكررة">
-              {vocabAnalysis.totalUniqueWords} كلمة مختلفة
+              {vocabAnalysis.totalUniqueWords} {isSplitActive ? 'وحدة مختلفة' : 'كلمة مختلفة'}
             </span>
           </div>
 

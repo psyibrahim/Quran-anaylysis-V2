@@ -15,7 +15,7 @@ import {
   resolveSurahMushaf
 } from '../utils/similarityMetrics';
 import type { StatisticalStandardProfile } from '../types/statisticalStandards';
-import { getTerminalCategories } from '../utils/statisticalStandardsEngine';
+import { getTerminalCategories, isAnalyticalSplitActive } from '../utils/statisticalStandardsEngine';
 
 export interface SahabaClusterDef {
   id: number;
@@ -375,9 +375,12 @@ export function computeClusterStats(
   }
 
   const surahs = allSurahs.filter(s => clusterDef.surahNumbers.includes(s.number));
+  const useAnalyticalWords = isAnalyticalSplitActive(activeProfile);
+  const resolveSurahWords = (s: SurahData) =>
+    useAnalyticalWords ? (s.totalAnalyticalUnits ?? s.totalWords) : s.totalWords;
 
   const totalQuranAyahs = allSurahs.reduce((sum, s) => sum + s.totalAyahs, 0) || 6236;
-  const totalQuranWords = allSurahs.reduce((sum, s) => sum + s.totalWords, 0) || 77797;
+  const totalQuranWords = allSurahs.reduce((sum, s) => sum + resolveSurahWords(s), 0) || 77797;
   const totalQuranChars = allSurahs.reduce((sum, s) => sum + s.totalChars, 0) || 323015;
 
   const totalSurahs = surahs.length;
@@ -385,7 +388,7 @@ export function computeClusterStats(
   const medinanCount = surahs.filter(s => !s.isMeccan).length;
 
   const totalAyahs = surahs.reduce((sum, s) => sum + s.totalAyahs, 0);
-  const totalWords = surahs.reduce((sum, s) => sum + s.totalWords, 0);
+  const totalWords = surahs.reduce((sum, s) => sum + resolveSurahWords(s), 0);
   const totalChars = surahs.reduce((sum, s) => sum + s.totalChars, 0);
 
   const avgAyahWords = totalAyahs > 0 ? Number((totalWords / totalAyahs).toFixed(2)) : 0;

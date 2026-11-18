@@ -36,6 +36,8 @@ import {
   TransitiveMappingResolution,
   TransitiveMappingValidation
 } from '../types/statisticalStandards';
+import quranCorpusKufiRaw from '../data/quranCorpus.json';
+import quranCorpusMadaniRaw from '../data/madani/quranCorpus_madani.json';
 
 // ============================================================================
 // 1. STANDARD BASELINE CATEGORIES (28 Letters of Arabic Alphabet)
@@ -1653,6 +1655,253 @@ function splitConservativeClitics(token: string): string[] {
   return [token];
 }
 
+const WAW_NORM_STRIP_RE = /[\u0610-\u061A\u0640\u06D6-\u06ED\u200F\uFEFF]/g;
+const WAW_PLAIN_STRIP_RE = /[\u0610-\u061A\u0640\u064B-\u065F\u0670\u06D6-\u06ED\u200F\uFEFF]/g;
+
+let cachedAttestedNonWawVocLexicon: Set<string> | null = null;
+
+function normWawVocStrict(token: string): string {
+  return token
+    .replace(WAW_NORM_STRIP_RE, '')
+    .replace(/([\u064B-\u0650])\u0651/g, '\u0651$1')
+    .trim();
+}
+
+function normWawPlainLetters(token: string): string {
+  return token.replace(WAW_PLAIN_STRIP_RE, '').trim();
+}
+
+/**
+ * Lazily builds the attested non-Waw-initial Quranic vocabulary set from both
+ * Hafs (Kufi) and Warsh (Madani) corpora using strict diacritic-preserving normalization.
+ * Never strips Harakat/Sukun/Shadda/Dagger-Alif so root-Waw tokens never falsely collide.
+ */
+function getAttestedNonWawVocLexicon(): Set<string> {
+  if (cachedAttestedNonWawVocLexicon) return cachedAttestedNonWawVocLexicon;
+  const lexicon = new Set<string>();
+  const indexCorpus = (rawCorpus: unknown) => {
+    if (!Array.isArray(rawCorpus)) return;
+    for (let s = 0; s < rawCorpus.length; s++) {
+      const surah = rawCorpus[s] as { ayahs?: Array<{ textUthmani?: string; textSimple?: string }> };
+      if (!surah?.ayahs) continue;
+      for (let a = 0; a < surah.ayahs.length; a++) {
+        const ayah = surah.ayahs[a];
+        const texts = [ayah.textUthmani, ayah.textSimple];
+        for (let t = 0; t < texts.length; t++) {
+          const text = texts[t];
+          if (!text) continue;
+          const parts = text.trim().split(/\s+/);
+          for (let p = 0; p < parts.length; p++) {
+            const cleaned = normWawVocStrict(parts[p]);
+            if (cleaned.length > 0 && !cleaned.startsWith('و') && GENUINE_ARABIC_WORD_RE.test(cleaned)) {
+              lexicon.add(cleaned);
+            }
+          }
+        }
+      }
+    }
+  };
+  indexCorpus(quranCorpusKufiRaw);
+  indexCorpus(quranCorpusMadaniRaw);
+  cachedAttestedNonWawVocLexicon = lexicon;
+  return lexicon;
+}
+
+const WAW_CLOSED_CLASS_VOCALIZED = new Set<string>(
+  [
+    'لَٰكِن', 'لَٰكِنْ', 'لَٰكِنِ', 'لَٰكِنَ', 'لَٰكِنُ', 'لَٰكِنۢ',
+    'لَٰكِنَّ', 'لَٰكِنَّا', 'لَٰكِنَّآ', 'لَٰكِنَّهُمْ', 'لَٰكِنَّكُمْ',
+    'لَـٰكِن', 'لَـٰكِنْ', 'لَـٰكِنَّ',
+    'سَوْفَ', 'كَأَيِّن', 'كَأَيِّنْ', 'كَأَيِّنۢ', 'كَاَيِّن', 'سَأُرِيكُمْ'
+  ].map(normWawVocStrict)
+);
+
+const WAW_CLOSED_CLASS_UNVOCALIZED = new Set<string>([
+  'ما', 'هو', 'هي', 'هم', 'هن', 'هما', 'أنت', 'أنتم', 'أنتن', 'نحن', 'أنا',
+  'لا', 'لم', 'لن', 'لما', 'لو', 'لولا', 'لوما', 'قد', 'لقد',
+  'في', 'فى', 'من', 'عن', 'على', 'إلى', 'حتى', 'ثم', 'بل', 'لكن', 'أو', 'أم',
+  'إذا', 'إذ', 'إن', 'أن', 'إلا', 'هذا', 'هذه', 'ذلك', 'تلك', 'أولئك',
+  'الذي', 'التي', 'الذين', 'اللائي', 'اللاتي', 'لله', 'بالحق', 'قال', 'قالوا', 'كان', 'كانوا', 'الأرض'
+]);
+
+// Root-Waw words whose unvocalized stem starts with "والـ..." or matches 2-letter hamza roots
+const UNVOCALIZED_WAW_ALIF_LAAM_ROOTS = new Set<string>([
+  'وال', 'والى', 'والي', 'واليا', 'واليه',
+  'والد', 'والده', 'والدها', 'والدته', 'والدين', 'والدان', 'والدا', 'والدة', 'والدهم', 'والدكم', 'والديه',
+  'واله', 'والهم'
+]);
+
+/**
+ * Conservative multi-layer classifier for detaching conjunction Waw (واو العطف) ONLY.
+ * Zero other clitics (ب، ف، ك، ل) are ever detached.
+ * Precision over recall: if ambiguous or consistent with a root Waw, returns [token] intact.
+ */
+export function splitWawConjunction(token: string): string[] {
+  const clusters = splitTokenIntoClusters(token);
+  if (clusters.length < 3 || clusters[0].base !== 'و') {
+    return [token];
+  }
+
+  const first = clusters[0];
+  const hasTashkeel = CLITIC_TASHKEEL_CHECK_RE.test(token);
+
+  // Layer 0: Hard orthographic & phonological rejection guards
+  if (hasTashkeel) {
+    // Reject missing vowel or non-fatha marks (kasra وِ, damma وُ, sukun وْ, dagger alif وٰ, tanween)
+    if (!first.marks.includes('\u064E')) return [token];
+    if (/[\u064B-\u064D\u064F\u0650\u0652\u0670\u06E1]/.test(first.marks)) return [token];
+  } else {
+    // Unvocalized token must have zero non-expected combining marks on first cluster
+    if (/[\u064B-\u065F\u0670\u06E1]/.test(first.marks)) return [token];
+  }
+
+  const remainderClusters = clusters.slice(1);
+  const remainderLetterCount = remainderClusters.filter(c => CLITIC_ARABIC_LETTER_RE.test(c.base)).length;
+  if (remainderLetterCount < 2) {
+    return [token];
+  }
+
+  const remFirst = remainderClusters[0];
+  // Never split if the first letter after Waw carries Shadda (except wait: never on first letter)
+  // or Sukun (blocks وَجْه، وَعْد، وَقْت، وَيْل، وَدَّ، وَأْد، and safely preserves وَسْـَٔلُوا / وَلْيَكْتُب unless imperative أْ check)
+  if (/[\u0651]/.test(remFirst.marks)) {
+    return [token];
+  }
+  const remFirstHasSukun = /[\u0652\u06E1]/.test(remFirst.marks);
+  const isImperativeHamzaSukun = remFirst.base === 'أ' && remFirstHasSukun && remainderLetterCount >= 3;
+  if (remFirstHasSukun && !isImperativeHamzaSukun) {
+    return [token];
+  }
+
+  const remainderText = remainderClusters.map(c => c.raw).join('');
+  const remainderNormVoc = normWawVocStrict(remainderText);
+  const remainderPlain = normWawPlainLetters(remainderText);
+
+  let confident = false;
+
+  // Layer 1: Structural & Orthographic Guarantees (S1-S5)
+  // S1: وَ + ٱ (Hamzat al-Wasl in Uthmani Hafs — 100% impossible word-internally after root Waw)
+  if (remFirst.base === 'ٱ') {
+    confident = true;
+  }
+
+  // S2: وَ + [أإآء] (Hamza-initial remainder; guard against rare 2-letter roots like وأد/وأل/وأي)
+  if (!confident && (remFirst.base === 'أ' || remFirst.base === 'إ' || remFirst.base === 'آ' || remFirst.base === 'ء')) {
+    const isShortAmbiguousHamzaRoot =
+      remainderLetterCount <= 2 || /^[أإآء][دليى]$/.test(remainderPlain);
+    if (!isShortAmbiguousHamzaRoot) {
+      confident = true;
+    }
+  }
+
+  // S3: وَ + ال... (Definite article in plain orthography or Warsh, e.g. وَالْأَرْضِ، وَاللَّهُ، وَالشَّمْسَ)
+  if (
+    !confident &&
+    remainderClusters.length >= 4 &&
+    remFirst.base === 'ا' &&
+    remainderClusters[1].base === 'ل' &&
+    !/[\u064B-\u0655\u0670\u06E1]/.test(remFirst.marks)
+  ) {
+    const laam = remainderClusters[1];
+    const stemClusters = remainderClusters.slice(2);
+    const stemLetterCount = stemClusters.filter(c => CLITIC_ARABIC_LETTER_RE.test(c.base)).length;
+    if (stemLetterCount >= 2 && !UNVOCALIZED_WAW_ALIF_LAAM_ROOTS.has(normWawPlainLetters(token))) {
+      const laamSukunOrShaddah = /[\u0652\u06E1\u0651]/.test(laam.marks);
+      const laamHasVowel = CLITIC_VOWEL_RE.test(laam.marks);
+      const nextCluster = stemClusters[0];
+      const isWarshNaql = laamHasVowel && (nextCluster?.base === 'ا' || nextCluster?.base === 'أ' || nextCluster?.base === 'ى' || nextCluster?.base === '۪');
+      const laamPlain = !hasTashkeel || laamSukunOrShaddah || !laamHasVowel || isWarshNaql;
+      if (laamPlain) {
+        confident = true;
+      }
+    }
+  }
+
+  // S4: وَ + لل... (Elided Alif of ال after prepositional لِ/لَ, e.g. وَلِلَّهِ، وَلِلْكَافِرِينَ -> split ONLY وَ)
+  if (
+    !confident &&
+    remainderClusters.length >= 3 &&
+    remFirst.base === 'ل' &&
+    remainderClusters[1].base === 'ل'
+  ) {
+    const l1 = remFirst;
+    const l2 = remainderClusters[1];
+    const stemAfterL2 = remainderClusters.slice(2);
+    const stemLetterCount = stemAfterL2.filter(c => CLITIC_ARABIC_LETTER_RE.test(c.base)).length;
+    const isAllahForm = stemLetterCount === 1 && stemAfterL2[0]?.base === 'ه';
+    if (stemLetterCount >= 2 || isAllahForm) {
+      const l1Valid = !hasTashkeel || (!/[\u0652\u06E1]/.test(l1.marks) && CLITIC_VOWEL_RE.test(l1.marks));
+      const l2SukunOrShaddah = /[\u0652\u06E1\u0651]/.test(l2.marks);
+      const l2HasVowel = CLITIC_VOWEL_RE.test(l2.marks);
+      const isWarshNaql = l2HasVowel && stemAfterL2[0]?.base === 'ا';
+      if (l1Valid && (!hasTashkeel || l2SukunOrShaddah || !l2HasVowel || isWarshNaql)) {
+        confident = true;
+      }
+    }
+  }
+
+  // S5: Warsh plain Alif + consonant with Sukun or Shadda (e.g. وَادْعُوا، وَاسْتَكْبَرَ، وَاتَّقُوا)
+  if (
+    !confident &&
+    hasTashkeel &&
+    remainderClusters.length >= 3 &&
+    remFirst.base === 'ا' &&
+    !/[\u064B-\u0655\u0670\u06E1]/.test(remFirst.marks) &&
+    remainderClusters[1].base !== 'ل' &&
+    /[\u0652\u06E1\u0651]/.test(remainderClusters[1].marks)
+  ) {
+    confident = true;
+  }
+
+  // Layer 2: Attested Non-Waw Quranic Lexicon (exact diacritic-preserved check across Hafs & Warsh)
+  if (!confident && hasTashkeel) {
+    const lexicon = getAttestedNonWawVocLexicon();
+    if (lexicon.has(remainderNormVoc)) {
+      confident = true;
+    }
+  }
+
+  // Layer 3: Closed-class unambiguous functional remainders
+  if (!confident) {
+    if (hasTashkeel) {
+      if (WAW_CLOSED_CLASS_VOCALIZED.has(remainderNormVoc)) {
+        confident = true;
+      }
+    } else {
+      if (WAW_CLOSED_CLASS_UNVOCALIZED.has(remainderPlain)) {
+        confident = true;
+      }
+    }
+  }
+
+  if (!confident) {
+    return [token];
+  }
+
+  // Emit clean detached Waw ("وَ" if vocalized, "و" if unvocalized) + intact remainder (preserving waqf marks on remainder)
+  const detachedWaw = first.marks.includes('\u064E') ? 'و\u064E' : 'و';
+  return [detachedWaw, remainderText];
+}
+
+export function isWawConjunctionActive(profile?: StatisticalStandardProfile | null): boolean {
+  return profile?.wordRules?.tokenizationStrategy === 'waw_conjunction';
+}
+
+export function isCliticsActive(profile?: StatisticalStandardProfile | null): boolean {
+  return profile?.wordRules?.tokenizationStrategy === 'morphological_clitics';
+}
+
+export function isAnalyticalSplitActive(profile?: StatisticalStandardProfile | null): boolean {
+  const s = profile?.wordRules?.tokenizationStrategy;
+  return s === 'waw_conjunction' || s === 'morphological_clitics';
+}
+
+export function getWordTokenizationLabel(strategy?: WordStatisticalRules['tokenizationStrategy']): string {
+  if (strategy === 'waw_conjunction') return 'فصل واو العطف فقط';
+  if (strategy === 'morphological_clitics') return 'تجزئة السوابق الصرفي (الكل)';
+  return 'تجزئة الفراغ الأبيض (القياسي)';
+}
+
 /**
  * Tokenize a text into statistical words respecting the standard profile.
  */
@@ -1662,26 +1911,24 @@ export function tokenizeWordsWithStandard(
 ): string[] {
   if (!rawText) return [];
 
-  if (profile.wordRules.tokenizationStrategy === 'whitespace') {
+  const strategy = profile.wordRules.tokenizationStrategy;
+  if (strategy === 'whitespace') {
     return rawText
       .trim()
       .split(/\s+/)
       .filter(w => w.length > 0);
   }
 
-  // Conservative structural clitic separation:
-  // Splits clear conjunction/preposition prefixes (و، ف، ب، ك، ل) only when
-  // anchored by a clear definite-article structure (ال / ٱل / elided للـ),
-  // ignoring diacritics/waqf marks for length checks while preserving them intact.
   const tokens = rawText.trim().split(/\s+/).filter(w => w.length > 0);
   const decomposed: string[] = [];
+  const splitter = strategy === 'waw_conjunction' ? splitWawConjunction : splitConservativeClitics;
 
-  tokens.forEach(token => {
-    const parts = splitConservativeClitics(token);
+  for (let t = 0; t < tokens.length; t++) {
+    const parts = splitter(tokens[t]);
     for (let i = 0; i < parts.length; i++) {
       decomposed.push(parts[i]);
     }
-  });
+  }
 
   return decomposed;
 }
@@ -1725,11 +1972,12 @@ export function tokenizeStatisticalUnits(
 export interface StatisticalTokenUnit {
   text: string;
   isDetachedPrefix: boolean;
+  splitKind?: 'waw_conjunction' | 'morphological_clitic';
 }
 
 /**
  * Tokenizes text into analytical units with explicit provenance distinguishing
- * detached functional prefixes (clitics) from lexical stem words, while
+ * detached functional prefixes (or conjunction Waw) from lexical stem words, while
  * strictly excluding standalone waqf/pause/rub markers.
  */
 export function tokenizeStatisticalUnitsDetailed(
@@ -1739,17 +1987,24 @@ export function tokenizeStatisticalUnitsDetailed(
   const originalWords = tokenizeOriginalQuranWords(rawText);
   if (originalWords.length === 0) return [];
 
-  if (profile.wordRules.tokenizationStrategy === 'whitespace') {
+  const strategy = profile.wordRules.tokenizationStrategy;
+  if (strategy === 'whitespace') {
     return originalWords.map(w => ({ text: w, isDetachedPrefix: false }));
   }
 
+  const splitter = strategy === 'waw_conjunction' ? splitWawConjunction : splitConservativeClitics;
+  const kind: 'waw_conjunction' | 'morphological_clitic' =
+    strategy === 'waw_conjunction' ? 'waw_conjunction' : 'morphological_clitic';
+
   const units: StatisticalTokenUnit[] = [];
   for (let i = 0; i < originalWords.length; i++) {
-    const parts = splitConservativeClitics(originalWords[i]);
+    const parts = splitter(originalWords[i]);
     for (let j = 0; j < parts.length; j++) {
+      const isPrefix = parts.length > 1 && j < parts.length - 1;
       units.push({
         text: parts[j],
-        isDetachedPrefix: parts.length > 1 && j < parts.length - 1
+        isDetachedPrefix: isPrefix,
+        splitKind: isPrefix ? kind : undefined
       });
     }
   }
@@ -1772,6 +2027,14 @@ export function validateStatisticalProfile(profile: unknown): { valid: boolean; 
   if (!p.name || typeof p.name !== 'string') errors.push('اسم المعيار (name) مفقود');
   if (!Array.isArray(p.categories) || p.categories.length === 0) errors.push('سجل الفئات الإحصائية (categories) مفقود أو فارغ');
   if (!p.mappingRules || typeof p.mappingRules !== 'object') errors.push('جدول قواعد التعيين (mappingRules) مفقود');
+  if (
+    p.wordRules?.tokenizationStrategy &&
+    p.wordRules.tokenizationStrategy !== 'whitespace' &&
+    p.wordRules.tokenizationStrategy !== 'waw_conjunction' &&
+    p.wordRules.tokenizationStrategy !== 'morphological_clitics'
+  ) {
+    errors.push('استراتيجية تجزئة الكلمات غير مدعومة');
+  }
 
   // Verify that all category IDs referenced in rules exist
   if (Array.isArray(p.categories) && p.mappingRules) {

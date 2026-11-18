@@ -27,6 +27,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
 import { getEffectiveSurahsAndStats } from '../utils/statisticalStandardsIntegration';
+import { isAnalyticalSplitActive, getWordTokenizationLabel } from '../utils/statisticalStandardsEngine';
 import { calculateSurahGoldenRatio, GoldenRatioMetrics } from '../utils/goldenRatio';
 import { formatSurahName } from '../utils/arabic';
 import { ChartMidpointMarker } from './ChartMidpointMarker';
@@ -60,7 +61,7 @@ export interface MetricDefinition {
   id: string;
   label: string;
   category: 'أساسية' | 'معجمية' | 'إيقاعية ورياضية';
-  getValue: (surah: SurahData, golden?: GoldenRatioMetrics | null) => string | number;
+  getValue: (surah: SurahData, golden?: GoldenRatioMetrics | null, useAnalyticalUnits?: boolean) => string | number;
   suffix?: string;
   description: string;
   colorClass: string;
@@ -81,9 +82,10 @@ const AVAILABLE_METRICS: MetricDefinition[] = [
     id: 'totalWords',
     label: 'إجمالي الكلمات القرآنية',
     category: 'أساسية',
-    getValue: (s) => s.totalWords.toLocaleString('en-US'),
-    suffix: 'كلمة قرآنية',
-    description: 'المجموع الكلي للكلمات القرآنية الأصلية بالسورة (دون علامات الوقف)',
+    getValue: (s, _g, useAnalyticalUnits) =>
+      (useAnalyticalUnits ? (s.totalAnalyticalUnits ?? s.totalWords) : s.totalWords).toLocaleString('en-US'),
+    suffix: 'وحدة/كلمة',
+    description: 'المجموع الكلي للوحدات الإحصائية أو الكلمات القرآنية بالسورة (دون علامات الوقف)',
     colorClass: 'text-teal-300'
   },
   {
@@ -100,9 +102,10 @@ const AVAILABLE_METRICS: MetricDefinition[] = [
     id: 'vocabularyDiversity',
     label: 'تنوع المفردات (TTR)',
     category: 'معجمية',
-    getValue: (s) => s.vocabularyDiversity,
+    getValue: (s, _g, useAnalyticalUnits) =>
+      useAnalyticalUnits ? (s.analyticalVocabularyDiversity ?? s.vocabularyDiversity) : s.vocabularyDiversity,
     suffix: '%',
-    description: 'نسبة المفردات الفريدة إلى مجموع الكلمات الكلي (V/N)',
+    description: 'نسبة المفردات الفريدة إلى مجموع الوحدات الكلي (V/N)',
     colorClass: 'text-emerald-300',
     mathMetricId: 'ttr'
   },
@@ -110,9 +113,11 @@ const AVAILABLE_METRICS: MetricDefinition[] = [
     id: 'guiraudIndex',
     label: 'مؤشر جيراود المعدّل',
     category: 'معجمية',
-    getValue: (s) => {
-      const N = s.totalWords || 1;
-      const V = Math.round(((s.vocabularyDiversity || 0) / 100) * N);
+    getValue: (s, _g, useAnalyticalUnits) => {
+      const N = (useAnalyticalUnits ? (s.totalAnalyticalUnits ?? s.totalWords) : s.totalWords) || 1;
+      const V = useAnalyticalUnits
+        ? (s.uniqueAnalyticalUnitsCount ?? s.uniqueWordsCount)
+        : (s.uniqueWordsCount || Math.round(((s.vocabularyDiversity || 0) / 100) * N));
       return (V / Math.sqrt(N)).toFixed(2);
     },
     suffix: 'R',
@@ -124,9 +129,14 @@ const AVAILABLE_METRICS: MetricDefinition[] = [
     id: 'herdanC',
     label: 'مؤشر هيردان اللوغاريتمي',
     category: 'معجمية',
-    getValue: (s) => {
-      const N = s.totalWords || 1;
-      const V = Math.max(1, Math.round(((s.vocabularyDiversity || 0) / 100) * N));
+    getValue: (s, _g, useAnalyticalUnits) => {
+      const N = (useAnalyticalUnits ? (s.totalAnalyticalUnits ?? s.totalWords) : s.totalWords) || 1;
+      const V = Math.max(
+        1,
+        useAnalyticalUnits
+          ? (s.uniqueAnalyticalUnitsCount ?? s.uniqueWordsCount)
+          : (s.uniqueWordsCount || Math.round(((s.vocabularyDiversity || 0) / 100) * N))
+      );
       if (N <= 1) return '1.00';
       return (Math.log(V) / Math.log(N)).toFixed(3);
     },
@@ -139,7 +149,8 @@ const AVAILABLE_METRICS: MetricDefinition[] = [
     id: 'uniqueWordsCount',
     label: 'المفردات الفريدة',
     category: 'معجمية',
-    getValue: (s) => s.uniqueWordsCount.toLocaleString('en-US'),
+    getValue: (s, _g, useAnalyticalUnits) =>
+      (useAnalyticalUnits ? (s.uniqueAnalyticalUnitsCount ?? s.uniqueWordsCount) : s.uniqueWordsCount).toLocaleString('en-US'),
     suffix: 'لفظة',
     description: 'عدد الألفاظ المستقلة دون تكرار',
     colorClass: 'text-teal-300',
@@ -149,9 +160,10 @@ const AVAILABLE_METRICS: MetricDefinition[] = [
     id: 'avgAyahLengthWords',
     label: 'متوسط طول الآية',
     category: 'إيقاعية ورياضية',
-    getValue: (s) => s.avgAyahLengthWords,
-    suffix: 'كلمة/آية',
-    description: 'المعدل الحسابي لطول الآية الواحدة بالكلمات',
+    getValue: (s, _g, useAnalyticalUnits) =>
+      useAnalyticalUnits ? (s.avgAyahLengthAnalyticalUnits ?? s.avgAyahLengthWords) : s.avgAyahLengthWords,
+    suffix: 'وحدة/آية',
+    description: 'المعدل الحسابي لطول الآية الواحدة بالوحدات/الكلمات',
     colorClass: 'text-emerald-400',
     mathMetricId: 'avgAyahLengthWords'
   },
@@ -159,9 +171,13 @@ const AVAILABLE_METRICS: MetricDefinition[] = [
     id: 'avgWordLength',
     label: 'متوسط طول الكلمة',
     category: 'معجمية',
-    getValue: (s) => s.avgWordLength,
-    suffix: 'حرف/كلمة',
-    description: 'متوسط عدد الحروف في كل كلمة',
+    getValue: (s, _g, useAnalyticalUnits) => {
+      if (!useAnalyticalUnits) return s.avgWordLength;
+      const units = s.totalAnalyticalUnits ?? s.totalWords;
+      return units > 0 ? Number((s.totalChars / units).toFixed(2)) : s.avgWordLength;
+    },
+    suffix: 'حرف/وحدة',
+    description: 'متوسط عدد الحروف في كل وحدة أو كلمة',
     colorClass: 'text-green-400',
     mathMetricId: 'avgWordLength'
   },
@@ -278,7 +294,8 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
   } = useQuranCorpus();
 
   const { activeProfile } = useStatisticalStandards();
-  const isCliticsActive = activeProfile.wordRules.tokenizationStrategy === 'morphological_clitics';
+  const isSplitActive = isAnalyticalSplitActive(activeProfile);
+  const splitUnitLabel = getWordTokenizationLabel(activeProfile.wordRules.tokenizationStrategy);
 
   // Dynamically resolve the effective surahs list and current surah based on the active statistical standard
   const allSurahs = useMemo(() => {
@@ -622,8 +639,8 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
             <div className="p-3 rounded-[6px] bg-[#F7F4EA] dark:bg-[#101817] border border-[#DED8C9] dark:border-[#33433F] text-center min-w-[100px]">
               <span className="text-[#53605E] dark:text-[#B7C1BC] block text-[11px] mb-0.5">الكلمات القرآنية</span>
               <strong className="text-[#1A5C5C] dark:text-[#F4F0E7] text-base font-bold">{surah.totalWords.toLocaleString('en-US')}</strong>
-              {isCliticsActive && surah.totalAnalyticalUnits !== undefined && (
-                <span className="block text-[10px] text-[#7B8885] dark:text-[#8B9B96] mt-0.5">
+              {isSplitActive && surah.totalAnalyticalUnits !== undefined && (
+                <span className="block text-[10px] text-[#7B8885] dark:text-[#8B9B96] mt-0.5" title={splitUnitLabel}>
                   {surah.totalAnalyticalUnits.toLocaleString('en-US')} وحدة تحليلية
                 </span>
               )}
@@ -634,7 +651,9 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
             </div>
             <div className="p-3 rounded-[6px] bg-[#F7F4EA] dark:bg-[#101817] border border-[#DED8C9] dark:border-[#33433F] text-center min-w-[100px]">
               <span className="text-[#53605E] dark:text-[#B7C1BC] block text-[11px] mb-0.5">المفردات الفريدة</span>
-              <strong className="text-[#1A5C5C] dark:text-[#F4F0E7] text-base font-bold">{surah.uniqueWordsCount.toLocaleString('en-US')}</strong>
+              <strong className="text-[#1A5C5C] dark:text-[#F4F0E7] text-base font-bold">
+                {(isSplitActive ? (surah.uniqueAnalyticalUnitsCount ?? surah.uniqueWordsCount) : surah.uniqueWordsCount).toLocaleString('en-US')}
+              </strong>
             </div>
           </div>
 
@@ -874,7 +893,7 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
                   {preferredMetrics.map(id => {
                     const metricDef = AVAILABLE_METRICS.find(m => m.id === id);
                     if (!metricDef) return null;
-                    const value = metricDef.getValue(surah, goldenMetrics);
+                    const value = metricDef.getValue(surah, goldenMetrics, isSplitActive);
                     const formattedValue = `${value}${metricDef.suffix ? ` ${metricDef.suffix}` : ''}`;
                     const cardContent = (
                       <div 
@@ -1377,7 +1396,7 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
                   </div>
                   <div className={`flex items-center gap-3 text-[10px] pt-0.5 ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
                     <span>{surah.ayahs.shortestAyah.wordCount} كلمة قرآنية</span>
-                    {isCliticsActive && surah.ayahs.shortestAyah.analyticalUnitCount !== undefined && (
+                    {isSplitActive && surah.ayahs.shortestAyah.analyticalUnitCount !== undefined && (
                       <>
                         <span>•</span>
                         <span>{surah.ayahs.shortestAyah.analyticalUnitCount} وحدة تحليلية</span>
@@ -1413,7 +1432,7 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
                   </div>
                   <div className={`flex items-center gap-3 text-[10px] pt-0.5 ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
                     <span>{surah.ayahs.longestAyah.wordCount} كلمة قرآنية</span>
-                    {isCliticsActive && surah.ayahs.longestAyah.analyticalUnitCount !== undefined && (
+                    {isSplitActive && surah.ayahs.longestAyah.analyticalUnitCount !== undefined && (
                       <>
                         <span>•</span>
                         <span>{surah.ayahs.longestAyah.analyticalUnitCount} وحدة تحليلية</span>
@@ -1569,7 +1588,7 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
             <span>•</span>
             <span>
               {surah.totalAyahs} آية • {surah.totalWords.toLocaleString('en-US')} كلمة قرآنية
-              {isCliticsActive && surah.totalAnalyticalUnits !== undefined && ` • ${surah.totalAnalyticalUnits.toLocaleString('en-US')} وحدة تحليلية`}
+              {isSplitActive && surah.totalAnalyticalUnits !== undefined && ` • ${surah.totalAnalyticalUnits.toLocaleString('en-US')} وحدة تحليلية`}
             </span>
           </div>
 

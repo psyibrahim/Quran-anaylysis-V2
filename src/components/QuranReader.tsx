@@ -20,7 +20,7 @@ import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useTheme } from '../context/ThemeContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
 import { getEffectiveSurahsAndStats } from '../utils/statisticalStandardsIntegration';
-import { analyzeTextWithStandard, tokenizeOriginalQuranWords, tokenizeStatisticalUnits, BASELINE_28_CATEGORIES } from '../utils/statisticalStandardsEngine';
+import { analyzeTextWithStandard, tokenizeOriginalQuranWords, tokenizeStatisticalUnits, isAnalyticalSplitActive, BASELINE_28_CATEGORIES } from '../utils/statisticalStandardsEngine';
 import {
   DotlessNoonMode,
   isDotlessCategoriesStandardActive,
@@ -646,7 +646,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     return baseSurahAyahs.filter(a => ayahMatchSpansMap.has(a.numberInSurah));
   }, [baseSurahAyahs, activeSearchQuery, ayahMatchSpansMap, readerSearchData.parsedQuery]);
 
-  const isCliticsActive = activeProfile.wordRules.tokenizationStrategy === 'morphological_clitics';
+  const isCliticsActive = isAnalyticalSplitActive(activeProfile);
 
   // إحصائيات الآيات المحسوبة بدقة وفق معيار العد الإحصائي النشط (مع الفصل بين الكلمات القرآنية والوحدات التحليلية)
   const ayahStatsMap = useMemo(() => {
@@ -1040,9 +1040,14 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
           </div>
           <div className="p-1.5 rounded-[5px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9]/80 dark:border-[#33433F] text-center flex flex-col items-center justify-center">
             <span className="text-sm font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] leading-none">
-              {currentStatsSurah.vocabularyDiversity 
-                ? `${(currentStatsSurah.vocabularyDiversity > 1 ? currentStatsSurah.vocabularyDiversity : currentStatsSurah.vocabularyDiversity * 100).toFixed(1)}%` 
-                : '—'}
+              {(() => {
+                const rawTtr = isCliticsActive
+                  ? (currentStatsSurah.analyticalVocabularyDiversity ?? currentStatsSurah.vocabularyDiversity)
+                  : currentStatsSurah.vocabularyDiversity;
+                return rawTtr
+                  ? `${(rawTtr > 1 ? rawTtr : rawTtr * 100).toFixed(1)}%`
+                  : '—';
+              })()}
             </span>
             <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96] mt-0.5 font-medium">التنوع المفرداتي</span>
           </div>

@@ -57,6 +57,7 @@ export const LexicalFilterControlPanel: React.FC<LexicalFilterControlPanelProps>
   } = useStatisticalStandards();
 
   const wordRules = activeProfile.wordRules;
+  const isWawConjunctionActive = wordRules.tokenizationStrategy === 'waw_conjunction';
   const isCliticsActive = wordRules.tokenizationStrategy === 'morphological_clitics';
   const isLemmatizationAllowed = wordRules.lemmatizationEnabled !== false;
 
@@ -356,17 +357,28 @@ export const LexicalFilterControlPanel: React.FC<LexicalFilterControlPanelProps>
                     التبديل هنا يحدّث المعيار المركزي النشط في المختبر كله (التوكنات، التنوع المعجمي، وجاكارد).
                   </div>
                 </div>
-                <div className={`inline-flex items-center gap-1 p-0.5 rounded-[6px] border shrink-0 ${wellClass}`}>
+                <div className={`inline-flex flex-wrap items-center gap-1 p-0.5 rounded-[6px] border shrink-0 ${wellClass}`}>
                   <button
                     type="button"
                     onClick={() => updateWordRule('tokenizationStrategy', 'whitespace')}
                     className={`px-2.5 py-1 rounded-[4px] text-[11px] transition-colors cursor-pointer whitespace-nowrap ${
-                      !isCliticsActive
+                      !isWawConjunctionActive && !isCliticsActive
                         ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] font-bold'
                         : `${mutedText} hover:text-[#0F1419] dark:hover:text-[#F4F0E7]`
                     }`}
                   >
                     فراغ الكلمات (Whitespace)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateWordRule('tokenizationStrategy', 'waw_conjunction')}
+                    className={`px-2.5 py-1 rounded-[4px] text-[11px] transition-colors cursor-pointer whitespace-nowrap ${
+                      isWawConjunctionActive
+                        ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] font-bold'
+                        : `${mutedText} hover:text-[#0F1419] dark:hover:text-[#F4F0E7]`
+                    }`}
+                  >
+                    فصل واو العطف فقط
                   </button>
                   <button
                     type="button"
@@ -545,7 +557,7 @@ export const LexicalFilterControlPanel: React.FC<LexicalFilterControlPanelProps>
           {/* TAB 3: PREFIX NORMALIZATION */}
           {activeTab === 'prefixes' && (
             <div className="space-y-2.5 text-xs font-sans-arabic">
-              {isCliticsActive && (
+              {(isCliticsActive || isWawConjunctionActive) && (
                 <div
                   className={`px-3 py-2 rounded-[6px] border text-[11px] leading-relaxed ${
                     isLight
@@ -553,7 +565,15 @@ export const LexicalFilterControlPanel: React.FC<LexicalFilterControlPanelProps>
                       : 'bg-[#211C13] border-[#6E5631] text-[#E3C693]'
                   }`}
                 >
-                  تنبيه التوافق المركزي: خيار <strong>فصل اللواصق الصرفية</strong> مفعّل في المحرك المركزي، لذا تُفصل سوابق (و، فـ، بـ، لـ) تلقائياً في طبقة التوكنات قبل تطبيق هذه الفلاتر.
+                  {isWawConjunctionActive ? (
+                    <>
+                      تنبيه التوافق المركزي: خيار <strong>فصل واو العطف فقط</strong> مفعّل في المحرك المركزي، لذا تُفصل واو العطف تلقائياً كوحدة مستقلة قبل تطبيق هذه الفلاتر، بينما تبقى الباء والفاء والكاف واللام متصلة.
+                    </>
+                  ) : (
+                    <>
+                      تنبيه التوافق المركزي: خيار <strong>فصل اللواصق الصرفية</strong> مفعّل في المحرك المركزي، لذا تُفصل سوابق (و، فـ، بـ، لـ) تلقائياً في طبقة التوكنات قبل تطبيق هذه الفلاتر.
+                    </>
+                  )}
                 </div>
               )}
 
@@ -563,7 +583,7 @@ export const LexicalFilterControlPanel: React.FC<LexicalFilterControlPanelProps>
                     key: 'stripWawPrefix' as const,
                     title: 'تجريد واو العطف (و)',
                     desc: 'توحيد «والله» مع «الله»، و«وقال» مع «قال»',
-                    handledCentrally: isCliticsActive,
+                    handledCentrally: isCliticsActive || isWawConjunctionActive,
                   },
                   {
                     key: 'stripFaPrefix' as const,

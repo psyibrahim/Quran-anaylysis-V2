@@ -6,6 +6,8 @@ import {
 import { SurahData, LetterStatsData } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
+import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
+import { isAnalyticalSplitActive } from '../utils/statisticalStandardsEngine';
 import {
   computeHawameemReport
 } from '../utils/hawameemData';
@@ -37,13 +39,15 @@ const HawameemLabComponent: React.FC<HawameemLabProps> = ({
   const { theme } = useTheme();
   const isLight = theme === 'light';
   const { activeMushaf } = useQuranCorpus();
+  const { activeProfile } = useStatisticalStandards();
+  const useAnalyticalWords = isAnalyticalSplitActive(activeProfile);
 
   const activeSubTab = view;
 
   // Compute comprehensive aggregate statistics for the 7 Hawameem
   const report = useMemo(() => {
-    return computeHawameemReport(surahs, letterStats);
-  }, [surahs, letterStats]);
+    return computeHawameemReport(surahs, letterStats, useAnalyticalWords);
+  }, [surahs, letterStats, useAnalyticalWords]);
 
   // CSV Export for Hawameem
   const handleExportCSV = () => {

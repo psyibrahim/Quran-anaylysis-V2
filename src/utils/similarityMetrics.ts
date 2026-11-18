@@ -559,7 +559,7 @@ function buildSurahWordMapWithProfile(
     const units = tokenizeStatisticalUnitsDetailed(rawText, profile);
     for (let k = 0; k < units.length; k++) {
       const unit = units[k];
-      if (unit.isDetachedPrefix) continue;
+      if (unit.isDetachedPrefix && rules.tokenizationStrategy === 'morphological_clitics') continue;
       const cleaned = cleanLexicalUnitWithRules(unit.text, rules);
       if (cleaned.length > 0 && /[\u0621-\u064A\u0671]/.test(cleaned)) {
         map[cleaned] = (map[cleaned] || 0) + 1;

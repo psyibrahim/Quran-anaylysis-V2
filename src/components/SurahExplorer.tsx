@@ -36,6 +36,8 @@ import { SegmentedControl } from './ui/SegmentedControl';
 import { ToolGuideButton } from './toolGuide/ToolGuideButton';
 import { SurahCard } from './SurahCard';
 import { useTheme } from '../context/ThemeContext';
+import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
+import { isAnalyticalSplitActive } from '../utils/statisticalStandardsEngine';
 import { getHeatmapColorByPercentage, getHeatmapColorByRatio } from '../design/heatmapPalette';
 
 interface SurahExplorerProps {
@@ -61,6 +63,11 @@ const SurahExplorerComponent: React.FC<SurahExplorerProps> = ({
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
+  const { activeProfile } = useStatisticalStandards();
+  const isSplitActive = isAnalyticalSplitActive(activeProfile);
+  const getWords = (s: SurahData) => (isSplitActive ? (s.totalAnalyticalUnits ?? s.totalWords) : s.totalWords);
+  const getTTR = (s: SurahData) => (isSplitActive ? (s.analyticalVocabularyDiversity ?? s.vocabularyDiversity) : s.vocabularyDiversity);
+  const getAvgWords = (s: SurahData) => (isSplitActive ? (s.avgAyahLengthAnalyticalUnits ?? s.avgAyahLengthWords) : s.avgAyahLengthWords);
 
   const [searchTerm, setSearchTerm] = useState('');
   const debouncedSearchTerm = useDebouncedValue(searchTerm, 250);
@@ -116,8 +123,10 @@ const SurahExplorerComponent: React.FC<SurahExplorerProps> = ({
     let maxDiversitySurah = surahs[0];
 
     surahs.forEach((s) => {
+      const sWords = getWords(s);
+      const sTTR = getTTR(s);
       grandAyahs += s.totalAyahs;
-      grandWords += s.totalWords;
+      grandWords += sWords;
       grandChars += s.totalChars;
 
       if (s.isMeccan) meccanCount++;
@@ -127,8 +136,8 @@ const SurahExplorerComponent: React.FC<SurahExplorerProps> = ({
       else absentCount++;
 
       if (s.totalAyahs > (maxAyahsSurah?.totalAyahs || 0)) maxAyahsSurah = s;
-      if (s.totalWords > (maxWordsSurah?.totalWords || 0)) maxWordsSurah = s;
-      if (s.vocabularyDiversity > (maxDiversitySurah?.vocabularyDiversity || 0)) maxDiversitySurah = s;
+      if (sWords > (maxWordsSurah ? getWords(maxWordsSurah) : 0)) maxWordsSurah = s;
+      if (sTTR > (maxDiversitySurah ? getTTR(maxDiversitySurah) : 0)) maxDiversitySurah = s;
     });
 
     return {
@@ -144,7 +153,7 @@ const SurahExplorerComponent: React.FC<SurahExplorerProps> = ({
       maxWordsSurah,
       maxDiversitySurah
     };
-  }, [surahs]);
+  }, [surahs, isSplitActive]);
 
   const filteredSurahs = useMemo(() => {
     const rawSearch = activeSearchTerm.trim();
@@ -189,7 +198,7 @@ const SurahExplorerComponent: React.FC<SurahExplorerProps> = ({
       if (featureFilter === 'absent') matchFeature = s.letters.absentCount > 0;
       else if (featureFilter === 'complete') matchFeature = s.letters.absentCount === 0;
       else if (featureFilter === 'uniform') matchFeature = s.isUniform;
-      else if (featureFilter === 'high-diversity') matchFeature = s.vocabularyDiversity >= 75;
+      else if (featureFilter === 'high-diversity') matchFeature = getTTR(s) >= 75;
 
       let matchCluster = true;
       if (filterCluster === 'all') {
@@ -206,14 +215,14 @@ const SurahExplorerComponent: React.FC<SurahExplorerProps> = ({
       if (sortBy === 'number') return a.number - b.number;
       if (sortBy === 'ayahs-desc') return b.totalAyahs - a.totalAyahs;
       if (sortBy === 'ayahs-asc') return a.totalAyahs - b.totalAyahs;
-      if (sortBy === 'words-desc') return b.totalWords - a.totalWords;
-      if (sortBy === 'diversity-desc') return b.vocabularyDiversity - a.vocabularyDiversity;
+      if (sortBy === 'words-desc') return getWords(b) - getWords(a);
+      if (sortBy === 'diversity-desc') return getTTR(b) - getTTR(a);
       if (sortBy === 'absent-desc') return b.letters.absentCount - a.letters.absentCount;
-      if (sortBy === 'avg-asc') return a.avgAyahLengthWords - b.avgAyahLengthWords;
-      if (sortBy === 'avg-desc') return b.avgAyahLengthWords - a.avgAyahLengthWords;
+      if (sortBy === 'avg-asc') return getAvgWords(a) - getAvgWords(b);
+      if (sortBy === 'avg-desc') return getAvgWords(b) - getAvgWords(a);
       return 0;
     });
-  }, [surahs, activeSearchTerm, filterType, lengthFilter, featureFilter, filterCluster, sortBy]);
+  }, [surahs, activeSearchTerm, filterType, lengthFilter, featureFilter, filterCluster, sortBy, isSplitActive]);
 
   const surahTopLettersMap = useMemo(() => {
     const map = new Map<number, [string, number][]>();
@@ -288,7 +297,7 @@ const SurahExplorerComponent: React.FC<SurahExplorerProps> = ({
                   <span>114 سورة كريمة</span>
                 </div>
                 <div className="text-[10px] font-mono text-[#53605E] dark:text-[#B7C1BC] mt-0.5 tabular-nums">
-                  {corpusSummary.grandAyahs.toLocaleString('en-US')} آية · {corpusSummary.grandWords.toLocaleString('en-US')} كلمة
+                  {corpusSummary.grandAyahs.toLocaleString('en-US')} آية · {corpusSummary.grandWords.toLocaleString('en-US')} {isSplitActive ? 'وحدة' : 'كلمة'}
                 </div>
               </div>
 
@@ -340,7 +349,7 @@ const SurahExplorerComponent: React.FC<SurahExplorerProps> = ({
                     {formatSurahName(corpusSummary.maxAyahsSurah?.name || 'البقرة')}
                   </span>
                   <span className="font-mono text-xs font-extrabold text-[#C5A16A] tabular-nums">
-                    ({corpusSummary.maxAyahsSurah?.totalAyahs} آية · {corpusSummary.maxWordsSurah?.totalWords.toLocaleString()} ك)
+                    ({corpusSummary.maxAyahsSurah?.totalAyahs} آية · {corpusSummary.maxWordsSurah ? getWords(corpusSummary.maxWordsSurah).toLocaleString() : 0} {isSplitActive ? 'و' : 'ك'})
                   </span>
                 </div>
                 <div className="text-[10px] font-heading text-[#F4F0E7]/90 mt-0.5">
@@ -415,11 +424,11 @@ const SurahExplorerComponent: React.FC<SurahExplorerProps> = ({
                   peakVal = 286;
                   unit = 'آية';
                 } else if (spectrumMetric === 'words') {
-                  val = s.totalWords;
-                  peakVal = 6144;
-                  unit = 'كلمة';
+                  val = getWords(s);
+                  peakVal = isSplitActive ? 8000 : 6144;
+                  unit = isSplitActive ? 'وحدة' : 'كلمة';
                 } else if (spectrumMetric === 'diversity') {
-                  val = s.vocabularyDiversity;
+                  val = getTTR(s);
                   peakVal = 100;
                   unit = '%';
                 } else {
@@ -464,7 +473,7 @@ const SurahExplorerComponent: React.FC<SurahExplorerProps> = ({
                   <span className="font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
                     سورة {hoveredSpectrumSurah.number}. {formatSurahName(hoveredSpectrumSurah.name)} ({hoveredSpectrumSurah.englishName}):
                   </span>
-                  <span>{hoveredSpectrumSurah.totalAyahs} آية · {hoveredSpectrumSurah.totalWords.toLocaleString()} كلمة · تنوع {hoveredSpectrumSurah.vocabularyDiversity}% · {hoveredSpectrumSurah.letters.absentCount} غائبة</span>
+                  <span>{hoveredSpectrumSurah.totalAyahs} آية · {getWords(hoveredSpectrumSurah).toLocaleString()} {isSplitActive ? 'وحدة' : 'كلمة'} · تنوع {getTTR(hoveredSpectrumSurah)}% · {hoveredSpectrumSurah.letters.absentCount} غائبة</span>
                 </div>
               ) : (
                 <span className="text-[#7B8885] dark:text-[#7D8C87] text-[10px]">
@@ -1014,13 +1023,13 @@ const SurahExplorerComponent: React.FC<SurahExplorerProps> = ({
                       })()}
                     </td>
                     <td className="p-2.5">{surah.totalAyahs}</td>
-                    <td className="p-2.5">{surah.totalWords.toLocaleString()}</td>
+                    <td className="p-2.5">{getWords(surah).toLocaleString()}</td>
                     <td className="p-2.5">{surah.totalChars.toLocaleString()}</td>
                     <td className="p-2.5 text-[#1A5C5C] dark:text-[#79A9A0] font-semibold">
-                      {surah.vocabularyDiversity}%
+                      {getTTR(surah)}%
                     </td>
                     <td className="p-2.5">
-                      {surah.avgAyahLengthWords} ك
+                      {getAvgWords(surah)} {isSplitActive ? 'و' : 'ك'}
                     </td>
                     <td className="p-2.5">
                       {surah.letters.absentCount > 0 ? (

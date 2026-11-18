@@ -1,6 +1,7 @@
 import { QuranAyah } from '../types';
 import {
   areRasmBasesEquivalent,
+  countUniquePhysicalSpans,
   decomposeRasmClusters,
   DEFAULT_MUSHAF_RASM_RULES,
   DEFAULT_ORTHOGRAPHIC_RULES,
@@ -11,6 +12,7 @@ import {
   normalizeOrthographicText,
   OrthographicRulesConfig,
   parseSearchQuery,
+  PhysicalSpanLike,
   RASM_ALEF_CHARS,
   RASM_HAMZA_SEAT_CHARS,
   RASM_TAA_CHARS,
@@ -23,6 +25,7 @@ import {
 import { tokenizeAyah } from '../search/tokenizer';
 import {
   BASELINE_STANDARD_PROFILE,
+  isAnalyticalSplitActive,
   StatisticalStandardProfile,
   tokenizeStatisticalUnitsDetailed,
 } from './statisticalStandardsEngine';
@@ -30,12 +33,18 @@ import {
 export type WordBreakdownGroupingMode = 'exact' | 'affixes' | 'partial';
 
 export interface WordBreakdownOccurrence {
-  /** Unique occurrence id inside the Surah: `${ayahNumber}:${unitIndex}` */
+  /** Unique occurrence id inside the Surah: `${ayahNumber}:${unitIndex}` or phrase span id */
   readonly id: string;
   readonly surahNumber: number;
   readonly ayahNumber: number;
   /** 1-based word index from `tokenizeAyah` for accurate verse highlighting */
   readonly wordIndex: number;
+  /** All 1-based word indices covered by a multi-word phrase occurrence */
+  readonly wordIndices?: readonly number[];
+  /** UTF-16 match start in raw ayah text (present for phrase spans) */
+  readonly rawMatchStart?: number;
+  /** UTF-16 match end in raw ayah text (present for phrase spans) */
+  readonly rawMatchEnd?: number;
   /** Original unit surface text in the active Mushaf */
   readonly rawText: string;
   /** Normalized form key under active SearchMode + normalization rules */
@@ -163,7 +172,12 @@ export function normalizeTokenForBreakdown(
   const clusters = decomposeRasmClusters(cleanedRaw);
   let out = '';
   for (const c of clusters) {
-    if (c.isSpace) continue;
+    if (c.isSpace) {
+      if (out.length > 0 && !out.endsWith(' ')) {
+        out += ' ';
+      }
+      continue;
+    }
     const ch = c.rasmBase;
     if (resolvedRasm.unifyAlef && RASM_ALEF_CHARS.has(ch)) {
       out += 'ا';
@@ -180,7 +194,7 @@ export function normalizeTokenForBreakdown(
       out += '\u0670';
     }
   }
-  return out;
+  return out.trim();
 }
 
 function toAllahBareCheckKey(text: string): string {
@@ -492,7 +506,8 @@ export function indexSurahForWordBreakdown(
   const byNormalizedKey = new Map<string, WordBreakdownOccurrence[]>();
   const ayahTexts = new Map<number, string>();
   const surahNumber = ayahs[0]?.surahNumber ?? 1;
-  const isCliticsActive = profile.wordRules.tokenizationStrategy === 'morphological_clitics';
+  const isSplitActive = isAnalyticalSplitActive(profile);
+  const isMorphClitics = profile.wordRules.tokenizationStrategy === 'morphological_clitics';
 
   for (const ayah of ayahs) {
     const rawAyahText = ayah.textUthmani || ayah.textSimple || '';
@@ -502,7 +517,7 @@ export function indexSurahForWordBreakdown(
       t => t.type === 'word' && t.wordIndex !== null
     );
 
-    if (!isCliticsActive) {
+    if (!isSplitActive) {
       for (let i = 0; i < ayahTokens.length; i++) {
         const tok = ayahTokens[i];
         const normKey = normalizeTokenForBreakdown(
@@ -532,13 +547,13 @@ export function indexSurahForWordBreakdown(
       continue;
     }
 
-    // عند تفعيل معيار فصل السوابق: نُفهرس الوحدات المعجمية غير المفصولة مع ربطها برقم الكلمة الأصلية للإبراز
+    // عند تفعيل معيار فصل السوابق أو فصل واو العطف: نُفهرس الوحدات مع ربطها برقم الكلمة الأصلية للإبراز
     const detailedUnits = tokenizeStatisticalUnitsDetailed(rawAyahText, profile);
     let origTokenCursor = 0;
     let unitSeq = 0;
 
     for (const unit of detailedUnits) {
-      if (unit.isDetachedPrefix) {
+      if (unit.isDetachedPrefix && isMorphClitics) {
         continue;
       }
       const normKey = normalizeTokenForBreakdown(
@@ -552,7 +567,10 @@ export function indexSurahForWordBreakdown(
       let matchedIdx = origTokenCursor;
       while (
         matchedIdx < ayahTokens.length &&
-        !ayahTokens[matchedIdx].rawText.includes(unit.text)
+        !(
+          ayahTokens[matchedIdx].rawText.includes(unit.text) ||
+          (unit.splitKind === 'waw_conjunction' && ayahTokens[matchedIdx].rawText.startsWith('و'))
+        )
       ) {
         matchedIdx++;
       }
@@ -760,20 +778,18 @@ export function evaluateWordBreakdownQuery(
   const excludedOccs = exclusions?.excludedOccurrenceIds;
   const excludedRaws = exclusions?.excludedRawForms;
 
-  // جمع المواضع المطابقة لأي مصطلح دون تكرار عبر occ.id
+  // فصل عناصر الكلمة الواحدة عن العبارات المتتابعة؛ المسافة تعني عبارة متتابعة ولا تُجزّأ
+  const singleTerms = preparedTerms.filter(pt => !pt.raw.includes(' '));
+  const phraseTerms = preparedTerms.filter(pt => pt.raw.includes(' '));
+
+  // جمع المواضع المطابقة دون تكرار عبر occ.id
   const matchedOccs: WordBreakdownOccurrence[] = [];
+  const seenOccIds = new Set<string>();
   const formBuckets = new Map<string, WordBreakdownOccurrence[]>();
 
-  for (const occ of index.occurrences) {
-    let matched = false;
-    for (const pt of preparedTerms) {
-      if (doesOccurrenceMatchTerm(occ, pt, groupingMode, index, engine)) {
-        matched = true;
-        break;
-      }
-    }
-    if (!matched) continue;
-
+  const pushMatchedOcc = (occ: WordBreakdownOccurrence) => {
+    if (seenOccIds.has(occ.id)) return;
+    seenOccIds.add(occ.id);
     matchedOccs.push(occ);
     const bucket = formBuckets.get(occ.normalizedKey);
     if (bucket) {
@@ -781,6 +797,79 @@ export function evaluateWordBreakdownQuery(
     } else {
       formBuckets.set(occ.normalizedKey, [occ]);
     }
+  };
+
+  if (singleTerms.length > 0) {
+    for (const occ of index.occurrences) {
+      let matched = false;
+      for (const pt of singleTerms) {
+        if (doesOccurrenceMatchTerm(occ, pt, groupingMode, index, engine)) {
+          matched = true;
+          break;
+        }
+      }
+      if (!matched) continue;
+      pushMatchedOcc(occ);
+    }
+  }
+
+  const tokensCache = new Map<number, ReturnType<typeof tokenizeAyah>>();
+  const getAyahTokens = (ayahNumber: number, ayahText: string) => {
+    let cached = tokensCache.get(ayahNumber);
+    if (!cached) {
+      cached = tokenizeAyah(ayahText, index.surahNumber, ayahNumber);
+      tokensCache.set(ayahNumber, cached);
+    }
+    return cached;
+  };
+
+  if (phraseTerms.length > 0) {
+    const sortedAyahs = Array.from(index.ayahTexts.entries()).sort((a, b) => a[0] - b[0]);
+    for (const [ayahNumber, ayahText] of sortedAyahs) {
+      if (!ayahText) continue;
+      const ayahTokens = getAyahTokens(ayahNumber, ayahText);
+
+      for (const pt of phraseTerms) {
+        const spans = engine.findMatchesInText(ayahText, pt.raw, {
+          mode: index.searchMode,
+          orthographicRules: index.orthographicRules,
+          mushafRasmRules: index.mushafRasmRules,
+        });
+        for (const sp of spans) {
+          const id = `phrase:${ayahNumber}:${sp.rawStart}:${sp.rawEnd}`;
+          const wordIndices: number[] = [];
+          for (const tok of ayahTokens) {
+            if (
+              tok.type === 'word' &&
+              tok.wordIndex !== null &&
+              tok.endOffset > sp.rawStart &&
+              tok.startOffset < sp.rawEnd
+            ) {
+              wordIndices.push(tok.wordIndex);
+            }
+          }
+          const rawSlice = stripEdgePunctuation(ayahText.slice(sp.rawStart, sp.rawEnd));
+          pushMatchedOcc({
+            id,
+            surahNumber: index.surahNumber,
+            ayahNumber,
+            wordIndex: wordIndices[0] ?? 1,
+            wordIndices,
+            rawMatchStart: sp.rawStart,
+            rawMatchEnd: sp.rawEnd,
+            rawText: rawSlice || pt.raw,
+            normalizedKey: pt.norm,
+          });
+        }
+      }
+    }
+
+    matchedOccs.sort((a, b) => {
+      if (a.ayahNumber !== b.ayahNumber) return a.ayahNumber - b.ayahNumber;
+      const startA = a.rawMatchStart ?? a.wordIndex * 1000;
+      const startB = b.rawMatchStart ?? b.wordIndex * 1000;
+      return startA - startB;
+    });
   }
 
   const isOccExcluded = (occ: WordBreakdownOccurrence): boolean => {
@@ -855,14 +944,47 @@ export function evaluateWordBreakdownQuery(
     }))
     .sort((a, b) => b.totalCount - a.totalCount || a.rawText.localeCompare(b.rawText));
 
+  const toPhysicalSpan = (occ: WordBreakdownOccurrence): PhysicalSpanLike => {
+    const ayahText = index.ayahTexts.get(occ.ayahNumber) ?? '';
+    if (occ.rawMatchStart !== undefined && occ.rawMatchEnd !== undefined) {
+      return {
+        surahNumber: occ.surahNumber,
+        ayahNumber: occ.ayahNumber,
+        rawMatchStart: occ.rawMatchStart,
+        rawMatchEnd: occ.rawMatchEnd,
+        rawAyahText: ayahText,
+      };
+    }
+    const ayahTokens = getAyahTokens(occ.ayahNumber, ayahText);
+    const matchedToken = ayahTokens.find(t => t.wordIndex === occ.wordIndex);
+    return {
+      surahNumber: occ.surahNumber,
+      ayahNumber: occ.ayahNumber,
+      rawMatchStart: matchedToken?.startOffset ?? 0,
+      rawMatchEnd: matchedToken?.endOffset ?? 0,
+      rawAyahText: ayahText,
+    };
+  };
+
+  const totalCount =
+    phraseTerms.length > 0
+      ? countUniquePhysicalSpans(matchedOccs.map(toPhysicalSpan), { alignToTokenBounds: true })
+      : matchedOccs.length;
+  const activeCount =
+    phraseTerms.length > 0
+      ? countUniquePhysicalSpans(activeOccurrences.map(toPhysicalSpan), {
+          alignToTokenBounds: true,
+        })
+      : activeOccurrences.length;
+
   return {
     query,
     terms,
     isValid: true,
     groupingMode,
     forms,
-    totalCount: matchedOccs.length,
-    activeCount: activeOccurrences.length,
+    totalCount,
+    activeCount,
     totalFormsCount: forms.length,
     activeFormsCount,
     activeRawForms,

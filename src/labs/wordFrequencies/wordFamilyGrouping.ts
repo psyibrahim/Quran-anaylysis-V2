@@ -7,6 +7,7 @@
 
 import {
   areRasmBasesEquivalent,
+  countUniquePhysicalSpans,
   decomposeRasmClusters,
   DEFAULT_MUSHAF_RASM_RULES,
   DEFAULT_ORTHOGRAPHIC_RULES,
@@ -26,8 +27,11 @@ import {
   serializeRulesSignature,
 } from '../../search';
 import {
+  ComprehensivePhraseOccurrence,
   ComprehensiveSearchInput,
+  ComprehensiveSearchPhraseEntry,
   ComprehensiveSearchResult,
+  ComprehensiveSearchSpan,
   ComprehensiveSearchWordEntry,
   executeComprehensiveQuranSearch,
 } from './comprehensiveSearch';
@@ -423,10 +427,15 @@ export function filterComprehensiveEntriesByGroupingMode(
     return entries;
   }
 
+  const singleTerms = parsed.terms.filter(t => !t.includes(' '));
+  if (singleTerms.length === 0) {
+    return entries;
+  }
+
   if (searchMode === 'mushaf_rasm') {
     if (groupingMode === 'partial') return entries;
     return entries.filter(entry =>
-      parsed.terms.some(term => {
+      singleTerms.some(term => {
         const samples = entry.matchedRawForms.length
           ? entry.matchedRawForms.map(rf => rf.rawText)
           : [entry.primaryOriginalForm];
@@ -442,7 +451,7 @@ export function filterComprehensiveEntriesByGroupingMode(
     return entries;
   }
 
-  const normTerms = parsed.terms
+  const normTerms = singleTerms
     .map(term => normalizeOrthographicText(term, resolvedOrtho).text)
     .filter(Boolean);
 
@@ -493,15 +502,28 @@ function mergeComprehensiveSearchEntries(
   );
 }
 
+export interface ScopedQueryItemResult {
+  readonly termIndex: number;
+  readonly term: string;
+  readonly kind: 'single_word' | 'phrase';
+  readonly scopedWordEntries: readonly ComprehensiveSearchWordEntry[];
+  readonly scopedPhraseEntry: ComprehensiveSearchPhraseEntry | null;
+  readonly scopedSpans: readonly ComprehensiveSearchSpan[];
+  readonly matchesCount: number;
+  readonly uniqueAyahsCount: number;
+}
+
 /**
- * تنفيذ البحث الشامل مع مراعاة صيغ اللواصق والضمائر على الاستعلام (بما فيها اتصال ة -> ت بالضمائر)
- * لتحقيق التناظر التام بين الجانب المرجعي ومجموعات الكلمات المرشحة.
+ * تنفيذ البحث الشامل مع مراعاة فصل '/' لكل عنصر على حدة وبقاء العبارات المتتابعة متماسكة،
+ * وتطبيق صيغ اللواصق والضمائر (بما فيها ة -> ت) على الكلمات المفردة فقط دون المساس بالعبارات.
  */
 export function executeGroupedComprehensiveSearch(
   input: ComprehensiveSearchInput & { readonly groupingMode: RelationGroupingMode }
 ): {
   readonly baseResult: ComprehensiveSearchResult;
   readonly scopedEntries: readonly ComprehensiveSearchWordEntry[];
+  readonly scopedPhraseEntries: readonly ComprehensiveSearchPhraseEntry[];
+  readonly scopedQueryItems: readonly ScopedQueryItemResult[];
 } {
   const { groupingMode, ...searchInput } = input;
   const effectiveOrthoRules = searchInput.orthographicRules;
@@ -515,66 +537,121 @@ export function executeGroupedComprehensiveSearch(
   });
 
   if (
-    isWholeWordScope ||
-    groupingMode === 'partial' ||
     baseResult.parsedQuery.kind === 'empty' ||
-    baseResult.parsedQuery.kind === 'invalid' ||
-    baseResult.parsedQuery.kind === 'phrase'
+    baseResult.parsedQuery.kind === 'invalid'
   ) {
     return {
       baseResult,
-      scopedEntries: baseResult.entries,
+      scopedEntries: [],
+      scopedPhraseEntries: [],
+      scopedQueryItems: [],
     };
   }
 
-  let combinedEntries = [...baseResult.entries];
-  const terms = baseResult.parsedQuery.terms;
+  const shouldExpandWordAffixes = !isWholeWordScope && groupingMode !== 'partial';
+  const scopedQueryItems: ScopedQueryItemResult[] = [];
+  const scopedPhraseEntries: ComprehensiveSearchPhraseEntry[] = [];
+  let combinedEntries: ComprehensiveSearchWordEntry[] = [];
 
-  // في حال انتهاء الكلمة بتاء مربوطة ووجودها مستقلة في المستودع أو نتائج البحث، نضم صيغ تائها المتصلة بضمير (مثل: وملائكته)
-  for (const term of terms) {
-    const trimmedTerm = term.trim();
-    if (!trimmedTerm.endsWith('ة') || trimmedTerm.length < 3) continue;
+  for (const item of baseResult.queryItems) {
+    if (item.kind === 'phrase') {
+      if (item.phraseEntry) {
+        scopedPhraseEntries.push(item.phraseEntry);
+      }
+      scopedQueryItems.push({
+        termIndex: item.termIndex,
+        term: item.term,
+        kind: 'phrase',
+        scopedWordEntries: [],
+        scopedPhraseEntry: item.phraseEntry,
+        scopedSpans: item.spans,
+        matchesCount: item.matchesCount,
+        uniqueAyahsCount: item.uniqueAyahsCount,
+      });
+      continue;
+    }
 
-    const standaloneExists = baseResult.entries.some(e => {
-      const sample = e.matchedRawForms[0]?.rawText ?? e.primaryOriginalForm;
-      const sampleNorm = normalizeWordForSearchMode(
-        sample,
-        searchInput.searchMode,
-        effectiveOrthoRules,
-        searchInput.mushafRasmRules
-      );
+    let itemEntries: ComprehensiveSearchWordEntry[] = [...item.wordEntries];
+    const trimmedTerm = item.term.trim();
+
+    if (shouldExpandWordAffixes && trimmedTerm.endsWith('ة') && trimmedTerm.length >= 3) {
       const termNorm = normalizeWordForSearchMode(
         trimmedTerm,
         searchInput.searchMode,
         effectiveOrthoRules,
         searchInput.mushafRasmRules
       );
-      return sampleNorm === termNorm;
-    });
+      const standaloneExists = itemEntries.some(e => {
+        const sample = e.matchedRawForms[0]?.rawText ?? e.primaryOriginalForm;
+        const sampleNorm = normalizeWordForSearchMode(
+          sample,
+          searchInput.searchMode,
+          effectiveOrthoRules,
+          searchInput.mushafRasmRules
+        );
+        return sampleNorm === termNorm;
+      });
 
-    if (!standaloneExists) continue;
+      if (standaloneExists) {
+        const tVariantQuery = `${trimmedTerm.slice(0, -1)}ت`;
+        const extraRes = executeComprehensiveQuranSearch({
+          ...searchInput,
+          query: tVariantQuery,
+          orthographicRules: effectiveOrthoRules,
+        });
+        itemEntries = mergeComprehensiveSearchEntries(itemEntries, extraRes.entries);
+      }
+    }
 
-    const tVariantQuery = `${trimmedTerm.slice(0, -1)}ت`;
-    const extraRes = executeComprehensiveQuranSearch({
-      ...searchInput,
-      query: tVariantQuery,
-      orthographicRules: effectiveOrthoRules,
+    const filteredItemEntries = shouldExpandWordAffixes
+      ? filterComprehensiveEntriesByGroupingMode(
+          itemEntries,
+          item.term,
+          groupingMode,
+          searchInput.searchMode,
+          effectiveOrthoRules,
+          searchInput.mushafRasmRules
+        )
+      : itemEntries;
+
+    combinedEntries = mergeComprehensiveSearchEntries(combinedEntries, filteredItemEntries);
+
+    const itemOccIds = new Set<number>();
+    const itemAyahs = new Set<string>();
+    const itemSpans: ComprehensiveSearchSpan[] = [];
+    const seenOccSpans = new Set<number>();
+
+    for (const entry of filteredItemEntries) {
+      for (const occ of entry.matchedOccurrences) {
+        itemOccIds.add(occ.id);
+        itemAyahs.add(`${occ.surah}:${occ.ayah}`);
+      }
+      if (entry.matchedSpans) {
+        for (const sp of entry.matchedSpans) {
+          if (sp.occurrenceId !== undefined && seenOccSpans.has(sp.occurrenceId)) continue;
+          if (sp.occurrenceId !== undefined) seenOccSpans.add(sp.occurrenceId);
+          itemSpans.push(sp);
+        }
+      }
+    }
+
+    scopedQueryItems.push({
+      termIndex: item.termIndex,
+      term: item.term,
+      kind: 'single_word',
+      scopedWordEntries: filteredItemEntries,
+      scopedPhraseEntry: null,
+      scopedSpans: itemSpans,
+      matchesCount: itemOccIds.size,
+      uniqueAyahsCount: itemAyahs.size,
     });
-    combinedEntries = mergeComprehensiveSearchEntries(combinedEntries, extraRes.entries);
   }
-
-  const scopedEntries = filterComprehensiveEntriesByGroupingMode(
-    combinedEntries,
-    searchInput.query,
-    groupingMode,
-    searchInput.searchMode,
-    effectiveOrthoRules,
-    searchInput.mushafRasmRules
-  );
 
   return {
     baseResult,
-    scopedEntries,
+    scopedEntries: combinedEntries,
+    scopedPhraseEntries,
+    scopedQueryItems,
   };
 }
 
@@ -1290,9 +1367,51 @@ function getGroupAyahSets(
 
 export type CooccurrenceSortMode = 'shared_count' | 'jaccard';
 
+export interface SearchSpanItem {
+  readonly spanId: string;
+  readonly surah: number;
+  readonly ayah: number;
+  readonly rawMatchStart: number;
+  readonly rawMatchEnd: number;
+  readonly rawAyahText?: string;
+  readonly rawText: string;
+  readonly wordIndices?: readonly number[];
+  readonly occurrenceId?: number;
+}
+
+export function computeMergedSearchSpansCount(spans: readonly SearchSpanItem[]): number {
+  if (spans.length === 0) return 0;
+  return countUniquePhysicalSpans(
+    spans.map(sp => ({
+      surahNumber: sp.surah,
+      ayahNumber: sp.ayah,
+      rawMatchStart: sp.rawMatchStart,
+      rawMatchEnd: sp.rawMatchEnd,
+      rawAyahText: sp.rawAyahText,
+    })),
+    { alignToTokenBounds: true }
+  );
+}
+
+export function comprehensivePhraseOccsToSpanItems(
+  occs: readonly ComprehensivePhraseOccurrence[]
+): SearchSpanItem[] {
+  return occs.map(occ => ({
+    spanId: occ.id,
+    surah: occ.surah,
+    ayah: occ.ayah,
+    rawMatchStart: occ.rawMatchStart,
+    rawMatchEnd: occ.rawMatchEnd,
+    rawAyahText: occ.rawAyahText,
+    rawText: occ.rawText,
+    wordIndices: occ.wordIndices,
+  }));
+}
+
 export interface GroupedAyahCooccurrenceInput {
   readonly repository: WordFrequencyRepository;
   readonly targetOccurrences: readonly WordOccurrence[];
+  readonly targetSpans?: readonly SearchSpanItem[];
   readonly searchMode: SearchMode;
   readonly groupingMode: RelationGroupingMode;
   readonly orthographicRules?: Partial<OrthographicRulesConfig>;
@@ -1322,6 +1441,7 @@ export function findGroupedAyahCooccurrences(
   const {
     repository,
     targetOccurrences,
+    targetSpans,
     searchMode,
     groupingMode,
     orthographicRules,
@@ -1332,8 +1452,14 @@ export function findGroupedAyahCooccurrences(
   } = input;
 
   const targetAyahSet = new Set<number>();
-  for (const occ of targetOccurrences) {
-    targetAyahSet.add(encodeAyahKey(occ.surah, occ.ayah));
+  if (targetSpans && targetSpans.length > 0) {
+    for (const sp of targetSpans) {
+      targetAyahSet.add(encodeAyahKey(sp.surah, sp.ayah));
+    }
+  } else {
+    for (const occ of targetOccurrences) {
+      targetAyahSet.add(encodeAyahKey(occ.surah, occ.ayah));
+    }
   }
   const targetAyahsCount = targetAyahSet.size;
   if (targetAyahsCount === 0) {
@@ -1463,6 +1589,7 @@ export interface TwoWordComparisonResult {
   readonly difference: number;
   readonly sharedAyahsCount: number;
   readonly sharedOccurrences: readonly WordOccurrence[];
+  readonly sharedSpans?: readonly SearchSpanItem[];
 }
 
 export function compareTwoWordSelections(
@@ -1525,6 +1652,83 @@ export function compareTwoWordSelections(
     difference: Math.abs(countA - countB),
     sharedAyahsCount: sharedAyahSet.size,
     sharedOccurrences: Array.from(sharedOccMap.values()).sort((a, b) => a.id - b.id),
+  };
+}
+
+export function compareTwoSearchSelections(
+  spansA: readonly SearchSpanItem[],
+  spansB: readonly SearchSpanItem[],
+  legacyOccsA: readonly WordOccurrence[] = [],
+  legacyOccsB: readonly WordOccurrence[] = []
+): TwoWordComparisonResult {
+  const ayahsA = new Set<number>();
+  const ayahsB = new Set<number>();
+
+  for (const sp of spansA) {
+    ayahsA.add(encodeAyahKey(sp.surah, sp.ayah));
+  }
+  for (const sp of spansB) {
+    ayahsB.add(encodeAyahKey(sp.surah, sp.ayah));
+  }
+
+  const countA = computeMergedSearchSpansCount(spansA);
+  const countB = computeMergedSearchSpansCount(spansB);
+  const gcd = greatestCommonDivisor(countA, countB);
+  const ratioA = gcd > 0 ? countA / gcd : countA;
+  const ratioB = gcd > 0 ? countB / gcd : countB;
+
+  const sharedAyahSet = new Set<number>();
+  for (const ak of ayahsA) {
+    if (ayahsB.has(ak)) {
+      sharedAyahSet.add(ak);
+    }
+  }
+
+  const sharedSpanMap = new Map<string, SearchSpanItem>();
+  for (const sp of spansA) {
+    if (sharedAyahSet.has(encodeAyahKey(sp.surah, sp.ayah))) {
+      sharedSpanMap.set(`${sp.spanId}:A`, sp);
+    }
+  }
+  for (const sp of spansB) {
+    if (sharedAyahSet.has(encodeAyahKey(sp.surah, sp.ayah))) {
+      sharedSpanMap.set(`${sp.spanId}:B`, sp);
+    }
+  }
+
+  const sharedOccMap = new Map<number, WordOccurrence>();
+  for (const occ of legacyOccsA) {
+    if (sharedAyahSet.has(encodeAyahKey(occ.surah, occ.ayah))) {
+      sharedOccMap.set(occ.id, occ);
+    }
+  }
+  for (const occ of legacyOccsB) {
+    if (sharedAyahSet.has(encodeAyahKey(occ.surah, occ.ayah))) {
+      sharedOccMap.set(occ.id, occ);
+    }
+  }
+
+  const sharedSpans = Array.from(sharedSpanMap.values()).sort(
+    (a, b) =>
+      a.surah - b.surah ||
+      a.ayah - b.ayah ||
+      a.rawMatchStart - b.rawMatchStart
+  );
+
+  return {
+    countA,
+    countB,
+    ayahsCountA: ayahsA.size,
+    ayahsCountB: ayahsB.size,
+    gcd,
+    ratioA,
+    ratioB,
+    decimalRatioAtoB: countB > 0 ? Number((countA / countB).toFixed(3)) : null,
+    decimalRatioBtoA: countA > 0 ? Number((countB / countA).toFixed(3)) : null,
+    difference: Math.abs(countA - countB),
+    sharedAyahsCount: sharedAyahSet.size,
+    sharedOccurrences: Array.from(sharedOccMap.values()).sort((a, b) => a.id - b.id),
+    sharedSpans,
   };
 }
 

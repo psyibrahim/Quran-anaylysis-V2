@@ -76,7 +76,9 @@ export interface SurahData {
   totalAnalyticalUnits?: number;
   totalChars: number;
   uniqueWordsCount: number;
+  uniqueAnalyticalUnitsCount?: number;
   vocabularyDiversity: number;
+  analyticalVocabularyDiversity?: number;
   avgWordLength: number;
   avgAnalyticalUnitLength?: number;
   avgAyahLengthWords: number;
@@ -140,8 +142,10 @@ export interface GroupStats {
   totalAnalyticalUnits?: number;
   totalChars: number;
   avgAyahLengthWords: number;
+  avgAyahLengthAnalyticalUnits?: number;
   avgAyahLengthChars: number;
   avgVocabDiversity: number;
+  avgAnalyticalVocabDiversity?: number;
   avgWordLength: number;
   avgVersesPerSurah: number;
   letterPercentages: Record<string, number>;

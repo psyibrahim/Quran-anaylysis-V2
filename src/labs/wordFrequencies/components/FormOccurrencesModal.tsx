@@ -10,6 +10,7 @@ import {
   SessionWordExclusions,
 } from '../sessionExclusions';
 import { Riwayah, WordFrequencyRepository, WordOccurrence } from '../types';
+import { computeMergedSearchSpansCount, SearchSpanItem } from '../wordFamilyGrouping';
 
 export interface FormOccurrencesModalProps {
   isOpen: boolean;
@@ -21,6 +22,10 @@ export interface FormOccurrencesModalProps {
   excludedOccurrenceIds?: ReadonlySet<number>;
   onToggleExcludeOccurrences?: (occurrenceIds: readonly number[]) => void;
   onClearExcludedOccurrences?: (occurrenceIds: readonly number[]) => void;
+  spanItems?: readonly SearchSpanItem[];
+  excludedSpanIds?: ReadonlySet<string>;
+  onToggleExcludeSpanIds?: (spanIds: readonly string[]) => void;
+  onClearExcludedSpanIds?: (spanIds: readonly string[]) => void;
   baseRepository?: WordFrequencyRepository;
   sessionExclusions?: SessionWordExclusions;
   onToggleExcludeKey?: (key: string) => void;
@@ -40,6 +45,8 @@ interface GroupedAyahOccurrences {
   excludedWordIndices: Set<number>;
   allWordIndices: Set<number>;
   occurrenceIds: number[];
+  spanIds: string[];
+  spansInAyah: SearchSpanItem[];
   activeCount: number;
   totalCount: number;
 }
@@ -96,6 +103,98 @@ function renderHighlightedAyah(
   return parts;
 }
 
+function renderHighlightedAyahBySpans(
+  ayahText: string,
+  surah: number,
+  ayah: number,
+  spans: readonly SearchSpanItem[],
+  isSpanExcluded: (sp: SearchSpanItem) => boolean
+): React.ReactNode {
+  if (!ayahText) return null;
+  const tokens = tokenizeAyah(ayahText, surah, ayah);
+  const tokenByWordIndex = new Map<number, { startOffset: number; endOffset: number }>();
+  for (const tok of tokens) {
+    if (tok.wordIndex !== null) {
+      tokenByWordIndex.set(tok.wordIndex, {
+        startOffset: tok.startOffset,
+        endOffset: tok.endOffset,
+      });
+    }
+  }
+
+  interface HighlightSegment {
+    start: number;
+    end: number;
+    excluded: boolean;
+  }
+
+  const rawSegments: HighlightSegment[] = [];
+  for (const sp of spans) {
+    const excluded = isSpanExcluded(sp);
+    if (sp.rawMatchStart >= 0 && sp.rawMatchEnd > sp.rawMatchStart && sp.rawMatchEnd <= ayahText.length) {
+      rawSegments.push({ start: sp.rawMatchStart, end: sp.rawMatchEnd, excluded });
+    } else if (sp.wordIndices && sp.wordIndices.length > 0) {
+      for (const wIdx of sp.wordIndices) {
+        const bounds = tokenByWordIndex.get(wIdx);
+        if (bounds) {
+          rawSegments.push({ start: bounds.startOffset, end: bounds.endOffset, excluded });
+        }
+      }
+    }
+  }
+
+  if (rawSegments.length === 0) return ayahText;
+
+  rawSegments.sort((a, b) => a.start - b.start || b.end - a.end);
+
+  // دمج الفترات المتداخلة مع أولوية التمييز النشط إن تداخل مع فترة مُقصاة
+  const merged: HighlightSegment[] = [];
+  for (const seg of rawSegments) {
+    const prev = merged[merged.length - 1];
+    if (!prev || seg.start >= prev.end) {
+      merged.push({ ...seg });
+    } else {
+      prev.end = Math.max(prev.end, seg.end);
+      prev.excluded = prev.excluded && seg.excluded;
+    }
+  }
+
+  const parts: React.ReactNode[] = [];
+  let cursor = 0;
+  for (let i = 0; i < merged.length; i++) {
+    const seg = merged[i];
+    if (seg.start > cursor) {
+      parts.push(ayahText.slice(cursor, seg.start));
+    }
+    const slice = ayahText.slice(seg.start, seg.end);
+    if (seg.excluded) {
+      parts.push(
+        <span
+          key={`${surah}:${ayah}:sp:${i}`}
+          className="px-1 py-0.5 rounded-[4px] line-through decoration-rose-500/70 text-[#7B8885] dark:text-[#8B9B96] bg-[#EFECE2]/70 dark:bg-[#23302D]/60"
+        >
+          {slice}
+        </span>
+      );
+    } else {
+      parts.push(
+        <mark
+          key={`${surah}:${ayah}:sp:${i}`}
+          className="px-1 py-0.5 rounded-[4px] bg-[#E8F1EF] text-[#1A5C5C] dark:bg-[#183130] dark:text-[#C5A16A] border border-[#1A5C5C]/25 dark:border-[#C5A16A]/35"
+        >
+          {slice}
+        </mark>
+      );
+    }
+    cursor = seg.end;
+  }
+
+  if (cursor < ayahText.length) {
+    parts.push(ayahText.slice(cursor));
+  }
+  return parts;
+}
+
 export const FormOccurrencesModal: React.FC<FormOccurrencesModalProps> = ({
   isOpen,
   onClose,
@@ -106,6 +205,10 @@ export const FormOccurrencesModal: React.FC<FormOccurrencesModalProps> = ({
   excludedOccurrenceIds,
   onToggleExcludeOccurrences,
   onClearExcludedOccurrences,
+  spanItems,
+  excludedSpanIds,
+  onToggleExcludeSpanIds,
+  onClearExcludedSpanIds,
   baseRepository,
   sessionExclusions,
   onToggleExcludeKey,
@@ -118,7 +221,7 @@ export const FormOccurrencesModal: React.FC<FormOccurrencesModalProps> = ({
     if (isOpen) {
       setPage(1);
     }
-  }, [isOpen, title, occurrences]);
+  }, [isOpen, title, occurrences, spanItems]);
 
   const effectiveSessionExclusions: SessionWordExclusions = useMemo(() => {
     if (!excludedOccurrenceIds || excludedOccurrenceIds.size === 0) {
@@ -154,6 +257,23 @@ export const FormOccurrencesModal: React.FC<FormOccurrencesModalProps> = ({
     };
   }, [effectiveSessionExclusions, occToRecord]);
 
+  const isSpanMode = Boolean(spanItems && spanItems.length > 0);
+
+  const isSpanExcluded = useMemo(() => {
+    const { excludedKeys, excludedRawForms, excludedOccurrenceIds: exIds } =
+      effectiveSessionExclusions;
+    return (sp: SearchSpanItem): boolean => {
+      if (excludedSpanIds?.has(sp.spanId)) return true;
+      if (sp.occurrenceId !== undefined && exIds.has(sp.occurrenceId)) return true;
+      if (excludedRawForms.has(sp.rawText)) return true;
+      if (sp.occurrenceId !== undefined && excludedKeys.size > 0 && occToRecord) {
+        const key = occToRecord[sp.occurrenceId]?.key ?? sp.rawText;
+        if (excludedKeys.has(key)) return true;
+      }
+      return false;
+    };
+  }, [effectiveSessionExclusions, excludedSpanIds, occToRecord]);
+
   const breakdown = useMemo(() => {
     if (!isOpen || !baseRepository || occurrences.length === 0) return null;
     return buildModalFormBreakdown(baseRepository, occurrences, effectiveSessionExclusions);
@@ -176,6 +296,46 @@ export const FormOccurrencesModal: React.FC<FormOccurrencesModalProps> = ({
 
   const groupedAyahs: readonly GroupedAyahOccurrences[] = useMemo(() => {
     const groups = new Map<string, GroupedAyahOccurrences>();
+    if (isSpanMode && spanItems) {
+      for (const sp of spanItems) {
+        const key = `${sp.surah}:${sp.ayah}`;
+        let entry = groups.get(key);
+        if (!entry) {
+          entry = {
+            key,
+            surah: sp.surah,
+            ayah: sp.ayah,
+            activeWordIndices: new Set<number>(),
+            excludedWordIndices: new Set<number>(),
+            allWordIndices: new Set<number>(),
+            occurrenceIds: [],
+            spanIds: [],
+            spansInAyah: [],
+            activeCount: 0,
+            totalCount: 0,
+          };
+          groups.set(key, entry);
+        }
+        if (!entry.spanIds.includes(sp.spanId)) {
+          entry.spanIds.push(sp.spanId);
+        }
+        if (sp.occurrenceId !== undefined && !entry.occurrenceIds.includes(sp.occurrenceId)) {
+          entry.occurrenceIds.push(sp.occurrenceId);
+        }
+        entry.spansInAyah.push(sp);
+      }
+
+      for (const entry of groups.values()) {
+        entry.totalCount = computeMergedSearchSpansCount(entry.spansInAyah);
+        const activeSpans = entry.spansInAyah.filter(sp => !isSpanExcluded(sp));
+        entry.activeCount = computeMergedSearchSpansCount(activeSpans);
+      }
+
+      return Array.from(groups.values()).sort(
+        (a, b) => a.surah - b.surah || a.ayah - b.ayah
+      );
+    }
+
     for (const occ of occurrences) {
       const key = `${occ.surah}:${occ.ayah}`;
       let entry = groups.get(key);
@@ -188,6 +348,8 @@ export const FormOccurrencesModal: React.FC<FormOccurrencesModalProps> = ({
           excludedWordIndices: new Set<number>(),
           allWordIndices: new Set<number>(),
           occurrenceIds: [],
+          spanIds: [],
+          spansInAyah: [],
           activeCount: 0,
           totalCount: 0,
         };
@@ -213,9 +375,13 @@ export const FormOccurrencesModal: React.FC<FormOccurrencesModalProps> = ({
       }
     }
     return Array.from(groups.values());
-  }, [occurrences, isOccurrenceExcluded]);
+  }, [isSpanMode, spanItems, occurrences, isOccurrenceExcluded, isSpanExcluded]);
 
   const allOccurrenceIds = useMemo(() => occurrences.map(occ => occ.id), [occurrences]);
+  const allSpanIds = useMemo(
+    () => (spanItems ? spanItems.map(sp => sp.spanId) : []),
+    [spanItems]
+  );
   const allScopeKeys = useMemo(
     () => (breakdown ? breakdown.forms.map(f => f.key) : []),
     [breakdown]
@@ -228,13 +394,23 @@ export const FormOccurrencesModal: React.FC<FormOccurrencesModalProps> = ({
     [breakdown, occurrences]
   );
 
+  const totalItemsCount = useMemo(() => {
+    if (isSpanMode && spanItems) {
+      return computeMergedSearchSpansCount(spanItems);
+    }
+    return occurrences.length;
+  }, [isSpanMode, spanItems, occurrences]);
+
   const activeOccurrencesCount = useMemo(() => {
+    if (isSpanMode && spanItems) {
+      return computeMergedSearchSpansCount(spanItems.filter(sp => !isSpanExcluded(sp)));
+    }
     let count = 0;
     for (const occ of occurrences) {
       if (!isOccurrenceExcluded(occ)) count++;
     }
     return count;
-  }, [occurrences, isOccurrenceExcluded]);
+  }, [isSpanMode, spanItems, isSpanExcluded, occurrences, isOccurrenceExcluded]);
 
   const activeAyahsCount = useMemo(() => {
     let count = 0;
@@ -244,10 +420,13 @@ export const FormOccurrencesModal: React.FC<FormOccurrencesModalProps> = ({
     return count;
   }, [groupedAyahs]);
 
-  const hasExcludedInModal = activeOccurrencesCount < occurrences.length;
+  const hasExcludedInModal = activeOccurrencesCount < totalItemsCount;
 
   const handleRestoreAll = () => {
-    if (onClearExcludedOccurrences) {
+    if (onClearExcludedSpanIds && allSpanIds.length > 0) {
+      onClearExcludedSpanIds(allSpanIds);
+    }
+    if (onClearExcludedOccurrences && allOccurrenceIds.length > 0) {
       onClearExcludedOccurrences(allOccurrenceIds);
     }
     if (onRestoreAllInScope) {
@@ -262,7 +441,9 @@ export const FormOccurrencesModal: React.FC<FormOccurrencesModalProps> = ({
     return groupedAyahs.slice(start, start + MODAL_PAGE_SIZE);
   }, [groupedAyahs, safePage]);
 
-  const canRestoreAll = Boolean(onClearExcludedOccurrences || onRestoreAllInScope);
+  const canRestoreAll = Boolean(
+    onClearExcludedSpanIds || onClearExcludedOccurrences || onRestoreAllInScope
+  );
 
   return (
     <Modal
@@ -280,8 +461,8 @@ export const FormOccurrencesModal: React.FC<FormOccurrencesModalProps> = ({
           </h2>
           <span className="text-xs font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
             {hasExcludedInModal
-              ? `${activeOccurrencesCount.toLocaleString('en-US')} من ${occurrences.length.toLocaleString('en-US')}`
-              : occurrences.length.toLocaleString('en-US')}{' '}
+              ? `${activeOccurrencesCount.toLocaleString('en-US')} من ${totalItemsCount.toLocaleString('en-US')}`
+              : totalItemsCount.toLocaleString('en-US')}{' '}
             موضع
             <span className="text-[#B8935F] mx-1.5" aria-hidden="true">·</span>
             {activeAyahsCount.toLocaleString('en-US')} آية
@@ -553,10 +734,17 @@ export const FormOccurrencesModal: React.FC<FormOccurrencesModalProps> = ({
                           : `${item.totalCount} مواضع في الآية`}
                       </span>
                     )}
-                    {onToggleExcludeOccurrences && (
+                    {(onToggleExcludeOccurrences || (isSpanMode && onToggleExcludeSpanIds)) && (
                       <button
                         type="button"
-                        onClick={() => onToggleExcludeOccurrences(item.occurrenceIds)}
+                        onClick={() => {
+                          if (isSpanMode && onToggleExcludeSpanIds && item.spanIds.length > 0) {
+                            onToggleExcludeSpanIds(item.spanIds);
+                          }
+                          if (onToggleExcludeOccurrences && item.occurrenceIds.length > 0) {
+                            onToggleExcludeOccurrences(item.occurrenceIds);
+                          }
+                        }}
                         aria-pressed={isItemExcluded}
                         aria-label={
                           isItemExcluded
@@ -592,13 +780,21 @@ export const FormOccurrencesModal: React.FC<FormOccurrencesModalProps> = ({
                   }`}
                 >
                   {ayahData
-                    ? renderHighlightedAyah(
-                        ayahData.textUthmani,
-                        item.surah,
-                        item.ayah,
-                        item.activeWordIndices,
-                        item.excludedWordIndices
-                      )
+                    ? isSpanMode
+                      ? renderHighlightedAyahBySpans(
+                          ayahData.textUthmani,
+                          item.surah,
+                          item.ayah,
+                          item.spansInAyah,
+                          isSpanExcluded
+                        )
+                      : renderHighlightedAyah(
+                          ayahData.textUthmani,
+                          item.surah,
+                          item.ayah,
+                          item.activeWordIndices,
+                          item.excludedWordIndices
+                        )
                     : 'النص غير متاح'}
                 </p>
               </article>

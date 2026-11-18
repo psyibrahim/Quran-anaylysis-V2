@@ -8,6 +8,7 @@ import {
   clearLexicalMetricsCache
 } from '../utils/lexicalMetrics';
 import { LexicalWorkerRequest, LexicalWorkerResponse } from '../workers/lexicalWorker';
+import type { WordStatisticalRules } from '../types/statisticalStandards';
 
 // Multi-tier client-side memoization caches
 const globalClientSurahCache = new Map<string, SurahLexicalAnalysis>();
@@ -38,6 +39,7 @@ interface UseLexicalWorkerProps {
   unifyLemmas: boolean;
   enableGlobalAtlas: boolean;
   corpusId?: string;
+  tokenizationStrategy?: WordStatisticalRules['tokenizationStrategy'];
 }
 
 export function useLexicalWorker({
@@ -46,7 +48,8 @@ export function useLexicalWorker({
   excludeStopwords,
   unifyLemmas,
   enableGlobalAtlas,
-  corpusId
+  corpusId,
+  tokenizationStrategy = 'whitespace'
 }: UseLexicalWorkerProps) {
   // Deterministic corpus identity
   const cid = corpusId || 
@@ -55,11 +58,11 @@ export function useLexicalWorker({
 
   // Surah cache key
   const surahKey = currentSurah 
-    ? `${cid}_${currentSurah.number}_${excludeStopwords ? 1 : 0}_${unifyLemmas ? 1 : 0}_${currentSurah.ayahs?.length || 0}`
+    ? `${cid}_${currentSurah.number}_${excludeStopwords ? 1 : 0}_${unifyLemmas ? 1 : 0}_${tokenizationStrategy}_${currentSurah.ayahs?.length || 0}`
     : '';
 
   // Global cache key
-  const globalKey = `${cid}_global_${corpus.length}_${excludeStopwords ? 1 : 0}_${unifyLemmas ? 1 : 0}`;
+  const globalKey = `${cid}_global_${corpus.length}_${excludeStopwords ? 1 : 0}_${unifyLemmas ? 1 : 0}_${tokenizationStrategy}`;
 
   // Initial values from cache if already present (0ms latency!)
   const [surahAnalysis, setSurahAnalysis] = useState<SurahLexicalAnalysis>(() => {
@@ -67,7 +70,7 @@ export function useLexicalWorker({
       return globalClientSurahCache.get(surahKey)!;
     }
     if (currentSurah) {
-      const res = analyzeSurahLexiconAdvanced(currentSurah, excludeStopwords, unifyLemmas, cid);
+      const res = analyzeSurahLexiconAdvanced(currentSurah, excludeStopwords, unifyLemmas, cid, tokenizationStrategy);
       globalClientSurahCache.set(surahKey, res);
       return res;
     }
@@ -162,7 +165,8 @@ export function useLexicalWorker({
           type: 'PREWARM',
           id: prewarmId,
           corpus,
-          corpusId: cid
+          corpusId: cid,
+          tokenizationStrategy
         } as LexicalWorkerRequest);
       }
 
@@ -174,7 +178,7 @@ export function useLexicalWorker({
     } catch (e) {
       console.warn('Web Worker initialization fallback to sync execution:', e);
     }
-  }, [corpus, cid]);
+  }, [corpus, cid, tokenizationStrategy]);
 
   // Synchronous or asynchronous Surah Analysis execution
   useEffect(() => {
@@ -200,7 +204,8 @@ export function useLexicalWorker({
         surah: currentSurah,
         excludeStopwords,
         unifyLemmas,
-        corpusId: cid
+        corpusId: cid,
+        tokenizationStrategy
       } as LexicalWorkerRequest);
 
       // Speculatively precompute remaining 3 toggle states for this surah in background
@@ -210,7 +215,7 @@ export function useLexicalWorker({
         { sw: !excludeStopwords, lem: !unifyLemmas },
       ];
       perms.forEach(p => {
-        const k = `${cid}_${currentSurah.number}_${p.sw ? 1 : 0}_${p.lem ? 1 : 0}_${currentSurah.ayahs?.length || 0}`;
+        const k = `${cid}_${currentSurah.number}_${p.sw ? 1 : 0}_${p.lem ? 1 : 0}_${tokenizationStrategy}_${currentSurah.ayahs?.length || 0}`;
         if (!globalClientSurahCache.has(k)) {
           workerRef.current?.postMessage({
             type: 'ANALYZE_SURAH',
@@ -218,17 +223,18 @@ export function useLexicalWorker({
             surah: currentSurah,
             excludeStopwords: p.sw,
             unifyLemmas: p.lem,
-            corpusId: cid
+            corpusId: cid,
+            tokenizationStrategy
           } as LexicalWorkerRequest);
         }
       });
     } else {
       // 3. Fallback to synchronous calculation
-      const res = analyzeSurahLexiconAdvanced(currentSurah, excludeStopwords, unifyLemmas, cid);
+      const res = analyzeSurahLexiconAdvanced(currentSurah, excludeStopwords, unifyLemmas, cid, tokenizationStrategy);
       globalClientSurahCache.set(surahKey, res);
       setSurahAnalysis(res);
     }
-  }, [surahKey, currentSurah, excludeStopwords, unifyLemmas, cid]);
+  }, [surahKey, currentSurah, excludeStopwords, unifyLemmas, cid, tokenizationStrategy]);
 
   // Global Quran Atlas Lexicon calculation
   useEffect(() => {
@@ -256,15 +262,16 @@ export function useLexicalWorker({
         corpus,
         excludeStopwords,
         unifyLemmas,
-        corpusId: cid
+        corpusId: cid,
+        tokenizationStrategy
       } as LexicalWorkerRequest);
     } else if (corpus.length > 0) {
       // 3. Fallback
-      const res = computeGlobalQuranLexicon(corpus, excludeStopwords, unifyLemmas, cid);
+      const res = computeGlobalQuranLexicon(corpus, excludeStopwords, unifyLemmas, cid, tokenizationStrategy);
       globalClientGlobalCache.set(globalKey, res);
       setGlobalLexicon(res);
     }
-  }, [enableGlobalAtlas, globalKey, corpus, excludeStopwords, unifyLemmas, cid]);
+  }, [enableGlobalAtlas, globalKey, corpus, excludeStopwords, unifyLemmas, cid, tokenizationStrategy]);
 
   return {
     surahAnalysis,

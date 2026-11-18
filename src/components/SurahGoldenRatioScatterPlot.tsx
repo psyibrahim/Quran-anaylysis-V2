@@ -35,6 +35,8 @@ import {
   calculateQuranGoldenRatioStats, 
   QuranGoldenRatioGlobalStats 
 } from '../utils/goldenRatioStats';
+import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
+import { isAnalyticalSplitActive } from '../utils/statisticalStandardsEngine';
 
 interface SurahGoldenRatioScatterPlotProps {
   surahs: SurahData[];
@@ -66,11 +68,13 @@ export const SurahGoldenRatioScatterPlot: React.FC<SurahGoldenRatioScatterPlotPr
   isDark
 }) => {
   const isLight = !isDark;
+  const { activeProfile } = useStatisticalStandards();
+  const useAnalyticalUnits = isAnalyticalSplitActive(activeProfile);
 
   // Global corpus statistics
   const globalStats: QuranGoldenRatioGlobalStats = useMemo(() => {
-    return calculateQuranGoldenRatioStats(surahs);
-  }, [surahs]);
+    return calculateQuranGoldenRatioStats(surahs, useAnalyticalUnits);
+  }, [surahs, useAnalyticalUnits]);
 
   const globalMeanWords = globalStats.meanWordsPerSurah || 679.7;
   const globalMedianWords = globalStats.medianWordsPerSurah || 234.0;
@@ -115,8 +119,8 @@ export const SurahGoldenRatioScatterPlot: React.FC<SurahGoldenRatioScatterPlotPr
   // Compute points for all 114 surahs
   const allPoints: PointData[] = useMemo(() => {
     return surahs.map((s) => {
-      const xVal = getSurahMetricValue(s, xAxisId, { meanWords: globalMeanWords, medianWords: globalMedianWords });
-      const yVal = getSurahMetricValue(s, yAxisId, { meanWords: globalMeanWords, medianWords: globalMedianWords });
+      const xVal = getSurahMetricValue(s, xAxisId, { meanWords: globalMeanWords, medianWords: globalMedianWords, useAnalyticalUnits });
+      const yVal = getSurahMetricValue(s, yAxisId, { meanWords: globalMeanWords, medianWords: globalMedianWords, useAnalyticalUnits });
       const revOrder = CANONICAL_REVELATION_ORDER[s.number] || s.revelationOrder || s.number;
 
       return {
@@ -133,7 +137,7 @@ export const SurahGoldenRatioScatterPlot: React.FC<SurahGoldenRatioScatterPlotPr
         yFormatted: yDef.formatValue(yVal)
       };
     });
-  }, [surahs, xAxisId, yAxisId, xDef, yDef, globalMeanWords, globalMedianWords]);
+  }, [surahs, xAxisId, yAxisId, xDef, yDef, globalMeanWords, globalMedianWords, useAnalyticalUnits]);
 
   // Preset filter helper sets
   const TOWAL_SURAHS = useMemo(() => new Set([2, 3, 4, 5, 6, 7, 9]), []);
@@ -158,11 +162,13 @@ export const SurahGoldenRatioScatterPlot: React.FC<SurahGoldenRatioScatterPlotPr
         return false;
       }
       if (presetFilter === 'phi-tier') {
-        const ratio = pt.surah.totalWords / globalMeanWords;
+        const ptWords = useAnalyticalUnits ? (pt.surah.totalAnalyticalUnits ?? pt.surah.totalWords) : pt.surah.totalWords;
+        const ratio = ptWords / globalMeanWords;
         if (Math.abs(ratio - 1.618) / 1.618 > 0.25) return false;
       }
       if (presetFilter === 'phi-inv-tier') {
-        const ratio = pt.surah.totalWords / globalMeanWords;
+        const ptWords = useAnalyticalUnits ? (pt.surah.totalAnalyticalUnits ?? pt.surah.totalWords) : pt.surah.totalWords;
+        const ratio = ptWords / globalMeanWords;
         if (Math.abs(ratio - 0.618) / 0.618 > 0.25) return false;
       }
       if (searchQuery.trim() !== '') {
@@ -173,7 +179,7 @@ export const SurahGoldenRatioScatterPlot: React.FC<SurahGoldenRatioScatterPlotPr
       }
       return true;
     });
-  }, [allPoints, revelationFilter, presetFilter, searchQuery, searchParsed, TOWAL_SURAHS, HAWAMEEM_SURAHS, globalMeanWords]);
+  }, [allPoints, revelationFilter, presetFilter, searchQuery, searchParsed, TOWAL_SURAHS, HAWAMEEM_SURAHS, globalMeanWords, useAnalyticalUnits]);
 
   // Active selected Surah Point
   const selectedPoint = useMemo(() => {
@@ -312,7 +318,7 @@ export const SurahGoldenRatioScatterPlot: React.FC<SurahGoldenRatioScatterPlotPr
       filteredPoints.map(p => p.surah),
       xDef,
       yDef,
-      { meanWords: globalMeanWords, medianWords: globalMedianWords }
+      { meanWords: globalMeanWords, medianWords: globalMedianWords, useAnalyticalUnits }
     );
     const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -323,7 +329,7 @@ export const SurahGoldenRatioScatterPlot: React.FC<SurahGoldenRatioScatterPlotPr
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-  }, [filteredPoints, xDef, yDef, globalMeanWords, globalMedianWords]);
+  }, [filteredPoints, xDef, yDef, globalMeanWords, globalMedianWords, useAnalyticalUnits]);
 
   // Reset all filters & view
   const handleResetAll = useCallback(() => {

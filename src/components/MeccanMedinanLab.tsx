@@ -16,6 +16,8 @@ import {
 } from 'recharts';
 import { ManuscriptCorner } from './ui/ManuscriptCorner';
 import { ToolGuideButton } from './toolGuide/ToolGuideButton';
+import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
+import { isAnalyticalSplitActive, getWordTokenizationLabel } from '../utils/statisticalStandardsEngine';
 
 interface MeccanMedinanLabProps {
   macroStats: MacroStatsData;
@@ -28,7 +30,16 @@ const MeccanMedinanLabComponent: React.FC<MeccanMedinanLabProps> = ({
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
+  const { activeProfile } = useStatisticalStandards();
+  const isSplitActive = isAnalyticalSplitActive(activeProfile);
   const { meccan, medinan } = macroStats;
+
+  const mecWords = isSplitActive ? (meccan.totalAnalyticalUnits ?? meccan.totalWords) : meccan.totalWords;
+  const medWords = isSplitActive ? (medinan.totalAnalyticalUnits ?? medinan.totalWords) : medinan.totalWords;
+  const mecAvgAyah = isSplitActive ? (meccan.avgAyahLengthAnalyticalUnits ?? meccan.avgAyahLengthWords) : meccan.avgAyahLengthWords;
+  const medAvgAyah = isSplitActive ? (medinan.avgAyahLengthAnalyticalUnits ?? medinan.avgAyahLengthWords) : medinan.avgAyahLengthWords;
+  const mecTTR = isSplitActive ? (meccan.avgAnalyticalVocabDiversity ?? meccan.avgVocabDiversity) : meccan.avgVocabDiversity;
+  const medTTR = isSplitActive ? (medinan.avgAnalyticalVocabDiversity ?? medinan.avgVocabDiversity) : medinan.avgVocabDiversity;
 
   // Prepare letter difference comparison data
   const lettersComparisonData = letterStats.letters.map(letter => {
@@ -58,16 +69,16 @@ const MeccanMedinanLabComponent: React.FC<MeccanMedinanLabProps> = ({
       desc: 'متوسط عدد الآيات بالسورة المكية 55 مقابل 52 للمدنية'
     },
     {
-      title: 'إجمالي الكلمات',
-      meccanVal: meccan.totalWords.toLocaleString('en-US'),
-      medinanVal: medinan.totalWords.toLocaleString('en-US'),
-      desc: 'المفردات المنطوقة والمكتوبة'
+      title: isSplitActive ? `إجمالي الوحدات (${getWordTokenizationLabel(activeProfile.wordRules.tokenizationStrategy)})` : 'إجمالي الكلمات',
+      meccanVal: mecWords.toLocaleString('en-US'),
+      medinanVal: medWords.toLocaleString('en-US'),
+      desc: isSplitActive ? 'الوحدات الإحصائية وفق معيار التجزئة النشط' : 'المفردات المنطوقة والمكتوبة'
     },
     {
-      title: 'متوسط طول الآية (بالكلمات)',
+      title: isSplitActive ? 'متوسط طول الآية (بالوحدات)' : 'متوسط طول الآية (بالكلمات)',
       metricId: 'avgAyahLengthWords',
-      meccanVal: `${meccan.avgAyahLengthWords} كلمة`,
-      medinanVal: `${medinan.avgAyahLengthWords} كلمة`,
+      meccanVal: `${mecAvgAyah} ${isSplitActive ? 'وحدة' : 'كلمة'}`,
+      medinanVal: `${medAvgAyah} ${isSplitActive ? 'وحدة' : 'كلمة'}`,
       desc: 'الآيات المدنية أطول بمرتين ونصف في المتوسط من المكية!'
     },
     {
@@ -80,9 +91,9 @@ const MeccanMedinanLabComponent: React.FC<MeccanMedinanLabProps> = ({
     {
       title: 'مؤشر تنوع المفردات (TTR)',
       metricId: 'ttr',
-      meccanVal: `${meccan.avgVocabDiversity}%`,
-      medinanVal: `${medinan.avgVocabDiversity}%`,
-      desc: 'نسبة الكلمات الفريدة إلى إجمالي الكلمات'
+      meccanVal: `${mecTTR}%`,
+      medinanVal: `${medTTR}%`,
+      desc: isSplitActive ? 'نسبة الوحدات الفريدة إلى إجمالي الوحدات التحليلية' : 'نسبة الكلمات الفريدة إلى إجمالي الكلمات'
     },
   ];
 

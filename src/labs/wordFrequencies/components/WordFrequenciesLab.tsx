@@ -12,6 +12,8 @@ import {
   Info,
 } from 'lucide-react';
 import { useSafeQuranCorpus } from '../../../context/QuranCorpusContext';
+import { useSafeStatisticalStandards } from '../../../context/StatisticalStandardsContext';
+import { getWordTokenizationLabel } from '../../../utils/statisticalStandardsEngine';
 import { useUnifiedSearchState } from '../../../hooks/useUnifiedSearchState';
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
 import { SearchModeControl } from '../../../components/search/SearchModeControl';
@@ -33,9 +35,13 @@ import {
 } from '../corpusLoader';
 import { getOccurrencesForKey } from '../repositoryBuilder';
 import { DEFAULT_RELATION_REGISTRY } from '../relationMatcher';
+import type { ComprehensiveSearchPhraseEntry } from '../comprehensiveSearch';
 import {
   buildWordFamilyGroups,
+  compareTwoSearchSelections,
   compareTwoWordSelections,
+  comprehensivePhraseOccsToSpanItems,
+  computeMergedSearchSpansCount,
   CooccurrenceSortMode,
   executeGroupedComprehensiveSearch,
   familyGroupToExplorerFormItems,
@@ -47,6 +53,7 @@ import {
   parseRelationNumericInput,
   RelationGroupingMode,
   resolveCooccurrenceOccurrences,
+  SearchSpanItem,
 } from '../wordFamilyGrouping';
 import { computeGroupedFrequencyDistributionSummary } from '../labAnalytics';
 import {
@@ -79,6 +86,9 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
   onOpenInReader,
 }) => {
   const corpusCtx = useSafeQuranCorpus();
+  const standardsCtx = useSafeStatisticalStandards();
+  const activeTokenizationStrategy =
+    standardsCtx?.activeProfile?.wordRules?.tokenizationStrategy ?? 'whitespace';
   const contextRiwayah: Riwayah =
     corpusCtx?.activeMushaf === 'madani' ? 'warsh' : 'hafs';
 
@@ -127,6 +137,12 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
   const [excludedRelationOccurrenceIds, setExcludedRelationOccurrenceIds] = useState<Set<number>>(
     () => new Set()
   );
+  const [excludedRelationSpanIds, setExcludedRelationSpanIds] = useState<Set<string>>(
+    () => new Set()
+  );
+  const [excludedRelationItemIndices, setExcludedRelationItemIndices] = useState<Set<number>>(
+    () => new Set()
+  );
   const [showAllRelationFilterChips, setShowAllRelationFilterChips] = useState<boolean>(false);
   const [compareQueryInput, setCompareQueryInput] = useState<string>('');
   const [compareSubmittedQuery, setCompareSubmittedQuery] = useState<string>('');
@@ -136,11 +152,18 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
   const [excludedCompareOccurrenceIds, setExcludedCompareOccurrenceIds] = useState<Set<number>>(
     () => new Set()
   );
+  const [excludedCompareSpanIds, setExcludedCompareSpanIds] = useState<Set<string>>(
+    () => new Set()
+  );
+  const [excludedExplorerItemIndices, setExcludedExplorerItemIndices] = useState<Set<number>>(
+    () => new Set()
+  );
   const [showAllCompareFilterChips, setShowAllCompareFilterChips] = useState<boolean>(false);
   const [groupingMode, setGroupingMode] = useState<RelationGroupingMode>('affixes');
   const [modalOccurrencesState, setModalOccurrencesState] = useState<{
     title: string;
     occurrences: readonly WordOccurrence[];
+    spanItems?: readonly SearchSpanItem[];
     scope: 'readonly' | 'relations-target' | 'relations-compare';
   } | null>(null);
   const [sessionExclusions, setSessionExclusions] = useState<SessionWordExclusions>(() =>
@@ -250,6 +273,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
 
   useEffect(() => {
     setExcludedExplorerFormKeys(new Set());
+    setExcludedExplorerItemIndices(new Set());
     setShowAllExplorerFilterChips(false);
     setShowAllExplorerRawForms(false);
     setOccurrencesPage(1);
@@ -266,12 +290,15 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
   useEffect(() => {
     setExcludedRelationFormKeys(new Set());
     setExcludedRelationOccurrenceIds(new Set());
+    setExcludedRelationSpanIds(new Set());
+    setExcludedRelationItemIndices(new Set());
     setShowAllRelationFilterChips(false);
   }, [comprehensiveSubmittedQuery, riwayah, groupingMode, level, activeRepository.policyId]);
 
   useEffect(() => {
     setExcludedCompareFormKeys(new Set());
     setExcludedCompareOccurrenceIds(new Set());
+    setExcludedCompareSpanIds(new Set());
     setShowAllCompareFilterChips(false);
   }, [compareSubmittedQuery, riwayah, groupingMode, level, activeRepository.policyId]);
 
@@ -282,9 +309,10 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
   const openFormOccurrencesModal = (
     title: string,
     occurrences: readonly WordOccurrence[],
-    scope: 'readonly' | 'relations-target' | 'relations-compare' = 'readonly'
+    scope: 'readonly' | 'relations-target' | 'relations-compare' = 'readonly',
+    spanItems?: readonly SearchSpanItem[]
   ) => {
-    setModalOccurrencesState({ title, occurrences, scope });
+    setModalOccurrencesState({ title, occurrences, spanItems, scope });
   };
 
   const resolveOccurrencesForKeys = (keys: readonly string[]): WordOccurrence[] => {
@@ -389,9 +417,86 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
     return fallback;
   };
 
+  const wordEntryToSearchSpans = (
+    entry: {
+      readonly key: string;
+      readonly matchedOccurrences: readonly WordOccurrence[];
+      readonly matchedSpans?: ReadonlyArray<{
+        readonly spanId: string;
+        readonly surah: number;
+        readonly ayah: number;
+        readonly rawMatchStart: number;
+        readonly rawMatchEnd: number;
+        readonly rawAyahText: string;
+        readonly rawText: string;
+        readonly wordIndices: readonly number[];
+        readonly occurrenceId?: number;
+      }>;
+    }
+  ): SearchSpanItem[] => {
+    if (entry.matchedSpans && entry.matchedSpans.length > 0) {
+      return entry.matchedSpans.map(sp => ({
+        spanId: sp.spanId,
+        surah: sp.surah,
+        ayah: sp.ayah,
+        rawMatchStart: sp.rawMatchStart,
+        rawMatchEnd: sp.rawMatchEnd,
+        rawAyahText: sp.rawAyahText,
+        rawText: sp.rawText,
+        wordIndices: sp.wordIndices,
+        occurrenceId: sp.occurrenceId,
+      }));
+    }
+    return entry.matchedOccurrences.map(occ => ({
+      spanId: `occ:${occ.id}`,
+      surah: occ.surah,
+      ayah: occ.ayah,
+      rawMatchStart: -1,
+      rawMatchEnd: -1,
+      rawText: occ.rawText,
+      wordIndices: [occ.wordIndex],
+      occurrenceId: occ.id,
+    }));
+  };
+
+  const explorerQueryItems = useMemo(() => {
+    if (!explorerSubmittedQuery.trim() || !groupedExplorerSearch) return [];
+    return groupedExplorerSearch.scopedQueryItems;
+  }, [explorerSubmittedQuery, groupedExplorerSearch]);
+
+  const explorerPhraseEntries: readonly ComprehensiveSearchPhraseEntry[] = useMemo(() => {
+    if (!explorerSubmittedQuery.trim() || !groupedExplorerSearch) return [];
+    if (excludedExplorerItemIndices.size === 0) {
+      return groupedExplorerSearch.scopedPhraseEntries;
+    }
+    return groupedExplorerSearch.scopedPhraseEntries.filter(
+      p => !excludedExplorerItemIndices.has(p.termIndex)
+    );
+  }, [explorerSubmittedQuery, groupedExplorerSearch, excludedExplorerItemIndices]);
+
+  const explorerScopedWordEntries = useMemo(() => {
+    if (!explorerSubmittedQuery.trim() || !groupedExplorerSearch) return [];
+    if (excludedExplorerItemIndices.size === 0) {
+      return groupedExplorerSearch.scopedEntries;
+    }
+    const map = new Map<string, (typeof groupedExplorerSearch.scopedEntries)[number]>();
+    for (const qItem of groupedExplorerSearch.scopedQueryItems) {
+      if (qItem.kind !== 'single_word' || excludedExplorerItemIndices.has(qItem.termIndex)) continue;
+      for (const e of qItem.scopedWordEntries) {
+        if (!map.has(e.key)) map.set(e.key, e);
+      }
+    }
+    return Array.from(map.values()).sort(
+      (a, b) =>
+        b.matchedCount - a.matchedCount ||
+        b.repositoryTotalCount - a.repositoryTotalCount ||
+        a.key.localeCompare(b.key)
+    );
+  }, [explorerSubmittedQuery, groupedExplorerSearch, excludedExplorerItemIndices]);
+
   const explorerFormItems: readonly MergedExplorerFormItem[] = useMemo(() => {
     if (explorerSubmittedQuery.trim() && groupedExplorerSearch) {
-      return groupedExplorerSearch.scopedEntries.map(entry => ({
+      return explorerScopedWordEntries.map(entry => ({
         key: entry.key,
         count: entry.matchedCount,
         primaryRawForm: entry.primaryOriginalForm,
@@ -407,23 +512,201 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
   }, [
     explorerSubmittedQuery,
     groupedExplorerSearch,
+    explorerScopedWordEntries,
     selectedFamilyGroup,
     activeRepository,
   ]);
+
+  const explorerDisplayForms = useMemo(() => {
+    const wordChips = explorerFormItems.map(item => ({
+      id: `word:${item.key}`,
+      key: item.key,
+      kind: 'single_word' as const,
+      count: item.count,
+      matchedOccurrences: item.matchedOccurrences,
+      spanItems: wordEntryToSearchSpans({
+        key: item.key,
+        matchedOccurrences: item.matchedOccurrences,
+        matchedSpans: explorerScopedWordEntries.find(e => e.key === item.key)?.matchedSpans,
+      }),
+    }));
+    const phraseChips = explorerPhraseEntries.map(p => ({
+      id: p.id,
+      key: p.key,
+      kind: 'phrase' as const,
+      count: p.matchedCount,
+      matchedOccurrences: [] as readonly WordOccurrence[],
+      spanItems: comprehensivePhraseOccsToSpanItems(p.matchedOccurrences),
+    }));
+    return [...phraseChips, ...wordChips];
+  }, [explorerFormItems, explorerScopedWordEntries, explorerPhraseEntries]);
 
   const mergedExplorerSummary = useMemo(
     () => mergeExplorerFormItems(explorerFormItems, excludedExplorerFormKeys),
     [explorerFormItems, excludedExplorerFormKeys]
   );
 
+  const explorerActivePhraseEntries = useMemo(
+    () => explorerPhraseEntries.filter(p => !excludedExplorerFormKeys.has(p.key)),
+    [explorerPhraseEntries, excludedExplorerFormKeys]
+  );
+
+  const explorerHasPhrases = explorerPhraseEntries.length > 0;
+
+  const explorerActiveSpans: readonly SearchSpanItem[] = useMemo(() => {
+    const spans: SearchSpanItem[] = [];
+    for (const p of explorerActivePhraseEntries) {
+      spans.push(...comprehensivePhraseOccsToSpanItems(p.matchedOccurrences));
+    }
+    if (explorerSubmittedQuery.trim()) {
+      for (const e of explorerScopedWordEntries) {
+        if (excludedExplorerFormKeys.has(e.key)) continue;
+        spans.push(...wordEntryToSearchSpans(e));
+      }
+    }
+    return spans;
+  }, [
+    explorerActivePhraseEntries,
+    explorerSubmittedQuery,
+    explorerScopedWordEntries,
+    excludedExplorerFormKeys,
+  ]);
+
+  const explorerActiveCount = useMemo(() => {
+    if (explorerSubmittedQuery.trim() && explorerHasPhrases) {
+      return computeMergedSearchSpansCount(explorerActiveSpans);
+    }
+    return mergedExplorerSummary.activeCount;
+  }, [
+    explorerSubmittedQuery,
+    explorerHasPhrases,
+    explorerActiveSpans,
+    mergedExplorerSummary.activeCount,
+  ]);
+
+  const explorerActiveFormsCount =
+    mergedExplorerSummary.activeFormsCount + explorerActivePhraseEntries.length;
+  const explorerTotalFormsCount =
+    mergedExplorerSummary.totalFormsCount + explorerPhraseEntries.length;
+
+  const explorerMergedRawForms = useMemo(() => {
+    if (explorerActivePhraseEntries.length === 0) {
+      return mergedExplorerSummary.mergedRawForms;
+    }
+    const counts = new Map<string, number>();
+    for (const rf of mergedExplorerSummary.mergedRawForms) {
+      counts.set(rf.rawText, (counts.get(rf.rawText) || 0) + rf.count);
+    }
+    for (const p of explorerActivePhraseEntries) {
+      for (const rf of p.matchedRawForms) {
+        counts.set(rf.rawText, (counts.get(rf.rawText) || 0) + rf.count);
+      }
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([rawText, count]) => ({ rawText, count }));
+  }, [mergedExplorerSummary.mergedRawForms, explorerActivePhraseEntries]);
+
+  interface ExplorerUnifiedOccurrenceRow {
+    readonly rowKey: string;
+    readonly surah: number;
+    readonly ayah: number;
+    readonly wordOrderLabel: string;
+    readonly sortStart: number;
+    readonly rawText: string;
+    readonly legacyOcc?: WordOccurrence;
+    readonly spanItem: SearchSpanItem;
+  }
+
+  const explorerUnifiedRows: readonly ExplorerUnifiedOccurrenceRow[] = useMemo(() => {
+    if (explorerActivePhraseEntries.length === 0) {
+      return mergedExplorerSummary.mergedOccurrences.map(occ => ({
+        rowKey: `occ:${occ.id}`,
+        surah: occ.surah,
+        ayah: occ.ayah,
+        wordOrderLabel: String(occ.wordIndex),
+        sortStart: occ.wordIndex,
+        rawText: occ.rawText,
+        legacyOcc: occ,
+        spanItem: {
+          spanId: `occ:${occ.id}`,
+          surah: occ.surah,
+          ayah: occ.ayah,
+          rawMatchStart: -1,
+          rawMatchEnd: -1,
+          rawText: occ.rawText,
+          wordIndices: [occ.wordIndex],
+          occurrenceId: occ.id,
+        },
+      }));
+    }
+
+    const rows: ExplorerUnifiedOccurrenceRow[] = [];
+    for (const p of explorerActivePhraseEntries) {
+      for (const pOcc of p.matchedOccurrences) {
+        const orderLabel =
+          pOcc.wordIndices.length > 1
+            ? `${pOcc.wordIndices[0]}–${pOcc.wordIndices[pOcc.wordIndices.length - 1]}`
+            : String(pOcc.wordIndices[0] ?? 1);
+        rows.push({
+          rowKey: pOcc.id,
+          surah: pOcc.surah,
+          ayah: pOcc.ayah,
+          wordOrderLabel: orderLabel,
+          sortStart: pOcc.wordIndices[0] ?? 0,
+          rawText: pOcc.rawText,
+          spanItem: {
+            spanId: pOcc.id,
+            surah: pOcc.surah,
+            ayah: pOcc.ayah,
+            rawMatchStart: pOcc.rawMatchStart,
+            rawMatchEnd: pOcc.rawMatchEnd,
+            rawAyahText: pOcc.rawAyahText,
+            rawText: pOcc.rawText,
+            wordIndices: pOcc.wordIndices,
+          },
+        });
+      }
+    }
+    for (const occ of mergedExplorerSummary.mergedOccurrences) {
+      rows.push({
+        rowKey: `occ:${occ.id}`,
+        surah: occ.surah,
+        ayah: occ.ayah,
+        wordOrderLabel: String(occ.wordIndex),
+        sortStart: occ.wordIndex,
+        rawText: occ.rawText,
+        legacyOcc: occ,
+        spanItem: {
+          spanId: `occ:${occ.id}`,
+          surah: occ.surah,
+          ayah: occ.ayah,
+          rawMatchStart: -1,
+          rawMatchEnd: -1,
+          rawText: occ.rawText,
+          wordIndices: [occ.wordIndex],
+          occurrenceId: occ.id,
+        },
+      });
+    }
+    rows.sort(
+      (a, b) =>
+        a.surah - b.surah ||
+        a.ayah - b.ayah ||
+        a.sortStart - b.sortStart ||
+        a.rowKey.localeCompare(b.rowKey)
+    );
+    return rows;
+  }, [explorerActivePhraseEntries, mergedExplorerSummary.mergedOccurrences]);
+
   const totalOccurrencePages = Math.max(
     1,
-    Math.ceil(mergedExplorerSummary.mergedOccurrences.length / OCCURRENCES_PAGE_SIZE)
+    Math.ceil(explorerUnifiedRows.length / OCCURRENCES_PAGE_SIZE)
   );
   const pagedOccurrences = useMemo(() => {
     const start = (occurrencesPage - 1) * OCCURRENCES_PAGE_SIZE;
-    return mergedExplorerSummary.mergedOccurrences.slice(start, start + OCCURRENCES_PAGE_SIZE);
-  }, [mergedExplorerSummary.mergedOccurrences, occurrencesPage]);
+    return explorerUnifiedRows.slice(start, start + OCCURRENCES_PAGE_SIZE);
+  }, [explorerUnifiedRows, occurrencesPage]);
 
   const submittedRelationNumber = useMemo(
     () => parseRelationNumericInput(comprehensiveSubmittedQuery),
@@ -454,31 +737,65 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
   ]);
 
   const relationSearchResult = groupedRelationSearch.baseResult;
-  const relationScopedEntries = groupedRelationSearch.scopedEntries;
+  const relationQueryItems = groupedRelationSearch.scopedQueryItems;
+
+  const relationScopedEntries = useMemo(() => {
+    if (excludedRelationItemIndices.size === 0) {
+      return groupedRelationSearch.scopedEntries;
+    }
+    const map = new Map<string, (typeof groupedRelationSearch.scopedEntries)[number]>();
+    for (const qItem of relationQueryItems) {
+      if (qItem.kind !== 'single_word' || excludedRelationItemIndices.has(qItem.termIndex)) continue;
+      for (const e of qItem.scopedWordEntries) {
+        if (!map.has(e.key)) map.set(e.key, e);
+      }
+    }
+    return Array.from(map.values()).sort(
+      (a, b) =>
+        b.matchedCount - a.matchedCount ||
+        b.repositoryTotalCount - a.repositoryTotalCount ||
+        a.key.localeCompare(b.key)
+    );
+  }, [groupedRelationSearch.scopedEntries, relationQueryItems, excludedRelationItemIndices]);
+
+  const relationScopedPhraseEntries = useMemo(() => {
+    if (excludedRelationItemIndices.size === 0) {
+      return groupedRelationSearch.scopedPhraseEntries;
+    }
+    return groupedRelationSearch.scopedPhraseEntries.filter(
+      p => !excludedRelationItemIndices.has(p.termIndex)
+    );
+  }, [groupedRelationSearch.scopedPhraseEntries, excludedRelationItemIndices]);
+
+  const relationDisplayEntries = useMemo(() => {
+    const wordChips = relationScopedEntries.map(entry => ({
+      id: entry.key,
+      key: entry.key,
+      kind: 'single_word' as const,
+      matchedCount: entry.matchedCount,
+      matchedOccurrences: entry.matchedOccurrences,
+      spanItems: wordEntryToSearchSpans(entry),
+    }));
+    const phraseChips = relationScopedPhraseEntries.map(p => ({
+      id: p.id,
+      key: p.key,
+      kind: 'phrase' as const,
+      matchedCount: p.matchedCount,
+      matchedOccurrences: [] as readonly WordOccurrence[],
+      spanItems: comprehensivePhraseOccsToSpanItems(p.matchedOccurrences),
+    }));
+    return [...phraseChips, ...wordChips];
+  }, [relationScopedEntries, relationScopedPhraseEntries]);
 
   const activeRelationEntries = useMemo(
     () => relationScopedEntries.filter(entry => !excludedRelationFormKeys.has(entry.key)),
     [relationScopedEntries, excludedRelationFormKeys]
   );
 
-  const relationTargetTotalCount = useMemo(
-    () =>
-      activeRelationEntries.reduce((sum, entry) => {
-        if (excludedRelationOccurrenceIds.size === 0) {
-          return sum + entry.matchedCount;
-        }
-        let count = 0;
-        for (const occ of entry.matchedOccurrences) {
-          if (!excludedRelationOccurrenceIds.has(occ.id)) count++;
-        }
-        return sum + count;
-      }, 0),
-    [activeRelationEntries, excludedRelationOccurrenceIds]
+  const activeRelationPhraseEntries = useMemo(
+    () => relationScopedPhraseEntries.filter(p => !excludedRelationFormKeys.has(p.key)),
+    [relationScopedPhraseEntries, excludedRelationFormKeys]
   );
-
-  const effectiveRelationTargetCount = isNumericRelationMode
-    ? (submittedRelationNumber ?? 0)
-    : relationTargetTotalCount;
 
   const allActiveFormRelationOccurrences = useMemo(() => {
     const occMap = new Map<number, WordOccurrence>();
@@ -501,15 +818,72 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
     );
   }, [allActiveFormRelationOccurrences, excludedRelationOccurrenceIds]);
 
+  const allActiveFormRelationSpans: readonly SearchSpanItem[] = useMemo(() => {
+    const spans: SearchSpanItem[] = [];
+    for (const p of activeRelationPhraseEntries) {
+      spans.push(...comprehensivePhraseOccsToSpanItems(p.matchedOccurrences));
+    }
+    for (const entry of activeRelationEntries) {
+      spans.push(...wordEntryToSearchSpans(entry));
+    }
+    return spans;
+  }, [activeRelationPhraseEntries, activeRelationEntries]);
+
+  const activeRelationSpans: readonly SearchSpanItem[] = useMemo(() => {
+    if (
+      excludedRelationSpanIds.size === 0 &&
+      excludedRelationOccurrenceIds.size === 0
+    ) {
+      return allActiveFormRelationSpans;
+    }
+    return allActiveFormRelationSpans.filter(sp => {
+      if (excludedRelationSpanIds.has(sp.spanId)) return false;
+      if (sp.occurrenceId !== undefined && excludedRelationOccurrenceIds.has(sp.occurrenceId)) {
+        return false;
+      }
+      return true;
+    });
+  }, [allActiveFormRelationSpans, excludedRelationSpanIds, excludedRelationOccurrenceIds]);
+
+  const relationHasPhrases = relationScopedPhraseEntries.length > 0;
+
+  const relationTargetTotalCount = useMemo(() => {
+    if (relationHasPhrases || excludedRelationSpanIds.size > 0) {
+      return computeMergedSearchSpansCount(activeRelationSpans);
+    }
+    return activeRelationEntries.reduce((sum, entry) => {
+      if (excludedRelationOccurrenceIds.size === 0) {
+        return sum + entry.matchedCount;
+      }
+      let count = 0;
+      for (const occ of entry.matchedOccurrences) {
+        if (!excludedRelationOccurrenceIds.has(occ.id)) count++;
+      }
+      return sum + count;
+    }, 0);
+  }, [
+    relationHasPhrases,
+    excludedRelationSpanIds.size,
+    activeRelationSpans,
+    activeRelationEntries,
+    excludedRelationOccurrenceIds,
+  ]);
+
+  const effectiveRelationTargetCount = isNumericRelationMode
+    ? (submittedRelationNumber ?? 0)
+    : relationTargetTotalCount;
+
   const effectiveNumericTolerance =
     relationCriterion === 'near'
       ? Math.max(1, Math.trunc(relationTolerance || 2))
       : Math.max(0, Math.trunc(relationTolerance || 0));
 
   const numericRelationResult = useMemo(() => {
+    const hasActiveForm =
+      activeRelationEntries.length > 0 || activeRelationPhraseEntries.length > 0;
     const hasValidTarget = isNumericRelationMode
       ? (submittedRelationNumber ?? 0) > 0
-      : activeRelationEntries.length > 0 && relationTargetTotalCount > 0;
+      : hasActiveForm && relationTargetTotalCount > 0;
 
     if (
       relationCriterion === 'cooccurrence' ||
@@ -568,6 +942,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
   }, [
     activeRepository,
     activeRelationEntries,
+    activeRelationPhraseEntries.length,
     effectiveRelationTargetCount,
     isNumericRelationMode,
     submittedRelationNumber,
@@ -584,12 +959,13 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
   ]);
 
   const cooccurrenceResult = useMemo(() => {
-    if (relationCriterion !== 'cooccurrence' || activeRelationOccurrences.length === 0) {
+    if (relationCriterion !== 'cooccurrence' || activeRelationSpans.length === 0) {
       return null;
     }
     return findGroupedAyahCooccurrences({
       repository: activeRepository,
       targetOccurrences: activeRelationOccurrences,
+      targetSpans: activeRelationSpans,
       searchMode: unifiedSearch.searchMode,
       groupingMode,
       orthographicRules: unifiedSearch.orthographicRules,
@@ -602,6 +978,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
     relationCriterion,
     activeRepository,
     activeRelationOccurrences,
+    activeRelationSpans,
     activeRelationEntries,
     unifiedSearch.searchMode,
     groupingMode,
@@ -636,9 +1013,36 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
   ]);
 
   const compareScopedEntries = groupedCompareSearch?.scopedEntries ?? [];
+  const compareScopedPhraseEntries = groupedCompareSearch?.scopedPhraseEntries ?? [];
+
+  const compareDisplayEntries = useMemo(() => {
+    const wordChips = compareScopedEntries.map(entry => ({
+      id: entry.key,
+      key: entry.key,
+      kind: 'single_word' as const,
+      matchedCount: entry.matchedCount,
+      matchedOccurrences: entry.matchedOccurrences,
+      spanItems: wordEntryToSearchSpans(entry),
+    }));
+    const phraseChips = compareScopedPhraseEntries.map(p => ({
+      id: p.id,
+      key: p.key,
+      kind: 'phrase' as const,
+      matchedCount: p.matchedCount,
+      matchedOccurrences: [] as readonly WordOccurrence[],
+      spanItems: comprehensivePhraseOccsToSpanItems(p.matchedOccurrences),
+    }));
+    return [...phraseChips, ...wordChips];
+  }, [compareScopedEntries, compareScopedPhraseEntries]);
+
   const activeCompareEntries = useMemo(
     () => compareScopedEntries.filter(entry => !excludedCompareFormKeys.has(entry.key)),
     [compareScopedEntries, excludedCompareFormKeys]
+  );
+
+  const activeComparePhraseEntries = useMemo(
+    () => compareScopedPhraseEntries.filter(p => !excludedCompareFormKeys.has(p.key)),
+    [compareScopedPhraseEntries, excludedCompareFormKeys]
   );
 
   const allActiveFormCompareOccurrences = useMemo(() => {
@@ -662,14 +1066,48 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
     );
   }, [allActiveFormCompareOccurrences, excludedCompareOccurrenceIds]);
 
+  const allActiveFormCompareSpans: readonly SearchSpanItem[] = useMemo(() => {
+    const spans: SearchSpanItem[] = [];
+    for (const p of activeComparePhraseEntries) {
+      spans.push(...comprehensivePhraseOccsToSpanItems(p.matchedOccurrences));
+    }
+    for (const entry of activeCompareEntries) {
+      spans.push(...wordEntryToSearchSpans(entry));
+    }
+    return spans;
+  }, [activeComparePhraseEntries, activeCompareEntries]);
+
+  const activeCompareSpans: readonly SearchSpanItem[] = useMemo(() => {
+    if (
+      excludedCompareSpanIds.size === 0 &&
+      excludedCompareOccurrenceIds.size === 0
+    ) {
+      return allActiveFormCompareSpans;
+    }
+    return allActiveFormCompareSpans.filter(sp => {
+      if (excludedCompareSpanIds.has(sp.spanId)) return false;
+      if (sp.occurrenceId !== undefined && excludedCompareOccurrenceIds.has(sp.occurrenceId)) {
+        return false;
+      }
+      return true;
+    });
+  }, [allActiveFormCompareSpans, excludedCompareSpanIds, excludedCompareOccurrenceIds]);
+
   const twoWordComparisonResult = useMemo(() => {
     if (relationCriterion !== 'compare' || !compareSubmittedQuery.trim()) {
       return null;
     }
-    return compareTwoWordSelections(activeRelationOccurrences, activeCompareOccurrences);
+    return compareTwoSearchSelections(
+      activeRelationSpans,
+      activeCompareSpans,
+      activeRelationOccurrences,
+      activeCompareOccurrences
+    );
   }, [
     relationCriterion,
     compareSubmittedQuery,
+    activeRelationSpans,
+    activeCompareSpans,
     activeRelationOccurrences,
     activeCompareOccurrences,
   ]);
@@ -828,6 +1266,50 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
     });
   };
 
+  const toggleExcludedSpanSet = (
+    setter: React.Dispatch<React.SetStateAction<Set<string>>>,
+    spanIds: readonly string[]
+  ) => {
+    if (spanIds.length === 0) return;
+    setter(prev => {
+      const next = new Set(prev);
+      const allExcluded = spanIds.every(id => next.has(id));
+      if (allExcluded) {
+        for (const id of spanIds) next.delete(id);
+      } else {
+        for (const id of spanIds) next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const clearExcludedSpanSet = (
+    setter: React.Dispatch<React.SetStateAction<Set<string>>>,
+    spanIds: readonly string[]
+  ) => {
+    if (spanIds.length === 0) return;
+    setter(prev => {
+      const next = new Set(prev);
+      for (const id of spanIds) next.delete(id);
+      return next;
+    });
+  };
+
+  const toggleExcludedItemIndex = (
+    setter: React.Dispatch<React.SetStateAction<Set<number>>>,
+    termIndex: number
+  ) => {
+    setter(prev => {
+      const next = new Set(prev);
+      if (next.has(termIndex)) {
+        next.delete(termIndex);
+      } else {
+        next.add(termIndex);
+      }
+      return next;
+    });
+  };
+
   const renderNumericRelationsResults = () => (
     <>
       {/* سطر الملخص المرجعي للعلاقات العددية */}
@@ -853,7 +1335,8 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                   openFormOccurrencesModal(
                     comprehensiveSubmittedQuery,
                     allActiveFormRelationOccurrences,
-                    'relations-target'
+                    'relations-target',
+                    allActiveFormRelationSpans
                   )
                 }
                 title="عرض المواضع في القرآن الكريم"
@@ -870,7 +1353,9 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
         </div>
 
         <div className="text-xs font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
-          {!isNumericRelationMode && activeRelationEntries.length === 0 ? (
+          {!isNumericRelationMode &&
+          activeRelationEntries.length === 0 &&
+          activeRelationPhraseEntries.length === 0 ? (
             <span className="text-[#B45309] dark:text-[#F59E0B] font-sans-arabic font-semibold">
               اختر صيغةً واحدة على الأقل
             </span>
@@ -903,7 +1388,9 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
         </div>
       </div>
 
-      {!isNumericRelationMode && activeRelationEntries.length === 0 ? (
+      {!isNumericRelationMode &&
+      activeRelationEntries.length === 0 &&
+      activeRelationPhraseEntries.length === 0 ? (
         <div className="py-6 text-center text-xs text-[#53605E] dark:text-[#B7C1BC] border border-dashed border-[#DED8C9] dark:border-[#33433F] rounded-[6px]">
           فعّل صيغةً على الأقل لعرض العلاقات الترددية.
         </div>
@@ -1186,6 +1673,15 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
             />
           </div>
         </div>
+
+        {activeTokenizationStrategy !== 'whitespace' && (
+          <div
+            className="mt-3 p-3 rounded-[6px] border border-amber-500/35 bg-amber-500/10 text-amber-900 dark:text-amber-200 text-xs leading-relaxed"
+            data-testid="word-frequencies-tokenization-notice"
+          >
+            <strong>تنبيه منهجي:</strong> يعتمد «مختبر الترددات القرآنية» على المستودع الرسمي المفصول بالفراغات (التوكنات الإملائية والرسم العثماني)، ولا يطبّق معيار «{getWordTokenizationLabel(activeTokenizationStrategy)}» على جداول التكرار أو الصيغ أو الشواهد؛ لذا تبقى إحصاءاته على التقطيع الإملائي الرسمي.
+          </div>
+        )}
       </header>
 
       {/* شريط إقصاءات الجلسة الدقيق (يبقى ظاهراً عبر الأقسام مع إمكانية الاستعادة الفورية) */}
@@ -1458,7 +1954,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                       نتائج «{explorerSubmittedQuery}»
                     </span>
                     <span className="font-mono tabular-nums text-[11px] text-[#7B8885] dark:text-[#7D8C87]">
-                      {explorerFormItems.length.toLocaleString('en-US')} صيغة
+                      {explorerDisplayForms.length.toLocaleString('en-US')} عنصر
                     </span>
                   </div>
 
@@ -1466,7 +1962,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                     <div className="rounded-[6px] border border-rose-300 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/30 p-3 text-xs font-semibold text-rose-800 dark:text-rose-200">
                       {groupedExplorerSearch.baseResult.parsedQuery.error || 'صيغة البحث غير صالحة.'}
                     </div>
-                  ) : explorerFormItems.length === 0 ? (
+                  ) : explorerDisplayForms.length === 0 ? (
                     <div className="py-6 px-3 text-center space-y-2.5 text-xs text-[#53605E] dark:text-[#B7C1BC] border border-dashed border-[#DED8C9] dark:border-[#33433F] rounded-[6px]">
                       <div>
                         {groupedExplorerSearch &&
@@ -1489,11 +1985,11 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                     </div>
                   ) : (
                     <div className="divide-y divide-[#E8E2D6] dark:divide-[#23302D] border border-[#E8E2D6] dark:border-[#23302D] rounded-[6px] bg-[#FFFFFF] dark:bg-[#121C1B] max-h-[540px] overflow-y-auto">
-                      {explorerFormItems.slice(0, 60).map(item => {
+                      {explorerDisplayForms.slice(0, 60).map(item => {
                         const included = !excludedExplorerFormKeys.has(item.key);
                         return (
                           <div
-                            key={item.key}
+                            key={item.id}
                             className={`w-full flex items-center justify-between gap-2 px-3 py-2 transition-colors ${
                               included
                                 ? 'bg-[#E8F1EF]/55 dark:bg-[#183130]/70 text-[#0F1419] dark:text-[#F4F0E7]'
@@ -1505,7 +2001,11 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                               onClick={() =>
                                 openFormOccurrencesModal(
                                   item.key,
-                                  resolveExplorerBaseOccurrences(item.key, item.matchedOccurrences)
+                                  item.kind === 'phrase'
+                                    ? []
+                                    : resolveExplorerBaseOccurrences(item.key, item.matchedOccurrences),
+                                  'readonly',
+                                  item.spanItems
                                 )
                               }
                               title="عرض المواضع في القرآن الكريم"
@@ -1598,7 +2098,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
 
             {/* تفاصيل الكلمة والمواضع */}
             <section className="lg:col-span-8 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] p-5 space-y-5 min-w-0">
-              {explorerFormItems.length > 0 ? (
+              {explorerDisplayForms.length > 0 || explorerQueryItems.length > 0 ? (
                 <>
                   {/* رأس الكلمة المدمجة */}
                   <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E8E2D6] dark:border-[#23302D]">
@@ -1616,6 +2116,15 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                             openFormOccurrencesModal(
                               selectedFamilyGroup.displayKey,
                               resolveOccurrencesForKeys(keys)
+                            );
+                            return;
+                          }
+                          if (explorerSubmittedQuery.trim() && explorerHasPhrases) {
+                            openFormOccurrencesModal(
+                              explorerSubmittedQuery.trim(),
+                              mergedExplorerSummary.mergedOccurrences,
+                              'readonly',
+                              explorerActiveSpans
                             );
                             return;
                           }
@@ -1653,12 +2162,12 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                         className="text-lg font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#C5A16A]"
                         data-testid="explorer-merged-count"
                       >
-                        {mergedExplorerSummary.activeCount.toLocaleString('en-US')} مرة
+                        {explorerActiveCount.toLocaleString('en-US')} مرة
                       </span>
                       <span className="text-xs font-mono tabular-nums text-[#7B8885]">
                         (
                         {activeRepository.totalWords > 0
-                          ? ((mergedExplorerSummary.activeCount / activeRepository.totalWords) * 100).toFixed(2)
+                          ? ((explorerActiveCount / activeRepository.totalWords) * 100).toFixed(2)
                           : '0.00'}
                         %)
                       </span>
@@ -1674,12 +2183,86 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                     </button>
                   </div>
 
+                  {/* تفصيل عناصر الاستعلام المفصولة بـ / مع استقلال الإحصاء والإقصاء */}
+                  {explorerSubmittedQuery.trim() && explorerQueryItems.length > 1 && (
+                    <div
+                      className="flex flex-wrap items-center gap-1.5 pb-2 border-b border-[#E8E2D6] dark:border-[#23302D]"
+                      data-testid="explorer-query-items-strip"
+                    >
+                      <span className="text-[11px] font-semibold text-[#53605E] dark:text-[#B7C1BC] ml-1">
+                        عناصر الاستعلام ({explorerQueryItems.length}):
+                      </span>
+                      {explorerQueryItems.map(qItem => {
+                        const included = !excludedExplorerItemIndices.has(qItem.termIndex);
+                        const itemSpans = qItem.scopedSpans.map(sp => ({
+                          spanId: sp.spanId,
+                          surah: sp.surah,
+                          ayah: sp.ayah,
+                          rawMatchStart: sp.rawMatchStart,
+                          rawMatchEnd: sp.rawMatchEnd,
+                          rawAyahText: sp.rawAyahText,
+                          rawText: sp.rawText,
+                          wordIndices: sp.wordIndices,
+                          occurrenceId: sp.occurrenceId,
+                        }));
+                        const itemOccs = qItem.scopedWordEntries.flatMap(e => e.matchedOccurrences);
+                        return (
+                          <div
+                            key={`ex-qi:${qItem.termIndex}`}
+                            className={`inline-flex items-center rounded-[5px] border text-xs transition-colors ${
+                              included
+                                ? 'border-[#1A5C5C]/45 dark:border-[#C5A16A]/45 bg-[#FFFFFF] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7]'
+                                : 'border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF]/50 dark:bg-[#121C1B]/50 text-[#7B8885] opacity-60'
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openFormOccurrencesModal(
+                                  qItem.term,
+                                  itemOccs,
+                                  'readonly',
+                                  itemSpans
+                                )
+                              }
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 cursor-pointer hover:text-[#1A5C5C] dark:hover:text-[#C5A16A]"
+                            >
+                              <span className="text-[10px] px-1 py-0.5 rounded-[3px] bg-[#F1ECE0] dark:bg-[#172322] text-[#53605E] dark:text-[#B7C1BC]">
+                                {qItem.kind === 'phrase' ? 'عبارة' : 'كلمة'}
+                              </span>
+                              <span className={`font-quran text-sm ${included ? '' : 'line-through'}`}>
+                                {qItem.term}
+                              </span>
+                              <span className="font-mono tabular-nums text-[11px] font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                                {qItem.matchesCount.toLocaleString('en-US')}
+                              </span>
+                              <span className="text-[10px] font-mono tabular-nums text-[#7B8885]">
+                                ({qItem.uniqueAyahsCount} آية)
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                toggleExcludedItemIndex(setExcludedExplorerItemIndices, qItem.termIndex)
+                              }
+                              aria-pressed={!included}
+                              aria-label={included ? `إقصاء عنصر ${qItem.term}` : `استعادة عنصر ${qItem.term}`}
+                              className="pl-1.5 pr-1 py-1 border-r border-[#DED8C9]/70 dark:border-[#33433F]/70 cursor-pointer text-[#7B8885] hover:text-rose-700"
+                            >
+                              {included ? <X className="w-3 h-3" /> : <RotateCcw className="w-3 h-3" />}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
                   {/* تصفية الصيغ المجمعة */}
                   <div className="space-y-2.5" data-testid="explorer-quick-filter">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="font-semibold text-[#53605E] dark:text-[#B7C1BC]">
-                        الصيغ المطابقة ({mergedExplorerSummary.activeFormsCount.toLocaleString('en-US')} من{' '}
-                        {mergedExplorerSummary.totalFormsCount.toLocaleString('en-US')})
+                        الصيغ المطابقة ({explorerActiveFormsCount.toLocaleString('en-US')} من{' '}
+                        {explorerTotalFormsCount.toLocaleString('en-US')})
                       </span>
 
                       <div className="flex items-center gap-3 text-[11px]">
@@ -1687,9 +2270,13 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                           type="button"
                           onClick={() => {
                             setExcludedExplorerFormKeys(new Set());
+                            setExcludedExplorerItemIndices(new Set());
                             setOccurrencesPage(1);
                           }}
-                          disabled={excludedExplorerFormKeys.size === 0}
+                          disabled={
+                            excludedExplorerFormKeys.size === 0 &&
+                            excludedExplorerItemIndices.size === 0
+                          }
                           className="font-semibold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
                         >
                           تحديد الكل
@@ -1698,11 +2285,11 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                           type="button"
                           onClick={() => {
                             setExcludedExplorerFormKeys(
-                              new Set(explorerFormItems.map(i => i.key))
+                              new Set(explorerDisplayForms.map(i => i.key))
                             );
                             setOccurrencesPage(1);
                           }}
-                          disabled={mergedExplorerSummary.activeFormsCount === 0}
+                          disabled={explorerActiveFormsCount === 0}
                           className="font-semibold text-[#53605E] dark:text-[#B7C1BC] hover:underline disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
                         >
                           إلغاء الكل
@@ -1712,13 +2299,13 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
 
                     <div className="flex flex-wrap gap-1.5">
                       {(showAllExplorerFilterChips
-                        ? explorerFormItems
-                        : explorerFormItems.slice(0, 36)
+                        ? explorerDisplayForms
+                        : explorerDisplayForms.slice(0, 36)
                       ).map(item => {
                         const included = !excludedExplorerFormKeys.has(item.key);
                         return (
                           <div
-                            key={item.key}
+                            key={item.id}
                             className={`inline-flex items-center rounded-[4px] border text-xs transition-colors ${
                               included
                                 ? 'border-[#1A5C5C]/45 dark:border-[#C5A16A]/45 bg-[#E8F1EF]/65 dark:bg-[#183130] text-[#0F1419] dark:text-[#F4F0E7]'
@@ -1730,7 +2317,11 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                               onClick={() =>
                                 openFormOccurrencesModal(
                                   item.key,
-                                  resolveExplorerBaseOccurrences(item.key, item.matchedOccurrences)
+                                  item.kind === 'phrase'
+                                    ? []
+                                    : resolveExplorerBaseOccurrences(item.key, item.matchedOccurrences),
+                                  'readonly',
+                                  item.spanItems
                                 )
                               }
                               title="عرض المواضع في القرآن الكريم"
@@ -1764,7 +2355,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                           </div>
                         );
                       })}
-                      {explorerFormItems.length > 36 && (
+                      {explorerDisplayForms.length > 36 && (
                         <button
                           type="button"
                           onClick={() => setShowAllExplorerFilterChips(v => !v)}
@@ -1772,7 +2363,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                         >
                           {showAllExplorerFilterChips
                             ? 'عرض أقل'
-                            : `+ ${(explorerFormItems.length - 36).toLocaleString('en-US')} صيغة`}
+                            : `+ ${(explorerDisplayForms.length - 36).toLocaleString('en-US')} صيغة`}
                         </button>
                       )}
                     </div>
@@ -1781,30 +2372,36 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                   {/* الصيغ القرآنية الأصلية */}
                   <div className="space-y-2.5 pt-2 border-t border-[#E8E2D6] dark:border-[#23302D]">
                     <h3 className="text-xs font-bold text-[#53605E] dark:text-[#B7C1BC]">
-                      الصيغ القرآنية الأصلية ({mergedExplorerSummary.mergedRawForms.length.toLocaleString('en-US')})
+                      الصيغ القرآنية الأصلية ({explorerMergedRawForms.length.toLocaleString('en-US')})
                     </h3>
 
-                    {mergedExplorerSummary.activeFormsCount === 0 ? (
+                    {explorerActiveFormsCount === 0 ? (
                       <div className="py-4 text-center text-xs text-[#53605E] dark:text-[#B7C1BC] border border-dashed border-[#DED8C9] dark:border-[#33433F] rounded-[6px]">
                         اختر صيغةً على الأقل لعرض الصيغ والمواضع.
                       </div>
                     ) : (
                       <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
                         {(showAllExplorerRawForms
-                          ? mergedExplorerSummary.mergedRawForms
-                          : mergedExplorerSummary.mergedRawForms.slice(0, 30)
+                          ? explorerMergedRawForms
+                          : explorerMergedRawForms.slice(0, 30)
                         ).map(rf => (
                           <button
                             key={rf.rawText}
                             type="button"
-                            onClick={() =>
+                            onClick={() => {
+                              const matchingOccs = mergedExplorerSummary.mergedOccurrences.filter(
+                                occ => occ.rawText === rf.rawText
+                              );
+                              const matchingSpans = explorerActiveSpans.filter(
+                                sp => sp.rawText === rf.rawText
+                              );
                               openFormOccurrencesModal(
                                 rf.rawText,
-                                mergedExplorerSummary.mergedOccurrences.filter(
-                                  occ => occ.rawText === rf.rawText
-                                )
-                              )
-                            }
+                                matchingOccs,
+                                'readonly',
+                                matchingSpans.length > 0 ? matchingSpans : undefined
+                              );
+                            }}
                             title="عرض المواضع في القرآن الكريم"
                             className="inline-flex items-baseline gap-1.5 border-b border-[#E8E2D6] dark:border-[#23302D] pb-0.5 hover:border-[#1A5C5C] dark:hover:border-[#C5A16A] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] cursor-pointer transition-colors"
                           >
@@ -1816,7 +2413,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                             </span>
                           </button>
                         ))}
-                        {mergedExplorerSummary.mergedRawForms.length > 30 && (
+                        {explorerMergedRawForms.length > 30 && (
                           <button
                             type="button"
                             onClick={() => setShowAllExplorerRawForms(v => !v)}
@@ -1824,7 +2421,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                           >
                             {showAllExplorerRawForms
                               ? 'عرض أقل'
-                              : `+ ${(mergedExplorerSummary.mergedRawForms.length - 30).toLocaleString('en-US')} صيغة أخرى`}
+                              : `+ ${(explorerMergedRawForms.length - 30).toLocaleString('en-US')} صيغة أخرى`}
                           </button>
                         )}
                       </div>
@@ -1832,11 +2429,11 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                   </div>
 
                   {/* جدول المواضع في المصحف */}
-                  {mergedExplorerSummary.activeFormsCount > 0 && (
+                  {explorerActiveFormsCount > 0 && (
                     <div className="space-y-3 pt-2 border-t border-[#E8E2D6] dark:border-[#23302D]">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <h3 className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                          المواضع في المصحف ({mergedExplorerSummary.mergedOccurrences.length.toLocaleString('en-US')})
+                          المواضع في المصحف ({explorerUnifiedRows.length.toLocaleString('en-US')})
                         </h3>
                         {totalOccurrencePages > 1 && (
                           <div className="flex items-center gap-2 text-xs">
@@ -1884,37 +2481,44 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[#E8E2D6] dark:divide-[#23302D]">
-                            {pagedOccurrences.map(occ => {
-                              const sName = surahNamesMap.get(occ.surah);
+                            {pagedOccurrences.map(row => {
+                              const sName = surahNamesMap.get(row.surah);
                               return (
                                 <tr
-                                  key={occ.id}
+                                  key={row.rowKey}
                                   className="hover:bg-[#F7F4EA]/70 dark:hover:bg-[#172322]/60 transition-colors"
                                 >
                                   <td className="py-2.5 px-3 text-[#0F1419] dark:text-[#F4F0E7]">
-                                    {sName ? `${sName} (${occ.surah})` : `سورة ${occ.surah}`}
+                                    {sName ? `${sName} (${row.surah})` : `سورة ${row.surah}`}
                                   </td>
                                   <td className="py-2.5 px-3 font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
-                                    {occ.ayah}
+                                    {row.ayah}
                                   </td>
                                   <td className="py-2.5 px-3 font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
-                                    {occ.wordIndex}
+                                    {row.wordOrderLabel}
                                   </td>
                                   <td className="py-2.5 px-3">
                                     <button
                                       type="button"
-                                      onClick={() => openFormOccurrencesModal(occ.rawText, [occ])}
+                                      onClick={() =>
+                                        openFormOccurrencesModal(
+                                          row.rawText,
+                                          row.legacyOcc ? [row.legacyOcc] : [],
+                                          'readonly',
+                                          row.legacyOcc ? undefined : [row.spanItem]
+                                        )
+                                      }
                                       title="عرض الآية كاملة في نافذة منبثقة"
                                       className="font-quran text-base text-[#0F1419] dark:text-[#F4F0E7] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer transition-colors"
                                     >
-                                      {occ.rawText}
+                                      {row.rawText}
                                     </button>
                                   </td>
                                   {onOpenInReader && (
                                     <td className="py-2.5 px-3">
                                       <button
                                         type="button"
-                                        onClick={() => onOpenInReader(occ.surah, occ.ayah)}
+                                        onClick={() => onOpenInReader(row.surah, row.ayah)}
                                         className="inline-flex items-center gap-1 text-xs font-semibold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer whitespace-nowrap"
                                       >
                                         <span>فتح الآية</span>
@@ -2350,7 +2954,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
               <div className="rounded-[6px] border border-rose-300 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/30 p-3 text-xs font-semibold text-rose-800 dark:text-rose-200">
                 {relationSearchResult.parsedQuery.error || 'صيغة البحث غير صالحة.'}
               </div>
-            ) : relationScopedEntries.length === 0 ? (
+            ) : relationDisplayEntries.length === 0 && relationQueryItems.length === 0 ? (
               <div className="py-8 text-center space-y-2.5 text-xs text-[#53605E] dark:text-[#B7C1BC] border border-dashed border-[#DED8C9] dark:border-[#33433F] rounded-[6px]">
                 <div>
                   {relationSearchResult.entries.length > 0 && groupingMode === 'affixes'
@@ -2369,12 +2973,86 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
               </div>
             ) : (
               <div className="pt-4 border-t border-[#E8E2D6] dark:border-[#23302D] space-y-4">
+                {/* عناصر الاستعلام المستقلة عند استخدام الفاصل / */}
+                {relationQueryItems.length > 1 && (
+                  <div
+                    className="flex flex-wrap items-center gap-1.5 pb-2 border-b border-[#E8E2D6] dark:border-[#23302D]"
+                    data-testid="relations-query-items-strip"
+                  >
+                    <span className="text-[11px] font-semibold text-[#53605E] dark:text-[#B7C1BC] ml-1">
+                      عناصر الاستعلام ({relationQueryItems.length}):
+                    </span>
+                    {relationQueryItems.map(qItem => {
+                      const included = !excludedRelationItemIndices.has(qItem.termIndex);
+                      const itemSpans: SearchSpanItem[] = qItem.scopedSpans.map(sp => ({
+                        spanId: sp.spanId,
+                        surah: sp.surah,
+                        ayah: sp.ayah,
+                        rawMatchStart: sp.rawMatchStart,
+                        rawMatchEnd: sp.rawMatchEnd,
+                        rawAyahText: sp.rawAyahText,
+                        rawText: sp.rawText,
+                        wordIndices: sp.wordIndices,
+                        occurrenceId: sp.occurrenceId,
+                      }));
+                      const itemOccs = qItem.scopedWordEntries.flatMap(e => e.matchedOccurrences);
+                      return (
+                        <div
+                          key={`rel-qi:${qItem.termIndex}`}
+                          className={`inline-flex items-center rounded-[5px] border text-xs transition-colors ${
+                            included
+                              ? 'border-[#1A5C5C]/45 dark:border-[#C5A16A]/45 bg-[#FFFFFF] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7]'
+                              : 'border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF]/50 dark:bg-[#121C1B]/50 text-[#7B8885] opacity-60'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openFormOccurrencesModal(
+                                qItem.term,
+                                itemOccs,
+                                'relations-target',
+                                itemSpans
+                              )
+                            }
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 cursor-pointer hover:text-[#1A5C5C] dark:hover:text-[#C5A16A]"
+                          >
+                            <span className="text-[10px] px-1 py-0.5 rounded-[3px] bg-[#F1ECE0] dark:bg-[#172322] text-[#53605E] dark:text-[#B7C1BC]">
+                              {qItem.kind === 'phrase' ? 'عبارة' : 'كلمة'}
+                            </span>
+                            <span className={`font-quran text-sm ${included ? '' : 'line-through'}`}>
+                              {qItem.term}
+                            </span>
+                            <span className="font-mono tabular-nums text-[11px] font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                              {qItem.matchesCount.toLocaleString('en-US')}
+                            </span>
+                            <span className="text-[10px] font-mono tabular-nums text-[#7B8885]">
+                              ({qItem.uniqueAyahsCount} آية)
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              toggleExcludedItemIndex(setExcludedRelationItemIndices, qItem.termIndex)
+                            }
+                            aria-pressed={!included}
+                            aria-label={included ? `إقصاء عنصر ${qItem.term}` : `استعادة عنصر ${qItem.term}`}
+                            className="pl-1.5 pr-1 py-1 border-r border-[#DED8C9]/70 dark:border-[#33433F]/70 cursor-pointer text-[#7B8885] hover:text-rose-700"
+                          >
+                            {included ? <X className="w-3 h-3" /> : <RotateCcw className="w-3 h-3" />}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
                 {/* تصفية الصيغ المرجعية */}
                 <div className="space-y-2" data-testid="relations-quick-filter">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-semibold text-[#53605E] dark:text-[#B7C1BC]">
-                      الصيغ المرجعية ({activeRelationEntries.length.toLocaleString('en-US')} من{' '}
-                      {relationScopedEntries.length.toLocaleString('en-US')})
+                      الصيغ المرجعية ({(activeRelationEntries.length + activeRelationPhraseEntries.length).toLocaleString('en-US')} من{' '}
+                      {relationDisplayEntries.length.toLocaleString('en-US')})
                     </span>
 
                     <div className="flex items-center gap-3 text-[11px]">
@@ -2383,10 +3061,14 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                         onClick={() => {
                           setExcludedRelationFormKeys(new Set());
                           setExcludedRelationOccurrenceIds(new Set());
+                          setExcludedRelationSpanIds(new Set());
+                          setExcludedRelationItemIndices(new Set());
                         }}
                         disabled={
                           excludedRelationFormKeys.size === 0 &&
-                          excludedRelationOccurrenceIds.size === 0
+                          excludedRelationOccurrenceIds.size === 0 &&
+                          excludedRelationSpanIds.size === 0 &&
+                          excludedRelationItemIndices.size === 0
                         }
                         className="font-semibold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
                       >
@@ -2396,10 +3078,10 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                         type="button"
                         onClick={() =>
                           setExcludedRelationFormKeys(
-                            new Set(relationScopedEntries.map(e => e.key))
+                            new Set(relationDisplayEntries.map(e => e.key))
                           )
                         }
-                        disabled={activeRelationEntries.length === 0}
+                        disabled={activeRelationEntries.length + activeRelationPhraseEntries.length === 0}
                         className="font-semibold text-[#53605E] dark:text-[#B7C1BC] hover:underline disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
                       >
                         إلغاء الكل
@@ -2409,19 +3091,21 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
 
                   <div className="flex flex-wrap gap-1.5">
                     {(showAllRelationFilterChips
-                      ? relationScopedEntries
-                      : relationScopedEntries.slice(0, 36)
+                      ? relationDisplayEntries
+                      : relationDisplayEntries.slice(0, 36)
                     ).map(entry => {
                       const included = !excludedRelationFormKeys.has(entry.key);
-                      const activeCountForEntry = entry.matchedOccurrences.reduce(
-                        (cnt, occ) =>
-                          excludedRelationOccurrenceIds.has(occ.id) ? cnt : cnt + 1,
-                        0
-                      );
+                      const activeCountForEntry = entry.spanItems.reduce((cnt, sp) => {
+                        const isEx =
+                          excludedRelationSpanIds.has(sp.spanId) ||
+                          (sp.occurrenceId !== undefined &&
+                            excludedRelationOccurrenceIds.has(sp.occurrenceId));
+                        return isEx ? cnt : cnt + 1;
+                      }, 0);
                       const hasExcludedOccs = activeCountForEntry < entry.matchedCount;
                       return (
                         <div
-                          key={entry.key}
+                          key={entry.id}
                           className={`inline-flex items-center rounded-[4px] border text-xs transition-colors ${
                             included
                               ? 'border-[#1A5C5C]/45 dark:border-[#C5A16A]/45 bg-[#E8F1EF]/65 dark:bg-[#183130] text-[#0F1419] dark:text-[#F4F0E7]'
@@ -2434,7 +3118,8 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                               openFormOccurrencesModal(
                                 entry.key,
                                 entry.matchedOccurrences,
-                                'relations-target'
+                                'relations-target',
+                                entry.spanItems
                               )
                             }
                             title="عرض المواضع في القرآن الكريم"
@@ -2472,7 +3157,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                         </div>
                       );
                     })}
-                    {relationScopedEntries.length > 36 && (
+                    {relationDisplayEntries.length > 36 && (
                       <button
                         type="button"
                         onClick={() => setShowAllRelationFilterChips(v => !v)}
@@ -2480,7 +3165,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                       >
                         {showAllRelationFilterChips
                           ? 'عرض أقل'
-                          : `+ ${(relationScopedEntries.length - 36).toLocaleString('en-US')} صيغة`}
+                          : `+ ${(relationDisplayEntries.length - 36).toLocaleString('en-US')} صيغة`}
                       </button>
                     )}
                   </div>
@@ -2498,7 +3183,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                         {groupedCompareSearch.baseResult.parsedQuery.error ||
                           'صيغة الكلمة الثانية غير صالحة.'}
                       </div>
-                    ) : compareScopedEntries.length === 0 ? (
+                    ) : compareDisplayEntries.length === 0 ? (
                       <div className="py-6 text-center text-xs text-[#53605E] dark:text-[#B7C1BC] border border-dashed border-[#DED8C9] dark:border-[#33433F] rounded-[6px]">
                         لم يُعثر على صيغ مطابقة للكلمة «{compareSubmittedQuery}» في{' '}
                         {riwayah === 'hafs' ? 'حفص' : 'ورش'}.
@@ -2510,8 +3195,8 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                             <span className="font-semibold text-[#53605E] dark:text-[#B7C1BC]">
                               صيغ الكلمة الثانية «{compareSubmittedQuery}» (
-                              {activeCompareEntries.length.toLocaleString('en-US')} من{' '}
-                              {compareScopedEntries.length.toLocaleString('en-US')})
+                              {(activeCompareEntries.length + activeComparePhraseEntries.length).toLocaleString('en-US')} من{' '}
+                              {compareDisplayEntries.length.toLocaleString('en-US')})
                             </span>
                             <div className="flex items-center gap-3 text-[11px]">
                               <button
@@ -2519,10 +3204,12 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                                 onClick={() => {
                                   setExcludedCompareFormKeys(new Set());
                                   setExcludedCompareOccurrenceIds(new Set());
+                                  setExcludedCompareSpanIds(new Set());
                                 }}
                                 disabled={
                                   excludedCompareFormKeys.size === 0 &&
-                                  excludedCompareOccurrenceIds.size === 0
+                                  excludedCompareOccurrenceIds.size === 0 &&
+                                  excludedCompareSpanIds.size === 0
                                 }
                                 className="font-semibold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
                               >
@@ -2532,10 +3219,10 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                                 type="button"
                                 onClick={() =>
                                   setExcludedCompareFormKeys(
-                                    new Set(compareScopedEntries.map(e => e.key))
+                                    new Set(compareDisplayEntries.map(e => e.key))
                                   )
                                 }
-                                disabled={activeCompareEntries.length === 0}
+                                disabled={activeCompareEntries.length + activeComparePhraseEntries.length === 0}
                                 className="font-semibold text-[#53605E] dark:text-[#B7C1BC] hover:underline disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
                               >
                                 إلغاء الكل
@@ -2545,19 +3232,21 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
 
                           <div className="flex flex-wrap gap-1.5">
                             {(showAllCompareFilterChips
-                              ? compareScopedEntries
-                              : compareScopedEntries.slice(0, 36)
+                              ? compareDisplayEntries
+                              : compareDisplayEntries.slice(0, 36)
                             ).map(entry => {
                               const included = !excludedCompareFormKeys.has(entry.key);
-                              const activeCountForEntry = entry.matchedOccurrences.reduce(
-                                (cnt, occ) =>
-                                  excludedCompareOccurrenceIds.has(occ.id) ? cnt : cnt + 1,
-                                0
-                              );
+                              const activeCountForEntry = entry.spanItems.reduce((cnt, sp) => {
+                                const isEx =
+                                  excludedCompareSpanIds.has(sp.spanId) ||
+                                  (sp.occurrenceId !== undefined &&
+                                    excludedCompareOccurrenceIds.has(sp.occurrenceId));
+                                return isEx ? cnt : cnt + 1;
+                              }, 0);
                               const hasExcludedOccs = activeCountForEntry < entry.matchedCount;
                               return (
                                 <div
-                                  key={entry.key}
+                                  key={entry.id}
                                   className={`inline-flex items-center rounded-[4px] border text-xs transition-colors ${
                                     included
                                       ? 'border-[#1A5C5C]/45 dark:border-[#C5A16A]/45 bg-[#E8F1EF]/65 dark:bg-[#183130] text-[#0F1419] dark:text-[#F4F0E7]'
@@ -2570,7 +3259,8 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                                       openFormOccurrencesModal(
                                         entry.key,
                                         entry.matchedOccurrences,
-                                        'relations-compare'
+                                        'relations-compare',
+                                        entry.spanItems
                                       )
                                     }
                                     title="عرض المواضع في القرآن الكريم"
@@ -2608,7 +3298,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                                 </div>
                               );
                             })}
-                            {compareScopedEntries.length > 36 && (
+                            {compareDisplayEntries.length > 36 && (
                               <button
                                 type="button"
                                 onClick={() => setShowAllCompareFilterChips(v => !v)}
@@ -2616,7 +3306,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                               >
                                 {showAllCompareFilterChips
                                   ? 'عرض أقل'
-                                  : `+ ${(compareScopedEntries.length - 36).toLocaleString('en-US')} صيغة`}
+                                  : `+ ${(compareDisplayEntries.length - 36).toLocaleString('en-US')} صيغة`}
                               </button>
                             )}
                           </div>
@@ -2634,7 +3324,8 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                                   openFormOccurrencesModal(
                                     comprehensiveSubmittedQuery,
                                     allActiveFormRelationOccurrences,
-                                    'relations-target'
+                                    'relations-target',
+                                    allActiveFormRelationSpans
                                   )
                                 }
                                 title="عرض المواضع في القرآن الكريم"
@@ -2657,7 +3348,8 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                                   openFormOccurrencesModal(
                                     compareSubmittedQuery,
                                     allActiveFormCompareOccurrences,
-                                    'relations-compare'
+                                    'relations-compare',
+                                    allActiveFormCompareSpans
                                   )
                                 }
                                 title="عرض المواضع في القرآن الكريم"
@@ -2694,7 +3386,9 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                                   onClick={() =>
                                     openFormOccurrencesModal(
                                       `${comprehensiveSubmittedQuery} + ${compareSubmittedQuery}`,
-                                      twoWordComparisonResult.sharedOccurrences
+                                      twoWordComparisonResult.sharedOccurrences,
+                                      'readonly',
+                                      twoWordComparisonResult.sharedSpans
                                     )
                                   }
                                   title="عرض الآيات المشتركة مع تظليل الكلمتين"
@@ -2728,7 +3422,8 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                             openFormOccurrencesModal(
                               comprehensiveSubmittedQuery,
                               allActiveFormRelationOccurrences,
-                              'relations-target'
+                              'relations-target',
+                              allActiveFormRelationSpans
                             )
                           }
                           title="عرض المواضع في القرآن الكريم"
@@ -2749,7 +3444,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                       </div>
                     </div>
 
-                    {activeRelationEntries.length === 0 ? (
+                    {activeRelationEntries.length === 0 && activeRelationPhraseEntries.length === 0 ? (
                       <div className="py-6 text-center text-xs text-[#53605E] dark:text-[#B7C1BC] border border-dashed border-[#DED8C9] dark:border-[#33433F] rounded-[6px]">
                         فعّل صيغةً على الأقل لعرض الاقتران في الآيات.
                       </div>
@@ -2785,99 +3480,107 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[#E8E2D6] dark:divide-[#23302D]">
-                            {cooccurrenceResult.matches.slice(0, 80).map(item => (
-                              <tr
-                                key={item.group.id}
-                                className="hover:bg-[#F7F4EA]/70 dark:hover:bg-[#172322]/60 transition-colors"
-                              >
-                                <td className="py-2.5 px-3 align-top">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      openFormOccurrencesModal(
-                                        `${comprehensiveSubmittedQuery} + ${item.group.displayKey}`,
-                                        resolveCooccurrenceOccurrences(
-                                          activeRepository,
-                                          activeRelationOccurrences,
-                                          item.group,
-                                          item.sharedAyahKeys
-                                        )
-                                      )
-                                    }
-                                    title="عرض الآيات المشتركة مع تظليل الكلمتين"
-                                    className="font-quran text-base text-[#0F1419] dark:text-[#F4F0E7] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer text-right transition-colors"
-                                  >
-                                    {item.group.displayKey}
-                                  </button>
-                                </td>
-                                <td className="py-2.5 px-3 align-top whitespace-nowrap">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      openFormOccurrencesModal(
-                                        `${comprehensiveSubmittedQuery} + ${item.group.displayKey}`,
-                                        resolveCooccurrenceOccurrences(
-                                          activeRepository,
-                                          activeRelationOccurrences,
-                                          item.group,
-                                          item.sharedAyahKeys
-                                        )
-                                      )
-                                    }
-                                    title="فتح الآيات المشتركة في نافذة منبثقة"
-                                    className="font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
-                                  >
-                                    {item.sharedAyahsCount.toLocaleString('en-US')} آية
-                                  </button>
-                                </td>
-                                <td className="py-2.5 px-3 font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC] align-top whitespace-nowrap">
-                                  {item.targetOverlapPercent}% ({item.jaccardPercent}% تلازم)
-                                </td>
-                                <td className="py-2.5 px-3 font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC] align-top whitespace-nowrap">
-                                  {item.group.totalCount.toLocaleString('en-US')}
-                                </td>
-                                <td className="py-2.5 px-3 align-top">
-                                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[#0F1419] dark:text-[#F4F0E7]">
-                                    {item.group.forms.slice(0, 8).map((form, idx) => (
-                                      <span
-                                        key={form.key}
-                                        className="inline-flex items-baseline gap-1"
-                                      >
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            openFormOccurrencesModal(
-                                              form.key,
-                                              resolveOccurrencesForKeys([form.key])
-                                            )
-                                          }
-                                          title="عرض المواضع في القرآن الكريم"
-                                          className="font-quran text-sm hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer transition-colors"
+                            {cooccurrenceResult.matches.slice(0, 80).map(item => {
+                              const openCooccurrenceModal = () => {
+                                const sharedSet = new Set(item.sharedAyahKeys);
+                                const candidateOccs = resolveOccurrencesForKeys(
+                                  item.group.forms.map(f => f.key)
+                                ).filter(occ => sharedSet.has(occ.surah * 1000 + occ.ayah));
+                                const targetInShared = activeRelationSpans.filter(sp =>
+                                  sharedSet.has(sp.surah * 1000 + sp.ayah)
+                                );
+                                const candidateSpans: SearchSpanItem[] = candidateOccs.map(occ => ({
+                                  spanId: `cooc:${occ.id}`,
+                                  surah: occ.surah,
+                                  ayah: occ.ayah,
+                                  rawMatchStart: -1,
+                                  rawMatchEnd: -1,
+                                  rawText: occ.rawText,
+                                  wordIndices: [occ.wordIndex],
+                                  occurrenceId: occ.id,
+                                }));
+                                openFormOccurrencesModal(
+                                  `${comprehensiveSubmittedQuery} + ${item.group.displayKey}`,
+                                  [...activeRelationOccurrences.filter(o => sharedSet.has(o.surah * 1000 + o.ayah)), ...candidateOccs],
+                                  'readonly',
+                                  [...targetInShared, ...candidateSpans]
+                                );
+                              };
+
+                              return (
+                                <tr
+                                  key={item.group.id}
+                                  className="hover:bg-[#F7F4EA]/70 dark:hover:bg-[#172322]/60 transition-colors"
+                                >
+                                  <td className="py-2.5 px-3 align-top">
+                                    <button
+                                      type="button"
+                                      onClick={openCooccurrenceModal}
+                                      title="عرض الآيات المشتركة مع تظليل الكلمتين"
+                                      className="font-quran text-base text-[#0F1419] dark:text-[#F4F0E7] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer text-right transition-colors"
+                                    >
+                                      {item.group.displayKey}
+                                    </button>
+                                  </td>
+                                  <td className="py-2.5 px-3 align-top whitespace-nowrap">
+                                    <button
+                                      type="button"
+                                      onClick={openCooccurrenceModal}
+                                      title="فتح الآيات المشتركة في نافذة منبثقة"
+                                      className="font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
+                                    >
+                                      {item.sharedAyahsCount.toLocaleString('en-US')} آية
+                                    </button>
+                                  </td>
+                                  <td className="py-2.5 px-3 font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC] align-top whitespace-nowrap">
+                                    {item.targetOverlapPercent}% ({item.jaccardPercent}% تلازم)
+                                  </td>
+                                  <td className="py-2.5 px-3 font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC] align-top whitespace-nowrap">
+                                    {item.group.totalCount.toLocaleString('en-US')}
+                                  </td>
+                                  <td className="py-2.5 px-3 align-top">
+                                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[#0F1419] dark:text-[#F4F0E7]">
+                                      {item.group.forms.slice(0, 8).map((form, idx) => (
+                                        <span
+                                          key={form.key}
+                                          className="inline-flex items-baseline gap-1"
                                         >
-                                          {form.key}
-                                        </button>
-                                        <span className="font-mono tabular-nums text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
-                                          ({form.count.toLocaleString('en-US')})
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              openFormOccurrencesModal(
+                                                form.key,
+                                                resolveOccurrencesForKeys([form.key])
+                                              )
+                                            }
+                                            title="عرض المواضع في القرآن الكريم"
+                                            className="font-quran text-sm hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer transition-colors"
+                                          >
+                                            {form.key}
+                                          </button>
+                                          <span className="font-mono tabular-nums text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
+                                            ({form.count.toLocaleString('en-US')})
+                                          </span>
+                                          {idx < Math.min(item.group.forms.length, 8) - 1 && (
+                                            <span className="text-[#B8935F]">·</span>
+                                          )}
                                         </span>
-                                        {idx < Math.min(item.group.forms.length, 8) - 1 && (
-                                          <span className="text-[#B8935F]">·</span>
-                                        )}
-                                      </span>
-                                    ))}
-                                  </div>
-                                </td>
-                                <td className="py-2.5 px-3 align-top">
-                                  <button
-                                    type="button"
-                                    onClick={() => inspectFamily(item.group.id, 'explorer')}
-                                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer whitespace-nowrap"
-                                  >
-                                    <span>عرض المواضع</span>
-                                    <ArrowLeft className="w-3 h-3" />
-                                  </button>
-                                </td>
-                              </tr>
-                            ))}
+                                      ))}
+                                    </div>
+                                  </td>
+                                  <td className="py-2.5 px-3 align-top">
+                                    <button
+                                      type="button"
+                                      onClick={() => inspectFamily(item.group.id, 'explorer')}
+                                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer whitespace-nowrap"
+                                    >
+                                      <span>عرض المواضع</span>
+                                      <ArrowLeft className="w-3 h-3" />
+                                    </button>
+                                  </td>
+                                </tr>
+                              );
+                            })}
                           </tbody>
                         </table>
                       </div>
@@ -2897,6 +3600,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
         onClose={() => setModalOccurrencesState(null)}
         title={modalOccurrencesState?.title ?? ''}
         occurrences={modalOccurrencesState?.occurrences ?? []}
+        spanItems={modalOccurrencesState?.spanItems}
         riwayah={riwayah}
         surahNamesMap={surahNamesMap}
         baseRepository={baseRepository}
@@ -2936,6 +3640,27 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                   setSessionExclusions(prev =>
                     restoreScopeInSessionExclusions(prev, [], [], ids)
                   )
+        }
+        excludedSpanIds={
+          modalOccurrencesState?.scope === 'relations-target'
+            ? excludedRelationSpanIds
+            : modalOccurrencesState?.scope === 'relations-compare'
+              ? excludedCompareSpanIds
+              : undefined
+        }
+        onToggleExcludeSpanIds={
+          modalOccurrencesState?.scope === 'relations-target'
+            ? ids => toggleExcludedSpanSet(setExcludedRelationSpanIds, ids)
+            : modalOccurrencesState?.scope === 'relations-compare'
+              ? ids => toggleExcludedSpanSet(setExcludedCompareSpanIds, ids)
+              : undefined
+        }
+        onClearExcludedSpanIds={
+          modalOccurrencesState?.scope === 'relations-target'
+            ? ids => clearExcludedSpanSet(setExcludedRelationSpanIds, ids)
+            : modalOccurrencesState?.scope === 'relations-compare'
+              ? ids => clearExcludedSpanSet(setExcludedCompareSpanIds, ids)
+              : undefined
         }
       />
 

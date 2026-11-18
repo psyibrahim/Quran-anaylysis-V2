@@ -29,6 +29,10 @@ import {
   VerseHeatmapItem 
 } from '../utils/verseHeatmapAnalysis';
 import {
+  isAnalyticalSplitActive,
+  isWawConjunctionActive
+} from '../utils/statisticalStandardsEngine';
+import {
   buildBreakdownGroupId,
   deriveDefaultQueryForWord,
   evaluateWordBreakdownQuery,
@@ -366,15 +370,23 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
     return list;
   }, [analysis.items, filterTier, sortOrder]);
 
-  const isCliticsActive = activeProfile.wordRules.tokenizationStrategy === 'morphological_clitics';
+  const isSplitActive = isAnalyticalSplitActive(activeProfile);
+  const isWawConjunction = isWawConjunctionActive(activeProfile);
+  const unitSingularLabel = isWawConjunction ? 'وحدة (فصل الواو)' : 'وحدة تحليلية';
 
   // Metric Labels and Definitions
   const METRIC_OPTIONS: Array<{ key: HeatmapMetricKey; label: string; unit: string; description: string }> = [
     { 
       key: 'wordCount', 
-      label: isCliticsActive ? 'كثافة الوحدات التحليلية (Analytical Units)' : 'كثافة الكلمات القرآنية (Word Count)', 
-      unit: isCliticsActive ? 'وحدة تحليلية' : 'كلمة قرآنية', 
-      description: isCliticsActive
+      label: isWawConjunction
+        ? 'كثافة الوحدات (فصل واو العطف)'
+        : isSplitActive
+        ? 'كثافة الوحدات التحليلية (Analytical Units)'
+        : 'كثافة الكلمات القرآنية (Word Count)', 
+      unit: isSplitActive ? unitSingularLabel : 'كلمة قرآنية', 
+      description: isWawConjunction
+        ? 'كثافة حجم الآية بعدد الوحدات الإحصائية (تُحسب واو العطف المفصولة وحدةً مستقلة مع بقاء سائر السوابق متصلة)'
+        : isSplitActive
         ? 'كثافة حجم الآية بعدد الوحدات التحليلية (شاملةً السوابق الوظيفية المفصولة ومستبعدةً علامات الوقف)'
         : 'كثافة حجم الآية بعدد كلماتها القرآنية الأصلية لفرز المقاطع المطولة مقابل الآيات الإيقاعية الموجزة'
     },
@@ -382,7 +394,9 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
       key: 'frequencyScore', 
       label: 'ثقل التكرار المعجمي (Frequency Weight)', 
       unit: 'نقطة', 
-      description: 'مجموع تكرار كافة المفردات المعجمية المستقلة للآية في عموم السورة (دون السوابق المفصولة)' 
+      description: isWawConjunction
+        ? 'مجموع تكرار كافة الوحدات المعجمية للآية في عموم السورة (بما فيها واو العطف المفصولة)'
+        : 'مجموع تكرار كافة المفردات المعجمية المستقلة للآية في عموم السورة (دون السوابق المفصولة)' 
     },
     { 
       key: 'avgFrequencyScore', 
@@ -398,10 +412,10 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
     },
     { 
       key: 'lexicalDensity', 
-      label: isCliticsActive ? 'الكثافة الحرفية (Chars per Unit)' : 'الكثافة الحرفية (Chars per Word)', 
-      unit: isCliticsActive ? 'حرف/وحدة تحليلية' : 'حرف/كلمة قرآنية', 
-      description: isCliticsActive
-        ? 'متوسط عدد الحروف في كل وحدة تحليلية من وحدات الآية'
+      label: isSplitActive ? 'الكثافة الحرفية (Chars per Unit)' : 'الكثافة الحرفية (Chars per Word)', 
+      unit: isSplitActive ? `حرف/${unitSingularLabel}` : 'حرف/كلمة قرآنية', 
+      description: isSplitActive
+        ? 'متوسط عدد الحروف في كل وحدة إحصائية من وحدات الآية'
         : 'متوسط عدد الحروف في كل كلمة قرآنية من كلمات الآية لقياس التركيب المعجمي' 
     },
     { 
@@ -414,7 +428,7 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
 
   const currentMetricDef = useMemo(() => {
     return METRIC_OPTIONS.find(m => m.key === metricKey) || METRIC_OPTIONS[0];
-  }, [metricKey, isCliticsActive]);
+  }, [metricKey, isSplitActive, isWawConjunction]);
 
   // Active palette definition & stops for both light & dark modes
   const activePaletteDef = useMemo(() => {
@@ -552,7 +566,7 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
             <div className={`text-base font-bold mt-0.5 ${isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'}`}>{analysis.totalVerses} آية</div>
             <div className={`text-[10px] mt-0.5 ${isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}`}>
               {analysis.totalWords.toLocaleString('en-US')} كلمة قرآنية
-              {isCliticsActive && ` · ${analysis.totalAnalyticalUnits.toLocaleString('en-US')} وحدة تحليلية`}
+              {isSplitActive && ` · ${analysis.totalAnalyticalUnits.toLocaleString('en-US')} ${unitSingularLabel}`}
             </div>
           </div>
 
@@ -963,7 +977,7 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
                     <div className="flex items-center justify-between text-[10px] font-mono opacity-80 pt-1 border-t border-current/15">
                       <span>
                         {item.wordCount} كلمة قرآنية
-                        {isCliticsActive && ` · ${item.analyticalUnitCount} وحدة تحليلية`}
+                        {isSplitActive && ` · ${item.analyticalUnitCount} ${unitSingularLabel}`}
                         {' • '}{item.charCount} حرف
                       </span>
                       <span>تكرار معجمي: {item.frequencyScore}</span>
@@ -983,7 +997,7 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
             <Eye className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#4FB7B2]" />
             {hoveredVerse ? (
               <span>
-                معاينة مؤشر الفأرة: <strong className="text-[#1A5C5C] dark:text-[#4FB7B2]">الآية {hoveredVerse.verseNumber}</strong> — {hoveredVerse.wordCount} كلمة قرآنية{isCliticsActive ? ` · ${hoveredVerse.analyticalUnitCount} وحدة تحليلية` : ''} ({hoveredVerse.metricValue} {currentMetricDef.unit}) — المرتبة {hoveredVerse.rankInSurah} من {analysis.totalVerses}
+                معاينة مؤشر الفأرة: <strong className="text-[#1A5C5C] dark:text-[#4FB7B2]">الآية {hoveredVerse.verseNumber}</strong> — {hoveredVerse.wordCount} كلمة قرآنية{isSplitActive ? ` · ${hoveredVerse.analyticalUnitCount} ${unitSingularLabel}` : ''} ({hoveredVerse.metricValue} {currentMetricDef.unit}) — المرتبة {hoveredVerse.rankInSurah} من {analysis.totalVerses}
               </span>
             ) : (
               <span>مرر الفأرة فوق أي خلية لمعاينة مؤشراتها، وانقر عليها لفحص مفرداتها بالتفصيل.</span>
@@ -1102,13 +1116,13 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
               isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
             }`}>
               <span className={`text-[10px] uppercase font-bold ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-                {isCliticsActive ? 'الكلمات والوحدات التحليلية' : 'حجم الكلمات'}
+                {isSplitActive ? 'الكلمات والوحدات الإحصائية' : 'حجم الكلمات'}
               </span>
               <div className="text-base font-bold text-[#1A5C5C] dark:text-[#4FB7B2] mt-0.5">
                 {activeVerseItem.wordCount} كلمة قرآنية
               </div>
               <div className={`text-[10px] ${isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}`}>
-                {isCliticsActive ? `${activeVerseItem.analyticalUnitCount} وحدة تحليلية · ` : ''}
+                {isSplitActive ? `${activeVerseItem.analyticalUnitCount} ${unitSingularLabel} · ` : ''}
                 {activeVerseItem.uniqueWordsCount} مفردة معجمية بالآية
               </div>
             </div>
@@ -1135,7 +1149,7 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
               <span className={`text-[10px] uppercase font-bold ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>الحروف والكثافة</span>
               <div className="text-base font-bold text-[#1A5C5C] dark:text-[#4FB7B2] mt-0.5">{activeVerseItem.charCount} حرف</div>
               <div className={`text-[10px] ${isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}`}>
-                معدل {activeVerseItem.lexicalDensity} {isCliticsActive ? 'حرف/وحدة تحليلية' : 'حرف/كلمة قرآنية'}
+                معدل {activeVerseItem.lexicalDensity} {isSplitActive ? `حرف/${unitSingularLabel}` : 'حرف/كلمة قرآنية'}
               </div>
             </div>
           </div>

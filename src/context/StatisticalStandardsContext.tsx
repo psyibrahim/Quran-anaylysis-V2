@@ -278,3 +278,7 @@ export function useStatisticalStandards(): StatisticalStandardsContextType {
   }
   return context;
 }
+
+export function useSafeStatisticalStandards(): StatisticalStandardsContextType | null {
+  return useContext(StatisticalStandardsContext);
+}

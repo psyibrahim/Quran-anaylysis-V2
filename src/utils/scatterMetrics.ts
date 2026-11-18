@@ -75,10 +75,13 @@ export interface ScatterMetricDefinition {
   description: string;
   mathDefinition: string;
   precision: number;
-  getValue: (surah: SurahData, globalMeanWords: number, globalMedianWords: number) => number;
+  getValue: (surah: SurahData, globalMeanWords: number, globalMedianWords: number, useAnalyticalUnits?: boolean) => number;
   formatValue: (val: number) => string;
   getReferenceLines?: (globalMeanWords: number, globalMedianWords: number) => ReferenceLineDef[];
 }
+
+const getScatterWords = (s: SurahData, useAnalyticalUnits?: boolean): number =>
+  useAnalyticalUnits ? (s.totalAnalyticalUnits ?? s.totalWords) : s.totalWords;
 
 export const SCATTER_METRICS: Record<ScatterMetricId, ScatterMetricDefinition> = {
   // 1. حجم السورة وأبعادها
@@ -90,10 +93,10 @@ export const SCATTER_METRICS: Record<ScatterMetricId, ScatterMetricDefinition> =
     category: 'size',
     categoryLabelAr: 'حجم السورة وأبعادها',
     unit: 'كلمة',
-    description: 'إجمالي عدد الكلمات في السورة وفق عد المصحف المعتمد',
+    description: 'إجمالي عدد الكلمات في السورة وفق عد المصحف أو معيار التجزئة النشط',
     mathDefinition: 'W = ∑ Words',
     precision: 0,
-    getValue: (s) => s.totalWords,
+    getValue: (s, _, __, useAnalyticalUnits) => getScatterWords(s, useAnalyticalUnits),
     formatValue: (v) => `${Math.round(v).toLocaleString()} كلمة`,
     getReferenceLines: (meanWords) => [
       {
@@ -178,7 +181,8 @@ export const SCATTER_METRICS: Record<ScatterMetricId, ScatterMetricDefinition> =
     description: 'خارج قسمة عدد كلمات السورة على عدد آياتها',
     mathDefinition: 'W̄_ayah = W / A',
     precision: 2,
-    getValue: (s) => Number((s.totalWords / Math.max(1, s.totalAyahs)).toFixed(2)),
+    getValue: (s, _, __, useAnalyticalUnits) =>
+      Number((getScatterWords(s, useAnalyticalUnits) / Math.max(1, s.totalAyahs)).toFixed(2)),
     formatValue: (v) => `${v.toFixed(2)} كلمة/آية`,
     getReferenceLines: () => [
       {
@@ -219,7 +223,8 @@ export const SCATTER_METRICS: Record<ScatterMetricId, ScatterMetricDefinition> =
     description: 'متوسط عدد الحروف في كل كلمة داخل السورة',
     mathDefinition: 'C̄_word = C / W',
     precision: 2,
-    getValue: (s) => Number((s.totalChars / Math.max(1, s.totalWords)).toFixed(2)),
+    getValue: (s, _, __, useAnalyticalUnits) =>
+      Number((s.totalChars / Math.max(1, getScatterWords(s, useAnalyticalUnits))).toFixed(2)),
     formatValue: (v) => `${v.toFixed(2)} حرف/كلمة`,
     getReferenceLines: () => [
       {
@@ -261,7 +266,8 @@ export const SCATTER_METRICS: Record<ScatterMetricId, ScatterMetricDefinition> =
     description: 'عدد الكلمات المعجمية المختلفة الواردة في السورة دون تكرار',
     mathDefinition: 'V = |Unique Tokens|',
     precision: 0,
-    getValue: (s) => s.uniqueWordsCount,
+    getValue: (s, _, __, useAnalyticalUnits) =>
+      useAnalyticalUnits ? (s.uniqueAnalyticalUnitsCount ?? s.uniqueWordsCount) : s.uniqueWordsCount,
     formatValue: (v) => `${Math.round(v).toLocaleString()} مفردة`
   },
 
@@ -276,7 +282,8 @@ export const SCATTER_METRICS: Record<ScatterMetricId, ScatterMetricDefinition> =
     description: 'النسبة المئوية للمفردات الفريدة مقارنة بإجمالي كلمات السورة',
     mathDefinition: 'TTR = (V / W) × 100',
     precision: 1,
-    getValue: (s) => s.vocabularyDiversity,
+    getValue: (s, _, __, useAnalyticalUnits) =>
+      useAnalyticalUnits ? (s.analyticalVocabularyDiversity ?? s.vocabularyDiversity) : s.vocabularyDiversity,
     formatValue: (v) => `${v.toFixed(1)}%`,
     getReferenceLines: () => [
       {
@@ -356,7 +363,8 @@ export const SCATTER_METRICS: Record<ScatterMetricId, ScatterMetricDefinition> =
     description: 'نسبة عدد كلمات السورة إلى المتوسط العام للقرآن (W̄ ≈ 679.7 كلمة)',
     mathDefinition: 'Ratio = W / W̄',
     precision: 3,
-    getValue: (s, meanWords) => Number((s.totalWords / Math.max(1, meanWords)).toFixed(3)),
+    getValue: (s, meanWords, _, useAnalyticalUnits) =>
+      Number((getScatterWords(s, useAnalyticalUnits) / Math.max(1, meanWords)).toFixed(3)),
     formatValue: (v) => `${v.toFixed(3)}×`,
     getReferenceLines: () => [
       {
@@ -418,7 +426,8 @@ export const SCATTER_METRICS: Record<ScatterMetricId, ScatterMetricDefinition> =
     description: 'نسبة عدد كلمات السورة إلى وسيط أحجام السور (Med ≈ 234.0 كلمة)',
     mathDefinition: 'Ratio = W / Median(W)',
     precision: 2,
-    getValue: (s, _, medianWords) => Number((s.totalWords / Math.max(1, medianWords)).toFixed(2)),
+    getValue: (s, _, medianWords, useAnalyticalUnits) =>
+      Number((getScatterWords(s, useAnalyticalUnits) / Math.max(1, medianWords)).toFixed(2)),
     formatValue: (v) => `${v.toFixed(2)}×`,
     getReferenceLines: () => [
       {
@@ -444,8 +453,8 @@ export const SCATTER_METRICS: Record<ScatterMetricId, ScatterMetricDefinition> =
     description: 'نسبة قرب عدد كلمات السورة من هدف النسبة الذهبية الكبرى (φ × W̄ ≈ 1,100 كلمة)',
     mathDefinition: 'Convergence = max(0, 100 - (|W/W̄ - φ| / φ) × 100)',
     precision: 1,
-    getValue: (s, meanWords) => {
-      const ratio = s.totalWords / Math.max(1, meanWords);
+    getValue: (s, meanWords, _, useAnalyticalUnits) => {
+      const ratio = getScatterWords(s, useAnalyticalUnits) / Math.max(1, meanWords);
       const dev = Math.abs(ratio - PHI);
       return Number(Math.max(0, 100 - (dev / PHI) * 100).toFixed(1));
     },
@@ -474,8 +483,8 @@ export const SCATTER_METRICS: Record<ScatterMetricId, ScatterMetricDefinition> =
     description: 'نسبة قرب عدد كلمات السورة من هدف معكوس النسبة الذهبية (1/φ × W̄ ≈ 420 كلمة)',
     mathDefinition: 'Convergence = max(0, 100 - (|W/W̄ - 1/φ| / (1/φ)) × 100)',
     precision: 1,
-    getValue: (s, meanWords) => {
-      const ratio = s.totalWords / Math.max(1, meanWords);
+    getValue: (s, meanWords, _, useAnalyticalUnits) => {
+      const ratio = getScatterWords(s, useAnalyticalUnits) / Math.max(1, meanWords);
       const dev = Math.abs(ratio - PHI_INV);
       return Number(Math.max(0, 100 - (dev / PHI_INV) * 100).toFixed(1));
     },
@@ -558,13 +567,13 @@ export const METRIC_CATEGORIES: Array<{ key: MetricCategory; labelAr: string }> 
 export function getSurahMetricValue(
   surah: SurahData,
   metricId: ScatterMetricId,
-  globalStats?: { meanWords: number; medianWords: number }
+  globalStats?: { meanWords: number; medianWords: number; useAnalyticalUnits?: boolean }
 ): number {
   const def = SCATTER_METRICS[metricId];
   if (!def) return 0;
   const mean = globalStats?.meanWords || 679.7;
   const median = globalStats?.medianWords || 234.0;
-  const val = def.getValue(surah, mean, median);
+  const val = def.getValue(surah, mean, median, globalStats?.useAnalyticalUnits);
   return Number.isFinite(val) ? val : 0;
 }
 
@@ -815,7 +824,7 @@ export function generateScatterCSV(
   surahs: SurahData[],
   xDef: ScatterMetricDefinition,
   yDef: ScatterMetricDefinition,
-  globalStats: { meanWords: number; medianWords: number }
+  globalStats: { meanWords: number; medianWords: number; useAnalyticalUnits?: boolean }
 ): string {
   const lines: string[] = [];
 
@@ -843,7 +852,7 @@ export function generateScatterCSV(
       revType,
       revOrder,
       s.totalAyahs,
-      s.totalWords,
+      getScatterWords(s, globalStats.useAnalyticalUnits),
       s.totalChars,
       xDef.id,
       xVal,

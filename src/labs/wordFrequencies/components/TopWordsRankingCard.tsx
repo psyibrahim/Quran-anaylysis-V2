@@ -452,7 +452,11 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
 
               {formSearchEntries.length === 0 ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#7B8885]">
-                  <span>لا توجد صيغ مطابقة وفق المنهجية الحالية.</span>
+                  <span>
+                    {groupedFormSearch.scopedPhraseEntries.length > 0
+                      ? 'هذه اللوحة مخصصة لضم الصيغ المفردة؛ لبحث العبارات المتتابعة استخدم قسم «مستكشف الكلمات» أو «العلاقات الترددية».'
+                      : 'لا توجد صيغ مطابقة وفق المنهجية الحالية.'}
+                  </span>
                   {groupedFormSearch.baseResult.entries.length > 0 &&
                     groupingMode === 'affixes' &&
                     onChangeGroupingMode && (

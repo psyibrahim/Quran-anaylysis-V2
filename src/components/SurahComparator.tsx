@@ -25,6 +25,8 @@ import { ResearchLabShell, LabDrawer, ResearchLabNavItem } from './ui/ResearchLa
 import { SurahData, QuranSurahCorpus, LetterStatsData } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
+import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
+import { isAnalyticalSplitActive, getWordTokenizationLabel } from '../utils/statisticalStandardsEngine';
 import { 
   LexicalFilterOptions, 
   DEFAULT_LEXICAL_OPTIONS, 
@@ -168,6 +170,7 @@ interface ComparatorSurahPickerProps {
   onSelectSurah: (surahNumber: number) => void;
   palette: typeof COMPARATOR_PALETTE[0];
   isLight: boolean;
+  useAnalyticalUnits?: boolean;
 }
 
 const ComparatorSurahPicker: React.FC<ComparatorSurahPickerProps> = ({
@@ -176,7 +179,8 @@ const ComparatorSurahPicker: React.FC<ComparatorSurahPickerProps> = ({
   allSurahs,
   onSelectSurah,
   palette,
-  isLight
+  isLight,
+  useAnalyticalUnits = false
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -230,11 +234,14 @@ const ComparatorSurahPicker: React.FC<ComparatorSurahPickerProps> = ({
         tabIndex={-1}
         aria-hidden="true"
       >
-        {allSurahs.map(s => (
-          <option key={s.number} value={s.number}>
-            {s.number}. {formatSurahName(s.name)} ({s.totalAyahs} آية - {s.totalWords} كلمة)
-          </option>
-        ))}
+        {allSurahs.map(s => {
+          const wordCount = useAnalyticalUnits ? (s.totalAnalyticalUnits ?? s.totalWords) : s.totalWords;
+          return (
+            <option key={s.number} value={s.number}>
+              {s.number}. {formatSurahName(s.name)} ({s.totalAyahs} آية - {wordCount} {useAnalyticalUnits ? 'وحدة' : 'كلمة'})
+            </option>
+          );
+        })}
       </select>
 
       {/* Styled Popover Trigger Button */}
@@ -577,6 +584,17 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
 
   // Access Quran corpus for deep lexical analysis
   const { corpus, letterStats: corpusLetterStats } = useQuranCorpus();
+  const { activeProfile } = useStatisticalStandards();
+  const isSplitActive = isAnalyticalSplitActive(activeProfile);
+  const tokenizationLabel = getWordTokenizationLabel(activeProfile.wordRules.tokenizationStrategy);
+  const getSurahWords = (s: SurahData) =>
+    isSplitActive ? (s.totalAnalyticalUnits ?? s.totalWords) : s.totalWords;
+  const getSurahTTR = (s: SurahData) =>
+    isSplitActive ? (s.analyticalVocabularyDiversity ?? s.vocabularyDiversity) : s.vocabularyDiversity;
+  const getSurahAvgAyahWords = (s: SurahData) =>
+    isSplitActive
+      ? (s.avgAyahLengthAnalyticalUnits ?? (s.totalAyahs > 0 ? Number((getSurahWords(s) / s.totalAyahs).toFixed(1)) : 0))
+      : s.avgAyahLengthWords;
   const letterStats = propLetterStats || corpusLetterStats;
 
   // Active letters sequence from standard profile (e.g. 28 or 29 letters)
@@ -951,11 +969,12 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                       onSelectSurah={(newNumber) => handleChangeSurah(index, newNumber)}
                       palette={palette}
                       isLight={isLight}
+                      useAnalyticalUnits={isSplitActive}
                     />
 
                     <div className="flex items-center justify-between text-[10px] font-mono pt-0.5">
                       <span className={isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}>
-                        {surah.totalWords.toLocaleString()} كلمة • {surah.totalChars.toLocaleString()} حرف
+                        {getSurahWords(surah).toLocaleString()} {isSplitActive ? 'وحدة' : 'كلمة'} • {surah.totalChars.toLocaleString()} حرف
                       </span>
                       <button
                         type="button"
@@ -1186,9 +1205,9 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                   format: (v: number) => `${v} آية`,
                 },
                 {
-                  label: 'عدد الكلمات',
+                  label: isSplitActive ? 'عدد الوحدات' : 'عدد الكلمات',
                   metricId: undefined,
-                  getter: (s: SurahData) => s.totalWords,
+                  getter: (s: SurahData) => getSurahWords(s),
                   format: (v: number) => v.toLocaleString('en-US'),
                 },
                 {
@@ -1200,14 +1219,14 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                 {
                   label: 'تنوع المفردات (TTR)',
                   metricId: 'ttr',
-                  getter: (s: SurahData) => s.vocabularyDiversity,
+                  getter: (s: SurahData) => getSurahTTR(s),
                   format: (v: number) => `${v}%`,
                 },
                 {
                   label: 'متوسط طول الآية',
                   metricId: 'avgAyahLengthWords',
-                  getter: (s: SurahData) => s.avgAyahLengthWords,
-                  format: (v: number) => `${v} ك`,
+                  getter: (s: SurahData) => getSurahAvgAyahWords(s),
+                  format: (v: number) => `${v} ${isSplitActive ? 'و' : 'ك'}`,
                 },
                 {
                   label: 'الحروف الغائبة',
@@ -1910,7 +1929,7 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
               {selectedSurahs.map((surah, sIdx) => {
                 const palette = COMPARATOR_PALETTE[sIdx % COMPARATOR_PALETTE.length];
                 const lex = surahLexicalResults[sIdx];
-                const ttrValue = lex ? lex.activeTTR : surah.vocabularyDiversity;
+                const ttrValue = lex ? lex.activeTTR : getSurahTTR(surah);
                 const modeLabel = lexicalOptions.ttrCalculationMode === 'filtered' ? 'مُصفى' : 'شامل';
                 return (
                   <div key={surah.number} className="flex flex-col items-start sm:items-end">
@@ -1927,6 +1946,12 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
               })}
             </div>
           </div>
+
+          {activeProfile.wordRules.tokenizationStrategy !== 'whitespace' && (
+            <div className="p-3 rounded-[8px] border border-amber-500/35 bg-amber-500/10 text-amber-900 dark:text-amber-200 text-xs leading-relaxed">
+              <strong>تنبيه منهجي:</strong> المعيار النشط حالياً يعتمد ({tokenizationLabel})، غير أن تبويب «مقارنة الألفاظ والتنوع المعجمي» يعمل عبر محرك الفلترة المعجمي المستقل على الألفاظ المفصولة بالفراغات وفق لوحة الفلاتر أعلى هذا التبويب (ولا يفصل واو العطف أو السوابق كوحدات مستقلة هنا).
+            </div>
+          )}
 
           {/* Interactive Hint Banner for Clicking Words */}
           <div className={`px-3 py-2 rounded-[8px] text-xs flex items-center justify-between gap-2 border transition-colors ${
@@ -1949,7 +1974,7 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
               const palette = COMPARATOR_PALETTE[sIdx % COMPARATOR_PALETTE.length];
               const lex = surahLexicalResults[sIdx];
               const topList = lex ? lex.topWords : [];
-              const totalTokens = lex ? lex.totalFilteredTokens : surah.totalWords;
+              const totalTokens = lex ? lex.totalFilteredTokens : getSurahWords(surah);
 
               return (
                 <div 
@@ -2139,7 +2164,7 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                 const palette = COMPARATOR_PALETTE[sIdx % COMPARATOR_PALETTE.length];
                 return (
                   <span key={surah.number} className={isLight ? palette.textLight : palette.textSub}>
-                    متوسط {surah.name}: <strong>{surah.avgAyahLengthWords} ك/آية</strong>
+                    متوسط {surah.name}: <strong>{getSurahAvgAyahWords(surah)} {isSplitActive ? 'وحدة/آية' : 'ك/آية'}</strong>
                   </span>
                 );
               })}

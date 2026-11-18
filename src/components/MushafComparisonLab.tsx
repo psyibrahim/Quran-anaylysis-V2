@@ -14,7 +14,7 @@ import {
 import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
 import { getEffectiveSurahsAndStats } from '../utils/statisticalStandardsIntegration';
-import { getTerminalCategories } from '../utils/statisticalStandardsEngine';
+import { getTerminalCategories, isAnalyticalSplitActive } from '../utils/statisticalStandardsEngine';
 import { useTheme } from '../context/ThemeContext';
 import { QuranAyah } from '../types';
 import {
@@ -154,10 +154,19 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
 
   // Compute 114 surah comparisons between Kufi and Madani under the same active standard
   const comparisonList = useMemo(() => {
+    const isSplitActive = isAnalyticalSplitActive(activeProfile);
     return kufiEffective.surahs.map((kSurah, idx) => {
       const mSurah = madaniEffective.surahs[idx];
+      const kWords = isSplitActive ? (kSurah.totalAnalyticalUnits ?? kSurah.totalWords) : kSurah.totalWords;
+      const mWords = isSplitActive ? (mSurah.totalAnalyticalUnits ?? mSurah.totalWords) : mSurah.totalWords;
+      const kDiversity = isSplitActive
+        ? (kSurah.analyticalVocabularyDiversity ?? kSurah.vocabularyDiversity)
+        : kSurah.vocabularyDiversity;
+      const mDiversity = isSplitActive
+        ? (mSurah.analyticalVocabularyDiversity ?? mSurah.vocabularyDiversity)
+        : mSurah.vocabularyDiversity;
       const ayahDiff = mSurah.totalAyahs - kSurah.totalAyahs;
-      const wordDiff = mSurah.totalWords - kSurah.totalWords;
+      const wordDiff = mWords - kWords;
       const charDiff = mSurah.totalChars - kSurah.totalChars;
       const isDifferent = ayahDiff !== 0;
 
@@ -169,15 +178,15 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
         revelationType: kSurah.revelationType,
         kufi: {
           ayahs: kSurah.totalAyahs,
-          words: kSurah.totalWords,
+          words: kWords,
           chars: kSurah.totalChars,
-          diversity: kSurah.vocabularyDiversity
+          diversity: kDiversity
         },
         madani: {
           ayahs: mSurah.totalAyahs,
-          words: mSurah.totalWords,
+          words: mWords,
           chars: mSurah.totalChars,
-          diversity: mSurah.vocabularyDiversity
+          diversity: mDiversity
         },
         diff: {
           ayahs: ayahDiff,
@@ -187,7 +196,7 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
         }
       };
     });
-  }, [kufiEffective, madaniEffective]);
+  }, [kufiEffective, madaniEffective, activeProfile]);
 
   const searchParsed = useMemo(() => parseSearchQuery(searchQuery), [searchQuery]);
 

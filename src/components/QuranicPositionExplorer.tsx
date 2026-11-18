@@ -218,7 +218,10 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
 
       const targetIndices = m.matchedWordIndices.length > 0 ? m.matchedWordIndices : [1];
       const firstIdx = targetIndices[0];
-      const wordObj = verse.words[firstIdx - 1] || verse.words[0];
+      const wordObj =
+        verse.words.find(w => w.orthographicWordIndex === firstIdx) ||
+        verse.words[firstIdx - 1] ||
+        verse.words[0];
       if (!wordObj) continue;
 
       const slotIdx = typeof m.termIndex === 'number' ? m.termIndex : res.parsedQuery.terms.indexOf(m.query);

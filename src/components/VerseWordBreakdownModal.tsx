@@ -68,42 +68,80 @@ function renderHighlightedSurahAyah(
 ): React.ReactNode {
   if (!ayahText) return null;
   const tokens = tokenizeAyah(ayahText, surahNumber, ayahNumber);
-  const occByWordIdx = new Map<number, WordBreakdownOccurrence>();
+  const tokenByWordIdx = new Map<number, (typeof tokens)[number]>();
+  for (const tok of tokens) {
+    if (tok.wordIndex !== null) {
+      tokenByWordIdx.set(tok.wordIndex, tok);
+    }
+  }
+
+  const rawIntervals: Array<{ start: number; end: number; excluded: boolean }> = [];
   for (const occ of matchedOccs) {
-    occByWordIdx.set(occ.wordIndex, occ);
+    const isOccExcluded =
+      excludedIds.has(occ.id) ||
+      excludedForms.has(occ.normalizedKey) ||
+      excludedRaws.has(occ.rawText);
+
+    if (
+      occ.rawMatchStart !== undefined &&
+      occ.rawMatchEnd !== undefined &&
+      occ.rawMatchEnd > occ.rawMatchStart
+    ) {
+      rawIntervals.push({
+        start: Math.max(0, occ.rawMatchStart),
+        end: Math.min(ayahText.length, occ.rawMatchEnd),
+        excluded: isOccExcluded,
+      });
+    } else {
+      const tok = tokenByWordIdx.get(occ.wordIndex);
+      if (tok && tok.endOffset > tok.startOffset) {
+        rawIntervals.push({
+          start: tok.startOffset,
+          end: tok.endOffset,
+          excluded: isOccExcluded,
+        });
+      }
+    }
+  }
+
+  if (rawIntervals.length === 0) {
+    return ayahText;
+  }
+
+  rawIntervals.sort((a, b) => a.start - b.start || b.end - a.end);
+  const mergedIntervals: Array<{ start: number; end: number; excluded: boolean }> = [];
+  for (const iv of rawIntervals) {
+    const prev = mergedIntervals[mergedIntervals.length - 1];
+    if (!prev || iv.start >= prev.end) {
+      mergedIntervals.push({ ...iv });
+    } else {
+      prev.end = Math.max(prev.end, iv.end);
+      prev.excluded = prev.excluded && iv.excluded;
+    }
   }
 
   const parts: React.ReactNode[] = [];
   let cursor = 0;
 
-  for (let i = 0; i < tokens.length; i++) {
-    const tok = tokens[i];
-    if (tok.startOffset > cursor) {
-      parts.push(ayahText.slice(cursor, tok.startOffset));
+  for (let i = 0; i < mergedIntervals.length; i++) {
+    const iv = mergedIntervals[i];
+    if (iv.start > cursor) {
+      parts.push(ayahText.slice(cursor, iv.start));
     }
-    const slice = ayahText.slice(tok.startOffset, tok.endOffset);
-    const matchedOcc = tok.wordIndex !== null ? occByWordIdx.get(tok.wordIndex) : undefined;
-    if (matchedOcc) {
-      const isOccExcluded =
-        excludedIds.has(matchedOcc.id) ||
-        excludedForms.has(matchedOcc.normalizedKey) ||
-        excludedRaws.has(matchedOcc.rawText);
-      parts.push(
-        <mark
-          key={`${surahNumber}:${ayahNumber}:${i}`}
-          className={
-            isOccExcluded
-              ? 'px-1 py-0.5 rounded-[4px] bg-[#E8E2D6]/60 text-[#7B8885] dark:bg-[#23302D]/60 dark:text-[#8B9B96] line-through'
-              : 'px-1 py-0.5 rounded-[4px] bg-[#E8F1EF] text-[#1A5C5C] dark:bg-[#183130] dark:text-[#C5A16A] border border-[#1A5C5C]/25 dark:border-[#C5A16A]/35'
-          }
-        >
-          {slice}
-        </mark>
-      );
-    } else {
-      parts.push(slice);
-    }
-    cursor = tok.endOffset;
+    const slice = ayahText.slice(iv.start, iv.end);
+    parts.push(
+      <mark
+        key={`${surahNumber}:${ayahNumber}:iv:${i}`}
+        className={
+          iv.excluded
+            ? 'px-1 py-0.5 rounded-[4px] bg-[#E8E2D6]/60 text-[#7B8885] dark:bg-[#23302D]/60 dark:text-[#8B9B96] line-through'
+            : 'px-1 py-0.5 rounded-[4px] bg-[#E8F1EF] text-[#1A5C5C] dark:bg-[#183130] dark:text-[#C5A16A] border border-[#1A5C5C]/25 dark:border-[#C5A16A]/35'
+        }
+      >
+        {slice}
+      </mark>
+    );
+    cursor = iv.end;
   }
 
   if (cursor < ayahText.length) {

@@ -126,18 +126,31 @@ export const GlobalStandardsSwitcher: React.FC<GlobalStandardsSwitcherProps> = (
 
   const getProfileButtonLabel = (profile: StatisticalStandardProfile) => {
     const meta = STANDARD_METAS[profile.id];
+    let baseLabel = profile.name;
     if (meta) {
-      if (profile.id === 'preset_baseline_28') return '28 حرفاً (المرجعي)';
-      if (profile.id === 'preset_dotless_categories') return 'رسم المصحف العتيق';
-      if (profile.id === 'preset_independent_hamza_29') return '29 حرفاً (الهمزة المستقلة)';
-      if (profile.id === 'preset_hamza_by_seat') return 'الهمزة بحسب المقعد';
-      if (profile.id === 'preset_independent_special_categories') return 'استقلال الفئات الخاصة (31)';
-      if (profile.id === 'preset_compound_laam_alif') return 'اللام ألف كوحدة مستقلة';
+      if (profile.id === 'preset_baseline_28') baseLabel = '28 حرفاً (المرجعي)';
+      else if (profile.id === 'preset_dotless_categories') baseLabel = 'رسم المصحف العتيق';
+      else if (profile.id === 'preset_independent_hamza_29') baseLabel = '29 حرفاً (الهمزة المستقلة)';
+      else if (profile.id === 'preset_hamza_by_seat') baseLabel = 'الهمزة بحسب المقعد';
+      else if (profile.id === 'preset_independent_special_categories') baseLabel = 'استقلال الفئات الخاصة (31)';
+      else if (profile.id === 'preset_compound_laam_alif') baseLabel = 'اللام ألف كوحدة مستقلة';
+    } else if (profile.id === 'preset_unified_alif_family') {
+      baseLabel = 'توحيد عائلة الألف';
+    } else if (profile.id === 'preset_advanced_phonetic') {
+      baseLabel = 'صوتي تحليلي متقدم';
     }
-    if (profile.id === 'preset_unified_alif_family') return 'توحيد عائلة الألف';
-    if (profile.id === 'preset_advanced_phonetic') return 'صوتي تحليلي متقدم';
-    return profile.name;
+    const wordStrategy = profile.wordRules?.tokenizationStrategy;
+    if (wordStrategy === 'waw_conjunction') return `${baseLabel} · فصل الواو`;
+    if (wordStrategy === 'morphological_clitics') return `${baseLabel} · فصل اللواصق`;
+    return baseLabel;
   };
+
+  const wordRuleHint =
+    activeProfile.wordRules?.tokenizationStrategy === 'waw_conjunction'
+      ? ' · تجزئة: فصل واو العطف فقط'
+      : activeProfile.wordRules?.tokenizationStrategy === 'morphological_clitics'
+        ? ' · تجزئة: فصل اللواصق'
+        : '';
 
   return (
     <div className="relative inline-block shrink-0">
@@ -151,7 +164,7 @@ export const GlobalStandardsSwitcher: React.FC<GlobalStandardsSwitcherProps> = (
             ? 'bg-[#FAF8F2] border border-[#DED8C9] text-[#53605E] hover:text-[#0F1419] hover:border-[#1A5C5C]/50'
             : 'bg-[#122B2A] border border-[#235251] text-[#A8BCB9] hover:text-[#F4F0E7] hover:border-[#B8935F]/50'
         } ${!isBaselineActive ? (isLight ? 'ring-1 ring-[#1A5C5C] text-[#1A5C5C] font-semibold' : 'ring-1 ring-[#B8935F] text-[#C5A16A] font-semibold') : ''}`}
-        title={`المعيار الإحصائي الحالي: ${activeProfile.name} (${activeTerminalCount} فئة) - انقر لتغيير المعيار`}
+        title={`المعيار الإحصائي الحالي: ${activeProfile.name} (${activeTerminalCount} فئة${wordRuleHint}) - انقر لتغيير المعيار`}
         aria-label="التبديل بين معايير العد الإحصائي"
         aria-expanded={isOpen}
       >

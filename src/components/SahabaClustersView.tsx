@@ -20,7 +20,7 @@ import { SAHABA_CLUSTERS, AL_FATIHAH_META, computeClusterStats } from '../data/s
 import { useTheme } from '../context/ThemeContext';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
-import { getTerminalCategories } from '../utils/statisticalStandardsEngine';
+import { getTerminalCategories, isAnalyticalSplitActive } from '../utils/statisticalStandardsEngine';
 import { getEffectiveSurahsAndStats } from '../utils/statisticalStandardsIntegration';
 import { ClusteringMethodologyExplainer } from './ClusteringMethodologyExplainer';
 import { SahabaClustersCharts } from './SahabaClustersCharts';
@@ -85,9 +85,17 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
     );
   }, [surahs, similarityMatrix, activeMushaf, activeProfile]);
 
+  const useAnalyticalWords = isAnalyticalSplitActive(activeProfile);
+  const getSurahWords = (s: SurahData) =>
+    useAnalyticalWords ? (s.totalAnalyticalUnits ?? s.totalWords) : s.totalWords;
+  const getSurahAvgAyahWords = (s: SurahData) =>
+    useAnalyticalWords && s.totalAyahs > 0
+      ? Number(((s.totalAnalyticalUnits ?? s.totalWords) / s.totalAyahs).toFixed(2))
+      : s.avgAyahLengthWords;
+
   const totalQuranWords = useMemo(
-    () => surahs.reduce((sum, s) => sum + s.totalWords, 0) || 77797,
-    [surahs]
+    () => surahs.reduce((sum, s) => sum + getSurahWords(s), 0) || 77797,
+    [surahs, useAnalyticalWords]
   );
   const totalQuranAyahs = useMemo(
     () => surahs.reduce((sum, s) => sum + s.totalAyahs, 0) || 6236,
@@ -485,7 +493,7 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
                         isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'
                       }`}
                     >
-                      {fatihahSurah.totalAyahs} آيات · {fatihahSurah.totalWords} كلمة · {fatihahSurah.totalChars} حرفاً · {fatihahSurah.avgAyahLengthWords} ك/آ
+                      {fatihahSurah.totalAyahs} آيات · {getSurahWords(fatihahSurah)} كلمة · {fatihahSurah.totalChars} حرفاً · {getSurahAvgAyahWords(fatihahSurah)} ك/آ
                     </div>
                   </div>
 
@@ -878,8 +886,8 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
                         <td className="py-2.5 px-3 text-center">1</td>
                         <td className="py-2.5 px-3 text-center">مكية</td>
                         <td className="py-2.5 px-3 text-center">{fatihahSurah.totalAyahs}</td>
-                        <td className="py-2.5 px-3 text-center">{fatihahSurah.totalWords}</td>
-                        <td className="py-2.5 px-3 text-center font-bold">{fatihahSurah.avgAyahLengthWords} ك</td>
+                        <td className="py-2.5 px-3 text-center">{getSurahWords(fatihahSurah)}</td>
+                        <td className="py-2.5 px-3 text-center font-bold">{getSurahAvgAyahWords(fatihahSurah)} ك</td>
                         <td className="py-2.5 px-3 text-center text-[11px]">—</td>
                         <td className="py-2.5 px-3 text-[11px]">مستقلة</td>
                       </tr>
@@ -1109,7 +1117,7 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
                           )}
                         </div>
                         <div className={`text-[11px] font-mono tabular-nums mt-0.5 ${isLight ? 'text-[#53605E]' : 'text-[#8B9B96]'}`}>
-                          {s.totalAyahs} آية · {s.totalWords.toLocaleString('en-US')} كلمة · {s.avgAyahLengthWords} ك/آية
+                          {s.totalAyahs} آية · {getSurahWords(s).toLocaleString('en-US')} كلمة · {getSurahAvgAyahWords(s)} ك/آية
                         </div>
                       </div>
 
