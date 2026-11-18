@@ -52,6 +52,9 @@ interface NavbarProps {
   totalWords: number;
   selectedSurahName?: string;
   onBackFromAnalysis?: () => void;
+  isMethodologyOpen?: boolean;
+  onOpenMethodology?: () => void;
+  onCloseMethodology?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -62,6 +65,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   totalWords,
   selectedSurahName,
   onBackFromAnalysis,
+  isMethodologyOpen = false,
+  onOpenMethodology,
+  onCloseMethodology,
 }) => {
   const { theme, toggleTheme } = useTheme();
   const { openAppearanceSettings, uiScale, fontScale } = useAppearance();
@@ -256,6 +262,9 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const handleSelectTab = (tabId: ActiveTab) => {
     setActiveTab(tabId);
+    if (isMethodologyOpen && onCloseMethodology) {
+      onCloseMethodology();
+    }
     setOpenGroupDropdown(null);
     setMobileMenuOpen(false);
   };
@@ -275,12 +284,39 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* Tier 1: Main Brand & Scholarly Control Bar */}
         <div className="flex flex-wrap items-center justify-between min-h-[50px] sm:min-h-[56px] py-1.5 sm:py-2 gap-2 min-w-0">
           
-          {/* Right Zone (RTL start): Brand Identity - strictly no upward wrap */}
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 min-w-0">
+          {/* Right Zone (RTL start): Brand Identity — clickable entry to Standalone Methodology Reference */}
+          <button
+            type="button"
+            onClick={() => {
+              if (isMethodologyOpen) {
+                onCloseMethodology?.();
+              } else {
+                onOpenMethodology?.();
+              }
+              setOpenGroupDropdown(null);
+              setMobileMenuOpen(false);
+            }}
+            aria-pressed={isMethodologyOpen}
+            aria-label={isMethodologyOpen ? 'العودة من المرجع المنهجي إلى التطبيق' : 'فتح المرجع المنهجي الشامل — بصمة السور'}
+            title={isMethodologyOpen ? 'العودة إلى واجهة التطبيق' : 'فتح المرجع المنهجي — بصمة السور'}
+            className={`group flex items-center gap-2 sm:gap-2.5 shrink-0 min-w-0 text-right rounded-[6px] px-1.5 py-1 -mr-1.5 transition-colors cursor-pointer ${
+              isMethodologyOpen
+                ? 'bg-[#E8F1EF] dark:bg-[#183130] ring-1 ring-[#1A5C5C]/45 dark:ring-[#C5A16A]/50'
+                : 'hover:bg-[#EFECE2]/80 dark:hover:bg-[#122B2A]/80'
+            }`}
+          >
             {/* Islamic Geometric Rosette Brand Mark */}
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-[7px] sm:rounded-[8px] bg-[#EFECE2] dark:bg-[#162E2B] border border-[#DED8C9] dark:border-[#B8935F]/40 flex items-center justify-center shrink-0 shadow-2xs">
+            <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-[7px] sm:rounded-[8px] flex items-center justify-center shrink-0 shadow-2xs border transition-colors ${
+              isMethodologyOpen
+                ? 'bg-[#1A5C5C] border-[#1A5C5C] dark:bg-[#2B7470] dark:border-[#C5A16A]'
+                : 'bg-[#EFECE2] dark:bg-[#162E2B] border-[#DED8C9] dark:border-[#B8935F]/40 group-hover:border-[#1A5C5C]/50 dark:group-hover:border-[#C5A16A]/60'
+            }`}>
               <svg
-                className="w-5 h-5 sm:w-5.5 sm:h-5.5 text-[#1A5C5C] dark:text-[#B8935F]"
+                className={`w-5 h-5 sm:w-5.5 sm:h-5.5 transition-colors ${
+                  isMethodologyOpen
+                    ? 'text-[#FAF8F2] dark:text-[#F4F0E7]'
+                    : 'text-[#1A5C5C] dark:text-[#B8935F]'
+                }`}
                 viewBox="0 0 36 36"
                 fill="none"
                 xmlns="http://www.w3.org/2000/svg"
@@ -311,36 +347,51 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <span className="text-lg font-bold font-sans-arabic tracking-tight text-[#0F1419] dark:text-[#F4F0E7] whitespace-nowrap">
                   بصمة السور
                 </span>
-                {/* Mathematical badge: strictly 2XL only, NEVER appears or floats on tablet or mobile */}
+                {/* Methodology status / mathematical badge: strictly 2XL only, NEVER floats on mobile */}
                 <span className="hidden 2xl:inline-flex items-center text-[11px] font-mono px-2 py-0.5 rounded-[4px] border border-[#DED8C9] dark:border-[#B8935F]/30 bg-[#EFECE2] dark:bg-[#122B2A]/80 text-[#1A5C5C] dark:text-[#C5A16A] whitespace-nowrap shrink-0">
-                  المتن والرياضيات
+                  {isMethodologyOpen ? 'المرجع المنهجي مفتوح' : 'المرجع المنهجي'}
                 </span>
               </div>
               <div className="hidden xl:block text-[10px] text-[#53605E] dark:text-[#A8BCB9] font-sans tracking-tight truncate max-w-[280px]">
-                <span>Surah Fingerprint Lab · Scholarly Research Instrument</span>
+                <span>Surah Fingerprint Lab · اضغط للشعار لفتح المرجع المنهجي</span>
               </div>
             </div>
-          </div>
+          </button>
 
           {/* Center Zone: Active Section Breadcrumb (Desktop 2XL only) */}
           <div className="hidden 2xl:flex items-center gap-3 px-3 py-1.5 rounded-[6px] bg-[#EFECE2]/70 dark:bg-[#122B2A]/70 border border-[#DED8C9] dark:border-[#235251] min-w-0 shrink-0">
-            <span className="text-xs text-[#53605E] dark:text-[#A8BCB9] truncate">
-              {activeTab === 'statistical-standards' ? 'الضبط المنهجي' : activeGroup.label}
-            </span>
-            <span className="text-[#B8935F] text-xs">/</span>
-            <span className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] flex items-center gap-1.5 truncate">
-              {activeTab === 'statistical-standards' ? (
-                <>
-                  <SlidersHorizontal className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#B8935F] shrink-0" />
-                  <span className="truncate">مختبر المعايير الإحصائية</span>
-                </>
-              ) : (
-                <>
-                  <activeItem.icon className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#B8935F] shrink-0" />
-                  <span className="truncate">{activeItem.label}</span>
-                </>
-              )}
-            </span>
+            {isMethodologyOpen ? (
+              <>
+                <span className="text-xs text-[#53605E] dark:text-[#A8BCB9] truncate">
+                  التوثيق الأكاديمي
+                </span>
+                <span className="text-[#B8935F] text-xs">/</span>
+                <span className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] flex items-center gap-1.5 truncate">
+                  <BookOpen className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#B8935F] shrink-0" />
+                  <span className="truncate">المرجع المنهجي — بصمة السور</span>
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="text-xs text-[#53605E] dark:text-[#A8BCB9] truncate">
+                  {activeTab === 'statistical-standards' ? 'الضبط المنهجي' : activeGroup.label}
+                </span>
+                <span className="text-[#B8935F] text-xs">/</span>
+                <span className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] flex items-center gap-1.5 truncate">
+                  {activeTab === 'statistical-standards' ? (
+                    <>
+                      <SlidersHorizontal className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#B8935F] shrink-0" />
+                      <span className="truncate">مختبر المعايير الإحصائية</span>
+                    </>
+                  ) : (
+                    <>
+                      <activeItem.icon className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#B8935F] shrink-0" />
+                      <span className="truncate">{activeItem.label}</span>
+                    </>
+                  )}
+                </span>
+              </>
+            )}
           </div>
 
           {/* DESKTOP & TABLET CONTROLS (>= 768px): Single or multi-row responsive non-clipping controls */}

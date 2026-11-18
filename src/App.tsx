@@ -32,6 +32,7 @@ import { ToolGuideModal } from './components/toolGuide/ToolGuideModal';
 import { OverlayProvider } from './components/overlay/OverlayContext';
 import { QueryDrawerProvider } from './context/QueryDrawerContext';
 import { QueryDrawer } from './components/QueryDrawer';
+import { MethodologyReferencePage } from './components/methodology/MethodologyReferencePage';
 
 function AppContent() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('quran-reader');
@@ -139,6 +140,8 @@ const TAB_LABELS: Record<ActiveTab, string> = {
   const [quickReturn, setQuickReturn] = useState<QuickReturnState | null>(null);
   const [selectedSurahNumber, setSelectedSurahNumber] = useState<number | null>(null);
   const [comparatorSurahs, setComparatorSurahs] = useState<number[]>([1, 2]);
+  const [isMethodologyOpen, setIsMethodologyOpen] = useState(false);
+  const methodologySavedScrollYRef = React.useRef(0);
   const { theme } = useTheme();
   
   // Live reactive data from QuranCorpusProvider (respects methodology options)
@@ -232,7 +235,26 @@ const TAB_LABELS: Record<ActiveTab, string> = {
     setActiveTab('quran-reader');
   }, [activeTab, saveQuickReturn, jumpToReaderVerse, markFamilyVisited]);
 
+  const handleOpenMethodology = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      methodologySavedScrollYRef.current = window.scrollY;
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+    setIsMethodologyOpen(true);
+  }, []);
+
+  const handleCloseMethodology = useCallback(() => {
+    setIsMethodologyOpen(false);
+    const savedY = methodologySavedScrollYRef.current;
+    setTimeout(() => {
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: savedY, behavior: 'auto' });
+      }
+    }, 20);
+  }, []);
+
   const handleTabChange = useCallback((tab: ActiveTab) => {
+    setIsMethodologyOpen(false);
     setQuickReturn(null);
     setSelectedSurahNumber(null);
     markFamilyVisited(tab);
@@ -314,10 +336,25 @@ const TAB_LABELS: Record<ActiveTab, string> = {
         totalWords={effectiveMacroStats.totalQuranWords}
         selectedSurahName={selectedSurah ? formatSurahName(selectedSurah.name) : undefined}
         onBackFromAnalysis={() => setSelectedSurahNumber(null)}
+        isMethodologyOpen={isMethodologyOpen}
+        onOpenMethodology={handleOpenMethodology}
+        onCloseMethodology={handleCloseMethodology}
       />
 
-      {/* Main App Content Body */}
-      <main className="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 lg:px-6 pt-4 pb-16 min-w-0">
+      {/* Standalone Full-Page Academic Methodology Reference */}
+      {isMethodologyOpen && (
+        <MethodologyReferencePage
+          onBack={handleCloseMethodology}
+          currentAppTab={activeTab}
+          currentAppTabLabel={TAB_LABELS[activeTab]}
+        />
+      )}
+
+      {/* Main App Content Body (kept mounted so user workspace state is preserved) */}
+      <main
+        style={{ display: isMethodologyOpen ? 'none' : 'block' }}
+        className="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 lg:px-6 pt-4 pb-16 min-w-0"
+      >
         
         {/* Quick Return Bar (appears after fast portal jumps - single instance) */}
         {!selectedSurah && quickReturn && activeTab !== quickReturn.tab && (
