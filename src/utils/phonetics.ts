@@ -40,8 +40,26 @@ export interface LetterPhoneticTraits {
   ghunnah: boolean; // أصل الغنة كمخرج وصوت ملازم (ن، م)
 }
 
-// Complete phonetic profile of the 28 Arabic letters
+// Phonetic profiles for Arabic consonant/vowel graphemes (28 standard alphabet + standalone hamza 'ء')
 export const ARABIC_PHONETIC_PROFILES: Record<string, LetterPhoneticTraits> = {
+  'ء': {
+    letter: 'ء',
+    name: 'همزة مفردة',
+    generalMakhraj: 'حلق',
+    specificMakhraj: 'أقصى الحلق',
+    voice: 'جهر',
+    strength: 'شدة',
+    elevation: 'استفال',
+    occlusion: 'انفتاح',
+    qalqalah: false,
+    safeer: false,
+    leen: false,
+    inheeraf: false,
+    takreer: false,
+    tafashshi: false,
+    istitalah: false,
+    ghunnah: false
+  },
   'ا': {
     letter: 'ا',
     name: 'ألف',
@@ -548,8 +566,36 @@ export const ARABIC_PHONETIC_PROFILES: Record<string, LetterPhoneticTraits> = {
   }
 };
 
+export interface UnclassifiedPhoneticCategory {
+  symbol: string;
+  count: number;
+  percentage: number;
+  reason: string;
+}
+
+const UNCLASSIFIED_PHONETIC_REASONS: Record<string, string> = {
+  'ٮ': 'فئة رسمية مجرّدة من الإعجام تجمع الباء والتاء والثاء (تختلف مخارجها بين الشفتين واللسان وصفاتها بين الجهر والهمس والشدة والرخاوة)',
+  'ڡ': 'فئة رسمية مجرّدة من الإعجام تجمع الفاء والقاف (تختلف مخارجهما بين الشفتين واللسان وصفاتها بين الهمس والجهر والاستفال والاستعلاء)',
+  'لا': 'وحدة إملائية مركّبة تجمع اللام والألف (لكل منهما مخرج وصفات صوتية مستقلة)',
+  'ى': 'فئة رسمية تمثل الألف المقصورة أو الياء المهملة من النقط (تختلف صوتياً بين المد الألفي والياء الصامتة/المدية)',
+  'ة': 'تاء مربوطة ذات تحقق صوتي مزدوج (هاءً حلقية عند الوقف وتاءً لسانية عند الوصل)',
+  'ٰ': 'ألف خنجرية مضبوطة كوحدة إحصائية مستقلة خارج قائمة الحروف الصامتة القياسية'
+};
+
+export function getUnclassifiedPhoneticReason(symbol: string): string {
+  return (
+    UNCLASSIFIED_PHONETIC_REASONS[symbol] ||
+    'فئة أو رمز إحصائي مخصّص لا يملك تصنيفاً صوتياً أحادياً في جدول المخارج والصفات'
+  );
+}
+
 export interface SurahPhoneticStats {
-  totalLetters: number;
+  totalLetters: number; // Full statistical unit denominator (classified + unclassified)
+  classifiedLetters: number;
+  unclassifiedLetters: number;
+  classifiedCoveragePercentage: number;
+  unclassifiedPercentage: number;
+  unclassifiedBreakdown: UnclassifiedPhoneticCategory[];
   // المخارج العامة
   makharij: {
     halq: { count: number; percentage: number }; // حلق
@@ -590,10 +636,14 @@ export interface SurahPhoneticStats {
 
 /**
  * Calculates complete intrinsic phonetic distribution from letter frequency counts.
- * Note: Represents intrinsic phonological letter traits, independent of vowelization.
+ * Preserves the full input unit sum as denominator (`totalLetters`), and explicitly tracks
+ * categories lacking an unambiguous phonetic classification (`unclassifiedBreakdown`) without dropping them.
  */
 export function calculatePhoneticStats(letterCounts: Record<string, number>): SurahPhoneticStats {
   let totalLetters = 0;
+  let classifiedLetters = 0;
+  let unclassifiedLetters = 0;
+  const unclassifiedCounts: Record<string, number> = {};
 
   let halq = 0, lisan = 0, shafatan = 0, jawf = 0;
   let hams = 0, jahr = 0;
@@ -603,11 +653,21 @@ export function calculatePhoneticStats(letterCounts: Record<string, number>): Su
   let qalqalah = 0, safeer = 0, leen = 0, ghunnah = 0;
   let takreer = 0, inheeraf = 0, tafashshi = 0, istitalah = 0;
 
-  for (const [letter, count] of Object.entries(letterCounts)) {
-    const profile = ARABIC_PHONETIC_PROFILES[letter];
-    if (!profile) continue;
+  for (const [letter, rawCount] of Object.entries(letterCounts || {})) {
+    const count = Number.isFinite(rawCount) && rawCount > 0 ? rawCount : 0;
+    if (count === 0) continue;
 
+    // Always include every unit from the active statistical standard in the denominator
     totalLetters += count;
+
+    const profile = ARABIC_PHONETIC_PROFILES[letter];
+    if (!profile) {
+      unclassifiedLetters += count;
+      unclassifiedCounts[letter] = (unclassifiedCounts[letter] || 0) + count;
+      continue;
+    }
+
+    classifiedLetters += count;
 
     // المخارج
     if (profile.generalMakhraj === 'حلق') halq += count;
@@ -642,8 +702,22 @@ export function calculatePhoneticStats(letterCounts: Record<string, number>): Su
 
   const pct = (val: number) => (totalLetters > 0 ? Number(((val / totalLetters) * 100).toFixed(2)) : 0);
 
+  const unclassifiedBreakdown: UnclassifiedPhoneticCategory[] = Object.entries(unclassifiedCounts)
+    .map(([symbol, count]) => ({
+      symbol,
+      count,
+      percentage: pct(count),
+      reason: getUnclassifiedPhoneticReason(symbol)
+    }))
+    .sort((a, b) => b.count - a.count || a.symbol.localeCompare(b.symbol));
+
   return {
     totalLetters,
+    classifiedLetters,
+    unclassifiedLetters,
+    classifiedCoveragePercentage: pct(classifiedLetters),
+    unclassifiedPercentage: pct(unclassifiedLetters),
+    unclassifiedBreakdown,
     makharij: {
       halq: { count: halq, percentage: pct(halq) },
       lisan: { count: lisan, percentage: pct(lisan) },
@@ -1548,6 +1622,78 @@ export function detectLamJalalahRule(
   };
 }
 
+interface MuqattaatWordExpectation {
+  skeleton: string;
+  verseNumbers: number[];
+  wordIndices: number[];
+}
+
+/**
+ * Normalizes an orthographic Quranic opening token to its pure consonant skeleton
+ * across both Kufi (Hafs) and Madani (Warsh) scripts, stripping diacritics, maddah,
+ * tatweel, small signs, waqf marks, and normalizing initial hamza-alif seats.
+ */
+export function normalizeMuqattaatSkeleton(rawWord: string): string {
+  return (rawWord || '')
+    .replace(/[\uFEFF\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+    .replace(/[أإٱ]/g, 'ا')
+    .trim();
+}
+
+const MUQATTAAT_SURAH_EXPECTATIONS: Record<number, MuqattaatWordExpectation[]> = {
+  2: [{ skeleton: 'الم', verseNumbers: [1], wordIndices: [0] }],
+  3: [{ skeleton: 'الم', verseNumbers: [1], wordIndices: [0] }],
+  7: [{ skeleton: 'المص', verseNumbers: [1], wordIndices: [0] }],
+  10: [{ skeleton: 'الر', verseNumbers: [1], wordIndices: [0] }],
+  11: [{ skeleton: 'الر', verseNumbers: [1], wordIndices: [0] }],
+  12: [{ skeleton: 'الر', verseNumbers: [1], wordIndices: [0] }],
+  13: [{ skeleton: 'المر', verseNumbers: [1], wordIndices: [0] }],
+  14: [{ skeleton: 'الر', verseNumbers: [1], wordIndices: [0] }],
+  15: [{ skeleton: 'الر', verseNumbers: [1], wordIndices: [0] }],
+  19: [{ skeleton: 'كهيعص', verseNumbers: [1], wordIndices: [0] }],
+  20: [{ skeleton: 'طه', verseNumbers: [1], wordIndices: [0] }],
+  26: [{ skeleton: 'طسم', verseNumbers: [1], wordIndices: [0] }],
+  27: [{ skeleton: 'طس', verseNumbers: [1], wordIndices: [0] }],
+  28: [{ skeleton: 'طسم', verseNumbers: [1], wordIndices: [0] }],
+  29: [{ skeleton: 'الم', verseNumbers: [1], wordIndices: [0] }],
+  30: [{ skeleton: 'الم', verseNumbers: [1], wordIndices: [0] }],
+  31: [{ skeleton: 'الم', verseNumbers: [1], wordIndices: [0] }],
+  32: [{ skeleton: 'الم', verseNumbers: [1], wordIndices: [0] }],
+  36: [{ skeleton: 'يس', verseNumbers: [1], wordIndices: [0] }],
+  38: [{ skeleton: 'ص', verseNumbers: [1], wordIndices: [0] }],
+  40: [{ skeleton: 'حم', verseNumbers: [1], wordIndices: [0] }],
+  41: [{ skeleton: 'حم', verseNumbers: [1], wordIndices: [0] }],
+  // Ash-Shura (42): Kufi puts حمٓ in v1 (idx 0) and عٓسٓقٓ in v2 (idx 0);
+  // Madani (Warsh) puts ح۪مِٓ in v1 (idx 0) and عَٓسِٓقَٓۖ in v1 (idx 1).
+  42: [
+    { skeleton: 'حم', verseNumbers: [1], wordIndices: [0] },
+    { skeleton: 'عسق', verseNumbers: [1, 2], wordIndices: [0, 1] }
+  ],
+  43: [{ skeleton: 'حم', verseNumbers: [1], wordIndices: [0] }],
+  44: [{ skeleton: 'حم', verseNumbers: [1], wordIndices: [0] }],
+  45: [{ skeleton: 'حم', verseNumbers: [1], wordIndices: [0] }],
+  46: [{ skeleton: 'حم', verseNumbers: [1], wordIndices: [0] }],
+  50: [{ skeleton: 'ق', verseNumbers: [1], wordIndices: [0] }],
+  68: [{ skeleton: 'ن', verseNumbers: [1], wordIndices: [0] }]
+};
+
+export function isExpectedMuqattaatOpeningWord(
+  surahNumber: number,
+  verseNumber: number,
+  wordIndexInAyah: number,
+  rawWord: string
+): boolean {
+  const expectations = MUQATTAAT_SURAH_EXPECTATIONS[surahNumber];
+  if (!expectations) return false;
+  const skeleton = normalizeMuqattaatSkeleton(rawWord);
+  return expectations.some(
+    exp =>
+      exp.skeleton === skeleton &&
+      exp.verseNumbers.includes(verseNumber) &&
+      exp.wordIndices.includes(wordIndexInAyah)
+  );
+}
+
 /**
  * WeakMap cache for memoized Tajweed analysis by Ayahs array reference and pauseMode.
  */
@@ -1641,7 +1787,7 @@ export function analyzeSurahTajweed(
 
   for (let wIdx = 0; wIdx < flattenedWords.length; wIdx++) {
     const item = flattenedWords[wIdx];
-    const { rawWord, verseNumber: vNum, units, isLastWordOfAyah } = item;
+    const { rawWord, verseNumber: vNum, wordIndexInAyah, units, isLastWordOfAyah } = item;
 
     let nextItem: WordItem | null = null;
     if (wIdx + 1 < flattenedWords.length) {
@@ -1842,12 +1988,7 @@ export function analyzeSurahTajweed(
     // ----------------------------------------------------
     // G. Madd Events (المدود: اللازم، المتصل، المنفصل، العارض، الطبيعي)
     // ----------------------------------------------------
-    const isMuqattaatWord = vNum === 1 && (
-      rawWord === 'الٓمٓ' || rawWord === 'الٓمٓصٓ' || rawWord === 'الٓمٓر' || rawWord === 'طسٓمٓ' ||
-      rawWord === 'كٓهيعٓصٓ' || rawWord === 'قٓ' || rawWord === 'نٓ' || rawWord === 'صٓ' ||
-      rawWord.startsWith('حمٓ') || rawWord.startsWith('طسٓ') || rawWord.startsWith('يسٓ') ||
-      rawWord.startsWith('عٓسٓقٓ') || rawWord.startsWith('الٓر') || rawWord === 'طه'
-    );
+    const isMuqattaatWord = isExpectedMuqattaatOpeningWord(surahNumber, vNum, wordIndexInAyah, rawWord);
 
     if (isMuqattaatWord) {
       for (let uIdx = 0; uIdx < units.length; uIdx++) {

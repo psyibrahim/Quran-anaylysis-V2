@@ -8,6 +8,7 @@
 
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { SurahData } from '../types';
+import { StatisticalStandardProfile } from '../types/statisticalStandards';
 import { SimilarityCriterionId, resolveSurahMushaf } from '../utils/similarityMetrics';
 import { 
   buildMatrixCacheKey, 
@@ -22,6 +23,7 @@ interface UseSimilarityMatrixProps {
   surahs: SurahData[];
   baseLettersMatrix: number[][];
   profileHash?: string;
+  profile?: StatisticalStandardProfile;
   mushafType?: string;
   categoryCount?: number;
 }
@@ -37,6 +39,7 @@ export function useSimilarityMatrix({
   surahs,
   baseLettersMatrix,
   profileHash = 'baseline',
+  profile,
   mushafType,
   categoryCount = 28
 }: UseSimilarityMatrixProps): UseSimilarityMatrixReturn {
@@ -96,7 +99,14 @@ export function useSimilarityMatrix({
           console.warn('Worker similarity error, falling back to sync:', msg.error);
           // Fallback to sync computation
           try {
-            const fallbackMatrix = computeSimilarityMatrix(criterion, surahs, baseLettersMatrix);
+            const fallbackMatrix = computeSimilarityMatrix(
+              criterion,
+              surahs,
+              baseLettersMatrix,
+              undefined,
+              profile,
+              effectiveMushafType
+            );
             setCachedSimilarityMatrix(cacheKey, fallbackMatrix);
             setMatrix(fallbackMatrix);
           } catch (syncErr: any) {
@@ -120,7 +130,7 @@ export function useSimilarityMatrix({
     } catch (e) {
       console.warn('Web Worker initialization unavailable, falling back to sync:', e);
     }
-  }, [cacheKey, criterion, surahs, baseLettersMatrix]);
+  }, [cacheKey, criterion, surahs, baseLettersMatrix, profile, effectiveMushafType]);
 
   // Trigger matrix calculation or instant cache retrieval
   useEffect(() => {
@@ -155,13 +165,21 @@ export function useSimilarityMatrix({
         criterion,
         surahs,
         baseLettersMatrix,
-        corpusId: effectiveMushafType
+        corpusId: effectiveMushafType,
+        profile
       };
       workerRef.current.postMessage(req);
     } else {
       // Synchronous fallback if Web Worker is unsupported in runtime
       try {
-        const computed = computeSimilarityMatrix(criterion, surahs, baseLettersMatrix);
+        const computed = computeSimilarityMatrix(
+          criterion,
+          surahs,
+          baseLettersMatrix,
+          undefined,
+          profile,
+          effectiveMushafType
+        );
         setCachedSimilarityMatrix(cacheKey, computed);
         setMatrix(computed);
       } catch (err: any) {
@@ -169,7 +187,7 @@ export function useSimilarityMatrix({
       }
       setIsCalculating(false);
     }
-  }, [criterion, cacheKey, surahs, baseLettersMatrix, effectiveMushafType]);
+  }, [criterion, cacheKey, surahs, baseLettersMatrix, effectiveMushafType, profile]);
 
   return {
     matrix,

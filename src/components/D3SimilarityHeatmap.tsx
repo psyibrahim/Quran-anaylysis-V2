@@ -136,6 +136,7 @@ export const D3SimilarityHeatmap: React.FC<D3SimilarityHeatmapProps> = ({
     surahs,
     baseLettersMatrix: similarityMatrix,
     profileHash: activeProfile?.hash || 'baseline',
+    profile: activeProfile,
     mushafType: effectiveMushafType,
     categoryCount: effectiveCategoryCount
   });
@@ -234,7 +235,7 @@ export const D3SimilarityHeatmap: React.FC<D3SimilarityHeatmapProps> = ({
         score: minScore < 2 ? minScore : 0,
         percentage: Number(((minScore < 2 ? minScore : 0) * 100).toFixed(1))
       },
-      averagePct: count > 0 ? ((sum / count) * 100).toFixed(1) : '78.5',
+      averagePct: count > 0 ? ((sum / count) * 100).toFixed(1) : '0.0',
       isCalculating: false
     };
   }, [surahs, computedMatrix, activeCriterion, isCalculating]);
@@ -676,11 +677,11 @@ export const D3SimilarityHeatmap: React.FC<D3SimilarityHeatmapProps> = ({
   return (
     <div className="space-y-4">
       <ResearchLabShell
-        title="مصفوفة تشابه السور (114×114)"
-        subtitle="مقارنة تفاعلية شاملة لـ 12,996 نقطة تقاطع تقارن كل سورة بجميع السور وفق المقاييس الإحصائية والتوزيعية."
+        title={`مصفوفة تشابه السور (${surahs.length}×${surahs.length})`}
+        subtitle={`مقارنة تفاعلية شاملة لـ ${(surahs.length * surahs.length).toLocaleString()} نقطة تقاطع تقارن كل سورة بجميع السور وفق المقاييس الإحصائية والتوزيعية.`}
         metaItems={[
-          '114 سورة',
-          '12,996 تقاطع',
+          `${surahs.length} سورة`,
+          `${(surahs.length * surahs.length).toLocaleString()} تقاطع`,
           <span>
             المعيار: <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">{currentCriterionDef.shortLabel}</strong>
           </span>,

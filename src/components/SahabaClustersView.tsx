@@ -94,11 +94,11 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
       : s.avgAyahLengthWords;
 
   const totalQuranWords = useMemo(
-    () => surahs.reduce((sum, s) => sum + getSurahWords(s), 0) || 77797,
+    () => surahs.reduce((sum, s) => sum + getSurahWords(s), 0),
     [surahs, useAnalyticalWords]
   );
   const totalQuranAyahs = useMemo(
-    () => surahs.reduce((sum, s) => sum + s.totalAyahs, 0) || 6236,
+    () => surahs.reduce((sum, s) => sum + s.totalAyahs, 0),
     [surahs]
   );
 
@@ -107,17 +107,18 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
     const c1 = clustersStats[0];
     const c6 = clustersStats[5];
     const c7 = clustersStats[6];
-    const c1Avg = c1?.avgAyahWords ?? 23.8;
-    const c7Avg = c7?.avgAyahWords ?? 4.9;
-    const dropPct = c1Avg > 0 ? Math.round(((c1Avg - c7Avg) / c1Avg) * 100) : 79;
+    const c1Avg = c1?.avgAyahWords ?? 0;
+    const c7Avg = c7?.avgAyahWords ?? 0;
+    const dropPct = c1Avg > 0 ? Math.round(((c1Avg - c7Avg) / c1Avg) * 100) : 0;
+    const c7Surahs = c7?.totalSurahs ?? 0;
     return {
       c1Avg,
       c7Avg,
       dropPct,
-      c6Surahs: c6?.totalSurahs ?? 14,
-      c7Surahs: c7?.totalSurahs ?? 64,
-      c7SurahsPct: surahs.length > 0 ? Number((((c7?.totalSurahs ?? 64) / surahs.length) * 100).toFixed(1)) : 56.1,
-      c7WordsPct: c7?.percentageOfQuranWords ?? 13.9,
+      c6Surahs: c6?.totalSurahs ?? 0,
+      c7Surahs,
+      c7SurahsPct: surahs.length > 0 ? Number(((c7Surahs / surahs.length) * 100).toFixed(1)) : 0,
+      c7WordsPct: c7?.percentageOfQuranWords ?? 0,
     };
   }, [clustersStats, surahs.length]);
 
@@ -264,10 +265,10 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
                     ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] hover:border-[#1A5C5C]/40 hover:bg-[#F1ECE0]'
                     : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] hover:border-[#2B7470]/60 hover:bg-[#192826]'
               }`}
-              title="استعراض والبحث في السور الـ 114 بحسب العنقود"
+              title={`استعراض والبحث في السور الـ ${surahs.length} بحسب العنقود`}
             >
               <Search className="w-3.5 h-3.5 shrink-0" />
-              <span>السور (114)</span>
+              <span>السور ({surahs.length})</span>
             </button>
 
             <button
@@ -986,7 +987,7 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
         onClose={() => setInspectedClusterId(null)}
         title={
           inspectedCluster === 'all'
-            ? 'استعراض وبحث السور (114 سورة)'
+            ? `استعراض وبحث السور (${surahs.length} سورة)`
             : inspectedCluster
               ? `${inspectedCluster.clusterDef.name}: ${inspectedCluster.clusterDef.traditionalLabel}`
               : 'تفصيل سور العنقود'
@@ -1015,7 +1016,7 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
                       : 'bg-[#121C1B] border-[#33433F] text-[#A8BCB9]'
                 }`}
               >
-                الكل (114)
+                الكل ({surahs.length})
               </button>
               {clustersStats.map((st) => (
                 <button

@@ -39,8 +39,14 @@ export const HawameemOpenings: React.FC<HawameemOpeningsProps> = ({
     const found = report.similarityMatrix7x7.find(
       x => (x.surahA === numA && x.surahB === numB) || (x.surahA === numB && x.surahB === numA)
     );
-    return found ? found.similarity : 95.0;
+    return found ? found.similarity : 0;
   };
+
+  const categoryCount = Object.keys(report.hawameemLettersStats[0]?.letterDeviations || {}).length || 0;
+  const offDiagonalSims = report.similarityMatrix7x7
+    .filter(x => x.surahA !== x.surahB)
+    .map(x => x.similarity);
+  const minPairSimilarity = offDiagonalSims.length > 0 ? Math.min(...offDiagonalSims) : 0;
 
   return (
     <div className="space-y-8">
@@ -173,13 +179,13 @@ export const HawameemOpenings: React.FC<HawameemOpeningsProps> = ({
               مصفوفة التشابه الحرفي والأسلوبي البيني (7×7)
             </h3>
             <p className={`text-xs mt-1 ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>
-              معامل التشابه التوافقي (Cosine Similarity) القائم على متجهات التوزيع النسبي للـ 28 حرفاً بين كل زوجين من سور الحواميم.
+              معامل التشابه التوافقي (Cosine Similarity) القائم على متجهات التوزيع النسبي للـ {categoryCount} فئة/حرفاً بين كل زوجين من سور الحواميم.
             </p>
           </div>
           <span className={`text-xs font-mono px-2.5 py-1 rounded-[4px] font-bold border ${
             isLight ? 'bg-[#E8F1EF] text-[#1A5C5C] border-[#1A5C5C]/30' : 'bg-[#1A5C5C]/20 text-[#85C4BE] border-[#2B7470]/40'
           }`}>
-            أدنى تشابه بينها: &gt; 96.5% (تجانس أسلوبي مذهل)
+            أدنى تشابه بينها: {minPairSimilarity.toFixed(2)}%
           </span>
         </div>
 

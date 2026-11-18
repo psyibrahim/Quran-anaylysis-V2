@@ -340,7 +340,7 @@ const ComparatorSurahPicker: React.FC<ComparatorSurahPickerProps> = ({
                 : (isLight ? 'bg-black/5 hover:bg-black/10 text-gray-700' : 'bg-white/5 hover:bg-white/10 text-gray-300')
             }`}
           >
-            الكل (114)
+            الكل ({allSurahs.length})
           </button>
           <button
             type="button"
@@ -351,7 +351,7 @@ const ComparatorSurahPicker: React.FC<ComparatorSurahPickerProps> = ({
                 : (isLight ? 'bg-black/5 hover:bg-black/10 text-gray-700' : 'bg-white/5 hover:bg-white/10 text-gray-300')
             }`}
           >
-            مكية (86)
+            مكية ({allSurahs.filter(s => s.isMeccan).length})
           </button>
           <button
             type="button"
@@ -362,7 +362,7 @@ const ComparatorSurahPicker: React.FC<ComparatorSurahPickerProps> = ({
                 : (isLight ? 'bg-black/5 hover:bg-black/10 text-gray-700' : 'bg-white/5 hover:bg-white/10 text-gray-300')
             }`}
           >
-            مدنية (28)
+            مدنية ({allSurahs.filter(s => !s.isMeccan).length})
           </button>
         </div>
 

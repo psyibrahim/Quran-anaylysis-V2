@@ -379,9 +379,9 @@ export function computeClusterStats(
   const resolveSurahWords = (s: SurahData) =>
     useAnalyticalWords ? (s.totalAnalyticalUnits ?? s.totalWords) : s.totalWords;
 
-  const totalQuranAyahs = allSurahs.reduce((sum, s) => sum + s.totalAyahs, 0) || 6236;
-  const totalQuranWords = allSurahs.reduce((sum, s) => sum + resolveSurahWords(s), 0) || 77797;
-  const totalQuranChars = allSurahs.reduce((sum, s) => sum + s.totalChars, 0) || 323015;
+  const totalQuranAyahs = allSurahs.reduce((sum, s) => sum + s.totalAyahs, 0);
+  const totalQuranWords = allSurahs.reduce((sum, s) => sum + resolveSurahWords(s), 0);
+  const totalQuranChars = allSurahs.reduce((sum, s) => sum + s.totalChars, 0);
 
   const totalSurahs = surahs.length;
   const meccanCount = surahs.filter(s => s.isMeccan).length;
@@ -394,9 +394,9 @@ export function computeClusterStats(
   const avgAyahWords = totalAyahs > 0 ? Number((totalWords / totalAyahs).toFixed(2)) : 0;
   const avgAyahChars = totalAyahs > 0 ? Number((totalChars / totalAyahs).toFixed(1)) : 0;
 
-  const percentageOfQuranAyahs = Number(((totalAyahs / totalQuranAyahs) * 100).toFixed(2));
-  const percentageOfQuranWords = Number(((totalWords / totalQuranWords) * 100).toFixed(2));
-  const percentageOfQuranChars = Number(((totalChars / totalQuranChars) * 100).toFixed(2));
+  const percentageOfQuranAyahs = totalQuranAyahs > 0 ? Number(((totalAyahs / totalQuranAyahs) * 100).toFixed(2)) : 0;
+  const percentageOfQuranWords = totalQuranWords > 0 ? Number(((totalWords / totalQuranWords) * 100).toFixed(2)) : 0;
+  const percentageOfQuranChars = totalQuranChars > 0 ? Number(((totalChars / totalQuranChars) * 100).toFixed(2)) : 0;
 
   // 1. التشابه الكوزيني المرجعي للحروف (عبر المصفوفة 114×114 إن توفرت)
   let cosineSum = 0;

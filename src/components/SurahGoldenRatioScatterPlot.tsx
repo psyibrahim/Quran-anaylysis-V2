@@ -29,12 +29,14 @@ import {
   calculateLinearRegression, 
   getCorrelationInterpretation, 
   generateScatterCSV, 
-  CANONICAL_REVELATION_ORDER
+  CANONICAL_REVELATION_ORDER,
+  DynamicScatterReferenceContext
 } from '../utils/scatterMetrics';
 import { 
   calculateQuranGoldenRatioStats, 
   QuranGoldenRatioGlobalStats 
 } from '../utils/goldenRatioStats';
+import { PHI, PHI_INV } from '../utils/goldenRatio';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
 import { isAnalyticalSplitActive } from '../utils/statisticalStandardsEngine';
 
@@ -76,8 +78,29 @@ export const SurahGoldenRatioScatterPlot: React.FC<SurahGoldenRatioScatterPlotPr
     return calculateQuranGoldenRatioStats(surahs, useAnalyticalUnits);
   }, [surahs, useAnalyticalUnits]);
 
-  const globalMeanWords = globalStats.meanWordsPerSurah || 679.7;
-  const globalMedianWords = globalStats.medianWordsPerSurah || 234.0;
+  const globalMeanWords = globalStats.meanWordsPerSurah || 0;
+  const globalMedianWords = globalStats.medianWordsPerSurah || 0;
+
+  const dynamicRefCtx: DynamicScatterReferenceContext = useMemo(() => {
+    const totalSurahs = surahs.length;
+    const totalAyahs = surahs.reduce((sum, s) => sum + s.totalAyahs, 0);
+    const totalWords = surahs.reduce(
+      (sum, s) => sum + (useAnalyticalUnits ? (s.totalAnalyticalUnits ?? s.totalWords) : s.totalWords),
+      0
+    );
+    const totalChars = surahs.reduce((sum, s) => sum + s.totalChars, 0);
+    const meccanCount = surahs.filter(s => s.isMeccan ?? (s.revelationType === 'Meccan')).length;
+    return {
+      meanAyahs: totalSurahs > 0 ? totalAyahs / totalSurahs : 0,
+      meanWordsPerAyah: totalAyahs > 0 ? totalWords / totalAyahs : 0,
+      meanWordLength: totalWords > 0 ? totalChars / totalWords : 0,
+      meccanCount,
+      totalSurahs,
+      totalWords,
+      totalAyahs,
+      useAnalyticalUnits
+    };
+  }, [surahs, useAnalyticalUnits]);
 
   // Selected axes state
   const [xAxisId, setXAxisId] = useState<ScatterMetricId>('totalWords');
@@ -162,14 +185,16 @@ export const SurahGoldenRatioScatterPlot: React.FC<SurahGoldenRatioScatterPlotPr
         return false;
       }
       if (presetFilter === 'phi-tier') {
+        if (globalMeanWords <= 0) return false;
         const ptWords = useAnalyticalUnits ? (pt.surah.totalAnalyticalUnits ?? pt.surah.totalWords) : pt.surah.totalWords;
         const ratio = ptWords / globalMeanWords;
-        if (Math.abs(ratio - 1.618) / 1.618 > 0.25) return false;
+        if (Math.abs(ratio - PHI) / PHI > 0.25) return false;
       }
       if (presetFilter === 'phi-inv-tier') {
+        if (globalMeanWords <= 0) return false;
         const ptWords = useAnalyticalUnits ? (pt.surah.totalAnalyticalUnits ?? pt.surah.totalWords) : pt.surah.totalWords;
         const ratio = ptWords / globalMeanWords;
-        if (Math.abs(ratio - 0.618) / 0.618 > 0.25) return false;
+        if (Math.abs(ratio - PHI_INV) / PHI_INV > 0.25) return false;
       }
       if (searchQuery.trim() !== '') {
         const matchName = getSharedSearchEngine().isTextMatch(pt.surahName, searchQuery, { mode: 'orthographic' });
@@ -278,13 +303,13 @@ export const SurahGoldenRatioScatterPlot: React.FC<SurahGoldenRatioScatterPlotPr
   // Reference lines
   const xRefLines = useMemo(() => {
     if (!showReferenceLines || !xDef.getReferenceLines) return [];
-    return xDef.getReferenceLines(globalMeanWords, globalMedianWords);
-  }, [showReferenceLines, xDef, globalMeanWords, globalMedianWords]);
+    return xDef.getReferenceLines(globalMeanWords, globalMedianWords, dynamicRefCtx);
+  }, [showReferenceLines, xDef, globalMeanWords, globalMedianWords, dynamicRefCtx]);
 
   const yRefLines = useMemo(() => {
     if (!showReferenceLines || !yDef.getReferenceLines) return [];
-    return yDef.getReferenceLines(globalMeanWords, globalMedianWords);
-  }, [showReferenceLines, yDef, globalMeanWords, globalMedianWords]);
+    return yDef.getReferenceLines(globalMeanWords, globalMedianWords, dynamicRefCtx);
+  }, [showReferenceLines, yDef, globalMeanWords, globalMedianWords, dynamicRefCtx]);
 
   // Axis Ticks generator
   const xTicks = useMemo(() => {
@@ -362,7 +387,7 @@ export const SurahGoldenRatioScatterPlot: React.FC<SurahGoldenRatioScatterPlotPr
                   ? 'bg-[#1A5C5C]/10 text-[#1A5C5C] border-[#1A5C5C]/20' 
                   : 'bg-[#183130] text-[#79A9A0] border-[#2B7470]/30'
               }`}>
-                {filteredPoints.length} من 114 سورة
+                {filteredPoints.length} من {surahs.length} سورة
               </span>
             </div>
             <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
@@ -1209,7 +1234,7 @@ export const SurahGoldenRatioScatterPlot: React.FC<SurahGoldenRatioScatterPlotPr
             }`}>
               <div className="text-[10px] text-[#7B8885] dark:text-[#7D8C87]">القطع الذهبي للآيات:</div>
               <div className="font-semibold text-[#8C6B37] dark:text-[#C5A16A]">
-                الآية ﴿{Math.max(1, Math.round(selectedPoint.surah.totalAyahs * 0.618034))}﴾ من {selectedPoint.surah.totalAyahs}
+                الآية ﴿{Math.max(1, Math.min(selectedPoint.surah.totalAyahs, Math.round(selectedPoint.surah.totalAyahs * PHI_INV)))}﴾ من {selectedPoint.surah.totalAyahs}
               </div>
             </div>
 

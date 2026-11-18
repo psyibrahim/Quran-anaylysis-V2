@@ -41,6 +41,13 @@ const MeccanMedinanLabComponent: React.FC<MeccanMedinanLabProps> = ({
   const mecTTR = isSplitActive ? (meccan.avgAnalyticalVocabDiversity ?? meccan.avgVocabDiversity) : meccan.avgVocabDiversity;
   const medTTR = isSplitActive ? (medinan.avgAnalyticalVocabDiversity ?? medinan.avgVocabDiversity) : medinan.avgVocabDiversity;
 
+  const mecAvgVerses = meccan.surahsCount > 0 ? Math.round(meccan.totalVerses / meccan.surahsCount) : 0;
+  const medAvgVerses = medinan.surahsCount > 0 ? Math.round(medinan.totalVerses / medinan.surahsCount) : 0;
+  const totalSurahsCount = macroStats.totalSurahs || (meccan.surahsCount + medinan.surahsCount) || 1;
+  const meccanSurahsSharePct = Number(((meccan.surahsCount / totalSurahsCount) * 100).toFixed(1));
+  const ayahLengthRatio = mecAvgAyah > 0 ? Number((medAvgAyah / mecAvgAyah).toFixed(2)) : 0;
+  const activeCategoryCount = letterStats.letters.length;
+
   // Prepare letter difference comparison data
   const lettersComparisonData = letterStats.letters.map(letter => {
     const pMec = meccan.letterPercentages[letter] || 0;
@@ -60,13 +67,13 @@ const MeccanMedinanLabComponent: React.FC<MeccanMedinanLabProps> = ({
       title: 'عدد السور',
       meccanVal: `${meccan.surahsCount} سورة`,
       medinanVal: `${medinan.surahsCount} سورة`,
-      desc: '75.4٪ من سور المصحف مكية'
+      desc: `${meccanSurahsSharePct}٪ من سور المصحف مكية`
     },
     {
       title: 'إجمالي الآيات',
       meccanVal: `${meccan.totalVerses.toLocaleString('en-US')} آية`,
       medinanVal: `${medinan.totalVerses.toLocaleString('en-US')} آية`,
-      desc: 'متوسط عدد الآيات بالسورة المكية 55 مقابل 52 للمدنية'
+      desc: `متوسط عدد الآيات بالسورة المكية ${mecAvgVerses} مقابل ${medAvgVerses} للمدنية`
     },
     {
       title: isSplitActive ? `إجمالي الوحدات (${getWordTokenizationLabel(activeProfile.wordRules.tokenizationStrategy)})` : 'إجمالي الكلمات',
@@ -79,7 +86,7 @@ const MeccanMedinanLabComponent: React.FC<MeccanMedinanLabProps> = ({
       metricId: 'avgAyahLengthWords',
       meccanVal: `${mecAvgAyah} ${isSplitActive ? 'وحدة' : 'كلمة'}`,
       medinanVal: `${medAvgAyah} ${isSplitActive ? 'وحدة' : 'كلمة'}`,
-      desc: 'الآيات المدنية أطول بمرتين ونصف في المتوسط من المكية!'
+      desc: `الآيات المدنية أطول بـ ${ayahLengthRatio}× في المتوسط من المكية`
     },
     {
       title: 'متوسط طول الآية (بالحروف)',
@@ -119,7 +126,7 @@ const MeccanMedinanLabComponent: React.FC<MeccanMedinanLabProps> = ({
               </h2>
             </div>
             <p className="text-[11px] font-mono text-[#53605E] dark:text-[#B7C1BC] pr-3.5">
-              تحليل رياضي ومقارنة إحصائية جماعية بين الـ 86 سورة مكية والـ 28 سورة مدنية
+              تحليل رياضي ومقارنة إحصائية جماعية بين الـ {meccan.surahsCount} سورة مكية والـ {medinan.surahsCount} سورة مدنية
             </p>
           </div>
         </div>
@@ -143,7 +150,7 @@ const MeccanMedinanLabComponent: React.FC<MeccanMedinanLabProps> = ({
             
             <div className="grid grid-cols-2 gap-2 text-center pt-1 border-t border-[#DED8C9] dark:border-[#33433F] font-mono">
               <div className="p-2 rounded-[6px] border border-[#1A5C5C]/30 dark:border-[#1A5C5C]/40 bg-[#F7F4EA] dark:bg-[#121C1B]">
-                <div className="text-[10px] font-semibold mb-0.5 text-[#1A5C5C] dark:text-[#79A9A0]">المكي (86)</div>
+                <div className="text-[10px] font-semibold mb-0.5 text-[#1A5C5C] dark:text-[#79A9A0]">المكي ({meccan.surahsCount})</div>
                 {item.metricId ? (
                   <MathTooltip metricId={item.metricId} value={item.meccanVal} showUnderline={false}>
                     <div className="font-bold text-xs text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">{item.meccanVal}</div>
@@ -154,7 +161,7 @@ const MeccanMedinanLabComponent: React.FC<MeccanMedinanLabProps> = ({
               </div>
               
               <div className="p-2 rounded-[6px] border border-[#B8935F]/30 dark:border-[#C5A16A]/40 bg-[#F7F4EA] dark:bg-[#121C1B]">
-                <div className="text-[10px] font-semibold mb-0.5 text-[#8C6B37] dark:text-[#C5A16A]">المدني (28)</div>
+                <div className="text-[10px] font-semibold mb-0.5 text-[#8C6B37] dark:text-[#C5A16A]">المدني ({medinan.surahsCount})</div>
                 {item.metricId ? (
                   <MathTooltip metricId={item.metricId} value={item.medinanVal} showUnderline={false}>
                     <div className="font-bold text-xs text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">{item.medinanVal}</div>
@@ -233,7 +240,7 @@ const MeccanMedinanLabComponent: React.FC<MeccanMedinanLabProps> = ({
           <div>
             <h3 className="text-sm font-bold flex items-center gap-2 text-[#0F1419] dark:text-[#F4F0E7]">
               <span className="w-1.5 h-3.5 bg-[#1A5C5C] dark:bg-[#2B7470] rounded-xs" />
-              مقارنة تردد الحروف الـ 28: المكي مقابل المدني
+              مقارنة تردد الفئات الصوتية/الحرفية الـ {activeCategoryCount}: المكي مقابل المدني
             </h3>
             <p className="text-[11px] font-mono text-[#53605E] dark:text-[#B7C1BC] pr-3.5">
               متوسط النسبة المئوية لتكرار كل حرف في المجموعة المكية مقابل المجموعة المدنية

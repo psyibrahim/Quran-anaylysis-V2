@@ -28,7 +28,7 @@ import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
 import { getEffectiveSurahsAndStats } from '../utils/statisticalStandardsIntegration';
 import { isAnalyticalSplitActive, getWordTokenizationLabel } from '../utils/statisticalStandardsEngine';
-import { calculateSurahGoldenRatio, GoldenRatioMetrics } from '../utils/goldenRatio';
+import { calculateSurahGoldenRatio, GoldenRatioMetrics, PHI, PHI_INV } from '../utils/goldenRatio';
 import { formatSurahName } from '../utils/arabic';
 import { ChartMidpointMarker } from './ChartMidpointMarker';
 import { 
@@ -203,9 +203,9 @@ const AVAILABLE_METRICS: MetricDefinition[] = [
     id: 'goldenRatioConvergence',
     label: 'تناسق النسبة الذهبية (φ)',
     category: 'إيقاعية ورياضية',
-    getValue: (s, g) => g ? `${g.ayahsPhiConvergencePct}%` : '1.618',
+    getValue: (_s, g) => g ? `${g.ayahsPhiConvergencePct}%` : '—',
     suffix: 'اتساق',
-    description: 'مدى تقارب تقسيم السورة مع النسبة الذهبية الإلهية φ',
+    description: `مدى تقارب تقسيم السورة مع النسبة الذهبية الإلهية φ (${PHI.toFixed(3)})`,
     colorClass: 'text-amber-400 font-bold',
     mathMetricId: 'goldenRatioConvergence'
   },
@@ -213,8 +213,8 @@ const AVAILABLE_METRICS: MetricDefinition[] = [
     id: 'goldenAyahNumber',
     label: 'آية القطع الذهبي',
     category: 'إيقاعية ورياضية',
-    getValue: (s, g) => g ? `آية ${g.goldenAyahNumber}` : `آية ${Math.round(s.totalAyahs * 0.618)}`,
-    description: 'موضع نقطة الاتزان الرياضي الذهبي (61.8٪)',
+    getValue: (s, g) => g ? `آية ${g.goldenAyahNumber}` : `آية ${Math.max(1, Math.min(s.totalAyahs, Math.round(s.totalAyahs * PHI_INV)))}`,
+    description: `موضع نقطة الاتزان الرياضي الذهبي (${(PHI_INV * 100).toFixed(1)}٪)`,
     colorClass: 'text-amber-300',
     mathMetricId: 'goldenAyahNumber'
   },
@@ -367,11 +367,11 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
     return currentCorpusSurah?.ayahs || [];
   }, [currentCorpusSurah]);
 
-  // Calculate Golden Ratio metrics (only when 'golden' tab is active)
+  // Calculate Golden Ratio metrics (when 'golden' tab or metrics strip is active)
   const goldenMetrics = useMemo(() => {
-    if (!surah || activeTab !== 'golden') return null;
+    if (!surah || (activeTab !== 'golden' && !showMetricsStrip)) return null;
     return calculateSurahGoldenRatio(surah, currentAyahs, activeProfile, activeMushaf);
-  }, [surah, currentAyahs, activeTab, activeProfile, activeMushaf]);
+  }, [surah, currentAyahs, activeTab, showMetricsStrip, activeProfile, activeMushaf]);
 
   // User-controlled lexical filter options for single-surah analysis
   const [lexicalOptions, setLexicalOptions] = useState<LexicalFilterOptions>(DEFAULT_LEXICAL_OPTIONS);

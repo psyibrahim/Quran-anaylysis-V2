@@ -249,10 +249,27 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
       ['=== التقرير الصوتي والتجويدي الشامل بالسورة ==='],
       ['السورة', currentSurah.number, currentSurah.name],
       ['المصحف المعتمد', activeMeta.name, activeMushaf],
+      ['المعيار الإحصائي النشط', activeProfile.name, activeProfile.id],
       ['نمط الوقف المطبق', pauseMode === 'verse_endings' ? 'الوقف على رؤوس الآي' : 'الوصل التام'],
       [''],
       ['=== أولاً: الصفات الذاتية للحروف ومخارجها (Intrinsic Traits) ==='],
       ['الصفة / المخرج', 'التكرار بالسورة', 'النسبة بالسورة (%)', 'المتوسط العام بالقرآن (%)'],
+      ['إجمالي الوحدات الإحصائية في المقام', surahPhonetics.totalLetters, '100%', `${quranPhonetics.totalLetters} وحدة`],
+      ['الوحدات المصنفة صوتياً', surahPhonetics.classifiedLetters, `${surahPhonetics.classifiedCoveragePercentage}%`, `${quranPhonetics.classifiedCoveragePercentage}%`],
+      ...(surahPhonetics.unclassifiedLetters > 0 || quranPhonetics.unclassifiedLetters > 0
+        ? [
+            ['فئات غير مصنفة صوتياً (مُحتسبة في المقام)', surahPhonetics.unclassifiedLetters, `${surahPhonetics.unclassifiedPercentage}%`, `${quranPhonetics.unclassifiedPercentage}%`],
+            ...quranPhonetics.unclassifiedBreakdown.map(item => {
+              const sItem = surahPhonetics.unclassifiedBreakdown.find(x => x.symbol === item.symbol);
+              return [
+                `فئة غير مصنفة (${item.symbol})`,
+                sItem?.count || 0,
+                `${sItem?.percentage || 0}%`,
+                `${item.percentage}% (${item.count} وحدة)`
+              ];
+            })
+          ]
+        : []),
       ['حروف الشدة (أجد قط بكت)', surahPhonetics.strength.shiddah.count, `${surahPhonetics.strength.shiddah.percentage}%`, `${quranPhonetics.strength.shiddah.percentage}%`],
       ['حروف التوسط (لن عمر)', surahPhonetics.strength.bayniyyah.count, `${surahPhonetics.strength.bayniyyah.percentage}%`, `${quranPhonetics.strength.bayniyyah.percentage}%`],
       ['حروف الرخاوة', surahPhonetics.strength.rakhawah.count, `${surahPhonetics.strength.rakhawah.percentage}%`, `${quranPhonetics.strength.rakhawah.percentage}%`],
@@ -460,17 +477,51 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
           </div>
         </div>
 
-        {/* Methodological notice when non-baseline statistical standard is active */}
-        {!isBaselineActive && (
-          <div className="mt-4 p-3 rounded-[6px] border border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
-            <Info className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <div className="font-bold">
-                تنبيه منهجي: الإبقاء على النموذج الصوتي التجويدي المعياري (28 صوتاً ومخرجاً)
+        {/* Phonetic coverage & unclassified categories disclosure under active statistical standard */}
+        {(!isBaselineActive || surahPhonetics.unclassifiedLetters > 0 || quranPhonetics.unclassifiedLetters > 0) && (
+          <div className="mt-4 p-3.5 rounded-[6px] border border-amber-500/35 bg-amber-500/10 text-amber-950 dark:text-amber-100 text-xs flex items-start gap-2.5">
+            <Info className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="space-y-2 flex-1 min-w-0">
+              <div className="font-bold flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  نطاق التصنيف الصوتي وفق المعيار النشط: {activeProfile.name}
+                </span>
+                <span className="font-mono text-[11px] px-2 py-0.5 rounded border border-amber-500/40 bg-white/60 dark:bg-black/25 tabular-nums">
+                  التغطية المصنّفة: {surahPhonetics.classifiedCoveragePercentage}% بالسورة ({surahPhonetics.classifiedLetters.toLocaleString()} / {surahPhonetics.totalLetters.toLocaleString()}) · {quranPhonetics.classifiedCoveragePercentage}% بالمصحف
+                </span>
               </div>
-              <div className="text-[11px] leading-relaxed opacity-90">
-                المعيار الإحصائي الخطي المعتمد حالياً في التطبيق هو ({activeProfile.name}). نلفت انتباه الباحث إلى أن دراسة الصفات الصوتية ومخارج الحروف وقواعد التجويد تستند حصراً إلى المنظومة الصوتية العربية المعيارية (28 صوتاً ومخرجاً)، حيث تُعد الهمزة بجميع أشكالها (على ألف، واو، ياء، أو مفردة على السطر) صوتاً حنجرياً انفجارياً واحداً، ولا يتأثر التصنيف الصوتي بتجزئة الرسم الإملائي أو معايير العد الإحصائية الخطية.
-              </div>
+              <p className="text-[11px] leading-relaxed opacity-90">
+                تُحتسب جميع نسب الرادار والمخارج من إجمالي الوحدات الإحصائية في المعيار النشط ({surahPhonetics.totalLetters.toLocaleString()} وحدة بالسورة، و{quranPhonetics.totalLetters.toLocaleString()} وحدة بالمصحف) دون إسقاط أي فئة من المقام أو إعادة تطبيع جزئي إلى 100%.
+                {surahPhonetics.unclassifiedLetters > 0 || quranPhonetics.unclassifiedLetters > 0
+                  ? ' الفئات التالية موجودة في عدّاد المعيار النشط لكنها تفتقر إلى تصنيف صوتي أحادي في جدول المخارج (إما لدمجها حروفاً متباينة المخرج أو لكونها رموزاً رسمية مركّبة)، لذا تُعزل صراحةً وتُبقى في المقام الإحصائي:'
+                  : ' جميع الوحدات النشطة في هذا المعيار تملك تصنيفاً صوتياً كاملاً ومباشراً في جدول المخارج والصفات.'}
+              </p>
+
+              {(surahPhonetics.unclassifiedLetters > 0 || quranPhonetics.unclassifiedLetters > 0) && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pt-1">
+                  {quranPhonetics.unclassifiedBreakdown.map(qItem => {
+                    const sItem = surahPhonetics.unclassifiedBreakdown.find(x => x.symbol === qItem.symbol);
+                    return (
+                      <div
+                        key={qItem.symbol}
+                        className="p-2 rounded-[5px] border border-amber-500/30 bg-white/70 dark:bg-black/20 flex flex-col gap-1"
+                      >
+                        <div className="flex items-center justify-between gap-2 font-bold">
+                          <span className="font-heading text-sm text-[#8C6B37] dark:text-[#C5A16A]">
+                            فئة «{qItem.symbol}»
+                          </span>
+                          <span className="font-mono text-[10.5px] tabular-nums">
+                            السورة: {(sItem?.count || 0).toLocaleString()} ({sItem?.percentage || 0}%) · المصحف: {qItem.percentage}%
+                          </span>
+                        </div>
+                        <p className="text-[10.5px] leading-snug opacity-85">
+                          {qItem.reason}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         )}

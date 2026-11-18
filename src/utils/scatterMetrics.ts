@@ -64,6 +64,17 @@ export interface ReferenceLineDef {
   description: string;
 }
 
+export interface DynamicScatterReferenceContext {
+  meanAyahs?: number;
+  meanWordsPerAyah?: number;
+  meanWordLength?: number;
+  meccanCount?: number;
+  totalSurahs?: number;
+  totalWords?: number;
+  totalAyahs?: number;
+  useAnalyticalUnits?: boolean;
+}
+
 export interface ScatterMetricDefinition {
   id: ScatterMetricId;
   nameAr: string;
@@ -77,7 +88,11 @@ export interface ScatterMetricDefinition {
   precision: number;
   getValue: (surah: SurahData, globalMeanWords: number, globalMedianWords: number, useAnalyticalUnits?: boolean) => number;
   formatValue: (val: number) => string;
-  getReferenceLines?: (globalMeanWords: number, globalMedianWords: number) => ReferenceLineDef[];
+  getReferenceLines?: (
+    globalMeanWords: number,
+    globalMedianWords: number,
+    dynamicCtx?: DynamicScatterReferenceContext
+  ) => ReferenceLineDef[];
 }
 
 const getScatterWords = (s: SurahData, useAnalyticalUnits?: boolean): number =>
@@ -137,22 +152,29 @@ export const SCATTER_METRICS: Record<ScatterMetricId, ScatterMetricDefinition> =
     category: 'size',
     categoryLabelAr: 'حجم السورة وأبعادها',
     unit: 'آية',
-    description: 'إجمالي عدد الآيات في السورة وفق العد الكوفي المعتمد',
+    description: 'إجمالي عدد الآيات في السورة وفق العد المعتمد في المصحف النشط',
     mathDefinition: 'A = ∑ Ayahs',
     precision: 0,
     getValue: (s) => s.totalAyahs,
     formatValue: (v) => `${Math.round(v)} آية`,
-    getReferenceLines: () => [
-      {
-        value: 54.7,
-        label: 'متوسط الآيات (Ā ≈ 54.7)',
-        colorLight: '#1A5C5C',
-        colorDark: '#4FB7B2',
-        dashArray: '4 4',
-        strokeWidth: 1.5,
-        description: 'المتوسط الحسابي لعدد آيات السورة (6236 / 114)'
-      }
-    ]
+    getReferenceLines: (_meanWords, _medianWords, ctx) => {
+      if (!ctx?.meanAyahs || ctx.meanAyahs <= 0) return [];
+      const meanAyahs = Number(ctx.meanAyahs.toFixed(1));
+      const ayahsInfo = ctx.totalAyahs && ctx.totalSurahs
+        ? `(${ctx.totalAyahs.toLocaleString()} / ${ctx.totalSurahs})`
+        : '';
+      return [
+        {
+          value: meanAyahs,
+          label: `متوسط الآيات (Ā ≈ ${meanAyahs})`,
+          colorLight: '#1A5C5C',
+          colorDark: '#4FB7B2',
+          dashArray: '4 4',
+          strokeWidth: 1.5,
+          description: `المتوسط الحسابي لعدد آيات السورة ${ayahsInfo}`.trim()
+        }
+      ];
+    }
   },
 
   totalChars: {
@@ -184,17 +206,25 @@ export const SCATTER_METRICS: Record<ScatterMetricId, ScatterMetricDefinition> =
     getValue: (s, _, __, useAnalyticalUnits) =>
       Number((getScatterWords(s, useAnalyticalUnits) / Math.max(1, s.totalAyahs)).toFixed(2)),
     formatValue: (v) => `${v.toFixed(2)} كلمة/آية`,
-    getReferenceLines: () => [
-      {
-        value: 12.42,
-        label: 'المتوسط القرآني العام (12.42 كلمة/آية)',
-        colorLight: '#1A5C5C',
-        colorDark: '#4FB7B2',
-        dashArray: '4 4',
-        strokeWidth: 1.5,
-        description: 'المعدل الإجمالي لطول الآية في القرآن (77430 / 6236)'
-      }
-    ]
+    getReferenceLines: (_meanWords, _medianWords, ctx) => {
+      if (!ctx?.meanWordsPerAyah || ctx.meanWordsPerAyah <= 0) return [];
+      const meanLen = Number(ctx.meanWordsPerAyah.toFixed(2));
+      const unitLabel = ctx.useAnalyticalUnits ? 'وحدة/آية' : 'كلمة/آية';
+      const formulaInfo = ctx.totalWords && ctx.totalAyahs
+        ? `(${ctx.totalWords.toLocaleString()} / ${ctx.totalAyahs.toLocaleString()})`
+        : '';
+      return [
+        {
+          value: meanLen,
+          label: `المتوسط القرآني العام (${meanLen} ${unitLabel})`,
+          colorLight: '#1A5C5C',
+          colorDark: '#4FB7B2',
+          dashArray: '4 4',
+          strokeWidth: 1.5,
+          description: `المعدل الإجمالي لطول الآية في المصحف النشط ${formulaInfo}`.trim()
+        }
+      ];
+    }
   },
 
   avgAyahLengthChars: {
@@ -226,17 +256,22 @@ export const SCATTER_METRICS: Record<ScatterMetricId, ScatterMetricDefinition> =
     getValue: (s, _, __, useAnalyticalUnits) =>
       Number((s.totalChars / Math.max(1, getScatterWords(s, useAnalyticalUnits))).toFixed(2)),
     formatValue: (v) => `${v.toFixed(2)} حرف/كلمة`,
-    getReferenceLines: () => [
-      {
-        value: 4.21,
-        label: 'المتوسط العام للقرآن (4.21 حرف/كلمة)',
-        colorLight: '#1A5C5C',
-        colorDark: '#4FB7B2',
-        dashArray: '4 4',
-        strokeWidth: 1.5,
-        description: 'معدل عدد حروف الكلمة في عموم المصحف'
-      }
-    ]
+    getReferenceLines: (_meanWords, _medianWords, ctx) => {
+      if (!ctx?.meanWordLength || ctx.meanWordLength <= 0) return [];
+      const meanWL = Number(ctx.meanWordLength.toFixed(2));
+      const unitLabel = ctx.useAnalyticalUnits ? 'حرف/وحدة' : 'حرف/كلمة';
+      return [
+        {
+          value: meanWL,
+          label: `المتوسط العام للقرآن (${meanWL} ${unitLabel})`,
+          colorLight: '#1A5C5C',
+          colorDark: '#4FB7B2',
+          dashArray: '4 4',
+          strokeWidth: 1.5,
+          description: 'معدل عدد حروف الوحدة/الكلمة في عموم المصحف النشط'
+        }
+      ];
+    }
   },
 
   verseLengthStdDev: {
@@ -338,17 +373,23 @@ export const SCATTER_METRICS: Record<ScatterMetricId, ScatterMetricDefinition> =
     precision: 0,
     getValue: (s) => CANONICAL_REVELATION_ORDER[s.number] || s.revelationOrder || s.number,
     formatValue: (v) => `نزول #${Math.round(v)}`,
-    getReferenceLines: () => [
-      {
-        value: 86.5,
-        label: 'نهاية العهد المكي (86) وبداية المدني (87)',
-        colorLight: '#059669',
-        colorDark: '#34D399',
-        dashArray: '4 4',
-        strokeWidth: 1.5,
-        description: 'الانتقال الزمني بين السور المكية (86 سورة) والسور المدنية (28 سورة)'
-      }
-    ]
+    getReferenceLines: (_meanWords, _medianWords, ctx) => {
+      const totalSurahs = ctx?.totalSurahs ?? 0;
+      const meccan = ctx?.meccanCount ?? 0;
+      if (totalSurahs <= 0 || meccan <= 0 || meccan >= totalSurahs) return [];
+      const medinan = totalSurahs - meccan;
+      return [
+        {
+          value: meccan + 0.5,
+          label: `نهاية العهد المكي (${meccan}) وبداية المدني (${meccan + 1})`,
+          colorLight: '#059669',
+          colorDark: '#34D399',
+          dashArray: '4 4',
+          strokeWidth: 1.5,
+          description: `الانتقال الزمني بين السور المكية (${meccan} سورة) والسور المدنية (${medinan} سورة)`
+        }
+      ];
+    }
   },
 
   // 4. التناسب الرياضي ومؤشرات النسبة الذهبية
@@ -360,59 +401,65 @@ export const SCATTER_METRICS: Record<ScatterMetricId, ScatterMetricDefinition> =
     category: 'proportionality',
     categoryLabelAr: 'التناسب الرياضي والنسبة الذهبية',
     unit: 'معامل',
-    description: 'نسبة عدد كلمات السورة إلى المتوسط العام للقرآن (W̄ ≈ 679.7 كلمة)',
+    description: 'نسبة عدد كلمات/وحدات السورة إلى المتوسط العام للسور في المصحف النشط (W / W̄)',
     mathDefinition: 'Ratio = W / W̄',
     precision: 3,
     getValue: (s, meanWords, _, useAnalyticalUnits) =>
       Number((getScatterWords(s, useAnalyticalUnits) / Math.max(1, meanWords)).toFixed(3)),
     formatValue: (v) => `${v.toFixed(3)}×`,
-    getReferenceLines: () => [
-      {
-        value: 2.618,
-        label: 'φ² = 2.618 (المربع الذهبي)',
-        colorLight: '#059669',
-        colorDark: '#34D399',
-        dashArray: '4 4',
-        strokeWidth: 1.5,
-        description: 'مضاعف المربع الذهبي للمتوسط القرآني (≈ 1,779 كلمة)'
-      },
-      {
-        value: 1.618,
-        label: 'φ = 1.618 (النسبة الذهبية)',
-        colorLight: '#B45309',
-        colorDark: '#F59E0B',
-        dashArray: '5 3',
-        strokeWidth: 2,
-        description: 'مستوى النسبة الذهبية المباشرة للمتوسط القرآني (≈ 1,100 كلمة)'
-      },
-      {
-        value: 1.000,
-        label: 'W̄ = 1.000 (المتوسط المتطابق)',
-        colorLight: '#475569',
-        colorDark: '#94A3B8',
-        dashArray: '3 3',
-        strokeWidth: 1.5,
-        description: 'خط مساواة المتوسط الحسابي العام لكلمات السور'
-      },
-      {
-        value: 0.618,
-        label: '1/φ = 0.618 (معكوس الذهبية)',
-        colorLight: '#0D9488',
-        colorDark: '#2DD4BF',
-        dashArray: '5 3',
-        strokeWidth: 2,
-        description: 'مستوى معكوس النسبة الذهبية للمتوسط القرآني (≈ 420 كلمة)'
-      },
-      {
-        value: 0.382,
-        label: '1/φ² = 0.382 (المعكوس التربيعي)',
-        colorLight: '#0284C7',
-        colorDark: '#38BDF8',
-        dashArray: '4 4',
-        strokeWidth: 1.5,
-        description: 'مستوى المعكوس الذهبي التربيعي للمتوسط القرآني (≈ 260 كلمة)'
-      }
-    ]
+    getReferenceLines: (meanWords) => {
+      const phi2 = Number((PHI * PHI).toFixed(3));
+      const phi = Number(PHI.toFixed(3));
+      const phiInv = Number(PHI_INV.toFixed(3));
+      const phiInv2 = Number((PHI_INV * PHI_INV).toFixed(3));
+      return [
+        {
+          value: phi2,
+          label: `φ² = ${phi2} (المربع الذهبي)`,
+          colorLight: '#059669',
+          colorDark: '#34D399',
+          dashArray: '4 4',
+          strokeWidth: 1.5,
+          description: `مضاعف المربع الذهبي للمتوسط القرآني (≈ ${Math.round(meanWords * PHI * PHI).toLocaleString()})`
+        },
+        {
+          value: phi,
+          label: `φ = ${phi} (النسبة الذهبية)`,
+          colorLight: '#B45309',
+          colorDark: '#F59E0B',
+          dashArray: '5 3',
+          strokeWidth: 2,
+          description: `مستوى النسبة الذهبية المباشرة للمتوسط القرآني (≈ ${Math.round(meanWords * PHI).toLocaleString()})`
+        },
+        {
+          value: 1.000,
+          label: `W̄ = 1.000 (المتوسط: ${Math.round(meanWords).toLocaleString()})`,
+          colorLight: '#475569',
+          colorDark: '#94A3B8',
+          dashArray: '3 3',
+          strokeWidth: 1.5,
+          description: 'خط مساواة المتوسط الحسابي العام لكلمات/وحدات السور'
+        },
+        {
+          value: phiInv,
+          label: `1/φ = ${phiInv} (معكوس الذهبية)`,
+          colorLight: '#0D9488',
+          colorDark: '#2DD4BF',
+          dashArray: '5 3',
+          strokeWidth: 2,
+          description: `مستوى معكوس النسبة الذهبية للمتوسط القرآني (≈ ${Math.round(meanWords * PHI_INV).toLocaleString()})`
+        },
+        {
+          value: phiInv2,
+          label: `1/φ² = ${phiInv2} (المعكوس التربيعي)`,
+          colorLight: '#0284C7',
+          colorDark: '#38BDF8',
+          dashArray: '4 4',
+          strokeWidth: 1.5,
+          description: `مستوى المعكوس الذهبي التربيعي للمتوسط القرآني (≈ ${Math.round(meanWords * PHI_INV * PHI_INV).toLocaleString()})`
+        }
+      ];
+    }
   },
 
   ratioToMedian: {
@@ -423,21 +470,21 @@ export const SCATTER_METRICS: Record<ScatterMetricId, ScatterMetricDefinition> =
     category: 'proportionality',
     categoryLabelAr: 'التناسب الرياضي والنسبة الذهبية',
     unit: 'معامل',
-    description: 'نسبة عدد كلمات السورة إلى وسيط أحجام السور (Med ≈ 234.0 كلمة)',
+    description: 'نسبة عدد كلمات/وحدات السورة إلى وسيط أحجام السور في المصحف النشط',
     mathDefinition: 'Ratio = W / Median(W)',
     precision: 2,
     getValue: (s, _, medianWords, useAnalyticalUnits) =>
       Number((getScatterWords(s, useAnalyticalUnits) / Math.max(1, medianWords)).toFixed(2)),
     formatValue: (v) => `${v.toFixed(2)}×`,
-    getReferenceLines: () => [
+    getReferenceLines: (_meanWords, medianWords) => [
       {
         value: 1.000,
-        label: 'الوسيط القرآني (1.00×)',
+        label: `الوسيط القرآني (1.00× = ${Math.round(medianWords).toLocaleString()})`,
         colorLight: '#475569',
         colorDark: '#94A3B8',
         dashArray: '3 3',
         strokeWidth: 1.5,
-        description: 'خط مساواة وسيط كلمات السور (نصف السور أقل ونصفها أكثر)'
+        description: 'خط مساواة وسيط كلمات/وحدات السور (نصف السور أقل ونصفها أكثر)'
       }
     ]
   },
@@ -450,7 +497,7 @@ export const SCATTER_METRICS: Record<ScatterMetricId, ScatterMetricDefinition> =
     category: 'proportionality',
     categoryLabelAr: 'التناسب الرياضي والنسبة الذهبية',
     unit: '%',
-    description: 'نسبة قرب عدد كلمات السورة من هدف النسبة الذهبية الكبرى (φ × W̄ ≈ 1,100 كلمة)',
+    description: 'نسبة قرب عدد كلمات/وحدات السورة من هدف النسبة الذهبية الكبرى (φ × W̄)',
     mathDefinition: 'Convergence = max(0, 100 - (|W/W̄ - φ| / φ) × 100)',
     precision: 1,
     getValue: (s, meanWords, _, useAnalyticalUnits) => {
@@ -480,7 +527,7 @@ export const SCATTER_METRICS: Record<ScatterMetricId, ScatterMetricDefinition> =
     category: 'proportionality',
     categoryLabelAr: 'التناسب الرياضي والنسبة الذهبية',
     unit: '%',
-    description: 'نسبة قرب عدد كلمات السورة من هدف معكوس النسبة الذهبية (1/φ × W̄ ≈ 420 كلمة)',
+    description: 'نسبة قرب عدد كلمات/وحدات السورة من هدف معكوس النسبة الذهبية (1/φ × W̄)',
     mathDefinition: 'Convergence = max(0, 100 - (|W/W̄ - 1/φ| / (1/φ)) × 100)',
     precision: 1,
     getValue: (s, meanWords, _, useAnalyticalUnits) => {
@@ -522,8 +569,8 @@ export const SCATTER_METRICS: Record<ScatterMetricId, ScatterMetricDefinition> =
     formatValue: (v) => `${v.toFixed(4)}`,
     getReferenceLines: () => [
       {
-        value: 1.618,
-        label: 'φ = 1.6180 (الهدف الهندسي المستمر)',
+        value: Number(PHI.toFixed(4)),
+        label: `φ = ${PHI.toFixed(4)} (الهدف الهندسي المستمر)`,
         colorLight: '#B45309',
         colorDark: '#F59E0B',
         dashArray: '5 3',
@@ -571,8 +618,8 @@ export function getSurahMetricValue(
 ): number {
   const def = SCATTER_METRICS[metricId];
   if (!def) return 0;
-  const mean = globalStats?.meanWords || 679.7;
-  const median = globalStats?.medianWords || 234.0;
+  const mean = globalStats?.meanWords && globalStats.meanWords > 0 ? globalStats.meanWords : 1;
+  const median = globalStats?.medianWords && globalStats.medianWords > 0 ? globalStats.medianWords : 1;
   const val = def.getValue(surah, mean, median, globalStats?.useAnalyticalUnits);
   return Number.isFinite(val) ? val : 0;
 }

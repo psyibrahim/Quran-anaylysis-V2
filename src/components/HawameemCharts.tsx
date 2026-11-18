@@ -84,6 +84,11 @@ export const HawameemCharts: React.FC<HawameemChartsProps> = ({
   };
 
   // Letters to display in Bar chart
+  const allActiveCategories = useMemo(
+    () => (letterStats.letters && letterStats.letters.length > 0 ? letterStats.letters : ARABIC_LETTERS),
+    [letterStats.letters]
+  );
+
   const activeBarLetters = useMemo(() => {
     switch (barLettersGroup) {
       case 'hameem_core':
@@ -94,19 +99,27 @@ export const HawameemCharts: React.FC<HawameemChartsProps> = ({
         return ['ا', 'ل', 'م', 'ص', 'ر', 'ك', 'ه', 'ي', 'ع', 'ط', 'س', 'ح', 'ق', 'ن'];
       case 'all':
       default:
-        return ARABIC_LETTERS;
+        return allActiveCategories;
     }
-  }, [barLettersGroup]);
+  }, [barLettersGroup, allActiveCategories]);
 
   // Data for the Letter Bar Chart
   const barChartData = useMemo(() => {
-    let quranTotalLetters = 326048;
     const stats = letterStats.globalStats || {};
-    
+    const statsValues = Object.values(stats) as Array<{ totalOccurrences?: number } | undefined>;
+    const statsTotal = statsValues.reduce<number>(
+      (sum, stat) => sum + (stat?.totalOccurrences || 0),
+      0
+    );
+    const quranTotalLetters =
+      statsTotal > 0
+        ? statsTotal
+        : report.surahs.reduce((sum, s) => sum + (s.letters?.totalLettersPlain || s.totalChars || 0), 0);
+
     return activeBarLetters.map(letter => {
       const entry: any = {
         letter,
-        letterName: ARABIC_LETTER_NAMES[letter] || letter,
+        letterName: letterStats.letterNames?.[letter] || ARABIC_LETTER_NAMES[letter] || letter,
       };
 
       // Each surah's percentage
@@ -116,7 +129,7 @@ export const HawameemCharts: React.FC<HawameemChartsProps> = ({
 
       // Whole Quran baseline
       const globalCount = stats[letter]?.totalOccurrences || 0;
-      entry['quran_global'] = Number(((globalCount / quranTotalLetters) * 100).toFixed(2));
+      entry['quran_global'] = quranTotalLetters > 0 ? Number(((globalCount / quranTotalLetters) * 100).toFixed(2)) : 0;
 
       return entry;
     });
@@ -361,7 +374,7 @@ export const HawameemCharts: React.FC<HawameemChartsProps> = ({
               <option value="hameem_core">فواتح الحواميم (ح، م، ع، س، ق)</option>
               <option value="top_frequent">الحروف الأكثر شيوعاً (11 حرفاً)</option>
               <option value="muqattaat">الحروف النورانية الـ 14</option>
-              <option value="all">سائر الحروف الـ 28</option>
+              <option value="all">سائر الفئات الـ {allActiveCategories.length}</option>
             </select>
           </div>
         )}
@@ -595,9 +608,21 @@ export const HawameemCharts: React.FC<HawameemChartsProps> = ({
               <TrendingUp className="w-5 h-5 text-[#1A5C5C] dark:text-[#2B7470]" />
               المسار البياني لتسلسل سور الحواميم (40 ➔ 46)
             </h3>
-            <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-1">
-              تتبع المسار الإحصائي المتدرج من سورة غافر حتى سورة الأحقاف، ملاحظاً صعود نسبة (ح+م) التي تبلغ ذروتها في سورة الدخان (10.92%) والجاثية (10.84%).
-            </p>
+            {(() => {
+              const sortedPeak = [...report.hawameemLettersStats].sort(
+                (a, b) => b.haPlusMeemPercentage - a.haPlusMeemPercentage
+              );
+              const firstPeak = sortedPeak[0];
+              const secondPeak = sortedPeak[1];
+              return (
+                <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-1">
+                  تتبع المسار الإحصائي المتدرج من سورة غافر حتى سورة الأحقاف
+                  {firstPeak && secondPeak
+                    ? `، ملاحظاً ذروة نسبة (ح+م) في ${formatSurahName(firstPeak.surahName)} (${firstPeak.haPlusMeemPercentage}%) و${formatSurahName(secondPeak.surahName)} (${secondPeak.haPlusMeemPercentage}%).`
+                    : '.'}
+                </p>
+              );
+            })()}
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -610,7 +635,7 @@ export const HawameemCharts: React.FC<HawameemChartsProps> = ({
                   منحنى نسبة حرفي (ح + م) من إجمالي حروف السورة
                 </span>
                 <span className="text-[11px] font-mono text-[#8C6B37] dark:text-[#C5A16A] font-bold bg-[#F7F2E8] dark:bg-[#262118] border border-[#B8935F]/30 dark:border-[#C5A16A]/30 px-2 py-0.5 rounded-[4px]">
-                  المعدل: 9.67%
+                  المعدل: {report.avgHawameemHaPlusMeemPct}%
                 </span>
               </div>
               <div className="h-64 w-full">

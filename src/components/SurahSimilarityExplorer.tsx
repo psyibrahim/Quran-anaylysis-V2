@@ -3,6 +3,7 @@ import { SurahData } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
+import { getTerminalCategories } from '../utils/statisticalStandardsEngine';
 import { getEffectiveSimilarityMatrix } from '../utils/statisticalStandardsIntegration';
 import { 
   SIMILARITY_CRITERIA, 
@@ -53,9 +54,9 @@ export const SurahSimilarityExplorer: React.FC<SurahSimilarityExplorerProps> = (
   const [displayCount, setDisplayCount] = useState<5 | 10>(5);
   const [expandedSurahNumber, setExpandedSurahNumber] = useState<number | null>(null);
 
-  // Active category symbols aligned with active statistical profile
+  // Active terminal category symbols aligned with active statistical profile
   const categorySymbols = useMemo(() => {
-    return activeProfile?.categories?.map(c => c.symbol);
+    return getTerminalCategories(activeProfile).map(c => c.symbol);
   }, [activeProfile]);
 
   // Resolve effective similarity matrix for letters criterion:
@@ -86,9 +87,11 @@ export const SurahSimilarityExplorer: React.FC<SurahSimilarityExplorerProps> = (
       filterRevelation,
       limit: displayCount,
       similarityMatrix: effectiveMatrix ?? undefined,
-      categorySymbols
+      categorySymbols,
+      mushaf: corpusContext?.activeMushaf,
+      profile: activeProfile
     });
-  }, [baseSurah, allSurahs, selectedCriterion, filterRevelation, displayCount, effectiveMatrix, categorySymbols]);
+  }, [baseSurah, allSurahs, selectedCriterion, filterRevelation, displayCount, effectiveMatrix, categorySymbols, corpusContext?.activeMushaf, activeProfile]);
 
   // Breakdown metrics for the expanded comparison card
   const getPairwiseBreakdown = (target: SurahData) => {
@@ -104,8 +107,11 @@ export const SurahSimilarityExplorer: React.FC<SurahSimilarityExplorerProps> = (
     const phoneticsRes = calculatePhoneticSimilarity(baseSurah, target);
     const endingsRes = calculateVerseEndingsSimilarity(baseSurah, target);
     const diacriticsSim = calculateDiacriticsSimilarity(baseSurah, target);
-    const cadenceSim = calculateCadenceSimilarity(baseSurah, target, allSurahs);
-    const vocabRes = calculateVocabularySimilarity(baseSurah, target);
+    const cadenceSim = calculateCadenceSimilarity(baseSurah, target, allSurahs, corpusContext?.activeMushaf);
+    const vocabRes = calculateVocabularySimilarity(baseSurah, target, {
+      mushaf: corpusContext?.activeMushaf,
+      profile: activeProfile
+    });
 
     return {
       lettersSim,

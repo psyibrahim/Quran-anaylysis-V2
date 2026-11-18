@@ -88,10 +88,10 @@ export const SIMILARITY_CRITERIA: SimilarityCriterionDef[] = [
     shortLabel: 'المخارج والصفات',
     badge: 'توزيع كتابي مستنتج',
     description: 'يقيس التماثل في التوزيع الإحصائي لفئات مخارج وصفات الحروف التجويدية المستنتجة من النص القرآني المكتوب (وليس تسجيلاً صوتياً مسموعاً).',
-    formula: 'جيب التمام لمتجه نسب فئات مخارج وصفات الحروف الـ 13',
-    academicRationale: 'يقارن الأوزان النسبية لفئات مخارج وصفات الحروف المستنتجة من النص القرآني المكتوب؛ مع ملاحظة أن درجات التشابه ترتفع طبيعياً لاشتراك اللسان العربي في الترددات الأساسية ووجود 4 مجاميع خطية حتمية في فئات المتجه.',
-    whatItMeasures: 'التماثل التوزيعي لـ 13 فئة من مخارج الحروف وصفاتها التجويدية (الجوفية، الحلقية، اللسانية، الشفوية، الهمس، الجهر، الشدة، الرخاوة، الاستعلاء، الاستفال...) المحسوبة من النص المكتوب.',
-    howItCompares: 'استخلاص متجه نسبي من 13 بُعداً يمثل أوزان الفئات الصوتية التجويدية لكل سورة، وحساب جيب تمام الزاوية بينهما.',
+    formula: 'جيب التمام لمتجه نسب فئات مخارج وصفات الحروف التجويدية (14 بُعداً شاملًا التغطية غير المصنفة)',
+    academicRationale: 'يقارن الأوزان النسبية لفئات مخارج وصفات الحروف المستنتجة من النص القرآني المكتوب مع تضمين نسبة الفئات غير المصنفة صوتياً لمنع أي إسقاط من المقام الإحصائي.',
+    whatItMeasures: 'التماثل التوزيعي لـ 14 بُعداً من مخارج الحروف وصفاتها التجويدية ونسبة الوحدات غير المصنفة صوتياً في المعيار النشط.',
+    howItCompares: 'استخلاص متجه نسبي من 14 بُعداً يمثل أوزان الفئات الصوتية التجويدية (وغير المصنفة عند وجودها) لكل سورة، وحساب جيب تمام الزاوية بينهما.',
     howToReadScore: 'القيم مرتفعة بطبيعتها (غالباً بين 85% و 98%) لوجود علاقات تكميلية جبرية حتمية (مثل مجموع الاستعلاء والاستفال = 100%).',
     whenToUse: '«هل تتوازن السورتان في البنية الصوتية الكامنة كالتوازن بين الحروف الرخوة والشديدة أو المهموسة والمجهورة؟»',
     methodologicalCaveat: 'الفئات مستنتجة من النص القرآني المكتوب بناءً على القواعد النظرية للتجويد، ولا تعكس تسجيلاً صوتياً حياً أو تلاوة قارئ بشري بعينه.',
@@ -353,7 +353,8 @@ export function calculatePhoneticSimilarity(s1: SurahData, s2: SurahData): {
     p1.elevation.istiila.percentage,
     p1.elevation.istifal.percentage,
     p1.specialTraits.qalqalah.percentage,
-    p1.specialTraits.ghunnah.percentage
+    p1.specialTraits.ghunnah.percentage,
+    p1.unclassifiedPercentage
   ];
 
   const v2 = [
@@ -369,7 +370,8 @@ export function calculatePhoneticSimilarity(s1: SurahData, s2: SurahData): {
     p2.elevation.istiila.percentage,
     p2.elevation.istifal.percentage,
     p2.specialTraits.qalqalah.percentage,
-    p2.specialTraits.ghunnah.percentage
+    p2.specialTraits.ghunnah.percentage,
+    p2.unclassifiedPercentage
   ];
 
   let dot = 0, norm1 = 0, norm2 = 0;
@@ -497,7 +499,7 @@ let surahWordFreqCacheKufi: Map<number, Record<string, number>> | null = null;
 let surahWordFreqCacheMadani: Map<number, Record<string, number>> | null = null;
 const surahWordFreqProfileCache = new Map<string, Map<number, Record<string, number>>>();
 
-function isDefaultWordRules(rules?: WordStatisticalRules): boolean {
+export function isDefaultWordRules(rules?: WordStatisticalRules): boolean {
   if (!rules) return true;
   return (
     rules.tokenizationStrategy === DEFAULT_WORD_RULES.tokenizationStrategy &&
@@ -508,7 +510,7 @@ function isDefaultWordRules(rules?: WordStatisticalRules): boolean {
   );
 }
 
-function getWordRulesSignature(rules: WordStatisticalRules): string {
+export function getWordRulesSignature(rules: WordStatisticalRules): string {
   return [
     rules.tokenizationStrategy,
     rules.stripDiacriticsInLexical ? '1' : '0',
@@ -869,7 +871,7 @@ export function calculateCompositeSimilarity(
   const p = calculatePhoneticSimilarity(s1, s2).similarity;
   const e = calculateVerseEndingsSimilarity(s1, s2).similarity;
   const d = calculateDiacriticsSimilarity(s1, s2);
-  const c = calculateCadenceSimilarity(s1, s2, allSurahs);
+  const c = calculateCadenceSimilarity(s1, s2, allSurahs, options?.mushaf);
   const v = calculateVocabularySimilarity(s1, s2, options);
 
   // If vocabulary data is invalid, the 6D composite metric cannot be computed soundly.
@@ -904,6 +906,7 @@ export function getClosestSurahsByCriterion(
     categorySymbols?: string[];
     mushaf?: MushafType;
     customCorpus?: any[];
+    profile?: StatisticalStandardProfile;
   }
 ): SimilarityResult[] {
   const { filterRevelation = 'all', limit = 5, similarityMatrix, categorySymbols } = options || {};
@@ -955,7 +958,7 @@ export function getClosestSurahsByCriterion(
         break;
       }
       case 'cadence': {
-        sim = calculateCadenceSimilarity(targetSurah, s, allSurahs);
+        sim = calculateCadenceSimilarity(targetSurah, s, allSurahs, options?.mushaf);
         detailLabel = 'تجانس طول الآية';
         detailValue = `معدل: ${s.avgAyahLengthWords} كلمة/آية`;
         break;

@@ -798,7 +798,7 @@ export const CumulativeLetterDistribution: React.FC<CumulativeLetterDistribution
                 <p className="text-[11px] leading-relaxed">
                   {orderMode === 'surah-freq'
                     ? (activeSurahs.length > 1
-                        ? 'يتراكم كل منحنى تصاعدياً بحسب رتبة الحرف الأكثر تواتراً في كل سورة (الرتبة 1 للأكثر، ثم 2، حتى {totalLettersCount}). يتيح هذا النمط قياس سرعة تركز الحروف ومعدل بلوغ 50% و80% بين السور بموضوعية إحصائية.'
+                        ? `يتراكم كل منحنى تصاعدياً بحسب رتبة الحرف الأكثر تواتراً في كل سورة (الرتبة 1 للأكثر، ثم 2، حتى ${totalLettersCount}). يتيح هذا النمط قياس سرعة تركز الحروف ومعدل بلوغ 50% و80% بين السور بموضوعية إحصائية.`
                         : `تترتب حروف ${formatSurahName(primarySurah.name)} من الأكثر تكراراً إلى الأقل، لتتبع سرعة تركز الأصوات ومعامل باريتو بدقة.`
                       )
                     : 'المحور الأفقي هنا يتبع تسلسلاً حرفياً موحداً ثابتاً لجميع السور، مما يوضح الفوارق والتمايز الصوتي قياساً إلى خط الأساس المعياري.'
@@ -1610,14 +1610,31 @@ export const CumulativeLetterDistribution: React.FC<CumulativeLetterDistribution
                 ))}
               </div>
 
-              <div className="pt-1 space-y-1 text-[11px]">
-                <p>
-                  <strong className="text-[#0F1419] dark:text-[#F4F0E7]">• التركز الهائل:</strong> الحروف الأربعة الأولى فقط (ا، ل، ن، م) تستوعب وحدها نحو <strong>48%</strong> من كل حروف القرآن! ومع إضافة حرفي العلة (و، ي) تتجاوز النسبة <strong>63%</strong>.
-                </p>
-                <p>
-                  <strong className="text-[#0F1419] dark:text-[#F4F0E7]">• الارتباط بالحروف المقطعة:</strong> هذه الحروف الأربعة الأكثر وروداً هي ذاتها أركان فواتح السور النورانية (الم، الر، المر، طسم، حم، ن)، في تناغم بديع بين مفتتح السورة وجوهر النسيج اللغوي القرآني.
-                </p>
-              </div>
+              {(() => {
+                const top4 = quranLetterFreqRanked.list.slice(0, 4);
+                const top6Extra = quranLetterFreqRanked.list.slice(4, 6);
+                const totalAll = quranLetterFreqRanked.totalAll || 1;
+                const top4Count = top4.reduce((sum, item) => sum + item.count, 0);
+                const top6Count = top4Count + top6Extra.reduce((sum, item) => sum + item.count, 0);
+                const top4Pct = ((top4Count / totalAll) * 100).toFixed(1);
+                const top6Pct = ((top6Count / totalAll) * 100).toFixed(1);
+                const top4Names = top4.map(item => item.letter).join('، ');
+                const next2Names = top6Extra.map(item => item.letter).join('، ');
+                return (
+                  <div className="pt-1 space-y-1 text-[11px]">
+                    <p>
+                      <strong className="text-[#0F1419] dark:text-[#F4F0E7]">• التركز الهائل:</strong> الفئات الأربعة الأولى فقط ({top4Names}) تستوعب وحدها نحو <strong>{top4Pct}%</strong> من إجمالي الوحدات المختارة
+                      {top6Extra.length > 0 && (
+                        <>! ومع إضافة الفئتين التاليتين ({next2Names}) تبلغ النسبة <strong>{top6Pct}%</strong></>
+                      )}
+                      .
+                    </p>
+                    <p>
+                      <strong className="text-[#0F1419] dark:text-[#F4F0E7]">• الارتباط بالحروف المقطعة:</strong> هذه الحروف الأكثر وروداً تقع في صميم فواتح السور النورانية (الم، الر، المر، طسم، حم، ن)، في تناغم بين مفتتح السورة وجوهر النسيج اللغوي القرآني.
+                    </p>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         )}

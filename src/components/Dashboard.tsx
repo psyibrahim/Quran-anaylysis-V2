@@ -82,12 +82,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
       .sort((a, b) => b.count - a.count);
   }, [effectiveLetterStats, effectiveTotalChars, effectiveMacroStats.totalQuranChars]);
 
-  const totalLettersCount = effectiveLetterStats?.letters?.length || 28;
+  const totalLettersCount = effectiveLetterStats?.letters?.length || sortedLetters.length;
 
   const displayedLetters = useMemo(() => {
-    if (topLettersLimit >= 28) return sortedLetters;
+    if (topLettersLimit >= totalLettersCount) return sortedLetters;
     return sortedLetters.slice(0, topLettersLimit);
-  }, [sortedLetters, topLettersLimit]);
+  }, [sortedLetters, topLettersLimit, totalLettersCount]);
+
+  const topFourLettersSummary = useMemo(() => {
+    const top4 = sortedLetters.slice(0, 4);
+    const lettersList = top4.map(item => item.letter).join('، ');
+    const pctSum = Number(top4.reduce((acc, item) => acc + item.percentage, 0).toFixed(1));
+    return { lettersList, pctSum };
+  }, [sortedLetters]);
 
   // 2. Meccan vs Medinan calculations
   const meccanPercentSurahs = Number(((effectiveMacroStats.meccan.surahsCount / effectiveMacroStats.totalSurahs) * 100).toFixed(1));
@@ -245,9 +252,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <span className="text-xs text-[#7B8885]">سورة</span>
           </div>
           <div className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] pt-1 border-t border-[#DED8C9]/40 dark:border-[#33433F]/50 flex items-center gap-1.5">
-            <span className="font-bold text-[#1A5C5C] dark:text-[#79A9A0]">86 مكية</span>
+            <span className="font-bold text-[#1A5C5C] dark:text-[#79A9A0]">{effectiveMacroStats.meccan.surahsCount} مكية</span>
             <span>·</span>
-            <span className="font-bold text-[#B8935F]">28 مدنية</span>
+            <span className="font-bold text-[#B8935F]">{effectiveMacroStats.medinan.surahsCount} مدنية</span>
           </div>
         </ResearchCard>
       </div>
@@ -282,8 +289,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
             {/* Proportion Bar: Surahs */}
             <div className="space-y-1">
               <div className="flex justify-between text-xs font-mono">
-                <span className="text-[#1A5C5C] dark:text-[#79A9A0]">المكي: 86 سورة ({meccanPercentSurahs}%)</span>
-                <span className="text-[#B8935F]">المدني: 28 سورة ({medinanPercentSurahs}%)</span>
+                <span className="text-[#1A5C5C] dark:text-[#79A9A0]">المكي: {effectiveMacroStats.meccan.surahsCount} سورة ({meccanPercentSurahs}%)</span>
+                <span className="text-[#B8935F]">المدني: {effectiveMacroStats.medinan.surahsCount} سورة ({medinanPercentSurahs}%)</span>
               </div>
               <div className="w-full h-2.5 rounded-full overflow-hidden flex bg-[#DED8C9]/40 dark:bg-[#33433F]">
                 <div 
@@ -374,20 +381,26 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
               {/* Limit switch (Top 10 vs 14 vs All) */}
               <div className="inline-flex items-center p-0.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0] dark:bg-[#121C1B]">
-                {[10, 14, totalLettersCount].map((limit) => (
-                  <button
-                    key={limit}
-                    type="button"
-                    onClick={() => setTopLettersLimit(limit)}
-                    className={`px-2 py-0.5 rounded-[4px] text-xs font-mono font-medium transition-colors cursor-pointer ${
-                      (limit >= 28 && topLettersLimit >= 28) || topLettersLimit === limit
-                        ? 'bg-[#1A5C5C] text-[#F4F0E7] font-bold'
-                        : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419]'
-                    }`}
-                  >
-                    {limit >= 28 ? `الـ ${limit} حرفاً` : `أعلى ${limit}`}
-                  </button>
-                ))}
+                {Array.from(new Set([10, 14, totalLettersCount].filter(n => n > 0))).map((limit) => {
+                  const isAllOption = limit === totalLettersCount;
+                  const isSelected = isAllOption
+                    ? topLettersLimit >= totalLettersCount
+                    : topLettersLimit === limit;
+                  return (
+                    <button
+                      key={limit}
+                      type="button"
+                      onClick={() => setTopLettersLimit(limit)}
+                      className={`px-2 py-0.5 rounded-[4px] text-xs font-mono font-medium transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#1A5C5C] text-[#F4F0E7] font-bold'
+                          : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419]'
+                      }`}
+                    >
+                      {isAllOption ? `الـ ${limit} فئة/حرفاً` : `أعلى ${limit}`}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -445,7 +458,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           {onNavigateTab && (
             <div className="pt-2 border-t border-[#DED8C9] dark:border-[#33433F] flex items-center justify-between text-xs">
               <span className="text-[#7B8885] dark:text-[#8B9B96]">
-                الحروف الأربعة الأولى (ا، ل، ن، م) تستحوذ وحدها على أكثر من 40% من كامل النص القرآني.
+                الفئات الأربعة الأولى ({topFourLettersSummary.lettersList}) تستحوذ وحدها على {topFourLettersSummary.pctSum}% من إجمالي الوحدات المختارة.
               </span>
               <button
                 type="button"

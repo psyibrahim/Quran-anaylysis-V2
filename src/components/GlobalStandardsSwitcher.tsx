@@ -9,6 +9,7 @@
 
 import React, { useState, useRef, useMemo } from 'react';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
+import { useSafeQuranCorpus } from '../context/QuranCorpusContext';
 import { useTheme } from '../context/ThemeContext';
 import { 
   SlidersHorizontal, 
@@ -41,7 +42,7 @@ const STANDARD_METAS: Record<string, StandardMeta> = {
   preset_baseline_28: {
     shortName: 'المعيار الكانوني المرجعي — 28 حرفاً',
     badge: 'المرجعي الكانوني',
-    summary: 'المعيار الأصلي المعتمد (325,754 حرفاً). يسند (ئ ← ي) و(ؤ ← و)، و(ة ← ت)، و(ى ← ي)، ويستبعد الخنجرية.'
+    summary: 'المعيار الأصلي المعتمد للمصحف النشط. يسند (ئ ← ي) و(ؤ ← و)، و(ة ← ت)، و(ى ← ي)، ويستبعد الخنجرية.'
   },
   preset_dotless_categories: {
     shortName: 'معيار رسم المصحف العتيق',
@@ -108,7 +109,15 @@ export const GlobalStandardsSwitcher: React.FC<GlobalStandardsSwitcherProps> = (
     setActiveProfileId, 
     isBaselineActive 
   } = useStatisticalStandards();
-  
+  const corpusCtx = useSafeQuranCorpus();
+  const activeBaselineDataset = corpusCtx
+    ? (corpusCtx.activeMushaf === 'madani' ? corpusCtx.madaniDataset : corpusCtx.kufiDataset)
+    : undefined;
+  const baselineTotalUnits =
+    activeBaselineDataset?.macroStats?.totalQuranChars ??
+    corpusCtx?.macroStats?.totalQuranChars ??
+    0;
+
   const [isOpen, setIsOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -282,16 +291,18 @@ export const GlobalStandardsSwitcher: React.FC<GlobalStandardsSwitcherProps> = (
 
                           {/* Short Description */}
                           <p className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                            {meta?.summary || profile.description}
+                            {profile.id === 'preset_baseline_28' && baselineTotalUnits > 0
+                              ? `المعيار الأصلي المعتمد (${baselineTotalUnits.toLocaleString()} حرفاً في المصحف النشط). يسند (ئ ← ي) و(ؤ ← و)، و(ة ← ت)، و(ى ← ي)، ويستبعد الخنجرية.`
+                              : (meta?.summary || profile.description)}
                           </p>
 
                           {/* Dynamic Categories Meta */}
                           <div className="text-[10px] font-mono mt-1.5 flex items-center gap-1.5 text-[#53605E] dark:text-[#8EABA6]">
                             <span className="font-semibold">{terminalCount} فئة إحصائية</span>
-                            {profile.id === 'preset_baseline_28' && (
+                            {profile.id === 'preset_baseline_28' && baselineTotalUnits > 0 && (
                               <>
                                 <span aria-hidden="true">·</span>
-                                <span>325,754 وحدة إحصائية</span>
+                                <span>{baselineTotalUnits.toLocaleString()} وحدة إحصائية</span>
                               </>
                             )}
                           </div>

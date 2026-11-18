@@ -205,13 +205,22 @@ export function computeHawameemReport(
   Object.values(letterStats.globalStats || {}).forEach(stat => {
     quranTotalLetters += stat.totalOccurrences || 0;
   });
-  if (quranTotalLetters === 0) quranTotalLetters = 326048; // fallback to standard count
+  if (quranTotalLetters === 0) {
+    quranTotalLetters = allSurahs.reduce(
+      (sum, s) => sum + (s.letters?.totalLettersPlain || s.totalChars || 0),
+      0
+    );
+  }
 
-  const quranGlobalHa = letterStats.globalStats?.['ح']?.totalOccurrences || 4138;
-  const quranGlobalMeem = letterStats.globalStats?.['م']?.totalOccurrences || 26732;
+  const quranGlobalHa =
+    letterStats.globalStats?.['ح']?.totalOccurrences ??
+    allSurahs.reduce((sum, s) => sum + (s.letters?.plainCounts?.['ح'] || 0), 0);
+  const quranGlobalMeem =
+    letterStats.globalStats?.['م']?.totalOccurrences ??
+    allSurahs.reduce((sum, s) => sum + (s.letters?.plainCounts?.['م'] || 0), 0);
 
-  const quranGlobalHaPct = (quranGlobalHa / quranTotalLetters) * 100;
-  const quranGlobalMeemPct = (quranGlobalMeem / quranTotalLetters) * 100;
+  const quranGlobalHaPct = quranTotalLetters > 0 ? (quranGlobalHa / quranTotalLetters) * 100 : 0;
+  const quranGlobalMeemPct = quranTotalLetters > 0 ? (quranGlobalMeem / quranTotalLetters) * 100 : 0;
   const quranGlobalHaPlusMeemPct = quranGlobalHaPct + quranGlobalMeemPct;
 
   let totalHawameemVerses = 0;
@@ -245,12 +254,13 @@ export function computeHawameemReport(
     });
 
     // Compute letter deviations from global Quran average
+    const activeCategories = letterStats.letters?.length ? letterStats.letters : ARABIC_LETTERS;
     const letterDeviations: Record<string, number> = {};
-    ARABIC_LETTERS.forEach(char => {
+    activeCategories.forEach(char => {
       const charCount = letters.plainCounts[char] || 0;
       const charPct = totalChars > 0 ? (charCount / totalChars) * 100 : 0;
       const globalCharTotal = letterStats.globalStats?.[char]?.totalOccurrences || 0;
-      const globalCharPct = (globalCharTotal / quranTotalLetters) * 100;
+      const globalCharPct = quranTotalLetters > 0 ? (globalCharTotal / quranTotalLetters) * 100 : 0;
       letterDeviations[char] = Number((charPct - globalCharPct).toFixed(3));
     });
 
@@ -281,12 +291,13 @@ export function computeHawameemReport(
     ? Number(((totalHawameemHaPlusMeem / totalHawameemLetters) * 100).toFixed(2)) 
     : 0;
 
-  // Inter-Hawameem Cosine Similarity Matrix (7x7) based on 28-letter relative vectors
+  // Inter-Hawameem Cosine Similarity Matrix (7x7) based on active category relative vectors
+  const matrixCategories = letterStats.letters?.length ? letterStats.letters : ARABIC_LETTERS;
   const similarityMatrix7x7: { surahA: number; surahB: number; similarity: number }[] = [];
   hawameemSurahs.forEach(sA => {
-    const vecA = ARABIC_LETTERS.map(c => sA.letters.plainPercentages[c] || 0);
+    const vecA = matrixCategories.map(c => sA.letters.plainPercentages[c] || 0);
     hawameemSurahs.forEach(sB => {
-      const vecB = ARABIC_LETTERS.map(c => sB.letters.plainPercentages[c] || 0);
+      const vecB = matrixCategories.map(c => sB.letters.plainPercentages[c] || 0);
       const sim = computeCosineSimilarity(vecA, vecB);
       similarityMatrix7x7.push({
         surahA: sA.number,

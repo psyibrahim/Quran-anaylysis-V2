@@ -79,31 +79,31 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
 
   // Deduplicated and bound-checked quick example numbers to guarantee uniqueness of React keys
   const charQuickExamples = useMemo(() => {
-    if (searchScope === 'surah' && activeSurahBounds) {
-      const total = activeSurahBounds.totalChars;
-      const candidates = [1, Math.round(total * 0.25), Math.round(total * 0.5), total];
-      return Array.from(new Set(candidates.filter(n => n >= 1 && n <= total))).sort((a, b) => a - b);
-    }
-    return [1, 1000, 50000, 100000, 300000];
-  }, [searchScope, activeSurahBounds]);
+    const total = searchScope === 'surah' && activeSurahBounds ? activeSurahBounds.totalChars : index.totalChars;
+    if (total <= 0) return [];
+    const candidates = searchScope === 'surah'
+      ? [1, Math.round(total * 0.25), Math.round(total * 0.5), total]
+      : [1, Math.min(1000, total), Math.round(total * 0.15), Math.round(total * 0.5), total];
+    return Array.from(new Set(candidates.filter(n => n >= 1 && n <= total))).sort((a, b) => a - b);
+  }, [searchScope, activeSurahBounds, index.totalChars]);
 
   const wordQuickExamples = useMemo(() => {
-    if (searchScope === 'surah' && activeSurahBounds) {
-      const total = activeSurahBounds.totalWords;
-      const candidates = [1, Math.round(total * 0.25), Math.round(total * 0.5), total];
-      return Array.from(new Set(candidates.filter(n => n >= 1 && n <= total))).sort((a, b) => a - b);
-    }
-    return [1, 500, 10000, 25000, 77000];
-  }, [searchScope, activeSurahBounds]);
+    const total = searchScope === 'surah' && activeSurahBounds ? activeSurahBounds.totalWords : index.totalWords;
+    if (total <= 0) return [];
+    const candidates = searchScope === 'surah'
+      ? [1, Math.round(total * 0.25), Math.round(total * 0.5), total]
+      : [1, Math.min(500, total), Math.round(total * 0.15), Math.round(total * 0.5), total];
+    return Array.from(new Set(candidates.filter(n => n >= 1 && n <= total))).sort((a, b) => a - b);
+  }, [searchScope, activeSurahBounds, index.totalWords]);
 
   const verseQuickExamples = useMemo(() => {
-    if (searchScope === 'surah' && activeSurahBounds) {
-      const total = activeSurahBounds.totalVerses;
-      const candidates = [1, Math.max(1, Math.round(total * 0.5)), total];
-      return Array.from(new Set(candidates.filter(n => n >= 1 && n <= total))).sort((a, b) => a - b);
-    }
-    return [1, 7, 286, 1000, 6236];
-  }, [searchScope, activeSurahBounds]);
+    const total = searchScope === 'surah' && activeSurahBounds ? activeSurahBounds.totalVerses : index.totalVerses;
+    if (total <= 0) return [];
+    const candidates = searchScope === 'surah'
+      ? [1, Math.max(1, Math.round(total * 0.5)), total]
+      : [1, Math.min(7, total), Math.min(286, total), Math.round(total * 0.5), total];
+    return Array.from(new Set(candidates.filter(n => n >= 1 && n <= total))).sort((a, b) => a - b);
+  }, [searchScope, activeSurahBounds, index.totalVerses]);
 
   // Mode and inputs state
   const [mode, setMode] = useState<ExplorerSearchMode>('char');

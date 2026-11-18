@@ -8,17 +8,22 @@
  * mathematical fidelity to the canonical formulas.
  */
 
-import { SurahData } from '../types';
+import { SurahData, MushafType } from '../types';
+import { StatisticalStandardProfile } from '../types/statisticalStandards';
+import { getTerminalCategories } from './statisticalStandardsEngine';
 import { calculatePhoneticStats } from './phonetics';
 import { 
+  calculateLettersSimilarity,
   getCadenceBounds, 
   getSurahWordFrequencyMap,
+  getWordRulesSignature,
+  isDefaultWordRules,
   resolveSurahMushaf,
   SimilarityCriterionId 
 } from './similarityMetrics';
 
 export interface PrecomputedSurahFeatures {
-  // 1. Phonetics (13 dimensions)
+  // 1. Phonetics (14 dimensions including unclassifiedPercentage)
   phoneticVectors: Float64Array[];
   phoneticNorms: Float64Array;
 
@@ -39,20 +44,29 @@ export interface PrecomputedSurahFeatures {
   vocabSumP: Float64Array;
 }
 
-// Per-array reference feature cache to ensure extraction happens at most once per dataset
-const featureWeakCache = new WeakMap<SurahData[], PrecomputedSurahFeatures>();
+// Per-array & per-profile/corpus feature cache to ensure extraction runs once per dataset+profile+corpus
+const featureWeakCache = new WeakMap<SurahData[], Map<string, PrecomputedSurahFeatures>>();
 
 /**
- * Extracts and normalizes feature vectors for all 114 Surahs in O(N).
+ * Extracts and normalizes feature vectors for all Surahs in O(N).
  */
-export function extractSurahFeatures(allSurahs: SurahData[]): PrecomputedSurahFeatures {
-  if (featureWeakCache.has(allSurahs)) {
-    return featureWeakCache.get(allSurahs)!;
+export function extractSurahFeatures(
+  allSurahs: SurahData[],
+  profile?: StatisticalStandardProfile,
+  corpusId?: string
+): PrecomputedSurahFeatures {
+  const categorySymbols = profile ? getTerminalCategories(profile).map(c => c.symbol) : undefined;
+  const wordRulesSig = profile?.wordRules ? getWordRulesSignature(profile.wordRules) : 'default';
+  const cacheKey = `${corpusId || ''}|${profile?.id || ''}|${profile?.hash || ''}|${wordRulesSig}|${categorySymbols?.join(',') || ''}`;
+
+  let innerCache = featureWeakCache.get(allSurahs);
+  if (innerCache && innerCache.has(cacheKey)) {
+    return innerCache.get(cacheKey)!;
   }
 
   const count = allSurahs.length;
 
-  // 1. Phonetic 13-dimensional vectors
+  // 1. Phonetic 14-dimensional vectors (includes unclassifiedPercentage)
   const phoneticVectors: Float64Array[] = new Array(count);
   const phoneticNorms: Float64Array = new Float64Array(count);
   for (let i = 0; i < count; i++) {
@@ -71,11 +85,12 @@ export function extractSurahFeatures(allSurahs: SurahData[]): PrecomputedSurahFe
       p.elevation.istiila.percentage,
       p.elevation.istifal.percentage,
       p.specialTraits.qalqalah.percentage,
-      p.specialTraits.ghunnah.percentage
+      p.specialTraits.ghunnah.percentage,
+      p.unclassifiedPercentage
     ]);
     phoneticVectors[i] = v;
     let sumSq = 0;
-    for (let k = 0; k < 13; k++) sumSq += v[k] * v[k];
+    for (let k = 0; k < 14; k++) sumSq += v[k] * v[k];
     phoneticNorms[i] = Math.sqrt(sumSq);
   }
 
@@ -121,7 +136,7 @@ export function extractSurahFeatures(allSurahs: SurahData[]): PrecomputedSurahFe
   }
 
   // 4. Cadence 4-coordinate normalized space
-  const bounds = getCadenceBounds(allSurahs);
+  const bounds = getCadenceBounds(allSurahs, corpusId);
   const cadenceVectors: Float64Array[] = new Array(count);
   const keys = ['avgAyahLengthWords', 'avgAyahLengthChars', 'verseLengthStdDev', 'avgWordLength'] as const;
   for (let i = 0; i < count; i++) {
@@ -135,21 +150,36 @@ export function extractSurahFeatures(allSurahs: SurahData[]): PrecomputedSurahFe
     cadenceVectors[i] = v;
   }
 
-  // 5. Vocabulary normalized word relative probabilities
+  // 5. Vocabulary normalized word relative probabilities (respecting active profile wordRules & corpusId)
   const vocabProbMaps: Map<string, number>[] = new Array(count);
   const vocabWordsList: string[][] = new Array(count);
   const vocabSumP = new Float64Array(count);
 
-  const datasetMushaf = allSurahs[0]?.mushaf || resolveSurahMushaf(allSurahs[0]);
+  const hasCustomWordRules = Boolean(profile && !isDefaultWordRules(profile.wordRules));
+  const explicitCorpusMushaf: MushafType | undefined =
+    corpusId === 'kufi' || corpusId === 'madani' ? corpusId : undefined;
+  const datasetMushaf = explicitCorpusMushaf || allSurahs[0]?.mushaf || resolveSurahMushaf(allSurahs[0]);
 
   for (let i = 0; i < count; i++) {
     const s = allSurahs[i];
-    const sMushaf = s.mushaf || datasetMushaf;
-    const freq: Record<string, number> = (s as any)?.wordFrequencies || (s?.number ? getSurahWordFrequencyMap(s.number, sMushaf) : {});
-    const nWords = (typeof s.totalWords === 'number' && s.totalWords > 0)
-      ? s.totalWords
-      : Object.values(freq).reduce((a: number, b: any) => a + (Number.isFinite(Number(b)) && Number(b) > 0 ? Number(b) : 0), 0);
-    
+    const sMushaf: MushafType = explicitCorpusMushaf || s.mushaf || datasetMushaf;
+    const sMatchesMushaf = s.mushaf ? s.mushaf === sMushaf : resolveSurahMushaf(s) === sMushaf;
+    const hasCustomFreq = Boolean((s as any)?.wordFrequencies);
+    const freq: Record<string, number> =
+      (s as any)?.wordFrequencies ||
+      (s?.number ? getSurahWordFrequencyMap(s.number, sMushaf, undefined, profile) : {});
+    const nWords =
+      typeof s.totalWords === 'number' &&
+      s.totalWords > 0 &&
+      !hasCustomFreq &&
+      !hasCustomWordRules &&
+      sMatchesMushaf
+        ? s.totalWords
+        : Object.values(freq).reduce(
+            (a: number, b: any) => a + (Number.isFinite(Number(b)) && Number(b) > 0 ? Number(b) : 0),
+            0
+          );
+
     const probMap = new Map<string, number>();
     const words: string[] = [];
     let sumP = 0;
@@ -182,28 +212,34 @@ export function extractSurahFeatures(allSurahs: SurahData[]): PrecomputedSurahFe
     vocabSumP
   };
 
-  featureWeakCache.set(allSurahs, features);
+  if (!innerCache) {
+    innerCache = new Map<string, PrecomputedSurahFeatures>();
+    featureWeakCache.set(allSurahs, innerCache);
+  }
+  innerCache.set(cacheKey, features);
   return features;
 }
 
 /**
- * Computes the full 114x114 similarity matrix for any criterion.
- * Guarantees bit-for-bit mathematical equivalence to the original functions.
+ * Computes the full N×N similarity matrix for any criterion.
+ * Guarantees exact mathematical equivalence to the canonical pairwise functions.
  */
 export function computeSimilarityMatrix(
   criterion: SimilarityCriterionId,
   allSurahs: SurahData[],
   baseLettersMatrix?: number[][],
-  features?: PrecomputedSurahFeatures
+  features?: PrecomputedSurahFeatures,
+  profile?: StatisticalStandardProfile,
+  corpusId?: string
 ): number[][] {
   const count = allSurahs.length;
 
-  // Letters fast path: directly return the base letters matrix
-  if (criterion === 'letters' && baseLettersMatrix) {
+  // Letters fast path: directly return the base letters matrix when present and sized correctly
+  if (criterion === 'letters' && baseLettersMatrix && baseLettersMatrix.length === count) {
     return baseLettersMatrix;
   }
 
-  const feat = features || extractSurahFeatures(allSurahs);
+  const feat = features || extractSurahFeatures(allSurahs, profile, corpusId);
   const mat: number[][] = Array.from({ length: count }, () => new Array(count).fill(0));
 
   // Initialize diagonal identity (100.0)
@@ -212,6 +248,19 @@ export function computeSimilarityMatrix(
   }
 
   switch (criterion) {
+    case 'letters': {
+      const categorySymbols = profile ? getTerminalCategories(profile).map(c => c.symbol) : undefined;
+      for (let i = 0; i < count; i++) {
+        mat[i][i] = 1;
+        for (let j = i + 1; j < count; j++) {
+          const val = Number((calculateLettersSimilarity(allSurahs[i], allSurahs[j], categorySymbols) / 100).toFixed(4));
+          mat[i][j] = val;
+          mat[j][i] = val;
+        }
+      }
+      break;
+    }
+
     case 'phonetics': {
       const { phoneticVectors, phoneticNorms } = feat;
       for (let i = 0; i < count; i++) {
@@ -226,7 +275,7 @@ export function computeSimilarityMatrix(
             continue;
           }
           let dot = 0;
-          for (let k = 0; k < 13; k++) {
+          for (let k = 0; k < 14; k++) {
             dot += v1[k] * v2[k];
           }
           const sim = Number(((dot / (norm1 * norm2)) * 100).toFixed(1));
@@ -363,20 +412,20 @@ export function computeSimilarityMatrix(
     case 'composite': {
       // Composite is linear combination of all 6 dimensions:
       // (0.25 * l) + (0.15 * p) + (0.20 * e) + (0.15 * d) + (0.15 * c) + (0.10 * v)
-      const pMat = computeSimilarityMatrix('phonetics', allSurahs, baseLettersMatrix, feat);
-      const eMat = computeSimilarityMatrix('verse_endings', allSurahs, baseLettersMatrix, feat);
-      const dMat = computeSimilarityMatrix('diacritics', allSurahs, baseLettersMatrix, feat);
-      const cMat = computeSimilarityMatrix('cadence', allSurahs, baseLettersMatrix, feat);
-      const vMat = computeSimilarityMatrix('vocabulary', allSurahs, baseLettersMatrix, feat);
+      const pMat = computeSimilarityMatrix('phonetics', allSurahs, baseLettersMatrix, feat, profile, corpusId);
+      const eMat = computeSimilarityMatrix('verse_endings', allSurahs, baseLettersMatrix, feat, profile, corpusId);
+      const dMat = computeSimilarityMatrix('diacritics', allSurahs, baseLettersMatrix, feat, profile, corpusId);
+      const cMat = computeSimilarityMatrix('cadence', allSurahs, baseLettersMatrix, feat, profile, corpusId);
+      const vMat = computeSimilarityMatrix('vocabulary', allSurahs, baseLettersMatrix, feat, profile, corpusId);
 
-      const lMat = baseLettersMatrix || mat;
+      const categorySymbols = profile ? getTerminalCategories(profile).map(c => c.symbol) : undefined;
 
       for (let i = 0; i < count; i++) {
         mat[i][i] = 100;
         for (let j = i + 1; j < count; j++) {
-          const l = lMat[i]?.[j] !== undefined
-            ? (lMat[i][j] <= 1.0 ? Number((lMat[i][j] * 100).toFixed(1)) : lMat[i][j])
-            : 0;
+          const l = baseLettersMatrix && baseLettersMatrix.length === count && baseLettersMatrix[i]?.[j] !== undefined
+            ? (baseLettersMatrix[i][j] <= 1.0 ? Number((baseLettersMatrix[i][j] * 100).toFixed(1)) : baseLettersMatrix[i][j])
+            : calculateLettersSimilarity(allSurahs[i], allSurahs[j], categorySymbols);
           const p = pMat[i][j];
           const e = eMat[i][j];
           const d = dMat[i][j];
