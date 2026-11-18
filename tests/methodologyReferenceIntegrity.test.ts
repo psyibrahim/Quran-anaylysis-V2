@@ -40,7 +40,7 @@ describe('Methodology Reference Integrity & Completeness Contract', () => {
     }
   });
 
-  test('2. Every room/tool entry implements all 14 mandatory documentation sections', () => {
+  test('2. Every room/tool entry implements all 13 academic sections plus isolated implementation inventory', () => {
     assert.ok(TOOL_METHODOLOGY_SPECS.length >= 20, 'Should document all main rooms and sub-tools');
 
     for (const spec of TOOL_METHODOLOGY_SPECS) {
@@ -72,10 +72,10 @@ describe('Methodology Reference Integrity & Completeness Contract', () => {
         `${spec.id}: missing section 12 linguisticOrReferenceChecks`
       );
       assert.ok(spec.limitationsAndUnresolved.length >= 1, `${spec.id}: missing section 13`);
-      assert.ok(spec.implementationDetails.components.length >= 1, `${spec.id}: missing section 14 components`);
+      assert.ok(spec.implementationDetails.components.length >= 1, `${spec.id}: missing developer inventory components`);
       assert.ok(
         spec.implementationDetails.enginesAndUtils.length > 0 || spec.implementationDetails.dataFiles.length > 0,
-        `${spec.id}: missing section 14 engines/data`
+        `${spec.id}: missing developer inventory engines/data`
       );
     }
   });
@@ -97,7 +97,7 @@ describe('Methodology Reference Integrity & Completeness Contract', () => {
     }
   });
 
-  test('4. Every code, data, engine, component, and test file reference exists on disk', () => {
+  test('4. Every code, data, engine, component, and test file reference in developer inventory exists on disk', () => {
     for (const ch of CONCEPT_CHAPTERS) {
       for (const block of ch.blocks) {
         for (const ref of block.codeRefs ?? []) {
@@ -133,7 +133,6 @@ describe('Methodology Reference Integrity & Completeness Contract', () => {
     const documentedTabs = new Set(
       TOOL_METHODOLOGY_SPECS.map((t) => t.tabId).filter((x): x is string => Boolean(x))
     );
-    // Secondary views consolidated inside LettersLab or SimilarityClusters whose tabId maps to parent room
     const consolidatedSubTabs: Record<string, string> = {
       'letters-comparator': 'letters-heatmap',
       'letters-extremes': 'letters-heatmap',
@@ -150,18 +149,24 @@ describe('Methodology Reference Integrity & Completeness Contract', () => {
     }
   });
 
-  test('6. Search catalog helper supports Arabic diacritic-insensitive lookup', () => {
+  test('6. Search catalog helper supports Arabic diacritic-insensitive lookup and excludes developer paths', () => {
     const res1 = searchMethodologyCatalog('واو العطف');
     assert.ok(res1.some((i) => i.doc.id === 'statistical-standards-methodology'));
 
-    const res2 = searchMethodologyCatalog('JSD');
+    const res2 = searchMethodologyCatalog('جينسن');
     assert.ok(res2.some((i) => i.doc.id === 'room-similarity'));
 
-    const res3 = searchMethodologyCatalog('UnifiedQuranSearchEngine');
+    const res3 = searchMethodologyCatalog('الشرطة المائلة');
     assert.ok(res3.some((i) => i.doc.id === 'unified-search-methodology'));
+
+    const devLeak = searchMethodologyCatalog('UnifiedQuranSearchEngine');
+    assert.equal(devLeak.length, 0, 'Academic catalog search must NOT index developer class/file names');
+
+    const fileLeak = searchMethodologyCatalog('statisticalStandards.ts');
+    assert.equal(fileLeak.length, 0, 'Academic catalog search must NOT index .ts filenames');
   });
 
-  test('7. Standalone page wiring and Heritage Editorial Zero-Pill design compliance', () => {
+  test('7. Standalone page wiring, Heritage Editorial Zero-Pill compliance, and academic/developer isolation', () => {
     const navbarSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/Navbar.tsx'), 'utf8');
     const appSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/App.tsx'), 'utf8');
     const pageSrc = fs.readFileSync(
@@ -174,5 +179,77 @@ describe('Methodology Reference Integrity & Completeness Contract', () => {
     assert.ok(pageSrc.includes('المرجع المنهجي — بصمة السور'), 'Page must carry exact canonical Arabic title');
     assert.ok(pageSrc.includes('العودة إلى التطبيق'), 'Page must include explicit Return to App button');
     assert.ok(!pageSrc.includes('rounded-full'), 'Zero-pill rule: no rounded-full pills in MethodologyReferencePage');
+    assert.ok(
+      pageSrc.includes("useState<ReferenceViewMode>('academic')"),
+      'Default reference mode must strictly be academic researcher UI'
+    );
+    assert.ok(
+      pageSrc.includes("viewMode === 'developer'"),
+      'Developer technical appendix must be strictly gated behind explicit developer viewMode'
+    );
+  });
+
+  test('8. Strict Academic Prose Purity Audit: zero code files, identifiers, backticks, or software jargon in researcher fields', () => {
+    const forbiddenPatterns: { label: string; regex: RegExp }[] = [
+      { label: 'file extension', regex: /\.(ts|tsx|js|cjs|jsx|json|md)\b/i },
+      { label: 'source path', regex: /(?:^|[\s(])(src|tests|scripts)\//i },
+      { label: 'backtick formatting', regex: /`/ },
+      {
+        label: 'software/code identifier',
+        regex: /\b(localStorage|UTF-16|Web Worker|Worker|npm|tsc|React|Vite|JSON|Tailwind|activeProfile|tokenizationStrategy|getEffectiveSurahsAndStats|UnifiedQuranSearchEngine|parseSearchQuery|orthographicNormalizer|mushafRasmMatcher|TextUthmani|plainCounts|mushaf_rasm|waw_conjunction|morphological_clitics|isDetachedPrefix|hasIndependentBasmalah|totalAnalyticalUnits|validateMappingChain|offsetMapping|isOutlierTestEligible|Unicode)\b/i,
+      },
+      {
+        label: 'internal profile/code abbreviation',
+        regex: /\b(L[1-5]|C0[12]|U\+|N_active|V_surah|A_surah|CumPct|Happy\/Hapax)\b/,
+      },
+    ];
+
+    const violations: string[] = [];
+
+    const checkValue = (value: unknown, trail: string) => {
+      if (typeof value === 'string') {
+        for (const { label, regex } of forbiddenPatterns) {
+          const match = value.match(regex);
+          if (match) {
+            violations.push(`${trail} -> [${label}: "${match[0]}"] in "${value.slice(0, 120)}..."`);
+          }
+        }
+        return;
+      }
+      if (Array.isArray(value)) {
+        value.forEach((item, idx) => checkValue(item, `${trail}[${idx}]`));
+        return;
+      }
+      if (value && typeof value === 'object') {
+        for (const [k, v] of Object.entries(value)) {
+          // Skip purely internal/developer-quarantined metadata fields
+          if (
+            k === 'id' ||
+            k === 'tabId' ||
+            k === 'relatedIds' ||
+            k === 'version' ||
+            k === 'lastUpdated' ||
+            k === 'status' ||
+            k === 'codeRefs' ||
+            k === 'testFiles' ||
+            k === 'implementationDetails' ||
+            k === 'group'
+          ) {
+            continue;
+          }
+          checkValue(v, `${trail}.${k}`);
+        }
+      }
+    };
+
+    checkValue(METHODOLOGY_MANUAL_SYNC_INFO, 'METHODOLOGY_MANUAL_SYNC_INFO');
+    checkValue(CONCEPT_CHAPTERS, 'CONCEPT_CHAPTERS');
+    checkValue(TOOL_METHODOLOGY_SPECS, 'TOOL_METHODOLOGY_SPECS');
+
+    assert.equal(
+      violations.length,
+      0,
+      `Found ${violations.length} developer/code leakage violations in academic researcher prose:\n${violations.slice(0, 25).join('\n')}`
+    );
   });
 });

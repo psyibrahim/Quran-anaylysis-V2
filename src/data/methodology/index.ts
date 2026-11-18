@@ -31,10 +31,10 @@ export interface MethodologySyncMetadata {
 }
 
 export const METHODOLOGY_MANUAL_SYNC_INFO: MethodologySyncMetadata = {
-  version: '2.1.0',
+  version: '2.2.0',
   lastUpdated: '2026-11-18',
   syncNotice:
-    'مرجع محكّم ومحدّث يدوياً بمطابقة مباشرة مع الشيفرة المصدرية، والمحركات، ومصفوفات البيانات، ومجموعات الاختبار الآلي في التطبيق (التحديث يدوي وليس تلقائياً عند تغيير الشيفرة).',
+    'مرجع علمي محكّم ومحدّث يدوياً بمطابقة دقيقة مع بنية المعطيات القرآنية، وقواعد العدّ والتطبيع، والمعادلات الإحصائية المعتمدة في التطبيق (يخضع للمراجعة اليدوية عند أي تعديل منهجي).',
 };
 
 export const CONCEPT_CHAPTERS: readonly ConceptMethodologyDoc[] = [
@@ -110,12 +110,11 @@ function normalizeForSearch(text: string): string {
 }
 
 function collectConceptSearchText(doc: ConceptMethodologyDoc): string {
-  const parts: string[] = [doc.id, doc.chapterCode, doc.title, doc.subtitle, doc.summary];
+  const parts: string[] = [doc.chapterCode, doc.title, doc.subtitle, doc.summary];
   for (const block of doc.blocks) {
     parts.push(block.heading, ...block.paragraphs);
     if (block.bullets) parts.push(...block.bullets);
     if (block.calloutNote) parts.push(block.calloutNote);
-    if (block.codeRefs) parts.push(...block.codeRefs);
     if (block.formulas) {
       for (const f of block.formulas) {
         parts.push(f.label, f.expression, f.notes ?? '', ...f.variables.map((v) => `${v.symbol} ${v.meaning}`));
@@ -137,11 +136,9 @@ function collectConceptSearchText(doc: ConceptMethodologyDoc): string {
 
 function collectToolSearchText(doc: ToolMethodologySpec): string {
   const parts: string[] = [
-    doc.id,
     doc.title,
     doc.roomName,
     doc.groupLabel,
-    doc.tabId ?? '',
     doc.summary,
     doc.objectiveAndResearchQuestion,
     doc.inputDataAndSources,
@@ -166,11 +163,7 @@ function collectToolSearchText(doc: ToolMethodologySpec): string {
     doc.verificationAndTests.summary,
     ...doc.verificationAndTests.automatedTests,
     ...doc.verificationAndTests.linguisticOrReferenceChecks,
-    ...doc.verificationAndTests.testFiles,
     ...doc.limitationsAndUnresolved,
-    ...doc.implementationDetails.components,
-    ...doc.implementationDetails.enginesAndUtils,
-    ...doc.implementationDetails.dataFiles,
   ];
   return parts.join(' ');
 }

@@ -44,8 +44,9 @@ export interface MethodologyReferencePageProps {
 }
 
 type SelectedView = { kind: 'overview' } | { kind: 'entry'; id: string };
+type ReferenceViewMode = 'academic' | 'developer';
 
-const TOOL_SECTION_TITLES: readonly { key: string; num: number; label: string }[] = [
+const ACADEMIC_TOOL_SECTIONS: readonly { key: string; num: number; label: string }[] = [
   { key: 's1', num: 1, label: 'الهدف والسؤال البحثي' },
   { key: 's2', num: 2, label: 'البيانات الداخلة ومصدرها' },
   { key: 's3', num: 3, label: 'الروايات المدعومة' },
@@ -57,9 +58,8 @@ const TOOL_SECTION_TITLES: readonly { key: string; num: number; label: string }[
   { key: 's9', num: 9, label: 'الاستبعادات وتأثيرها في النتائج' },
   { key: 's10', num: 10, label: 'الإعدادات الافتراضية والاختيارية' },
   { key: 's11', num: 11, label: 'مثال فعلي قابل لإعادة الحساب' },
-  { key: 's12', num: 12, label: 'طريقة التحقق والاختبارات' },
+  { key: 's12', num: 12, label: 'طرائق التحقق والضبط العلمي' },
   { key: 's13', num: 13, label: 'القيود والحالات غير المحسومة' },
-  { key: 's14', num: 14, label: 'المكونات والمحركات والملفات البرمجية المسؤولة عن التنفيذ' },
 ];
 
 const STATUS_STYLE_TEXT: Record<MethodologyStatus, string> = {
@@ -195,14 +195,15 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
   currentAppTab,
   currentAppTabLabel,
 }) => {
+  const [viewMode, setViewMode] = useState<ReferenceViewMode>('academic');
   const [selectedView, setSelectedView] = useState<SelectedView>({ kind: 'overview' });
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | MethodologyStatus>('all');
   const [mobileTocOpen, setMobileTocOpen] = useState(false);
 
-  // Per-tool open sections state (default all open when viewing a tool)
+  // Per-tool open sections state (default all 13 academic sections open)
   const [openToolSections, setOpenToolSections] = useState<Set<string>>(
-    () => new Set(TOOL_SECTION_TITLES.map((s) => s.key))
+    () => new Set(ACADEMIC_TOOL_SECTIONS.map((s) => s.key))
   );
   // Collapsible concept blocks (default all open)
   const [collapsedConceptBlocks, setCollapsedConceptBlocks] = useState<Set<string>>(() => new Set());
@@ -248,7 +249,7 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
   const navigateToEntry = (id: string) => {
     setSelectedView({ kind: 'entry', id });
     setMobileTocOpen(false);
-    setOpenToolSections(new Set(TOOL_SECTION_TITLES.map((s) => s.key)));
+    setOpenToolSections(new Set(ACADEMIC_TOOL_SECTIONS.map((s) => s.key)));
     setCollapsedConceptBlocks(new Set());
   };
 
@@ -256,7 +257,7 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
-  }, [selectedView]);
+  }, [selectedView, viewMode]);
 
   const toggleToolSection = (key: string) => {
     setOpenToolSections((prev) => {
@@ -268,7 +269,7 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
   };
 
   const expandAllCurrent = () => {
-    setOpenToolSections(new Set(TOOL_SECTION_TITLES.map((s) => s.key)));
+    setOpenToolSections(new Set(ACADEMIC_TOOL_SECTIONS.map((s) => s.key)));
     setCollapsedConceptBlocks(new Set());
   };
 
@@ -297,7 +298,7 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
     });
   };
 
-  const isAllToolSectionsOpen = openToolSections.size === TOOL_SECTION_TITLES.length;
+  const isAllToolSectionsOpen = openToolSections.size === ACADEMIC_TOOL_SECTIONS.length;
 
   const statusCounts = useMemo(() => {
     let verified = 0;
@@ -494,24 +495,6 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
                       {block.calloutNote}
                     </div>
                   )}
-
-                  {block.codeRefs && block.codeRefs.length > 0 && (
-                    <div className="border-t border-[#E8E2D6] dark:border-[#23302D] pt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#7B8885] dark:text-[#B7C1BC]">
-                      <span className="font-bold flex items-center gap-1">
-                        <Code2 className="w-3.5 h-3.5" />
-                        المراجع المصدرية:
-                      </span>
-                      {block.codeRefs.map((ref, rIdx) => (
-                        <code
-                          key={rIdx}
-                          dir="ltr"
-                          className="font-mono text-[11px] text-[#1A5C5C] dark:text-[#C5A16A]"
-                        >
-                          {ref}
-                        </code>
-                      ))}
-                    </div>
-                  )}
                 </div>
               )}
             </section>
@@ -641,7 +624,7 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
               <div className="rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817] p-3.5 space-y-2">
                 <div className="text-xs font-bold text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-1.5">
                   <FlaskConical className="w-3.5 h-3.5 shrink-0" />
-                  <span>الاختبارات البرمجية الآلية</span>
+                  <span>التحقق الحسابي والاتساق الآلي</span>
                 </div>
                 <ul className="space-y-1.5 text-xs text-[#0F1419] dark:text-[#F4F0E7] pr-4 list-disc leading-relaxed">
                   {spec.verificationAndTests.automatedTests.map((t, idx) => (
@@ -662,24 +645,8 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
               </div>
             </div>
             <div className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
-              <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">طبيعة التحقق: </span>
+              <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">طبيعة الضبط العلمي: </span>
               {spec.verificationAndTests.verificationTypeNote}
-            </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#7B8885] dark:text-[#B7C1BC] pt-1">
-              <span className="font-bold">ملفات الاختبار المسجلة:</span>
-              {spec.verificationAndTests.testFiles.length > 0 ? (
-                spec.verificationAndTests.testFiles.map((tf, idx) => (
-                  <code
-                    key={idx}
-                    dir="ltr"
-                    className="font-mono text-[11px] text-[#1A5C5C] dark:text-[#C5A16A]"
-                  >
-                    {tf}
-                  </code>
-                ))
-              ) : (
-                <span>لا يوجد ملف اختبار آلي مخصص مسجّل لهذه الوحدة</span>
-              )}
             </div>
           </div>
         );
@@ -692,35 +659,6 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
               </li>
             ))}
           </ul>
-        );
-      case 's14':
-        return (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-            <div className="rounded-[6px] border border-[#E8E2D6] dark:border-[#23302D] bg-[#F7F4EA]/70 dark:bg-[#101817]/70 p-3 space-y-1.5">
-              <div className="font-bold text-[#53605E] dark:text-[#B7C1BC]">المكونات الرسومية (Components)</div>
-              <ul className="space-y-1 font-mono text-[11px] text-[#1A5C5C] dark:text-[#C5A16A]" dir="ltr">
-                {spec.implementationDetails.components.map((c, idx) => (
-                  <li key={idx} className="truncate text-left" title={c}>{c}</li>
-                ))}
-              </ul>
-            </div>
-            <div className="rounded-[6px] border border-[#E8E2D6] dark:border-[#23302D] bg-[#F7F4EA]/70 dark:bg-[#101817]/70 p-3 space-y-1.5">
-              <div className="font-bold text-[#53605E] dark:text-[#B7C1BC]">المحركات والأدوات (Engines & Utils)</div>
-              <ul className="space-y-1 font-mono text-[11px] text-[#1A5C5C] dark:text-[#C5A16A]" dir="ltr">
-                {spec.implementationDetails.enginesAndUtils.map((u, idx) => (
-                  <li key={idx} className="truncate text-left" title={u}>{u}</li>
-                ))}
-              </ul>
-            </div>
-            <div className="rounded-[6px] border border-[#E8E2D6] dark:border-[#23302D] bg-[#F7F4EA]/70 dark:bg-[#101817]/70 p-3 space-y-1.5">
-              <div className="font-bold text-[#53605E] dark:text-[#B7C1BC]">ملفات البيانات والمصادر (Data)</div>
-              <ul className="space-y-1 font-mono text-[11px] text-[#1A5C5C] dark:text-[#C5A16A]" dir="ltr">
-                {spec.implementationDetails.dataFiles.map((d, idx) => (
-                  <li key={idx} className="truncate text-left" title={d}>{d}</li>
-                ))}
-              </ul>
-            </div>
-          </div>
         );
       default:
         return null;
@@ -744,14 +682,6 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
             <span className="font-mono tabular-nums">v{spec.version}</span>
             <span className="text-[#B8935F]">·</span>
             <span className="font-mono tabular-nums">{spec.lastUpdated}</span>
-            {spec.tabId && (
-              <>
-                <span className="text-[#B8935F]">·</span>
-                <code dir="ltr" className="font-mono text-[11px]">
-                  tab:{spec.tabId}
-                </code>
-              </>
-            )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -760,7 +690,7 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
               onClick={isAllToolSectionsOpen ? collapseAllCurrent : expandAllCurrent}
               className="px-2.5 py-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] text-[11px] font-medium text-[#1A5C5C] dark:text-[#C5A16A] hover:bg-[#F7F4EA] dark:hover:bg-[#101817] cursor-pointer"
             >
-              {isAllToolSectionsOpen ? 'طي كل البنود الـ 14' : 'توسيع كل البنود الـ 14'}
+              {isAllToolSectionsOpen ? 'طي كل البنود الـ 13' : 'توسيع كل البنود الـ 13'}
             </button>
           </div>
         </div>
@@ -772,9 +702,9 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
           {spec.summary}
         </p>
 
-        {/* Quick 14-section Index */}
+        {/* Quick 13-section Academic Index */}
         <div className="border-t border-[#E8E2D6] dark:border-[#23302D] pt-3 flex flex-wrap gap-x-3.5 gap-y-1 text-[11px]">
-          {TOOL_SECTION_TITLES.map((sec) => (
+          {ACADEMIC_TOOL_SECTIONS.map((sec) => (
             <a
               key={sec.key}
               href={`#tool-${spec.id}-${sec.key}`}
@@ -800,9 +730,9 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
         </div>
       </header>
 
-      {/* Sections 1 to 13 (Methodology) */}
+      {/* Sections 1 to 13 (Pure Academic Methodology) */}
       <div className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] divide-y divide-[#E8E2D6] dark:divide-[#23302D]">
-        {TOOL_SECTION_TITLES.slice(0, 13).map((sec) => {
+        {ACADEMIC_TOOL_SECTIONS.map((sec) => {
           const isOpen = openToolSections.has(sec.key);
           return (
             <section key={sec.key} id={`tool-${spec.id}-${sec.key}`}>
@@ -834,37 +764,12 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
         })}
       </div>
 
-      {/* Section 14 (Technical Execution Index — visually quieter footer card) */}
-      <section
-        id={`tool-${spec.id}-s14`}
-        className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0]/60 dark:bg-[#121C1B] overflow-hidden"
-      >
-        <button
-          type="button"
-          onClick={() => toggleToolSection('s14')}
-          className="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-right hover:bg-[#EDE8D8]/60 dark:hover:bg-[#142825] transition-colors cursor-pointer"
-          aria-expanded={openToolSections.has('s14')}
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Code2 className="w-4 h-4 text-[#7B8885] dark:text-[#B7C1BC] shrink-0" />
-            <span className="font-mono text-xs font-bold text-[#7B8885] tabular-nums shrink-0">14</span>
-            <h3 className="text-sm font-bold text-[#53605E] dark:text-[#B7C1BC]">
-              المكونات والمحركات والملفات البرمجية المسؤولة عن التنفيذ
-            </h3>
-          </div>
-          <ChevronDown
-            className={`w-4 h-4 text-[#7B8885] shrink-0 transition-transform duration-150 ${
-              openToolSections.has('s14') ? 'rotate-180' : ''
-            }`}
-          />
-        </button>
-        {openToolSections.has('s14') && (
-          <div className="px-5 pb-5 pt-2 border-t border-[#E8E2D6] dark:border-[#23302D] space-y-4">
-            {renderToolSectionBody(spec, 's14')}
-            {renderRelatedLinks(spec.relatedIds)}
-          </div>
-        )}
-      </section>
+      {/* Related Methodology Entries */}
+      {spec.relatedIds.length > 0 && (
+        <div className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] p-5">
+          {renderRelatedLinks(spec.relatedIds)}
+        </div>
+      )}
     </article>
   );
 
@@ -886,7 +791,7 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
         </h2>
 
         <p className="text-sm text-[#0F1419] dark:text-[#F4F0E7] leading-[1.9] max-w-[78ch]">
-          يُوثِّق هذا المرجع المستقل البنية المنهجية الكاملة لتطبيق «بصمة السور» من النص الخام في مصادره الكوفية والمدنية، مروراً بطبقات التطبيع اللغوي وبناء المعايير الإحصائية الثمانية وتجزئة الكلمات والوحدات، وانتهاءً بكل غرفة وأداة تحليلية ومعادلاتها وقيودها واختباراتها. الغاية أن يتمكّن أي باحث مستقل من تتبّع أي رقم أو رسم أو نتيجة معروضة في التطبيق وإعادة حسابها نظرياً وبرمجياً دون أي غموض.
+          يُوثِّق هذا المرجع المستقل البنية المنهجية الكاملة لتطبيق «بصمة السور» انطلاقاً من النصوص القرآنية المعتمدة في القراءتين الكوفية والمدنية، مروراً بمستويات التطبيع اللغوي وتحديد وحدات العدّ والمعايير الإحصائية الثمانية، وانتهاءً بكل غرفة وأداة تحليلية ومعادلاتها وقيودها وطرائق التحقق من اتساقها. الغاية أن يتمكّن أي باحث مستقل من تتبّع أي رقم أو رسم أو نتيجة معروضة في التطبيق وإعادة حسابها نظرياً وإحصائياً دون الحاجة إلى الاطلاع على تفاصيل التنفيذ الهندسي.
         </p>
 
         <div className="rounded-[6px] border border-[#B8935F]/45 dark:border-[#C5A16A]/45 bg-[#F7F2E8]/75 dark:bg-[#262118]/60 p-3.5 text-xs text-[#0F1419] dark:text-[#F4F0E7] leading-[1.85] space-y-1">
@@ -934,7 +839,7 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
 
           {filteredCatalog.length === 0 ? (
             <p className="text-xs text-[#7B8885] py-3">
-              لا توجد نتائج مطابقة للاستعلام «{searchQuery}». جرّب كلمات مثل: واو العطف، المسافات، ورش، حفص، زيف، جاكار، فاصلة، PCA.
+              لا توجد نتائج مطابقة للاستعلام «{searchQuery}». جرّب كلمات مثل: واو العطف، الألف الخنجرية، ورش، حفص، زيف، جاكار، فاصلة، المكوّنات الرئيسية.
             </p>
           ) : (
             <div className="divide-y divide-[#E8E2D6] dark:divide-[#23302D]">
@@ -1013,7 +918,7 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
             ثانياً: القسم د — توثيق جميع الغرف والأدوات الفرعية ({TOOL_METHODOLOGY_SPECS.length} أداة وغرفة)
           </h3>
           <p className="text-xs text-[#53605E] dark:text-[#B7C1BC]">
-            كل وثيقة أداة منظّمة وفق القالب الموحد من 14 بنداً: الهدف، المصدر، الروايات، وحدة العد، الخطوات، التطبيع، المعادلات، التجميع، الاستبعادات، الإعدادات، مثال قابل لإعادة الحساب، التحقق والاختبارات، القيود، والملفات البرمجية.
+            كل وثيقة أداة منظّمة وفق القالب الأكاديمي الموحد من 13 بنداً: الهدف، المصدر، الروايات، وحدة العد، الخطوات، التطبيع، المعادلات، التجميع، الاستبعادات، الإعدادات، مثال قابل لإعادة الحساب، طرائق التحقق والضبط، والقيود المنهجية.
           </p>
         </div>
 
@@ -1205,6 +1110,147 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
     </nav>
   );
 
+  const renderDeveloperAppendix = () => (
+    <div className="space-y-6">
+      <section className="rounded-[8px] border border-[#B8935F]/55 dark:border-[#C5A16A]/55 bg-[#FBF9F2] dark:bg-[#172322] p-5 sm:p-6 space-y-3">
+        <div className="flex items-center gap-2 text-xs font-bold text-[#A07E4D] dark:text-[#C5A16A]">
+          <Code2 className="w-4 h-4 shrink-0" />
+          <span>قسم تقني مستقل للمطورين — معزول تماماً عن الواجهة الأكاديمية للباحثين</span>
+        </div>
+        <h2 className="font-heading text-xl sm:text-2xl font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+          الملحق التقني للمطورين (خريطة الشيفرة والمحركات ومصادر البيانات والاختبارات)
+        </h2>
+        <p className="text-xs sm:text-sm text-[#53605E] dark:text-[#B7C1BC] leading-[1.85] max-w-[78ch]">
+          يضم هذا الملحق المعزول الفهرس الهندسي لملفات التطبيق، ومكوّنات الواجهة، ومحركات المعالجة، ومصفوفات البيانات الخام، ومجموعات الاختبار الآلي المرتبطة بكل فصل وأداة. تم فصله عن الواجهة الأكاديمية التزاماً بمعيار الكتابة البحثية الصافية.
+        </p>
+      </section>
+
+      {/* Concept Chapters Code Refs */}
+      <section className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] p-5 space-y-4">
+        <h3 className="font-heading text-lg font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+          1. المراجع البرمجية للفصول التأسيسية (أ · ب · ج · هـ)
+        </h3>
+        <div className="space-y-4">
+          {CONCEPT_CHAPTERS.map((ch) => (
+            <div
+              key={ch.id}
+              className="rounded-[6px] border border-[#E8E2D6] dark:border-[#23302D] bg-[#F7F4EA]/60 dark:bg-[#101817]/60 p-4 space-y-2.5"
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                  {ch.chapterCode}. {ch.title}
+                </div>
+                <code dir="ltr" className="font-mono text-[11px] text-[#7B8885]">
+                  id:{ch.id}
+                </code>
+              </div>
+              <div className="space-y-1.5 text-xs">
+                {ch.blocks
+                  .filter((b) => b.codeRefs && b.codeRefs.length > 0)
+                  .map((b) => (
+                    <div key={b.id} className="flex flex-wrap items-baseline gap-2">
+                      <span className="text-[#53605E] dark:text-[#B7C1BC] font-medium">
+                        {b.heading}:
+                      </span>
+                      {b.codeRefs?.map((ref, idx) => (
+                        <code
+                          key={idx}
+                          dir="ltr"
+                          className="font-mono text-[11px] text-[#1A5C5C] dark:text-[#C5A16A] bg-[#FBF9F2] dark:bg-[#172322] border border-[#E8E2D6] dark:border-[#23302D] px-1.5 py-0.5 rounded-[4px]"
+                        >
+                          {ref}
+                        </code>
+                      ))}
+                    </div>
+                  ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Tool Modules Implementation Inventory */}
+      <section className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] p-5 space-y-4">
+        <h3 className="font-heading text-lg font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+          2. الخريطة التنفيذية للغرف والأدوات ({TOOL_METHODOLOGY_SPECS.length} وحدة)
+        </h3>
+        <div className="space-y-4">
+          {TOOL_METHODOLOGY_SPECS.map((spec) => (
+            <div
+              key={spec.id}
+              className="rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA]/50 dark:bg-[#101817]/50 p-4 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E8E2D6] dark:border-[#23302D] pb-2">
+                <div className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                  {spec.title}
+                </div>
+                <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-[#7B8885]" dir="ltr">
+                  <span>id:{spec.id}</span>
+                  {spec.tabId && (
+                    <>
+                      <span>·</span>
+                      <span className="text-[#1A5C5C] dark:text-[#C5A16A]">tab:{spec.tabId}</span>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                <div className="space-y-1">
+                  <div className="font-bold text-[#53605E] dark:text-[#B7C1BC]">Components</div>
+                  <ul className="space-y-1 font-mono text-[11px] text-[#1A5C5C] dark:text-[#C5A16A]" dir="ltr">
+                    {spec.implementationDetails.components.map((c, idx) => (
+                      <li key={idx} className="truncate text-left" title={c}>{c}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="font-bold text-[#53605E] dark:text-[#B7C1BC]">Engines & Utils</div>
+                  <ul className="space-y-1 font-mono text-[11px] text-[#1A5C5C] dark:text-[#C5A16A]" dir="ltr">
+                    {spec.implementationDetails.enginesAndUtils.length > 0 ? (
+                      spec.implementationDetails.enginesAndUtils.map((u, idx) => (
+                        <li key={idx} className="truncate text-left" title={u}>{u}</li>
+                      ))
+                    ) : (
+                      <li className="text-[#7B8885] text-left">—</li>
+                    )}
+                  </ul>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="font-bold text-[#53605E] dark:text-[#B7C1BC]">Data Files</div>
+                  <ul className="space-y-1 font-mono text-[11px] text-[#1A5C5C] dark:text-[#C5A16A]" dir="ltr">
+                    {spec.implementationDetails.dataFiles.length > 0 ? (
+                      spec.implementationDetails.dataFiles.map((d, idx) => (
+                        <li key={idx} className="truncate text-left" title={d}>{d}</li>
+                      ))
+                    ) : (
+                      <li className="text-[#7B8885] text-left">—</li>
+                    )}
+                  </ul>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="font-bold text-[#53605E] dark:text-[#B7C1BC]">Automated Test Suites</div>
+                  <ul className="space-y-1 font-mono text-[11px] text-[#1A5C5C] dark:text-[#C5A16A]" dir="ltr">
+                    {spec.verificationAndTests.testFiles.length > 0 ? (
+                      spec.verificationAndTests.testFiles.map((tf, idx) => (
+                        <li key={idx} className="truncate text-left" title={tf}>{tf}</li>
+                      ))
+                    ) : (
+                      <li className="text-[#7B8885] text-left">لا يوجد ملف اختبار مخصص</li>
+                    )}
+                  </ul>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+
   return (
     <div
       dir="rtl"
@@ -1216,38 +1262,78 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
           ref={contentTopRef}
           className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] p-4 sm:p-5 space-y-4"
         >
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
             <div className="space-y-1 min-w-0">
               <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#53605E] dark:text-[#B7C1BC] font-mono tabular-nums">
                 <span className="font-sans-arabic font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
-                  مرجع توثيقي مستقل
+                  مرجع توثيقي علمي مستقل
                 </span>
                 <span className="text-[#B8935F]">·</span>
                 <span>الإصدار {METHODOLOGY_MANUAL_SYNC_INFO.version}</span>
                 <span className="text-[#B8935F]">·</span>
                 <span>تحديث {METHODOLOGY_MANUAL_SYNC_INFO.lastUpdated}</span>
                 <span className="text-[#B8935F]">·</span>
-                <span className="font-sans-arabic">توثيق يدوي متطابق مع الشيفرة</span>
+                <span className="font-sans-arabic">توثيق علمي مراجَع يدوياً</span>
               </div>
               <h1 className="font-heading text-2xl sm:text-3xl font-bold text-[#0F1419] dark:text-[#F4F0E7] leading-tight">
                 المرجع المنهجي — بصمة السور
               </h1>
               <p className="text-xs sm:text-sm text-[#53605E] dark:text-[#B7C1BC]">
-                التوثيق العلمي والرياضي والإحصائي واللغوي والبرمجي الشامل لمحركات ومختبرات التطبيق
+                التوثيق العلمي والرياضي والإحصائي واللغوي الشامل لمناهج التحليل والعدّ في التطبيق
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setMobileTocOpen((p) => !p)}
-                className="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817] text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer"
+              {/* Strict Separation Switcher: Academic Researcher UI vs Developer Technical Appendix */}
+              <div
+                role="tablist"
+                aria-label="نمط عرض المرجع"
+                className="inline-flex items-center rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817] p-0.5 text-xs"
               >
-                <Menu className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A]" />
-                <span>الفهرس</span>
-              </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={viewMode === 'academic'}
+                  onClick={() => setViewMode('academic')}
+                  className={`px-2.5 py-1.5 rounded-[4px] font-bold transition-colors cursor-pointer ${
+                    viewMode === 'academic'
+                      ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-white'
+                      : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                  }`}
+                >
+                  التوثيق الأكاديمي للباحثين
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={viewMode === 'developer'}
+                  onClick={() => {
+                    setViewMode('developer');
+                    setMobileTocOpen(false);
+                  }}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[4px] font-medium transition-colors cursor-pointer ${
+                    viewMode === 'developer'
+                      ? 'bg-[#A07E4D] dark:bg-[#C5A16A] text-white dark:text-[#101817] font-bold'
+                      : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                  }`}
+                >
+                  <Code2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>الملحق التقني للمطورين</span>
+                </button>
+              </div>
 
-              {selectedView.kind === 'entry' && (
+              {viewMode === 'academic' && (
+                <button
+                  type="button"
+                  onClick={() => setMobileTocOpen((p) => !p)}
+                  className="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817] text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer"
+                >
+                  <Menu className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A]" />
+                  <span>الفهرس</span>
+                </button>
+              )}
+
+              {viewMode === 'academic' && selectedView.kind === 'entry' && (
                 <button
                   type="button"
                   onClick={() => setSelectedView({ kind: 'overview' })}
@@ -1269,122 +1355,130 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
             </div>
           </div>
 
-          {/* Search and Verification Status Filter Row */}
-          <div className="border-t border-[#E8E2D6] dark:border-[#23302D] pt-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
-            <div className="relative flex-1 min-w-0">
-              <Search className="w-4 h-4 text-[#7B8885] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  if (e.target.value.trim() && selectedView.kind === 'entry') {
-                    setSelectedView({ kind: 'overview' });
-                  }
-                }}
-                placeholder="ابحث داخل المرجع: اسم الأداة، معادلة، قاعدة تطبيع، اسم محرك، ملف اختبار..."
-                className="w-full pr-9 pl-8 py-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#101817] text-xs sm:text-sm text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470]"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
-                  aria-label="مسح البحث"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5 text-xs shrink-0">
-              {(
-                [
-                  { id: 'all', label: `الكل (${statusCounts.total})` },
-                  { id: 'verified', label: `موثق ومتحقق (${statusCounts.verified})` },
-                  { id: 'partial', label: `جزئي (${statusCounts.partial})` },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => {
-                    setStatusFilter(tab.id);
-                    setSelectedView({ kind: 'overview' });
+          {/* Search and Verification Status Filter Row (Academic Researcher Mode) */}
+          {viewMode === 'academic' && (
+            <div className="border-t border-[#E8E2D6] dark:border-[#23302D] pt-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
+              <div className="relative flex-1 min-w-0">
+                <Search className="w-4 h-4 text-[#7B8885] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    if (e.target.value.trim() && selectedView.kind === 'entry') {
+                      setSelectedView({ kind: 'overview' });
+                    }
                   }}
-                  className={`px-2.5 py-1.5 rounded-[6px] border transition-colors cursor-pointer ${
-                    statusFilter === tab.id
-                      ? 'border-[#1A5C5C] dark:border-[#2B7470] bg-[#E8F1EF] dark:bg-[#183130] text-[#1A5C5C] dark:text-[#C5A16A] font-bold'
-                      : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Mobile TOC Drawer */}
-        {mobileTocOpen && (
-          <div className="lg:hidden rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] p-3">
-            {renderSidebarIndex()}
-          </div>
-        )}
-
-        {/* Main 2-Column Editorial Workspace */}
-        <div className="grid grid-cols-1 lg:grid-cols-[290px_minmax(0,1fr)] gap-6 items-start">
-          {/* Desktop Sticky Sidebar */}
-          <aside className="hidden lg:block sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto pl-1">
-            {renderSidebarIndex()}
-          </aside>
-
-          {/* Editorial Content Canvas */}
-          <div className="min-w-0 space-y-6">
-            {selectedView.kind === 'overview' && renderOverview()}
-            {selectedView.kind === 'entry' && selectedEntry?.kind === 'concept' && renderConceptDoc(selectedEntry.doc)}
-            {selectedView.kind === 'entry' && selectedEntry?.kind === 'tool' && renderToolDoc(selectedEntry.doc)}
-
-            {/* Sequential Prev / Next Navigation Footer */}
-            {selectedView.kind === 'entry' && (prevEntry || nextEntry) && (
-              <div className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs">
-                {prevEntry ? (
+                  placeholder="ابحث داخل المرجع: اسم الأداة، قاعدة عدّ، معادلة رياضية، مثال قرآني، قيد علمي..."
+                  className="w-full pr-9 pl-8 py-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#101817] text-xs sm:text-sm text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470]"
+                />
+                {searchQuery && (
                   <button
                     type="button"
-                    onClick={() => navigateToEntry(prevEntry.doc.id)}
-                    className="inline-flex items-center gap-2 text-right text-[#1A5C5C] dark:text-[#C5A16A] hover:underline font-bold cursor-pointer"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#7B8885] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
+                    aria-label="مسح البحث"
                   >
-                    <ChevronRight className="w-4 h-4 shrink-0" />
-                    <span>
-                      السابق:{' '}
-                      {prevEntry.kind === 'concept'
-                        ? `${prevEntry.doc.chapterCode}. ${prevEntry.doc.title}`
-                        : prevEntry.doc.roomName}
-                    </span>
-                  </button>
-                ) : (
-                  <span />
-                )}
-
-                {nextEntry && (
-                  <button
-                    type="button"
-                    onClick={() => navigateToEntry(nextEntry.doc.id)}
-                    className="inline-flex items-center gap-2 text-left text-[#1A5C5C] dark:text-[#C5A16A] hover:underline font-bold cursor-pointer sm:mr-auto"
-                  >
-                    <span>
-                      التالي:{' '}
-                      {nextEntry.kind === 'concept'
-                        ? `${nextEntry.doc.chapterCode}. ${nextEntry.doc.title}`
-                        : nextEntry.doc.roomName}
-                    </span>
-                    <ChevronLeft className="w-4 h-4 shrink-0" />
+                    <X className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 text-xs shrink-0">
+                {(
+                  [
+                    { id: 'all', label: `الكل (${statusCounts.total})` },
+                    { id: 'verified', label: `موثق ومتحقق (${statusCounts.verified})` },
+                    { id: 'partial', label: `جزئي (${statusCounts.partial})` },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter(tab.id);
+                      setSelectedView({ kind: 'overview' });
+                    }}
+                    className={`px-2.5 py-1.5 rounded-[6px] border transition-colors cursor-pointer ${
+                      statusFilter === tab.id
+                        ? 'border-[#1A5C5C] dark:border-[#2B7470] bg-[#E8F1EF] dark:bg-[#183130] text-[#1A5C5C] dark:text-[#C5A16A] font-bold'
+                        : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {viewMode === 'developer' ? (
+          renderDeveloperAppendix()
+        ) : (
+          <>
+            {/* Mobile TOC Drawer */}
+            {mobileTocOpen && (
+              <div className="lg:hidden rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] p-3">
+                {renderSidebarIndex()}
+              </div>
             )}
-          </div>
-        </div>
+
+            {/* Main 2-Column Editorial Workspace */}
+            <div className="grid grid-cols-1 lg:grid-cols-[290px_minmax(0,1fr)] gap-6 items-start">
+              {/* Desktop Sticky Sidebar */}
+              <aside className="hidden lg:block sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto pl-1">
+                {renderSidebarIndex()}
+              </aside>
+
+              {/* Editorial Content Canvas */}
+              <div className="min-w-0 space-y-6">
+                {selectedView.kind === 'overview' && renderOverview()}
+                {selectedView.kind === 'entry' && selectedEntry?.kind === 'concept' && renderConceptDoc(selectedEntry.doc)}
+                {selectedView.kind === 'entry' && selectedEntry?.kind === 'tool' && renderToolDoc(selectedEntry.doc)}
+
+                {/* Sequential Prev / Next Navigation Footer */}
+                {selectedView.kind === 'entry' && (prevEntry || nextEntry) && (
+                  <div className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs">
+                    {prevEntry ? (
+                      <button
+                        type="button"
+                        onClick={() => navigateToEntry(prevEntry.doc.id)}
+                        className="inline-flex items-center gap-2 text-right text-[#1A5C5C] dark:text-[#C5A16A] hover:underline font-bold cursor-pointer"
+                      >
+                        <ChevronRight className="w-4 h-4 shrink-0" />
+                        <span>
+                          السابق:{' '}
+                          {prevEntry.kind === 'concept'
+                            ? `${prevEntry.doc.chapterCode}. ${prevEntry.doc.title}`
+                            : prevEntry.doc.roomName}
+                        </span>
+                      </button>
+                    ) : (
+                      <span />
+                    )}
+
+                    {nextEntry && (
+                      <button
+                        type="button"
+                        onClick={() => navigateToEntry(nextEntry.doc.id)}
+                        className="inline-flex items-center gap-2 text-left text-[#1A5C5C] dark:text-[#C5A16A] hover:underline font-bold cursor-pointer sm:mr-auto"
+                      >
+                        <span>
+                          التالي:{' '}
+                          {nextEntry.kind === 'concept'
+                            ? `${nextEntry.doc.chapterCode}. ${nextEntry.doc.title}`
+                            : nextEntry.doc.roomName}
+                        </span>
+                        <ChevronLeft className="w-4 h-4 shrink-0" />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
