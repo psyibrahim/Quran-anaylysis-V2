@@ -31,10 +31,10 @@ export interface MethodologySyncMetadata {
 }
 
 export const METHODOLOGY_MANUAL_SYNC_INFO: MethodologySyncMetadata = {
-  version: '2.2.0',
-  lastUpdated: '2026-11-18',
+  version: '2.3.0',
+  lastUpdated: '2026-11-19',
   syncNotice:
-    'مرجع علمي محكّم ومحدّث يدوياً بمطابقة دقيقة مع بنية المعطيات القرآنية، وقواعد العدّ والتطبيع، والمعادلات الإحصائية المعتمدة في التطبيق (يخضع للمراجعة اليدوية عند أي تعديل منهجي).',
+    'مرجع علمي محكّم ومحدّث يدوياً بمطابقة دقيقة مع التنفيذ الفعلي داخل التطبيق: يوثّق مصادر البيانات الفعلية ووحدة التحليل وتصنيف العتبات وسجل التعارضات المكشوفة بين الوثائق القديمة والسلوك الفعلي.',
 };
 
 export const CONCEPT_CHAPTERS: readonly ConceptMethodologyDoc[] = [
@@ -142,6 +142,13 @@ function collectToolSearchText(doc: ToolMethodologySpec): string {
     doc.summary,
     doc.objectiveAndResearchQuestion,
     doc.inputDataAndSources,
+    ...(doc.dataSourceSeparation
+      ? [
+          doc.dataSourceSeparation.quranText,
+          doc.dataSourceSeparation.preDerivedStats,
+          doc.dataSourceSeparation.lookupAndFallbacks,
+        ]
+      : []),
     doc.supportedReadings,
     doc.unitOfAnalysisAndCounting,
     ...doc.stepByStepMethodology,
@@ -153,6 +160,9 @@ function collectToolSearchText(doc: ToolMethodologySpec): string {
       f.notes ?? '',
       ...f.variables.map((v) => `${v.symbol} ${v.meaning}`),
     ]),
+    ...(doc.thresholdRegistry
+      ? doc.thresholdRegistry.flatMap((t) => [t.name, t.value, t.classification, t.scope, t.impact])
+      : []),
     ...doc.groupingAndClassificationRules,
     doc.exclusionsAndImpact,
     ...doc.defaultAndOptionalSettings.settings.flatMap((s) => [s.name, s.defaultValue, s.options, s.effect]),
@@ -164,6 +174,14 @@ function collectToolSearchText(doc: ToolMethodologySpec): string {
     ...doc.verificationAndTests.automatedTests,
     ...doc.verificationAndTests.linguisticOrReferenceChecks,
     ...doc.limitationsAndUnresolved,
+    ...(doc.contradictionsAndDivergences
+      ? doc.contradictionsAndDivergences.flatMap((d) => [
+          d.documentedClaim,
+          d.actualBehavior,
+          d.cause,
+          d.unresolvedDecision,
+        ])
+      : []),
   ];
   return parts.join(' ');
 }

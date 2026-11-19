@@ -252,4 +252,46 @@ describe('Methodology Reference Integrity & Completeness Contract', () => {
       `Found ${violations.length} developer/code leakage violations in academic researcher prose:\n${violations.slice(0, 25).join('\n')}`
     );
   });
+
+  test('9. Phase 2 audit fields: every room spec defines separated data sources, classified thresholds, and valid divergence records', () => {
+    const allowedThresholdClasses = new Set([
+      'بياني مُستخرج',
+      'اختيار برمجي',
+      'افتراض منهجي',
+      'قرار يدوي أو تجريبي',
+      'ثابت رياضي',
+    ]);
+
+    for (const spec of TOOL_METHODOLOGY_SPECS) {
+      assert.ok(spec.dataSourceSeparation, `${spec.id}: missing dataSourceSeparation`);
+      assert.ok(spec.dataSourceSeparation.quranText.trim().length > 10, `${spec.id}: missing quranText source`);
+      assert.ok(spec.dataSourceSeparation.preDerivedStats.trim().length > 10, `${spec.id}: missing preDerivedStats source`);
+      assert.ok(spec.dataSourceSeparation.lookupAndFallbacks.trim().length > 10, `${spec.id}: missing lookupAndFallbacks source`);
+
+      assert.ok(
+        spec.thresholdRegistry && spec.thresholdRegistry.length >= 1,
+        `${spec.id}: missing thresholdRegistry items`
+      );
+      for (const t of spec.thresholdRegistry) {
+        assert.ok(t.name.trim().length > 0, `${spec.id}: empty threshold name`);
+        assert.ok(t.value.trim().length > 0, `${spec.id}: empty threshold value`);
+        assert.ok(
+          allowedThresholdClasses.has(t.classification),
+          `${spec.id}: invalid threshold classification "${t.classification}"`
+        );
+        assert.ok(t.scope.trim().length > 0, `${spec.id}: empty threshold scope`);
+        assert.ok(t.impact.trim().length > 0, `${spec.id}: empty threshold impact`);
+      }
+
+      if (spec.contradictionsAndDivergences) {
+        for (const d of spec.contradictionsAndDivergences) {
+          assert.ok(d.documentedClaim.trim().length > 5, `${spec.id}: empty divergence documentedClaim`);
+          assert.ok(d.actualBehavior.trim().length > 5, `${spec.id}: empty divergence actualBehavior`);
+          assert.ok(d.cause.trim().length > 5, `${spec.id}: empty divergence cause`);
+          assert.ok(d.unresolvedDecision.trim().length > 5, `${spec.id}: empty divergence unresolvedDecision`);
+        }
+      }
+    }
+  });
 });
+

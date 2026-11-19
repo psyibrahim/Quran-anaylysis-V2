@@ -35,6 +35,7 @@ import {
   MethodologyQuranExample,
   MethodologyTable,
   MethodologyStatus,
+  ThresholdClassification,
 } from '../../data/methodology';
 
 export interface MethodologyReferencePageProps {
@@ -66,6 +67,19 @@ const STATUS_STYLE_TEXT: Record<MethodologyStatus, string> = {
   verified: 'text-[#15803D] dark:text-[#22C55E]',
   partial: 'text-[#B45309] dark:text-[#F59E0B]',
   needs_verification: 'text-[#BE123C] dark:text-[#F43F5E]',
+};
+
+const THRESHOLD_BADGE_STYLE: Record<ThresholdClassification, string> = {
+  'بياني مُستخرج':
+    'bg-[#E8F1EF] dark:bg-[#16312E] text-[#1A5C5C] dark:text-[#7CD4CE] border-[#B6D4CE] dark:border-[#2C5954]',
+  'ثابت رياضي':
+    'bg-[#F0ECE2] dark:bg-[#232A29] text-[#3E4C4A] dark:text-[#D5D1C5] border-[#D7CFC0] dark:border-[#3A4745]',
+  'اختيار برمجي':
+    'bg-[#EFF3F8] dark:bg-[#192634] text-[#284E73] dark:text-[#93C5FD] border-[#C9D8E8] dark:border-[#2B435B]',
+  'افتراض منهجي':
+    'bg-[#F7F1E4] dark:bg-[#2D2518] text-[#8E6526] dark:text-[#E7C386] border-[#DFCCA8] dark:border-[#564526]',
+  'قرار يدوي أو تجريبي':
+    'bg-[#F9EDEE] dark:bg-[#2F1A1D] text-[#9B2C3E] dark:text-[#FDA4AF] border-[#E4C2C7] dark:border-[#5D2E35]',
 };
 
 const FormulaBlock: React.FC<{ formula: MethodologyFormula }> = ({ formula }) => (
@@ -519,9 +533,39 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
         );
       case 's2':
         return (
-          <p className="text-sm text-[#0F1419] dark:text-[#F4F0E7] leading-[1.9] max-w-[78ch]">
-            {spec.inputDataAndSources}
-          </p>
+          <div className="space-y-3">
+            <p className="text-sm text-[#0F1419] dark:text-[#F4F0E7] leading-[1.9] max-w-[78ch]">
+              {spec.inputDataAndSources}
+            </p>
+            {spec.dataSourceSeparation && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-1">
+                <div className="rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817] p-3 space-y-1">
+                  <div className="text-[11px] font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                    مصدر النص القرآني
+                  </div>
+                  <p className="text-xs text-[#0F1419] dark:text-[#F4F0E7] leading-[1.75]">
+                    {spec.dataSourceSeparation.quranText}
+                  </p>
+                </div>
+                <div className="rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817] p-3 space-y-1">
+                  <div className="text-[11px] font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                    الإحصاءات المشتقة مسبقاً
+                  </div>
+                  <p className="text-xs text-[#0F1419] dark:text-[#F4F0E7] leading-[1.75]">
+                    {spec.dataSourceSeparation.preDerivedStats}
+                  </p>
+                </div>
+                <div className="rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817] p-3 space-y-1">
+                  <div className="text-[11px] font-bold text-[#A07E4D] dark:text-[#C5A16A]">
+                    الجداول المرجعية والقيم الثابتة
+                  </div>
+                  <p className="text-xs text-[#0F1419] dark:text-[#F4F0E7] leading-[1.75]">
+                    {spec.dataSourceSeparation.lookupAndFallbacks}
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
         );
       case 's3':
         return (
@@ -570,6 +614,40 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
             )}
             {spec.mathematicalFormulas.table && (
               <TableBlock table={spec.mathematicalFormulas.table} />
+            )}
+            {spec.thresholdRegistry && spec.thresholdRegistry.length > 0 && (
+              <div className="rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA]/60 dark:bg-[#101817] p-3.5 space-y-2.5">
+                <div className="text-xs font-bold text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-1.5">
+                  <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                  <span>تصنيف الثوابت والعتبات والمعايير المطبّقة</span>
+                </div>
+                <div className="space-y-2">
+                  {spec.thresholdRegistry.map((item, idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-[6px] border border-[#E8E2D6] dark:border-[#23302D] bg-[#FBF9F2] dark:bg-[#172322] p-3 space-y-1.5 text-xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                          {item.name}
+                        </span>
+                        <span
+                          className={`inline-block px-2 py-0.5 rounded-[4px] border text-[11px] font-bold ${THRESHOLD_BADGE_STYLE[item.classification]}`}
+                        >
+                          {item.classification}
+                        </span>
+                      </div>
+                      <div className="text-[#1A5C5C] dark:text-[#C5A16A] font-medium">
+                        القيمة / الضابط: <span className="text-[#0F1419] dark:text-[#F4F0E7]">{item.value}</span>
+                      </div>
+                      <div className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] leading-[1.75]">
+                        <span>النطاق: {item.scope} — </span>
+                        <span>الأثر: {item.impact}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
         );
@@ -652,13 +730,48 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
         );
       case 's13':
         return (
-          <ul className="space-y-2 text-sm text-[#0F1419] dark:text-[#F4F0E7] pr-4 list-disc max-w-[78ch]">
-            {spec.limitationsAndUnresolved.map((lim, idx) => (
-              <li key={idx} className="leading-[1.85]">
-                {lim}
-              </li>
-            ))}
-          </ul>
+          <div className="space-y-4">
+            <ul className="space-y-2 text-sm text-[#0F1419] dark:text-[#F4F0E7] pr-4 list-disc max-w-[78ch]">
+              {spec.limitationsAndUnresolved.map((lim, idx) => (
+                <li key={idx} className="leading-[1.85]">
+                  {lim}
+                </li>
+              ))}
+            </ul>
+            {spec.contradictionsAndDivergences && spec.contradictionsAndDivergences.length > 0 && (
+              <div className="rounded-[6px] border border-[#B8935F]/55 dark:border-[#C5A16A]/50 bg-[#F7F2E8]/85 dark:bg-[#262118]/60 p-3.5 space-y-3">
+                <div className="text-xs font-bold text-[#A07E4D] dark:text-[#C5A16A] flex items-center gap-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                  <span>سجل التعارضات والفجوات المرصودة بين التوثيق والتنفيذ الفعلي</span>
+                </div>
+                <div className="space-y-2.5">
+                  {spec.contradictionsAndDivergences.map((divItem, idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-[6px] border border-[#DFCCA8] dark:border-[#4B3D24] bg-[#FBF9F2] dark:bg-[#172322] p-3 space-y-1.5 text-xs leading-[1.8]"
+                    >
+                      <div>
+                        <span className="font-bold text-[#9B2C3E] dark:text-[#FDA4AF]">التوثيق أو الافتراض السابق: </span>
+                        <span className="text-[#0F1419] dark:text-[#F4F0E7]">{divItem.documentedClaim}</span>
+                      </div>
+                      <div>
+                        <span className="font-bold text-[#1A5C5C] dark:text-[#7CD4CE]">السلوك الفعلي في التطبيق: </span>
+                        <span className="text-[#0F1419] dark:text-[#F4F0E7]">{divItem.actualBehavior}</span>
+                      </div>
+                      <div className="text-[#53605E] dark:text-[#B7C1BC]">
+                        <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">موضع الاختلاف وسببه: </span>
+                        <span>{divItem.cause}</span>
+                      </div>
+                      <div className="text-[#53605E] dark:text-[#B7C1BC]">
+                        <span className="font-bold text-[#A07E4D] dark:text-[#C5A16A]">القرار المنهجي المطلوب / الحالة: </span>
+                        <span>{divItem.unresolvedDecision}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         );
       default:
         return null;

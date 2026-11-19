@@ -34,6 +34,34 @@ export interface MethodologySettingItem {
   readonly effect: string;
 }
 
+export type ThresholdClassification =
+  | 'بياني مُستخرج'
+  | 'اختيار برمجي'
+  | 'افتراض منهجي'
+  | 'قرار يدوي أو تجريبي'
+  | 'ثابت رياضي';
+
+export interface ThresholdRegistryItem {
+  readonly name: string;
+  readonly value: string;
+  readonly classification: ThresholdClassification;
+  readonly scope: string;
+  readonly impact: string;
+}
+
+export interface MethodologyDivergenceItem {
+  readonly documentedClaim: string;
+  readonly actualBehavior: string;
+  readonly cause: string;
+  readonly unresolvedDecision: string;
+}
+
+export interface DataSourceSeparation {
+  readonly quranText: string;
+  readonly preDerivedStats: string;
+  readonly lookupAndFallbacks: string;
+}
+
 export interface ToolMethodologySpec {
   readonly id: string;
   readonly chapterCode: 'د';
@@ -53,6 +81,8 @@ export interface ToolMethodologySpec {
   readonly objectiveAndResearchQuestion: string;
   /** 2. البيانات الداخلة ومصدرها */
   readonly inputDataAndSources: string;
+  /** فصل مصادر البيانات (النص القرآني، الإحصاءات المشتقة، الجداول المرجعية والقيم الثابتة) */
+  readonly dataSourceSeparation?: DataSourceSeparation;
   /** 3. الروايات المدعومة */
   readonly supportedReadings: string;
   /** 4. وحدة التحليل والعد */
@@ -67,6 +97,8 @@ export interface ToolMethodologySpec {
     readonly formulas: readonly MethodologyFormula[];
     readonly table?: MethodologyTable;
   };
+  /** تصنيف المعايير والعتبات والثوابت والافتراضات المستخدمة */
+  readonly thresholdRegistry?: readonly ThresholdRegistryItem[];
   /** 8. قواعد التجميع والتصنيف */
   readonly groupingAndClassificationRules: readonly string[];
   /** 9. الاستبعادات وتأثيرها في النتائج */
@@ -88,6 +120,8 @@ export interface ToolMethodologySpec {
   };
   /** 13. القيود والحالات غير المحسومة */
   readonly limitationsAndUnresolved: readonly string[];
+  /** سجل التعارضات والفجوات بين التوثيق والتنفيذ الفعلي */
+  readonly contradictionsAndDivergences?: readonly MethodologyDivergenceItem[];
   /** 14. المكونات والمحركات والملفات البرمجية المسؤولة عن التنفيذ */
   readonly implementationDetails: {
     readonly components: readonly string[];
