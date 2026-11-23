@@ -129,11 +129,26 @@ export const MushafDiffTable: React.FC<MushafDiffTableProps> = ({ onOpenSurah })
               tooltipText="دليل وشرح جدول فوارق المصاحف"
             />
             <div className="flex items-center gap-2 text-xs font-mono">
-              <span className="text-[#1A5C5C] dark:text-[#C5A16A] font-bold">الكوفي: 6,236</span>
-              <span className="text-[#B8935F]">·</span>
-              <span className="text-[#2E7D5A] dark:text-[#52B788] font-bold">المدني: 6,214</span>
-              <span className="text-[#B8935F]">·</span>
-              <span className="text-[#A84B4B] font-bold">الفارق الكلي: -22 آية</span>
+              {(() => {
+                const kufiTotal = comparisonList.reduce((acc, item) => acc + item.kufi.ayahs, 0);
+                const madaniTotal = comparisonList.reduce((acc, item) => acc + item.madani.ayahs, 0);
+                const diffTotal = madaniTotal - kufiTotal;
+                return (
+                  <>
+                    <span className="text-[#1A5C5C] dark:text-[#C5A16A] font-bold">
+                      الكوفي: {kufiTotal.toLocaleString('en-US')}
+                    </span>
+                    <span className="text-[#B8935F]">·</span>
+                    <span className="text-[#2E7D5A] dark:text-[#52B788] font-bold">
+                      المدني: {madaniTotal.toLocaleString('en-US')}
+                    </span>
+                    <span className="text-[#B8935F]">·</span>
+                    <span className="text-[#A84B4B] font-bold">
+                      الفارق الكلي: {diffTotal > 0 ? `+${diffTotal}` : diffTotal} آية
+                    </span>
+                  </>
+                );
+              })()}
             </div>
           </div>
         </div>

@@ -49,7 +49,7 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
-  const { surahs: baseSurahs, letterStats, macroStats, corpus, activeMushaf, activeMeta, setActiveMushaf } = useQuranCorpus();
+  const { surahs: baseSurahs, letterStats, macroStats, corpus, activeMushaf, activeMeta, setActiveMushaf, kufiDataset, madaniDataset } = useQuranCorpus();
   const { activeProfile } = useStatisticalStandards();
   const isSplitActive = isAnalyticalSplitActive(activeProfile);
   const isWawConjunction = isWawConjunctionActive(activeProfile);
@@ -308,14 +308,14 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
                       ? 'bg-[#FBF9F2] text-[#0F1419] border border-[#DED8C9] hover:bg-[#F0EDE1]' 
                       : 'text-[#B7C1BC] hover:text-[#C5A16A]'
                 }`}
-                title="المصحف الكوفي (حفص) 6,236 آية"
+                title={`المصحف الكوفي (حفص) ${kufiDataset.meta.totalVerses.toLocaleString('en-US')} آية`}
               >
                 <span className={`w-2 h-2 rounded-full ${activeMushaf === 'kufi' ? 'bg-[#F7F4EA]' : 'bg-[#1A5C5C]'}`} />
                 <span>الكوفي</span>
                 <span className={`text-[10px] font-mono px-1 py-0.2 rounded font-bold ${
                   activeMushaf === 'kufi' ? 'bg-[#124242] text-[#F7F4EA]' : isLight ? 'bg-[#F0EDE1] text-[#0F1419]' : 'bg-[#163330] text-[#C5A16A]'
                 }`}>
-                  6236
+                  {kufiDataset.meta.totalVerses}
                 </span>
               </button>
 
@@ -329,14 +329,14 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
                       ? 'bg-[#FBF9F2] text-[#0F1419] border border-[#DED8C9] hover:bg-[#F0EDE1]' 
                       : 'text-[#B7C1BC] hover:text-[#C5A16A]'
                 }`}
-                title="المصحف المدني (ورش) 6,214 آية"
+                title={`المصحف المدني (ورش) ${madaniDataset.meta.totalVerses.toLocaleString('en-US')} آية`}
               >
                 <span className={`w-2 h-2 rounded-full ${activeMushaf === 'madani' ? 'bg-[#F7F2E8]' : 'bg-[#8C6B37]'}`} />
                 <span>المدني</span>
                 <span className={`text-[10px] font-mono px-1 py-0.2 rounded font-bold ${
                   activeMushaf === 'madani' ? 'bg-[#70551E] text-[#F7F2E8]' : isLight ? 'bg-[#F0EDE1] text-[#0F1419]' : 'bg-[#163330] text-[#C5A16A]'
                 }`}>
-                  6214
+                  {madaniDataset.meta.totalVerses}
                 </span>
               </button>
             </div>

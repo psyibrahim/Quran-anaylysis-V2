@@ -10,6 +10,7 @@ export * from './labAnalytics';
 export * from './comprehensiveSearch';
 export * from './frequencyComparison';
 export * from './sessionExclusions';
+export * from './labState';
 export { NormalizationOptionsControl } from './components/NormalizationOptionsControl';
 export type { NormalizationOptionsControlProps } from './components/NormalizationOptionsControl';
 export { TopWordsRankingCard } from './components/TopWordsRankingCard';

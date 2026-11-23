@@ -61,9 +61,29 @@ const STORAGE_KEY_ACTIVE_MUSHAF_RASM_RULES = 'surah_lab_active_mushaf_rasm_rules
 export function resolveOrthographicRules(
   partial?: Partial<OrthographicRulesConfig>
 ): OrthographicRulesConfig {
+  const safePartial =
+    partial && typeof partial === 'object' && !Array.isArray(partial)
+      ? partial
+      : undefined;
   return {
-    ...DEFAULT_ORTHOGRAPHIC_RULES,
-    ...(partial || {}),
+    unifyAlef: Boolean(safePartial?.unifyAlef ?? DEFAULT_ORTHOGRAPHIC_RULES.unifyAlef),
+    unifyHamzaSeats: Boolean(
+      safePartial?.unifyHamzaSeats ?? DEFAULT_ORTHOGRAPHIC_RULES.unifyHamzaSeats
+    ),
+    unifyTaaMarbutaAndHaa: Boolean(
+      safePartial?.unifyTaaMarbutaAndHaa ??
+        DEFAULT_ORTHOGRAPHIC_RULES.unifyTaaMarbutaAndHaa
+    ),
+    unifyAlifMaqsuraAndYaa: Boolean(
+      safePartial?.unifyAlifMaqsuraAndYaa ??
+        DEFAULT_ORTHOGRAPHIC_RULES.unifyAlifMaqsuraAndYaa
+    ),
+    ignoreDiacriticsAndMarks: Boolean(
+      safePartial?.ignoreDiacriticsAndMarks ??
+        DEFAULT_ORTHOGRAPHIC_RULES.ignoreDiacriticsAndMarks
+    ),
+    matchScope:
+      safePartial?.matchScope === 'whole_word' ? 'whole_word' : 'partial',
   };
 }
 
@@ -172,7 +192,11 @@ export function loadActiveOrthographicRules(): OrthographicRulesConfig {
   try {
     const raw = storage.getItem(STORAGE_KEY_ACTIVE_RULES);
     if (!raw) return { ...DEFAULT_ORTHOGRAPHIC_RULES };
-    return resolveOrthographicRules(JSON.parse(raw));
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ...DEFAULT_ORTHOGRAPHIC_RULES };
+    }
+    return resolveOrthographicRules(parsed as Partial<OrthographicRulesConfig>);
   } catch {
     return { ...DEFAULT_ORTHOGRAPHIC_RULES };
   }
@@ -194,7 +218,11 @@ export function loadActiveMushafRasmRules(): MushafRasmRulesConfig {
   try {
     const raw = storage.getItem(STORAGE_KEY_ACTIVE_MUSHAF_RASM_RULES);
     if (!raw) return { ...DEFAULT_MUSHAF_RASM_RULES };
-    return resolveMushafRasmRules(JSON.parse(raw));
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ...DEFAULT_MUSHAF_RASM_RULES };
+    }
+    return resolveMushafRasmRules(parsed as Partial<MushafRasmRulesConfig>);
   } catch {
     return { ...DEFAULT_MUSHAF_RASM_RULES };
   }

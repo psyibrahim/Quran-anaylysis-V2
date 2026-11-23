@@ -94,11 +94,11 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
   }, [surahs, similarityMatrix, activeMushaf, activeProfile]);
 
   const totalQuranWords = useMemo(
-    () => surahs.reduce((sum, s) => sum + s.totalWords, 0) || 77797,
+    () => surahs.reduce((sum, s) => sum + s.totalWords, 0),
     [surahs]
   );
   const totalQuranAyahs = useMemo(
-    () => surahs.reduce((sum, s) => sum + s.totalAyahs, 0) || 6236,
+    () => surahs.reduce((sum, s) => sum + s.totalAyahs, 0),
     [surahs]
   );
 

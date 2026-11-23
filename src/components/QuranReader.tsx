@@ -84,7 +84,6 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     targetReaderAyah,
     setTargetReaderAyah,
     targetReaderAyahNonce,
-    includeBasmalahInFatihah, 
     readingMode,
     setReadingMode
   } = useQuranCorpus();
@@ -363,21 +362,8 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
 
   const searchEngine = useMemo(() => getSharedSearchEngine(), []);
 
-  // Base surah ayahs respecting Kufi Fatihah Basmalah toggle
-  const baseSurahAyahs = useMemo(() => {
-    if (activeMushaf === 'kufi' && currentCorpusSurah.number === 1 && !includeBasmalahInFatihah) {
-      return [
-        { numberInSurah: 1, numberInQuran: 2, textUthmani: 'ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ', textSimple: 'الحمد لله رب العالمين', juz: 1, page: 1 },
-        { numberInSurah: 2, numberInQuran: 3, textUthmani: 'ٱلرَّحْمَٰنِ ٱلرَّحِيمِ', textSimple: 'الرحمن الرحيم', juz: 1, page: 1 },
-        { numberInSurah: 3, numberInQuran: 4, textUthmani: 'مَٰلِكِ يَوْمِ ٱلدِّينِ', textSimple: 'مالك يوم الدين', juz: 1, page: 1 },
-        { numberInSurah: 4, numberInQuran: 5, textUthmani: 'إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ', textSimple: 'إياك نعبد وإياك نستعين', juz: 1, page: 1 },
-        { numberInSurah: 5, numberInQuran: 6, textUthmani: 'ٱهْدِنَا ٱلصِّرَٰطَ ٱلْمُسْتَقِيمَ', textSimple: 'اهدنا الصراط المستقيم', juz: 1, page: 1 },
-        { numberInSurah: 6, numberInQuran: 7, textUthmani: 'صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ', textSimple: 'صراط الذين أنعمت عليهم', juz: 1, page: 1 },
-        { numberInSurah: 7, numberInQuran: 7, textUthmani: 'غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّآلِّينَ', textSimple: 'غير المغضوب عليهم ولا الضالين', juz: 1, page: 1 }
-      ];
-    }
-    return currentCorpusSurah.ayahs;
-  }, [activeMushaf, currentCorpusSurah, includeBasmalahInFatihah]);
+  // Base surah ayahs directly from the selected Mushaf's canonical corpus
+  const baseSurahAyahs = currentCorpusSurah.ayahs;
 
   // فهرس بيانات الآيات (اسم السورة، الجزء، الصفحة) عبر المصحف النشط لتزويد لوحة النتائج بها بدقة
   const ayahMetaMap = useMemo(() => {
@@ -393,19 +379,8 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
         });
       }
     }
-    if (activeMushaf === 'kufi' && !includeBasmalahInFatihah) {
-      for (const ayah of baseSurahAyahs) {
-        map.set(`1:${ayah.numberInSurah}`, {
-          surahNumber: 1,
-          surahName: currentCorpusSurah.name,
-          ayahNumber: ayah.numberInSurah,
-          juz: ayah.juz,
-          page: ayah.page,
-        });
-      }
-    }
     return map;
-  }, [corpus, activeMushaf, includeBasmalahInFatihah, baseSurahAyahs, currentCorpusSurah.name]);
+  }, [corpus]);
 
   const hasActiveTextSearch = Boolean(
     activeSearchQuery.trim() && !/^\d+$/.test(activeSearchQuery.trim())
@@ -452,74 +427,15 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     }
 
     const excludedSet = new Set(excludedReaderTermIndices);
-    const isCustomFatihahSingleSurah =
-      searchScope === 'surah' &&
-      activeMushaf === 'kufi' &&
-      currentCorpusSurah.number === 1 &&
-      !includeBasmalahInFatihah;
-
-    let termResults: TermSearchResult[] = [];
-    let rawMatches: MatchProvenance[] = [];
-
-    if (isCustomFatihahSingleSurah) {
-      const termBuckets = parsed.terms.map((t) => ({
-        term: t,
-        matches: [] as MatchProvenance[],
-        ayahs: new Set<number>(),
-        variants: new Map<string, number>(),
-      }));
-      for (const ayah of baseSurahAyahs) {
-        const text = ayah.textUthmani || ayah.textSimple || '';
-        const spans = searchEngine.findMatchesInText(text, rawQ, {
-          mode: unifiedSearch.searchMode,
-          orthographicRules: unifiedSearch.orthographicRules,
-          mushafRasmRules: unifiedSearch.mushafRasmRules,
-        });
-        for (const sp of spans) {
-          const slotIdx = typeof sp.termIndex === 'number' ? sp.termIndex : parsed.terms.indexOf(sp.term);
-          const b = termBuckets[slotIdx];
-          if (b) {
-            b.ayahs.add(ayah.numberInSurah);
-            const provenance: MatchProvenance = {
-              reading: activeReading,
-              surahNumber: currentCorpusSurah.number,
-              ayahNumber: ayah.numberInSurah,
-              rawAyahText: text,
-              rawMatchStart: sp.rawStart,
-              rawMatchEnd: sp.rawEnd,
-              matchedSlice: sp.matchedSlice,
-              matchedWordIndices: [],
-              tokenIndices: [],
-              mode: unifiedSearch.searchMode,
-              query: sp.term,
-              termIndex: slotIdx,
-            };
-            b.matches.push(provenance);
-            b.variants.set(sp.matchedSlice, (b.variants.get(sp.matchedSlice) || 0) + 1);
-            rawMatches.push(provenance);
-          }
-        }
-      }
-      termResults = termBuckets.map((b, slotIdx) => ({
-        term: b.term,
-        termIndex: slotIdx,
-        kind: b.term.includes(' ') ? 'phrase' : 'single_word',
-        totalMatches: b.matches.length,
-        uniqueAyahsCount: b.ayahs.size,
-        matches: b.matches,
-        variants: Array.from(b.variants.entries()).map(([surface, count]) => ({ surface, count })).sort((a, c) => c.count - a.count),
-      }));
-    } else {
-      const res = searchEngine.search(rawQ, {
-        mode: unifiedSearch.searchMode,
-        reading: activeReading,
-        surahFilter: searchScope === 'surah' ? [selectedReaderSurah] : undefined,
-        orthographicRules: unifiedSearch.orthographicRules,
-        mushafRasmRules: unifiedSearch.mushafRasmRules,
-      });
-      termResults = res.termResults;
-      rawMatches = res.matches;
-    }
+    const res = searchEngine.search(rawQ, {
+      mode: unifiedSearch.searchMode,
+      reading: activeReading,
+      surahFilter: searchScope === 'surah' ? [selectedReaderSurah] : undefined,
+      orthographicRules: unifiedSearch.orthographicRules,
+      mushafRasmRules: unifiedSearch.mushafRasmRules,
+    });
+    const termResults = res.termResults;
+    const rawMatches = res.matches;
 
     // Apply multi-term (/) slot focus/exclusion first
     const termVisibleMatches = rawMatches.filter(m => {
@@ -612,10 +528,6 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     searchEngine,
     activeSearchQuery,
     searchScope,
-    activeMushaf,
-    currentCorpusSurah.number,
-    includeBasmalahInFatihah,
-    baseSurahAyahs,
     unifiedSearch.searchMode,
     unifiedSearch.orthographicRules,
     unifiedSearch.mushafRasmRules,
@@ -632,7 +544,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
 
   const ayahMatchSpansMap = readerSearchData.spansMap;
 
-  // Filtered ayahs based on search query and Fatihah Basmalah setting
+  // Filtered ayahs based on search query
   const filteredAyahs = useMemo(() => {
     const rawQ = activeSearchQuery.trim();
     if (!rawQ) return baseSurahAyahs;
@@ -992,13 +904,24 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
           </p>
         </div>
 
-        {/* Noble Basmalah Header (where applicable) */}
+        {/* Noble Basmalah Header (per active Mushaf methodology) */}
         {currentCorpusSurah.number === 1 ? (
-          <div className="py-1 px-2 rounded-[5px] border border-[#B8935F]/40 bg-[#F7F2E8] dark:bg-[#1D2B29] text-center">
-            <p className={`font-quran ${isDotlessDisplayActive ? 'font-quran-dotless' : ''} text-lg text-[#1A5C5C] dark:text-[#C5A16A] leading-relaxed`}>
-              {basmalahDisplayText}
-            </p>
-          </div>
+          activeMushaf === 'kufi' ? (
+            <div className="py-1 px-2 rounded-[5px] border border-[#B8935F]/40 bg-[#F7F2E8] dark:bg-[#1D2B29] text-center">
+              <p className="text-[11px] text-[#1A5C5C] dark:text-[#C5A16A] font-sans-arabic leading-relaxed">
+                البسملة هي الآية الأولى من سورة الفاتحة في العد الكوفي
+              </p>
+            </div>
+          ) : (
+            <div className="py-1 px-2 rounded-[5px] border border-[#B8935F]/40 bg-[#F7F2E8] dark:bg-[#1D2B29] text-center space-y-0.5">
+              <p className={`font-quran ${isDotlessDisplayActive ? 'font-quran-dotless' : ''} text-lg text-[#1A5C5C] dark:text-[#C5A16A] leading-relaxed`}>
+                {basmalahDisplayText}
+              </p>
+              <p className="text-[10px] text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic">
+                تُفتتح بها التلاوة ولا تُعدّ آية في العد المدني
+              </p>
+            </div>
+          )
         ) : currentCorpusSurah.number === 9 ? (
           <div className="py-1 px-2 rounded-[4px] border border-[#DED8C9]/60 dark:border-[#33433F] bg-[#F7F4EA]/40 dark:bg-[#121C1B]/40 text-center">
             <p className="text-[10px] text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic">
@@ -1991,13 +1914,30 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                 </div>
               </div>
 
-              {/* 3. Basmalah Section: Quiet & Comfortable Separation */}
+              {/* 3. Basmalah Section: Quiet & Faithful to Active Mushaf Methodology */}
               {currentCorpusSurah.number === 9 ? (
                 <div className="pt-2 text-center border-t border-[#DED8C9]/60 dark:border-[#33433F]/60">
                   <p className="text-xs text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic">
                     سورة براءة (التوبة) أُنزلت بلا بسملة
                   </p>
                 </div>
+              ) : currentCorpusSurah.number === 1 ? (
+                activeMushaf === 'kufi' ? (
+                  <div className="pt-2 text-center border-t border-[#DED8C9]/60 dark:border-[#33433F]/60">
+                    <p className="text-xs text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic">
+                      تُعدّ البسملة الآية الأولى من سورة الفاتحة في المصحف الكوفي (حفص)
+                    </p>
+                  </div>
+                ) : (
+                  <div className="pt-2.5 sm:pt-3 text-center border-t border-[#DED8C9]/60 dark:border-[#33433F]/60 space-y-1">
+                    <p className={`font-quran ${isDotlessDisplayActive ? 'font-quran-dotless' : ''} text-xl text-[#1A5C5C] dark:text-[#C5A16A] leading-relaxed select-text`}>
+                      {basmalahDisplayText}
+                    </p>
+                    <p className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic">
+                      تُفتتح بها التلاوة ولا تُعدّ آيةً مستقلة في المصحف المدني (ورش)
+                    </p>
+                  </div>
+                )
               ) : (
                 <div className="pt-2.5 sm:pt-3 text-center border-t border-[#DED8C9]/60 dark:border-[#33433F]/60">
                   <p className={`font-quran ${isDotlessDisplayActive ? 'font-quran-dotless' : ''} text-xl text-[#1A5C5C] dark:text-[#C5A16A] leading-relaxed select-text`}>

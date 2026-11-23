@@ -21,7 +21,7 @@ import { StatisticalStandardsLab } from './components/StatisticalStandardsLab';
 import { SurahDetailModal } from './components/SurahDetailModal';
 import { Dashboard } from './components/Dashboard';
 import { MutashabihatLab } from './components/mutashabihat/MutashabihatLab';
-import { WordFrequenciesLab } from './labs/wordFrequencies';
+import { WordFrequenciesLab, WORD_FREQUENCIES_LEGACY_STORAGE_KEYS } from './labs/wordFrequencies';
 import { StatisticalStandardsProvider, useStatisticalStandards } from './context/StatisticalStandardsContext';
 import { getEffectiveSurahsAndStats, getEffectiveSimilarityMatrix } from './utils/statisticalStandardsIntegration';
 import { ActiveTab, SurahData } from './types';
@@ -55,7 +55,8 @@ function AppContent() {
         'quran_cumulative_metric_mode',
         'quran_cumulative_order_mode',
         'quran_cumulative_letter',
-        'quran_preferred_surah_metrics'
+        'quran_preferred_surah_metrics',
+        ...WORD_FREQUENCIES_LEGACY_STORAGE_KEYS
       ];
       keysToRemove.forEach(key => localStorage.removeItem(key));
     } catch {}
@@ -593,7 +594,7 @@ const TAB_LABELS: Record<ActiveTab, string> = {
           </span>
           <span className="hidden md:inline text-[#B8935F]">·</span>
           <span className="hidden md:inline text-[11px] font-mono">
-            {activeMeta?.canonicalName || 'المصحف العثماني'} ({activeMeta?.totalVerses?.toLocaleString() || '6,236'} آية)
+            {activeMeta?.canonicalName || 'المصحف العثماني'} ({(activeMeta?.totalVerses ?? baseSurahs.reduce((sum, s) => sum + (s.totalAyahs || 0), 0)).toLocaleString()} آية)
           </span>
         </div>
         <div className="flex items-center gap-3 font-mono">

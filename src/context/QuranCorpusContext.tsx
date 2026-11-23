@@ -13,9 +13,6 @@ import {
 // 1. KUFI DATASETS (مصحف حفص عن عاصم - العد الكوفي)
 // ==========================================
 import quranCorpusKufiRaw from '../data/quranCorpus.json';
-import surahsPureRaw from '../data/surahs_pure.json';
-import letterStatsPureRaw from '../data/letterStats_pure.json';
-import similarityMatrixPureRaw from '../data/similarityMatrix_pure.json';
 import macroStatsPureRaw from '../data/macroStats_pure.json';
 
 import surahsFatihahRaw from '../data/surahs_fatihah.json';
@@ -63,9 +60,11 @@ interface QuranCorpusContextType {
   kufiDataset: IndependentMushafDataset;
   madaniDataset: IndependentMushafDataset;
 
-  // Kufi Methodology options
+  // Derived per selected Mushaf (read-only): true for Kufi (Basmalah is Ayah 1 of Fatihah), false for Madani
   includeBasmalahInFatihah: boolean;
+  /** @deprecated No-op: Fatihah Basmalah counting is governed exclusively by the active Mushaf dataset. */
   setIncludeBasmalahInFatihah: (val: boolean) => void;
+  /** @deprecated No-op: Fatihah Basmalah counting is governed exclusively by the active Mushaf dataset. */
   toggleFatihahBasmalah: () => void;
 
   // Reader state
@@ -123,12 +122,15 @@ export const QuranCorpusProvider: React.FC<{ children: React.ReactNode }> = ({ c
     setActiveMushaf(activeMushaf === 'kufi' ? 'madani' : 'kufi');
   };
 
-  // 2. Basmalah in Fatihah permanently included for Kufi Mushaf (العد الكوفي يتضمن البسملة كآية أولى)
-  const [includeBasmalahInFatihah, setIncludeBasmalahInFatihah] = useState<boolean>(true);
+  // 2. Fatihah Basmalah follows the selected Mushaf's canonical dataset (no global manual boolean override)
+  const includeBasmalahInFatihah = activeMushaf === 'kufi';
+
+  const setIncludeBasmalahInFatihah = (_val: boolean) => {
+    // Intentionally no-op: Kufi and Madani datasets each govern Fatihah Basmalah independently.
+  };
 
   const toggleFatihahBasmalah = () => {
-    // Kept for interface compatibility; Kufi permanently preserves Basmalah in Fatihah
-    setIncludeBasmalahInFatihah(true);
+    // Intentionally no-op: Kufi and Madani datasets each govern Fatihah Basmalah independently.
   };
 
   // 3. Reader state
@@ -174,12 +176,19 @@ export const QuranCorpusProvider: React.FC<{ children: React.ReactNode }> = ({ c
   // 5. RADICALLY INDEPENDENT KUFI DATASET
   // =========================================================================
   const kufiDataset: IndependentMushafDataset = useMemo(() => {
-    const rawSurahs = (includeBasmalahInFatihah ? surahsFatihahRaw : surahsPureRaw) as unknown as SurahData[];
+    const rawSurahs = surahsFatihahRaw as unknown as SurahData[];
     const surahs: SurahData[] = rawSurahs.map(s => ({ ...s, mushaf: 'kufi' as MushafType }));
-    const letterStats = (includeBasmalahInFatihah ? letterStatsFatihahRaw : letterStatsPureRaw) as unknown as LetterStatsData;
-    const similarityMatrix = (includeBasmalahInFatihah ? similarityMatrixFatihahRaw : similarityMatrixPureRaw) as number[][];
-    const macroStats = (includeBasmalahInFatihah ? macroStatsFatihahRaw : macroStatsPureRaw) as unknown as MacroStatsData;
+    const letterStats = letterStatsFatihahRaw as unknown as LetterStatsData;
+    const similarityMatrix = similarityMatrixFatihahRaw as number[][];
+    const macroStats = macroStatsFatihahRaw as unknown as MacroStatsData;
     const corpus = enrichCorpusWithMushaf(quranCorpusKufiRaw, 'kufi');
+
+    const totalVerses =
+      macroStats?.totalQuranVerses ?? surahs.reduce((sum, s) => sum + (s.totalAyahs || 0), 0);
+    const totalWords =
+      macroStats?.totalQuranWords ?? surahs.reduce((sum, s) => sum + (s.totalWords || 0), 0);
+    const totalChars =
+      macroStats?.totalQuranChars ?? surahs.reduce((sum, s) => sum + (s.totalChars || 0), 0);
 
     const meta: MushafMetadata = {
       id: 'kufi',
@@ -187,11 +196,11 @@ export const QuranCorpusProvider: React.FC<{ children: React.ReactNode }> = ({ c
       name: 'المصحف الكوفي',
       canonicalName: 'مصحف حفص عن عاصم (العد الكوفي)',
       riwayah: 'رواية حفص عن عاصم',
-      countSystem: 'العد الكوفي المعتمد (6,236 آية)',
-      totalVerses: macroStats?.totalQuranVerses || 6236,
-      totalWords: macroStats?.totalQuranWords || 0,
-      totalChars: macroStats?.totalQuranChars || 0,
-      description: 'المصحف برواية حفص عن عاصم بالعد الكوفي المتواتر. إجمالي آياته 6236 آية متضمنة العد الكوفي للآيات.',
+      countSystem: `العد الكوفي المعتمد (${totalVerses.toLocaleString('en-US')} آية)`,
+      totalVerses,
+      totalWords,
+      totalChars,
+      description: `المصحف برواية حفص عن عاصم بالعد الكوفي المتواتر. إجمالي آياته ${totalVerses} آية متضمنة العد الكوفي للآيات.`,
       rawi: 'حفص بن سليمان بن المغيرة الأسدي الكوفي عن عاصم بن أبي النَّجود الكوفي',
       source: 'المصحف المطبوع بمجمع الملك فهد (العد الكوفي)'
     };
@@ -204,30 +213,39 @@ export const QuranCorpusProvider: React.FC<{ children: React.ReactNode }> = ({ c
       similarityMatrix,
       macroStats
     };
-  }, [includeBasmalahInFatihah]);
+  }, []);
 
   // =========================================================================
   // 6. RADICALLY INDEPENDENT MADANI DATASET (Quranpedia API)
   // =========================================================================
   const madaniDataset: IndependentMushafDataset = useMemo(() => {
     const macroStats = macroStatsMadaniRaw as unknown as MacroStatsData;
+    const rawSurahs = surahsMadaniRaw as unknown as SurahData[];
+    const surahs: SurahData[] = rawSurahs.map(s => ({ ...s, mushaf: 'madani' as MushafType }));
+
+    const totalVerses =
+      macroStats?.totalQuranVerses ?? surahs.reduce((sum, s) => sum + (s.totalAyahs || 0), 0);
+    const totalWords =
+      macroStats?.totalQuranWords ?? surahs.reduce((sum, s) => sum + (s.totalWords || 0), 0);
+    const totalChars =
+      macroStats?.totalQuranChars ?? surahs.reduce((sum, s) => sum + (s.totalChars || 0), 0);
+
     const meta: MushafMetadata = {
       id: mushafMetaMadaniRaw.id || 4,
       type: 'madani',
       name: 'المصحف المدني',
       canonicalName: mushafMetaMadaniRaw.canonicalName || 'مصحف ورش عن نافع بالعد المدني',
       riwayah: mushafMetaMadaniRaw.riwayah || 'رواية ورش عن نافع بالعد المدني',
-      countSystem: mushafMetaMadaniRaw.countSystem || 'العد المدني (المدني الأخير: 6,214 آية)',
-      totalVerses: macroStats?.totalQuranVerses || 6214,
-      totalWords: macroStats?.totalQuranWords || 0,
-      totalChars: macroStats?.totalQuranChars || 0,
+      countSystem:
+        mushafMetaMadaniRaw.countSystem ||
+        `العد المدني (المدني الأخير: ${totalVerses.toLocaleString('en-US')} آية)`,
+      totalVerses,
+      totalWords,
+      totalChars,
       description: mushafMetaMadaniRaw.description || 'المصحف الشريف برواية ورش عن نافع المدني بالرسم العثماني المعتمد وفق العد المدني الأخير.',
       rawi: mushafMetaMadaniRaw.rawi || 'عثمان بن سعيد (ورش) عن نافع بن عبد الرحمن المدني',
       source: mushafMetaMadaniRaw.source || 'Quranpedia API (https://api.quranpedia.net/v1/mushafs/4)'
     };
-
-    const rawSurahs = surahsMadaniRaw as unknown as SurahData[];
-    const surahs: SurahData[] = rawSurahs.map(s => ({ ...s, mushaf: 'madani' as MushafType }));
 
     return {
       meta,

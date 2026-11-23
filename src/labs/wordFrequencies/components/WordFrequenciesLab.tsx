@@ -30,6 +30,12 @@ import {
   isSamePolicy,
 } from '../orthographicPolicy';
 import {
+  clearLegacyWordFrequenciesStorage,
+  createInitialWordFrequenciesLabState,
+  isDefaultWordFrequenciesPolicyAndLevel,
+  resetWordFrequenciesPolicyAndLevel,
+} from '../labState';
+import {
   getSharedGraphicRepository,
   getSharedOrthographicRepository,
 } from '../corpusLoader';
@@ -102,12 +108,17 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
     }
   };
 
-  const [level, setLevel] = useState<FrequencyLevel>('orthographic');
+  const [initialCoreState] = useState(() => createInitialWordFrequenciesLabState());
+  const [level, setLevel] = useState<FrequencyLevel>(initialCoreState.level);
   const [appliedPolicy, setAppliedPolicy] = useState<OrthographicPolicyConfig>(
-    DEFAULT_LAB_ORTHOGRAPHIC_POLICY
+    initialCoreState.policy
   );
   const [previousPolicy, setPreviousPolicy] =
     useState<OrthographicPolicyConfig | null>(null);
+
+  useEffect(() => {
+    clearLegacyWordFrequenciesStorage();
+  }, []);
 
   const [activeSection, setActiveSection] = useState<LabSection>('overview');
   const [explorerQueryInput, setExplorerQueryInput] = useState('');
@@ -171,7 +182,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
   );
   const [cooccurrenceInfoOpen, setCooccurrenceInfoOpen] = useState<boolean>(false);
 
-  const unifiedSearch = useUnifiedSearchState('orthographic');
+  const unifiedSearch = useUnifiedSearchState(initialCoreState.searchMode);
   const explorerSearchInputRef = useRef<HTMLInputElement | null>(null);
   const relationSearchInputRef = useRef<HTMLInputElement | null>(null);
   const debouncedExplorerQuery = useDebouncedValue(explorerQueryInput.trim(), 250);
@@ -344,6 +355,20 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
     setAppliedPolicy(prev);
     setLevel('orthographic');
   };
+
+  const handleResetToDefaultOrthographic = () => {
+    const defaults = resetWordFrequenciesPolicyAndLevel();
+    if (!isSamePolicy(appliedPolicy, defaults.policy)) {
+      setPreviousPolicy(appliedPolicy);
+    }
+    setLevel(defaults.level);
+    setAppliedPolicy(defaults.policy);
+  };
+
+  const isOrthographicDefaultActive = isDefaultWordFrequenciesPolicyAndLevel(
+    level,
+    appliedPolicy
+  );
 
   // ملخص التوزيع الترددي للمفردات وفق المنهجية الموحدة
   const distributionSummary = useMemo(
@@ -1559,7 +1584,19 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
             </nav>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {!isOrthographicDefaultActive && (
+              <button
+                type="button"
+                onClick={handleResetToDefaultOrthographic}
+                data-testid="lab-reset-orthographic-default"
+                className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#1A5C5C]/40 bg-[#1A5C5C]/10 px-3 py-1.5 text-xs font-bold text-[#1A5C5C] dark:text-[#C5A16A] hover:bg-[#1A5C5C]/20 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                title="إعادة ضبط التطبيع والمستوى إلى الوضع الإملائي الافتراضي"
+              >
+                <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                <span>استعادة الوضع الإملائي</span>
+              </button>
+            )}
             <NormalizationOptionsControl
               riwayah={riwayah}
               graphicRepository={graphicRepository}

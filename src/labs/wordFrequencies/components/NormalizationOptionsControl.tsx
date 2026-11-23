@@ -19,6 +19,10 @@ import {
   DEFAULT_LAB_ORTHOGRAPHIC_POLICY,
   isSamePolicy,
 } from '../orthographicPolicy';
+import {
+  isDefaultWordFrequenciesPolicyAndLevel,
+  resetWordFrequenciesPolicyAndLevel,
+} from '../labState';
 import { previewOrthographicCollisions } from '../repositoryBuilder';
 
 export interface NormalizationOptionsControlProps {
@@ -179,8 +183,13 @@ export const NormalizationOptionsControl: React.FC<NormalizationOptionsControlPr
   const hasPolicyChanges = !isSamePolicy(draftPolicy, appliedPolicy);
   const hasLevelChange = Boolean(onChangeLevel && draftLevel !== level);
   const hasAnyChanges = hasPolicyChanges || hasLevelChange;
-  const isAlreadyDefault = isSamePolicy(draftPolicy, DEFAULT_LAB_ORTHOGRAPHIC_POLICY);
-  const isAlreadyConservative = isSamePolicy(draftPolicy, DEFAULT_CONSERVATIVE_POLICY);
+  const isAlreadyDefault = isDefaultWordFrequenciesPolicyAndLevel(
+    draftLevel,
+    draftPolicy
+  );
+  const isAlreadyConservative =
+    draftLevel === 'orthographic' &&
+    isSamePolicy(draftPolicy, DEFAULT_CONSERVATIVE_POLICY);
 
   const collisionPreview: CollisionPreviewReport | null = useMemo(() => {
     if (!isOpen || !hasPolicyChanges || draftLevel !== 'orthographic') return null;
@@ -203,8 +212,9 @@ export const NormalizationOptionsControl: React.FC<NormalizationOptionsControlPr
   };
 
   const handleResetToDefault = () => {
-    setDraftLevel('orthographic');
-    setDraftPolicy({ ...DEFAULT_LAB_ORTHOGRAPHIC_POLICY });
+    const defaults = resetWordFrequenciesPolicyAndLevel();
+    setDraftLevel(defaults.level);
+    setDraftPolicy(defaults.policy);
   };
 
   const handleSelectConservative = () => {
@@ -313,36 +323,50 @@ export const NormalizationOptionsControl: React.FC<NormalizationOptionsControlPr
             </section>
           )}
 
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#E8E2D6] dark:border-[#23302D]">
+            <span className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+              أوضاع سريعة للتطبيع
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleResetToDefault}
+                disabled={isAlreadyDefault}
+                data-testid="drawer-reset-orthographic-default"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] text-xs font-semibold border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#0F1419] dark:text-[#F4F0E7] hover:border-[#1A5C5C] disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>الوضع الإملائي الافتراضي</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleSelectConservative}
+                disabled={isAlreadyConservative}
+                className="px-2.5 py-1.5 rounded-[6px] text-xs font-semibold border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#0F1419] dark:text-[#F4F0E7] hover:border-[#1A5C5C] disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+              >
+                الوضع الإملائي المحافظ
+              </button>
+            </div>
+          </div>
+
           {draftLevel === 'graphic' ? (
-            <div className="p-4 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
-              في المستوى الرسومي الثابت، تُحسب كل كلمة كما ورد رسمها في المصحف تماماً ولا تنطبق عليها خيارات التطبيع الإملائي.
+            <div className="p-4 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed space-y-3">
+              <p>
+                في المستوى الرسومي الثابت، تُحصى كل كلمة كما ورد رسمها العثماني في المصحف تماماً دون تطبيع إملائي. يظل هذا الإعداد خاصاً بسياسة التطبيع في مستودع الترددات ولا يغيّر سياسة البحث أو تفضيلات العرض.
+              </p>
+              <div>
+                <button
+                  type="button"
+                  onClick={handleResetToDefault}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-bold border border-[#1A5C5C]/40 bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#C5A16A] hover:bg-[#1A5C5C]/20 cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>العودة إلى الوضع الإملائي الافتراضي</span>
+                </button>
+              </div>
             </div>
           ) : (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#E8E2D6] dark:border-[#23302D]">
-                <span className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                  أوضاع سريعة للتطبيع
-                </span>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleResetToDefault}
-                    disabled={isAlreadyDefault}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] text-xs font-semibold border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#0F1419] dark:text-[#F4F0E7] hover:border-[#1A5C5C] disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
-                  >
-                    <RotateCcw className="w-3 h-3" />
-                    <span>الوضع الافتراضي</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSelectConservative}
-                    disabled={isAlreadyConservative}
-                    className="px-2.5 py-1.5 rounded-[6px] text-xs font-semibold border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#0F1419] dark:text-[#F4F0E7] hover:border-[#1A5C5C] disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
-                  >
-                    الوضع المحافظ
-                  </button>
-                </div>
-              </div>
 
               {/* المحاور الستة */}
               <section className="space-y-4">

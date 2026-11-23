@@ -21,6 +21,7 @@ import { SurahData } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { formatSurahName, formatStatValue } from '../utils/arabic';
 import { getSharedSearchEngine, parseSearchQuery } from '../search';
+import { useSafeQuranCorpus } from '../context/QuranCorpusContext';
 import { Modal } from './overlay/Modal';
 
 
@@ -49,6 +50,12 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
+  const corpusCtx = useSafeQuranCorpus();
+  const dynamicTotalAyahs = useMemo(
+    () => surahs.reduce((sum, s) => sum + (s.totalAyahs || 0), 0),
+    [surahs]
+  );
+  const mushafLabel = corpusCtx?.activeMeta?.canonicalName || 'المصحف النشط';
 
   const [metric, setMetric] = useState<'count' | 'percentage'>(initialMetric);
   const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
@@ -958,7 +965,7 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
 
               {/* Note on data */}
               <p className={`text-[10px] leading-relaxed ${isLight ? 'text-ink-500' : 'text-ink-400'}`}>
-                تم إحصاء مرات الورود بحسب الرسم العثماني الشريف المعتمد لمصحف المدينة المنورة (6,236 آية). التعداد الحقيقي يمثل عدد الحروف الفعلية، بينما النسبة المئوية تمثل حصة الحرف من مجموع أحرف السورة.
+                تم إحصاء مرات الورود بحسب الرسم العثماني الشريف المعتمد في {mushafLabel} ({dynamicTotalAyahs.toLocaleString('en-US')} آية). التعداد الحقيقي يمثل عدد الحروف الفعلية، بينما النسبة المئوية تمثل حصة الحرف من مجموع أحرف السورة.
               </p>
             </div>
           </div>

@@ -25,7 +25,7 @@ import {
   WordOccurrence,
 } from './types';
 import {
-  DEFAULT_CONSERVATIVE_POLICY,
+  DEFAULT_LAB_ORTHOGRAPHIC_POLICY,
   buildPolicyId,
   isSamePolicy,
 } from './orthographicPolicy';
@@ -80,15 +80,15 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
   // ربط الرواية بالمصحف النشط لمنع أي تعارض مع القارئ أو الملاحة العامة
   const riwayah: Riwayah = activeMushaf === 'madani' ? 'warsh' : 'hafs';
 
-  const [level, setLevel] = useState<FrequencyLevel>('graphic');
+  const [level, setLevel] = useState<FrequencyLevel>('orthographic');
   const [subTab, setSubTab] = useState<WordFrequenciesSubTab>('overview');
 
   // سياسات مستقلة تماماً لكل رواية، مع سجل للسياسة السابقة للعودة إليها بضغطة واحدة
   const [policyByRiwayah, setPolicyByRiwayah] = useState<
     Record<Riwayah, OrthographicPolicyConfig>
   >({
-    hafs: { ...DEFAULT_CONSERVATIVE_POLICY },
-    warsh: { ...DEFAULT_CONSERVATIVE_POLICY },
+    hafs: { ...DEFAULT_LAB_ORTHOGRAPHIC_POLICY },
+    warsh: { ...DEFAULT_LAB_ORTHOGRAPHIC_POLICY },
   });
   const [previousPolicyByRiwayah, setPreviousPolicyByRiwayah] = useState<
     Record<Riwayah, OrthographicPolicyConfig | null>
@@ -198,16 +198,18 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
     [activePolicy]
   );
 
-  const isDefaultPolicy = isSamePolicy(
-    activePolicy,
-    DEFAULT_CONSERVATIVE_POLICY
-  );
+  const isDefaultPolicy =
+    level === 'orthographic' &&
+    isSamePolicy(activePolicy, DEFAULT_LAB_ORTHOGRAPHIC_POLICY);
 
   const handleSelectRiwayah = (nextRiwayah: Riwayah) => {
     setActiveMushaf(nextRiwayah === 'warsh' ? 'madani' : 'kufi');
   };
 
   const handleApplyPolicy = (nextPolicy: OrthographicPolicyConfig) => {
+    if (level !== 'orthographic') {
+      setLevel('orthographic');
+    }
     if (isSamePolicy(nextPolicy, activePolicy)) return;
     setPreviousPolicyByRiwayah(prev => ({
       ...prev,
@@ -222,6 +224,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
   const handleRevertToPreviousPolicy = () => {
     if (!previousPolicy) return;
     const currentSnapshot = { ...activePolicy };
+    setLevel('orthographic');
     setPolicyByRiwayah(prev => ({
       ...prev,
       [riwayah]: { ...previousPolicy },
@@ -232,8 +235,9 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
     }));
   };
 
-  const handleResetConservativePolicy = () => {
-    handleApplyPolicy({ ...DEFAULT_CONSERVATIVE_POLICY });
+  const handleResetDefaultOrthographic = () => {
+    setLevel('orthographic');
+    handleApplyPolicy({ ...DEFAULT_LAB_ORTHOGRAPHIC_POLICY });
   };
 
   const handleInspectWord = (
@@ -1178,6 +1182,8 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                   previousPolicy={previousPolicy}
                   onApplyPolicy={handleApplyPolicy}
                   onRevertToPrevious={handleRevertToPreviousPolicy}
+                  level={level}
+                  onChangeLevel={setLevel}
                   buttonLabel="تعديل خيارات التطبيع ومعاينة التصادمات"
                 />
                 {previousPolicy && !isSamePolicy(previousPolicy, activePolicy) && (
@@ -1193,11 +1199,11 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                 {!isDefaultPolicy && (
                   <button
                     type="button"
-                    onClick={handleResetConservativePolicy}
+                    onClick={handleResetDefaultOrthographic}
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[6px] text-xs font-semibold border border-[#DED8C9] dark:border-[#235251] bg-[#FFFFFF] dark:bg-[#101817] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
-                    <span>استعادة الافتراضي المحافظ</span>
+                    <span>استعادة الوضع الإملائي الافتراضي</span>
                   </button>
                 )}
               </div>
