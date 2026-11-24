@@ -429,12 +429,6 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleBack, surah]);
 
-  if (!surah) return null;
-
-  const currentIndex = surah ? allSurahs.findIndex(s => s.number === surah.number) : -1;
-  const prevSurah = currentIndex > 0 ? allSurahs[currentIndex - 1] : null;
-  const nextSurah = currentIndex >= 0 && currentIndex < allSurahs.length - 1 ? allSurahs[currentIndex + 1] : null;
-
   const activeLetters = useMemo(() => {
     if (activeProfile?.categories && activeProfile.categories.length > 0) {
       return activeProfile.categories.map(c => c.symbol);
@@ -448,6 +442,7 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
 
   // Prepare letters data with useMemo to avoid re-allocation on every render
   const lettersData = useMemo(() => {
+    if (!surah) return [];
     const list = activeLetters.map(letter => ({
       letter,
       plainCount: surah.letters.plainCounts[letter] || 0,
@@ -461,6 +456,12 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
     }
     return list;
   }, [surah, letterSortBy, activeLetters]);
+
+  if (!surah) return null;
+
+  const currentIndex = allSurahs.findIndex(s => s.number === surah.number);
+  const prevSurah = currentIndex > 0 ? allSurahs[currentIndex - 1] : null;
+  const nextSurah = currentIndex >= 0 && currentIndex < allSurahs.length - 1 ? allSurahs[currentIndex + 1] : null;
 
   // Diacritics array with scholarly manuscript palette
   const diacriticsList = [
