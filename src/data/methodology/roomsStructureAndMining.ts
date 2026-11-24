@@ -11,8 +11,8 @@ export const STRUCTURE_AND_MINING_SPECS: readonly ToolMethodologySpec[] = [
     tabId: 'openings-families',
     summary:
       'غرفة ثلاثية المحاور لدراسة الأنماط البنيوية الكبرى: (1) السور المبدوءة بالحروف المقطعة الـ 29 وخريطة تركز حروفها عبر الآيات، (2) مختبر الحواميم السبع (السور 40–46) بأربع أدوات مقارنة، و(3) العوائل القرآنية السبع.',
-    version: '2.2.0',
-    lastUpdated: '2026-11-19',
+    version: '2.3.0',
+    lastUpdated: '2026-11-24',
     status: 'verified',
     relatedIds: ['room-letters-lab', 'statistical-standards-methodology', 'room-similarity'],
     objectiveAndResearchQuestion:
@@ -140,7 +140,12 @@ export const STRUCTURE_AND_MINING_SPECS: readonly ToolMethodologySpec[] = [
         'src/components/HawameemOpenings.tsx',
       ],
       enginesAndUtils: ['src/utils/surahFamilies.ts', 'src/utils/hawameemData.ts'],
-      dataFiles: ['src/data/surahs.json', 'src/data/letterStats.json', 'src/data/madani/surahs_madani.json'],
+      dataFiles: [
+        'src/data/surahs_fatihah.json',
+        'src/data/letterStats_fatihah.json',
+        'src/data/madani/surahs_madani.json',
+        'src/data/madani/letterStats_madani.json',
+      ],
     },
   },
 
@@ -282,7 +287,7 @@ export const STRUCTURE_AND_MINING_SPECS: readonly ToolMethodologySpec[] = [
       },
       {
         documentedClaim: 'قد يُظن تطابق عدد المفردات في مختبر زيف (14,878 / 14,845 كوفياً) مع أعداد المفردات في مختبر تردد الكلمات.',
-        actualBehavior: 'ينتج مختبر تردد الكلمات 15,121 مفردة في حفص (و15,660 في ورش) لتطابق سياسة الإملاء هناك مع البحث الموحد من غير التوحيد الصيغي المطبّق في مختبر زيف.',
+        actualBehavior: 'ينتج مختبر تردد الكلمات افتراضياً في المستوى الإملائي 14,793 مفتاحاً في حفص (و14,840 في ورش)، أو 15,121 مفتاحاً في حفص (و15,660 في ورش) عند الانتقال إلى المستوى الرسومي الثابت؛ وذلك لتمايز قواعد ضبط التطبيع هناك عن التوحيد الصيغي المطبّق في مختبر زيف.',
         cause: 'اختلاف سياسة تطبيع الهمزات والألف المقصورة ودمج الصيغ بين المختبرين.',
         unresolvedDecision: 'توثيق صريح للانقسام المنهجي المبرر بين المختبرين دون فرض توحيد قسري بينهما.',
       },
@@ -308,8 +313,8 @@ export const STRUCTURE_AND_MINING_SPECS: readonly ToolMethodologySpec[] = [
     subToolOf: 'فهرس السور وتفاصيل السورة',
     summary:
       'استكشاف وصفي هندسي داخل نافذة تفاصيل السورة يحسب موضع النسبة الذهبية (0.6180339887) في عدد الآيات والتراكم العددي للكلمات والحروف، ويقارنه بموضعي أطول آية وأقصر آية لحساب مؤشر التوافق التوافقي.',
-    version: '2.2.0',
-    lastUpdated: '2026-11-19',
+    version: '2.3.0',
+    lastUpdated: '2026-11-24',
     status: 'partial',
     relatedIds: ['room-surah-detail-modal', 'room-surah-explorer'],
     objectiveAndResearchQuestion:
@@ -421,7 +426,7 @@ export const STRUCTURE_AND_MINING_SPECS: readonly ToolMethodologySpec[] = [
       enginesAndUtils: [
         'src/utils/goldenRatio.ts',
       ],
-      dataFiles: ['src/data/surahs.json', 'src/data/madani/surahs_madani.json'],
+      dataFiles: ['src/data/surahs_fatihah.json', 'src/data/madani/surahs_madani.json'],
     },
   },
 
@@ -434,9 +439,9 @@ export const STRUCTURE_AND_MINING_SPECS: readonly ToolMethodologySpec[] = [
     roomName: 'مصفوفة التشابه وأقرب السور',
     tabId: 'similarity-matrix',
     summary:
-      'خريطة حرارية شاملة لجميع تقاطعات السور (114 × 114 = 12,996 خلية) ومستكشف أقرب السور وفق ستة أبعاد رياضية مستقلة ومؤشر سابع تكاملي موزون، تغطي الحروف والصوتيات (14 بُعداً) والفواصل والتشكيل والإيقاع الرباعي والقاموس المشترك.',
-    version: '2.2.0',
-    lastUpdated: '2026-11-19',
+      'خريطة حرارية شاملة لجميع تقاطعات السور (114 × 114 = 12,996 خلية) ومستكشف «أقرب السور» الموحّدين في الشاشة نفسها وفق ستة أبعاد رياضية مستقلة ومؤشر سابع تكاملي موزون، تغطي الحروف والصوتيات (14 بُعداً) والفواصل والتشكيل والإيقاع الرباعي والقاموس المشترك.',
+    version: '2.3.0',
+    lastUpdated: '2026-11-24',
     status: 'verified',
     relatedIds: [
       'room-sahaba-clusters',
@@ -449,7 +454,7 @@ export const STRUCTURE_AND_MINING_SPECS: readonly ToolMethodologySpec[] = [
       'تقرأ المصفوفة التوزيعات الحرفية الفعالة للسور وفق المعيار الإحصائي العام لبُعد الحروف، والبيانات المرجعية للصفات الصوتية والفواصل والتشكيل والإيقاع والمفردات للأبعاد الأخرى.',
     dataSourceSeparation: {
       quranText: 'النصوص العثمانية الكاملة في حفص وورش لإعادة اشتقاق توزيع الحروف وفق المعيار النشط عند تبديل المعيار العام.',
-      preDerivedStats: 'مصفوفات التشابه الجاهزة للأبعاد غير الحرفية (الفواصل الـ 2، التشكيل الـ 9، الإيقاع الرباعي، المفردات الموزونة بجاكارد، والصوتيات الـ 14) ومحاور التحليل الثنائي المكونة على الأساس الكانوني الـ 28.',
+      preDerivedStats: 'مصفوفات التشابه الجاهزة المولّدة مسبقاً للأبعاد غير الحرفية (الفواصل الـ 2، التشكيل الـ 9، الإيقاع الرباعي، المفردات الموزونة بجاكارد، والصوتيات الـ 14) ومحاور التحليل الثنائي المكونة على الأساس الكانوني الـ 28، بينما يتولّى محرك التشغيل إعادة الحساب التفاعلي عند تغيير المعيار.',
       lookupAndFallbacks: 'متجه الأوزان الستة في المؤشر التكاملي (25/15/20/15/15/10)، وحدود التدرج اللوني الخماسية.',
     },
     supportedReadings: 'كلا المصحفين (حفص الكوفي وورش المدني).',
@@ -575,9 +580,13 @@ export const STRUCTURE_AND_MINING_SPECS: readonly ToolMethodologySpec[] = [
         'src/utils/similarityMatrixEngine.ts',
         'src/workers/similarityWorker.ts',
         'src/utils/statisticalStandardsIntegration.ts',
-        'scripts/quran_normalization.cjs',
       ],
-      dataFiles: ['src/data/similarityMatrix.json', 'src/data/madani/similarityMatrix_madani.json'],
+      dataFiles: [
+        'src/data/similarityMatrix_fatihah.json',
+        'src/data/surahs_fatihah.json',
+        'src/data/madani/similarityMatrix_madani.json',
+        'src/data/madani/surahs_madani.json',
+      ],
     },
   },
 
@@ -591,8 +600,8 @@ export const STRUCTURE_AND_MINING_SPECS: readonly ToolMethodologySpec[] = [
     tabId: 'similarity-clusters',
     summary:
       'تحليل إحصائي متقدم لتحزيب الصحابة المأثور لأسباع القرآن («فَمِي بِشَوْقٍ»): يفحص التجانس الداخلي عبر خمسة أبعاد مستقلة، ومركز التركيب النسبي اللوغاريتمي، وكشف السور الشاذة المشروط بالحجم، واختبارات التبديل المضبوطة بطول السورة، والتنوع المعجمي المحايد للطول.',
-    version: '2.2.0',
-    lastUpdated: '2026-11-19',
+    version: '2.3.0',
+    lastUpdated: '2026-11-24',
     status: 'verified',
     relatedIds: [
       'room-similarity',
@@ -753,7 +762,7 @@ export const STRUCTURE_AND_MINING_SPECS: readonly ToolMethodologySpec[] = [
         'src/utils/similarityMetrics.ts',
         'src/utils/lexicalFilters.ts',
       ],
-      dataFiles: ['src/data/surahs.json', 'src/data/madani/surahs_madani.json'],
+      dataFiles: ['src/data/surahs_fatihah.json', 'src/data/madani/surahs_madani.json'],
     },
   },
 
@@ -767,8 +776,8 @@ export const STRUCTURE_AND_MINING_SPECS: readonly ToolMethodologySpec[] = [
     tabId: 'mutashabihat-lab',
     summary:
       'منصة تجميع ومقارنة وتلوين للآيات المتشابهة لفظياً: تفصل بوضوح بين المجموعات التأسيسية الموثقة وبين مجموعات الباحث المخصصة، وتقارن المتشابهات بمحاذاة الكلمات وإبراز الزيادة والنقص والتقديم والتأخير، مع تلوين يدوي على مستوى الكلمات وحفظ الملاحظات.',
-    version: '2.2.0',
-    lastUpdated: '2026-11-19',
+    version: '2.3.0',
+    lastUpdated: '2026-11-24',
     status: 'verified',
     relatedIds: ['unified-search-methodology', 'room-mushaf-comparison'],
     objectiveAndResearchQuestion:
@@ -869,6 +878,7 @@ export const STRUCTURE_AND_MINING_SPECS: readonly ToolMethodologySpec[] = [
     limitationsAndUnresolved: [
       'المجموعات المبدئية تمثل عينة تأسيسية مختارة، ولا تستغني عن جمع الباحث عبر «جامع الآيات» لبناء متشابهات جديدة.',
       'بيانات المجموعات الشخصية والألوان والملاحظات تُحفظ محلياً في المتصفح نفسه، مما يستدعي استخدام التصدير الاحتياطي عند الانتقال لجهاز آخر.',
+      'لا يمتلك هذا المختبر حالياً بطاقةً مخصصةً في نافذة دليل الأداة التفاعلي (فتظهر ترويسة افتراضية عامة عند فتحها)، ويعتمد شرحه المرجعي الكامل على هذه البطاقة في المرجع المنهجي.',
     ],
     contradictionsAndDivergences: [
       {
@@ -947,7 +957,7 @@ export const STRUCTURE_AND_MINING_SPECS: readonly ToolMethodologySpec[] = [
           expression: 'ΔN = N(المعيار النشط) - N(المعيار الكانوني المرجعي)',
           variables: [
             { symbol: 'N(المعيار النشط)', meaning: 'إجمالي الوحدات الحرفية أو اللفظية المحسوب وفق القواعد المختارة' },
-            { symbol: 'N(المعيار الكانوني)', meaning: 'العدد المرجعي القياسي (325,754 وحدة كوفية و325,242 وحدة مدنية بالبسملة المرقمة)' },
+            { symbol: 'N(المعيار الكانوني)', meaning: 'العدد المرجعي القياسي (325,754 وحدة كوفية ببسملة الفاتحة آيةً أولى و325,242 وحدة مدنية حيث البسملة مقدمة غير مرقمة)' },
           ],
         },
       ],

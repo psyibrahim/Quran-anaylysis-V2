@@ -11,8 +11,8 @@ export const OVERVIEW_ROOMS_SPECS: readonly ToolMethodologySpec[] = [
     tabId: 'dashboard',
     summary:
       'غرفة الاستعراض الكلي للمصحف النشط: تعرض المجاميع الإحصائية العامة للقرآن الكريم، والمقارنة المبدئية بين المكي والمدني، وأطول السور وأقصرها، والتوزيع الأبجدي النسبي للحروف.',
-    version: '2.2.0',
-    lastUpdated: '2026-11-19',
+    version: '2.3.0',
+    lastUpdated: '2026-11-24',
     status: 'verified',
     relatedIds: [
       'general-methodology',
@@ -21,16 +21,16 @@ export const OVERVIEW_ROOMS_SPECS: readonly ToolMethodologySpec[] = [
       'room-meccan-medinan',
     ],
     objectiveAndResearchQuestion:
-      'تقديم إجابة مرجعية شاملة عن البنية الكمية الكلية للمصحف المختار: ما عدد السور والآيات والكلمات المرسومة أو الوحدات التحليلية والحروف وفق المعيار النشط؟ وما الفوارق الكلية بين القسمين المكي والمدني؟ وما السور الأعلى والأدنى من حيث الطول أو التنوع المعجمي السطحي؟ كما تضم الغرفة الشريط العلوي لمبدّل القراءة والمعيار والدرج الجانبي للإرشاد البحثي.',
+      'تقديم إجابة مرجعية شاملة عن البنية الكمية الكلية للمصحف المختار: ما عدد السور والآيات والكلمات المرسومة أو الوحدات التحليلية والحروف وفق المعيار النشط؟ وما الفوارق الكلية بين القسمين المكي والمدني؟ وما السور الأعلى والأدنى من حيث الطول أو التنوع المعجمي السطحي؟ وترتبط الغرفة بالشريط العلوي لمبدّل القراءة والمعيار وإعدادات المظهر ونافذة دليل الأداة التفاعلي.',
     inputDataAndSources:
-      'تستمد اللوحة بياناتها من مصنف الإحصاءات الكلية وسجل السور الـ 114 للمصحف النشط (الكوفي أو المدني) بعد تمريرها عبر طبقة التكامل المعياري الحية عند تغيير خيار البسملة أو المعيار الإحصائي.',
+      'تستمد اللوحة بياناتها من مصنف الإحصاءات الكلية وسجل السور الـ 114 للمصحف النشط (الكوفي أو المدني) بعد تمريرها عبر طبقة التكامل المعياري الحية عند تبديل المصحف أو المعيار الإحصائي.',
     dataSourceSeparation: {
       quranText: 'النص القرآني الكامل للروايتين (حفص الكوفي وورش المدني) بصورة غير معدّلة في الخلفية.',
-      preDerivedStats: 'ملخصات وإجماليات السور الـ 114 المستخرجة مسبقاً لخط الأساس الكانوني ذي 28 فئة في كل رواية ومتغيري البسملة.',
+      preDerivedStats: 'ملخصات وإجماليات السور الـ 114 المستخرجة مسبقاً لخط الأساس الكانوني ذي 28 فئة في كل رواية (حيث البسملة آية من الفاتحة في الكوفي ومقدمة غير مرقمة في المدني).',
       lookupAndFallbacks: 'تقسيم المكي والمدني التراثي (86 مكية / 28 مدنية) من طبعة مجمع الملك فهد، مع إعادة حساب فوري في الذاكرة عند اختيار معيار بديل.',
     },
     supportedReadings:
-      'تدعم رواية حفص عن عاصم بالعدّ الكوفي (6,236 آية افتراضياً أو 6,235 دون احتساب بسملة الفاتحة) ورواية ورش عن نافع بالعدّ المدني الأخير (6,214 آية)، وتتحدث تلقائياً عند تبديل المصحف.',
+      'تدعم رواية حفص عن عاصم بالعدّ الكوفي (6,236 آية مع احتساب البسملة آيةً أولى من الفاتحة) ورواية ورش عن نافع بالعدّ المدني الأخير (6,214 آية، حيث تبدأ الفاتحة بالحمد لله والبسملة مقدمة وليست آيةً مرقمة في متنها)، وتتحدث تلقائياً عند تبديل المصحف.',
     unitOfAnalysisAndCounting:
       'على مستوى المجاميع: الآية، والكلمة القرآنية المرسومة بالمسافات (77,430 كوفي / 77,425 مدني) مقابل الوحدة التحليلية عند تفعيل التقطيع الصرفي (85,773 كوفي بفصل واو العطف أو 80,044 بالفصل الصرفي المحافظ)، والوحدة الإحصائية الحرفية (حرف هجائي في المرجعي أو فئة مدمجة/مفككة في البدائل). وعلى مستوى المقارنات المتطرفة: السورة الكاملة.',
     stepByStepMethodology: [
@@ -68,7 +68,7 @@ export const OVERVIEW_ROOMS_SPECS: readonly ToolMethodologySpec[] = [
     thresholdRegistry: [
       {
         name: 'فحص مطابقة المسار السريع بخط الأساس الكانوني',
-        value: 'ألف الكوفي بالبسملة = 55,714، بلا بسملة = 55,711، المدني = 55,177',
+        value: 'ألف الكوفي = 55,714 (مع قبول قيمة 55,711 في سجل المصالحة التاريخي للنسخة المجردة)، المدني = 55,177',
         classification: 'بياني مُستخرج',
         scope: 'لوحة الإحصاءات وتكامل المعايير',
         impact: 'يضمن استخدام الإجماليات المشتقة مسبقاً فقط عند تطابق البصمة والعدد تماماً.',
@@ -86,7 +86,7 @@ export const OVERVIEW_ROOMS_SPECS: readonly ToolMethodologySpec[] = [
       'ترتيب الحروف تنازلياً أو وفق النسق الهجائي لعرض أوزانها النسبية.',
     ],
     exclusionsAndImpact:
-      'تُستثنى علامات الوقف والسكت والبسملات الافتتاحية المئة واثنتا عشرة غير المرقمة في رؤوس السور (البقرة حتى الناس عدا التوبة)؛ مما يُبقي المجاميع مطابقة للعدّ التوقيفي: 6,236 أو 6,235 آية في حفص، و6,214 آية في ورش.',
+      'تُستثنى علامات الوقف والسكت والبسملات الافتتاحية غير المرقمة في رؤوس السور (وبينها بسملة الفاتحة في المصحف المدني، وجميع السور من البقرة حتى الناس عدا التوبة)؛ مما يُبقي المجاميع مطابقة للعدّ التوقيفي: 6,236 آية في حفص الكوفي، و6,214 آية في ورش المدني.',
     defaultAndOptionalSettings: {
       settings: [
         {
@@ -107,7 +107,7 @@ export const OVERVIEW_ROOMS_SPECS: readonly ToolMethodologySpec[] = [
       title: 'مراجعة إجمالي الآيات والحروف بين الكوفي والمدني',
       queryOrInput: 'مجموع السور الـ 114 في القسمين المكي والمدني',
       steps: [
-        'في حفص الكوفي بالبسملة: 4,613 آية مكية + 1,623 آية مدنية = 6,236 آية.',
+        'في حفص الكوفي: 4,613 آية مكية + 1,623 آية مدنية = 6,236 آية.',
         'إجمالي الحروف في المعيار الكانوني الكوفي: 197,188 (مكي) + 128,566 (مدني) = 325,754 حرفاً.',
         'في ورش المدني: 4,593 آية مكية + 1,621 آية مدنية = 6,214 آية، بإجمالي 325,242 حرفاً كانونياً.',
       ],
@@ -119,7 +119,7 @@ export const OVERVIEW_ROOMS_SPECS: readonly ToolMethodologySpec[] = [
         'التحقق البرمجي الآلي من تساوي مجموع أعداد السور مع الإجماليات الكلية عبر الروايتين والمعايير.',
       ],
       linguisticOrReferenceChecks: [
-        'المراجعة المرجعية لعدّ سورة الفاتحة بالبسملة (7 آيات) وبغير البسملة (6 آيات) ومطابقة العدّين الكوفي والمدني الأخير.',
+        'المراجعة المرجعية لعدّ سورة الفاتحة في الكوفي (7 آيات تبدأ بالبسملة) وفي المدني (7 آيات تبدأ بالحمد لله والبسملة مقدمة غير مرقمة) ومطابقة العدّين الكوفي والمدني الأخير.',
       ],
       testFiles: [
         'tests/c01BaselineReconciliation.test.ts',
@@ -143,8 +143,8 @@ export const OVERVIEW_ROOMS_SPECS: readonly ToolMethodologySpec[] = [
     implementationDetails: {
       components: [
         'src/components/Dashboard.tsx',
+        'src/components/Navbar.tsx',
         'src/components/GlobalStandardsSwitcher.tsx',
-        'src/components/QueryDrawer.tsx',
         'src/components/AppearanceModal.tsx',
         'src/components/toolGuide/ToolGuideModal.tsx',
       ],
@@ -152,7 +152,14 @@ export const OVERVIEW_ROOMS_SPECS: readonly ToolMethodologySpec[] = [
         'src/utils/statisticalStandardsIntegration.ts',
         'src/utils/statisticalStandardsEngine.ts',
       ],
-      dataFiles: ['src/data/macroStats.json', 'src/data/madani/macroStats_madani.json'],
+      dataFiles: [
+        'src/data/macroStats_fatihah.json',
+        'src/data/surahs_fatihah.json',
+        'src/data/letterStats_fatihah.json',
+        'src/data/madani/macroStats_madani.json',
+        'src/data/madani/surahs_madani.json',
+        'src/data/madani/letterStats_madani.json',
+      ],
     },
   },
 
@@ -184,7 +191,7 @@ export const OVERVIEW_ROOMS_SPECS: readonly ToolMethodologySpec[] = [
       lookupAndFallbacks: 'خريطة الإبدال البصري إلى الخط الكوفي غير المنقوط ومطابقة مواضع التظليل دون تعديل الأصل.',
     },
     supportedReadings:
-      'حفص عن عاصم بالعدّ الكوفي (بخط مصحف حفص) وورش عن نافع بالعدّ المدني (بخط مصحف ورش)، مع خيار إظهار البسملة الافتتاحية أو احتساب بسملة الفاتحة.',
+      'حفص عن عاصم بالعدّ الكوفي (بخط مصحف حفص، حيث البسملة آية أولى من الفاتحة) وورش عن نافع بالعدّ المدني (بخط مصحف ورش، حيث الفاتحة سبع آيات تبدأ بالحمد لله وتُعرض البسملة في مطلعها مقدمةً غير مرقمة).',
     unitOfAnalysisAndCounting:
       'في القراءة والبحث: الآية، والكلمة القرآنية الخام، والموضع الفيزيائي الفريد المتحد داخل حدود الآية مع منع العدّ المزدوج. وفي بطاقة بصمة السورة: الآية والكلمة المرسومة (أو الوحدة التحليلية) والوحدة الإحصائية الحرفية.',
     stepByStepMethodology: [
@@ -325,8 +332,8 @@ export const OVERVIEW_ROOMS_SPECS: readonly ToolMethodologySpec[] = [
     tabId: 'explorer',
     summary:
       'غرفة الاستكشاف الشامل للسور المئة والأربع عشرة: تتيح الترتيب والتصفية حسب النزول المكي والمدني، والحجم، والتنوع المعجمي، وطول الآية، والحروف الغائبة، والانتقال إلى بطاقة التحليل التفصيلي لأي سورة.',
-    version: '2.2.0',
-    lastUpdated: '2026-11-19',
+    version: '2.3.0',
+    lastUpdated: '2026-11-24',
     status: 'verified',
     relatedIds: [
       'room-dashboard',
@@ -426,7 +433,7 @@ export const OVERVIEW_ROOMS_SPECS: readonly ToolMethodologySpec[] = [
     implementationDetails: {
       components: ['src/components/SurahExplorer.tsx', 'src/components/SurahCard.tsx'],
       enginesAndUtils: ['src/utils/statisticalStandardsEngine.ts', 'src/search/searchEngine.ts'],
-      dataFiles: ['src/data/surahs.json', 'src/data/madani/surahs_madani.json'],
+      dataFiles: ['src/data/surahs_fatihah.json', 'src/data/madani/surahs_madani.json'],
     },
   },
 
@@ -664,7 +671,7 @@ export const OVERVIEW_ROOMS_SPECS: readonly ToolMethodologySpec[] = [
       ],
     },
     recalculableExample: {
-      title: 'تحديد الموضع الأول في المصحف الكوفي بالبسملة',
+      title: 'تحديد الموضع الأول في المصحف الكوفي',
       queryOrInput: 'الكلمة رقم 1 (في مصحف حفص الكوفي)',
       quranVerseRef: 'الفاتحة: 1',
       uthmaniSample: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',

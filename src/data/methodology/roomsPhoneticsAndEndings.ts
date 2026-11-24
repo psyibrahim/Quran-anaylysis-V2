@@ -10,9 +10,9 @@ export const PHONETICS_AND_ENDINGS_SPECS: readonly ToolMethodologySpec[] = [
     roomName: 'أدوات الحروف والتشكيل',
     tabId: 'letters-heatmap',
     summary:
-      'منظومة تحليل الوحدات الحرفية: تضم الخريطة الحرارية عبر 114 سورة، ومقارنة التكرار بسبعة أنساق ترتيب تاريخية وصوتية، ورصد القيم القصوى والسور الخالية من الحروف، وطيف توزيع الحرف عبر الأحزاب الستين.',
-    version: '2.2.0',
-    lastUpdated: '2026-11-19',
+      'منظومة تحليل الوحدات الحرفية الموحّدة في نافذة واحدة: تضم تبويب «خريطة الحروف» عبر 114 سورة، وتبويب «مقارنة تكرار الحروف» بسبعة أنساق ترتيب تاريخية وصوتية، وتبويب «القيم القصوى للحروف» والسور الخالية من الحروف، وطيف توزيع الحرف عبر الأحزاب الستين.',
+    version: '2.3.0',
+    lastUpdated: '2026-11-24',
     status: 'verified',
     relatedIds: [
       'statistical-standards-methodology',
@@ -138,7 +138,7 @@ export const PHONETICS_AND_ENDINGS_SPECS: readonly ToolMethodologySpec[] = [
     },
     limitationsAndUnresolved: [
       'الترتيب النوراني داخل المختبر مبني على التواتر القرآني العام لحروف الهجاء، كما تتبع مسميات الفئات المدمجة أسماء المعيار النشط في الواجهة.',
-      'تُعد البسملات غير المرقمة في أوائل السور مستبعدة افتراضياً من عدّ الآيات والحروف في المعيار الكانوني.',
+      'تُعد البسملات غير المرقمة في أوائل السور مستبعدة تلقائياً من عدّ الآيات والحروف في المعيار الكانوني (مع بقاء بسملة الفاتحة آيةً أولى في الكوفي ومقدمةً غير مرقمة في المدني).',
     ],
     contradictionsAndDivergences: [
       {
@@ -154,8 +154,15 @@ export const PHONETICS_AND_ENDINGS_SPECS: readonly ToolMethodologySpec[] = [
         'src/utils/hizbLetterStatsEngine.ts',
         'src/utils/statisticalStandardsEngine.ts',
         'src/utils/arabic.ts',
+        'src/utils/exportData.ts',
       ],
-      dataFiles: ['src/data/letterStats.json', 'src/data/madani/letterStats_madani.json', 'src/data/quranHizbBoundaries.ts'],
+      dataFiles: [
+        'src/data/letterStats_fatihah.json',
+        'src/data/surahs_fatihah.json',
+        'src/data/madani/letterStats_madani.json',
+        'src/data/madani/surahs_madani.json',
+        'src/data/quranHizbBoundaries.ts',
+      ],
     },
   },
 
@@ -169,8 +176,8 @@ export const PHONETICS_AND_ENDINGS_SPECS: readonly ToolMethodologySpec[] = [
     tabId: 'letters-phonetics',
     summary:
       'تحليل صوتي وتجويدي بمسارين متباينَي المرجعية: (1) رادار الصفات الصوتية الثلاث عشرة والمخارج الخمسة العامة المحسوبة على خط الأساس الحرفي الـ 28، و(2) محلل أحكام التجويد السياقي داخل آيات السورة وفق رواية حفص عن عاصم من طريق الشاطبية مع خيار الوقف والوصل.',
-    version: '2.2.0',
-    lastUpdated: '2026-11-19',
+    version: '2.3.0',
+    lastUpdated: '2026-11-24',
     status: 'partial',
     relatedIds: ['room-letters-lab', 'room-diacritics-lab', 'cross-tool-matrices'],
     objectiveAndResearchQuestion:
@@ -287,8 +294,8 @@ export const PHONETICS_AND_ENDINGS_SPECS: readonly ToolMethodologySpec[] = [
     ],
     implementationDetails: {
       components: ['src/components/PhoneticRadarAnalysis.tsx'],
-      enginesAndUtils: ['src/utils/phonetics.ts'],
-      dataFiles: ['src/data/surahs.json', 'src/data/madani/surahs_madani.json', 'src/data/quranCorpus.json'],
+      enginesAndUtils: ['src/utils/phonetics.ts', 'src/utils/exportData.ts'],
+      dataFiles: ['src/data/surahs_fatihah.json', 'src/data/madani/surahs_madani.json', 'src/data/quranCorpus.json'],
     },
   },
 
@@ -302,8 +309,8 @@ export const PHONETICS_AND_ENDINGS_SPECS: readonly ToolMethodologySpec[] = [
     tabId: 'letters-diacritics',
     summary:
       'مختبر متخصص في حصر وتصنيف علامات التشكيل التسع (الفتحة، الضمة، الكسرة، السكون، الشدة، تنوين الفتح، تنوين الضم، تنوين الكسر، والمدة) عبر السور الـ 114، وقياس كثافتها بالنسبة إلى الحروف والكلمات.',
-    version: '2.2.0',
-    lastUpdated: '2026-11-19',
+    version: '2.3.0',
+    lastUpdated: '2026-11-24',
     status: 'verified',
     relatedIds: ['room-letters-lab', 'room-phonetic-radar', 'unified-search-methodology'],
     objectiveAndResearchQuestion:
@@ -312,7 +319,7 @@ export const PHONETICS_AND_ENDINGS_SPECS: readonly ToolMethodologySpec[] = [
       'تُحصى الحركات مباشرة من النص العثماني الكامل لكل من المصحفين الكوفي والمدني بوصفها طبقة ضبط مستقلة، مع ربط مستكشف الآيات الداخلي بنواة البحث الموحدة.',
     dataSourceSeparation: {
       quranText: 'النصوص العثمانية المضبوطة بالشكل الكامل في كلا المصحفين (حفص الكوفي وورش المدني) عند استكشاف الآيات وعرض التوزيع.',
-      preDerivedStats: 'توزيعات علامات التشكيل التسع على مستوى كل سورة ومقامات الحروف المرجعية الـ 28 المخزنة في مصفوفة السور.',
+      preDerivedStats: 'توزيعات علامات التشكيل التسع على مستوى كل سورة ومقامات الحروف المرجعية الـ 28 المولّدة مسبقاً والمخزنة في مصفوفة السور، مع استخلاص مباشر للعلامات داخل الآيات في زمن التشغيل.',
       lookupAndFallbacks: 'جدول العلامات التسع الثابت في الواجهة وتنبيه التوثيق البرمجي؛ مع ملاحظة وجود شارة مطابقة شكلية ثابتة في التذييل لا تُشغّل فحصاً مقارنةً حياً أثناء العرض.',
     },
     supportedReadings: 'كلا المصحفين (حفص الكوفي وورش المدني).',
@@ -392,8 +399,8 @@ export const PHONETICS_AND_ENDINGS_SPECS: readonly ToolMethodologySpec[] = [
     ],
     implementationDetails: {
       components: ['src/components/DiacriticsLab.tsx'],
-      enginesAndUtils: ['scripts/quran_normalization.cjs', 'src/search/searchEngine.ts'],
-      dataFiles: ['src/data/surahs.json', 'src/data/madani/surahs_madani.json'],
+      enginesAndUtils: ['src/utils/arabic.ts', 'src/search/searchEngine.ts', 'src/utils/exportData.ts'],
+      dataFiles: ['src/data/surahs_fatihah.json', 'src/data/madani/surahs_madani.json'],
     },
   },
 
@@ -407,8 +414,8 @@ export const PHONETICS_AND_ENDINGS_SPECS: readonly ToolMethodologySpec[] = [
     tabId: 'letters-cumulative',
     summary:
       'تحليل تراكمي بزاويتين: (1) منحنى باريتو التراكمي لقياس مدى هيمنة الحروف الأكثر شيوعاً على مجموع حروف القرآن، و(2) التتبع التراكمي لحضور وحدة حرفية معينة من الفاتحة (1) حتى الناس (114) ومراقبة موضع استقرار نسبتها المئوية.',
-    version: '2.2.0',
-    lastUpdated: '2026-11-19',
+    version: '2.3.0',
+    lastUpdated: '2026-11-24',
     status: 'verified',
     relatedIds: ['room-letters-lab', 'statistical-standards-methodology'],
     objectiveAndResearchQuestion:
@@ -499,7 +506,7 @@ export const PHONETICS_AND_ENDINGS_SPECS: readonly ToolMethodologySpec[] = [
     implementationDetails: {
       components: ['src/components/CumulativeLetterDistribution.tsx'],
       enginesAndUtils: ['src/utils/statisticalStandardsEngine.ts'],
-      dataFiles: ['src/data/surahs.json', 'src/data/madani/surahs_madani.json'],
+      dataFiles: ['src/data/surahs_fatihah.json', 'src/data/madani/surahs_madani.json'],
     },
   },
 

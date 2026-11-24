@@ -28,7 +28,7 @@
 |---|---|
 | **المصحف** (`mushaf`) | مصدر النص والرسم: حفص (كوفي) أو ورش (مدني). يحدد الآيات والكلمات والحروف المتاحة. |
 | **المعيار الإحصائي** (`standardProfile`) | قواعد إسناد الحروف إلى فئات العدّ. مستقل عن المصحف. |
-| **نسخة البيانات** (`datasetVariant`) | `fatihah` أو `pure` أو `standard`، وتحدد معالجة البسملة في الفاتحة. |
+| **نسخة البيانات** (`datasetVariant`) | في التشغيل الفعلي تُحدَّد تلقائياً بالمصحف النشط: `fatihah` لحفص الكوفي (البسملة آية 1) و`standard` لورش المدني (الفاتحة تبدأ بـ«الحمد لله»، والبسملة مقدمة غير مرقمة)؛ ولا يوجد خيار يدوي لتبديلها. أما `pure` فمرجع تاريخي مؤرشف فقط. |
 | **الإسناد المخصص** | بروفايل يغيّر قواعد الإسناد وقت التشغيل. لا يعدّل البيانات المخزنة. |
 | **`isDynamic`** | `false` يعني أن النتيجة جاءت من البيانات المخزنة المتوافقة؛ `true` يعني إعادة حساب ديناميكية. |
 
@@ -36,14 +36,16 @@
 
 ---
 
-## 2. مصادر النص
+## 2. مصادر النص والاتصال الخارجي
+
+يعتمد التطبيق في زمن التشغيل على **ملفات قرآنية محلية مدمجة** داخل المشروع، **ولا يجري أي استعلامات خارجية من Quranpedia أثناء التشغيل** (وقد أُزيلت طبقة جلب البيانات الشبكية السابقة). أما الاتصال الشبكي الخارجي الوحيد في حزمة الويب فهو تحميل خطوط العرض الإضافية في `index.html` (`fonts.googleapis.com` و`fonts.gstatic.com`) إلى جانب الخطوط القرآنية المحلية المدمجة.
 
 | العنصر | المصدر | ملاحظات |
 |---|---|---|
-| نص حفص | `src/data/quranCorpus.json` | 6,236 آية، بخط عثماني، بخط KFGQPC Uthmanic Hafs. |
-| نص ورش | `src/data/madani/quranCorpus_madani.json` | 6,214 آية، من Quranpedia API (مصحف رقم 4)، بخط KFGQPC Warsh. |
-| خط حفص | `public/fonts/KFGQPC-Uthmanic-Hafs.woff2` | يُستخدم للعرض. |
-| خط ورش | `public/fonts/KFGQPC-Warsh.woff2` | يُستخدم للعرض. |
+| نص حفص | `src/data/quranCorpus.json` | 6,236 آية (ملف محلي مدمج)، بخط عثماني وبأصل KFGQPC Uthmanic Hafs. |
+| نص ورش | `src/data/madani/quranCorpus_madani.json` | 6,214 آية (ملف محلي مدمج)، استُمد أصله تاريخياً أثناء مرحلة التوليد من Quranpedia API (مصحف رقم 4) بنص KFGQPC Warsh دون أي استدعاء شبكي في زمن التشغيل. |
+| خط حفص | `public/fonts/KFGQPC-Uthmanic-Hafs.woff2` | ملف خط محلي يُستخدم للعرض. |
+| خط ورش | `public/fonts/KFGQPC-Warsh.woff2` | ملف خط محلي يُستخدم للعرض. |
 
 **تنبيه ترخيصي:** ملفات النص والخطوط ليست مشمولة تلقائيًا برخصة كود المشروع. يجب التحقق من شروط إعادة التوزيع الخاصة بـKFGQPC وQuranpedia قبل النشر العام أو الاقتباس التجاري.
 
@@ -99,18 +101,18 @@
 
 هذان الرقمان يثبتان أن **حرية الإسناد ما زالت قائمة**، وأن اعتماد الاصطلاح المرجعي ليس فرضًا على الباحث. الفرق 1,627 ليس «الفرق بين المصحفين»، بل عدد كراسي الهمزة في حفص التي تنتقل إلى الألف تحت ذلك البروفايل.
 
-### 3.4 نسخ البيانات (`datasetVariant`)
+### 3.4 نسخ البيانات ومعالجة البسملة في الفاتحة (`datasetVariant`)
 
-| النسخة | المصحف | معالجة الفاتحة | الآيات | الوحدات | الألف |
+| النسخة | المصحف | معالجة الفاتحة والحالة التشغيلية | الآيات | الوحدات | الألف |
 |---|---|---|---:|---:|---:|
-| `fatihah` | حفص | البسملة آية أولى (7 آيات، 139 حرفًا) | 6,236 | 325,754 | 55,714 |
-| `pure` | حفص | البسملة مستبعدة (6 آيات، 120 حرفًا) | 6,235 | 325,735 | 55,711 |
-| `standard` | ورش | 7 آيات طبيعية، الأولى «الحمد لله رب العالمين»، لا بسملة مستقلة | 6,214 | 325,242 | 55,177 |
+| `fatihah` | حفص (كوفي) | البسملة آية أولى مرقمة من الفاتحة (7 آيات، 139 حرفًا) — **نشط تشغيلياً للكوفي** | 6,236 | 325,754 | 55,714 |
+| `standard` | ورش (مدني) | 7 آيات تبدأ بـ«الحمد لله رب العالمين»، والبسملة مقدمة غير مرقمة — **نشط تشغيلياً للمدني** | 6,214 | 325,242 | 55,177 |
+| `pure` | حفص (تاريخي) | البسملة مستبعدة (6 آيات، 120 حرفًا) — **مرجع تاريخي مؤرشف لا يُفعَّل تشغيلياً** | 6,235 | 325,735 | 55,711 |
 
-- الفرق بين `fatihah` و`pure` هو **19 وحدة** فقط: 3 ألف + 1 ياء + 15 حرفًا آخر، وهي حروف البسملة.
-- ورش لا يُعامل أبدًا كـ`pure`: لو قُصّت الآية الأولى منه لضاع «الحمد لله رب العالمين». لذلك يعيد `detectDatasetVariant` له `standard` دائمًا.
-- ملفات حفص: `letterStats.json` = `letterStats_fatihah.json`، و`macroStats.json` = `macroStats_fatihah.json`.
-- ملف ورش: `src/data/madani/letterStats_madani.json` و`macroStats_madani.json`.
+- **السلوك الفعلي في التطبيق:** تتبع معالجة البسملة المصحف النشط تلقائياً دون أي خيار يدوي للمستخدم: في الكوفي تُعدّ البسملة آية من الفاتحة (`fatihah`)، وفي المدني تبدأ الفاتحة بـ«الحمد لله رب العالمين» وتُعدّ البسملة مقدمةً غير مرقمة ضمن متنها (`standard`).
+- الفارق التاريخي المسجّل بين `fatihah` و`pure` (19 وحدة: 3 ألف + 1 ياء + 15 حرفًا آخر، وهي حروف البسملة) محفوظ هنا للتوثيق التاريخي لملفات الأساس السابقة فحسب.
+- ملفات حفص المستخدمة تشغيلياً في مسار التشغيل الرئيس: `src/data/quranCorpus.json`، و`src/data/surahs_fatihah.json`، و`src/data/letterStats_fatihah.json`، و`src/data/macroStats_fatihah.json`، و`src/data/similarityMatrix_fatihah.json` (بينما يُستعمل `src/data/surahs.json` فقط كبيانات احتياطية لأسماء السور داخل `src/utils/surahFrequencyCalculator.ts`، و`src/data/macroStats_pure.json` لحقل `statsDiff` التاريخي فقط؛ وأما ملفات الجذر `letterStats.json` و`macroStats.json` و`similarityMatrix.json` وباقي `*_pure.json` فمؤرشفة وخاملة تشغيلياً).
+- ملفات ورش المستخدمة تشغيلياً: `src/data/madani/quranCorpus_madani.json`، و`src/data/madani/surahs_madani.json`، و`src/data/madani/letterStats_madani.json`، و`src/data/madani/macroStats_madani.json`، و`src/data/madani/similarityMatrix_madani.json`، و`src/data/madani/mushafMeta_madani.json`.
 
 ---
 
@@ -245,7 +247,7 @@ madani: [55,177]
 
 المفتاح يشمل:
 - المصحف (كوفي/مدني)؛
-- نسخة البيانات (`fatihah`/`pure`/`standard`)؛
+- نسخة البيانات النشطة بحسب المصحف (`fatihah` للكوفي أو `standard` للمدني، مع حفظ `pure` في السياق التاريخي فقط)؛
 - معرّف البروفايل؛
 - بصمة البروفايل.
 
@@ -306,7 +308,12 @@ npx tsx scripts/reconcile_baseline_datasets.ts --write madani
 - `src/data/madani/macroStats_madani.json`
 - `src/data/madani/similarityMatrix_madani.json`
 
-### 7.3 الاختبارات
+### 7.3 التمييز بين سكربتات التجهيز التاريخية ومحركات التشغيل الفعلية
+
+- **`scripts/quran_normalization.cjs`**: سكربت مساعد لسطر الأوامر في مرحلة تجهيز البيانات والتحقق منها (`scripts/prepare_data.cjs`، `scripts/generate_fatihah_datasets.cjs`، `scripts/fetch_and_process_madani.cjs`)، **ولا يُستورد ولا يُنفَّذ مطلقاً داخل حزمة التشغيل في `src/`**.
+- **محركات التشغيل الفعلية**: تعتمد الواجهة في زمن التشغيل على محركات TypeScript في `src/` (منها `src/utils/statisticalStandardsEngine.ts` للعد والمعايير، و`src/utils/arabic.ts` لاستخلاص علامات التشكيل وتنظيف النصوص، و`src/search/` للبحث الموحد)، وتبقى الأرقام المخزنة مسبقاً في ملفات JSON متطابقةً معها عبر أدوات المراجعة مثل `scripts/reconcile_baseline_datasets.ts`.
+
+### 7.4 الاختبارات
 
 ```bash
 npx tsx --test tests/searchNormalizationParity.test.ts
@@ -417,7 +424,26 @@ npm.cmd run build
 - نسخة الوثيقة: `1.1.0`
 - إصدار التطبيق: `0.0.0` (غير مرقّم أكاديميًا بعد)
 - اصطلاح العد: `preset_baseline_28`
-- تاريخ التوثيق: `2026-11-09`
-- ملفات البيانات المرجعية: `src/data/letterStats.json`، `src/data/madani/letterStats_madani.json`
+- تاريخ التوثيق: `2026-11-24` (تحديث الجرد التوثيقي)
+- ملفات البيانات المرجعية التشغيلية: `src/data/letterStats_fatihah.json` (و`src/data/surahs_fatihah.json`، `src/data/macroStats_fatihah.json`، `src/data/similarityMatrix_fatihah.json`)، و`src/data/madani/letterStats_madani.json` (ومقابلاتها في `src/data/madani/`)
 
-> لا تُقتبس أرقام الألف أو المصفوفة دون ذكر الاصطلاح، والمصحف، ونسخة البيانات (`fatihah`/`pure`/`standard`)، ونوع الحساب (مخزن أم ديناميكي).
+> لا تُقتبس أرقام الألف أو المصفوفة دون ذكر الاصطلاح، والمصحف، ونسخة البيانات (`fatihah` للكوفي أو `standard` للمدني، مع تمييز `pure` التاريخي إن ذُكر)، ونوع الحساب (مخزن أم ديناميكي).
+
+---
+
+## 13. جرد المسارات والوظائف التشغيلية الشاملة (تحديث المرحلة 2B — الجزء الثاني)
+
+### 13.1 تصنيف ملفات المشروع (دون حذف أي ملف)
+
+1. **الملفات المستخدمة تشغيلياً (Active Runtime):** تشمل مسار `src/main.tsx` ← `src/App.tsx` وبقية الغرف الـ 21 النشطة عبر 15 عائلة أدوات، و`src/labs/wordFrequencies/components/WordFrequenciesLab.tsx` ومكوناته الأربعة، و`src/components/mutashabihat/MutashabihatLab.tsx`، ومحرك البحث الموحد `src/search/`، ونظام المرجع المنهجي `src/components/methodology/` و`src/data/methodology/`، وملفات البيانات المذكورة في القسم 3.4، إضافةً إلى غلاف سطح المكتب `electron.cjs` و`electron-preload.cjs`.
+2. **الملفات الخاملة غير المربوطة في شجرة التشغيل الحالية (Dormant / Unmounted):** ملفات باقية في المستودع دون استدعاء حي في مسار التطبيق (تُحفظ كما هي دون حذف): أبرزها `src/components/SurahGoldenRatioScatterPlot.tsx` مع `src/utils/scatterMetrics.ts` و`src/utils/goldenRatioStats.ts`، و`src/components/SectionHelpModal.tsx` (الذي كان يفتح `QueryDrawer`)، و`src/components/AppearanceSettingsModal.tsx`، و`src/components/LettersLabInfoModal.tsx`، و`src/components/SimpleQuranDashboard.tsx`، و`src/components/TermExplainerModal.tsx` (المستبدل بالمسار النشط `src/components/ui/TermExplainerModal.tsx`)، و`src/components/mutashabihat/MutashabihatComparisonWorkspace.tsx`، و`src/labs/wordFrequencies/WordFrequenciesLab.tsx` و`labQueries.ts`، والـ 21 ملفاً القديم في `src/components/toolGuide/*Guide.tsx` المستبدلة بـ `toolGuidesData.ts`، ووحدات `src/components/ui/overlay/*` المستبدلة بـ `src/components/overlay/*`، وبعض الخطافات والأدوات غير المربوطة (`useMushafVirtualizer.ts`، `useSmartDropdownPosition.ts`، `mathMetrics.ts`، `verseOpeningsEngine.ts`).
+3. **البيانات التاريخية أو غير المستخدمة تشغيلياً:** `src/data/letterStats.json` و`macroStats.json` و`similarityMatrix.json`، وملفات `*_pure.json` (باستثناء قراءة `macroStats_pure.json` لحساب `statsDiff` التاريخي فقط)، ومجلد `src/data/unified_alif/*`.
+4. **سكربتات التطوير والتحقق الأوفلاين:** جميع الملفات تحت `scripts/` تُشغَّل من سطر الأوامر فقط لإعداد البيانات والمصالحة والقياس، ولا تُستورد داخل `src/`.
+
+### 13.2 الوظائف الشاملة المؤثرة في تجربة الباحث
+
+- **إعدادات المظهر والتكبير (`AppearanceModal` / `AppearanceContext`):** 3 محاور مستقلة (الواجهة، الخط الكبير، الخط الصغير) من `75%` إلى `400%` (الافتراضي `120%`)، مع 7 قوالب جاهزة تشمل 3 أوضاع لضعاف البصر (`225%`، `300%`، `400%`)، واختصارات `Ctrl +` / `Ctrl -` / `Ctrl 0`، وزر المظهر النهاري/الليلي (`ThemeContext`)، وتكبير Chromium الأصلي عبر IPC عند التشغيل في Electron.
+- **نظام دليل الأداة التفاعلي (`ToolGuideModal` / `toolGuidesData.ts`):** يغطي **21 أداة** بالعرض القياسي رباعي التبويبات، و**8 أدوات** بـ«المسار التعليمي» المتقدم ذي الأقسام السبعة، مع مبدّل أدوات قابل للبحث؛ وتوجد فجوة موثقة لعدم توفر بطاقة دليل مخصصة لـ `mutashabihat-lab` و`word-frequencies` (حيث يعود الدليل لترويسة افتراضية عامة).
+- **توضيح المصطلحات مقابل الدرج الجانبي:** الشروحات الفورية المربوطة بـ `MathTooltip` ← `src/components/ui/TermExplainerModal.tsx` نشطة في المختبرات، بينما `QueryDrawer` (`34` مدخلاً في `sectionGuides.ts`) مركّب في `App.tsx` لكن زر استدعائه الوحيد في `SectionHelpModal.tsx` خامل وغير مركّب.
+- **حفظ الحالة والتنقل والتصدير:** حفظ حالة الغرف المفتوحة عبر `visitedFamilies`، وشريط «العودة السريعة» (`QuickReturn`) عند القفز إلى القارئ أو المقارن، والتصدير إلى ملفات CSV متوافقة مع Excel بالعربية (BOM UTF-8) أو الطباعة المنسقة PDF عبر `src/utils/exportData.ts` في مختبرات الحروف والتشكيل والصوتيات ومقارنة المصحفين.
+

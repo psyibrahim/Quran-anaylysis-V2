@@ -32,7 +32,7 @@ export interface MethodologySyncMetadata {
 
 export const METHODOLOGY_MANUAL_SYNC_INFO: MethodologySyncMetadata = {
   version: '2.3.0',
-  lastUpdated: '2026-11-19',
+  lastUpdated: '2026-11-24',
   syncNotice:
     'مرجع علمي محكّم ومحدّث يدوياً بمطابقة دقيقة مع التنفيذ الفعلي داخل التطبيق: يوثّق مصادر البيانات الفعلية ووحدة التحليل وتصنيف العتبات وسجل التعارضات المكشوفة بين الوثائق القديمة والسلوك الفعلي.',
 };
