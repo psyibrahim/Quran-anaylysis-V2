@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 import { maximizeWindowIfElectron, applyUiScaleToEnvironment } from '../utils/electronWindow';
 
@@ -211,16 +211,28 @@ export const AppearanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const [isAppearanceModalOpen, setIsAppearanceModalOpen] = useState(false);
   const [zoomToast, setZoomToast] = useState<string | null>(null);
-  const toastTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scalesRef = useRef({ uiScale, fontScale, smallFontScale });
 
   const triggerZoomToast = useCallback((msg: string) => {
     if (toastTimeoutRef.current) {
       clearTimeout(toastTimeoutRef.current);
+      toastTimeoutRef.current = null;
     }
     setZoomToast(msg);
     toastTimeoutRef.current = setTimeout(() => {
+      toastTimeoutRef.current = null;
       setZoomToast(null);
     }, 1700);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimeoutRef.current) {
+        clearTimeout(toastTimeoutRef.current);
+        toastTimeoutRef.current = null;
+      }
+    };
   }, []);
 
   // Requirement 1: Automatically maximize window upon startup in Electron desktop environment
@@ -268,60 +280,79 @@ export const AppearanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const setUiScale = useCallback((scale: number, showToast = false) => {
     const clamped = Math.min(MAX_UI_SCALE, Math.max(MIN_UI_SCALE, Math.round(scale / 5) * 5));
+    const nextScales = { ...scalesRef.current, uiScale: clamped };
+    scalesRef.current = nextScales;
     setUiScaleState(clamped);
-    setPreset(derivePreset(clamped, fontScale, smallFontScale));
+    setPreset(derivePreset(nextScales.uiScale, nextScales.fontScale, nextScales.smallFontScale));
     if (showToast) {
       triggerZoomToast(`حجم الواجهة: ${clamped}٪`);
     }
-  }, [fontScale, smallFontScale, triggerZoomToast]);
+  }, [triggerZoomToast]);
 
   const setFontScale = useCallback((scale: number, showToast = false) => {
     const clamped = Math.min(MAX_FONT_SCALE, Math.max(MIN_FONT_SCALE, Math.round(scale / 5) * 5));
+    const nextScales = { ...scalesRef.current, fontScale: clamped };
+    scalesRef.current = nextScales;
     setFontScaleState(clamped);
-    setPreset(derivePreset(uiScale, clamped, smallFontScale));
+    setPreset(derivePreset(nextScales.uiScale, nextScales.fontScale, nextScales.smallFontScale));
     if (showToast) {
       triggerZoomToast(`حجم الخط الكبير: ${clamped}٪`);
     }
-  }, [uiScale, smallFontScale, triggerZoomToast]);
+  }, [triggerZoomToast]);
 
   const setSmallFontScale = useCallback((scale: number, showToast = false) => {
     const clamped = Math.min(MAX_SMALL_FONT_SCALE, Math.max(MIN_SMALL_FONT_SCALE, Math.round(scale / 5) * 5));
+    const nextScales = { ...scalesRef.current, smallFontScale: clamped };
+    scalesRef.current = nextScales;
     setSmallFontScaleState(clamped);
-    setPreset(derivePreset(uiScale, fontScale, clamped));
+    setPreset(derivePreset(nextScales.uiScale, nextScales.fontScale, nextScales.smallFontScale));
     if (showToast) {
       triggerZoomToast(`حجم الخط الصغير: ${clamped}٪`);
     }
-  }, [uiScale, fontScale, triggerZoomToast]);
+  }, [triggerZoomToast]);
 
   const zoomIn = useCallback(() => {
-    setUiScaleState(prev => {
-      const next = Math.min(MAX_UI_SCALE, Math.max(MIN_UI_SCALE, prev + 10));
-      setPreset(derivePreset(next, fontScale, smallFontScale));
-      triggerZoomToast(`تكبير الواجهة: ${next}٪ (Ctrl +)`);
-      return next;
-    });
-  }, [fontScale, smallFontScale, triggerZoomToast]);
+    const prev = scalesRef.current.uiScale;
+    const next = Math.min(MAX_UI_SCALE, Math.max(MIN_UI_SCALE, prev + 10));
+    const nextScales = { ...scalesRef.current, uiScale: next };
+    scalesRef.current = nextScales;
+    setUiScaleState(next);
+    setPreset(derivePreset(nextScales.uiScale, nextScales.fontScale, nextScales.smallFontScale));
+    triggerZoomToast(`تكبير الواجهة: ${next}٪ (Ctrl +)`);
+  }, [triggerZoomToast]);
 
   const zoomOut = useCallback(() => {
-    setUiScaleState(prev => {
-      const next = Math.min(MAX_UI_SCALE, Math.max(MIN_UI_SCALE, prev - 10));
-      setPreset(derivePreset(next, fontScale, smallFontScale));
-      triggerZoomToast(`تصغير الواجهة: ${next}٪ (Ctrl -)`);
-      return next;
-    });
-  }, [fontScale, smallFontScale, triggerZoomToast]);
+    const prev = scalesRef.current.uiScale;
+    const next = Math.min(MAX_UI_SCALE, Math.max(MIN_UI_SCALE, prev - 10));
+    const nextScales = { ...scalesRef.current, uiScale: next };
+    scalesRef.current = nextScales;
+    setUiScaleState(next);
+    setPreset(derivePreset(nextScales.uiScale, nextScales.fontScale, nextScales.smallFontScale));
+    triggerZoomToast(`تصغير الواجهة: ${next}٪ (Ctrl -)`);
+  }, [triggerZoomToast]);
 
   const applyPreset = useCallback((presetId: AppearancePreset) => {
     const target = APPEARANCE_PRESETS.find(p => p.id === presetId);
     if (!target) return;
+    const nextSmallFontScale = target.smallFontScale ?? target.fontScale;
+    scalesRef.current = {
+      uiScale: target.uiScale,
+      fontScale: target.fontScale,
+      smallFontScale: nextSmallFontScale,
+    };
     setUiScaleState(target.uiScale);
     setFontScaleState(target.fontScale);
-    setSmallFontScaleState(target.smallFontScale ?? target.fontScale);
+    setSmallFontScaleState(nextSmallFontScale);
     setPreset(target.id);
     triggerZoomToast(`نمط ${target.label}: ${target.uiScale}٪`);
   }, [triggerZoomToast]);
 
   const resetDefaults = useCallback(() => {
+    scalesRef.current = {
+      uiScale: DEFAULT_UI_SCALE,
+      fontScale: DEFAULT_FONT_SCALE,
+      smallFontScale: DEFAULT_SMALL_FONT_SCALE,
+    };
     setUiScaleState(DEFAULT_UI_SCALE);
     setFontScaleState(DEFAULT_FONT_SCALE);
     setSmallFontScaleState(DEFAULT_SMALL_FONT_SCALE);
@@ -364,27 +395,43 @@ export const AppearanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setIsAppearanceModalOpen(false);
   }, []);
 
+  const contextValue = useMemo<AppearanceContextType>(() => ({
+    uiScale,
+    fontScale,
+    smallFontScale,
+    preset,
+    setUiScale,
+    setFontScale,
+    setSmallFontScale,
+    applyPreset,
+    resetDefaults,
+    zoomIn,
+    zoomOut,
+    isAppearanceModalOpen,
+    setIsAppearanceModalOpen,
+    openAppearanceSettings,
+    closeAppearanceSettings,
+    zoomToast,
+  }), [
+    uiScale,
+    fontScale,
+    smallFontScale,
+    preset,
+    setUiScale,
+    setFontScale,
+    setSmallFontScale,
+    applyPreset,
+    resetDefaults,
+    zoomIn,
+    zoomOut,
+    isAppearanceModalOpen,
+    openAppearanceSettings,
+    closeAppearanceSettings,
+    zoomToast,
+  ]);
+
   return (
-    <AppearanceContext.Provider
-      value={{
-        uiScale,
-        fontScale,
-        smallFontScale,
-        preset,
-        setUiScale,
-        setFontScale,
-        setSmallFontScale,
-        applyPreset,
-        resetDefaults,
-        zoomIn,
-        zoomOut,
-        isAppearanceModalOpen,
-        setIsAppearanceModalOpen,
-        openAppearanceSettings,
-        closeAppearanceSettings,
-        zoomToast,
-      }}
-    >
+    <AppearanceContext.Provider value={contextValue}>
       {children}
 
       {/* Floating On-Screen Zoom Notification Badge */}

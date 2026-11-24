@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useRef, useState, useCallback, useId } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState, useCallback, useId, useMemo } from 'react';
 
 export type OverlayType = 'modal' | 'drawer' | 'dropdown' | 'popover' | 'tooltip' | 'toast';
 
@@ -46,36 +46,61 @@ function unlockBodyScroll() {
 
 export const OverlayProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [stack, setStack] = useState<OverlayEntry[]>([]);
-  const stackRef = useRef<OverlayEntry[]>([]);
-  stackRef.current = stack;
+  const entriesRef = useRef<OverlayEntry[]>([]);
 
   const registerOverlay = useCallback((entry: OverlayEntry) => {
-    if (entry.lockScroll) {
+    const prevEntry = entriesRef.current.find((item) => item.id === entry.id);
+    const wasLocked = Boolean(prevEntry?.lockScroll);
+    const willLock = Boolean(entry.lockScroll);
+
+    const nextEntries = [
+      ...entriesRef.current.filter((item) => item.id !== entry.id),
+      entry
+    ];
+    entriesRef.current = nextEntries;
+
+    if (!wasLocked && willLock) {
       lockBodyScroll();
+    } else if (wasLocked && !willLock) {
+      unlockBodyScroll();
     }
-    setStack((prev) => {
-      // Remove any existing entry with the same id, then push new entry to top
-      const filtered = prev.filter((item) => item.id !== entry.id);
-      return [...filtered, entry];
-    });
+
+    setStack(nextEntries);
   }, []);
 
   const unregisterOverlay = useCallback((id: string) => {
-    setStack((prev) => {
-      const target = prev.find((item) => item.id === id);
-      if (target?.lockScroll) {
-        unlockBodyScroll();
-      }
-      return prev.filter((item) => item.id !== id);
-    });
+    const target = entriesRef.current.find((item) => item.id === id);
+    if (!target) return;
+
+    const nextEntries = entriesRef.current.filter((item) => item.id !== id);
+    entriesRef.current = nextEntries;
+
+    if (target.lockScroll) {
+      unlockBodyScroll();
+    }
+
+    setStack(nextEntries);
   }, []);
 
   const isTopmostOverlay = useCallback((id: string) => {
-    if (stackRef.current.length === 0) return false;
-    return stackRef.current[stackRef.current.length - 1].id === id;
+    const currentEntries = entriesRef.current;
+    if (currentEntries.length === 0) return false;
+    return currentEntries[currentEntries.length - 1].id === id;
   }, []);
 
   const topmostOverlayId = stack.length > 0 ? stack[stack.length - 1].id : null;
+
+  // Release any remaining scroll locks held by this provider if it unmounts unexpectedly
+  useEffect(() => {
+    return () => {
+      for (const entry of entriesRef.current) {
+        if (entry.lockScroll) {
+          unlockBodyScroll();
+        }
+      }
+      entriesRef.current = [];
+    };
+  }, []);
 
   // Single global keydown listener handling Escape across the entire overlay hierarchy
   useEffect(() => {
@@ -83,7 +108,7 @@ export const OverlayProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        const currentStack = stackRef.current;
+        const currentStack = entriesRef.current;
         if (currentStack.length > 0) {
           const top = currentStack[currentStack.length - 1];
           if (top.onClose) {
@@ -101,16 +126,16 @@ export const OverlayProvider: React.FC<{ children: React.ReactNode }> = ({ child
     };
   }, []);
 
+  const contextValue = useMemo<OverlayContextValue>(() => ({
+    activeOverlays: stack,
+    registerOverlay,
+    unregisterOverlay,
+    isTopmostOverlay,
+    topmostOverlayId
+  }), [stack, registerOverlay, unregisterOverlay, isTopmostOverlay, topmostOverlayId]);
+
   return (
-    <OverlayContext.Provider
-      value={{
-        activeOverlays: stack,
-        registerOverlay,
-        unregisterOverlay,
-        isTopmostOverlay,
-        topmostOverlayId
-      }}
-    >
+    <OverlayContext.Provider value={contextValue}>
       {children}
     </OverlayContext.Provider>
   );

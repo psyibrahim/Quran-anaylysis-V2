@@ -7,7 +7,7 @@
  * import/export, and persistence across all research tools.
  */
 
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   StatisticalStandardProfile,
   StandardUnitAnalysisResult,
@@ -24,6 +24,12 @@ import {
   reconcileProfileCategories
 } from '../utils/statisticalStandardsEngine';
 
+export interface ProfileMutationResult {
+  success: boolean;
+  error?: string;
+  profileId?: string;
+}
+
 interface StatisticalStandardsContextType {
   activeProfile: StatisticalStandardProfile;
   activeProfileId: string;
@@ -32,17 +38,59 @@ interface StatisticalStandardsContextType {
   customProfiles: StatisticalStandardProfile[];
   isBaselineActive: boolean;
   setActiveProfileId: (id: string) => void;
-  saveCustomProfile: (profile: StatisticalStandardProfile) => { success: boolean; error?: string };
+  saveCustomProfile: (profile: StatisticalStandardProfile) => ProfileMutationResult;
   deleteCustomProfile: (id: string) => void;
   cloneProfileAsCustom: (sourceProfileId: string, newName?: string) => StatisticalStandardProfile;
-  updateActiveProfileRules: (updater: (prev: StatisticalStandardProfile) => StatisticalStandardProfile) => void;
+  updateActiveProfileRules: (updater: (prev: StatisticalStandardProfile) => StatisticalStandardProfile) => ProfileMutationResult;
   resetToBaseline: () => void;
   exportProfileAsJson: (profileId?: string) => string;
-  importProfileFromJson: (jsonStr: string) => { success: boolean; error?: string; profileId?: string };
+  importProfileFromJson: (jsonStr: string) => ProfileMutationResult;
   analyzeText: (text: string) => StandardUnitAnalysisResult;
 }
 
 const StatisticalStandardsContext = createContext<StatisticalStandardsContextType | null>(null);
+
+function generateUniqueProfileId(prefix: string, existingIds: Set<string>): string {
+  const timestamp = Date.now();
+  let candidate = `${prefix}_${timestamp}`;
+  let suffix = 1;
+  while (existingIds.has(candidate)) {
+    candidate = `${prefix}_${timestamp}_${suffix++}`;
+  }
+  return candidate;
+}
+
+function buildClonedCustomProfile(
+  source: StatisticalStandardProfile,
+  existingIds: Set<string>,
+  newName?: string
+): StatisticalStandardProfile {
+  const newId = generateUniqueProfileId('custom_std', existingIds);
+  const name = newName || `نسخة مخصصة من (${source.name})`;
+  const now = new Date().toISOString();
+
+  const customBase = {
+    ...JSON.parse(JSON.stringify(source)),
+    id: newId,
+    name,
+    description: `معيار بحثي مخصص مشتق من ${source.name}`,
+    isBuiltIn: false,
+    version: 1,
+    author: 'الباحث',
+    createdAt: now,
+    updatedAt: now
+  };
+
+  const reconciledCategories = reconcileProfileCategories(customBase);
+  return {
+    ...customBase,
+    categories: reconciledCategories,
+    hash: computeStatisticalProfileHash({
+      ...customBase,
+      categories: reconciledCategories
+    })
+  };
+}
 
 export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [builtIns] = useState<StatisticalStandardProfile[]>(() => getBuiltInProfiles());
@@ -54,6 +102,10 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
     const stored = loadStoredStandards();
     return stored.activeProfileId || BASELINE_STANDARD_PROFILE.id;
   });
+
+  // Live synchronous refs prevent stale closures on rapid consecutive updates
+  const customProfilesRef = useRef<StatisticalStandardProfile[]>(customProfiles);
+  const activeProfileIdRef = useRef<string>(activeProfileId);
 
   // Reconcile all profiles
   const allProfiles = useMemo(() => {
@@ -79,13 +131,15 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
   }, [activeProfileId, customProfiles]);
 
   const setActiveProfileId = useCallback((id: string) => {
-    const exists = allProfiles.some(p => p.id === id);
+    const all = [...builtIns, ...customProfilesRef.current];
+    const exists = all.some(p => p.id === id);
     if (exists) {
+      activeProfileIdRef.current = id;
       setActiveProfileIdState(id);
     }
-  }, [allProfiles]);
+  }, [builtIns]);
 
-  const saveCustomProfile = useCallback((profile: StatisticalStandardProfile) => {
+  const saveCustomProfile = useCallback((profile: StatisticalStandardProfile): ProfileMutationResult => {
     const reconciled: StatisticalStandardProfile = {
       ...profile,
       categories: reconcileProfileCategories(profile)
@@ -95,113 +149,125 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
       return { success: false, error: validation.errors.join('، ') };
     }
 
-    const updatedProfile: StatisticalStandardProfile = {
+    const baseProfile: StatisticalStandardProfile = {
       ...reconciled,
       isBuiltIn: false,
-      updatedAt: new Date().toISOString(),
-      hash: computeStatisticalProfileHash(reconciled)
+      updatedAt: new Date().toISOString()
+    };
+    const updatedProfile: StatisticalStandardProfile = {
+      ...baseProfile,
+      hash: computeStatisticalProfileHash(baseProfile)
     };
 
-    setCustomProfiles(prev => {
-      const idx = prev.findIndex(p => p.id === updatedProfile.id);
-      if (idx >= 0) {
-        const next = [...prev];
-        next[idx] = updatedProfile;
-        return next;
-      }
-      return [...prev, updatedProfile];
-    });
+    const prev = customProfilesRef.current;
+    const idx = prev.findIndex(p => p.id === updatedProfile.id);
+    const nextCustom = idx >= 0
+      ? prev.map((p, i) => (i === idx ? updatedProfile : p))
+      : [...prev, updatedProfile];
 
+    customProfilesRef.current = nextCustom;
+    activeProfileIdRef.current = updatedProfile.id;
+    setCustomProfiles(nextCustom);
     setActiveProfileIdState(updatedProfile.id);
-    return { success: true };
+    return { success: true, profileId: updatedProfile.id };
   }, []);
 
   const deleteCustomProfile = useCallback((id: string) => {
-    setCustomProfiles(prev => prev.filter(p => p.id !== id));
-    if (activeProfileId === id) {
+    const nextCustom = customProfilesRef.current.filter(p => p.id !== id);
+    customProfilesRef.current = nextCustom;
+    setCustomProfiles(nextCustom);
+    if (activeProfileIdRef.current === id) {
+      activeProfileIdRef.current = BASELINE_STANDARD_PROFILE.id;
       setActiveProfileIdState(BASELINE_STANDARD_PROFILE.id);
     }
-  }, [activeProfileId]);
+  }, []);
 
   const cloneProfileAsCustom = useCallback((sourceProfileId: string, newName?: string) => {
-    const source = allProfiles.find(p => p.id === sourceProfileId) || BASELINE_STANDARD_PROFILE;
-    const timestamp = Date.now();
-    const newId = `custom_std_${timestamp}`;
-    const name = newName || `نسخة مخصصة من (${source.name})`;
+    const all = [...builtIns, ...customProfilesRef.current];
+    const source = all.find(p => p.id === sourceProfileId) || BASELINE_STANDARD_PROFILE;
+    const existingIds = new Set(all.map(p => p.id));
+    const newProfile = buildClonedCustomProfile(source, existingIds, newName);
 
-    const customBase = {
-      ...JSON.parse(JSON.stringify(source)),
-      id: newId,
-      name,
-      description: `معيار بحثي مخصص مشتق من ${source.name}`,
-      isBuiltIn: false,
-      version: 1,
-      author: 'الباحث',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    };
-
-    const reconciledCategories = reconcileProfileCategories(customBase);
-    const newProfile: StatisticalStandardProfile = {
-      ...customBase,
-      categories: reconciledCategories,
-      hash: computeStatisticalProfileHash({
-        ...customBase,
-        categories: reconciledCategories
-      })
-    };
-
-    setCustomProfiles(prev => [...prev, newProfile]);
-    setActiveProfileIdState(newId);
+    const nextCustom = [...customProfilesRef.current, newProfile];
+    customProfilesRef.current = nextCustom;
+    activeProfileIdRef.current = newProfile.id;
+    setCustomProfiles(nextCustom);
+    setActiveProfileIdState(newProfile.id);
     return newProfile;
-  }, [allProfiles]);
+  }, [builtIns]);
 
   const updateActiveProfileRules = useCallback((
     updater: (prev: StatisticalStandardProfile) => StatisticalStandardProfile
-  ) => {
-    // If active profile is built-in, clone it first to preserve immutability
-    if (activeProfile.isBuiltIn) {
-      const cloned = cloneProfileAsCustom(activeProfile.id, `تخصيص: ${activeProfile.name}`);
-      const updated = updater(cloned);
-      const reconciledCategories = reconcileProfileCategories(updated);
-      const withHash: StatisticalStandardProfile = {
-        ...updated,
-        categories: reconciledCategories,
-        updatedAt: new Date().toISOString(),
-        hash: computeStatisticalProfileHash({
-          ...updated,
-          categories: reconciledCategories
-        })
+  ): ProfileMutationResult => {
+    const all = [...builtIns, ...customProfilesRef.current];
+    const currentActive = all.find(p => p.id === activeProfileIdRef.current) || BASELINE_STANDARD_PROFILE;
+    const existingIds = new Set(all.map(p => p.id));
+
+    // If active profile is built-in, create an isolated in-memory custom candidate without mutating or committing yet
+    const baseProfile: StatisticalStandardProfile = currentActive.isBuiltIn
+      ? buildClonedCustomProfile(currentActive, existingIds, `تخصيص: ${currentActive.name}`)
+      : JSON.parse(JSON.stringify(currentActive));
+
+    const updated = updater(baseProfile);
+
+    if (!updated || typeof updated !== 'object' || !Array.isArray(updated.categories) || updated.categories.length === 0) {
+      const validation = validateStatisticalProfile(updated);
+      return {
+        success: false,
+        error: validation.errors.join('، ') || 'بيانات المعيار غير صالحة'
       };
-      saveCustomProfile(withHash);
-    } else {
-      const updated = updater(activeProfile);
-      const reconciledCategories = reconcileProfileCategories(updated);
-      const withHash: StatisticalStandardProfile = {
-        ...updated,
-        categories: reconciledCategories,
-        updatedAt: new Date().toISOString(),
-        hash: computeStatisticalProfileHash({
-          ...updated,
-          categories: reconciledCategories
-        })
-      };
-      saveCustomProfile(withHash);
     }
-  }, [activeProfile, cloneProfileAsCustom, saveCustomProfile]);
+
+    const reconciled: StatisticalStandardProfile = {
+      ...updated,
+      id: baseProfile.id,
+      isBuiltIn: false,
+      categories: reconcileProfileCategories(updated)
+    };
+
+    const validation = validateStatisticalProfile(reconciled);
+    if (!validation.valid) {
+      return { success: false, error: validation.errors.join('، ') };
+    }
+
+    const withMeta: StatisticalStandardProfile = {
+      ...reconciled,
+      updatedAt: new Date().toISOString()
+    };
+    const finalProfile: StatisticalStandardProfile = {
+      ...withMeta,
+      hash: computeStatisticalProfileHash(withMeta)
+    };
+
+    const prev = customProfilesRef.current;
+    const idx = prev.findIndex(p => p.id === finalProfile.id);
+    const nextCustom = idx >= 0
+      ? prev.map((p, i) => (i === idx ? finalProfile : p))
+      : [...prev, finalProfile];
+
+    customProfilesRef.current = nextCustom;
+    activeProfileIdRef.current = finalProfile.id;
+    setCustomProfiles(nextCustom);
+    setActiveProfileIdState(finalProfile.id);
+
+    return { success: true, profileId: finalProfile.id };
+  }, [builtIns]);
 
   const resetToBaseline = useCallback(() => {
+    activeProfileIdRef.current = BASELINE_STANDARD_PROFILE.id;
     setActiveProfileIdState(BASELINE_STANDARD_PROFILE.id);
   }, []);
 
   const exportProfileAsJson = useCallback((profileId?: string): string => {
-    const target = profileId 
-      ? allProfiles.find(p => p.id === profileId) || activeProfile
-      : activeProfile;
+    const all = [...builtIns, ...customProfilesRef.current];
+    const currentActive = all.find(p => p.id === activeProfileIdRef.current) || BASELINE_STANDARD_PROFILE;
+    const target = profileId
+      ? all.find(p => p.id === profileId) || currentActive
+      : currentActive;
     return JSON.stringify(target, null, 2);
-  }, [allProfiles, activeProfile]);
+  }, [builtIns]);
 
-  const importProfileFromJson = useCallback((jsonStr: string): { success: boolean; error?: string; profileId?: string } => {
+  const importProfileFromJson = useCallback((jsonStr: string): ProfileMutationResult => {
     try {
       const parsed = JSON.parse(jsonStr);
       const validation = validateStatisticalProfile(parsed);
@@ -209,22 +275,29 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
         return { success: false, error: `ملف غير صالح:\n${validation.errors.join('\n')}` };
       }
 
+      const all = [...builtIns, ...customProfilesRef.current];
+      const existingIds = new Set(all.map(p => p.id));
+      const newId = generateUniqueProfileId('imported_std', existingIds);
+
       const importedProfile: StatisticalStandardProfile = {
         ...parsed,
-        id: `imported_std_${Date.now()}`,
+        id: newId,
         isBuiltIn: false,
         updatedAt: new Date().toISOString(),
         hash: computeStatisticalProfileHash(parsed)
       };
 
-      setCustomProfiles(prev => [...prev, importedProfile]);
+      const nextCustom = [...customProfilesRef.current, importedProfile];
+      customProfilesRef.current = nextCustom;
+      activeProfileIdRef.current = importedProfile.id;
+      setCustomProfiles(nextCustom);
       setActiveProfileIdState(importedProfile.id);
       return { success: true, profileId: importedProfile.id };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'خطأ غير معروف في قراءة JSON';
       return { success: false, error: `فشل قراءة بنية JSON: ${msg}` };
     }
-  }, []);
+  }, [builtIns]);
 
   const analyzeText = useCallback((text: string): StandardUnitAnalysisResult => {
     return analyzeTextWithStandard(text, activeProfile);
