@@ -139,15 +139,15 @@ export const MATH_METRICS: Record<string, MathMetricInfo> = {
     range: '0.0% — 100.0% (نسبة تشابه)'
   },
 
-  triAverageSimilarity: {
-    id: 'triAverageSimilarity',
-    name: 'متوسط التوافق الهجائي الثلاثي',
-    englishName: 'Tri-Surah Mean Similarity',
+  pairwiseAverageSimilarity: {
+    id: 'pairwiseAverageSimilarity',
+    name: 'متوسط التوافق الهجائي بين الأزواج',
+    englishName: 'All-Pairs Mean Cosine Similarity',
     symbol: 'S̄',
-    formula: '(تشابه أ-ب + تشابه أ-ج + تشابه ب-ج) / 3',
-    statisticalQuestion: 'ما المتوسط الحسابي لنسب التشابه الكوزيني الثلاث المحسوبة بين كل زوجين من السور الثلاث المقارنة في توزيع نسب الحروف؟',
-    meaning: 'يلخص مدى التجانس الهجائي العام بين ثلاث سور مقارنة في رقم واحد.',
-    howCalculated: 'نجمع نسب التشابه الكوزيني للأزواج الثلاثة (أ مع ب، أ مع ج، ب مع ج) ونقسم المجموع على 3.',
+    formula: '(1 / m) × ∑ cos(Sᵢ, Sⱼ) لكل الأزواج (i < j)، حيث m = n(n - 1) / 2 لعدد السور n من 2 إلى 7',
+    statisticalQuestion: 'ما المتوسط الحسابي لنسب التشابه الكوزيني المحسوبة بين جميع أزواج السور المختارة (من سورتين إلى 7 سور، أي حتى 21 زوجاً) في توزيع نسب الحروف؟',
+    meaning: 'يلخص درجة التجانس الهجائي الإجمالي بين جميع السور المختارة في المقارن (من سورتين إلى سبع سور) في مؤشر وسطي واحد عبر جميع الأزواج الممكنة.',
+    howCalculated: 'نكوّن جميع الأزواج الفريدة من السور المختارة (n(n - 1)/2 زوجاً، وتصل إلى 21 زوجاً عند اختيار 7 سور)، ونحسب التشابه الكوزيني لتوزيع نسب الحروف لكل زوج وفق المعيار الإحصائي النشط، ثم نجمع نسب التوافق لجميع الأزواج ونقسمها على عدد الأزواج.',
     range: '0.0% — 100.0% (نسبة تشابه)'
   },
 
@@ -319,3 +319,10 @@ export const MATH_METRICS: Record<string, MathMetricInfo> = {
     range: 'منتظم (σ ≤ 3.5) | متذبذب (σ > 3.5)'
   }
 };
+
+// Backwards-compatible non-enumerable alias so any legacy callers referencing triAverageSimilarity resolve cleanly without duplicating enumerable keys
+Object.defineProperty(MATH_METRICS, 'triAverageSimilarity', {
+  value: MATH_METRICS.pairwiseAverageSimilarity,
+  enumerable: false,
+  configurable: true,
+});

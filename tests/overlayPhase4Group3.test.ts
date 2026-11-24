@@ -136,8 +136,8 @@ describe('Phase 4 - Group 3: MathTooltip & SurahComparator Menus Migration Contr
       'SurahComparator must keep cosineSimilarity MathTooltip'
     );
     assert.ok(
-      surahComparatorContent.includes('metricId="triAverageSimilarity"'),
-      'SurahComparator must keep triAverageSimilarity MathTooltip'
+      surahComparatorContent.includes('metricId="pairwiseAverageSimilarity"'),
+      'SurahComparator must keep pairwiseAverageSimilarity MathTooltip'
     );
     assert.ok(
       surahComparatorContent.includes("metricId: 'ttr'"),

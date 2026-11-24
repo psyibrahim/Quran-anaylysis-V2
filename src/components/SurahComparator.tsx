@@ -1107,7 +1107,7 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                       <span className={`text-[10px] font-mono ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
                         متوسط التوافق الإجمالي:
                       </span>
-                      <MathTooltip metricId="triAverageSimilarity" value={`${averageSimilarity}%`}>
+                      <MathTooltip metricId="pairwiseAverageSimilarity" value={`${averageSimilarity}%`}>
                         <span className="px-2 py-0.5 rounded bg-[#1A5C5C]/15 text-[#1A5C5C] dark:text-[#C5A16A] border border-[#1A5C5C]/30 font-mono font-bold text-xs tabular-nums">
                           {averageSimilarity}%
                         </span>
