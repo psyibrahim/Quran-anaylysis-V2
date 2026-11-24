@@ -117,6 +117,19 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
     [activeProfile.contextualRules]
   );
 
+  const applyRulesUpdate = (
+    updater: Parameters<typeof updateActiveProfileRules>[0],
+    fallbackError: string
+  ) => {
+    const result = updateActiveProfileRules(updater);
+    if (!result.success) {
+      setCycleAlert(result.error || fallbackError);
+      return false;
+    }
+    setCycleAlert(null);
+    return true;
+  };
+
   const handleUpdateRule = (
     sourceGrapheme: string,
     updates: Partial<StatisticalMappingRule>
@@ -132,9 +145,8 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
         return;
       }
     }
-    setCycleAlert(null);
 
-    updateActiveProfileRules((prev) => {
+    applyRulesUpdate((prev) => {
       const existing = prev.mappingRules[sourceGrapheme] || {
         sourceGrapheme,
         sourceName: '',
@@ -155,12 +167,12 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
           [sourceGrapheme]: updatedRule,
         },
       };
-    });
+    }, 'تعذر حفظ تعديل القاعدة الإحصائية');
   };
 
   const handleToggleLaamAlif = () => {
     const newEnabled = !isLaamAlifEnabled;
-    updateActiveProfileRules((prev) => {
+    applyRulesUpdate((prev) => {
       const existingRule = prev.contextualRules.find(
         (r) => r.id === 'rule_laam_alif' || r.type === 'laam_alif'
       );
@@ -187,7 +199,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
         ...prev,
         contextualRules: updatedRules,
       };
-    });
+    }, 'تعذر تحديث قاعدة اللام ألف');
   };
 
   const handleCopyHash = () => {
@@ -806,14 +818,14 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                         }
                         onChange={(e) => {
                           const checked = e.target.checked;
-                          updateActiveProfileRules((prev) => ({
+                          applyRulesUpdate((prev) => ({
                             ...prev,
                             contextualRules: prev.contextualRules.map((r) =>
                               r.id === 'rule_small_waw_ya_sila'
                                 ? { ...r, enabled: checked }
                                 : r
                             ),
-                          }));
+                          }), 'تعذر تحديث قاعدة حروف الصلة');
                         }}
                         className="rounded text-[#1A5C5C]"
                       />
@@ -916,13 +928,13 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                       name="advTokenStrategy"
                       checked={activeProfile.wordRules.tokenizationStrategy === 'whitespace'}
                       onChange={() => {
-                        updateActiveProfileRules((prev) => ({
+                        applyRulesUpdate((prev) => ({
                           ...prev,
                           wordRules: {
                             ...prev.wordRules,
                             tokenizationStrategy: 'whitespace',
                           },
-                        }));
+                        }), 'تعذر تحديث استراتيجية تجزئة الكلمات');
                       }}
                       className="mt-0.5 text-[#1A5C5C]"
                     />
@@ -954,13 +966,13 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                         'waw_conjunction'
                       }
                       onChange={() => {
-                        updateActiveProfileRules((prev) => ({
+                        applyRulesUpdate((prev) => ({
                           ...prev,
                           wordRules: {
                             ...prev.wordRules,
                             tokenizationStrategy: 'waw_conjunction',
                           },
-                        }));
+                        }), 'تعذر تحديث استراتيجية تجزئة الكلمات');
                       }}
                       className="mt-0.5 text-[#1A5C5C]"
                     />
@@ -992,13 +1004,13 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                         'morphological_clitics'
                       }
                       onChange={() => {
-                        updateActiveProfileRules((prev) => ({
+                        applyRulesUpdate((prev) => ({
                           ...prev,
                           wordRules: {
                             ...prev.wordRules,
                             tokenizationStrategy: 'morphological_clitics',
                           },
-                        }));
+                        }), 'تعذر تحديث استراتيجية تجزئة الكلمات');
                       }}
                       className="mt-0.5 text-[#1A5C5C]"
                     />

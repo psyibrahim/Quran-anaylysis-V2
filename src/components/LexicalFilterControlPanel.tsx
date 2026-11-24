@@ -63,6 +63,7 @@ export const LexicalFilterControlPanel: React.FC<LexicalFilterControlPanelProps>
 
   const [isExpanded, setIsExpanded] = useState<boolean>(defaultExpanded || embedded);
   const [customWordInput, setCustomWordInput] = useState<string>('');
+  const [ruleError, setRuleError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<
     'engine' | 'stopwords' | 'prefixes' | 'custom' | 'display'
   >('engine');
@@ -102,13 +103,18 @@ export const LexicalFilterControlPanel: React.FC<LexicalFilterControlPanelProps>
     key: K,
     value: WordStatisticalRules[K]
   ) => {
-    updateActiveProfileRules(prev => ({
+    const result = updateActiveProfileRules(prev => ({
       ...prev,
       wordRules: {
         ...prev.wordRules,
         [key]: value,
       },
     }));
+    if (!result.success) {
+      setRuleError(result.error || 'تعذر حفظ تعديل قاعدة الكلمات في المعيار النشط');
+      return;
+    }
+    setRuleError(null);
   };
 
   const handleToggle = (key: keyof LexicalFilterOptions) => {
@@ -310,6 +316,22 @@ export const LexicalFilterControlPanel: React.FC<LexicalFilterControlPanelProps>
           </button>
         </div>
       </div>
+
+      {ruleError && (
+        <div
+          role="alert"
+          className="mx-3.5 mt-3 p-2.5 rounded-[6px] bg-[#BE123C]/10 border border-[#BE123C]/30 text-[#BE123C] dark:text-[#F43F5E] flex items-center justify-between gap-2 text-xs font-bold font-sans-arabic"
+        >
+          <span>{ruleError}</span>
+          <button
+            type="button"
+            onClick={() => setRuleError(null)}
+            className="text-xs px-2 py-0.5 rounded-[4px] border border-[#BE123C]/30 hover:bg-[#BE123C]/15 cursor-pointer shrink-0"
+          >
+            إغلاق
+          </button>
+        </div>
+      )}
 
       {/* Main Inline Control Body */}
       {showBody && (

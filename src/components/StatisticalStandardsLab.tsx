@@ -321,7 +321,7 @@ export const StatisticalStandardsLab: React.FC = () => {
     }
     setCycleAlert(null);
 
-    updateActiveProfileRules((prev) => {
+    const result = updateActiveProfileRules((prev) => {
       const existing = prev.mappingRules[sourceGrapheme] || {
         sourceGrapheme,
         sourceName: '',
@@ -343,11 +343,16 @@ export const StatisticalStandardsLab: React.FC = () => {
         },
       };
     });
+    if (!result.success) {
+      setCycleAlert(result.error || 'تعذر حفظ تعديل القاعدة الإحصائية');
+      return;
+    }
+    setCycleAlert(null);
   };
 
   const handleToggleLaamAlif = () => {
     const newEnabled = !isLaamAlifEnabled;
-    updateActiveProfileRules((prev) => {
+    const result = updateActiveProfileRules((prev) => {
       const existingRule = prev.contextualRules.find(
         (r) => r.id === 'rule_laam_alif' || r.type === 'laam_alif'
       );
@@ -375,6 +380,11 @@ export const StatisticalStandardsLab: React.FC = () => {
         contextualRules: updatedRules,
       };
     });
+    if (!result.success) {
+      setCycleAlert(result.error || 'تعذر تحديث قاعدة اللام ألف');
+      return;
+    }
+    setCycleAlert(null);
   };
 
   // Stage 1 Preset Handlers
@@ -439,7 +449,7 @@ export const StatisticalStandardsLab: React.FC = () => {
     }
     setCycleAlert(null);
 
-    updateActiveProfileRules((prev) => {
+    const result = updateActiveProfileRules((prev) => {
       const nextRules = { ...prev.mappingRules };
       selectedLetters.forEach((letter) => {
         const existing = nextRules[letter] || {
@@ -459,12 +469,17 @@ export const StatisticalStandardsLab: React.FC = () => {
         mappingRules: nextRules,
       };
     });
+    if (!result.success) {
+      setCycleAlert(result.error || 'تعذر تنفيذ التعيين الجماعي للحروف');
+      return;
+    }
+    setCycleAlert(null);
     setSelectedLetters([]);
   };
 
   const handleBatchReset = () => {
     if (selectedLetters.length === 0) return;
-    updateActiveProfileRules((prev) => {
+    const result = updateActiveProfileRules((prev) => {
       const nextRules = { ...prev.mappingRules };
       selectedLetters.forEach((letter) => {
         const defaultItem = ALL_LETTERS_ASSIGNMENT_LIST.find(
@@ -485,6 +500,11 @@ export const StatisticalStandardsLab: React.FC = () => {
         mappingRules: nextRules,
       };
     });
+    if (!result.success) {
+      setCycleAlert(result.error || 'تعذر استعادة القيم الأصلية للحروف المحددة');
+      return;
+    }
+    setCycleAlert(null);
     setSelectedLetters([]);
   };
 
@@ -513,10 +533,14 @@ export const StatisticalStandardsLab: React.FC = () => {
       isCustom: true,
     };
 
-    updateActiveProfileRules((prev) => ({
+    const result = updateActiveProfileRules((prev) => ({
       ...prev,
       categories: [...prev.categories, newCat],
     }));
+    if (!result.success) {
+      setNewCatError(result.error || 'تعذر حفظ الفئة الإحصائية الجديدة');
+      return;
+    }
 
     setShowNewCatModal(false);
     setNewCatId('');
