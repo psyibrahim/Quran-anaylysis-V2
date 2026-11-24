@@ -23,6 +23,7 @@ import {
 import { SurahData, LetterStatsData } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { ARABIC_LETTER_NAMES, formatSurahName } from '../utils/arabic';
+import { COMPARATOR_PALETTE, ComparatorPaletteEntry } from '../utils/comparatorHelpers';
 
 export interface LetterComparisonBarChartProps {
   surahs: SurahData[];
@@ -35,6 +36,9 @@ export interface LetterComparisonBarChartProps {
   surahBNum?: number;
   onSurahAChange?: (num: number) => void;
   onSurahBChange?: (num: number) => void;
+  onPairChange?: (surahA: number, surahB: number) => void;
+  paletteA?: ComparatorPaletteEntry;
+  paletteB?: ComparatorPaletteEntry;
   hideSurahSelectors?: boolean;
 }
 
@@ -73,6 +77,9 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
   surahBNum: propSurahBNum,
   onSurahAChange,
   onSurahBChange,
+  onPairChange,
+  paletteA,
+  paletteB,
   hideSurahSelectors = false,
   onSelectSurah,
   onOpenInReader
@@ -94,12 +101,44 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
   const surahANum = propSurahANum !== undefined ? propSurahANum : internalSurahA;
   const surahBNum = propSurahBNum !== undefined ? propSurahBNum : internalSurahB;
 
+  const handleSelectPair = (nextA: number, nextB: number) => {
+    if (nextA === nextB) return;
+    if (onPairChange) {
+      onPairChange(nextA, nextB);
+      if (propSurahANum === undefined) setInternalSurahA(nextA);
+      if (propSurahBNum === undefined) setInternalSurahB(nextB);
+      return;
+    }
+    setInternalSurahA(nextA);
+    setInternalSurahB(nextB);
+    if (onSurahAChange) onSurahAChange(nextA);
+    if (onSurahBChange) onSurahBChange(nextB);
+  };
+
   const handleUpdateA = (num: number) => {
+    if (num === surahBNum) {
+      handleSelectPair(surahBNum, surahANum);
+      return;
+    }
+    if (onPairChange) {
+      onPairChange(num, surahBNum);
+      if (propSurahANum === undefined) setInternalSurahA(num);
+      return;
+    }
     setInternalSurahA(num);
     if (onSurahAChange) onSurahAChange(num);
   };
 
   const handleUpdateB = (num: number) => {
+    if (num === surahANum) {
+      handleSelectPair(surahBNum, surahANum);
+      return;
+    }
+    if (onPairChange) {
+      onPairChange(surahANum, num);
+      if (propSurahBNum === undefined) setInternalSurahB(num);
+      return;
+    }
     setInternalSurahB(num);
     if (onSurahBChange) onSurahBChange(num);
   };
@@ -108,9 +147,17 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
   const [sortOrder, setSortOrder] = useState<ComparisonSort>('hijai');
   const [showTable, setShowTable] = useState<boolean>(true);
 
-  // Theme-coordinated colors for Surah A and Surah B
-  const colorA = isLight ? '#1A5C5C' : '#2B7470';
-  const colorB = isLight ? '#B8935F' : '#C5A16A';
+  // Palette-coordinated colors for Surah A and Surah B (falls back to default pair when standalone)
+  const palA = paletteA || COMPARATOR_PALETTE[0];
+  const palB = paletteB || COMPARATOR_PALETTE[1];
+  const colorA = isLight ? palA.hexLight : palA.hexDark;
+  const colorB = isLight ? palB.hexLight : palB.hexDark;
+  const textClassA = isLight ? palA.textLight : palA.textSub;
+  const textClassB = isLight ? palB.textLight : palB.textSub;
+  const badgeClassA = isLight ? palA.bgBadgeLight : `border ${palA.bgBadge}`;
+  const badgeClassB = isLight ? palB.bgBadgeLight : `border ${palB.bgBadge}`;
+  const cardBorderA = isLight ? palA.borderLight : palA.border;
+  const cardBorderB = isLight ? palB.borderLight : palB.border;
 
   // Quick preset pairs
   const PRESET_PAIRS = [
@@ -131,14 +178,9 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
     return surahs.find(s => s.number === surahBNum) || surahs[1] || surahs[0];
   }, [surahs, surahBNum]);
 
-  // Swap function
+  // Swap function (atomic when onPairChange is provided)
   const handleSwap = () => {
-    const nextA = surahBNum;
-    const nextB = surahANum;
-    setInternalSurahA(nextA);
-    setInternalSurahB(nextB);
-    if (onSurahAChange) onSurahAChange(nextA);
-    if (onSurahBChange) onSurahBChange(nextB);
+    handleSelectPair(surahBNum, surahANum);
   };
 
   const letters = letterStats.letters;
@@ -263,9 +305,9 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
         </div>
 
         <div className="space-y-1.5 text-xs font-mono">
-          <div className="flex items-center justify-between gap-3 text-[#1A5C5C] dark:text-[#79A9A0]">
+          <div className={`flex items-center justify-between gap-3 ${textClassA}`}>
             <span className="flex items-center gap-1.5 font-bold">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#1A5C5C] dark:bg-[#79A9A0]"></span>
+              <span className={`w-2.5 h-2.5 rounded-full ${palA.dot}`}></span>
               <span>{formatSurahName(surahA.name)} (#{surahA.number}):</span>
             </span>
             <span className="font-bold tabular-nums">
@@ -276,9 +318,9 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
             </span>
           </div>
 
-          <div className="flex items-center justify-between gap-3 text-[#8C6B37] dark:text-[#C5A16A]">
+          <div className={`flex items-center justify-between gap-3 ${textClassB}`}>
             <span className="flex items-center gap-1.5 font-bold">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#B8935F] dark:bg-[#C5A16A]"></span>
+              <span className={`w-2.5 h-2.5 rounded-full ${palB.dot}`}></span>
               <span>{formatSurahName(surahB.name)} (#{surahB.number}):</span>
             </span>
             <span className="font-bold tabular-nums">
@@ -292,7 +334,7 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
           <div className="border-t border-[#DED8C9] dark:border-[#33433F] pt-1.5 mt-1.5 flex items-center justify-between text-[11px]">
             <span className="text-[#7B8885] dark:text-[#8B9B96] font-bold">فارق التباين:</span>
             <span className={`font-bold tabular-nums ${
-              data.pctDiff > 0 ? 'text-[#1A5C5C] dark:text-[#79A9A0]' : data.pctDiff < 0 ? 'text-[#8C6B37] dark:text-[#C5A16A]' : 'text-[#7B8885]'
+              data.pctDiff > 0 ? textClassA : data.pctDiff < 0 ? textClassB : 'text-[#7B8885]'
             }`}>
               {data.pctDiff > 0 ? `+${data.pctDiff}% لصالح ${formatSurahName(surahA.name)}` : 
                data.pctDiff < 0 ? `${data.pctDiff}% لصالح ${formatSurahName(surahB.name)}` : 'تطابق تام (0%)'}
@@ -314,13 +356,11 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
           <div className="grid grid-cols-1 md:grid-cols-11 gap-3 items-center">
             {/* Surah A Box */}
             <div className={`md:col-span-5 p-3 rounded-[6px] border flex flex-col gap-1.5 transition-colors ${
-              isLight 
-                ? 'bg-[#F7F4EA] border-[#1A5C5C]/40' 
-                : 'bg-[#0E201E] border-[#2B7470]/50'
-            }`}>
-              <div className="flex items-center justify-between text-xs font-mono font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
+              isLight ? 'bg-[#F7F4EA]' : 'bg-[#0E201E]'
+            } ${cardBorderA}`}>
+              <div className={`flex items-center justify-between text-xs font-mono font-bold ${textClassA}`}>
                 <span className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#1A5C5C] dark:bg-[#79A9A0]"></span>
+                  <span className={`w-2.5 h-2.5 rounded-full ${palA.dot}`}></span>
                   <span>السورة الأولى (أ):</span>
                 </span>
                 <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96]">
@@ -362,13 +402,11 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
 
             {/* Surah B Box */}
             <div className={`md:col-span-5 p-3 rounded-[6px] border flex flex-col gap-1.5 transition-colors ${
-              isLight 
-                ? 'bg-[#F7F4EA] border-[#B8935F]/40' 
-                : 'bg-[#0E201E] border-[#C5A16A]/50'
-            }`}>
-              <div className="flex items-center justify-between text-xs font-mono font-bold text-[#8C6B37] dark:text-[#C5A16A]">
+              isLight ? 'bg-[#F7F4EA]' : 'bg-[#0E201E]'
+            } ${cardBorderB}`}>
+              <div className={`flex items-center justify-between text-xs font-mono font-bold ${textClassB}`}>
                 <span className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#B8935F] dark:bg-[#C5A16A]"></span>
+                  <span className={`w-2.5 h-2.5 rounded-full ${palB.dot}`}></span>
                   <span>السورة الثانية (ب):</span>
                 </span>
                 <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96]">
@@ -399,8 +437,8 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
               <span className="text-[11px] font-mono text-[#7B8885] dark:text-[#8B9B96] font-bold">
                 السورتان قيد المقارنة الشريطية:
               </span>
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-[#1A5C5C]/15 text-[#1A5C5C] dark:text-[#79A9A0] border border-[#1A5C5C]/30 text-xs font-bold font-mono">
-                <span className="w-2 h-2 rounded-full bg-[#1A5C5C] dark:bg-[#79A9A0]"></span>
+              <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-xs font-bold font-mono ${badgeClassA}`}>
+                <span className={`w-2 h-2 rounded-full ${palA.dot}`}></span>
                 <span>(أ) {formatSurahName(surahA.name)} (#{surahA.number})</span>
                 <span className="text-[10px] opacity-80">({surahA.totalChars.toLocaleString()} حرف)</span>
               </div>
@@ -412,8 +450,8 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
               >
                 <ArrowLeftRight className="w-3.5 h-3.5" />
               </button>
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-[#B8935F]/20 text-[#8C6B37] dark:text-[#C5A16A] border border-[#B8935F]/40 text-xs font-bold font-mono">
-                <span className="w-2 h-2 rounded-full bg-[#B8935F] dark:bg-[#C5A16A]"></span>
+              <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-xs font-bold font-mono ${badgeClassB}`}>
+                <span className={`w-2 h-2 rounded-full ${palB.dot}`}></span>
                 <span>(ب) {formatSurahName(surahB.name)} (#{surahB.number})</span>
                 <span className="text-[10px] opacity-80">({surahB.totalChars.toLocaleString()} حرف)</span>
               </div>
@@ -431,10 +469,7 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
             <button
               key={idx}
               type="button"
-              onClick={() => {
-                handleUpdateA(pair.a);
-                handleUpdateB(pair.b);
-              }}
+              onClick={() => handleSelectPair(pair.a, pair.b)}
               className={`px-2.5 py-1 rounded-[4px] text-xs font-mono transition-colors cursor-pointer border ${
                 surahANum === pair.a && surahBNum === pair.b
                   ? 'bg-[#1A5C5C] text-white border-[#1A5C5C] font-bold dark:bg-[#2B7470]'
@@ -542,15 +577,15 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
           <div className={`p-3.5 rounded-[8px] border flex flex-col justify-between transition-colors ${
             isLight ? 'bg-[#FAF8F2] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
           }`}>
-            <div className="flex items-center justify-between text-xs text-[#1A5C5C] dark:text-[#79A9A0] font-mono">
+            <div className={`flex items-center justify-between text-xs font-mono ${textClassA}`}>
               <span className="truncate">أعلى تفوق لـ {formatSurahName(surahA.name)}:</span>
-              <TrendingUp className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#79A9A0] shrink-0" />
+              <TrendingUp className={`w-3.5 h-3.5 shrink-0 ${textClassA}`} />
             </div>
             <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-xl font-bold font-mono text-[#1A5C5C] dark:text-[#79A9A0]">
+              <span className={`text-xl font-bold font-mono ${textClassA}`}>
                 حرف «{statsHighlights.topA.letter}»
               </span>
-              <span className="text-xs font-mono text-[#1A5C5C] dark:text-[#79A9A0] font-bold tabular-nums">
+              <span className={`text-xs font-mono font-bold tabular-nums ${textClassA}`}>
                 +{statsHighlights.topA.pctDiff}%
               </span>
             </div>
@@ -565,15 +600,15 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
           <div className={`p-3.5 rounded-[8px] border flex flex-col justify-between transition-colors ${
             isLight ? 'bg-[#FAF8F2] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
           }`}>
-            <div className="flex items-center justify-between text-xs text-[#8C6B37] dark:text-[#C5A16A] font-mono">
+            <div className={`flex items-center justify-between text-xs font-mono ${textClassB}`}>
               <span className="truncate">أعلى تفوق لـ {formatSurahName(surahB.name)}:</span>
-              <TrendingDown className="w-3.5 h-3.5 text-[#8C6B37] dark:text-[#C5A16A] shrink-0" />
+              <TrendingDown className={`w-3.5 h-3.5 shrink-0 ${textClassB}`} />
             </div>
             <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-xl font-bold font-mono text-[#8C6B37] dark:text-[#C5A16A]">
+              <span className={`text-xl font-bold font-mono ${textClassB}`}>
                 حرف «{statsHighlights.topB.letter}»
               </span>
-              <span className="text-xs font-mono text-[#8C6B37] dark:text-[#C5A16A] font-bold tabular-nums">
+              <span className={`text-xs font-mono font-bold tabular-nums ${textClassB}`}>
                 +{Math.abs(statsHighlights.topB.pctDiff)}%
               </span>
             </div>
@@ -593,11 +628,11 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
           </div>
           <div className="mt-1 flex items-baseline gap-2 text-xs font-mono">
             <span className="text-[#53605E] dark:text-[#A8BCB9]">
-              {formatSurahName(surahA.name)}: <strong className="text-[#1A5C5C] dark:text-[#79A9A0] tabular-nums">{statsHighlights?.absentInA.length || 0}</strong>
+              {formatSurahName(surahA.name)}: <strong className={`${textClassA} tabular-nums`}>{statsHighlights?.absentInA.length || 0}</strong>
             </span>
             <span>•</span>
             <span className="text-[#53605E] dark:text-[#A8BCB9]">
-              {formatSurahName(surahB.name)}: <strong className="text-[#8C6B37] dark:text-[#C5A16A] tabular-nums">{statsHighlights?.absentInB.length || 0}</strong>
+              {formatSurahName(surahB.name)}: <strong className={`${textClassB} tabular-nums`}>{statsHighlights?.absentInB.length || 0}</strong>
             </span>
           </div>
           <div className="mt-1 text-[10px] text-[#7B8885] dark:text-[#8B9B96] font-mono truncate">
@@ -625,12 +660,12 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
 
           <div className="flex items-center gap-3 text-xs font-mono">
             <div className="flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-[3px] bg-[#1A5C5C] dark:bg-[#2B7470]"></span>
-              <span className="text-[#1A5C5C] dark:text-[#79A9A0] font-bold">{formatSurahName(surahA.name)} (#{surahA.number})</span>
+              <span className={`w-3 h-3 rounded-[3px] ${palA.dot}`}></span>
+              <span className={`${textClassA} font-bold`}>{formatSurahName(surahA.name)} (#{surahA.number})</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-[3px] bg-[#B8935F] dark:bg-[#C5A16A]"></span>
-              <span className="text-[#8C6B37] dark:text-[#C5A16A] font-bold">{formatSurahName(surahB.name)} (#{surahB.number})</span>
+              <span className={`w-3 h-3 rounded-[3px] ${palB.dot}`}></span>
+              <span className={`${textClassB} font-bold`}>{formatSurahName(surahB.name)} (#{surahB.number})</span>
             </div>
           </div>
         </div>
@@ -734,10 +769,10 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
                 <tr>
                   <th className="py-2.5 px-3">الحرف</th>
                   <th className="py-2.5 px-3">الاسم</th>
-                  <th className="py-2.5 px-3 text-[#1A5C5C] dark:text-[#79A9A0] font-bold">{formatSurahName(surahA.name)} (تكرار)</th>
-                  <th className="py-2.5 px-3 text-[#1A5C5C] dark:text-[#79A9A0] font-bold">{formatSurahName(surahA.name)} (%)</th>
-                  <th className="py-2.5 px-3 text-[#8C6B37] dark:text-[#C5A16A] font-bold">{formatSurahName(surahB.name)} (تكرار)</th>
-                  <th className="py-2.5 px-3 text-[#8C6B37] dark:text-[#C5A16A] font-bold">{formatSurahName(surahB.name)} (%)</th>
+                  <th className={`py-2.5 px-3 font-bold ${textClassA}`}>{formatSurahName(surahA.name)} (تكرار)</th>
+                  <th className={`py-2.5 px-3 font-bold ${textClassA}`}>{formatSurahName(surahA.name)} (%)</th>
+                  <th className={`py-2.5 px-3 font-bold ${textClassB}`}>{formatSurahName(surahB.name)} (تكرار)</th>
+                  <th className={`py-2.5 px-3 font-bold ${textClassB}`}>{formatSurahName(surahB.name)} (%)</th>
                   <th className="py-2.5 px-3">فارق النسبة (Δ)</th>
                   <th className="py-2.5 px-3">السورة الأرجح</th>
                 </tr>
@@ -747,22 +782,22 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
                   <tr key={d.letter} className={`transition-colors ${isLight ? 'hover:bg-[#F7F4EA]' : 'hover:bg-[#0E201E]'}`}>
                     <td className={`py-2 px-3 font-serif text-base font-bold ${isLight ? 'text-[#8C6B37]' : 'text-[#C5A16A]'}`}>{d.letter}</td>
                     <td className="py-2 px-3 text-[#7B8885] dark:text-[#8B9B96]">{d.letterName}</td>
-                    <td className="py-2 px-3 font-bold tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">{d.countA}</td>
-                    <td className="py-2 px-3 font-semibold tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">{d.pctA.toFixed(2)}%</td>
-                    <td className="py-2 px-3 font-bold tabular-nums text-[#8C6B37] dark:text-[#C5A16A]">{d.countB}</td>
-                    <td className="py-2 px-3 font-semibold tabular-nums text-[#8C6B37] dark:text-[#C5A16A]">{d.pctB.toFixed(2)}%</td>
+                    <td className={`py-2 px-3 font-bold tabular-nums ${textClassA}`}>{d.countA}</td>
+                    <td className={`py-2 px-3 font-semibold tabular-nums ${textClassA}`}>{d.pctA.toFixed(2)}%</td>
+                    <td className={`py-2 px-3 font-bold tabular-nums ${textClassB}`}>{d.countB}</td>
+                    <td className={`py-2 px-3 font-semibold tabular-nums ${textClassB}`}>{d.pctB.toFixed(2)}%</td>
                     <td className={`py-2 px-3 font-bold tabular-nums ${
-                      d.pctDiff > 0 ? 'text-[#1A5C5C] dark:text-[#79A9A0]' : d.pctDiff < 0 ? 'text-[#8C6B37] dark:text-[#C5A16A]' : 'text-[#7B8885]'
+                      d.pctDiff > 0 ? textClassA : d.pctDiff < 0 ? textClassB : 'text-[#7B8885]'
                     }`}>
                       {d.pctDiff > 0 ? `+${d.pctDiff.toFixed(2)}%` : `${d.pctDiff.toFixed(2)}%`}
                     </td>
                     <td className="py-2 px-3">
                       {d.pctDiff > 0 ? (
-                        <span className="px-2 py-0.5 rounded-[4px] text-[10px] bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#79A9A0] border border-[#1A5C5C]/30">
+                        <span className={`px-2 py-0.5 rounded-[4px] text-[10px] ${badgeClassA}`}>
                           {formatSurahName(surahA.name)} (+{d.pctDiff.toFixed(2)}%)
                         </span>
                       ) : d.pctDiff < 0 ? (
-                        <span className="px-2 py-0.5 rounded-[4px] text-[10px] bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] border border-[#B8935F]/30">
+                        <span className={`px-2 py-0.5 rounded-[4px] text-[10px] ${badgeClassB}`}>
                           {formatSurahName(surahB.name)} (+{Math.abs(d.pctDiff).toFixed(2)}%)
                         </span>
                       ) : (

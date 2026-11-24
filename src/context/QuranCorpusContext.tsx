@@ -22,7 +22,7 @@ import macroStatsFatihahRaw from '../data/macroStats_fatihah.json';
 
 // ==========================================
 // 2. MADANI DATASETS (مصحف ورش عن نافع - العد المدني)
-// عبر Quranpedia API الرسمية (ID: 4)
+// البيانات المحلية المعتمدة المدمجة في التطبيق
 // ==========================================
 import quranCorpusMadaniRaw from '../data/madani/quranCorpus_madani.json';
 import surahsMadaniRaw from '../data/madani/surahs_madani.json';
@@ -30,7 +30,6 @@ import letterStatsMadaniRaw from '../data/madani/letterStats_madani.json';
 import similarityMatrixMadaniRaw from '../data/madani/similarityMatrix_madani.json';
 import macroStatsMadaniRaw from '../data/madani/macroStats_madani.json';
 import mushafMetaMadaniRaw from '../data/madani/mushafMeta_madani.json';
-import { checkQuranpediaHealth } from '../services/quranpediaService';
 
 // Helper to tag all surahs in corpus with explicit Mushaf identity
 function enrichCorpusWithMushaf(rawCorpus: any[], mushafType: MushafType): QuranSurahCorpus[] {
@@ -84,15 +83,6 @@ interface QuranCorpusContextType {
     pureTotalWords: number;
     withFatihahTotalWords: number;
   };
-
-  // Quranpedia API status
-  quranpediaStatus: {
-    online: boolean;
-    latencyMs: number;
-    statusText: string;
-    checkedAt: string;
-  };
-  refreshQuranpediaStatus: () => Promise<void>;
 }
 
 export const QuranCorpusContext = createContext<QuranCorpusContextType | undefined>(undefined);
@@ -147,31 +137,6 @@ export const QuranCorpusProvider: React.FC<{ children: React.ReactNode }> = ({ c
     }
   };
 
-  // 4. Quranpedia API Connectivity Status
-  const [quranpediaStatus, setQuranpediaStatus] = useState<{
-    online: boolean;
-    latencyMs: number;
-    statusText: string;
-    checkedAt: string;
-  }>({
-    online: true,
-    latencyMs: 120,
-    statusText: 'متصل ومزامن',
-    checkedAt: new Date().toLocaleTimeString('ar-EG')
-  });
-
-  const refreshQuranpediaStatus = async () => {
-    const res = await checkQuranpediaHealth();
-    setQuranpediaStatus({
-      ...res,
-      checkedAt: new Date().toLocaleTimeString('ar-EG')
-    });
-  };
-
-  useEffect(() => {
-    refreshQuranpediaStatus();
-  }, []);
-
   // =========================================================================
   // 5. RADICALLY INDEPENDENT KUFI DATASET
   // =========================================================================
@@ -216,7 +181,7 @@ export const QuranCorpusProvider: React.FC<{ children: React.ReactNode }> = ({ c
   }, []);
 
   // =========================================================================
-  // 6. RADICALLY INDEPENDENT MADANI DATASET (Quranpedia API)
+  // 5. RADICALLY INDEPENDENT MADANI DATASET (Local Bundled Dataset)
   // =========================================================================
   const madaniDataset: IndependentMushafDataset = useMemo(() => {
     const macroStats = macroStatsMadaniRaw as unknown as MacroStatsData;
@@ -244,7 +209,7 @@ export const QuranCorpusProvider: React.FC<{ children: React.ReactNode }> = ({ c
       totalChars,
       description: mushafMetaMadaniRaw.description || 'المصحف الشريف برواية ورش عن نافع المدني بالرسم العثماني المعتمد وفق العد المدني الأخير.',
       rawi: mushafMetaMadaniRaw.rawi || 'عثمان بن سعيد (ورش) عن نافع بن عبد الرحمن المدني',
-      source: mushafMetaMadaniRaw.source || 'Quranpedia API (https://api.quranpedia.net/v1/mushafs/4)'
+      source: mushafMetaMadaniRaw.source || 'المتن المحلي الموثق (مصحف ورش عن نافع بالعد المدني)'
     };
 
     return {
@@ -298,9 +263,7 @@ export const QuranCorpusProvider: React.FC<{ children: React.ReactNode }> = ({ c
         jumpToReaderVerse,
         readingMode,
         setReadingMode,
-        statsDiff,
-        quranpediaStatus,
-        refreshQuranpediaStatus
+        statsDiff
       }}
     >
       {children}

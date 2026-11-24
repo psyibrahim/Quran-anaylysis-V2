@@ -282,8 +282,8 @@ test('SurahComparator Mathematics: Cosine similarity logic verified', () => {
   assert.ok(sim >= 99.0, `Expected very high similarity, got ${sim}%`);
 });
 
-test('SurahComparator Palettes: 6 distinct manuscript palettes exist and are exported', () => {
-  assert.equal(COMPARATOR_PALETTE.length, 6);
+test('SurahComparator Palettes: 7 distinct manuscript palettes exist and are exported', () => {
+  assert.equal(COMPARATOR_PALETTE.length, 7);
   const ids = COMPARATOR_PALETTE.map(p => p.id);
-  assert.deepEqual(ids, ['teal', 'gold', 'sage', 'terracotta', 'slate', 'umber']);
+  assert.deepEqual(ids, ['teal', 'gold', 'sage', 'terracotta', 'slate', 'umber', 'plum']);
 });

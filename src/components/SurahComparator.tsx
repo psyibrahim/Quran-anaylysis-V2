@@ -17,11 +17,28 @@ import {
   ChevronDown,
   Check,
   Layers,
-  SlidersHorizontal
+  SlidersHorizontal,
+  RotateCcw
 } from 'lucide-react';
 import { Popover } from './overlay/Popover';
 import { DropdownMenu } from './overlay/DropdownMenu';
 import { ResearchLabShell, LabDrawer, ResearchLabNavItem } from './ui/ResearchLabShell';
+import {
+  MAX_COMPARATOR_SURAHS,
+  COMPARATOR_PALETTE,
+  ComparatorPaletteEntry,
+  SurahColorMap,
+  syncSurahColorMap,
+  getSurahPalette,
+  swapComparatorPair,
+  applyBarPairUpdate,
+  changeComparatorSurahAt,
+  adjustBarPairOnRemove,
+  buildLettersComparisonData,
+} from '../utils/comparatorHelpers';
+
+export { MAX_COMPARATOR_SURAHS, COMPARATOR_PALETTE };
+export type { ComparatorPaletteEntry, SurahColorMap };
 import { SurahData, QuranSurahCorpus, LetterStatsData } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
@@ -68,100 +85,6 @@ export interface SurahComparatorProps {
   onOpenInReader?: (surahNumber: number) => void;
   letterStats?: LetterStatsData;
 }
-
-// 6 distinct, accessible scholarly manuscript palettes for comparing up to 6 Surahs
-export const COMPARATOR_PALETTE = [
-  {
-    id: 'teal',
-    name: 'زيتي عميق',
-    border: 'border-[#1A5C5C]/50',
-    borderLight: 'border-[#1A5C5C]/40',
-    bgBadge: 'bg-[#1A5C5C]/15 text-[#1A5C5C] dark:text-[#79A9A0]',
-    bgBadgeLight: 'bg-[#E8F1EF] text-[#1A5C5C] border border-[#1A5C5C]/30',
-    text: 'text-[#1A5C5C] dark:text-[#79A9A0]',
-    textLight: 'text-[#1A5C5C]',
-    textSub: 'text-[#1A5C5C] dark:text-[#79A9A0]',
-    dot: 'bg-[#1A5C5C] dark:bg-[#2B7470]',
-    bar: 'bg-[#1A5C5C] dark:bg-[#2B7470]',
-    hex: '#1A5C5C',
-    hexLight: '#1A5C5C',
-  },
-  {
-    id: 'gold',
-    name: 'ذهبي مذهب',
-    border: 'border-[#B8935F]/50',
-    borderLight: 'border-[#B8935F]/40',
-    bgBadge: 'bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A]',
-    bgBadgeLight: 'bg-[#F7F2E8] text-[#8C6B37] border border-[#B8935F]/30',
-    text: 'text-[#8C6B37] dark:text-[#C5A16A]',
-    textLight: 'text-[#8C6B37]',
-    textSub: 'text-[#8C6B37] dark:text-[#C5A16A]',
-    dot: 'bg-[#B8935F] dark:bg-[#C5A16A]',
-    bar: 'bg-[#B8935F] dark:bg-[#C5A16A]',
-    hex: '#B8935F',
-    hexLight: '#B8935F',
-  },
-  {
-    id: 'sage',
-    name: 'أخضر عتيق',
-    border: 'border-[#5B7B6B]/50',
-    borderLight: 'border-[#5B7B6B]/40',
-    bgBadge: 'bg-[#5B7B6B]/15 text-[#426152] dark:text-[#7EA08F]',
-    bgBadgeLight: 'bg-[#EFF5F1] text-[#426152] border border-[#5B7B6B]/30',
-    text: 'text-[#426152] dark:text-[#7EA08F]',
-    textLight: 'text-[#426152]',
-    textSub: 'text-[#426152] dark:text-[#7EA08F]',
-    dot: 'bg-[#5B7B6B] dark:bg-[#7EA08F]',
-    bar: 'bg-[#5B7B6B] dark:bg-[#7EA08F]',
-    hex: '#5B7B6B',
-    hexLight: '#5B7B6B',
-  },
-  {
-    id: 'terracotta',
-    name: 'قرميدي أندلسي',
-    border: 'border-[#9E5D4E]/50',
-    borderLight: 'border-[#9E5D4E]/40',
-    bgBadge: 'bg-[#9E5D4E]/15 text-[#824436] dark:text-[#C48475]',
-    bgBadgeLight: 'bg-[#FAF1EF] text-[#824436] border border-[#9E5D4E]/30',
-    text: 'text-[#824436] dark:text-[#C48475]',
-    textLight: 'text-[#824436]',
-    textSub: 'text-[#824436] dark:text-[#C48475]',
-    dot: 'bg-[#9E5D4E] dark:bg-[#C48475]',
-    bar: 'bg-[#9E5D4E] dark:bg-[#C48475]',
-    hex: '#9E5D4E',
-    hexLight: '#9E5D4E',
-  },
-  {
-    id: 'slate',
-    name: 'حبري داكن',
-    border: 'border-[#2B7470]/50',
-    borderLight: 'border-[#2B7470]/40',
-    bgBadge: 'bg-[#2B7470]/15 text-[#1E3734] dark:text-[#79A9A0]',
-    bgBadgeLight: 'bg-[#EDF5F4] text-[#1E3734] border border-[#2B7470]/30',
-    text: 'text-[#1E3734] dark:text-[#79A9A0]',
-    textLight: 'text-[#1E3734]',
-    textSub: 'text-[#1E3734] dark:text-[#79A9A0]',
-    dot: 'bg-[#2B7470] dark:bg-[#79A9A0]',
-    bar: 'bg-[#2B7470] dark:bg-[#79A9A0]',
-    hex: '#2B7470',
-    hexLight: '#2B7470',
-  },
-  {
-    id: 'umber',
-    name: 'خشبي ترابي',
-    border: 'border-[#826245]/50',
-    borderLight: 'border-[#826245]/40',
-    bgBadge: 'bg-[#826245]/15 text-[#664B32] dark:text-[#B59579]',
-    bgBadgeLight: 'bg-[#F7F3EE] text-[#664B32] border border-[#826245]/30',
-    text: 'text-[#664B32] dark:text-[#B59579]',
-    textLight: 'text-[#664B32]',
-    textSub: 'text-[#664B32] dark:text-[#B59579]',
-    dot: 'bg-[#826245] dark:bg-[#B59579]',
-    bar: 'bg-[#826245] dark:bg-[#B59579]',
-    hex: '#826245',
-    hexLight: '#826245',
-  },
-];
 
 interface ComparatorSurahPickerProps {
   index: number;
@@ -566,15 +489,19 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
   const { theme } = useTheme();
   const isLight = theme === 'light';
 
-  // Determine initial surahs (minimum 2)
+  // Determine initial surahs (minimum 2, maximum 7)
   const getInitialList = (): number[] => {
     if (initialSurahIds && initialSurahIds.length >= 2) {
-      return initialSurahIds.slice(0, 6);
+      return initialSurahIds.slice(0, MAX_COMPARATOR_SURAHS);
     }
     return [initialSurahA, initialSurahB];
   };
 
   const [selectedIds, setSelectedIds] = useState<number[]>(getInitialList);
+  const [surahColorMap, setSurahColorMap] = useState<SurahColorMap>(() =>
+    syncSurahColorMap(getInitialList(), {})
+  );
+  const [barPairIndices, setBarPairIndices] = useState<[number, number]>([0, 1]);
   const [activeView, setActiveView] = useState<'overview-radar' | 'letters' | 'words' | 'ayahs'>('overview-radar');
   const [letterViewMode, setLetterViewMode] = useState<'table' | 'bar-chart'>('table');
   const [isLexicalFilterDrawerOpen, setIsLexicalFilterDrawerOpen] = useState<boolean>(false);
@@ -681,10 +608,22 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
     return meta;
   }, [letterStats, dynamicQuranFreqLetters, activeLetters]);
 
+  // Identity-bound color map kept synchronously aligned with selectedIds
+  const effectiveColorMap = useMemo(
+    () => syncSurahColorMap(selectedIds, surahColorMap),
+    [selectedIds, surahColorMap]
+  );
+
+  useEffect(() => {
+    setSurahColorMap(prev => syncSurahColorMap(selectedIds, prev));
+  }, [selectedIds]);
+
   // Sync when initialSurahIds prop changes externally
   useEffect(() => {
     if (initialSurahIds && initialSurahIds.length >= 2) {
-      setSelectedIds(initialSurahIds.slice(0, 6));
+      const next = initialSurahIds.slice(0, MAX_COMPARATOR_SURAHS);
+      setSelectedIds(next);
+      setBarPairIndices([0, 1]);
     }
   }, [initialSurahIds]);
 
@@ -748,44 +687,13 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
 
   // Letters comparison data with variance and dominant surah
   const lettersComparisonData = useMemo(() => {
-    const raw = activeLetters.map(letter => {
-      const values = selectedSurahs.map(s => s.letters.plainPercentages[letter] || 0);
-      const counts = selectedSurahs.map(s => s.letters.plainCounts[letter] || 0);
-      
-      const maxVal = Math.max(...values);
-      const minVal = Math.min(...values);
-      const variance = Number((maxVal - minVal).toFixed(2));
-      const avg = Number((values.reduce((a, b) => a + b, 0) / values.length).toFixed(2));
-      
-      const maxIndex = values.indexOf(maxVal);
-      const dominantSurah = variance < 0.25 ? null : selectedSurahs[maxIndex];
-      const dominantIndex = variance < 0.25 ? -1 : maxIndex;
-
-      return {
-        letter,
-        values,
-        counts,
-        maxVal,
-        minVal,
-        variance,
-        avg,
-        dominantSurah,
-        dominantIndex,
-      };
+    return buildLettersComparisonData({
+      activeLetters,
+      selectedSurahs,
+      sortOption,
+      letterSearch,
     });
-
-    let filtered = raw;
-    if (letterSearch.trim()) {
-      filtered = filtered.filter(r => r.letter.includes(letterSearch.trim()));
-    }
-
-    if (sortOption === 'variance') {
-      return [...filtered].sort((a, b) => b.variance - a.variance);
-    } else if (sortOption === 'frequency') {
-      return [...filtered].sort((a, b) => b.avg - a.avg);
-    }
-    return filtered; // Alphabetical
-  }, [selectedSurahs, sortOption, letterSearch]);
+  }, [selectedSurahs, activeLetters, sortOption, letterSearch]);
 
   // Dynamic Lexical Analysis for selected Surahs based on user-configured criteria (only computed when 'words' view is active)
   const surahLexicalResults = useMemo(() => {
@@ -802,46 +710,64 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
     return computeSharedVocabulary(surahLexicalResults, selectedSurahs, 8);
   }, [surahLexicalResults, selectedSurahs, activeView]);
 
-  // Add a new Surah to the comparison (up to 6)
+  // Add a new Surah to the comparison (up to 7)
   const handleAddSurah = () => {
-    if (selectedIds.length >= 6) return;
-    // Pick the first surah not yet selected
-    const available = surahs.find(s => !selectedIds.includes(s.number));
-    if (available) {
-      setSelectedIds([...selectedIds, available.number]);
-    } else {
-      setSelectedIds([...selectedIds, surahs[0].number]);
-    }
+    if (selectedIds.length >= MAX_COMPARATOR_SURAHS) return;
+    setSelectedIds(prev => {
+      if (prev.length >= MAX_COMPARATOR_SURAHS) return prev;
+      const available = surahs.find(s => !prev.includes(s.number));
+      return [...prev, available ? available.number : surahs[0].number];
+    });
   };
 
   // Remove a Surah from comparison (minimum 2 remaining)
   const handleRemoveSurah = (index: number) => {
     if (selectedIds.length <= 2) return;
-    const next = selectedIds.filter((_, i) => i !== index);
-    setSelectedIds(next);
+    const nextLength = selectedIds.length - 1;
+    setSelectedIds(prev => (prev.length <= 2 ? prev : prev.filter((_, i) => i !== index)));
+    setBarPairIndices(prevPair => adjustBarPairOnRemove(prevPair, index, nextLength));
   };
 
-  // Change a specific Surah
+  // Change a specific Surah (swaps slots if already present to prevent duplicates)
   const handleChangeSurah = (index: number, newNumber: number) => {
-    const next = [...selectedIds];
-    next[index] = newNumber;
-    setSelectedIds(next);
+    setSelectedIds(prev => changeComparatorSurahAt(prev, index, newNumber));
+  };
+
+  // Atomically update two slots simultaneously (used by embedded bar chart swap & presets)
+  const handleChangePair = (idxA: number, idxB: number, newA: number, newB: number) => {
+    setSelectedIds(prev => applyBarPairUpdate(prev, idxA, idxB, newA, newB));
   };
 
   // Swap first two surahs
   const handleSwapTwo = () => {
-    if (selectedIds.length >= 2) {
-      const next = [...selectedIds];
-      const tmp = next[0];
-      next[0] = next[1];
-      next[1] = tmp;
-      setSelectedIds(next);
-    }
+    setSelectedIds(prev => swapComparatorPair(prev, 0, 1));
   };
 
   // Quick Presets
   const setPreset = (ids: number[]) => {
-    setSelectedIds(ids);
+    if (!ids || ids.length < 2) return;
+    setSelectedIds(ids.slice(0, MAX_COMPARATOR_SURAHS));
+    setBarPairIndices([0, 1]);
+  };
+
+  const initialListSnapshot = getInitialList();
+  const hasComparatorChanges =
+    selectedIds.length !== initialListSnapshot.length ||
+    selectedIds.some((id, idx) => id !== initialListSnapshot[idx]) ||
+    barPairIndices[0] !== 0 ||
+    barPairIndices[1] !== 1 ||
+    letterSearch.trim() !== '' ||
+    sortOption !== 'variance';
+
+  // Explicit comparator reset without touching lexical filters, Mushaf, or statistical standard
+  const handleResetComparator = () => {
+    const initialList = getInitialList();
+    setSelectedIds(initialList);
+    setSurahColorMap(syncSurahColorMap(initialList, {}));
+    setBarPairIndices([0, 1]);
+    setLetterSearch('');
+    setSortOption('variance');
+    setActiveRadarLetter(activeLetters[0] || 'ا');
   };
 
   const comparatorNavItems: ResearchLabNavItem[] = [
@@ -874,7 +800,7 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
     <div className="space-y-4 w-full max-w-full min-w-0 pb-24">
       <ResearchLabShell
         title="المقارنة المتجهية المرنة"
-        subtitle="قارن بين سورتين أو أكثر (حتى 6 سور) مع تحليل التباين الترددي والمعجمي وتطابق البصمة"
+        subtitle={`قارن بين سورتين أو أكثر (حتى ${MAX_COMPARATOR_SURAHS} سور) مع تحليل التباين الترددي والمعجمي وتطابق البصمة`}
         metaItems={[
           selectedIds.length === 2 ? 'مقارنة ثنائية (سورتان)' : `مقارنة متعددة (${selectedIds.length} سور)`,
           <span>
@@ -889,12 +815,32 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
         navItems={comparatorNavItems}
         activeNavId={activeView}
         onSelectNav={(id) => setActiveView(id as 'overview-radar' | 'letters' | 'words' | 'ayahs')}
-        sidebarFooter="يمكنك مقارنة 2 إلى 6 سور معاً وتعديل فلاتر المفردات من الدرج الجانبي دون تشتيت."
+        sidebarFooter={`يمكنك مقارنة 2 إلى ${MAX_COMPARATOR_SURAHS} سور معاً وتعديل فلاتر المفردات من الدرج الجانبي دون تشتيت.`}
         headerControls={
-          <ComparatorPresetsDropdown
-            onSelectPreset={setPreset}
-            isLight={isLight}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <ComparatorPresetsDropdown
+              onSelectPreset={setPreset}
+              isLight={isLight}
+            />
+            <button
+              type="button"
+              id="comparator-reset-button"
+              onClick={handleResetComparator}
+              className={`px-2.5 py-1 rounded text-[11px] flex items-center gap-1.5 transition-colors font-mono cursor-pointer border ${
+                hasComparatorChanges
+                  ? isLight
+                    ? 'bg-[#FAF1EF] hover:bg-[#F3E2DE] text-[#824436] border-[#9E5D4E]/40 font-bold'
+                    : 'bg-[#2C1A17] hover:bg-[#3A221E] text-[#C48475] border-[#9E5D4E]/50 font-bold'
+                  : isLight
+                    ? 'bg-[#F7F4EA] hover:bg-[#EFECE2] text-[#53605E] border-[#DED8C9]'
+                    : 'bg-[#121C1B] hover:bg-[#192826] text-[#A8BCB9] border-[#33433F]'
+              }`}
+              title="إعادة السور المختارة وإعدادات العرض في المقارن إلى الحالة الابتدائية دون المساس بفلاتر المفردات أو المصحف أو المعيار العام"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>إعادة ضبط المقارنة</span>
+            </button>
+          </div>
         }
         drawerActions={[
           {
@@ -923,10 +869,10 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
             {/* Dynamic Surah Selector Cards Grid */}
             <div className="grid [grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr))] gap-2.5 items-stretch">
               {selectedSurahs.map((surah, index) => {
-                const palette = COMPARATOR_PALETTE[index % COMPARATOR_PALETTE.length];
+                const palette = getSurahPalette(surah.number, effectiveColorMap, index);
                 return (
                   <div
-                    key={`${surah.number}-${index}`}
+                    key={surah.number}
                     className={`p-2.5 rounded-[8px] border flex flex-col justify-between space-y-1.5 transition-all shadow-2xs ${
                       isLight
                         ? `bg-[#FBF9F2] ${palette.borderLight}`
@@ -988,7 +934,7 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                 );
               })}
 
-              {selectedSurahs.length < 6 && (
+              {selectedSurahs.length < MAX_COMPARATOR_SURAHS && (
                 <button
                   type="button"
                   onClick={handleAddSurah}
@@ -1003,7 +949,7 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                   }`}>
                     <Plus className="w-3.5 h-3.5" />
                   </div>
-                  <span className="font-bold">+ إضافة سورة ({selectedSurahs.length}/6)</span>
+                  <span className="font-bold">+ إضافة سورة ({selectedSurahs.length}/{MAX_COMPARATOR_SURAHS})</span>
                 </button>
               )}
             </div>
@@ -1100,9 +1046,17 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                 }`}>
                   <div className="flex items-center gap-3 flex-wrap">
                     <div className="flex items-center gap-2 font-heading text-base font-bold">
-                      <span className="text-[#1A5C5C] dark:text-[#79A9A0]">{formatSurahName(selectedSurahs[0]?.name || '')}</span>
-                      <ArrowLeftRight className="w-4 h-4 text-[#B8935F] shrink-0" />
-                      <span className="text-[#8C6B37] dark:text-[#C5A16A]">{formatSurahName(selectedSurahs[1]?.name || '')}</span>
+                      {(() => {
+                        const p0 = selectedSurahs[0] ? getSurahPalette(selectedSurahs[0].number, effectiveColorMap, 0) : COMPARATOR_PALETTE[0];
+                        const p1 = selectedSurahs[1] ? getSurahPalette(selectedSurahs[1].number, effectiveColorMap, 1) : COMPARATOR_PALETTE[1];
+                        return (
+                          <>
+                            <span className={isLight ? p0.textLight : p0.textSub}>{formatSurahName(selectedSurahs[0]?.name || '')}</span>
+                            <ArrowLeftRight className="w-4 h-4 text-[#B8935F] shrink-0" />
+                            <span className={isLight ? p1.textLight : p1.textSub}>{formatSurahName(selectedSurahs[1]?.name || '')}</span>
+                          </>
+                        );
+                      })()}
                     </div>
                     <div className="h-4 w-px bg-[#DED8C9] dark:bg-[#33433F] hidden sm:block"></div>
                     <span className={`text-xs font-mono ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
@@ -1163,8 +1117,8 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
 
                   <div className="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr))] gap-2 font-mono text-xs">
                     {pairwiseSimilarities.map((pair, pIdx) => {
-                      const p1 = COMPARATOR_PALETTE[pair.idx1 % COMPARATOR_PALETTE.length];
-                      const p2 = COMPARATOR_PALETTE[pair.idx2 % COMPARATOR_PALETTE.length];
+                      const p1 = getSurahPalette(pair.s1.number, effectiveColorMap, pair.idx1);
+                      const p2 = getSurahPalette(pair.s2.number, effectiveColorMap, pair.idx2);
                       return (
                         <div
                           key={pIdx}
@@ -1254,14 +1208,15 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                   </div>
 
                   <div
-                    className="grid gap-1 text-[11px] text-center pt-1 border-t border-[#DED8C9] dark:border-[#33433F] tabular-nums"
-                    style={{ gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, 55px), 1fr))` }}
+                    className="grid gap-1.5 text-[11px] text-center pt-1.5 border-t border-[#DED8C9] dark:border-[#33433F] tabular-nums"
+                    style={{ gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, 62px), 1fr))` }}
                   >
                     {selectedSurahs.map((s, sIdx) => {
-                      const palette = COMPARATOR_PALETTE[sIdx % COMPARATOR_PALETTE.length];
+                      const palette = getSurahPalette(s.number, effectiveColorMap, sIdx);
                       const val = m.getter(s);
                       return (
-                        <div key={s.number} className="truncate" title={`${formatSurahName(s.name)}: ${m.format(val)}`}>
+                        <div key={`${s.number}-${sIdx}`} className="flex items-center justify-center gap-1 min-w-0" title={`${formatSurahName(s.name)}: ${m.format(val)}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${palette.dot}`} />
                           {m.metricId ? (
                             <MathTooltip metricId={m.metricId} value={m.format(val)} showUnderline={false}>
                               <span className={`font-bold truncate ${isLight ? palette.textLight : palette.text}`}>
@@ -1338,7 +1293,7 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
 
                   <div className="flex flex-wrap items-center gap-2.5 text-xs font-mono">
                     {selectedSurahs.map((surah, sIdx) => {
-                      const palette = COMPARATOR_PALETTE[sIdx % COMPARATOR_PALETTE.length];
+                      const palette = getSurahPalette(surah.number, effectiveColorMap, sIdx);
                       return (
                         <div key={surah.number} className={`flex items-center gap-1.5 font-bold ${
                           isLight ? palette.textLight : palette.textSub
@@ -1484,16 +1439,17 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                         />
 
                         {selectedSurahs.map((surah, sIdx) => {
-                          const palette = COMPARATOR_PALETTE[sIdx % COMPARATOR_PALETTE.length];
-                          const strokeColor = isLight ? palette.hexLight : palette.hex;
+                          const palette = getSurahPalette(surah.number, effectiveColorMap, sIdx);
+                          const strokeColor = isLight ? palette.hexLight : palette.hexDark;
                           return (
                             <Radar
                               key={surah.number}
                               name={surah.name}
                               dataKey={surah.name}
                               stroke={strokeColor}
+                              strokeWidth={selectedSurahs.length >= 5 ? 1.8 : 2}
                               fill={strokeColor}
-                              fillOpacity={0.2}
+                              fillOpacity={selectedSurahs.length >= 5 ? 0.1 : 0.2}
                             />
                           );
                         })}
@@ -1536,7 +1492,7 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
 
                   <div className="space-y-2.5 font-mono">
                     {selectedSurahs.map((surah, sIdx) => {
-                      const palette = COMPARATOR_PALETTE[sIdx % COMPARATOR_PALETTE.length];
+                      const palette = getSurahPalette(surah.number, effectiveColorMap, sIdx);
                       const pct = surah.letters?.plainPercentages?.[activeRadarLetter] ?? 0;
                       const count = surah.letters?.plainCounts?.[activeRadarLetter] ?? 0;
                       const allValues = selectedSurahs.map(s =>
@@ -1733,7 +1689,7 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                 isLight ? 'bg-[#FFFFFF] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
               }`}>
                 <div className="max-h-[580px] overflow-y-auto overflow-x-auto min-w-0">
-                  <table className="w-full min-w-[700px] text-right text-xs">
+                  <table className={`w-full text-right text-xs ${selectedSurahs.length >= 6 ? 'min-w-[960px]' : 'min-w-[700px]'}`}>
                     <thead className={`sticky top-0 border-b font-mono text-[10px] uppercase z-10 ${
                       isLight ? 'bg-[#EFECE2] text-[#1A5C5C] border-[#DED8C9]' : 'bg-[#121C1B] text-[#C5A16A] border-[#33433F]'
                     }`}>
@@ -1742,7 +1698,7 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                   
                   {/* Dynamic Column Header for Each Selected Surah */}
                   {selectedSurahs.map((surah, sIdx) => {
-                    const palette = COMPARATOR_PALETTE[sIdx % COMPARATOR_PALETTE.length];
+                    const palette = getSurahPalette(surah.number, effectiveColorMap, sIdx);
                     return (
                       <th key={surah.number} className={`p-2.5 ${isLight ? palette.textLight : palette.textSub}`}>
                         {surah.name} (% / تكرار)
@@ -1778,13 +1734,13 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                       </td>
                       
                       {/* Percent & Count for each Surah */}
-                      {selectedSurahs.map((_, sIdx) => {
-                        const palette = COMPARATOR_PALETTE[sIdx % COMPARATOR_PALETTE.length];
+                      {selectedSurahs.map((surah, sIdx) => {
+                        const palette = getSurahPalette(surah.number, effectiveColorMap, sIdx);
                         const p = row.values[sIdx];
                         const c = row.counts[sIdx];
                         const formattedP = (typeof p === 'number' ? p : Number(p || 0)).toFixed(2);
                         return (
-                          <td key={sIdx} className="p-2.5">
+                          <td key={surah.number} className="p-2.5">
                             <MathTooltip metricId="letterPercentage" value={`${formattedP}%`} showUnderline={false}>
                               <span className={`font-semibold ${isLight ? palette.textLight : palette.textSub}`}>
                                 {formattedP}%
@@ -1821,7 +1777,7 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                       <td className="p-2.5">
                         {row.dominantSurah ? (
                           (() => {
-                            const domPalette = COMPARATOR_PALETTE[row.dominantIndex % COMPARATOR_PALETTE.length];
+                            const domPalette = getSurahPalette(row.dominantSurah.number, effectiveColorMap, row.dominantIndex);
                             return (
                               <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
                                 isLight ? domPalette.bgBadgeLight : domPalette.bgBadge
@@ -1841,12 +1797,12 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                       <td className="p-2.5 min-w-[120px]">
                         <div className="space-y-1">
                           {selectedSurahs.map((surah, sIdx) => {
-                            const palette = COMPARATOR_PALETTE[sIdx % COMPARATOR_PALETTE.length];
+                            const palette = getSurahPalette(surah.number, effectiveColorMap, sIdx);
                             const p = row.values[sIdx];
                             const formattedP = (typeof p === 'number' ? p : Number(p || 0)).toFixed(2);
                             return (
                               <div 
-                                key={sIdx} 
+                                key={surah.number} 
                                 className={`h-1.5 rounded-full overflow-hidden flex ${
                                   isLight ? 'bg-ink-200' : 'bg-ink-800'
                                 }`}
@@ -1871,19 +1827,78 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
             </div>
             )}
 
-            {letterViewMode === 'bar-chart' && (
-              <LetterComparisonBarChart
-                surahs={surahs}
-                letterStats={letterStats}
-                surahANum={selectedIds[0] ?? 1}
-                surahBNum={selectedIds[1] ?? (selectedIds[0] === 1 ? 112 : 1)}
-                onSurahAChange={(newNum) => handleChangeSurah(0, newNum)}
-                onSurahBChange={(newNum) => handleChangeSurah(1, newNum)}
-                hideSurahSelectors={true}
-                onSelectSurah={onSelectSurah}
-                onOpenInReader={onOpenInReader}
-              />
-            )}
+            {letterViewMode === 'bar-chart' && (() => {
+              const safeIdxA = barPairIndices[0] < selectedIds.length ? barPairIndices[0] : 0;
+              const fallbackB = safeIdxA === 0 ? 1 : 0;
+              const safeIdxB =
+                barPairIndices[1] < selectedIds.length && barPairIndices[1] !== safeIdxA
+                  ? barPairIndices[1]
+                  : Math.min(fallbackB, selectedIds.length - 1);
+
+              const barSurahANum = selectedIds[safeIdxA] ?? 1;
+              const barSurahBNum = selectedIds[safeIdxB] ?? (selectedIds[0] === 1 ? 112 : 1);
+              const barPaletteA = getSurahPalette(barSurahANum, effectiveColorMap, safeIdxA);
+              const barPaletteB = getSurahPalette(barSurahBNum, effectiveColorMap, safeIdxB);
+
+              return (
+                <div className="space-y-3">
+                  {selectedSurahs.length > 2 && (
+                    <div className={`p-2.5 rounded-[8px] border flex flex-wrap items-center justify-between gap-2 text-xs font-mono ${
+                      isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
+                    }`}>
+                      <span className={isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}>
+                        اختر السورتين المعروضتين في مخطط الأعمدة الثنائي من بين السور المختارة ({selectedSurahs.length}):
+                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select
+                          aria-label="السورة الأولى في مخطط الأعمدة"
+                          value={safeIdxA}
+                          onChange={(e) => setBarPairIndices([Number(e.target.value), safeIdxB])}
+                          className={`px-2 py-1 rounded border text-xs outline-none ${
+                            isLight ? 'bg-white border-[#DED8C9] text-[#0F1419]' : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'
+                          }`}
+                        >
+                          {selectedSurahs.map((s, idx) => (
+                            <option key={`bar-a-${s.number}-${idx}`} value={idx} disabled={idx === safeIdxB}>
+                              ({idx + 1}) {formatSurahName(s.name)}
+                            </option>
+                          ))}
+                        </select>
+                        <span className="text-[#B8935F]">↔</span>
+                        <select
+                          aria-label="السورة الثانية في مخطط الأعمدة"
+                          value={safeIdxB}
+                          onChange={(e) => setBarPairIndices([safeIdxA, Number(e.target.value)])}
+                          className={`px-2 py-1 rounded border text-xs outline-none ${
+                            isLight ? 'bg-white border-[#DED8C9] text-[#0F1419]' : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'
+                          }`}
+                        >
+                          {selectedSurahs.map((s, idx) => (
+                            <option key={`bar-b-${s.number}-${idx}`} value={idx} disabled={idx === safeIdxA}>
+                              ({idx + 1}) {formatSurahName(s.name)}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  )}
+                  <LetterComparisonBarChart
+                    surahs={surahs}
+                    letterStats={letterStats}
+                    surahANum={barSurahANum}
+                    surahBNum={barSurahBNum}
+                    paletteA={barPaletteA}
+                    paletteB={barPaletteB}
+                    onSurahAChange={(newNum) => handleChangeSurah(safeIdxA, newNum)}
+                    onSurahBChange={(newNum) => handleChangeSurah(safeIdxB, newNum)}
+                    onPairChange={(newA, newB) => handleChangePair(safeIdxA, safeIdxB, newA, newB)}
+                    hideSurahSelectors={true}
+                    onSelectSurah={onSelectSurah}
+                    onOpenInReader={onOpenInReader}
+                  />
+                </div>
+              );
+            })()}
           </div>
         )}
 
@@ -1927,7 +1942,7 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
             {/* TTR badges for all selected surahs with mode awareness */}
             <div className="text-[11px] font-mono flex flex-wrap items-center gap-3">
               {selectedSurahs.map((surah, sIdx) => {
-                const palette = COMPARATOR_PALETTE[sIdx % COMPARATOR_PALETTE.length];
+                const palette = getSurahPalette(surah.number, effectiveColorMap, sIdx);
                 const lex = surahLexicalResults[sIdx];
                 const ttrValue = lex ? lex.activeTTR : getSurahTTR(surah);
                 const modeLabel = lexicalOptions.ttrCalculationMode === 'filtered' ? 'مُصفى' : 'شامل';
@@ -1971,7 +1986,7 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
           {/* Dynamic Grid of Top Words for each Surah */}
           <div className="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-3">
             {selectedSurahs.map((surah, sIdx) => {
-              const palette = COMPARATOR_PALETTE[sIdx % COMPARATOR_PALETTE.length];
+              const palette = getSurahPalette(surah.number, effectiveColorMap, sIdx);
               const lex = surahLexicalResults[sIdx];
               const topList = lex ? lex.topWords : [];
               const totalTokens = lex ? lex.totalFilteredTokens : getSurahWords(surah);
@@ -2104,7 +2119,7 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
 
                     <div className="flex flex-wrap items-center gap-1 text-[10px]">
                       {selectedSurahs.map((surah, sIdx) => {
-                        const palette = COMPARATOR_PALETTE[sIdx % COMPARATOR_PALETTE.length];
+                        const palette = getSurahPalette(surah.number, effectiveColorMap, sIdx);
                         const count = item.counts[sIdx];
                         return (
                           <button
@@ -2161,7 +2176,7 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
             {/* Average Verse Length across all surahs */}
             <div className="text-[11px] font-mono flex flex-wrap items-center gap-3">
               {selectedSurahs.map((surah, sIdx) => {
-                const palette = COMPARATOR_PALETTE[sIdx % COMPARATOR_PALETTE.length];
+                const palette = getSurahPalette(surah.number, effectiveColorMap, sIdx);
                 return (
                   <span key={surah.number} className={isLight ? palette.textLight : palette.textSub}>
                     متوسط {surah.name}: <strong>{getSurahAvgAyahWords(surah)} {isSplitActive ? 'وحدة/آية' : 'ك/آية'}</strong>
@@ -2174,7 +2189,7 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
           {/* Dynamic Grid for Rhymes */}
           <div className="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-3">
             {selectedSurahs.map((surah, sIdx) => {
-              const palette = COMPARATOR_PALETTE[sIdx % COMPARATOR_PALETTE.length];
+              const palette = getSurahPalette(surah.number, effectiveColorMap, sIdx);
               return (
                 <div 
                   key={surah.number}
