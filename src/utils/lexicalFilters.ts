@@ -8,7 +8,22 @@ import { QuranAyah, QuranSurahCorpus, SurahData } from '../types';
 import {
   cleanQuranicWord,
   toCanonicalLexicalLemma,
+  INTRINSIC_WAW_WORDS,
+  INTRINSIC_FA_WORDS,
+  INTRINSIC_BA_WORDS,
+  INTRINSIC_LAM_WORDS,
+  PROTECTED_FROM_AL,
+  isProtectedIntrinsicWord,
 } from './arabic';
+
+export {
+  INTRINSIC_WAW_WORDS,
+  INTRINSIC_FA_WORDS,
+  INTRINSIC_BA_WORDS,
+  INTRINSIC_LAM_WORDS,
+  PROTECTED_FROM_AL,
+  isProtectedIntrinsicWord,
+};
 
 export interface LexicalFilterOptions {
   // --- 1. أدوات وحروف المعاني (Stopwords & Connectors) ---
@@ -80,7 +95,7 @@ export const ARABIC_PREPOSITIONS = new Set([
 ]);
 
 export const ARABIC_CONJUNCTIONS = new Set([
-  'و', 'ف', 'ثم', 'أو', 'أم', 'بل', 'لكن', 'لا', 'إما', 'حيث', 'حيثما'
+  'و', 'ف', 'ثم', 'أو', 'او', 'أم', 'ام', 'بل', 'لكن', 'لا', 'إما', 'اما', 'حيث', 'حيثما'
 ]);
 
 export const ARABIC_PARTICLES = new Set([
@@ -94,50 +109,59 @@ export const ARABIC_PARTICLES = new Set([
 export const ARABIC_PRONOUNS_AND_RELATIVES = new Set([
   'هو', 'هي', 'هى', 'هما', 'هم', 'هن', 'أنا', 'انا', 'نحن', 'أنت', 'انت', 'أنتما', 'انتما', 'أنتم', 'انتم', 'أنتن', 'انتن',
   'هذا', 'هذه', 'هذان', 'هاتان', 'هؤلاء', 'ذلك', 'ذلكم', 'ذلكما', 'تلك', 'أولئك', 'اولئك', 'هنا', 'هنالك',
-  'الذي', 'الذى', 'التي', 'التى', 'اللذان', 'اللتان', 'الذين', 'اللاتي', 'اللاتى', 'اللواتي', 'اللواتى', 'الأولى', 'الاولى', 'الاولى'
+  'الذي', 'الذى', 'التي', 'التى', 'اللذان', 'اللتان', 'الذين', 'اللاتي', 'اللاتى', 'اللواتي', 'اللواتى', 'الأولى', 'الاولى'
 ]);
 
-// كلمات أصلية تبدأ بالواو أو الفاء أو الباء أو اللام ويجب الحفاظ عليها من الحذف الخاطئ
-const INTRINSIC_WAW_WORDS = new Set([
-  'ويل', 'وقت', 'وجه', 'وجوه', 'وحي', 'وحى', 'واد', 'وادي', 'وادى', 'وزن', 'ورق', 'ورد', 'وسط', 'وسع', 
-  'وتر', 'وجد', 'واحد', 'واحدة', 'والد', 'والدة', 'ولد', 'ولدا', 'وعد', 'وعيد', 'وقود', 
-  'وراء', 'وفاقا', 'وثاق', 'وثقى', 'وثقي', 'وزر', 'وزير', 'وقار', 'وقارا', 'وعظ', 'وعظة', 'وهن', 'وهب', 'وهاب'
-]);
+/**
+ * كلمات وظيفية يتصادم تطبيعها الألفي مع كلمات معجمية عادية عالية الشيوع (مثل: كأن -> كان).
+ */
+const FUNCTION_WORD_COLLISION_GUARD = new Set(['كأن']);
 
-const INTRINSIC_FA_WORDS = new Set([
-  'في', 'فى', 'فوق', 'فم', 'فمه', 'فلق', 'فوز', 'فائز', 'فاسق', 'فاسقين', 'فرعون', 'فرد', 
-  'فردوس', 'فرات', 'فلك', 'فلكا', 'فئة', 'فئه', 'فئتين', 'فوج', 'فصل', 'فضة', 'فضه', 'فضل', 'فجر', 'فتح'
-]);
+const normalizedStopwordSetCache = new WeakMap<ReadonlySet<string>, Map<string, Set<string>>>();
 
-const INTRINSIC_BA_WORDS = new Set([
-  'بين', 'بيت', 'بيوت', 'باب', 'أبواب', 'بحر', 'بحار', 'بعث', 'بعض', 'بعد', 'بصر', 
-  'بصير', 'بطن', 'بطون', 'بشر', 'بشير', 'بل', 'بلد', 'بلدة', 'بني', 'بنين', 'بنت', 
-  'بنات', 'بأس', 'بئر', 'بطل', 'بكر', 'بكرة', 'بر', 'برهان', 'براءة', 'بروج', 'برد', 'بردا', 'برق',
-  'بعل', 'بعلا', 'بعلى', 'بعلي', 'بعلها', 'بعولتهن', 'بعيد', 'بعيدا', 'بغتة', 'بغيا', 'بغل', 'بغال', 'بضع', 'بضاعة', 'بخل', 'بخلوا'
-]);
+function getNormalizedStopwordSet(
+  baseSet: ReadonlySet<string>,
+  options: Pick<LexicalFilterOptions, 'normalizeAlef' | 'normalizeTaaMarbuta' | 'normalizeYaa'>
+): Set<string> {
+  const key = `${options.normalizeAlef ? 1 : 0}${options.normalizeTaaMarbuta ? 1 : 0}${options.normalizeYaa ? 1 : 0}`;
+  let byOpts = normalizedStopwordSetCache.get(baseSet);
+  if (!byOpts) {
+    byOpts = new Map();
+    normalizedStopwordSetCache.set(baseSet, byOpts);
+  }
+  let cached = byOpts.get(key);
+  if (cached) return cached;
 
-const INTRINSIC_LAM_WORDS = new Set([
-  'لا', 'لو', 'لم', 'لن', 'لما', 'لولا', 'لوما', 'لدن', 'لكن', 'لكنه', 'ليس', 'ليل', 'ليلة', 'ليلا', 'لوح', 'لوط', 'لحم', 
-  'لحية', 'لباس', 'لبن', 'لسان', 'لهب', 'لقمان', 'لؤلؤ', 'لظى',
-  'لعل', 'لعلي', 'لعلى', 'لعلهم', 'لعلك', 'لعلكم', 'لعلنا', 'لعله', 'لعلها',
-  'لدى', 'لديه', 'لديهم', 'لدينا', 'لماذا', 'لهو', 'لغو', 'لحاف', 'لمزة', 'لمز'
-]);
-
-// كلمات مصانة من تجريد "الـ" لأن الألف واللام فيها أصلية من جذر الكلمة أو علم خاص
-const PROTECTED_FROM_AL = new Set([
-  'الله', 'إله', 'الذي', 'التي', 'الذين', 'اللاتي', 'اللواتي', 'اللوائي', 'الأولى', 'الآن',
-  'العلى', 'العلىٰ', 'العليا', 'الأعلى', 'الأعلىٰ', 'الأعلون', 'الأعلين',
-  'اليسع', 'إلياس', 'اللات', 'العزى'
-]);
+  cached = new Set<string>();
+  for (const sw of baseSet) {
+    if (FUNCTION_WORD_COLLISION_GUARD.has(sw) && options.normalizeAlef) {
+      cached.add(sw);
+      continue;
+    }
+    cached.add(normalizeOrthography(sw, options));
+  }
+  byOpts.set(key, cached);
+  return cached;
+}
 
 /**
  * تنظيف وتحويل الكلمة من الرسم العثماني إلى الإملاء القياسي الحديث الصرف.
  * يعتمد على cleanQuranicWord لمعالجة الألف الخنجرية وهمزة الوصل والواوات العثمانية
- * دون المساس ببنية الكلمة أو جذرها.
+ * دون المساس ببنية الكلمة أو بنيتها الصرفية.
  */
 export function cleanArabicWord(word: string): string {
   if (!word) return '';
   return cleanQuranicWord(word);
+}
+
+function ensureCleanedArabicWord(word: string): string {
+  if (!word) return '';
+  const trimmed = word.trim();
+  if (!trimmed) return '';
+  if (/^[\u0621-\u064A]+$/.test(trimmed) && trimmed !== 'فى') {
+    return trimmed;
+  }
+  return cleanArabicWord(trimmed);
 }
 
 /**
@@ -236,7 +260,7 @@ export function stripWordPrefixes(word: string, options: LexicalFilterOptions): 
   // 1. Strip 'و' prefix
   if (options.stripWawPrefix && current.startsWith('و') && current.length >= 3) {
     const candidate = current.slice(1);
-    if (!INTRINSIC_WAW_WORDS.has(current)) {
+    if (!isProtectedIntrinsicWord(current, INTRINSIC_WAW_WORDS, { normalizeYaa: options.normalizeYaa })) {
       current = candidate;
     }
   }
@@ -244,7 +268,7 @@ export function stripWordPrefixes(word: string, options: LexicalFilterOptions): 
   // 2. Strip 'ف' prefix
   if (options.stripFaPrefix && current.startsWith('ف') && current.length >= 3) {
     const candidate = current.slice(1);
-    if (!INTRINSIC_FA_WORDS.has(current)) {
+    if (!isProtectedIntrinsicWord(current, INTRINSIC_FA_WORDS, { normalizeYaa: options.normalizeYaa })) {
       current = candidate;
     }
   }
@@ -252,24 +276,20 @@ export function stripWordPrefixes(word: string, options: LexicalFilterOptions): 
   // 3. Strip 'ب' prefix
   if (options.stripBaPrefix && current.startsWith('ب') && current.length >= 3) {
     const candidate = current.slice(1);
-    if (!INTRINSIC_BA_WORDS.has(current)) {
+    if (!isProtectedIntrinsicWord(current, INTRINSIC_BA_WORDS, { normalizeYaa: options.normalizeYaa })) {
       current = candidate;
     }
   }
 
-  // 4. Strip 'ل' prefix (مع مراعاة إدغام لام الجر في أل التعريف: مثل للناس -> ناس أو الناس، للنساء -> نساء أو النساء)
+  // 4. Strip 'ل' prefix (مع مراعاة إدغام لام الجر في أل التعريف: مثل للناس -> الناس، ثم فحص الحماية قبل تجريد أل)
   if (options.stripLamPrefix && current.startsWith('لل') && current.length >= 4) {
-    if (options.stripAlPrefix) {
-      current = current.slice(2);
-    } else {
-      current = 'ال' + current.slice(2);
-    }
+    current = 'ال' + current.slice(2);
   } else if (options.stripLamPrefix && current.startsWith('ل') && current.length >= 3) {
     if (current === 'لله') {
       current = 'الله';
     } else {
       const candidate = current.slice(1);
-      if (!INTRINSIC_LAM_WORDS.has(current)) {
+      if (!isProtectedIntrinsicWord(current, INTRINSIC_LAM_WORDS, { normalizeYaa: options.normalizeYaa })) {
         current = candidate;
       }
     }
@@ -277,7 +297,7 @@ export function stripWordPrefixes(word: string, options: LexicalFilterOptions): 
 
   // 5. Strip 'ال' prefix
   if (options.stripAlPrefix && current.startsWith('ال') && current.length >= 4) {
-    if (!PROTECTED_FROM_AL.has(current)) {
+    if (!isProtectedIntrinsicWord(current, PROTECTED_FROM_AL, { normalizeYaa: options.normalizeYaa })) {
       current = current.slice(2);
     }
   }
@@ -286,38 +306,47 @@ export function stripWordPrefixes(word: string, options: LexicalFilterOptions): 
 }
 
 /**
- * Determine whether a processed word should be excluded based on active options
+ * Determine whether a processed word should be excluded based on active options.
+ * Compares both the word and custom/stopword exclusion entries under the same active options.
  */
 export function isWordExcluded(word: string, options: LexicalFilterOptions): boolean {
-  if (!word || word.length < options.minWordLength) {
+  const cleanedWord = ensureCleanedArabicWord(word);
+  if (!cleanedWord) return true;
+  const normalizedWord = normalizeOrthography(cleanedWord, options);
+  if (!normalizedWord || normalizedWord.length < options.minWordLength) {
     return true;
   }
 
-  // Check custom user excluded words
+  // Check custom user excluded words through the exact compatible pipeline
   if (options.customExcludedWords.length > 0) {
-    const cleanCustom = options.customExcludedWords.map(w => cleanArabicWord(w).trim());
-    if (cleanCustom.includes(word)) {
-      return true;
+    for (let i = 0; i < options.customExcludedWords.length; i++) {
+      const cleanedCustom = ensureCleanedArabicWord(options.customExcludedWords[i]);
+      if (!cleanedCustom) continue;
+      const strippedCustom = stripWordPrefixes(cleanedCustom, options);
+      const normalizedCustom = normalizeOrthography(strippedCustom, options);
+      if (normalizedCustom && normalizedCustom === normalizedWord) {
+        return true;
+      }
     }
   }
 
   // Check Prepositions
-  if (options.excludePrepositions && ARABIC_PREPOSITIONS.has(word)) {
+  if (options.excludePrepositions && getNormalizedStopwordSet(ARABIC_PREPOSITIONS, options).has(normalizedWord)) {
     return true;
   }
 
   // Check Conjunctions
-  if (options.excludeConjunctions && ARABIC_CONJUNCTIONS.has(word)) {
+  if (options.excludeConjunctions && getNormalizedStopwordSet(ARABIC_CONJUNCTIONS, options).has(normalizedWord)) {
     return true;
   }
 
   // Check Particles
-  if (options.excludeParticles && ARABIC_PARTICLES.has(word)) {
+  if (options.excludeParticles && getNormalizedStopwordSet(ARABIC_PARTICLES, options).has(normalizedWord)) {
     return true;
   }
 
   // Check Pronouns and Relatives
-  if (options.excludePronounsAndNouns && ARABIC_PRONOUNS_AND_RELATIVES.has(word)) {
+  if (options.excludePronounsAndNouns && getNormalizedStopwordSet(ARABIC_PRONOUNS_AND_RELATIVES, options).has(normalizedWord)) {
     return true;
   }
 
@@ -347,6 +376,7 @@ export interface LexicalAnalysisResult {
   filteredTTR: number;
   activeTTR: number;
   topWords: WordFrequencyItem[];
+  allFilteredWords?: WordFrequencyItem[];
   excludedTokensCount: number;
 }
 
@@ -465,60 +495,99 @@ export function analyzeSurahLexicon(
     filteredTTR,
     activeTTR,
     topWords,
+    allFilteredWords: allFilteredEntries,
     excludedTokensCount,
   };
 }
 
 /**
- * Compute shared / common vocabulary across selected surahs given their analysis results.
+ * Compute shared / common vocabulary across selected surahs from their full filtered vocabularies
+ * (applying maxShared limit ONLY at the final step after intersection, frequency aggregation, and sorting).
  */
 export function computeSharedVocabulary(
   surahResults: LexicalAnalysisResult[],
-  surahsMeta: SurahData[],
+  _surahsMeta: SurahData[],
   maxShared = 10
 ): { word: string; counts: number[]; percentages: number[]; variantsSummary?: string }[] {
-  if (surahResults.length < 2) return [];
+  if (!surahResults || surahResults.length < 2) return [];
 
-  const firstTop = surahResults[0].topWords;
-  const shared: { word: string; counts: number[]; percentages: number[]; variantsSummary?: string }[] = [];
-
-  firstTop.forEach(item => {
-    const targetWord = item.word;
-    const presentInAll = surahResults.every(res => 
-      res.topWords.some(w => w.word === targetWord)
-    );
-
-    if (presentInAll) {
-      const counts = surahResults.map(res => {
-        const match = res.topWords.find(w => w.word === targetWord);
-        return match ? match.count : 0;
-      });
-      const percentages = surahResults.map(res => {
-        const match = res.topWords.find(w => w.word === targetWord);
-        return match ? match.percentage : 0;
-      });
-
-      // Check if any surah has merged variants
-      const allVariants = new Set<string>();
-      surahResults.forEach(res => {
-        const match = res.topWords.find(w => w.word === targetWord);
-        if (match && match.mergedVariants) {
-          match.mergedVariants.forEach(v => allVariants.add(v.variant));
-        }
-      });
-
-      const variantsSummary = allVariants.size > 1 ? Array.from(allVariants).join('، ') : undefined;
-
-      shared.push({
-        word: targetWord,
-        counts,
-        percentages,
-        variantsSummary,
-      });
+  // 1. Obtain full filtered vocabulary per surah (fallback to topWords only for partial synthetic inputs)
+  const vocabMaps = surahResults.map(res => {
+    const map = new Map<string, WordFrequencyItem>();
+    const fullList = res.allFilteredWords ?? res.topWords;
+    for (let i = 0; i < fullList.length; i++) {
+      const item = fullList[i];
+      map.set(item.word, item);
     }
+    return map;
   });
 
-  return shared.slice(0, maxShared);
+  const firstMap = vocabMaps[0];
+  const shared: {
+    word: string;
+    counts: number[];
+    percentages: number[];
+    variantsSummary?: string;
+    totalCount: number;
+    minCount: number;
+  }[] = [];
+
+  // 2. Intersect across all selected surahs and 3. collect counts, percentages, and variants
+  for (const [targetWord, firstItem] of firstMap.entries()) {
+    let presentInAll = true;
+    for (let i = 1; i < vocabMaps.length; i++) {
+      if (!vocabMaps[i].has(targetWord)) {
+        presentInAll = false;
+        break;
+      }
+    }
+    if (!presentInAll) continue;
+
+    const counts: number[] = [];
+    const percentages: number[] = [];
+    const allVariants = new Set<string>();
+    let totalCount = 0;
+    let minCount = Infinity;
+
+    for (let i = 0; i < vocabMaps.length; i++) {
+      const match = i === 0 ? firstItem : vocabMaps[i].get(targetWord)!;
+      counts.push(match.count);
+      percentages.push(match.percentage);
+      totalCount += match.count;
+      if (match.count < minCount) minCount = match.count;
+      if (match.mergedVariants) {
+        for (let vIdx = 0; vIdx < match.mergedVariants.length; vIdx++) {
+          allVariants.add(match.mergedVariants[vIdx].variant);
+        }
+      }
+    }
+
+    const variantsSummary = allVariants.size > 1 ? Array.from(allVariants).join('، ') : undefined;
+
+    shared.push({
+      word: targetWord,
+      counts,
+      percentages,
+      variantsSummary,
+      totalCount,
+      minCount: minCount === Infinity ? 0 : minCount,
+    });
+  }
+
+  // 4. Sort intersecting words deterministically (total count desc, min count desc, Arabic alphabetical)
+  shared.sort((a, b) => {
+    if (b.totalCount !== a.totalCount) return b.totalCount - a.totalCount;
+    if (b.minCount !== a.minCount) return b.minCount - a.minCount;
+    return a.word.localeCompare(b.word, 'ar');
+  });
+
+  // 5. Apply display limit at the very end only
+  return shared.slice(0, maxShared).map(({ word, counts, percentages, variantsSummary }) => ({
+    word,
+    counts,
+    percentages,
+    variantsSummary,
+  }));
 }
 
 export interface MatchedAyahResult {

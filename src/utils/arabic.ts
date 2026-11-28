@@ -90,20 +90,37 @@ export const ARABIC_LETTER_NAMES: Record<string, string> = {
  * يعالج الألف الخنجرية، همزة الوصل، الواوات المنقلبة، الياء والألف المقصورة، وكلمات حذف الألف القياسية
  * دون المساس بجذر الكلمة أو بنيتها الصرفية.
  */
-export function cleanQuranicWord(raw: string): string {
+export interface CleanQuranicWordOptions {
+  /** توحيد همزة الوصل (ٱ -> ا) والألف الممدودة العثمانية. الافتراضي: true */
+  normalizeAlifs?: boolean;
+  /** رموز فئات إضافية خاصة يُسمح بالإبقاء عليها أثناء التنظيف */
+  allowedExtraChars?: string[];
+}
+
+export function cleanQuranicWord(raw: string, options?: CleanQuranicWordOptions): string {
   if (!raw) return '';
+  const normalizeAlifs = options?.normalizeAlifs ?? true;
+  const extraChars = options?.allowedExtraChars ?? [];
+  const escapedExtra = extraChars
+    .filter(ch => ch.length === 1)
+    .map(ch => ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('');
+
   let w = raw.replace(/[\uFEFF\u200B-\u200D]/g, '');
 
   // توحيد الياء الورشية العثمانية المردودة U+06D2 (ے) إلى ياء قياسية U+064A (ي)
   w = w.replace(/\u06D2/g, 'ي');
 
   // إذا كانت العلامة رمز وقف أو لا تحتوي على حرف عربي أو علامة رسم، يتم إهمالها
-  if (!/[\u0621-\u064A\u0671\u0670]/.test(w)) {
+  const genuineCharRe = new RegExp(`[\\u0621-\\u064A\\u0671\\u0670${escapedExtra}]`);
+  if (!genuineCharRe.test(w)) {
     return '';
   }
 
-  // 1. همزة الوصل (ٱ) -> ألف عادية (ا)
-  w = w.replace(/\u0671/g, 'ا');
+  // 1. همزة الوصل (ٱ) -> ألف عادية (ا) عند تفعيل تطبيع الألفات
+  if (normalizeAlifs) {
+    w = w.replace(/\u0671/g, 'ا');
+  }
 
   // 2. الواوات العثمانية المنقلبة المتبوعة بتاء مربوطة (الصلوة، الزكوة، الحيوة...) -> ألف
   w = w.replace(/و\u0670([ةه])/g, 'ا$1');
@@ -115,8 +132,10 @@ export function cleanQuranicWord(raw: string): string {
   w = w.replace(/([ىي])\u0670/g, '$1');
 
   // 3.1 توحيد الهمزة العثمانية المنفصلة على السطر أو الرقبة المتبوعة بألف أو ألف خنجرية -> ألف
-  w = w.replace(/[\u0621\u0654][\u064B-\u065F\u0670]*[\u0627\u0670]/g, 'ا');
-  w = w.replace(/ـٔ[\u064B-\u065F\u0670]*[\u0627\u0670]/g, 'ا');
+  if (normalizeAlifs) {
+    w = w.replace(/[\u0621\u0654][\u064B-\u065F\u0670]*[\u0627\u0670]/g, 'ا');
+    w = w.replace(/ـٔ[\u064B-\u065F\u0670]*[\u0627\u0670]/g, 'ا');
+  }
 
   // 4. كلمات قياسية معروفة تُكتب في الإملاء الحديث بحذف الألف
   const withoutMarks = w.replace(/[\u064B-\u065F\u06D6-\u06ED\u0610-\u061A\u06DF-\u06E8\u0640]/g, '');
@@ -130,8 +149,10 @@ export function cleanQuranicWord(raw: string): string {
     w = w.replace(/لَٰكِن/g, 'لكن').replace(/لٰكن/g, 'لكن');
   } else if (/^إِلَٰه/.test(w) || /^إلٰه/.test(withoutMarks)) {
     w = w.replace(/إِلَٰه/g, 'إله').replace(/إلٰه/g, 'إله');
-  } else if (/ٱلرَّحْمَٰنِ?/.test(w) || /الرحمٰن/.test(withoutMarks)) {
-    w = w.replace(/ٱلرَّحْمَٰن/g, 'الرحمن').replace(/الرحمٰن/g, 'الرحمن');
+  } else if (/[\u0627\u0671]لرَّحْمَٰنِ?/.test(w) || /[\u0627\u0671]لرحمٰن/.test(withoutMarks)) {
+    w = w
+      .replace(/([\u0627\u0671])لرَّحْمَٰن/g, '$1لرحمن')
+      .replace(/([\u0627\u0671])لرحمٰن/g, '$1لرحمن');
   } else {
     // 5. في سائر الكلمات، تمثل الألف الخنجرية حرف ألف صريح (كتاب، صراط، العالمين، قالوا، مالك...)
     w = w.replace(/\u0670/g, 'ا');
@@ -141,7 +162,11 @@ export function cleanQuranicWord(raw: string): string {
   w = w.replace(/[\u06D6-\u06ED\u0610-\u061A\u06DF-\u06E8\u06EA-\u06ED]/g, '');
   w = w.replace(/[\u064B-\u065F]/g, '');
   w = w.replace(/\u0640/g, '');
-  w = w.replace(/[^\u0621-\u064A]/g, '');
+  const allowedFinalRe = new RegExp(
+    `[^\\u0621-\\u064A${normalizeAlifs ? '' : '\\u0671'}${escapedExtra}]`,
+    'g'
+  );
+  w = w.replace(allowedFinalRe, '');
 
   // 7. توحيد حرف "في" المنفرد (في الرسم العثماني يُكتب بدون نقط فِى)
   if (w === 'فى') {
@@ -197,44 +222,111 @@ export function cleanArabicLetters(text: string): string {
 }
 
 /**
- * كلمات أصلية تبدأ بالواو ويجب الحفاظ عليها من الحذف الخاطئ
+ * المصدر الموحد للكلمات الأصلية التي تبدأ بالواو ويجب الحفاظ عليها من الحذف الخاطئ
  */
 export const INTRINSIC_WAW_WORDS = new Set([
-  'ويل', 'وقت', 'وجه', 'وجوه', 'وحي', 'وحى', 'واد', 'وادي', 'وادى', 'وزن', 'ورق', 'ورد', 'وسط', 'وسع', 
-  'وتر', 'وجد', 'واحد', 'واحدة', 'والد', 'والدة', 'ولد', 'ولدا', 'وعد', 'وعيد', 'وقود', 
-  'وراء', 'وفاقا', 'وثاق', 'وثقى', 'وثقي', 'وزر', 'وزير', 'وقار', 'وقارا', 'وعظ', 'وعظة', 'وهن', 'وهب', 'وهاب',
-  'وحيد', 'وحيدا', 'وثنا', 'وثن', 'اوثان', 'اوثانا', 'وجل', 'وجلت', 'وراءكم', 'وراءهم', 'وراءنا', 'ولدان', 'ولدانا'
+  'ويل', 'وقت', 'وجه', 'وجوه', 'وحي', 'وحى', 'واد', 'وادي', 'وادى', 'وزن', 'ورق', 'ورد', 'وسط', 'وسع',
+  'وتر', 'وجد', 'واحد', 'واحدة', 'واحده', 'والد', 'والدة', 'والده', 'ولد', 'ولدا', 'وعد', 'وعيد', 'وقود',
+  'وراء', 'وفاقا', 'وثاق', 'وثقى', 'وثقي', 'وزر', 'وزير', 'وقار', 'وقارا', 'وعظ', 'وعظة', 'وعظه', 'وهن', 'وهب', 'وهاب',
+  'وحيد', 'وحيدا', 'وثنا', 'وثن', 'اوثان', 'اوثانا', 'أوثان', 'أوثانا', 'وجل', 'وجلت', 'وراءكم', 'وراءهم', 'وراءنا',
+  'ولدان', 'ولدانا', 'وبال', 'وبالا'
 ]);
 
 /**
- * كلمات أصلية تبدأ بالفاء ويجب الحفاظ عليها من الحذف الخاطئ
+ * المصدر الموحد للكلمات الأصلية التي تبدأ بالفاء ويجب الحفاظ عليها من الحذف الخاطئ
  */
 export const INTRINSIC_FA_WORDS = new Set([
-  'في', 'فى', 'فوق', 'فم', 'فمه', 'فلق', 'فوز', 'فائز', 'فاسق', 'فاسقين', 'فرعون', 'فرد', 
+  'في', 'فى', 'فوق', 'فم', 'فمه', 'فلق', 'فوز', 'فائز', 'فاسق', 'فاسقين', 'فرعون', 'فرد',
   'فردوس', 'فرات', 'فلك', 'فلكا', 'فئة', 'فئه', 'فئتين', 'فوج', 'فصل', 'فضة', 'فضه', 'فضل', 'فجر', 'فتح',
-  'فرش', 'فراش', 'فرح', 'فزع', 'فتى', 'فتيان', 'فتنة'
+  'فرش', 'فراش', 'فرح', 'فزع', 'فتى', 'فتيان', 'فتنة', 'فتنه'
 ]);
 
 /**
- * كلمات أصلية تبدأ بالباء ويجب الحفاظ عليها من الحذف الخاطئ
+ * المصدر الموحد للكلمات الأصلية التي تبدأ بالباء ويجب الحفاظ عليها من الحذف الخاطئ
  */
 export const INTRINSIC_BA_WORDS = new Set([
-  'بين', 'بيت', 'بيوت', 'باب', 'أبواب', 'ابواب', 'بحر', 'بحار', 'بعث', 'بعض', 'بعد', 'بصر', 
-  'بصير', 'بطن', 'بطون', 'بشر', 'بشير', 'بل', 'بلد', 'بلدة', 'بني', 'بنين', 'بنت', 
-  'بنات', 'بأس', 'باس', 'بئر', 'بطل', 'بكر', 'بكرة', 'بر', 'برهان', 'براءة', 'براءه', 'بروج', 'برد', 'بردا', 'برق',
-  'بعل', 'بعلا', 'بعلى', 'بعلي', 'بعلها', 'بعولتهن', 'بعيد', 'بعيدا', 'بغتة', 'بغيا', 'بغل', 'بغال', 'بضع', 'بضاعة', 'بخل', 'بخلوا',
-  'بدن', 'بدر', 'بدء', 'بداء'
+  'بين', 'بيت', 'بيوت', 'باب', 'أبواب', 'ابواب', 'بحر', 'بحار', 'بعث', 'بعض', 'بعد', 'بصر',
+  'بصير', 'بطن', 'بطون', 'بشر', 'بشير', 'بل', 'بلى', 'بلي', 'بلد', 'بلدة', 'بلده', 'بني', 'بنين', 'بنت',
+  'بنات', 'بأس', 'باس', 'بأسا', 'باسا', 'بئر', 'بئس', 'بطل', 'بكر', 'بكرة', 'بكره', 'بر', 'برهان', 'براءة', 'براءه',
+  'بروج', 'برد', 'بردا', 'برق', 'بعل', 'بعلا', 'بعلى', 'بعلي', 'بعلها', 'بعولتهن', 'بعيد', 'بعيدا',
+  'بغتة', 'بغته', 'بغيا', 'بغل', 'بغال', 'بضع', 'بضاعة', 'بضاعه', 'بخل', 'بخلوا',
+  'بدن', 'بدر', 'بدء', 'بدأ', 'بداء'
 ]);
 
 /**
- * كلمات أصلية تبدأ باللام ويجب الحفاظ عليها من الحذف الخاطئ
+ * المصدر الموحد للكلمات الأصلية التي تبدأ باللام ويجب الحفاظ عليها من الحذف الخاطئ
  */
 export const INTRINSIC_LAM_WORDS = new Set([
-  'لا', 'لو', 'لم', 'لن', 'لما', 'لولا', 'لوما', 'لدن', 'لكن', 'لكنه', 'ليس', 'ليل', 'ليلة', 'ليلا', 'لوح', 'لوط', 'لحم', 
-  'لحية', 'لباس', 'لبن', 'لسان', 'لهب', 'لقمان', 'لؤلؤ', 'لظى',
+  'لا', 'لو', 'لم', 'لن', 'لما', 'لولا', 'لوما', 'لدن', 'لكن', 'لكنه', 'ليس', 'ليل', 'ليلة', 'ليله', 'ليلا',
+  'لوح', 'لوط', 'لحم', 'لحية', 'لحيه', 'لباس', 'لبن', 'لسان', 'لهب', 'لقمان', 'لؤلؤ', 'لظى', 'لظي',
   'لعل', 'لعلي', 'لعلى', 'لعلهم', 'لعلك', 'لعلكم', 'لعلنا', 'لعله', 'لعلها',
-  'لدى', 'لديه', 'لديهم', 'لدينا', 'لماذا', 'لهو', 'لغو', 'لحاف', 'لمزة', 'لمز'
+  'لدى', 'لديه', 'لديهم', 'لدينا', 'لماذا', 'لهو', 'لغو', 'لحاف', 'لمزة', 'لمزه', 'لمز'
 ]);
+
+/**
+ * المصدر الموحد للكلمات المصانة من تجريد "الـ" لأن الألف واللام فيها أصلية أو من بنية الكلمة/الاسم الموصول
+ */
+export const PROTECTED_FROM_AL = new Set([
+  'الله', 'إله', 'اله', 'الإله', 'الاله',
+  'الذي', 'الذى', 'التي', 'التى', 'الذين', 'اللاتي', 'اللاتى', 'اللواتي', 'اللواتى', 'اللائي', 'اللائى', 'اللوائي',
+  'الأولى', 'الاولى', 'الآن', 'الان',
+  'العلى', 'العليا', 'الأعلى', 'الاعلى', 'الأعلون', 'الاعلون', 'الأعلين', 'الاعلين',
+  'اليسع', 'إلياس', 'الياس', 'اللات', 'العزى'
+]);
+
+const normalizedProtectionCache = new WeakMap<
+  ReadonlySet<string>,
+  { exactNoMarks: Set<string>; alefTaaNorm: Set<string>; fullNorm: Set<string> }
+>();
+
+function buildProtectionLookup(protectedSet: ReadonlySet<string>) {
+  const cached = normalizedProtectionCache.get(protectedSet);
+  if (cached) return cached;
+  const exactNoMarks = new Set<string>();
+  const alefTaaNorm = new Set<string>();
+  const fullNorm = new Set<string>();
+  for (const item of protectedSet) {
+    const cleaned = item
+      .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+      .replace(/\u06D2/g, 'ي')
+      .trim();
+    if (!cleaned) continue;
+    exactNoMarks.add(cleaned);
+    const at = cleaned.replace(/[إأآٱ]/g, 'ا').replace(/ة/g, 'ه');
+    alefTaaNorm.add(at);
+    fullNorm.add(at.replace(/ى/g, 'ي'));
+  }
+  const entry = { exactNoMarks, alefTaaNorm, fullNorm };
+  normalizedProtectionCache.set(protectedSet, entry);
+  return entry;
+}
+
+/**
+ * فحص الحماية من نزع السوابق مع احترام الصور العثمانية والإملائية المختلفة
+ * دون خلط «العلى» بـ«العلي» إلا عند تفعيل توحيد الياء.
+ */
+export function isProtectedIntrinsicWord(
+  word: string,
+  protectedSet: ReadonlySet<string>,
+  options?: { normalizeYaa?: boolean }
+): boolean {
+  if (!word) return false;
+  if (protectedSet.has(word)) return true;
+  const stripped = word
+    .replace(/[\uFEFF\u200B-\u200D\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+    .replace(/\u06D2/g, 'ي')
+    .trim();
+  if (!stripped) return false;
+  if (protectedSet.has(stripped)) return true;
+  const lookup = buildProtectionLookup(protectedSet);
+  if (lookup.exactNoMarks.has(stripped)) return true;
+  const at = stripped.replace(/[إأآٱ]/g, 'ا').replace(/ة/g, 'ه');
+  if (lookup.alefTaaNorm.has(at)) return true;
+  if (options?.normalizeYaa && lookup.fullNorm.has(at.replace(/ى/g, 'ي'))) {
+    return true;
+  }
+  return false;
+}
 
 export type LexicalTokenStage = 'raw' | 'l3' | 'l5';
 
@@ -246,6 +338,8 @@ export interface CanonicalLemmaOptions {
    * - 'l5': مفتاح معجمي نهائي وفق L5 (لا يُعاد تطبيعه أو تأويله)
    */
   inputStage?: LexicalTokenStage;
+  /** توحيد همزة الوصل والألف الممدودة العثمانية. الافتراضي: true */
+  normalizeAlifs?: boolean;
 }
 
 export interface SameLexicalLemmaOptions {
@@ -271,6 +365,7 @@ export function toCanonicalLexicalLemma(rawWord: string, options?: CanonicalLemm
   }
 
   const treatAsUnvocalizedL3 = options?.inputStage === 'l3';
+  const normalizeAlifs = options?.normalizeAlifs ?? true;
 
   // 0. حفظ الدلالات التشكيلية اللازمة لتمييز التصادمات المعجمية قبل إزالة الحركات
   const rawStrippedControl = trimmed.replace(/[\uFEFF\u200B-\u200D\u06D6-\u06E9\u06EB\u06ED\u0640]/g, '');
@@ -279,8 +374,8 @@ export function toCanonicalLexicalLemma(rawWord: string, options?: CanonicalLemm
 
   // تجنب إعادة استدعاء cleanQuranicWord على نص مُنظَّف مسبقاً (حروف عربية قياسية خالصة)
   // لمنع فقدان الهمزة الأصلية في مثل: جزءا، سوءا، ردءا، رءا، رءاه...
-  const isAlreadyCleaned = /^[\u0621-\u064A]+$/.test(trimmed) && trimmed !== 'فى';
-  const w = isAlreadyCleaned ? trimmed : cleanQuranicWord(trimmed);
+  const isAlreadyCleaned = /^[\u0621-\u064A\u0671]+$/.test(trimmed) && trimmed !== 'فى';
+  const w = isAlreadyCleaned ? trimmed : cleanQuranicWord(trimmed, { normalizeAlifs });
   if (!w || w.length < 2) return w;
 
   // توحيد الألف والياء فقط للقواعد التي لا تنشئ تصادماً معجمياً (لفظ الجلالة، الموصولات، الإشارة)

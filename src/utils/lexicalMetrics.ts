@@ -118,47 +118,83 @@ const ALL_STOPWORDS_SET = new Set<string>([
 
 export function isArabicFunctionWord(
   word: string,
-  options?: { inputStage?: LexicalTokenStage; surfaceL3?: string }
+  options?: {
+    inputStage?: LexicalTokenStage;
+    surfaceL3?: string;
+    stripDiacritics?: boolean;
+    normalizeAlifs?: boolean;
+    normalizeTaaMarbuta?: boolean;
+  }
 ): boolean {
   if (!word) return false;
   const clean = word.trim();
+  if (!clean) return false;
+
   const stage: LexicalTokenStage = options?.inputStage ?? 'raw';
+  const stripDiacritics = options?.stripDiacritics ?? true;
+  const normalizeAlifs = options?.normalizeAlifs ?? true;
+  const normalizeTaaMarbuta = options?.normalizeTaaMarbuta ?? false;
+
+  const matchesStopwordSet = (candidate: string): boolean => {
+    if (!candidate) return false;
+    if (ALL_STOPWORDS_SET.has(candidate)) return true;
+
+    // When diacritics are explicitly preserved, never strip vocalization harakat to force stopword matches
+    if (!stripDiacritics) {
+      if (normalizeAlifs) {
+        const waslaFolded = candidate.replace(/\u0671/g, 'ا');
+        if (ALL_STOPWORDS_SET.has(waslaFolded)) return true;
+      }
+      return false;
+    }
+
+    // Alef Wasla (ٱ -> ا) is recognized for closed-class function words (e.g., ٱلذى, تٱلله)
+    // without collapsing distinct hamza letters (أ/إ/آ) into bare alef (protecting إنا vs أنا, كان vs كأن).
+    const waslaFolded = candidate.replace(/\u0671/g, 'ا');
+    if (ALL_STOPWORDS_SET.has(waslaFolded)) return true;
+
+    const normalized = normalizeOrthographicText(waslaFolded, {
+      ...DEFAULT_ORTHOGRAPHIC_RULES,
+      unifyAlef: false,
+      unifyTaaMarbutaAndHaa: normalizeTaaMarbuta,
+      unifyAlifMaqsuraAndYaa: true,
+      unifyHamzaSeats: false,
+    }).text;
+    return ALL_STOPWORDS_SET.has(normalized);
+  };
 
   if (stage === 'l5') {
     // لا يُعاد تطبيع مفتاح L5 محسوب مسبقاً أبداً (حماية وَهَمَّ -> وهم وهَمَّ -> هَمَّ)
     if (clean === 'هَمَّ') return false;
     // صيانة اتساق استبعاد «تالله» عند توحيدها إلى «الله» في L5 دون إعادة إدخالها
-    if (clean === 'الله' && options?.surfaceL3 && ALL_STOPWORDS_SET.has(options.surfaceL3)) {
+    if (clean === 'الله' && options?.surfaceL3 && matchesStopwordSet(options.surfaceL3)) {
       return true;
     }
-    const normalized = normalizeOrthographicText(clean, DEFAULT_ORTHOGRAPHIC_RULES).text;
-    return ALL_STOPWORDS_SET.has(clean) || ALL_STOPWORDS_SET.has(normalized);
+    return matchesStopwordSet(clean);
   }
 
   if (stage === 'l3') {
-    const normalized = normalizeOrthographicText(clean, DEFAULT_ORTHOGRAPHIC_RULES).text;
-    return ALL_STOPWORDS_SET.has(clean) || ALL_STOPWORDS_SET.has(normalized);
+    return matchesStopwordSet(clean);
   }
 
-  // stage === 'raw': استخراج L5 من التوكن الخام المشكول مع حماية الفعلين هَمَّ ووَهَمَّ
-  const lemma = toCanonicalLexicalLemma(clean, { inputStage: 'raw' });
+  // stage === 'raw'
+  if (!stripDiacritics) {
+    if (options?.surfaceL3 && matchesStopwordSet(options.surfaceL3)) {
+      return true;
+    }
+    return matchesStopwordSet(clean);
+  }
+
+  // استخراج L5 من التوكن الخام المشكول مع حماية الفعلين هَمَّ ووَهَمَّ
+  const lemma = toCanonicalLexicalLemma(clean, { inputStage: 'raw', normalizeAlifs });
   if (lemma === 'هَمَّ' || lemma === 'وهم') {
     return false;
   }
-  const surfaceL3 = options?.surfaceL3 ?? cleanQuranicWord(clean);
-  if (surfaceL3 && ALL_STOPWORDS_SET.has(surfaceL3)) {
+  const surfaceL3 = options?.surfaceL3 ?? cleanQuranicWord(clean, { normalizeAlifs });
+  if (surfaceL3 && matchesStopwordSet(surfaceL3)) {
     return true;
   }
-  const normalizedLemma = normalizeOrthographicText(lemma, DEFAULT_ORTHOGRAPHIC_RULES).text;
-  const normalizedSurface = surfaceL3
-    ? normalizeOrthographicText(surfaceL3, DEFAULT_ORTHOGRAPHIC_RULES).text
-    : '';
-  return (
-    ALL_STOPWORDS_SET.has(clean) ||
-    ALL_STOPWORDS_SET.has(lemma) ||
-    ALL_STOPWORDS_SET.has(normalizedLemma) ||
-    (normalizedSurface ? ALL_STOPWORDS_SET.has(normalizedSurface) : false)
-  );
+  return matchesStopwordSet(lemma);
 }
 
 // Bounded LRU Caches for fast repeated queries without unbounded memory growth
@@ -371,7 +407,44 @@ export function normalizeLexicalTokenWithStandard(
     return { clean, lemma };
   }
 
-  // Strip invisible/waqf/sila marks while respecting lexical rule flags and special category glyphs
+  if (rules.stripDiacriticsInLexical) {
+    let clean = cleanQuranicWord(rawToken, {
+      normalizeAlifs: rules.normalizeAlifsInLexical,
+      allowedExtraChars: specialChars,
+    });
+    if (!clean) {
+      return { clean: '', lemma: '' };
+    }
+    if (rules.normalizeTaaMarbutaToHaaInLexical) {
+      clean = clean.replace(/ة/g, 'ه');
+    }
+    if (!rules.preserveStandaloneHamzaInLexical) {
+      clean = clean.replace(/ء/g, '');
+    }
+    clean = clean.trim();
+    if (!clean) {
+      return { clean: '', lemma: '' };
+    }
+
+    let lemma = clean;
+    if (unifyLemmas && !hasSpecialGlyphInToken) {
+      lemma = toCanonicalLexicalLemma(rawToken, {
+        inputStage: 'raw',
+        normalizeAlifs: rules.normalizeAlifsInLexical,
+      });
+      if (rules.normalizeTaaMarbutaToHaaInLexical) {
+        lemma = lemma.replace(/ة/g, 'ه');
+      }
+      if (!rules.preserveStandaloneHamzaInLexical) {
+        lemma = lemma.replace(/ء/g, '');
+      }
+      lemma = lemma.trim() || clean;
+    }
+
+    return { clean, lemma };
+  }
+
+  // Strip invisible/waqf/sila marks while preserving vocalization diacritics and special category glyphs
   let text = rawToken
     .replace(/[\uFEFF\u200B-\u200D\u200E\u200F]/g, '')
     .replace(/[\u06D6-\u06ED\u0610-\u061A\u06DF-\u06E8\u0640\u06E5\u06E6]/g, '')
@@ -382,25 +455,11 @@ export function normalizeLexicalTokenWithStandard(
     .map(ch => ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
     .join('');
 
-  if (rules.stripDiacriticsInLexical) {
-    if (rules.normalizeAlifsInLexical && !hasSpecialGlyphInToken) {
-      text = unifyLemmas
-        ? toCanonicalLexicalLemma(rawToken, { inputStage: 'raw' })
-        : getCachedCleanWord(rawToken);
-    } else {
-      // Preserve distinct Alif/Hamza forms (ٱ, أ, إ, آ) and/or special category symbols (e.g. ٮ, ڡ)
-      text = text.replace(/[\u064B-\u065F\u0670\u08F0-\u08FF]/g, '');
-      const allowedRe = new RegExp(`[^\\u0621-\\u064A\\u0671${escapedSpecial}]`, 'g');
-      text = text.replace(allowedRe, '').trim();
-    }
-  } else {
-    // Preserve vocalization diacritics when stripDiacriticsInLexical is false
-    if (rules.normalizeAlifsInLexical) {
-      text = text.replace(/\u0671/g, 'ا');
-    }
-    const allowedWithMarksRe = new RegExp(`[^\\u0621-\\u064A\\u0671\\u064B-\\u065F\\u0670${escapedSpecial}]`, 'g');
-    text = text.replace(allowedWithMarksRe, '').trim();
+  if (rules.normalizeAlifsInLexical) {
+    text = text.replace(/\u0671/g, 'ا');
   }
+  const allowedWithMarksRe = new RegExp(`[^\\u0621-\\u064A\\u0671\\u064B-\\u065F\\u0670${escapedSpecial}]`, 'g');
+  text = text.replace(allowedWithMarksRe, '').trim();
 
   if (rules.normalizeTaaMarbutaToHaaInLexical) {
     text = text.replace(/ة/g, 'ه');
@@ -415,14 +474,7 @@ export function normalizeLexicalTokenWithStandard(
     return { clean: '', lemma: '' };
   }
 
-  // Clean surface form (preserving rules) vs lemma form
-  let clean = text;
-  if (unifyLemmas && rules.stripDiacriticsInLexical && rules.normalizeAlifsInLexical && !hasSpecialGlyphInToken) {
-    clean = getCachedCleanWord(rawToken);
-    if (rules.normalizeTaaMarbutaToHaaInLexical) clean = clean.replace(/ة/g, 'ه');
-    if (!rules.preserveStandaloneHamzaInLexical) clean = clean.replace(/ء/g, '');
-  }
-  return { clean, lemma: text };
+  return { clean: text, lemma: text };
 }
 
 function getCachedCleanWord(raw: string): string {
@@ -471,8 +523,11 @@ export function analyzeSurahLexiconAdvanced(
   let totalTokens = 0;
   let stopwordsExcludedCount = 0;
 
-  const isMorphClitics = resolvedProfile.wordRules?.tokenizationStrategy === 'morphological_clitics';
-  const defaultNorm = isDefaultWordNormalizationRules(resolvedProfile.wordRules);
+  const activeWordRules = resolvedProfile.wordRules || DEFAULT_WORD_RULES;
+  const isMorphClitics = activeWordRules.tokenizationStrategy === 'morphological_clitics';
+  const stripDiacritics = activeWordRules.stripDiacriticsInLexical;
+  const normalizeAlifs = activeWordRules.normalizeAlifsInLexical;
+  const normalizeTaaMarbuta = activeWordRules.normalizeTaaMarbutaToHaaInLexical;
 
   const processToken = (rawTok: string) => {
     const { clean, lemma } = normalizeLexicalTokenWithStandard(rawTok, resolvedProfile, {
@@ -482,9 +537,21 @@ export function analyzeSurahLexiconAdvanced(
 
     if (
       excludeStopwords &&
-      (effectiveUnifyLemmas && defaultNorm
-        ? isArabicFunctionWord(lemma, { inputStage: 'l5', surfaceL3: clean })
-        : isArabicFunctionWord(rawTok, { inputStage: 'raw', surfaceL3: clean }))
+      (effectiveUnifyLemmas && stripDiacritics
+        ? isArabicFunctionWord(lemma, {
+            inputStage: 'l5',
+            surfaceL3: clean,
+            stripDiacritics,
+            normalizeAlifs,
+            normalizeTaaMarbuta,
+          })
+        : isArabicFunctionWord(stripDiacritics ? rawTok : clean, {
+            inputStage: stripDiacritics ? 'raw' : 'l3',
+            surfaceL3: clean,
+            stripDiacritics,
+            normalizeAlifs,
+            normalizeTaaMarbuta,
+          }))
     ) {
       stopwordsExcludedCount++;
       return;
