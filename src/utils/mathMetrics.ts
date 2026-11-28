@@ -34,41 +34,84 @@ const SYMBOL_ORDER_MAP: Map<string, number> = (() => {
   return m;
 })();
 
+function normalizePlainPercentageKey(key: string): string {
+  return key === 'هـ' ? 'ه' : key;
+}
+
 /**
  * Resolves the ordered vector dimension symbols for Surah letter frequency vectors.
- * - When `profile` is provided: uses `getTerminalCategories(profile)` sorted by `orderIndex`.
+ * - When `profile` is provided: uses `getTerminalCategories(profile)` sorted by `orderIndex`,
+ *   and validates that full `plainPercentages` records match those terminal symbols.
  * - When `profile` is omitted: falls back to `ARABIC_ALPHABET_28` for canonical/sparse 28-letter vectors,
- *   or infers ordered active symbols if non-28 category symbols (e.g., ء, ٮ, ڡ, ٯ, ى, ة, لا) are present.
+ *   or infers ordered active symbols if all records share a consistent non-28 category key-set
+ *   (e.g. 18 dotless or 29 hamza or custom reduced category set). Rejects mixed-standard arrays.
  */
 function resolveVectorDimensionSymbols(
   surahOrSurahs: SurahData | SurahData[] | undefined,
   profile?: StatisticalStandardProfile
 ): string[] {
-  if (profile) {
-    const terminalCats = getTerminalCategories(profile);
-    if (terminalCats.length > 0) {
-      return terminalCats.map(c => c.symbol);
-    }
-  }
-
   const list = Array.isArray(surahOrSurahs)
     ? surahOrSurahs
     : surahOrSurahs
       ? [surahOrSurahs]
       : [];
 
-  const nonBaselineDetected = list.some(s => {
-    const keys = Object.keys(s?.letters?.plainPercentages || {});
-    return keys.some(k => k !== 'هـ' && !BASELINE_SET.has(k));
-  });
+  if (profile) {
+    const terminalCats = getTerminalCategories(profile);
+    const symbols = terminalCats.length > 0 ? terminalCats.map(c => c.symbol) : ARABIC_ALPHABET_28;
+    const expectedSet = new Set(symbols);
 
-  if (nonBaselineDetected) {
+    for (const s of list) {
+      const rawKeys = Object.keys(s?.letters?.plainPercentages || {});
+      if (rawKeys.length === 0) continue;
+      const normalizedKeys = rawKeys.map(normalizePlainPercentageKey);
+      const unexpected = normalizedKeys.filter(k => !expectedSet.has(k));
+      if (unexpected.length > 0) {
+        throw new Error(
+          `Profile dimension mismatch: surah ${s?.number ?? '?'} contains unexpected category symbols [${unexpected.join(', ')}] for profile "${profile.id}" (${symbols.length}D)`
+        );
+      }
+      // Full category vectors (>= 15 keys) must match the profile's category count/set
+      if (normalizedKeys.length >= 15 && normalizedKeys.length !== expectedSet.size) {
+        throw new Error(
+          `Profile dimension mismatch: surah ${s?.number ?? '?'} has ${normalizedKeys.length} letter categories, expected ${expectedSet.size} for profile "${profile.id}"`
+        );
+      }
+    }
+
+    return symbols;
+  }
+
+  // No profile supplied: ensure heterogeneous standards are never silently merged
+  const nonEmptyKeySets = list
+    .map(s => Object.keys(s?.letters?.plainPercentages || {}).map(normalizePlainPercentageKey))
+    .filter(keys => keys.length > 0);
+
+  if (nonEmptyKeySets.length > 1) {
+    const fullKeySets = nonEmptyKeySets.filter(keys => keys.length >= 15);
+    if (fullKeySets.length > 1) {
+      const refSig = Array.from(new Set(fullKeySets[0])).sort().join('|');
+      for (let i = 1; i < fullKeySets.length; i++) {
+        const sig = Array.from(new Set(fullKeySets[i])).sort().join('|');
+        if (sig !== refSig) {
+          throw new Error(
+            'Vector dimension mismatch across surahs: cannot mix different statistical category standards in one corpus check'
+          );
+        }
+      }
+    }
+  }
+
+  const nonBaselineDetected = nonEmptyKeySets.some(keys =>
+    keys.some(k => !BASELINE_SET.has(k))
+  );
+  const fullCustomBaselineSubset =
+    nonEmptyKeySets.length > 0 &&
+    nonEmptyKeySets.every(keys => keys.length >= 15 && keys.length !== 28);
+
+  if (nonBaselineDetected || fullCustomBaselineSubset) {
     const symbolSet = new Set<string>();
-    list.forEach(s => {
-      Object.keys(s?.letters?.plainPercentages || {}).forEach(k => {
-        symbolSet.add(k === 'هـ' ? 'ه' : k);
-      });
-    });
+    nonEmptyKeySets.forEach(keys => keys.forEach(k => symbolSet.add(k)));
     return Array.from(symbolSet).sort((a, b) => {
       const oa = SYMBOL_ORDER_MAP.get(a) ?? 999;
       const ob = SYMBOL_ORDER_MAP.get(b) ?? 999;
@@ -80,7 +123,8 @@ function resolveVectorDimensionSymbols(
 }
 
 /**
- * Numerically stable Cosine Similarity between two N-dimensional vectors.
+ * Numerically stable Cosine Similarity between two equal-dimension N-dimensional vectors.
+ * Throws explicitly on dimension mismatch to prevent silent cross-standard truncation.
  * Guarded with epsilon (default 1e-12) to prevent division by zero or underflow for small vectors.
  * Guaranteed to return a bounded float strictly within [0.0, 1.0].
  */
@@ -90,7 +134,12 @@ export function cosineSimilarity(
   epsilon: number = 1e-12
 ): number {
   if (!vecA || !vecB || vecA.length === 0 || vecB.length === 0) return 0;
-  const len = Math.min(vecA.length, vecB.length);
+  if (vecA.length !== vecB.length) {
+    throw new Error(
+      `Vector dimension mismatch in cosineSimilarity: cannot compare ${vecA.length}D vector with ${vecB.length}D vector`
+    );
+  }
+  const len = vecA.length;
 
   let dotProduct = 0;
   let normASq = 0;

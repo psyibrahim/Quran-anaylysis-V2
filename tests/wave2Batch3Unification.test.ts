@@ -48,6 +48,7 @@ import {
 } from '../src/utils/quranicPositionIndex';
 import {
   ARABIC_ALPHABET_28,
+  calculateVectorNorm,
   extractSurahLetterVector,
   verifyCorpusNumericalStability,
   cosineSimilarity
@@ -560,3 +561,101 @@ test('Batch 3.D1: mathMetrics supports 18/28/29 dimensions accurately while pres
   assert.equal(reportClitics.isStable, true);
   assert.equal(reportClitics.fatihahWordCount, 29);
 });
+
+test('Batch 3.D2: mathMetrics downstream operations handle 18D/29D/28D properly and reject cross-dimension mixing', () => {
+  // 1. 18-D downstream usage (DOTLESS_CATEGORIES_PROFILE)
+  const dotlessEff = getEffectiveSurahsAndStats(
+    kufiCorpus,
+    kufiSurahs,
+    kufiStats,
+    DOTLESS_CATEGORIES_PROFILE,
+    'kufi',
+    kufiMacro
+  );
+  const vec18Fatihah = extractSurahLetterVector(dotlessEff.surahs[0], DOTLESS_CATEGORIES_PROFILE);
+  const vec18Baqarah = extractSurahLetterVector(dotlessEff.surahs[1], DOTLESS_CATEGORIES_PROFILE);
+  assert.equal(vec18Fatihah.length, 18);
+  assert.equal(vec18Baqarah.length, 18);
+  assert.ok(calculateVectorNorm(vec18Fatihah) > 0);
+  const sim18 = cosineSimilarity(vec18Fatihah, vec18Baqarah);
+  assert.ok(sim18 > 0.5 && sim18 < 1.0);
+
+  // Build 18-D pairwise similarity matrix for the first 3 surahs and run verifyCorpusNumericalStability
+  const sample18 = dotlessEff.surahs.slice(0, 3);
+  const vecs18 = sample18.map(s => extractSurahLetterVector(s, DOTLESS_CATEGORIES_PROFILE));
+  const mat18 = vecs18.map(a => vecs18.map(b => cosineSimilarity(a, b)));
+  const stability18 = verifyCorpusNumericalStability(sample18, mat18, DOTLESS_CATEGORIES_PROFILE);
+  assert.equal(stability18.vectorDimensions, 18);
+  assert.equal(stability18.diagonalPrecisionValid, true);
+  assert.equal(stability18.symmetryValid, true);
+  assert.equal(stability18.isStable, true);
+
+  // 2. 29-D downstream usage (HAMZA_BY_SEAT_PROFILE)
+  const hamzaEff = getEffectiveSurahsAndStats(
+    kufiCorpus,
+    kufiSurahs,
+    kufiStats,
+    HAMZA_BY_SEAT_PROFILE,
+    'kufi',
+    kufiMacro
+  );
+  const vec29Fatihah = extractSurahLetterVector(hamzaEff.surahs[0], HAMZA_BY_SEAT_PROFILE);
+  const vec29Baqarah = extractSurahLetterVector(hamzaEff.surahs[1], HAMZA_BY_SEAT_PROFILE);
+  assert.equal(vec29Fatihah.length, 29);
+  assert.equal(vec29Baqarah.length, 29);
+  assert.ok(calculateVectorNorm(vec29Baqarah) > 0);
+  const sim29 = cosineSimilarity(vec29Fatihah, vec29Baqarah);
+  assert.ok(sim29 > 0.5 && sim29 < 1.0);
+
+  const sample29 = hamzaEff.surahs.slice(0, 3);
+  const vecs29 = sample29.map(s => extractSurahLetterVector(s, HAMZA_BY_SEAT_PROFILE));
+  const mat29 = vecs29.map(a => vecs29.map(b => cosineSimilarity(a, b)));
+  const stability29 = verifyCorpusNumericalStability(sample29, mat29, HAMZA_BY_SEAT_PROFILE);
+  assert.equal(stability29.vectorDimensions, 29);
+  assert.equal(stability29.diagonalPrecisionValid, true);
+  assert.equal(stability29.symmetryValid, true);
+  assert.equal(stability29.isStable, true);
+
+  // 3. 28-D baseline backward compatibility (including sparse canonical mock without profile)
+  const vec28Fatihah = extractSurahLetterVector(kufiSurahs[0]);
+  const vec28Baqarah = extractSurahLetterVector(kufiSurahs[1]);
+  assert.equal(vec28Fatihah.length, 28);
+  assert.equal(vec28Baqarah.length, 28);
+  assert.ok(Math.abs(cosineSimilarity(vec28Fatihah, vec28Baqarah) - kufiSim[0][1]) < 1e-4);
+
+  const sparseCanonicalSurah = {
+    number: 1,
+    name: 'اختبار',
+    letters: { plainPercentages: { 'ا': 50, 'ل': 50 } }
+  } as unknown as SurahData;
+  const sparseVec = extractSurahLetterVector(sparseCanonicalSurah);
+  assert.equal(sparseVec.length, 28);
+  assert.equal(sparseVec[ARABIC_ALPHABET_28.indexOf('ا')], 50);
+  assert.equal(sparseVec[ARABIC_ALPHABET_28.indexOf('ل')], 50);
+
+  // 4. Reject mixing / comparing vectors of different dimensions without explicit handling
+  assert.throws(() => cosineSimilarity(vec18Fatihah, vec28Fatihah), /Vector dimension mismatch/);
+  assert.throws(() => cosineSimilarity(vec18Fatihah, vec29Fatihah), /Vector dimension mismatch/);
+  assert.throws(() => cosineSimilarity(vec28Fatihah, vec29Fatihah), /Vector dimension mismatch/);
+
+  // Reject mismatched profile vs surah plainPercentages keys
+  assert.throws(
+    () => extractSurahLetterVector(dotlessEff.surahs[0], BASELINE_STANDARD_PROFILE),
+    /Profile dimension mismatch/
+  );
+  assert.throws(
+    () => extractSurahLetterVector(kufiSurahs[0], DOTLESS_CATEGORIES_PROFILE),
+    /Profile dimension mismatch/
+  );
+  assert.throws(
+    () => extractSurahLetterVector(hamzaEff.surahs[0], BASELINE_STANDARD_PROFILE),
+    /Profile dimension mismatch/
+  );
+
+  // Reject mixed-dimension corpus array without profile
+  assert.throws(
+    () => verifyCorpusNumericalStability([dotlessEff.surahs[0], kufiSurahs[1]]),
+    /Vector dimension mismatch across surahs/
+  );
+});
+
