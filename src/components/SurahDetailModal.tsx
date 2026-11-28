@@ -33,13 +33,19 @@ import { formatSurahName } from '../utils/arabic';
 import { ChartMidpointMarker } from './ChartMidpointMarker';
 import { 
   LexicalFilterOptions, 
+  LexicalNormalizationLevel,
   DEFAULT_LEXICAL_OPTIONS, 
-  analyzeSurahLexicon,
   WordFrequencyItem 
 } from '../utils/lexicalFilters';
 import { WordVersesModal } from './WordVersesModal';
 import { RhymeVersesModal } from './RhymeVersesModal';
-import { LexicalFilterControlPanel } from './LexicalFilterControlPanel';
+import {
+  LexicalFilterControlPanel,
+  analyzeSurahLexiconWithStandard,
+  resolveEffectiveNormalizationLevel,
+  resolveEffectiveLexicalOptionsForProfile,
+  getStandardLexicalRulesSignature,
+} from './LexicalFilterControlPanel';
 import { getSurahClusterDisplayInfo } from '../data/sahabaClusters';
 import { SurahVerseLetterDistribution } from './SurahVerseLetterDistribution';
 import { VerseHeatmap } from './VerseHeatmap';
@@ -373,14 +379,31 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
     return calculateSurahGoldenRatio(surah, currentAyahs, activeProfile, activeMushaf);
   }, [surah, currentAyahs, activeTab, showMetricsStrip, activeProfile, activeMushaf]);
 
-  // User-controlled lexical filter options for single-surah analysis
+  // User-controlled lexical filter options & normalization level for single-surah analysis
   const [lexicalOptions, setLexicalOptions] = useState<LexicalFilterOptions>(DEFAULT_LEXICAL_OPTIONS);
-  
-  // Calculate lexical analysis (only when 'words' tab is active)
+  const [normalizationLevel, setNormalizationLevel] = useState<LexicalNormalizationLevel>('L3');
+
+  const effectiveNormLevel = resolveEffectiveNormalizationLevel(normalizationLevel, activeProfile);
+  const effectiveLexicalOptions = useMemo(
+    () => resolveEffectiveLexicalOptionsForProfile(lexicalOptions, activeProfile),
+    [lexicalOptions, activeProfile]
+  );
+  const lexicalRulesSignature = useMemo(
+    () => getStandardLexicalRulesSignature(activeProfile, effectiveNormLevel, effectiveLexicalOptions),
+    [activeProfile, effectiveNormLevel, effectiveLexicalOptions]
+  );
+
+  // Calculate lexical analysis (only when 'words' tab is active) synced with activeProfile.wordRules & L3/L5
   const surahLexicalResult = useMemo(() => {
     if (!surah || !currentCorpusSurah || activeTab !== 'words') return null;
-    return analyzeSurahLexicon(surah.number, currentCorpusSurah, lexicalOptions);
-  }, [surah, currentCorpusSurah, lexicalOptions, activeTab]);
+    return analyzeSurahLexiconWithStandard(
+      surah.number,
+      currentCorpusSurah,
+      effectiveLexicalOptions,
+      activeProfile,
+      effectiveNormLevel
+    );
+  }, [surah, currentCorpusSurah, effectiveLexicalOptions, activeProfile, effectiveNormLevel, lexicalRulesSignature, activeTab]);
 
   // Auto-scroll active tab into view when selected
   useEffect(() => {
@@ -1165,14 +1188,21 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
                 options={lexicalOptions}
                 onChange={setLexicalOptions}
                 activeSurahsCount={1}
+                normalizationLevel={effectiveNormLevel}
+                onChangeNormalizationLevel={setNormalizationLevel}
               />
 
               {/* Word Metrics Grid - 6 Independent Computational Linguistics Metrics */}
               {(() => {
-                const totalN = surahLexicalResult?.totalFilteredTokens ?? surah.totalWords ?? 1;
-                const uniqueV = surahLexicalResult?.uniqueFilteredWords ?? surah.uniqueWordsCount ?? 0;
-                const guiraudScore = totalN > 0 ? (uniqueV / Math.sqrt(totalN)).toFixed(2) : '0';
-                const herdanScore = totalN > 1 && uniqueV > 0 ? (Math.log(uniqueV) / Math.log(totalN)).toFixed(3) : '1.00';
+                const isFilteredMode = effectiveLexicalOptions.ttrCalculationMode === 'filtered';
+                const totalN = surahLexicalResult?.displayTotalTokens ?? surah.totalWords ?? 1;
+                const uniqueV = surahLexicalResult?.displayUniqueWords ?? surah.uniqueWordsCount ?? 0;
+                const guiraudScore = surahLexicalResult
+                  ? surahLexicalResult.guiraudIndex.toFixed(2)
+                  : (totalN > 0 ? (uniqueV / Math.sqrt(totalN)).toFixed(2) : '0.00');
+                const herdanScore = surahLexicalResult
+                  ? surahLexicalResult.herdanC.toFixed(3)
+                  : (totalN > 1 && uniqueV > 0 ? (Math.log(uniqueV) / Math.log(totalN)).toFixed(3) : '1.000');
 
                 return (
                   <div className="space-y-3">
@@ -1180,36 +1210,51 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
                       <div className={`p-3 rounded-lg border transition-colors ${
                         isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
                       }`}>
-                        <div className="text-[10px] text-[#1A5C5C] dark:text-[#C5A16A] font-bold uppercase">إجمالي الكلمات (N)</div>
+                        <div className="text-[10px] text-[#1A5C5C] dark:text-[#C5A16A] font-bold uppercase">
+                          {isFilteredMode ? 'الوحدات المُصفّاة (N)' : 'إجمالي الكلمات/الوحدات (N)'}
+                        </div>
                         <div className={`text-lg font-bold mt-0.5 ${isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'}`}>
                           {totalN.toLocaleString('en-US')}
                         </div>
                         <div className={`text-[9px] mt-0.5 ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-                          {(surahLexicalResult?.excludedTokensCount ?? 0) > 0 
-                            ? `بعد إقصاء ${surahLexicalResult?.excludedTokensCount} لفظ` 
-                            : 'المعدود الفعلي بالسور'}
+                          {isFilteredMode
+                            ? `بعد إقصاء ${surahLexicalResult?.excludedTokensCount ?? 0} من ${surahLexicalResult?.totalOriginalTokens ?? totalN}`
+                            : (surahLexicalResult?.excludedTokensCount ?? 0) > 0
+                              ? `شامل قبل الاستبعاد · المُصفّى: ${surahLexicalResult?.totalFilteredTokens}`
+                              : isSplitActive && surahLexicalResult
+                                ? `${surahLexicalResult.totalSpellingWords} كلمة إملائية ← ${surahLexicalResult.totalAnalyticalUnits} وحدة`
+                                : 'وفق التقطيع والتطبيع النشطين'}
                         </div>
                       </div>
 
                       <div className={`p-3 rounded-lg border transition-colors ${
                         isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
                       }`}>
-                        <div className="text-[10px] text-[#1A5C5C] dark:text-[#C5A16A] font-bold uppercase">المفردات الفريدة (V)</div>
+                        <div className="text-[10px] text-[#1A5C5C] dark:text-[#C5A16A] font-bold uppercase">
+                          {isFilteredMode ? 'المفردات الفريدة المُصفّاة (V)' : 'المفردات الفريدة (V)'}
+                        </div>
                         <div className="text-lg font-bold text-[#1A5C5C] dark:text-[#C5A16A] mt-0.5">
                           {uniqueV.toLocaleString('en-US')}
                         </div>
-                        <div className={`text-[9px] mt-0.5 ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>مفردة غير مكررة</div>
+                        <div className={`text-[9px] mt-0.5 ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
+                          {effectiveNormLevel === 'L5' ? 'وفق المستوى القياسي L5' : 'وفق المستوى L3'}
+                          {!isFilteredMode && (surahLexicalResult?.excludedTokensCount ?? 0) > 0
+                            ? ` · المُصفّى: ${surahLexicalResult?.uniqueFilteredWords}`
+                            : ''}
+                        </div>
                       </div>
 
                       <div className={`p-3 rounded-lg border transition-colors ${
                         isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
                       }`}>
-                        <div className="text-[10px] text-[#8C6B37] dark:text-[#B8935F] font-bold uppercase">TTR الخام السطحي</div>
+                        <div className="text-[10px] text-[#8C6B37] dark:text-[#B8935F] font-bold uppercase">
+                          {isFilteredMode ? 'معدل التنوع TTR (مُصفّى)' : 'معدل التنوع TTR (شامل)'}
+                        </div>
                         <div className="text-lg font-bold text-[#8C6B37] dark:text-[#B8935F] mt-0.5">
                           {surahLexicalResult.activeTTR}%
                         </div>
                         <div className={`text-[9px] mt-0.5 ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-                          (V ÷ N) × 100
+                          (V ÷ N) × 100 · {isFilteredMode ? 'بعد الاستبعاد' : 'قبل الاستبعاد'}
                         </div>
                       </div>
 
@@ -1255,7 +1300,7 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
                     }`}>
                       <Info className="w-4 h-4 text-[#B8935F] shrink-0 mt-0.5" />
                       <div>
-                        <strong>ملاحظة أكاديمية في اللسانيات الحاسوبية:</strong> ينخفض مؤشر TTR الخام تلقائياً في السور الطويلة بسبب تكرار حروف المعاني والضمائر تماشياً مع <em>قانون هيبس (Heaps' Law)</em>. للمقارنة الإحصائية العادلة بين قصار السور وطوالها، يُنصح بالاعتماد على <strong>مؤشر جيراود المعدّل (Guiraud R)</strong> أو مراجعة النص بعد تجريد حروف المعاني من لوحة الفلترة أعلاه.
+                        <strong>ملاحظة أكاديمية في اللسانيات الحاسوبية:</strong> ينخفض مؤشر TTR الشامل تلقائياً في السور الطويلة بسبب تكرار حروف المعاني والضمائر تماشياً مع <em>قانون هيبس (Heaps' Law)</em>. للمقارنة الإحصائية العادلة بين قصار السور وطوالها، يُنصح بالاعتماد على <strong>مؤشر جيراود المعدّل (Guiraud R)</strong> أو التحويل إلى وضع <strong>TTR المُصفّى</strong> بعد استبعاد حروف المعاني.
                       </div>
                     </div>
                   </div>
@@ -1274,7 +1319,7 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
                       الكلمات الأكثر تكراراً في السورة (Top Words)
                     </h4>
                     <p className={`text-[10px] ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-                      وفق معايير الفلترة وتجريد السوابق المحددة أعلاه ({surahLexicalResult.topWords.length} كلمة)
+                      عرض أعلى {surahLexicalResult.topWords.length} من أصل {surahLexicalResult.uniqueFilteredWords} مفردة ({surahLexicalResult.totalFilteredTokens} وحدة مُصفّاة · {effectiveNormLevel} · {splitUnitLabel})
                     </p>
                     <p className="text-[10px] text-[#8C6B37] dark:text-[#B8935F] font-mono mt-0.5">
                       💡 اضغط على أي كلمة لعرض قائمة الآيات التي تحتوي عليها حصراً في السورة.
@@ -1297,7 +1342,7 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
                       }`}>
                         <tr>
                           <th className="p-2.5">#</th>
-                          <th className="p-2.5">الكلمة / الجذر المجرد</th>
+                          <th className="p-2.5">الكلمة / الوحدة المعجمية</th>
                           <th className="p-2.5">التكرار</th>
                           <th className="p-2.5">النسبة المئوية</th>
                           <th className="p-2.5">طول الكلمة</th>
@@ -1630,7 +1675,8 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
           surahNumber={surah.number}
           totalSurahAyahs={surah.totalAyahs}
           corpusSurah={corpus?.find(c => c.number === surah.number)}
-          lexicalOptions={lexicalOptions}
+          lexicalOptions={effectiveLexicalOptions}
+          normalizationLevel={effectiveNormLevel}
           onOpenInReader={onOpenInReader}
         />
       )}

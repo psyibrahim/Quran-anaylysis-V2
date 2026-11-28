@@ -46,12 +46,18 @@ import { useStatisticalStandards } from '../context/StatisticalStandardsContext'
 import { isAnalyticalSplitActive, getWordTokenizationLabel, getTerminalCategories } from '../utils/statisticalStandardsEngine';
 import { 
   LexicalFilterOptions, 
+  LexicalNormalizationLevel,
   DEFAULT_LEXICAL_OPTIONS, 
-  analyzeSurahLexicon, 
   computeSharedVocabulary,
   WordFrequencyItem
 } from '../utils/lexicalFilters';
-import { LexicalFilterControlPanel } from './LexicalFilterControlPanel';
+import {
+  LexicalFilterControlPanel,
+  analyzeSurahLexiconWithStandard,
+  resolveEffectiveNormalizationLevel,
+  resolveEffectiveLexicalOptionsForProfile,
+  getStandardLexicalRulesSignature,
+} from './LexicalFilterControlPanel';
 import { WordVersesModal } from './WordVersesModal';
 import { RhymeVersesModal } from './RhymeVersesModal';
 import { LetterComparisonBarChart } from './LetterComparisonBarChart';
@@ -553,17 +559,40 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
     return terminalCats.length > 0 ? terminalCats.map(c => c.symbol) : ARABIC_LETTERS;
   }, [letterStats, activeProfile]);
 
-  // Customizable lexical options configured by the user
+  // Customizable lexical options & normalization level configured by the user
   const [lexicalOptions, setLexicalOptions] = useState<LexicalFilterOptions>(DEFAULT_LEXICAL_OPTIONS);
+  const [normalizationLevel, setNormalizationLevel] = useState<LexicalNormalizationLevel>('L3');
+
+  const effectiveNormLevel = resolveEffectiveNormalizationLevel(normalizationLevel, activeProfile);
+  const effectiveLexicalOptions = useMemo(
+    () => resolveEffectiveLexicalOptionsForProfile(lexicalOptions, activeProfile),
+    [lexicalOptions, activeProfile]
+  );
+  const lexicalRulesSignature = useMemo(
+    () => getStandardLexicalRulesSignature(activeProfile, effectiveNormLevel, effectiveLexicalOptions),
+    [activeProfile, effectiveNormLevel, effectiveLexicalOptions]
+  );
 
   const activeLexicalFilterCount = useMemo(() => {
     let count = 0;
     const keys = Object.keys(DEFAULT_LEXICAL_OPTIONS) as (keyof LexicalFilterOptions)[];
     for (const k of keys) {
+      if (k === 'customExcludedWords') {
+        if (lexicalOptions.customExcludedWords.length > 0) count++;
+        continue;
+      }
       if (lexicalOptions[k] !== DEFAULT_LEXICAL_OPTIONS[k]) count++;
     }
+    if (effectiveNormLevel === 'L5') count++;
+    const wr = activeProfile.wordRules;
+    if (wr.tokenizationStrategy !== 'whitespace') count++;
+    if (!wr.stripDiacriticsInLexical) count++;
+    if (!wr.normalizeAlifsInLexical) count++;
+    if (wr.normalizeTaaMarbutaToHaaInLexical) count++;
+    if (!wr.preserveStandaloneHamzaInLexical) count++;
+    if (!wr.lemmatizationEnabled) count++;
     return count;
-  }, [lexicalOptions]);
+  }, [lexicalOptions, effectiveNormLevel, activeProfile]);
 
   // State for opening exclusively matching verses when clicking a word in top words
   const [selectedWordModalData, setSelectedWordModalData] = useState<{
@@ -724,14 +753,20 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
     });
   }, [selectedSurahs, activeLetters, sortOption, letterSearch]);
 
-  // Dynamic Lexical Analysis for selected Surahs based on user-configured criteria (only computed when 'words' view is active)
+  // Dynamic Lexical Analysis for selected Surahs based on activeProfile.wordRules, L3/L5 & user-configured criteria
   const surahLexicalResults = useMemo(() => {
     if (activeView !== 'words') return [];
     return selectedSurahs.map(surah => {
       const corpusSurah = corpus.find(c => c.number === surah.number);
-      return analyzeSurahLexicon(surah.number, corpusSurah, lexicalOptions);
+      return analyzeSurahLexiconWithStandard(
+        surah.number,
+        corpusSurah,
+        effectiveLexicalOptions,
+        activeProfile,
+        effectiveNormLevel
+      );
     });
-  }, [selectedSurahs, corpus, lexicalOptions, activeView]);
+  }, [selectedSurahs, corpus, effectiveLexicalOptions, activeProfile, effectiveNormLevel, lexicalRulesSignature, activeView]);
 
   // Shared / Common words across the selected Surahs respecting active criteria
   const sharedWords = useMemo(() => {
@@ -2026,15 +2061,21 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                 const palette = getSurahPalette(surah.number, effectiveColorMap, sIdx);
                 const lex = surahLexicalResults[sIdx];
                 const ttrValue = lex ? lex.activeTTR : getSurahTTR(surah);
-                const modeLabel = lexicalOptions.ttrCalculationMode === 'filtered' ? 'مُصفى' : 'شامل';
+                const modeLabel =
+                  effectiveLexicalOptions.ttrCalculationMode === 'filtered'
+                    ? 'مُصفّى'
+                    : 'شامل — قبل الاستبعاد';
                 return (
                   <div key={surah.number} className="flex flex-col items-start sm:items-end">
                     <span className={isLight ? palette.textLight : palette.textSub}>
                       TTR {surah.name}: <strong>{ttrValue}%</strong> <span className="text-[10px] opacity-75">({modeLabel})</span>
                     </span>
-                    {lex && lex.excludedTokensCount > 0 && (
-                      <span className="text-[9px] text-amber-500 font-mono">
-                        مستبعد {lex.excludedTokensCount} لفظ ({lex.totalFilteredTokens} متبقٍ)
+                    {lex && (
+                      <span className={`text-[9px] font-mono ${isLight ? 'text-ink-500' : 'text-ink-400'}`}>
+                        N={lex.displayTotalTokens} · V={lex.displayUniqueWords}
+                        {lex.excludedTokensCount > 0
+                          ? ` · مستبعد ${lex.excludedTokensCount} (المُصفّى: ${lex.totalFilteredTokens} / ${lex.uniqueFilteredWords})`
+                          : ''}
                       </span>
                     )}
                   </div>
@@ -2043,9 +2084,20 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
             </div>
           </div>
 
-          {activeProfile.wordRules.tokenizationStrategy !== 'whitespace' && (
-            <div className="p-3 rounded-[8px] border border-amber-500/35 bg-amber-500/10 text-amber-900 dark:text-amber-200 text-xs leading-relaxed">
-              <strong>تنبيه منهجي:</strong> المعيار النشط حالياً يعتمد ({tokenizationLabel})، غير أن تبويب «مقارنة الألفاظ والتنوع المعجمي» يعمل عبر محرك الفلترة المعجمي المستقل على الألفاظ المفصولة بالفراغات وفق لوحة الفلاتر أعلى هذا التبويب (ولا يفصل واو العطف أو السوابق كوحدات مستقلة هنا).
+          {(isSplitActive ||
+            effectiveNormLevel === 'L5' ||
+            !activeProfile.wordRules.stripDiacriticsInLexical ||
+            !activeProfile.wordRules.normalizeAlifsInLexical ||
+            activeProfile.wordRules.normalizeTaaMarbutaToHaaInLexical ||
+            !activeProfile.wordRules.preserveStandaloneHamzaInLexical) && (
+            <div className={`p-3 rounded-[8px] border text-xs leading-relaxed ${
+              isLight ? 'bg-teal-50/70 border-teal-200 text-teal-900' : 'bg-teal-950/30 border-teal-800/50 text-teal-200'
+            }`}>
+              <strong>عقد التحليل المعجمي النشط ({activeProfile.name}):</strong> تُقارن جميع السور المختارة هنا بالضوابط الموحدة نفسها: التقطيع ({tokenizationLabel})، والمستوى ({effectiveNormLevel})
+              {!activeProfile.wordRules.stripDiacriticsInLexical ? '، مع الإبقاء على التشكيل' : ''}
+              {!activeProfile.wordRules.normalizeAlifsInLexical ? '، مع التمييز بين صور الألف' : ''}
+              {activeProfile.wordRules.normalizeTaaMarbutaToHaaInLexical ? '، وتوحيد (ة→ه)' : ''}
+              {!activeProfile.wordRules.preserveStandaloneHamzaInLexical ? '، وإسقاط (ء)' : ''}.
             </div>
           )}
 
@@ -2070,7 +2122,7 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
               const palette = getSurahPalette(surah.number, effectiveColorMap, sIdx);
               const lex = surahLexicalResults[sIdx];
               const topList = lex ? lex.topWords : [];
-              const totalTokens = lex ? lex.totalFilteredTokens : getSurahWords(surah);
+              const totalFilteredTokens = lex ? lex.totalFilteredTokens : getSurahWords(surah);
 
               return (
                 <div 
@@ -2079,16 +2131,23 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                     isLight ? 'bg-white border-ink-200' : 'bg-[#101817] border-ink-800'
                   }`}
                 >
-                  <div className="flex items-center justify-between border-b pb-2 border-ink-700/40">
+                  <div className="flex items-center justify-between gap-2 border-b pb-2 border-ink-700/40">
                     <h4 className={`font-heading font-bold text-sm flex items-center gap-1.5 ${
                       isLight ? palette.textLight : palette.text
                     }`}>
                       <span className={`w-2 h-2 rounded-full ${palette.dot}`}></span>
                       أكثر كلمات {formatSurahName(surah.name)}
                     </h4>
-                    <span className="text-[10px] font-mono text-ink-400">
-                      {topList.length} كلمات ({totalTokens} لفظاً)
-                    </span>
+                    <div className="text-[10px] font-mono text-ink-400 text-left">
+                      <div>
+                        {topList.length} من {lex?.uniqueFilteredWords ?? topList.length} مفردة ({totalFilteredTokens} وحدة مُصفّاة)
+                      </div>
+                      {isSplitActive && lex && (
+                        <div className="text-[9px] opacity-80">
+                          {lex.totalSpellingWords} إملائية ← {lex.totalAnalyticalUnits} تحليلية
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   {topList.length === 0 ? (
@@ -2333,6 +2392,9 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
           options={lexicalOptions}
           onChange={setLexicalOptions}
           activeSurahsCount={selectedSurahs.length}
+          normalizationLevel={effectiveNormLevel}
+          onChangeNormalizationLevel={setNormalizationLevel}
+          defaultExpanded
         />
       </LabDrawer>
 
@@ -2347,7 +2409,8 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
           surahNumber={selectedWordModalData.surah.number}
           totalSurahAyahs={selectedWordModalData.surah.totalAyahs}
           corpusSurah={selectedWordModalData.corpusSurah}
-          lexicalOptions={lexicalOptions}
+          lexicalOptions={effectiveLexicalOptions}
+          normalizationLevel={effectiveNormLevel}
           onOpenInReader={onOpenInReader}
         />
       )}
