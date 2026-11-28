@@ -7,7 +7,7 @@ import { SurahData, LetterStatsData } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
-import { isAnalyticalSplitActive } from '../utils/statisticalStandardsEngine';
+import { isAnalyticalSplitActive, getTerminalCategories } from '../utils/statisticalStandardsEngine';
 import {
   computeHawameemReport
 } from '../utils/hawameemData';
@@ -44,6 +44,14 @@ const HawameemLabComponent: React.FC<HawameemLabProps> = ({
 
   const activeSubTab = view;
 
+  const activeLetters = useMemo(() => {
+    if (letterStats?.letters && letterStats.letters.length > 0) {
+      return letterStats.letters;
+    }
+    const terminalCats = getTerminalCategories(activeProfile);
+    return terminalCats.length > 0 ? terminalCats.map(c => c.symbol) : ARABIC_LETTERS;
+  }, [letterStats, activeProfile]);
+
   // Compute comprehensive aggregate statistics for the 7 Hawameem
   const report = useMemo(() => {
     return computeHawameemReport(surahs, letterStats, useAnalyticalWords);
@@ -54,7 +62,7 @@ const HawameemLabComponent: React.FC<HawameemLabProps> = ({
     const headers = [
       'SurahNumber', 'SurahName', 'Verses', 'Words', 'Chars', 
       'VocabDiversity', 'HaCount', 'HaPct', 'MeemCount', 'MeemPct', 'HaPlusMeemCount', 'HaPlusMeemPct',
-      ...ARABIC_LETTERS.map(c => `Letter_${c}`)
+      ...activeLetters.map(c => `Letter_${c}`)
     ];
 
     const rows = report.surahs.map(s => {
@@ -72,7 +80,7 @@ const HawameemLabComponent: React.FC<HawameemLabProps> = ({
         lStat?.meemPercentage || 0,
         lStat?.haPlusMeemCount || 0,
         lStat?.haPlusMeemPercentage || 0,
-        ...ARABIC_LETTERS.map(c => lStat?.letterCounts[c] || 0)
+        ...activeLetters.map(c => lStat?.letterCounts[c] || 0)
       ];
       return row.join(',');
     });

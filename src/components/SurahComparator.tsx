@@ -43,7 +43,7 @@ import { SurahData, QuranSurahCorpus, LetterStatsData } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
-import { isAnalyticalSplitActive, getWordTokenizationLabel } from '../utils/statisticalStandardsEngine';
+import { isAnalyticalSplitActive, getWordTokenizationLabel, getTerminalCategories } from '../utils/statisticalStandardsEngine';
 import { 
   LexicalFilterOptions, 
   DEFAULT_LEXICAL_OPTIONS, 
@@ -110,10 +110,22 @@ const ComparatorSurahPicker: React.FC<ComparatorSurahPickerProps> = ({
   const [filterType, setFilterType] = useState<'all' | 'meccan' | 'medinan'>('all');
   const triggerRef = useRef<HTMLButtonElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const isMountedRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
-      setTimeout(() => searchInputRef.current?.focus(), 60);
+      const focusTimer = setTimeout(() => {
+        if (!isMountedRef.current) return;
+        searchInputRef.current?.focus();
+      }, 60);
+      return () => clearTimeout(focusTimer);
     } else {
       setSearchQuery('');
       setFilterType('all');
@@ -502,6 +514,14 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
     syncSurahColorMap(getInitialList(), {})
   );
   const [barPairIndices, setBarPairIndices] = useState<[number, number]>([0, 1]);
+  const selectedIdsRef = useRef<number[]>(selectedIds);
+  const barPairIndicesRef = useRef<[number, number]>(barPairIndices);
+  const surahsRef = useRef<SurahData[]>(surahs);
+  const initialConfigRef = useRef({ initialSurahIds, initialSurahA, initialSurahB });
+  selectedIdsRef.current = selectedIds;
+  barPairIndicesRef.current = barPairIndices;
+  surahsRef.current = surahs;
+  initialConfigRef.current = { initialSurahIds, initialSurahA, initialSurahB };
   const [activeView, setActiveView] = useState<'overview-radar' | 'letters' | 'words' | 'ayahs'>('overview-radar');
   const [letterViewMode, setLetterViewMode] = useState<'table' | 'bar-chart'>('table');
   const [isLexicalFilterDrawerOpen, setIsLexicalFilterDrawerOpen] = useState<boolean>(false);
@@ -524,10 +544,14 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
       : s.avgAyahLengthWords;
   const letterStats = propLetterStats || corpusLetterStats;
 
-  // Active letters sequence from standard profile (e.g. 28 or 29 letters)
+  // Active letters sequence from standard profile (terminal categories)
   const activeLetters = useMemo(() => {
-    return letterStats?.letters || ARABIC_LETTERS;
-  }, [letterStats]);
+    if (letterStats?.letters && letterStats.letters.length > 0) {
+      return letterStats.letters;
+    }
+    const terminalCats = getTerminalCategories(activeProfile);
+    return terminalCats.length > 0 ? terminalCats.map(c => c.symbol) : ARABIC_LETTERS;
+  }, [letterStats, activeProfile]);
 
   // Customizable lexical options configured by the user
   const [lexicalOptions, setLexicalOptions] = useState<LexicalFilterOptions>(DEFAULT_LEXICAL_OPTIONS);
@@ -579,8 +603,11 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
   // Active letter sequence for the Radar Chart
   const activeRadarSequence = useMemo(() => {
     switch (radarLetterOrder) {
-      case 'abjad':
-        return ABJAD_HAWWAZ_LETTERS;
+      case 'abjad': {
+        const ordered = ABJAD_HAWWAZ_LETTERS.filter(l => activeLetters.includes(l));
+        const extra = activeLetters.filter(l => !ordered.includes(l));
+        return [...ordered, ...extra];
+      }
       case 'quran-freq':
         return dynamicQuranFreqLetters;
       case 'alphabet':
@@ -622,6 +649,8 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
   useEffect(() => {
     if (initialSurahIds && initialSurahIds.length >= 2) {
       const next = initialSurahIds.slice(0, MAX_COMPARATOR_SURAHS);
+      selectedIdsRef.current = next;
+      barPairIndicesRef.current = [0, 1];
       setSelectedIds(next);
       setBarPairIndices([0, 1]);
     }
@@ -710,43 +739,69 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
     return computeSharedVocabulary(surahLexicalResults, selectedSurahs, 8);
   }, [surahLexicalResults, selectedSurahs, activeView]);
 
+  const resolveSafePair = (pair: [number, number], count: number): [number, number] => {
+    const safeA = pair[0] >= 0 && pair[0] < count ? pair[0] : 0;
+    const fallbackB = safeA === 0 ? 1 : 0;
+    const safeB =
+      pair[1] >= 0 && pair[1] < count && pair[1] !== safeA
+        ? pair[1]
+        : Math.min(fallbackB, Math.max(0, count - 1));
+    return [safeA, safeB];
+  };
+
   // Add a new Surah to the comparison (up to 7)
   const handleAddSurah = () => {
     if (selectedIds.length >= MAX_COMPARATOR_SURAHS) return;
-    setSelectedIds(prev => {
-      if (prev.length >= MAX_COMPARATOR_SURAHS) return prev;
-      const available = surahs.find(s => !prev.includes(s.number));
-      return [...prev, available ? available.number : surahs[0].number];
-    });
+    const currentIds = selectedIdsRef.current;
+    if (currentIds.length >= MAX_COMPARATOR_SURAHS) return;
+    const latestSurahs = surahsRef.current;
+    const available = latestSurahs.find(s => !currentIds.includes(s.number));
+    const nextIds = [...currentIds, available ? available.number : latestSurahs[0].number];
+    selectedIdsRef.current = nextIds;
+    setSelectedIds(nextIds);
   };
 
   // Remove a Surah from comparison (minimum 2 remaining)
   const handleRemoveSurah = (index: number) => {
-    if (selectedIds.length <= 2) return;
-    const nextLength = selectedIds.length - 1;
-    setSelectedIds(prev => (prev.length <= 2 ? prev : prev.filter((_, i) => i !== index)));
-    setBarPairIndices(prevPair => adjustBarPairOnRemove(prevPair, index, nextLength));
+    const currentIds = selectedIdsRef.current;
+    if (currentIds.length <= 2) return;
+    const nextIds = currentIds.filter((_, i) => i !== index);
+    if (nextIds.length === currentIds.length) return;
+    selectedIdsRef.current = nextIds;
+    setSelectedIds(nextIds);
+    const nextPair = adjustBarPairOnRemove(barPairIndicesRef.current, index, nextIds.length);
+    barPairIndicesRef.current = nextPair;
+    setBarPairIndices(nextPair);
   };
 
   // Change a specific Surah (swaps slots if already present to prevent duplicates)
   const handleChangeSurah = (index: number, newNumber: number) => {
-    setSelectedIds(prev => changeComparatorSurahAt(prev, index, newNumber));
+    const nextIds = changeComparatorSurahAt(selectedIdsRef.current, index, newNumber);
+    selectedIdsRef.current = nextIds;
+    setSelectedIds(nextIds);
   };
 
   // Atomically update two slots simultaneously (used by embedded bar chart swap & presets)
   const handleChangePair = (idxA: number, idxB: number, newA: number, newB: number) => {
-    setSelectedIds(prev => applyBarPairUpdate(prev, idxA, idxB, newA, newB));
+    const nextIds = applyBarPairUpdate(selectedIdsRef.current, idxA, idxB, newA, newB);
+    selectedIdsRef.current = nextIds;
+    setSelectedIds(nextIds);
   };
 
   // Swap first two surahs
   const handleSwapTwo = () => {
-    setSelectedIds(prev => swapComparatorPair(prev, 0, 1));
+    const nextIds = swapComparatorPair(selectedIdsRef.current, 0, 1);
+    selectedIdsRef.current = nextIds;
+    setSelectedIds(nextIds);
   };
 
   // Quick Presets
   const setPreset = (ids: number[]) => {
     if (!ids || ids.length < 2) return;
-    setSelectedIds(ids.slice(0, MAX_COMPARATOR_SURAHS));
+    const nextIds = ids.slice(0, MAX_COMPARATOR_SURAHS);
+    selectedIdsRef.current = nextIds;
+    barPairIndicesRef.current = [0, 1];
+    setSelectedIds(nextIds);
     setBarPairIndices([0, 1]);
   };
 
@@ -761,7 +816,13 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
 
   // Explicit comparator reset without touching lexical filters, Mushaf, or statistical standard
   const handleResetComparator = () => {
-    const initialList = getInitialList();
+    const { initialSurahIds: initIds, initialSurahA: initA, initialSurahB: initB } = initialConfigRef.current;
+    const initialList =
+      initIds && initIds.length >= 2
+        ? initIds.slice(0, MAX_COMPARATOR_SURAHS)
+        : [initA, initB];
+    selectedIdsRef.current = initialList;
+    barPairIndicesRef.current = [0, 1];
     setSelectedIds(initialList);
     setSurahColorMap(syncSurahColorMap(initialList, {}));
     setBarPairIndices([0, 1]);
@@ -1828,12 +1889,7 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
             )}
 
             {letterViewMode === 'bar-chart' && (() => {
-              const safeIdxA = barPairIndices[0] < selectedIds.length ? barPairIndices[0] : 0;
-              const fallbackB = safeIdxA === 0 ? 1 : 0;
-              const safeIdxB =
-                barPairIndices[1] < selectedIds.length && barPairIndices[1] !== safeIdxA
-                  ? barPairIndices[1]
-                  : Math.min(fallbackB, selectedIds.length - 1);
+              const [safeIdxA, safeIdxB] = resolveSafePair(barPairIndices, selectedIds.length);
 
               const barSurahANum = selectedIds[safeIdxA] ?? 1;
               const barSurahBNum = selectedIds[safeIdxB] ?? (selectedIds[0] === 1 ? 112 : 1);
@@ -1853,7 +1909,15 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                         <select
                           aria-label="السورة الأولى في مخطط الأعمدة"
                           value={safeIdxA}
-                          onChange={(e) => setBarPairIndices([Number(e.target.value), safeIdxB])}
+                          onChange={(e) => {
+                            const nextA = Number(e.target.value);
+                            setBarPairIndices(prevPair => {
+                              const [, currentB] = resolveSafePair(prevPair, selectedIdsRef.current.length);
+                              const nextPair: [number, number] = [nextA, currentB];
+                              barPairIndicesRef.current = nextPair;
+                              return nextPair;
+                            });
+                          }}
                           className={`px-2 py-1 rounded border text-xs outline-none ${
                             isLight ? 'bg-white border-[#DED8C9] text-[#0F1419]' : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'
                           }`}
@@ -1868,7 +1932,15 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                         <select
                           aria-label="السورة الثانية في مخطط الأعمدة"
                           value={safeIdxB}
-                          onChange={(e) => setBarPairIndices([safeIdxA, Number(e.target.value)])}
+                          onChange={(e) => {
+                            const nextB = Number(e.target.value);
+                            setBarPairIndices(prevPair => {
+                              const [currentA] = resolveSafePair(prevPair, selectedIdsRef.current.length);
+                              const nextPair: [number, number] = [currentA, nextB];
+                              barPairIndicesRef.current = nextPair;
+                              return nextPair;
+                            });
+                          }}
                           className={`px-2 py-1 rounded border text-xs outline-none ${
                             isLight ? 'bg-white border-[#DED8C9] text-[#0F1419]' : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'
                           }`}
@@ -1889,9 +1961,18 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                     surahBNum={barSurahBNum}
                     paletteA={barPaletteA}
                     paletteB={barPaletteB}
-                    onSurahAChange={(newNum) => handleChangeSurah(safeIdxA, newNum)}
-                    onSurahBChange={(newNum) => handleChangeSurah(safeIdxB, newNum)}
-                    onPairChange={(newA, newB) => handleChangePair(safeIdxA, safeIdxB, newA, newB)}
+                    onSurahAChange={(newNum) => {
+                      const [currA] = resolveSafePair(barPairIndicesRef.current, selectedIdsRef.current.length);
+                      handleChangeSurah(currA, newNum);
+                    }}
+                    onSurahBChange={(newNum) => {
+                      const [, currB] = resolveSafePair(barPairIndicesRef.current, selectedIdsRef.current.length);
+                      handleChangeSurah(currB, newNum);
+                    }}
+                    onPairChange={(newA, newB) => {
+                      const [currA, currB] = resolveSafePair(barPairIndicesRef.current, selectedIdsRef.current.length);
+                      handleChangePair(currA, currB, newA, newB);
+                    }}
                     hideSurahSelectors={true}
                     onSelectSurah={onSelectSurah}
                     onOpenInReader={onOpenInReader}

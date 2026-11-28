@@ -20,7 +20,7 @@ import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useTheme } from '../context/ThemeContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
 import { getEffectiveSurahsAndStats } from '../utils/statisticalStandardsIntegration';
-import { analyzeTextWithStandard, tokenizeOriginalQuranWords, tokenizeStatisticalUnits, isAnalyticalSplitActive, BASELINE_28_CATEGORIES } from '../utils/statisticalStandardsEngine';
+import { analyzeTextWithStandard, tokenizeOriginalQuranWords, tokenizeStatisticalUnits, isAnalyticalSplitActive, getTerminalCategories } from '../utils/statisticalStandardsEngine';
 import {
   DotlessNoonMode,
   isDotlessCategoriesStandardActive,
@@ -196,7 +196,10 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       }
     };
     syncDesktop(mq.matches);
-    const handler = (e: MediaQueryListEvent) => syncDesktop(e.matches);
+    const handler = (e: MediaQueryListEvent) => {
+      if (!isMountedRef.current) return;
+      syncDesktop(e.matches);
+    };
     mq.addEventListener('change', handler);
     return () => mq.removeEventListener('change', handler);
   }, []);
@@ -204,6 +207,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
   useEffect(() => {
     if (!resultsDrawerOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (!isMountedRef.current) return;
       if (e.key === 'Escape') {
         setResultsDrawerOpen(false);
       }
@@ -258,6 +262,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
   useEffect(() => {
     if (!mobileDrawerOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (!isMountedRef.current) return;
       if (e.key === 'Escape') {
         setMobileDrawerOpen(false);
       }
@@ -273,12 +278,52 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
 
   const topTargetRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const scrollTimeoutRef = useRef<any>(null);
-  const highlightTimerRef = useRef<any>(null);
+  const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const highlightTokenRef = useRef<number>(0);
+  const isMountedRef = useRef<boolean>(false);
+  const resizeCleanupRef = useRef<(() => void) | null>(null);
+
+  const clearHighlightTimer = useCallback(() => {
+    highlightTokenRef.current += 1;
+    if (highlightTimerRef.current) {
+      clearTimeout(highlightTimerRef.current);
+      highlightTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleAyahHighlight = useCallback((ayahNum: number) => {
+    clearHighlightTimer();
+    const token = highlightTokenRef.current;
+    setHighlightedAyah(ayahNum);
+    highlightTimerRef.current = setTimeout(() => {
+      highlightTimerRef.current = null;
+      if (!isMountedRef.current || highlightTokenRef.current !== token) return;
+      setHighlightedAyah(null);
+    }, 3500);
+  }, [clearHighlightTimer]);
+
+  // تنظيف شامل للمؤقتات ومستمعات التحجيم عند إلغاء تركيب المكون
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      clearHighlightTimer();
+      if (scrollTimeoutRef.current) {
+        clearTimeout(scrollTimeoutRef.current);
+        scrollTimeoutRef.current = null;
+      }
+      if (resizeCleanupRef.current) {
+        resizeCleanupRef.current();
+        resizeCleanupRef.current = null;
+      }
+    };
+  }, [clearHighlightTimer]);
 
   // مراقبة التمرير لإظهار أو إخفاء الزر العائم بسلاسة
   useEffect(() => {
     const handleScroll = () => {
+      if (!isMountedRef.current) return;
       const windowY = typeof window !== 'undefined' ? (window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0) : 0;
       const containerY = containerRef.current ? containerRef.current.scrollTop : 0;
       const scrollPos = Math.max(windowY, containerY);
@@ -325,7 +370,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
 
   // Complete Linguistic Fingerprint (Present & Absent letters) based on active statistical standard and surah stats
   const surahFingerprint = useMemo(() => {
-    const categories = activeProfile?.categories?.length ? activeProfile.categories : BASELINE_28_CATEGORIES;
+    const categories = getTerminalCategories(activeProfile);
     const counts = currentStatsSurah?.letters?.plainCounts || {};
     const pcts = currentStatsSurah?.letters?.plainPercentages || {};
     // المقام الدقيق: إجمالي الوحدات الإحصائية في السورة وفقاً للمعيار النشط
@@ -610,19 +655,12 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     const maxAttempts = 15;
 
     const attemptScroll = () => {
-      if (cancelled) return;
+      if (cancelled || !isMountedRef.current) return;
       const el = document.getElementById(`ayah-${targetNum}`);
       if (el) {
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        setHighlightedAyah(targetNum);
         setActiveAyahHover(targetNum);
-
-        if (highlightTimerRef.current) {
-          clearTimeout(highlightTimerRef.current);
-        }
-        highlightTimerRef.current = setTimeout(() => {
-          setHighlightedAyah(null);
-        }, 3500);
+        scheduleAyahHighlight(targetNum);
 
         if (setTargetReaderAyah) {
           setTargetReaderAyah(null);
@@ -633,6 +671,9 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       } else if (attempts < maxAttempts) {
         attempts++;
         const delay = attempts <= 3 ? 50 : 100;
+        if (scrollTimeoutRef.current) {
+          clearTimeout(scrollTimeoutRef.current);
+        }
         scrollTimeoutRef.current = setTimeout(attemptScroll, delay);
       }
     };
@@ -646,9 +687,10 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       cancelAnimationFrame(rAF);
       if (scrollTimeoutRef.current) {
         clearTimeout(scrollTimeoutRef.current);
+        scrollTimeoutRef.current = null;
       }
     };
-  }, [selectedReaderSurah, targetAyah, targetReaderAyah, targetReaderAyahNonce, filteredAyahs, setTargetReaderAyah, onClearTargetAyah, activeSearchQuery, searchInput, handleClearSearch]);
+  }, [selectedReaderSurah, targetAyah, targetReaderAyah, targetReaderAyahNonce, filteredAyahs, setTargetReaderAyah, onClearTargetAyah, activeSearchQuery, searchInput, handleClearSearch, scheduleAyahHighlight]);
 
   // الانتقال المباشر من لوحة نتائج البحث إلى السورة والآية المستهدفة دون إلغاء البحث أو فقدان حالة الإقصاءات
   useEffect(() => {
@@ -660,21 +702,18 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     const maxAttempts = 20;
 
     const attemptPanelScroll = () => {
-      if (cancelled) return;
+      if (cancelled || !isMountedRef.current) return;
       const el = document.getElementById(`ayah-${panelJumpTarget.ayahNumber}`);
       if (el) {
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        setHighlightedAyah(panelJumpTarget.ayahNumber);
         setActiveAyahHover(panelJumpTarget.ayahNumber);
-        if (highlightTimerRef.current) {
-          clearTimeout(highlightTimerRef.current);
-        }
-        highlightTimerRef.current = setTimeout(() => {
-          setHighlightedAyah(null);
-        }, 3500);
+        scheduleAyahHighlight(panelJumpTarget.ayahNumber);
         setPanelJumpTarget(null);
       } else if (attempts < maxAttempts) {
         attempts++;
+        if (scrollTimeoutRef.current) {
+          clearTimeout(scrollTimeoutRef.current);
+        }
         scrollTimeoutRef.current = setTimeout(attemptPanelScroll, attempts <= 4 ? 50 : 100);
       }
     };
@@ -685,9 +724,10 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       cancelAnimationFrame(rAF);
       if (scrollTimeoutRef.current) {
         clearTimeout(scrollTimeoutRef.current);
+        scrollTimeoutRef.current = null;
       }
     };
-  }, [panelJumpTarget, selectedReaderSurah, filteredAyahs]);
+  }, [panelJumpTarget, selectedReaderSurah, filteredAyahs, scheduleAyahHighlight]);
 
   // معالجات تفاعل لوحة نتائج البحث (التوسيع، التحديد الجماعي، الإقصاء، الاسترجاع، الانتقال، وتغيير العرض)
   const handleToggleExpandForm = useCallback((surfaceForm: string) => {
@@ -806,22 +846,37 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
   const handleStartSidebarResize = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       e.preventDefault();
+      if (resizeCleanupRef.current) {
+        resizeCleanupRef.current();
+        resizeCleanupRef.current = null;
+      }
       const startX = e.clientX;
       const startWidth = activeSidebarWidth;
 
       const onPointerMove = (moveEvent: PointerEvent) => {
+        if (!isMountedRef.current) return;
         const delta = startX - moveEvent.clientX;
         const clamped = Math.min(560, Math.max(280, startWidth + delta));
         setCustomSidebarWidth(clamped);
       };
 
-      const onPointerUp = () => {
+      const cleanup = () => {
         window.removeEventListener('pointermove', onPointerMove);
         window.removeEventListener('pointerup', onPointerUp);
+        window.removeEventListener('pointercancel', onPointerUp);
+        if (resizeCleanupRef.current === cleanup) {
+          resizeCleanupRef.current = null;
+        }
       };
 
+      const onPointerUp = () => {
+        cleanup();
+      };
+
+      resizeCleanupRef.current = cleanup;
       window.addEventListener('pointermove', onPointerMove);
       window.addEventListener('pointerup', onPointerUp);
+      window.addEventListener('pointercancel', onPointerUp);
     },
     [activeSidebarWidth]
   );
@@ -829,6 +884,8 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
   // Navigate to prev/next surah
   const handlePrevSurah = () => {
     if (selectedReaderSurah > 1) {
+      clearHighlightTimer();
+      setHighlightedAyah(null);
       setSelectedReaderSurah(selectedReaderSurah - 1);
       handleClearSearch();
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -837,6 +894,8 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
 
   const handleNextSurah = () => {
     if (selectedReaderSurah < 114) {
+      clearHighlightTimer();
+      setHighlightedAyah(null);
       setSelectedReaderSurah(selectedReaderSurah + 1);
       handleClearSearch();
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -851,13 +910,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       if (el) {
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         setActiveAyahHover(ayahNum);
-        setHighlightedAyah(ayahNum);
-        if (highlightTimerRef.current) {
-          clearTimeout(highlightTimerRef.current);
-        }
-        highlightTimerRef.current = setTimeout(() => {
-          setHighlightedAyah(null);
-        }, 3500);
+        scheduleAyahHighlight(ayahNum);
       }
       setTargetAyahInput('');
     }

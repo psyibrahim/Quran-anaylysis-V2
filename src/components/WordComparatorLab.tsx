@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { 
   BarChart, 
   Bar, 
@@ -233,19 +233,85 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
   const [directModalPage, setDirectModalPage] = useState<number>(1);
   const DIRECT_MODAL_PAGE_SIZE = 30;
 
+  const isMountedRef = useRef<boolean>(false);
+  const applyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const applyTokenRef = useRef<number>(0);
+  const returnScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const returnScrollTokenRef = useRef<number>(0);
+  const copyResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyTokenRef = useRef<number>(0);
+  const globalClickHandlerRef = useRef<(() => void) | null>(null);
+
+  const clearApplyTimer = useCallback(() => {
+    applyTokenRef.current += 1;
+    if (applyTimerRef.current !== null) {
+      clearTimeout(applyTimerRef.current);
+      applyTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      applyTokenRef.current += 1;
+      returnScrollTokenRef.current += 1;
+      copyTokenRef.current += 1;
+      if (applyTimerRef.current !== null) {
+        clearTimeout(applyTimerRef.current);
+        applyTimerRef.current = null;
+      }
+      if (returnScrollTimerRef.current !== null) {
+        clearTimeout(returnScrollTimerRef.current);
+        returnScrollTimerRef.current = null;
+      }
+      if (copyResetTimerRef.current !== null) {
+        clearTimeout(copyResetTimerRef.current);
+        copyResetTimerRef.current = null;
+      }
+      if (globalClickHandlerRef.current) {
+        window.removeEventListener('click', globalClickHandlerRef.current);
+        globalClickHandlerRef.current = null;
+      }
+    };
+  }, []);
+
   const handleOpenDirectVerses = useCallback((target: ComparisonVerseInspectionTarget) => {
     setDirectModalPage(1);
     setDirectVersesTarget(target);
   }, []);
 
-  // إغلاق النافذة المنبثقة للتوكن عند النقر في أي مكان آخر
+  const hasActiveTokenPopover = Boolean(activeTokenPopover);
+
+  // إغلاق النافذة المنبثقة للتوكن عند النقر في أي مكان آخر (يُسجَّل المستمع فقط عند فتح النافذة)
   useEffect(() => {
+    if (!hasActiveTokenPopover) {
+      if (globalClickHandlerRef.current) {
+        window.removeEventListener('click', globalClickHandlerRef.current);
+        globalClickHandlerRef.current = null;
+      }
+      return;
+    }
+
+    if (globalClickHandlerRef.current) {
+      window.removeEventListener('click', globalClickHandlerRef.current);
+    }
+
     const handleGlobalClick = () => {
+      if (!isMountedRef.current) return;
       setActiveTokenPopover(null);
     };
+
+    globalClickHandlerRef.current = handleGlobalClick;
     window.addEventListener('click', handleGlobalClick);
-    return () => window.removeEventListener('click', handleGlobalClick);
-  }, []);
+
+    return () => {
+      window.removeEventListener('click', handleGlobalClick);
+      if (globalClickHandlerRef.current === handleGlobalClick) {
+        globalClickHandlerRef.current = null;
+      }
+    };
+  }, [hasActiveTokenPopover]);
 
   // سياق موضع الانتقال لتوفير زر العودة السريعة
   const [returnContext, setReturnContext] = useState<{
@@ -271,10 +337,13 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
   );
 
   const handleImmediateApply = useCallback(() => {
+    clearApplyTimer();
     if (hasInvalidWordInput) {
       setIsComputing(false);
       return;
     }
+    const snapshot = [...wordInputs];
+    const token = applyTokenRef.current;
     setIsComputing(true);
     setVariantFilter(null);
     setVerseFilterWord('all');
@@ -282,11 +351,13 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
     setExcludedInstances({});
     setActiveTokenPopover(null);
     setDirectVersesTarget(null);
-    setTimeout(() => {
-      setEvaluatedWords([...wordInputs]);
+    applyTimerRef.current = setTimeout(() => {
+      applyTimerRef.current = null;
+      if (!isMountedRef.current || applyTokenRef.current !== token) return;
+      setEvaluatedWords(snapshot);
       setIsComputing(false);
     }, 15);
-  }, [wordInputs, hasInvalidWordInput]);
+  }, [wordInputs, hasInvalidWordInput, clearApplyTimer]);
 
   // تحديث كلمة
   const handleUpdateWord = (index: number, val: string) => {
@@ -307,6 +378,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
   // حذف كلمة
   const handleRemoveWord = (index: number) => {
     if (wordInputs.length > 1) {
+      clearApplyTimer();
       const next = wordInputs.filter((_, i) => i !== index);
       setWordInputs(next);
       const nextHasInvalid = next.some(
@@ -327,6 +399,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
 
   // تطبيق قالب بحثي جاهز
   const handleApplyPreset = (presetWords: string[]) => {
+    clearApplyTimer();
     setWordInputs([...presetWords]);
     setEvaluatedWords([...presetWords]);
     setVariantFilter(null);
@@ -471,13 +544,21 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
 
   // الرجوع السريع إلى حيث كان الباحث
   const handleReturnToPreviousContext = useCallback(() => {
+    if (returnScrollTimerRef.current !== null) {
+      clearTimeout(returnScrollTimerRef.current);
+      returnScrollTimerRef.current = null;
+    }
+    const token = ++returnScrollTokenRef.current;
+
     if (returnContext) {
       const targetTab = returnContext.tab;
       const targetAnchor = returnContext.anchorId;
       setActiveTab(targetTab);
       setReturnContext(null);
       if (targetAnchor) {
-        setTimeout(() => {
+        returnScrollTimerRef.current = setTimeout(() => {
+          returnScrollTimerRef.current = null;
+          if (!isMountedRef.current || returnScrollTokenRef.current !== token) return;
           const el = document.getElementById(targetAnchor);
           if (el) {
             el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -486,7 +567,9 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
       }
     } else {
       setActiveTab('overview');
-      setTimeout(() => {
+      returnScrollTimerRef.current = setTimeout(() => {
+        returnScrollTimerRef.current = null;
+        if (!isMountedRef.current || returnScrollTokenRef.current !== token) return;
         const el = document.getElementById('form-breakdown-card');
         if (el) {
           el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -643,11 +726,22 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
   // نسخ الآية مع التوثيق
   const handleCopyAyah = useCallback((ayah: WordAyahMatch) => {
     const textToCopy = `﴿${ayah.textUthmani}﴾ [${ayah.surahName}: ${ayah.verseNumber}] (الجزء ${ayah.juz}، ص ${ayah.page})`;
+    if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) return;
     navigator.clipboard.writeText(textToCopy).then(() => {
+      if (!isMountedRef.current) return;
+      if (copyResetTimerRef.current !== null) {
+        clearTimeout(copyResetTimerRef.current);
+        copyResetTimerRef.current = null;
+      }
+      const token = ++copyTokenRef.current;
       const key = `${ayah.surahNumber}:${ayah.verseNumber}`;
       setCopiedAyahKey(key);
-      setTimeout(() => setCopiedAyahKey(null), 2000);
-    });
+      copyResetTimerRef.current = setTimeout(() => {
+        copyResetTimerRef.current = null;
+        if (!isMountedRef.current || copyTokenRef.current !== token) return;
+        setCopiedAyahKey(null);
+      }, 2000);
+    }).catch(() => {});
   }, []);
 
   // تنزيل التقرير الأكاديمي الشامل

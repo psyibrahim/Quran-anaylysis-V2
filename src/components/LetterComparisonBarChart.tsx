@@ -22,7 +22,9 @@ import {
 } from 'lucide-react';
 import { SurahData, LetterStatsData } from '../types';
 import { useTheme } from '../context/ThemeContext';
-import { ARABIC_LETTER_NAMES, formatSurahName } from '../utils/arabic';
+import { ARABIC_LETTER_NAMES, ARABIC_LETTERS, ABJAD_HAWWAZ_LETTERS, formatSurahName } from '../utils/arabic';
+import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
+import { getTerminalCategories } from '../utils/statisticalStandardsEngine';
 import { COMPARATOR_PALETTE, ComparatorPaletteEntry } from '../utils/comparatorHelpers';
 
 export interface LetterComparisonBarChartProps {
@@ -46,7 +48,7 @@ export type ComparisonMetric = 'percentage' | 'count' | 'difference';
 export type ComparisonSort = 'hijai' | 'abjadi' | 'diff_desc' | 'surahA_desc' | 'surahB_desc';
 
 /**
- * Calculates Cosine Similarity between two 28-letter plain percentage vectors
+ * Calculates Cosine Similarity between two active-category plain percentage vectors
  */
 function calculateVectorCosineSimilarity(
   vecA: Record<string, number>,
@@ -86,6 +88,7 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
+  const { activeProfile } = useStatisticalStandards();
 
   const [internalSurahA, setInternalSurahA] = useState<number>(initialSurahA);
   const [internalSurahB, setInternalSurahB] = useState<number>(initialSurahB);
@@ -183,7 +186,13 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
     handleSelectPair(surahBNum, surahANum);
   };
 
-  const letters = letterStats.letters;
+  const letters = useMemo(() => {
+    if (letterStats?.letters && letterStats.letters.length > 0) {
+      return letterStats.letters;
+    }
+    const terminalCats = getTerminalCategories(activeProfile);
+    return terminalCats.length > 0 ? terminalCats.map(c => c.symbol) : ARABIC_LETTERS;
+  }, [letterStats, activeProfile]);
 
   // Cosine Similarity between the two surahs
   const similarityScore = useMemo(() => {
@@ -195,7 +204,7 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
     );
   }, [surahA, surahB, letters]);
 
-  // Comparison items across all 28 letters
+  // Comparison items across active terminal categories
   const comparisonData = useMemo(() => {
     if (!surahA || !surahB) return [];
 
@@ -236,11 +245,13 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
       return items;
     }
     if (sortOrder === 'abjadi') {
-      const abjadiOrder = ['ا', 'ب', 'ج', 'د', 'ه', 'و', 'ز', 'ح', 'ط', 'ي', 'ك', 'ل', 'م', 'ن', 'س', 'ع', 'ف', 'ص', 'ق', 'ر', 'ش', 'ت', 'ث', 'خ', 'ذ', 'ض', 'ظ', 'غ'];
       return [...items].sort((a, b) => {
-        const iA = abjadiOrder.indexOf(a.letter);
-        const iB = abjadiOrder.indexOf(b.letter);
-        return (iA === -1 ? 99 : iA) - (iB === -1 ? 99 : iB);
+        const iA = ABJAD_HAWWAZ_LETTERS.indexOf(a.letter);
+        const iB = ABJAD_HAWWAZ_LETTERS.indexOf(b.letter);
+        const rankA = iA === -1 ? Number.MAX_SAFE_INTEGER : iA;
+        const rankB = iB === -1 ? Number.MAX_SAFE_INTEGER : iB;
+        if (rankA !== rankB) return rankA - rankB;
+        return letters.indexOf(a.letter) - letters.indexOf(b.letter);
       });
     }
     if (sortOrder === 'diff_desc') {
@@ -565,7 +576,7 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
             <span className="text-2xl font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">
               {(similarityScore * 100).toFixed(1)}%
             </span>
-            <span className="text-[11px] text-[#7B8885] font-mono">جيب التمام (الحروف الـ 28)</span>
+            <span className="text-[11px] text-[#7B8885] font-mono">جيب التمام ({letters.length} فئة)</span>
           </div>
           <div className="mt-1 text-[10px] text-[#7B8885] dark:text-[#8B9B96] font-mono truncate">
             {similarityScore >= 0.98 ? 'توافق هجائي مرتفع جداً' : similarityScore >= 0.90 ? 'توافق هجائي مرتفع' : 'توافق هجائي أقل'}
@@ -651,7 +662,7 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
           <div>
             <h3 className="text-sm font-bold flex items-center gap-2 text-[#0F1419] dark:text-[#F4F0E7]">
               <BarChart3 className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
-              <span>المخطط الشريطي المتداخل لتباين تكرار الحروف الـ 28</span>
+              <span>المخطط الشريطي المتداخل لتباين تكرار الفئات ({letters.length})</span>
             </h3>
             <p className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-mono mt-0.5">
               مقارنة شريطية متجاورة لكل حرف تبين الحجم النسبي وتكشف الفوارق الإيقاعية واللفظية بين السورتين
@@ -752,7 +763,7 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
           <div className="flex items-center gap-2">
             <Table className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
             <h4 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-              جدول المقارنة الرقمية التفصيلية للحروف الـ 28 (النسب والتكرارات والفروق)
+              جدول المقارنة الرقمية التفصيلية ({letters.length} فئة — النسب والتكرارات والفروق)
             </h4>
           </div>
           <ChevronDown className={`w-4 h-4 text-[#7B8885] transition-transform duration-200 ${showTable ? 'rotate-180' : ''}`} />

@@ -546,7 +546,9 @@ const TAB_LABELS: Record<ActiveTab, string> = {
           {visitedFamilies.has('mushaf') && (
             <div style={{ display: isMushafActive ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
               <div style={{ display: activeTab === 'mushaf-direct' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
-                <MushafComparisonLab />
+                <MushafComparisonLab
+                  isActive={!isMethodologyOpen && !selectedSurah && activeTab === 'mushaf-direct'}
+                />
               </div>
               <div style={{ display: activeTab === 'mushaf-diff-table' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
                 <MushafDiffTable onOpenSurah={(surahNum) => {

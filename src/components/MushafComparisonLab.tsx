@@ -46,13 +46,44 @@ import { MushafAyahCard, WordClickInfo } from './MushafAyahCard';
 
 export interface MushafComparisonLabProps {
   initialSurahNumber?: number;
+  isActive?: boolean;
+}
+
+function isElementOrAncestorHidden(el: HTMLElement | null): boolean {
+  let current: HTMLElement | null = el;
+  while (current) {
+    const inlineDisplay =
+      current.style?.display ||
+      (typeof current.style?.getPropertyValue === 'function'
+        ? current.style.getPropertyValue('display')
+        : '');
+    if (inlineDisplay === 'none') {
+      return true;
+    }
+    if (typeof getComputedStyle === 'function') {
+      const computedDisplay = getComputedStyle(current)?.display;
+      if (computedDisplay === 'none') {
+        return true;
+      }
+    }
+    const parent =
+      current.parentElement ||
+      (current.parentNode && current.parentNode.nodeType === 1
+        ? (current.parentNode as HTMLElement)
+        : null);
+    current = parent;
+  }
+  return false;
 }
 
 const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
-  initialSurahNumber
+  initialSurahNumber,
+  isActive = true
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const isMountedRef = useRef<boolean>(false);
 
   const {
     kufiDataset,
@@ -97,12 +128,17 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
   const debouncedSearchQuery = useDebouncedValue(searchQuery, 280);
   const activeSearchQuery = searchQuery ? debouncedSearchQuery : '';
 
-  // مزامنة السورة المحددة مع سياق المصحف
+  const checkLabVisible = useCallback(() => {
+    return isActive && !isElementOrAncestorHidden(rootRef.current);
+  }, [isActive]);
+
+  // مزامنة السورة المحددة مع سياق المصحف فقط عندما يكون المختبر مرئياً ونشطاً
   useEffect(() => {
+    if (!checkLabVisible()) return;
     if (selectedReaderSurah && selectedReaderSurah !== selectedSurahNum) {
       setSelectedSurahNum(selectedReaderSurah);
     }
-  }, [selectedReaderSurah]);
+  }, [selectedReaderSurah, isActive, checkLabVisible]);
   
   // View mode: Simple vs Advanced
   const [viewMode, setViewMode] = useState<'simplified' | 'advanced'>('advanced');
@@ -218,8 +254,9 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
     });
   }, [comparisonList, filterMode, activeSearchQuery]);
 
-  // Auto-sync selectedSurahNum if current selection is not in filteredList
+  // Auto-sync selectedSurahNum if current selection is not in filteredList (only while lab is visible)
   useEffect(() => {
+    if (!checkLabVisible()) return;
     if (filteredList.length > 0) {
       const exists = filteredList.some(item => item.number === selectedSurahNum);
       if (!exists) {
@@ -227,7 +264,7 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
         setSelectedReaderSurah(filteredList[0].number);
       }
     }
-  }, [filteredList, selectedSurahNum, setSelectedReaderSurah]);
+  }, [filteredList, selectedSurahNum, setSelectedReaderSurah, isActive, checkLabVisible]);
 
   const currentFilteredIndex = useMemo(() => {
     return filteredList.findIndex(item => item.number === selectedSurahNum);
@@ -405,9 +442,10 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
   };
 
   useEffect(() => {
+    if (!checkLabVisible()) return;
     setRangeStartAyah(1);
     setRangeEndAyah(totalAyahsInSurah);
-  }, [selectedSurahNum, totalAyahsInSurah]);
+  }, [selectedSurahNum, totalAyahsInSurah, isActive, checkLabVisible]);
 
   // Filtered ayahs according to user selection and custom range
   const filteredKufiAyahs = useMemo(() => {
@@ -461,7 +499,7 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
   // Coalesced scroll sync execution inside single animation frame
   const applyScrollSync = useCallback(() => {
     syncRafIdRef.current = null;
-    if (!isSyncLocked || isProgrammaticScrollRef.current || !pendingSyncRef.current) return;
+    if (!isMountedRef.current || !checkLabVisible() || !isSyncLocked || isProgrammaticScrollRef.current || !pendingSyncRef.current) return;
 
     const { target, ratio } = pendingSyncRef.current;
     pendingSyncRef.current = null;
@@ -485,11 +523,29 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
         }
       }
     }
-  }, [isSyncLocked]);
+  }, [isSyncLocked, checkLabVisible]);
+
+  const cancelPendingScrollTimers = useCallback(() => {
+    if (syncRafIdRef.current !== null) {
+      cancelAnimationFrame(syncRafIdRef.current);
+      syncRafIdRef.current = null;
+    }
+    if (scrollResetTimeoutRef.current !== null) {
+      clearTimeout(scrollResetTimeoutRef.current);
+      scrollResetTimeoutRef.current = null;
+    }
+    if (programmaticScrollTimeoutRef.current !== null) {
+      clearTimeout(programmaticScrollTimeoutRef.current);
+      programmaticScrollTimeoutRef.current = null;
+    }
+    scrollSourceRef.current = null;
+    pendingSyncRef.current = null;
+    isProgrammaticScrollRef.current = false;
+  }, []);
 
   // Synchronized scroll handlers with source isolation and rAF batching
   const handleKufiScroll = () => {
-    if (!isSyncLocked || isProgrammaticScrollRef.current || !kufiScrollRef.current || !madaniScrollRef.current) return;
+    if (!isMountedRef.current || !checkLabVisible() || !isSyncLocked || isProgrammaticScrollRef.current || !kufiScrollRef.current || !madaniScrollRef.current) return;
     // Suppress echo events if Madani is the active scroll source
     if (scrollSourceRef.current === 'madani') return;
 
@@ -507,13 +563,14 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
       clearTimeout(scrollResetTimeoutRef.current);
     }
     scrollResetTimeoutRef.current = window.setTimeout(() => {
-      scrollSourceRef.current = null;
       scrollResetTimeoutRef.current = null;
+      if (!isMountedRef.current) return;
+      scrollSourceRef.current = null;
     }, 50);
   };
 
   const handleMadaniScroll = () => {
-    if (!isSyncLocked || isProgrammaticScrollRef.current || !kufiScrollRef.current || !madaniScrollRef.current) return;
+    if (!isMountedRef.current || !checkLabVisible() || !isSyncLocked || isProgrammaticScrollRef.current || !kufiScrollRef.current || !madaniScrollRef.current) return;
     // Suppress echo events if Kufi is the active scroll source
     if (scrollSourceRef.current === 'kufi') return;
 
@@ -531,28 +588,23 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
       clearTimeout(scrollResetTimeoutRef.current);
     }
     scrollResetTimeoutRef.current = window.setTimeout(() => {
-      scrollSourceRef.current = null;
       scrollResetTimeoutRef.current = null;
+      if (!isMountedRef.current) return;
+      scrollSourceRef.current = null;
     }, 50);
   };
 
+  // Cancel any in-flight sync frames or timers whenever the lab becomes hidden
+  useEffect(() => {
+    if (!checkLabVisible()) {
+      cancelPendingScrollTimers();
+    }
+  }, [isActive, checkLabVisible, cancelPendingScrollTimers]);
+
   // Reset scroll state on Surah change and cancel pending sync frames
   useEffect(() => {
-    if (syncRafIdRef.current !== null) {
-      cancelAnimationFrame(syncRafIdRef.current);
-      syncRafIdRef.current = null;
-    }
-    if (scrollResetTimeoutRef.current !== null) {
-      clearTimeout(scrollResetTimeoutRef.current);
-      scrollResetTimeoutRef.current = null;
-    }
-    if (programmaticScrollTimeoutRef.current !== null) {
-      clearTimeout(programmaticScrollTimeoutRef.current);
-      programmaticScrollTimeoutRef.current = null;
-    }
-    scrollSourceRef.current = null;
-    pendingSyncRef.current = null;
-    isProgrammaticScrollRef.current = false;
+    cancelPendingScrollTimers();
+    if (!checkLabVisible()) return;
 
     // Preserve selection & scroll jump when navigating directly to a surah+ayah (e.g. from Global Diff Modal)
     if (pendingScrollJump && pendingScrollJump.surahNum === selectedSurahNum) {
@@ -564,22 +616,16 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
     setSelectionState(null);
     setAnalyzedSelection(null);
     setNoDiffMessage(null);
-  }, [selectedSurahNum]);
+  }, [selectedSurahNum, isActive, checkLabVisible, cancelPendingScrollTimers]);
 
   // Clean unmount effect to prevent leaking rAF or timeout handles
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
-      if (syncRafIdRef.current !== null) {
-        cancelAnimationFrame(syncRafIdRef.current);
-      }
-      if (scrollResetTimeoutRef.current !== null) {
-        clearTimeout(scrollResetTimeoutRef.current);
-      }
-      if (programmaticScrollTimeoutRef.current !== null) {
-        clearTimeout(programmaticScrollTimeoutRef.current);
-      }
+      isMountedRef.current = false;
+      cancelPendingScrollTimers();
     };
-  }, []);
+  }, [cancelPendingScrollTimers]);
 
   // Compute exact CSS-layout-pixel offsetTop inside scroll container (immune to documentElement.style.zoom)
   const getLayoutOffsetTopInContainer = useCallback((target: HTMLElement, container: HTMLElement): number => {
@@ -600,8 +646,9 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
     return container.scrollTop + (tRect.top - cRect.top) / safeZoom;
   }, []);
 
-  // Execute queued scroll jump AFTER React commits selection/filter/surah DOM updates
+  // Execute queued scroll jump AFTER React commits selection/filter/surah DOM updates (only while visible)
   useEffect(() => {
+    if (!checkLabVisible()) return;
     if (!pendingScrollJump || pendingScrollJump.surahNum !== selectedSurahNum) return;
 
     const { sourceMushaf, anchorAyah } = pendingScrollJump;
@@ -610,20 +657,7 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
     const targetMadaniNum = resolved?.selectedMadaniAyahs[0] ?? (sourceMushaf === 'madani' ? anchorAyah : null);
 
     // Cancel any active sync frames or pending reset timers before programmatic jump
-    if (syncRafIdRef.current !== null) {
-      cancelAnimationFrame(syncRafIdRef.current);
-      syncRafIdRef.current = null;
-    }
-    if (scrollResetTimeoutRef.current !== null) {
-      clearTimeout(scrollResetTimeoutRef.current);
-      scrollResetTimeoutRef.current = null;
-    }
-    if (programmaticScrollTimeoutRef.current !== null) {
-      clearTimeout(programmaticScrollTimeoutRef.current);
-      programmaticScrollTimeoutRef.current = null;
-    }
-    scrollSourceRef.current = null;
-    pendingSyncRef.current = null;
+    cancelPendingScrollTimers();
     isProgrammaticScrollRef.current = true;
 
     const scrollPanelToAyah = (container: HTMLDivElement | null, targetEl: HTMLElement | null) => {
@@ -654,12 +688,13 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
     }
 
     programmaticScrollTimeoutRef.current = window.setTimeout(() => {
-      isProgrammaticScrollRef.current = false;
       programmaticScrollTimeoutRef.current = null;
+      if (!isMountedRef.current) return;
+      isProgrammaticScrollRef.current = false;
     }, 100);
 
     setPendingScrollJump(null);
-  }, [pendingScrollJump, selectedSurahNum, divergenceAnalysis, filteredKufiAyahs, filteredMadaniAyahs, getLayoutOffsetTopInContainer]);
+  }, [pendingScrollJump, selectedSurahNum, divergenceAnalysis, filteredKufiAyahs, filteredMadaniAyahs, getLayoutOffsetTopInContainer, isActive, checkLabVisible, cancelPendingScrollTimers]);
 
   // Jump to specific ayah reliably in both panels without opening diffs card automatically
   const handleJumpToAyah = useCallback((ayahNum: number, mushaf: 'kufi' | 'madani' = 'kufi', targetSurahNum?: number) => {
@@ -873,7 +908,7 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
   };
 
   return (
-    <div className="space-y-4 pb-12 animate-in fade-in duration-200">
+    <div ref={rootRef} className="space-y-4 pb-12 animate-in fade-in duration-200">
       
       {/* 1. Master Header: Compact, Academic, Dynamic Metrics */}
       <div className="bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] px-4 py-3 shadow-xs">

@@ -31,6 +31,7 @@ import { SurahData, LetterStatsData } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
 import { ARABIC_LETTERS, ABJAD_HAWWAZ_LETTERS, formatSurahName, formatStatValue, getCleanSurahName } from '../utils/arabic';
+import { getTerminalCategories } from '../utils/statisticalStandardsEngine';
 import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { ChartMidpointMarker } from './ChartMidpointMarker';
 import { ResearchCard } from './ui/ResearchCard';
@@ -102,8 +103,11 @@ export const CumulativeLetterDistribution: React.FC<CumulativeLetterDistribution
     if (letterStats?.letters && letterStats.letters.length > 0) {
       return letterStats.letters;
     }
-    if (activeProfile?.categories && activeProfile.categories.length > 0) {
-      return activeProfile.categories.map(c => c.symbol);
+    if (activeProfile) {
+      const terminalCats = getTerminalCategories(activeProfile);
+      if (terminalCats.length > 0) {
+        return terminalCats.map(c => c.symbol);
+      }
     }
     return ARABIC_LETTERS;
   }, [letterStats, activeProfile]);
@@ -1548,7 +1552,7 @@ export const CumulativeLetterDistribution: React.FC<CumulativeLetterDistribution
                 ١. ما هو المنحنى التراكمي (Cumulative Distribution Curve)؟
               </span>
               <p className="text-[11px] leading-relaxed">
-                المنحنى يبدأ دائماً من الصفر (أول حرف)، ومع إضافة الحروف واحداً تلو الآخر تتصاعد النسبة التراكمية تدريجياً حتى تصل إلى <strong className="text-[#0F1419] dark:text-[#F4F0E7]">100%</strong> (أو كامل عدد أحرف السورة) عند استيعاب جميع الحروف الـ 28.
+                المنحنى يبدأ دائماً من الصفر (أول حرف)، ومع إضافة الفئات واحدةً تلو الأخرى تتصاعد النسبة التراكمية تدريجياً حتى تصل إلى <strong className="text-[#0F1419] dark:text-[#F4F0E7]">100%</strong> (أو كامل عدد وحدات السورة) عند استيعاب جميع الفئات النشطة ({totalLettersCount}).
               </p>
             </div>
 
@@ -1567,7 +1571,7 @@ export const CumulativeLetterDistribution: React.FC<CumulativeLetterDistribution
               </span>
               <ul className="list-disc list-inside space-y-1.5 text-[11px]">
                 <li>
-                  <strong className="text-[#0F1419] dark:text-[#F4F0E7]">منحنى باريتو للسورة (تنازلي ذاتي):</strong> يرتب حروف كل سورة على حدة من الأكثر تكراراً فيها إلى الأقل (من الرتبة #1 إلى #28). هذا هو الوضع الأدق للمقارنة ومعرفة سرعة تركز الأصوات ومعامل باريتو لكل سورة.
+                  <strong className="text-[#0F1419] dark:text-[#F4F0E7]">منحنى باريتو للسورة (تنازلي ذاتي):</strong> يرتب فئات كل سورة على حدة من الأكثر تكراراً فيها إلى الأقل (من الرتبة #1 إلى #{totalLettersCount}). هذا هو الوضع الأدق للمقارنة ومعرفة سرعة تركز الأصوات ومعامل باريتو لكل سورة.
                 </li>
                 <li>
                   <strong className="text-[#0F1419] dark:text-[#F4F0E7]">التواتر القرآني العام (ا، ل، ن، م...):</strong> يثبت الحروف بترتيب ورودها الإجمالي في القرآن كاملاً، مما يجعله خطاً مرجعياً (Baseline) يوضح هل السورة تسير على النسق القرآني العام أم تتفرد ببناء صوتي خاص.

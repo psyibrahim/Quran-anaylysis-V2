@@ -19,6 +19,7 @@ import { GoldenRatioMetrics } from '../utils/goldenRatio';
 import { formatSurahName, cleanArabicLetters } from '../utils/arabic';
 import { StatisticalStandardProfile } from '../types/statisticalStandards';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
+import { analyzeTextWithStandard, getTerminalCategories } from '../utils/statisticalStandardsEngine';
 
 interface SurahGoldenRatioSectionProps {
   surah: SurahData;
@@ -75,9 +76,22 @@ export const SurahGoldenRatioSection: React.FC<SurahGoldenRatioSectionProps> = (
     lg: 'text-2xl leading-[2.4] sm:leading-[2.8]'
   };
 
+  const terminalCategoryCount = categoryCount || getTerminalCategories(activeProfile).length;
+
+  const getScriptText = (uthmani?: string, simple?: string) =>
+    scriptType === 'simple' ? (simple || uthmani || '') : (uthmani || simple || '');
+
+  const fallbackAyahDetail = goldenAyahDetail ? {
+    ...goldenAyahDetail,
+    charCount: analyzeTextWithStandard(
+      getScriptText(goldenAyahDetail.textUthmani, goldenAyahDetail.textSimple),
+      activeProfile
+    ).totalUnits
+  } : goldenAyahDetail;
+
   // Determine active verse context based on chosen focal level
   const activeVerseDetail = focalLevel === 'ayah'
-    ? goldenAyahDetail
+    ? fallbackAyahDetail
     : focalLevel === 'word'
     ? (goldenWordDetail ? {
         ayahNumber: goldenWordDetail.ayahNumber,
@@ -85,18 +99,24 @@ export const SurahGoldenRatioSection: React.FC<SurahGoldenRatioSectionProps> = (
         textUthmani: goldenWordDetail.hostAyahTextUthmani,
         textSimple: goldenWordDetail.hostAyahTextSimple,
         wordCount: goldenWordDetail.totalWordsInAyah,
-        charCount: goldenWordDetail.totalWordsInAyah,
+        charCount: analyzeTextWithStandard(
+          getScriptText(goldenWordDetail.hostAyahTextUthmani, goldenWordDetail.hostAyahTextSimple),
+          activeProfile
+        ).totalUnits,
         positionPercentage: goldenWordDetail.positionPercentage
-      } : goldenAyahDetail)
+      } : fallbackAyahDetail)
     : (goldenCharDetail ? {
         ayahNumber: goldenCharDetail.ayahNumber,
         numberInQuran: goldenCharDetail.numberInQuran,
         textUthmani: goldenCharDetail.hostAyahTextUthmani,
         textSimple: goldenCharDetail.hostAyahTextSimple,
         wordCount: goldenCharDetail.totalWordsInAyah,
-        charCount: goldenCharDetail.totalWordsInAyah,
+        charCount: analyzeTextWithStandard(
+          getScriptText(goldenCharDetail.hostAyahTextUthmani, goldenCharDetail.hostAyahTextSimple),
+          activeProfile
+        ).totalUnits,
         positionPercentage: goldenCharDetail.positionPercentage
-      } : goldenAyahDetail);
+      } : fallbackAyahDetail);
 
   // Tokens for host verse
   const hostWords = scriptType === 'uthmani'
@@ -162,7 +182,7 @@ export const SurahGoldenRatioSection: React.FC<SurahGoldenRatioSectionProps> = (
                   </span>
                 </div>
                 <div className="flex items-center gap-2 text-[10px] text-ink-500 dark:text-ink-400 font-mono">
-                  <span>{categoryCount || activeProfile.categories.length} فئة</span>
+                  <span>{terminalCategoryCount} فئة</span>
                   <span>•</span>
                   <span>{goldenMetrics.totalChars.toLocaleString()} وحدة بالسورة</span>
                   <span className="opacity-60" title={`Profile Hash: ${profileHash}`}>#{profileHash.slice(0, 6)}</span>
@@ -591,15 +611,27 @@ export const SurahGoldenRatioSection: React.FC<SurahGoldenRatioSectionProps> = (
 
         {/* Concise Footer Context */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-600 dark:text-ink-400 pt-3 border-t border-[#DED8C9] dark:border-[#33433F] mt-3">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <span>الآية رقم <strong>#{activeVerseDetail?.ayahNumber}</strong></span>
             <span>•</span>
             <span>ترتيبها في المصحف <strong>#{activeVerseDetail?.numberInQuran}</strong></span>
             <span>•</span>
             <span>موقعها النسبي: <strong>{activeVerseDetail?.positionPercentage}%</strong> من مسار السورة</span>
+            {activeVerseDetail?.wordCount !== undefined && (
+              <>
+                <span>•</span>
+                <span><strong>{activeVerseDetail.wordCount.toLocaleString()}</strong> كلمة</span>
+              </>
+            )}
+            {activeVerseDetail?.charCount !== undefined && (
+              <>
+                <span>•</span>
+                <span><strong>{activeVerseDetail.charCount.toLocaleString()}</strong> وحدة إحصائية</span>
+              </>
+            )}
           </div>
           <div className="text-[11px] font-mono">
-            {activeProfile.name} • {goldenMetrics.categoryCount} فئة
+            {activeProfile.name} • {terminalCategoryCount} فئة
           </div>
         </div>
       </div>
