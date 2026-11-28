@@ -1057,9 +1057,20 @@ export function findMatchingAyahsForWord(
 
   if (effectiveLevel === 'L5') {
     if (effectiveMatchedLemmas && effectiveMatchedLemmas.length > 0) {
+      const isProcessedWordItem = Boolean(
+        wordItem && (matchContext?.isTargetProcessedKey || trimmedTarget === wordItem.word)
+      );
+      const isMultiProcessedKeys =
+        isProcessedWordItem &&
+        matchContext?.isTargetProcessedKey === true &&
+        effectiveMatchedLemmas.length > 1 &&
+        effectiveMatchedLemmas.some(
+          lemmaStr => Boolean(lemmaStr) && finalizeDirectLemma(lemmaStr) !== wordItem!.word
+        );
+
       effectiveMatchedLemmas.forEach(lemmaStr => {
         if (!lemmaStr) return;
-        if (wordItem && matchContext?.isTargetProcessedKey !== false) {
+        if (isMultiProcessedKeys || (isProcessedWordItem && lemmaStr === wordItem!.word)) {
           allowedProcessedKeys.add(lemmaStr);
         } else {
           const finalized = finalizeDirectLemma(lemmaStr);

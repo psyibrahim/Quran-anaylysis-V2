@@ -82,6 +82,8 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
 
   const isSplitActive = isAnalyticalSplitActive(activeProfile);
   const isWawConjunction = isWawConjunctionActive(activeProfile);
+  const isLemmatizationAllowed = activeProfile.wordRules?.lemmatizationEnabled !== false;
+  const effectiveUnifyLemmas = unifyLemmas && isLemmatizationAllowed;
   const tokenizationLabel = getWordTokenizationLabel(activeProfile.wordRules.tokenizationStrategy);
 
   // Web Worker offloaded text processing & intensive memoization
@@ -93,7 +95,7 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
     currentSurah,
     corpus,
     excludeStopwords,
-    unifyLemmas,
+    unifyLemmas: effectiveUnifyLemmas,
     enableGlobalAtlas: activeTab === 'ttr-atlas',
     corpusId: activeMushaf,
     profile: activeProfile,
@@ -173,7 +175,7 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
   }, [distinctTiers, zipfDisplayRange, zipfScaleMode, analysis?.zipfIntercept, analysis?.zipfSlope]);
 
   const effectiveNormLevelForModal = resolveEffectiveNormLevelForWordRules(
-    unifyLemmas ? 'L5' : 'L3',
+    effectiveUnifyLemmas ? 'L5' : 'L3',
     activeProfile.wordRules
   );
 
@@ -210,7 +212,8 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
   const isDark = theme === 'dark';
   const isLight = !isDark;
 
-  const activeFilterCount = (excludeStopwords ? 1 : 0) + (!unifyLemmas ? 1 : 0);
+  const activeFilterCount =
+    (excludeStopwords ? 1 : 0) + (isLemmatizationAllowed && !effectiveUnifyLemmas ? 1 : 0);
 
   const lexicalNavItems: ResearchLabNavItem[] = [
     {
@@ -262,7 +265,7 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
           `${selectedSurahNumber}. ${formatSurahName(analysis.surahName)}`,
           tokenizationLabel,
           excludeStopwords ? 'المفردات الدلالية' : 'كافة الكلمات',
-          unifyLemmas ? LEXICAL_NORMALIZATION_LEVELS.L5.label : LEXICAL_NORMALIZATION_LEVELS.L3.label,
+          effectiveUnifyLemmas ? LEXICAL_NORMALIZATION_LEVELS.L5.label : LEXICAL_NORMALIZATION_LEVELS.L3.label,
           isWorkerCalculating ? (
             <span className="inline-flex items-center gap-1 text-[#8C6B37] dark:text-[#C5A16A]">
               <Loader2 className="w-3 h-3 animate-spin" />
@@ -986,7 +989,7 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
               <h2 className="text-sm font-bold mb-1 flex items-center gap-2">
                 <Layers className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
                 أعلى {analysis.topWords.length} مفردة تواتراً في {formatSurahName(analysis.surahName)}
-                {unifyLemmas && (
+                {effectiveUnifyLemmas && (
                   <span className="px-2 py-0.5 rounded text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-semibold border border-emerald-500/20">
                     أصل معجمي موحد
                   </span>
@@ -1116,11 +1119,21 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
             }`}>
               <button
                 type="button"
-                onClick={() => setUnifyLemmas(true)}
-                className={`px-2.5 py-2 rounded-[6px] transition-all font-semibold flex items-center justify-center gap-1.5 cursor-pointer ${
-                  unifyLemmas
-                    ? 'bg-[#1A5C5C] text-white shadow-2xs font-bold'
-                    : isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-[#A8BCB9] hover:text-[#F4F0E7]'
+                disabled={!isLemmatizationAllowed}
+                onClick={() => isLemmatizationAllowed && setUnifyLemmas(true)}
+                title={
+                  isLemmatizationAllowed
+                    ? LEXICAL_NORMALIZATION_LEVELS.L5.shortDefinition
+                    : `${LEXICAL_NORMALIZATION_LEVELS.L5.label} معطّل في قواعد الكلمات للمعيار النشط`
+                }
+                className={`px-2.5 py-2 rounded-[6px] transition-all font-semibold flex items-center justify-center gap-1.5 ${
+                  !isLemmatizationAllowed
+                    ? 'opacity-45 cursor-not-allowed text-[#7B8885]'
+                    : effectiveUnifyLemmas
+                      ? 'bg-[#1A5C5C] text-white shadow-2xs font-bold cursor-pointer'
+                      : isLight
+                        ? 'text-[#53605E] hover:text-[#0F1419] cursor-pointer'
+                        : 'text-[#A8BCB9] hover:text-[#F4F0E7] cursor-pointer'
                 }`}
               >
                 <CheckCircle2 className="w-3 h-3 text-[#C5A16A]" />
@@ -1130,8 +1143,9 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
               <button
                 type="button"
                 onClick={() => setUnifyLemmas(false)}
+                title={LEXICAL_NORMALIZATION_LEVELS.L3.shortDefinition}
                 className={`px-2.5 py-2 rounded-[6px] transition-all font-semibold flex items-center justify-center gap-1.5 cursor-pointer ${
-                  !unifyLemmas
+                  !effectiveUnifyLemmas
                     ? 'bg-[#1A5C5C] text-white shadow-2xs font-bold'
                     : isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-[#A8BCB9] hover:text-[#F4F0E7]'
                 }`}
@@ -1139,7 +1153,12 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
                 <span>{LEXICAL_NORMALIZATION_LEVELS.L3.label}</span>
               </button>
             </div>
-            <LexicalNormalizationExplainer activeLevel={unifyLemmas ? 'L5' : 'L3'} />
+            {!isLemmatizationAllowed && (
+              <p className="text-[11px] font-semibold text-[#8C6B37] dark:text-[#C5A16A]">
+                {LEXICAL_NORMALIZATION_LEVELS.L5.label} معطّل في قواعد الكلمات للمعيار النشط، لذا يلتزم التحليل بـ {LEXICAL_NORMALIZATION_LEVELS.L3.label}.
+              </p>
+            )}
+            <LexicalNormalizationExplainer activeLevel={effectiveUnifyLemmas ? 'L5' : 'L3'} />
           </div>
 
           {activeFilterCount > 0 && (
@@ -1148,11 +1167,13 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
                 type="button"
                 onClick={() => {
                   setExcludeStopwords(false);
-                  setUnifyLemmas(true);
+                  if (isLemmatizationAllowed) {
+                    setUnifyLemmas(true);
+                  }
                 }}
                 className="w-full py-2 rounded-[6px] text-xs font-bold border border-[#1A5C5C]/40 text-[#1A5C5C] dark:text-[#79A9A0] hover:bg-[#1A5C5C]/10 transition-colors cursor-pointer"
               >
-                استعادة الإعدادات الافتراضية (كافة الكلمات + {LEXICAL_NORMALIZATION_LEVELS.L5.label})
+                استعادة الإعدادات الافتراضية (كافة الكلمات + {isLemmatizationAllowed ? LEXICAL_NORMALIZATION_LEVELS.L5.label : LEXICAL_NORMALIZATION_LEVELS.L3.label})
               </button>
             </div>
           )}

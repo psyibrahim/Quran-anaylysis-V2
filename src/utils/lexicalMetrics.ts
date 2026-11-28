@@ -124,6 +124,7 @@ export function isArabicFunctionWord(
     stripDiacritics?: boolean;
     normalizeAlifs?: boolean;
     normalizeTaaMarbuta?: boolean;
+    unifyLemmas?: boolean;
   }
 ): boolean {
   if (!word) return false;
@@ -134,6 +135,7 @@ export function isArabicFunctionWord(
   const stripDiacritics = options?.stripDiacritics ?? true;
   const normalizeAlifs = options?.normalizeAlifs ?? true;
   const normalizeTaaMarbuta = options?.normalizeTaaMarbuta ?? false;
+  const unifyLemmas = options?.unifyLemmas;
 
   const matchesStopwordSet = (candidate: string): boolean => {
     if (!candidate) return false;
@@ -183,6 +185,11 @@ export function isArabicFunctionWord(
       return true;
     }
     return matchesStopwordSet(clean);
+  }
+
+  if (unifyLemmas === false) {
+    const surfaceL3 = options?.surfaceL3 ?? cleanQuranicWord(clean, { normalizeAlifs });
+    return surfaceL3 ? matchesStopwordSet(surfaceL3) : false;
   }
 
   // استخراج L5 من التوكن الخام المشكول مع حماية الفعلين هَمَّ ووَهَمَّ
@@ -544,13 +551,15 @@ export function analyzeSurahLexiconAdvanced(
             stripDiacritics,
             normalizeAlifs,
             normalizeTaaMarbuta,
+            unifyLemmas: true,
           })
-        : isArabicFunctionWord(stripDiacritics ? rawTok : clean, {
-            inputStage: stripDiacritics ? 'raw' : 'l3',
+        : isArabicFunctionWord(clean, {
+            inputStage: 'l3',
             surfaceL3: clean,
             stripDiacritics,
             normalizeAlifs,
             normalizeTaaMarbuta,
+            unifyLemmas: false,
           }))
     ) {
       stopwordsExcludedCount++;

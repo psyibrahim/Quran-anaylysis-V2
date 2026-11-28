@@ -339,7 +339,11 @@ describe('L5 Canonical Lexical Lemma — Collision Fixes, Double-Clean Idempoten
       const yusufL5NoStop = analyzeSurahLexiconAdvanced(yusuf, true, true, label);
       const yusufL3NoStop = analyzeSurahLexiconAdvanced(yusuf, true, false, label);
       assert.strictEqual(yusufL5NoStop.rawWordCounts?.['وهم'], 1, `${label} 12:24 وَهَمَّ must remain under excludeStopwords+L5`);
-      assert.strictEqual(yusufL3NoStop.rawWordCounts?.['وهم'], 1, `${label} 12:24 وَهَمَّ must remain under excludeStopwords+L3`);
+      assert.strictEqual(
+        yusufL3NoStop.rawWordCounts?.['وهم'],
+        tokenizeSurahCorpus(yusuf, 'L3').filter(w => w === 'وهم').length,
+        `${label} L3 'وهم' must keep all L3 surface tokens (وَهَمَّ + وَهُمْ) under excludeStopwords+L3 without L5 leakage`
+      );
 
       // هَمَّ (5:11 / 5:12) must NOT be dropped under excludeStopwords+L5
       const maidahL5NoStop = analyzeSurahLexiconAdvanced(maidah, true, true, label);
@@ -360,11 +364,15 @@ describe('L5 Canonical Lexical Lemma — Collision Fixes, Double-Clean Idempoten
           expectedNonTaaAllah,
           `${label} Surah ${sNum}: تالله must not be re-introduced under الله when excludeStopwords=true`
         );
-        // L3 and L5 non-stopword token totals must now agree (no +8 discrepancy from تالله)
+        // Both L3 and L5 exclude تالله; L3 preserves prefixed forms like ولا/وما/فإن while L5 unifies & excludes them
         assert.strictEqual(
-          noStopL5.totalTokens,
-          noStopL3.totalTokens,
-          `${label} Surah ${sNum}: L3 and L5 totalTokens under excludeStopwords=true must match`
+          noStopL3.rawWordCounts?.['تالله'] || 0,
+          0,
+          `${label} Surah ${sNum}: تالله must remain excluded in L3`
+        );
+        assert.ok(
+          noStopL3.totalTokens > noStopL5.totalTokens,
+          `${label} Surah ${sNum}: L3 (${noStopL3.totalTokens}) must preserve prefixed non-standalone tokens vs L5 (${noStopL5.totalTokens})`
         );
       }
     }
@@ -561,7 +569,8 @@ describe('L5 Canonical Lexical Lemma — Collision Fixes, Double-Clean Idempoten
     assert.ok(resL5All.uniqueTypes < resL3All.uniqueTypes);
     assert.ok(resL5NoStop.totalTokens < resL5All.totalTokens);
     assert.strictEqual(resL5NoStop.rawWordCounts?.['وهم'], 1);
-    assert.strictEqual(resL5NoStop.totalTokens, resL3NoStop.totalTokens);
+    assert.ok(resL3NoStop.totalTokens < resL3All.totalTokens);
+    assert.ok(resL3NoStop.totalTokens > resL5NoStop.totalTokens);
 
     // 2. Switching mushaf (kufi vs madani) must remain isolated
     const resWarshL5All = analyzeSurahLexiconAdvanced(yusufWarsh, false, true, 'madani');
