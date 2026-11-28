@@ -20,12 +20,16 @@ import { SurahData, LetterStatsData } from '../types';
 import { SAHABA_CLUSTERS } from '../data/sahabaClusters';
 import { ARABIC_LETTERS, NOORANI_LETTERS_SET } from '../utils/arabic';
 import { useTheme } from '../context/ThemeContext';
-import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
+import { useSafeQuranCorpus } from '../context/QuranCorpusContext';
+import { useSafeStatisticalStandards } from '../context/StatisticalStandardsContext';
 import {
+  BASELINE_STANDARD_PROFILE,
   getTerminalCategories,
   resolveTerminalCategory,
-  analyzeTextWithStandard
+  analyzeTextWithStandard,
+  isAnalyticalSplitActive,
 } from '../utils/statisticalStandardsEngine';
+import { getEffectiveSurahsAndStats } from '../utils/statisticalStandardsIntegration';
 import { getHeatmapColorByRatio, getHeatmapStops, GradedHeatmapStop } from '../design/heatmapPalette';
 
 interface SahabaLetterHeatmapProps {
@@ -79,9 +83,54 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
-  const { activeProfile, isBaselineActive } = useStatisticalStandards();
+  const corpusCtx = useSafeQuranCorpus();
+  const standardsCtx = useSafeStatisticalStandards();
+  const activeProfile = standardsCtx?.activeProfile ?? BASELINE_STANDARD_PROFILE;
+  const isBaselineActive = standardsCtx?.isBaselineActive ?? true;
+  const isSplitActive = isAnalyticalSplitActive(activeProfile);
 
   const terminalCategories = useMemo(() => getTerminalCategories(activeProfile), [activeProfile]);
+
+  const propMushaf =
+    (surahs[0] as any)?.mushaf ||
+    (surahs[1]?.totalAyahs === 285 ? 'madani' : undefined);
+  const activeMushaf = propMushaf || corpusCtx?.activeMushaf || 'kufi';
+
+  const effectiveData = useMemo(() => {
+    if (!corpusCtx) return { surahs, letterStats };
+    const needsSplitEnrichment =
+      isSplitActive && surahs.some(s => s.totalAnalyticalUnits === undefined);
+    const needsLetterEnrichment =
+      !isBaselineActive &&
+      (letterStats?.letters?.length ?? 0) !== terminalCategories.length;
+    const shouldResolveFromCtx =
+      surahs === corpusCtx.surahs || needsSplitEnrichment || needsLetterEnrichment;
+    if (!shouldResolveFromCtx) return { surahs, letterStats };
+    const dataset =
+      activeMushaf === 'madani' ? corpusCtx.madaniDataset : corpusCtx.kufiDataset;
+    const resolved = getEffectiveSurahsAndStats(
+      dataset.corpus,
+      surahs,
+      letterStats || dataset.letterStats,
+      activeProfile,
+      activeMushaf,
+      dataset.macroStats
+    );
+    return { surahs: resolved.surahs, letterStats: resolved.letterStats };
+  }, [
+    corpusCtx,
+    surahs,
+    letterStats,
+    isSplitActive,
+    isBaselineActive,
+    terminalCategories.length,
+    activeMushaf,
+    activeProfile,
+  ]);
+
+  const effectiveSurahs = effectiveData.surahs;
+  const effectiveLetterStats = effectiveData.letterStats;
+
   const terminalLabelMap = useMemo(() => {
     const map = new Map<string, string>();
     terminalCategories.forEach(c => map.set(c.symbol, c.label));
@@ -89,7 +138,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
   }, [terminalCategories]);
 
   const getCategoryLabel = (sym: string) =>
-    letterStats?.letterNames?.[sym] || terminalLabelMap.get(sym) || sym;
+    effectiveLetterStats?.letterNames?.[sym] || terminalLabelMap.get(sym) || sym;
 
   const [selectedHeatmapGroup, setSelectedHeatmapGroup] = useState<string>('all28');
   const [customBarLetters, setCustomBarLetters] = useState<string[]>([]);
@@ -107,8 +156,8 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
 
   const orderedAllLetters = useMemo(() => {
     const base =
-      letterStats?.letters && letterStats.letters.length > 0
-        ? [...letterStats.letters]
+      effectiveLetterStats?.letters && effectiveLetterStats.letters.length > 0
+        ? [...effectiveLetterStats.letters]
         : terminalCategories.length > 0
           ? terminalCategories.map(c => c.symbol)
           : [...ALL_LETTERS];
@@ -149,8 +198,8 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
       const nooraniLetters = base.filter(l => resolvedNooraniSet.has(l));
       const otherLetters = base.filter(l => !resolvedNooraniSet.has(l));
       const sortByFreqDesc = (a: string, b: string) => {
-        const cA = letterStats.globalStats?.[a]?.totalOccurrences || 0;
-        const cB = letterStats.globalStats?.[b]?.totalOccurrences || 0;
+        const cA = effectiveLetterStats.globalStats?.[a]?.totalOccurrences || 0;
+        const cB = effectiveLetterStats.globalStats?.[b]?.totalOccurrences || 0;
         const diff = cB - cA;
         if (diff !== 0) return diff;
         return a.localeCompare(b, 'ar');
@@ -161,20 +210,20 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
     }
     if (alphabetSortOrder === 'frequency_desc') {
       return [...base].sort((a, b) => {
-        const cA = letterStats.globalStats?.[a]?.totalOccurrences || 0;
-        const cB = letterStats.globalStats?.[b]?.totalOccurrences || 0;
+        const cA = effectiveLetterStats.globalStats?.[a]?.totalOccurrences || 0;
+        const cB = effectiveLetterStats.globalStats?.[b]?.totalOccurrences || 0;
         return cB - cA;
       });
     }
     if (alphabetSortOrder === 'frequency_asc') {
       return [...base].sort((a, b) => {
-        const cA = letterStats.globalStats?.[a]?.totalOccurrences || 0;
-        const cB = letterStats.globalStats?.[b]?.totalOccurrences || 0;
+        const cA = effectiveLetterStats.globalStats?.[a]?.totalOccurrences || 0;
+        const cB = effectiveLetterStats.globalStats?.[b]?.totalOccurrences || 0;
         return cA - cB;
       });
     }
     return base;
-  }, [letterStats.letters, letterStats.globalStats, terminalCategories, activeProfile, alphabetSortOrder]);
+  }, [effectiveLetterStats.letters, effectiveLetterStats.globalStats, terminalCategories, activeProfile, alphabetSortOrder]);
 
   const resolvedHeatmapGroups = useMemo(() => {
     const validSet = new Set(orderedAllLetters);
@@ -358,18 +407,32 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
 
   const clustersData = useMemo(() => {
     return SAHABA_CLUSTERS.map(cluster => {
-      const clusterSurahs = surahs.filter(s => cluster.surahNumbers.includes(s.number));
-      const totalWords = clusterSurahs.reduce((acc, s) => acc + (s.totalWords || 0), 0);
+      const clusterSurahs = effectiveSurahs.filter(s => cluster.surahNumbers.includes(s.number));
+      const totalWords = clusterSurahs.reduce(
+        (acc, s) => acc + (isSplitActive ? (s.totalAnalyticalUnits ?? s.totalWords ?? 0) : (s.totalWords || 0)),
+        0
+      );
       const totalAyahs = clusterSurahs.reduce((acc, s) => acc + (s.totalAyahs || 0), 0);
-      const totalChars = clusterSurahs.reduce((acc, s) => acc + (s.totalChars || 0), 0);
+      const totalCharsFromSurahs = clusterSurahs.reduce(
+        (acc, s) => acc + (s.letters?.totalLettersPlain || s.totalChars || 0),
+        0
+      );
 
       const letterCounts: Record<string, number> = {};
       const letterDensities: Record<string, number> = {};
       const letterPercentages: Record<string, number> = {};
+      let sumLetterOccurrences = 0;
 
       orderedAllLetters.forEach(l => {
         const count = clusterSurahs.reduce((acc, s) => acc + (s.letters?.plainCounts?.[l] || 0), 0);
         letterCounts[l] = count;
+        sumLetterOccurrences += count;
+      });
+
+      const totalChars = totalCharsFromSurahs > 0 ? totalCharsFromSurahs : sumLetterOccurrences;
+
+      orderedAllLetters.forEach(l => {
+        const count = letterCounts[l] || 0;
         letterDensities[l] = totalWords > 0 ? Number(((count / totalWords) * 100).toFixed(1)) : 0;
         letterPercentages[l] = totalChars > 0 ? Number(((count / totalChars) * 100).toFixed(2)) : 0;
       });
@@ -389,7 +452,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
         wordsPerAyah: totalAyahs > 0 ? Number((totalWords / totalAyahs).toFixed(2)) : 0,
       };
     });
-  }, [surahs, orderedAllLetters]);
+  }, [effectiveSurahs, orderedAllLetters, isSplitActive]);
 
   const sortedClustersData = useMemo(() => {
     if (!sortLetter) return clustersData;
@@ -491,12 +554,17 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
   const axisStroke = isLight ? '#53605E' : '#A8BCB9';
   const gridStroke = isLight ? '#E8E2D6' : '#23302D';
 
+  const wordUnitCompact = isSplitActive ? 'وحدة' : 'ك';
+  const wordUnitPluralHeader = isSplitActive ? 'الوحدات' : 'الكلمات';
   const metricUnitLabel =
     metricMode === 'density'
-      ? 'لكل 100 كلمة'
+      ? isSplitActive
+        ? 'لكل 100 وحدة تحليلية'
+        : 'لكل 100 كلمة'
       : metricMode === 'percentage'
         ? 'النسبة %'
         : 'التعداد الخام';
+  const mushafShortLabel = activeMushaf === 'madani' ? 'ورش' : 'حفص';
 
   return (
     <div className="space-y-3 w-full min-w-0">
@@ -511,7 +579,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
                   كثافة الحروف عبر العناقيد السبعة
                 </h3>
                 <span className="text-[11px] font-mono text-[#53605E] dark:text-[#A8BCB9]">
-                  · {metricUnitLabel} · {orderedAllLetters.length} فئة
+                  · {mushafShortLabel} · {metricUnitLabel} · {orderedAllLetters.length} فئة
                   {!isBaselineActive ? ` (${activeProfile.name})` : ''}
                 </span>
               </div>
@@ -562,7 +630,11 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
             <div className={`inline-flex items-center gap-0.5 p-0.5 rounded-[6px] border font-mono text-[11px] ${wellClass}`}>
               {(
                 [
-                  { id: 'density', label: 'كثافة / 100 ك', title: 'كثافة الحرف لكل 100 كلمة' },
+                  {
+                    id: 'density',
+                    label: isSplitActive ? 'كثافة / 100 وحدة' : 'كثافة / 100 ك',
+                    title: isSplitActive ? 'كثافة الحرف لكل 100 وحدة تحليلية' : 'كثافة الحرف لكل 100 كلمة',
+                  },
                   { id: 'percentage', label: 'نسبة %', title: 'النسبة المئوية من حروف العنقود' },
                   { id: 'rawCount', label: 'التعداد', title: 'العدد الإجمالي الخام للحرف' },
                 ] as const
@@ -884,8 +956,9 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
                             className={`py-2 px-1 w-[58px] lg:w-[66px] text-[11px] border-l border-b font-sans-arabic ${
                               isLight ? 'border-[#DED8C9]' : 'border-[#33433F]'
                             }`}
+                            title={isSplitActive ? 'إجمالي الوحدات التحليلية بالعنقود' : 'إجمالي الكلمات الإملائية بالعنقود'}
                           >
-                            الكلمات
+                            {wordUnitPluralHeader}
                           </th>
                           {bandLetters.map(letter => {
                             const isColActive = sortLetter === letter || effectiveActiveLetter === letter;
@@ -988,7 +1061,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
                                     }`}
                                     style={{ backgroundColor: stop.bg }}
                                     onClick={() => setActiveLetter(letter)}
-                                    title={`${cluster.name} (${cluster.shortTraditional})\nالفئة: ${letter} (${getCategoryLabel(letter)})\nالعدد: ${cluster.letterCounts[letter]?.toLocaleString('en-US')} · النسبة: ${cluster.letterPercentages[letter]}% · الكثافة: ${cluster.letterDensities[letter]} / 100 ك`}
+                                    title={`${cluster.name} (${cluster.shortTraditional})\nالفئة: ${letter} (${getCategoryLabel(letter)})\nالعدد: ${cluster.letterCounts[letter]?.toLocaleString('en-US')} · النسبة: ${cluster.letterPercentages[letter]}% · الكثافة: ${cluster.letterDensities[letter]} / 100 ${wordUnitCompact}`}
                                   >
                                     <div
                                       className={`font-mono font-bold leading-none whitespace-nowrap ${
@@ -1085,7 +1158,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
                               {cData.fullName} ({cData.traditional})
                             </span>
                             <span className="font-normal text-[#53605E] dark:text-[#A8BCB9]">
-                              {cData.totalWords?.toLocaleString('en-US')} ك
+                              {cData.totalWords?.toLocaleString('en-US')} {wordUnitCompact}
                             </span>
                           </div>
                           <div className="space-y-0.5">
@@ -1212,7 +1285,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
                             <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">{cData.value}</strong>
                           </div>
                           <div className="flex justify-between gap-4 text-[#53605E] dark:text-[#A8BCB9]">
-                            <span>إجمالي الكلمات:</span>
+                            <span>{isSplitActive ? 'إجمالي الوحدات التحليلية:' : 'إجمالي الكلمات:'}</span>
                             <span>{cData.totalWords?.toLocaleString('en-US')}</span>
                           </div>
                         </div>
@@ -1287,7 +1360,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
                 </span>
               </div>
               <div className="text-[10px] text-[#53605E] dark:text-[#A8BCB9] mt-0.5">
-                {c.totalWords.toLocaleString('en-US')} كلمة
+                {c.totalWords.toLocaleString('en-US')} {isSplitActive ? 'وحدة' : 'كلمة'}
               </div>
             </button>
           );

@@ -22,6 +22,8 @@ import { useTheme } from '../context/ThemeContext';
 import { formatSurahName, formatStatValue } from '../utils/arabic';
 import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { useSafeQuranCorpus } from '../context/QuranCorpusContext';
+import { useSafeStatisticalStandards } from '../context/StatisticalStandardsContext';
+import { isAnalyticalSplitActive } from '../utils/statisticalStandardsEngine';
 import { Modal } from './overlay/Modal';
 
 
@@ -51,11 +53,29 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
   const { theme } = useTheme();
   const isLight = theme === 'light';
   const corpusCtx = useSafeQuranCorpus();
+  const standardsCtx = useSafeStatisticalStandards();
+  const activeProfile = standardsCtx?.activeProfile;
+  const isBaselineActive = standardsCtx?.isBaselineActive ?? true;
+  const isSplitActive = isAnalyticalSplitActive(activeProfile);
   const dynamicTotalAyahs = useMemo(
     () => surahs.reduce((sum, s) => sum + (s.totalAyahs || 0), 0),
     [surahs]
   );
+  const dynamicTotalLetterUnits = useMemo(
+    () => surahs.reduce((sum, s) => sum + (s.letters?.totalLettersPlain || s.totalChars || 0), 0),
+    [surahs]
+  );
+  const dynamicTotalOrthographicWords = useMemo(
+    () => surahs.reduce((sum, s) => sum + (s.totalWords || 0), 0),
+    [surahs]
+  );
+  const dynamicTotalAnalyticalUnits = useMemo(
+    () => surahs.reduce((sum, s) => sum + (s.totalAnalyticalUnits ?? s.totalWords ?? 0), 0),
+    [surahs]
+  );
   const mushafLabel = corpusCtx?.activeMeta?.canonicalName || 'المصحف النشط';
+  const letterDenomUnitLabel = isBaselineActive ? 'حرف' : 'وحدة حرفية';
+  const letterDenomPossessive = isBaselineActive ? 'حروفها' : 'وحداتها الحرفية';
 
   const [metric, setMetric] = useState<'count' | 'percentage'>(initialMetric);
   const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
@@ -124,9 +144,17 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
     const nonZeroSurahs: Array<{ surah: SurahData; count: number; pct: number }> = [];
     const zeroSurahs: Array<SurahData> = [];
 
+    const resolveSurahLetterMetrics = (s: SurahData) => {
+      const count = s.letters?.plainCounts?.[letter] || 0;
+      const denom = s.letters?.totalLettersPlain || s.totalChars || 0;
+      const pct =
+        s.letters?.plainPercentages?.[letter] ??
+        (denom > 0 ? Number(((count / denom) * 100).toFixed(2)) : 0);
+      return { count, pct };
+    };
+
     surahs.forEach(s => {
-      const count = s.letters.plainCounts[letter] || 0;
-      const pct = s.letters.plainPercentages[letter] || 0;
+      const { count, pct } = resolveSurahLetterMetrics(s);
       totalOccurrences += count;
       if (count > 0) {
         nonZeroSurahs.push({ surah: s, count, pct });
@@ -137,14 +165,15 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
 
     // Extremes by real count
     const sortedByCountDesc = [...surahs].sort((a, b) => {
-      const ca = a.letters.plainCounts[letter] || 0;
-      const cb = b.letters.plainCounts[letter] || 0;
+      const ca = a.letters?.plainCounts?.[letter] || 0;
+      const cb = b.letters?.plainCounts?.[letter] || 0;
       return cb - ca;
     });
 
     const maxCountSurah = sortedByCountDesc[0];
-    const maxCount = maxCountSurah ? (maxCountSurah.letters.plainCounts[letter] || 0) : 0;
-    const maxCountPct = maxCountSurah ? (maxCountSurah.letters.plainPercentages[letter] || 0) : 0;
+    const maxCountMetrics = maxCountSurah ? resolveSurahLetterMetrics(maxCountSurah) : { count: 0, pct: 0 };
+    const maxCount = maxCountMetrics.count;
+    const maxCountPct = maxCountMetrics.pct;
 
     // Non-zero min count
     const nonZeroByCountAsc = [...nonZeroSurahs].sort((a, b) => a.count - b.count);
@@ -153,14 +182,15 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
 
     // Extremes by percentage
     const sortedByPctDesc = [...surahs].sort((a, b) => {
-      const pa = a.letters.plainPercentages[letter] || 0;
-      const pb = b.letters.plainPercentages[letter] || 0;
+      const pa = resolveSurahLetterMetrics(a).pct;
+      const pb = resolveSurahLetterMetrics(b).pct;
       return pb - pa;
     });
 
     const maxPctSurah = sortedByPctDesc[0];
-    const maxPct = maxPctSurah ? (maxPctSurah.letters.plainPercentages[letter] || 0) : 0;
-    const maxPctCount = maxPctSurah ? (maxPctSurah.letters.plainCounts[letter] || 0) : 0;
+    const maxPctMetrics = maxPctSurah ? resolveSurahLetterMetrics(maxPctSurah) : { count: 0, pct: 0 };
+    const maxPct = maxPctMetrics.pct;
+    const maxPctCount = maxPctMetrics.count;
 
     // Non-zero min percentage
     const nonZeroByPctAsc = [...nonZeroSurahs].sort((a, b) => a.pct - b.pct);
@@ -184,8 +214,11 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
     if (!letter) return [];
 
     let list = surahs.map(s => {
-      const count = s.letters.plainCounts[letter] || 0;
-      const percentage = s.letters.plainPercentages[letter] || 0;
+      const count = s.letters?.plainCounts?.[letter] || 0;
+      const denom = s.letters?.totalLettersPlain || s.totalChars || 0;
+      const percentage =
+        s.letters?.plainPercentages?.[letter] ??
+        (denom > 0 ? Number(((count / denom) * 100).toFixed(2)) : 0);
       return {
         surah: s,
         count,
@@ -269,7 +302,8 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
               <p className={`text-xs font-mono mt-0.5 ${
                 isLight ? 'text-ink-600' : 'text-ink-400'
               }`}>
-                إجمالي التكرار: <strong className={`font-bold ${isLight ? 'text-[#1A5C5C]' : 'text-emerald-400'}`}>{letterStatsSummary.totalOccurrences.toLocaleString('en-US')}</strong> • وارد في <strong className={`font-bold ${isLight ? 'text-emerald-700' : 'text-emerald-400'}`}>{letterStatsSummary.presentCount}</strong> سورة • غائب عن <strong className={`font-bold ${isLight ? 'text-red-700' : 'text-red-400'}`}>{letterStatsSummary.zeroCount}</strong> سورة
+                إجمالي التكرار: <strong className={`font-bold ${isLight ? 'text-[#1A5C5C]' : 'text-emerald-400'}`}>{letterStatsSummary.totalOccurrences.toLocaleString('en-US')}</strong> • وارد في <strong className={`font-bold ${isLight ? 'text-emerald-700' : 'text-emerald-400'}`}>{letterStatsSummary.presentCount}</strong> سورة • غائب عن <strong className={`font-bold ${isLight ? 'text-red-700' : 'text-red-400'}`}>{letterStatsSummary.zeroCount}</strong> سورة • {letters.length} فئة
+                {activeProfile ? ` (${activeProfile.name})` : ''}
               </p>
             </div>
           </div>
@@ -380,7 +414,7 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
                   isLight ? 'text-ink-600' : 'text-ink-400'
                 }`}>
                   {metric === 'count' 
-                    ? `${formatStatValue(letterStatsSummary.maxCountItem.pct, { maxDecimals: 2, withPercent: true })} من حروفها`
+                    ? `${formatStatValue(letterStatsSummary.maxCountItem.pct, { maxDecimals: 2, withPercent: true })} من ${letterDenomPossessive}`
                     : `${formatStatValue(letterStatsSummary.maxPctItem.count, { maxDecimals: 2 })} مرة`}
                 </div>
               </div>
@@ -427,7 +461,7 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
                   isLight ? 'text-ink-600' : 'text-ink-400'
                 }`}>
                   {metric === 'count' 
-                    ? `${formatStatValue(letterStatsSummary.minCountItem.pct, { maxDecimals: 2, withPercent: true })} من حروفها`
+                    ? `${formatStatValue(letterStatsSummary.minCountItem.pct, { maxDecimals: 2, withPercent: true })} من ${letterDenomPossessive}`
                     : `${formatStatValue(letterStatsSummary.minPctItem.count, { maxDecimals: 2 })} مرة`}
                   {metric === 'count' && letterStatsSummary.minCountItem.tiedCount > 1 && (
                     <span className={`mr-1 ${isLight ? 'text-green-700' : 'text-green-300'}`}>
@@ -809,12 +843,20 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
                             </span>
                           </div>
 
-                          <div className={`text-[10px] font-mono flex items-center gap-2 mt-0.5 ${
+                          <div className={`text-[10px] font-mono flex flex-wrap items-center gap-2 mt-0.5 ${
                             isLight ? 'text-ink-500' : 'text-ink-400'
                           }`}>
-                            <span>{item.surah.totalChars.toLocaleString('en-US')} حرف إجمالي بالسورة</span>
+                            <span>{(item.surah.letters?.totalLettersPlain || item.surah.totalChars).toLocaleString('en-US')} {letterDenomUnitLabel} بالسورة (مقام النسبة)</span>
                             <span>•</span>
-                            <span>{item.surah.totalWords.toLocaleString('en-US')} كلمة</span>
+                            {isSplitActive ? (
+                              <>
+                                <span>{(item.surah.totalAnalyticalUnits ?? item.surah.totalWords).toLocaleString('en-US')} وحدة تحليلية</span>
+                                <span>•</span>
+                                <span>{item.surah.totalWords.toLocaleString('en-US')} كلمة إملائية</span>
+                              </>
+                            ) : (
+                              <span>{item.surah.totalWords.toLocaleString('en-US')} كلمة إملائية</span>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -965,7 +1007,7 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
 
               {/* Note on data */}
               <p className={`text-[10px] leading-relaxed ${isLight ? 'text-ink-500' : 'text-ink-400'}`}>
-                تم إحصاء مرات الورود بحسب الرسم العثماني الشريف المعتمد في {mushafLabel} ({dynamicTotalAyahs.toLocaleString('en-US')} آية). التعداد الحقيقي يمثل عدد الحروف الفعلية، بينما النسبة المئوية تمثل حصة الحرف من مجموع أحرف السورة.
+                تم إحصاء مرات الورود بحسب الرسم العثماني الشريف المعتمد في {mushafLabel} ({dynamicTotalAyahs.toLocaleString('en-US')} آية · {letters.length} فئة{activeProfile ? ` وفق ${activeProfile.name}` : ''}). النسبة المئوية تُحسب من إجمالي {isBaselineActive ? 'أحرف' : 'الوحدات الحرفية'} للسورة (إجمالي المصحف: {dynamicTotalLetterUnits.toLocaleString('en-US')} {letterDenomUnitLabel}، {isSplitActive ? `${dynamicTotalAnalyticalUnits.toLocaleString('en-US')} وحدة تحليلية / ${dynamicTotalOrthographicWords.toLocaleString('en-US')} كلمة إملائية` : `${dynamicTotalOrthographicWords.toLocaleString('en-US')} كلمة إملائية`}).
               </p>
             </div>
           </div>

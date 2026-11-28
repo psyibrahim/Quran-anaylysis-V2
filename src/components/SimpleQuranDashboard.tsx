@@ -28,6 +28,7 @@ import { formatSurahName, cleanQuranicWord } from '../utils/arabic';
 import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { getEffectiveSurahsAndStats } from '../utils/statisticalStandardsIntegration';
 import {
+  analyzeTextWithStandard,
   isAnalyticalSplitActive,
   isWawConjunctionActive,
   tokenizeOriginalQuranWords,
@@ -50,7 +51,7 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
   const { theme } = useTheme();
   const isLight = theme === 'light';
   const { surahs: baseSurahs, letterStats, macroStats, corpus, activeMushaf, activeMeta, setActiveMushaf, kufiDataset, madaniDataset } = useQuranCorpus();
-  const { activeProfile } = useStatisticalStandards();
+  const { activeProfile, isBaselineActive } = useStatisticalStandards();
   const isSplitActive = isAnalyticalSplitActive(activeProfile);
   const isWawConjunction = isWawConjunctionActive(activeProfile);
 
@@ -113,16 +114,21 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
 
     const ayahsList = surahCorpus.ayahs.map(a => {
       const rawText = a.textUthmani || a.textSimple || '';
-      const words = isSplitActive
-        ? tokenizeStatisticalUnitsDetailed(rawText, activeProfile).map(u => u.text)
-        : tokenizeOriginalQuranWords(rawText);
-      const wordCount = words.length;
+      const orthographicWords = tokenizeOriginalQuranWords(rawText);
+      const orthographicWordCount = orthographicWords.length;
+      const analyticalUnitCount = isSplitActive
+        ? tokenizeStatisticalUnitsDetailed(rawText, activeProfile).length
+        : orthographicWordCount;
+      const wordCount = isSplitActive ? analyticalUnitCount : orthographicWordCount;
+      const charCount = analyzeTextWithStandard(rawText, activeProfile).totalUnits;
       return {
         numberInSurah: a.numberInSurah,
         textSimple: a.textSimple,
         textUthmani: a.textUthmani,
         wordCount,
-        charCount: rawText.replace(/\s+/g, '').length
+        orthographicWordCount,
+        analyticalUnitCount,
+        charCount
       };
     });
 
@@ -175,7 +181,7 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
           wordFreqMap.set(clean, (wordFreqMap.get(clean) || 0) + 1);
         });
       } else {
-        const tokens = (a.textSimple || '').trim().split(/\s+/);
+        const tokens = tokenizeOriginalQuranWords(a.textSimple || a.textUthmani || '');
         tokens.forEach(tok => {
           const clean = cleanQuranicWord(tok);
           if (!clean || clean.length < 2) return;
@@ -230,11 +236,11 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
       },
       {
         id: 'totalWords',
-        label: isSplitActive ? 'إجمالي الوحدات' : 'إجمالي الكلمات',
+        label: isSplitActive ? 'إجمالي الوحدات التحليلية' : 'إجمالي الكلمات',
         valA: wordsA,
         valB: wordsB,
         unit: isSplitActive ? 'وحدة' : 'كلمة',
-        note: `نسبة الكلمات: ${(wordsA / (wordsB || 1)).toFixed(2)}x`
+        note: `${isSplitActive ? 'نسبة الوحدات' : 'نسبة الكلمات'}: ${(wordsA / (wordsB || 1)).toFixed(2)}x`
       },
       {
         id: 'avgAyahLength',
@@ -254,14 +260,20 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
       },
       {
         id: 'totalLetters',
-        label: 'إجمالي الحروف',
+        label: isBaselineActive ? 'إجمالي الحروف' : 'إجمالي الوحدات الحرفية',
         valA: sA.totalChars,
         valB: sB.totalChars,
-        unit: 'حرف',
-        note: `متوسط طول الوحدة: ${(sA.totalChars / (wordsA || 1)).toFixed(2)} حرف`
+        unit: isBaselineActive ? 'حرف' : 'وحدة حرفية',
+        note: `${isSplitActive ? 'متوسط طول الوحدة التحليلية' : 'متوسط طول الكلمة'}: ${(sA.totalChars / (wordsA || 1)).toFixed(2)} ${isBaselineActive ? 'حرف' : 'وحدة حرفية'}`
       }
     ];
-  }, [currentSurah, comparisonSurah, isSplitActive]);
+  }, [currentSurah, comparisonSurah, isSplitActive, isBaselineActive]);
+
+  const wordUnitSingular = isSplitActive ? 'وحدة تحليلية' : 'كلمة';
+  const wordUnitShort = isSplitActive ? 'وحدة' : 'كلمة';
+  const wordUnitPlural = isSplitActive ? 'وحدات' : 'كلمات';
+  const charUnitLabel = isBaselineActive ? 'حرف' : 'وحدة حرفية';
+  const charUnitAccusative = isBaselineActive ? 'حرفاً' : 'وحدة حرفية';
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
@@ -428,15 +440,16 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
           <div className={`p-3.5 rounded-[8px] border transition-all ${
             isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
           }`}>
-            <span className={`text-[11px] font-bold block mb-1 ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>{isSplitActive ? 'إجمالي الوحدات الكلامية' : 'إجمالي الكلمات'}</span>
+            <span className={`text-[11px] font-bold block mb-1 ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>{isSplitActive ? 'إجمالي الوحدات التحليلية' : 'إجمالي الكلمات'}</span>
             <div className="flex items-baseline gap-1">
               <span className="text-2xl font-black font-mono text-emerald-600 dark:text-emerald-400">
                 {getSurahWords(currentSurah).toLocaleString('en-US')}
               </span>
-              <span className={`text-[11px] font-bold ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>{isSplitActive ? 'وحدة' : 'كلمة'}</span>
+              <span className={`text-[11px] font-bold ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>{wordUnitShort}</span>
             </div>
             <span className={`text-[10px] block mt-1 ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>
-              {currentSurah.totalChars.toLocaleString('en-US')} حرفاً
+              {currentSurah.totalChars.toLocaleString('en-US')} {charUnitAccusative}
+              {isSplitActive ? ` • ${currentSurah.totalWords.toLocaleString('en-US')} كلمة إملائية` : ''}
             </span>
           </div>
 
@@ -466,7 +479,7 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
                 {getSurahTTR(currentSurah).toFixed(1)}%
               </span>
             </div>
-            <span className={`text-[10px] block mt-1 ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`} title="نسبة الكلمات المختلفة غير المكررة">
+            <span className={`text-[10px] block mt-1 ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`} title="نسبة المفردات المختلفة غير المكررة">
               {vocabAnalysis.totalUniqueWords} {isSplitActive ? 'وحدة مختلفة' : 'كلمة مختلفة'}
             </span>
           </div>
@@ -480,7 +493,7 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
               <span className="text-2xl font-black font-mono text-[#BE123C] dark:text-[#F43F5E] dark:text-rose-400">
                 {vocabAnalysis.hapaxCount}
               </span>
-              <span className={`text-[11px] font-bold ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>مفردة</span>
+              <span className={`text-[11px] font-bold ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>{isSplitActive ? 'وحدة معجمية' : 'مفردة'}</span>
             </div>
             <span className={`text-[10px] block mt-1 ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>
               جاءت مرة واحدة فقط بالسورة
@@ -577,7 +590,7 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
                   <span className={`text-xs px-2 py-0.5 rounded-[4px] font-mono font-bold ${
                     isLight ? 'bg-[#F7F2E8] text-[#8C6B37] border border-[#DED8C9]' : 'bg-[#2A2416] text-[#C5A16A] border border-[#3D331D]'
                   }`}>
-                    الآية #{verseAnalysis.longestAyah.numberInSurah} • {verseAnalysis.longestAyah.wordCount} كلمة
+                    الآية #{verseAnalysis.longestAyah.numberInSurah} • {verseAnalysis.longestAyah.wordCount} {wordUnitSingular}
                   </span>
                 </div>
                 <div className="p-3.5 rounded-[6px] bg-[#B8935F]/5 border border-amber-500/15 mb-3">
@@ -586,8 +599,8 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
                   </p>
                 </div>
                 <div className={`flex items-center justify-between text-xs font-bold ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>
-                  <span>عدد الحروف: {verseAnalysis.longestAyah.charCount} حرفاً</span>
-                  <span>تشكل {((verseAnalysis.longestAyah.wordCount / (currentSurah.totalWords || 1)) * 100).toFixed(1)}% من كلمات السورة</span>
+                  <span>عدد الحروف: {verseAnalysis.longestAyah.charCount} {charUnitAccusative}</span>
+                  <span>تشكل {((verseAnalysis.longestAyah.wordCount / (verseAnalysis.totalWords || 1)) * 100).toFixed(1)}% من {isSplitActive ? 'الوحدات التحليلية للسورة' : 'كلمات السورة'}</span>
                 </div>
               </div>
             )}
@@ -607,7 +620,7 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
                   <span className={`text-xs px-2 py-0.5 rounded-[4px] font-mono font-bold ${
                     isLight ? 'bg-[#EBF5F3] text-[#1A5C5C] border border-[#DED8C9]' : 'bg-[#163330] text-[#2B7470] border border-[#33433F]'
                   }`}>
-                    الآية #{verseAnalysis.shortestAyah.numberInSurah} • {verseAnalysis.shortestAyah.wordCount} كلمة
+                    الآية #{verseAnalysis.shortestAyah.numberInSurah} • {verseAnalysis.shortestAyah.wordCount} {wordUnitSingular}
                   </span>
                 </div>
                 <div className="p-3.5 rounded-[6px] bg-[#1A5C5C]/5 border border-[#1A5C5C]/15 dark:bg-[#2B7470]/5 dark:border-[#2B7470]/15 mb-3">
@@ -616,8 +629,8 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
                   </p>
                 </div>
                 <div className={`flex items-center justify-between text-xs font-bold ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>
-                  <span>عدد الحروف: {verseAnalysis.shortestAyah.charCount} حرفاً</span>
-                  <span>متوسط طول الكلمة: {(verseAnalysis.shortestAyah.charCount / (verseAnalysis.shortestAyah.wordCount || 1)).toFixed(1)} حرف</span>
+                  <span>عدد الحروف: {verseAnalysis.shortestAyah.charCount} {charUnitAccusative}</span>
+                  <span>{isSplitActive ? 'متوسط طول الوحدة' : 'متوسط طول الكلمة'}: {(verseAnalysis.shortestAyah.charCount / (verseAnalysis.shortestAyah.wordCount || 1)).toFixed(1)} {charUnitLabel}</span>
                 </div>
               </div>
             )}
@@ -639,7 +652,7 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
               {/* Category 1: 1-5 words */}
               <div className={`p-3 rounded-[8px] border ${isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'}`}>
                 <div className="flex items-center justify-between text-xs font-bold mb-1.5">
-                  <span className="text-[#1A5C5C] dark:text-[#2B7470]">قصيرة جداً (1-5 كلمات)</span>
+                  <span className="text-[#1A5C5C] dark:text-[#2B7470]">قصيرة جداً (1-5 {wordUnitPlural})</span>
                   <span className="font-mono">{verseAnalysis.lengthBuckets.short} آية</span>
                 </div>
                 <div className="w-full h-1.5 rounded-[3px] bg-[#E8E2D6] dark:bg-[#121C1B] overflow-hidden mb-1">
@@ -656,7 +669,7 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
               {/* Category 2: 6-15 words */}
               <div className={`p-3 rounded-[8px] border ${isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'}`}>
                 <div className="flex items-center justify-between text-xs font-bold mb-1.5">
-                  <span className="text-emerald-700 dark:text-emerald-400">متوسطة (6-15 كلمة)</span>
+                  <span className="text-emerald-700 dark:text-emerald-400">متوسطة (6-15 {wordUnitShort})</span>
                   <span className="font-mono">{verseAnalysis.lengthBuckets.medium} آية</span>
                 </div>
                 <div className="w-full h-1.5 rounded-[3px] bg-[#E8E2D6] dark:bg-[#121C1B] overflow-hidden mb-1">
@@ -673,7 +686,7 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
               {/* Category 3: 16-30 words */}
               <div className={`p-3 rounded-[8px] border ${isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'}`}>
                 <div className="flex items-center justify-between text-xs font-bold mb-1.5">
-                  <span className="text-[#8C6B37] dark:text-[#C5A16A]">طويلة (16-30 كلمة)</span>
+                  <span className="text-[#8C6B37] dark:text-[#C5A16A]">طويلة (16-30 {wordUnitShort})</span>
                   <span className="font-mono">{verseAnalysis.lengthBuckets.long} آية</span>
                 </div>
                 <div className="w-full h-1.5 rounded-[3px] bg-[#E8E2D6] dark:bg-[#121C1B] overflow-hidden mb-1">
@@ -690,7 +703,7 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
               {/* Category 4: > 30 words */}
               <div className={`p-3 rounded-[8px] border ${isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'}`}>
                 <div className="flex items-center justify-between text-xs font-bold mb-1.5">
-                  <span className="text-[#3A4A47] dark:text-[#B7C1BC]">طويلة جداً (&gt; 30 كلمة)</span>
+                  <span className="text-[#3A4A47] dark:text-[#B7C1BC]">طويلة جداً (&gt; 30 {wordUnitShort})</span>
                   <span className="font-mono">{verseAnalysis.lengthBuckets.veryLong} آية</span>
                 </div>
                 <div className="w-full h-1.5 rounded-[3px] bg-[#E8E2D6] dark:bg-[#121C1B] overflow-hidden mb-1">
@@ -717,7 +730,7 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
                   <span>تدرج أطوال الآيات عبر السورة (Verse-by-Verse Length)</span>
                 </h4>
                 <p className={`text-xs ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>
-                  كل شريط يمثل آية بترتيبها، وارتفاعه يوضح عدد كلماتها لبيان تتابع النَفَس القرآني
+                  كل شريط يمثل آية بترتيبها، وارتفاعه يوضح عدد {isSplitActive ? 'وحداتها التحليلية' : 'كلماتها'} لبيان تتابع النَفَس القرآني
                 </p>
               </div>
               <span className={`text-xs font-mono font-bold ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>
@@ -736,7 +749,7 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
                   <div
                     key={a.numberInSurah}
                     className="flex flex-col items-center gap-1 group relative cursor-pointer min-w-[14px] flex-1 max-w-[28px]"
-                    title={`الآية #${a.numberInSurah}: ${a.wordCount} كلمة (${a.textSimple.slice(0, 35)}...)`}
+                    title={`الآية #${a.numberInSurah}: ${a.wordCount} ${wordUnitSingular} (${a.textSimple.slice(0, 35)}...)`}
                   >
                     <div 
                       className={`w-full rounded-t transition-all ${
@@ -783,9 +796,9 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
           }`}>
             <Info className="w-5 h-5 text-[#8C6B37] dark:text-[#C5A16A] shrink-0 mt-0.5" />
             <div className="text-xs leading-relaxed">
-              <strong className="block text-sm font-black mb-1">ماذا يعني التنوع المعجمي ({currentSurah.vocabularyDiversity.toFixed(1)}%)؟</strong>
+              <strong className="block text-sm font-black mb-1">ماذا يعني التنوع المعجمي ({getSurahTTR(currentSurah).toFixed(1)}%)؟</strong>
               <p>
-                يقيس مؤشر التنوع المعجمي (Type-Token Ratio) ثراء قاموس السورة: من بين كل 100 كلمة تقرأها في {formatSurahName(currentSurah.name)}، هناك تقريباً <strong>{Math.round(currentSurah.vocabularyDiversity)} كلمة فريدة وجديدة</strong> لم تتكرر، بينما باقي الكلمات هي مفردات متكررة تؤكد على المحاور الموضوعية الرئيسية للسورة.
+                يقيس مؤشر التنوع المعجمي (Type-Token Ratio) ثراء قاموس السورة: من بين كل 100 {wordUnitSingular} تقرأها في {formatSurahName(currentSurah.name)}، هناك تقريباً <strong>{Math.round(getSurahTTR(currentSurah))} {isSplitActive ? 'وحدة معجمية فريدة' : 'كلمة فريدة وجديدة'}</strong> لم تتكرر، بينما باقي {isSplitActive ? 'الوحدات' : 'الكلمات'} هي مفردات متكررة تؤكد على المحاور الموضوعية الرئيسية للسورة.
               </p>
             </div>
           </div>
@@ -858,7 +871,7 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
                 <span className={`text-xs px-2 py-0.5 rounded-[4px] font-mono font-bold ${
                   isLight ? 'bg-[#BE123C]/10 text-[#BE123C] border border-[#BE123C]/20' : 'bg-[#F43F5E]/15 text-[#F4F0E7] border border-[#F43F5E]/30'
                 }`}>
-                  {vocabAnalysis.hapaxCount} كلمة
+                  {vocabAnalysis.hapaxCount} {wordUnitShort}
                 </span>
               </div>
               <p className={`text-xs ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'} mb-4`}>
@@ -882,7 +895,7 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
 
               {vocabAnalysis.hapaxCount > vocabAnalysis.hapaxSample.length && (
                 <p className={`text-[11px] mt-3 border-t pt-2 text-center ${isLight ? 'text-[#53605E] border-[#E8E2D6]' : 'text-[#B7C1BC] border-[#1C423E]'}`}>
-                  عرض عينة من {vocabAnalysis.hapaxSample.length} كلمة من إجمالي {vocabAnalysis.hapaxCount} كلمة وحيدة الورود بالسورة
+                  عرض عينة من {vocabAnalysis.hapaxSample.length} {wordUnitShort} من إجمالي {vocabAnalysis.hapaxCount} {wordUnitShort} وحيدة الورود بالسورة
                 </p>
               )}
             </div>

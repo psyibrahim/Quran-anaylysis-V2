@@ -32,9 +32,14 @@ import {
   computeClusterStats,
 } from '../data/sahabaClusters';
 import { useTheme } from '../context/ThemeContext';
-import { useQuranCorpus } from '../context/QuranCorpusContext';
-import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
-import { getTerminalCategories } from '../utils/statisticalStandardsEngine';
+import { useSafeQuranCorpus } from '../context/QuranCorpusContext';
+import { useSafeStatisticalStandards } from '../context/StatisticalStandardsContext';
+import {
+  BASELINE_STANDARD_PROFILE,
+  getTerminalCategories,
+  isAnalyticalSplitActive,
+} from '../utils/statisticalStandardsEngine';
+import { getEffectiveSurahsAndStats } from '../utils/statisticalStandardsIntegration';
 import { formatSurahName } from '../utils/arabic';
 
 interface SahabaClustersChartsProps {
@@ -67,9 +72,38 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
-  const { activeMushaf } = useQuranCorpus();
-  const { activeProfile, isBaselineActive } = useStatisticalStandards();
+  const corpusCtx = useSafeQuranCorpus();
+  const standardsCtx = useSafeStatisticalStandards();
+  const activeProfile = standardsCtx?.activeProfile ?? BASELINE_STANDARD_PROFILE;
+  const isBaselineActive = standardsCtx?.isBaselineActive ?? true;
+  const isSplitActive = isAnalyticalSplitActive(activeProfile);
+  const propMushaf =
+    (surahs[0] as any)?.mushaf ||
+    (surahs[1]?.totalAyahs === 285 ? 'madani' : undefined);
+  const activeMushaf = propMushaf || corpusCtx?.activeMushaf || 'kufi';
   const categoryCount = useMemo(() => getTerminalCategories(activeProfile).length, [activeProfile]);
+
+  const effectiveSurahs = useMemo(() => {
+    if (!corpusCtx) return surahs;
+    const needsSplitEnrichment =
+      isSplitActive && surahs.some(s => s.totalAnalyticalUnits === undefined);
+    const shouldResolveFromCtx =
+      surahs === corpusCtx.surahs || needsSplitEnrichment;
+    if (!shouldResolveFromCtx) return surahs;
+    const dataset =
+      activeMushaf === 'madani' ? corpusCtx.madaniDataset : corpusCtx.kufiDataset;
+    return getEffectiveSurahsAndStats(
+      dataset.corpus,
+      surahs,
+      dataset.letterStats,
+      activeProfile,
+      activeMushaf,
+      dataset.macroStats
+    ).surahs;
+  }, [corpusCtx, surahs, isSplitActive, activeMushaf, activeProfile]);
+
+  const getSurahActiveWords = (s: SurahData) =>
+    isSplitActive ? (s.totalAnalyticalUnits ?? s.totalWords) : s.totalWords;
 
   const [activeChartTab, setActiveChartTab] = useState<'rhythm' | 'surahs' | 'volume' | 'cohesion'>(
     section === 'homogeneity-clr' ? 'cohesion' : 'rhythm'
@@ -89,17 +123,17 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
 
   const clustersStats = useMemo(() => {
     return SAHABA_CLUSTERS.map(cDef =>
-      computeClusterStats(cDef, surahs, similarityMatrix, activeMushaf, activeProfile)
+      computeClusterStats(cDef, effectiveSurahs, similarityMatrix, activeMushaf, activeProfile)
     );
-  }, [surahs, similarityMatrix, activeMushaf, activeProfile]);
+  }, [effectiveSurahs, similarityMatrix, activeMushaf, activeProfile]);
 
   const totalQuranWords = useMemo(
-    () => surahs.reduce((sum, s) => sum + s.totalWords, 0),
-    [surahs]
+    () => effectiveSurahs.reduce((sum, s) => sum + getSurahActiveWords(s), 0),
+    [effectiveSurahs, isSplitActive]
   );
   const totalQuranAyahs = useMemo(
-    () => surahs.reduce((sum, s) => sum + s.totalAyahs, 0),
-    [surahs]
+    () => effectiveSurahs.reduce((sum, s) => sum + s.totalAyahs, 0),
+    [effectiveSurahs]
   );
 
   const chartData = useMemo(() => {
@@ -149,7 +183,8 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
 
   const drillDownSurahsData = useMemo(() => {
     return selectedClusterStats.surahs.map(s => {
-      const avgWords = s.totalAyahs > 0 ? Number((s.totalWords / s.totalAyahs).toFixed(1)) : 0;
+      const words = getSurahActiveWords(s);
+      const avgWords = s.totalAyahs > 0 ? Number((words / s.totalAyahs).toFixed(1)) : 0;
       const fillColor = s.number === 50
         ? isLight
           ? '#8C6B37'
@@ -164,7 +199,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
         number: s.number,
         name: s.name,
         displayName: `${s.number}. ${s.name.replace(/^سورة\s+/, '')}`,
-        words: s.totalWords,
+        words,
         ayahs: s.totalAyahs,
         avgWords,
         isMeccan: s.isMeccan,
@@ -172,7 +207,14 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
         color: fillColor,
       };
     });
-  }, [selectedClusterStats, isLight]);
+  }, [selectedClusterStats, isLight, isSplitActive]);
+
+  const unitShort = isSplitActive ? 'وحدة' : 'كلمة';
+  const unitPlural = isSplitActive ? 'وحدات' : 'كلمات';
+  const unitPerAyahShort = isSplitActive ? 'و/آ' : 'ك/آ';
+  const unitPerAyahLabel = isSplitActive ? 'وحدة/آية' : 'كلمة/آية';
+  const charPerAyahShort = isBaselineActive ? 'ح/آ' : 'و.ح/آ';
+  const charPerAyahLabel = isBaselineActive ? 'حرف/آية' : 'وحدة حرفية/آية';
 
   const c1Stats = clustersStats[0];
   const c7Stats = clustersStats[6];
@@ -587,7 +629,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
           <div className={`rounded-[8px] p-2.5 border ${cardClass}`}>
             <span className="text-[10px] text-[#1A5C5C] dark:text-[#79A9A0] block">انحدار الإيقاع</span>
             <strong className="text-base text-[#1A5C5C] dark:text-[#79A9A0]">
-              {c1Stats?.avgAyahWords} ← {c7Stats?.avgAyahWords} ك/آ
+              {c1Stats?.avgAyahWords} ← {c7Stats?.avgAyahWords} {unitPerAyahShort}
             </strong>
           </div>
           <div className={`rounded-[8px] p-2.5 border ${cardClass}`}>
@@ -606,7 +648,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
         <div className="flex items-center gap-2 min-w-0">
           <BarChart3 className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0] shrink-0" />
           <h3 className="text-sm font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
-            الإيقاع النظمي والكتلة النصية ({activeMushaf === 'madani' ? 'ورش' : 'حفص'})
+            الإيقاع النظمي والكتلة النصية ({activeMushaf === 'madani' ? 'ورش' : 'حفص'}{isSplitActive ? ' · وحدات تحليلية' : ''})
           </h3>
         </div>
 
@@ -674,11 +716,11 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
               <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#53605E] dark:text-[#A8BCB9]">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-3 h-0.5 bg-[#1A5C5C] dark:bg-[#2B7470] inline-block" />
-                  <span>كلمة/آية</span>
+                  <span>{unitPerAyahLabel}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-3 h-0.5 bg-[#8C6B37] dark:bg-[#C5A16A] inline-block" />
-                  <span>حرف/آية</span>
+                  <span>{charPerAyahLabel}</span>
                 </span>
               </div>
             </div>
@@ -713,7 +755,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
                     tickCount={6}
                     stroke={isLight ? '#1A5C5C' : '#79A9A0'}
                     fontSize={10}
-                    tickFormatter={v => `${v} ك`}
+                    tickFormatter={v => `${v} ${isSplitActive ? 'و' : 'ك'}`}
                   />
                   <YAxis
                     yAxisId="right"
@@ -727,8 +769,12 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
                   <Tooltip
                     contentStyle={tooltipStyle}
                     formatter={(value: any, name: any) => {
-                      if (name === 'متوسط كلمات الآية') return [`${value} ك/آ`, name];
-                      if (name === 'متوسط حروف الآية') return [`${value} ح/آ`, name];
+                      if (name === 'متوسط كلمات الآية' || name === 'متوسط وحدات الآية') {
+                        return [`${value} ${unitPerAyahShort}`, isSplitActive ? 'متوسط وحدات الآية' : 'متوسط كلمات الآية'];
+                      }
+                      if (name === 'متوسط حروف الآية' || name === 'متوسط الوحدات الحرفية/آية') {
+                        return [`${value} ${charPerAyahShort}`, isBaselineActive ? 'متوسط حروف الآية' : 'متوسط الوحدات الحرفية/آية'];
+                      }
                       return [value, name];
                     }}
                     labelFormatter={(label: any) => `${label}`}
@@ -737,6 +783,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
                     yAxisId="left"
                     type="monotone"
                     dataKey="متوسط كلمات الآية"
+                    name={isSplitActive ? 'متوسط وحدات الآية' : 'متوسط كلمات الآية'}
                     stroke={isLight ? '#1A5C5C' : '#2B7470'}
                     strokeWidth={2.5}
                     fillOpacity={1}
@@ -753,6 +800,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
                     yAxisId="right"
                     type="monotone"
                     dataKey="متوسط حروف الآية"
+                    name={isBaselineActive ? 'متوسط حروف الآية' : 'متوسط الوحدات الحرفية/آية'}
                     stroke={isLight ? '#8C6B37' : '#C5A16A'}
                     strokeWidth={2}
                     strokeDasharray="4 4"
@@ -770,9 +818,9 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
 
             <div className={`px-3 py-2 rounded-[6px] border text-[11px] font-mono tabular-nums flex flex-wrap items-center justify-between gap-2 ${wellClass}`}>
               <span className="text-[#0F1419] dark:text-[#F4F0E7]">
-                <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">C1: {c1Stats?.avgAyahWords} ك/آ</strong> ({c1Stats?.avgAyahChars} ح/آ)
+                <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">C1: {c1Stats?.avgAyahWords} {unitPerAyahShort}</strong> ({c1Stats?.avgAyahChars} {charPerAyahShort})
                 <span className="mx-1.5 text-[#B8935F]">←</span>
-                <strong className="text-[#8C6B37] dark:text-[#C5A16A]">C7: {c7Stats?.avgAyahWords} ك/آ</strong> ({c7Stats?.avgAyahChars} ح/آ)
+                <strong className="text-[#8C6B37] dark:text-[#C5A16A]">C7: {c7Stats?.avgAyahWords} {unitPerAyahShort}</strong> ({c7Stats?.avgAyahChars} {charPerAyahShort})
               </span>
               <span className="text-[#53605E] dark:text-[#A8BCB9]">
                 انخفاض طول الآية: {c1Stats?.avgAyahWords ? Math.round(((c1Stats.avgAyahWords - c7Stats.avgAyahWords) / c1Stats.avgAyahWords) * 100) : 79}%
@@ -882,10 +930,10 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
           <>
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums">
               <span className="font-bold font-heading text-sm text-[#0F1419] dark:text-[#F4F0E7]">
-                حصة الكلمات مقابل حصة الآيات (%) عبر العناقيد السبعة
+                {isSplitActive ? 'حصة الوحدات التحليلية مقابل حصة الآيات (%)' : 'حصة الكلمات مقابل حصة الآيات (%)'} عبر العناقيد السبعة
               </span>
               <span className="text-[11px] text-[#53605E] dark:text-[#A8BCB9]">
-                {totalQuranWords.toLocaleString('en-US')} كلمة · {totalQuranAyahs.toLocaleString('en-US')} آية
+                {totalQuranWords.toLocaleString('en-US')} {isSplitActive ? 'وحدة تحليلية' : 'كلمة'} · {totalQuranAyahs.toLocaleString('en-US')} آية
               </span>
             </div>
 
@@ -921,6 +969,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
                   />
                   <Bar
                     dataKey="حصة الكلمات %"
+                    name={isSplitActive ? 'حصة الوحدات التحليلية %' : 'حصة الكلمات %'}
                     fill={isLight ? '#1A5C5C' : '#2B7470'}
                     radius={[4, 4, 0, 0]}
                     maxBarSize={42}
@@ -941,10 +990,10 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
 
             <div className={`px-3 py-2 rounded-[6px] border text-[11px] font-mono tabular-nums flex flex-wrap items-center justify-between gap-2 ${wellClass}`}>
               <span className="text-[#0F1419] dark:text-[#F4F0E7]">
-                <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">C1:</strong> 2.6% سور ← {c1Stats?.percentageOfQuranWords}% كلمات
+                <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">C1:</strong> 2.6% سور ← {c1Stats?.percentageOfQuranWords}% {unitPlural}
               </span>
               <span className="text-[#53605E] dark:text-[#A8BCB9]">
-                <strong className="text-[#8C6B37] dark:text-[#C5A16A]">C7:</strong> 56.1% سور ← {c7Stats?.percentageOfQuranWords}% كلمات
+                <strong className="text-[#8C6B37] dark:text-[#C5A16A]">C7:</strong> 56.1% سور ← {c7Stats?.percentageOfQuranWords}% {unitPlural}
               </span>
             </div>
           </>
@@ -999,7 +1048,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
             <div className={`inline-flex items-center gap-0.5 p-0.5 rounded-[6px] border font-sans-arabic text-[11px] ${wellClass}`}>
               {(
                 [
-                  { id: 'words', label: 'الكلمات' },
+                  { id: 'words', label: isSplitActive ? 'الوحدات التحليلية' : 'الكلمات' },
                   { id: 'ayahs', label: 'الآيات' },
                   { id: 'avgWords', label: 'متوسط الآية' },
                 ] as const
@@ -1090,9 +1139,11 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
               <Tooltip
                 contentStyle={tooltipStyle}
                 formatter={(val: any) => {
-                  if (surahMetric === 'words') return [`${Number(val).toLocaleString('en-US')} كلمة`, 'الكلمات'];
+                  if (surahMetric === 'words') {
+                    return [`${Number(val).toLocaleString('en-US')} ${unitShort}`, isSplitActive ? 'الوحدات التحليلية' : 'الكلمات'];
+                  }
                   if (surahMetric === 'ayahs') return [`${val} آية`, 'الآيات'];
-                  return [`${val} كلمة/آية`, 'متوسط الآية'];
+                  return [`${val} ${unitPerAyahLabel}`, 'متوسط الآية'];
                 }}
                 labelFormatter={(_label: any, payload: any) => {
                   const p = payload?.[0]?.payload;
@@ -1133,10 +1184,10 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
             <span className="mx-1.5 text-[#B8935F]">·</span>
             <strong>{selectedClusterStats.totalAyahs.toLocaleString('en-US')}</strong> آية ({selectedClusterStats.percentageOfQuranAyahs}%)
             <span className="mx-1.5 text-[#B8935F]">·</span>
-            متوسط الآية <strong>{selectedClusterStats.avgAyahWords}</strong> ك/آ
+            متوسط الآية <strong>{selectedClusterStats.avgAyahWords}</strong> {unitPerAyahShort}
           </span>
           <span className="text-[#53605E] dark:text-[#A8BCB9]">
-            <strong>{selectedClusterStats.totalWords.toLocaleString('en-US')}</strong> كلمة ({selectedClusterStats.percentageOfQuranWords}% من المصحف)
+            <strong>{selectedClusterStats.totalWords.toLocaleString('en-US')}</strong> {isSplitActive ? 'وحدة تحليلية' : 'كلمة'} ({selectedClusterStats.percentageOfQuranWords}% من المصحف)
           </span>
         </div>
       </section>
