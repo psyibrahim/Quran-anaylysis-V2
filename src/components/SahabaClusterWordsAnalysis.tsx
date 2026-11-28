@@ -1829,6 +1829,7 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
           corpusSurah={selectedWordForModal.corpusSurah}
           lexicalOptions={effectiveLexicalOptions}
           normalizationLevel={effectiveNormLevel}
+          activeProfile={activeProfile}
           onOpenInReader={onOpenInReader}
           designVariant="rhyme-reference"
         />

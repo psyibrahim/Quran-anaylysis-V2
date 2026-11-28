@@ -20,21 +20,24 @@ import {
   RotateCcw
 } from 'lucide-react';
 import { QuranAyah, QuranSurahCorpus } from '../types';
+import { StatisticalStandardProfile, WordStatisticalRules } from '../types/statisticalStandards';
 import { 
   WordFrequencyItem, 
   LexicalFilterOptions, 
   LexicalNormalizationLevel,
   findMatchingAyahsForWord, 
   MatchedAyahResult,
-  cleanArabicWord
+  normalizeLexicalUnitWithWordRules,
+  normalizeOrthography,
+  resolveEffectiveLexicalOptionsForWordRules,
+  resolveEffectiveNormLevelForWordRules,
 } from '../utils/lexicalFilters';
+import { BASELINE_STANDARD_PROFILE } from '../utils/statisticalStandardsEngine';
 import { formatSurahName } from '../utils/arabic';
 import {
-  DEFAULT_ORTHOGRAPHIC_RULES,
   getSharedSearchEngine,
   HighlightSpanInput,
   mapWhitespaceTokens,
-  normalizeOrthographicText,
   parseSearchQuery,
 } from '../search';
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
@@ -42,10 +45,28 @@ import { HighlightedQuranText } from './search/HighlightedQuranText';
 import { SearchModeControl } from './search/SearchModeControl';
 import { useTheme } from '../context/ThemeContext';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
+import { useSafeStatisticalStandards } from '../context/StatisticalStandardsContext';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { Modal } from './overlay/Modal';
 
 const CLUSTER_MODAL_PAGE_SIZE = 30;
+
+function matchesSelectedVariant(
+  unitClean: string,
+  unitSurface: string,
+  variantFilter: string,
+  wordRules: WordStatisticalRules,
+  effectiveOptions: LexicalFilterOptions
+): boolean {
+  if (!variantFilter) return true;
+  if (unitClean === variantFilter || unitSurface === variantFilter) return true;
+  const targetClean =
+    normalizeLexicalUnitWithWordRules(variantFilter, wordRules, false).clean || variantFilter;
+  if (unitClean === targetClean) return true;
+  const normUnit = normalizeOrthography(unitClean, effectiveOptions);
+  const normTarget = normalizeOrthography(targetClean, effectiveOptions);
+  return Boolean(normUnit && normTarget && normUnit === normTarget);
+}
 
 export interface WordVersesModalProps {
   isOpen: boolean;
@@ -58,6 +79,7 @@ export interface WordVersesModalProps {
   corpusSurah?: QuranSurahCorpus;
   lexicalOptions?: LexicalFilterOptions;
   normalizationLevel?: LexicalNormalizationLevel;
+  activeProfile?: StatisticalStandardProfile;
   onOpenInReader?: (surahNumber: number, verseNumber?: number) => void;
   designVariant?: 'default' | 'rhyme-reference';
 }
@@ -73,12 +95,25 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
   corpusSurah,
   lexicalOptions,
   normalizationLevel = 'L3' as LexicalNormalizationLevel,
+  activeProfile,
   onOpenInReader,
   designVariant = 'default',
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
   const { activeMushaf } = useQuranCorpus();
+  const safeStandards = useSafeStatisticalStandards();
+
+  const effectiveProfile = activeProfile ?? safeStandards?.activeProfile ?? BASELINE_STANDARD_PROFILE;
+  const effectiveWordRules = effectiveProfile.wordRules;
+  const effectiveNormLevel = resolveEffectiveNormLevelForWordRules(
+    normalizationLevel,
+    effectiveWordRules
+  );
+  const effectiveLexicalOptions = useMemo(
+    () => resolveEffectiveLexicalOptionsForWordRules(lexicalOptions, effectiveWordRules),
+    [lexicalOptions, effectiveWordRules]
+  );
 
   const [copiedAyahNum, setCopiedAyahNum] = useState<number | null>(null);
   const [copiedAyahKey, setCopiedAyahKey] = useState<string | null>(null);
@@ -99,15 +134,17 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
   const [isHeaderCollapsed, setIsHeaderCollapsed] = useState<boolean>(false);
 
   useEffect(() => {
-    if (isOpen && designVariant === 'rhyme-reference') {
+    if (isOpen) {
       setSelectedVariantFilter(null);
-      setInternalSearch('');
-      setIsSearchOptionsOpen(false);
-      setCopiedAyahKey(null);
       setCurrentPage(1);
-      setIsScrolledDown(false);
-      if (scrollContainerRef.current) {
-        scrollContainerRef.current.scrollTop = 0;
+      if (designVariant === 'rhyme-reference') {
+        setInternalSearch('');
+        setIsSearchOptionsOpen(false);
+        setCopiedAyahKey(null);
+        setIsScrolledDown(false);
+        if (scrollContainerRef.current) {
+          scrollContainerRef.current.scrollTop = 0;
+        }
       }
     }
   }, [isOpen, word, surahNumber, designVariant]);
@@ -121,12 +158,26 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
     return findMatchingAyahsForWord(
       corpusSurah.ayahs,
       word,
-      lexicalOptions,
+      effectiveLexicalOptions,
       wordItem?.mergedVariants,
-      normalizationLevel,
-      wordItem?.matchedLemmas
+      effectiveNormLevel,
+      wordItem?.matchedLemmas,
+      effectiveProfile,
+      wordItem
+        ? {
+            wordItem,
+            isTargetProcessedKey: word.trim() === wordItem.word,
+          }
+        : undefined
     );
-  }, [corpusSurah, word, lexicalOptions, wordItem?.mergedVariants, wordItem?.matchedLemmas, normalizationLevel]);
+  }, [
+    corpusSurah,
+    word,
+    effectiveLexicalOptions,
+    effectiveNormLevel,
+    effectiveProfile,
+    wordItem,
+  ]);
 
   // Pre-calculate full merged variants breakdown with exact counts
   const actualMergedVariants = useMemo(() => {
@@ -136,11 +187,21 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
     const counts: Record<string, number> = {};
     (matchingAyahs || []).forEach(item => {
       if (!item || !item.ayah) return;
+      if (item.matchedUnits && item.matchedUnits.length > 0) {
+        item.matchedUnits.forEach(unit => {
+          const v = unit.clean || unit.surface;
+          if (v) {
+            counts[v] = (counts[v] || 0) + 1;
+          }
+        });
+        return;
+      }
       const tokens = (item.ayah.textUthmani || item.ayah.textSimple || '').trim().split(/\s+/);
       (item.matchedTokenIndices || []).forEach(idx => {
         const raw = tokens[idx];
         if (raw) {
-          const v = cleanArabicWord(raw) || raw;
+          const v =
+            normalizeLexicalUnitWithWordRules(raw, effectiveWordRules, false).clean || raw;
           if (v) {
             counts[v] = (counts[v] || 0) + 1;
           }
@@ -150,7 +211,7 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
     return Object.entries(counts)
       .map(([variant, count]) => ({ variant, count }))
       .sort((a, b) => b.count - a.count);
-  }, [wordItem?.mergedVariants, matchingAyahs]);
+  }, [wordItem?.mergedVariants, matchingAyahs, effectiveWordRules]);
 
   // Filter matching ayahs by internal search query and selected merged variant filter
   const displayedAyahs = useMemo(() => {
@@ -158,26 +219,31 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
 
     // 1. Filter by specific merged variant if selected by user
     if (selectedVariantFilter) {
-      const cleanVar = cleanArabicWord(selectedVariantFilter) || selectedVariantFilter;
-      const normVar = normalizeOrthographicText(selectedVariantFilter, DEFAULT_ORTHOGRAPHIC_RULES).text;
-
       list = list.filter(item => {
         if (!item || !item.ayah) return false;
+        if (item.matchedUnits && item.matchedUnits.length > 0) {
+          return item.matchedUnits.some(unit =>
+            matchesSelectedVariant(
+              unit.clean,
+              unit.surface,
+              selectedVariantFilter,
+              effectiveWordRules,
+              effectiveLexicalOptions
+            )
+          );
+        }
         const tokens = (item.ayah.textUthmani || item.ayah.textSimple || '').trim().split(/\s+/);
-
         return (item.matchedTokenIndices || []).some(idx => {
           const raw = tokens[idx];
           if (!raw) return false;
-          const std = cleanArabicWord(raw);
-
-          return (
-            std === selectedVariantFilter ||
-            std === cleanVar ||
-            raw === selectedVariantFilter ||
-            std.replace(/ى/g, 'ي') === cleanVar.replace(/ى/g, 'ي') ||
-            std.replace(/ي/g, 'ى') === cleanVar.replace(/ي/g, 'ى') ||
-            std.replace(/ة/g, 'ه') === cleanVar.replace(/ة/g, 'ه') ||
-            normalizeOrthographicText(std, DEFAULT_ORTHOGRAPHIC_RULES).text === normVar
+          const unitClean =
+            normalizeLexicalUnitWithWordRules(raw, effectiveWordRules, false).clean || raw;
+          return matchesSelectedVariant(
+            unitClean,
+            raw,
+            selectedVariantFilter,
+            effectiveWordRules,
+            effectiveLexicalOptions
           );
         });
       });
@@ -206,7 +272,17 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
         mushafRasmRules: unifiedSearch.mushafRasmRules,
       });
     });
-  }, [matchingAyahs, activeInternalSearch, selectedVariantFilter, searchEngine, unifiedSearch.searchMode, unifiedSearch.orthographicRules, unifiedSearch.mushafRasmRules]);
+  }, [
+    matchingAyahs,
+    activeInternalSearch,
+    selectedVariantFilter,
+    effectiveWordRules,
+    effectiveLexicalOptions,
+    searchEngine,
+    unifiedSearch.searchMode,
+    unifiedSearch.orthographicRules,
+    unifiedSearch.mushafRasmRules,
+  ]);
 
   const internalSearchParsed = useMemo(() => {
     const rawQ = internalSearch.trim();
@@ -764,23 +840,32 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
                               .filter(sp => sp.rawEnd > sp.rawStart)
                           : [];
                         const isInternalMatch = tokenInternalSpans.length > 0;
-                        const isPrimaryMatch = isTokenMatched && (
-                          !selectedVariantFilter ||
-                          (() => {
-                            const std = cleanArabicWord(tok);
-                            const cleanVar = cleanArabicWord(selectedVariantFilter) || selectedVariantFilter;
-                            return (
-                              std === selectedVariantFilter ||
-                              std === cleanVar ||
-                              tok === selectedVariantFilter ||
-                              std.replace(/ى/g, 'ي') === cleanVar.replace(/ى/g, 'ي') ||
-                              std.replace(/ي/g, 'ى') === cleanVar.replace(/ي/g, 'ى') ||
-                              std.replace(/ة/g, 'ه') === cleanVar.replace(/ة/g, 'ه') ||
-                              normalizeOrthographicText(std, DEFAULT_ORTHOGRAPHIC_RULES).text ===
-                                normalizeOrthographicText(selectedVariantFilter, DEFAULT_ORTHOGRAPHIC_RULES).text
-                            );
-                          })()
-                        );
+                        const isPrimaryMatch =
+                          isTokenMatched &&
+                          (!selectedVariantFilter ||
+                            (item.matchedUnits && item.matchedUnits.length > 0
+                              ? item.matchedUnits.some(
+                                  unit =>
+                                    unit.tokenIndex === tIdx &&
+                                    matchesSelectedVariant(
+                                      unit.clean,
+                                      unit.surface,
+                                      selectedVariantFilter,
+                                      effectiveWordRules,
+                                      effectiveLexicalOptions
+                                    )
+                                )
+                              : matchesSelectedVariant(
+                                  normalizeLexicalUnitWithWordRules(
+                                    tok,
+                                    effectiveWordRules,
+                                    false
+                                  ).clean || tok,
+                                  tok,
+                                  selectedVariantFilter,
+                                  effectiveWordRules,
+                                  effectiveLexicalOptions
+                                )));
 
                         if (isPrimaryMatch) {
                           return (
@@ -1405,23 +1490,32 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
                               .filter(sp => sp.rawEnd > sp.rawStart)
                           : [];
                         const isInternalMatch = tokenInternalSpans.length > 0;
-                        const isPrimaryMatch = isTokenMatched && (
-                          !selectedVariantFilter ||
-                          (() => {
-                            const std = cleanArabicWord(tok);
-                            const cleanVar = cleanArabicWord(selectedVariantFilter) || selectedVariantFilter;
-                            return (
-                              std === selectedVariantFilter ||
-                              std === cleanVar ||
-                              tok === selectedVariantFilter ||
-                              std.replace(/ى/g, 'ي') === cleanVar.replace(/ى/g, 'ي') ||
-                              std.replace(/ي/g, 'ى') === cleanVar.replace(/ي/g, 'ى') ||
-                              std.replace(/ة/g, 'ه') === cleanVar.replace(/ة/g, 'ه') ||
-                              normalizeOrthographicText(std, DEFAULT_ORTHOGRAPHIC_RULES).text ===
-                                normalizeOrthographicText(selectedVariantFilter, DEFAULT_ORTHOGRAPHIC_RULES).text
-                            );
-                          })()
-                        );
+                        const isPrimaryMatch =
+                          isTokenMatched &&
+                          (!selectedVariantFilter ||
+                            (item.matchedUnits && item.matchedUnits.length > 0
+                              ? item.matchedUnits.some(
+                                  unit =>
+                                    unit.tokenIndex === tIdx &&
+                                    matchesSelectedVariant(
+                                      unit.clean,
+                                      unit.surface,
+                                      selectedVariantFilter,
+                                      effectiveWordRules,
+                                      effectiveLexicalOptions
+                                    )
+                                )
+                              : matchesSelectedVariant(
+                                  normalizeLexicalUnitWithWordRules(
+                                    tok,
+                                    effectiveWordRules,
+                                    false
+                                  ).clean || tok,
+                                  tok,
+                                  selectedVariantFilter,
+                                  effectiveWordRules,
+                                  effectiveLexicalOptions
+                                )));
 
                         if (isPrimaryMatch) {
                           return (

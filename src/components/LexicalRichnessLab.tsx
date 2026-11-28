@@ -10,6 +10,13 @@ import {
 import {
   ZipfTierPoint
 } from '../utils/lexicalMetrics';
+import {
+  DEFAULT_LEXICAL_OPTIONS,
+  LexicalFilterOptions,
+  WordFrequencyItem,
+  resolveEffectiveLexicalOptionsForWordRules,
+  resolveEffectiveNormLevelForWordRules,
+} from '../utils/lexicalFilters';
 import { formatSurahName } from '../utils/arabic';
 import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { WordVersesModal } from './WordVersesModal';
@@ -164,6 +171,41 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
 
     return source;
   }, [distinctTiers, zipfDisplayRange, zipfScaleMode, analysis?.zipfIntercept, analysis?.zipfSlope]);
+
+  const effectiveNormLevelForModal = resolveEffectiveNormLevelForWordRules(
+    unifyLemmas ? 'L5' : 'L3',
+    activeProfile.wordRules
+  );
+
+  const effectiveLexicalOptionsForModal = useMemo<LexicalFilterOptions>(
+    () =>
+      resolveEffectiveLexicalOptionsForWordRules(
+        {
+          ...DEFAULT_LEXICAL_OPTIONS,
+          excludePrepositions: excludeStopwords,
+          excludeConjunctions: excludeStopwords,
+          excludeParticles: excludeStopwords,
+          excludePronounsAndNouns: excludeStopwords,
+        },
+        activeProfile.wordRules
+      ),
+    [excludeStopwords, activeProfile.wordRules]
+  );
+
+  const selectedWordItemForModal = useMemo<WordFrequencyItem | undefined>(() => {
+    if (!selectedWordForModal) return undefined;
+    const tw = analysis.topWords.find(item => item.word === selectedWordForModal);
+    if (!tw) return undefined;
+    return {
+      word: tw.word,
+      count: tw.count,
+      percentage: tw.percentage,
+      mergedVariants:
+        tw.variants && tw.variants.length > 0
+          ? tw.variants.map(v => ({ variant: v.variant, count: v.count }))
+          : undefined,
+    };
+  }, [selectedWordForModal, analysis.topWords]);
 
   const isDark = theme === 'dark';
   const isLight = !isDark;
@@ -1187,11 +1229,14 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
           isOpen={!!selectedWordForModal}
           onClose={() => setSelectedWordForModal(null)}
           word={selectedWordForModal}
+          wordItem={selectedWordItemForModal}
           surahName={analysis.surahName}
           surahNumber={analysis.surahNumber}
           totalSurahAyahs={currentSurah.totalAyahs || 0}
           corpusSurah={currentSurah}
-          normalizationLevel={unifyLemmas ? 'L5' : 'L3'}
+          lexicalOptions={effectiveLexicalOptionsForModal}
+          normalizationLevel={effectiveNormLevelForModal}
+          activeProfile={activeProfile}
           onOpenInReader={onSelectSurah}
         />
       )}

@@ -2267,8 +2267,13 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                             type="button"
                             onClick={() => {
                               const cSurah = corpus?.find(c => c.number === surah.number);
+                              const matchedWordItem =
+                                surahLexicalResults[sIdx]?.allFilteredWords?.find(
+                                  w => w.word === item.word
+                                );
                               setSelectedWordModalData({
                                 word: item.word,
+                                wordItem: matchedWordItem,
                                 surah,
                                 corpusSurah: cSurah,
                               });
@@ -2411,6 +2416,7 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
           corpusSurah={selectedWordModalData.corpusSurah}
           lexicalOptions={effectiveLexicalOptions}
           normalizationLevel={effectiveNormLevel}
+          activeProfile={activeProfile}
           onOpenInReader={onOpenInReader}
         />
       )}

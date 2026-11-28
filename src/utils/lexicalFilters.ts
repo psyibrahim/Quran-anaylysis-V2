@@ -16,6 +16,15 @@ import {
   isProtectedIntrinsicWord,
 } from './arabic';
 
+import type { StatisticalStandardProfile, WordStatisticalRules } from '../types/statisticalStandards';
+import {
+  BASELINE_STANDARD_PROFILE,
+  DEFAULT_WORD_RULES,
+  isAnalyticalSplitActive,
+  isGenuineArabicWordToken,
+  tokenizeStatisticalUnitsDetailed,
+} from './statisticalStandardsEngine';
+
 export {
   INTRINSIC_WAW_WORDS,
   INTRINSIC_FA_WORDS,
@@ -590,15 +599,409 @@ export function computeSharedVocabulary(
   }));
 }
 
+export interface MatchedUnitDetail {
+  tokenIndex: number;
+  surface: string;
+  clean: string;
+  processed: string;
+}
+
 export interface MatchedAyahResult {
   ayah: QuranAyah;
   occurrencesCount: number;
   matchedTokenIndices: number[];
+  matchedUnits?: MatchedUnitDetail[];
+}
+
+export interface FindMatchingAyahsMatchContext {
+  wordItem?: Pick<WordFrequencyItem, 'word' | 'mergedVariants' | 'matchedLemmas'>;
+  isTargetProcessedKey?: boolean;
+}
+
+export function resolveProfileAndWordRulesForMatching(
+  profileOrRules?: StatisticalStandardProfile | Partial<WordStatisticalRules>
+): { profile: StatisticalStandardProfile; wordRules: WordStatisticalRules } {
+  if (!profileOrRules) {
+    return {
+      profile: BASELINE_STANDARD_PROFILE,
+      wordRules: BASELINE_STANDARD_PROFILE.wordRules,
+    };
+  }
+  if ('wordRules' in profileOrRules && profileOrRules.wordRules) {
+    const wordRules: WordStatisticalRules = {
+      ...DEFAULT_WORD_RULES,
+      ...profileOrRules.wordRules,
+    };
+    return {
+      profile: {
+        ...(profileOrRules as StatisticalStandardProfile),
+        wordRules,
+      },
+      wordRules,
+    };
+  }
+  const wordRules: WordStatisticalRules = {
+    ...DEFAULT_WORD_RULES,
+    ...(profileOrRules as Partial<WordStatisticalRules>),
+  };
+  return {
+    profile: {
+      ...BASELINE_STANDARD_PROFILE,
+      wordRules,
+    },
+    wordRules,
+  };
+}
+
+export function resolveEffectiveLexicalOptionsForWordRules(
+  options: LexicalFilterOptions | undefined,
+  wordRules: WordStatisticalRules
+): LexicalFilterOptions {
+  const base = options ?? DEFAULT_LEXICAL_OPTIONS;
+  return {
+    ...base,
+    normalizeTaaMarbuta:
+      base.normalizeTaaMarbuta || wordRules.normalizeTaaMarbutaToHaaInLexical,
+  };
+}
+
+export function resolveEffectiveNormLevelForWordRules(
+  normLevel: LexicalNormalizationLevel | undefined,
+  wordRules: WordStatisticalRules
+): LexicalNormalizationLevel {
+  return wordRules.lemmatizationEnabled !== false && normLevel === 'L5' ? 'L5' : 'L3';
+}
+
+export function normalizeLexicalUnitWithWordRules(
+  rawToken: string,
+  wordRules: WordStatisticalRules = DEFAULT_WORD_RULES,
+  unifyLemmas = false
+): { clean: string; lemma: string } {
+  if (!rawToken) return { clean: '', lemma: '' };
+  const effectiveUnify = unifyLemmas && wordRules.lemmatizationEnabled !== false;
+
+  if (wordRules.stripDiacriticsInLexical) {
+    let clean = cleanQuranicWord(rawToken, {
+      normalizeAlifs: wordRules.normalizeAlifsInLexical,
+    });
+    if (!clean) {
+      return { clean: '', lemma: '' };
+    }
+    if (wordRules.normalizeTaaMarbutaToHaaInLexical) {
+      clean = clean.replace(/ة/g, 'ه');
+    }
+    if (!wordRules.preserveStandaloneHamzaInLexical) {
+      clean = clean.replace(/ء/g, '');
+    }
+    clean = clean.trim();
+    if (!clean) {
+      return { clean: '', lemma: '' };
+    }
+
+    let lemma = clean;
+    if (effectiveUnify) {
+      lemma = toCanonicalLexicalLemma(rawToken, {
+        inputStage: 'raw',
+        normalizeAlifs: wordRules.normalizeAlifsInLexical,
+      });
+      if (wordRules.normalizeTaaMarbutaToHaaInLexical) {
+        lemma = lemma.replace(/ة/g, 'ه');
+      }
+      if (!wordRules.preserveStandaloneHamzaInLexical) {
+        lemma = lemma.replace(/ء/g, '');
+      }
+      lemma = lemma.trim() || clean;
+    }
+
+    return { clean, lemma };
+  }
+
+  let text = rawToken
+    .replace(/[\uFEFF\u200B-\u200D\u200E\u200F]/g, '')
+    .replace(/[\u06D6-\u06ED\u0610-\u061A\u06DF-\u06E8\u0640\u06E5\u06E6]/g, '')
+    .replace(/[ۥۦ]/g, '')
+    .replace(/ے/g, 'ي');
+
+  if (wordRules.normalizeAlifsInLexical) {
+    text = text.replace(/\u0671/g, 'ا');
+  }
+  text = text.replace(/[^\u0621-\u064A\u0671\u064B-\u065F\u0670]/g, '').trim();
+
+  if (wordRules.normalizeTaaMarbutaToHaaInLexical) {
+    text = text.replace(/ة/g, 'ه');
+  }
+  if (!wordRules.preserveStandaloneHamzaInLexical) {
+    text = text.replace(/ء/g, '');
+  }
+
+  text = text.trim();
+  if (!text || !/[\u0621-\u064A\u0671]/.test(text)) {
+    return { clean: '', lemma: '' };
+  }
+
+  return { clean: text, lemma: text };
+}
+
+export function stripWordPrefixesForWordRules(
+  word: string,
+  options: LexicalFilterOptions,
+  wordRules: WordStatisticalRules
+): string {
+  if (!word) return '';
+  const anyPrefixStripping =
+    options.stripWawPrefix ||
+    options.stripFaPrefix ||
+    options.stripBaPrefix ||
+    options.stripLamPrefix ||
+    options.stripAlPrefix;
+
+  if (!anyPrefixStripping) {
+    return word;
+  }
+
+  if (wordRules.stripDiacriticsInLexical && wordRules.normalizeAlifsInLexical) {
+    return stripWordPrefixes(word, options);
+  }
+
+  let current = word;
+  const trimLeadingMarks = (str: string): string =>
+    wordRules.stripDiacriticsInLexical ? str : str.replace(/^[\u064B-\u065F\u0670]+/, '');
+  const countBaseLetters = (str: string): number =>
+    wordRules.stripDiacriticsInLexical
+      ? str.length
+      : str.replace(/[\u064B-\u065F\u0670]/g, '').length;
+
+  const anyCliticStripping =
+    options.stripWawPrefix ||
+    options.stripFaPrefix ||
+    options.stripBaPrefix ||
+    options.stripLamPrefix;
+
+  if (anyCliticStripping) {
+    const bareNorm = current
+      .replace(/[\u064B-\u065F\u0670]/g, '')
+      .replace(/[إأآٱ]/g, 'ا')
+      .replace(/ى/g, 'ي');
+    const allahTargets: string[] = [];
+    if (options.stripWawPrefix) allahTargets.push('والله');
+    if (options.stripFaPrefix) allahTargets.push('فالله');
+    if (options.stripBaPrefix) allahTargets.push('بالله');
+    if (options.stripLamPrefix) allahTargets.push('لله');
+    if (options.stripWawPrefix && options.stripLamPrefix) allahTargets.push('ولله');
+    if (options.stripFaPrefix && options.stripLamPrefix) allahTargets.push('فلله');
+    if (options.stripWawPrefix && options.stripBaPrefix) allahTargets.push('وبالله');
+    if (options.stripFaPrefix && options.stripBaPrefix) allahTargets.push('فبالله');
+
+    if (allahTargets.includes(bareNorm)) {
+      const alefChar = wordRules.normalizeAlifsInLexical ? 'ا' : 'ٱ';
+      if (wordRules.stripDiacriticsInLexical) {
+        return bareNorm === 'لله' || bareNorm === 'ولله' || bareNorm === 'فلله'
+          ? 'الله'
+          : current.replace(/^[وفبل]+/, '');
+      }
+      if (bareNorm === 'ولله' || bareNorm === 'فلله' || bareNorm === 'وبالله' || bareNorm === 'فبالله') {
+        const afterTwo = current.replace(/^[وف][\u064B-\u065F\u0670]*[بل][\u064B-\u065F\u0670]*/, '');
+        return bareNorm.endsWith('لله') ? alefChar + afterTwo : afterTwo;
+      }
+      return current.replace(/^[وفبل][\u064B-\u065F\u0670]*/, m =>
+        bareNorm === 'لله' ? alefChar + m.slice(1) : ''
+      );
+    }
+    if (options.stripWawPrefix && bareNorm === 'واللهم') {
+      return trimLeadingMarks(current.slice(1));
+    }
+  }
+
+  if (options.stripWawPrefix && current.startsWith('و') && countBaseLetters(current) >= 3) {
+    if (!isProtectedIntrinsicWord(current, INTRINSIC_WAW_WORDS, { normalizeYaa: options.normalizeYaa })) {
+      current = trimLeadingMarks(current.slice(1));
+    }
+  }
+
+  if (options.stripFaPrefix && current.startsWith('ف') && countBaseLetters(current) >= 3) {
+    if (!isProtectedIntrinsicWord(current, INTRINSIC_FA_WORDS, { normalizeYaa: options.normalizeYaa })) {
+      current = trimLeadingMarks(current.slice(1));
+    }
+  }
+
+  if (options.stripBaPrefix && current.startsWith('ب') && countBaseLetters(current) >= 3) {
+    if (!isProtectedIntrinsicWord(current, INTRINSIC_BA_WORDS, { normalizeYaa: options.normalizeYaa })) {
+      current = trimLeadingMarks(current.slice(1));
+    }
+  }
+
+  if (options.stripLamPrefix && countBaseLetters(current) >= 3) {
+    const bare = current.replace(/[\u064B-\u065F\u0670]/g, '');
+    if (bare === 'لله') {
+      current = wordRules.stripDiacriticsInLexical ? 'الله' : 'ا' + current.slice(1);
+    } else if (/^ل[\u064B-\u065F\u0670]*ل/.test(current) && countBaseLetters(current) >= 4) {
+      const afterFirstLam = trimLeadingMarks(current.slice(1));
+      const alefPrefix = wordRules.normalizeAlifsInLexical ? 'ا' : 'ٱ';
+      current = alefPrefix + afterFirstLam;
+    } else if (current.startsWith('ل')) {
+      if (!isProtectedIntrinsicWord(current, INTRINSIC_LAM_WORDS, { normalizeYaa: options.normalizeYaa })) {
+        current = trimLeadingMarks(current.slice(1));
+      }
+    }
+  }
+
+  if (options.stripAlPrefix && countBaseLetters(current) >= 4) {
+    const alMatch = current.match(/^[\u0627\u0671][\u064B-\u065F\u0670]*ل[\u064B-\u065F\u0670]*/);
+    if (alMatch && !isProtectedIntrinsicWord(current, PROTECTED_FROM_AL, { normalizeYaa: options.normalizeYaa })) {
+      current = current.slice(alMatch[0].length);
+    }
+  }
+
+  return current;
+}
+
+function hasVocalizationMarksForLexical(text: string): boolean {
+  return /[\u064B-\u065F\u0670\u06EA\u06EC]/.test(
+    text.replace(/[\uFEFF\u200B-\u200D\u06D6-\u06E9\u06EB\u06ED\u0640]/g, '')
+  );
+}
+
+export function normalizeLexicalQueryForWordRules(
+  rawText: string,
+  wordRules: WordStatisticalRules,
+  effectiveOptions: LexicalFilterOptions,
+  normLevel: LexicalNormalizationLevel,
+  mode: 'corpus' | 'query' = 'query'
+): { baseWord: string; processed: string; cleanSurface: string } {
+  const trimmed = rawText.trim();
+  if (!trimmed) {
+    return { baseWord: '', processed: '', cleanSurface: '' };
+  }
+
+  const effectiveLevel = resolveEffectiveNormLevelForWordRules(normLevel, wordRules);
+  let cleanSurface = '';
+  let baseWord = '';
+
+  if (mode === 'query' && effectiveLevel === 'L5' && wordRules.stripDiacriticsInLexical) {
+    const vocalized = hasVocalizationMarksForLexical(trimmed);
+    const l3Surface = normalizeLexicalUnitWithWordRules(trimmed, wordRules, false).clean;
+    cleanSurface = l3Surface;
+
+    if (!vocalized && (trimmed === 'وهم' || trimmed === 'فهم')) {
+      baseWord = trimmed;
+      if (wordRules.normalizeTaaMarbutaToHaaInLexical) {
+        baseWord = baseWord.replace(/ة/g, 'ه');
+      }
+      if (!wordRules.preserveStandaloneHamzaInLexical) {
+        baseWord = baseWord.replace(/ء/g, '');
+      }
+    } else if (!vocalized) {
+      let lemma = toCanonicalLexicalLemma(trimmed, {
+        inputStage: 'l3',
+        normalizeAlifs: wordRules.normalizeAlifsInLexical,
+      });
+      if (wordRules.normalizeTaaMarbutaToHaaInLexical) {
+        lemma = lemma.replace(/ة/g, 'ه');
+      }
+      if (!wordRules.preserveStandaloneHamzaInLexical) {
+        lemma = lemma.replace(/ء/g, '');
+      }
+      baseWord = lemma.trim() || l3Surface;
+    } else {
+      const normalized = normalizeLexicalUnitWithWordRules(trimmed, wordRules, true);
+      cleanSurface = normalized.clean;
+      baseWord = normalized.lemma;
+    }
+  } else {
+    const normalized = normalizeLexicalUnitWithWordRules(trimmed, wordRules, effectiveLevel === 'L5');
+    cleanSurface = normalized.clean;
+    baseWord = effectiveLevel === 'L5' ? normalized.lemma : normalized.clean;
+  }
+
+  if (!baseWord) {
+    return { baseWord: '', processed: '', cleanSurface: '' };
+  }
+
+  const stripped = stripWordPrefixesForWordRules(baseWord, effectiveOptions, wordRules);
+  const processed = normalizeOrthography(stripped, effectiveOptions);
+  return { baseWord, processed, cleanSurface };
+}
+
+export function isLexicalTokenExcludedForWordRules(
+  processedWord: string,
+  options: LexicalFilterOptions,
+  wordRules: WordStatisticalRules,
+  normLevel: LexicalNormalizationLevel,
+  surfaceCleanWord?: string,
+  baseWord?: string
+): boolean {
+  if (!processedWord || processedWord.length < options.minWordLength) {
+    return true;
+  }
+
+  if (options.customExcludedWords.length > 0) {
+    for (let i = 0; i < options.customExcludedWords.length; i++) {
+      const { processed: normalizedCustom } = normalizeLexicalQueryForWordRules(
+        options.customExcludedWords[i],
+        wordRules,
+        options,
+        normLevel,
+        'query'
+      );
+      if (normalizedCustom && normalizedCustom === processedWord) {
+        return true;
+      }
+    }
+  }
+
+  const matchesStopwordCategory = (baseSet: ReadonlySet<string>): boolean => {
+    const normalizedSet = getNormalizedStopwordSet(baseSet, options);
+    if (normalizedSet.has(processedWord)) {
+      return true;
+    }
+    if (!wordRules.stripDiacriticsInLexical) {
+      return false;
+    }
+    if (!wordRules.normalizeAlifsInLexical && !options.normalizeAlef) {
+      const waslaFolded = processedWord.replace(/\u0671/g, 'ا');
+      if (normalizedSet.has(waslaFolded)) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  if (options.excludePrepositions && matchesStopwordCategory(ARABIC_PREPOSITIONS)) {
+    return true;
+  }
+  if (options.excludeConjunctions && matchesStopwordCategory(ARABIC_CONJUNCTIONS)) {
+    return true;
+  }
+  if (options.excludeParticles && matchesStopwordCategory(ARABIC_PARTICLES)) {
+    return true;
+  }
+  if (options.excludePronounsAndNouns && matchesStopwordCategory(ARABIC_PRONOUNS_AND_RELATIVES)) {
+    return true;
+  }
+
+  const effectiveLevel = resolveEffectiveNormLevelForWordRules(normLevel, wordRules);
+  if (
+    effectiveLevel === 'L5' &&
+    wordRules.stripDiacriticsInLexical &&
+    surfaceCleanWord &&
+    (baseWord === 'الله' || processedWord === 'الله') &&
+    (surfaceCleanWord === 'تالله' || surfaceCleanWord === 'تٱلله')
+  ) {
+    const preL5Surface = normalizeOrthography(
+      stripWordPrefixesForWordRules(surfaceCleanWord, options, wordRules),
+      options
+    );
+    if (isLexicalTokenExcludedForWordRules(preL5Surface, options, wordRules, 'L3')) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 /**
- * Finds exclusively the verses within a surah containing the target word or its merged variants.
- * Strictly filters out verses that do NOT contain the word.
+ * Finds exclusively the verses within a surah containing the target word or its merged variants,
+ * strictly respecting activeProfile.wordRules, tokenizationStrategy, L3/L5, and LexicalFilterOptions.
  */
 export function findMatchingAyahsForWord(
   ayahs: QuranAyah[] | undefined,
@@ -606,7 +1009,9 @@ export function findMatchingAyahsForWord(
   options?: LexicalFilterOptions,
   mergedVariants?: MergedVariantInfo[],
   normalizationLevel: LexicalNormalizationLevel = 'L3',
-  matchedLemmas?: string[]
+  matchedLemmas?: string[],
+  activeProfileOrWordRules?: StatisticalStandardProfile | Partial<WordStatisticalRules>,
+  matchContext?: FindMatchingAyahsMatchContext
 ): {
   matchingAyahs: MatchedAyahResult[];
   totalOccurrences: number;
@@ -623,247 +1028,183 @@ export function findMatchingAyahsForWord(
     return { matchingAyahs, totalOccurrences };
   }
 
-  // مسار L5 الصريح: المقارنة تتم حصراً بين مفاتيح L5 المحسوبة من التوكنات الخام المشكولة
-  // دون الخلط مع مفاتيح L3 السطحية أو إعادة تأويل مفتاح L5 غير المشكول
-  if (normalizationLevel === 'L5') {
-    const hasVocalizationMarks = (text: string) =>
-      /[\u064B-\u065F\u0670\u06EA\u06EC]/.test(
-        text.replace(/[\uFEFF\u200B-\u200D\u06D6-\u06E9\u06EB\u06ED\u0640]/g, '')
-      );
-    const finalizeL5 = (lemma: string): string =>
-      options ? normalizeOrthography(stripWordPrefixes(lemma, options), options) : lemma;
+  const { profile, wordRules } = resolveProfileAndWordRulesForMatching(activeProfileOrWordRules);
+  const effectiveLevel = resolveEffectiveNormLevelForWordRules(normalizationLevel, wordRules);
+  const effectiveOptions = resolveEffectiveLexicalOptionsForWordRules(options, wordRules);
+  const isSplitActive = isAnalyticalSplitActive(profile);
+  const isMorphClitics = wordRules.tokenizationStrategy === 'morphological_clitics';
 
-    const targetStage = hasVocalizationMarks(trimmedTarget) ? 'raw' : 'l5';
-    const targetL5 = finalizeL5(
-      toCanonicalLexicalLemma(trimmedTarget, { inputStage: targetStage })
-    );
-    if (!targetL5) {
-      return { matchingAyahs, totalOccurrences };
+  const wordItem = matchContext?.wordItem;
+  const effectiveMergedVariants = mergedVariants ?? wordItem?.mergedVariants;
+  const effectiveMatchedLemmas = matchedLemmas ?? wordItem?.matchedLemmas;
+
+  const finalizeDirectLemma = (lemmaInput: string): string => {
+    let lemma = toCanonicalLexicalLemma(lemmaInput, {
+      inputStage: 'l5',
+      normalizeAlifs: wordRules.normalizeAlifsInLexical,
+    });
+    if (wordRules.normalizeTaaMarbutaToHaaInLexical) {
+      lemma = lemma.replace(/ة/g, 'ه');
     }
+    if (!wordRules.preserveStandaloneHamzaInLexical) {
+      lemma = lemma.replace(/ء/g, '');
+    }
+    const stripped = stripWordPrefixesForWordRules(lemma, effectiveOptions, wordRules);
+    return normalizeOrthography(stripped, effectiveOptions);
+  };
 
-    const allowedL5Set = new Set<string>(
-      matchedLemmas && matchedLemmas.length > 0
-        ? matchedLemmas.map(l => finalizeL5(toCanonicalLexicalLemma(l, { inputStage: 'l5' })))
-        : [targetL5]
-    );
+  const allowedProcessedKeys = new Set<string>();
 
-    const isYaaCompatible = (a: string, b: string): boolean => {
-      if (a === b) return true;
-      if (a === 'على' || b === 'على' || a === 'علي' || b === 'علي') return false;
-      return a.replace(/ى$/g, 'ي') === b.replace(/ى$/g, 'ي');
-    };
-
-    ayahs.forEach(ayah => {
-      const tokens = (ayah.textUthmani || ayah.textSimple || '').trim().split(/\s+/);
-      const matchedIndices: number[] = [];
-      let ayahOccurrences = 0;
-
-      tokens.forEach((rawToken, idx) => {
-        if (!rawToken) return;
-        const stdWord = cleanArabicWord(rawToken);
-        if (!stdWord) return;
-
-        const tokenL5 = finalizeL5(toCanonicalLexicalLemma(rawToken, { inputStage: 'raw' }));
-        if (!tokenL5) return;
-
-        let isMatch = allowedL5Set.has(tokenL5);
-        if (!isMatch) {
-          for (const allowed of allowedL5Set) {
-            if (isYaaCompatible(tokenL5, allowed)) {
-              isMatch = true;
-              break;
-            }
-          }
-        }
-
-        if (isMatch) {
-          matchedIndices.push(idx);
-          ayahOccurrences++;
+  if (effectiveLevel === 'L5') {
+    if (effectiveMatchedLemmas && effectiveMatchedLemmas.length > 0) {
+      effectiveMatchedLemmas.forEach(lemmaStr => {
+        if (!lemmaStr) return;
+        if (wordItem && matchContext?.isTargetProcessedKey !== false) {
+          allowedProcessedKeys.add(lemmaStr);
+        } else {
+          const finalized = finalizeDirectLemma(lemmaStr);
+          if (finalized) allowedProcessedKeys.add(finalized);
         }
       });
-
-      if (ayahOccurrences > 0) {
-        matchingAyahs.push({
-          ayah,
-          occurrencesCount: ayahOccurrences,
-          matchedTokenIndices: matchedIndices,
-        });
-        totalOccurrences += ayahOccurrences;
+    } else if (wordItem && (matchContext?.isTargetProcessedKey || trimmedTarget === wordItem.word)) {
+      allowedProcessedKeys.add(wordItem.word);
+    } else {
+      const { processed } = normalizeLexicalQueryForWordRules(
+        trimmedTarget,
+        wordRules,
+        effectiveOptions,
+        'L5',
+        'query'
+      );
+      if (processed) {
+        allowedProcessedKeys.add(processed);
       }
-    });
+    }
+  } else {
+    const isSingleBucketKey =
+      Boolean(wordItem) &&
+      (matchContext?.isTargetProcessedKey || trimmedTarget === wordItem!.word) &&
+      (!effectiveMergedVariants || effectiveMergedVariants.length === 0);
 
-    return {
-      matchingAyahs,
-      totalOccurrences,
-    };
+    if (isSingleBucketKey && wordItem) {
+      allowedProcessedKeys.add(wordItem.word);
+    } else if (wordItem && effectiveMergedVariants && effectiveMergedVariants.length > 0) {
+      effectiveMergedVariants.forEach(v => {
+        if (!v.variant) return;
+        const { clean } = normalizeLexicalUnitWithWordRules(v.variant, wordRules, false);
+        if (!clean) return;
+        const stripped = stripWordPrefixesForWordRules(clean, effectiveOptions, wordRules);
+        const processed = normalizeOrthography(stripped, effectiveOptions);
+        if (processed) allowedProcessedKeys.add(processed);
+      });
+      if (allowedProcessedKeys.size === 0 && trimmedTarget === wordItem.word) {
+        allowedProcessedKeys.add(wordItem.word);
+      }
+    } else {
+      const { processed } = normalizeLexicalQueryForWordRules(
+        trimmedTarget,
+        wordRules,
+        effectiveOptions,
+        'L3',
+        'query'
+      );
+      if (processed) {
+        allowedProcessedKeys.add(processed);
+      }
+      if (effectiveMergedVariants && effectiveMergedVariants.length > 0) {
+        effectiveMergedVariants.forEach(v => {
+          if (!v.variant) return;
+          const { clean } = normalizeLexicalUnitWithWordRules(v.variant, wordRules, false);
+          if (!clean) return;
+          const stripped = stripWordPrefixesForWordRules(clean, effectiveOptions, wordRules);
+          const processedVar = normalizeOrthography(stripped, effectiveOptions);
+          if (processedVar) allowedProcessedKeys.add(processedVar);
+        });
+      }
+    }
   }
 
-  const cleanTarget = cleanArabicWord(trimmedTarget);
-  if (!cleanTarget) {
+  if (allowedProcessedKeys.size === 0) {
     return { matchingAyahs, totalOccurrences };
   }
 
-  // Pre-compute lookup sets for surface variants (L3 surface level only)
-  const variantSet = new Set<string>();
+  for (let aIdx = 0; aIdx < ayahs.length; aIdx++) {
+    const ayah = ayahs[aIdx];
+    const rawText = (ayah.textUthmani || ayah.textSimple || '').trim();
+    if (!rawText) continue;
 
-  const addVariants = (w: string) => {
-    if (!w) return;
-    variantSet.add(w);
-    const cleaned = cleanArabicWord(w);
-    if (cleaned) {
-      variantSet.add(cleaned);
-      // Uthmani Dotless Yaa (ى) vs Modern Dotted Yaa (ي) compatibility:
-      variantSet.add(cleaned.replace(/ى/g, 'ي'));
-      variantSet.add(cleaned.replace(/ي/g, 'ى'));
-      variantSet.add(cleaned.replace(/ى$/g, 'ي'));
-      variantSet.add(cleaned.replace(/ي$/g, 'ى'));
-      // Alef Hamza variants (إ, أ, آ ↔ ا)
-      if (cleaned.startsWith('ا') || cleaned.startsWith('إ') || cleaned.startsWith('أ') || cleaned.startsWith('آ')) {
-        const rest = cleaned.slice(1);
-        ['ا', 'إ', 'أ', 'آ'].forEach(alef => {
-          variantSet.add(alef + rest);
-          variantSet.add(alef + rest.replace(/ى/g, 'ي'));
-          variantSet.add(alef + rest.replace(/ي/g, 'ى'));
-        });
-      }
-      if (options?.normalizeTaaMarbuta) {
-        variantSet.add(cleaned.replace(/ة/g, 'ه'));
-        variantSet.add(cleaned.replace(/ه$/g, 'ة'));
-      }
-    }
-  };
-
-  addVariants(targetWord);
-  addVariants(cleanTarget);
-
-  if (mergedVariants && mergedVariants.length > 0) {
-    mergedVariants.forEach(v => {
-      addVariants(v.variant);
-    });
-  }
-
-  // Normalized form of the target according to current lexical options
-  const normalizedTarget = options 
-    ? normalizeOrthography(stripWordPrefixes(cleanTarget, options), options)
-    : cleanTarget;
-
-  ayahs.forEach(ayah => {
-    // ALWAYS use the exact same canonical token stream as rendered in the UI
-    const tokens = (ayah.textUthmani || ayah.textSimple || '').trim().split(/\s+/);
+    const wsTokens = rawText.split(/\s+/);
     const matchedIndices: number[] = [];
+    const matchedIndicesSet = new Set<number>();
+    const matchedUnits: MatchedUnitDetail[] = [];
     let ayahOccurrences = 0;
 
-    tokens.forEach((rawToken, idx) => {
-      if (!rawToken) return;
-      const stdWord = cleanArabicWord(rawToken);
-      if (!stdWord) return; // Skip punctuation, waqf symbols, or non-letter tokens
-
-      // حماية صارمة لمنع التداخل والخلط بين الكلمات (Strict Tokenization Boundaries):
-      if (cleanTarget === 'على' || cleanTarget.replace(/ى/g, 'ي') === 'علي') {
-        if (
-          stdWord === 'العلى' || stdWord === 'العليا' || stdWord === 'الاعلى' || stdWord === 'الأعلى' ||
-          stdWord === 'لعلى' || stdWord === 'لعلي' || stdWord.startsWith('لعل') ||
-          stdWord.startsWith('عليم') || stdWord.startsWith('عليهم') || stdWord.startsWith('عليكم') ||
-          stdWord === 'علانية' || stdWord === 'علوا' || stdWord === 'علو'
-        ) {
-          return;
-        }
+    for (let wsIdx = 0; wsIdx < wsTokens.length; wsIdx++) {
+      const rawWsToken = wsTokens[wsIdx];
+      if (!rawWsToken || !isGenuineArabicWordToken(rawWsToken)) {
+        continue;
       }
 
-      if (cleanTarget === 'نساء' || cleanTarget === 'النساء') {
-        if (
-          stdWord.includes('انسان') || stdWord.includes('إنسان') ||
-          stdWord.startsWith('ينس') || stdWord.startsWith('ننس')
-        ) {
-          return;
-        }
-      }
+      const units = isSplitActive
+        ? tokenizeStatisticalUnitsDetailed(rawWsToken, profile)
+        : [{ text: rawWsToken, isDetachedPrefix: false }];
 
-      let isMatch = false;
-
-      // 1. If mergedVariants is provided (from analyzeSurahLexicon), match against the known variants
-      if (mergedVariants && mergedVariants.length > 0) {
-        if (
-          variantSet.has(stdWord) ||
-          variantSet.has(rawToken) ||
-          variantSet.has(stdWord.replace(/ى/g, 'ي')) ||
-          variantSet.has(stdWord.replace(/ي/g, 'ى')) ||
-          variantSet.has(stdWord.replace(/ى$/g, 'ي')) ||
-          variantSet.has(stdWord.replace(/ي$/g, 'ى')) ||
-          (options?.normalizeTaaMarbuta && (
-            variantSet.has(stdWord.replace(/ة/g, 'ه')) ||
-            variantSet.has(stdWord.replace(/ه$/g, 'ة'))
-          )) ||
-          stdWord === cleanTarget ||
-          stdWord === targetWord ||
-          stdWord.replace(/ى/g, 'ي') === cleanTarget.replace(/ى/g, 'ي')
-        ) {
-          isMatch = true;
-        }
-      } else {
-        // Direct or variant match in L3 mode (no implicit L5 lemma expansion)
-        if (
-          stdWord === cleanTarget ||
-          stdWord === targetWord ||
-          variantSet.has(stdWord) ||
-          variantSet.has(stdWord.replace(/ى/g, 'ي')) ||
-          variantSet.has(stdWord.replace(/ي/g, 'ى')) ||
-          stdWord.replace(/ى/g, 'ي') === cleanTarget.replace(/ى/g, 'ي') ||
-          stdWord.replace(/ي/g, 'ى') === cleanTarget.replace(/ي/g, 'ى') ||
-          stdWord.replace(/ى$/g, 'ي') === cleanTarget.replace(/ى$/g, 'ي') ||
-          stdWord.replace(/ي$/g, 'ى') === cleanTarget.replace(/ي$/g, 'ى') ||
-          stdWord.replace(/[إأآٱ]/g, 'ا').replace(/ى/g, 'ي') === cleanTarget.replace(/[إأآٱ]/g, 'ا').replace(/ى/g, 'ي') ||
-          (options?.normalizeTaaMarbuta && (
-            stdWord.replace(/ة/g, 'ه') === cleanTarget.replace(/ة/g, 'ه') ||
-            stdWord.replace(/ه$/g, 'ة') === cleanTarget.replace(/ه$/g, 'ة')
-          ))
-        ) {
-          isMatch = true;
+      for (let uIdx = 0; uIdx < units.length; uIdx++) {
+        const unit = units[uIdx];
+        if (unit.isDetachedPrefix && isMorphClitics) {
+          continue;
         }
 
-        // 2. Normalized pipeline match (prefix stripping + orthography options)
-        if (!isMatch && options) {
-          const stripped = stripWordPrefixes(stdWord, options);
-          const processed = normalizeOrthography(stripped, options);
+        const { clean, lemma } = normalizeLexicalUnitWithWordRules(
+          unit.text,
+          wordRules,
+          effectiveLevel === 'L5'
+        );
+        const baseWord = effectiveLevel === 'L5' ? lemma : clean;
+        if (!clean || !baseWord) continue;
 
-          if (
-            processed === normalizedTarget ||
-            processed === cleanTarget ||
-            processed.replace(/ى/g, 'ي') === normalizedTarget.replace(/ى/g, 'ي') ||
-            processed.replace(/ى/g, 'ي') === cleanTarget.replace(/ى/g, 'ي') ||
-            processed.replace(/ى$/g, 'ي') === normalizedTarget.replace(/ى$/g, 'ي') ||
-            processed.replace(/ى$/g, 'ي') === cleanTarget.replace(/ى$/g, 'ي') ||
-            (options.normalizeTaaMarbuta && (
-              processed.replace(/ة/g, 'ه') === normalizedTarget.replace(/ة/g, 'ه')
-            ))
-          ) {
-            isMatch = true;
-          } else if (options.normalizeAlef) {
-            const alefProcessed = processed.replace(/[إأآٱ]/g, 'ا');
-            const alefTarget = normalizedTarget.replace(/[إأآٱ]/g, 'ا');
-            if (alefProcessed === alefTarget) {
-              isMatch = true;
-            }
+        const stripped = stripWordPrefixesForWordRules(baseWord, effectiveOptions, wordRules);
+        const processed = normalizeOrthography(stripped, effectiveOptions);
+
+        if (
+          isLexicalTokenExcludedForWordRules(
+            processed,
+            effectiveOptions,
+            wordRules,
+            effectiveLevel,
+            clean,
+            baseWord
+          )
+        ) {
+          continue;
+        }
+
+        if (allowedProcessedKeys.has(processed)) {
+          if (!matchedIndicesSet.has(wsIdx)) {
+            matchedIndicesSet.add(wsIdx);
+            matchedIndices.push(wsIdx);
           }
+          matchedUnits.push({
+            tokenIndex: wsIdx,
+            surface: unit.text,
+            clean,
+            processed,
+          });
+          ayahOccurrences++;
         }
       }
+    }
 
-      if (isMatch) {
-        matchedIndices.push(idx);
-        ayahOccurrences++;
-      }
-    });
-
-    // STRICT CONSTRAINT: Only include this ayah if the word actually appears in it!
     if (ayahOccurrences > 0) {
       matchingAyahs.push({
         ayah,
         occurrencesCount: ayahOccurrences,
         matchedTokenIndices: matchedIndices,
+        matchedUnits,
       });
       totalOccurrences += ayahOccurrences;
     }
-  });
+  }
 
   return {
     matchingAyahs,

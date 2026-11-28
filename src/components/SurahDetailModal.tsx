@@ -1677,6 +1677,7 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
           corpusSurah={corpus?.find(c => c.number === surah.number)}
           lexicalOptions={effectiveLexicalOptions}
           normalizationLevel={effectiveNormLevel}
+          activeProfile={activeProfile}
           onOpenInReader={onOpenInReader}
         />
       )}
