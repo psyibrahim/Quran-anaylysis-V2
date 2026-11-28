@@ -8,11 +8,16 @@ import {
   analyzeSurahLexiconAdvanced, 
   computeGlobalQuranLexicon, 
   clearLexicalMetricsCache,
+  resolveLexicalProfile,
+  buildSurahLexicalCacheKey,
+  buildGlobalLexicalCacheKey,
+  getCorpusId,
+  setBoundedCacheEntry,
   SurahLexicalAnalysis, 
   QuranGlobalLexicalStats 
 } from '../utils/lexicalMetrics';
 import { QuranSurahCorpus } from '../types';
-import type { WordStatisticalRules } from '../types/statisticalStandards';
+import type { StatisticalStandardProfile, WordStatisticalRules } from '../types/statisticalStandards';
 
 export type LexicalWorkerRequest = 
   | {
@@ -22,6 +27,7 @@ export type LexicalWorkerRequest =
       excludeStopwords: boolean;
       unifyLemmas: boolean;
       corpusId?: string;
+      profile?: StatisticalStandardProfile;
       tokenizationStrategy?: WordStatisticalRules['tokenizationStrategy'];
     }
   | {
@@ -31,6 +37,7 @@ export type LexicalWorkerRequest =
       excludeStopwords: boolean;
       unifyLemmas: boolean;
       corpusId?: string;
+      profile?: StatisticalStandardProfile;
       tokenizationStrategy?: WordStatisticalRules['tokenizationStrategy'];
     }
   | {
@@ -38,6 +45,7 @@ export type LexicalWorkerRequest =
       id: string;
       corpus: QuranSurahCorpus[];
       corpusId?: string;
+      profile?: StatisticalStandardProfile;
       tokenizationStrategy?: WordStatisticalRules['tokenizationStrategy'];
     }
   | {
@@ -70,7 +78,10 @@ export type LexicalWorkerResponse =
       error: string;
     };
 
-// Dedicated in-worker memory caches
+const MAX_WORKER_SURAH_CACHE = 456;
+const MAX_WORKER_GLOBAL_CACHE = 16;
+
+// Dedicated bounded in-worker memory caches
 const workerSurahCache = new Map<string, SurahLexicalAnalysis>();
 const workerGlobalCache = new Map<string, QuranGlobalLexicalStats>();
 
@@ -81,14 +92,18 @@ self.onmessage = (event: MessageEvent<LexicalWorkerRequest>) => {
   try {
     switch (req.type) {
       case 'ANALYZE_SURAH': {
-        const { id, surah, excludeStopwords, unifyLemmas, corpusId, tokenizationStrategy = 'whitespace' } = req;
-        const cid = corpusId || surah.mushaf || (surah.ayahs?.[0]?.numberInHafs !== undefined ? 'madani' : 'kufi');
-        const cacheKey = `${cid}_${surah.number}_${excludeStopwords ? 1 : 0}_${unifyLemmas ? 1 : 0}_${tokenizationStrategy}_${surah.ayahs?.length || 0}`;
+        const { id, surah, excludeStopwords, unifyLemmas, corpusId, profile, tokenizationStrategy } = req;
+        const cid = corpusId || getCorpusId(surah);
+        const resolvedProfile = resolveLexicalProfile(profile ?? tokenizationStrategy);
+        const cacheKey = buildSurahLexicalCacheKey(surah, excludeStopwords, unifyLemmas, cid, resolvedProfile);
         
         let result = workerSurahCache.get(cacheKey);
         if (!result) {
-          result = analyzeSurahLexiconAdvanced(surah, excludeStopwords, unifyLemmas, cid, tokenizationStrategy);
-          workerSurahCache.set(cacheKey, result);
+          result = analyzeSurahLexiconAdvanced(surah, excludeStopwords, unifyLemmas, cid, resolvedProfile);
+          setBoundedCacheEntry(workerSurahCache, cacheKey, result, MAX_WORKER_SURAH_CACHE);
+        } else {
+          // Refresh LRU position
+          setBoundedCacheEntry(workerSurahCache, cacheKey, result, MAX_WORKER_SURAH_CACHE);
         }
 
         self.postMessage({
@@ -100,14 +115,17 @@ self.onmessage = (event: MessageEvent<LexicalWorkerRequest>) => {
       }
 
       case 'COMPUTE_GLOBAL': {
-        const { id, corpus, excludeStopwords, unifyLemmas, corpusId, tokenizationStrategy = 'whitespace' } = req;
-        const cid = corpusId || corpus[0]?.mushaf || (corpus[0]?.ayahs?.[0]?.numberInHafs !== undefined ? 'madani' : 'kufi');
-        const cacheKey = `${cid}_global_${corpus.length}_${excludeStopwords ? 1 : 0}_${unifyLemmas ? 1 : 0}_${tokenizationStrategy}`;
+        const { id, corpus, excludeStopwords, unifyLemmas, corpusId, profile, tokenizationStrategy } = req;
+        const cid = corpusId || getCorpusId(corpus);
+        const resolvedProfile = resolveLexicalProfile(profile ?? tokenizationStrategy);
+        const cacheKey = buildGlobalLexicalCacheKey(corpus, excludeStopwords, unifyLemmas, cid, resolvedProfile);
 
         let result = workerGlobalCache.get(cacheKey);
         if (!result) {
-          result = computeGlobalQuranLexicon(corpus, excludeStopwords, unifyLemmas, cid, tokenizationStrategy);
-          workerGlobalCache.set(cacheKey, result);
+          result = computeGlobalQuranLexicon(corpus, excludeStopwords, unifyLemmas, cid, resolvedProfile);
+          setBoundedCacheEntry(workerGlobalCache, cacheKey, result, MAX_WORKER_GLOBAL_CACHE);
+        } else {
+          setBoundedCacheEntry(workerGlobalCache, cacheKey, result, MAX_WORKER_GLOBAL_CACHE);
         }
 
         self.postMessage({
@@ -119,8 +137,9 @@ self.onmessage = (event: MessageEvent<LexicalWorkerRequest>) => {
       }
 
       case 'PREWARM': {
-        const { id, corpus, corpusId, tokenizationStrategy = 'whitespace' } = req;
-        const cid = corpusId || corpus[0]?.mushaf || (corpus[0]?.ayahs?.[0]?.numberInHafs !== undefined ? 'madani' : 'kufi');
+        const { id, corpus, corpusId, profile, tokenizationStrategy } = req;
+        const cid = corpusId || getCorpusId(corpus);
+        const resolvedProfile = resolveLexicalProfile(profile ?? tokenizationStrategy);
         const configs = [
           { excludeStopwords: false, unifyLemmas: true },
           { excludeStopwords: true, unifyLemmas: true },
@@ -129,10 +148,10 @@ self.onmessage = (event: MessageEvent<LexicalWorkerRequest>) => {
         ];
 
         configs.forEach(cfg => {
-          const key = `${cid}_global_${corpus.length}_${cfg.excludeStopwords ? 1 : 0}_${cfg.unifyLemmas ? 1 : 0}_${tokenizationStrategy}`;
+          const key = buildGlobalLexicalCacheKey(corpus, cfg.excludeStopwords, cfg.unifyLemmas, cid, resolvedProfile);
           if (!workerGlobalCache.has(key)) {
-            const res = computeGlobalQuranLexicon(corpus, cfg.excludeStopwords, cfg.unifyLemmas, cid, tokenizationStrategy);
-            workerGlobalCache.set(key, res);
+            const res = computeGlobalQuranLexicon(corpus, cfg.excludeStopwords, cfg.unifyLemmas, cid, resolvedProfile);
+            setBoundedCacheEntry(workerGlobalCache, key, res, MAX_WORKER_GLOBAL_CACHE);
           }
         });
 

@@ -2,16 +2,82 @@
  * Mathematical and Statistical Verification Utilities
  * 
  * Implements numerically stable Cosine Similarity, Vector Norms,
- * and comprehensive audit algorithms for the 28-dimensional letter frequency vectors
- * of the Quranic corpus under active Basmalah exclusion methodology.
+ * and comprehensive audit algorithms for Surah letter frequency vectors
+ * under the active StatisticalStandardProfile (18 / 28 / 29 / custom categories)
+ * and canonical Basmalah orthographic methodology.
  */
 
 import { SurahData } from '../types';
+import {
+  StatisticalStandardProfile,
+  BASELINE_28_CATEGORIES,
+  KNOWN_SPECIAL_CATEGORIES,
+  getTerminalCategories
+} from './statisticalStandardsEngine';
 
+/**
+ * Canonical 28-letter Arabic baseline alphabet (retained as a fixed baseline reference).
+ */
 export const ARABIC_ALPHABET_28 = [
   'ا', 'ب', 'ت', 'ث', 'ج', 'ح', 'خ', 'د', 'ذ', 'ر', 'ز', 'س', 'ش', 'ص',
   'ض', 'ط', 'ظ', 'ع', 'غ', 'ف', 'ق', 'ك', 'ل', 'م', 'ن', 'ه', 'و', 'ي'
 ];
+
+const BASELINE_SET = new Set(ARABIC_ALPHABET_28);
+const SYMBOL_ORDER_MAP: Map<string, number> = (() => {
+  const m = new Map<string, number>();
+  BASELINE_28_CATEGORIES.forEach(c => m.set(c.symbol, c.orderIndex));
+  Object.values(KNOWN_SPECIAL_CATEGORIES).forEach(c => {
+    if (!m.has(c.symbol)) m.set(c.symbol, c.orderIndex);
+  });
+  m.set('هـ', 26);
+  return m;
+})();
+
+/**
+ * Resolves the ordered vector dimension symbols for Surah letter frequency vectors.
+ * - When `profile` is provided: uses `getTerminalCategories(profile)` sorted by `orderIndex`.
+ * - When `profile` is omitted: falls back to `ARABIC_ALPHABET_28` for canonical/sparse 28-letter vectors,
+ *   or infers ordered active symbols if non-28 category symbols (e.g., ء, ٮ, ڡ, ٯ, ى, ة, لا) are present.
+ */
+function resolveVectorDimensionSymbols(
+  surahOrSurahs: SurahData | SurahData[] | undefined,
+  profile?: StatisticalStandardProfile
+): string[] {
+  if (profile) {
+    const terminalCats = getTerminalCategories(profile);
+    if (terminalCats.length > 0) {
+      return terminalCats.map(c => c.symbol);
+    }
+  }
+
+  const list = Array.isArray(surahOrSurahs)
+    ? surahOrSurahs
+    : surahOrSurahs
+      ? [surahOrSurahs]
+      : [];
+
+  const nonBaselineDetected = list.some(s => {
+    const keys = Object.keys(s?.letters?.plainPercentages || {});
+    return keys.some(k => k !== 'هـ' && !BASELINE_SET.has(k));
+  });
+
+  if (nonBaselineDetected) {
+    const symbolSet = new Set<string>();
+    list.forEach(s => {
+      Object.keys(s?.letters?.plainPercentages || {}).forEach(k => {
+        symbolSet.add(k === 'هـ' ? 'ه' : k);
+      });
+    });
+    return Array.from(symbolSet).sort((a, b) => {
+      const oa = SYMBOL_ORDER_MAP.get(a) ?? 999;
+      const ob = SYMBOL_ORDER_MAP.get(b) ?? 999;
+      return oa - ob || a.localeCompare(b, 'ar');
+    });
+  }
+
+  return ARABIC_ALPHABET_28;
+}
 
 /**
  * Numerically stable Cosine Similarity between two N-dimensional vectors.
@@ -68,13 +134,19 @@ export function calculateVectorNorm(vec: number[]): number {
 }
 
 /**
- * Extracts the 28-dimensional plain percentage vector from a SurahData record.
+ * Extracts the N-dimensional plain percentage vector from a SurahData record
+ * according to the active StatisticalStandardProfile (defaults to 28-letter baseline
+ * unless profile or non-28 category keys dictate otherwise).
  */
-export function extractSurahLetterVector(surah: SurahData): number[] {
+export function extractSurahLetterVector(
+  surah: SurahData,
+  profile?: StatisticalStandardProfile
+): number[] {
+  const symbols = resolveVectorDimensionSymbols(surah, profile);
   if (!surah || !surah.letters || !surah.letters.plainPercentages) {
-    return new Array(28).fill(0);
+    return new Array(symbols.length).fill(0);
   }
-  return ARABIC_ALPHABET_28.map(char => {
+  return symbols.map(char => {
     const val = surah.letters.plainPercentages[char];
     if (val !== undefined) return val;
     if (char === 'ه' && surah.letters.plainPercentages['هـ'] !== undefined) {
@@ -87,6 +159,7 @@ export function extractSurahLetterVector(surah: SurahData): number[] {
 export interface StabilityReport {
   isStable: boolean;
   totalSurahsChecked: number;
+  vectorDimensions?: number;
   minVectorNorm: number;
   maxVectorNorm: number;
   minOffDiagonalSim: number;
@@ -109,17 +182,20 @@ export interface StabilityReport {
 
 /**
  * Live Implementation Check:
- * Verifies numerical stability for all 114 surahs, tests small vectors (e.g., Al-Kawthar, Al-Ikhlas, Al-Asr),
- * validates diagonal elements, symmetry, and confirms calculations strictly reflect the current corpus.
+ * Verifies numerical stability for all surahs under the active category dimensions (18/28/29/custom),
+ * tests small vectors (e.g., Al-Kawthar, Al-Ikhlas, Al-Asr), validates diagonal elements and symmetry,
+ * and checks fixed canonical Al-Fatihah orthographic Basmalah reference bounds (25 without / 29 with).
  */
 export function verifyCorpusNumericalStability(
   surahs: SurahData[],
-  similarityMatrix?: number[][]
+  similarityMatrix?: number[][],
+  profile?: StatisticalStandardProfile
 ): StabilityReport {
   if (!surahs || surahs.length === 0) {
     return {
       isStable: false,
       totalSurahsChecked: 0,
+      vectorDimensions: profile ? getTerminalCategories(profile).length : 28,
       minVectorNorm: 0,
       maxVectorNorm: 0,
       minOffDiagonalSim: 0,
@@ -135,12 +211,25 @@ export function verifyCorpusNumericalStability(
   }
 
   const EPSILON = 1e-12;
+  const dimensionSymbols = resolveVectorDimensionSymbols(surahs, profile);
   let minNorm = Infinity;
   let maxNorm = -Infinity;
   let allNormsSafe = true;
 
-  // Extract vectors for all surahs
-  const vectors = surahs.map(s => extractSurahLetterVector(s));
+  // Extract vectors for all surahs using resolved terminal category dimensions
+  const vectors = surahs.map(s => {
+    if (!s || !s.letters || !s.letters.plainPercentages) {
+      return new Array(dimensionSymbols.length).fill(0);
+    }
+    return dimensionSymbols.map(char => {
+      const val = s.letters.plainPercentages[char];
+      if (val !== undefined) return val;
+      if (char === 'ه' && s.letters.plainPercentages['هـ'] !== undefined) {
+        return s.letters.plainPercentages['هـ'];
+      }
+      return 0;
+    });
+  });
 
   vectors.forEach(v => {
     const norm = calculateVectorNorm(v);
@@ -165,7 +254,14 @@ export function verifyCorpusNumericalStability(
         isNormSafe: false
       };
     }
-    const vec = extractSurahLetterVector(s);
+    const vec = dimensionSymbols.map(char => {
+      const val = s.letters?.plainPercentages?.[char];
+      if (val !== undefined) return val;
+      if (char === 'ه' && s.letters?.plainPercentages?.['هـ'] !== undefined) {
+        return s.letters.plainPercentages['هـ'];
+      }
+      return 0;
+    });
     const norm = calculateVectorNorm(vec);
     return {
       number: s.number,
@@ -182,13 +278,14 @@ export function verifyCorpusNumericalStability(
   let minOffDiag = 1.0;
   let maxOffDiag = 0.0;
 
-  if (similarityMatrix && similarityMatrix.length === 114) {
-    for (let i = 0; i < 114; i++) {
+  if (similarityMatrix && similarityMatrix.length === surahs.length && surahs.length > 0) {
+    const n = similarityMatrix.length;
+    for (let i = 0; i < n; i++) {
       // Diagonal must be 1.0
       if (Math.abs(similarityMatrix[i][i] - 1.0) > 1e-4) {
         diagonalValid = false;
       }
-      for (let j = 0; j < 114; j++) {
+      for (let j = 0; j < n; j++) {
         const val = similarityMatrix[i][j];
         if (i !== j) {
           if (val < minOffDiag) minOffDiag = val;
@@ -202,7 +299,10 @@ export function verifyCorpusNumericalStability(
     }
   }
 
-  const fatihah = surahs[0];
+  // Fixed orthographic Basmalah reference bounds for Al-Fatihah:
+  // Kufi/Hafs = 29 orthographic words (with Basmalah), Madani/Warsh & surahs_pure = 25 orthographic words (without Basmalah).
+  // Kept fixed intentionally regardless of active letter profile or analytical unit splitting.
+  const fatihah = surahs.find(s => s.number === 1) ?? surahs[0];
   const fatihahWordCount = fatihah ? fatihah.totalWords : 0;
   const fatihahBasmalaMode = fatihahWordCount >= 28 ? 'with-basmalah' : 'without-basmalah';
 
@@ -211,6 +311,7 @@ export function verifyCorpusNumericalStability(
   return {
     isStable,
     totalSurahsChecked: surahs.length,
+    vectorDimensions: dimensionSymbols.length,
     minVectorNorm: Number(minNorm.toFixed(4)),
     maxVectorNorm: Number(maxNorm.toFixed(4)),
     minOffDiagonalSim: Number(minOffDiag.toFixed(4)),
@@ -222,7 +323,7 @@ export function verifyCorpusNumericalStability(
     fatihahBasmalaMode,
     passedEpsilonProtection: true,
     summaryNote: isStable 
-      ? 'جميع المتجهات الـ 114 اجتازت فحص الاستقرار العددي وحماية الصفر (Epsilon Guard) بنجاح تام.'
+      ? `جميع المتجهات الـ ${surahs.length} (${dimensionSymbols.length} بُعداً) اجتازت فحص الاستقرار العددي وحماية الصفر (Epsilon Guard) بنجاح تام.`
       : 'تنبيه: تم رصد انحراف طفيف في تماثل أو قيم المصفوفة.'
   };
 }

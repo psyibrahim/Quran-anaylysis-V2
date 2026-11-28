@@ -89,6 +89,7 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
     unifyLemmas,
     enableGlobalAtlas: activeTab === 'ttr-atlas',
     corpusId: activeMushaf,
+    profile: activeProfile,
     tokenizationStrategy: activeProfile.wordRules.tokenizationStrategy
   });
 

@@ -4,10 +4,18 @@ import { normalizeOrthographicText, DEFAULT_ORTHOGRAPHIC_RULES } from '../search
 import {
   StatisticalStandardProfile,
   BASELINE_STANDARD_PROFILE,
+  DEFAULT_WORD_RULES,
   analyzeTextWithStandard,
+  computeStatisticalProfileHash,
   isAnalyticalSplitActive,
+  tokenizeOriginalQuranWords,
   tokenizeWordsWithStandard
 } from './statisticalStandardsEngine';
+import {
+  getCorpusContentFingerprint,
+  getCorpusId,
+  setBoundedCacheEntry
+} from './lexicalMetrics';
 
 export interface LetterUnit {
   grapheme: string; // The authentic character with diacritics as it appears in the Uthmani text (e.g. 'سْ')
@@ -248,6 +256,20 @@ export function prepareAyahForLetters(text: string): string {
   return text.replace(/([مهـ][\u064B-\u065F]*)[\u06E5\u06E6][\u0653]*(\s|[\u06D6-\u06ED\u06DF-\u06E4\u0610-\u061A]|$)/g, '$1$2');
 }
 
+const BASELINE_LETTER_RULES_HASH = computeStatisticalProfileHash({
+  ...BASELINE_STANDARD_PROFILE,
+  wordRules: DEFAULT_WORD_RULES
+});
+
+function hasCanonicalBaselineLetterRules(profile?: StatisticalStandardProfile): boolean {
+  if (!profile) return true;
+  if (profile === BASELINE_STANDARD_PROFILE) return true;
+  return computeStatisticalProfileHash({
+    ...profile,
+    wordRules: DEFAULT_WORD_RULES
+  }) === BASELINE_LETTER_RULES_HASH;
+}
+
 /**
  * Decomposes an authentic Quranic word token into constituent letter units with their graphemes and canonical letters
  * according to the specified StatisticalStandardProfile (defaults to BASELINE_STANDARD_PROFILE).
@@ -259,8 +281,8 @@ export function decomposeWordToken(
   baseVerseCharIndex: number = 1,
   profile: StatisticalStandardProfile = BASELINE_STANDARD_PROFILE
 ): LetterUnit[] {
-  // Fast path for canonical baseline
-  if (!profile || profile.id === 'preset_baseline_28') {
+  // Fast path only when actual letter/mapping/contextual/excluded rules equal baseline (never trust profile.id alone)
+  if (hasCanonicalBaselineLetterRules(profile)) {
     const prep = prepareAyahForLetters(rawToken);
     const units: LetterUnit[] = [];
     let currentGrapheme = '';
@@ -403,8 +425,8 @@ export function buildQuranicPositionIndex(
       const textUthmani = ayah.textUthmani || ayah.textSimple || '';
 
       const isSplitActive = isAnalyticalSplitActive(profile);
-      // Tokenize by whitespace and filter genuine tokens with Arabic characters
-      const origTokens = textUthmani.trim().split(/\s+/).filter(tok => /[\u0621-\u064A\u0671\u0670]/.test(tok));
+      // Extract genuine orthographic Quranic words (excluding standalone waqf/pause markers)
+      const origTokens = tokenizeOriginalQuranWords(textUthmani);
       const expandedTokens: Array<{ token: string; orthographicWordIndex: number }> = [];
       for (let origIdx = 0; origIdx < origTokens.length; origIdx++) {
         const origTok = origTokens[origIdx];
@@ -977,7 +999,9 @@ export function buildQuranicPositionIndex(
   };
 }
 
-// In-memory position index cache: `${mushafType}_${profileHash}`
+const MAX_POSITION_INDEX_CACHE = 6;
+
+// Bounded in-memory position index cache: `${mushafType}_${corpusFingerprint}_${liveProfileHash}`
 const positionIndexCache = new Map<string, QuranicPositionIndex>();
 
 /**
@@ -987,15 +1011,19 @@ export function getCachedQuranicPositionIndex(
   corpus: QuranSurahCorpus[],
   profile: StatisticalStandardProfile = BASELINE_STANDARD_PROFILE
 ): QuranicPositionIndex {
-  const mushafType: MushafType = corpus[0]?.mushaf || (corpus[1]?.ayahs?.length === 285 ? 'madani' : 'kufi');
-  const cacheKey = `${mushafType}_${profile.hash}`;
+  const effectiveProfile = profile || BASELINE_STANDARD_PROFILE;
+  const mushafType: MushafType = getCorpusId(corpus);
+  const corpusFp = getCorpusContentFingerprint(corpus);
+  const liveProfileHash = computeStatisticalProfileHash(effectiveProfile);
+  const cacheKey = `${mushafType}_${corpusFp}_${liveProfileHash}`;
   const existing = positionIndexCache.get(cacheKey);
   if (existing) {
+    setBoundedCacheEntry(positionIndexCache, cacheKey, existing, MAX_POSITION_INDEX_CACHE);
     return existing;
   }
 
-  const newIndex = buildQuranicPositionIndex(corpus, profile);
-  positionIndexCache.set(cacheKey, newIndex);
+  const newIndex = buildQuranicPositionIndex(corpus, effectiveProfile);
+  setBoundedCacheEntry(positionIndexCache, cacheKey, newIndex, MAX_POSITION_INDEX_CACHE);
   return newIndex;
 }
 

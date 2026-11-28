@@ -276,7 +276,7 @@ test('7. VerseHeatmap separates analytical units from lexical vocabulary and exc
   assert.equal(hmWs.totalWords, 6116);
   assert.equal(hmWs.totalAnalyticalUnits, 6116);
   assert.equal(hmWs.detachedPrefixesCount, 0);
-  assert.equal(hmWs.uniqueVocabularyCount, 2310);
+  assert.equal(hmWs.uniqueVocabularyCount, 2281);
 
   const ayah282Ws = hmWs.items.find(i => i.verseNumber === 282)!;
   assert.equal(ayah282Ws.wordCount, 128);
@@ -288,7 +288,7 @@ test('7. VerseHeatmap separates analytical units from lexical vocabulary and exc
   assert.equal(hmClitics.totalWords, 6116);
   assert.equal(hmClitics.totalAnalyticalUnits, 6383);
   assert.equal(hmClitics.detachedPrefixesCount, 267);
-  assert.equal(hmClitics.uniqueVocabularyCount, 2257);
+  assert.equal(hmClitics.uniqueVocabularyCount, 2228);
 
   const ayah282Cl = hmClitics.items.find(i => i.verseNumber === 282)!;
   assert.equal(ayah282Cl.wordCount, 128);

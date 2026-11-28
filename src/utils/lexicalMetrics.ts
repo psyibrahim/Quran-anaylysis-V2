@@ -1,9 +1,14 @@
 import { QuranSurahCorpus } from '../types';
-import { WordStatisticalRules } from '../types/statisticalStandards';
+import {
+  StatisticalStandardProfile,
+  WordStatisticalRules,
+} from '../types/statisticalStandards';
 import { toCanonicalLexicalLemma, cleanQuranicWord, LexicalTokenStage } from './arabic';
 import { normalizeOrthographicText, DEFAULT_ORTHOGRAPHIC_RULES } from '../search';
 import {
   BASELINE_STANDARD_PROFILE,
+  DEFAULT_WORD_RULES,
+  getTerminalCategories,
   tokenizeStatisticalUnitsDetailed,
 } from './statisticalStandardsEngine';
 import { 
@@ -156,11 +161,34 @@ export function isArabicFunctionWord(
   );
 }
 
-// Caches for lightning-fast repeated queries and zero-latency toggle transitions
+// Bounded LRU Caches for fast repeated queries without unbounded memory growth
+const MAX_TOKEN_CACHE_ENTRIES = 25000;
+const MAX_SURAH_CACHE_ENTRIES = 456;
+const MAX_GLOBAL_CACHE_ENTRIES = 16;
+
 const cleanWordCache = new Map<string, string>();
 const lemmaCache = new Map<string, string>();
 const surahAnalysisCache = new Map<string, SurahLexicalAnalysis>();
 const globalLexiconCache = new Map<string, QuranGlobalLexicalStats>();
+const corpusContentFingerprintCache = new WeakMap<QuranSurahCorpus[], string>();
+const surahContentFingerprintCache = new WeakMap<QuranSurahCorpus, string>();
+
+export function setBoundedCacheEntry<K, V>(
+  cache: Map<K, V>,
+  key: K,
+  value: V,
+  maxSize: number
+): void {
+  if (cache.has(key)) {
+    cache.delete(key);
+  } else if (cache.size >= maxSize) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey !== undefined) {
+      cache.delete(oldestKey);
+    }
+  }
+  cache.set(key, value);
+}
 
 export function clearLexicalMetricsCache(): void {
   cleanWordCache.clear();
@@ -183,11 +211,225 @@ export function getCorpusId(surahOrCorpus?: QuranSurahCorpus | QuranSurahCorpus[
   return 'kufi';
 }
 
+function fnv1aHashString(input: string, seed = 0x811c9dc5): number {
+  let hash = seed >>> 0;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+export function getSurahContentFingerprint(surah?: QuranSurahCorpus): string {
+  if (!surah) return 'empty';
+  const cached = surahContentFingerprintCache.get(surah);
+  if (cached) return cached;
+
+  const ayahs = surah.ayahs || [];
+  let hash = 0x811c9dc5;
+  hash = fnv1aHashString(`${surah.number}:${ayahs.length}:`, hash);
+  for (let i = 0; i < ayahs.length; i++) {
+    const a = ayahs[i];
+    const txt = a.textUthmani || a.textSimple || '';
+    hash = fnv1aHashString(`${a.numberInSurah}|${txt}\n`, hash);
+  }
+  const fp = `${ayahs.length}_${hash.toString(16)}`;
+  surahContentFingerprintCache.set(surah, fp);
+  return fp;
+}
+
+export function getCorpusContentFingerprint(corpus?: QuranSurahCorpus[]): string {
+  if (!corpus || corpus.length === 0) return 'empty';
+  const cached = corpusContentFingerprintCache.get(corpus);
+  if (cached) return cached;
+
+  let hash = 0x811c9dc5;
+  let totalAyahs = 0;
+  for (let i = 0; i < corpus.length; i++) {
+    const s = corpus[i];
+    totalAyahs += s.ayahs?.length || 0;
+    hash = fnv1aHashString(getSurahContentFingerprint(s), hash);
+  }
+  const fp = `${corpus.length}_${totalAyahs}_${hash.toString(16)}`;
+  corpusContentFingerprintCache.set(corpus, fp);
+  return fp;
+}
+
+export type LexicalStandardInput =
+  | StatisticalStandardProfile
+  | WordStatisticalRules['tokenizationStrategy'];
+
+export function resolveLexicalProfile(
+  standardOrStrategy?: LexicalStandardInput
+): StatisticalStandardProfile {
+  if (!standardOrStrategy) {
+    return BASELINE_STANDARD_PROFILE;
+  }
+  if (typeof standardOrStrategy === 'string') {
+    if (standardOrStrategy === BASELINE_STANDARD_PROFILE.wordRules.tokenizationStrategy) {
+      return BASELINE_STANDARD_PROFILE;
+    }
+    return {
+      ...BASELINE_STANDARD_PROFILE,
+      wordRules: {
+        ...BASELINE_STANDARD_PROFILE.wordRules,
+        tokenizationStrategy: standardOrStrategy,
+      },
+    };
+  }
+  return standardOrStrategy;
+}
+
+/**
+ * Computes a deterministic signature of ONLY the profile parameters that actually
+ * affect lexical tokenization & word normalization (ignoring unrelated letter-only rules).
+ */
+export function getEffectiveLexicalRulesSignature(
+  profile: StatisticalStandardProfile,
+  options?: { includeSpecialCategorySymbols?: boolean }
+): string {
+  const rules = profile.wordRules || DEFAULT_WORD_RULES;
+  const parts = [
+    rules.tokenizationStrategy || 'whitespace',
+    rules.stripDiacriticsInLexical ? '1' : '0',
+    rules.normalizeAlifsInLexical ? '1' : '0',
+    rules.normalizeTaaMarbutaToHaaInLexical ? '1' : '0',
+    rules.preserveStandaloneHamzaInLexical ? '1' : '0',
+    rules.lemmatizationEnabled !== false ? '1' : '0',
+  ];
+  if (options?.includeSpecialCategorySymbols) {
+    const terminalSymbols = getTerminalCategories(profile)
+      .map(c => c.symbol)
+      .join('');
+    parts.push(terminalSymbols);
+  }
+  return parts.join(':');
+}
+
+export function buildSurahLexicalCacheKey(
+  surah: QuranSurahCorpus,
+  excludeStopwords: boolean,
+  unifyLemmas: boolean,
+  corpusId: string,
+  profile: StatisticalStandardProfile
+): string {
+  const effectiveUnify = unifyLemmas && profile.wordRules?.lemmatizationEnabled !== false;
+  const rulesSig = getEffectiveLexicalRulesSignature(profile);
+  const surahFp = getSurahContentFingerprint(surah);
+  return `${corpusId}_s${surah.number}_${excludeStopwords ? 1 : 0}_${effectiveUnify ? 1 : 0}_${rulesSig}_${surahFp}`;
+}
+
+export function buildGlobalLexicalCacheKey(
+  corpus: QuranSurahCorpus[],
+  excludeStopwords: boolean,
+  unifyLemmas: boolean,
+  corpusId: string,
+  profile: StatisticalStandardProfile
+): string {
+  const effectiveUnify = unifyLemmas && profile.wordRules?.lemmatizationEnabled !== false;
+  const rulesSig = getEffectiveLexicalRulesSignature(profile);
+  const corpusFp = getCorpusContentFingerprint(corpus);
+  return `${corpusId}_global_${excludeStopwords ? 1 : 0}_${effectiveUnify ? 1 : 0}_${rulesSig}_${corpusFp}`;
+}
+
+function isDefaultWordNormalizationRules(rules?: WordStatisticalRules): boolean {
+  if (!rules) return true;
+  return (
+    rules.stripDiacriticsInLexical === DEFAULT_WORD_RULES.stripDiacriticsInLexical &&
+    rules.normalizeAlifsInLexical === DEFAULT_WORD_RULES.normalizeAlifsInLexical &&
+    rules.normalizeTaaMarbutaToHaaInLexical === DEFAULT_WORD_RULES.normalizeTaaMarbutaToHaaInLexical &&
+    rules.preserveStandaloneHamzaInLexical === DEFAULT_WORD_RULES.preserveStandaloneHamzaInLexical
+  );
+}
+
+/**
+ * Central lexical token normalizer driven by active StatisticalStandardProfile.wordRules
+ * and active special category symbols. Used across lexicalMetrics, lexicalWorker, and verseHeatmapAnalysis.
+ */
+export function normalizeLexicalTokenWithStandard(
+  rawToken: string,
+  profile: StatisticalStandardProfile = BASELINE_STANDARD_PROFILE,
+  options?: {
+    unifyLemmas?: boolean;
+    preserveSpecialCategorySymbols?: boolean;
+  }
+): { clean: string; lemma: string } {
+  if (!rawToken) return { clean: '', lemma: '' };
+  const rules = profile.wordRules || DEFAULT_WORD_RULES;
+  const unifyLemmas = (options?.unifyLemmas ?? false) && rules.lemmatizationEnabled !== false;
+  const specialChars = options?.preserveSpecialCategorySymbols
+    ? getTerminalCategories(profile)
+        .map(c => c.symbol)
+        .filter(sym => sym.length === 1 && !/[\u0621-\u064A]/.test(sym))
+    : [];
+  const hasSpecialGlyphInToken = specialChars.some(ch => rawToken.includes(ch));
+
+  if (isDefaultWordNormalizationRules(rules) && !hasSpecialGlyphInToken) {
+    const clean = getCachedCleanWord(rawToken);
+    if (!clean) return { clean: '', lemma: '' };
+    const lemma = unifyLemmas ? getCachedLemma(rawToken, true) : clean;
+    return { clean, lemma };
+  }
+
+  // Strip invisible/waqf/sila marks while respecting lexical rule flags and special category glyphs
+  let text = rawToken
+    .replace(/[\uFEFF\u200B-\u200D\u200E\u200F]/g, '')
+    .replace(/[\u06D6-\u06ED\u0610-\u061A\u06DF-\u06E8\u0640\u06E5\u06E6]/g, '')
+    .replace(/[ۥۦ]/g, '')
+    .replace(/ے/g, 'ي');
+
+  const escapedSpecial = specialChars
+    .map(ch => ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('');
+
+  if (rules.stripDiacriticsInLexical) {
+    if (rules.normalizeAlifsInLexical && !hasSpecialGlyphInToken) {
+      text = unifyLemmas
+        ? toCanonicalLexicalLemma(rawToken, { inputStage: 'raw' })
+        : getCachedCleanWord(rawToken);
+    } else {
+      // Preserve distinct Alif/Hamza forms (ٱ, أ, إ, آ) and/or special category symbols (e.g. ٮ, ڡ)
+      text = text.replace(/[\u064B-\u065F\u0670\u08F0-\u08FF]/g, '');
+      const allowedRe = new RegExp(`[^\\u0621-\\u064A\\u0671${escapedSpecial}]`, 'g');
+      text = text.replace(allowedRe, '').trim();
+    }
+  } else {
+    // Preserve vocalization diacritics when stripDiacriticsInLexical is false
+    if (rules.normalizeAlifsInLexical) {
+      text = text.replace(/\u0671/g, 'ا');
+    }
+    const allowedWithMarksRe = new RegExp(`[^\\u0621-\\u064A\\u0671\\u064B-\\u065F\\u0670${escapedSpecial}]`, 'g');
+    text = text.replace(allowedWithMarksRe, '').trim();
+  }
+
+  if (rules.normalizeTaaMarbutaToHaaInLexical) {
+    text = text.replace(/ة/g, 'ه');
+  }
+  if (!rules.preserveStandaloneHamzaInLexical) {
+    text = text.replace(/ء/g, '');
+  }
+
+  text = text.trim();
+  const hasArabicOrSpecialRe = new RegExp(`[\\u0621-\\u064A\\u0671${escapedSpecial}]`);
+  if (!text || !hasArabicOrSpecialRe.test(text)) {
+    return { clean: '', lemma: '' };
+  }
+
+  // Clean surface form (preserving rules) vs lemma form
+  let clean = text;
+  if (unifyLemmas && rules.stripDiacriticsInLexical && rules.normalizeAlifsInLexical && !hasSpecialGlyphInToken) {
+    clean = getCachedCleanWord(rawToken);
+    if (rules.normalizeTaaMarbutaToHaaInLexical) clean = clean.replace(/ة/g, 'ه');
+    if (!rules.preserveStandaloneHamzaInLexical) clean = clean.replace(/ء/g, '');
+  }
+  return { clean, lemma: text };
+}
+
 function getCachedCleanWord(raw: string): string {
   let res = cleanWordCache.get(raw);
   if (res === undefined) {
     res = cleanQuranicWord(raw);
-    cleanWordCache.set(raw, res);
+    setBoundedCacheEntry(cleanWordCache, raw, res, MAX_TOKEN_CACHE_ENTRIES);
   }
   return res;
 }
@@ -200,7 +442,7 @@ function getCachedLemma(rawToken: string, unify: boolean): string {
   let res = lemmaCache.get(rawToken);
   if (res === undefined) {
     res = toCanonicalLexicalLemma(rawToken, { inputStage: 'raw' });
-    lemmaCache.set(rawToken, res);
+    setBoundedCacheEntry(lemmaCache, rawToken, res, MAX_TOKEN_CACHE_ENTRIES);
   }
   return res;
 }
@@ -210,13 +452,17 @@ export function analyzeSurahLexiconAdvanced(
   excludeStopwords: boolean = false,
   unifyLemmas: boolean = true,
   corpusId?: string,
-  tokenizationStrategy: WordStatisticalRules['tokenizationStrategy'] = 'whitespace'
+  standardOrStrategy: LexicalStandardInput = 'whitespace'
 ): SurahLexicalAnalysis {
+  const resolvedProfile = resolveLexicalProfile(standardOrStrategy);
+  const effectiveUnifyLemmas = unifyLemmas && resolvedProfile.wordRules?.lemmatizationEnabled !== false;
   const ayahs = surah.ayahs || [];
   const cid = corpusId || surah.mushaf || getCorpusId(surah);
-  const cacheKey = `${cid}_${surah.number}_${excludeStopwords ? 1 : 0}_${unifyLemmas ? 1 : 0}_${tokenizationStrategy}_${ayahs.length}`;
+  const cacheKey = buildSurahLexicalCacheKey(surah, excludeStopwords, effectiveUnifyLemmas, cid, resolvedProfile);
   const cached = surahAnalysisCache.get(cacheKey);
   if (cached) {
+    // Refresh LRU position
+    setBoundedCacheEntry(surahAnalysisCache, cacheKey, cached, MAX_SURAH_CACHE_ENTRIES);
     return cached;
   }
 
@@ -225,29 +471,18 @@ export function analyzeSurahLexiconAdvanced(
   let totalTokens = 0;
   let stopwordsExcludedCount = 0;
 
-  const useAnalyticalTokenizer = tokenizationStrategy !== 'whitespace';
-  const isMorphClitics = tokenizationStrategy === 'morphological_clitics';
-  const tokenProfile = useAnalyticalTokenizer
-    ? {
-        ...BASELINE_STANDARD_PROFILE,
-        wordRules: {
-          ...BASELINE_STANDARD_PROFILE.wordRules,
-          tokenizationStrategy,
-        },
-      }
-    : null;
+  const isMorphClitics = resolvedProfile.wordRules?.tokenizationStrategy === 'morphological_clitics';
+  const defaultNorm = isDefaultWordNormalizationRules(resolvedProfile.wordRules);
 
   const processToken = (rawTok: string) => {
-    const clean = getCachedCleanWord(rawTok);
-    // التحقق من وجود كلمة صالحة (صيانة الحروف المقطعة الأحادية ص، ق، ن والواو المفصولة)
-    if (!clean || clean.length < 1) return;
-
-    const lemma = unifyLemmas ? getCachedLemma(rawTok, true) : clean;
-    if (!lemma || lemma.length < 1) return;
+    const { clean, lemma } = normalizeLexicalTokenWithStandard(rawTok, resolvedProfile, {
+      unifyLemmas: effectiveUnifyLemmas,
+    });
+    if (!clean || clean.length < 1 || !lemma || lemma.length < 1) return;
 
     if (
       excludeStopwords &&
-      (unifyLemmas
+      (effectiveUnifyLemmas && defaultNorm
         ? isArabicFunctionWord(lemma, { inputStage: 'l5', surfaceL3: clean })
         : isArabicFunctionWord(rawTok, { inputStage: 'raw', surfaceL3: clean }))
     ) {
@@ -266,16 +501,11 @@ export function analyzeSurahLexiconAdvanced(
 
   ayahs.forEach(ayah => {
     const text = ayah.textUthmani || ayah.textSimple || '';
-    if (tokenProfile) {
-      const units = tokenizeStatisticalUnitsDetailed(text, tokenProfile);
-      units.forEach(unit => {
-        if (unit.isDetachedPrefix && isMorphClitics) return;
-        processToken(unit.text);
-      });
-    } else {
-      const rawTokens = text.replace(/[\u06DD\u06DE\uFD3E\uFD3F\d\(\)\[\]«»]/g, ' ').split(/\s+/).filter(Boolean);
-      rawTokens.forEach(processToken);
-    }
+    const units = tokenizeStatisticalUnitsDetailed(text, resolvedProfile);
+    units.forEach(unit => {
+      if (unit.isDetachedPrefix && isMorphClitics) return;
+      processToken(unit.text);
+    });
   });
 
   const uniqueTypes = Object.keys(wordCounts).length;
@@ -490,12 +720,12 @@ export function analyzeSurahLexiconAdvanced(
     zipfFitQuality,
     zipfStatusMessage,
     stopwordsExcludedCount,
-    unifyLemmas,
+    unifyLemmas: effectiveUnifyLemmas,
     rawWordCounts: wordCounts,
     rawWordVariants: wordVariants
   };
 
-  surahAnalysisCache.set(cacheKey, result);
+  setBoundedCacheEntry(surahAnalysisCache, cacheKey, result, MAX_SURAH_CACHE_ENTRIES);
   return result;
 }
 
@@ -504,12 +734,15 @@ export function computeGlobalQuranLexicon(
   excludeStopwords: boolean = false,
   unifyLemmas: boolean = true,
   corpusId?: string,
-  tokenizationStrategy: WordStatisticalRules['tokenizationStrategy'] = 'whitespace'
+  standardOrStrategy: LexicalStandardInput = 'whitespace'
 ): QuranGlobalLexicalStats {
+  const resolvedProfile = resolveLexicalProfile(standardOrStrategy);
+  const effectiveUnifyLemmas = unifyLemmas && resolvedProfile.wordRules?.lemmatizationEnabled !== false;
   const cid = corpusId || getCorpusId(corpus);
-  const globalCacheKey = `${cid}_global_${corpus.length}_${excludeStopwords ? 1 : 0}_${unifyLemmas ? 1 : 0}_${tokenizationStrategy}`;
+  const globalCacheKey = buildGlobalLexicalCacheKey(corpus, excludeStopwords, effectiveUnifyLemmas, cid, resolvedProfile);
   const cachedGlobal = globalLexiconCache.get(globalCacheKey);
   if (cachedGlobal) {
+    setBoundedCacheEntry(globalLexiconCache, globalCacheKey, cachedGlobal, MAX_GLOBAL_CACHE_ENTRIES);
     return cachedGlobal;
   }
 
@@ -519,7 +752,7 @@ export function computeGlobalQuranLexicon(
   const surahRankings: QuranGlobalLexicalStats['surahRankings'] = [];
 
   corpus.forEach(surah => {
-    const analysis = analyzeSurahLexiconAdvanced(surah, excludeStopwords, unifyLemmas, cid, tokenizationStrategy);
+    const analysis = analyzeSurahLexiconAdvanced(surah, excludeStopwords, effectiveUnifyLemmas, cid, resolvedProfile);
     surahRankings.push({
       surahNumber: surah.number,
       surahName: surah.name,
@@ -584,7 +817,7 @@ export function computeGlobalQuranLexicon(
     surahRankings: surahRankings.sort((a, b) => b.ttr - a.ttr)
   };
 
-  globalLexiconCache.set(globalCacheKey, result);
+  setBoundedCacheEntry(globalLexiconCache, globalCacheKey, result, MAX_GLOBAL_CACHE_ENTRIES);
   return result;
 }
 

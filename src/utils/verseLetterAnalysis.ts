@@ -1,10 +1,21 @@
 import { QuranAyah } from '../types';
+import { ARABIC_LETTERS } from './arabic';
+import {
+  StatisticalStandardProfile,
+  BASELINE_STANDARD_PROFILE,
+  analyzeTextWithStandard,
+  getTerminalCategories,
+  resolveTerminalCategory,
+  tokenizeOriginalQuranWords,
+  tokenizeStatisticalUnits
+} from './statisticalStandardsEngine';
 
 export interface VerseLetterDensityItem {
   verseNumber: number;
   letterCount: number;
   totalLettersInVerse: number;
   wordCount: number;
+  analyticalUnitCount: number;
   densityPercentage: number;
   textSnippet: string;
   textUthmani: string;
@@ -23,42 +34,52 @@ export interface VerseLetterDistributionResult {
   averagePerVerse: number;
 }
 
-import { ARABIC_LETTERS } from './arabic';
-import {
-  StatisticalStandardProfile,
-  BASELINE_STANDARD_PROFILE,
-  analyzeTextWithStandard
-} from './statisticalStandardsEngine';
-
-// Normalize Arabic character according to the canonical 28-letter statistical specification
+// Legacy single-char helper retained for backwards compatibility with MuqattaatVerseHeatmap
 export function normalizeArabicChar(char: string): string | null {
   if (!char) return null;
-  // Strip tashkeel/harakat, waqf, and dagger alif U+0670 (which produces no letter unit)
   const stripped = char.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u08F0-\u08FF\u0610-\u061A\u06DF-\u06E8\u0640\uFEFF]/g, '');
   if (!stripped) return null;
 
-  // Canonical baseline rules: ئ -> ي, ؤ -> و
   if (stripped === 'ئ') return 'ي';
   if (stripped === 'ؤ') return 'و';
 
-  // Alif and Hamza family
   if (['ا', 'أ', 'إ', 'آ', 'ٱ', 'ء', 'ى', 'ٲ', 'ٳ'].includes(stripped)) {
-    if (stripped === 'ى') return 'ي'; // Alif Maqsura grouped with Yaa
-    if (stripped === 'ء') return 'ا'; // Hamza on line grouped with Alif in 28-letter alphabet
+    if (stripped === 'ى') return 'ي';
+    if (stripped === 'ء') return 'ا';
     return 'ا';
   }
-  // Taa Marbuta grouped with Taa in 28-letter statistical counting
   if (stripped === 'ة') return 'ت';
-  // Small subscript/superscript letters representing genuine letters in text
   if (['ے', 'ۦ', '\u06E6', '\u06E7', '\u06CE', '\u06CD'].includes(stripped)) return 'ي';
   if (['ۥ', '\u06E5'].includes(stripped)) return 'و';
   if (ARABIC_LETTERS.includes(stripped)) return stripped;
   return null;
 }
 
+function resolveTargetCategory(
+  targetLetter: string,
+  profile: StatisticalStandardProfile
+): { categoryId: string | null; symbol: string } {
+  const terminalCats = getTerminalCategories(profile);
+  const directTerminal = terminalCats.find(
+    c => c.symbol === targetLetter || c.id === targetLetter
+  );
+  if (directTerminal) {
+    return { categoryId: directTerminal.id, symbol: directTerminal.symbol };
+  }
+
+  const resolution = resolveTerminalCategory(targetLetter, profile);
+  if (!resolution.terminalCategoryId) {
+    return { categoryId: null, symbol: targetLetter };
+  }
+  return {
+    categoryId: resolution.terminalCategoryId,
+    symbol: resolution.terminalCategory?.symbol || targetLetter
+  };
+}
+
 export function analyzeVerseLetterDistribution(
   ayahs: QuranAyah[],
-  targetLetter: string = 'ALL', // 'ALL' or a specific letter like 'ا', 'ب', etc.
+  targetLetter: string = 'ALL', // 'ALL' or a specific letter/category symbol/id
   sortBy: 'verse-order' | 'frequency-desc' | 'frequency-asc' = 'verse-order',
   profile: StatisticalStandardProfile = BASELINE_STANDARD_PROFILE
 ): VerseLetterDistributionResult {
@@ -76,10 +97,10 @@ export function analyzeVerseLetterDistribution(
     };
   }
 
-  const isBaseline = !profile || profile.id === 'preset_baseline_28';
-  const normTarget = isBaseline
-    ? (targetLetter === 'ALL' ? 'ALL' : (normalizeArabicChar(targetLetter) || targetLetter))
-    : targetLetter;
+  const effectiveProfile = profile || BASELINE_STANDARD_PROFILE;
+  const resolvedTarget = targetLetter === 'ALL'
+    ? null
+    : resolveTargetCategory(targetLetter, effectiveProfile);
 
   let totalOccurrences = 0;
   let versesWithLetter = 0;
@@ -88,31 +109,21 @@ export function analyzeVerseLetterDistribution(
 
   const rawItems: VerseLetterDensityItem[] = ayahs.map((ayah) => {
     const rawText = ayah.textUthmani || ayah.textSimple || '';
-    const words = rawText.trim().split(/\s+/).filter(Boolean);
+    const originalWords = tokenizeOriginalQuranWords(rawText);
+    const analyticalUnits = tokenizeStatisticalUnits(rawText, effectiveProfile);
 
-    let totalLetters = 0;
+    // Single source of truth: always execute full standards engine (no profile.id bypass)
+    const analysis = analyzeTextWithStandard(rawText, effectiveProfile);
+    const totalLetters = analysis.totalUnits;
+
     let matchCount = 0;
-
-    if (isBaseline) {
-      for (const ch of rawText) {
-        const norm = normalizeArabicChar(ch);
-        if (norm) {
-          totalLetters++;
-          if (normTarget === 'ALL' || norm === normTarget) {
-            matchCount++;
-          }
-        }
-      }
-    } else {
-      const analysis = analyzeTextWithStandard(rawText, profile);
-      totalLetters = analysis.totalUnits;
-      if (normTarget === 'ALL') {
-        matchCount = analysis.totalUnits;
-      } else {
-        const targetCat = profile.categories.find(c => c.symbol === normTarget || c.id === normTarget);
-        const targetCatId = targetCat ? targetCat.id : normTarget;
-        matchCount = analysis.units.filter(u => u.unitChar === normTarget || u.categoryId === targetCatId).length;
-      }
+    if (targetLetter === 'ALL') {
+      matchCount = totalLetters;
+    } else if (resolvedTarget && resolvedTarget.categoryId) {
+      matchCount = analysis.categoryCounts[resolvedTarget.categoryId] ??
+        analysis.units.filter(
+          u => u.categoryId === resolvedTarget.categoryId || u.unitChar === resolvedTarget.symbol
+        ).length;
     }
 
     if (matchCount > 0) {
@@ -128,13 +139,14 @@ export function analyzeVerseLetterDistribution(
       ? Number(((matchCount / totalLetters) * 100).toFixed(1)) 
       : 0;
 
-    const snippet = words.slice(0, 7).join(' ') + (words.length > 7 ? '...' : '');
+    const snippet = originalWords.slice(0, 7).join(' ') + (originalWords.length > 7 ? '...' : '');
 
     return {
       verseNumber: ayah.numberInSurah,
       letterCount: matchCount,
       totalLettersInVerse: totalLetters,
-      wordCount: words.length,
+      wordCount: originalWords.length,
+      analyticalUnitCount: analyticalUnits.length,
       densityPercentage,
       textSnippet: snippet,
       textUthmani: ayah.textUthmani,

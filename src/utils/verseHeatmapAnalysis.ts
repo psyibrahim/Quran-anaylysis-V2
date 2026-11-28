@@ -7,6 +7,7 @@ import {
   tokenizeOriginalQuranWords,
   tokenizeStatisticalUnitsDetailed
 } from './statisticalStandardsEngine';
+import { normalizeLexicalTokenWithStandard } from './lexicalMetrics';
 
 export type HeatmapMetricKey = 
   | 'wordCount' 
@@ -72,17 +73,15 @@ export interface HeatmapAnalysisResult {
   topKeywords: Array<{ clean: string; sampleRaw: string; count: number }>;
 }
 
-export function cleanArabicWord(word: string): string {
+export function cleanArabicWord(
+  word: string,
+  profile: StatisticalStandardProfile = BASELINE_STANDARD_PROFILE
+): string {
   if (!word) return '';
-  // Strip diacritics / tashkeel and quranic symbols
-  let cleaned = word.replace(/[\u064B-\u0652\u0670\u06D6-\u06ED]/g, '');
-  // Strip punctuation and special Quranic stop signs
-  cleaned = cleaned.replace(/[.,،:؛!؟"'\(\)«»\-_\/\\\[\]۝۩۞]/g, '');
-  // Normalize letters for lemma grouping
-  cleaned = cleaned.replace(/[أإآٱ]/g, 'ا');
-  cleaned = cleaned.replace(/ة/g, 'ه');
-  cleaned = cleaned.replace(/ى/g, 'ي');
-  return cleaned.trim();
+  return normalizeLexicalTokenWithStandard(word, profile, {
+    unifyLemmas: false,
+    preserveSpecialCategorySymbols: true
+  }).clean;
 }
 
 export function analyzeSurahVerseHeatmap(
@@ -124,7 +123,7 @@ export function analyzeSurahVerseHeatmap(
     const detailedUnits = tokenizeStatisticalUnitsDetailed(rawText, profile);
     detailedUnits.forEach(unit => {
       if (unit.isDetachedPrefix && isMorphClitics) return;
-      const clean = cleanArabicWord(unit.text);
+      const clean = cleanArabicWord(unit.text, profile);
       if (!clean) return;
       const existing = vocabFreq.get(clean);
       if (existing) {
@@ -135,10 +134,10 @@ export function analyzeSurahVerseHeatmap(
     });
   });
 
-  // Top 10 Lexical Keywords in the Surah
+  // Top 10 Lexical Keywords in the Surah (with deterministic Arabic tie-break)
   const sortedKeywords = Array.from(vocabFreq.entries())
     .map(([clean, data]) => ({ clean, sampleRaw: data.sampleRaw, count: data.count }))
-    .sort((a, b) => b.count - a.count);
+    .sort((a, b) => b.count - a.count || a.clean.localeCompare(b.clean, 'ar'));
 
   const top10KeywordsSet = new Set(sortedKeywords.slice(0, 10).map(k => k.clean));
 
@@ -175,7 +174,7 @@ export function analyzeSurahVerseHeatmap(
     const distinctSet = new Set<string>();
 
     detailedUnits.forEach(unit => {
-      const clean = cleanArabicWord(unit.text);
+      const clean = cleanArabicWord(unit.text, profile);
       if (!clean) return;
 
       if (unit.isDetachedPrefix && isMorphClitics) {
