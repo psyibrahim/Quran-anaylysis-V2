@@ -10,7 +10,18 @@ import { QuranCorpusProvider, useQuranCorpus } from '../src/context/QuranCorpusC
 import { StatisticalStandardsProvider, useStatisticalStandards } from '../src/context/StatisticalStandardsContext';
 import { QuranReader } from '../src/components/QuranReader';
 
-import { buildHighlightSegments, getSharedSearchEngine, DEFAULT_ORTHOGRAPHIC_RULES } from '../src/search';
+import {
+  buildHighlightSegments,
+  buildLayeredHighlightSpans,
+  coalesceOverlappingSameColorRects,
+  computeFallbackClientRects,
+  DEFAULT_ORTHOGRAPHIC_RULES,
+  FINGERPRINT_HIGHLIGHT_CLASS,
+  getSharedSearchEngine,
+  NARROW_HIGHLIGHT_MAX_CSS_WIDTH,
+  resolveHighlightBucket,
+  resolveNarrowHighlightBg,
+} from '../src/search';
 import {
   ADVANCED_PHONETIC_PROFILE,
   BASELINE_STANDARD_PROFILE,
@@ -442,7 +453,10 @@ test('6. عدم تأثر البحث النصي الحالي وتكامل QuranRe
     readerSource.includes('hasActiveTextSearch\n      ? ayahMatchSpansMap.get(ayahNumber)\n      : fingerprintLetterSpansMap.get(ayahNumber)') ||
     readerSource.includes('hasActiveTextSearch ? ayahMatchSpansMap.get(ayahNumber) : fingerprintLetterSpansMap.get(ayahNumber)')
   );
-  assert.ok(readerSource.includes('<HighlightedQuranText text={displayText} spans={displaySpans} />'));
+  assert.ok(readerSource.includes('<HighlightedQuranText'));
+  assert.ok(readerSource.includes('text={displayText}'));
+  assert.ok(readerSource.includes('spans={displaySpans}'));
+  assert.ok(readerSource.includes('markClassName={!hasActiveTextSearch ? FINGERPRINT_HIGHLIGHT_CLASS : undefined}'));
   assert.ok(readerSource.includes('aria-pressed={isSelected}'));
   assert.ok(readerSource.includes('data-testid={`fingerprint-letter-${item.id}`}'));
 });
@@ -1218,3 +1232,262 @@ test('8. الاختبار السلوكي الفعلي لتصفير وحفظ تح
     dom.restore();
   }
 });
+
+test('9. توحيد لون تظليل البصمة اللغوية بدرجة برتقالية هادئة ومتجانسة لجميع العروض دون التأثير على البحث', () => {
+  const fpBucket = resolveHighlightBucket(FINGERPRINT_HIGHLIGHT_CLASS, 0);
+  assert.equal(fpBucket.bucketName, 'quran-hl-fingerprint');
+  assert.equal(fpBucket.uniform, true);
+
+  // تحقق أن الفئة البرتقالية هادئة وبنفس الشفافية تماماً في الضيق (<= 4px) والعريض (> 4px)
+  const parseRgba = (c: string) => {
+    const m = c.match(/^rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([0-9.]+)\s*\)$/i);
+    assert.ok(m, `Expected rgba color, got ${c}`);
+    return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a: Number(m[4]) };
+  };
+
+  const light = parseRgba(fpBucket.lightBg);
+  const dark = parseRgba(fpBucket.darkBg);
+  // برتقالي دافئ وهادئ (R > G > B وبشفافية واضحة ومعتدلة تحفظ التشكيل والحروف)
+  assert.ok(light.r > light.g && light.g > light.b);
+  assert.ok(dark.r > dark.g && dark.g > dark.b);
+  assert.ok(light.a >= 0.25 && light.a <= 0.38);
+  assert.ok(dark.a >= 0.25 && dark.a <= 0.38);
+
+  // محاكاة ما تفعله HighlightedQuranText عند حساب اللون لعروض مختلفة (2px, 4px, 7.5px, 16px)
+  const resolveFingerprintColor = (cssWidth: number, isDark: boolean) => {
+    const bucket = resolveHighlightBucket(FINGERPRINT_HIGHLIGHT_CLASS, 0);
+    if (!bucket.uniform && cssWidth <= NARROW_HIGHLIGHT_MAX_CSS_WIDTH) {
+      return resolveNarrowHighlightBg(bucket, isDark);
+    }
+    return isDark ? bucket.darkBg : bucket.lightBg;
+  };
+
+  for (const isDark of [false, true]) {
+    const expected = isDark ? fpBucket.darkBg : fpBucket.lightBg;
+    assert.equal(resolveFingerprintColor(2, isDark), expected);
+    assert.equal(resolveFingerprintColor(4, isDark), expected);
+    assert.equal(resolveFingerprintColor(7.5, isDark), expected);
+    assert.equal(resolveFingerprintColor(16, isDark), expected);
+  }
+
+  // البحث النصي العادي (quran-hl-0) يحتفظ بسلوكه المستقل دون أي تغيير
+  const searchBucket = resolveHighlightBucket(undefined, 0);
+  assert.equal(searchBucket.bucketName, 'quran-hl-0');
+  assert.notEqual(searchBucket.uniform, true);
+  assert.notEqual(resolveNarrowHighlightBg(searchBucket, false), searchBucket.lightBg);
+});
+
+test('10. عدم تغميق اللون عند تداخل أو تجاور نطاقات التظليل ذات اللون نفسه مع الحفاظ على فصل ألوان البحث المتعدد', () => {
+  const fpBg = resolveHighlightBucket(FINGERPRINT_HIGHLIGHT_CLASS, 0).lightBg;
+  const searchBg1 = resolveHighlightBucket(undefined, 1).lightBg;
+  const dummySeg = { text: 'ل', start: 0, end: 1, isMatch: true, termIndex: 0 };
+
+  // مستطيلان متداخلان على السطر نفسه وبنفس اللون يُدمجان في مستطيل واحد لمنع تراكم الشفافية
+  const coalescedOverlap = coalesceOverlappingSameColorRects([
+    { left: 100, top: 20, width: 8, height: 30, backgroundColor: fpBg, start: 0, end: 1, termIndex: 0, segment: dummySeg },
+    { left: 105, top: 20, width: 9, height: 30, backgroundColor: fpBg, start: 2, end: 3, termIndex: 0, segment: dummySeg },
+  ]);
+  assert.equal(coalescedOverlap.length, 1);
+  assert.equal(coalescedOverlap[0].left, 100);
+  assert.equal(coalescedOverlap[0].width, 14);
+  assert.equal(coalescedOverlap[0].backgroundColor, fpBg);
+
+  // مستطيلان متجاوران متلامسان على السطر نفسه وبنفس اللون يُدمجان أيضاً
+  const coalescedAdjacent = coalesceOverlappingSameColorRects([
+    { left: 50, top: 20, width: 7, height: 30, backgroundColor: fpBg, start: 0, end: 1, termIndex: 0, segment: dummySeg },
+    { left: 57, top: 20, width: 6, height: 30, backgroundColor: fpBg, start: 1, end: 2, termIndex: 0, segment: dummySeg },
+  ]);
+  assert.equal(coalescedAdjacent.length, 1);
+  assert.equal(coalescedAdjacent[0].left, 50);
+  assert.equal(coalescedAdjacent[0].width, 13);
+
+  // مستطيلان متداخلان بلونين مختلفين (بحث متعدد بـ "/") يبقيان منفصلين
+  const distinctColors = coalesceOverlappingSameColorRects([
+    { left: 10, top: 20, width: 8, height: 30, backgroundColor: fpBg, start: 0, end: 1, termIndex: 0, segment: dummySeg },
+    { left: 14, top: 20, width: 8, height: 30, backgroundColor: searchBg1, start: 1, end: 2, termIndex: 1, segment: { ...dummySeg, termIndex: 1 } },
+  ]);
+  assert.equal(distinctColors.length, 2);
+});
+
+test('11. تصحيح إحداثيات تظليل اللام في كلمات «لا» وحفظ استقلالية الألف والوحدة المركبة laam_alif', () => {
+  const dom = installReaderDomShim();
+  const savedCreateRange = dom.doc.createRange;
+
+  try {
+    // محاكاة استجابة HarfBuzz/Blink في خط حفص (تقليص اللام المفردة في «لا» إلى 2px على الحافة اليمنى من أصل 15px)
+    // وكذلك خط ورش (تقسيم 7.5px / 7.5px متوازن لا يتطلب تعديلاً)
+    let fontMode: 'hafs_collapsed' | 'warsh_balanced' = 'hafs_collapsed';
+
+    const buildRect = (left: number, width: number) => ({
+      left,
+      top: 20,
+      right: left + width,
+      bottom: 52,
+      width,
+      height: 32,
+      x: left,
+      y: 20,
+    });
+
+    const probeEl = dom.doc.createElement('span');
+    probeEl.getBoundingClientRect = () => ({
+      left: 0, top: 0, right: 10, bottom: 10, width: 10, height: 10, x: 0, y: 0, toJSON: () => ({}),
+    });
+
+    const measureText = (text: string, spans: ReturnType<typeof extractCategoryHighlightSpans>) => {
+      const textHost = dom.doc.createElement('span');
+      textHost.textContent = text;
+      const layered = buildLayeredHighlightSpans(text, spans);
+
+      dom.doc.createRange = () => {
+        let s = 0;
+        let e = 0;
+        return {
+          setStart(_n: any, offset: number) { s = offset; },
+          setEnd(_n: any, offset: number) { e = offset; },
+          getClientRects() {
+            const slice = text.slice(s, e);
+            // حالة وحدة «لا» كاملة (laam_alif أو قياس pairRange)
+            if (slice.startsWith('\u0644') && /[\u0627\u0623\u0625\u0622\u0671]/.test(slice)) {
+              return [buildRect(100, 15)]; // [100..115]
+            }
+            // حالة اللام فقط قبل الألف (بدون تطويل)
+            if (slice.startsWith('\u0644') && !slice.includes('\u0640') && e < text.length && 'اأإآٱٲٳ'.includes(text[e])) {
+              if (fontMode === 'hafs_collapsed') {
+                return [buildRect(113, 2)]; // [113..115] (منكمشة 2px على الطرف الأيمن!)
+              }
+              return [buildRect(107.5, 7.5)]; // [107.5..115] (ورش 50/50)
+            }
+            // حالة الألف فقط بعد اللام
+            if (/^[\u0627\u0623\u0625\u0622\u0671]/.test(slice)) {
+              return [buildRect(100, fontMode === 'hafs_collapsed' ? 13 : 7.5)];
+            }
+            // حالة وجود تطويل بين اللام والألف (لـَا): لا يوجد ربط لا
+            if (slice.startsWith('\u0644') && text[e] === '\u0640') {
+              return [buildRect(109, 6)];
+            }
+            return [buildRect(80, 6)];
+          },
+        };
+      };
+
+      const fpBg = resolveHighlightBucket(FINGERPRINT_HIGHLIGHT_CLASS, 0).lightBg;
+      return computeFallbackClientRects(textHost as any, probeEl as any, layered, () => fpBg);
+    };
+
+    const laamWords = ['لا', 'لَا', 'وَلَا', 'إِلَّا', 'لِأَحَدٍ', 'لِإِيلَٰفِ', 'أَلَا', 'لَآ'];
+    for (const w of laamWords) {
+      // 1) فئة اللام وحدها في حفص: تُصحَّح إلى النصف الأيمن من «لا» [107.5..115] ولا تغطي الألف [100..107.5]
+      fontMode = 'hafs_collapsed';
+      const lamSpans = extractCategoryHighlightSpans(w, 'laam', BASELINE_STANDARD_PROFILE, 'ل');
+      assert.ok(lamSpans.length >= 1);
+      // نركز على اللام المقترنة بالألف (في لِإِيلَٰفِ هناك لامان: الأولى مقترنة بإ والثانية قبل ي)
+      const firstLamRects = measureText(w, [lamSpans[0]]);
+      assert.equal(firstLamRects.length, 1);
+      assert.equal(firstLamRects[0].left, 107.5, `${w} (Hafs): Laam left should cover body right half`);
+      assert.equal(firstLamRects[0].width, 7.5, `${w} (Hafs): Laam width should be 50% of 15px pair`);
+      assert.ok(!w.slice(lamSpans[0].rawStart, lamSpans[0].rawEnd).includes('ا'));
+
+      // 2) فئة اللام في ورش: تحافظ على القياس المتوازن 50/50 دون تغيير
+      fontMode = 'warsh_balanced';
+      const warshRects = measureText(w, [lamSpans[0]]);
+      assert.equal(warshRects.length, 1);
+      assert.equal(warshRects[0].left, 107.5);
+      assert.equal(warshRects[0].width, 7.5);
+
+      // 3) فئة الألف وحدها لا تتأثر بإصلاح اللام
+      fontMode = 'hafs_collapsed';
+      const alifSpans = extractCategoryHighlightSpans(w, 'alif', BASELINE_STANDARD_PROFILE, 'ا');
+      const alifPairSpan = alifSpans.find(sp => /^[\u0627\u0623\u0625\u0622\u0671]/.test(w.slice(sp.rawStart, sp.rawEnd)));
+      if (alifPairSpan) {
+        const alifRects = measureText(w, [alifPairSpan]);
+        assert.equal(alifRects[0].left, 100);
+        assert.equal(alifRects[0].width, 13, 'Alif rect must remain untouched by Laam fix');
+      }
+
+      // 4) فئة laam_alif المركبة تغطي وحدة «لا» كاملة [100..115]
+      const laamAlifSpans = extractCategoryHighlightSpans(w, 'laam_alif', COMPOUND_LAAM_ALIF_PROFILE, 'لا');
+      assert.equal(laamAlifSpans.length, 1, `${w} must produce one compound laam_alif span`);
+      const laamAlifRects = measureText(w, laamAlifSpans);
+      assert.equal(laamAlifRects.length, 1);
+      assert.equal(laamAlifRects[0].left, 100);
+      assert.equal(laamAlifRects[0].width, 15);
+    }
+
+    // 5) وجود التطويل «لـَا» أو «لَـٰكِن» يحفظ الإحداثيات الدقيقة ولا يعامل كربط «لا» منكمش
+    fontMode = 'hafs_collapsed';
+    const tatweelSpans = extractCategoryHighlightSpans('لـَا', 'laam', BASELINE_STANDARD_PROFILE, 'ل');
+    assert.equal(tatweelSpans.length, 1);
+    assert.equal('لـَا'.slice(tatweelSpans[0].rawStart, tatweelSpans[0].rawEnd), 'ل');
+    const tatweelRects = measureText('لـَا', tatweelSpans);
+    assert.equal(tatweelRects[0].left, 109);
+    assert.equal(tatweelRects[0].width, 6);
+
+    const tatweelCompound = extractCategoryHighlightSpans('لـَا', 'laam_alif', COMPOUND_LAAM_ALIF_PROFILE, 'لا');
+    assert.equal('لـَا'.slice(tatweelCompound[0].rawStart, tatweelCompound[0].rawEnd), 'لـَا');
+  } finally {
+    dom.doc.createRange = savedCreateRange;
+    dom.restore();
+  }
+});
+
+test('12. مطابقة تظليل اللام والألف و laam_alif في آيات حقيقية من حفص وورش مع خيارات التشكيل وإزالة النقاط', () => {
+  const baqarahHafs = getSurahCorpus(HAFS_CORPUS, 2);
+  const baqarahWarsh = getSurahCorpus(WARSH_CORPUS, 2);
+
+  // اختيار آيات حقيقية تحتوي على «لا» / «إِلَّا» / «خَلَا» / «وَلَا» من حفص وورش
+  const pickLaamAlifAyahs = (ayahs: QuranSurahCorpus['ayahs']) => {
+    const patterns = ['لَا رَيْبَ', 'خَلَا', 'إِلَّا', 'وَلَا'];
+    return patterns.map(pat => {
+      const found = ayahs.find(a => a.textUthmani.includes(pat));
+      assert.ok(found, `Expected ayah containing ${pat}`);
+      return found;
+    });
+  };
+  const hafsAyahs = pickLaamAlifAyahs(baqarahHafs.ayahs);
+  const warshAyahs = pickLaamAlifAyahs(baqarahWarsh.ayahs);
+
+  const displayCombos = [
+    { removeDots: false, noonMode: 'dotted' as const, stripTashkeel: false },
+    { removeDots: false, noonMode: 'dotted' as const, stripTashkeel: true },
+    { removeDots: true, noonMode: 'dotless' as const, stripTashkeel: true },
+  ];
+
+  for (const ayahs of [hafsAyahs, warshAyahs]) {
+    for (const ayah of ayahs) {
+      const raw = ayah.textUthmani;
+      const lamSpans = extractCategoryHighlightSpans(raw, 'laam', BASELINE_STANDARD_PROFILE, 'ل');
+      const alifSpans = extractCategoryHighlightSpans(raw, 'alif', BASELINE_STANDARD_PROFILE, 'ا');
+      const compoundSpans = extractCategoryHighlightSpans(raw, 'laam_alif', COMPOUND_LAAM_ALIF_PROFILE, 'لا');
+
+      assert.ok(lamSpans.length > 0);
+      assert.ok(alifSpans.length > 0);
+      assert.ok(compoundSpans.length > 0);
+
+      for (const opts of displayCombos) {
+        const transformed = transformQuranTextForDisplay(raw, opts);
+
+        const mappedLam = lamSpans.map(transformed.mapSpan);
+        const mappedAlif = alifSpans.map(transformed.mapSpan);
+        const mappedCompound = compoundSpans.map(transformed.mapSpan);
+
+        for (const sp of mappedLam) {
+          assert.equal(transformed.text.slice(sp.rawStart, sp.rawEnd), '\u0644');
+        }
+        for (const sp of mappedCompound) {
+          const slice = transformed.text.slice(sp.rawStart, sp.rawEnd);
+          assert.ok(slice.startsWith('\u0644'));
+          assert.ok(/[\u0627\u0623\u0625\u0622\u0671]/.test(slice));
+        }
+
+        // عدم تداخل أي نطاق للّام مع نطاقات الألف في المعيار الأساسي
+        for (const l of mappedLam) {
+          for (const a of mappedAlif) {
+            assert.ok(l.rawEnd <= a.rawStart || a.rawEnd <= l.rawStart, 'Laam and Alif spans must stay disjoint');
+          }
+        }
+      }
+    }
+  }
+});
+

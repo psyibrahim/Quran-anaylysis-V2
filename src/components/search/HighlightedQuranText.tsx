@@ -105,7 +105,7 @@ export const HighlightedQuranText: React.FC<HighlightedQuranTextProps> = ({
       (seg, cssWidth) => {
         const cls = resolveSegmentClass(seg);
         const bucket = resolveHighlightBucket(cls, seg.termIndex ?? 0);
-        if (typeof cssWidth === 'number' && cssWidth <= NARROW_HIGHLIGHT_MAX_CSS_WIDTH) {
+        if (!bucket.uniform && typeof cssWidth === 'number' && cssWidth <= NARROW_HIGHLIGHT_MAX_CSS_WIDTH) {
           return resolveNarrowHighlightBg(bucket, dark);
         }
         return dark ? bucket.darkBg : bucket.lightBg;

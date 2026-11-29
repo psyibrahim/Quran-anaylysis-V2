@@ -37,6 +37,7 @@ import { formatSurahName } from '../utils/arabic';
 import { SurahData } from '../types';
 import {
   AyahMetaLookupEntry,
+  FINGERPRINT_HIGHLIGHT_CLASS,
   getSharedSearchEngine,
   groupAndClassifyMatches,
   HighlightSpanInput,
@@ -681,7 +682,13 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     }
 
     const displaySpans = spans.map(transformed.mapSpan);
-    return <HighlightedQuranText text={displayText} spans={displaySpans} />;
+    return (
+      <HighlightedQuranText
+        text={displayText}
+        spans={displaySpans}
+        markClassName={!hasActiveTextSearch ? FINGERPRINT_HIGHLIGHT_CLASS : undefined}
+      />
+    );
   }, [hasActiveTextSearch, ayahMatchSpansMap, fingerprintLetterSpansMap, effectiveDisplayOptions]);
 
   // التمرير التلقائي السلس والتمييز البصري المؤقت للآية المستهدفة

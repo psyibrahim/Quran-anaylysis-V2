@@ -7,12 +7,15 @@
  */
 
 import { TextHighlightSegment } from './highlightSpans';
+import { isTrailingCombiningDiacritic } from './offsetMapping';
 
 export interface HighlightBucketStyle {
   bucketName: string;
   lightBg: string;
   darkBg: string;
   priority: number;
+  /** When true, narrow rects preserve the exact same color and opacity without contrast darkening. */
+  uniform?: boolean;
 }
 
 export interface RegisteredRangeEntry {
@@ -76,7 +79,16 @@ export const STATIC_HIGHLIGHT_BUCKETS: readonly HighlightBucketStyle[] = [
     darkBg: 'rgba(43, 116, 112, 0.45)',
     priority: 20,
   },
+  {
+    bucketName: 'quran-hl-fingerprint',
+    lightBg: 'rgba(217, 130, 43, 0.30)',
+    darkBg: 'rgba(229, 149, 68, 0.32)',
+    priority: 10,
+    uniform: true,
+  },
 ];
+
+export const FINGERPRINT_HIGHLIGHT_CLASS = 'quran-hl-fingerprint';
 
 const BUCKET_BY_NAME = new Map<string, HighlightBucketStyle>(
   STATIC_HIGHLIGHT_BUCKETS.map(b => [b.bucketName, b])
@@ -102,6 +114,9 @@ export function resolveHighlightBucket(
   termIndex = 0
 ): HighlightBucketStyle {
   if (className) {
+    if (className === FINGERPRINT_HIGHLIGHT_CLASS || className.includes('quran-hl-fingerprint')) {
+      return BUCKET_BY_NAME.get('quran-hl-fingerprint')!;
+    }
     if (className.includes('#B8935F]/15')) return BUCKET_BY_NAME.get('quran-hl-muted')!;
     if (className.includes('bg-emerald-300/70') || className.includes('bg-emerald-500/45')) {
       return BUCKET_BY_NAME.get('quran-hl-emerald')!;
@@ -323,9 +338,166 @@ function findHorizontalClipRect(el: Element): DOMRect | null {
   return null;
 }
 
+const LAAM_ALIF_SECOND_CHARS = new Set([
+  '\u0627', // ا
+  '\u0623', // أ
+  '\u0625', // إ
+  '\u0622', // آ
+  '\u0671', // ٱ
+  '\u0672', // ٲ
+  '\u0673', // ٳ
+]);
+
+const LAAM_ALIF_COLLAPSED_WIDTH_RATIO_THRESHOLD = 0.3;
+
+/**
+ * In Uthmanic fonts without GDEF ligature carets (notably KFGQPC Uthmanic Hafs on initial/isolated «لا»),
+ * HarfBuzz/Blink collapses Range('ل') to a tiny right-edge slice (~13–18% of the ligature width) beside
+ * the glyph instead of over the Laam stem. When that collapse occurs, derive Laam's right half-cluster
+ * directly from the measured «لا» ligature pair Range without altering Alif or compound laam_alif spans.
+ */
+function resolveCollapsedLaamInLaamAlifRect(
+  textHost: HTMLElement,
+  seg: TextHighlightSegment,
+  fullText: string,
+  relLeft: number,
+  relTop: number,
+  relWidth: number,
+  relHeight: number,
+  probeRect: DOMRect,
+  scaleX: number,
+  scaleY: number,
+  clipRect: DOMRect | null
+): { left: number; top: number; width: number; height: number } | null {
+  if (!fullText || seg.start < 0 || seg.end > fullText.length || seg.end <= seg.start) {
+    return null;
+  }
+
+  const segText = fullText.slice(seg.start, seg.end);
+  if (!segText || segText[0] !== '\u0644') return null;
+  for (let k = 1; k < segText.length; k++) {
+    if (!isTrailingCombiningDiacritic(segText[k])) {
+      return null;
+    }
+  }
+
+  if (seg.end >= fullText.length || !LAAM_ALIF_SECOND_CHARS.has(fullText[seg.end])) {
+    return null;
+  }
+
+  let pairEnd = seg.end + 1;
+  while (pairEnd < fullText.length && isTrailingCombiningDiacritic(fullText[pairEnd])) {
+    pairEnd++;
+  }
+
+  const pairRange = createRangeFromUtf16Offsets(textHost, seg.start, pairEnd);
+  if (!pairRange) return null;
+
+  const pairRawRects = pairRange.getClientRects();
+  if (pairRawRects.length !== 1) return null;
+
+  const p = pairRawRects[0];
+  if (p.width <= 0 || p.height <= 0) return null;
+
+  const pUnclippedLeft = (p.left - probeRect.left) / scaleX;
+  const pUnclippedRight = (p.right - probeRect.left) / scaleX;
+  const pTop = (p.top - probeRect.top) / scaleY;
+  const pUnclippedWidth = pUnclippedRight - pUnclippedLeft;
+  const pHeight = p.height / scaleY;
+
+  if (pUnclippedWidth <= 0) return null;
+  if (Math.abs(pTop - relTop) > 2 || Math.abs(pHeight - relHeight) > 2) {
+    return null;
+  }
+
+  // Only adjust when the font's ligature shaping collapsed Laam to a sliver at the right edge
+  const widthRatio = relWidth / pUnclippedWidth;
+  if (widthRatio >= LAAM_ALIF_COLLAPSED_WIDTH_RATIO_THRESHOLD) {
+    return null;
+  }
+
+  const relRight = relLeft + relWidth;
+  if (Math.abs(relRight - pUnclippedRight) > 2) {
+    return null;
+  }
+
+  let laamLeft = pUnclippedLeft + pUnclippedWidth * 0.5;
+  let laamRight = pUnclippedRight;
+
+  if (clipRect) {
+    const clipLeft = (clipRect.left - probeRect.left) / scaleX;
+    const clipRight = (clipRect.right - probeRect.left) / scaleX;
+    laamLeft = Math.max(laamLeft, clipLeft);
+    laamRight = Math.min(laamRight, clipRight);
+  }
+
+  const laamWidth = laamRight - laamLeft;
+  if (laamWidth <= 0.1) return null;
+
+  return {
+    left: laamLeft,
+    top: pTop,
+    width: laamWidth,
+    height: pHeight,
+  };
+}
+
+/**
+ * Coalesces horizontally overlapping or touching highlight rects that share the exact same
+ * background color on the same line band so semi-transparent layers never double-stack and darken.
+ */
+export function coalesceOverlappingSameColorRects(
+  rects: FallbackHighlightRect[]
+): FallbackHighlightRect[] {
+  if (rects.length <= 1) return rects;
+
+  const sorted = [...rects].sort(
+    (a, b) => a.top - b.top || a.left - b.left || a.start - b.start
+  );
+
+  const merged: FallbackHighlightRect[] = [];
+  for (const rect of sorted) {
+    let absorbed = false;
+    for (let i = merged.length - 1; i >= 0; i--) {
+      const target = merged[i];
+      if (target.backgroundColor !== rect.backgroundColor) continue;
+      if (Math.abs(target.top - rect.top) > 1.5 || Math.abs(target.height - rect.height) > 1.5) {
+        continue;
+      }
+
+      const targetRight = target.left + target.width;
+      const rectRight = rect.left + rect.width;
+      const overlapsOrTouches =
+        target.left <= rectRight + 0.5 && rect.left <= targetRight + 0.5;
+
+      if (overlapsOrTouches) {
+        const nextLeft = Math.min(target.left, rect.left);
+        const nextRight = Math.max(targetRight, rectRight);
+        const nextTop = Math.min(target.top, rect.top);
+        const nextBottom = Math.max(target.top + target.height, rect.top + rect.height);
+        target.left = nextLeft;
+        target.top = nextTop;
+        target.width = nextRight - nextLeft;
+        target.height = nextBottom - nextTop;
+        target.start = Math.min(target.start, rect.start);
+        target.end = Math.max(target.end, rect.end);
+        absorbed = true;
+        break;
+      }
+    }
+
+    if (!absorbed) {
+      merged.push({ ...rect });
+    }
+  }
+
+  return merged;
+}
+
 /**
  * Measures client rects for Range.getClientRects() background highlights relative to probeEl,
- * compensating accurately for CSS zoom and horizontal clipping containers.
+ * compensating accurately for CSS zoom, RTL Laam-Alif ligature sub-clusters, horizontal clipping,
+ * and overlapping same-color rects.
  */
 export function computeFallbackClientRects(
   textHost: HTMLElement,
@@ -345,6 +517,7 @@ export function computeFallbackClientRects(
   }
 
   const clipRect = findHorizontalClipRect(textHost);
+  const fullText = textHost.textContent ?? '';
   const results: FallbackHighlightRect[] = [];
   const seenKeys = new Set<string>();
 
@@ -366,12 +539,34 @@ export function computeFallbackClientRects(
         if (right <= left) continue;
       }
 
-      const relLeft = (left - probeRect.left) / scaleX;
-      const relTop = (rect.top - probeRect.top) / scaleY;
-      const relWidth = (right - left) / scaleX;
-      const relHeight = rect.height / scaleY;
+      let relLeft = (left - probeRect.left) / scaleX;
+      let relTop = (rect.top - probeRect.top) / scaleY;
+      let relWidth = (right - left) / scaleX;
+      let relHeight = rect.height / scaleY;
 
       if (relWidth <= 0.1 || relHeight <= 0.25) continue;
+
+      if (rawRects.length === 1) {
+        const adjusted = resolveCollapsedLaamInLaamAlifRect(
+          textHost,
+          seg,
+          fullText,
+          relLeft,
+          relTop,
+          relWidth,
+          relHeight,
+          probeRect,
+          scaleX,
+          scaleY,
+          clipRect
+        );
+        if (adjusted) {
+          relLeft = adjusted.left;
+          relTop = adjusted.top;
+          relWidth = adjusted.width;
+          relHeight = adjusted.height;
+        }
+      }
 
       const dedupeKey = `${Math.round(relLeft * 2)}:${Math.round(relTop * 2)}:${Math.round(relWidth * 2)}:${Math.round(relHeight * 2)}:${seg.termIndex ?? 0}`;
       if (seenKeys.has(dedupeKey)) continue;
@@ -393,7 +588,7 @@ export function computeFallbackClientRects(
     }
   }
 
-  return results;
+  return coalesceOverlappingSameColorRects(results);
 }
 
 export function areHighlightRectsEqual(
