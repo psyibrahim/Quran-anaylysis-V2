@@ -29,12 +29,17 @@ import {
   saveQuranDisplayPreferences,
   transformQuranTextForDisplay,
 } from '../utils/dotlessDisplay';
+import {
+  buildSurahCategoryHighlightSpansMap,
+  toggleSelectedFingerprintCategory,
+} from '../utils/fingerprintLetterHighlight';
 import { formatSurahName } from '../utils/arabic';
 import { SurahData } from '../types';
 import {
   AyahMetaLookupEntry,
   getSharedSearchEngine,
   groupAndClassifyMatches,
+  HighlightSpanInput,
   MatchProvenance,
   parseSearchQuery,
   ParsedSearchQuery,
@@ -163,6 +168,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
   const [activeSearchQuery, setActiveSearchQuery] = useState('');
   const [excludedReaderTermIndices, setExcludedReaderTermIndices] = useState<number[]>([]);
   const [focusedReaderTermIndex, setFocusedReaderTermIndex] = useState<number | null>(null);
+  const [selectedFingerprintCategoryId, setSelectedFingerprintCategoryId] = useState<string | null>(null);
 
   // حالة لوحة نتائج البحث الجانبية (النطاق، الإقصاءات، الفرز، التوسيع، الطي وتغيير العرض)
   const [searchScope, setSearchScope] = useState<SearchScopeMode>('surah');
@@ -235,6 +241,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
   const handleExecuteSearch = useCallback(() => {
     setExcludedReaderTermIndices([]);
     setFocusedReaderTermIndex(null);
+    setSelectedFingerprintCategoryId(null);
     resetPanelSelectionsAndExclusions();
     setSidebarCollapsed(false);
     setActiveSearchQuery(searchInput.trim());
@@ -376,8 +383,8 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     // المقام الدقيق: إجمالي الوحدات الإحصائية في السورة وفقاً للمعيار النشط
     const totalUnits = currentStatsSurah?.totalChars || currentStatsSurah?.letters?.totalLettersPlain || 0;
 
-    const present: Array<{ symbol: string; label: string; count: number; pct: number }> = [];
-    const absent: Array<{ symbol: string; label: string; count: number; pct: number }> = [];
+    const present: Array<{ id: string; symbol: string; label: string; count: number; pct: number }> = [];
+    const absent: Array<{ id: string; symbol: string; label: string; count: number; pct: number }> = [];
 
     for (const cat of categories) {
       const sym = cat.symbol || cat.id;
@@ -386,7 +393,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       const pct = count > 0 && totalUnits > 0
         ? Number(((count / totalUnits) * 100).toFixed(2))
         : (pcts[sym] ?? 0);
-      const item = { symbol: sym, label: cat.label || sym, count, pct };
+      const item = { id: cat.id, symbol: sym, label: cat.label || sym, count, pct };
       if (count > 0) {
         present.push(item);
       } else {
@@ -404,6 +411,21 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       absent
     };
   }, [activeProfile, currentStatsSurah]);
+
+  const selectedFingerprintItem = useMemo(() => {
+    if (!selectedFingerprintCategoryId) return null;
+    return surahFingerprint.present.find(item => item.id === selectedFingerprintCategoryId) || null;
+  }, [selectedFingerprintCategoryId, surahFingerprint.present]);
+
+  useEffect(() => {
+    if (selectedFingerprintCategoryId && !selectedFingerprintItem) {
+      setSelectedFingerprintCategoryId(null);
+    }
+  }, [selectedFingerprintCategoryId, selectedFingerprintItem]);
+
+  const handleToggleFingerprintLetter = useCallback((categoryId: string) => {
+    setSelectedFingerprintCategoryId(prev => toggleSelectedFingerprintCategory(prev, categoryId));
+  }, []);
 
   const searchEngine = useMemo(() => getSharedSearchEngine(), []);
 
@@ -622,23 +644,34 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     return map;
   }, [filteredAyahs, activeProfile]);
 
+  const fingerprintLetterSpansMap = useMemo(() => {
+    if (hasActiveTextSearch || !selectedFingerprintItem) {
+      return new Map<number, HighlightSpanInput[]>();
+    }
+    return buildSurahCategoryHighlightSpansMap(
+      baseSurahAyahs,
+      selectedFingerprintItem.id,
+      activeProfile,
+      selectedFingerprintItem.symbol
+    );
+  }, [hasActiveTextSearch, selectedFingerprintItem, baseSurahAyahs, activeProfile]);
+
   // تظليل الجزء المطابق بدقة UTF-16 عبر المحرك الموحد دون تقطيع اتصال الحروف
   const renderHighlightedVerseTokens = useCallback((rawAyahText: string, ayahNumber: number) => {
     const transformed = transformQuranTextForDisplay(rawAyahText, effectiveDisplayOptions);
     const displayText = transformed.text;
 
-    if (!activeSearchQuery.trim() || /^\d+$/.test(activeSearchQuery.trim())) {
-      return displayText;
-    }
+    const spans = hasActiveTextSearch
+      ? ayahMatchSpansMap.get(ayahNumber)
+      : fingerprintLetterSpansMap.get(ayahNumber);
 
-    const spans = ayahMatchSpansMap.get(ayahNumber);
     if (!spans || spans.length === 0) {
       return displayText;
     }
 
     const displaySpans = spans.map(transformed.mapSpan);
     return <HighlightedQuranText text={displayText} spans={displaySpans} />;
-  }, [activeSearchQuery, ayahMatchSpansMap, effectiveDisplayOptions]);
+  }, [hasActiveTextSearch, ayahMatchSpansMap, fingerprintLetterSpansMap, effectiveDisplayOptions]);
 
   // التمرير التلقائي السلس والتمييز البصري المؤقت للآية المستهدفة
   useEffect(() => {
@@ -1071,46 +1104,70 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
           </div>
 
           <div className="grid grid-cols-2 gap-1">
-            {surahFingerprint.present.map((item) => (
-              <div
-                key={item.symbol}
-                title={`${item.label}: ورد ${item.count.toLocaleString()} مرة بنسبة ${item.pct.toFixed(2)}% من إجمالي وحدات السورة (${surahFingerprint.totalUnits.toLocaleString()})`}
-                className="flex flex-col justify-center py-1 px-1.5 rounded-[4px] border border-[#1A5C5C]/20 dark:border-[#2B7470]/30 bg-[#F7F4EA] dark:bg-[#121C1B] hover:border-[#1A5C5C]/40 transition-colors min-h-[22px]"
-              >
-                <div className="flex items-baseline justify-between gap-1 leading-tight mb-0.5 min-w-0">
-                  <div className="flex items-baseline gap-1 min-w-0 shrink">
+            {surahFingerprint.present.map((item) => {
+              const isSelected = selectedFingerprintItem?.id === item.id;
+              return (
+                <button
+                  key={item.symbol}
+                  type="button"
+                  aria-pressed={isSelected}
+                  data-testid={`fingerprint-letter-${item.id}`}
+                  data-selected={isSelected ? 'true' : 'false'}
+                  onClick={() => handleToggleFingerprintLetter(item.id)}
+                  title={
+                    isSelected
+                      ? `${item.label}: محدد للتدقيق البصري (اضغط لإلغاء التظليل) · ورد ${item.count.toLocaleString()} مرة بنسبة ${item.pct.toFixed(2)}% من إجمالي وحدات السورة (${surahFingerprint.totalUnits.toLocaleString()})`
+                      : `${item.label}: ورد ${item.count.toLocaleString()} مرة بنسبة ${item.pct.toFixed(2)}% من إجمالي وحدات السورة (${surahFingerprint.totalUnits.toLocaleString()}) · اضغط لتظليل مواضعه`
+                  }
+                  className={`flex flex-col justify-center py-1 px-1.5 rounded-[4px] border transition-colors min-h-[22px] w-full text-right cursor-pointer ${
+                    isSelected
+                      ? 'border-[#B8935F] dark:border-[#C5A16A] bg-[#B8935F]/15 dark:bg-[#C5A16A]/20 ring-1 ring-[#B8935F]/70 dark:ring-[#C5A16A]/70 shadow-2xs'
+                      : 'border-[#1A5C5C]/20 dark:border-[#2B7470]/30 bg-[#F7F4EA] dark:bg-[#121C1B] hover:border-[#1A5C5C]/50 dark:hover:border-[#79A9A0]/60'
+                  }`}
+                >
+                  <div className="flex items-baseline justify-between gap-1 leading-tight mb-0.5 min-w-0 w-full">
+                    <div className="flex items-baseline gap-1 min-w-0 shrink">
+                      <span 
+                        className={`font-heading font-bold shrink-0 select-none ${
+                          isSelected
+                            ? 'text-[#1A5C5C] dark:text-[#C5A16A]'
+                            : 'text-[#0F1419] dark:text-[#F4F0E7]'
+                        }`}
+                        style={{ fontSize: 'var(--font-small-base)' }}
+                      >
+                        {item.symbol}
+                      </span>
+                      <span 
+                        className="font-mono text-[#53605E] dark:text-[#A8BCB9] tabular-nums whitespace-nowrap"
+                        data-text-scale="fingerprint-metric"
+                        style={{ fontSize: 'calc(9.5px * var(--app-small-font-scale, 1.2))' }}
+                      >
+                        {item.count.toLocaleString()}
+                      </span>
+                    </div>
                     <span 
-                      className="font-heading font-bold text-[#0F1419] dark:text-[#F4F0E7] shrink-0 select-none"
-                      style={{ fontSize: 'var(--font-small-base)' }}
-                    >
-                      {item.symbol}
-                    </span>
-                    <span 
-                      className="font-mono text-[#53605E] dark:text-[#A8BCB9] tabular-nums whitespace-nowrap"
+                      className="font-mono font-bold text-[#8C6B37] dark:text-[#C5A16A] tabular-nums shrink-0 whitespace-nowrap" 
+                      dir="ltr"
                       data-text-scale="fingerprint-metric"
                       style={{ fontSize: 'calc(9.5px * var(--app-small-font-scale, 1.2))' }}
                     >
-                      {item.count.toLocaleString()}
+                      {item.pct.toFixed(1)}%
                     </span>
                   </div>
-                  <span 
-                    className="font-mono font-bold text-[#8C6B37] dark:text-[#C5A16A] tabular-nums shrink-0 whitespace-nowrap" 
-                    dir="ltr"
-                    data-text-scale="fingerprint-metric"
-                    style={{ fontSize: 'calc(9.5px * var(--app-small-font-scale, 1.2))' }}
-                  >
-                    {item.pct.toFixed(1)}%
-                  </span>
-                </div>
-                {/* الشريط البصري للنسبة المئوية من إجمالي وحدات السورة */}
-                <div className="w-full bg-[#E5DFC9]/60 dark:bg-[#23302D] h-1 rounded-full overflow-hidden mt-0.5">
-                  <div
-                    className="bg-[#1A5C5C] dark:bg-[#2B7470] h-full rounded-full transition-all duration-300"
-                    style={{ width: `${Math.min(100, Math.max(item.count > 0 ? 2.5 : 0, item.pct))}%` }}
-                  />
-                </div>
-              </div>
-            ))}
+                  {/* الشريط البصري للنسبة المئوية من إجمالي وحدات السورة */}
+                  <div className="w-full bg-[#E5DFC9]/60 dark:bg-[#23302D] h-1 rounded-full overflow-hidden mt-0.5">
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${
+                        isSelected
+                          ? 'bg-[#B8935F] dark:bg-[#C5A16A]'
+                          : 'bg-[#1A5C5C] dark:bg-[#2B7470]'
+                      }`}
+                      style={{ width: `${Math.min(100, Math.max(item.count > 0 ? 2.5 : 0, item.pct))}%` }}
+                    />
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
 
