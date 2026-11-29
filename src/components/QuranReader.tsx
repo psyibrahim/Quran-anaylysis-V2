@@ -412,14 +412,25 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     };
   }, [activeProfile, currentStatsSurah]);
 
+  const fingerprintContextKey = `${selectedReaderSurah}:${activeMushaf}:${activeProfile.id}:${activeProfile.hash || ''}`;
+  const prevFingerprintContextKeyRef = useRef<string>(fingerprintContextKey);
+
+  useEffect(() => {
+    if (prevFingerprintContextKeyRef.current !== fingerprintContextKey) {
+      prevFingerprintContextKeyRef.current = fingerprintContextKey;
+      setSelectedFingerprintCategoryId(prev => (prev === null ? prev : null));
+    }
+  }, [fingerprintContextKey]);
+
   const selectedFingerprintItem = useMemo(() => {
     if (!selectedFingerprintCategoryId) return null;
+    if (prevFingerprintContextKeyRef.current !== fingerprintContextKey) return null;
     return surahFingerprint.present.find(item => item.id === selectedFingerprintCategoryId) || null;
-  }, [selectedFingerprintCategoryId, surahFingerprint.present]);
+  }, [selectedFingerprintCategoryId, fingerprintContextKey, surahFingerprint.present]);
 
   useEffect(() => {
     if (selectedFingerprintCategoryId && !selectedFingerprintItem) {
-      setSelectedFingerprintCategoryId(null);
+      setSelectedFingerprintCategoryId(prev => (prev === null ? prev : null));
     }
   }, [selectedFingerprintCategoryId, selectedFingerprintItem]);
 

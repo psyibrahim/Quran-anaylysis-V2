@@ -2,6 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import React, { act } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+import { ThemeProvider } from '../src/context/ThemeContext';
+import { QuranCorpusProvider, useQuranCorpus } from '../src/context/QuranCorpusContext';
+import { StatisticalStandardsProvider, useStatisticalStandards } from '../src/context/StatisticalStandardsContext';
+import { QuranReader } from '../src/components/QuranReader';
 
 import { buildHighlightSegments, getSharedSearchEngine, DEFAULT_ORTHOGRAPHIC_RULES } from '../src/search';
 import {
@@ -562,5 +569,652 @@ test('7. صحة السلوك مع حفص وورش وعبر جميع المعاي
       const baqarahLamSpans = buildSurahCategoryHighlightSpansMap(baqarah.ayahs, 'laam', profile, 'ل');
       assert.equal(countMapSpans(baqarahLamSpans), baqarahStats.letters.plainCounts['ل']);
     }
+  }
+});
+
+function installReaderDomShim() {
+  const saved = {
+    window: (globalThis as any).window,
+    document: (globalThis as any).document,
+    HTMLElement: (globalThis as any).HTMLElement,
+    HTMLInputElement: (globalThis as any).HTMLInputElement,
+    HTMLSelectElement: (globalThis as any).HTMLSelectElement,
+    HTMLTextAreaElement: (globalThis as any).HTMLTextAreaElement,
+    HTMLIFrameElement: (globalThis as any).HTMLIFrameElement,
+    HTMLButtonElement: (globalThis as any).HTMLButtonElement,
+    HTMLDivElement: (globalThis as any).HTMLDivElement,
+    HTMLSpanElement: (globalThis as any).HTMLSpanElement,
+    SVGElement: (globalThis as any).SVGElement,
+    Element: (globalThis as any).Element,
+    Node: (globalThis as any).Node,
+    NodeFilter: (globalThis as any).NodeFilter,
+    getComputedStyle: (globalThis as any).getComputedStyle,
+    ResizeObserver: (globalThis as any).ResizeObserver,
+    MutationObserver: (globalThis as any).MutationObserver,
+    localStorage: (globalThis as any).localStorage,
+    requestAnimationFrame: (globalThis as any).requestAnimationFrame,
+    cancelAnimationFrame: (globalThis as any).cancelAnimationFrame,
+    IS_REACT_ACT_ENVIRONMENT: (globalThis as any).IS_REACT_ACT_ENVIRONMENT,
+  };
+
+  class MockNode {
+    nodeType: number;
+    nodeName: string;
+    childNodes: MockNode[] = [];
+    parentNode: MockNode | null = null;
+    ownerDocument: any = null;
+    nodeValue: string | null = null;
+
+    constructor(nodeType: number, nodeName: string) {
+      this.nodeType = nodeType;
+      this.nodeName = nodeName;
+    }
+
+    get parentElement(): any {
+      return this.parentNode && this.parentNode.nodeType === 1 ? this.parentNode : null;
+    }
+
+    appendChild(child: MockNode) {
+      if (child.parentNode) child.parentNode.removeChild(child);
+      child.parentNode = this;
+      this.childNodes.push(child);
+      return child;
+    }
+
+    insertBefore(newNode: MockNode, refNode: MockNode | null) {
+      if (!refNode) return this.appendChild(newNode);
+      if (newNode.parentNode) newNode.parentNode.removeChild(newNode);
+      const idx = this.childNodes.indexOf(refNode);
+      newNode.parentNode = this;
+      if (idx === -1) this.childNodes.push(newNode);
+      else this.childNodes.splice(idx, 0, newNode);
+      return newNode;
+    }
+
+    removeChild(child: MockNode) {
+      const idx = this.childNodes.indexOf(child);
+      if (idx >= 0) {
+        this.childNodes.splice(idx, 1);
+        child.parentNode = null;
+      }
+      return child;
+    }
+
+    get firstChild() {
+      return this.childNodes[0] || null;
+    }
+
+    get nextSibling() {
+      if (!this.parentNode) return null;
+      const idx = this.parentNode.childNodes.indexOf(this);
+      return idx >= 0 && idx + 1 < this.parentNode.childNodes.length ? this.parentNode.childNodes[idx + 1] : null;
+    }
+
+    contains(other: MockNode | null): boolean {
+      let cur: MockNode | null = other;
+      while (cur) {
+        if (cur === this) return true;
+        cur = cur.parentNode;
+      }
+      return false;
+    }
+
+    get textContent(): string {
+      if (this.nodeType === 3 || this.nodeType === 8) return this.nodeValue || '';
+      return this.childNodes.map(c => c.textContent).join('');
+    }
+
+    set textContent(val: string) {
+      this.childNodes = [];
+      if (val) {
+        const txt = new MockNode(3, '#text');
+        txt.nodeValue = String(val);
+        txt.ownerDocument = this.ownerDocument;
+        this.appendChild(txt);
+      }
+    }
+  }
+
+  class MockElement extends MockNode {
+    tagName: string;
+    attributes = new Map<string, string>();
+    style: Record<string, any> = {};
+    listeners = new Map<string, Set<Function>>();
+    _classes = new Set<string>();
+    clientWidth = 1000;
+    clientHeight = 700;
+    scrollWidth = 1000;
+    scrollHeight = 700;
+    scrollTop = 0;
+    value = '';
+    selected = false;
+
+    constructor(tagName: string, doc: any) {
+      super(1, tagName.toUpperCase());
+      this.tagName = tagName.toUpperCase();
+      this.ownerDocument = doc;
+    }
+
+    get options(): MockElement[] {
+      const result: MockElement[] = [];
+      const walk = (n: MockNode) => {
+        for (const c of n.childNodes) {
+          if (c instanceof MockElement) {
+            if (c.tagName === 'OPTION') result.push(c);
+            walk(c);
+          }
+        }
+      };
+      walk(this);
+      return result;
+    }
+
+    get classList() {
+      const self = this;
+      return {
+        add(...names: string[]) { names.forEach(n => self._classes.add(n)); },
+        remove(...names: string[]) { names.forEach(n => self._classes.delete(n)); },
+        contains(n: string) { return self._classes.has(n); },
+      };
+    }
+
+    get className() { return Array.from(this._classes).join(' '); }
+    set className(val: string) { this._classes = new Set(String(val || '').split(/\s+/).filter(Boolean)); }
+
+    setAttribute(name: string, value: string) {
+      this.attributes.set(name, String(value));
+      if (name === 'class') this.className = value;
+      if (name === 'value') this.value = String(value);
+    }
+
+    getAttribute(name: string) { return this.attributes.get(name) ?? null; }
+    removeAttribute(name: string) { this.attributes.delete(name); }
+
+    addEventListener(type: string, fn: Function) {
+      if (!this.listeners.has(type)) this.listeners.set(type, new Set());
+      this.listeners.get(type)!.add(fn);
+    }
+
+    removeEventListener(type: string, fn: Function) {
+      this.listeners.get(type)?.delete(fn);
+    }
+
+    dispatchEvent(event: any): boolean {
+      const evt = event || {};
+      if (!evt.target) evt.target = this;
+      let cur: MockNode | null = this;
+      while (cur) {
+        if (cur instanceof MockElement) {
+          evt.currentTarget = cur;
+          const set = cur.listeners.get(evt.type);
+          if (set) {
+            for (const fn of Array.from(set)) {
+              fn.call(cur, evt);
+            }
+          }
+        }
+        if (evt.cancelBubble) break;
+        cur = evt.bubbles ? cur.parentNode : null;
+      }
+      return !evt.defaultPrevented;
+    }
+
+    getBoundingClientRect() {
+      return { top: 0, left: 0, bottom: 10, right: 10, width: 10, height: 10, x: 0, y: 0, toJSON: () => ({}) };
+    }
+
+    scrollBy() {}
+    scrollTo() {}
+    scrollIntoView() {}
+    focus() {}
+    querySelectorAll() { return []; }
+    querySelector() { return null; }
+  }
+
+  class MockInputElement extends MockElement {}
+  class MockSelectElement extends MockElement {}
+  class MockTextAreaElement extends MockElement {}
+
+  const windowListeners = new Map<string, Set<Function>>();
+  const docListeners = new Map<string, Set<Function>>();
+
+  const doc: any = {
+    nodeType: 9,
+    nodeName: '#document',
+    activeElement: null,
+    createElement(tag: string) {
+      const t = tag.toLowerCase();
+      if (t === 'input') return new MockInputElement(tag, doc);
+      if (t === 'select') return new MockSelectElement(tag, doc);
+      if (t === 'textarea') return new MockTextAreaElement(tag, doc);
+      return new MockElement(tag, doc);
+    },
+    createElementNS(_ns: string, tag: string) { return new MockElement(tag, doc); },
+    createTextNode(text: string) {
+      const node = new MockNode(3, '#text');
+      node.nodeValue = String(text);
+      node.ownerDocument = doc;
+      return node;
+    },
+    createComment(text: string) {
+      const node = new MockNode(8, '#comment');
+      node.nodeValue = String(text);
+      node.ownerDocument = doc;
+      return node;
+    },
+    createRange() {
+      return {
+        setStart() {},
+        setEnd() {},
+        getClientRects: () => [
+          { left: 12, top: 12, right: 24, bottom: 28, width: 12, height: 16, x: 12, y: 12 },
+        ],
+      };
+    },
+    createTreeWalker(root: MockNode) {
+      const texts: MockNode[] = [];
+      const walk = (n: MockNode) => {
+        for (const c of n.childNodes) {
+          if (c.nodeType === 3) texts.push(c);
+          else walk(c);
+        }
+      };
+      walk(root);
+      let idx = -1;
+      return {
+        nextNode() {
+          idx++;
+          return texts[idx] || null;
+        },
+      };
+    },
+    getElementById(id: string) {
+      const findId = (n: MockNode): MockElement | null => {
+        if (n instanceof MockElement && n.getAttribute('id') === id) return n;
+        for (const c of n.childNodes) {
+          const r = findId(c);
+          if (r) return r;
+        }
+        return null;
+      };
+      return findId(doc.body);
+    },
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    addEventListener(type: string, fn: Function) {
+      if (!docListeners.has(type)) docListeners.set(type, new Set());
+      docListeners.get(type)!.add(fn);
+    },
+    removeEventListener(type: string, fn: Function) { docListeners.get(type)?.delete(fn); },
+  };
+
+  doc.documentElement = new MockElement('html', doc);
+  doc.head = new MockElement('head', doc);
+  doc.body = new MockElement('body', doc);
+
+  const storage = new Map<string, string>();
+  const mockLocalStorage = {
+    getItem: (k: string) => storage.get(k) ?? null,
+    setItem: (k: string, v: string) => { storage.set(k, String(v)); },
+    removeItem: (k: string) => { storage.delete(k); },
+    clear: () => { storage.clear(); },
+  };
+
+  const mockWindow: any = {
+    document: doc,
+    localStorage: mockLocalStorage,
+    HTMLElement: MockElement,
+    HTMLInputElement: MockInputElement,
+    HTMLSelectElement: MockSelectElement,
+    HTMLTextAreaElement: MockTextAreaElement,
+    HTMLIFrameElement: MockElement,
+    HTMLButtonElement: MockElement,
+    HTMLDivElement: MockElement,
+    HTMLSpanElement: MockElement,
+    SVGElement: MockElement,
+    Element: MockElement,
+    Node: MockNode,
+    scrollY: 0,
+    scrollTo() {},
+    matchMedia: (q: string) => ({
+      matches: q.includes('1280'),
+      media: q,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+    }),
+    addEventListener(type: string, fn: Function) {
+      if (!windowListeners.has(type)) windowListeners.set(type, new Set());
+      windowListeners.get(type)!.add(fn);
+    },
+    removeEventListener(type: string, fn: Function) { windowListeners.get(type)?.delete(fn); },
+    getComputedStyle: () => ({ direction: 'rtl', display: 'block', overflowX: 'visible', getPropertyValue: () => '' }),
+  };
+  doc.defaultView = mockWindow;
+
+  class MockResizeObserver { observe() {} unobserve() {} disconnect() {} }
+  class MockMutationObserver { observe() {} disconnect() {} }
+
+  (globalThis as any).window = mockWindow;
+  (globalThis as any).document = doc;
+  (globalThis as any).HTMLElement = MockElement;
+  (globalThis as any).HTMLInputElement = MockInputElement;
+  (globalThis as any).HTMLSelectElement = MockSelectElement;
+  (globalThis as any).HTMLTextAreaElement = MockTextAreaElement;
+  (globalThis as any).HTMLIFrameElement = MockElement;
+  (globalThis as any).HTMLButtonElement = MockElement;
+  (globalThis as any).HTMLDivElement = MockElement;
+  (globalThis as any).HTMLSpanElement = MockElement;
+  (globalThis as any).SVGElement = MockElement;
+  (globalThis as any).Element = MockElement;
+  (globalThis as any).Node = MockNode;
+  (globalThis as any).NodeFilter = { SHOW_TEXT: 4 };
+  (globalThis as any).getComputedStyle = mockWindow.getComputedStyle;
+  (globalThis as any).ResizeObserver = MockResizeObserver;
+  (globalThis as any).MutationObserver = MockMutationObserver;
+  (globalThis as any).localStorage = mockLocalStorage;
+  (globalThis as any).requestAnimationFrame = (cb: Function) => { cb(0); return 1; };
+  (globalThis as any).cancelAnimationFrame = () => {};
+  (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+
+  const findAll = (root: MockNode, pred: (el: MockElement) => boolean): MockElement[] => {
+    const out: MockElement[] = [];
+    const walk = (n: MockNode) => {
+      if (n instanceof MockElement && pred(n)) out.push(n);
+      for (const c of n.childNodes) walk(c);
+    };
+    walk(root);
+    return out;
+  };
+
+  return {
+    doc,
+    findByTestId: (root: MockNode, id: string) => findAll(root, el => el.getAttribute('data-testid') === id)[0] ?? null,
+    findAllByTestId: (root: MockNode, id: string) => findAll(root, el => el.getAttribute('data-testid') === id),
+    findAllByPredicate: (root: MockNode, pred: (el: MockElement) => boolean) => findAll(root, pred),
+    clickElement: (el: MockElement) => {
+      el.dispatchEvent({
+        type: 'click',
+        bubbles: true,
+        cancelable: true,
+        defaultPrevented: false,
+        cancelBubble: false,
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.cancelBubble = true; },
+      });
+    },
+    restore: () => {
+      for (const [k, v] of Object.entries(saved)) {
+        if (v === undefined) delete (globalThis as any)[k];
+        else (globalThis as any)[k] = v;
+      }
+    },
+  };
+}
+
+test('8. الاختبار السلوكي الفعلي لتصفير وحفظ تحديد الحرف في QuranReader عند تغيير السياق وإعادة render', async () => {
+  const dom = installReaderDomShim();
+  const container = dom.doc.createElement('div');
+  dom.doc.body.appendChild(container);
+  const root = createRoot(container);
+
+  let corpusApi!: ReturnType<typeof useQuranCorpus>;
+  let standardsApi!: ReturnType<typeof useStatisticalStandards>;
+  let forceUnrelatedRerender!: () => void;
+
+  const Harness: React.FC = () => {
+    const [tick, setTick] = React.useState(0);
+    corpusApi = useQuranCorpus();
+    standardsApi = useStatisticalStandards();
+    forceUnrelatedRerender = () => setTick(t => t + 1);
+    return React.createElement(
+      'div',
+      { 'data-tick': String(tick) },
+      React.createElement(QuranReader, {})
+    );
+  };
+
+  try {
+    await act(async () => {
+      flushSync(() => {
+        root.render(
+          React.createElement(
+            ThemeProvider,
+            null,
+            React.createElement(
+              QuranCorpusProvider,
+              null,
+              React.createElement(
+                StatisticalStandardsProvider,
+                null,
+                React.createElement(Harness)
+              )
+            )
+          )
+        );
+      });
+    });
+
+    const getLetterBtn = (catId: string) => {
+      const btn = dom.findByTestId(container, `fingerprint-letter-${catId}`);
+      assert.ok(btn, `يجب وجود زر الحرف fingerprint-letter-${catId}`);
+      return btn;
+    };
+
+    const getHighlights = () => dom.findAllByTestId(container, 'exact-search-highlight');
+
+    // أ) تحديد حرف «م» ثم التحقق من تفعيله وتظليله، ثم الانتقال إلى سورة أخرى (الفاتحة 1 ← البقرة 2)
+    await act(async () => {
+      dom.clickElement(getLetterBtn('meem'));
+    });
+    assert.equal(getLetterBtn('meem').getAttribute('aria-pressed'), 'true');
+    assert.ok(getHighlights().length > 0, 'يجب ظهور تظليل حرف الميم في الفاتحة');
+
+    await act(async () => {
+      corpusApi.setSelectedReaderSurah(2);
+    });
+    assert.equal(corpusApi.selectedReaderSurah, 2);
+    assert.equal(
+      getLetterBtn('meem').getAttribute('aria-pressed'),
+      'false',
+      'الانتقال إلى سورة البقرة يجب أن يصفّر تحديد الميم رغم وجود الميم في البقرة'
+    );
+    assert.equal(getHighlights().length, 0, 'لا يجوز بقاء أي تظليل قديم بعد تغيير السورة');
+
+    // ب) تحديد حرف «م» في البقرة ثم تغيير الرواية (حفص ← ورش)
+    await act(async () => {
+      dom.clickElement(getLetterBtn('meem'));
+    });
+    assert.equal(getLetterBtn('meem').getAttribute('aria-pressed'), 'true');
+    assert.ok(getHighlights().length > 0);
+
+    await act(async () => {
+      corpusApi.setActiveMushaf('madani');
+    });
+    assert.equal(corpusApi.activeMushaf, 'madani');
+    assert.equal(
+      getLetterBtn('meem').getAttribute('aria-pressed'),
+      'false',
+      'تغيير الرواية إلى ورش يجب أن يصفّر تحديد الحرف'
+    );
+    assert.equal(getHighlights().length, 0, 'لا يجوز بقاء أي تظليل قديم بعد تغيير الرواية');
+
+    // ج) تحديد فئة مشتركة الهوية (haa_pure) ثم تغيير activeProfile.id إلى معيار الفئات غير المنقوطة
+    await act(async () => {
+      corpusApi.setSelectedReaderSurah(1);
+      corpusApi.setActiveMushaf('kufi');
+    });
+    await act(async () => {
+      dom.clickElement(getLetterBtn('haa_pure'));
+    });
+    assert.equal(getLetterBtn('haa_pure').getAttribute('aria-pressed'), 'true');
+    assert.ok(getHighlights().length > 0);
+
+    await act(async () => {
+      standardsApi.setActiveProfileId('preset_dotless_categories');
+    });
+    assert.equal(standardsApi.activeProfile.id, 'preset_dotless_categories');
+    assert.equal(
+      getLetterBtn('haa_pure').getAttribute('aria-pressed'),
+      'false',
+      'تغيير activeProfile.id يجب أن يصفّر التحديد حتى لو وُجد المعرّف نفسه (haa_pure) في المعيار الجديد'
+    );
+    assert.equal(getHighlights().length, 0, 'لا يجوز بقاء أي تظليل قديم بعد تغيير activeProfile.id');
+
+    // د) نسخ معيار مخصّص ثم تغيير activeProfile.hash مع بقاء activeProfile.id نفسه
+    let customId = '';
+    await act(async () => {
+      const cloned = standardsApi.cloneProfileAsCustom('preset_baseline_28', 'معيار اختبار التجزئة');
+      customId = cloned.id;
+      standardsApi.setActiveProfileId(customId);
+    });
+    assert.equal(standardsApi.activeProfile.id, customId);
+    const hashBefore = standardsApi.activeProfile.hash;
+
+    await act(async () => {
+      dom.clickElement(getLetterBtn('alif'));
+    });
+    assert.equal(getLetterBtn('alif').getAttribute('aria-pressed'), 'true');
+    assert.ok(getHighlights().length > 0);
+
+    await act(async () => {
+      standardsApi.updateActiveProfileRules(prev => ({
+        ...prev,
+        contextualRules: prev.contextualRules.map(r =>
+          r.type === 'shaddah_gemination' ? { ...r, enabled: !r.enabled } : r
+        ),
+      }));
+    });
+    assert.equal(standardsApi.activeProfile.id, customId, 'يجب أن يبقى activeProfile.id نفسه');
+    assert.notEqual(standardsApi.activeProfile.hash, hashBefore, 'يجب أن يتغير activeProfile.hash');
+    assert.equal(
+      getLetterBtn('alif').getAttribute('aria-pressed'),
+      'false',
+      'تغيير activeProfile.hash مع بقاء id نفسه يجب أن يصفّر التحديد'
+    );
+    assert.equal(getHighlights().length, 0, 'لا يجوز بقاء أي تظليل قديم بعد تغيير activeProfile.hash');
+
+    // هـ) تغييرات غير متعلقة بالسياق وإعادة render عادية لا تلغي التحديد
+    await act(async () => {
+      standardsApi.setActiveProfileId('preset_baseline_28');
+    });
+    await act(async () => {
+      dom.clickElement(getLetterBtn('meem'));
+    });
+    assert.equal(getLetterBtn('meem').getAttribute('aria-pressed'), 'true');
+    const highlightsBeforeUnrelated = getHighlights().length;
+    assert.ok(highlightsBeforeUnrelated > 0);
+
+    // 1. إعادة render أبوية عادية
+    await act(async () => {
+      forceUnrelatedRerender();
+    });
+    assert.equal(getLetterBtn('meem').getAttribute('aria-pressed'), 'true');
+    assert.equal(getHighlights().length, highlightsBeforeUnrelated);
+
+    // 2. تغيير خيار التشكيل («بدون تشكيل») وحجم الخط وطريقة العرض («المصحف المتصل»)
+    const noTashkeelBtn = dom.findAllByPredicate(
+      container,
+      el => el.tagName === 'BUTTON' && el.textContent.trim() === 'بدون تشكيل'
+    )[0];
+    assert.ok(noTashkeelBtn);
+    await act(async () => {
+      dom.clickElement(noTashkeelBtn);
+    });
+    assert.equal(getLetterBtn('meem').getAttribute('aria-pressed'), 'true');
+    assert.equal(getHighlights().length, highlightsBeforeUnrelated);
+
+    const mushafModeBtn = dom.findAllByPredicate(
+      container,
+      el => el.tagName === 'BUTTON' && el.textContent.includes('المصحف المتصل')
+    )[0];
+    assert.ok(mushafModeBtn);
+    await act(async () => {
+      dom.clickElement(mushafModeBtn);
+    });
+    assert.equal(getLetterBtn('meem').getAttribute('aria-pressed'), 'true');
+    assert.equal(getHighlights().length, highlightsBeforeUnrelated);
+
+    // 3. تحديث activeProfile بكائن جديد مطابق تماماً (نفس id ونفس hash) لا يلغي التحديد
+    await act(async () => {
+      const cloned2 = standardsApi.cloneProfileAsCustom('preset_baseline_28', 'ثبات الهوية');
+      standardsApi.setActiveProfileId(cloned2.id);
+    });
+    await act(async () => {
+      dom.clickElement(getLetterBtn('meem'));
+    });
+    const profileRefBefore = standardsApi.activeProfile;
+    await act(async () => {
+      standardsApi.updateActiveProfileRules(prev => ({ ...prev }));
+    });
+    assert.notEqual(standardsApi.activeProfile, profileRefBefore, 'يجب أن يتبدل مرجع الكائن فعلاً');
+    assert.equal(standardsApi.activeProfile.id, profileRefBefore.id);
+    assert.equal(standardsApi.activeProfile.hash, profileRefBefore.hash);
+    assert.equal(getLetterBtn('meem').getAttribute('aria-pressed'), 'true');
+
+    // و) آلية التبديل بين حرف وآخر والإلغاء بالضغط مجدداً، وأولوية البحث النصي
+    await act(async () => {
+      dom.clickElement(getLetterBtn('laam'));
+    });
+    assert.equal(getLetterBtn('meem').getAttribute('aria-pressed'), 'false');
+    assert.equal(getLetterBtn('laam').getAttribute('aria-pressed'), 'true');
+
+    await act(async () => {
+      dom.clickElement(getLetterBtn('laam'));
+    });
+    assert.equal(getLetterBtn('laam').getAttribute('aria-pressed'), 'false');
+    assert.equal(getHighlights().length, 0);
+
+    // تفعيل الميم ثم تنفيذ بحث نصي: يلغي تحديد الميم ويعطي الأولوية لتظليل البحث فقط
+    await act(async () => {
+      dom.clickElement(getLetterBtn('meem'));
+    });
+    assert.equal(getLetterBtn('meem').getAttribute('aria-pressed'), 'true');
+
+    const searchBtn = dom.findAllByPredicate(
+      container,
+      el => el.tagName === 'BUTTON' && el.getAttribute('title') === 'تنفيذ البحث (Enter)'
+    )[0];
+    const searchInputEl = dom.findAllByPredicate(
+      container,
+      el => el.tagName === 'INPUT' && (el.getAttribute('placeholder') || '').includes('بحث في ألفاظ السورة')
+    )[0];
+    assert.ok(searchBtn && searchInputEl);
+
+    // تغيير قيمة الحقل بـ React input/submit
+    const reactPropsKey = Object.keys(searchInputEl).find(k => k.startsWith('__reactProps$'));
+    assert.ok(reactPropsKey);
+    await act(async () => {
+      searchInputEl.value = 'الرحمن';
+      (searchInputEl as any)[reactPropsKey!].onChange({ target: { value: 'الرحمن' } });
+    });
+    await act(async () => {
+      // البحث لم يُنفّذ بعد: يجب ألا يُلغى التحديد أثناء الكتابة قبل الإرسال
+      assert.equal(getLetterBtn('meem').getAttribute('aria-pressed'), 'true');
+      const formEl = searchInputEl.parentNode?.parentNode;
+      const formPropsKey = formEl ? Object.keys(formEl).find(k => k.startsWith('__reactProps$')) : undefined;
+      assert.ok(formEl && formPropsKey);
+      (formEl as any)[formPropsKey!].onSubmit({ preventDefault() {} });
+    });
+
+    const searchHighlights = getHighlights();
+    assert.equal(searchHighlights.length, 2, 'البحث عن «الرحمن» في الفاتحة يبرز موضعين فقط لا مواضع الميم');
+
+    const clearFilterBtn = dom.findAllByPredicate(
+      container,
+      el => el.tagName === 'BUTTON' && el.textContent.trim() === 'إلغاء التصفية'
+    )[0];
+    assert.ok(clearFilterBtn);
+    await act(async () => {
+      dom.clickElement(clearFilterBtn);
+    });
+    assert.equal(getLetterBtn('meem').getAttribute('aria-pressed'), 'false');
+    assert.equal(getHighlights().length, 0);
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    dom.restore();
   }
 });
