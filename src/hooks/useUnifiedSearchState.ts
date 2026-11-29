@@ -1,6 +1,7 @@
 import { useState, useCallback, useMemo } from 'react';
 import {
   BUILTIN_ORTHOGRAPHIC_PRESETS,
+  cloneHamzaConfig,
   DEFAULT_MUSHAF_RASM_RULES,
   DEFAULT_ORTHOGRAPHIC_RULES,
   deleteCustomOrthographicPreset,
@@ -10,6 +11,7 @@ import {
   MushafRasmRulesConfig,
   OrthographicPreset,
   OrthographicRulesConfig,
+  resolveOrthographicRules,
   saveActiveMushafRasmRules,
   saveActiveOrthographicRules,
   saveCustomOrthographicPreset,
@@ -62,7 +64,7 @@ export function useUnifiedSearchState(initialMode: SearchMode = 'orthographic') 
       value: OrthographicRulesConfig[K]
     ) => {
       setOrthographicRules(prev => {
-        const next = { ...prev, [key]: value };
+        const next = resolveOrthographicRules({ ...prev, [key]: value });
         saveActiveOrthographicRules(next);
         return next;
       });
@@ -85,7 +87,12 @@ export function useUnifiedSearchState(initialMode: SearchMode = 'orthographic') 
   );
 
   const applyPreset = useCallback((preset: OrthographicPreset) => {
-    const next = { ...preset.rules };
+    const next = resolveOrthographicRules({
+      ...preset.rules,
+      hamzaConfig: preset.rules.hamzaConfig
+        ? cloneHamzaConfig(preset.rules.hamzaConfig)
+        : undefined,
+    });
     setOrthographicRules(next);
     saveActiveOrthographicRules(next);
   }, []);
@@ -106,7 +113,7 @@ export function useUnifiedSearchState(initialMode: SearchMode = 'orthographic') 
   }, []);
 
   const resetDefaultRules = useCallback(() => {
-    const next = { ...DEFAULT_ORTHOGRAPHIC_RULES };
+    const next = resolveOrthographicRules(DEFAULT_ORTHOGRAPHIC_RULES);
     setOrthographicRules(next);
     saveActiveOrthographicRules(next);
     if (presets.length === 0) {

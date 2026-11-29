@@ -9,6 +9,10 @@ import {
 } from '../../search';
 import { OrthographicSettingsPanel } from './OrthographicSettingsPanel';
 import { MushafRasmSettingsPanel } from './MushafRasmSettingsPanel';
+import {
+  getEffectiveHamzaConfig,
+  summarizeHamzaConfig,
+} from './hamzaPanelHelpers';
 
 interface SearchModeControlProps {
   mode: SearchMode;
@@ -87,6 +91,9 @@ export const SearchModeControl: React.FC<SearchModeControlProps> = ({
   const handleToggleRasm = onToggleRasmSettings ?? (() => setLocalRasmOpen(v => !v));
 
   const activePresetName = presets.find(p => p.id === activePresetId)?.name;
+  const activeHamzaSummary = summarizeHamzaConfig(getEffectiveHamzaConfig(rules), {
+    compact: true,
+  });
   const rasmSummary = summarizeActiveRasmRules(mushafRasmRules);
 
   return (
@@ -127,9 +134,14 @@ export const SearchModeControl: React.FC<SearchModeControlProps> = ({
 
         {/* Mode-specific Contextual Controls */}
         {mode === 'orthographic' ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96] hidden sm:inline">
-              {activePresetName ? `المجموعة: ${activePresetName}` : 'قواعد مخصصة'}
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span
+              data-testid="search-mode-ortho-summary"
+              className="text-[11px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96] leading-snug"
+            >
+              {activePresetName ? `المعيار: ${activePresetName}` : 'معيار مخصص'}
+              {' · '}
+              {activeHamzaSummary.shortLabel}
               {' · '}
               {rules.matchScope === 'whole_word' ? 'كلمة كاملة' : 'جزئي داخل الكلمات'}
             </span>
