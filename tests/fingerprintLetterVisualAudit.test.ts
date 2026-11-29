@@ -9,6 +9,7 @@ import { ThemeProvider } from '../src/context/ThemeContext';
 import { QuranCorpusProvider, useQuranCorpus } from '../src/context/QuranCorpusContext';
 import { StatisticalStandardsProvider, useStatisticalStandards } from '../src/context/StatisticalStandardsContext';
 import { QuranReader } from '../src/components/QuranReader';
+import { HighlightedQuranText } from '../src/components/search/HighlightedQuranText';
 
 import {
   buildHighlightSegments,
@@ -1485,6 +1486,229 @@ test('12. مطابقة تظليل اللام والألف و laam_alif في آي
           for (const a of mappedAlif) {
             assert.ok(l.rawEnd <= a.rawStart || a.rawEnd <= l.rawStart, 'Laam and Alif spans must stay disjoint');
           }
+        }
+      }
+    }
+  }
+});
+
+test('13. اختبار تكامل HighlightedQuranText الكامل: توحيد لون البصمة في الوضعين النهاري والليلي وعدم تأثر تظليل البحث النصي', async () => {
+  const dom = installReaderDomShim();
+  const savedCreateRange = dom.doc.createRange;
+  const container = dom.doc.createElement('div');
+  dom.doc.body.appendChild(container);
+  const root = createRoot(container as any);
+
+  try {
+    dom.doc.createRange = () => {
+      let s = 0;
+      let e = 0;
+      return {
+        setStart(_n: any, offset: number) { s = offset; },
+        setEnd(_n: any, offset: number) { e = offset; },
+        getClientRects() {
+          // 0..1: ل داخل «لا» منكمشة على اليمين (2px من زوج 16px [100..116])
+          if (s === 0 && e <= 2) {
+            return [{ left: 114, top: 20, right: 116, bottom: 50, width: 2, height: 30, x: 114, y: 20 }];
+          }
+          if (s === 0 && e >= 3) {
+            return [{ left: 100, top: 20, right: 116, bottom: 50, width: 16, height: 30, x: 100, y: 20 }];
+          }
+          // 4..5: حرف ضيق (<= 4px) لا يقترن بالألف
+          if (s === 4 && e === 5) {
+            return [{ left: 70, top: 20, right: 73, bottom: 50, width: 3, height: 30, x: 70, y: 20 }];
+          }
+          // 6..7 و 7..8: مستطيلان متلامسان/متداخلان
+          if (s === 6 && e === 7) {
+            return [{ left: 40, top: 20, right: 50, bottom: 50, width: 10, height: 30, x: 40, y: 20 }];
+          }
+          if (s === 7 && e === 8) {
+            return [{ left: 49.8, top: 20, right: 58, bottom: 50, width: 8.2, height: 30, x: 49.8, y: 20 }];
+          }
+          return [{ left: 20, top: 20, right: 32, bottom: 50, width: 12, height: 30, x: 20, y: 20 }];
+        },
+      };
+    };
+
+    const getRenderedRects = () => {
+      const result: Array<{ left: number; width: number; bg: string; start: number; end: number }> = [];
+      const walk = (n: any) => {
+        if (!n) return;
+        if (n.getAttribute && n.getAttribute('data-testid') === 'exact-search-highlight-rect') {
+          result.push({
+            left: parseFloat(n.style.left),
+            width: parseFloat(n.style.width),
+            bg: String(n.style.backgroundColor || ''),
+            start: Number(n.getAttribute('data-match-start')),
+            end: Number(n.getAttribute('data-match-end')),
+          });
+        }
+        if (n.childNodes) {
+          for (const c of n.childNodes) walk(c);
+        }
+      };
+      walk(container);
+      return result;
+    };
+
+    const sampleText = 'لَا كلما';
+    const fpSpans = [
+      { rawStart: 0, rawEnd: 1, term: 'ل', termIndex: 0 },
+      { rawStart: 4, rawEnd: 5, term: 'ل', termIndex: 0 },
+      { rawStart: 6, rawEnd: 7, term: 'م', termIndex: 0 },
+      { rawStart: 7, rawEnd: 8, term: 'ا', termIndex: 0 },
+    ];
+
+    // 1) الوضع النهاري للبصمة: لون برتقالي واحد موحّد ودمج التداخل وإصلاح «لا»
+    dom.doc.documentElement.classList.remove('dark');
+    dom.doc.documentElement.removeAttribute('data-theme');
+    await act(async () => {
+      root.render(
+        React.createElement(HighlightedQuranText, {
+          text: sampleText,
+          spans: fpSpans,
+          markClassName: FINGERPRINT_HIGHLIGHT_CLASS,
+        })
+      );
+    });
+
+    const lightRects = getRenderedRects();
+    const expectedLightBg = resolveHighlightBucket(FINGERPRINT_HIGHLIGHT_CLASS, 0).lightBg;
+    assert.equal(lightRects.length, 3, 'المستطيلان المتداخلان يُدمجان في مستطيل واحد');
+    for (const r of lightRects) {
+      assert.equal(r.bg, expectedLightBg);
+    }
+    const laamLight = lightRects.find(r => r.start === 0);
+    assert.ok(laamLight);
+    assert.equal(laamLight!.left, 108);
+    assert.equal(laamLight!.width, 8);
+
+    // 2) الوضع الليلي للبصمة: لون برتقالي ليلي واحد موحّد لجميع العروض
+    await act(async () => {
+      dom.doc.documentElement.classList.add('dark');
+      dom.doc.documentElement.setAttribute('data-theme', 'dark');
+      root.render(null);
+    });
+    await act(async () => {
+      root.render(
+        React.createElement(HighlightedQuranText, {
+          text: sampleText,
+          spans: fpSpans,
+          markClassName: FINGERPRINT_HIGHLIGHT_CLASS,
+        })
+      );
+    });
+
+    const darkRects = getRenderedRects();
+    const expectedDarkBg = resolveHighlightBucket(FINGERPRINT_HIGHLIGHT_CLASS, 0).darkBg;
+    assert.equal(darkRects.length, 3);
+    for (const r of darkRects) {
+      assert.equal(r.bg, expectedDarkBg);
+    }
+
+    // 3) البحث النصي العادي يحتفظ بتعزيز العرض الضيق وتلوين المصطلحات المتعددة دون أي تأثر
+    dom.doc.documentElement.classList.remove('dark');
+    dom.doc.documentElement.removeAttribute('data-theme');
+    await act(async () => {
+      root.render(
+        React.createElement(HighlightedQuranText, {
+          text: sampleText,
+          spans: [
+            { rawStart: 4, rawEnd: 5, term: 'ت1', termIndex: 0 }, // ضيق 3px
+            { rawStart: 6, rawEnd: 8, term: 'ت2', termIndex: 1 }, // مصطلح ثانٍ بلون مختلف
+          ],
+        })
+      );
+    });
+
+    const searchRects = getRenderedRects();
+    assert.equal(searchRects.length, 2);
+    const narrowSearch = searchRects.find(r => r.start === 4);
+    const secondTermSearch = searchRects.find(r => r.start === 6);
+    assert.equal(
+      narrowSearch?.bg,
+      resolveNarrowHighlightBg(resolveHighlightBucket(undefined, 0), false),
+      'البحث النصي الضيق يحتفظ بتعزيز التباين الأصلي'
+    );
+    assert.equal(
+      secondTermSearch?.bg,
+      resolveHighlightBucket(undefined, 1).lightBg,
+      'المصطلح الثاني في البحث النصي يحتفظ بلونه المستقل'
+    );
+  } finally {
+    dom.doc.createRange = savedCreateRange;
+    await act(async () => {
+      root.unmount();
+    });
+    dom.restore();
+  }
+});
+
+test('14. تغطية الحالات القرآنية الدقيقة للّام والألف (ألف الوصل، الصفر المستدير، تنوين الميم، إمالة ورش، تعدد اللامات)', () => {
+  const edgeCases: Array<{
+    corpus: QuranSurahCorpus[];
+    surah: number;
+    fragment: string;
+    label: string;
+  }> = [
+    { corpus: HAFS_CORPUS, surah: 3, fragment: 'لَٱنفَضُّوا۟', label: 'حفص 3:159 (ل + ألف وصل)' },
+    { corpus: HAFS_CORPUS, surah: 3, fragment: 'لِلْإِيمَٰنِ', label: 'حفص 3:167 (لِلْإِيمَٰنِ)' },
+    { corpus: HAFS_CORPUS, surah: 6, fragment: 'ضَلَٰلٍ', label: 'حفص 6:74' },
+    { corpus: HAFS_CORPUS, surah: 76, fragment: 'سَلَٰسِلَا۟', label: 'حفص 76:4 (لا + صفر مستدير)' },
+    { corpus: HAFS_CORPUS, surah: 16, fragment: 'ذُلُلًۭا', label: 'حفص 16:69 (تعدد اللامات قبل الألف)' },
+    { corpus: HAFS_CORPUS, surah: 93, fragment: 'وَلَلْءَاخِرَةُ', label: 'حفص 93:4 (لامان + همزة على السطر)' },
+    { corpus: WARSH_CORPUS, surah: 22, fragment: 'تَوَلّ۪اهُ', label: 'ورش 22:4 (علامة إمالة ورش بين اللام والألف)' },
+    { corpus: WARSH_CORPUS, surah: 76, fragment: 'سَلَٰسِلاٗ', label: 'ورش 76:4 (سَلَٰسِلاٗ)' },
+  ];
+
+  const displayCombos = [
+    { removeDots: false, noonMode: 'dotted' as const, stripTashkeel: false },
+    { removeDots: false, noonMode: 'dotted' as const, stripTashkeel: true },
+    { removeDots: true, noonMode: 'dotless' as const, stripTashkeel: false },
+    { removeDots: true, noonMode: 'dotless' as const, stripTashkeel: true },
+  ];
+
+  for (const item of edgeCases) {
+    const surah = getSurahCorpus(item.corpus, item.surah);
+    const ayah = surah.ayahs.find(a => a.textUthmani.includes(item.fragment));
+    assert.ok(ayah, `Expected ayah containing ${item.fragment} in ${item.label}`);
+    const raw = ayah.textUthmani;
+
+    const lamSpans = extractCategoryHighlightSpans(raw, 'laam', BASELINE_STANDARD_PROFILE, 'ل');
+    const alifSpans = extractCategoryHighlightSpans(raw, 'alif', BASELINE_STANDARD_PROFILE, 'ا');
+    const compoundLaamAlifSpans = extractCategoryHighlightSpans(raw, 'laam_alif', COMPOUND_LAAM_ALIF_PROFILE, 'لا');
+
+    const compoundStats = analyzeTextWithStandard(raw, COMPOUND_LAAM_ALIF_PROFILE);
+    assert.equal(
+      compoundLaamAlifSpans.length,
+      compoundStats.categoryCounts['laam_alif'] ?? 0,
+      `${item.label}: عدد نطاقات laam_alif يجب أن يطابق المحرك`
+    );
+
+    for (const opts of displayCombos) {
+      const transformed = transformQuranTextForDisplay(raw, opts);
+      const mappedLam = lamSpans.map(transformed.mapSpan);
+      const mappedAlif = alifSpans.map(transformed.mapSpan);
+
+      const layeredLam = buildLayeredHighlightSpans(transformed.text, mappedLam);
+      const layeredAlif = buildLayeredHighlightSpans(transformed.text, mappedAlif);
+
+      assert.ok(layeredLam.length >= 1 && layeredLam.length <= lamSpans.length, `${item.label}: دمج اللامات المتجاورة بأمان`);
+      const laamCharTotal = layeredLam.reduce(
+        (sum, seg) => sum + Array.from(seg.text).filter(ch => ch === '\u0644').length,
+        0
+      );
+      assert.equal(laamCharTotal, lamSpans.length, `${item.label}: حفظ عدد حروف اللام المظللة`);
+      for (const seg of layeredLam) {
+        assert.ok(seg.text.startsWith('\u0644'), `${item.label}: شريحة اللام تبدأ بحرف اللام`);
+        assert.ok(
+          !/[\u0627\u0623\u0625\u0622\u0671\u0672\u0673]/.test(seg.text),
+          `${item.label}: شريحة اللام لا تبتلع الألف التالية`
+        );
+      }
+      for (const l of layeredLam) {
+        for (const a of layeredAlif) {
+          assert.ok(l.end <= a.start || a.end <= l.start, `${item.label}: فصل تام بين اللام والألف`);
         }
       }
     }
