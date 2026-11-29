@@ -3,6 +3,17 @@
  */
 
 import {
+  cloneLegacyMigratedHamzaConfig,
+  cloneStrictHamzaConfig,
+  HamzaMigrationSource,
+  HamzaValidationIssue,
+  isStrictHamzaConfig,
+  migrateHamzaConfig,
+  sanitizeHamzaConfig,
+  serializeHamzaConfigSignature,
+  STRICT_HAMZA_CONFIG,
+} from './hamzaEquivalence';
+import {
   MushafRasmRulesConfig,
   OrthographicPreset,
   OrthographicRulesConfig,
@@ -11,6 +22,7 @@ import {
 export const DEFAULT_ORTHOGRAPHIC_RULES: OrthographicRulesConfig = {
   unifyAlef: true,
   unifyHamzaSeats: false,
+  hamzaConfig: cloneStrictHamzaConfig(),
   unifyTaaMarbutaAndHaa: false,
   unifyAlifMaqsuraAndYaa: false,
   ignoreDiacriticsAndMarks: false,
@@ -29,7 +41,10 @@ export const BUILTIN_ORTHOGRAPHIC_PRESETS: OrthographicPreset[] = [
     id: 'builtin_balanced',
     name: 'إملائي قياسي متوازن',
     isBuiltIn: true,
-    rules: { ...DEFAULT_ORTHOGRAPHIC_RULES },
+    rules: {
+      ...DEFAULT_ORTHOGRAPHIC_RULES,
+      hamzaConfig: cloneStrictHamzaConfig(),
+    },
     createdAt: 0,
   },
   {
@@ -39,6 +54,7 @@ export const BUILTIN_ORTHOGRAPHIC_PRESETS: OrthographicPreset[] = [
     rules: {
       ...DEFAULT_ORTHOGRAPHIC_RULES,
       unifyHamzaSeats: true,
+      hamzaConfig: cloneLegacyMigratedHamzaConfig(),
     },
     createdAt: 0,
   },
@@ -49,6 +65,7 @@ export const BUILTIN_ORTHOGRAPHIC_PRESETS: OrthographicPreset[] = [
     rules: {
       ...DEFAULT_ORTHOGRAPHIC_RULES,
       unifyAlef: false,
+      hamzaConfig: cloneStrictHamzaConfig(),
     },
     createdAt: 0,
   },
@@ -58,33 +75,72 @@ const STORAGE_KEY_PRESETS = 'surah_lab_orthographic_presets_v1';
 const STORAGE_KEY_ACTIVE_RULES = 'surah_lab_active_orthographic_rules_v1';
 const STORAGE_KEY_ACTIVE_MUSHAF_RASM_RULES = 'surah_lab_active_mushaf_rasm_rules_v1';
 
-export function resolveOrthographicRules(
+export interface ResolvedOrthographicRulesDiagnostics {
+  rules: OrthographicRulesConfig;
+  hamzaSource: HamzaMigrationSource;
+  hamzaIssues: HamzaValidationIssue[];
+}
+
+export function resolveOrthographicRulesWithDiagnostics(
   partial?: Partial<OrthographicRulesConfig>
-): OrthographicRulesConfig {
+): ResolvedOrthographicRulesDiagnostics {
   const safePartial =
     partial && typeof partial === 'object' && !Array.isArray(partial)
       ? partial
       : undefined;
+
+  if (!safePartial) {
+    return {
+      rules: {
+        ...DEFAULT_ORTHOGRAPHIC_RULES,
+        hamzaConfig: cloneStrictHamzaConfig(),
+      },
+      hamzaSource: 'default_strict',
+      hamzaIssues: [],
+    };
+  }
+
+  const migration = migrateHamzaConfig(safePartial);
+  const resolvedUnifyHamzaSeats =
+    safePartial.hamzaConfig !== undefined
+      ? migration.source === 'rejected_invalid_hamza_config'
+        ? false
+        : !isStrictHamzaConfig(migration.hamzaConfig)
+      : Boolean(
+          safePartial.unifyHamzaSeats ?? DEFAULT_ORTHOGRAPHIC_RULES.unifyHamzaSeats
+        );
+
   return {
-    unifyAlef: Boolean(safePartial?.unifyAlef ?? DEFAULT_ORTHOGRAPHIC_RULES.unifyAlef),
-    unifyHamzaSeats: Boolean(
-      safePartial?.unifyHamzaSeats ?? DEFAULT_ORTHOGRAPHIC_RULES.unifyHamzaSeats
-    ),
-    unifyTaaMarbutaAndHaa: Boolean(
-      safePartial?.unifyTaaMarbutaAndHaa ??
-        DEFAULT_ORTHOGRAPHIC_RULES.unifyTaaMarbutaAndHaa
-    ),
-    unifyAlifMaqsuraAndYaa: Boolean(
-      safePartial?.unifyAlifMaqsuraAndYaa ??
-        DEFAULT_ORTHOGRAPHIC_RULES.unifyAlifMaqsuraAndYaa
-    ),
-    ignoreDiacriticsAndMarks: Boolean(
-      safePartial?.ignoreDiacriticsAndMarks ??
-        DEFAULT_ORTHOGRAPHIC_RULES.ignoreDiacriticsAndMarks
-    ),
-    matchScope:
-      safePartial?.matchScope === 'whole_word' ? 'whole_word' : 'partial',
+    rules: {
+      unifyAlef: Boolean(
+        safePartial.unifyAlef ?? DEFAULT_ORTHOGRAPHIC_RULES.unifyAlef
+      ),
+      unifyHamzaSeats: resolvedUnifyHamzaSeats,
+      hamzaConfig: migration.hamzaConfig,
+      unifyTaaMarbutaAndHaa: Boolean(
+        safePartial.unifyTaaMarbutaAndHaa ??
+          DEFAULT_ORTHOGRAPHIC_RULES.unifyTaaMarbutaAndHaa
+      ),
+      unifyAlifMaqsuraAndYaa: Boolean(
+        safePartial.unifyAlifMaqsuraAndYaa ??
+          DEFAULT_ORTHOGRAPHIC_RULES.unifyAlifMaqsuraAndYaa
+      ),
+      ignoreDiacriticsAndMarks: Boolean(
+        safePartial.ignoreDiacriticsAndMarks ??
+          DEFAULT_ORTHOGRAPHIC_RULES.ignoreDiacriticsAndMarks
+      ),
+      matchScope:
+        safePartial.matchScope === 'whole_word' ? 'whole_word' : 'partial',
+    },
+    hamzaSource: migration.source,
+    hamzaIssues: migration.issues,
   };
+}
+
+export function resolveOrthographicRules(
+  partial?: Partial<OrthographicRulesConfig>
+): OrthographicRulesConfig {
+  return resolveOrthographicRulesWithDiagnostics(partial).rules;
 }
 
 export function resolveMushafRasmRules(
@@ -103,13 +159,15 @@ export function resolveMushafRasmRules(
 }
 
 export function serializeRulesSignature(rules: OrthographicRulesConfig): string {
+  const resolved = resolveOrthographicRules(rules);
   return [
-    rules.unifyAlef ? 'A1' : 'A0',
-    rules.unifyHamzaSeats ? 'H1' : 'H0',
-    rules.unifyTaaMarbutaAndHaa ? 'T1' : 'T0',
-    rules.unifyAlifMaqsuraAndYaa ? 'Y1' : 'Y0',
-    rules.ignoreDiacriticsAndMarks ? 'D1' : 'D0',
-    rules.matchScope === 'whole_word' ? 'W' : 'P',
+    resolved.unifyAlef ? 'A1' : 'A0',
+    resolved.unifyHamzaSeats ? 'H1' : 'H0',
+    resolved.unifyTaaMarbutaAndHaa ? 'T1' : 'T0',
+    resolved.unifyAlifMaqsuraAndYaa ? 'Y1' : 'Y0',
+    resolved.ignoreDiacriticsAndMarks ? 'D1' : 'D0',
+    resolved.matchScope === 'whole_word' ? 'W' : 'P',
+    serializeHamzaConfigSignature(resolved.hamzaConfig ?? STRICT_HAMZA_CONFIG),
   ].join('|');
 }
 
@@ -138,7 +196,30 @@ export function loadOrthographicPresets(): OrthographicPreset[] {
     if (!raw) return [...BUILTIN_ORTHOGRAPHIC_PRESETS];
     const parsed = JSON.parse(raw) as OrthographicPreset[];
     if (!Array.isArray(parsed)) return [...BUILTIN_ORTHOGRAPHIC_PRESETS];
-    const custom = parsed.filter(p => p && !p.isBuiltIn && p.id && p.name && p.rules);
+    const custom: OrthographicPreset[] = [];
+    for (const p of parsed) {
+      if (
+        !p ||
+        p.isBuiltIn ||
+        !p.id ||
+        !p.name ||
+        !p.rules ||
+        typeof p.rules !== 'object' ||
+        Array.isArray(p.rules)
+      ) {
+        continue;
+      }
+      if (
+        p.rules.hamzaConfig !== undefined &&
+        !sanitizeHamzaConfig(p.rules.hamzaConfig).valid
+      ) {
+        continue;
+      }
+      custom.push({
+        ...p,
+        rules: resolveOrthographicRules(p.rules),
+      });
+    }
     return [...BUILTIN_ORTHOGRAPHIC_PRESETS, ...custom];
   } catch {
     return [...BUILTIN_ORTHOGRAPHIC_PRESETS];
@@ -151,6 +232,13 @@ export function saveCustomOrthographicPreset(
 ): OrthographicPreset[] {
   const trimmed = name.trim();
   if (!trimmed) return loadOrthographicPresets();
+
+  if (
+    rules.hamzaConfig !== undefined &&
+    !sanitizeHamzaConfig(rules.hamzaConfig).valid
+  ) {
+    return loadOrthographicPresets();
+  }
 
   const existing = loadOrthographicPresets().filter(p => !p.isBuiltIn);
   const newPreset: OrthographicPreset = {
@@ -188,25 +276,50 @@ export function deleteCustomOrthographicPreset(id: string): OrthographicPreset[]
 
 export function loadActiveOrthographicRules(): OrthographicRulesConfig {
   const storage = getSafeStorage();
-  if (!storage) return { ...DEFAULT_ORTHOGRAPHIC_RULES };
+  if (!storage) {
+    return {
+      ...DEFAULT_ORTHOGRAPHIC_RULES,
+      hamzaConfig: cloneStrictHamzaConfig(),
+    };
+  }
   try {
     const raw = storage.getItem(STORAGE_KEY_ACTIVE_RULES);
-    if (!raw) return { ...DEFAULT_ORTHOGRAPHIC_RULES };
+    if (!raw) {
+      return {
+        ...DEFAULT_ORTHOGRAPHIC_RULES,
+        hamzaConfig: cloneStrictHamzaConfig(),
+      };
+    }
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return { ...DEFAULT_ORTHOGRAPHIC_RULES };
+      return {
+        ...DEFAULT_ORTHOGRAPHIC_RULES,
+        hamzaConfig: cloneStrictHamzaConfig(),
+      };
     }
     return resolveOrthographicRules(parsed as Partial<OrthographicRulesConfig>);
   } catch {
-    return { ...DEFAULT_ORTHOGRAPHIC_RULES };
+    return {
+      ...DEFAULT_ORTHOGRAPHIC_RULES,
+      hamzaConfig: cloneStrictHamzaConfig(),
+    };
   }
 }
 
 export function saveActiveOrthographicRules(rules: OrthographicRulesConfig): void {
+  if (
+    rules.hamzaConfig !== undefined &&
+    !sanitizeHamzaConfig(rules.hamzaConfig).valid
+  ) {
+    return;
+  }
   const storage = getSafeStorage();
   if (!storage) return;
   try {
-    storage.setItem(STORAGE_KEY_ACTIVE_RULES, JSON.stringify(resolveOrthographicRules(rules)));
+    storage.setItem(
+      STORAGE_KEY_ACTIVE_RULES,
+      JSON.stringify(resolveOrthographicRules(rules))
+    );
   } catch {
     // ignore
   }

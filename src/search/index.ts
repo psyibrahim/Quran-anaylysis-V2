@@ -3,6 +3,7 @@
  */
 
 export * from './types';
+export * from './hamzaEquivalence';
 export * from './tokenizer';
 export * from './offsetMapping';
 export * from './presetsStorage';

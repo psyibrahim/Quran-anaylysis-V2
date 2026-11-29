@@ -9,11 +9,47 @@ export type SearchMode = 'orthographic' | 'mushaf_rasm';
 
 export type OrthographicMatchScope = 'partial' | 'whole_word';
 
+export type HamzaFormSymbol =
+  | '\u0621' // ء
+  | '\u0623' // أ
+  | '\u0625' // إ
+  | '\u0624' // ؤ
+  | '\u0626' // ئ
+  | '\u0654' // ٔ
+  | '\u0655'; // ٕ
+
+export type HamzaPresetKind = 'strict' | 'legacy_hamza_compat' | 'custom';
+
+export type AlefHamzaPrecedence =
+  | 'alef_wins_when_unified'
+  | 'hamza_group_overrides_alef';
+
+export type HamzaEquivalenceGroup = HamzaFormSymbol[];
+
+export interface HamzaRiwayahBridges {
+  /** جسر اختياري ثنائي الاتجاه بين الهمزة على واو والواو (ؤ <-> و) */
+  wawBridge: boolean;
+  /** جسر اختياري ثنائي الاتجاه بين الهمزة على ياء والياء (ئ <-> ي) */
+  yaaBridge: boolean;
+}
+
+export interface HamzaNormalizationConfig {
+  presetKind: HamzaPresetKind;
+  /** مجموعات تكافؤ منفصلة (Partition) على رموز الهمزة السبعة فقط */
+  equivalenceGroups: HamzaEquivalenceGroup[];
+  /** جسور الرواية الاختيارية (غير انتقالية مع مجموعات التكافؤ) */
+  riwayahBridges: HamzaRiwayahBridges;
+  /** أولوية معاملة أ/إ عند تفعيل unifyAlef */
+  alefHamzaPrecedence: AlefHamzaPrecedence;
+}
+
 export interface OrthographicRulesConfig {
   /** توحيد الألفات (أ، إ، آ، ٱ -> ا) */
   unifyAlef: boolean;
-  /** توحيد كراسي الهمزة (ؤ -> و، ئ -> ي، ومعالجة الهمزات التركيبية) */
+  /** المفتاح القديم لتوحيد كراسي الهمزة (يُحفظ للتوافق المرجعي فقط؛ الأولوية لـ hamzaConfig) */
   unifyHamzaSeats: boolean;
+  /** إعدادات تخصيص تكافؤ الهمزة وجسور الرواية المستقلة */
+  hamzaConfig?: HamzaNormalizationConfig;
   /** توحيد التاء المربوطة والهاء (ة <-> ه) */
   unifyTaaMarbutaAndHaa: boolean;
   /** توحيد الألف المقصورة والياء (ى <-> ي) */
