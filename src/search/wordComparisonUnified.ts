@@ -401,6 +401,8 @@ export function computeUnifiedWordComparison(
     verseNumber: number;
     matchedGroups: WordOccurItem[][];
     excludedGroups: WordOccurItem[][];
+    matchedItemByKey: Map<string, WordOccurItem>;
+    excludedItemByKey: Map<string, WordOccurItem>;
     itemMatchesInAyah: Record<string, WordOccurItem[]>;
     activeGroupOccurrences: Occurrence[][];
   };
@@ -415,12 +417,56 @@ export function computeUnifiedWordComparison(
         verseNumber,
         matchedGroups: Array.from({ length: queryGroups.length }, () => []),
         excludedGroups: Array.from({ length: queryGroups.length }, () => []),
+        matchedItemByKey: new Map<string, WordOccurItem>(),
+        excludedItemByKey: new Map<string, WordOccurItem>(),
         itemMatchesInAyah: {},
         activeGroupOccurrences: Array.from({ length: queryGroups.length }, () => []),
       };
       ayahBuckets.set(key, b);
     }
     return b;
+  };
+
+  const mergeSpanIntoOccurItem = (
+    target: WordOccurItem,
+    wordIndicesToAdd: number[],
+    cStart: number,
+    cEnd: number,
+    itemIndex: number,
+    queryText: string
+  ) => {
+    for (const wIdx of wordIndicesToAdd) {
+      if (!target.wordIndices.includes(wIdx)) {
+        target.wordIndices.push(wIdx);
+      }
+    }
+    if (target.wordIndices.length > 1) {
+      target.wordIndices.sort((a, b) => a - b);
+    }
+    if (cEnd > cStart) {
+      if (target.rawMatchEnd <= target.rawMatchStart) {
+        target.rawMatchStart = cStart;
+        target.rawMatchEnd = cEnd;
+      } else {
+        target.rawMatchStart = Math.min(target.rawMatchStart, cStart);
+        target.rawMatchEnd = Math.max(target.rawMatchEnd, cEnd);
+      }
+      if (!target.matchSpans) {
+        target.matchSpans = [];
+      }
+      const alreadyExists = target.matchSpans.some(
+        s => s.rawStart === cStart && s.rawEnd === cEnd
+      );
+      if (!alreadyExists) {
+        target.matchSpans.push({
+          rawStart: cStart,
+          rawEnd: cEnd,
+          itemIndex,
+          queryText,
+        });
+        target.matchSpans.sort((a, b) => a.rawStart - b.rawStart || a.rawEnd - b.rawEnd);
+      }
+    }
   };
 
   // Run every QueryGroup -> QueryItem strictly through the central UnifiedQuranSearchEngine
@@ -533,32 +579,47 @@ export function computeUnifiedWordComparison(
           for (const tok of overlappingTokens) {
             const cStart = Math.max(tok.startOffset, m.rawMatchStart);
             const cEnd = Math.min(tok.endOffset, m.rawMatchEnd);
-            bucket.excludedGroups[group.groupIndex].push({
-              wordIndex: tok.index,
-              wordIndices,
-              tokenRaw,
-              tokenClean: vClean,
-              occurrenceId: occurrenceKey,
-              slotIndex: group.groupIndex,
-              groupIndex: group.groupIndex,
-              itemIndex: item.itemIndex,
-              queryText: item.rawQuery,
-              isExcluded: true,
-              exclusionType,
-              rawMatchStart: cStart,
-              rawMatchEnd: cEnd,
-              matchSpans:
-                cEnd > cStart
-                  ? [
-                      {
-                        rawStart: cStart,
-                        rawEnd: cEnd,
-                        itemIndex: item.itemIndex,
-                        queryText: item.rawQuery,
-                      },
-                    ]
-                  : [],
-            });
+            const wordMergeKey = `${group.groupIndex}:${item.itemIndex}:${tok.index}`;
+            const existing = bucket.excludedItemByKey.get(wordMergeKey);
+            if (existing) {
+              mergeSpanIntoOccurItem(
+                existing,
+                wordIndices,
+                cStart,
+                cEnd,
+                item.itemIndex,
+                item.rawQuery
+              );
+            } else {
+              const excludedOccurItem: WordOccurItem = {
+                wordIndex: tok.index,
+                wordIndices: [...wordIndices],
+                tokenRaw,
+                tokenClean: vClean,
+                occurrenceId: occurrenceKey,
+                slotIndex: group.groupIndex,
+                groupIndex: group.groupIndex,
+                itemIndex: item.itemIndex,
+                queryText: item.rawQuery,
+                isExcluded: true,
+                exclusionType,
+                rawMatchStart: cStart,
+                rawMatchEnd: cEnd,
+                matchSpans:
+                  cEnd > cStart
+                    ? [
+                        {
+                          rawStart: cStart,
+                          rawEnd: cEnd,
+                          itemIndex: item.itemIndex,
+                          queryText: item.rawQuery,
+                        },
+                      ]
+                    : [],
+              };
+              bucket.excludedItemByKey.set(wordMergeKey, excludedOccurItem);
+              bucket.excludedGroups[group.groupIndex].push(excludedOccurItem);
+            }
           }
         } else {
           bucket.activeGroupOccurrences[group.groupIndex].push(occ);
@@ -568,32 +629,46 @@ export function computeUnifiedWordComparison(
           for (const tok of overlappingTokens) {
             const cStart = Math.max(tok.startOffset, m.rawMatchStart);
             const cEnd = Math.min(tok.endOffset, m.rawMatchEnd);
-            const occurItem: WordOccurItem = {
-              wordIndex: tok.index,
-              wordIndices,
-              tokenRaw,
-              tokenClean: vClean,
-              occurrenceId: occurrenceKey,
-              slotIndex: group.groupIndex,
-              groupIndex: group.groupIndex,
-              itemIndex: item.itemIndex,
-              queryText: item.rawQuery,
-              rawMatchStart: cStart,
-              rawMatchEnd: cEnd,
-              matchSpans:
-                cEnd > cStart
-                  ? [
-                      {
-                        rawStart: cStart,
-                        rawEnd: cEnd,
-                        itemIndex: item.itemIndex,
-                        queryText: item.rawQuery,
-                      },
-                    ]
-                  : [],
-            };
-            bucket.matchedGroups[group.groupIndex].push(occurItem);
-            bucket.itemMatchesInAyah[itemMapKey].push(occurItem);
+            const wordMergeKey = `${group.groupIndex}:${item.itemIndex}:${tok.index}`;
+            const existing = bucket.matchedItemByKey.get(wordMergeKey);
+            if (existing) {
+              mergeSpanIntoOccurItem(
+                existing,
+                wordIndices,
+                cStart,
+                cEnd,
+                item.itemIndex,
+                item.rawQuery
+              );
+            } else {
+              const occurItem: WordOccurItem = {
+                wordIndex: tok.index,
+                wordIndices: [...wordIndices],
+                tokenRaw,
+                tokenClean: vClean,
+                occurrenceId: occurrenceKey,
+                slotIndex: group.groupIndex,
+                groupIndex: group.groupIndex,
+                itemIndex: item.itemIndex,
+                queryText: item.rawQuery,
+                rawMatchStart: cStart,
+                rawMatchEnd: cEnd,
+                matchSpans:
+                  cEnd > cStart
+                    ? [
+                        {
+                          rawStart: cStart,
+                          rawEnd: cEnd,
+                          itemIndex: item.itemIndex,
+                          queryText: item.rawQuery,
+                        },
+                      ]
+                    : [],
+              };
+              bucket.matchedItemByKey.set(wordMergeKey, occurItem);
+              bucket.matchedGroups[group.groupIndex].push(occurItem);
+              bucket.itemMatchesInAyah[itemMapKey].push(occurItem);
+            }
           }
         }
       }

@@ -25,6 +25,7 @@ import {
   getLetterColor,
   getPatternColor
 } from './verseEndings';
+import { getSharedSearchEngine } from '../search';
 
 const LEVEL1_STORAGE_KEY = 'surah_fingerprint_verse_endings_level1_v1';
 const STORAGE_VERSION = 1;
@@ -640,6 +641,7 @@ export function extractVerseEndingFeatures(rawText: string): VerseEndingFeatures
       rawText,
       rawLastWord: canonical.rawLastWord,
       displayLastWord: canonical.lastWord,
+      normalizedLastWord: canonical.normalizedLastWord,
       harakah: canonical.harakah,
       isValid: false,
       invalidReason: canonical.unclassifiedReason || 'غير مصنف',
@@ -789,6 +791,7 @@ export function extractVerseEndingFeatures(rawText: string): VerseEndingFeatures
     rawText,
     rawLastWord,
     displayLastWord: canonical.lastWord,
+    normalizedLastWord: canonical.normalizedLastWord,
     harakah: canonical.harakah,
     isValid: true,
     orthographic: {
@@ -1534,6 +1537,7 @@ export function classifyLevel1VerseEnding(
       canonicalRawiy: 'غير مصنف',
       lastWord: features.displayLastWord,
       rawLastWord: features.rawLastWord,
+      normalizedLastWord: features.normalizedLastWord,
       harakah: features.harakah,
       isUnclassified: true,
       unclassifiedReason: features.invalidReason
@@ -1596,9 +1600,46 @@ export function classifyLevel1VerseEnding(
     canonicalRawiy: features.phonological.canonicalRawiy,
     lastWord: features.displayLastWord,
     rawLastWord: features.rawLastWord,
+    normalizedLastWord: features.normalizedLastWord,
     harakah: features.harakah,
     isUnclassified: false
   };
+}
+
+export function matchesVerseEndingText(
+  target: string | undefined | null,
+  query: string
+): boolean {
+  const q = query.trim();
+  if (!q) return true;
+  if (!target) return false;
+  if (target.includes(q)) return true;
+  return getSharedSearchEngine().isTextMatch(target, q, { mode: 'orthographic' });
+}
+
+export function matchesRibbonVerseItem(
+  item: {
+    verseNumber: number;
+    lastWord?: string;
+    normalizedLastWord?: string;
+    label?: string;
+    pattern?: string;
+    canonicalRawiy?: string;
+    rhymeLetter?: string;
+  },
+  query: string
+): boolean {
+  const q = query.trim();
+  if (!q) return true;
+  if (String(item.verseNumber).includes(q)) return true;
+  const labelText = item.label ?? item.pattern ?? '';
+  const rawiyText = item.canonicalRawiy ?? item.rhymeLetter ?? '';
+  return (
+    matchesVerseEndingText(item.normalizedLastWord, q) ||
+    matchesVerseEndingText(item.lastWord, q) ||
+    matchesVerseEndingText(labelText, q) ||
+    matchesVerseEndingText(rawiyText, q)
+  );
 }
 
 function resolveCategoryColor(key: string, parentGroup: string): string {

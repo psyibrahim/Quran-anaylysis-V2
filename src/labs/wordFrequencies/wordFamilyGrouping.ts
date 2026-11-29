@@ -136,6 +136,72 @@ const FUNCTION_NON_STEMS = new Set<string>([
 
 const MIN_CANDIDATE_STEM_LENGTH = 3;
 
+// صيغ الأسماء المعتمدة ذات التاء المفتوحة في الرسم العثماني (متوافقة مع OPEN_TAA_UTHMANI_BASES)
+const VERIFIED_UTHMANI_OPEN_TAA_BASES = new Set<string>([
+  'رحمت', 'نعمت', 'امرأت', 'امرات', 'سنت', 'لعنت', 'فطرت',
+  'شجرت', 'قرت', 'جنت', 'معصيت', 'كلمت', 'ابنت', 'بقيت',
+]);
+
+const OPEN_TAA_ENCLITIC_QUERY_HEADS: readonly string[] = ['ه', 'ك', 'نا', 'ي'];
+
+function isKnownUthmaniOpenTaaBase(stem: string): boolean {
+  if (!stem || stem.length < MIN_CANDIDATE_STEM_LENGTH || !stem.endsWith('ت')) {
+    return false;
+  }
+  if (VERIFIED_UTHMANI_OPEN_TAA_BASES.has(stem)) {
+    return true;
+  }
+  const bareAlef = stem.replace(/[أإآٱ]/g, 'ا');
+  return VERIFIED_UTHMANI_OPEN_TAA_BASES.has(bareAlef);
+}
+
+function hasStandaloneInNormSet(stem: string, normSet: ReadonlySet<string>): boolean {
+  if (normSet.has(stem)) return true;
+  for (const p of ALL_PROCLITICS) {
+    if (normSet.has(`${p}${stem}`)) return true;
+  }
+  return false;
+}
+
+function hasEncliticInNormSet(stem: string, normSet: ReadonlySet<string>): boolean {
+  for (const e of ENCLITICS) {
+    if (e === 'ني') continue;
+    if (normSet.has(`${stem}${e}`)) return true;
+    for (const p of ALL_PROCLITICS) {
+      if (normSet.has(`${p}${stem}${e}`)) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * التحقق من كون الساق السطحية المنتهية بتاء مفتوحة نظيراً عثمانياً معتمداً للتاء المربوطة:
+ * 1) من الصيغ العثمانية المعتمدة في OPEN_TAA_UTHMANI_BASES، أو
+ * 2) صيغة مضافة متصلة بضمير فقط (لا ترد مستقلة ككلمة مثل بيت/موت أو فعل مثل حسنت) ولها أصل بتاء مربوطة في المستودع.
+ */
+function isVerifiedOpenTaaCounterpart(
+  tStemNorm: string,
+  normSet: ReadonlySet<string>
+): boolean {
+  if (!tStemNorm || tStemNorm.length < MIN_CANDIDATE_STEM_LENGTH || !tStemNorm.endsWith('ت')) {
+    return false;
+  }
+  if (FUNCTION_NON_STEMS.has(tStemNorm)) {
+    return false;
+  }
+  if (isKnownUthmaniOpenTaaBase(tStemNorm)) {
+    return true;
+  }
+  const marbutaNorm = `${tStemNorm.slice(0, -1)}ة`;
+  if (FUNCTION_NON_STEMS.has(marbutaNorm)) {
+    return false;
+  }
+  if (hasStandaloneInNormSet(tStemNorm, normSet)) {
+    return false;
+  }
+  return hasStandaloneInNormSet(marbutaNorm, normSet) && hasEncliticInNormSet(tStemNorm, normSet);
+}
+
 interface NormalizedRepoItem {
   readonly record: WordFrequencyRecord;
   readonly norm: string;
@@ -144,6 +210,11 @@ interface NormalizedRepoItem {
 const normRepoCache = new WeakMap<
   WordFrequencyRepository,
   Map<string, readonly NormalizedRepoItem[]>
+>();
+
+const normRepoSetCache = new WeakMap<
+  WordFrequencyRepository,
+  Map<string, ReadonlySet<string>>
 >();
 
 const familyGroupsCache = new WeakMap<
@@ -242,9 +313,43 @@ function getNormalizedRepositoryItems(
   return items;
 }
 
+function getNormalizedRepositoryNormSet(
+  repository: WordFrequencyRepository,
+  searchMode: SearchMode,
+  orthographicRules?: Partial<OrthographicRulesConfig>,
+  mushafRasmRules?: Partial<MushafRasmRulesConfig>
+): ReadonlySet<string> {
+  const sig = buildNormSignature(searchMode, orthographicRules, mushafRasmRules);
+  let perRepo = normRepoSetCache.get(repository);
+  if (!perRepo) {
+    perRepo = new Map();
+    normRepoSetCache.set(repository, perRepo);
+  }
+  const hit = perRepo.get(sig);
+  if (hit) return hit;
+
+  const items = getNormalizedRepositoryItems(
+    repository,
+    searchMode,
+    orthographicRules,
+    mushafRasmRules
+  );
+  const set = new Set<string>();
+  for (let i = 0; i < items.length; i++) {
+    set.add(items[i].norm);
+  }
+  if (perRepo.size >= 8) {
+    const oldest = perRepo.keys().next().value;
+    if (oldest) perRepo.delete(oldest);
+  }
+  perRepo.set(sig, set);
+  return set;
+}
+
 function isValidAffixPairForOrthographicStem(
   wordNorm: string,
-  stemNorm: string
+  stemNorm: string,
+  allowVerifiedTaaToMarbuta = false
 ): boolean {
   if (!wordNorm || !stemNorm) return false;
   if (wordNorm === stemNorm) return true;
@@ -258,15 +363,24 @@ function isValidAffixPairForOrthographicStem(
   }
 
   const candidateStems = new Set<string>([stemNorm]);
-  if (stemNorm.endsWith('ة')) {
-    candidateStems.add(`${stemNorm.slice(0, -1)}ت`);
-  }
-  if (stemNorm.endsWith('ى')) {
-    candidateStems.add(`${stemNorm.slice(0, -1)}ا`);
-  }
+  const marbutaToOpenTaa = stemNorm.endsWith('ة') ? `${stemNorm.slice(0, -1)}ت` : null;
+  const openTaaToMarbuta =
+    allowVerifiedTaaToMarbuta && stemNorm.endsWith('ت') ? `${stemNorm.slice(0, -1)}ة` : null;
+  const alifMaqsuraToAlef = stemNorm.endsWith('ى') ? `${stemNorm.slice(0, -1)}ا` : null;
+
+  if (marbutaToOpenTaa) candidateStems.add(marbutaToOpenTaa);
+  if (openTaaToMarbuta) candidateStems.add(openTaaToMarbuta);
+  if (alifMaqsuraToAlef) candidateStems.add(alifMaqsuraToAlef);
 
   for (const sForm of candidateStems) {
-    const usesTransformedEnd = sForm !== stemNorm;
+    const isMarbutaFromOpenTaa = openTaaToMarbuta !== null && sForm === openTaaToMarbuta;
+    const isOpenTaaFromMarbuta = marbutaToOpenTaa !== null && sForm === marbutaToOpenTaa;
+    const isKnownOpenTaaTransform =
+      isOpenTaaFromMarbuta && isKnownUthmaniOpenTaaBase(sForm);
+    const isEncliticOnlyTransform =
+      (isOpenTaaFromMarbuta && !isKnownOpenTaaTransform) ||
+      (alifMaqsuraToAlef !== null && sForm === alifMaqsuraToAlef);
+
     let searchIdx = 0;
     while (searchIdx <= wordNorm.length - sForm.length) {
       const idx = wordNorm.indexOf(sForm, searchIdx);
@@ -276,9 +390,13 @@ function isValidAffixPairForOrthographicStem(
       const suffix = wordNorm.slice(idx + sForm.length);
 
       const prefixOk = prefix === '' || ALL_PROCLITIC_SET.has(prefix);
-      const suffixOk = usesTransformedEnd
-        ? suffix.length > 0 && suffix !== 'ني' && ENCLITIC_SET.has(suffix)
-        : suffix === '' || ENCLITIC_SET.has(suffix);
+      const suffixOk = isMarbutaFromOpenTaa
+        ? suffix === ''
+        : isKnownOpenTaaTransform
+          ? suffix === '' || (suffix !== 'ني' && ENCLITIC_SET.has(suffix))
+          : isEncliticOnlyTransform
+            ? suffix.length > 0 && suffix !== 'ني' && ENCLITIC_SET.has(suffix)
+            : suffix === '' || ENCLITIC_SET.has(suffix);
 
       if (prefixOk && suffixOk) {
         return true;
@@ -293,7 +411,8 @@ function isValidAffixPairForOrthographicStem(
 function isValidAffixForMushafRasmEntry(
   rawSurface: string,
   term: string,
-  mushafRasmRules?: Partial<MushafRasmRulesConfig>
+  mushafRasmRules?: Partial<MushafRasmRulesConfig>,
+  allowVerifiedTaaToMarbuta = false
 ): boolean {
   const tClusters = decomposeRasmClusters(rawSurface);
   const qClusters = decomposeRasmClusters(term);
@@ -363,9 +482,11 @@ function isValidAffixForMushafRasmEntry(
   const directSpans = matchRasmClusters(tClusters, qClusters, resolved);
   if (directSpans.length > 0 && tLen === qLen) return true;
 
-  // السماح بتوافق ة ↔ ت عند اتصال ضمير متصل (مثل رحمته عند البحث عن رحمة)
+  // السماح بتوافق ة -> ت في حالات الرسم العثماني المعتمدة (بضمير متصل، ومجردة للحالات المعتمدة مثل رحمت/ورحمت)
   if (term.endsWith('ة')) {
     const tVariant = `${term.slice(0, -1)}ت`;
+    const tVariantNorm = normalizeWordForSearchMode(tVariant, 'mushaf_rasm', undefined, resolved);
+    const allowStandaloneOpenTaa = isKnownUthmaniOpenTaaBase(tVariantNorm);
     const tVarClusters: RasmCluster[] = decomposeRasmClusters(tVariant);
     if (tLen >= tVarClusters.length) {
       for (let i = 0; i <= tLen - tVarClusters.length; i++) {
@@ -389,12 +510,45 @@ function isValidAffixForMushafRasmEntry(
             .slice(0, i)
             .map(c => c.rasmBase)
             .join('');
-          if (
-            (prefixBase === '' || ALL_PROCLITIC_SET.has(prefixBase)) &&
-            suffixBase.length > 0 &&
-            suffixBase !== 'ني' &&
-            ENCLITIC_SET.has(suffixBase)
-          ) {
+          const prefixOk = prefixBase === '' || ALL_PROCLITIC_SET.has(prefixBase);
+          const suffixOk = allowStandaloneOpenTaa
+            ? suffixBase === '' || (suffixBase !== 'ني' && ENCLITIC_SET.has(suffixBase))
+            : suffixBase.length > 0 && suffixBase !== 'ني' && ENCLITIC_SET.has(suffixBase);
+          if (prefixOk && suffixOk) {
+            return true;
+          }
+        }
+      }
+    }
+  }
+
+  // السماح بالاتجاه العكسي ت -> ة لحالات الرسم العثماني المعتمدة فقط
+  if (allowVerifiedTaaToMarbuta && term.endsWith('ت')) {
+    const marbutaVariant = `${term.slice(0, -1)}ة`;
+    const mVarClusters: RasmCluster[] = decomposeRasmClusters(marbutaVariant);
+    if (tLen >= mVarClusters.length) {
+      for (let i = 0; i <= tLen - mVarClusters.length; i++) {
+        let ok = true;
+        for (let k = 0; k < mVarClusters.length; k++) {
+          if (!areRasmBasesEquivalent(mVarClusters[k].rasmBase, tClusters[i + k].rasmBase, resolved)) {
+            ok = false;
+            break;
+          }
+          if (mVarClusters[k].hasDaggerAlif && !tClusters[i + k].hasDaggerAlif) {
+            ok = false;
+            break;
+          }
+        }
+        if (ok) {
+          const suffixBase = tClusters
+            .slice(i + mVarClusters.length)
+            .map(c => c.rasmBase)
+            .join('');
+          const prefixBase = tClusters
+            .slice(0, i)
+            .map(c => c.rasmBase)
+            .join('');
+          if ((prefixBase === '' || ALL_PROCLITIC_SET.has(prefixBase)) && suffixBase === '') {
             return true;
           }
         }
@@ -403,6 +557,25 @@ function isValidAffixForMushafRasmEntry(
   }
 
   return false;
+}
+
+function buildEntryNormSetFallback(
+  entries: readonly ComprehensiveSearchWordEntry[],
+  searchMode: SearchMode,
+  orthographicRules?: Partial<OrthographicRulesConfig>,
+  mushafRasmRules?: Partial<MushafRasmRulesConfig>
+): ReadonlySet<string> {
+  const set = new Set<string>();
+  for (const entry of entries) {
+    const samples = entry.matchedRawForms.length
+      ? entry.matchedRawForms.map(rf => rf.rawText)
+      : [entry.primaryOriginalForm];
+    for (const sample of samples) {
+      const norm = normalizeWordForSearchMode(sample, searchMode, orthographicRules, mushafRasmRules);
+      if (norm) set.add(norm);
+    }
+  }
+  return set;
 }
 
 /**
@@ -416,7 +589,8 @@ export function filterComprehensiveEntriesByGroupingMode(
   groupingMode: RelationGroupingMode,
   searchMode: SearchMode,
   orthographicRules?: Partial<OrthographicRulesConfig>,
-  mushafRasmRules?: Partial<MushafRasmRulesConfig>
+  mushafRasmRules?: Partial<MushafRasmRulesConfig>,
+  repository?: WordFrequencyRepository
 ): readonly ComprehensiveSearchWordEntry[] {
   if (entries.length === 0) {
     return entries;
@@ -434,13 +608,23 @@ export function filterComprehensiveEntriesByGroupingMode(
 
   if (searchMode === 'mushaf_rasm') {
     if (groupingMode === 'partial') return entries;
+    const normSet = repository
+      ? getNormalizedRepositoryNormSet(repository, 'mushaf_rasm', undefined, mushafRasmRules)
+      : buildEntryNormSetFallback(entries, 'mushaf_rasm', undefined, mushafRasmRules);
+    const termVerification = singleTerms.map(term => {
+      const tNorm = normalizeWordForSearchMode(term, 'mushaf_rasm', undefined, mushafRasmRules);
+      return {
+        term,
+        allowTaaToMarbuta: tNorm.endsWith('ت') && isVerifiedOpenTaaCounterpart(tNorm, normSet),
+      };
+    });
     return entries.filter(entry =>
-      singleTerms.some(term => {
+      termVerification.some(({ term, allowTaaToMarbuta }) => {
         const samples = entry.matchedRawForms.length
           ? entry.matchedRawForms.map(rf => rf.rawText)
           : [entry.primaryOriginalForm];
         return samples.some(sample =>
-          isValidAffixForMushafRasmEntry(sample, term, mushafRasmRules)
+          isValidAffixForMushafRasmEntry(sample, term, mushafRasmRules, allowTaaToMarbuta)
         );
       })
     );
@@ -469,13 +653,23 @@ export function filterComprehensiveEntriesByGroupingMode(
     });
   }
 
+  const normSet = repository
+    ? getNormalizedRepositoryNormSet(repository, 'orthographic', resolvedOrtho)
+    : buildEntryNormSetFallback(entries, 'orthographic', resolvedOrtho);
+  const verifiedTerms = normTerms.map(termNorm => ({
+    termNorm,
+    allowTaaToMarbuta: termNorm.endsWith('ت') && isVerifiedOpenTaaCounterpart(termNorm, normSet),
+  }));
+
   return entries.filter(entry => {
     const samples = entry.matchedRawForms.length
       ? entry.matchedRawForms.map(rf => rf.rawText)
       : [entry.primaryOriginalForm];
     return samples.some(sample => {
       const sampleNorm = normalizeOrthographicText(sample, resolvedOrtho).text;
-      return normTerms.some(termNorm => isValidAffixPairForOrthographicStem(sampleNorm, termNorm));
+      return verifiedTerms.some(({ termNorm, allowTaaToMarbuta }) =>
+        isValidAffixPairForOrthographicStem(sampleNorm, termNorm, allowTaaToMarbuta)
+      );
     });
   });
 }
@@ -574,29 +768,94 @@ export function executeGroupedComprehensiveSearch(
     let itemEntries: ComprehensiveSearchWordEntry[] = [...item.wordEntries];
     const trimmedTerm = item.term.trim();
 
-    if (shouldExpandWordAffixes && trimmedTerm.endsWith('ة') && trimmedTerm.length >= 3) {
+    if (shouldExpandWordAffixes && trimmedTerm.length >= MIN_CANDIDATE_STEM_LENGTH) {
       const termNorm = normalizeWordForSearchMode(
         trimmedTerm,
         searchInput.searchMode,
         effectiveOrthoRules,
         searchInput.mushafRasmRules
       );
-      const standaloneExists = itemEntries.some(e => {
-        const sample = e.matchedRawForms[0]?.rawText ?? e.primaryOriginalForm;
-        const sampleNorm = normalizeWordForSearchMode(
-          sample,
-          searchInput.searchMode,
-          effectiveOrthoRules,
-          searchInput.mushafRasmRules
-        );
-        return sampleNorm === termNorm;
-      });
+      const repoNormSet = getNormalizedRepositoryNormSet(
+        searchInput.repository,
+        searchInput.searchMode,
+        effectiveOrthoRules,
+        searchInput.mushafRasmRules
+      );
 
-      if (standaloneExists) {
-        const tVariantQuery = `${trimmedTerm.slice(0, -1)}ت`;
+      if ((trimmedTerm.endsWith('ة') || termNorm.endsWith('ة')) && termNorm.length >= MIN_CANDIDATE_STEM_LENGTH) {
+        const tNorm = `${termNorm.slice(0, -1)}ت`;
+        const tQuery = trimmedTerm.endsWith('ة')
+          ? `${trimmedTerm.slice(0, -1)}ت`
+          : `${termNorm.slice(0, -1)}ت`;
+
+        const standaloneExists =
+          hasStandaloneInNormSet(termNorm, repoNormSet) ||
+          itemEntries.some(e => {
+            const sample = e.matchedRawForms[0]?.rawText ?? e.primaryOriginalForm;
+            const sampleNorm = normalizeWordForSearchMode(
+              sample,
+              searchInput.searchMode,
+              effectiveOrthoRules,
+              searchInput.mushafRasmRules
+            );
+            return sampleNorm === termNorm;
+          });
+
+        if (standaloneExists && isVerifiedOpenTaaCounterpart(tNorm, repoNormSet)) {
+          const isSwallowedToMarbutaInOrtho =
+            searchInput.searchMode === 'orthographic' &&
+            normalizeWordForSearchMode(tQuery, 'orthographic', effectiveOrthoRules) === termNorm;
+
+          if (isSwallowedToMarbutaInOrtho) {
+            const extraQueries: string[] = [];
+            for (const head of OPEN_TAA_ENCLITIC_QUERY_HEADS) {
+              const matchingEnclitics = ENCLITICS.filter(e => e !== 'ني' && e.startsWith(head));
+              const existsInRepo = matchingEnclitics.some(
+                e =>
+                  repoNormSet.has(`${tNorm}${e}`) ||
+                  ALL_PROCLITICS.some(p => repoNormSet.has(`${p}${tNorm}${e}`))
+              );
+              if (existsInRepo) {
+                extraQueries.push(`${tQuery}${head}`);
+              }
+            }
+            for (const p of ALL_PROCLITICS) {
+              const candNorm = `${p}${tNorm}`;
+              if (
+                repoNormSet.has(candNorm) &&
+                normalizeWordForSearchMode(candNorm, 'orthographic', effectiveOrthoRules) === candNorm
+              ) {
+                extraQueries.push(candNorm);
+              }
+            }
+            if (extraQueries.length > 0) {
+              const extraRes = executeComprehensiveQuranSearch({
+                ...searchInput,
+                query: extraQueries.join(' / '),
+                orthographicRules: effectiveOrthoRules,
+              });
+              itemEntries = mergeComprehensiveSearchEntries(itemEntries, extraRes.entries);
+            }
+          } else {
+            const extraRes = executeComprehensiveQuranSearch({
+              ...searchInput,
+              query: tQuery,
+              orthographicRules: effectiveOrthoRules,
+            });
+            itemEntries = mergeComprehensiveSearchEntries(itemEntries, extraRes.entries);
+          }
+        }
+      } else if (
+        termNorm.endsWith('ت') &&
+        termNorm.length >= MIN_CANDIDATE_STEM_LENGTH &&
+        isVerifiedOpenTaaCounterpart(termNorm, repoNormSet)
+      ) {
+        const marbutaQuery = trimmedTerm.endsWith('ت')
+          ? `${trimmedTerm.slice(0, -1)}ة`
+          : `${termNorm.slice(0, -1)}ة`;
         const extraRes = executeComprehensiveQuranSearch({
           ...searchInput,
-          query: tVariantQuery,
+          query: marbutaQuery,
           orthographicRules: effectiveOrthoRules,
         });
         itemEntries = mergeComprehensiveSearchEntries(itemEntries, extraRes.entries);
@@ -610,7 +869,8 @@ export function executeGroupedComprehensiveSearch(
           groupingMode,
           searchInput.searchMode,
           effectiveOrthoRules,
-          searchInput.mushafRasmRules
+          searchInput.mushafRasmRules,
+          searchInput.repository
         )
       : itemEntries;
 
@@ -689,6 +949,13 @@ function buildAffixFamilyGroups(
       if (rem.length < MIN_CANDIDATE_STEM_LENGTH) continue;
       if (validBaseStems.has(rem)) {
         stems.add(rem);
+      }
+      // توحيد التاء المفتوحة المستقلة في حالات الرسم العثماني المعتمدة (مثل: رحمت، ورحمت -> رحمة)
+      if (isKnownUthmaniOpenTaaBase(rem)) {
+        const taaBase = `${rem.slice(0, -1)}ة`;
+        if (exactNormSet.has(taaBase) && !FUNCTION_NON_STEMS.has(taaBase)) {
+          stems.add(taaBase);
+        }
       }
 
       for (const e of ENCLITICS) {

@@ -133,6 +133,7 @@ export interface VerseEndingFeatures {
   rawText: string;
   rawLastWord: string;
   displayLastWord: string;
+  normalizedLastWord?: string;
   harakah: string;
   isValid: boolean;
   invalidReason?: string;
@@ -219,6 +220,7 @@ export interface Level1ClassifiedItem {
   canonicalRawiy: string;
   lastWord: string;
   rawLastWord: string;
+  normalizedLastWord?: string;
   harakah: string;
   isUnclassified: boolean;
   unclassifiedReason?: string;

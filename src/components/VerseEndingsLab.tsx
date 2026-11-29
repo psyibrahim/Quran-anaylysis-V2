@@ -23,10 +23,12 @@ import {
   createCustomLevel1Profile,
   getLevel1ConfigHash,
   loadLevel1StandardsStorage,
+  matchesRibbonVerseItem,
+  matchesVerseEndingText,
   saveLevel1StandardsStorage
 } from '../utils/verseEndingsLevel1Engine';
 import { formatSurahName } from '../utils/arabic';
-import { getSharedSearchEngine, parseSearchQuery } from '../search';
+import { parseSearchQuery } from '../search';
 import { getHeatmapColorByPercentage, getHeatmapColorByRatio } from '../design/heatmapPalette';
 import { RhymeVersesModal } from './RhymeVersesModal';
 import {
@@ -357,7 +359,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
         if (stop.level !== corpusTierFilter) return false;
       }
       if (!q) return true;
-      return (cat.pattern || '').includes(q) || (cat.rawiy || '').includes(q);
+      return matchesVerseEndingText(cat.pattern, q) || matchesVerseEndingText(cat.rawiy, q);
     });
 
     const sorted = [...list];
@@ -380,10 +382,10 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
       }
       if (!q) return true;
       return (
-        (cat.key || '').includes(q) ||
-        (cat.label || '').includes(q) ||
-        (cat.parentGroup || '').includes(q) ||
-        cat.subSegments.some(s => (s.subKey || '').includes(q))
+        matchesVerseEndingText(cat.key, q) ||
+        matchesVerseEndingText(cat.label, q) ||
+        matchesVerseEndingText(cat.parentGroup, q) ||
+        cat.subSegments.some(s => matchesVerseEndingText(s.subKey, q))
       );
     });
 
@@ -491,19 +493,18 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
   const atlasSearchParsed = useMemo(() => parseSearchQuery(atlasSearch), [atlasSearch]);
 
   const filteredAtlas = useMemo(() => {
-    if (atlasSearch.trim() && atlasSearchParsed.kind === 'invalid') return [];
-    const engine = getSharedSearchEngine();
-    const ortho = { mode: 'orthographic' as const };
+    const q = atlasSearch.trim();
+    if (q && atlasSearchParsed.kind === 'invalid') return [];
     const filtered = atlasBaseRows.filter(item => {
       if (atlasTierFilter !== null) {
         const stop = getHeatmapColorByRatio(item.dominantPct / 100, isLight, item.dominantPct <= 0);
         if (stop.level !== atlasTierFilter) return false;
       }
       const matchSearch =
-        atlasSearch.trim() === '' ||
-        engine.isTextMatch(item.surahName, atlasSearch, ortho) ||
-        (item.dominantLabel || '').includes(atlasSearch.trim()) ||
-        engine.isTextMatch(item.dominantKey || '', atlasSearch, ortho) ||
+        q === '' ||
+        matchesVerseEndingText(item.surahName, q) ||
+        matchesVerseEndingText(item.dominantLabel, q) ||
+        matchesVerseEndingText(item.dominantKey, q) ||
         atlasSearchParsed.terms.some(t => item.surahNumber.toString() === t);
       const matchFilter = atlasFilter === 'all' || item.rhymeType === atlasFilter;
       return matchSearch && matchFilter;
@@ -679,13 +680,8 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
       if (ribbonCategoryFilter && key !== ribbonCategoryFilter) {
         return false;
       }
-      if (q) {
-        const rawiyText = isRawiyLevel
-          ? ((item as { canonicalRawiy?: string }).canonicalRawiy || '')
-          : ((item as { rhymeLetter?: string }).rhymeLetter || '');
-        const numMatch = String(item.verseNumber).includes(q);
-        const wordMatch = (item.lastWord || '').includes(q) || (label || '').includes(q) || rawiyText.includes(q);
-        if (!numMatch && !wordMatch) return false;
+      if (q && !matchesRibbonVerseItem(item, q)) {
+        return false;
       }
       return true;
     });
