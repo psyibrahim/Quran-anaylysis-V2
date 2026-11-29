@@ -753,8 +753,12 @@ export function searchCustomWordInClusters(params: {
       surahsList: Array.from(surahSet),
       mergedVariants: mergedVariants.length > 0 ? mergedVariants : undefined,
       matchedLemmas:
-        effectiveNormLevel === 'L5' && matched.length > 1
+        effectiveNormLevel === 'L5' && matched.length > 0
           ? matched.map(m => m.word)
+          : undefined,
+      matchedLemmasProvenance:
+        effectiveNormLevel === 'L5' && matched.length > 0
+          ? 'processed_keys'
           : undefined,
     };
 

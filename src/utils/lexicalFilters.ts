@@ -367,12 +367,15 @@ export interface MergedVariantInfo {
   count: number;
 }
 
+export type MatchedLemmasProvenance = 'unprocessed_lemmas' | 'processed_keys';
+
 export interface WordFrequencyItem {
   word: string;
   count: number;
   percentage: number;
   mergedVariants?: MergedVariantInfo[];
   matchedLemmas?: string[];
+  matchedLemmasProvenance?: MatchedLemmasProvenance;
 }
 
 export interface LexicalAnalysisResult {
@@ -614,8 +617,12 @@ export interface MatchedAyahResult {
 }
 
 export interface FindMatchingAyahsMatchContext {
-  wordItem?: Pick<WordFrequencyItem, 'word' | 'mergedVariants' | 'matchedLemmas'>;
+  wordItem?: Pick<
+    WordFrequencyItem,
+    'word' | 'mergedVariants' | 'matchedLemmas' | 'matchedLemmasProvenance'
+  >;
   isTargetProcessedKey?: boolean;
+  matchedLemmasProvenance?: MatchedLemmasProvenance;
 }
 
 export function resolveProfileAndWordRulesForMatching(
@@ -1057,20 +1064,14 @@ export function findMatchingAyahsForWord(
 
   if (effectiveLevel === 'L5') {
     if (effectiveMatchedLemmas && effectiveMatchedLemmas.length > 0) {
-      const isProcessedWordItem = Boolean(
-        wordItem && (matchContext?.isTargetProcessedKey || trimmedTarget === wordItem.word)
-      );
-      const isMultiProcessedKeys =
-        isProcessedWordItem &&
-        matchContext?.isTargetProcessedKey === true &&
-        effectiveMatchedLemmas.length > 1 &&
-        effectiveMatchedLemmas.some(
-          lemmaStr => Boolean(lemmaStr) && finalizeDirectLemma(lemmaStr) !== wordItem!.word
-        );
+      const lemmaProvenance: MatchedLemmasProvenance =
+        matchContext?.matchedLemmasProvenance ??
+        wordItem?.matchedLemmasProvenance ??
+        'unprocessed_lemmas';
 
       effectiveMatchedLemmas.forEach(lemmaStr => {
         if (!lemmaStr) return;
-        if (isMultiProcessedKeys || (isProcessedWordItem && lemmaStr === wordItem!.word)) {
+        if (lemmaProvenance === 'processed_keys') {
           allowedProcessedKeys.add(lemmaStr);
         } else {
           const finalized = finalizeDirectLemma(lemmaStr);

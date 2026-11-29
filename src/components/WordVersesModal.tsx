@@ -167,6 +167,7 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
         ? {
             wordItem,
             isTargetProcessedKey: word.trim() === wordItem.word,
+            matchedLemmasProvenance: wordItem.matchedLemmasProvenance,
           }
         : undefined
     );

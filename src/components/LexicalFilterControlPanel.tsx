@@ -563,6 +563,10 @@ export function analyzeSurahLexiconWithStandard(
           effectiveNormLevel === 'L5' && data.lemmas.size > 0
             ? Array.from(data.lemmas)
             : undefined,
+        matchedLemmasProvenance:
+          effectiveNormLevel === 'L5' && data.lemmas.size > 0
+            ? 'unprocessed_lemmas'
+            : undefined,
       };
     }
   );

@@ -656,6 +656,7 @@ describe('Defect 1: L5 Word Evidence (matchedLemmas + findMatchingAyahsForWord +
       count: 2,
       percentage: 100,
       matchedLemmas: ['فهمناها', 'علم'],
+      matchedLemmasProvenance: 'processed_keys' as const,
     };
     const noDoubleStrip = findMatchingAyahsForWord(
       syntheticAyahs,
@@ -665,7 +666,11 @@ describe('Defect 1: L5 Word Evidence (matchedLemmas + findMatchingAyahsForWord +
       'L5',
       preProcessedItem.matchedLemmas,
       BASELINE_STANDARD_PROFILE,
-      { wordItem: preProcessedItem, isTargetProcessedKey: true }
+      {
+        wordItem: preProcessedItem,
+        isTargetProcessedKey: true,
+        matchedLemmasProvenance: preProcessedItem.matchedLemmasProvenance,
+      }
     );
     assert.strictEqual(noDoubleStrip.totalOccurrences, 2, 'Pre-processed L5 keys must not be double-stripped');
 
