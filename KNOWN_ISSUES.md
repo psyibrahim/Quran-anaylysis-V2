@@ -64,3 +64,16 @@
 ## 5. قاعدة التعامل مع الإخفاقات
 
 لا تُعدّل نتائج محرك البحث أو قواعد التطبيع أو بيانات المصحف لتمرير اختبار واجهة قديم. تُحدَّث الاختبارات القديمة أو تُحذف فقط بعد التحقق من أن السلوك الجديد هو السلوك المعتمد.
+
+---
+
+## 6. المشكلات المعروفة والمؤجلة عند إغلاق المرحلة 2C — الموجة الثانية (2026-11-29)
+
+اعتُمد إغلاق **المرحلة 2C — الموجة الثانية** رسمياً بتاريخ **2026-11-29** مع تسجيل الإخفاقات الثلاثة التالية كحالات معروفة/مؤجلة مستقلة (لم تُصلح في هذه المرحلة ولا تؤثر على مخرجات الموجة الثانية):
+
+| الملف والموضع | التوصيف المستقل | النطاق والسبب | الحالة |
+|---|---|---|---|
+| `tests/searchExactHighlight.test.ts` — الاختبار #7 (سطر `248`) | إخفاق مطابقة مواضع الحرفين «م» في «مُحَمَّد» (`Expected both م spans in مُحَمَّد`، تشغيل: `9/10` ناجح) | **خارج نطاق الموجة الثانية ومستقل تماماً عنها**؛ ينشأ من إصدار عنصرَي `WordOccurItem` منفصلين في `src/search/wordComparisonUnified.ts` (`src/search/` لا يعتمد على `lexicalFilters` أو `MatchedLemmasProvenance`) | مفتوح (مؤجل) |
+| `tests/wordAndUnitConsistency.test.ts` — الاختبار #3 (سطر `125`) | اختلاف توقع `deepStrictEqual` في مخرجات `tokenizeStatisticalUnitsDetailed` (`7/8` ناجح) | عدم تحديث توقع الاختبار القديم بعد إضافة الحقل الاختياري `splitKind` (`'morphological_clitic' \| undefined`)؛ سلوك `morphological_clitics` نفسه مجتاز في `morphologicalCliticsTokenization.test.ts` (`6/6`) | مفتوح (مؤجل) |
+| `tests/letterClassificationAndLaamAlif.test.ts` — (سطر `11`) | فشل الاستيراد لطلبه الاسم القديم `BAA_DOTLESS_CATEGORY` من `statisticalStandardsEngine` بدلاً من الاسم الحالي `DOTLESS_BAA_CATEGORY` | مسجّل مسبقاً في البند رقم 2 من الجدول الرئيسي أعلاه؛ البديل المحدَّث مجتاز في `statisticalCategoriesNew.test.ts` | مفتوح (مؤجل) |
+

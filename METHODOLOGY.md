@@ -413,6 +413,7 @@ npm.cmd run build
 | 2026-11-09 | L-01: توحيد كراسي الهمزة في دوال البحث؛ حماية التطبيع الفارغ؛ الإبقاء على `ء`. |
 | 2026-11-09 | تحويل اختبارين قديمين من «إثبات عيب» إلى «اختبار تكافؤ» بعد إصلاح L-01. |
 | 2026-11-09 | توثيق المنهجية في هذا الملف. |
+| 2026-11-29 | اعتماد إغلاق **المرحلة 2C — الموجة الثانية** رسمياً (الدفعات 1–4D، وإصلاح العيوب الثلاثة، وإصلاح `MatchedLemmasProvenance` وإزالة `isMultiProcessedKeys`). |
 
 ---
 
@@ -446,4 +447,32 @@ npm.cmd run build
 - **نظام دليل الأداة التفاعلي (`ToolGuideModal` / `toolGuidesData.ts`):** يغطي **21 أداة** بالعرض القياسي رباعي التبويبات، و**8 أدوات** بـ«المسار التعليمي» المتقدم ذي الأقسام السبعة، مع مبدّل أدوات قابل للبحث؛ وتوجد فجوة موثقة لعدم توفر بطاقة دليل مخصصة لـ `mutashabihat-lab` و`word-frequencies` (حيث يعود الدليل لترويسة افتراضية عامة).
 - **توضيح المصطلحات مقابل الدرج الجانبي:** الشروحات الفورية المربوطة بـ `MathTooltip` ← `src/components/ui/TermExplainerModal.tsx` نشطة في المختبرات، بينما `QueryDrawer` (`34` مدخلاً في `sectionGuides.ts`) مركّب في `App.tsx` لكن زر استدعائه الوحيد في `SectionHelpModal.tsx` خامل وغير مركّب.
 - **حفظ الحالة والتنقل والتصدير:** حفظ حالة الغرف المفتوحة عبر `visitedFamilies`، وشريط «العودة السريعة» (`QuickReturn`) عند القفز إلى القارئ أو المقارن، والتصدير إلى ملفات CSV متوافقة مع Excel بالعربية (BOM UTF-8) أو الطباعة المنسقة PDF عبر `src/utils/exportData.ts` في مختبرات الحروف والتشكيل والصوتيات ومقارنة المصحفين.
+
+---
+
+## 14. سجل إغلاق المرحلة 2C — الموجة الثانية (معتمد بتاريخ 2026-11-29)
+
+- **الحالة:** **مغلقة ومعتمدة رسمياً** بناءً على المراجعة المستقلة النهائية، دون بدء المرحلة `2D` ودون تعديل أي ملف مصدر أو اختبار بعد اعتماد الإغلاق.
+
+### 14.1 الدفعات والإصلاحات المنجزة في الموجة الثانية
+1. **الدفعة الأولى — الفئات الحرفية والنسبة الذهبية (Golden Ratio):** توسيع الفئات الإحصائية والانتقال العابر للمعايير، وعزل الكاش عبر المصاحف والمعايير في `goldenRatio.ts`، وتوافق عرض النصوص في `SurahGoldenRatioSection`.
+2. **الدفعة الثانية — توحيد وحدات العد:** توحيد وحدات العد والكلمات والحروف عبر لوحة البيانات ومكونات `SahabaClustersCharts` و`SahabaLetterHeatmap` و`LetterRankingModal`.
+3. **الدفعة الثالثة — التطبيع المعجمي وتحليل الآيات والتخزين المؤقت:** عزل الكاش وفق بصمة `wordRules` الكاملة، وتنظيم حدود LRU وجلسات `LexicalWorkerSession`، وتوحيد تحليل الآيات ومواضع القرآن.
+4. **الدفعة الرابعة (`4A`–`4D`) — الفلاتر والأدوات والشواهد:** توحيد قوائم الحماية والتقطيع واللواصق، وتوحيد `SahabaClusterWordsAnalysis` و`SurahDetailModal` و`SurahComparator` و`LexicalRichnessLab` مع `WordVersesModal` و`findMatchingAyahsForWord`.
+5. **إصلاح العيوب الثلاثة:** توحيد استخراج شواهد L5 (`matchedLemmas`)، ومواءمة التقطيع واللواصق، ومزامنة واجهة `LexicalRichnessLab` مع `lemmatizationEnabled`.
+6. **إصلاح `MatchedLemmasProvenance`:** إزالة التخمين `isMultiProcessedKeys` من `findMatchingAyahsForWord` (`src/utils/lexicalFilters.ts`)، وإضافة العقد الصريح `MatchedLemmasProvenance = 'unprocessed_lemmas' | 'processed_keys'` على `WordFrequencyItem` و`FindMatchingAyahsMatchContext`، وتمريره صراحةً من `analyzeSurahLexiconWithStandard` (`'unprocessed_lemmas'`) و`searchCustomWordInClusters` (`'processed_keys'` لمفتاح واحد أو أكثر) وعبر `WordVersesModal`.
+
+### 14.2 خلاصة التحقق التقني والاختبارات عند الإغلاق
+- **TypeScript / Lint (`tsc --noEmit`):** ناجح (**0 أخطاء**).
+- **البناء الإنتاجي (`npm run build`):** ناجح (`Build succeeded`).
+- **اختبارات الموجة الثانية والمحرك الأساسي (0 إخفاقات، 0 متخطى، 0 ملغى):**
+  - الدفعة 1 (`statisticalCategoriesNew`, `transitiveCategoryMapping`, `goldenRatioCacheH01`, `goldenRatioStandardsIntegration`, `surahGoldenRatioScriptType`): **35/35 ناجح**؛ وتدقيق الفئات الحرفية (`canonicalAndDotlessStandardsAudit`, `letterExtremesStandardsAudit`, `letterRankingStandardsAudit`): **23/23 ناجح**.
+  - الدفعة 2 + الدفعة 3 + إصلاح العيوب الثلاثة (`wave2Batch2CountingUnification` [4] + `wave2Batch3Unification` [8] + `wave2ThreeDefectsFix` [9]): **21/21 ناجح**.
+  - تقطيع اللواصق (`morphologicalCliticsTokenization`): **6/6 ناجح**؛ `statisticalCountingEngine`: **4/4 ناجح**.
+  - الدفعة 4A–4D (`batch4aLexicalCoreFixes` [8] + `batch4bSahabaClusterWordsAnalysis` [7] + `batch4cSurahToolsUnification` [8] + `batch4dWordVersesUnification` [12]): **35/35 ناجح**.
+  - `wave2MatchedLemmasProvenance`: **4/4 ناجح**.
+  - `l5CanonicalLemmaCollisionsAndIdempotency`: **13/13 ناجح**.
+  - `unifiedSearchCore`: **18/18 ناجح**.
+- **الاستثناءات المؤجلة المستقلة عن الموجة الثانية:** مسجّلة ومفصولة بوضوح في `KNOWN_ISSUES.md` (القسم 6: `searchExactHighlight.test.ts` #7، و`wordAndUnitConsistency.test.ts` #3، و`letterClassificationAndLaamAlif.test.ts`).
+
 
