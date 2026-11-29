@@ -13,7 +13,16 @@ import {
   SearchMode,
 } from './types';
 import { mapWhitespaceTokens } from './tokenizer';
-import { normalizeOrthographicText } from './orthographicNormalizer';
+import {
+  doNormalizedTextsMatch,
+  findNormalizedOrthographicMatches,
+  normalizeOrthographicText,
+} from './orthographicNormalizer';
+import {
+  cloneStrictHamzaConfig,
+  HAMZA_FORM_SYMBOLS,
+  isStrictHamzaConfig,
+} from './hamzaEquivalence';
 import {
   DEFAULT_ORTHOGRAPHIC_RULES,
   resolveMushafRasmRules,
@@ -189,7 +198,7 @@ const RASM_ABLATABLE_RULES: Array<{
 ];
 
 const ORTHO_ABLATABLE_RULES: Array<{
-  key: keyof Omit<OrthographicRulesConfig, 'matchScope'>;
+  key: Exclude<keyof OrthographicRulesConfig, 'matchScope' | 'hamzaConfig'>;
   reasonId: MatchReasonId;
 }> = [
   { key: 'unifyAlef', reasonId: 'unify_alef' },
@@ -270,15 +279,39 @@ export function classifyMatchWithEngine(
     reasonIds.push('literal_exact');
   } else {
     for (const ruleEntry of ORTHO_ABLATABLE_RULES) {
-      if (!rules[ruleEntry.key]) continue;
       if (ruleEntry.key === 'ignoreDiacriticsAndMarks') continue;
+      if (ruleEntry.key === 'unifyHamzaSeats') {
+        const hasHamzaCustomization = rules.hamzaConfig
+          ? !isStrictHamzaConfig(rules.hamzaConfig)
+          : false;
+        if (!hasHamzaCustomization) continue;
+        const ablatedRules: OrthographicRulesConfig = {
+          ...rules,
+          unifyHamzaSeats: false,
+          hamzaConfig: cloneStrictHamzaConfig(),
+        };
+        if (
+          !doNormalizedTextsMatch(cleanMatched, cleanQuery, ablatedRules, {
+            checkDiacritics: false,
+            requireFullLength: true,
+          })
+        ) {
+          reasonIds.push(ruleEntry.reasonId);
+        }
+        continue;
+      }
+
+      if (!rules[ruleEntry.key]) continue;
       const ablatedRules: OrthographicRulesConfig = {
         ...rules,
         [ruleEntry.key]: false,
       };
-      const normMatchedWithout = normalizeOrthographicText(cleanMatched, ablatedRules).text;
-      const normQueryWithout = normalizeOrthographicText(cleanQuery, ablatedRules).text;
-      if (normMatchedWithout !== normQueryWithout) {
+      if (
+        !doNormalizedTextsMatch(cleanMatched, cleanQuery, ablatedRules, {
+          checkDiacritics: false,
+          requireFullLength: true,
+        })
+      ) {
         reasonIds.push(ruleEntry.reasonId);
       }
     }
@@ -594,20 +627,33 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
   const trimmedFilter = filterText.trim();
   let visibleForms = allGroups;
   if (trimmedFilter) {
-    const looseRules: OrthographicRulesConfig = {
+    const looseRules: OrthographicRulesConfig = resolveOrthographicRules({
       unifyAlef: true,
       unifyHamzaSeats: true,
+      hamzaConfig: {
+        presetKind: 'custom',
+        equivalenceGroups: [[...HAMZA_FORM_SYMBOLS]],
+        riwayahBridges: { wawBridge: true, yaaBridge: true },
+        alefHamzaPrecedence: 'alef_wins_when_unified',
+      },
       unifyTaaMarbutaAndHaa: true,
       unifyAlifMaqsuraAndYaa: true,
       ignoreDiacriticsAndMarks: true,
       matchScope: 'partial',
-    };
-    const normFilter = normalizeOrthographicText(trimmedFilter, looseRules).text;
+    });
+    const normFilterRes = normalizeOrthographicText(trimmedFilter, looseRules);
     visibleForms = allGroups.filter(group => {
       if (group.surfaceForm.includes(trimmedFilter)) return true;
-      if (normFilter) {
-        const normForm = normalizeOrthographicText(group.surfaceForm, looseRules).text;
-        if (normForm.includes(normFilter)) return true;
+      if (normFilterRes.text) {
+        const normFormRes = normalizeOrthographicText(group.surfaceForm, looseRules);
+        if (
+          findNormalizedOrthographicMatches(normFormRes, normFilterRes, looseRules, {
+            wholeWordOnly: false,
+            checkWrittenDiacritics: false,
+          }).length > 0
+        ) {
+          return true;
+        }
       }
       return false;
     });

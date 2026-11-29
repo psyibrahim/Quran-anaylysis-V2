@@ -7,7 +7,18 @@
 
 import { NormalizedResult, OrthographicRulesConfig } from './types';
 import { OffsetProvenanceBuilder } from './offsetMapping';
-import { DEFAULT_ORTHOGRAPHIC_RULES } from './presetsStorage';
+import {
+  DEFAULT_ORTHOGRAPHIC_RULES,
+  resolveOrthographicRules,
+} from './presetsStorage';
+import {
+  CompiledHamzaEquivalence,
+  compileHamzaEquivalence,
+  doSymbolsMatchUnderHamzaConfig,
+  HAMZA_FORM_SYMBOLS,
+  isSymbolGovernedByAlef,
+  STRICT_HAMZA_CONFIG,
+} from './hamzaEquivalence';
 import { CONTROL_CHARS, tokenizeAyah } from './tokenizer';
 
 export const DIACRITIC_FATHA = 1 << 0;
@@ -141,6 +152,7 @@ function normalizeTokenIntoBuilder(
   tokStart: number,
   tokEnd: number,
   rules: OrthographicRulesConfig,
+  compiledHamza: CompiledHamzaEquivalence,
   builder: OffsetProvenanceBuilder
 ): void {
   const tokenSlice = rawText.slice(tokStart, tokEnd);
@@ -157,7 +169,6 @@ function normalizeTokenIntoBuilder(
 
   let seenLetters = '';
   let lastEmittedLetter = '';
-  let lastConsumedVowel = '';
   let skippedFirstWawInDawud = false;
   let expandedLaylLam = false;
   let i = tokStart;
@@ -238,6 +249,20 @@ function normalizeTokenIntoBuilder(
         i = n;
         continue;
       }
+
+      // Composite Madani/Warsh Waw + optional tatweel + ٔ/ٕ (e.g. اِ۬للُّؤْلُوِٕ -> ؤ)
+      let kHamza = i + 1;
+      while (kHamza < tokEnd && rawText[kHamza] === '\u0640') kHamza++;
+      if (
+        kHamza < tokEnd &&
+        (rawText[kHamza] === '\u0654' || rawText[kHamza] === '\u0655')
+      ) {
+        builder.append('\u0624', i, kHamza + 1);
+        seenLetters += '\u0624';
+        lastEmittedLetter = '\u0624';
+        i = kHamza + 1;
+        continue;
+      }
     }
 
     // 2. Dagger Alif (\u0670)
@@ -280,15 +305,26 @@ function normalizeTokenIntoBuilder(
 
     // 4. Combining Hamza Above/Below (\u0654 / \u0655)
     if (ch === '\u0654' || ch === '\u0655') {
-      // Check if followed by Alef or Dagger Alif (e.g. يَٰٓـَٔادَمُ، بِـَٔايَٰتِ، ٱلْـَٰٔنَ -> آ / ا), excluding tanween (\u064B-\u064D)
+      // Merge into Madda Alef (آ / ا) ONLY when followed by Dagger Alif (\u0670) or by
+      // Fatha/Maddah/Imala (\u064E/\u0653/\u06EA) + Alef (e.g. يَٰٓـَٔادَمُ، بِـَٔايَٰتِ، ٱلْـَٰٔنَ).
+      // Bare \u0654 + ا (as in Warsh tanween-fath شَيْــٔاٗ) MUST preserve \u0654 + ا.
       if (ch === '\u0654') {
         let nextIdx = i + 1;
         let mergedMask = 0;
-        while (nextIdx < tokEnd && /[\u064E-\u0653]/.test(rawText[nextIdx])) {
-          mergedMask |= getDiacriticBitMask(rawText[nextIdx]);
+        let hasMaddaCarrierMark = false;
+        while (nextIdx < tokEnd && /[\u064E-\u0653\u06EA]/.test(rawText[nextIdx])) {
+          const mCh = rawText[nextIdx];
+          if (mCh === '\u064E' || mCh === '\u0653' || mCh === '\u06EA') {
+            hasMaddaCarrierMark = true;
+          }
+          mergedMask |= getDiacriticBitMask(mCh);
           nextIdx++;
         }
-        if (nextIdx < tokEnd && (rawText[nextIdx] === 'ا' || rawText[nextIdx] === '\u0670')) {
+        if (
+          nextIdx < tokEnd &&
+          (rawText[nextIdx] === '\u0670' ||
+            (rawText[nextIdx] === 'ا' && hasMaddaCarrierMark))
+        ) {
           const emitted = rules.unifyAlef ? 'ا' : 'آ';
           builder.append(emitted, i, nextIdx + 1, mergedMask);
           seenLetters += 'ا';
@@ -298,47 +334,25 @@ function normalizeTokenIntoBuilder(
         }
       }
 
-      if (rules.unifyHamzaSeats) {
-        if (lastEmittedLetter === 'ي' || lastEmittedLetter === 'و') {
-          // Carrier letter already emitted (e.g. Warsh يَسْتَهْزِےـُٔ -> يستهزي، فِيـَٔةٗ -> فية)
-          builder.extendLastSpanEnd(i + 1);
-        } else if (lastConsumedVowel === '\u0650') {
-          builder.append('ي', i, i + 1);
-          seenLetters += 'ي';
-          lastEmittedLetter = 'ي';
-        } else if (lastConsumedVowel === '\u064F') {
-          builder.append('و', i, i + 1);
-          seenLetters += 'و';
-          lastEmittedLetter = 'و';
-        } else {
-          const emitted = rules.unifyAlef ? 'ا' : 'أ';
-          builder.append(emitted, i, i + 1);
-          seenLetters += 'ا';
-          lastEmittedLetter = emitted;
-        }
-      } else {
-        builder.append('ء', i, i + 1);
-        seenLetters += 'ء';
-        lastEmittedLetter = 'ء';
-      }
+      // Preserve distinct \u0654 and \u0655 symbols; equivalence & bridges are evaluated by compiledHamza
+      builder.append(ch, i, i + 1);
+      seenLetters += ch;
+      lastEmittedLetter = ch;
       i++;
       continue;
     }
 
     // 5. Harakat & Annotation Marks (always record bitmask on slot while keeping base .text clean)
     if (HARAKAT_AND_MARKS.has(ch)) {
-      if (ch === '\u064E' || ch === '\u064F' || ch === '\u0650') {
-        lastConsumedVowel = ch;
-      }
       builder.addLastSlotDiacritic(getDiacriticBitMask(ch));
       builder.extendLastSpanEnd(i + 1);
       i++;
       continue;
     }
 
-    // 6. Alif variants
+    // 6. Alif variants (respecting alefHamzaPrecedence for أ / إ via compiledHamza)
     if (ch === 'أ' || ch === 'إ' || ch === 'آ' || ch === 'ٱ') {
-      const emitted = rules.unifyAlef ? 'ا' : ch;
+      const emitted = isSymbolGovernedByAlef(ch, compiledHamza) ? 'ا' : ch;
       builder.append(emitted, i, i + 1);
       seenLetters += 'ا';
       lastEmittedLetter = emitted;
@@ -346,15 +360,24 @@ function normalizeTokenIntoBuilder(
       continue;
     }
 
-    // 7. Standalone Hamza (ء) before Alef/Dagger-Alif in Uthmani Madda spellings (ءَادَمَ، ءَامَنُوا، ٱلْءَاخِرَةِ، ٱلْقُرْءَانُ -> آ / ا)
+    // 7. Standalone Hamza (ء) before Alef/Dagger-Alif in Uthmani Madda spellings (ءَادَمَ، ءَامَنُوا، ر۪ء۪ا -> آ / ا)
     if (ch === 'ء') {
       let nextIdx = i + 1;
       let mergedMask = 0;
-      while (nextIdx < tokEnd && /[\u064E-\u0653]/.test(rawText[nextIdx])) {
-        mergedMask |= getDiacriticBitMask(rawText[nextIdx]);
+      let hasMaddaCarrierMark = false;
+      while (nextIdx < tokEnd && /[\u064E-\u0653\u06EA]/.test(rawText[nextIdx])) {
+        const mCh = rawText[nextIdx];
+        if (mCh === '\u064E' || mCh === '\u0653' || mCh === '\u06EA') {
+          hasMaddaCarrierMark = true;
+        }
+        mergedMask |= getDiacriticBitMask(mCh);
         nextIdx++;
       }
-      if (nextIdx < tokEnd && (rawText[nextIdx] === 'ا' || rawText[nextIdx] === '\u0670')) {
+      if (
+        nextIdx < tokEnd &&
+        (rawText[nextIdx] === '\u0670' ||
+          (rawText[nextIdx] === 'ا' && hasMaddaCarrierMark))
+      ) {
         const emitted = rules.unifyAlef ? 'ا' : 'آ';
         builder.append(emitted, i, nextIdx + 1, mergedMask);
         seenLetters += 'ا';
@@ -369,20 +392,11 @@ function normalizeTokenIntoBuilder(
       continue;
     }
 
-    // 8. Hamza seats (ؤ / ئ)
-    if (ch === 'ؤ') {
-      const emitted = rules.unifyHamzaSeats ? 'و' : 'ؤ';
-      builder.append(emitted, i, i + 1);
-      seenLetters += emitted;
-      lastEmittedLetter = emitted;
-      i++;
-      continue;
-    }
-    if (ch === 'ئ') {
-      const emitted = rules.unifyHamzaSeats ? 'ي' : 'ئ';
-      builder.append(emitted, i, i + 1);
-      seenLetters += emitted;
-      lastEmittedLetter = emitted;
+    // 8. Hamza seats (ؤ / ئ) — preserved in base normalized stream; matched non-transitively via compiledHamza
+    if (ch === 'ؤ' || ch === 'ئ') {
+      builder.append(ch, i, i + 1);
+      seenLetters += ch;
+      lastEmittedLetter = ch;
       i++;
       continue;
     }
@@ -405,8 +419,22 @@ function normalizeTokenIntoBuilder(
       continue;
     }
 
-    // 10. Warsh Yeh Barree (\u06D2) & Alif Maqsura (ى)
-    if (ch === '\u06D2') {
+    // 10. Warsh Yeh Barree (\u06D2), Plain Yaa (ي), & Alif Maqsura (ى)
+    if (ch === 'ي' || ch === '\u06D2') {
+      // Composite Madani/Warsh bare ي/ے + optional tatweel + ٔ/ٕ encodes ئ
+      // (e.g. يَسْتَهْزِےـُٔ, جِيـْٔنَا, شِيـْٔتُمْ, اِ۪مْرِےٕٖ, رِيـَٔآءَ)
+      let kHamza = i + 1;
+      while (kHamza < tokEnd && rawText[kHamza] === '\u0640') kHamza++;
+      if (
+        kHamza < tokEnd &&
+        (rawText[kHamza] === '\u0654' || rawText[kHamza] === '\u0655')
+      ) {
+        builder.append('\u0626', i, kHamza + 1);
+        seenLetters += '\u0626';
+        lastEmittedLetter = '\u0626';
+        i = kHamza + 1;
+        continue;
+      }
       builder.append('ي', i, i + 1);
       seenLetters += 'ي';
       lastEmittedLetter = 'ي';
@@ -447,6 +475,12 @@ export function normalizeOrthographicText(
 ): NormalizedResult {
   if (!rawText) return { text: '', offsetMap: [], rawSpanEnds: [], slotDiacritics: [] };
 
+  const resolvedRules = resolveOrthographicRules(rules);
+  const compiledHamza = compileHamzaEquivalence(
+    resolvedRules.hamzaConfig ?? STRICT_HAMZA_CONFIG,
+    { unifyAlef: resolvedRules.unifyAlef }
+  );
+
   const tokens = tokenizeAyah(rawText, 0, 0);
   const builder = new OffsetProvenanceBuilder();
   let emittedToken = false;
@@ -458,9 +492,282 @@ export function normalizeOrthographicText(
     if (emittedToken) {
       builder.append(' ', tok.startOffset, tok.startOffset);
     }
-    normalizeTokenIntoBuilder(rawText, tok.startOffset, tok.endOffset, rules, builder);
+    normalizeTokenIntoBuilder(
+      rawText,
+      tok.startOffset,
+      tok.endOffset,
+      resolvedRules,
+      compiledHamza,
+      builder
+    );
     emittedToken = true;
   }
 
   return builder.build();
 }
+
+const MATCH_ALPHABET: readonly string[] = [
+  ...HAMZA_FORM_SYMBOLS,
+  '\u0648', // و
+  '\u064A', // ي
+  '\u0627', // ا
+  '\u0622', // آ
+  '\u0671', // ٱ
+];
+
+function buildAllowedCharSetsForQuery(
+  queryText: string,
+  compiledHamza: CompiledHamzaEquivalence
+): { hasVariantPos: boolean; allowedSets: Array<ReadonlySet<string> | null> } {
+  let hasVariantPos = false;
+  const allowedSets: Array<ReadonlySet<string> | null> = new Array(
+    queryText.length
+  ).fill(null);
+
+  for (let k = 0; k < queryText.length; k++) {
+    const qCh = queryText[k];
+    if (
+      qCh !== '\u0621' &&
+      qCh !== '\u0623' &&
+      qCh !== '\u0625' &&
+      qCh !== '\u0624' &&
+      qCh !== '\u0626' &&
+      qCh !== '\u0654' &&
+      qCh !== '\u0655' &&
+      qCh !== '\u0648' &&
+      qCh !== '\u064A' &&
+      qCh !== '\u0627' &&
+      qCh !== '\u0622' &&
+      qCh !== '\u0671'
+    ) {
+      continue;
+    }
+
+    const candidates = new Set<string>([qCh]);
+    for (const sym of MATCH_ALPHABET) {
+      if (sym !== qCh && doSymbolsMatchUnderHamzaConfig(sym, qCh, compiledHamza)) {
+        candidates.add(sym);
+      }
+    }
+    if (candidates.size > 1) {
+      hasVariantPos = true;
+      allowedSets[k] = candidates;
+    }
+  }
+
+  return { hasVariantPos, allowedSets };
+}
+
+export interface CompiledOrthographicQueryMatcher {
+  queryText: string;
+  querySlots: readonly number[] | undefined;
+  wholeWordOnly: boolean;
+  checkWrittenDiacritics: boolean;
+  hasVariantPos: boolean;
+  allowedSets: Array<ReadonlySet<string> | null>;
+  anchorPos: number;
+}
+
+export function createOrthographicQueryMatcher(
+  normQuery: NormalizedResult,
+  rules: OrthographicRulesConfig = DEFAULT_ORTHOGRAPHIC_RULES,
+  options?: {
+    wholeWordOnly?: boolean;
+    checkWrittenDiacritics?: boolean;
+    compiledHamza?: CompiledHamzaEquivalence;
+  }
+): CompiledOrthographicQueryMatcher {
+  const resolvedRules = resolveOrthographicRules(rules);
+  const wholeWordOnly =
+    options?.wholeWordOnly ?? resolvedRules.matchScope === 'whole_word';
+  const checkWrittenDiacritics =
+    options?.checkWrittenDiacritics ??
+    (!resolvedRules.ignoreDiacriticsAndMarks &&
+      hasExplicitWrittenDiacritics(normQuery.slotDiacritics));
+  const compiledHamza =
+    options?.compiledHamza ??
+    compileHamzaEquivalence(resolvedRules.hamzaConfig ?? STRICT_HAMZA_CONFIG, {
+      unifyAlef: resolvedRules.unifyAlef,
+    });
+
+  const { hasVariantPos, allowedSets } = buildAllowedCharSetsForQuery(
+    normQuery.text,
+    compiledHamza
+  );
+
+  let anchorPos = -1;
+  if (hasVariantPos) {
+    for (let k = 0; k < normQuery.text.length; k++) {
+      if (allowedSets[k] === null) {
+        anchorPos = k;
+        break;
+      }
+    }
+  }
+
+  return {
+    queryText: normQuery.text,
+    querySlots: normQuery.slotDiacritics,
+    wholeWordOnly,
+    checkWrittenDiacritics,
+    hasVariantPos,
+    allowedSets,
+    anchorPos,
+  };
+}
+
+export function findMatchesWithQueryMatcher(
+  normTarget: NormalizedResult,
+  matcher: CompiledOrthographicQueryMatcher
+): Array<{ start: number; end: number }> {
+  const targetText = normTarget.text;
+  const queryText = matcher.queryText;
+  const qLen = queryText.length;
+  const tLen = targetText.length;
+  if (qLen === 0 || qLen > tLen) return [];
+
+  const { wholeWordOnly, checkWrittenDiacritics, querySlots, hasVariantPos, allowedSets, anchorPos } =
+    matcher;
+  const ranges: Array<{ start: number; end: number }> = [];
+
+  if (!hasVariantPos) {
+    let pos = 0;
+    while (pos <= tLen - qLen) {
+      const idx = targetText.indexOf(queryText, pos);
+      if (idx === -1) break;
+
+      const end = idx + qLen;
+      if (wholeWordOnly) {
+        const startOk = idx === 0 || targetText[idx - 1] === ' ';
+        const endOk = end === tLen || targetText[end] === ' ';
+        if (!startOk || !endOk) {
+          pos = idx + 1;
+          continue;
+        }
+      }
+
+      if (
+        checkWrittenDiacritics &&
+        !matchSlotDiacritics(normTarget.slotDiacritics, querySlots, idx)
+      ) {
+        pos = idx + 1;
+        continue;
+      }
+
+      ranges.push({ start: idx, end });
+      pos = end;
+    }
+    return ranges;
+  }
+
+  const firstSet = allowedSets[0];
+  let pos = 0;
+  while (pos <= tLen - qLen) {
+    let idx = -1;
+    if (anchorPos >= 0) {
+      const hit = targetText.indexOf(queryText[anchorPos], pos + anchorPos);
+      if (hit === -1) break;
+      idx = hit - anchorPos;
+      if (idx + qLen > tLen) break;
+    } else {
+      let scan = pos;
+      while (scan <= tLen - qLen && !firstSet!.has(targetText[scan])) {
+        scan++;
+      }
+      if (scan > tLen - qLen) break;
+      idx = scan;
+    }
+
+    const end = idx + qLen;
+    if (wholeWordOnly) {
+      const startOk = idx === 0 || targetText[idx - 1] === ' ';
+      const endOk = end === tLen || targetText[end] === ' ';
+      if (!startOk || !endOk) {
+        pos = idx + 1;
+        continue;
+      }
+    }
+
+    let matched = true;
+    for (let k = 0; k < qLen; k++) {
+      if (k === anchorPos) continue;
+      const tCh = targetText[idx + k];
+      const set = allowedSets[k];
+      if (set === null) {
+        if (tCh !== queryText[k]) {
+          matched = false;
+          break;
+        }
+      } else if (!set.has(tCh)) {
+        matched = false;
+        break;
+      }
+    }
+
+    if (!matched) {
+      pos = idx + 1;
+      continue;
+    }
+
+    if (
+      checkWrittenDiacritics &&
+      !matchSlotDiacritics(normTarget.slotDiacritics, querySlots, idx)
+    ) {
+      pos = idx + 1;
+      continue;
+    }
+
+    ranges.push({ start: idx, end });
+    pos = end;
+  }
+
+  return ranges;
+}
+
+export function findNormalizedOrthographicMatches(
+  normTarget: NormalizedResult,
+  normQuery: NormalizedResult,
+  rules: OrthographicRulesConfig = DEFAULT_ORTHOGRAPHIC_RULES,
+  options?: {
+    wholeWordOnly?: boolean;
+    checkWrittenDiacritics?: boolean;
+    compiledHamza?: CompiledHamzaEquivalence;
+  }
+): Array<{ start: number; end: number }> {
+  const matcher = createOrthographicQueryMatcher(normQuery, rules, options);
+  return findMatchesWithQueryMatcher(normTarget, matcher);
+}
+
+export function doNormalizedTextsMatch(
+  targetText: string,
+  queryText: string,
+  rules: OrthographicRulesConfig = DEFAULT_ORTHOGRAPHIC_RULES,
+  options?: {
+    wholeWordOnly?: boolean;
+    checkDiacritics?: boolean;
+    requireFullLength?: boolean;
+  }
+): boolean {
+  const resolved = resolveOrthographicRules(rules);
+  const normTarget = normalizeOrthographicText(targetText, resolved);
+  const normQuery = normalizeOrthographicText(queryText, resolved);
+  if (!normQuery.text || !normTarget.text) return false;
+  if (options?.requireFullLength && normTarget.text.length !== normQuery.text.length) {
+    return false;
+  }
+  const checkWrittenDiacritics =
+    options?.checkDiacritics === false
+      ? false
+      : !resolved.ignoreDiacriticsAndMarks &&
+        hasExplicitWrittenDiacritics(normQuery.slotDiacritics);
+  const wholeWordOnly =
+    options?.requireFullLength ||
+    (options?.wholeWordOnly ?? resolved.matchScope === 'whole_word');
+  return (
+    findNormalizedOrthographicMatches(normTarget, normQuery, resolved, {
+      wholeWordOnly,
+      checkWrittenDiacritics,
+    }).length > 0
+  );
+}
+
