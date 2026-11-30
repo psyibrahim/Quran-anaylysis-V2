@@ -20,13 +20,20 @@ export function isCombiningOrAnnotationMark(char: string): boolean {
 
 /**
  * True non-letter pronunciation diacritics (harakat, tanween, shadda, sukun, maddah, etc.)
- * Excludes letter-bearing marks (\u0654, \u0655, \u0670, \u06E5, \u06E6), tatweel (\u0640),
+ * Excludes letter-bearing marks (\u0654, \u0655, \u0670, \u06E5, \u06E6, \u06E7), tatweel (\u0640),
  * and standalone waqf/annotation marks (\u06D6-\u06DC, \u06DE-\u06E0, \u06E9).
  */
 export function isTrailingCombiningDiacritic(char: string): boolean {
   if (!char) return false;
   const code = char.charCodeAt(0);
-  if (code === 0x0654 || code === 0x0655 || code === 0x0670 || code === 0x06e5 || code === 0x06e6) {
+  if (
+    code === 0x0654 ||
+    code === 0x0655 ||
+    code === 0x0670 ||
+    code === 0x06e5 ||
+    code === 0x06e6 ||
+    code === 0x06e7
+  ) {
     return false;
   }
   return (
@@ -34,7 +41,6 @@ export function isTrailingCombiningDiacritic(char: string): boolean {
     (code >= 0x0656 && code <= 0x065f) ||
     code === 0x06e2 ||
     code === 0x06e3 ||
-    code === 0x06e7 ||
     code === 0x06e8 ||
     (code >= 0x06ea && code <= 0x06ed)
   );
