@@ -8,7 +8,7 @@ import { SurahData, LetterStatsData } from '../src/types';
 import {
   BASELINE_STANDARD_PROFILE,
   LAAM_ALIF_CATEGORY,
-  BAA_DOTLESS_CATEGORY,
+  DOTLESS_BAA_CATEGORY,
   StatisticalStandardProfile,
   analyzeTextWithStandard,
   computeStatisticalProfileHash,
@@ -630,8 +630,8 @@ test('Systematic Verification of Letter Classification & Laam-Alif Feature', asy
     // Grand totals verification:
     assert.equal(totalQuranBaseline, 325754, 'Baseline must strictly equal 325,754');
     assert.equal(totalQuranDisabled, 325754, 'Disabled must strictly equal 325,754');
-    assert.equal(totalLaamAlifCount, 4067, 'Total Laam-Alif in Quran is exactly 4,067 units');
-    assert.equal(totalQuranEnabled, 321687, 'Total with Laam-Alif enabled is exactly 321,687');
+    assert.equal(totalLaamAlifCount, 4381, 'Total Laam-Alif in Quran is exactly 4,381 units');
+    assert.equal(totalQuranEnabled, 321373, 'Total with Laam-Alif enabled is exactly 321,373');
     assert.equal(totalQuranBaseline - totalQuranEnabled, totalLaamAlifCount, 'Strict mathematical parity holds');
   });
 
@@ -659,8 +659,8 @@ test('Systematic Verification of Letter Classification & Laam-Alif Feature', asy
       sumSurahsLaamAlif += s.letters.plainCounts['لا'] || 0;
     });
 
-    assert.equal(sumSurahsTotal, 321687, 'Effective surahs total must equal 321,687');
-    assert.equal(sumSurahsLaamAlif, 4067, 'Effective surahs Laam-Alif count must equal 4,067');
+    assert.equal(sumSurahsTotal, 321373, 'Effective surahs total must equal 321,373');
+    assert.equal(sumSurahsLaamAlif, 4381, 'Effective surahs Laam-Alif count must equal 4,381');
   });
 
   // =========================================================================
@@ -672,7 +672,7 @@ test('Systematic Verification of Letter Classification & Laam-Alif Feature', asy
       ...JSON.parse(JSON.stringify(BASELINE_STANDARD_PROFILE)),
       id: 'profile_baa_to_dotless',
       name: 'معيار إسناد الباء إلى الباء بلا نقطة',
-      categories: [...BASELINE_STANDARD_PROFILE.categories, BAA_DOTLESS_CATEGORY],
+      categories: [...BASELINE_STANDARD_PROFILE.categories, DOTLESS_BAA_CATEGORY],
       mappingRules: {
         ...createBaselineMappingRules(),
         'ب': {
@@ -714,7 +714,7 @@ test('Systematic Verification of Letter Classification & Laam-Alif Feature', asy
       ...JSON.parse(JSON.stringify(BASELINE_STANDARD_PROFILE)),
       id: 'profile_all_three_to_dotless',
       name: 'معيار توحيد (ب، ت، ث) في الباء بلا نقطة (ٮ)',
-      categories: [...BASELINE_STANDARD_PROFILE.categories, BAA_DOTLESS_CATEGORY],
+      categories: [...BASELINE_STANDARD_PROFILE.categories, DOTLESS_BAA_CATEGORY],
       mappingRules: {
         ...createBaselineMappingRules(),
         'ب': {
@@ -810,7 +810,7 @@ test('Systematic Verification of Letter Classification & Laam-Alif Feature', asy
       ...JSON.parse(JSON.stringify(BASELINE_STANDARD_PROFILE)),
       id: 'profile_noon_to_dotless',
       name: 'معيار إسناد النون إلى الباء بلا نقطة',
-      categories: [...BASELINE_STANDARD_PROFILE.categories, BAA_DOTLESS_CATEGORY],
+      categories: [...BASELINE_STANDARD_PROFILE.categories, DOTLESS_BAA_CATEGORY],
       mappingRules: {
         ...createBaselineMappingRules(),
         'ن': {
@@ -839,7 +839,7 @@ test('Systematic Verification of Letter Classification & Laam-Alif Feature', asy
       ...JSON.parse(JSON.stringify(BASELINE_STANDARD_PROFILE)),
       id: 'profile_dotless_passive',
       name: 'معيار يحتوي على فئة ٮ دون إسناد',
-      categories: [...BASELINE_STANDARD_PROFILE.categories, BAA_DOTLESS_CATEGORY]
+      categories: [...BASELINE_STANDARD_PROFILE.categories, DOTLESS_BAA_CATEGORY]
     };
 
     const text = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';

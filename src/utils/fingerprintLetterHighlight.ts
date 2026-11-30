@@ -1,16 +1,6 @@
 import { HighlightSpanInput } from '../search/highlightSpans';
 import { StatisticalStandardProfile } from '../types/statisticalStandards';
-import { analyzeTextWithStandard } from './statisticalStandardsEngine';
-
-const LAAM_ALIF_SECOND_CHARS = new Set([
-  '\u0627', // ا
-  '\u0623', // أ
-  '\u0625', // إ
-  '\u0622', // آ
-  '\u0671', // ٱ
-  '\u0672', // ٲ
-  '\u0673', // ٳ
-]);
+import { analyzeTextWithStandard, findPairedLaamAlifIndex } from './statisticalStandardsEngine';
 
 /**
  * Pure toggle helper for selecting/deselecting a letter category in the Surah Linguistic Fingerprint list.
@@ -69,24 +59,18 @@ export function extractCategoryHighlightSpans(
     }
     seenCharIndices.add(startCpIdx);
 
-    let endCpIdx = startCpIdx + 1;
+    let endCpIdx = unit.sourceEndCharIndex ?? startCpIdx + 1;
 
-    // For contextual Laam-Alif (لا), span from Laam through its paired Alif (skipping intervening marks/tatweel)
-    if (unit.categoryId === 'laam_alif' && laamAlifActive && chars[startCpIdx] === '\u0644') {
-      for (let j = startCpIdx + 1; j < chars.length; j++) {
-        const ch = chars[j];
-        const cp = ch.codePointAt(0) || 0;
-        if (
-          ch === '\u0640' ||
-          (cp >= 0x064b && cp <= 0x065f) ||
-          (cp >= 0x0610 && cp <= 0x061a)
-        ) {
-          continue;
-        }
-        if (LAAM_ALIF_SECOND_CHARS.has(ch)) {
-          endCpIdx = j + 1;
-        }
-        break;
+    // Fallback to the shared engine helper only if a caller supplies a unit without sourceEndCharIndex
+    if (
+      unit.categoryId === 'laam_alif' &&
+      unit.sourceEndCharIndex === undefined &&
+      laamAlifActive &&
+      chars[startCpIdx] === '\u0644'
+    ) {
+      const pairedIdx = findPairedLaamAlifIndex(chars, startCpIdx);
+      if (pairedIdx !== -1) {
+        endCpIdx = pairedIdx + 1;
       }
     }
 

@@ -109,6 +109,7 @@ export interface ProducedUnitDetail {
   categoryLabel: string;     // Display label of category
   sourceGrapheme: string;    // Original source character in text
   sourceCharIndex: number;   // 0-based index in the original text (NEVER PHANTOM)
+  sourceEndCharIndex?: number; // Exclusive 0-based code-point end index for multi-character composite units
   unitIndexInChar: number;   // 0 for first unit produced by this char, 1 for second (if decomposed)
   isContextual: boolean;     // Whether produced via a contextual sequence rule
   provenanceNote?: string;

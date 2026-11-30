@@ -1201,6 +1201,78 @@ export function getDefaultStatisticalProfile(): StatisticalStandardProfile {
 // 5. CORE STATISTICAL ANALYSIS ENGINE (Levels 1, 2, 3 Rules)
 // ============================================================================
 
+export const LAAM_ALIF_SECOND_CHARS: ReadonlySet<string> = new Set([
+  '\u0627', // ا
+  '\u0623', // أ
+  '\u0625', // إ
+  '\u0622', // آ
+  '\u0671', // ٱ
+  '\u0672', // ٲ
+  '\u0673', // ٳ
+]);
+
+/**
+ * True for Quranic waqf signs, pause markers, ayah/rub symbols, whitespace, and punctuation
+ * that MUST stop Laam-Alif pairing across words or pauses.
+ * Explicitly excludes intra-word combining/tajweed marks (e.g. U+06E2, U+06E3, U+06EA..U+06ED).
+ */
+export function isLaamAlifBoundaryChar(char: string): boolean {
+  if (!char) return true;
+  if (/\s/.test(char)) return true;
+  const cp = char.codePointAt(0) || 0;
+  return (
+    (cp >= 0x06D6 && cp <= 0x06DC) || // ۖ ۗ ۘ ۙ ۚ ۛ ۜ (waqf & pause/seen marks)
+    cp === 0x06DD ||                   // ۝ end of ayah
+    cp === 0x06DE ||                   // ۞ rub el hizb
+    (cp >= 0x06DF && cp <= 0x06E1) ||  // ۟ ۠ ۡ
+    cp === 0x06E4 ||                   // ۤ
+    cp === 0x06E8 ||                   // ۨ small high noon
+    cp === 0x06E9 ||                   // ۩ sajdah
+    /[،؛.؟!:()\[\]﴾﴿«»]/.test(char)
+  );
+}
+
+/**
+ * True for non-breaking intra-word diacritics, tatweel, and combining tajweed marks
+ * that may safely appear between Laam (ل) and its paired Alif inside a single word.
+ */
+export function isLaamAlifSkippableMark(char: string): boolean {
+  if (!char) return false;
+  if (char === '\u0640') return true; // Tatweel / Kashida
+  const cp = char.codePointAt(0) || 0;
+  return (
+    (cp >= 0x064B && cp <= 0x065F) ||  // Harakat, shaddah, sukun, maddah above
+    (cp >= 0x0610 && cp <= 0x061A) ||  // Combining honorific/quranic marks
+    cp === 0x06E2 ||                   // ۢ Small High Meem Isolated Form
+    cp === 0x06E3 ||                   // ۣ Small Low Seen
+    (cp >= 0x06EA && cp <= 0x06ED)     // ۪ ۫ ۬ ۭ (Warsh imalah, ishmam, tasheel, low meem)
+  );
+}
+
+/**
+ * Finds the paired Alif code-point index following Laam at `laamIndex` within the same word,
+ * or returns -1 if blocked by a waqf/word boundary or another base character.
+ */
+export function findPairedLaamAlifIndex(chars: ReadonlyArray<string>, laamIndex: number): number {
+  if (laamIndex < 0 || laamIndex >= chars.length || chars[laamIndex] !== '\u0644') {
+    return -1;
+  }
+  for (let j = laamIndex + 1; j < chars.length; j++) {
+    const nextChar = chars[j];
+    if (isLaamAlifBoundaryChar(nextChar)) {
+      return -1;
+    }
+    if (isLaamAlifSkippableMark(nextChar)) {
+      continue;
+    }
+    if (LAAM_ALIF_SECOND_CHARS.has(nextChar)) {
+      return j;
+    }
+    return -1;
+  }
+  return -1;
+}
+
 /**
  * Pure evaluation function that takes raw Quranic text and a StatisticalStandardProfile,
  * and produces a rigorous, zero-phantom analysis breakdown with unit provenance.
@@ -1323,15 +1395,29 @@ export function analyzeTextWithStandard(
       }
     }
 
-    // 5. Quranic Waqf & Sajdah marks
+    // 5. Quranic Waqf & Sajdah marks (true waqf/structural signs; U+06EA is a combining annotation mark, not a waqf sign)
     if (
       (codePoint >= 0x06D6 && codePoint <= 0x06DC) ||
-      (codePoint >= 0x06DF && codePoint <= 0x06E4) ||
-      (codePoint >= 0x06E8 && codePoint <= 0x06EA) ||
+      (codePoint >= 0x06DF && codePoint <= 0x06E1) ||
+      codePoint === 0x06E4 ||
+      codePoint === 0x06E8 ||
+      codePoint === 0x06E9 ||
       char === '۩' || char === '۞'
     ) {
       if (profile.excludedPolicy.stripWaqfSigns) {
         excludedGraphemes.push({ grapheme: char, sourceCharIndex: charIndex, reason: 'علامة وقف أو إشارة قرآنية' });
+        continue;
+      }
+    }
+
+    // 5.5 Intra-word Quranic annotation / tajweed combining marks (U+06E2, U+06E3, U+06EA..U+06ED)
+    if (
+      codePoint === 0x06E2 ||
+      codePoint === 0x06E3 ||
+      (codePoint >= 0x06EA && codePoint <= 0x06ED)
+    ) {
+      if (profile.excludedPolicy.stripQuranicAnnotationMarks) {
+        excludedGraphemes.push({ grapheme: char, sourceCharIndex: charIndex, reason: 'علامة ضبط تجويدية / قرآنية' });
         continue;
       }
     }
@@ -1344,48 +1430,7 @@ export function analyzeTextWithStandard(
 
     // 6.5 Contextual Laam-Alif (لا) Check
     if (laamAlifRuleActive && char === '\u0644') {
-      let nextAlifIndex = -1;
-      for (let j = charIndex + 1; j < chars.length; j++) {
-        const nextChar = chars[j];
-        const nextCp = nextChar.codePointAt(0) || 0;
-
-        // Word boundary or structural delimiter: stops lookahead (cannot merge across words)
-        if (
-          /\s/.test(nextChar) ||
-          (nextCp >= 0x06D6 && nextCp <= 0x06DC) ||
-          (nextCp >= 0x06DF && nextCp <= 0x06E4) ||
-          (nextCp >= 0x06E8 && nextCp <= 0x06EA) ||
-          nextChar === '۩' || nextChar === '۞' ||
-          /[،؛.؟!:()\[\]]/.test(nextChar)
-        ) {
-          break;
-        }
-
-        // Non-spacing marks, tashkeel, tatweel to skip over
-        if (
-          nextChar === '\u0640' ||
-          ((nextCp >= 0x064B && nextCp <= 0x065F) || (nextCp >= 0x0610 && nextCp <= 0x061A))
-        ) {
-          continue;
-        }
-
-        // Check if nextChar is an Alif form
-        if (
-          nextChar === '\u0627' || // ا
-          nextChar === '\u0623' || // أ
-          nextChar === '\u0625' || // إ
-          nextChar === '\u0622' || // آ
-          nextChar === '\u0671' || // ٱ
-          nextChar === '\u0672' || // ٲ
-          nextChar === '\u0673'    // ٳ
-        ) {
-          nextAlifIndex = j;
-          break;
-        }
-
-        // Any other base character means this Laam is not followed by an Alif
-        break;
-      }
+      const nextAlifIndex = findPairedLaamAlifIndex(chars, charIndex);
 
       if (nextAlifIndex !== -1) {
         consumedIndices.add(nextAlifIndex);
@@ -1400,6 +1445,7 @@ export function analyzeTextWithStandard(
           categoryLabel: category.label,
           sourceGrapheme: `${char}${alifChar}`,
           sourceCharIndex: charIndex,
+          sourceEndCharIndex: nextAlifIndex + 1,
           unitIndexInChar: 0,
           isContextual: true,
           provenanceNote: `وحدة لام ألف (لا) مركبة من (${char}) و (${alifChar}) داخل الكلمة`

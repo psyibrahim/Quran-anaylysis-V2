@@ -57,11 +57,11 @@ describe('60 Ahzab Letter & Category Statistical Engine Audit', () => {
     assert.strictEqual(alifStat.hizbPercentages.length, 60);
   });
 
-  it('2. Dotless standard (18 categories): dynamically adapts to 18 categories and 321,687 units', () => {
+  it('2. Dotless standard (18 categories): dynamically adapts to 18 categories and 321,373 units', () => {
     const result = computeAhzabLetterStats(corpus, DOTLESS_CATEGORIES_PROFILE, 'kufi');
 
     assert.strictEqual(result.ahzab.length, 60);
-    assert.strictEqual(result.totalQuranUnits, 321687, 'Must match 321,687 dotless total units');
+    assert.strictEqual(result.totalQuranUnits, 321373, 'Must match 321,373 dotless total units');
 
     const termCats = getTerminalCategories(DOTLESS_CATEGORIES_PROFILE);
     assert.strictEqual(termCats.length, 18, 'Must have exactly 18 terminal categories');
@@ -137,6 +137,6 @@ describe('60 Ahzab Letter & Category Statistical Engine Audit', () => {
     const dotlessResult = computeAhzabLetterStats(corpus, DOTLESS_CATEGORIES_PROFILE, 'kufi');
     assert.strictEqual(dotlessResult.categoryStats['ٮ'].totalOccurrences, 23425, 'Dotless baa shape ٮ total must be 23,425');
     const dotlessSum = Object.values(dotlessResult.categoryStats).reduce((acc, c) => acc + c.totalOccurrences, 0);
-    assert.strictEqual(dotlessSum, 321687, 'Sum of all category totals in dotless must match 321,687');
+    assert.strictEqual(dotlessSum, 321373, 'Sum of all category totals in dotless must match 321,373');
   });
 });

@@ -62,13 +62,13 @@ describe('Letter Frequency Ranking by Active Statistical Standard Audit', () => 
     assert.equal(sum, 325754);
   });
 
-  test('2. Archaic Dotless Standard (معيار الفئات غير المنقوطة): 18 categories, sum = 321,687, non-canonical symbols', () => {
+  test('2. Archaic Dotless Standard (معيار الفئات غير المنقوطة): 18 categories, sum = 321,373, non-canonical symbols', () => {
     const profile = DOTLESS_CATEGORIES_PROFILE;
     const effective = getEffectiveSurahsAndStats(corpus, surahs, letterStats, profile, 'kufi');
     const ranking = computeRankedCategoriesByStandard(profile, effective.letterStats, effective.surahs);
 
     assert.equal(ranking.items.length, 18, 'Must have exactly 18 terminal categories');
-    assert.equal(ranking.totalUnits, 321687, 'Total units must equal 321,687 (325,754 - 4,067 composite laam-alif units)');
+    assert.equal(ranking.totalUnits, 321373, 'Total units must equal 321,373 (325,754 - 4,381 composite laam-alif units)');
 
     // Verify descending order
     for (let i = 0; i < ranking.items.length - 1; i++) {
@@ -94,7 +94,7 @@ describe('Letter Frequency Ranking by Active Statistical Standard Audit', () => 
 
     // Sum must match
     const sum = ranking.items.reduce((acc, item) => acc + item.count, 0);
-    assert.equal(sum, 321687);
+    assert.equal(sum, 321373);
   });
 
   test('3. Hamza by Seat Standard (معيار الهمزة بحسب المقعد): 29 categories, standalone hamza isolated, sum = 325,754', () => {
@@ -148,13 +148,13 @@ describe('Letter Frequency Ranking by Active Statistical Standard Audit', () => 
     assert.equal(sum, 325754);
   });
 
-  test('5. Compound Laam-Alif Standard (معيار اللام ألف): 29 categories, sum = 321,687', () => {
+  test('5. Compound Laam-Alif Standard (معيار اللام ألف): 29 categories, sum = 321,373', () => {
     const profile = COMPOUND_LAAM_ALIF_PROFILE;
     const effective = getEffectiveSurahsAndStats(corpus, surahs, letterStats, profile, 'kufi');
     const ranking = computeRankedCategoriesByStandard(profile, effective.letterStats, effective.surahs);
 
     assert.equal(ranking.items.length, 29, 'Must have exactly 29 terminal categories');
-    assert.equal(ranking.totalUnits, 321687, 'Total units must equal 321,687');
+    assert.equal(ranking.totalUnits, 321373, 'Total units must equal 321,373');
 
     // Verify descending order
     for (let i = 0; i < ranking.items.length - 1; i++) {
@@ -165,10 +165,10 @@ describe('Letter Frequency Ranking by Active Statistical Standard Audit', () => 
 
     const laamAlif = ranking.items.find(i => i.symbol === 'لا');
     assert.ok(laamAlif, 'Must include composite Laam-Alif (لا)');
-    assert.equal(laamAlif.count, 4067, 'Composite Laam-Alif must have 4,067 occurrences');
+    assert.equal(laamAlif.count, 4381, 'Composite Laam-Alif must have 4,381 occurrences');
 
     const sum = ranking.items.reduce((acc, item) => acc + item.count, 0);
-    assert.equal(sum, 321687);
+    assert.equal(sum, 321373);
   });
 
   test('6. Zero-frequency categories handling: placed strictly at the end of ranking', () => {

@@ -194,8 +194,8 @@ test('Rigorous Audit of Canonical & Archaic Dotless Quranic Standards', async (t
     const dotlessResult = getEffectiveSurahsAndStats(corpus, baseSurahs, baseLetterStats, DOTLESS_CATEGORIES_PROFILE);
     const dotlessTotal = Object.values(dotlessResult.letterStats.globalStats).reduce((a, b) => a + b.totalOccurrences, 0);
     const laamAlifTotal = dotlessResult.letterStats.globalStats['لا'].totalOccurrences;
-    assert.equal(laamAlifTotal, 4067, 'Total Quranic Laam-Alif composite units must equal 4,067');
-    assert.equal(dotlessTotal, 321687, 'Dotless grand total must equal 325,754 - 4,067 = 321,687');
+    assert.equal(laamAlifTotal, 4381, 'Total Quranic Laam-Alif composite units must equal 4,381');
+    assert.equal(dotlessTotal, 321373, 'Dotless grand total must equal 325,754 - 4,381 = 321,373');
     assert.equal(canonTotal - dotlessTotal, laamAlifTotal, 'Difference between Canonical and Dotless must strictly equal total Laam-Alif count');
 
     // 4.3 Similarity Matrix Calculation

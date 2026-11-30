@@ -1096,7 +1096,13 @@ export const StatisticalStandardsLab: React.FC = () => {
                     <span className="font-bold">وحدة اللام ألف المركبة:</span>
                     <span className="text-[#53605E] dark:text-[#B7C1BC]">
                       {isLaamAlifEnabled
-                        ? 'مفعلة حالياً (4,067 وحدة تخصم من اللام والألف لمنع العد المزدوج)'
+                        ? (() => {
+                            const liveLaamAlifCount =
+                              effectiveResult.letterStats.globalStats['لا']?.totalOccurrences ?? 0;
+                            return liveLaamAlifCount > 0
+                              ? `مفعلة حالياً (${formatStatValue(liveLaamAlifCount)} وحدة تخصم من اللام والألف لمنع العد المزدوج)`
+                              : 'مفعلة حالياً (تخصم من اللام والألف لمنع العد المزدوج)';
+                          })()
                         : 'معطلة (مدمجة في اللام والألف)'}
                     </span>
                   </div>

@@ -46,7 +46,7 @@ describe('Surah Fingerprint Lab - Statistical Counting Verification Suite', () =
 
     const laStat = eff.letterStats.globalStats['لا'];
     assert.ok(laStat, 'Laam Alif must exist in globalStats when enabled');
-    assert.strictEqual(laStat.totalOccurrences, 4067);
+    assert.strictEqual(laStat.totalOccurrences, 4381);
   });
 
   it('3. Reassigning letters to independent categories (Alif Maqsura ى, Dotless Faa ڡ, Dotless Baa ٮ) works flawlessly', () => {

@@ -61,12 +61,17 @@ function withMockLocalStorage(fn: (store: Map<string, string>) => void): void {
   }
 }
 
-function renderPanel(rules: OrthographicRulesConfig, activePresetId: string | null = null): string {
+function renderPanel(
+  rules: OrthographicRulesConfig,
+  activePresetId: string | null = null,
+  defaultHamzaOpen = true
+): string {
   return renderToStaticMarkup(
     React.createElement(OrthographicSettingsPanel, {
       rules,
       presets: BUILTIN_ORTHOGRAPHIC_PRESETS,
       activePresetId,
+      defaultHamzaOpen,
       onUpdateRule: () => {},
       onApplyPreset: () => {},
       onSavePreset: () => {},
@@ -99,6 +104,11 @@ test('1 & 11. Strict standard on first use & compat preset is never active by de
     assert.ok(panelHtml.includes('المعيار الصارم: كل صورة همزة مستقلة'));
     assert.ok(panelHtml.includes('قالب اختياري'));
     assert.ok(panelHtml.includes('لا توجد مجموعات تكافؤ'));
+    assert.ok(panelHtml.includes('aria-expanded="true"'));
+
+    const collapsedPanelHtml = renderPanel(active, activePreset?.id ?? null, false);
+    assert.equal(collapsedPanelHtml.includes('لا توجد مجموعات تكافؤ'), false);
+    assert.ok(collapsedPanelHtml.includes('aria-expanded="false"'));
 
     const controlHtml = renderToStaticMarkup(
       React.createElement(SearchModeControl, {
@@ -243,7 +253,7 @@ test('4, 5, 6 & 7. Independent Waw/Yaa bridges, independence from groups, and no
   const summary = summarizeHamzaConfig(groupThenBridge);
   assert.ok(summary.shortLabel.includes('{ء، ؤ}'));
   assert.ok(summary.shortLabel.includes('جسر الواو'));
-  const html = renderPanel(rulesCombined);
+  const html = renderPanel(rulesCombined, null, true);
   assert.ok(html.includes('ء لا يطابق و'));
 });
 

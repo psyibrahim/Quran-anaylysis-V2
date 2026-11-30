@@ -1064,7 +1064,7 @@ test('4. LetterRankingModal separates orthographic words vs analytical units, cl
       'Footer note must distinguish 80,044 analytical units from 77,430 orthographic words'
     );
 
-    // 2. Dotless (18 categories, 321,687 letter units)
+    // 2. Dotless (18 categories, 321,373 letter units)
     await act(async () => {
       root.render(
         React.createElement(
@@ -1089,7 +1089,7 @@ test('4. LetterRankingModal separates orthographic words vs analytical units, cl
 
     const dotlessModalText = env.document.body.textContent;
     assert.ok(dotlessModalText.includes('18 فئة'), 'Dotless modal must show 18 categories');
-    assert.ok(dotlessModalText.includes('321,687 وحدة حرفية'), 'Dotless modal must show 321,687 letter units denominator');
+    assert.ok(dotlessModalText.includes('321,373 وحدة حرفية'), 'Dotless modal must show 321,373 letter units denominator');
 
     // 3. Hamza by seat (29 categories, 325,754 letter units)
     await act(async () => {
