@@ -25,7 +25,15 @@ import {
   getLetterColor,
   getPatternColor
 } from './verseEndings';
-import { getSharedSearchEngine } from '../search';
+import {
+  getSharedSearchEngine,
+  loadActiveMushafRasmRules,
+  loadActiveOrthographicRules,
+  MushafRasmRulesConfig,
+  OrthographicRulesConfig,
+  parseSearchQuery,
+  SearchMode,
+} from '../search';
 
 const LEVEL1_STORAGE_KEY = 'surah_fingerprint_verse_endings_level1_v1';
 const STORAGE_VERSION = 1;
@@ -1606,15 +1614,43 @@ export function classifyLevel1VerseEnding(
   };
 }
 
+export interface VerseEndingSearchOptions {
+  mode: SearchMode;
+  orthographicRules?: Partial<OrthographicRulesConfig>;
+  mushafRasmRules?: Partial<MushafRasmRulesConfig>;
+}
+
+function resolveVerseEndingSearchOptions(
+  searchOptions?: VerseEndingSearchOptions
+): {
+  mode: SearchMode;
+  orthographicRules: Partial<OrthographicRulesConfig>;
+  mushafRasmRules: Partial<MushafRasmRulesConfig>;
+} {
+  if (searchOptions) {
+    return {
+      mode: searchOptions.mode,
+      orthographicRules: searchOptions.orthographicRules ?? loadActiveOrthographicRules(),
+      mushafRasmRules: searchOptions.mushafRasmRules ?? loadActiveMushafRasmRules(),
+    };
+  }
+  return {
+    mode: 'orthographic',
+    orthographicRules: loadActiveOrthographicRules(),
+    mushafRasmRules: loadActiveMushafRasmRules(),
+  };
+}
+
 export function matchesVerseEndingText(
   target: string | undefined | null,
-  query: string
+  query: string,
+  searchOptions?: VerseEndingSearchOptions
 ): boolean {
   const q = query.trim();
   if (!q) return true;
   if (!target) return false;
-  if (target.includes(q)) return true;
-  return getSharedSearchEngine().isTextMatch(target, q, { mode: 'orthographic' });
+  const resolved = resolveVerseEndingSearchOptions(searchOptions);
+  return getSharedSearchEngine().isTextMatch(target, q, resolved);
 }
 
 export function matchesRibbonVerseItem(
@@ -1626,19 +1662,36 @@ export function matchesRibbonVerseItem(
     pattern?: string;
     canonicalRawiy?: string;
     rhymeLetter?: string;
+    basisType?: 'phonological' | 'orthographic' | 'hybrid';
   },
-  query: string
+  query: string,
+  searchOptions?: VerseEndingSearchOptions
 ): boolean {
   const q = query.trim();
   if (!q) return true;
-  if (String(item.verseNumber).includes(q)) return true;
+  const parsed = parseSearchQuery(q);
+  if (parsed.kind === 'invalid') return false;
+
+  const resolved = resolveVerseEndingSearchOptions(searchOptions);
+  const engine = getSharedSearchEngine();
+
+  const numericTerms = parsed.terms.filter(t => /^\d+$/.test(t));
+  if (numericTerms.some(t => String(item.verseNumber).includes(t))) {
+    return true;
+  }
+
+  const wordTarget = item.lastWord || item.normalizedLastWord;
   const labelText = item.label ?? item.pattern ?? '';
   const rawiyText = item.canonicalRawiy ?? item.rhymeLetter ?? '';
+  const skipOrthographicLabel =
+    resolved.mode === 'mushaf_rasm' &&
+    item.basisType === 'orthographic' &&
+    Boolean(item.lastWord);
+
   return (
-    matchesVerseEndingText(item.normalizedLastWord, q) ||
-    matchesVerseEndingText(item.lastWord, q) ||
-    matchesVerseEndingText(labelText, q) ||
-    matchesVerseEndingText(rawiyText, q)
+    Boolean(wordTarget && engine.isTextMatch(wordTarget, q, resolved)) ||
+    (!skipOrthographicLabel && Boolean(labelText && engine.isTextMatch(labelText, q, resolved))) ||
+    Boolean(rawiyText && engine.isTextMatch(rawiyText, q, resolved))
   );
 }
 

@@ -499,6 +499,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
   const [evaluatedWords, setEvaluatedWords] = useState<string[]>(['دنيا', 'آخرة']);
   const [focusedWordIndex, setFocusedWordIndex] = useState<number>(0);
   const [isComputing, setIsComputing] = useState<boolean>(false);
+  const unifiedSearch = useUnifiedSearchState('orthographic');
   const {
     searchMode,
     setSearchMode,
@@ -519,7 +520,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
     deletePreset,
     resetDefaultRules,
     resetDefaultMushafRasmRules,
-  } = useUnifiedSearchState('orthographic');
+  } = unifiedSearch;
   const [isPresetsDrawerOpen, setIsPresetsDrawerOpen] = useState<boolean>(false);
 
   // تصفية وعرض جدول السور
@@ -3234,6 +3235,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
               corpus={corpus}
               wordColorMap={wordColorMap}
               onOpenInReader={onOpenInReader}
+              unifiedSearch={unifiedSearch}
             />
           ) : (
             <LexicalHizbSimulator

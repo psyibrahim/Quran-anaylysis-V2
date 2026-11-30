@@ -14,7 +14,8 @@ import {
   Flame, 
   Search, 
   PauseCircle, 
-  PlayCircle 
+  PlayCircle,
+  SlidersHorizontal
 } from 'lucide-react';
 import { 
   Radar, 
@@ -39,11 +40,20 @@ import {
   SurahPhoneticStats, 
   analyzeSurahTajweed, 
   SurahTajweedAnalysis,
+  TajweedEvent,
   TajweedPauseMode
 } from '../utils/phonetics';
 import { downloadFile } from '../utils/exportData';
 import { formatSurahName, getCleanSurahName } from '../utils/arabic';
-import { getSharedSearchEngine, parseSearchQuery } from '../search';
+import {
+  getSharedSearchEngine,
+  MushafRasmRulesConfig,
+  OrthographicRulesConfig,
+  parseSearchQuery,
+  SearchMode,
+} from '../search';
+import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
+import { SearchModeControl } from './search/SearchModeControl';
 import { ManuscriptCorner } from './ui/ManuscriptCorner';
 import { SegmentedControl } from './ui/SegmentedControl';
 
@@ -52,13 +62,47 @@ interface PhoneticRadarAnalysisProps {
   letterStats: LetterStatsData;
   selectedSurahNumber?: number;
   onSelectSurah?: (surahNum: number) => void;
+  unifiedSearch?: ReturnType<typeof useUnifiedSearchState>;
+}
+
+export interface TajweedSearchOptions {
+  mode: SearchMode;
+  orthographicRules?: Partial<OrthographicRulesConfig>;
+  mushafRasmRules?: Partial<MushafRasmRulesConfig>;
+}
+
+export function filterTajweedEvents(
+  allEvents: TajweedEvent[],
+  selectedEventCategory: string,
+  eventSearchQuery: string,
+  searchOptions: TajweedSearchOptions
+): TajweedEvent[] {
+  let list = allEvents;
+  if (selectedEventCategory !== 'all') {
+    list = list.filter(e => e.category === selectedEventCategory);
+  }
+  const q = eventSearchQuery.trim();
+  if (q) {
+    const parsed = parseSearchQuery(q);
+    if (parsed.kind === 'invalid') return [];
+    const engine = getSharedSearchEngine();
+    list = list.filter(
+      e =>
+        engine.isTextMatch(e.word, q, searchOptions) ||
+        engine.isTextMatch(e.nameArabic, q, searchOptions) ||
+        engine.isTextMatch(e.description, q, searchOptions) ||
+        parsed.terms.some(t => String(e.verseNumber) === t)
+    );
+  }
+  return list;
 }
 
 export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
   surahs,
   letterStats,
   selectedSurahNumber = 1,
-  onSelectSurah
+  onSelectSurah,
+  unifiedSearch: externalUnifiedSearch
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
@@ -66,6 +110,10 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
   // Quran Context for corpus access
   const { corpus, activeMushaf, activeMeta } = useQuranCorpus();
   const { activeProfile, isBaselineActive } = useStatisticalStandards();
+
+  const localUnifiedSearch = useUnifiedSearchState('orthographic');
+  const unifiedSearch = externalUnifiedSearch ?? localUnifiedSearch;
+  const [showSearchOptions, setShowSearchOptions] = useState<boolean>(false);
 
   const [activeSurahNum, setActiveSurahNum] = useState<number>(selectedSurahNumber);
   const [activeTab, setActiveTab] = useState<'traits' | 'tajweed'>('traits');
@@ -120,28 +168,30 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
     return analyzeSurahTajweed(currentSurahAyahs, activeSurahNum, { pauseMode });
   }, [currentSurahAyahs, activeSurahNum, pauseMode]);
 
+  const activeSearchOptions = useMemo<TajweedSearchOptions>(
+    () => ({
+      mode: unifiedSearch.searchMode,
+      orthographicRules: unifiedSearch.orthographicRules,
+      mushafRasmRules: unifiedSearch.mushafRasmRules,
+    }),
+    [
+      unifiedSearch.searchMode,
+      unifiedSearch.orthographicRules,
+      unifiedSearch.mushafRasmRules,
+    ]
+  );
+
   const eventSearchParsed = useMemo(() => parseSearchQuery(eventSearchQuery), [eventSearchQuery]);
 
   // Filtered Tajweed Events for interactive explorer
   const filteredEvents = useMemo(() => {
-    let list = tajweedAnalysis.allEvents;
-    if (selectedEventCategory !== 'all') {
-      list = list.filter(e => e.category === selectedEventCategory);
-    }
-    if (eventSearchQuery.trim()) {
-      if (eventSearchParsed.kind === 'invalid') return [];
-      const engine = getSharedSearchEngine();
-      const ortho = { mode: 'orthographic' as const };
-      list = list.filter(
-        e =>
-          engine.isTextMatch(e.word, eventSearchQuery, ortho) ||
-          engine.isTextMatch(e.nameArabic, eventSearchQuery, ortho) ||
-          engine.isTextMatch(e.description, eventSearchQuery, ortho) ||
-          eventSearchParsed.terms.some(t => String(e.verseNumber) === t)
-      );
-    }
-    return list;
-  }, [tajweedAnalysis, selectedEventCategory, eventSearchQuery, eventSearchParsed]);
+    return filterTajweedEvents(
+      tajweedAnalysis.allEvents,
+      selectedEventCategory,
+      eventSearchQuery,
+      activeSearchOptions
+    );
+  }, [tajweedAnalysis, selectedEventCategory, eventSearchQuery, activeSearchOptions]);
 
   // Radar Chart Data comparing Selected Surah vs Quran Average
   const radarData = useMemo(() => {
@@ -1119,52 +1169,97 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
 
           {/* Interactive Tajweed Evidence Explorer */}
           <div className="p-4 sm:p-5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] transition-colors">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
-              <div>
-                <h4 className="text-sm font-bold font-sans-arabic flex items-center gap-2 text-[#0F1419] dark:text-[#F4F0E7]">
-                  <span className="w-1.5 h-3.5 bg-[#1A5C5C] dark:bg-[#2B7470] rounded-xs" />
-                  <BookOpen className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A]" />
-                  <span>مستكشف شواهد وأمثلة الأحداث التجويدية بالسورة</span>
-                </h4>
-                <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] font-sans-arabic mt-0.5">
-                  استعراض الآيات والكلمات القرآنية التي تضمنت الأحكام التجويدية مع شواهدها
-                </p>
-              </div>
-
-              {/* Filter controls */}
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="flex flex-col gap-1">
-                  <div className="relative">
-                    <Search className="w-3.5 h-3.5 absolute right-2.5 top-2.5 text-[#7B8885]" />
-                    <input
-                      type="text"
-                      placeholder="ابحث بكلمة أو آية..."
-                      value={eventSearchQuery}
-                      onChange={(e) => setEventSearchQuery(e.target.value)}
-                      className="pr-8 pl-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] text-xs font-sans-arabic focus:outline-none focus:border-[#1A5C5C]"
-                    />
-                  </div>
-                  {eventSearchQuery.trim() && eventSearchParsed.kind === 'invalid' && (
-                    <p className="text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300">
-                      {eventSearchParsed.error}
-                    </p>
-                  )}
+            <div className="mb-4 space-y-2.5">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div>
+                  <h4 className="text-sm font-bold font-sans-arabic flex items-center gap-2 text-[#0F1419] dark:text-[#F4F0E7]">
+                    <span className="w-1.5 h-3.5 bg-[#1A5C5C] dark:bg-[#2B7470] rounded-xs" />
+                    <BookOpen className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A]" />
+                    <span>مستكشف شواهد وأمثلة الأحداث التجويدية بالسورة</span>
+                  </h4>
+                  <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] font-sans-arabic mt-0.5">
+                    استعراض الآيات والكلمات القرآنية التي تضمنت الأحكام التجويدية مع شواهدها
+                  </p>
                 </div>
 
-                <select
-                  value={selectedEventCategory}
-                  onChange={(e) => setSelectedEventCategory(e.target.value)}
-                  className="px-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] text-xs font-bold font-sans-arabic cursor-pointer focus:outline-none focus:border-[#1A5C5C]"
-                >
-                  <option value="all">كافة الأبواب التجويدية ({tajweedAnalysis.allEvents.length})</option>
-                  <option value="qalqalah">القلقلة ({tajweedAnalysis.qalqalah.total})</option>
-                  <option value="noon_tanween">النون الساكنة والتنوين ({tajweedAnalysis.noonTanween.total})</option>
-                  <option value="meem_sakinah">الميم الساكنة ({tajweedAnalysis.meemSakinah.total})</option>
-                  <option value="mushaddad_ghunnah">المشددتان ({tajweedAnalysis.mushaddadGhunnah.total})</option>
-                  <option value="madd">المدود ({tajweedAnalysis.madd.total})</option>
-                  <option value="tafkheem_tarqeeq">التفخيم والترقيق</option>
-                </select>
+                {/* Filter controls */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-col gap-1">
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 absolute right-2.5 top-2.5 text-[#7B8885]" />
+                      <input
+                        type="text"
+                        placeholder="ابحث بكلمة أو آية..."
+                        value={eventSearchQuery}
+                        onChange={(e) => setEventSearchQuery(e.target.value)}
+                        className="pr-8 pl-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] text-xs font-sans-arabic focus:outline-none focus:border-[#1A5C5C]"
+                      />
+                    </div>
+                    {eventSearchQuery.trim() && eventSearchParsed.kind === 'invalid' && (
+                      <p className="text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300">
+                        {eventSearchParsed.error}
+                      </p>
+                    )}
+                  </div>
+
+                  <select
+                    value={selectedEventCategory}
+                    onChange={(e) => setSelectedEventCategory(e.target.value)}
+                    className="px-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] text-xs font-bold font-sans-arabic cursor-pointer focus:outline-none focus:border-[#1A5C5C]"
+                  >
+                    <option value="all">كافة الأبواب التجويدية ({tajweedAnalysis.allEvents.length})</option>
+                    <option value="qalqalah">القلقلة ({tajweedAnalysis.qalqalah.total})</option>
+                    <option value="noon_tanween">النون الساكنة والتنوين ({tajweedAnalysis.noonTanween.total})</option>
+                    <option value="meem_sakinah">الميم الساكنة ({tajweedAnalysis.meemSakinah.total})</option>
+                    <option value="mushaddad_ghunnah">المشددتان ({tajweedAnalysis.mushaddadGhunnah.total})</option>
+                    <option value="madd">المدود ({tajweedAnalysis.madd.total})</option>
+                    <option value="tafkheem_tarqeeq">التفخيم والترقيق</option>
+                  </select>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowSearchOptions(v => !v)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border text-xs font-bold font-sans-arabic transition-colors cursor-pointer whitespace-nowrap ${
+                      showSearchOptions
+                        ? 'bg-[#B8935F]/20 border-[#B8935F] text-[#8C6B37] dark:text-[#C5A16A]'
+                        : isLight
+                        ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#53605E] hover:border-[#1A5C5C]/50'
+                        : 'bg-[#121C1B] border-[#33433F] text-[#B7C1BC] hover:border-[#2B7470]'
+                    }`}
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                    <span>خيارات البحث</span>
+                  </button>
+                </div>
               </div>
+
+              {showSearchOptions && (
+                <div className="pt-2 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70">
+                  <SearchModeControl
+                    compact
+                    mode={unifiedSearch.searchMode}
+                    onModeChange={unifiedSearch.setSearchMode}
+                    rules={unifiedSearch.orthographicRules}
+                    presets={unifiedSearch.presets}
+                    activePresetId={unifiedSearch.activePresetId}
+                    isCustomModified={unifiedSearch.isCustomModified}
+                    isSettingsOpen={unifiedSearch.isSettingsOpen}
+                    onToggleSettings={() => unifiedSearch.setIsSettingsOpen(v => !v)}
+                    onUpdateRule={unifiedSearch.updateRule}
+                    onApplyPreset={unifiedSearch.applyPreset}
+                    onSavePreset={unifiedSearch.savePreset}
+                    onDeletePreset={unifiedSearch.deletePreset}
+                    onResetDefaults={unifiedSearch.resetDefaultRules}
+                    mushafRasmRules={unifiedSearch.mushafRasmRules}
+                    isRasmCustomModified={unifiedSearch.isRasmCustomModified}
+                    isRasmSettingsOpen={unifiedSearch.isRasmSettingsOpen}
+                    onToggleRasmSettings={() => unifiedSearch.setIsRasmSettingsOpen(v => !v)}
+                    onUpdateMushafRasmRule={unifiedSearch.updateMushafRasmRule}
+                    onResetMushafRasmDefaults={unifiedSearch.resetDefaultMushafRasmRules}
+                    onInsertRasmChar={ch => setEventSearchQuery(prev => prev + ch)}
+                  />
+                </div>
+              )}
             </div>
 
             {/* Evidence Table */}

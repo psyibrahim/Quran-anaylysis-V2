@@ -19,7 +19,8 @@ import {
   Layers,
   Compass,
   X,
-  FileText
+  FileText,
+  SlidersHorizontal
 } from 'lucide-react';
 import { WordComparisonReport, QuranSurahCorpus, WordAyahMatch, WordOccurItem } from '../types';
 import { useTheme } from '../context/ThemeContext';
@@ -30,8 +31,24 @@ import {
   SurahComparisonSummary 
 } from '../utils/surahFrequencyCalculator';
 import { Modal } from './overlay/Modal';
-import { getSharedSearchEngine, HighlightSpanInput, mapWhitespaceTokens, parseSearchQuery } from '../search';
+import {
+  getSharedSearchEngine,
+  HighlightSpanInput,
+  mapWhitespaceTokens,
+  MushafRasmRulesConfig,
+  OrthographicRulesConfig,
+  parseSearchQuery,
+  SearchMode,
+} from '../search';
+import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
+import { SearchModeControl } from './search/SearchModeControl';
 import { HighlightedQuranText } from './search/HighlightedQuranText';
+
+export interface LexicalSimulatorSearchOptions {
+  mode: SearchMode;
+  orthographicRules?: Partial<OrthographicRulesConfig>;
+  mushafRasmRules?: Partial<MushafRasmRulesConfig>;
+}
 
 interface LexicalSurahSimulatorProps {
   report: WordComparisonReport;
@@ -48,6 +65,7 @@ interface LexicalSurahSimulatorProps {
     text: string;
   }>;
   onOpenInReader?: (surahNumber: number, verseNumber?: number) => void;
+  unifiedSearch?: ReturnType<typeof useUnifiedSearchState>;
 }
 
 type AyahComparisonLayout = 'parallel' | 'sequential';
@@ -61,66 +79,141 @@ const INLINE_FALLBACK_HIGHLIGHTS = [
   'bg-[#134747]/24 dark:bg-[#3A8474]/36 text-inherit',
 ];
 
-/**
- * Component to highlight exact matched spans within a Quranic verse with distinct inline themes.
- */
-const HighlightedAyahText: React.FC<{
-  ayah: WordAyahMatch;
-  wordColorMap: LexicalSurahSimulatorProps['wordColorMap'];
-  targetWord?: string;
-}> = ({ ayah, wordColorMap, targetWord }) => {
-  const spans = useMemo(() => {
-    const out: HighlightSpanInput[] = [];
-    const wsTokens = mapWhitespaceTokens(ayah.textUthmani);
-    const pushItem = (it: WordOccurItem, slotIdx: number, queryWord: string) => {
-      if (it.matchSpans && it.matchSpans.length > 0) {
-        for (const sp of it.matchSpans) {
-          out.push({
-            rawStart: sp.rawStart,
-            rawEnd: sp.rawEnd,
-            term: queryWord,
-            termIndex: slotIdx,
-          });
-        }
-      } else if (typeof it.rawMatchStart === 'number' && typeof it.rawMatchEnd === 'number') {
+export function filterLexicalSurahModalAyahs(
+  allAyahs: WordAyahMatch[],
+  modalWordFilter: string,
+  modalSearchQuery: string,
+  searchOptions: LexicalSimulatorSearchOptions
+): WordAyahMatch[] {
+  let list = allAyahs;
+
+  if (modalWordFilter === 'shared_only') {
+    list = list.filter(ay =>
+      ay.matchedSlots
+        ? ay.matchedSlots.filter(items => items.length > 0).length > 1
+        : Object.keys(ay.matchedWords || {}).length > 1
+    );
+  } else if (modalWordFilter.startsWith('slot:')) {
+    const sIdx = Number(modalWordFilter.slice(5));
+    list = list.filter(ay => Boolean(ay.matchedSlots?.[sIdx]?.length));
+  } else if (modalWordFilter !== 'all') {
+    list = list.filter(ay => Boolean(ay.matchedWords?.[modalWordFilter]?.length));
+  }
+
+  const q = modalSearchQuery.trim();
+  if (q) {
+    const parsed = parseSearchQuery(q);
+    if (parsed.kind === 'invalid') {
+      return [];
+    }
+    const engine = getSharedSearchEngine();
+    const numericTerms = parsed.terms.filter(t => /^\d+$/.test(t));
+    list = list.filter(ay =>
+      engine.isTextMatch(ay.textUthmani, q, searchOptions) ||
+      numericTerms.some(numStr => ay.verseNumber.toString() === numStr)
+    );
+  }
+
+  return list;
+}
+
+export function buildLexicalSurahHighlightSpans(
+  ayah: WordAyahMatch,
+  wordColorMap: LexicalSurahSimulatorProps['wordColorMap'],
+  modalSearchQuery?: string,
+  searchOptions?: LexicalSimulatorSearchOptions
+): HighlightSpanInput[] {
+  const out: HighlightSpanInput[] = [];
+  const wsTokens = mapWhitespaceTokens(ayah.textUthmani);
+  const pushItem = (it: WordOccurItem, slotIdx: number, queryWord: string) => {
+    if (it.matchSpans && it.matchSpans.length > 0) {
+      for (const sp of it.matchSpans) {
         out.push({
-          rawStart: it.rawMatchStart,
-          rawEnd: it.rawMatchEnd,
+          rawStart: sp.rawStart,
+          rawEnd: sp.rawEnd,
           term: queryWord,
           termIndex: slotIdx,
         });
-      } else {
-        const tok = wsTokens[it.wordIndex];
-        if (tok) {
+      }
+    } else if (typeof it.rawMatchStart === 'number' && typeof it.rawMatchEnd === 'number') {
+      out.push({
+        rawStart: it.rawMatchStart,
+        rawEnd: it.rawMatchEnd,
+        term: queryWord,
+        termIndex: slotIdx,
+      });
+    } else {
+      const tok = wsTokens[it.wordIndex];
+      if (tok) {
+        out.push({
+          rawStart: tok.startOffset,
+          rawEnd: tok.endOffset,
+          term: queryWord,
+          termIndex: slotIdx,
+        });
+      }
+    }
+  };
+
+  if (ayah.matchedSlots) {
+    ayah.matchedSlots.forEach((items, slotIdx) => {
+      items.forEach(it => {
+        const queryWord =
+          it.queryText ||
+          Object.keys(ayah.matchedWords || {}).find(k => wordColorMap[k] === wordColorMap[`slot:${slotIdx}`]) ||
+          it.tokenClean ||
+          '';
+        pushItem(it, slotIdx, queryWord);
+      });
+    });
+  } else {
+    Object.entries(ayah.matchedWords || {}).forEach(([queryWord, items], slotIdx) => {
+      (items as WordOccurItem[])?.forEach(it => pushItem(it, slotIdx, it.queryText || queryWord));
+    });
+  }
+
+  const q = modalSearchQuery?.trim();
+  if (q && searchOptions) {
+    const parsed = parseSearchQuery(q);
+    if (parsed.kind !== 'invalid') {
+      const numericTerms = parsed.terms.filter(t => /^\d+$/.test(t));
+      const textTerms = parsed.terms.filter(t => !/^\d+$/.test(t));
+      const textQuery = numericTerms.length === 0 ? q : textTerms.join(' ');
+      if (textTerms.length > 0 && textQuery) {
+        const searchSpans = getSharedSearchEngine().findMatchesInText(
+          ayah.textUthmani,
+          textQuery,
+          searchOptions
+        );
+        for (const sp of searchSpans) {
           out.push({
-            rawStart: tok.startOffset,
-            rawEnd: tok.endOffset,
-            term: queryWord,
-            termIndex: slotIdx,
+            rawStart: sp.rawStart,
+            rawEnd: sp.rawEnd,
+            term: sp.term,
+            termIndex: 100 + (sp.termIndex ?? 0),
           });
         }
       }
-    };
-
-    if (ayah.matchedSlots) {
-      ayah.matchedSlots.forEach((items, slotIdx) => {
-        items.forEach(it => {
-          const queryWord =
-            it.queryText ||
-            Object.keys(ayah.matchedWords || {}).find(k => wordColorMap[k] === wordColorMap[`slot:${slotIdx}`]) ||
-            it.tokenClean ||
-            '';
-          pushItem(it, slotIdx, queryWord);
-        });
-      });
-    } else {
-      Object.entries(ayah.matchedWords || {}).forEach(([queryWord, items], slotIdx) => {
-        (items as WordOccurItem[])?.forEach(it => pushItem(it, slotIdx, it.queryText || queryWord));
-      });
     }
+  }
 
-    return out;
-  }, [ayah.textUthmani, ayah.matchedWords, ayah.matchedSlots, wordColorMap]);
+  return out;
+}
+
+/**
+ * Component to highlight exact matched spans within a Quranic verse with distinct inline themes.
+ */
+export const HighlightedAyahText: React.FC<{
+  ayah: WordAyahMatch;
+  wordColorMap: LexicalSurahSimulatorProps['wordColorMap'];
+  targetWord?: string;
+  searchQuery?: string;
+  searchOptions?: LexicalSimulatorSearchOptions;
+}> = ({ ayah, wordColorMap, targetWord, searchQuery, searchOptions }) => {
+  const spans = useMemo(
+    () => buildLexicalSurahHighlightSpans(ayah, wordColorMap, searchQuery, searchOptions),
+    [ayah, wordColorMap, searchQuery, searchOptions]
+  );
 
   return (
     <p className="font-mushaf text-lg leading-[2.3] text-[#0F1419] dark:text-[#F4F0E7] select-text">
@@ -129,6 +222,9 @@ const HighlightedAyahText: React.FC<{
         spans={spans}
         getMarkClassName={(seg) => {
           const sIdx = seg.termIndex ?? 0;
+          if (sIdx >= 100) {
+            return 'bg-[#B8935F]/35 dark:bg-[#C5A16A]/38 text-inherit';
+          }
           const themeCol = wordColorMap[`slot:${sIdx}`] || (seg.terms?.[0] ? wordColorMap[seg.terms[0]] : undefined);
           const isTarget =
             !targetWord ||
@@ -144,7 +240,11 @@ const HighlightedAyahText: React.FC<{
           );
         }}
         getMarkTitle={(seg) =>
-          seg.terms && seg.terms.length > 0 ? `شاهد لفظ: «${seg.terms.join(' / ')}»` : undefined
+          seg.terms && seg.terms.length > 0
+            ? (seg.termIndex ?? 0) >= 100
+              ? `شاهد بحث: «${seg.terms.join(' / ')}»`
+              : `شاهد لفظ: «${seg.terms.join(' / ')}»`
+            : undefined
         }
       />
     </p>
@@ -155,10 +255,15 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
   report,
   corpus,
   wordColorMap,
-  onOpenInReader
+  onOpenInReader,
+  unifiedSearch: externalUnifiedSearch
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
+
+  const localUnifiedSearch = useUnifiedSearchState('orthographic');
+  const unifiedSearch = externalUnifiedSearch ?? localUnifiedSearch;
+  const [showModalSearchOptions, setShowModalSearchOptions] = useState<boolean>(false);
 
   // Compute 114 Surahs profile
   const summary: SurahComparisonSummary = useMemo(() => {
@@ -285,43 +390,29 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
     };
   }, [inspectingSurah, summary]);
 
+  const activeSearchOptions = useMemo<LexicalSimulatorSearchOptions>(
+    () => ({
+      mode: unifiedSearch.searchMode,
+      orthographicRules: unifiedSearch.orthographicRules,
+      mushafRasmRules: unifiedSearch.mushafRasmRules,
+    }),
+    [
+      unifiedSearch.searchMode,
+      unifiedSearch.orthographicRules,
+      unifiedSearch.mushafRasmRules,
+    ]
+  );
+
   // Filtered and prepared ayahs for comparison display inside modal
   const modalComparisonRows = useMemo(() => {
     if (!inspectedSurahData) return [];
-
-    let list = inspectedSurahData.allAyahs;
-
-    // Filter by word selection
-    if (modalWordFilter === 'shared_only') {
-      list = list.filter(ay =>
-        ay.matchedSlots
-          ? ay.matchedSlots.filter(items => items.length > 0).length > 1
-          : Object.keys(ay.matchedWords || {}).length > 1
-      );
-    } else if (modalWordFilter.startsWith('slot:')) {
-      const sIdx = Number(modalWordFilter.slice(5));
-      list = list.filter(ay => Boolean(ay.matchedSlots?.[sIdx]?.length));
-    } else if (modalWordFilter !== 'all') {
-      list = list.filter(ay => Boolean(ay.matchedWords?.[modalWordFilter]?.length));
-    }
-
-    // Filter by search query via central UnifiedQuranSearchEngine
-    if (modalSearchQuery.trim()) {
-      const q = modalSearchQuery.trim();
-      const parsed = parseSearchQuery(q);
-      if (parsed.kind === 'invalid') {
-        return [];
-      }
-      const engine = getSharedSearchEngine();
-      const numericTerms = parsed.terms.filter(t => /^\d+$/.test(t));
-      list = list.filter(ay =>
-        engine.isTextMatch(ay.textUthmani, q, { mode: 'orthographic' }) ||
-        numericTerms.some(numStr => ay.verseNumber.toString() === numStr)
-      );
-    }
-
-    return list;
-  }, [inspectedSurahData, modalWordFilter, modalSearchQuery]);
+    return filterLexicalSurahModalAyahs(
+      inspectedSurahData.allAyahs,
+      modalWordFilter,
+      modalSearchQuery,
+      activeSearchOptions
+    );
+  }, [inspectedSurahData, modalWordFilter, modalSearchQuery, activeSearchOptions]);
 
   const modalSearchParsed = useMemo(() => parseSearchQuery(modalSearchQuery), [modalSearchQuery]);
 
@@ -985,7 +1076,8 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
             </div>
 
             {/* Comparative Analysis & Layout Toolbar */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-2.5 rounded-[8px] bg-[#EFECE2]/80 dark:bg-[#0E1A19]/80 border border-[#DED8C9] dark:border-[#2E4542]">
+            <div className="p-2.5 rounded-[8px] bg-[#EFECE2]/80 dark:bg-[#0E1A19]/80 border border-[#DED8C9] dark:border-[#2E4542] space-y-2.5">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
               {/* Word Filters */}
               <div className="flex flex-wrap items-center gap-1.5 text-xs">
                 <span className="text-[11px] font-mono text-[#53605E] dark:text-[#B7C1BC] ml-1">تصفية العرض:</span>
@@ -1066,6 +1158,19 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
                   )}
                 </div>
 
+                <button
+                  type="button"
+                  onClick={() => setShowModalSearchOptions(v => !v)}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] border text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                    showModalSearchOptions
+                      ? 'bg-[#B8935F]/20 border-[#B8935F] text-[#8C6B37] dark:text-[#C5A16A]'
+                      : 'bg-[#FAF8F2] dark:bg-[#162725] border-[#DED8C9] dark:border-[#2E4542] text-[#53605E] dark:text-[#B7C1BC] hover:border-[#1A5C5C]/50'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3 h-3" />
+                  <span>خيارات البحث</span>
+                </button>
+
                 {/* View Layout Segmented Switch */}
                 <div className="inline-flex p-0.5 rounded-[6px] bg-[#FAF8F2] dark:bg-[#162725] border border-[#DED8C9] dark:border-[#2E4542] text-xs">
                   <button
@@ -1097,6 +1202,35 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
                   </button>
                 </div>
               </div>
+              </div>
+
+              {showModalSearchOptions && (
+                <div className="pt-2 border-t border-[#DED8C9]/70 dark:border-[#2E4542]/70">
+                  <SearchModeControl
+                    compact
+                    mode={unifiedSearch.searchMode}
+                    onModeChange={unifiedSearch.setSearchMode}
+                    rules={unifiedSearch.orthographicRules}
+                    presets={unifiedSearch.presets}
+                    activePresetId={unifiedSearch.activePresetId}
+                    isCustomModified={unifiedSearch.isCustomModified}
+                    isSettingsOpen={unifiedSearch.isSettingsOpen}
+                    onToggleSettings={() => unifiedSearch.setIsSettingsOpen(v => !v)}
+                    onUpdateRule={unifiedSearch.updateRule}
+                    onApplyPreset={unifiedSearch.applyPreset}
+                    onSavePreset={unifiedSearch.savePreset}
+                    onDeletePreset={unifiedSearch.deletePreset}
+                    onResetDefaults={unifiedSearch.resetDefaultRules}
+                    mushafRasmRules={unifiedSearch.mushafRasmRules}
+                    isRasmCustomModified={unifiedSearch.isRasmCustomModified}
+                    isRasmSettingsOpen={unifiedSearch.isRasmSettingsOpen}
+                    onToggleRasmSettings={() => unifiedSearch.setIsRasmSettingsOpen(v => !v)}
+                    onUpdateMushafRasmRule={unifiedSearch.updateMushafRasmRule}
+                    onResetMushafRasmDefaults={unifiedSearch.resetDefaultMushafRasmRules}
+                    onInsertRasmChar={ch => setModalSearchQuery(prev => prev + ch)}
+                  />
+                </div>
+              )}
             </div>
 
             {modalSearchQuery.trim() && modalSearchParsed.kind === 'invalid' && (
@@ -1246,7 +1380,12 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
                           </div>
 
                           {/* Ayah Text with Multi-Word Highlights */}
-                          <HighlightedAyahText ayah={ayah} wordColorMap={wordColorMap} />
+                          <HighlightedAyahText
+                            ayah={ayah}
+                            wordColorMap={wordColorMap}
+                            searchQuery={modalSearchQuery}
+                            searchOptions={activeSearchOptions}
+                          />
 
                           {/* Occurrence badges in this verse */}
                           <div className="mt-3 pt-2 border-t border-[#DED8C9]/60 dark:border-[#2F4340]/60 flex flex-wrap items-center gap-2 font-mono text-[11px]">
@@ -1320,7 +1459,13 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
                                   </div>
                                 </div>
 
-                                <HighlightedAyahText ayah={ayah} wordColorMap={wordColorMap} targetWord="slot:0" />
+                                <HighlightedAyahText
+                                  ayah={ayah}
+                                  wordColorMap={wordColorMap}
+                                  targetWord="slot:0"
+                                  searchQuery={modalSearchQuery}
+                                  searchOptions={activeSearchOptions}
+                                />
                               </div>
 
                               <div className="mt-2.5 pt-1.5 border-t border-[#DED8C9]/40 dark:border-[#2E4542]/40 flex items-center justify-between text-[10px] font-mono">
@@ -1392,7 +1537,13 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
                                     </div>
                                   </div>
 
-                                  <HighlightedAyahText ayah={ayah} wordColorMap={wordColorMap} targetWord="slot:1" />
+                                  <HighlightedAyahText
+                                    ayah={ayah}
+                                    wordColorMap={wordColorMap}
+                                    targetWord="slot:1"
+                                    searchQuery={modalSearchQuery}
+                                    searchOptions={activeSearchOptions}
+                                  />
                                 </div>
 
                                 <div className="mt-2.5 pt-1.5 border-t border-[#DED8C9]/40 dark:border-[#2E4542]/40 flex items-center justify-between text-[10px] font-mono">
@@ -1492,7 +1643,12 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
                         </div>
 
                         {/* Ayah Text */}
-                        <HighlightedAyahText ayah={ayah} wordColorMap={wordColorMap} />
+                        <HighlightedAyahText
+                          ayah={ayah}
+                          wordColorMap={wordColorMap}
+                          searchQuery={modalSearchQuery}
+                          searchOptions={activeSearchOptions}
+                        />
                       </div>
                     );
                   })}

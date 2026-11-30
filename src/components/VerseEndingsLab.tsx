@@ -29,6 +29,8 @@ import {
 } from '../utils/verseEndingsLevel1Engine';
 import { formatSurahName } from '../utils/arabic';
 import { parseSearchQuery } from '../search';
+import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
+import { SearchModeControl } from './search/SearchModeControl';
 import { getHeatmapColorByPercentage, getHeatmapColorByRatio } from '../design/heatmapPalette';
 import { RhymeVersesModal } from './RhymeVersesModal';
 import {
@@ -82,6 +84,7 @@ import {
 interface VerseEndingsLabProps {
   onSelectSurah?: (surahNumber: number) => void;
   onOpenInReader?: (surahNumber: number) => void;
+  unifiedSearch?: ReturnType<typeof useUnifiedSearchState>;
 }
 
 type VerseEndingsSubTab =
@@ -93,12 +96,30 @@ type VerseEndingsSubTab =
   | 'level1-compare';
 
 const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
-  onOpenInReader
+  onOpenInReader,
+  unifiedSearch: externalUnifiedSearch
 }) => {
   const { corpus, surahs, activeMushaf } = useQuranCorpus();
   const { theme } = useTheme();
   const isDark = theme === 'dark';
   const isLight = !isDark;
+
+  const localUnifiedSearch = useUnifiedSearchState('orthographic');
+  const unifiedSearch = externalUnifiedSearch ?? localUnifiedSearch;
+  const [showSearchOptions, setShowSearchOptions] = useState<boolean>(false);
+
+  const activeSearchOptions = useMemo(
+    () => ({
+      mode: unifiedSearch.searchMode,
+      orthographicRules: unifiedSearch.orthographicRules,
+      mushafRasmRules: unifiedSearch.mushafRasmRules,
+    }),
+    [
+      unifiedSearch.searchMode,
+      unifiedSearch.orthographicRules,
+      unifiedSearch.mushafRasmRules,
+    ]
+  );
 
   const [analysisLevel, setAnalysisLevel] = useState<VerseEndingLevel>('phonetic');
   const [selectedSurahNumber, setSelectedSurahNumber] = useState<number>(1);
@@ -350,16 +371,22 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
     return counts;
   }, [analysisLevel, level1CorpusAnalysis.categories, corpusAnalysis.categories, isLight]);
 
+  const corpusSearchParsed = useMemo(() => parseSearchQuery(corpusSearch), [corpusSearch]);
+
   // Active level filtered corpus categories (Level 1 Dynamic OR Level 2 Phonetic)
   const filteredPhoneticCategories = useMemo(() => {
     const q = corpusSearch.trim();
+    if (q && corpusSearchParsed.kind === 'invalid') return [];
     const list = corpusAnalysis.categories.filter(cat => {
       if (corpusTierFilter !== null) {
         const stop = getHeatmapColorByPercentage(cat.percentage, isLight);
         if (stop.level !== corpusTierFilter) return false;
       }
       if (!q) return true;
-      return matchesVerseEndingText(cat.pattern, q) || matchesVerseEndingText(cat.rawiy, q);
+      return (
+        matchesVerseEndingText(cat.pattern, q, activeSearchOptions) ||
+        matchesVerseEndingText(cat.rawiy, q, activeSearchOptions)
+      );
     });
 
     const sorted = [...list];
@@ -371,10 +398,11 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
       sorted.sort((a, b) => a.pattern.localeCompare(b.pattern, 'ar'));
     }
     return sorted;
-  }, [corpusAnalysis.categories, corpusSearch, corpusSort, corpusTierFilter, isLight]);
+  }, [corpusAnalysis.categories, corpusSearch, corpusSearchParsed, activeSearchOptions, corpusSort, corpusTierFilter, isLight]);
 
   const filteredLevel1CorpusCategories = useMemo(() => {
     const q = corpusSearch.trim();
+    if (q && corpusSearchParsed.kind === 'invalid') return [];
     const list = level1CorpusAnalysis.categories.filter(cat => {
       if (corpusTierFilter !== null) {
         const stop = getHeatmapColorByPercentage(cat.percentage, isLight);
@@ -382,10 +410,10 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
       }
       if (!q) return true;
       return (
-        matchesVerseEndingText(cat.key, q) ||
-        matchesVerseEndingText(cat.label, q) ||
-        matchesVerseEndingText(cat.parentGroup, q) ||
-        cat.subSegments.some(s => matchesVerseEndingText(s.subKey, q))
+        matchesVerseEndingText(cat.key, q, activeSearchOptions) ||
+        matchesVerseEndingText(cat.label, q, activeSearchOptions) ||
+        matchesVerseEndingText(cat.parentGroup, q, activeSearchOptions) ||
+        cat.subSegments.some(s => matchesVerseEndingText(s.subKey, q, activeSearchOptions))
       );
     });
 
@@ -398,7 +426,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
       sorted.sort((a, b) => a.key.localeCompare(b.key, 'ar'));
     }
     return sorted;
-  }, [level1CorpusAnalysis.categories, corpusSearch, corpusSort, corpusTierFilter, isLight]);
+  }, [level1CorpusAnalysis.categories, corpusSearch, corpusSearchParsed, activeSearchOptions, corpusSort, corpusTierFilter, isLight]);
 
   // Global Quran Atlas analysis for all 114 surahs (Level 2 static OR Level 1 dynamic)
   const globalAtlas = useMemo(() => {
@@ -502,9 +530,9 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
       }
       const matchSearch =
         q === '' ||
-        matchesVerseEndingText(item.surahName, q) ||
-        matchesVerseEndingText(item.dominantLabel, q) ||
-        matchesVerseEndingText(item.dominantKey, q) ||
+        matchesVerseEndingText(item.surahName, q, activeSearchOptions) ||
+        matchesVerseEndingText(item.dominantLabel, q, activeSearchOptions) ||
+        matchesVerseEndingText(item.dominantKey, q, activeSearchOptions) ||
         atlasSearchParsed.terms.some(t => item.surahNumber.toString() === t);
       const matchFilter = atlasFilter === 'all' || item.rhymeType === atlasFilter;
       return matchSearch && matchFilter;
@@ -516,7 +544,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
     else if (atlasSort === 'uniformity') sorted.sort((a, b) => b.uniformity - a.uniformity);
     else if (atlasSort === 'ayahs') sorted.sort((a, b) => b.totalVerses - a.totalVerses);
     return sorted;
-  }, [atlasBaseRows, atlasSearch, atlasSearchParsed, atlasFilter, atlasSort, atlasTierFilter, isLight]);
+  }, [atlasBaseRows, atlasSearch, atlasSearchParsed, activeSearchOptions, atlasFilter, atlasSort, atlasTierFilter, isLight]);
 
   const isRawiyLevel = analysisLevel === 'rawiy';
   const mushafLabel = activeMushaf === 'madani'
@@ -665,12 +693,14 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
     }));
   }, [isRawiyLevel, level1SurahAnalysis, analysis.verseEndings, surahCategoriesMeta.categoryPctMap, shiftVerseSet]);
 
+  const ribbonSearchParsed = useMemo(() => parseSearchQuery(ribbonVerseSearch), [ribbonVerseSearch]);
+
   const filteredSurahVerses = useMemo(() => {
     const base = isRawiyLevel && level1SurahAnalysis ? level1SurahAnalysis.items : analysis.verseEndings;
     const q = ribbonVerseSearch.trim();
+    if (q && ribbonSearchParsed.kind === 'invalid') return [];
     return base.filter(item => {
       const key = isRawiyLevel ? (item as { key: string }).key : (item as { pattern: string }).pattern;
-      const label = isRawiyLevel ? (item as { label: string }).label : (item as { pattern: string }).pattern;
       const pct = surahCategoriesMeta.categoryPctMap.get(key) ?? 0;
 
       if (ribbonTierFilter !== null) {
@@ -680,7 +710,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
       if (ribbonCategoryFilter && key !== ribbonCategoryFilter) {
         return false;
       }
-      if (q && !matchesRibbonVerseItem(item, q)) {
+      if (q && !matchesRibbonVerseItem(item, q, activeSearchOptions)) {
         return false;
       }
       return true;
@@ -693,6 +723,8 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
     ribbonTierFilter,
     ribbonCategoryFilter,
     ribbonVerseSearch,
+    ribbonSearchParsed,
+    activeSearchOptions,
     isLight
   ]);
 
@@ -1252,17 +1284,37 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
 
                   {/* Verse Search + View Mode Switcher */}
                   <div className="flex items-center gap-2 flex-wrap shrink-0">
-                    <div className="relative">
-                      <input
-                        type="text"
-                        value={ribbonVerseSearch}
-                        onChange={(e) => setRibbonVerseSearch(e.target.value)}
-                        placeholder="تصفية برقم الآية أو الكلمة..."
-                        aria-label="تصفية آيات السورة"
-                        className="px-3 py-1.5 pl-8 rounded-[6px] text-xs border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] placeholder-[#7B8885] dark:placeholder-[#8B9B96] outline-none focus:border-[#1A5C5C]"
-                      />
-                      <Search className="w-3.5 h-3.5 text-[#7B8885] absolute left-2.5 top-2" />
+                    <div className="flex flex-col gap-1">
+                      <div className="relative">
+                        <input
+                          type="text"
+                          value={ribbonVerseSearch}
+                          onChange={(e) => setRibbonVerseSearch(e.target.value)}
+                          placeholder="تصفية برقم الآية أو الكلمة..."
+                          aria-label="تصفية آيات السورة"
+                          className="px-3 py-1.5 pl-8 rounded-[6px] text-xs border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] placeholder-[#7B8885] dark:placeholder-[#8B9B96] outline-none focus:border-[#1A5C5C]"
+                        />
+                        <Search className="w-3.5 h-3.5 text-[#7B8885] absolute left-2.5 top-2" />
+                      </div>
+                      {ribbonVerseSearch.trim() && ribbonSearchParsed.kind === 'invalid' && (
+                        <p className="text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300">
+                          {ribbonSearchParsed.error}
+                        </p>
+                      )}
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowSearchOptions(v => !v)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                        showSearchOptions
+                          ? 'bg-[#B8935F]/20 border-[#B8935F] text-[#8C6B37] dark:text-[#C5A16A]'
+                          : 'bg-[#F7F4EA] dark:bg-[#121C1B] border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] hover:border-[#1A5C5C]/50'
+                      }`}
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                      <span>خيارات البحث</span>
+                    </button>
 
                     <div className="flex items-center gap-1 p-0.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
                       <button
@@ -1292,6 +1344,34 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                     </div>
                   </div>
                 </div>
+
+                {showSearchOptions && (
+                  <div className="pt-2 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70">
+                    <SearchModeControl
+                      compact
+                      mode={unifiedSearch.searchMode}
+                      onModeChange={unifiedSearch.setSearchMode}
+                      rules={unifiedSearch.orthographicRules}
+                      presets={unifiedSearch.presets}
+                      activePresetId={unifiedSearch.activePresetId}
+                      isCustomModified={unifiedSearch.isCustomModified}
+                      isSettingsOpen={unifiedSearch.isSettingsOpen}
+                      onToggleSettings={() => unifiedSearch.setIsSettingsOpen(v => !v)}
+                      onUpdateRule={unifiedSearch.updateRule}
+                      onApplyPreset={unifiedSearch.applyPreset}
+                      onSavePreset={unifiedSearch.savePreset}
+                      onDeletePreset={unifiedSearch.deletePreset}
+                      onResetDefaults={unifiedSearch.resetDefaultRules}
+                      mushafRasmRules={unifiedSearch.mushafRasmRules}
+                      isRasmCustomModified={unifiedSearch.isRasmCustomModified}
+                      isRasmSettingsOpen={unifiedSearch.isRasmSettingsOpen}
+                      onToggleRasmSettings={() => unifiedSearch.setIsRasmSettingsOpen(v => !v)}
+                      onUpdateMushafRasmRule={unifiedSearch.updateMushafRasmRule}
+                      onResetMushafRasmDefaults={unifiedSearch.resetDefaultMushafRasmRules}
+                      onInsertRasmChar={ch => setRibbonVerseSearch(prev => prev + ch)}
+                    />
+                  </div>
+                )}
 
                 {/* Interactive Category Quick Ribbon */}
                 <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t border-[#DED8C9] dark:border-[#33433F]">
@@ -1884,17 +1964,37 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2 flex-wrap text-xs">
-                    <div className="relative">
-                      <input
-                        type="text"
-                        placeholder={isRawiyLevel ? 'ابحث بفئة أو مقطع فرعي...' : 'ابحث بنمط صوتي (مثل: ـُون، ـِف)...'}
-                        value={corpusSearch}
-                        onChange={(e) => setCorpusSearch(e.target.value)}
-                        aria-label="بحث في فهرس المصحف الشامل"
-                        className="px-3 py-1.5 pl-8 rounded-[6px] text-xs border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] placeholder-[#7B8885] dark:placeholder-[#8B9B96] outline-none focus:border-[#1A5C5C]"
-                      />
-                      <Search className="w-3.5 h-3.5 text-[#7B8885] dark:text-[#8B9B96] absolute left-2.5 top-2" />
+                    <div className="flex flex-col gap-1">
+                      <div className="relative">
+                        <input
+                          type="text"
+                          placeholder={isRawiyLevel ? 'ابحث بفئة أو مقطع فرعي...' : 'ابحث بنمط صوتي (مثل: ـُون، ـِف)...'}
+                          value={corpusSearch}
+                          onChange={(e) => setCorpusSearch(e.target.value)}
+                          aria-label="بحث في فهرس المصحف الشامل"
+                          className="px-3 py-1.5 pl-8 rounded-[6px] text-xs border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] placeholder-[#7B8885] dark:placeholder-[#8B9B96] outline-none focus:border-[#1A5C5C]"
+                        />
+                        <Search className="w-3.5 h-3.5 text-[#7B8885] dark:text-[#8B9B96] absolute left-2.5 top-2" />
+                      </div>
+                      {corpusSearch.trim() && corpusSearchParsed.kind === 'invalid' && (
+                        <p className="text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300">
+                          {corpusSearchParsed.error}
+                        </p>
+                      )}
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowSearchOptions(v => !v)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                        showSearchOptions
+                          ? 'bg-[#B8935F]/20 border-[#B8935F] text-[#8C6B37] dark:text-[#C5A16A]'
+                          : 'bg-[#F7F4EA] dark:bg-[#121C1B] border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] hover:border-[#1A5C5C]/50'
+                      }`}
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                      <span>خيارات البحث</span>
+                    </button>
 
                     <select
                       value={corpusSort}
@@ -1935,6 +2035,34 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                     </div>
                   </div>
                 </div>
+
+                {showSearchOptions && (
+                  <div className="pt-2 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70">
+                    <SearchModeControl
+                      compact
+                      mode={unifiedSearch.searchMode}
+                      onModeChange={unifiedSearch.setSearchMode}
+                      rules={unifiedSearch.orthographicRules}
+                      presets={unifiedSearch.presets}
+                      activePresetId={unifiedSearch.activePresetId}
+                      isCustomModified={unifiedSearch.isCustomModified}
+                      isSettingsOpen={unifiedSearch.isSettingsOpen}
+                      onToggleSettings={() => unifiedSearch.setIsSettingsOpen(v => !v)}
+                      onUpdateRule={unifiedSearch.updateRule}
+                      onApplyPreset={unifiedSearch.applyPreset}
+                      onSavePreset={unifiedSearch.savePreset}
+                      onDeletePreset={unifiedSearch.deletePreset}
+                      onResetDefaults={unifiedSearch.resetDefaultRules}
+                      mushafRasmRules={unifiedSearch.mushafRasmRules}
+                      isRasmCustomModified={unifiedSearch.isRasmCustomModified}
+                      isRasmSettingsOpen={unifiedSearch.isRasmSettingsOpen}
+                      onToggleRasmSettings={() => unifiedSearch.setIsRasmSettingsOpen(v => !v)}
+                      onUpdateMushafRasmRule={unifiedSearch.updateMushafRasmRule}
+                      onResetMushafRasmDefaults={unifiedSearch.resetDefaultMushafRasmRules}
+                      onInsertRasmChar={ch => setCorpusSearch(prev => prev + ch)}
+                    />
+                  </div>
+                )}
 
                 {/* Table or Cards presentation for Corpus Categories */}
                 {corpusViewMode === 'cards' ? (
@@ -2391,6 +2519,19 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                       <option value="ayahs">الأكثر آيات</option>
                     </select>
 
+                    <button
+                      type="button"
+                      onClick={() => setShowSearchOptions(v => !v)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                        showSearchOptions
+                          ? 'bg-[#B8935F]/20 border-[#B8935F] text-[#8C6B37] dark:text-[#C5A16A]'
+                          : 'bg-[#F7F4EA] dark:bg-[#121C1B] border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] hover:border-[#1A5C5C]/50'
+                      }`}
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                      <span>خيارات البحث</span>
+                    </button>
+
                     <div className="flex items-center gap-1 p-0.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
                       <button
                         type="button"
@@ -2419,6 +2560,34 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                     </div>
                   </div>
                 </div>
+
+                {showSearchOptions && (
+                  <div className="pt-2 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70">
+                    <SearchModeControl
+                      compact
+                      mode={unifiedSearch.searchMode}
+                      onModeChange={unifiedSearch.setSearchMode}
+                      rules={unifiedSearch.orthographicRules}
+                      presets={unifiedSearch.presets}
+                      activePresetId={unifiedSearch.activePresetId}
+                      isCustomModified={unifiedSearch.isCustomModified}
+                      isSettingsOpen={unifiedSearch.isSettingsOpen}
+                      onToggleSettings={() => unifiedSearch.setIsSettingsOpen(v => !v)}
+                      onUpdateRule={unifiedSearch.updateRule}
+                      onApplyPreset={unifiedSearch.applyPreset}
+                      onSavePreset={unifiedSearch.savePreset}
+                      onDeletePreset={unifiedSearch.deletePreset}
+                      onResetDefaults={unifiedSearch.resetDefaultRules}
+                      mushafRasmRules={unifiedSearch.mushafRasmRules}
+                      isRasmCustomModified={unifiedSearch.isRasmCustomModified}
+                      isRasmSettingsOpen={unifiedSearch.isRasmSettingsOpen}
+                      onToggleRasmSettings={() => unifiedSearch.setIsRasmSettingsOpen(v => !v)}
+                      onUpdateMushafRasmRule={unifiedSearch.updateMushafRasmRule}
+                      onResetMushafRasmDefaults={unifiedSearch.resetDefaultMushafRasmRules}
+                      onInsertRasmChar={ch => setAtlasSearch(prev => prev + ch)}
+                    />
+                  </div>
+                )}
 
                 {atlasViewMode === 'cards' ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">

@@ -5,11 +5,18 @@ import {
   Download,
   Printer,
   ExternalLink,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { QuranSurahCorpus, IndependentMushafDataset } from '../types';
 import { formatSurahName } from '../utils/arabic';
-import { getSharedSearchEngine, parseSearchQuery } from '../search';
+import {
+  getSharedSearchEngine,
+  MushafRasmRulesConfig,
+  OrthographicRulesConfig,
+  parseSearchQuery,
+  SearchMode,
+} from '../search';
 import {
   analyzeSurahDivergence,
   DiffCategory,
@@ -20,6 +27,8 @@ import {
 } from '../utils/mushafVerseDiff';
 import { exportMushafDiffsToCSV, printFormattedReport, DiffExportRow } from '../utils/exportData';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
+import { SearchModeControl } from './search/SearchModeControl';
 import { Modal } from './overlay/Modal';
 
 export interface GlobalDiffItem {
@@ -52,6 +61,66 @@ export interface MushafGlobalDiffModalProps {
   onDiffsComputed?: (diffs: GlobalDiffItem[]) => void;
   onSelectSurahAndAyah?: (surahNum: number, ayahNum: number) => void;
   onJumpToSurahAyah?: (surahNum: number, ayahNum: number) => void;
+  unifiedSearch?: ReturnType<typeof useUnifiedSearchState>;
+}
+
+export interface GlobalDiffSearchOptions {
+  mode: SearchMode;
+  orthographicRules?: Partial<OrthographicRulesConfig>;
+  mushafRasmRules?: Partial<MushafRasmRulesConfig>;
+}
+
+export function filterGlobalDiffItems(
+  allGlobalDiffs: GlobalDiffItem[],
+  filters: {
+    selectedType: string;
+    selectedVerificationFilter: VerificationStatus | 'all';
+    selectedSurahFilter: number | 'all';
+    searchQuery: string;
+    searchOptions: GlobalDiffSearchOptions;
+  }
+): GlobalDiffItem[] {
+  const {
+    selectedType,
+    selectedVerificationFilter,
+    selectedSurahFilter,
+    searchQuery,
+    searchOptions,
+  } = filters;
+  const q = searchQuery.trim();
+  const activeParsed = q ? parseSearchQuery(q) : null;
+  if (activeParsed && activeParsed.kind === 'invalid') return [];
+
+  const engine = q ? getSharedSearchEngine() : null;
+
+  return allGlobalDiffs.filter(item => {
+    if (selectedType !== 'all' && item.type !== selectedType) {
+      return false;
+    }
+    if (
+      selectedVerificationFilter !== 'all' &&
+      item.verificationStatus !== selectedVerificationFilter
+    ) {
+      return false;
+    }
+    if (selectedSurahFilter !== 'all' && item.surahNumber !== selectedSurahFilter) {
+      return false;
+    }
+    if (q && activeParsed && engine) {
+      const inKufi =
+        engine.isTextMatch(item.kufiFullText, q, searchOptions) ||
+        engine.isTextMatch(item.kufiSnippet, q, searchOptions);
+      const inMadani =
+        engine.isTextMatch(item.madaniFullText, q, searchOptions) ||
+        engine.isTextMatch(item.madaniSnippet, q, searchOptions);
+      const inSurah =
+        engine.isTextMatch(item.surahName, q, searchOptions) ||
+        activeParsed.terms.some(t => item.surahNumber.toString() === t);
+      const inExp = engine.isTextMatch(item.explanation, q, searchOptions);
+      return inKufi || inMadani || inSurah || inExp;
+    }
+    return true;
+  });
 }
 
 const PRIMARY_PRIORITY: Record<DiffCategory, number> = {
@@ -212,12 +281,17 @@ export const MushafGlobalDiffModal: React.FC<MushafGlobalDiffModalProps> = ({
   onDiffsComputed,
   onSelectSurahAndAyah,
   onJumpToSurahAyah,
+  unifiedSearch: externalUnifiedSearch,
 }) => {
   const actualKufiCorpus = kufiCorpus || kufiDataset?.corpus || [];
   const actualMadaniCorpus = madaniCorpus || madaniDataset?.corpus || [];
   const handleSelect = onSelectSurahAndAyah || onJumpToSurahAyah || (() => {});
   const { theme } = useTheme();
   const isLight = theme === 'light';
+
+  const localUnifiedSearch = useUnifiedSearchState('orthographic');
+  const unifiedSearch = externalUnifiedSearch ?? localUnifiedSearch;
+  const [showSearchOptions, setShowSearchOptions] = useState<boolean>(false);
 
   const [searchQuery, setSearchQuery] = useState<string>('');
   const debouncedSearchQuery = useDebouncedValue(searchQuery, 280);
@@ -298,42 +372,27 @@ export const MushafGlobalDiffModal: React.FC<MushafGlobalDiffModalProps> = ({
 
   const searchParsed = useMemo(() => parseSearchQuery(searchQuery), [searchQuery]);
 
+  const activeSearchOptions = useMemo<GlobalDiffSearchOptions>(
+    () => ({
+      mode: unifiedSearch.searchMode,
+      orthographicRules: unifiedSearch.orthographicRules,
+      mushafRasmRules: unifiedSearch.mushafRasmRules,
+    }),
+    [
+      unifiedSearch.searchMode,
+      unifiedSearch.orthographicRules,
+      unifiedSearch.mushafRasmRules,
+    ]
+  );
+
   const filteredItems = useMemo(() => {
     if (isComputing) return [];
-    const activeParsed = activeSearchQuery.trim()
-      ? parseSearchQuery(activeSearchQuery)
-      : null;
-    if (activeParsed && activeParsed.kind === 'invalid') return [];
-    return allGlobalDiffs.filter(item => {
-      if (selectedType !== 'all' && item.type !== selectedType) {
-        return false;
-      }
-      if (
-        selectedVerificationFilter !== 'all' &&
-        item.verificationStatus !== selectedVerificationFilter
-      ) {
-        return false;
-      }
-      if (selectedSurahFilter !== 'all' && item.surahNumber !== selectedSurahFilter) {
-        return false;
-      }
-      if (activeSearchQuery.trim() && activeParsed) {
-        const q = activeSearchQuery.trim();
-        const engine = getSharedSearchEngine();
-        const ortho = { mode: 'orthographic' as const };
-        const inKufi =
-          engine.isTextMatch(item.kufiFullText, q, ortho) ||
-          engine.isTextMatch(item.kufiSnippet, q, ortho);
-        const inMadani =
-          engine.isTextMatch(item.madaniFullText, q, ortho) ||
-          engine.isTextMatch(item.madaniSnippet, q, ortho);
-        const inSurah =
-          engine.isTextMatch(item.surahName, q, ortho) ||
-          activeParsed.terms.some(t => item.surahNumber.toString() === t);
-        const inExp = engine.isTextMatch(item.explanation, q, ortho);
-        return inKufi || inMadani || inSurah || inExp;
-      }
-      return true;
+    return filterGlobalDiffItems(allGlobalDiffs, {
+      selectedType,
+      selectedVerificationFilter,
+      selectedSurahFilter,
+      searchQuery: activeSearchQuery,
+      searchOptions: activeSearchOptions,
     });
   }, [
     allGlobalDiffs,
@@ -341,6 +400,7 @@ export const MushafGlobalDiffModal: React.FC<MushafGlobalDiffModalProps> = ({
     selectedVerificationFilter,
     selectedSurahFilter,
     activeSearchQuery,
+    activeSearchOptions,
     isComputing,
   ]);
 
@@ -497,10 +557,11 @@ export const MushafGlobalDiffModal: React.FC<MushafGlobalDiffModalProps> = ({
 
       {/* Filter Toolbar */}
       <div
-        className={`p-3 sm:p-4 border-b flex flex-col lg:flex-row gap-3 items-center justify-between ${
+        className={`p-3 sm:p-4 border-b flex flex-col gap-2.5 ${
           isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
         }`}
       >
+        <div className="flex flex-col lg:flex-row gap-3 items-center justify-between w-full">
         <div className="flex flex-col gap-1 w-full lg:w-72">
           <div className="relative w-full">
             <Search className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-[#7B8885]" />
@@ -638,7 +699,51 @@ export const MushafGlobalDiffModal: React.FC<MushafGlobalDiffModalProps> = ({
               </option>
             ))}
           </select>
+
+          <button
+            type="button"
+            onClick={() => setShowSearchOptions(v => !v)}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] border text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+              showSearchOptions
+                ? 'bg-[#B8935F]/20 border-[#B8935F] text-[#8C6B37] dark:text-[#C5A16A]'
+                : isLight
+                ? 'bg-[#FBF9F2] border-[#DED8C9] text-[#53605E] hover:border-[#1A5C5C]/50'
+                : 'bg-[#163330] border-[#33433F] text-[#B7C1BC] hover:border-[#2B7470]'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>خيارات البحث</span>
+          </button>
         </div>
+        </div>
+
+        {showSearchOptions && (
+          <div className="pt-2 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 w-full">
+            <SearchModeControl
+              compact
+              mode={unifiedSearch.searchMode}
+              onModeChange={unifiedSearch.setSearchMode}
+              rules={unifiedSearch.orthographicRules}
+              presets={unifiedSearch.presets}
+              activePresetId={unifiedSearch.activePresetId}
+              isCustomModified={unifiedSearch.isCustomModified}
+              isSettingsOpen={unifiedSearch.isSettingsOpen}
+              onToggleSettings={() => unifiedSearch.setIsSettingsOpen(v => !v)}
+              onUpdateRule={unifiedSearch.updateRule}
+              onApplyPreset={unifiedSearch.applyPreset}
+              onSavePreset={unifiedSearch.savePreset}
+              onDeletePreset={unifiedSearch.deletePreset}
+              onResetDefaults={unifiedSearch.resetDefaultRules}
+              mushafRasmRules={unifiedSearch.mushafRasmRules}
+              isRasmCustomModified={unifiedSearch.isRasmCustomModified}
+              isRasmSettingsOpen={unifiedSearch.isRasmSettingsOpen}
+              onToggleRasmSettings={() => unifiedSearch.setIsRasmSettingsOpen(v => !v)}
+              onUpdateMushafRasmRule={unifiedSearch.updateMushafRasmRule}
+              onResetMushafRasmDefaults={unifiedSearch.resetDefaultMushafRasmRules}
+              onInsertRasmChar={ch => setSearchQuery(prev => prev + ch)}
+            />
+          </div>
+        )}
       </div>
 
       {/* Results List */}

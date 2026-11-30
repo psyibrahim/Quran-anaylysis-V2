@@ -3,7 +3,15 @@ import { useTheme } from '../context/ThemeContext';
 import { SurahData, QuranAyah, LetterStatsData } from '../types';
 import { MuqattaatSurahMeta } from '../utils/surahFamilies';
 import { ARABIC_LETTER_NAMES, formatSurahName } from '../utils/arabic';
-import { getSharedSearchEngine, parseSearchQuery } from '../search';
+import {
+  getSharedSearchEngine,
+  MushafRasmRulesConfig,
+  OrthographicRulesConfig,
+  parseSearchQuery,
+  SearchMode,
+} from '../search';
+import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
+import { SearchModeControl } from './search/SearchModeControl';
 import { normalizeArabicChar } from '../utils/verseLetterAnalysis';
 import { getHeatmapColorByRatio, getHeatmapStops } from '../design/heatmapPalette';
 
@@ -17,7 +25,8 @@ import {
   Award,
   CheckCircle2,
   Filter,
-  ArrowUpDown
+  ArrowUpDown,
+  SlidersHorizontal
 } from 'lucide-react';
 
 interface MuqattaatVerseHeatmapProps {
@@ -26,6 +35,13 @@ interface MuqattaatVerseHeatmapProps {
   ayahs: QuranAyah[];
   letterStats?: LetterStatsData;
   onOpenInReader?: (surahNumber: number, ayahNumber?: number) => void;
+  unifiedSearch?: ReturnType<typeof useUnifiedSearchState>;
+}
+
+export interface MuqattaatSearchOptions {
+  mode: SearchMode;
+  orthographicRules?: Partial<OrthographicRulesConfig>;
+  mushafRasmRules?: Partial<MushafRasmRulesConfig>;
 }
 
 export interface AyahLetterDistribution {
@@ -60,16 +76,38 @@ function countAyahLetters(text: string): { counts: Record<string, number>; total
   return { counts, total };
 }
 
+export function filterMuqattaatVerseList(
+  versesData: AyahLetterDistribution[],
+  listSearch: string,
+  searchOptions: MuqattaatSearchOptions
+): AyahLetterDistribution[] {
+  const q = listSearch.trim();
+  if (!q) return versesData;
+  const parsed = parseSearchQuery(q);
+  if (parsed.kind === 'invalid') return [];
+  const engine = getSharedSearchEngine();
+  return versesData.filter(
+    v =>
+      parsed.terms.some(t => v.ayahNumber.toString() === t) ||
+      engine.isTextMatch(v.textUthmani || v.textSimple, q, searchOptions)
+  );
+}
+
 export const MuqattaatVerseHeatmap: React.FC<MuqattaatVerseHeatmapProps> = ({
   surahData,
   muqattaatMeta,
   ayahs,
   letterStats,
-  onOpenInReader
+  onOpenInReader,
+  unifiedSearch: externalUnifiedSearch
 }) => {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
   const isLight = theme === 'light';
+
+  const localUnifiedSearch = useUnifiedSearchState('orthographic');
+  const unifiedSearch = externalUnifiedSearch ?? localUnifiedSearch;
+  const [showSearchOptions, setShowSearchOptions] = useState<boolean>(false);
 
   // Selected letter filter: 'all' or one specific letter (e.g. 'ا', 'ل', 'م')
   const [selectedLetter, setSelectedLetter] = useState<string>('all');
@@ -285,20 +323,24 @@ export const MuqattaatVerseHeatmap: React.FC<MuqattaatVerseHeatmapProps> = ({
     return verseMetricsSummary.peakAyah || versesData[0];
   }, [versesData, activeAyahNumber, verseMetricsSummary]);
 
+  const activeSearchOptions = useMemo<MuqattaatSearchOptions>(
+    () => ({
+      mode: unifiedSearch.searchMode,
+      orthographicRules: unifiedSearch.orthographicRules,
+      mushafRasmRules: unifiedSearch.mushafRasmRules,
+    }),
+    [
+      unifiedSearch.searchMode,
+      unifiedSearch.orthographicRules,
+      unifiedSearch.mushafRasmRules,
+    ]
+  );
+
   const listSearchParsed = useMemo(() => parseSearchQuery(listSearch), [listSearch]);
 
   // Filtered & sorted verse list
   const filteredVerseList = useMemo(() => {
-    let list = [...versesData];
-    const q = listSearch.trim();
-    if (q) {
-      if (listSearchParsed.kind === 'invalid') return [];
-      const engine = getSharedSearchEngine();
-      list = list.filter(v =>
-        listSearchParsed.terms.some(t => v.ayahNumber.toString() === t) ||
-        engine.isTextMatch(v.textUthmani || v.textSimple, q, { mode: 'orthographic' })
-      );
-    }
+    const list = [...filterMuqattaatVerseList(versesData, listSearch, activeSearchOptions)];
 
     if (listSort === 'number') {
       list.sort((a, b) => a.ayahNumber - b.ayahNumber);
@@ -311,7 +353,7 @@ export const MuqattaatVerseHeatmap: React.FC<MuqattaatVerseHeatmapProps> = ({
     }
 
     return list;
-  }, [versesData, listSearch, listSort, selectedLetter, metricMode]);
+  }, [versesData, listSearch, activeSearchOptions, listSort, selectedLetter, metricMode]);
 
   // Heatmap cell color generator using the unified 7-stop palette (from LettersLab)
   const getCellBgClass = (val: number, maxVal: number) => {
@@ -728,49 +770,94 @@ export const MuqattaatVerseHeatmap: React.FC<MuqattaatVerseHeatmapProps> = ({
       {viewMode === 'list' && (
         <div className="mt-4 space-y-3">
           {/* List Search & Sorting Toolbar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div className="flex flex-col gap-1 flex-1 max-w-xs">
-              <div className="relative w-full">
-                <input
-                  type="text"
-                  placeholder="ابحث برقم الآية أو كلماتها..."
-                  value={listSearch}
-                  onChange={(e) => setListSearch(e.target.value)}
-                  className={`w-full px-3 py-1.5 pl-8 rounded-[6px] text-xs border outline-none ${
-                    isLight 
-                      ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] placeholder-[#7B8885] focus:border-[#1A5C5C]' 
-                      : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] placeholder-[#7D8C87] focus:border-[#2B7470]'
-                  }`}
-                />
-                <Search className={`w-3.5 h-3.5 absolute left-2.5 top-2.5 ${isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}`} />
+          <div className="space-y-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex flex-col gap-1 flex-1 max-w-xs">
+                <div className="relative w-full">
+                  <input
+                    type="text"
+                    placeholder="ابحث برقم الآية أو كلماتها..."
+                    value={listSearch}
+                    onChange={(e) => setListSearch(e.target.value)}
+                    className={`w-full px-3 py-1.5 pl-8 rounded-[6px] text-xs border outline-none ${
+                      isLight 
+                        ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] placeholder-[#7B8885] focus:border-[#1A5C5C]' 
+                        : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] placeholder-[#7D8C87] focus:border-[#2B7470]'
+                    }`}
+                  />
+                  <Search className={`w-3.5 h-3.5 absolute left-2.5 top-2.5 ${isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}`} />
+                </div>
+                {listSearch.trim() && listSearchParsed.kind === 'invalid' && (
+                  <p className="text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300">
+                    {listSearchParsed.error}
+                  </p>
+                )}
               </div>
-              {listSearch.trim() && listSearchParsed.kind === 'invalid' && (
-                <p className="text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300">
-                  {listSearchParsed.error}
-                </p>
-              )}
+
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setShowSearchOptions(v => !v)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                    showSearchOptions
+                      ? 'bg-[#B8935F]/20 border-[#B8935F] text-[#8C6B37] dark:text-[#C5A16A]'
+                      : isLight
+                      ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#53605E] hover:border-[#1A5C5C]/50'
+                      : 'bg-[#121C1B] border-[#33433F] text-[#B7C1BC] hover:border-[#2B7470]'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span>خيارات البحث</span>
+                </button>
+
+                <span className="text-[#53605E] dark:text-[#B7C1BC] flex items-center gap-1">
+                  <ArrowUpDown className="w-3.5 h-3.5" />
+                  ترتيب حسب:
+                </span>
+                <select
+                  value={listSort}
+                  onChange={(e) => setListSort(e.target.value as any)}
+                  className={`px-2.5 py-1 rounded-[6px] text-xs border outline-none cursor-pointer ${
+                    isLight 
+                      ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]' 
+                      : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'
+                  }`}
+                >
+                  <option value="number">رقم الآية (تسلسلي)</option>
+                  <option value="density-desc">الأعلى كثافة (%)</option>
+                  <option value="density-asc">الأقل كثافة (%)</option>
+                  <option value="count-desc">الأعلى تكراراً (حروف)</option>
+                </select>
+              </div>
             </div>
 
-            <div className="flex items-center gap-2 text-xs">
-              <span className="text-[#53605E] dark:text-[#B7C1BC] flex items-center gap-1">
-                <ArrowUpDown className="w-3.5 h-3.5" />
-                ترتيب حسب:
-              </span>
-              <select
-                value={listSort}
-                onChange={(e) => setListSort(e.target.value as any)}
-                className={`px-2.5 py-1 rounded-[6px] text-xs border outline-none cursor-pointer ${
-                  isLight 
-                    ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]' 
-                    : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'
-                }`}
-              >
-                <option value="number">رقم الآية (تسلسلي)</option>
-                <option value="density-desc">الأعلى كثافة (%)</option>
-                <option value="density-asc">الأقل كثافة (%)</option>
-                <option value="count-desc">الأعلى تكراراً (حروف)</option>
-              </select>
-            </div>
+            {showSearchOptions && (
+              <div className="pt-2 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70">
+                <SearchModeControl
+                  compact
+                  mode={unifiedSearch.searchMode}
+                  onModeChange={unifiedSearch.setSearchMode}
+                  rules={unifiedSearch.orthographicRules}
+                  presets={unifiedSearch.presets}
+                  activePresetId={unifiedSearch.activePresetId}
+                  isCustomModified={unifiedSearch.isCustomModified}
+                  isSettingsOpen={unifiedSearch.isSettingsOpen}
+                  onToggleSettings={() => unifiedSearch.setIsSettingsOpen(v => !v)}
+                  onUpdateRule={unifiedSearch.updateRule}
+                  onApplyPreset={unifiedSearch.applyPreset}
+                  onSavePreset={unifiedSearch.savePreset}
+                  onDeletePreset={unifiedSearch.deletePreset}
+                  onResetDefaults={unifiedSearch.resetDefaultRules}
+                  mushafRasmRules={unifiedSearch.mushafRasmRules}
+                  isRasmCustomModified={unifiedSearch.isRasmCustomModified}
+                  isRasmSettingsOpen={unifiedSearch.isRasmSettingsOpen}
+                  onToggleRasmSettings={() => unifiedSearch.setIsRasmSettingsOpen(v => !v)}
+                  onUpdateMushafRasmRule={unifiedSearch.updateMushafRasmRule}
+                  onResetMushafRasmDefaults={unifiedSearch.resetDefaultMushafRasmRules}
+                  onInsertRasmChar={ch => setListSearch(prev => prev + ch)}
+                />
+              </div>
+            )}
           </div>
 
           {/* Verses Table */}
