@@ -1433,36 +1433,36 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
               />
 
               {/* Mathematical Clustering Info */}
-              <div className={`p-3 rounded-lg border flex flex-col sm:flex-row items-center justify-between gap-3 font-mono transition-colors ${
-                isLight ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]' : 'bg-[#172322] border-[#33433F] text-[#F4F0E7]'
-              }`}>
-                <div className="space-y-0.5">
-                  <h5 className={`text-xs font-bold ${isLight ? 'text-[#1A5C5C]' : 'text-[#C5A16A]'}`}>
+              <ResearchCard padding="md" className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <h5 className="text-xs font-bold font-sans-arabic text-[#1A5C5C] dark:text-[#C5A16A]">
                     موقع السورة في الفضاء المتجهي للأبجدية
                   </h5>
-                  <div className={`text-[11px] ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-                    الإحداثيات الثنائية الناتجة عن تحليل المكونات الرئيسية (PCA 2D): 
+                  <div className="text-xs font-sans-arabic text-[#53605E] dark:text-[#B7C1BC] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span>الإحداثيات الثنائية (PCA 2D):</span>
                     <MathTooltip metricId="pcaCoordinates" value={`X: ${surah.pcaCoordinates.x}, Y: ${surah.pcaCoordinates.y}`}>
-                      <span className={`mx-1 font-bold ${isLight ? 'text-[#1A5C5C]' : 'text-[#79A9A0]'}`}>X: {surah.pcaCoordinates.x}</span>
-                      <span className={`font-bold ${isLight ? 'text-[#8C6B37]' : 'text-[#B8935F]'}`}>Y: {surah.pcaCoordinates.y}</span>
+                      <span className="font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
+                        X: {surah.pcaCoordinates.x}
+                      </span>
+                      <span className="text-[#B8935F] dark:text-[#C5A16A] mx-1" aria-hidden="true">·</span>
+                      <span className="font-mono tabular-nums font-bold text-[#8C6B37] dark:text-[#C5A16A]">
+                        Y: {surah.pcaCoordinates.y}
+                      </span>
                     </MathTooltip>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  {(() => {
-                    const clusterInfo = getSurahClusterDisplayInfo(surah.number);
-                    return (
-                      <span 
-                        className={`text-[10px] px-2.5 py-1 rounded border font-bold ${clusterInfo.badgeBg}`}
-                        title={clusterInfo.tooltip}
-                      >
-                        {clusterInfo.shortLabel}
-                      </span>
-                    );
-                  })()}
-                </div>
-              </div>
-
+                {(() => {
+                  const clusterInfo = getSurahClusterDisplayInfo(surah.number);
+                  return (
+                    <div
+                      className="text-xs font-sans-arabic font-bold text-[#8C6B37] dark:text-[#C5A16A] shrink-0"
+                      title={clusterInfo.tooltip}
+                    >
+                      العنقود: {clusterInfo.shortLabel}
+                    </div>
+                  );
+                })()}
+              </ResearchCard>
             </div>
           )}
 
