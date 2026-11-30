@@ -2909,6 +2909,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
         expectedCount={rhymeModal.expectedCount}
         expectedPercentage={rhymeModal.expectedPercentage}
         onOpenInReader={onOpenInReader}
+        unifiedSearch={unifiedSearch}
       />
     </div>
   );

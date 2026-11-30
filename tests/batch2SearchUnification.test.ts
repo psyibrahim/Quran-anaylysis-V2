@@ -35,13 +35,19 @@ import {
   matchesVerseEndingText,
   VerseEndingSearchOptions,
 } from '../src/utils/verseEndingsLevel1Engine';
-import { analyzeSurahVerseEndings } from '../src/utils/verseEndings';
+import { analyzeSurahVerseEndings, getMatchingAyahsForRhyme } from '../src/utils/verseEndings';
 import {
   BUILT_IN_LEVEL1_PRESETS,
   DEFAULT_LEVEL1_CONFIG,
 } from '../src/types/verseEndingsStandards';
 import { analyzeSurahTajweed } from '../src/utils/phonetics';
 import { filterTajweedEvents, TajweedSearchOptions } from '../src/components/PhoneticRadarAnalysis';
+import {
+  computeRhymeModalInternalSpans,
+  filterRhymeModalAyahs,
+  RhymeModalSearchOptions,
+  RhymeVersesAyahText,
+} from '../src/components/RhymeVersesModal';
 
 const engine = getSharedSearchEngine();
 const hafsCorpus = engine.getCorpus('hafs');
@@ -576,4 +582,180 @@ test('6. Architectural integrity: no hardcoded orthographic search modes remain 
     'utf-8'
   );
   assert.ok(wordComp.includes('unifiedSearch={unifiedSearch}'), 'WordComparatorLab must pass unifiedSearch to LexicalSurahSimulator');
+
+  const verseEndingsLab = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/VerseEndingsLab.tsx'),
+    'utf-8'
+  );
+  assert.match(
+    verseEndingsLab,
+    /<RhymeVersesModal[\s\S]*unifiedSearch=\{unifiedSearch\}/,
+    'VerseEndingsLab must pass unifiedSearch={unifiedSearch} to RhymeVersesModal'
+  );
+
+  const rhymeModalSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/RhymeVersesModal.tsx'),
+    'utf-8'
+  );
+  assert.ok(rhymeModalSrc.includes('unifiedSearch?: ReturnType<typeof useUnifiedSearchState>'));
+  assert.ok(rhymeModalSrc.includes('externalUnifiedSearch ?? localUnifiedSearch'));
+
+  // Parents MushafComparisonLab, OpeningsAndFamiliesLab, and LettersLab do NOT own active unifiedSearch state;
+  // their child labs maintain standalone fallback via externalUnifiedSearch ?? localUnifiedSearch.
+  for (const parentRel of [
+    'src/components/MushafComparisonLab.tsx',
+    'src/components/OpeningsAndFamiliesLab.tsx',
+    'src/components/LettersLab.tsx',
+  ]) {
+    const parentContent = fs.readFileSync(path.resolve(process.cwd(), parentRel), 'utf-8');
+    assert.equal(
+      parentContent.includes('useUnifiedSearchState'),
+      false,
+      `${parentRel} has no active unifiedSearch state to propagate`
+    );
+  }
+});
+
+test('7. VerseEndingsLab -> RhymeVersesModal syncs search mode, rules, filtering, and unbroken highlighting (with standalone fallback)', () => {
+  const { matchedAyahs } = getMatchingAyahsForRhyme(hafsCorpus[0].ayahs, {
+    type: 'letter',
+    value: 'ن',
+    subValue: 'الكل',
+  });
+  assert.deepEqual(
+    matchedAyahs.map(m => m.ayah.numberInSurah),
+    [2, 4, 5, 7]
+  );
+
+  // Also test letter ending م on 1:1, 1:3 (ٱلرَّحِيمِ) and 1:6 (ٱلْمُسْتَقِيمَ)
+  const { matchedAyahs: rahimCategoryAyahs } = getMatchingAyahsForRhyme(hafsCorpus[0].ayahs, {
+    type: 'letter',
+    value: 'م',
+    subValue: 'الكل',
+  });
+  assert.deepEqual(
+    rahimCategoryAyahs.map(m => m.ayah.numberInSurah),
+    [1, 3, 6]
+  );
+
+  // Shared options state transitioning live as VerseEndingsLab <-> RhymeVersesModal
+  let currentOptions: RhymeModalSearchOptions = orthoOpts();
+
+  // Step 1: Orthographic mode filters and highlights 'الرحيم'
+  const orthoFiltered = filterRhymeModalAyahs(rahimCategoryAyahs, {
+    effectiveScope: 'surah',
+    selectedSurahFilter: 'all',
+    searchQuery: 'الرحيم',
+    searchOptions: currentOptions,
+  });
+  assert.deepEqual(orthoFiltered.map(m => m.ayah.numberInSurah), [1, 3]);
+
+  const ayah1Text = rahimCategoryAyahs[0].ayah.textUthmani;
+  const orthoSpans = computeRhymeModalInternalSpans(ayah1Text, 'الرحيم', currentOptions);
+  assert.equal(orthoSpans.length, 1);
+  assert.equal(ayah1Text.slice(orthoSpans[0].rawStart, orthoSpans[0].rawEnd), 'ٱلرَّحِيمِ');
+
+  const orthoHtml = renderToStaticMarkup(
+    React.createElement(RhymeVersesAyahText, {
+      textUthmani: ayah1Text,
+      internalSpans: orthoSpans,
+      rhymeLabel: 'ـِيم',
+    })
+  );
+  assertUnbrokenHighlight(orthoHtml, ayah1Text);
+  assert.deepEqual(extractHighlightedTexts(orthoHtml, ayah1Text), ['ٱلرَّحِيمِ']);
+
+  // Step 2: Live transition to strict mushaf_rasm rejects orthographic 'الرحيم' in both filter & highlight
+  currentOptions = rasmOpts();
+  const rasmMissFiltered = filterRhymeModalAyahs(rahimCategoryAyahs, {
+    effectiveScope: 'surah',
+    selectedSurahFilter: 'all',
+    searchQuery: 'الرحيم',
+    searchOptions: currentOptions,
+  });
+  assert.deepEqual(rasmMissFiltered, []);
+  assert.deepEqual(computeRhymeModalInternalSpans(ayah1Text, 'الرحيم', currentOptions), []);
+
+  // Exact Mushaf Rasm form 'ٱلرَّحِيمِ' matches & highlights cleanly
+  const rasmHitFiltered = filterRhymeModalAyahs(rahimCategoryAyahs, {
+    effectiveScope: 'surah',
+    selectedSurahFilter: 'all',
+    searchQuery: 'ٱلرَّحِيمِ',
+    searchOptions: currentOptions,
+  });
+  assert.deepEqual(rasmHitFiltered.map(m => m.ayah.numberInSurah), [1, 3]);
+  const rasmHitSpans = computeRhymeModalInternalSpans(ayah1Text, 'ٱلرَّحِيمِ', currentOptions);
+  assert.equal(rasmHitSpans.length, 1);
+  assert.equal(ayah1Text.slice(rasmHitSpans[0].rawStart, rasmHitSpans[0].rawEnd), 'ٱلرَّحِيمِ');
+
+  // Step 3: Live mushafRasmRules toggle (unifyAlef: true) immediately syncs filter & highlight for 'الرحيم'
+  currentOptions = rasmOpts({ unifyAlef: true });
+  const rasmUnifyFiltered = filterRhymeModalAyahs(rahimCategoryAyahs, {
+    effectiveScope: 'surah',
+    selectedSurahFilter: 'all',
+    searchQuery: 'الرحيم',
+    searchOptions: currentOptions,
+  });
+  assert.deepEqual(rasmUnifyFiltered.map(m => m.ayah.numberInSurah), [1, 3]);
+  const rasmUnifySpans = computeRhymeModalInternalSpans(ayah1Text, 'الرحيم', currentOptions);
+  assert.equal(rasmUnifySpans.length, 1);
+  const rasmUnifyHtml = renderToStaticMarkup(
+    React.createElement(RhymeVersesAyahText, {
+      textUthmani: ayah1Text,
+      internalSpans: rasmUnifySpans,
+      rhymeLabel: 'ـِيم',
+    })
+  );
+  assertUnbrokenHighlight(rasmUnifyHtml, ayah1Text);
+  assert.deepEqual(extractHighlightedTexts(rasmUnifyHtml, ayah1Text), ['ٱلرَّحِيمِ']);
+
+  // Step 4: Active orthographicRules (whole_word vs partial & diacritic sensitivity)
+  assert.deepEqual(
+    filterRhymeModalAyahs(rahimCategoryAyahs, {
+      effectiveScope: 'surah',
+      selectedSurahFilter: 'all',
+      searchQuery: 'رحيم',
+      searchOptions: orthoOpts({ matchScope: 'whole_word' }),
+    }),
+    []
+  );
+  assert.deepEqual(
+    filterRhymeModalAyahs(rahimCategoryAyahs, {
+      effectiveScope: 'surah',
+      selectedSurahFilter: 'all',
+      searchQuery: 'رحيم',
+      searchOptions: orthoOpts({ matchScope: 'partial' }),
+    }).map(m => m.ayah.numberInSurah),
+    [1, 3]
+  );
+  assert.deepEqual(
+    filterRhymeModalAyahs(rahimCategoryAyahs, {
+      effectiveScope: 'surah',
+      selectedSurahFilter: 'all',
+      searchQuery: 'ٱلرَّحَمِ',
+      searchOptions: orthoOpts({ ignoreDiacriticsAndMarks: false }),
+    }),
+    []
+  );
+
+  // Preserves numeric ayah search and empty spans on numbers / invalid queries
+  assert.deepEqual(
+    filterRhymeModalAyahs(matchedAyahs, {
+      effectiveScope: 'surah',
+      selectedSurahFilter: 'all',
+      searchQuery: '2',
+      searchOptions: rasmOpts(),
+    }).map(m => m.ayah.numberInSurah),
+    [2]
+  );
+  assert.deepEqual(computeRhymeModalInternalSpans(ayah1Text, '1', rasmOpts()), []);
+  assert.deepEqual(
+    filterRhymeModalAyahs(rahimCategoryAyahs, {
+      effectiveScope: 'surah',
+      selectedSurahFilter: 'all',
+      searchQuery: '&&',
+      searchOptions: orthoOpts(),
+    }),
+    []
+  );
 });

@@ -24,7 +24,10 @@ import {
   getSharedSearchEngine,
   HighlightSpanInput,
   mapWhitespaceTokens,
+  MushafRasmRulesConfig,
+  OrthographicRulesConfig,
   parseSearchQuery,
+  SearchMode,
   TextHighlightSegment,
 } from '../search';
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
@@ -57,6 +60,57 @@ export interface RhymeVersesModalProps {
   expectedCount?: number;
   expectedPercentage?: number;
   onOpenInReader?: (surahNumber: number) => void;
+  unifiedSearch?: ReturnType<typeof useUnifiedSearchState>;
+}
+
+export interface RhymeModalSearchOptions {
+  mode: SearchMode;
+  orthographicRules?: Partial<OrthographicRulesConfig>;
+  mushafRasmRules?: Partial<MushafRasmRulesConfig>;
+}
+
+export function filterRhymeModalAyahs(
+  matchedAyahs: MatchedRhymeAyah[],
+  options: {
+    effectiveScope: 'surah' | 'corpus';
+    selectedSurahFilter: number | 'all';
+    searchQuery: string;
+    searchOptions: RhymeModalSearchOptions;
+  }
+): MatchedRhymeAyah[] {
+  const { effectiveScope, selectedSurahFilter, searchQuery, searchOptions } = options;
+  let base = matchedAyahs;
+  if (effectiveScope === 'corpus' && selectedSurahFilter !== 'all') {
+    base = base.filter(item => item.surahNumber === selectedSurahFilter);
+  }
+
+  const q = searchQuery.trim();
+  if (!q) return base;
+
+  if (/^\d+$/.test(q)) {
+    return base.filter(item => String(item.ayah.numberInSurah).includes(q));
+  }
+
+  const parsedInternal = parseSearchQuery(q);
+  if (parsedInternal.kind === 'invalid') {
+    return [];
+  }
+
+  const engine = getSharedSearchEngine();
+  return base.filter(item => {
+    const text = item.ayah.textUthmani || item.ayah.textSimple || '';
+    return engine.isTextMatch(text, q, searchOptions);
+  });
+}
+
+export function computeRhymeModalInternalSpans(
+  textUthmani: string,
+  searchQuery: string,
+  searchOptions: RhymeModalSearchOptions
+): HighlightSpanInput[] {
+  const q = searchQuery.trim();
+  if (!q || /^\d+$/.test(q)) return [];
+  return getSharedSearchEngine().findMatchesInText(textUthmani, q, searchOptions);
 }
 
 const PAGE_SIZE = 30;
@@ -160,6 +214,7 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
   surahName: fallbackSurahName,
   expectedPercentage,
   onOpenInReader,
+  unifiedSearch: externalUnifiedSearch,
 }) => {
   const { corpus, activeMushaf } = useQuranCorpus();
   const { theme } = useTheme();
@@ -167,8 +222,21 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
 
   const effectiveScope: 'surah' | 'corpus' = scope || (surahNumber === 0 ? 'corpus' : 'surah');
 
-  const unifiedSearch = useUnifiedSearchState('orthographic');
-  const searchEngine = useMemo(() => getSharedSearchEngine(), []);
+  const localUnifiedSearch = useUnifiedSearchState('orthographic');
+  const unifiedSearch = externalUnifiedSearch ?? localUnifiedSearch;
+
+  const activeSearchOptions = useMemo<RhymeModalSearchOptions>(
+    () => ({
+      mode: unifiedSearch.searchMode,
+      orthographicRules: unifiedSearch.orthographicRules,
+      mushafRasmRules: unifiedSearch.mushafRasmRules,
+    }),
+    [
+      unifiedSearch.searchMode,
+      unifiedSearch.orthographicRules,
+      unifiedSearch.mushafRasmRules,
+    ]
+  );
 
   const [activeSubFilter, setActiveSubFilter] = useState<string>('الكل');
   const [selectedSurahFilter, setSelectedSurahFilter] = useState<number | 'all'>('all');
@@ -332,40 +400,18 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
   }, [effectiveScope, corpus, currentSurah, baseCriteria, rhymeValue, rhymeType, activeSubFilter, isCustomLevel1Mode, level1Config]);
 
   const filteredAyahs = useMemo(() => {
-    let base = matchedAyahs;
-    if (effectiveScope === 'corpus' && selectedSurahFilter !== 'all') {
-      base = base.filter(item => item.surahNumber === selectedSurahFilter);
-    }
-
-    const q = activeInternalSearch.trim();
-    if (!q) return base;
-
-    if (/^\d+$/.test(q)) {
-      return base.filter(item => String(item.ayah.numberInSurah).includes(q));
-    }
-
-    const parsedInternal = parseSearchQuery(q);
-    if (parsedInternal.kind === 'invalid') {
-      return [];
-    }
-
-    return base.filter(item => {
-      const text = item.ayah.textUthmani || item.ayah.textSimple || '';
-      return searchEngine.isTextMatch(text, q, {
-        mode: unifiedSearch.searchMode,
-        orthographicRules: unifiedSearch.orthographicRules,
-        mushafRasmRules: unifiedSearch.mushafRasmRules,
-      });
+    return filterRhymeModalAyahs(matchedAyahs, {
+      effectiveScope,
+      selectedSurahFilter,
+      searchQuery: activeInternalSearch,
+      searchOptions: activeSearchOptions,
     });
   }, [
     matchedAyahs,
     effectiveScope,
     selectedSurahFilter,
     activeInternalSearch,
-    searchEngine,
-    unifiedSearch.searchMode,
-    unifiedSearch.orthographicRules,
-    unifiedSearch.mushafRasmRules
+    activeSearchOptions,
   ]);
 
   useEffect(() => {
@@ -852,14 +898,11 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
               const isCopied = copiedAyahKey === ayahKey;
               const textUthmani = ayah.textUthmani || ayah.textSimple || '';
 
-              let internalSpans: HighlightSpanInput[] = [];
-              if (activeInternalSearch.trim() && !/^\d+$/.test(activeInternalSearch.trim())) {
-                internalSpans = searchEngine.findMatchesInText(textUthmani, activeInternalSearch, {
-                  mode: unifiedSearch.searchMode,
-                  orthographicRules: unifiedSearch.orthographicRules,
-                  mushafRasmRules: unifiedSearch.mushafRasmRules,
-                });
-              }
+              const internalSpans = computeRhymeModalInternalSpans(
+                textUthmani,
+                activeInternalSearch,
+                activeSearchOptions
+              );
 
               return (
                 <article
