@@ -232,7 +232,7 @@ export const SearchModeControl: React.FC<SearchModeControlProps> = ({
         closeOnEscape={true}
         ariaLabel="إعدادات الإملاء"
         maxWidth="6xl"
-        className="!bg-[#FAF8F2] dark:!bg-[#121C1B]"
+        className="!bg-[var(--ortho-bg-primary)] !border-[var(--color-border)] !text-[var(--ortho-text-primary)]"
       >
         <OrthographicSettingsPanel
           rules={rules}

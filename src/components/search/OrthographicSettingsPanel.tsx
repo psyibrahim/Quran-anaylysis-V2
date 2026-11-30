@@ -195,8 +195,8 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
 
   const renderRuleSpecimen = (key: NormalizationRuleKey, checked: boolean) => {
     const activeCellClasses = checked
-      ? 'border-[#1A5C5C]/35 dark:border-[#2B7470]/50 bg-[#FBF9F2] dark:bg-[#172322] text-[#0F1419] dark:text-[#F4F0E7]'
-      : 'border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7]';
+      ? 'border-[var(--color-primary)]/45 bg-[var(--ortho-bg-secondary)] text-[var(--ortho-text-primary)]'
+      : 'border-[var(--color-border)] bg-[var(--ortho-bg-secondary)] text-[var(--ortho-text-primary)]';
 
     if (key === 'unifyAlef') {
       return (
@@ -215,7 +215,7 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
               >
                 {item.glyph}
               </span>
-              <span className="text-[10px] text-[#53605E] dark:text-[#B7C1BC] leading-tight mt-0.5">
+              <span className="text-[10px] text-[var(--ortho-text-secondary)] opacity-85 leading-tight mt-0.5">
                 {item.label}
               </span>
             </div>
@@ -236,7 +236,7 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
               </span>
             </div>
             <span
-              className="text-lg font-bold text-[#8C6B37] dark:text-[#C5A16A]"
+              className="text-lg font-bold text-[var(--color-gold-400)]"
               aria-hidden="true"
             >
               ↔
@@ -249,13 +249,15 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
               </span>
             </div>
           </div>
-          <div className="flex items-center justify-center gap-2 text-xs text-[#53605E] dark:text-[#B7C1BC]">
+          <div className="flex items-center justify-center gap-2 text-xs text-[var(--ortho-text-secondary)]">
             <span>مثال:</span>
-            <span className="font-quran text-lg sm:text-xl text-[#0F1419] dark:text-[#F4F0E7]">
+            <span className="font-quran text-lg sm:text-xl text-[var(--ortho-text-primary)]">
               أمة
             </span>
-            <span className="text-[#8C6B37] dark:text-[#C5A16A]">↔</span>
-            <span className="font-quran text-lg sm:text-xl text-[#0F1419] dark:text-[#F4F0E7]">
+            <span className="text-[var(--color-gold-400)]" aria-hidden="true">
+              ↔
+            </span>
+            <span className="font-quran text-lg sm:text-xl text-[var(--ortho-text-primary)]">
               أمه
             </span>
           </div>
@@ -275,7 +277,7 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
               </span>
             </div>
             <span
-              className="text-lg font-bold text-[#8C6B37] dark:text-[#C5A16A]"
+              className="text-lg font-bold text-[var(--color-gold-400)]"
               aria-hidden="true"
             >
               ↔
@@ -288,13 +290,15 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
               </span>
             </div>
           </div>
-          <div className="flex items-center justify-center gap-2 text-xs text-[#53605E] dark:text-[#B7C1BC]">
+          <div className="flex items-center justify-center gap-2 text-xs text-[var(--ortho-text-secondary)]">
             <span>مثال:</span>
-            <span className="font-quran text-lg sm:text-xl text-[#0F1419] dark:text-[#F4F0E7]">
+            <span className="font-quran text-lg sm:text-xl text-[var(--ortho-text-primary)]">
               على
             </span>
-            <span className="text-[#8C6B37] dark:text-[#C5A16A]">↔</span>
-            <span className="font-quran text-lg sm:text-xl text-[#0F1419] dark:text-[#F4F0E7]">
+            <span className="text-[var(--color-gold-400)]" aria-hidden="true">
+              ↔
+            </span>
+            <span className="font-quran text-lg sm:text-xl text-[var(--ortho-text-primary)]">
               علي
             </span>
           </div>
@@ -313,7 +317,7 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
             </span>
           </div>
           <span
-            className="text-lg font-bold text-[#8C6B37] dark:text-[#C5A16A]"
+            className="text-lg font-bold text-[var(--color-gold-400)]"
             aria-hidden="true"
           >
             ←
@@ -326,13 +330,15 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
             </span>
           </div>
         </div>
-        <div className="flex items-center justify-center gap-2 text-xs text-[#53605E] dark:text-[#B7C1BC]">
+        <div className="flex items-center justify-center gap-2 text-xs text-[var(--ortho-text-secondary)]">
           <span>مثال آخر:</span>
-          <span className="font-quran text-lg sm:text-xl text-[#0F1419] dark:text-[#F4F0E7]">
+          <span className="font-quran text-lg sm:text-xl text-[var(--ortho-text-primary)]">
             بِسْمِ
           </span>
-          <span className="text-[#8C6B37] dark:text-[#C5A16A]">←</span>
-          <span className="font-quran text-lg sm:text-xl text-[#0F1419] dark:text-[#F4F0E7]">
+          <span className="text-[var(--color-gold-400)]" aria-hidden="true">
+            ←
+          </span>
+          <span className="font-quran text-lg sm:text-xl text-[var(--ortho-text-primary)]">
             بسم
           </span>
         </div>
@@ -344,23 +350,23 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
     <div
       dir="rtl"
       data-testid="orthographic-settings-panel"
-      className="@container flex flex-col flex-1 min-h-0 bg-[#FAF8F2] dark:bg-[#121C1B] font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]"
+      className="@container flex flex-col flex-1 min-h-0 bg-[var(--ortho-bg-primary)] font-sans-arabic text-[var(--ortho-text-primary)]"
     >
       {/* Standalone Window Header */}
-      <header className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322]">
+      <header className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-[var(--color-border)] bg-[var(--ortho-bg-secondary)]">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="w-1.5 h-6 bg-[#1A5C5C] dark:bg-[#2B7470] rounded-xs shrink-0" />
+          <span className="w-1.5 h-6 bg-[var(--color-primary)] rounded-xs shrink-0" />
           <div className="space-y-0.5 min-w-0">
-            <h3 className="font-bold text-[#0F1419] dark:text-[#F4F0E7] text-base sm:text-lg leading-snug">
+            <h3 className="font-bold text-[var(--ortho-text-primary)] text-base sm:text-lg leading-snug">
               إعدادات الإملاء
             </h3>
-            <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-snug">
+            <p className="text-xs text-[var(--ortho-text-secondary)] opacity-85 leading-snug">
               <span>{activePresetName ? `المعيار: ${activePresetName}` : 'معيار مخصص'}</span>
-              <span className="mx-1.5 text-[#B8935F]" aria-hidden="true">
+              <span className="mx-1.5 text-[var(--color-gold-400)]" aria-hidden="true">
                 ·
               </span>
               <span>{rules.matchScope === 'whole_word' ? 'كلمة كاملة' : 'مطابقة جزئية'}</span>
-              <span className="mx-1.5 text-[#B8935F]" aria-hidden="true">
+              <span className="mx-1.5 text-[var(--color-gold-400)]" aria-hidden="true">
                 ·
               </span>
               <span>{hamzaCompactSummary.shortLabel}</span>
@@ -375,9 +381,9 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
               setDraftSymbols([]);
               onResetDefaults();
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0] dark:bg-[#121C1B] text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] hover:border-[#1A5C5C]/50 cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[var(--color-border)] bg-[var(--ortho-bg-primary)] text-xs font-bold text-[var(--ortho-text-primary)] hover:bg-[var(--ortho-bg-hover)] hover:border-[var(--color-primary)]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/35 focus-visible:border-[var(--color-primary)] cursor-pointer transition-colors"
           >
-            <RotateCcw className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#8CC6BF]" />
+            <RotateCcw className="w-3.5 h-3.5 text-[var(--color-primary)] dark:text-[#8CC6BF]" />
             <span>الافتراضي (صارم)</span>
           </button>
 
@@ -387,7 +393,7 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
               data-testid="close-orthographic-settings-btn"
               onClick={onClose}
               aria-label="إغلاق إعدادات الإملاء"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B] text-xs font-bold text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:border-[#B8935F]/70 cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[var(--color-border)] bg-[var(--ortho-bg-primary)] text-xs font-bold text-[var(--ortho-text-secondary)] hover:bg-[var(--ortho-bg-hover)] hover:text-[var(--ortho-text-primary)] hover:border-[var(--color-gold-400)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/35 focus-visible:border-[var(--color-primary)] cursor-pointer transition-colors"
             >
               <X className="w-4 h-4" />
               <span>إغلاق</span>
@@ -397,13 +403,13 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
       </header>
 
       {/* Single Scrollable Window Body */}
-      <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4 sm:py-5 space-y-5">
+      <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4 sm:py-5 space-y-5 bg-[var(--ortho-bg-primary)]">
         {/* Prominent Two-View Tab Switcher */}
         <div
           role="tablist"
           aria-label="واجهات إعدادات الإملاء"
           onKeyDown={handleTabKeyDown}
-          className="grid grid-cols-1 @[520px]:grid-cols-2 gap-2 p-1.5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0] dark:bg-[#172322]"
+          className="grid grid-cols-1 @[520px]:grid-cols-2 gap-2 p-1.5 rounded-[8px] border border-[var(--color-border)] bg-[var(--ortho-bg-secondary)]"
         >
           <button
             type="button"
@@ -413,18 +419,18 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
             aria-selected={activeTab === 'normalization'}
             aria-controls="ortho-panel-normalization"
             onClick={() => setActiveTab('normalization')}
-            className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-[6px] text-right transition-colors cursor-pointer ${
+            className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-[6px] border text-right transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/45 ${
               activeTab === 'normalization'
-                ? 'bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] shadow-2xs'
-                : 'bg-[#FAF8F2] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] border border-transparent hover:border-[#DED8C9] dark:hover:border-[#33433F]'
+                ? 'bg-[var(--color-primary)] border-[var(--color-primary)] border-b-2 border-b-[var(--color-gold-400)] text-[var(--ortho-text-on-primary)] shadow-2xs'
+                : 'bg-[var(--ortho-bg-primary)] border-[var(--ortho-border-subtle)] text-[var(--ortho-text-primary)] hover:bg-[var(--ortho-bg-hover)] hover:border-[var(--color-primary)]/55'
             }`}
           >
             <span className="font-bold text-sm">المطابقة والتطبيع</span>
             <span
               className={`text-xs ${
                 activeTab === 'normalization'
-                  ? 'text-[#F4F0E7]/90'
-                  : 'text-[#53605E] dark:text-[#B7C1BC]'
+                  ? 'text-[var(--ortho-text-on-primary)] opacity-90'
+                  : 'text-[var(--ortho-text-secondary)] opacity-85'
               }`}
             >
               {rules.matchScope === 'whole_word' ? 'كلمة كاملة' : 'مطابقة جزئية'} · {enabledRulesCount}/4 قواعد
@@ -439,18 +445,18 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
             aria-selected={activeTab === 'hamza'}
             aria-controls="ortho-panel-hamza"
             onClick={() => setActiveTab('hamza')}
-            className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-[6px] text-right transition-colors cursor-pointer ${
+            className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-[6px] border text-right transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/45 ${
               activeTab === 'hamza'
-                ? 'bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] shadow-2xs'
-                : 'bg-[#FAF8F2] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] border border-transparent hover:border-[#DED8C9] dark:hover:border-[#33433F]'
+                ? 'bg-[var(--color-primary)] border-[var(--color-primary)] border-b-2 border-b-[var(--color-gold-400)] text-[var(--ortho-text-on-primary)] shadow-2xs'
+                : 'bg-[var(--ortho-bg-primary)] border-[var(--ortho-border-subtle)] text-[var(--ortho-text-primary)] hover:bg-[var(--ortho-bg-hover)] hover:border-[var(--color-primary)]/55'
             }`}
           >
             <span className="font-bold text-sm">الهمزة وجسور الرواية</span>
             <span
               className={`text-xs ${
                 activeTab === 'hamza'
-                  ? 'text-[#F4F0E7]/90'
-                  : 'text-[#53605E] dark:text-[#B7C1BC]'
+                  ? 'text-[var(--ortho-text-on-primary)] opacity-90'
+                  : 'text-[var(--ortho-text-secondary)] opacity-85'
               }`}
             >
               {hamzaCompactSummary.shortLabel}
@@ -470,16 +476,16 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
             {/* 1. Match Scope inside Words */}
             <section
               aria-labelledby="match-scope-heading"
-              className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] p-4 space-y-3"
+              className="rounded-[8px] border border-[var(--color-border)] bg-[var(--ortho-bg-secondary)] p-4 space-y-3"
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h4
                   id="match-scope-heading"
-                  className="font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7]"
+                  className="font-bold text-sm text-[var(--ortho-text-primary)]"
                 >
                   نطاق المطابقة داخل الكلمات
                 </h4>
-                <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] m-0">
+                <p className="text-xs text-[var(--ortho-text-secondary)] opacity-85 m-0">
                   حدّد ما إذا كانت المطابقة تشمل أجزاء الكلمة أم تقتصر على الكلمة التامة.
                 </p>
               </div>
@@ -489,10 +495,10 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                   type="button"
                   aria-pressed={rules.matchScope === 'partial'}
                   onClick={() => onUpdateRule('matchScope', 'partial')}
-                  className={`flex flex-col items-start gap-1 p-3.5 rounded-[6px] border text-right transition-colors cursor-pointer ${
+                  className={`flex flex-col items-start gap-1 p-3.5 rounded-[6px] border text-right transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40 ${
                     rules.matchScope === 'partial'
-                      ? 'bg-[#1A5C5C] border-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] dark:border-[#2B7470]'
-                      : 'bg-[#FAF8F2] dark:bg-[#121C1B] border-[#DED8C9] dark:border-[#33433F] text-[#0F1419] dark:text-[#F4F0E7] hover:border-[#1A5C5C]/55'
+                      ? 'bg-[var(--color-primary)] border-[var(--color-primary)] border-b-2 border-b-[var(--color-gold-400)] text-[var(--ortho-text-on-primary)]'
+                      : 'bg-[var(--ortho-bg-primary)] border-[var(--color-border)] text-[var(--ortho-text-primary)] hover:bg-[var(--ortho-bg-hover)] hover:border-[var(--color-primary)]/60'
                   }`}
                 >
                   <div className="w-full flex items-center justify-between gap-2">
@@ -500,8 +506,8 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                     <span
                       className={`text-xs font-bold ${
                         rules.matchScope === 'partial'
-                          ? 'text-[#F4F0E7]/90'
-                          : 'text-[#7B8885] dark:text-[#8B9B96]'
+                          ? 'text-[var(--ortho-text-on-primary)] opacity-90'
+                          : 'text-[var(--ortho-text-secondary)] opacity-75'
                       }`}
                     >
                       {rules.matchScope === 'partial' ? 'مفعّل' : 'غير محدد'}
@@ -510,8 +516,8 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                   <span
                     className={`text-xs leading-relaxed ${
                       rules.matchScope === 'partial'
-                        ? 'text-[#F4F0E7]/85'
-                        : 'text-[#53605E] dark:text-[#B7C1BC]'
+                        ? 'text-[var(--ortho-text-on-primary)] opacity-90'
+                        : 'text-[var(--ortho-text-secondary)] opacity-85'
                     }`}
                   >
                     تطابق الكلمة سواء أكانت مستقلة أم جزءاً متصلاً داخل كلمة أطول.
@@ -522,10 +528,10 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                   type="button"
                   aria-pressed={rules.matchScope === 'whole_word'}
                   onClick={() => onUpdateRule('matchScope', 'whole_word')}
-                  className={`flex flex-col items-start gap-1 p-3.5 rounded-[6px] border text-right transition-colors cursor-pointer ${
+                  className={`flex flex-col items-start gap-1 p-3.5 rounded-[6px] border text-right transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40 ${
                     rules.matchScope === 'whole_word'
-                      ? 'bg-[#1A5C5C] border-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] dark:border-[#2B7470]'
-                      : 'bg-[#FAF8F2] dark:bg-[#121C1B] border-[#DED8C9] dark:border-[#33433F] text-[#0F1419] dark:text-[#F4F0E7] hover:border-[#1A5C5C]/55'
+                      ? 'bg-[var(--color-primary)] border-[var(--color-primary)] border-b-2 border-b-[var(--color-gold-400)] text-[var(--ortho-text-on-primary)]'
+                      : 'bg-[var(--ortho-bg-primary)] border-[var(--color-border)] text-[var(--ortho-text-primary)] hover:bg-[var(--ortho-bg-hover)] hover:border-[var(--color-primary)]/60'
                   }`}
                 >
                   <div className="w-full flex items-center justify-between gap-2">
@@ -533,8 +539,8 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                     <span
                       className={`text-xs font-bold ${
                         rules.matchScope === 'whole_word'
-                          ? 'text-[#F4F0E7]/90'
-                          : 'text-[#7B8885] dark:text-[#8B9B96]'
+                          ? 'text-[var(--ortho-text-on-primary)] opacity-90'
+                          : 'text-[var(--ortho-text-secondary)] opacity-75'
                       }`}
                     >
                       {rules.matchScope === 'whole_word' ? 'مفعّل' : 'غير محدد'}
@@ -543,8 +549,8 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                   <span
                     className={`text-xs leading-relaxed ${
                       rules.matchScope === 'whole_word'
-                        ? 'text-[#F4F0E7]/85'
-                        : 'text-[#53605E] dark:text-[#B7C1BC]'
+                        ? 'text-[var(--ortho-text-on-primary)] opacity-90'
+                        : 'text-[var(--ortho-text-secondary)] opacity-85'
                     }`}
                   >
                     تقتصر المطابقة على الكلمة التامة المستقلة دون أجزاء الكلمات الأخرى.
@@ -558,11 +564,11 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h4
                   id="ortho-rules-heading"
-                  className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]"
+                  className="text-sm font-bold text-[var(--ortho-text-primary)]"
                 >
                   قواعد التطبيع الحرفي والضبط
                 </h4>
-                <span className="text-xs text-[#53605E] dark:text-[#B7C1BC]">
+                <span className="text-xs text-[var(--ortho-text-secondary)] opacity-85">
                   لكل قاعدة عيّنة حرفية مباشرة توضّح أثرها في المطابقة
                 </span>
               </div>
@@ -577,10 +583,10 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                     <label
                       key={item.key}
                       title={item.exampleSummary}
-                      className={`flex flex-col justify-between gap-3 p-3.5 rounded-[8px] border cursor-pointer transition-colors select-none min-w-0 ${
+                      className={`flex flex-col justify-between gap-3 p-3.5 rounded-[8px] border cursor-pointer transition-colors select-none min-w-0 focus-within:ring-2 focus-within:ring-[var(--color-primary)]/35 ${
                         checked
-                          ? 'bg-[#E8F1EF]/55 dark:bg-[#183130]/75 border-[#1A5C5C]/45 dark:border-[#2B7470]/65'
-                          : 'bg-[#FBF9F2] dark:bg-[#172322] border-[#DED8C9] dark:border-[#33433F] hover:border-[#B8935F]/60'
+                          ? 'bg-[var(--ortho-bg-selected-soft)] border-[var(--color-primary)]/65 hover:border-[var(--color-primary)]'
+                          : 'bg-[var(--ortho-bg-secondary)] border-[var(--color-border)] hover:bg-[var(--ortho-bg-hover)] hover:border-[var(--color-gold-400)]'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -589,17 +595,17 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                             type="checkbox"
                             checked={checked}
                             onChange={e => onUpdateRule(item.key, e.target.checked)}
-                            className="mt-1 accent-[#1A5C5C] dark:accent-[#2B7470] w-4 h-4 cursor-pointer shrink-0"
+                            className="mt-1 accent-[var(--color-primary)] w-4 h-4 cursor-pointer shrink-0 focus-visible:outline-none"
                           />
-                          <span className="font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7] leading-snug">
+                          <span className="font-bold text-sm text-[var(--ortho-text-primary)] leading-snug">
                             {item.title}
                           </span>
                         </span>
                         <span
                           className={`text-[11px] font-bold shrink-0 ${
                             checked
-                              ? 'text-[#1A5C5C] dark:text-[#8CC6BF]'
-                              : 'text-[#7B8885] dark:text-[#8B9B96]'
+                              ? 'text-[var(--color-primary)] dark:text-[#8CC6BF]'
+                              : 'text-[var(--ortho-text-secondary)] opacity-75'
                           }`}
                         >
                           {checked ? 'مفعّل' : 'معطّل'}
@@ -607,16 +613,16 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                       </div>
 
                       <div
-                        className={`p-3 rounded-[6px] border flex flex-col justify-center min-h-[112px] ${
+                        className={`p-3 rounded-[6px] border flex flex-col justify-center min-h-[112px] bg-[var(--ortho-bg-primary)] ${
                           checked
-                            ? 'bg-[#F1ECE0]/85 dark:bg-[#121C1B] border-[#1A5C5C]/25 dark:border-[#2B7470]/35'
-                            : 'bg-[#F1ECE0]/60 dark:bg-[#121C1B] border-[#DED8C9]/80 dark:border-[#33433F]/80'
+                            ? 'border-[var(--color-primary)]/40'
+                            : 'border-[var(--color-border)]'
                         }`}
                       >
                         {renderRuleSpecimen(item.key, checked)}
                       </div>
 
-                      <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed m-0">
+                      <p className="text-xs text-[var(--ortho-text-secondary)] opacity-90 leading-relaxed m-0">
                         {item.description}
                       </p>
                     </label>
@@ -639,22 +645,22 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
             {/* 1. Hamza Equivalence Groups Customization */}
             <section
               aria-labelledby="hamza-section-heading"
-              className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] p-4 space-y-4"
+              className="rounded-[8px] border border-[var(--color-border)] bg-[var(--ortho-bg-secondary)] p-4 space-y-4"
             >
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#DED8C9] dark:border-[#33433F]">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--color-border)]">
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
                   <h4
                     id="hamza-section-heading"
-                    className="font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7]"
+                    className="font-bold text-sm text-[var(--ortho-text-primary)]"
                   >
                     تخصيص الهمزة وجسور الرواية
                   </h4>
-                  <span className="text-[#B8935F]" aria-hidden="true">
+                  <span className="text-[var(--color-gold-400)]" aria-hidden="true">
                     ·
                   </span>
                   <span
                     data-testid="hamza-active-summary"
-                    className="text-xs text-[#1A5C5C] dark:text-[#8CC6BF] font-bold leading-snug"
+                    className="text-xs text-[var(--color-primary)] dark:text-[#8CC6BF] font-bold leading-snug"
                   >
                     {hamzaSummary.shortLabel}
                   </span>
@@ -667,7 +673,7 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                       setDraftSymbols([]);
                       emitHamzaUpdate(cloneStrictHamzaConfig());
                     }}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0] dark:bg-[#121C1B] text-xs font-bold text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer transition-colors shrink-0"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border border-[var(--color-border)] bg-[var(--ortho-bg-primary)] text-xs font-bold text-[var(--ortho-text-secondary)] hover:bg-[var(--ortho-bg-hover)] hover:text-[var(--ortho-text-primary)] hover:border-[var(--color-primary)]/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/35 cursor-pointer transition-colors shrink-0"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     <span>إعادة الهمزة للصارم</span>
@@ -678,10 +684,10 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
               {/* Seven Hamza Symbols Selection Row */}
               <div className="space-y-2.5">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7]">
+                  <span className="font-bold text-sm text-[var(--ortho-text-primary)]">
                     صور الهمزة السبع (اختيار رموز التكافؤ)
                   </span>
-                  <span className="text-xs text-[#53605E] dark:text-[#B7C1BC]">
+                  <span className="text-xs text-[var(--ortho-text-secondary)] opacity-85">
                     انقر على صورتين أو أكثر للجمع في مجموعة تكافؤ واحدة · كل صورة تنتمي لمجموعة واحدة أو تبقى مستقلة
                   </span>
                 </div>
@@ -702,12 +708,12 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                         title={meta.name}
                         aria-pressed={isSelected}
                         onClick={() => handleToggleDraftSymbol(meta.symbol)}
-                        className={`flex flex-col items-center justify-between gap-1.5 px-2 py-3 rounded-[6px] border text-center transition-colors cursor-pointer min-w-0 ${
+                        className={`flex flex-col items-center justify-between gap-1.5 px-2 py-3 rounded-[6px] border text-center transition-colors cursor-pointer min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40 ${
                           isSelected
-                            ? 'bg-[#1A5C5C] border-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] dark:border-[#2B7470]'
+                            ? 'bg-[var(--color-primary)] border-[var(--color-primary)] border-b-2 border-b-[var(--color-gold-400)] text-[var(--ortho-text-on-primary)]'
                             : inGroup
-                            ? 'bg-[#F7F2E8] dark:bg-[#262118] border-[#B8935F]/70 dark:border-[#C5A16A]/65 text-[#0F1419] dark:text-[#F4F0E7]'
-                            : 'bg-[#FAF8F2] dark:bg-[#121C1B] border-[#DED8C9] dark:border-[#33433F] text-[#0F1419] dark:text-[#F4F0E7] hover:border-[#1A5C5C]/60'
+                            ? 'bg-[var(--ortho-bg-gold-soft)] border-[var(--color-gold-400)] text-[var(--ortho-text-primary)] hover:border-[var(--color-primary)]'
+                            : 'bg-[var(--ortho-bg-primary)] border-[var(--color-border)] text-[var(--ortho-text-primary)] hover:bg-[var(--ortho-bg-hover)] hover:border-[var(--color-primary)]/60'
                         }`}
                       >
                         <span
@@ -719,26 +725,34 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                         <span
                           className={`text-xs font-bold leading-snug ${
                             isSelected
-                              ? 'text-[#F4F0E7]'
-                              : 'text-[#0F1419] dark:text-[#F4F0E7]'
+                              ? 'text-[var(--ortho-text-on-primary)]'
+                              : 'text-[var(--ortho-text-primary)]'
                           }`}
                         >
                           {meta.name}
                         </span>
                         <span
-                          className={`text-[11px] font-bold leading-tight ${
+                          className={`inline-flex items-center gap-1 text-[11px] font-bold leading-tight ${
                             isSelected
-                              ? 'text-[#F4F0E7]/90'
+                              ? 'text-[var(--ortho-text-on-primary)] opacity-90'
                               : inGroup
-                              ? 'text-[#8C6B37] dark:text-[#C5A16A]'
-                              : 'text-[#7B8885] dark:text-[#8B9B96]'
+                              ? 'text-[var(--ortho-text-secondary)] dark:text-[#C5A16A]'
+                              : 'text-[var(--ortho-text-secondary)] opacity-75'
                           }`}
                         >
-                          {isSelected
-                            ? 'مختار للجمع'
-                            : inGroup
-                            ? `مجموعة ${groupIdx + 1}`
-                            : 'مستقل'}
+                          {inGroup && !isSelected && (
+                            <span
+                              className="w-1.5 h-1.5 rounded-full bg-[var(--color-gold-400)] shrink-0"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span>
+                            {isSelected
+                              ? 'مختار للجمع'
+                              : inGroup
+                              ? `مجموعة ${groupIdx + 1}`
+                              : 'مستقل'}
+                          </span>
                         </span>
                       </button>
                     );
@@ -747,15 +761,15 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
               </div>
 
               {/* Equivalence Group Builder & Active Groups */}
-              <div className="p-3.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B] space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70">
-                  <div className="text-xs text-[#53605E] dark:text-[#B7C1BC] min-w-0">
+              <div className="p-3.5 rounded-[6px] border border-[var(--color-border)] bg-[var(--ortho-bg-primary)] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--color-border)]">
+                  <div className="text-xs text-[var(--ortho-text-secondary)] min-w-0">
                     {draftSymbols.length === 0 ? (
                       <span>اختر صورتين أو أكثر من الصف أعلاه لتكوين مجموعة تكافؤ.</span>
                     ) : draftSymbols.length === 1 ? (
                       <span className="inline-flex items-center gap-1.5">
                         <span>المختار:</span>
-                        <strong className="font-quran text-2xl text-[#0F1419] dark:text-[#F4F0E7]">
+                        <strong className="font-quran text-2xl text-[var(--ortho-text-primary)]">
                           {formatHamzaSymbolToken(draftSymbols[0])}
                         </strong>
                         <span>— اختر صورة ثانية على الأقل.</span>
@@ -763,7 +777,7 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                     ) : (
                       <span className="inline-flex items-center gap-1.5 flex-wrap">
                         <span>المجموعة المختارة ({draftSymbols.length}):</span>
-                        <strong className="font-quran text-2xl text-[#0F1419] dark:text-[#F4F0E7]">
+                        <strong className="font-quran text-2xl text-[var(--ortho-text-primary)]">
                           {formatEquivalenceGroup(draftSymbols)}
                         </strong>
                       </span>
@@ -775,7 +789,7 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                       <button
                         type="button"
                         onClick={() => setDraftSymbols([])}
-                        className="px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] text-xs font-bold text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
+                        className="px-2.5 py-1.5 rounded-[6px] border border-[var(--color-border)] bg-[var(--ortho-bg-secondary)] text-xs font-bold text-[var(--ortho-text-secondary)] hover:bg-[var(--ortho-bg-hover)] hover:text-[var(--ortho-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/35 cursor-pointer transition-colors"
                       >
                         إلغاء التحديد
                       </button>
@@ -784,7 +798,7 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                       type="button"
                       disabled={draftSymbols.length < 2}
                       onClick={handleCreateGroup}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] font-bold text-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-transparent bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-[var(--ortho-text-on-primary)] font-bold text-xs disabled:bg-[var(--ortho-bg-disabled)] disabled:text-[var(--ortho-text-secondary)]/55 disabled:border-[var(--color-border)] disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40 cursor-pointer transition-colors"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>إنشاء مجموعة تكافؤ</span>
@@ -793,12 +807,12 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                 </div>
 
                 <div className="space-y-2">
-                  <div className="text-xs font-bold text-[#53605E] dark:text-[#B7C1BC]">
+                  <div className="text-xs font-bold text-[var(--ortho-text-secondary)]">
                     مجموعات التكافؤ الفعّالة:
                   </div>
 
                   {activeHamza.equivalenceGroups.length === 0 ? (
-                    <div className="p-3 rounded-[6px] border border-[#DED8C9]/80 dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-xs text-[#53605E] dark:text-[#B7C1BC]">
+                    <div className="p-3 rounded-[6px] border border-[var(--color-border)] bg-[var(--ortho-bg-secondary)] text-xs text-[var(--ortho-text-secondary)] opacity-90">
                       لا توجد مجموعات تكافؤ — جميع صور الهمزة السبع تُعامل باستقلال تام.
                     </div>
                   ) : (
@@ -806,16 +820,20 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                       {activeHamza.equivalenceGroups.map((group, groupIndex) => (
                         <div
                           key={`${groupIndex}-${group.join('')}`}
-                          className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322]"
+                          className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-[6px] border border-[var(--color-border)] bg-[var(--ortho-bg-secondary)]"
                         >
                           <div className="flex flex-wrap items-center gap-2 min-w-0">
-                            <span className="text-xs font-bold text-[#8C6B37] dark:text-[#C5A16A]">
-                              مجموعة {groupIndex + 1}:
+                            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--ortho-text-primary)] dark:text-[#C5A16A]">
+                              <span
+                                className="w-1.5 h-1.5 rounded-full bg-[var(--color-gold-400)] shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span>مجموعة {groupIndex + 1}:</span>
                             </span>
                             {group.map(sym => (
                               <span
                                 key={sym}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7]"
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] border border-[var(--color-border)] bg-[var(--ortho-bg-primary)] text-[var(--ortho-text-primary)]"
                               >
                                 <span
                                   className="font-quran text-2xl leading-[1.4]"
@@ -830,7 +848,7 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                                   }
                                   title={`فصل ${formatHamzaSymbolToken(sym)} من المجموعة`}
                                   aria-label={`فصل ${formatHamzaSymbolToken(sym)} من المجموعة ${groupIndex + 1}`}
-                                  className="text-[#7B8885] hover:text-rose-600 cursor-pointer"
+                                  className="text-[var(--ortho-text-secondary)] opacity-75 hover:opacity-100 hover:text-[#9F1239] dark:hover:text-[#FDA4AF] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-primary)] rounded-xs cursor-pointer transition-colors"
                                 >
                                   <X className="w-3.5 h-3.5" />
                                 </button>
@@ -850,7 +868,7 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                                     addSymbolToHamzaGroup(activeHamza, val, groupIndex)
                                   );
                                 }}
-                                className="px-2 py-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B] text-xs text-[#53605E] dark:text-[#B7C1BC] cursor-pointer"
+                                className="px-2 py-1 rounded-[6px] border border-[var(--color-border)] bg-[var(--ortho-bg-primary)] text-xs text-[var(--ortho-text-secondary)] hover:bg-[var(--ortho-bg-hover)] hover:border-[var(--color-primary)]/60 focus-visible:outline-none focus-visible:border-[var(--color-primary)] focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/30 cursor-pointer transition-colors"
                               >
                                 <option value="">+ ضم صورة مستقلة</option>
                                 {independentSymbols.map(sym => (
@@ -865,7 +883,7 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                               onClick={() =>
                                 emitHamzaUpdate(deleteHamzaGroup(activeHamza, groupIndex))
                               }
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] text-xs font-bold text-[#53605E] dark:text-[#B7C1BC] hover:text-rose-600 cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[var(--color-border)] bg-[var(--ortho-bg-primary)] text-xs font-bold text-[var(--ortho-text-secondary)] hover:bg-[var(--ortho-bg-hover)] hover:text-[#9F1239] dark:hover:text-[#FDA4AF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/35 cursor-pointer transition-colors"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                               <span>فك المجموعة</span>
@@ -882,26 +900,26 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
             {/* 2. Independent Riwayah Bridges */}
             <section
               aria-labelledby="riwayah-bridges-heading"
-              className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] p-4 space-y-3"
+              className="rounded-[8px] border border-[var(--color-border)] bg-[var(--ortho-bg-secondary)] p-4 space-y-3"
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h4
                   id="riwayah-bridges-heading"
-                  className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]"
+                  className="text-sm font-bold text-[var(--ortho-text-primary)]"
                 >
                   جسور الرواية المستقلة
                 </h4>
-                <span className="text-xs text-[#53605E] dark:text-[#B7C1BC]">
+                <span className="text-xs text-[var(--ortho-text-secondary)] opacity-85">
                   مطابقة مباشرة فقط · بلا تعدٍّ عبر المجموعات
                 </span>
               </div>
 
               <div className="grid grid-cols-1 @[600px]:grid-cols-2 gap-3">
                 <label
-                  className={`flex items-center justify-between gap-3 p-3.5 rounded-[6px] border cursor-pointer transition-colors select-none ${
+                  className={`flex items-center justify-between gap-3 p-3.5 rounded-[6px] border cursor-pointer transition-colors select-none focus-within:ring-2 focus-within:ring-[var(--color-primary)]/35 ${
                     activeHamza.riwayahBridges.wawBridge
-                      ? 'bg-[#E8F1EF]/65 dark:bg-[#183130]/75 border-[#1A5C5C]/45 dark:border-[#2B7470]/65'
-                      : 'bg-[#FAF8F2] dark:bg-[#121C1B] border-[#DED8C9] dark:border-[#33433F] hover:border-[#B8935F]/60'
+                      ? 'bg-[var(--ortho-bg-selected-soft)] border-[var(--color-primary)]/65 hover:border-[var(--color-primary)]'
+                      : 'bg-[var(--ortho-bg-primary)] border-[var(--color-border)] hover:bg-[var(--ortho-bg-hover)] hover:border-[var(--color-gold-400)]'
                   }`}
                 >
                   <span className="flex items-start gap-2.5 min-w-0">
@@ -911,19 +929,19 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                       onChange={e =>
                         emitHamzaUpdate(setHamzaWawBridge(activeHamza, e.target.checked))
                       }
-                      className="mt-1 accent-[#1A5C5C] dark:accent-[#2B7470] w-4 h-4 cursor-pointer shrink-0"
+                      className="mt-1 accent-[var(--color-primary)] w-4 h-4 cursor-pointer shrink-0 focus-visible:outline-none"
                     />
                     <span className="space-y-1 min-w-0">
-                      <span className="block font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7]">
+                      <span className="block font-bold text-sm text-[var(--ortho-text-primary)]">
                         جسر الواو (ؤ ↔ و)
                       </span>
-                      <span className="block text-xs text-[#53605E] dark:text-[#B7C1BC]">
+                      <span className="block text-xs text-[var(--ortho-text-secondary)] opacity-90">
                         تطابق مباشر مثل: المؤمنون / المومنون
                       </span>
                     </span>
                   </span>
                   <span
-                    className="font-quran text-2xl sm:text-[26px] leading-[1.5] text-[#0F1419] dark:text-[#F4F0E7] shrink-0 px-2.5 py-1 rounded-[4px] bg-[#F1ECE0]/85 dark:bg-[#172322] border border-[#DED8C9]/80 dark:border-[#33433F]"
+                    className="font-quran text-2xl sm:text-[26px] leading-[1.5] text-[var(--ortho-text-primary)] shrink-0 px-2.5 py-1 rounded-[4px] bg-[var(--ortho-bg-secondary)] border border-[var(--color-border)]"
                     lang="ar"
                   >
                     ؤ ↔ و
@@ -931,10 +949,10 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                 </label>
 
                 <label
-                  className={`flex items-center justify-between gap-3 p-3.5 rounded-[6px] border cursor-pointer transition-colors select-none ${
+                  className={`flex items-center justify-between gap-3 p-3.5 rounded-[6px] border cursor-pointer transition-colors select-none focus-within:ring-2 focus-within:ring-[var(--color-primary)]/35 ${
                     activeHamza.riwayahBridges.yaaBridge
-                      ? 'bg-[#E8F1EF]/65 dark:bg-[#183130]/75 border-[#1A5C5C]/45 dark:border-[#2B7470]/65'
-                      : 'bg-[#FAF8F2] dark:bg-[#121C1B] border-[#DED8C9] dark:border-[#33433F] hover:border-[#B8935F]/60'
+                      ? 'bg-[var(--ortho-bg-selected-soft)] border-[var(--color-primary)]/65 hover:border-[var(--color-primary)]'
+                      : 'bg-[var(--ortho-bg-primary)] border-[var(--color-border)] hover:bg-[var(--ortho-bg-hover)] hover:border-[var(--color-gold-400)]'
                   }`}
                 >
                   <span className="flex items-start gap-2.5 min-w-0">
@@ -944,19 +962,19 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                       onChange={e =>
                         emitHamzaUpdate(setHamzaYaaBridge(activeHamza, e.target.checked))
                       }
-                      className="mt-1 accent-[#1A5C5C] dark:accent-[#2B7470] w-4 h-4 cursor-pointer shrink-0"
+                      className="mt-1 accent-[var(--color-primary)] w-4 h-4 cursor-pointer shrink-0 focus-visible:outline-none"
                     />
                     <span className="space-y-1 min-w-0">
-                      <span className="block font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7]">
+                      <span className="block font-bold text-sm text-[var(--ortho-text-primary)]">
                         جسر الياء (ئ ↔ ي)
                       </span>
-                      <span className="block text-xs text-[#53605E] dark:text-[#B7C1BC]">
+                      <span className="block text-xs text-[var(--ortho-text-secondary)] opacity-90">
                         تطابق مباشر مثل: بئر / بير
                       </span>
                     </span>
                   </span>
                   <span
-                    className="font-quran text-2xl sm:text-[26px] leading-[1.5] text-[#0F1419] dark:text-[#F4F0E7] shrink-0 px-2.5 py-1 rounded-[4px] bg-[#F1ECE0]/85 dark:bg-[#172322] border border-[#DED8C9]/80 dark:border-[#33433F]"
+                    className="font-quran text-2xl sm:text-[26px] leading-[1.5] text-[var(--ortho-text-primary)] shrink-0 px-2.5 py-1 rounded-[4px] bg-[var(--ortho-bg-secondary)] border border-[var(--color-border)]"
                     lang="ar"
                   >
                     ئ ↔ ي
@@ -964,17 +982,17 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                 </label>
               </div>
 
-              <div className="p-3 rounded-[6px] bg-[#F1ECE0]/75 dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
-                <strong className="text-[#0F1419] dark:text-[#F4F0E7]">
+              <div className="p-3 rounded-[6px] bg-[var(--ortho-bg-primary)] border border-[var(--color-border)] text-xs text-[var(--ortho-text-secondary)] leading-relaxed">
+                <strong className="text-[var(--ortho-text-primary)]">
                   استقلال الجسور:
                 </strong>{' '}
                 الجسران مستقلان عن مجموعات تكافؤ الهمزة، ويمكن تفعيل كل منهما أو تعطيله دون التأثير في الآخر.
                 مع المجموعة{' '}
-                <span className="font-mono text-[#0F1419] dark:text-[#F4F0E7]">
+                <span className="font-mono text-[var(--ortho-text-primary)]">
                   {'{ء، ؤ}'}
                 </span>{' '}
                 وجسر الواو: ء يطابق ؤ · ؤ يطابق و ·{' '}
-                <strong className="text-[#0F1419] dark:text-[#F4F0E7]">
+                <strong className="text-[var(--ortho-text-primary)]">
                   ء لا يطابق و
                 </strong>
                 .
@@ -984,29 +1002,35 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
             {/* 3. Advanced Details: Alef & Hamza Precedence */}
             <section
               aria-labelledby="alef-precedence-heading"
-              className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322]"
+              className="rounded-[8px] border border-[var(--color-border)] bg-[var(--ortho-bg-secondary)]"
             >
               <button
                 type="button"
                 id="alef-precedence-heading"
                 aria-expanded={isAdvancedOpen}
                 onClick={() => setIsAdvancedOpen(v => !v)}
-                className="w-full flex items-center justify-between gap-3 px-4 py-3 text-xs sm:text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7] hover:text-[#1A5C5C] dark:hover:text-[#8CC6BF] cursor-pointer text-right transition-colors"
+                className="w-full flex items-center justify-between gap-3 px-4 py-3 text-xs sm:text-sm font-bold text-[var(--ortho-text-primary)] hover:text-[var(--color-primary)] dark:hover:text-[#8CC6BF] hover:bg-[var(--ortho-bg-hover)]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/35 rounded-[8px] cursor-pointer text-right transition-colors"
               >
                 <span className="min-w-0">
                   تفاصيل متقدمة: أسبقية أ وإ عند تفعيل «توحيد الألفات» ({hamzaSummary.precedenceText})
                 </span>
                 {isAdvancedOpen ? (
-                  <ChevronUp className="w-4 h-4 shrink-0 text-[#53605E] dark:text-[#B7C1BC]" />
+                  <ChevronUp className="w-4 h-4 shrink-0 text-[var(--ortho-text-secondary)]" />
                 ) : (
-                  <ChevronDown className="w-4 h-4 shrink-0 text-[#53605E] dark:text-[#B7C1BC]" />
+                  <ChevronDown className="w-4 h-4 shrink-0 text-[var(--ortho-text-secondary)]" />
                 )}
               </button>
 
               {isAdvancedOpen && (
-                <div className="px-4 pb-4 pt-3 border-t border-[#DED8C9] dark:border-[#33433F] space-y-3">
+                <div className="px-4 pb-4 pt-3 border-t border-[var(--color-border)] space-y-3">
                   <div className="grid grid-cols-1 @[600px]:grid-cols-2 gap-3">
-                    <label className="flex items-start gap-2.5 p-3.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B] cursor-pointer">
+                    <label
+                      className={`flex items-start gap-2.5 p-3.5 rounded-[6px] border cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-[var(--color-primary)]/35 ${
+                        activeHamza.alefHamzaPrecedence === 'alef_wins_when_unified'
+                          ? 'bg-[var(--ortho-bg-selected-soft)] border-[var(--color-primary)]/65'
+                          : 'bg-[var(--ortho-bg-primary)] border-[var(--color-border)] hover:bg-[var(--ortho-bg-hover)] hover:border-[var(--color-primary)]/55'
+                      }`}
+                    >
                       <input
                         type="radio"
                         name="alefHamzaPrecedence"
@@ -1018,13 +1042,13 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                             setHamzaAlefPrecedence(activeHamza, 'alef_wins_when_unified')
                           )
                         }
-                        className="mt-1 accent-[#1A5C5C] cursor-pointer shrink-0"
+                        className="mt-1 accent-[var(--color-primary)] cursor-pointer shrink-0"
                       />
                       <div className="space-y-1">
-                        <div className="font-bold text-xs sm:text-sm text-[#0F1419] dark:text-[#F4F0E7]">
+                        <div className="font-bold text-xs sm:text-sm text-[var(--ortho-text-primary)]">
                           أسبقية توحيد الألف (الافتراضي)
                         </div>
-                        <div className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+                        <div className="text-xs text-[var(--ortho-text-secondary)] opacity-90 leading-relaxed">
                           تخضع <span className="font-quran text-lg">أ</span> و{' '}
                           <span className="font-quran text-lg">إ</span> لتوحيد الألف (
                           <span className="font-quran text-lg">ا</span>) متى كان مفعّلاً.
@@ -1032,7 +1056,13 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                       </div>
                     </label>
 
-                    <label className="flex items-start gap-2.5 p-3.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B] cursor-pointer">
+                    <label
+                      className={`flex items-start gap-2.5 p-3.5 rounded-[6px] border cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-[var(--color-primary)]/35 ${
+                        activeHamza.alefHamzaPrecedence === 'hamza_group_overrides_alef'
+                          ? 'bg-[var(--ortho-bg-selected-soft)] border-[var(--color-primary)]/65'
+                          : 'bg-[var(--ortho-bg-primary)] border-[var(--color-border)] hover:bg-[var(--ortho-bg-hover)] hover:border-[var(--color-primary)]/55'
+                      }`}
+                    >
                       <input
                         type="radio"
                         name="alefHamzaPrecedence"
@@ -1047,13 +1077,13 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                             )
                           )
                         }
-                        className="mt-1 accent-[#1A5C5C] cursor-pointer shrink-0"
+                        className="mt-1 accent-[var(--color-primary)] cursor-pointer shrink-0"
                       />
                       <div className="space-y-1">
-                        <div className="font-bold text-xs sm:text-sm text-[#0F1419] dark:text-[#F4F0E7]">
+                        <div className="font-bold text-xs sm:text-sm text-[var(--ortho-text-primary)]">
                           أسبقية مجموعة الهمزة
                         </div>
-                        <div className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+                        <div className="text-xs text-[var(--ortho-text-secondary)] opacity-90 leading-relaxed">
                           تتبع <span className="font-quran text-lg">أ</span> و{' '}
                           <span className="font-quran text-lg">إ</span> مجموعتها وتبقى{' '}
                           <span className="font-quran text-lg">آ</span> و{' '}
@@ -1064,7 +1094,7 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                   </div>
 
                   {!rules.unifyAlef && (
-                    <div className="text-xs text-[#8C6B37] dark:text-[#C5A16A]">
+                    <div className="text-xs text-[var(--ortho-text-secondary)] dark:text-[#C5A16A] border-r-2 border-[var(--color-gold-400)] pr-2.5">
                       ملاحظة: «توحيد الألفات» معطّل حالياً، لذا تبقى أ وإ مستقلتين عن ا على كل حال.
                     </div>
                   )}
@@ -1077,14 +1107,14 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
         {/* Shared Presets & Custom Profiles Section */}
         <section
           aria-labelledby="presets-section-heading"
-          className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] p-4 space-y-3"
+          className="rounded-[8px] border border-[var(--color-border)] bg-[var(--ortho-bg-secondary)] p-4 space-y-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <Bookmark className="w-4 h-4 text-[#8C6B37] dark:text-[#C5A16A] shrink-0" />
+              <Bookmark className="w-4 h-4 text-[var(--color-gold-400)] shrink-0" />
               <h4
                 id="presets-section-heading"
-                className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]"
+                className="text-sm font-bold text-[var(--ortho-text-primary)]"
               >
                 المعايير الجاهزة والمحفوظة
               </h4>
@@ -1094,16 +1124,16 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
               type="button"
               aria-expanded={isSaveFormOpen}
               onClick={() => setIsSaveFormOpen(v => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-dashed border-[#B8935F]/70 dark:border-[#C5A16A]/60 text-xs font-bold text-[#8C6B37] dark:text-[#C5A16A] hover:bg-[#B8935F]/15 cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-dashed border-[var(--color-gold-400)] bg-[var(--ortho-bg-primary)] text-xs font-bold text-[var(--ortho-text-primary)] dark:text-[#C5A16A] hover:bg-[var(--ortho-bg-gold-soft)] hover:border-[var(--color-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/35 cursor-pointer transition-colors"
             >
               {savedNotice ? (
                 <>
-                  <Check className="w-3.5 h-3.5" />
+                  <Check className="w-3.5 h-3.5 text-[var(--color-primary)] dark:text-[#8CC6BF]" />
                   <span>تم الحفظ</span>
                 </>
               ) : (
                 <>
-                  <Plus className="w-3.5 h-3.5" />
+                  <Plus className="w-3.5 h-3.5 text-[var(--color-gold-400)]" />
                   <span>حفظ المعيار الحالي كمخصّص</span>
                 </>
               )}
@@ -1113,7 +1143,7 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
           {isSaveFormOpen && (
             <form
               onSubmit={handleSave}
-              className="flex flex-wrap items-center gap-2 p-3 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B]"
+              className="flex flex-wrap items-center gap-2 p-3 rounded-[6px] border border-[var(--color-border)] bg-[var(--ortho-bg-primary)]"
             >
               <input
                 type="text"
@@ -1121,12 +1151,12 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                 onChange={e => setNewPresetName(e.target.value)}
                 placeholder="أدخل اسم المعيار المخصص لحفظ القواعد وإعدادات الهمزة..."
                 autoFocus
-                className="w-full sm:w-auto sm:flex-1 min-w-0 px-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-xs text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] focus:outline-none focus:border-[#1A5C5C]"
+                className="w-full sm:w-auto sm:flex-1 min-w-0 px-3 py-1.5 rounded-[6px] border border-[var(--color-border)] bg-[var(--ortho-bg-secondary)] text-xs text-[var(--ortho-text-primary)] placeholder:text-[var(--ortho-text-secondary)]/55 focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/25"
               />
               <button
                 type="submit"
                 disabled={!newPresetName.trim()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[6px] bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] font-bold text-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[6px] border border-transparent bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-[var(--ortho-text-on-primary)] font-bold text-xs disabled:bg-[var(--ortho-bg-disabled)] disabled:text-[var(--ortho-text-secondary)]/55 disabled:border-[var(--color-border)] disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40 cursor-pointer transition-colors"
               >
                 <Save className="w-3.5 h-3.5" />
                 <span>حفظ</span>
@@ -1137,7 +1167,7 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                   setIsSaveFormOpen(false);
                   setNewPresetName('');
                 }}
-                className="px-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] text-xs font-bold text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
+                className="px-3 py-1.5 rounded-[6px] border border-[var(--color-border)] bg-[var(--ortho-bg-secondary)] text-xs font-bold text-[var(--ortho-text-secondary)] hover:bg-[var(--ortho-bg-hover)] hover:text-[var(--ortho-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/35 cursor-pointer transition-colors"
               >
                 إلغاء
               </button>
@@ -1161,8 +1191,8 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                   key={preset.id}
                   className={`flex items-stretch justify-between rounded-[6px] border transition-colors min-w-0 ${
                     isActive
-                      ? 'bg-[#1A5C5C] border-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] dark:border-[#2B7470]'
-                      : 'bg-[#FAF8F2] dark:bg-[#121C1B] border-[#DED8C9] dark:border-[#33433F] text-[#0F1419] dark:text-[#F4F0E7] hover:border-[#1A5C5C]/55'
+                      ? 'bg-[var(--color-primary)] border-[var(--color-primary)] border-b-2 border-b-[var(--color-gold-400)] text-[var(--ortho-text-on-primary)]'
+                      : 'bg-[var(--ortho-bg-primary)] border-[var(--color-border)] text-[var(--ortho-text-primary)] hover:bg-[var(--ortho-bg-hover)] hover:border-[var(--color-primary)]/60'
                   }`}
                 >
                   <button
@@ -1172,27 +1202,31 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                       setDraftSymbols([]);
                       onApplyPreset(preset);
                     }}
-                    className="flex-1 min-w-0 text-right px-3.5 py-2.5 cursor-pointer flex flex-col justify-between gap-1.5"
+                    className="flex-1 min-w-0 text-right px-3.5 py-2.5 cursor-pointer flex flex-col justify-between gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-primary)]/45 rounded-[6px]"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-bold text-xs sm:text-sm leading-snug">
                         {preset.name}
                       </span>
                       <span
-                        className={`text-[11px] font-bold shrink-0 ${
+                        className={`inline-flex items-center gap-1.5 text-[11px] font-bold shrink-0 ${
                           isActive
-                            ? 'text-[#F4F0E7]/90'
-                            : 'text-[#8C6B37] dark:text-[#C5A16A]'
+                            ? 'text-[var(--ortho-text-on-primary)] opacity-95'
+                            : 'text-[var(--ortho-text-secondary)] dark:text-[#C5A16A]'
                         }`}
                       >
-                        {isActive ? `${roleNote} · نشط` : roleNote}
+                        <span
+                          className="w-1.5 h-1.5 rounded-full bg-[var(--color-gold-400)] shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>{isActive ? `${roleNote} · نشط` : roleNote}</span>
                       </span>
                     </div>
                     <div
                       className={`text-[11px] leading-relaxed ${
                         isActive
-                          ? 'text-[#F4F0E7]/85'
-                          : 'text-[#53605E] dark:text-[#B7C1BC]'
+                          ? 'text-[var(--ortho-text-on-primary)] opacity-85'
+                          : 'text-[var(--ortho-text-secondary)] opacity-90'
                       }`}
                     >
                       {describePresetRules(preset)}
@@ -1205,10 +1239,10 @@ export const OrthographicSettingsPanel: React.FC<OrthographicSettingsPanelProps>
                       onClick={() => onDeletePreset(preset.id)}
                       title={`حذف مجموعة "${preset.name}"`}
                       aria-label={`حذف مجموعة "${preset.name}"`}
-                      className={`px-2.5 border-r flex items-center justify-center cursor-pointer transition-colors shrink-0 ${
+                      className={`px-2.5 border-r flex items-center justify-center cursor-pointer transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-primary)]/45 ${
                         isActive
-                          ? 'border-[#F4F0E7]/20 text-[#F4F0E7]/85 hover:text-white'
-                          : 'border-[#DED8C9] dark:border-[#33433F] text-[#7B8885] hover:text-rose-600'
+                          ? 'border-[var(--ortho-text-on-primary)]/25 text-[var(--ortho-text-on-primary)]/85 hover:text-[var(--ortho-text-on-primary)] hover:bg-[var(--color-primary-hover)]'
+                          : 'border-[var(--color-border)] text-[var(--ortho-text-secondary)] opacity-80 hover:opacity-100 hover:text-[#9F1239] dark:hover:text-[#FDA4AF] hover:bg-[var(--ortho-bg-secondary)]'
                       }`}
                     >
                       <Trash2 className="w-3.5 h-3.5" />

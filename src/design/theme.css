@@ -189,6 +189,18 @@ html.light {
   --shadow-subtle: var(--color-shadow-card);
   --shadow-card: var(--color-shadow-card);
   --shadow-elevated: var(--color-shadow-elevated);
+
+  /* Scoped Warm Manuscript Dialog Tokens (reuses --color-panel, --color-border, --color-primary, --color-gold-400) */
+  --ortho-bg-primary: var(--color-panel);
+  --ortho-bg-secondary: #F5F2E9;
+  --ortho-bg-hover: #EFECE2;
+  --ortho-bg-selected-soft: #E9EDE4;
+  --ortho-bg-gold-soft: #F4EFE2;
+  --ortho-bg-disabled: #EAE4D5;
+  --ortho-text-primary: #122B2A;
+  --ortho-text-secondary: #162E2D;
+  --ortho-text-on-primary: #FAF8F2;
+  --ortho-border-subtle: #E5DFD0;
 }
 
 [data-theme="dark"],
@@ -285,6 +297,18 @@ html.dark {
   --shadow-subtle: var(--color-shadow-card);
   --shadow-card: var(--color-shadow-card);
   --shadow-elevated: var(--color-shadow-elevated);
+
+  /* Scoped Warm Manuscript Dialog Tokens (Dark Mode) */
+  --ortho-bg-primary: #121C1B;
+  --ortho-bg-secondary: #172322;
+  --ortho-bg-hover: #1D2B29;
+  --ortho-bg-selected-soft: #183130;
+  --ortho-bg-gold-soft: #262118;
+  --ortho-bg-disabled: #1B2927;
+  --ortho-text-primary: var(--color-text-primary);
+  --ortho-text-secondary: var(--color-text-secondary);
+  --ortho-text-on-primary: var(--color-text-primary);
+  --ortho-border-subtle: #283834;
 }
 
 /* Manuscript Parchment and Borders Utility Classes */
