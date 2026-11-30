@@ -20,10 +20,7 @@ import {
   saveHypothesisEntry,
 } from '../../utils/primePositionsEngine';
 import { formatSurahName } from '../../utils/arabic';
-import { ResearchCard } from '../ui/ResearchCard';
-import { SectionHeader } from '../ui/SectionHeader';
 import { SegmentedControl } from '../ui/SegmentedControl';
-import { StatChip } from '../ui/StatChip';
 import { ResearchButton } from '../ui/ResearchButton';
 import { PaginationBar } from './PaginationBar';
 
@@ -211,18 +208,30 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
     return activeCases.slice(start, start + PAGE_SIZE);
   }, [activeCases, safePage]);
 
+  const isWarsh = index.mushafType === 'madani';
+  const quranFontClass = isWarsh ? 'font-quran-warsh' : 'font-quran-hafs';
+
   return (
     <div className="space-y-4">
-      <ResearchCard padding="md">
-        <SectionHeader
-          title="مختبر الفرضيات العددية"
-          subtitle="بناء فرضيات مركبة بشروط رياضية متعددة واختبارها بدقة على الفهرس الموضعي مع عرض الحالات المحققة والحالات المخالفة دون إخفاء"
-        />
+      <section className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] overflow-hidden">
+        <div className="px-4 py-4 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <h2 className="text-lg font-bold font-sans-arabic text-[#122B2A] dark:text-[#F4F0E7]">
+              مختبر الفرضيات العددية
+            </h2>
+            <p className="text-xs text-[#162E2D] dark:text-[#B7C1BC]">
+              بناء فرضيات مركبة بشروط رياضية متعددة واختبارها بدقة مع عرض الحالات المحققة والحالات المخالفة دون إخفاء
+            </p>
+          </div>
+          <span className="text-xs font-mono tabular-nums px-2.5 py-1 rounded-[4px] border border-[#C5A16A]/50 bg-[#F5F2E9] dark:bg-[#121C1B] text-[#8C6B37] dark:text-[#C5A16A] font-bold shrink-0">
+            {result.matchRate.toFixed(2)}% مطابقة
+          </span>
+        </div>
 
         {/* Title & Scope Controls */}
-        <div className="space-y-3 mb-4">
+        <div className="px-4 py-4 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] space-y-4">
           <div>
-            <label className="block text-xs font-bold text-[#53605E] dark:text-[#B7C1BC] mb-1">
+            <label className="block text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC] mb-1">
               عنوان الفرضية (اختياري عند الحفظ):
             </label>
             <input
@@ -230,13 +239,13 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
               value={draft.title}
               onChange={(e) => setDraft((prev) => ({ ...prev, title: e.target.value }))}
               placeholder="مثال: الكلمات ذات المواضع الأولية داخل السورة يكون عدد حروفها أولياً"
-              className="w-full px-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
+              className="w-full px-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#122B2A] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
             />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-[#53605E] dark:text-[#B7C1BC]">نوع العنصر:</label>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="space-y-1.5 min-w-0">
+              <label className="block text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">نوع العنصر:</label>
               <SegmentedControl<PrimeElementKind>
                 size="sm"
                 fullWidth
@@ -251,9 +260,9 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
               />
             </div>
 
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-[#53605E] dark:text-[#B7C1BC]">نطاق الاختبار:</label>
-              <div className="flex items-center gap-2">
+            <div className="space-y-1.5 min-w-0">
+              <label className="block text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">نطاق الاختبار:</label>
+              <div className="flex flex-wrap items-center gap-2">
                 <SegmentedControl<PrimeScope>
                   size="sm"
                   value={draft.scope}
@@ -269,7 +278,7 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
                     onChange={(e) =>
                       setDraft((prev) => ({ ...prev, surahNumber: parseInt(e.target.value, 10) }))
                     }
-                    className="flex-1 min-w-[120px] px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#0F1419] dark:text-[#F4F0E7]"
+                    className="w-full sm:w-auto sm:flex-1 max-w-full px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#122B2A] dark:text-[#F4F0E7]"
                   >
                     {index.surahBounds.map((b) => (
                       <option key={b.surahNumber} value={b.surahNumber}>
@@ -281,9 +290,9 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-[#53605E] dark:text-[#B7C1BC]">نوع الموضع والتصفية:</label>
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="space-y-1.5 min-w-0">
+              <label className="block text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">نوع الموضع والتصفية:</label>
+              <div className="flex flex-wrap items-center gap-2.5">
                 <SegmentedControl<PrimeCoordinateMode>
                   size="sm"
                   value={draft.coordinateMode}
@@ -293,7 +302,7 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
                     { value: 'global', label: 'عام' },
                   ]}
                 />
-                <label className="inline-flex items-center gap-1.5 text-xs text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer">
+                <label className="inline-flex items-center gap-1.5 text-xs text-[#122B2A] dark:text-[#F4F0E7] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={draft.onlyPrimePositioned}
@@ -309,14 +318,14 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
           </div>
         </div>
 
-        {/* Multi-Condition Builder */}
-        <div className="p-3 rounded-[6px] bg-[#F1ECE0] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] space-y-3 mb-4">
+        {/* Multi-Condition Builder Band */}
+        <div className="px-4 py-4 sm:px-6 bg-[#F5F2E9] dark:bg-[#121C1B] border-b border-[#DED8C9] dark:border-[#33433F] space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+            <span className="text-xs font-bold text-[#122B2A] dark:text-[#F4F0E7]">
               الشروط الرياضية للفرضية ({draft.conditions.length}):
             </span>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-[#53605E] dark:text-[#B7C1BC]">الربط المنطقي:</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-[#162E2D] dark:text-[#B7C1BC]">الربط المنطقي:</span>
               <SegmentedControl<'AND' | 'OR'>
                 size="sm"
                 value={draft.logicalOperator}
@@ -329,7 +338,7 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
               <button
                 type="button"
                 onClick={handleAddCondition}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] text-xs font-bold text-[#1A5C5C] dark:text-[#79A9A0] hover:border-[#1A5C5C] cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-[#FAF8F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] text-xs font-bold text-[#1A5C5C] dark:text-[#79A9A0] hover:border-[#1A5C5C] cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>إضافة شرط</span>
@@ -337,17 +346,14 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="divide-y divide-[#DED8C9] dark:divide-[#33433F] bg-[#FAF8F2] dark:bg-[#172322] rounded-[6px] border border-[#DED8C9] dark:border-[#33433F]">
             {draft.conditions.map((cond, idx) => {
               const opDef =
                 HYPOTHESIS_OPERATORS.find((o) => o.value === cond.operator) ||
                 HYPOTHESIS_OPERATORS[0];
               return (
-                <div
-                  key={cond.id}
-                  className="flex flex-wrap items-center gap-2 p-2.5 rounded-[6px] bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F]"
-                >
-                  <span className="text-[11px] font-mono text-[#7B8885] dark:text-[#8B9B96] w-6">
+                <div key={cond.id} className="flex flex-wrap items-center gap-2 p-2.5">
+                  <span className="text-[11px] font-mono text-[#4D6260] dark:text-[#8B9B96] w-6">
                     #{idx + 1}
                   </span>
 
@@ -358,7 +364,7 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
                         property: e.target.value as NumericPropertyKey,
                       })
                     }
-                    className="flex-1 min-w-[180px] px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#0F1419] dark:text-[#F4F0E7]"
+                    className="w-full sm:w-auto sm:flex-1 max-w-full px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#122B2A] dark:text-[#F4F0E7]"
                   >
                     {availableProps.map((p) => (
                       <option key={p.key} value={p.key}>
@@ -374,7 +380,7 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
                         operator: e.target.value as HypothesisConditionOperator,
                       })
                     }
-                    className="min-w-[180px] px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#0F1419] dark:text-[#F4F0E7]"
+                    className="w-full sm:w-auto max-w-full px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#122B2A] dark:text-[#F4F0E7]"
                   >
                     {HYPOTHESIS_OPERATORS.map((o) => (
                       <option key={o.value} value={o.value}>
@@ -385,7 +391,7 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
 
                   {opDef.needsDivisor && (
                     <div className="flex items-center gap-1">
-                      <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96]">على:</span>
+                      <span className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">على:</span>
                       <input
                         type="number"
                         value={cond.divisor ?? 2}
@@ -394,14 +400,14 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
                             divisor: parseInt(e.target.value, 10) || 1,
                           })
                         }
-                        className="w-20 px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]"
+                        className="w-20 px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]"
                       />
                     </div>
                   )}
 
                   {opDef.needsTargetValue && (
                     <div className="flex items-center gap-1">
-                      <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96]">القيمة:</span>
+                      <span className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">القيمة:</span>
                       <input
                         type="number"
                         value={cond.targetValue ?? 0}
@@ -410,7 +416,7 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
                             targetValue: parseInt(e.target.value, 10) || 0,
                           })
                         }
-                        className="w-24 px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]"
+                        className="w-24 px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]"
                       />
                     </div>
                   )}
@@ -423,7 +429,7 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
                           targetProperty: e.target.value as NumericPropertyKey,
                         })
                       }
-                      className="flex-1 min-w-[180px] px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#0F1419] dark:text-[#F4F0E7]"
+                      className="w-full sm:w-auto sm:flex-1 max-w-full px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#122B2A] dark:text-[#F4F0E7]"
                     >
                       {availableProps.map((p) => (
                         <option key={p.key} value={p.key}>
@@ -450,54 +456,61 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
         </div>
 
         {/* Live Neutral Statement Preview + Actions */}
-        <div className="p-3 rounded-[6px] bg-[#FAF8F2] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] mb-4 text-xs text-[#0F1419] dark:text-[#F4F0E7]">
-          <span className="font-bold text-[#1A5C5C] dark:text-[#79A9A0] ml-1">صياغة الفرضية:</span>
-          <span>{previewStatement}</span>
-        </div>
+        <div className="px-4 py-3.5 sm:px-6 space-y-3">
+          <div className="text-xs text-[#122B2A] dark:text-[#F4F0E7] leading-relaxed">
+            <span className="font-bold text-[#1A5C5C] dark:text-[#79A9A0] ml-1">صياغة الفرضية:</span>
+            <span>{previewStatement}</span>
+          </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <ResearchButton
-              variant="primary"
-              icon={<Play className="w-3.5 h-3.5" />}
-              onClick={handleRunDraft}
-            >
-              تشغيل اختبار الفرضية
-            </ResearchButton>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70">
+            <div className="flex flex-wrap items-center gap-2">
+              <ResearchButton
+                variant="primary"
+                icon={<Play className="w-3.5 h-3.5" />}
+                onClick={handleRunDraft}
+              >
+                تشغيل اختبار الفرضية
+              </ResearchButton>
 
-            <ResearchButton
-              variant="gold"
-              icon={<Save className="w-3.5 h-3.5" />}
-              onClick={handleSaveHypothesis}
-            >
-              حفظ الفرضية مع النتائج
-            </ResearchButton>
+              <ResearchButton
+                variant="gold"
+                icon={<Save className="w-3.5 h-3.5" />}
+                onClick={handleSaveHypothesis}
+              >
+                حفظ الفرضية مع النتائج
+              </ResearchButton>
 
-            {saveNotice && (
-              <span className="text-xs font-bold text-[#15803D] dark:text-[#22C55E]">
-                {saveNotice}
+              {saveNotice && (
+                <span className="text-xs font-bold text-[#15803D] dark:text-[#22C55E]">
+                  {saveNotice}
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4 text-xs font-mono tabular-nums">
+              <span>
+                المفحوص: <strong>{result.totalEvaluated.toLocaleString()}</strong>
               </span>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <StatChip label="إجمالي المفحوص" value={result.totalEvaluated.toLocaleString()} variant="neutral" />
-            <StatChip label="الحالات المحققة" value={result.matchedCount.toLocaleString()} variant="teal" />
-            <StatChip label="الحالات المخالفة" value={result.failedCount.toLocaleString()} variant="gold" />
-            <StatChip label="نسبة المطابقة" value={`${result.matchRate.toFixed(2)}%`} variant="neutral" />
+              <span>
+                المحققة: <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">{result.matchedCount.toLocaleString()}</strong>
+              </span>
+              <span>
+                المخالفة: <strong className="text-[#8C6B37] dark:text-[#C5A16A]">{result.failedCount.toLocaleString()}</strong>
+              </span>
+            </div>
           </div>
         </div>
-      </ResearchCard>
+      </section>
 
-      {/* Evaluation Cases (Always exposes BOTH Matched AND Failed / Counterexamples) */}
-      <ResearchCard padding="md" className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2 text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+      {/* Evaluation Cases (Exposes BOTH Matched AND Failed / Counterexamples) */}
+      <section className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] overflow-hidden">
+        <div className="px-4 py-3.5 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 text-sm font-bold text-[#122B2A] dark:text-[#F4F0E7]">
               <FlaskConical className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
               <span>نتائج التحقق العددي</span>
             </div>
-            <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
+            <p className="text-xs text-[#162E2D] dark:text-[#B7C1BC] mt-0.5">
               {result.statementText}
             </p>
           </div>
@@ -522,37 +535,37 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
         </div>
 
         {pagedCases.length === 0 ? (
-          <div className="p-6 text-center text-sm text-[#53605E] dark:text-[#B7C1BC]">
+          <div className="p-8 text-center text-sm text-[#162E2D] dark:text-[#B7C1BC]">
             لا توجد حالات في هذا القسم ({caseTab === 'matched' ? 'المحققة' : 'المخالفة'}).
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="divide-y divide-[#DED8C9]/70 dark:divide-[#33433F]/70">
             {pagedCases.map((rec, idx) => (
               <div
                 key={`${rec.globalPosition}-${idx}`}
-                className="p-3 rounded-[6px] bg-[#FAF8F2] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] space-y-2 text-xs"
+                className="px-4 py-3.5 sm:px-6 space-y-2 text-xs"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-quran text-lg font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    <span className={`${quranFontClass} text-lg text-[#122B2A] dark:text-[#F4F0E7]`}>
                       {rec.displayText}
                     </span>
-                    <span className="text-[#B8935F]">·</span>
-                    <span className="font-bold text-[#53605E] dark:text-[#B7C1BC]">
+                    <span className="text-[#C5A16A]">·</span>
+                    <span className="font-bold text-[#162E2D] dark:text-[#B7C1BC]">
                       {formatSurahName(rec.surahName)}
                       {rec.verseNumber ? ` (${rec.verseNumber})` : ''}
                     </span>
-                    <span className="text-[#B8935F]">·</span>
+                    <span className="text-[#C5A16A]">·</span>
                     <span className="font-mono tabular-nums text-[#8C6B37] dark:text-[#C5A16A]">
                       محلي #{rec.localPosition.toLocaleString()}
                     </span>
-                    <span className="text-[#B8935F]">·</span>
+                    <span className="text-[#C5A16A]">·</span>
                     <span className="font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">
                       عام #{rec.globalPosition.toLocaleString()}
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 shrink-0">
                     <span
                       className={`font-bold ${
                         rec.passed
@@ -573,8 +586,7 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
                   </div>
                 </div>
 
-                {/* Per-condition calculation breakdown */}
-                <div className="flex flex-wrap gap-2 pt-1.5 border-t border-[#DED8C9]/50 dark:border-[#33433F]/50 font-mono tabular-nums text-[11px]">
+                <div className="flex flex-wrap gap-2 font-mono tabular-nums text-[11px]">
                   {rec.conditionEvaluations.map((ev) => (
                     <span
                       key={ev.conditionId}
@@ -593,50 +605,60 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
           </div>
         )}
 
-        <PaginationBar
-          page={safePage}
-          totalPages={totalPages}
-          totalItems={activeCases.length}
-          pageSize={PAGE_SIZE}
-          onPageChange={setPage}
-        />
-      </ResearchCard>
+        <div className="px-4 py-3 sm:px-6 bg-[#FAF8F2] dark:bg-[#121C1B]">
+          <PaginationBar
+            page={safePage}
+            totalPages={totalPages}
+            totalItems={activeCases.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={setPage}
+          />
+        </div>
+      </section>
 
       {/* Saved Hypotheses Archive */}
-      <ResearchCard padding="md" className="space-y-3">
-        <SectionHeader
-          title="الفرضيات المحفوظة وإعادة الاختبار"
-          subtitle="استرجاع الفرضيات المحفوظة وإعادة تشغيلها على المصحف والمعيار الإحصائي النشط حالياً"
-          badge={`${savedList.length} محفوظة`}
-        />
+      <section className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] overflow-hidden">
+        <div className="px-4 py-3.5 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-base font-bold font-sans-arabic text-[#122B2A] dark:text-[#F4F0E7]">
+              الفرضيات المحفوظة وإعادة الاختبار
+            </h3>
+            <p className="text-xs text-[#162E2D] dark:text-[#B7C1BC]">
+              استرجاع الفرضيات المحفوظة وإعادة تشغيلها على المصحف والمعيار الإحصائي النشط حالياً
+            </p>
+          </div>
+          <span className="text-xs font-mono tabular-nums px-2 py-0.5 rounded-[4px] border border-[#C5A16A]/45 bg-[#F5F2E9] dark:bg-[#121C1B] text-[#8C6B37] dark:text-[#C5A16A]">
+            {savedList.length} محفوظة
+          </span>
+        </div>
 
         {savedList.length === 0 ? (
-          <p className="text-xs text-[#53605E] dark:text-[#B7C1BC]">
+          <p className="p-6 text-xs text-[#162E2D] dark:text-[#B7C1BC]">
             لم تُحفظ فرضيات بعد. اضغط «حفظ الفرضية مع النتائج» للاحتفاظ بأي فرضية وإعادة اختبارها لاحقاً.
           </p>
         ) : (
-          <div className="space-y-2.5">
+          <div className="divide-y divide-[#DED8C9]/70 dark:divide-[#33433F]/70">
             {savedList.map((entry) => (
               <div
                 key={entry.hypothesis.id}
-                className="p-3 rounded-[6px] bg-[#FAF8F2] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs"
+                className="px-4 py-3.5 sm:px-6 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs"
               >
-                <div className="space-y-1">
-                  <div className="font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7]">
+                <div className="space-y-1 min-w-0">
+                  <div className="font-bold text-sm text-[#122B2A] dark:text-[#F4F0E7]">
                     {entry.hypothesis.title}
                   </div>
-                  <div className="text-[#53605E] dark:text-[#B7C1BC]">
+                  <div className="text-[#162E2D] dark:text-[#B7C1BC]">
                     {formatHypothesisStatement(entry.hypothesis)}
                   </div>
-                  <div className="font-mono tabular-nums text-[11px] text-[#7B8885] dark:text-[#8B9B96] flex flex-wrap items-center gap-2">
+                  <div className="font-mono tabular-nums text-[11px] text-[#4D6260] dark:text-[#8B9B96] flex flex-wrap items-center gap-2">
                     <span>آخر تشغيل: {entry.lastRun.mushafType}</span>
-                    <span className="text-[#B8935F]">·</span>
+                    <span className="text-[#C5A16A]">·</span>
                     <span>{entry.lastRun.profileName}</span>
-                    <span className="text-[#B8935F]">·</span>
+                    <span className="text-[#C5A16A]">·</span>
                     <span>
                       محقق {entry.lastRun.matchedCount.toLocaleString()} / {entry.lastRun.totalEvaluated.toLocaleString()} ({entry.lastRun.matchRate.toFixed(1)}%)
                     </span>
-                    <span className="text-[#B8935F]">·</span>
+                    <span className="text-[#C5A16A]">·</span>
                     <span>مخالف {entry.lastRun.failedCount.toLocaleString()}</span>
                   </div>
                 </div>
@@ -645,7 +667,7 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
                   <button
                     type="button"
                     onClick={() => handleRetestSaved(entry)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] font-bold cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] bg-[#1A5C5C] dark:bg-[#2B7470] text-[#FAF8F2] font-bold cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     <span>إعادة الاختبار الآن</span>
@@ -656,7 +678,7 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
                       setDraft(entry.hypothesis);
                       setCommitted(entry.hypothesis);
                     }}
-                    className="px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B] text-[#122B2A] dark:text-[#F4F0E7] cursor-pointer"
                   >
                     تحميل
                   </button>
@@ -673,7 +695,7 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
             ))}
           </div>
         )}
-      </ResearchCard>
+      </section>
     </div>
   );
 };

@@ -7,11 +7,9 @@ import {
   PrimeScope,
 } from '../../utils/primePositionsEngine';
 import { formatSurahName } from '../../utils/arabic';
-import { ResearchCard } from '../ui/ResearchCard';
-import { SectionHeader } from '../ui/SectionHeader';
 import { SegmentedControl } from '../ui/SegmentedControl';
-import { StatChip } from '../ui/StatChip';
 import { PaginationBar } from './PaginationBar';
+import { ConnectedSurahPrimeReader } from './ConnectedSurahPrimeReader';
 
 interface PrimeVersesSectionProps {
   index: QuranicPositionIndex;
@@ -21,6 +19,8 @@ interface PrimeVersesSectionProps {
   onSurahChange: (surahNumber: number) => void;
   onOpenInReader: (surahNumber: number, verseNumber?: number) => void;
 }
+
+type VersesViewMode = 'list' | 'connected';
 
 const PAGE_SIZE = 20;
 
@@ -33,6 +33,7 @@ export const PrimeVersesSection: React.FC<PrimeVersesSectionProps> = ({
   onOpenInReader,
 }) => {
   const [coordinateMode, setCoordinateMode] = useState<PrimeCoordinateMode>('local');
+  const [viewMode, setViewMode] = useState<VersesViewMode>('list');
   const [filterText, setFilterText] = useState('');
   const [page, setPage] = useState(1);
 
@@ -40,6 +41,12 @@ export const PrimeVersesSection: React.FC<PrimeVersesSectionProps> = ({
     () => extractPrimeVerses(index, scope, coordinateMode, surahNumber),
     [index, scope, coordinateMode, surahNumber]
   );
+
+  const connectedSurahVerses = useMemo(() => {
+    if (viewMode !== 'connected') return [];
+    if (scope === 'surah') return rawItems;
+    return extractPrimeVerses(index, 'surah', coordinateMode, surahNumber);
+  }, [viewMode, scope, rawItems, index, coordinateMode, surahNumber]);
 
   const filteredItems = useMemo(() => {
     const q = filterText.trim();
@@ -62,7 +69,7 @@ export const PrimeVersesSection: React.FC<PrimeVersesSectionProps> = ({
 
   useEffect(() => {
     setPage(1);
-  }, [scope, coordinateMode, surahNumber, filterText, index]);
+  }, [scope, coordinateMode, surahNumber, filterText, viewMode, index]);
 
   const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -77,29 +84,41 @@ export const PrimeVersesSection: React.FC<PrimeVersesSectionProps> = ({
   );
 
   const totalDenominator = activeBounds ? activeBounds.totalVerses : index.totalVerses;
-  const primePercentage = totalDenominator > 0 ? ((rawItems.length / totalDenominator) * 100).toFixed(2) : '0.00';
+  const primePercentage =
+    totalDenominator > 0 ? ((rawItems.length / totalDenominator) * 100).toFixed(2) : '0.00';
+
+  const isWarsh = index.mushafType === 'madani';
+  const quranFontClass = isWarsh ? 'font-quran-warsh' : 'font-quran-hafs';
 
   return (
     <div className="space-y-4">
-      <ResearchCard padding="md">
-        <SectionHeader
-          title="الآيات ذات المواضع الأولية"
-          subtitle="استخراج الآيات التي يقع رقمها ضمن مجموعة الأعداد الأولية وفق الفهرسة المحلية (داخل السورة) أو الفهرسة العامة (في كامل المصحف)"
-          badge={`${rawItems.length.toLocaleString()} آية أولية`}
-        />
+      <section className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] overflow-hidden">
+        <div className="px-4 py-4 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <h2 className="text-lg font-bold font-sans-arabic text-[#122B2A] dark:text-[#F4F0E7]">
+              الآيات ذات المواضع الأولية
+            </h2>
+            <p className="text-xs text-[#162E2D] dark:text-[#B7C1BC]">
+              استخراج الآيات التي يقع رقمها ضمن الأعداد الأولية محلياً (داخل السورة) أو عاماً (في المصحف)
+            </p>
+          </div>
+          <span className="text-xs font-mono tabular-nums px-2.5 py-1 rounded-[4px] border border-[#C5A16A]/50 bg-[#F5F2E9] dark:bg-[#121C1B] text-[#8C6B37] dark:text-[#C5A16A] font-bold shrink-0">
+            {rawItems.length.toLocaleString()} / {totalDenominator.toLocaleString()} ({primePercentage}%)
+          </span>
+        </div>
 
         {/* Scope & Coordinate Mode Controls */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 mb-4">
-          <div className="p-3 rounded-[6px] bg-[#F1ECE0] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] space-y-2">
-            <div className="text-xs font-bold text-[#53605E] dark:text-[#B7C1BC]">نطاق البحث:</div>
+        <div className="px-4 py-3.5 sm:px-6 bg-[#F5F2E9] dark:bg-[#121C1B] border-b border-[#DED8C9] dark:border-[#33433F] grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="space-y-1.5 min-w-0">
+            <div className="text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">نطاق البحث:</div>
             <div className="flex flex-wrap items-center gap-2">
               <SegmentedControl<PrimeScope>
                 size="sm"
                 value={scope}
                 onChange={onScopeChange}
                 options={[
-                  { value: 'quran', label: 'القرآن كاملاً' },
                   { value: 'surah', label: 'داخل سورة محددة' },
+                  { value: 'quran', label: 'القرآن كاملاً' },
                 ]}
               />
               {scope === 'surah' && (
@@ -107,7 +126,7 @@ export const PrimeVersesSection: React.FC<PrimeVersesSectionProps> = ({
                   value={surahNumber}
                   onChange={(e) => onSurahChange(parseInt(e.target.value, 10))}
                   aria-label="اختيار السورة"
-                  className="flex-1 min-w-[180px] px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#172322] text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
+                  className="w-full sm:w-auto sm:flex-1 max-w-full px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#172322] text-xs font-bold text-[#122B2A] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
                 >
                   {index.surahBounds.map((b) => (
                     <option key={b.surahNumber} value={b.surahNumber}>
@@ -119,83 +138,100 @@ export const PrimeVersesSection: React.FC<PrimeVersesSectionProps> = ({
             </div>
           </div>
 
-          <div className="p-3 rounded-[6px] bg-[#F1ECE0] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] space-y-2">
-            <div className="text-xs font-bold text-[#53605E] dark:text-[#B7C1BC]">نوع الموضع المفحوص:</div>
+          <div className="space-y-1.5 min-w-0">
+            <div className="text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">نوع الموضع المفحوص:</div>
             <SegmentedControl<PrimeCoordinateMode>
               size="sm"
               value={coordinateMode}
               onChange={setCoordinateMode}
               options={[
-                { value: 'local', label: 'الموضع المحلي (رقم الآية داخل السورة)' },
-                { value: 'global', label: 'الموضع العام (رقم الآية في المصحف)' },
+                { value: 'local', label: 'الموضع المحلي (داخل السورة)' },
+                { value: 'global', label: 'الموضع العام (في المصحف)' },
               ]}
             />
           </div>
         </div>
 
-        {/* Summary KPIs + Text/Number Filter */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <StatChip label="النتائج الأولية" value={rawItems.length.toLocaleString()} variant="teal" />
-            <StatChip
-              label="إجمالي النطاق"
-              value={totalDenominator.toLocaleString()}
-              unit="آية"
-              variant="neutral"
-            />
-            <StatChip label="النسبة" value={`${primePercentage}%`} variant="gold" />
-          </div>
+        {/* View Switcher & Text/Number Filter */}
+        <div className="px-4 py-3.5 sm:px-6 flex flex-wrap items-center justify-between gap-3">
+          <SegmentedControl<VersesViewMode>
+            size="sm"
+            value={viewMode}
+            onChange={setViewMode}
+            options={[
+              { value: 'list', label: 'عرض تسلسلي' },
+              { value: 'connected', label: 'عرض السورة متصلة' },
+            ]}
+          />
 
-          <div className="relative w-full sm:w-72">
-            <Search className="w-3.5 h-3.5 text-[#7B8885] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="relative w-full sm:w-72 min-w-0">
+            <Search className="w-3.5 h-3.5 text-[#4D6260] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={filterText}
               onChange={(e) => setFilterText(e.target.value)}
               placeholder="بحث برقم الآية أو نصها أو السورة..."
-              className="w-full pr-8 pl-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
+              className="w-full pr-8 pl-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#122B2A] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
             />
           </div>
         </div>
-      </ResearchCard>
+      </section>
 
-      {/* Results List */}
-      {pagedItems.length === 0 ? (
-        <ResearchCard padding="lg" className="text-center text-sm text-[#53605E] dark:text-[#B7C1BC]">
+      {viewMode === 'connected' ? (
+        <ConnectedSurahPrimeReader
+          mode="verses"
+          index={index}
+          surahNumber={surahNumber}
+          coordinateMode={coordinateMode}
+          primeVerses={connectedSurahVerses}
+          activeFilterQuery={filterText}
+          onSurahChange={onSurahChange}
+          onOpenInReader={onOpenInReader}
+        />
+      ) : pagedItems.length === 0 ? (
+        <div className="p-8 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-center text-sm text-[#162E2D] dark:text-[#B7C1BC]">
           لا توجد آيات بمواضع أولية مطابقة في هذا النطاق.
-        </ResearchCard>
+        </div>
       ) : (
         <div className="space-y-3">
           {pagedItems.map((item) => (
-            <ResearchCard key={`${item.globalPosition}-${item.coordinateMode}`} padding="md">
-              <div className="flex flex-wrap items-start justify-between gap-3 pb-2.5 mb-2.5 border-b border-[#DED8C9]/60 dark:border-[#33433F]/60">
-                <div className="space-y-1">
+            <article
+              key={`${item.globalPosition}-${item.coordinateMode}`}
+              className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] overflow-hidden"
+            >
+              <div className="px-4 py-3 sm:px-5 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70 flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="font-bold font-heading text-base text-[#0F1419] dark:text-[#F4F0E7]">
+                    <span className="font-bold font-heading text-base text-[#122B2A] dark:text-[#F4F0E7]">
                       {formatSurahName(item.verse.surahName)}
                     </span>
-                    <span className="text-[#B8935F]">·</span>
+                    <span className="text-[#C5A16A]">·</span>
                     <span className="font-mono tabular-nums font-bold text-[#8C6B37] dark:text-[#C5A16A]">
                       الآية المحلية: #{item.localPosition.toLocaleString()}
                     </span>
-                    <span className="text-[#B8935F]">·</span>
+                    <span className="text-[#C5A16A]">·</span>
                     <span className="font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
                       الموضع العام: #{item.globalPosition.toLocaleString()}
                     </span>
-                    <span className="text-[#B8935F]">·</span>
-                    <span className="font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
+                    <span className="text-[#C5A16A]">·</span>
+                    <span className="font-mono tabular-nums text-[#4D6260] dark:text-[#B7C1BC]">
                       {item.verse.wordCount.toLocaleString()} كلمة / {item.verse.charCount.toLocaleString()} حرفاً
                     </span>
                   </div>
-                  <div className="text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
-                    سبب الظهور: <span className="font-bold text-[#1A5C5C] dark:text-[#79A9A0]">{item.reasonText}</span>
+                  <div className="text-[11px] text-[#162E2D] dark:text-[#B7C1BC]">
+                    سبب الظهور:{' '}
+                    <span className="font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
+                      {item.reasonText}
+                    </span>
                   </div>
                 </div>
 
                 <button
                   type="button"
-                  onClick={() => onOpenInReader(item.verse.surahNumber, item.verse.verseNumberInSurah)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] bg-[#1A5C5C]/10 hover:bg-[#1A5C5C]/20 text-[#1A5C5C] dark:text-[#79A9A0] border border-[#1A5C5C]/20 text-xs font-bold cursor-pointer transition-colors shrink-0"
+                  onClick={() =>
+                    onOpenInReader(item.verse.surahNumber, item.verse.verseNumberInSurah)
+                  }
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] bg-[#1A5C5C]/10 hover:bg-[#1A5C5C]/20 text-[#1A5C5C] dark:text-[#79A9A0] border border-[#1A5C5C]/25 text-xs font-bold cursor-pointer transition-colors shrink-0"
                 >
                   <BookOpen className="w-3.5 h-3.5" />
                   <span>فتح في المصحف</span>
@@ -203,7 +239,7 @@ export const PrimeVersesSection: React.FC<PrimeVersesSectionProps> = ({
               </div>
 
               <div
-                className="p-3.5 rounded-[6px] bg-[#FAF8F2] dark:bg-[#121C1B] border border-[#DED8C9]/70 dark:border-[#33433F]/70 font-quran text-xl leading-[2.3] text-[#0F1419] dark:text-[#F4F0E7]"
+                className={`px-4 py-3.5 sm:px-5 bg-[#FAF8F2] dark:bg-[#121C1B] ${quranFontClass} text-xl leading-[2.3] text-[#122B2A] dark:text-[#F4F0E7]`}
                 dir="rtl"
               >
                 {item.verse.textUthmani}{' '}
@@ -211,7 +247,7 @@ export const PrimeVersesSection: React.FC<PrimeVersesSectionProps> = ({
                   ۝{item.verse.verseNumberInSurah}
                 </span>
               </div>
-            </ResearchCard>
+            </article>
           ))}
 
           <PaginationBar

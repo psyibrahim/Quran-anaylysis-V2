@@ -7,10 +7,7 @@ import {
   PrimeElementKind,
 } from '../../utils/primePositionsEngine';
 import { formatSurahName } from '../../utils/arabic';
-import { ResearchCard } from '../ui/ResearchCard';
-import { SectionHeader } from '../ui/SectionHeader';
 import { SegmentedControl } from '../ui/SegmentedControl';
-import { StatChip } from '../ui/StatChip';
 
 interface PrimeDistributionMapProps {
   index: QuranicPositionIndex;
@@ -23,6 +20,16 @@ interface PrimeDistributionMapProps {
 
 type DistSortKey = 'surah' | 'count' | 'percentage' | 'total';
 type DistFilter = 'all' | 'prime-surahs' | 'meccan' | 'medinan';
+
+/**
+ * Computes exact proportional bar width on a unified 0%..100% scale.
+ * Never normalizes against the highest surah count in view, so e.g. 20% = 20% width.
+ */
+export function computeProportionalBarWidth(percentage: number): number {
+  if (!Number.isFinite(percentage) || percentage <= 0) return 0;
+  if (percentage >= 100) return 100;
+  return percentage;
+}
 
 export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
   index,
@@ -63,11 +70,6 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
     });
   }, [summary.rows, filterMode, sortBy, sortDir]);
 
-  const maxCountInView = useMemo(
-    () => filteredAndSortedRows.reduce((m, r) => Math.max(m, r.primeCount), 1),
-    [filteredAndSortedRows]
-  );
-
   const kindLabel =
     elementKind === 'verse' ? 'الآيات' : elementKind === 'word' ? 'الكلمات' : 'الوحدات الحرفية';
 
@@ -82,17 +84,29 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
 
   return (
     <div className="space-y-4">
-      <ResearchCard padding="md">
-        <SectionHeader
-          title="خريطة التوزيع الأولي عبر السور الـ 114"
-          subtitle="تحليل عددي لكثافة المواضع الأولية ونسبتها من مجموع مواضع كل سورة مع إمكانية المقارنة والانتقال المباشر لنتائج السورة"
-          badge={`${summary.totalPrimes.toLocaleString()} موضع أولي`}
-        />
+      {/* Main Unified Control & Density Panel */}
+      <section className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] overflow-hidden">
+        {/* Header */}
+        <div className="px-4 py-4 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <h2 className="text-lg font-bold font-sans-arabic text-[#122B2A] dark:text-[#F4F0E7]">
+              خريطة التوزيع الأولي عبر السور الـ 114
+            </h2>
+            <p className="text-xs text-[#162E2D] dark:text-[#B7C1BC]">
+              مقارنة كثافة المواضع الأولية ونسبتها الحقيقية من مجموع مواضع كل سورة على مقياس موحد (0% – 100%)
+            </p>
+          </div>
+          <span className="text-xs font-mono tabular-nums px-2.5 py-1 rounded-[4px] border border-[#C5A16A]/50 bg-[#F5F2E9] dark:bg-[#121C1B] text-[#8C6B37] dark:text-[#C5A16A] font-bold shrink-0">
+            {summary.totalPrimes.toLocaleString()} موضع أولي
+          </span>
+        </div>
 
-        {/* Level & Coordinate Selectors */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 mb-4">
-          <div className="p-3 rounded-[6px] bg-[#F1ECE0] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] space-y-2">
-            <div className="text-xs font-bold text-[#53605E] dark:text-[#B7C1BC]">تطبيق التوزيع على مستوى:</div>
+        {/* Selectors Row (Hairline Band, No Nested Cards) */}
+        <div className="px-4 py-3.5 sm:px-6 bg-[#F5F2E9] dark:bg-[#121C1B] border-b border-[#DED8C9] dark:border-[#33433F] grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-1.5 min-w-0">
+            <div className="text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">
+              مستوى التحليل:
+            </div>
             <SegmentedControl<Exclude<PrimeElementKind, 'surah'>>
               size="sm"
               value={elementKind}
@@ -105,87 +119,86 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
             />
           </div>
 
-          <div className="p-3 rounded-[6px] bg-[#F1ECE0] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] space-y-2">
-            <div className="text-xs font-bold text-[#53605E] dark:text-[#B7C1BC]">مرجعية الترقيم:</div>
+          <div className="space-y-1.5 min-w-0">
+            <div className="text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">
+              مرجعية الترقيم:
+            </div>
             <SegmentedControl<PrimeCoordinateMode>
               size="sm"
               value={coordinateMode}
               onChange={setCoordinateMode}
               options={[
                 { value: 'local', label: 'الموضع المحلي (داخل كل سورة)' },
-                { value: 'global', label: 'الموضع العام (تسلسل المصحف)' },
+                { value: 'global', label: 'الموضع العام (في المصحف)' },
               ]}
             />
           </div>
         </div>
 
-        {/* Summary KPIs */}
-        <div className="flex flex-wrap items-center gap-2 mb-4">
-          <StatChip
-            label={`إجمالي ${kindLabel} الأولية`}
-            value={summary.totalPrimes.toLocaleString()}
-            variant="teal"
-          />
-          <StatChip
-            label="النسبة العامة"
-            value={`${summary.overallPercentage.toFixed(2)}%`}
-            variant="gold"
-          />
-          <StatChip
-            label="السور الحاوية لمواضع أولية"
-            value={`${summary.surahsWithPrimes} / 114`}
-            variant="neutral"
-          />
-          {summary.maxByCount && (
-            <StatChip
-              label="الأكثر عدداً"
-              value={`${formatSurahName(summary.maxByCount.surahName)} (${summary.maxByCount.primeCount.toLocaleString()})`}
-              variant="neutral"
-            />
-          )}
-          {summary.maxByPercentage && (
-            <StatChip
-              label="الأعلى نسبة"
-              value={`${formatSurahName(summary.maxByPercentage.surahName)} (${summary.maxByPercentage.percentage.toFixed(1)}%)`}
-              variant="neutral"
-            />
-          )}
+        {/* Clean Summary Metrics Strip */}
+        <div className="px-4 py-3 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div>
+            <div className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">إجمالي {kindLabel} الأولية</div>
+            <div className="text-base font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">
+              {summary.totalPrimes.toLocaleString()}
+            </div>
+          </div>
+          <div>
+            <div className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">النسبة العامة</div>
+            <div className="text-base font-bold font-mono tabular-nums text-[#8C6B37] dark:text-[#C5A16A]">
+              {summary.overallPercentage.toFixed(2)}%
+            </div>
+          </div>
+          <div>
+            <div className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">السور الحاوية لمواضع أولية</div>
+            <div className="text-base font-bold font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]">
+              {summary.surahsWithPrimes} / 114
+            </div>
+          </div>
+          <div>
+            <div className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">الأعلى نسبة من السورة</div>
+            <div className="text-sm font-bold text-[#122B2A] dark:text-[#F4F0E7] truncate">
+              {summary.maxByPercentage
+                ? `${formatSurahName(summary.maxByPercentage.surahName)} (${summary.maxByPercentage.percentage.toFixed(1)}%)`
+                : '—'}
+            </div>
+          </div>
         </div>
 
-        {/* Visual Heat Strip across 114 Surahs (Informational Density Matrix) */}
-        <div className="p-3 rounded-[6px] bg-[#FAF8F2] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] space-y-2 mb-4">
+        {/* 114-Surah Responsive Heat Matrix */}
+        <div className="px-4 py-4 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-              الشريط البصري لنسب الكثافة الأولية عبر السور (1 — 114)
+            <span className="font-bold text-[#122B2A] dark:text-[#F4F0E7]">
+              خريطة الكثافة الأولية للسور (1 — 114)
             </span>
-            <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96]">
-              انقر على أي خلية سورة للانتقال إلى نتائجها التفصيلية
+            <span className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">
+              انقر على أي سورة للانتقال إلى مواضعها التفصيلية
             </span>
           </div>
-          <div className="grid grid-cols-12 sm:grid-cols-19 md:grid-cols-[repeat(38,minmax(0,1fr))] gap-1">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(2.35rem,1fr))] gap-1.5">
             {summary.rows.map((row) => {
-              const intensity = row.percentage > 0 ? Math.min(1, row.percentage / 60) : 0;
-              const bgOpacity = row.primeCount === 0 ? 0.06 : 0.2 + intensity * 0.8;
+              const clampedPct = computeProportionalBarWidth(row.percentage);
+              const bgOpacity = row.primeCount === 0 ? 0.08 : 0.16 + (clampedPct / 100) * 0.84;
               return (
                 <button
                   key={row.surahNumber}
                   type="button"
                   onClick={() => onNavigateToSurahResults(elementKind, row.surahNumber)}
-                  title={`${row.surahNumber}. ${formatSurahName(row.surahName)}: ${row.primeCount.toLocaleString()} من ${row.totalInSurah.toLocaleString()} (${row.percentage.toFixed(1)}%)`}
+                  title={`${row.surahNumber}. ${formatSurahName(row.surahName)}: ${row.primeCount.toLocaleString()} من ${row.totalInSurah.toLocaleString()} (${row.percentage.toFixed(2)}%)`}
                   style={{
                     backgroundColor:
                       row.primeCount === 0
                         ? 'rgba(123, 136, 133, 0.12)'
                         : `rgba(26, 92, 92, ${bgOpacity.toFixed(2)})`,
                   }}
-                  className={`h-7 rounded-[3px] border text-[10px] font-mono tabular-nums flex items-center justify-center cursor-pointer transition-transform hover:scale-110 ${
+                  className={`h-8 rounded-[4px] border text-[11px] font-mono tabular-nums flex items-center justify-center cursor-pointer transition-colors hover:ring-2 hover:ring-[#C5A16A] ${
                     row.isSurahNumberPrime
-                      ? 'border-[#B8935F] dark:border-[#C5A16A] font-bold'
-                      : 'border-[#DED8C9]/70 dark:border-[#33433F]/70'
+                      ? 'border-[#C5A16A] font-bold'
+                      : 'border-[#DED8C9] dark:border-[#33433F]'
                   } ${
                     bgOpacity > 0.55
-                      ? 'text-[#F4F0E7]'
-                      : 'text-[#0F1419] dark:text-[#F4F0E7]'
+                      ? 'text-[#FAF8F2]'
+                      : 'text-[#122B2A] dark:text-[#F4F0E7]'
                   }`}
                 >
                   {row.surahNumber}
@@ -193,19 +206,19 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
               );
             })}
           </div>
-          <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#53605E] dark:text-[#B7C1BC] pt-1">
-            <span>الحدود الذهبية: سور أرقامها أولية</span>
-            <span className="text-[#B8935F]">·</span>
-            <span>تدرج اللون: نسبة المواضع الأولية من إجمالي مواضع السورة</span>
+          <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#4D6260] dark:text-[#8B9B96] pt-1">
+            <span>الإطار الذهبي: سور أرقامها أولية</span>
+            <span className="text-[#C5A16A]">·</span>
+            <span>شدة التظليل متناسبة طردياً مع النسبة المئوية (0%–100%)</span>
           </div>
         </div>
 
-        {/* Table Filter & Sort Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex flex-wrap rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0] dark:bg-[#121C1B] p-0.5 text-xs">
+        {/* Table Filter & Sort Controls */}
+        <div className="px-4 py-3 sm:px-6 bg-[#F5F2E9] dark:bg-[#121C1B] flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex flex-wrap rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#172322] p-0.5 text-xs">
             {([
               { id: 'all', label: 'جميع السور (114)' },
-              { id: 'prime-surahs', label: 'السور الأولية رقمياً (30)' },
+              { id: 'prime-surahs', label: 'السور الأولية (30)' },
               { id: 'meccan', label: 'المكية' },
               { id: 'medinan', label: 'المدنية' },
             ] as const).map((opt) => (
@@ -215,8 +228,8 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
                 onClick={() => setFilterMode(opt.id)}
                 className={`px-2.5 py-1 rounded-[4px] cursor-pointer transition-colors ${
                   filterMode === opt.id
-                    ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] font-bold'
-                    : 'text-[#53605E] dark:text-[#B7C1BC]'
+                    ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#FAF8F2] font-bold'
+                    : 'text-[#162E2D] dark:text-[#B7C1BC]'
                 }`}
               >
                 {opt.label}
@@ -225,7 +238,7 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="text-[#7B8885] dark:text-[#8B9B96] font-bold">ترتيب:</span>
+            <span className="text-[#4D6260] dark:text-[#8B9B96] font-bold">ترتيب:</span>
             {([
               { key: 'surah', label: 'رقم السورة' },
               { key: 'count', label: 'عدد الأولية' },
@@ -238,8 +251,8 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
                 onClick={() => handleSort(btn.key)}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border cursor-pointer ${
                   sortBy === btn.key
-                    ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] border-[#1A5C5C] font-bold'
-                    : 'bg-[#FBF9F2] dark:bg-[#172322] text-[#53605E] dark:text-[#B7C1BC] border-[#DED8C9] dark:border-[#33433F]'
+                    ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#FAF8F2] border-[#1A5C5C] font-bold'
+                    : 'bg-[#FAF8F2] dark:bg-[#172322] text-[#162E2D] dark:text-[#B7C1BC] border-[#DED8C9] dark:border-[#33433F]'
                 }`}
               >
                 <span>{btn.label}</span>
@@ -248,72 +261,98 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
             ))}
           </div>
         </div>
-      </ResearchCard>
+      </section>
 
-      {/* Comparison Table */}
-      <ResearchCard padding="md">
-        <div className="overflow-x-auto">
+      {/* Proportional Comparison Table */}
+      <section className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] overflow-hidden">
+        <div className="overflow-x-auto max-w-full">
           <table className="w-full text-right border-collapse text-xs">
             <thead>
-              <tr className="border-b border-[#DED8C9] dark:border-[#33433F] text-[#7B8885] dark:text-[#8B9B96]">
-                <th className="py-2 px-2 font-bold">#</th>
-                <th className="py-2 px-2 font-bold">السورة</th>
-                <th className="py-2 px-2 font-bold">المواضع الأولية</th>
-                <th className="py-2 px-2 font-bold">إجمالي {kindLabel}</th>
-                <th className="py-2 px-2 font-bold">النسبة من السورة</th>
-                <th className="py-2 px-2 font-bold w-48">التمثيل النسبي</th>
-                <th className="py-2 px-2 font-bold">إجراءات</th>
+              <tr className="border-b border-[#DED8C9] dark:border-[#33433F] bg-[#F5F2E9] dark:bg-[#121C1B] text-[#162E2D] dark:text-[#B7C1BC]">
+                <th className="py-2.5 px-3 font-bold">#</th>
+                <th className="py-2.5 px-3 font-bold">السورة</th>
+                <th className="py-2.5 px-3 font-bold whitespace-nowrap">المواضع الأولية</th>
+                <th className="py-2.5 px-3 font-bold whitespace-nowrap">إجمالي {kindLabel}</th>
+                <th className="py-2.5 px-3 font-bold min-w-[230px]">
+                  <div className="flex flex-col gap-1">
+                    <span>التمثيل النسبي والنسبة المئوية</span>
+                    <div className="flex items-center gap-2 font-mono text-[10px] font-normal text-[#4D6260] dark:text-[#8B9B96]">
+                      <div className="flex-1 flex justify-between" dir="ltr">
+                        <span>0%</span>
+                        <span>50%</span>
+                        <span>100%</span>
+                      </div>
+                      <span className="w-14 text-left">القيمة</span>
+                    </div>
+                  </div>
+                </th>
+                <th className="py-2.5 px-3 font-bold">إجراءات</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#DED8C9]/50 dark:divide-[#33433F]/50">
+            <tbody className="divide-y divide-[#DED8C9]/70 dark:divide-[#33433F]/70">
               {filteredAndSortedRows.map((row) => {
-                const barWidth = maxCountInView > 0 ? (row.primeCount / maxCountInView) * 100 : 0;
+                const barWidth = computeProportionalBarWidth(row.percentage);
                 return (
-                  <tr key={row.surahNumber} className="hover:bg-[#F1ECE0]/50 dark:hover:bg-[#121C1B]/60">
-                    <td className="py-2 px-2 font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
+                  <tr
+                    key={row.surahNumber}
+                    className="hover:bg-[#F5F2E9]/70 dark:hover:bg-[#121C1B]/60 transition-colors"
+                  >
+                    <td className="py-2.5 px-3 font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
                       {row.surahNumber}
                     </td>
-                    <td className="py-2 px-2">
-                      <span className="font-bold font-heading text-sm text-[#0F1419] dark:text-[#F4F0E7]">
+                    <td className="py-2.5 px-3">
+                      <div className="font-bold font-heading text-sm text-[#122B2A] dark:text-[#F4F0E7]">
                         {formatSurahName(row.surahName)}
-                      </span>
-                      <span className="text-[#B8935F] mx-1.5">·</span>
-                      <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96]">
+                      </div>
+                      <div className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">
                         {row.isMeccan ? 'مكية' : 'مدنية'}
                         {row.isSurahNumberPrime ? ' · رقمها أولي' : ''}
-                      </span>
-                    </td>
-                    <td className="py-2 px-2 font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
-                      {row.primeCount.toLocaleString()}
-                    </td>
-                    <td className="py-2 px-2 font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
-                      {row.totalInSurah.toLocaleString()}
-                    </td>
-                    <td className="py-2 px-2 font-mono tabular-nums font-bold text-[#8C6B37] dark:text-[#C5A16A]">
-                      {row.percentage.toFixed(2)}%
-                    </td>
-                    <td className="py-2 px-2">
-                      <div className="w-full h-2.5 rounded-[3px] bg-[#F1ECE0] dark:bg-[#121C1B] overflow-hidden border border-[#DED8C9]/60 dark:border-[#33433F]/60">
-                        <div
-                          className="h-full bg-[#1A5C5C] dark:bg-[#2B7470]"
-                          style={{ width: `${Math.max(row.primeCount > 0 ? 2 : 0, barWidth)}%` }}
-                        />
                       </div>
                     </td>
-                    <td className="py-2 px-2">
+                    <td className="py-2.5 px-3 font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
+                      {row.primeCount.toLocaleString()}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono tabular-nums text-[#162E2D] dark:text-[#B7C1BC]">
+                      {row.totalInSurah.toLocaleString()}
+                    </td>
+                    <td className="py-2.5 px-3" data-surah-bar-cell={row.surahNumber}>
+                      <div className="flex items-center gap-2.5">
+                        <div
+                          className="flex-1 h-3 rounded-[3px] bg-[#F5F2E9] dark:bg-[#121C1B] overflow-hidden border border-[#DED8C9] dark:border-[#33433F] relative"
+                          dir="ltr"
+                          title={`النسبة: ${row.percentage.toFixed(2)}%`}
+                        >
+                          {/* Subtle 50% midpoint guide */}
+                          <span
+                            aria-hidden="true"
+                            className="absolute inset-y-0 left-1/2 w-px bg-[#DED8C9] dark:bg-[#33433F]"
+                          />
+                          <div
+                            data-testid={`dist-bar-${row.surahNumber}`}
+                            data-bar-width={barWidth.toFixed(4)}
+                            className="h-full bg-[#1A5C5C] dark:bg-[#2B7470]"
+                            style={{ width: `${barWidth}%` }}
+                          />
+                        </div>
+                        <span className="w-14 shrink-0 text-left font-mono tabular-nums font-bold text-[#8C6B37] dark:text-[#C5A16A]">
+                          {row.percentage.toFixed(2)}%
+                        </span>
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-3">
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => onNavigateToSurahResults(elementKind, row.surahNumber)}
                           className="inline-flex items-center gap-1 px-2 py-1 rounded-[5px] bg-[#1A5C5C]/10 hover:bg-[#1A5C5C]/20 text-[#1A5C5C] dark:text-[#79A9A0] font-bold cursor-pointer whitespace-nowrap"
                         >
-                          <span>عرض النتائج</span>
+                          <span>النتائج</span>
                           <ArrowLeft className="w-3 h-3" />
                         </button>
                         <button
                           type="button"
                           onClick={() => onOpenInReader(row.surahNumber, 1)}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer whitespace-nowrap"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] text-[#162E2D] dark:text-[#B7C1BC] hover:text-[#122B2A] dark:hover:text-[#F4F0E7] cursor-pointer whitespace-nowrap"
                         >
                           <BookOpen className="w-3 h-3" />
                           <span>المصحف</span>
@@ -326,7 +365,7 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
             </tbody>
           </table>
         </div>
-      </ResearchCard>
+      </section>
     </div>
   );
 };

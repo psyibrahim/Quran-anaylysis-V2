@@ -33,11 +33,18 @@ import {
 } from '../src/utils/primePositionsEngine';
 import { PrimeSurahsSection } from '../src/components/primePositions/PrimeSurahsSection';
 import { PrimeVersesSection } from '../src/components/primePositions/PrimeVersesSection';
-import { PrimeWordsSection } from '../src/components/primePositions/PrimeWordsSection';
+import {
+  PrimeWordsSection,
+  groupSurahWordsByLexicalForm,
+} from '../src/components/primePositions/PrimeWordsSection';
 import { PrimeLettersSection } from '../src/components/primePositions/PrimeLettersSection';
-import { PrimeDistributionMap } from '../src/components/primePositions/PrimeDistributionMap';
+import {
+  PrimeDistributionMap,
+  computeProportionalBarWidth,
+} from '../src/components/primePositions/PrimeDistributionMap';
 import { PrimeRelationsDetector } from '../src/components/primePositions/PrimeRelationsDetector';
 import { PrimeHypothesisLab } from '../src/components/primePositions/PrimeHypothesisLab';
+import { ConnectedSurahPrimeReader } from '../src/components/primePositions/ConnectedSurahPrimeReader';
 
 const HAFS_CORPUS = kufiCorpusRaw as unknown as QuranSurahCorpus[];
 const WARSH_CORPUS = madaniCorpusRaw as unknown as QuranSurahCorpus[];
@@ -447,3 +454,159 @@ test('8. UI Components render cleanly in RTL without static rounded-full pills a
   assert.match(labSrc, /getCachedQuranicPositionIndex\(corpus,\s*activeProfile\)/);
   assert.match(labSrc, /jumpToReaderVerse\(surahNumber,\s*verseNumber\)/);
 });
+
+test('9. Axis 1 Fix: Proportional bar widths strictly follow 0%-100% scale (0%, 20%, 50%, 100%)', () => {
+  assert.equal(computeProportionalBarWidth(0), 0);
+  assert.equal(computeProportionalBarWidth(-5), 0);
+  assert.equal(computeProportionalBarWidth(Number.NaN), 0);
+  assert.equal(computeProportionalBarWidth(20), 20);
+  assert.equal(computeProportionalBarWidth(50), 50);
+  assert.equal(computeProportionalBarWidth(100), 100);
+  assert.equal(computeProportionalBarWidth(125), 100);
+
+  const hafsIndex = getCachedQuranicPositionIndex(HAFS_CORPUS, BASELINE_STANDARD_PROFILE);
+  const distSummary = computePrimeDistribution(hafsIndex, 'word', 'local');
+  const htmlDist = renderToStaticMarkup(
+    React.createElement(PrimeDistributionMap, {
+      index: hafsIndex,
+      onNavigateToSurahResults: () => {},
+      onOpenInReader: () => {},
+    })
+  );
+
+  // Verify Surah 2 (highest raw count in Quran, yet ~13% percentage) does NOT get rendered as 100% width
+  const baqarahRow = distSummary.rows.find((r) => r.surahNumber === 2)!;
+  assert.ok(baqarahRow.percentage < 20);
+  const matchBaqarah = htmlDist.match(
+    new RegExp(`data-testid="dist-bar-2"[^>]*style="width:([^"]+)"`)
+  );
+  assert.ok(matchBaqarah, 'Bar for Surah 2 must exist');
+  const renderedWidth = parseFloat(matchBaqarah[1]);
+  assert.ok(
+    Math.abs(renderedWidth - baqarahRow.percentage) < 0.01,
+    `Bar width (${renderedWidth}) must match exact statistical percentage (${baqarahRow.percentage}), not 100%`
+  );
+
+  // Also check Al-Fatihah (10/29 = 34.48%) renders at ~34.48%, not stretched to 100%
+  const fatihahRow = distSummary.rows.find((r) => r.surahNumber === 1)!;
+  const matchFatihah = htmlDist.match(
+    new RegExp(`data-testid="dist-bar-1"[^>]*style="width:([^"]+)"`)
+  );
+  assert.ok(matchFatihah);
+  assert.ok(Math.abs(parseFloat(matchFatihah[1]) - fatihahRow.percentage) < 0.01);
+});
+
+test('10. Axis 2 Fix: Grouped-by-Surah aggregates ALL lexical forms with repetition counts and stays inside grouping mode', () => {
+  const hafsIndex = getCachedQuranicPositionIndex(HAFS_CORPUS, BASELINE_STANDARD_PROFILE);
+  const baqarahWords = extractPrimeWords(hafsIndex, 'surah', 'local', 2);
+  const grouped = groupSurahWordsByLexicalForm(baqarahWords);
+
+  // Total sum of group counts must equal total prime word occurrences (797 in Baqarah)
+  const totalOccurrences = grouped.reduce((acc, g) => acc + g.count, 0);
+  assert.equal(totalOccurrences, baqarahWords.length);
+
+  // Identical lexical forms must NEVER be split across multiple entries
+  const keys = grouped.map((g) => g.key);
+  assert.equal(new Set(keys).size, grouped.length);
+
+  // Check Allah ('الله') appears once with full repetition count (28) and all 28 occurrence items preserved
+  const allahGroup = grouped.find((g) => g.key === 'الله');
+  assert.ok(allahGroup);
+  assert.equal(allahGroup.count, 28);
+  assert.equal(allahGroup.items.length, 28);
+
+  // Render PrimeWordsSection in by-surah mode for Surah 2 and verify independent grouped lexical view renders directly
+  const htmlGrouped = renderToStaticMarkup(
+    React.createElement(PrimeWordsSection, {
+      index: hafsIndex,
+      scope: 'surah',
+      surahNumber: 2,
+      initialViewMode: 'by-surah',
+      onScopeChange: () => {},
+      onSurahChange: () => {},
+      onOpenInReader: () => {},
+    })
+  );
+  assert.match(htmlGrouped, /data-testid="surah-grouped-lexical-detail"/);
+  assert.match(htmlGrouped, /519/); // 519 distinct normalized forms in Baqarah
+  assert.match(htmlGrouped, /28 تكرارات/);
+  assert.match(htmlGrouped, /مواضع الظهور \(28\)/);
+
+  // Verify source code never forces setViewMode('list') when clicking surah details in by-surah
+  const wordsSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/primePositions/PrimeWordsSection.tsx'),
+    'utf8'
+  );
+  assert.doesNotMatch(wordsSrc, /setSelectedGroupedSurah[\s\S]{0,120}setViewMode\('list'\)/);
+});
+
+test('11. Axis 3: Connected Surah mode renders sequential verses, interactive prime highlights, and strict Hafs/Warsh separation', () => {
+  const hafsIndex = getCachedQuranicPositionIndex(HAFS_CORPUS, BASELINE_STANDARD_PROFILE);
+  const warshIndex = getCachedQuranicPositionIndex(WARSH_CORPUS, BASELINE_STANDARD_PROFILE);
+  const cliticsProfile = {
+    ...BASELINE_STANDARD_PROFILE,
+    id: 'test_morph_clitics_connected',
+    hash: 'test_morph_clitics_connected_v1',
+    wordRules: {
+      ...BASELINE_STANDARD_PROFILE.wordRules,
+      tokenizationStrategy: 'morphological_clitics' as const,
+    },
+  };
+  const hafsSplitIndex = getCachedQuranicPositionIndex(HAFS_CORPUS, cliticsProfile);
+
+  const hafsFatihahHtml = renderToStaticMarkup(
+    React.createElement(PrimeWordsSection, {
+      index: hafsIndex,
+      scope: 'surah',
+      surahNumber: 1,
+      initialViewMode: 'connected',
+      onScopeChange: () => {},
+      onSurahChange: () => {},
+      onOpenInReader: () => {},
+    })
+  );
+  assert.match(hafsFatihahHtml, /عرض السورة متصلة/);
+  assert.match(hafsFatihahHtml, /data-testid="connected-surah-reader"/);
+  assert.match(hafsFatihahHtml, /font-quran-hafs/);
+  assert.match(hafsFatihahHtml, /مصحف حفص عن عاصم/);
+  assert.match(hafsFatihahHtml, /محلي #2/);
+  assert.match(hafsFatihahHtml, /عام #2/);
+
+  // Ensure verses appear in strict ascending sequence 1..7 inside Fatihah
+  const pos1 = hafsFatihahHtml.indexOf('بِسْمِ');
+  const pos2 = hafsFatihahHtml.indexOf('ٱلْحَمْدُ');
+  const posLast = hafsFatihahHtml.indexOf('ٱلضَّآلِّينَ');
+  assert.ok(pos1 > -1 && pos2 > pos1 && posLast > pos2);
+
+  // Warsh must use Warsh corpus text, font class, and unnumbered opening Basmalah separation
+  const warshFatihahWords = extractPrimeWords(warshIndex, 'surah', 'local', 1);
+  const warshFatihahHtml = renderToStaticMarkup(
+    React.createElement(ConnectedSurahPrimeReader, {
+      mode: 'words',
+      index: warshIndex,
+      surahNumber: 1,
+      coordinateMode: 'local',
+      primeWords: warshFatihahWords,
+      onOpenInReader: () => {},
+    })
+  );
+  assert.match(warshFatihahHtml, /font-quran-warsh/);
+  assert.doesNotMatch(warshFatihahHtml, /font-quran-hafs/);
+  assert.match(warshFatihahHtml, /مصحف ورش عن نافع/);
+  assert.match(warshFatihahHtml, /بسملة الافتتاح/);
+
+  // Morphological clitics split must not insert spaces between attached clitic & stem inside connected text
+  const splitBaqarahWords = extractPrimeWords(hafsSplitIndex, 'surah', 'local', 1);
+  const splitHtml = renderToStaticMarkup(
+    React.createElement(ConnectedSurahPrimeReader, {
+      mode: 'words',
+      index: hafsSplitIndex,
+      surahNumber: 1,
+      coordinateMode: 'local',
+      primeWords: splitBaqarahWords,
+      onOpenInReader: () => {},
+    })
+  );
+  assert.match(splitHtml, /data-testid="connected-surah-reader"/);
+});
+

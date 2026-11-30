@@ -822,6 +822,7 @@ export const OVERVIEW_ROOMS_SPECS: readonly ToolMethodologySpec[] = [
         'src/components/primePositions/PrimeSurahsSection.tsx',
         'src/components/primePositions/PrimeVersesSection.tsx',
         'src/components/primePositions/PrimeWordsSection.tsx',
+        'src/components/primePositions/ConnectedSurahPrimeReader.tsx',
         'src/components/primePositions/PrimeLettersSection.tsx',
         'src/components/primePositions/PrimeDistributionMap.tsx',
         'src/components/primePositions/PrimeRelationsDetector.tsx',

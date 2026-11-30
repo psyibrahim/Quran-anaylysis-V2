@@ -1,11 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { BookOpen, ArrowUpDown, Search } from 'lucide-react';
+import { ArrowUpDown, BookOpen, Search } from 'lucide-react';
 import { QuranicPositionIndex } from '../../utils/quranicPositionIndex';
 import { extractPrimeSurahs } from '../../utils/primePositionsEngine';
 import { formatSurahName } from '../../utils/arabic';
-import { ResearchCard } from '../ui/ResearchCard';
-import { SectionHeader } from '../ui/SectionHeader';
-import { StatChip } from '../ui/StatChip';
 
 interface PrimeSurahsSectionProps {
   index: QuranicPositionIndex;
@@ -34,7 +31,11 @@ export const PrimeSurahsSection: React.FC<PrimeSurahsSectionProps> = ({
       if (revelationFilter === 'medinan' && item.bounds.isMeccan) return false;
       if (q) {
         const cleanName = formatSurahName(item.bounds.surahName);
-        if (!cleanName.includes(q) && !item.bounds.surahName.includes(q) && String(item.surahNumber) !== q) {
+        if (
+          !cleanName.includes(q) &&
+          !item.bounds.surahName.includes(q) &&
+          String(item.surahNumber) !== q
+        ) {
           return false;
         }
       }
@@ -79,37 +80,58 @@ export const PrimeSurahsSection: React.FC<PrimeSurahsSectionProps> = ({
 
   return (
     <div className="space-y-4">
-      <ResearchCard padding="md">
-        <SectionHeader
-          title="السور ذات الأرقام الأولية في المصحف"
-          subtitle="السور التي يقع رقم ترتيبها في المصحف (من 1 إلى 114) ضمن مجموعة الأعداد الأولية (بدءاً من سورة البقرة #2 حتى سورة الفلق #113)"
-          badge={`${primeSurahs.length} سورة أولية`}
-        />
-
-        {/* Summary KPIs */}
-        <div className="flex flex-wrap items-center gap-2 mb-4">
-          <StatChip label="عدد السور الأولية" value={primeSurahs.length} unit="من 114" variant="teal" />
-          <StatChip label="نسبة السور" value={`${((primeSurahs.length / 114) * 100).toFixed(1)}%`} variant="gold" />
-          <StatChip label="مجموع آياتها" value={totalStats.verses.toLocaleString()} variant="neutral" />
-          <StatChip label="مجموع كلماتها" value={totalStats.words.toLocaleString()} variant="neutral" />
-          <StatChip label="مجموع حروفها" value={totalStats.chars.toLocaleString()} variant="neutral" />
+      <section className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] overflow-hidden">
+        <div className="px-4 py-4 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <h2 className="text-lg font-bold font-sans-arabic text-[#122B2A] dark:text-[#F4F0E7]">
+              السور ذات الأرقام الأولية في المصحف
+            </h2>
+            <p className="text-xs text-[#162E2D] dark:text-[#B7C1BC]">
+              السور التي يقع رقم ترتيبها في المصحف (1–114) ضمن الأعداد الأولية (من البقرة #2 حتى الفلق #113)
+            </p>
+          </div>
+          <span className="text-xs font-mono tabular-nums px-2.5 py-1 rounded-[4px] border border-[#C5A16A]/50 bg-[#F5F2E9] dark:bg-[#121C1B] text-[#8C6B37] dark:text-[#C5A16A] font-bold shrink-0">
+            {primeSurahs.length} / 114 ({((primeSurahs.length / 114) * 100).toFixed(1)}%)
+          </span>
         </div>
 
-        {/* Filter and Sort Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-[6px] bg-[#F1ECE0] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F]">
-          <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[220px]">
-            <div className="relative flex-1 min-w-[180px] max-w-xs">
-              <Search className="w-3.5 h-3.5 text-[#7B8885] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        {/* Summary Metrics Strip */}
+        <div className="px-4 py-3 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] grid grid-cols-3 gap-3 text-xs">
+          <div>
+            <div className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">مجموع آياتها</div>
+            <div className="text-base font-bold font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]">
+              {totalStats.verses.toLocaleString()}
+            </div>
+          </div>
+          <div>
+            <div className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">مجموع كلماتها</div>
+            <div className="text-base font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">
+              {totalStats.words.toLocaleString()}
+            </div>
+          </div>
+          <div>
+            <div className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">مجموع حروفها</div>
+            <div className="text-base font-bold font-mono tabular-nums text-[#8C6B37] dark:text-[#C5A16A]">
+              {totalStats.chars.toLocaleString()}
+            </div>
+          </div>
+        </div>
+
+        {/* Filter & Sort Controls Band */}
+        <div className="px-4 py-3 sm:px-6 bg-[#F5F2E9] dark:bg-[#121C1B] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+            <div className="relative flex-1 min-w-[180px] sm:max-w-xs">
+              <Search className="w-3.5 h-3.5 text-[#4D6260] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
                 placeholder="تصفية باسم السورة أو رقمها..."
-                className="w-full pr-8 pl-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#172322] text-xs text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
+                className="w-full pr-8 pl-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#172322] text-xs text-[#122B2A] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
               />
             </div>
 
-            <div className="inline-flex rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] p-0.5">
+            <div className="inline-flex rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#172322] p-0.5 text-xs">
               {([
                 { id: 'all', label: 'الكل' },
                 { id: 'meccan', label: 'مكية' },
@@ -119,10 +141,10 @@ export const PrimeSurahsSection: React.FC<PrimeSurahsSectionProps> = ({
                   key={opt.id}
                   type="button"
                   onClick={() => setRevelationFilter(opt.id)}
-                  className={`px-2.5 py-1 rounded-[4px] text-xs font-sans-arabic cursor-pointer transition-colors ${
+                  className={`px-2.5 py-1 rounded-[4px] font-sans-arabic cursor-pointer transition-colors ${
                     revelationFilter === opt.id
-                      ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] font-bold'
-                      : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                      ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#FAF8F2] font-bold'
+                      : 'text-[#162E2D] dark:text-[#B7C1BC]'
                   }`}
                 >
                   {opt.label}
@@ -131,8 +153,8 @@ export const PrimeSurahsSection: React.FC<PrimeSurahsSectionProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-bold ml-1">ترتيب حسب:</span>
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="text-[11px] text-[#4D6260] dark:text-[#8B9B96] font-bold ml-1">ترتيب:</span>
             {([
               { key: 'number', label: 'رقم السورة' },
               { key: 'verses', label: 'الآيات' },
@@ -145,70 +167,67 @@ export const PrimeSurahsSection: React.FC<PrimeSurahsSectionProps> = ({
                   key={btn.key}
                   type="button"
                   onClick={() => handleSortClick(btn.key)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] text-xs border cursor-pointer transition-colors ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border cursor-pointer transition-colors ${
                     active
-                      ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] border-[#1A5C5C] font-bold'
-                      : 'bg-[#FBF9F2] dark:bg-[#172322] text-[#53605E] dark:text-[#B7C1BC] border-[#DED8C9] dark:border-[#33433F] hover:border-[#1A5C5C]/50'
+                      ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#FAF8F2] border-[#1A5C5C] font-bold'
+                      : 'bg-[#FAF8F2] dark:bg-[#172322] text-[#162E2D] dark:text-[#B7C1BC] border-[#DED8C9] dark:border-[#33433F]'
                   }`}
                 >
                   <span>{btn.label}</span>
-                  {active && (
-                    <ArrowUpDown className="w-3 h-3" />
-                  )}
+                  {active && <ArrowUpDown className="w-3 h-3" />}
                 </button>
               );
             })}
           </div>
         </div>
-      </ResearchCard>
+      </section>
 
-      {/* Results Table / Cards */}
       {filteredAndSorted.length === 0 ? (
-        <ResearchCard padding="lg" className="text-center text-sm text-[#53605E] dark:text-[#B7C1BC]">
+        <div className="p-8 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-center text-sm text-[#162E2D] dark:text-[#B7C1BC]">
           لا توجد سور أولية مطابقة لمعايير التصفية المحددة.
-        </ResearchCard>
+        </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
           {filteredAndSorted.map((item) => (
-            <ResearchCard key={item.surahNumber} padding="md" className="flex flex-col justify-between gap-3">
-              <div>
-                <div className="flex items-start justify-between gap-2 mb-2">
+            <article
+              key={item.surahNumber}
+              className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] p-4 sm:p-5 flex flex-col justify-between gap-3"
+            >
+              <div className="space-y-3">
+                <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="text-xs text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic flex items-center gap-1.5">
+                    <div className="text-xs font-sans-arabic flex items-center gap-1.5 text-[#4D6260] dark:text-[#8B9B96]">
                       <span className="font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
                         سورة #{item.surahNumber}
                       </span>
-                      <span className="text-[#B8935F]">·</span>
+                      <span className="text-[#C5A16A]">·</span>
                       <span>{item.bounds.isMeccan ? 'مكية' : 'مدنية'}</span>
                     </div>
-                    <h3 className="text-lg font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] mt-0.5">
+                    <h3 className="text-lg font-bold font-heading text-[#122B2A] dark:text-[#F4F0E7] mt-0.5">
                       {formatSurahName(item.bounds.surahName)}
                     </h3>
                   </div>
-                  <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-[4px] bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] border border-[#B8935F]/30 shrink-0">
+                  <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-[4px] bg-[#F5F2E9] dark:bg-[#121C1B] text-[#8C6B37] dark:text-[#C5A16A] border border-[#C5A16A]/45 shrink-0">
                     أولي #{item.surahNumber}
                   </span>
                 </div>
 
-                <p className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] mb-3">
-                  {item.reasonText}
-                </p>
-
-                <div className="grid grid-cols-3 gap-2 p-2.5 rounded-[6px] bg-[#F1ECE0]/70 dark:bg-[#121C1B] border border-[#DED8C9]/70 dark:border-[#33433F]/70 text-center">
+                {/* Hairline Metrics Strip (No nested bordered well) */}
+                <div className="grid grid-cols-3 gap-2 py-2.5 border-y border-[#DED8C9]/70 dark:border-[#33433F]/70 text-center">
                   <div>
-                    <div className="text-[10px] text-[#7B8885] dark:text-[#8B9B96]">الآيات</div>
-                    <div className="text-sm font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
+                    <div className="text-[10px] text-[#4D6260] dark:text-[#8B9B96]">الآيات</div>
+                    <div className="text-sm font-bold font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]">
                       {item.bounds.totalVerses.toLocaleString()}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[10px] text-[#7B8885] dark:text-[#8B9B96]">الكلمات</div>
+                    <div className="text-[10px] text-[#4D6260] dark:text-[#8B9B96]">الكلمات</div>
                     <div className="text-sm font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">
                       {item.bounds.totalWords.toLocaleString()}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[10px] text-[#7B8885] dark:text-[#8B9B96]">الحروف</div>
+                    <div className="text-[10px] text-[#4D6260] dark:text-[#8B9B96]">الحروف</div>
                     <div className="text-sm font-bold font-mono tabular-nums text-[#8C6B37] dark:text-[#C5A16A]">
                       {item.bounds.totalChars.toLocaleString()}
                     </div>
@@ -216,11 +235,11 @@ export const PrimeSurahsSection: React.FC<PrimeSurahsSectionProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#DED8C9]/60 dark:border-[#33433F]/60 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <button
                   type="button"
                   onClick={() => onOpenInReader(item.surahNumber, 1)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] bg-[#1A5C5C]/10 hover:bg-[#1A5C5C]/20 text-[#1A5C5C] dark:text-[#79A9A0] border border-[#1A5C5C]/20 font-bold cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] bg-[#1A5C5C]/10 hover:bg-[#1A5C5C]/20 text-[#1A5C5C] dark:text-[#79A9A0] border border-[#1A5C5C]/25 font-bold cursor-pointer transition-colors"
                 >
                   <BookOpen className="w-3.5 h-3.5" />
                   <span>فتح في المصحف</span>
@@ -230,13 +249,13 @@ export const PrimeSurahsSection: React.FC<PrimeSurahsSectionProps> = ({
                   <button
                     type="button"
                     onClick={() => onInspectSurah(item.surahNumber)}
-                    className="px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:border-[#1A5C5C]/50 cursor-pointer transition-colors"
+                    className="px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B] text-[#162E2D] dark:text-[#B7C1BC] hover:border-[#1A5C5C] cursor-pointer transition-colors"
                   >
                     فحص آياتها الأولية
                   </button>
                 )}
               </div>
-            </ResearchCard>
+            </article>
           ))}
         </div>
       )}
