@@ -14,13 +14,14 @@ import {
 } from './types';
 import { mapWhitespaceTokens } from './tokenizer';
 import {
+  createOrthographicQueryMatcher,
   doNormalizedTextsMatch,
-  findNormalizedOrthographicMatches,
+  findMatchesWithQueryMatcher,
+  hasExplicitWrittenDiacritics,
   normalizeOrthographicText,
 } from './orthographicNormalizer';
 import {
   cloneStrictHamzaConfig,
-  HAMZA_FORM_SYMBOLS,
   isStrictHamzaConfig,
 } from './hamzaEquivalence';
 import {
@@ -29,6 +30,7 @@ import {
   resolveOrthographicRules,
 } from './presetsStorage';
 import { decomposeRasmClusters, matchRasmClusters } from './mushafRasmMatcher';
+import { parseSearchQuery } from './queryParser';
 
 export type MatchReasonId =
   | 'literal_exact'
@@ -464,6 +466,55 @@ export interface GroupAndClassifyInput {
 
 const ARABIC_COLLATOR = new Intl.Collator('ar', { sensitivity: 'base' });
 
+export interface SurfaceFormFilterOptions {
+  mode: SearchMode;
+  orthographicRules?: Partial<OrthographicRulesConfig>;
+  mushafRasmRules?: Partial<MushafRasmRulesConfig>;
+}
+
+/**
+ * Evaluates whether a grouped lexical surfaceForm matches the sidebar internal filter
+ * using the exact active search mode and matching/normalization rules (zero overrides).
+ */
+export function matchesSurfaceFormFilter(
+  surfaceForm: string,
+  filterText: string,
+  options: SurfaceFormFilterOptions
+): boolean {
+  const parsed = parseSearchQuery(filterText);
+  if (parsed.kind === 'empty') return true;
+  if (parsed.kind === 'invalid') return false;
+  if (!surfaceForm) return false;
+
+  if (options.mode === 'mushaf_rasm') {
+    const targetClusters = decomposeRasmClusters(surfaceForm);
+    return parsed.terms.some(term => {
+      const queryClusters = decomposeRasmClusters(term);
+      if (queryClusters.length === 0) return false;
+      return matchRasmClusters(targetClusters, queryClusters, options.mushafRasmRules).length > 0;
+    });
+  }
+
+  const rules = resolveOrthographicRules(
+    options.orthographicRules ?? DEFAULT_ORTHOGRAPHIC_RULES
+  );
+  const normTarget = normalizeOrthographicText(surfaceForm, rules);
+  const wholeWordOnly = rules.matchScope === 'whole_word';
+
+  return parsed.terms.some(term => {
+    const normQuery = normalizeOrthographicText(term, rules);
+    if (!normQuery.text) return false;
+    const checkWrittenDiacritics =
+      !rules.ignoreDiacriticsAndMarks &&
+      hasExplicitWrittenDiacritics(normQuery.slotDiacritics);
+    const matcher = createOrthographicQueryMatcher(normQuery, rules, {
+      wholeWordOnly,
+      checkWrittenDiacritics,
+    });
+    return findMatchesWithQueryMatcher(normTarget, matcher).length > 0;
+  });
+}
+
 /**
  * Classifies, groups, filters, and computes before/after exclusion counts
  * from UnifiedQuranSearchEngine matches.
@@ -623,41 +674,17 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
     }
   }
 
-  // Optional internal filter inside the results list (matches literal or normalized form)
+  // Optional internal filter inside the results list (aligned with active mode & rules)
   const trimmedFilter = filterText.trim();
-  let visibleForms = allGroups;
-  if (trimmedFilter) {
-    const looseRules: OrthographicRulesConfig = resolveOrthographicRules({
-      unifyAlef: true,
-      unifyHamzaSeats: true,
-      hamzaConfig: {
-        presetKind: 'custom',
-        equivalenceGroups: [[...HAMZA_FORM_SYMBOLS]],
-        riwayahBridges: { wawBridge: true, yaaBridge: true },
-        alefHamzaPrecedence: 'alef_wins_when_unified',
-      },
-      unifyTaaMarbutaAndHaa: true,
-      unifyAlifMaqsuraAndYaa: true,
-      ignoreDiacriticsAndMarks: true,
-      matchScope: 'partial',
-    });
-    const normFilterRes = normalizeOrthographicText(trimmedFilter, looseRules);
-    visibleForms = allGroups.filter(group => {
-      if (group.surfaceForm.includes(trimmedFilter)) return true;
-      if (normFilterRes.text) {
-        const normFormRes = normalizeOrthographicText(group.surfaceForm, looseRules);
-        if (
-          findNormalizedOrthographicMatches(normFormRes, normFilterRes, looseRules, {
-            wholeWordOnly: false,
-            checkWrittenDiacritics: false,
-          }).length > 0
-        ) {
-          return true;
-        }
-      }
-      return false;
-    });
-  }
+  const visibleForms = trimmedFilter
+    ? allGroups.filter(group =>
+        matchesSurfaceFormFilter(group.surfaceForm, trimmedFilter, {
+          mode,
+          orthographicRules,
+          mushafRasmRules,
+        })
+      )
+    : allGroups;
 
   const sortedForms = [...visibleForms].sort((a, b) => {
     switch (sortBy) {

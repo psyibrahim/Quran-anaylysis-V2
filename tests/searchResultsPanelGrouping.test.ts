@@ -3,22 +3,30 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
 import hafsCorpusRaw from '../src/data/quranCorpus.json';
 import warshCorpusRaw from '../src/data/madani/quranCorpus_madani.json';
 import {
   AyahMetaLookupEntry,
   buildContextualSnippet,
+  DEFAULT_MUSHAF_RASM_RULES,
   DEFAULT_ORTHOGRAPHIC_RULES,
   getSharedSearchEngine,
   groupAndClassifyMatches,
+  matchesSurfaceFormFilter,
+  MushafRasmRulesConfig,
   OrthographicRulesConfig,
   RawSurahData,
+  resolveOrthographicRules,
 } from '../src/search';
 import {
   getOccurrencePaginationState,
   getResponsiveOccurrencePageSize,
   OCCURRENCE_PAGE_SIZE_OPTIONS,
   recalculatePageOnPageSizeChange,
+  SearchResultsSidebarPanel,
 } from '../src/components/search/SearchResultsSidebarPanel';
 
 const engine = getSharedSearchEngine();
@@ -503,5 +511,315 @@ test('Responsive 5 vs 3 occurrence page size responds to available panel space a
   // Edge case: 0 items stays on page 1
   assert.equal(recalculatePageOnPageSizeChange(4, 3, 5, 0), 1);
 });
+
+test('Internal panel filter respects active searchMode, orthographicRules, and mushafRasmRules in parity with central engine', () => {
+  const testCases: Array<{
+    surfaceForm: string;
+    filterText: string;
+    mode: 'orthographic' | 'mushaf_rasm';
+    orthographicRules?: Partial<OrthographicRulesConfig>;
+    mushafRasmRules?: Partial<MushafRasmRulesConfig>;
+    expected: boolean;
+  }> = [
+    // Orthographic mode respects unifyTaaMarbutaAndHaa
+    {
+      surfaceForm: 'رَحْمَةَ',
+      filterText: 'رحمه',
+      mode: 'orthographic',
+      orthographicRules: { ...DEFAULT_ORTHOGRAPHIC_RULES, unifyTaaMarbutaAndHaa: false },
+      expected: false,
+    },
+    {
+      surfaceForm: 'رَحْمَةَ',
+      filterText: 'رحمه',
+      mode: 'orthographic',
+      orthographicRules: { ...DEFAULT_ORTHOGRAPHIC_RULES, unifyTaaMarbutaAndHaa: true },
+      expected: true,
+    },
+    // Orthographic mode respects unifyAlef
+    {
+      surfaceForm: 'ٱلْحَمْدُ',
+      filterText: 'الحمد',
+      mode: 'orthographic',
+      orthographicRules: { ...DEFAULT_ORTHOGRAPHIC_RULES, unifyAlef: false },
+      expected: false,
+    },
+    {
+      surfaceForm: 'ٱلْحَمْدُ',
+      filterText: 'الحمد',
+      mode: 'orthographic',
+      orthographicRules: { ...DEFAULT_ORTHOGRAPHIC_RULES, unifyAlef: true },
+      expected: true,
+    },
+    // Orthographic mode respects ignoreDiacriticsAndMarks when filterText includes explicit harakat
+    {
+      surfaceForm: 'رَحْمَةُ',
+      filterText: 'رَحْمَةً',
+      mode: 'orthographic',
+      orthographicRules: { ...DEFAULT_ORTHOGRAPHIC_RULES, ignoreDiacriticsAndMarks: false },
+      expected: false,
+    },
+    {
+      surfaceForm: 'رَحْمَةُ',
+      filterText: 'رَحْمَةً',
+      mode: 'orthographic',
+      orthographicRules: { ...DEFAULT_ORTHOGRAPHIC_RULES, ignoreDiacriticsAndMarks: true },
+      expected: true,
+    },
+    // Orthographic mode respects matchScope whole_word vs partial
+    {
+      surfaceForm: 'بِٱلْهُدَىٰ',
+      filterText: 'هدى',
+      mode: 'orthographic',
+      orthographicRules: { ...DEFAULT_ORTHOGRAPHIC_RULES, matchScope: 'whole_word' },
+      expected: false,
+    },
+    {
+      surfaceForm: 'بِٱلْهُدَىٰ',
+      filterText: 'هدى',
+      mode: 'orthographic',
+      orthographicRules: { ...DEFAULT_ORTHOGRAPHIC_RULES, matchScope: 'partial' },
+      expected: true,
+    },
+    // Mushaf Rasm mode: strict defaults distinguish ا vs ٱ, ه vs ة, ت vs ة, and allow omitted dagger alif
+    {
+      surfaceForm: 'ٱلرَّحِيمِ',
+      filterText: 'الرحيم',
+      mode: 'mushaf_rasm',
+      mushafRasmRules: DEFAULT_MUSHAF_RASM_RULES,
+      expected: false,
+    },
+    {
+      surfaceForm: 'ٱلرَّحِيمِ',
+      filterText: 'ٱلرحيم',
+      mode: 'mushaf_rasm',
+      mushafRasmRules: DEFAULT_MUSHAF_RASM_RULES,
+      expected: true,
+    },
+    {
+      surfaceForm: 'ٱلرَّحِيمِ',
+      filterText: 'الرحيم',
+      mode: 'mushaf_rasm',
+      mushafRasmRules: { ...DEFAULT_MUSHAF_RASM_RULES, unifyAlef: true },
+      expected: true,
+    },
+    {
+      surfaceForm: 'رَحْمَةَ',
+      filterText: 'رحمه',
+      mode: 'mushaf_rasm',
+      mushafRasmRules: DEFAULT_MUSHAF_RASM_RULES,
+      expected: false,
+    },
+    {
+      surfaceForm: 'رَحْمَتَ',
+      filterText: 'رحمة',
+      mode: 'mushaf_rasm',
+      mushafRasmRules: { ...DEFAULT_MUSHAF_RASM_RULES, unifyTaaMaftuhaAndMarbuta: false },
+      expected: false,
+    },
+    {
+      surfaceForm: 'رَحْمَتَ',
+      filterText: 'رحمة',
+      mode: 'mushaf_rasm',
+      mushafRasmRules: { ...DEFAULT_MUSHAF_RASM_RULES, unifyTaaMaftuhaAndMarbuta: true },
+      expected: true,
+    },
+    {
+      surfaceForm: 'سُلَيْمَٰنَ',
+      filterText: 'سليمن',
+      mode: 'mushaf_rasm',
+      mushafRasmRules: DEFAULT_MUSHAF_RASM_RULES,
+      expected: true,
+    },
+  ];
+
+  for (const tc of testCases) {
+    const actual = matchesSurfaceFormFilter(tc.surfaceForm, tc.filterText, {
+      mode: tc.mode,
+      orthographicRules: tc.orthographicRules,
+      mushafRasmRules: tc.mushafRasmRules,
+    });
+    const engineExpected = engine.isTextMatch(tc.surfaceForm, tc.filterText, {
+      mode: tc.mode,
+      orthographicRules: tc.orthographicRules,
+      mushafRasmRules: tc.mushafRasmRules,
+    });
+    assert.equal(
+      actual,
+      tc.expected,
+      `Filter mismatch for mode=${tc.mode}, surface=${tc.surfaceForm}, filter=${tc.filterText}`
+    );
+    assert.equal(
+      actual,
+      engineExpected,
+      `Filter must match central engine.isTextMatch for mode=${tc.mode}, surface=${tc.surfaceForm}, filter=${tc.filterText}`
+    );
+  }
+});
+
+test('SearchResultsSidebarPanel renders live unifiedSearch modes, active rules filtering, and unbroken highlight alignment', () => {
+  const readerSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/QuranReader.tsx'),
+    'utf8'
+  );
+  assert.equal(
+    (readerSource.match(/unifiedSearch=\{unifiedSearch\}/g) ?? []).length,
+    2,
+    'QuranReader must pass unifiedSearch to both desktop sidebar and mobile drawer SearchResultsSidebarPanel'
+  );
+
+  const buildMockUnifiedSearch = (
+    mode: 'orthographic' | 'mushaf_rasm',
+    orthoOverrides?: Partial<OrthographicRulesConfig>,
+    rasmOverrides?: Partial<MushafRasmRulesConfig>
+  ) =>
+    ({
+      searchMode: mode,
+      setSearchMode: () => {},
+      orthographicRules: resolveOrthographicRules({
+        ...DEFAULT_ORTHOGRAPHIC_RULES,
+        ...orthoOverrides,
+      }),
+      mushafRasmRules: {
+        ...DEFAULT_MUSHAF_RASM_RULES,
+        ...rasmOverrides,
+      },
+      presets: [],
+      activePresetId: null,
+      isCustomModified: false,
+      isRasmCustomModified: false,
+      isSettingsOpen: false,
+      setIsSettingsOpen: () => {},
+      isRasmSettingsOpen: false,
+      setIsRasmSettingsOpen: () => {},
+      updateRule: () => {},
+      updateMushafRasmRule: () => {},
+      applyPreset: () => {},
+      savePreset: () => [],
+      deletePreset: () => [],
+      resetDefaultRules: () => {},
+      resetDefaultMushafRasmRules: () => {},
+    }) as any;
+
+  const renderPanel = ({
+    query,
+    unifiedSearch,
+    filterText = '',
+    expandedForm,
+    surahFilter,
+  }: {
+    query: string;
+    unifiedSearch: any;
+    filterText?: string;
+    expandedForm?: string;
+    surahFilter?: number[];
+  }) => {
+    const res = engine.search(query, {
+      mode: unifiedSearch.searchMode,
+      reading: 'hafs',
+      surahFilter,
+      orthographicRules: unifiedSearch.orthographicRules,
+      mushafRasmRules: unifiedSearch.mushafRasmRules,
+    });
+    const summary = groupAndClassifyMatches({
+      matches: res.matches,
+      mode: unifiedSearch.searchMode,
+      orthographicRules: unifiedSearch.orthographicRules,
+      mushafRasmRules: unifiedSearch.mushafRasmRules,
+      reading: 'hafs',
+      ayahMetaMap: hafsMeta,
+    });
+    const html = renderToStaticMarkup(
+      React.createElement(SearchResultsSidebarPanel, {
+        query,
+        parsedQuery: res.parsedQuery,
+        unifiedSearch,
+        reading: 'hafs',
+        searchScope: surahFilter ? 'surah' : 'quran',
+        onSearchScopeChange: () => {},
+        currentSurahNumber: 1,
+        currentSurahName: 'الفاتحة',
+        summary,
+        sortBy: 'frequency_desc',
+        onSortByChange: () => {},
+        filterText,
+        onFilterTextChange: () => {},
+        expandedForms: expandedForm ? new Set([expandedForm]) : new Set(),
+        onToggleExpandForm: () => {},
+        selectedForms: new Set(),
+        onToggleSelectForm: () => {},
+        onSelectAllVisibleForms: () => {},
+        onClearSelectedForms: () => {},
+        onExcludeForm: () => {},
+        onExcludeSelectedForms: () => {},
+        onExcludeOccurrence: () => {},
+        onRestoreForm: () => {},
+        onRestoreOccurrence: () => {},
+        onRestoreAllExclusions: () => {},
+        onJumpToOccurrence: () => {},
+        onClearSearch: () => {},
+      })
+    );
+    return { res, summary, html };
+  };
+
+  // 1. Mode label + switching orthographic -> mushaf_rasm changes engine results & rendered forms
+  const orthoState = buildMockUnifiedSearch('orthographic', { unifyTaaMarbutaAndHaa: false });
+  const rasmStrictState = buildMockUnifiedSearch('mushaf_rasm');
+  const rasmTaaState = buildMockUnifiedSearch('mushaf_rasm', undefined, {
+    unifyTaaMaftuhaAndMarbuta: true,
+  });
+
+  const orthoPanel = renderPanel({
+    query: 'رحمة',
+    unifiedSearch: orthoState,
+    filterText: 'رحمه',
+  });
+  assert.ok(orthoPanel.html.includes('البحث الإملائي'));
+  // With unifyTaaMarbutaAndHaa: false, filterText 'رحمه' must not match رَحْمَةَ
+  assert.ok(!orthoPanel.html.includes('data-testid="form-card-رَحْمَةَ"'));
+
+  const orthoUnifiedTaa = renderPanel({
+    query: 'رحمة',
+    unifiedSearch: buildMockUnifiedSearch('orthographic', { unifyTaaMarbutaAndHaa: true }),
+    filterText: 'رحمه',
+  });
+  assert.ok(orthoUnifiedTaa.html.includes('data-testid="form-card-رَحْمَةَ"'));
+
+  // 2. Switching to mushaf_rasm updates header, result forms, and internal filtering rules
+  const rasmStrictPanel = renderPanel({
+    query: 'رحم',
+    unifiedSearch: rasmStrictState,
+    filterText: 'رحمه',
+  });
+  assert.ok(rasmStrictPanel.html.includes('رسم المصحف الحقيقي'));
+  // In strict mushaf_rasm, 'رحمه' does NOT match رَحْمَةَ or رَحْمَتَ (whereas old looseRules did!)
+  assert.ok(!rasmStrictPanel.html.includes('data-testid="form-card-رَحْمَةَ"'));
+  assert.ok(!rasmStrictPanel.html.includes('data-testid="form-card-رَحْمَتَ"'));
+
+  const rasmTaaPanel = renderPanel({
+    query: 'رحمة',
+    unifiedSearch: rasmTaaState,
+    filterText: 'رحمة',
+  });
+  assert.ok(rasmTaaPanel.html.includes('data-testid="form-card-رَحْمَتَ"'));
+
+  // 3. Expanded occurrence snippet highlighting stays unbroken and matches engine offsets in both modes
+  const fatihaRasm = renderPanel({
+    query: 'رحمن',
+    unifiedSearch: rasmStrictState,
+    surahFilter: [1],
+    expandedForm: 'ٱلرَّحْمَٰنِ',
+  });
+  assert.doesNotMatch(fatihaRasm.html, /<mark[\s>]/i);
+  assert.ok(fatihaRasm.html.includes('data-testid="exact-search-highlight"'));
+  assert.ok(fatihaRasm.html.includes('<span>ٱلرَّحْمَٰنِ</span>'));
+  const spanMatch = fatihaRasm.html.match(/data-match-spans="([^"]+)"/);
+  assert.ok(spanMatch, 'Expected data-match-spans on expanded occurrence highlight');
+  const [sStr, eStr] = spanMatch[1].split(':')[0].split('-');
+  const highlightedSlice = 'ٱلرَّحْمَٰنِ'.slice(Number(sStr), Number(eStr));
+  assert.equal(highlightedSlice, 'رَّحْمَٰنِ');
+});
+
 
 

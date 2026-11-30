@@ -19,9 +19,21 @@ import {
   buildContextualSnippet,
   GroupedResultsSummary,
   GroupedSurfaceForm,
+  matchesSurfaceFormFilter,
   ResultsSortBy,
 } from '../../search/searchResultGrouping';
-import { ParsedSearchQuery, QuranReading, SearchMode } from '../../search/types';
+import {
+  MushafRasmRulesConfig,
+  OrthographicRulesConfig,
+  ParsedSearchQuery,
+  QuranReading,
+  resolveMushafRasmRules,
+  resolveOrthographicRules,
+  SearchMode,
+  serializeMushafRasmRulesSignature,
+  serializeRulesSignature,
+} from '../../search';
+import { useUnifiedSearchState } from '../../hooks/useUnifiedSearchState';
 import { formatSurahName } from '../../utils/arabic';
 import { HighlightedQuranText } from './HighlightedQuranText';
 
@@ -109,7 +121,10 @@ export function getOccurrencePaginationState(
 interface SearchResultsSidebarPanelProps {
   query: string;
   parsedQuery: ParsedSearchQuery | null;
-  searchMode: SearchMode;
+  unifiedSearch?: ReturnType<typeof useUnifiedSearchState>;
+  searchMode?: SearchMode;
+  orthographicRules?: Partial<OrthographicRulesConfig>;
+  mushafRasmRules?: Partial<MushafRasmRulesConfig>;
   reading: QuranReading;
   searchScope: SearchScopeMode;
   onSearchScopeChange: (scope: SearchScopeMode) => void;
@@ -143,7 +158,10 @@ interface SearchResultsSidebarPanelProps {
 export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps> = ({
   query,
   parsedQuery,
+  unifiedSearch: externalUnifiedSearch,
   searchMode,
+  orthographicRules,
+  mushafRasmRules,
   reading,
   searchScope,
   onSearchScopeChange,
@@ -173,6 +191,19 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
   maxHeightClassName = '',
   variant = 'sidebar',
 }) => {
+  const localUnifiedSearch = useUnifiedSearchState('orthographic');
+  const resolvedUnifiedSearch = externalUnifiedSearch ?? localUnifiedSearch;
+  const activeSearchMode: SearchMode =
+    externalUnifiedSearch?.searchMode ?? searchMode ?? resolvedUnifiedSearch.searchMode;
+  const activeOrthographicRules =
+    externalUnifiedSearch?.orthographicRules ??
+    orthographicRules ??
+    resolvedUnifiedSearch.orthographicRules;
+  const activeMushafRasmRules =
+    externalUnifiedSearch?.mushafRasmRules ??
+    mushafRasmRules ??
+    resolvedUnifiedSearch.mushafRasmRules;
+
   const panelVariant: 'sidebar' | 'drawer' = variant === 'drawer' ? 'drawer' : 'sidebar';
   const isDrawer = panelVariant === 'drawer';
   const panelContainerRef = useRef<HTMLDivElement | null>(null);
@@ -231,6 +262,32 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
     return () => window.removeEventListener('resize', onResize);
   }, [variant]);
 
+  const displayedForms = useMemo(() => {
+    if (!filterText.trim()) return summary.forms;
+    return summary.forms.filter(group =>
+      matchesSurfaceFormFilter(group.surfaceForm, filterText, {
+        mode: activeSearchMode,
+        orthographicRules: activeOrthographicRules,
+        mushafRasmRules: activeMushafRasmRules,
+      })
+    );
+  }, [
+    summary.forms,
+    filterText,
+    activeSearchMode,
+    activeOrthographicRules,
+    activeMushafRasmRules,
+  ]);
+
+  const orthoRulesSignature = useMemo(
+    () => serializeRulesSignature(resolveOrthographicRules(activeOrthographicRules)),
+    [activeOrthographicRules]
+  );
+  const rasmRulesSignature = useMemo(
+    () => serializeMushafRasmRulesSignature(resolveMushafRasmRules(activeMushafRasmRules)),
+    [activeMushafRasmRules]
+  );
+
   // إعادة حساب أرقام الصفحات تلقائياً عند تغيّر عدد المواضع في الصفحة (5 <-> 3) دون فقدان أو تكرار أو صفحة فارغة
   useEffect(() => {
     const prevSize = prevResponsivePageSizeRef.current;
@@ -240,7 +297,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
     setPageByForm(prevPages => {
       let changed = false;
       const nextPages: Record<string, number> = { ...prevPages };
-      for (const group of summary.forms) {
+      for (const group of displayedForms) {
         if (pageSizeByForm[group.surfaceForm] !== undefined) continue;
         const currentRequested = prevPages[group.surfaceForm] ?? 1;
         const recalculated = recalculatePageOnPageSizeChange(
@@ -256,17 +313,17 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
       }
       return changed ? nextPages : prevPages;
     });
-  }, [responsivePageSize, summary.forms, pageSizeByForm]);
+  }, [responsivePageSize, displayedForms, pageSizeByForm]);
 
-  // إعادة ضبط صفحات المواضع وحالة تفاصيل الصيغ عند تغيّر الاستعلام أو النمط أو الرواية أو النطاق
+  // إعادة ضبط صفحات المواضع وحالة تفاصيل الصيغ عند تغيّر الاستعلام أو النمط أو القواعد أو الرواية أو النطاق
   useEffect(() => {
     setPageByForm({});
     setInfoOpenByForm({});
-  }, [query, searchMode, reading, searchScope]);
+  }, [query, activeSearchMode, orthoRulesSignature, rasmRulesSignature, reading, searchScope]);
 
   const visibleSurfaceKeys = useMemo(
-    () => summary.forms.map(f => f.surfaceForm),
-    [summary.forms]
+    () => displayedForms.map(f => f.surfaceForm),
+    [displayedForms]
   );
 
   const allVisibleSelected =
@@ -283,7 +340,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
     summary.excludedIndividualOccurrences.length > 0;
 
   const modeLabel =
-    searchMode === 'mushaf_rasm' ? 'رسم المصحف الحقيقي' : 'البحث الإملائي';
+    activeSearchMode === 'mushaf_rasm' ? 'رسم المصحف الحقيقي' : 'البحث الإملائي';
   const readingLabel = reading === 'warsh' ? 'رواية ورش' : 'رواية حفص';
   const formattedSurahTitle = formatSurahName(currentSurahName);
 
@@ -844,7 +901,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
           </div>
 
           {/* Selection & Batch Exclude Row */}
-          {summary.forms.length > 0 && (
+          {displayedForms.length > 0 && (
             <div className="flex items-center justify-between gap-2 text-[11px] font-sans-arabic leading-tight pt-0.5">
               <div className="flex items-center gap-2">
                 <button
@@ -943,7 +1000,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
               <span>استرجاع جميع النتائج</span>
             </button>
           </div>
-        ) : summary.forms.length === 0 ? (
+        ) : displayedForms.length === 0 ? (
           <div className="p-5 text-center space-y-2.5">
             <p className="text-sm text-[#53605E] dark:text-[#A8BCB9] font-sans-arabic">
               لا توجد صيغ لفظية تطابق عبارة التصفية «{filterText}».
@@ -957,7 +1014,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
             </button>
           </div>
         ) : (
-          summary.forms.map(renderFormRow)
+          displayedForms.map(renderFormRow)
         )}
       </div>
 
