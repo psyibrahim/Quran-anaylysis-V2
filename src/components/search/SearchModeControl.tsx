@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { BookOpen, SlidersHorizontal, Sparkles } from 'lucide-react';
 import {
   DEFAULT_MUSHAF_RASM_RULES,
@@ -7,6 +7,8 @@ import {
   OrthographicRulesConfig,
   SearchMode,
 } from '../../search';
+import { Modal } from '../overlay/Modal';
+import { useOverlayContext } from '../overlay/OverlayContext';
 import { OrthographicSettingsPanel } from './OrthographicSettingsPanel';
 import { MushafRasmSettingsPanel } from './MushafRasmSettingsPanel';
 import {
@@ -90,6 +92,20 @@ export const SearchModeControl: React.FC<SearchModeControlProps> = ({
   const resolvedRasmOpen = isRasmSettingsOpen ?? localRasmOpen;
   const handleToggleRasm = onToggleRasmSettings ?? (() => setLocalRasmOpen(v => !v));
 
+  const settingsModalId = useId();
+  const { activeOverlays } = useOverlayContext();
+  const hasUnderlyingOverlay = activeOverlays.some(
+    entry =>
+      entry.id !== settingsModalId &&
+      (entry.type === 'modal' || entry.type === 'drawer')
+  );
+  const isOrthographicModalOpen = mode === 'orthographic' && isSettingsOpen;
+  const handleCloseOrthographicSettings = () => {
+    if (isSettingsOpen) {
+      onToggleSettings();
+    }
+  };
+
   const activePresetName = presets.find(p => p.id === activePresetId)?.name;
   const activeHamzaSummary = summarizeHamzaConfig(getEffectiveHamzaConfig(rules), {
     compact: true,
@@ -135,30 +151,30 @@ export const SearchModeControl: React.FC<SearchModeControlProps> = ({
         {/* Mode-specific Contextual Controls */}
         {mode === 'orthographic' ? (
           <div className="flex flex-wrap items-center gap-2 min-w-0">
-            {!isSettingsOpen && (
-              <span
-                data-testid="search-mode-ortho-summary"
-                className="text-[11px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96] leading-snug"
-              >
-                {activePresetName ? `المعيار: ${activePresetName}` : 'معيار مخصص'}
-                {' · '}
-                {activeHamzaSummary.shortLabel}
-                {' · '}
-                {rules.matchScope === 'whole_word' ? 'كلمة كاملة' : 'جزئي داخل الكلمات'}
-              </span>
-            )}
+            <span
+              data-testid="search-mode-ortho-summary"
+              className="text-[11px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96] leading-snug"
+            >
+              {activePresetName ? `المعيار: ${activePresetName}` : 'معيار مخصص'}
+              {' · '}
+              {activeHamzaSummary.shortLabel}
+              {' · '}
+              {rules.matchScope === 'whole_word' ? 'كلمة كاملة' : 'جزئي داخل الكلمات'}
+            </span>
             <button
               type="button"
-              aria-expanded={isSettingsOpen}
+              data-testid="open-orthographic-settings-btn"
+              aria-haspopup="dialog"
+              aria-expanded={isOrthographicModalOpen}
               onClick={onToggleSettings}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border text-[11px] font-bold font-sans-arabic transition-colors cursor-pointer ${
-                isSettingsOpen
+                isOrthographicModalOpen
                   ? 'bg-[#B8935F]/20 border-[#B8935F] text-[#8C6B37] dark:text-[#C5A16A]'
                   : 'bg-[#FBF9F2] dark:bg-[#172322] border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] hover:border-[#1A5C5C]/50'
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>{isSettingsOpen ? 'إخفاء الإعدادات' : 'إعدادات الإملاء'}</span>
+              <span>إعدادات الإملاء</span>
               {isCustomModified && (
                 <span className="w-1.5 h-1.5 rounded-full bg-[#B8935F] dark:bg-[#C5A16A]" />
               )}
@@ -206,8 +222,18 @@ export const SearchModeControl: React.FC<SearchModeControlProps> = ({
         )}
       </div>
 
-      {/* Collapsible Advanced Orthographic Settings Panel */}
-      {mode === 'orthographic' && isSettingsOpen && (
+      {/* Standalone Popup Modal for Orthographic Settings */}
+      <Modal
+        id={settingsModalId}
+        isOpen={isOrthographicModalOpen}
+        onClose={handleCloseOrthographicSettings}
+        isNested={hasUnderlyingOverlay}
+        closeOnBackdropClick={true}
+        closeOnEscape={true}
+        ariaLabel="إعدادات الإملاء"
+        maxWidth="6xl"
+        className="!bg-[#FAF8F2] dark:!bg-[#121C1B]"
+      >
         <OrthographicSettingsPanel
           rules={rules}
           presets={presets}
@@ -217,8 +243,9 @@ export const SearchModeControl: React.FC<SearchModeControlProps> = ({
           onSavePreset={onSavePreset}
           onDeletePreset={onDeletePreset}
           onResetDefaults={onResetDefaults}
+          onClose={handleCloseOrthographicSettings}
         />
-      )}
+      </Modal>
 
       {/* Collapsible Independent True Mushaf Rasm Settings Panel */}
       {mode === 'mushaf_rasm' && resolvedRasmOpen && onUpdateMushafRasmRule && (

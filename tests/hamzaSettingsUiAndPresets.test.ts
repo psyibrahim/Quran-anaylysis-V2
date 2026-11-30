@@ -64,19 +64,20 @@ function withMockLocalStorage(fn: (store: Map<string, string>) => void): void {
 function renderPanel(
   rules: OrthographicRulesConfig,
   activePresetId: string | null = null,
-  defaultHamzaOpen = true
+  defaultTab: 'normalization' | 'hamza' = 'hamza'
 ): string {
   return renderToStaticMarkup(
     React.createElement(OrthographicSettingsPanel, {
       rules,
       presets: BUILTIN_ORTHOGRAPHIC_PRESETS,
       activePresetId,
-      defaultHamzaOpen,
+      defaultTab,
       onUpdateRule: () => {},
       onApplyPreset: () => {},
       onSavePreset: () => {},
       onDeletePreset: () => {},
       onResetDefaults: () => {},
+      onClose: () => {},
     })
   );
 }
@@ -100,15 +101,24 @@ test('1 & 11. Strict standard on first use & compat preset is never active by de
     const compatPreset = presets.find(p => p.id === 'builtin_hafs_warsh_compat');
     assert.ok(compatPreset, 'Optional compatibility preset must remain available');
 
-    const panelHtml = renderPanel(active, activePreset?.id ?? null);
-    assert.ok(panelHtml.includes('المعيار الصارم: كل صورة همزة مستقلة'));
-    assert.ok(panelHtml.includes('قالب اختياري'));
-    assert.ok(panelHtml.includes('لا توجد مجموعات تكافؤ'));
-    assert.ok(panelHtml.includes('aria-expanded="true"'));
+    // Tab 1: Matching & Normalization exclusively contains match scope and normalization rules
+    const normalizationHtml = renderPanel(active, activePreset?.id ?? null, 'normalization');
+    assert.ok(normalizationHtml.includes('المطابقة والتطبيع'));
+    assert.ok(normalizationHtml.includes('الهمزة وجسور الرواية'));
+    assert.ok(normalizationHtml.includes('نطاق المطابقة داخل الكلمات'));
+    assert.ok(normalizationHtml.includes('قواعد التطبيع الحرفي والضبط'));
+    assert.ok(normalizationHtml.includes('قالب اختياري'));
+    assert.ok(normalizationHtml.includes('إغلاق'));
+    assert.equal(normalizationHtml.includes('لا توجد مجموعات تكافؤ'), false);
 
-    const collapsedPanelHtml = renderPanel(active, activePreset?.id ?? null, false);
-    assert.equal(collapsedPanelHtml.includes('لا توجد مجموعات تكافؤ'), false);
-    assert.ok(collapsedPanelHtml.includes('aria-expanded="false"'));
+    // Tab 2: Hamza & Riwayah Bridges shows equivalence groups, bridges, and precedence section
+    const hamzaHtml = renderPanel(active, activePreset?.id ?? null, 'hamza');
+    assert.ok(hamzaHtml.includes('المعيار الصارم: كل صورة همزة مستقلة'));
+    assert.ok(hamzaHtml.includes('تخصيص الهمزة وجسور الرواية'));
+    assert.ok(hamzaHtml.includes('جسور الرواية المستقلة'));
+    assert.ok(hamzaHtml.includes('تفاصيل متقدمة: أسبقية أ وإ عند تفعيل «توحيد الألفات»'));
+    assert.ok(hamzaHtml.includes('لا توجد مجموعات تكافؤ'));
+    assert.equal(hamzaHtml.includes('نطاق المطابقة داخل الكلمات'), false);
 
     const controlHtml = renderToStaticMarkup(
       React.createElement(SearchModeControl, {
@@ -127,6 +137,9 @@ test('1 & 11. Strict standard on first use & compat preset is never active by de
       })
     );
     assert.ok(controlHtml.includes('الهمزة: صارم'));
+    assert.ok(controlHtml.includes('إعدادات الإملاء'));
+    assert.equal(controlHtml.includes('إخفاء الإعدادات'), false);
+    assert.equal(controlHtml.includes('data-testid="orthographic-settings-panel"'), false);
   });
 });
 
@@ -253,7 +266,7 @@ test('4, 5, 6 & 7. Independent Waw/Yaa bridges, independence from groups, and no
   const summary = summarizeHamzaConfig(groupThenBridge);
   assert.ok(summary.shortLabel.includes('{ء، ؤ}'));
   assert.ok(summary.shortLabel.includes('جسر الواو'));
-  const html = renderPanel(rulesCombined, null, true);
+  const html = renderPanel(rulesCombined, null, 'hamza');
   assert.ok(html.includes('ء لا يطابق و'));
 });
 
@@ -381,13 +394,15 @@ test('10. Single source of truth in UI (no unifyHamzaSeats toggle) & independenc
   assert.deepEqual(updated.hamzaConfig, hamza);
 
   // Rendered panel has no legacy standalone "توحيد كراسي الهمزة" checkbox label
-  const html = renderPanel(updated);
-  assert.equal(html.includes('توحيد كراسي الهمزة'), false);
-  assert.ok(html.includes('توحيد الألفات'));
-  assert.ok(html.includes('توحيد التاء المربوطة والهاء'));
-  assert.ok(html.includes('توحيد الألف المقصورة والياء'));
-  assert.ok(html.includes('تجاهل التشكيل وعلامات الضبط'));
-  assert.ok(html.includes('نطاق المطابقة داخل الكلمات'));
+  const normHtml = renderPanel(updated, null, 'normalization');
+  const hamzaHtml = renderPanel(updated, null, 'hamza');
+  assert.equal(normHtml.includes('توحيد كراسي الهمزة'), false);
+  assert.equal(hamzaHtml.includes('توحيد كراسي الهمزة'), false);
+  assert.ok(normHtml.includes('توحيد الألفات'));
+  assert.ok(normHtml.includes('توحيد التاء المربوطة والهاء'));
+  assert.ok(normHtml.includes('توحيد الألف المقصورة والياء'));
+  assert.ok(normHtml.includes('تجاهل التشكيل وعلامات الضبط'));
+  assert.ok(normHtml.includes('نطاق المطابقة داخل الكلمات'));
 
   // Confirm resolveOrthographicRules preserves explicit hamzaConfig over stale unifyHamzaSeats
   const conflictResolved = resolveOrthographicRules({
