@@ -1306,7 +1306,8 @@ export function analyzeTextWithStandard(
 
   // Determine active contextual rules
   const silaRuleActive = profile.contextualRules.find(r => r.id === 'rule_small_waw_ya_sila')?.enabled ?? true;
-  const shaddahGeminationActive = profile.contextualRules.find(r => r.id === 'rule_shaddah_gemination')?.enabled ?? false;
+  const shaddahGeminationActive = profile.contextualRules.find(r => r.id === 'rule_shaddah_gemination' || r.type === 'shaddah_gemination')?.enabled ?? false;
+  const maddahExpansionActive = profile.contextualRules.find(r => r.id === 'rule_maddah_expansion' || r.type === 'maddah_expansion')?.enabled ?? false;
   const laamAlifRuleActive = profile.contextualRules.find(r => r.id === 'rule_laam_alif' || r.type === 'laam_alif')?.enabled ?? false;
 
   // Level 3 Contextual Pre-Pass: identify indices affected by boundary sila rules
@@ -1361,21 +1362,88 @@ export function analyzeTextWithStandard(
     // 3. Shaddah handling
     if (char === '\u0651') {
       if (shaddahGeminationActive && units.length > 0) {
-        // Gemination: duplicate the immediately preceding produced unit
         const prevUnit = units[units.length - 1];
-        const newUnit: ProducedUnitDetail = {
-          unitIndex: globalUnitIndex++,
-          unitChar: prevUnit.unitChar,
-          categoryId: prevUnit.categoryId,
-          categoryLabel: prevUnit.categoryLabel,
-          sourceGrapheme: char,
-          sourceCharIndex: charIndex,
-          unitIndexInChar: 0,
-          isContextual: true,
-          provenanceNote: `فك إدغام الشدة الملحقة بالحرف (${prevUnit.sourceGrapheme})`
-        };
-        units.push(newUnit);
-        categoryCounts[newUnit.categoryId] = (categoryCounts[newUnit.categoryId] || 0) + 1;
+        const isShaddahInsideLaamAlif =
+          prevUnit.categoryId === 'laam_alif' &&
+          prevUnit.sourceEndCharIndex !== undefined &&
+          charIndex > prevUnit.sourceCharIndex &&
+          charIndex < prevUnit.sourceEndCharIndex - 1;
+
+        if (isShaddahInsideLaamAlif) {
+          // Gemination applies strictly to the host Laam (\u0644), never duplicating the composite laam_alif unit
+          const laamRule = profile.mappingRules['\u0644'];
+          if (laamRule?.action === 'exclude') {
+            excludedGraphemes.push({
+              grapheme: char,
+              sourceCharIndex: charIndex,
+              reason: laamRule.description || 'شدة ملحقة بلام مستبعدة بحسب قاعدة المعيار'
+            });
+          } else {
+            const laamResolution = resolveTerminalCategory('\u0644', profile);
+            const laamCatId = laamResolution.terminalCategoryId || laamRule?.targetCategoryId || 'laam';
+            const laamCategory = laamResolution.terminalCategory || categoryMap.get(laamCatId);
+            const newUnit: ProducedUnitDetail = {
+              unitIndex: globalUnitIndex++,
+              unitChar: laamCategory ? laamCategory.symbol : '\u0644',
+              categoryId: laamCatId,
+              categoryLabel: laamCategory ? laamCategory.label : 'لام',
+              sourceGrapheme: char,
+              sourceCharIndex: charIndex,
+              unitIndexInChar: 0,
+              isContextual: true,
+              provenanceNote: `فك إدغام الشدة الملحقة بحرف اللام (\u0644) داخل وحدة (${prevUnit.unitChar})`
+            };
+            units.push(newUnit);
+            categoryCounts[newUnit.categoryId] = (categoryCounts[newUnit.categoryId] || 0) + 1;
+          }
+        } else if (
+          prevUnit.categoryId === 'laam_alif' &&
+          prevUnit.sourceEndCharIndex !== undefined &&
+          charIndex >= prevUnit.sourceEndCharIndex
+        ) {
+          // If shaddah follows after the paired Alif of laam_alif, resolve that host Alif instead of duplicating laam_alif
+          const hostAlifChar = chars[prevUnit.sourceEndCharIndex - 1] || '\u0627';
+          const alifRule = profile.mappingRules[hostAlifChar];
+          if (alifRule?.action === 'exclude') {
+            excludedGraphemes.push({
+              grapheme: char,
+              sourceCharIndex: charIndex,
+              reason: alifRule.description || 'شدة ملحقة بحرف مستبعد بحسب قاعدة المعيار'
+            });
+          } else {
+            const alifResolution = resolveTerminalCategory(hostAlifChar, profile);
+            const alifCatId = alifResolution.terminalCategoryId || alifRule?.targetCategoryId || 'alif';
+            const alifCategory = alifResolution.terminalCategory || categoryMap.get(alifCatId);
+            const newUnit: ProducedUnitDetail = {
+              unitIndex: globalUnitIndex++,
+              unitChar: alifCategory ? alifCategory.symbol : hostAlifChar,
+              categoryId: alifCatId,
+              categoryLabel: alifCategory ? alifCategory.label : 'ألف',
+              sourceGrapheme: char,
+              sourceCharIndex: charIndex,
+              unitIndexInChar: 0,
+              isContextual: true,
+              provenanceNote: `فك إدغام الشدة الملحقة بالحرف (${hostAlifChar})`
+            };
+            units.push(newUnit);
+            categoryCounts[newUnit.categoryId] = (categoryCounts[newUnit.categoryId] || 0) + 1;
+          }
+        } else {
+          // Gemination: duplicate the immediately preceding produced unit
+          const newUnit: ProducedUnitDetail = {
+            unitIndex: globalUnitIndex++,
+            unitChar: prevUnit.unitChar,
+            categoryId: prevUnit.categoryId,
+            categoryLabel: prevUnit.categoryLabel,
+            sourceGrapheme: char,
+            sourceCharIndex: charIndex,
+            unitIndexInChar: 0,
+            isContextual: true,
+            provenanceNote: `فك إدغام الشدة الملحقة بالحرف (${prevUnit.sourceGrapheme})`
+          };
+          units.push(newUnit);
+          categoryCounts[newUnit.categoryId] = (categoryCounts[newUnit.categoryId] || 0) + 1;
+        }
       } else {
         excludedGraphemes.push({ grapheme: char, sourceCharIndex: charIndex, reason: 'شدة (الحرف المشدد وحدة واحدة)' });
       }
@@ -1459,6 +1527,61 @@ export function analyzeTextWithStandard(
 
     // 7. Check Mapping Rules
     const rule = profile.mappingRules[char];
+
+    // 7.1 Contextual Maddah Expansion (\u0622) controlled strictly by rule_maddah_expansion
+    if (char === '\u0622') {
+      if (rule?.action === 'exclude') {
+        excludedGraphemes.push({ grapheme: char, sourceCharIndex: charIndex, reason: rule.description || 'مستبعد بحسب قاعدة المعيار' });
+        continue;
+      }
+
+      const resolution = resolveTerminalCategory(char, profile);
+      const catId = resolution.terminalCategoryId || rule?.targetCategoryId || 'alif';
+      const category = resolution.terminalCategory || categoryMap.get(catId);
+      const catLabel = category ? category.label : catId;
+      const unitGlyph = category ? category.symbol : 'ا';
+
+      if (maddahExpansionActive) {
+        const producedUnits = rule?.producedUnits && rule.producedUnits.length > 0
+          ? rule.producedUnits
+          : [unitGlyph, unitGlyph];
+
+        producedUnits.forEach((subUnitGlyph, subIdx) => {
+          const unit: ProducedUnitDetail = {
+            unitIndex: globalUnitIndex++,
+            unitChar: subUnitGlyph,
+            categoryId: catId,
+            categoryLabel: catLabel,
+            sourceGrapheme: char,
+            sourceCharIndex: charIndex,
+            unitIndexInChar: subIdx,
+            isContextual: true,
+            provenanceNote: resolution.isChained
+              ? `فك الألف الممدودة (${char}) - وحدة ${subIdx + 1} [إسناد متسلسل: ${formatMappingChain(resolution.chain, profile)}]`
+              : `فك الألف الممدودة (${char}) - وحدة ${subIdx + 1}`
+          };
+          units.push(unit);
+          categoryCounts[catId] = (categoryCounts[catId] || 0) + 1;
+        });
+      } else {
+        const unit: ProducedUnitDetail = {
+          unitIndex: globalUnitIndex++,
+          unitChar: unitGlyph,
+          categoryId: catId,
+          categoryLabel: catLabel,
+          sourceGrapheme: char,
+          sourceCharIndex: charIndex,
+          unitIndexInChar: 0,
+          isContextual: false,
+          provenanceNote: resolution.isChained
+            ? `${rule?.description || ''} [إسناد متسلسل: ${formatMappingChain(resolution.chain, profile)}]`.trim()
+            : rule?.description
+        };
+        units.push(unit);
+        categoryCounts[catId] = (categoryCounts[catId] || 0) + 1;
+      }
+      continue;
+    }
 
     if (rule) {
       if (rule.action === 'exclude') {

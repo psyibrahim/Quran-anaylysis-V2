@@ -160,12 +160,38 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
         ...updates,
       };
 
+      const shouldSyncMaddahRule =
+        sourceGrapheme === '\u0622' && updates.action !== undefined;
+      const maddahEnabled = updates.action === 'map_multi';
+      const nextContextualRules = shouldSyncMaddahRule
+        ? prev.contextualRules.some(
+            (r) => r.id === 'rule_maddah_expansion' || r.type === 'maddah_expansion'
+          )
+          ? prev.contextualRules.map((r) =>
+              r.id === 'rule_maddah_expansion' || r.type === 'maddah_expansion'
+                ? { ...r, enabled: maddahEnabled }
+                : r
+            )
+          : [
+              ...prev.contextualRules,
+              {
+                id: 'rule_maddah_expansion',
+                name: 'فك الألف الممدودة (آ)',
+                description: 'تفكيك رمز المدة فوق الألف إلى وحدتي ألف متتابعتين [ا, ا]',
+                type: 'maddah_expansion' as const,
+                enabled: maddahEnabled,
+                order: 3,
+              },
+            ]
+        : prev.contextualRules;
+
       return {
         ...prev,
         mappingRules: {
           ...prev.mappingRules,
           [sourceGrapheme]: updatedRule,
         },
+        contextualRules: nextContextualRules,
       };
     }, 'تعذر حفظ تعديل القاعدة الإحصائية');
   };

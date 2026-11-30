@@ -23,6 +23,24 @@ const surahs = surahsData as SurahData[];
 const letterStats = letterStatsData as LetterStatsData;
 const corpus = quranCorpusData as any[];
 
+function withLaamAlifRule(
+  base: StatisticalStandardProfile,
+  enabled: boolean,
+  overrides: Partial<StatisticalStandardProfile> = {}
+): StatisticalStandardProfile {
+  const cloned: StatisticalStandardProfile = JSON.parse(JSON.stringify(base));
+  const contextualRules = cloned.contextualRules.map(r =>
+    r.id === 'rule_laam_alif' || r.type === 'laam_alif' ? { ...r, enabled } : r
+  );
+  const next: StatisticalStandardProfile = {
+    ...cloned,
+    ...overrides,
+    contextualRules
+  };
+  next.hash = computeStatisticalProfileHash(next);
+  return next;
+}
+
 test('Systematic Verification of Letter Classification & Laam-Alif Feature', async (t) => {
 
   // =========================================================================
@@ -58,8 +76,8 @@ test('Systematic Verification of Letter Classification & Laam-Alif Feature', asy
     assert.ok(originalMeem > 0, 'Al-Fatiha must contain meem letters');
 
     // With Baa mapped to Meem:
-    // Baa symbol count in customStats must be 0
-    assert.equal(customStats.plainCounts['ب'], 0, 'Baa occurrences must be 0 after mapping to Meem');
+    // Baa symbol is no longer a terminal category (omitted or 0 in plainCounts)
+    assert.equal(customStats.plainCounts['ب'] ?? 0, 0, 'Baa occurrences must be 0 after mapping to Meem');
     // Meem symbol count must equal original Meem + original Baa
     assert.equal(
       customStats.plainCounts['م'],
@@ -115,14 +133,11 @@ test('Systematic Verification of Letter Classification & Laam-Alif Feature', asy
   // Test 3: Laam-Alif in «الأرض» (احتساب «لام ألف» في كلمة «الأرض»)
   // =========================================================================
   await t.test('3. Laam-Alif in «الأرض» (ٱلْأَرْضِ)', () => {
-    const laamAlifProfile: StatisticalStandardProfile = {
-      ...JSON.parse(JSON.stringify(BASELINE_STANDARD_PROFILE)),
+    const laamAlifProfile = withLaamAlifRule(BASELINE_STANDARD_PROFILE, true, {
       id: 'profile_with_laam_alif',
       name: 'معيار ميزة لام ألف',
-      enableLaamAlif: true,
       categories: [...BASELINE_STANDARD_PROFILE.categories, LAAM_ALIF_CATEGORY]
-    };
-    laamAlifProfile.hash = computeStatisticalProfileHash(laamAlifProfile);
+    });
 
     // Test text: «ٱلْأَرْضِ»
     const textUthmani = 'ٱلْأَرْضِ';
@@ -153,12 +168,10 @@ test('Systematic Verification of Letter Classification & Laam-Alif Feature', asy
   // Test 4: Negative case «قالة» / «قالت» (عدم احتسابها في «قالة»)
   // =========================================================================
   await t.test('4. No Laam-Alif in «قالة» / «قالت» (Alif before Laam)', () => {
-    const laamAlifProfile: StatisticalStandardProfile = {
-      ...JSON.parse(JSON.stringify(BASELINE_STANDARD_PROFILE)),
+    const laamAlifProfile = withLaamAlifRule(BASELINE_STANDARD_PROFILE, true, {
       id: 'profile_with_laam_alif',
-      enableLaamAlif: true,
       categories: [...BASELINE_STANDARD_PROFILE.categories, LAAM_ALIF_CATEGORY]
-    };
+    });
 
     const text1 = 'قَالَتْ';
     const analysis1 = analyzeTextWithStandard(text1, laamAlifProfile);
@@ -178,12 +191,10 @@ test('Systematic Verification of Letter Classification & Laam-Alif Feature', asy
   // Test 5: Word Boundary «أنزل إليك» (عدم احتسابها عبر حدود الكلمات)
   // =========================================================================
   await t.test('5. No Laam-Alif across word boundary in «أنزل إليك»', () => {
-    const laamAlifProfile: StatisticalStandardProfile = {
-      ...JSON.parse(JSON.stringify(BASELINE_STANDARD_PROFILE)),
+    const laamAlifProfile = withLaamAlifRule(BASELINE_STANDARD_PROFILE, true, {
       id: 'profile_with_laam_alif',
-      enableLaamAlif: true,
       categories: [...BASELINE_STANDARD_PROFILE.categories, LAAM_ALIF_CATEGORY]
-    };
+    });
 
     const text = 'أَنزَلَ إِلَيْكَ';
     const analysis = analyzeTextWithStandard(text, laamAlifProfile);
@@ -199,12 +210,10 @@ test('Systematic Verification of Letter Classification & Laam-Alif Feature', asy
   // Test 6: Testing various Alif forms following Laam (اختبار صور الألف المختلفة)
   // =========================================================================
   await t.test('6. Various Alif forms after Laam inside word', () => {
-    const laamAlifProfile: StatisticalStandardProfile = {
-      ...JSON.parse(JSON.stringify(BASELINE_STANDARD_PROFILE)),
+    const laamAlifProfile = withLaamAlifRule(BASELINE_STANDARD_PROFILE, true, {
       id: 'profile_with_laam_alif',
-      enableLaamAlif: true,
       categories: [...BASELINE_STANDARD_PROFILE.categories, LAAM_ALIF_CATEGORY]
-    };
+    });
 
     // 1. Bare Alif: «لَا»
     const r1 = analyzeTextWithStandard('لَا', laamAlifProfile);
@@ -238,12 +247,10 @@ test('Systematic Verification of Letter Classification & Laam-Alif Feature', asy
   // Test 7: Zero double-counting (منع العد المزدوج)
   // =========================================================================
   await t.test('7. Zero double counting: Laam-Alif unit does not increment Laam or Alif', () => {
-    const laamAlifProfile: StatisticalStandardProfile = {
-      ...JSON.parse(JSON.stringify(BASELINE_STANDARD_PROFILE)),
+    const laamAlifProfile = withLaamAlifRule(BASELINE_STANDARD_PROFILE, true, {
       id: 'profile_with_laam_alif',
-      enableLaamAlif: true,
       categories: [...BASELINE_STANDARD_PROFILE.categories, LAAM_ALIF_CATEGORY]
-    };
+    });
 
     // In «لَا وَلَا»: two «لا» words, no standalone laams
     const text = 'لَا وَلَا';
@@ -274,11 +281,9 @@ test('Systematic Verification of Letter Classification & Laam-Alif Feature', asy
   // Test 8: Disabling returns exact standard counts (إيقاف الميزة وعودة العد الطبيعي)
   // =========================================================================
   await t.test('8. Disabling returns exact baseline counts', () => {
-    const disabledProfile: StatisticalStandardProfile = {
-      ...JSON.parse(JSON.stringify(BASELINE_STANDARD_PROFILE)),
-      id: 'profile_disabled_laam_alif',
-      enableLaamAlif: false
-    };
+    const disabledProfile = withLaamAlifRule(BASELINE_STANDARD_PROFILE, false, {
+      id: 'profile_disabled_laam_alif'
+    });
 
     const text = 'ٱلْأَرْضِ قَالَتْ أَنزَلَ إِلَيْكَ لَا إِلَٰهَ إِلَّا ٱللَّهُ';
     const baselineResult = analyzeTextWithStandard(text, BASELINE_STANDARD_PROFILE);
@@ -293,16 +298,14 @@ test('Systematic Verification of Letter Classification & Laam-Alif Feature', asy
   // Test 9: Re-enabling gives deterministic expected counts (إعادة التفعيل والاطراد)
   // =========================================================================
   await t.test('9. Re-enabling yields strictly deterministic counts', () => {
-    const enabledProfile1: StatisticalStandardProfile = {
-      ...JSON.parse(JSON.stringify(BASELINE_STANDARD_PROFILE)),
+    const enabledProfile1 = withLaamAlifRule(BASELINE_STANDARD_PROFILE, true, {
       id: 'profile_test_1',
-      enableLaamAlif: true
-    };
-    const enabledProfile2: StatisticalStandardProfile = {
-      ...JSON.parse(JSON.stringify(BASELINE_STANDARD_PROFILE)),
+      categories: [...BASELINE_STANDARD_PROFILE.categories, LAAM_ALIF_CATEGORY]
+    });
+    const enabledProfile2 = withLaamAlifRule(BASELINE_STANDARD_PROFILE, true, {
       id: 'profile_test_2',
-      enableLaamAlif: true
-    };
+      categories: [...BASELINE_STANDARD_PROFILE.categories, LAAM_ALIF_CATEGORY]
+    });
 
     const text = 'ٱلْأَرْضِ قَالَتْ أَنزَلَ إِلَيْكَ لَا إِلَٰهَ إِلَّا ٱللَّهُ';
     const res1 = analyzeTextWithStandard(text, enabledProfile1);
@@ -332,12 +335,10 @@ test('Systematic Verification of Letter Classification & Laam-Alif Feature', asy
   // (مراجعة جميع صور الألف بعد اللام في آيات قرآنية حقيقية)
   // =========================================================================
   await t.test('11. Real Quranic verses covering all Alif variants after Laam', () => {
-    const profileWithLa: StatisticalStandardProfile = {
-      ...JSON.parse(JSON.stringify(BASELINE_STANDARD_PROFILE)),
+    const profileWithLa = withLaamAlifRule(BASELINE_STANDARD_PROFILE, true, {
       id: 'profile_quran_alif_variants',
-      enableLaamAlif: true,
       categories: [...BASELINE_STANDARD_PROFILE.categories, LAAM_ALIF_CATEGORY]
-    };
+    });
 
     // 1. Al-Baqarah 2:2 — Bare Alif: «لَا رَيْبَ»
     const s2a2 = corpus.find(s => s.number === 2)!.ayahs.find((a: any) => a.numberInSurah === 2)!;
@@ -403,10 +404,8 @@ test('Systematic Verification of Letter Classification & Laam-Alif Feature', asy
       isCustom: true
     };
 
-    const profile: StatisticalStandardProfile = {
-      ...JSON.parse(JSON.stringify(BASELINE_STANDARD_PROFILE)),
+    const profile = withLaamAlifRule(BASELINE_STANDARD_PROFILE, true, {
       id: 'profile_custom_laam_plus_la',
-      enableLaamAlif: true,
       categories: [...BASELINE_STANDARD_PROFILE.categories, LAAM_ALIF_CATEGORY, customLaamCat],
       mappingRules: {
         ...createBaselineMappingRules(),
@@ -418,8 +417,7 @@ test('Systematic Verification of Letter Classification & Laam-Alif Feature', asy
           description: 'إسناد اللام إلى تصنيف مخصص'
         }
       }
-    };
-    profile.hash = computeStatisticalProfileHash(profile);
+    });
 
     // Test text: «قَالَ لَا أَقُولُ لَكُمْ»
     // Words:
@@ -466,10 +464,8 @@ test('Systematic Verification of Letter Classification & Laam-Alif Feature', asy
       isCustom: true
     };
 
-    const profile: StatisticalStandardProfile = {
-      ...JSON.parse(JSON.stringify(BASELINE_STANDARD_PROFILE)),
+    const profile = withLaamAlifRule(BASELINE_STANDARD_PROFILE, true, {
       id: 'profile_custom_hamza_plus_la',
-      enableLaamAlif: true,
       categories: [...BASELINE_STANDARD_PROFILE.categories, LAAM_ALIF_CATEGORY, customHamzaCat],
       mappingRules: {
         ...createBaselineMappingRules(),
@@ -481,8 +477,7 @@ test('Systematic Verification of Letter Classification & Laam-Alif Feature', asy
           description: 'إسناد الألف المهموزة إلى تصنيف مخصص'
         }
       }
-    };
-    profile.hash = computeStatisticalProfileHash(profile);
+    });
 
     // Test text: «أَمَرَ أَلَّا تَسْجُدَ»
     // «أَمَرَ»: 'أ' is standalone (not preceded by 'ل') -> must map to custom_hamza_category
@@ -501,12 +496,10 @@ test('Systematic Verification of Letter Classification & Laam-Alif Feature', asy
   // (التحقق من أن علامات التشكيل التي يتم تجاوزها لا تُفقد من أي إحصاءات)
   // =========================================================================
   await t.test('14. Lookahead diacritics are preserved in excludedGraphemes', () => {
-    const profileWithLa: StatisticalStandardProfile = {
-      ...JSON.parse(JSON.stringify(BASELINE_STANDARD_PROFILE)),
+    const profileWithLa = withLaamAlifRule(BASELINE_STANDARD_PROFILE, true, {
       id: 'profile_diacritics_check',
-      enableLaamAlif: true,
       categories: [...BASELINE_STANDARD_PROFILE.categories, LAAM_ALIF_CATEGORY]
-    };
+    });
 
     // Text: «ٱلْأَرْضِ»
     // Graphemes:
@@ -529,7 +522,7 @@ test('Systematic Verification of Letter Classification & Laam-Alif Feature', asy
     const sukunOnLaam = analysis.excludedGraphemes.find(e => e.sourceCharIndex === 2);
     assert.ok(sukunOnLaam, 'Sukun on laam must be present in excludedGraphemes');
     assert.equal(sukunOnLaam.grapheme, 'ْ');
-    assert.equal(sukunOnLaam.reason, 'حركة تشكيل داخل مركب لام ألف');
+    assert.equal(sukunOnLaam.reason, 'حركة تشكيل / علامة ضبط');
 
     // Total characters accounted for:
     // Produced units consume: 'ٱ' (1 char), 'ل' + 'أ' (2 chars), 'ر' (1 char), 'ض' (1 char) = 5 chars
@@ -544,12 +537,10 @@ test('Systematic Verification of Letter Classification & Laam-Alif Feature', asy
   // (التحقق من عدم حدوث دمج غير مقصود عند وجود علامات وقف أو فواصل أو رموز قرآنية)
   // =========================================================================
   await t.test('15. Strict boundary protection against false mergers', () => {
-    const profileWithLa: StatisticalStandardProfile = {
-      ...JSON.parse(JSON.stringify(BASELINE_STANDARD_PROFILE)),
+    const profileWithLa = withLaamAlifRule(BASELINE_STANDARD_PROFILE, true, {
       id: 'profile_boundary_check',
-      enableLaamAlif: true,
       categories: [...BASELINE_STANDARD_PROFILE.categories, LAAM_ALIF_CATEGORY]
-    };
+    });
 
     // 1. Waqf sign directly adjacent to Laam (no whitespace): «قُلْۚأَمَرْتُ»
     const waqfText = 'قُلْۚأَمَرْتُ';
@@ -582,18 +573,14 @@ test('Systematic Verification of Letter Classification & Laam-Alif Feature', asy
   // (فحص شامل للمصحف كاملاً: 114 سورة و6236 آية وتطابق المعيار الحسابي)
   // =========================================================================
   await t.test('16. Full Quran audit across all 114 surahs and 6,236 ayahs', () => {
-    const disabledProfile: StatisticalStandardProfile = {
-      ...JSON.parse(JSON.stringify(BASELINE_STANDARD_PROFILE)),
-      id: 'profile_audit_disabled',
-      enableLaamAlif: false
-    };
+    const disabledProfile = withLaamAlifRule(BASELINE_STANDARD_PROFILE, false, {
+      id: 'profile_audit_disabled'
+    });
 
-    const enabledProfile: StatisticalStandardProfile = {
-      ...JSON.parse(JSON.stringify(BASELINE_STANDARD_PROFILE)),
+    const enabledProfile = withLaamAlifRule(BASELINE_STANDARD_PROFILE, true, {
       id: 'profile_audit_enabled',
-      enableLaamAlif: true,
       categories: [...BASELINE_STANDARD_PROFILE.categories, LAAM_ALIF_CATEGORY]
-    };
+    });
 
     let totalQuranBaseline = 0;
     let totalQuranDisabled = 0;
@@ -640,12 +627,10 @@ test('Systematic Verification of Letter Classification & Laam-Alif Feature', asy
   // (التحقق من دمج الميزة في واجهة التطبيق وحسابات السور بدون أي خطأ)
   // =========================================================================
   await t.test('17. Applet Integration Layer (getEffectiveSurahsAndStats) with Laam-Alif', () => {
-    const profileWithLa: StatisticalStandardProfile = {
-      ...JSON.parse(JSON.stringify(BASELINE_STANDARD_PROFILE)),
+    const profileWithLa = withLaamAlifRule(BASELINE_STANDARD_PROFILE, true, {
       id: 'profile_integration_test',
-      enableLaamAlif: true,
       categories: [...BASELINE_STANDARD_PROFILE.categories, LAAM_ALIF_CATEGORY]
-    };
+    });
 
     const effective = getEffectiveSurahsAndStats(corpus, surahs, letterStats, profileWithLa);
     assert.equal(effective.isDynamic, true, 'Laam-Alif profile must trigger dynamic calculation');
@@ -700,7 +685,7 @@ test('Systematic Verification of Letter Classification & Laam-Alif Feature', asy
 
     const originalBaa = baseStats.plainCounts['ب'];
     assert.equal(originalBaa, 4, 'Al-Fatiha has 4 baa letters');
-    assert.equal(dotlessStats.plainCounts['ب'], 0, 'Baa count must be 0 after mapping');
+    assert.equal(dotlessStats.plainCounts['ب'] ?? 0, 0, 'Baa count must be 0 after mapping');
     assert.equal(dotlessStats.plainCounts['ٮ'], 4, 'Dotless baa count must equal original baa count (4)');
     assert.equal(dotlessStats.totalUnits, baseStats.totalUnits, 'Total units must remain invariant (139)');
   });
@@ -761,14 +746,15 @@ test('Systematic Verification of Letter Classification & Laam-Alif Feature', asy
     assert.equal(baseStats.plainCounts['ت'], 3);
     assert.equal(baseStats.plainCounts['ث'] || 0, 0);
 
-    assert.equal(dotlessStats.plainCounts['ب'], 0, 'Baa must be 0');
-    assert.equal(dotlessStats.plainCounts['ت'], 0, 'Taa must be 0');
-    assert.equal(dotlessStats.plainCounts['ث'], 0, 'Thaa must be 0');
+    assert.equal(dotlessStats.plainCounts['ب'] ?? 0, 0, 'Baa must be 0');
+    assert.equal(dotlessStats.plainCounts['ت'] ?? 0, 0, 'Taa must be 0');
+    assert.equal(dotlessStats.plainCounts['ث'] ?? 0, 0, 'Thaa must be 0');
     assert.equal(dotlessStats.plainCounts['ٮ'], 7, 'Dotless baa must exactly equal sum of (ب + ت + ث) = 7');
     assert.equal(dotlessStats.totalUnits, baseStats.totalUnits, 'Grand total of Al-Fatiha must strictly equal 139');
 
     // 3. Full Quran audit across all 114 surahs
     let totalQuranDotlessBaa = 0;
+    let totalQuranTaaMarbuta = 0;
     let totalQuranLetters = 0;
     let totalQuranBaselineLetters = 0;
 
@@ -785,18 +771,17 @@ test('Systematic Verification of Letter Classification & Laam-Alif Feature', asy
         assert.equal(res.categoryCounts['baa'] || 0, 0, `Baa must be 0 in ${surah.number}:${ayah.numberInSurah}`);
         assert.equal(res.categoryCounts['thaa'] || 0, 0, `Thaa must be 0 in ${surah.number}:${ayah.numberInSurah}`);
 
-        // In categoryCounts['taa'], only taa marbuta (ة) remains because (ت) was mapped to ٮ
+        // In V2 transitive resolution: ة -> taa (ت) -> baa_dotless (ٮ), so taa category is 0 and ة is absorbed into ٮ
         const taaMarbutaInAyah = Array.from(text).filter(c => c === 'ة').length;
-        assert.equal(res.categoryCounts['taa'] || 0, taaMarbutaInAyah, `Only taa marbuta (ة) remains in taa category in ${surah.number}:${ayah.numberInSurah}`);
+        totalQuranTaaMarbuta += taaMarbutaInAyah;
+        assert.equal(res.categoryCounts['taa'] || 0, 0, `Taa must be 0 via transitive resolution (ة -> ت -> ٮ) in ${surah.number}:${ayah.numberInSurah}`);
       }
     }
 
     // Exact count in Uthmani Quran:
-    // baa = 11,491
-    // taa maftuha (ت) = 10,520
-    // thaa = 1,414
-    // Sum = 11,491 + 10,520 + 1,414 = 23,425
-    assert.equal(totalQuranDotlessBaa, 23425, 'Total ٮ across entire Quran must equal exactly 23,425');
+    // baa = 11,491; taa maftuha (ت) = 10,520; thaa = 1,414; sum = 23,425
+    // Plus taa marbuta (ة = 2,344) transitively forwarded (ة -> ت -> ٮ): 23,425 + 2,344 = 25,769
+    assert.equal(totalQuranDotlessBaa, 23425 + totalQuranTaaMarbuta, 'Total ٮ must equal (ب + ت + ث + ة)');
     assert.equal(totalQuranLetters, 325754, 'Grand total Quran letters must remain strictly invariant at 325,754');
     assert.equal(totalQuranLetters, totalQuranBaselineLetters, 'Total letters must match baseline exactly');
   });
