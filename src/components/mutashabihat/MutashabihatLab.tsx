@@ -12,6 +12,12 @@ import {
 } from '../../utils/mutashabihatEngine';
 import { useUnifiedSearchState } from '../../hooks/useUnifiedSearchState';
 import {
+  getSharedSearchEngine,
+  OrthographicRulesConfig,
+  parseSearchQuery,
+  resolveOrthographicRules,
+} from '../../search';
+import {
   loadUserGroups,
   saveUserGroup,
   deleteUserGroup,
@@ -41,6 +47,44 @@ import {
   X,
   Trash2,
 } from 'lucide-react';
+
+export function filterMutashabihatSwitcherGroups(
+  groups: MutashabihatGroup[],
+  filterQuery: string,
+  orthographicRules?: Partial<OrthographicRulesConfig>
+): MutashabihatGroup[] {
+  const trimmed = filterQuery.trim();
+  if (!trimmed) return groups;
+
+  const parsed = parseSearchQuery(trimmed);
+  if (parsed.kind === 'empty') return groups;
+  if (parsed.kind === 'invalid') return [];
+
+  const resolvedRules: OrthographicRulesConfig = {
+    ...resolveOrthographicRules(orthographicRules),
+    matchScope: 'partial',
+  };
+  const engine = getSharedSearchEngine();
+  const normalizedQuery = trimmed.toLowerCase();
+
+  return groups.filter(
+    (g) =>
+      engine.isTextMatch(g.title.toLowerCase(), normalizedQuery, {
+        mode: 'orthographic',
+        orthographicRules: resolvedRules,
+      }) ||
+      engine.isTextMatch(g.commonPhrase.toLowerCase(), normalizedQuery, {
+        mode: 'orthographic',
+        orthographicRules: resolvedRules,
+      }) ||
+      g.occurrences.some((o) =>
+        engine.isTextMatch(o.surahName.toLowerCase(), normalizedQuery, {
+          mode: 'orthographic',
+          orthographicRules: resolvedRules,
+        })
+      )
+  );
+}
 
 interface MutashabihatLabProps {
   onOpenInReader?: (surahNumber: number, verseNumber?: number) => void;
@@ -377,15 +421,12 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
 
   // Filtered groups in switcher dropdown
   const filteredSwitcherGroups = useMemo(() => {
-    const q = groupFilterQuery.trim().toLowerCase();
-    if (!q) return allGroups;
-    return allGroups.filter(
-      (g) =>
-        g.title.toLowerCase().includes(q) ||
-        g.commonPhrase.toLowerCase().includes(q) ||
-        g.occurrences.some((o) => o.surahName.toLowerCase().includes(q))
+    return filterMutashabihatSwitcherGroups(
+      allGroups,
+      groupFilterQuery,
+      unifiedSearch.orthographicRules
     );
-  }, [allGroups, groupFilterQuery]);
+  }, [allGroups, groupFilterQuery, unifiedSearch.orthographicRules]);
 
   const userList = useMemo(
     () => filteredSwitcherGroups.filter((g) => g.source === 'user'),

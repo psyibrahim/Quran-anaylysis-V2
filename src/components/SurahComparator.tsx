@@ -75,7 +75,13 @@ import {
 } from '../utils/arabic';
 import { MathTooltip } from './MathTooltip';
 import { ToolGuideButton } from './toolGuide/ToolGuideButton';
-import { getSharedSearchEngine, parseSearchQuery } from '../search';
+import {
+  getSharedSearchEngine,
+  loadActiveOrthographicRules,
+  OrthographicRulesConfig,
+  parseSearchQuery,
+  resolveOrthographicRules,
+} from '../search';
 import {
   RadarChart,
   PolarGrid,
@@ -96,6 +102,78 @@ export interface SurahComparatorProps {
   letterStats?: LetterStatsData;
 }
 
+export function filterComparatorSurahs(
+  surahs: SurahData[],
+  searchQuery: string,
+  filterType: 'all' | 'meccan' | 'medinan' = 'all',
+  orthographicRules?: Partial<OrthographicRulesConfig>
+): SurahData[] {
+  let list = surahs;
+  if (filterType === 'meccan') list = list.filter((s) => s.isMeccan);
+  if (filterType === 'medinan') list = list.filter((s) => !s.isMeccan);
+
+  const trimmed = searchQuery.trim();
+  if (!trimmed) return list;
+
+  const parsed = parseSearchQuery(trimmed);
+  if (parsed.kind === 'empty') return list;
+  if (parsed.kind === 'invalid') return [];
+
+  const resolvedRules: OrthographicRulesConfig = {
+    ...resolveOrthographicRules(orthographicRules ?? loadActiveOrthographicRules()),
+    matchScope: 'partial',
+  };
+  const engine = getSharedSearchEngine();
+
+  return list.filter((s) => {
+    const matchArabic =
+      engine.isTextMatch(s.name, trimmed, {
+        mode: 'orthographic',
+        orthographicRules: resolvedRules,
+      }) ||
+      engine.isTextMatch(formatSurahName(s.name), trimmed, {
+        mode: 'orthographic',
+        orthographicRules: resolvedRules,
+      });
+    const matchNumOrEng = parsed.terms.some((term) => {
+      const t = term.toLowerCase();
+      return (
+        s.number.toString() === t ||
+        (s.englishName && s.englishName.toLowerCase().includes(t))
+      );
+    });
+    return matchArabic || matchNumOrEng;
+  });
+}
+
+export function filterComparatorLetterRows<T extends { letter: string }>(
+  rows: T[],
+  letterSearch: string,
+  orthographicRules?: Partial<OrthographicRulesConfig>
+): T[] {
+  const trimmed = letterSearch.trim();
+  if (!trimmed) return rows;
+
+  const parsed = parseSearchQuery(trimmed);
+  if (parsed.kind === 'empty') return rows;
+  if (parsed.kind === 'invalid') return [];
+
+  const resolvedRules: OrthographicRulesConfig = {
+    ...resolveOrthographicRules(orthographicRules ?? loadActiveOrthographicRules()),
+    matchScope: 'partial',
+  };
+  const engine = getSharedSearchEngine();
+
+  return rows.filter(
+    (row) =>
+      engine.isTextMatch(row.letter, trimmed, {
+        mode: 'orthographic',
+        orthographicRules: resolvedRules,
+      }) ||
+      (row.letter === '\u0670' && parsed.terms.some((t) => t === '\u0670'))
+  );
+}
+
 interface ComparatorSurahPickerProps {
   index: number;
   currentSurah: SurahData;
@@ -104,6 +182,7 @@ interface ComparatorSurahPickerProps {
   palette: typeof COMPARATOR_PALETTE[0];
   isLight: boolean;
   useAnalyticalUnits?: boolean;
+  orthographicRules?: Partial<OrthographicRulesConfig>;
 }
 
 const ComparatorSurahPicker: React.FC<ComparatorSurahPickerProps> = ({
@@ -113,7 +192,8 @@ const ComparatorSurahPicker: React.FC<ComparatorSurahPickerProps> = ({
   onSelectSurah,
   palette,
   isLight,
-  useAnalyticalUnits = false
+  useAnalyticalUnits = false,
+  orthographicRules,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -143,29 +223,13 @@ const ComparatorSurahPicker: React.FC<ComparatorSurahPickerProps> = ({
   }, [isOpen]);
 
   const filteredSurahs = useMemo(() => {
-    let list = allSurahs;
-    if (filterType === 'meccan') list = list.filter(s => s.isMeccan);
-    if (filterType === 'medinan') list = list.filter(s => !s.isMeccan);
-    if (searchQuery.trim()) {
-      const parsed = parseSearchQuery(searchQuery);
-      if (parsed.kind === 'invalid') return [];
-      const engine = getSharedSearchEngine();
-      list = list.filter(s => {
-        const matchArabic =
-          engine.isTextMatch(s.name, searchQuery, { mode: 'orthographic' }) ||
-          engine.isTextMatch(formatSurahName(s.name), searchQuery, { mode: 'orthographic' });
-        const matchNumOrEng = parsed.terms.some(term => {
-          const t = term.toLowerCase();
-          return (
-            s.number.toString() === t ||
-            (s.englishName && s.englishName.toLowerCase().includes(t))
-          );
-        });
-        return matchArabic || matchNumOrEng;
-      });
-    }
-    return list;
-  }, [allSurahs, filterType, searchQuery]);
+    return filterComparatorSurahs(
+      allSurahs,
+      searchQuery,
+      filterType,
+      orthographicRules ?? loadActiveOrthographicRules()
+    );
+  }, [allSurahs, filterType, searchQuery, orthographicRules]);
 
   return (
     <div className="relative w-full">
@@ -740,12 +804,17 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
 
   // Letters comparison data with variance and dominant surah
   const lettersComparisonData = useMemo(() => {
-    return buildLettersComparisonData({
+    const allRows = buildLettersComparisonData({
       activeLetters,
       selectedSurahs,
       sortOption,
-      letterSearch,
+      letterSearch: '',
     });
+    return filterComparatorLetterRows(
+      allRows,
+      letterSearch,
+      loadActiveOrthographicRules()
+    );
   }, [selectedSurahs, activeLetters, sortOption, letterSearch]);
 
   // Dynamic Lexical Analysis for selected Surahs based on activeProfile.wordRules, L3/L5 & user-configured criteria

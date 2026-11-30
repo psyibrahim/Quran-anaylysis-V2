@@ -28,15 +28,158 @@ import {
   METHODOLOGY_STATUS_LABELS,
   getMethodologyEntryById,
   getMethodologyEntryByTabId,
-  searchMethodologyCatalog,
   ConceptMethodologyDoc,
   ToolMethodologySpec,
+  MethodologyCatalogItem,
   MethodologyFormula,
   MethodologyQuranExample,
   MethodologyTable,
   MethodologyStatus,
   ThresholdClassification,
 } from '../../data/methodology';
+import {
+  getSharedSearchEngine,
+  loadActiveOrthographicRules,
+  OrthographicRulesConfig,
+  parseSearchQuery,
+  resolveOrthographicRules,
+} from '../../search';
+
+function collectConceptAcademicSearchText(doc: ConceptMethodologyDoc): string {
+  const parts: string[] = [doc.chapterCode, doc.title, doc.subtitle, doc.summary];
+  for (const block of doc.blocks) {
+    parts.push(block.heading, ...block.paragraphs);
+    if (block.bullets) parts.push(...block.bullets);
+    if (block.calloutNote) parts.push(block.calloutNote);
+    if (block.formulas) {
+      for (const f of block.formulas) {
+        parts.push(
+          f.label,
+          f.expression,
+          f.notes ?? '',
+          ...f.variables.map((v) => `${v.symbol} ${v.meaning}`)
+        );
+      }
+    }
+    if (block.examples) {
+      for (const ex of block.examples) {
+        parts.push(ex.title, ex.queryOrInput, ex.outputSummary, ...ex.steps);
+      }
+    }
+    if (block.tables) {
+      for (const tbl of block.tables) {
+        parts.push(tbl.caption ?? '', ...tbl.headers, ...tbl.rows.flat());
+      }
+    }
+  }
+  return parts.join(' ');
+}
+
+function collectToolAcademicSearchText(doc: ToolMethodologySpec): string {
+  const parts: string[] = [
+    doc.title,
+    doc.roomName,
+    doc.groupLabel,
+    doc.summary,
+    doc.objectiveAndResearchQuestion,
+    doc.inputDataAndSources,
+    ...(doc.dataSourceSeparation
+      ? [
+          doc.dataSourceSeparation.quranText,
+          doc.dataSourceSeparation.preDerivedStats,
+          doc.dataSourceSeparation.lookupAndFallbacks,
+        ]
+      : []),
+    doc.supportedReadings,
+    doc.unitOfAnalysisAndCounting,
+    ...doc.stepByStepMethodology,
+    ...doc.normalizationAndProcessingRules,
+    doc.mathematicalFormulas.narrative,
+    ...doc.mathematicalFormulas.formulas.flatMap((f) => [
+      f.label,
+      f.expression,
+      f.notes ?? '',
+      ...f.variables.map((v) => `${v.symbol} ${v.meaning}`),
+    ]),
+    ...(doc.thresholdRegistry
+      ? doc.thresholdRegistry.flatMap((t) => [
+          t.name,
+          t.value,
+          t.classification,
+          t.scope,
+          t.impact,
+        ])
+      : []),
+    ...doc.groupingAndClassificationRules,
+    doc.exclusionsAndImpact,
+    ...doc.defaultAndOptionalSettings.settings.flatMap((s) => [
+      s.name,
+      s.defaultValue,
+      s.options,
+      s.effect,
+    ]),
+    doc.recalculableExample.title,
+    doc.recalculableExample.queryOrInput,
+    doc.recalculableExample.outputSummary,
+    ...doc.recalculableExample.steps,
+    doc.verificationAndTests.summary,
+    ...doc.verificationAndTests.automatedTests,
+    ...doc.verificationAndTests.linguisticOrReferenceChecks,
+    ...doc.limitationsAndUnresolved,
+    ...(doc.contradictionsAndDivergences
+      ? doc.contradictionsAndDivergences.flatMap((d) => [
+          d.documentedClaim,
+          d.actualBehavior,
+          d.cause,
+          d.unresolvedDecision,
+        ])
+      : []),
+  ];
+  return parts.join(' ');
+}
+
+const METHODOLOGY_ACADEMIC_HAYSTACKS = new Map<string, string>(
+  METHODOLOGY_CATALOG.map((item) => [
+    item.doc.id,
+    (item.kind === 'concept'
+      ? collectConceptAcademicSearchText(item.doc)
+      : collectToolAcademicSearchText(item.doc)
+    ).toLowerCase(),
+  ])
+);
+
+export function filterMethodologyCatalog(
+  searchQuery: string,
+  statusFilter: 'all' | MethodologyStatus = 'all',
+  orthographicRules?: Partial<OrthographicRulesConfig>
+): readonly MethodologyCatalogItem[] {
+  const trimmed = searchQuery.trim();
+  let base: readonly MethodologyCatalogItem[] = METHODOLOGY_CATALOG;
+
+  if (trimmed) {
+    const parsed = parseSearchQuery(trimmed);
+    if (parsed.kind === 'invalid') {
+      base = [];
+    } else if (parsed.kind !== 'empty') {
+      const resolvedRules: OrthographicRulesConfig = {
+        ...resolveOrthographicRules(orthographicRules ?? loadActiveOrthographicRules()),
+        matchScope: 'partial',
+      };
+      const engine = getSharedSearchEngine();
+      const normalizedQuery = trimmed.toLowerCase();
+      base = METHODOLOGY_CATALOG.filter((item) => {
+        const haystack = METHODOLOGY_ACADEMIC_HAYSTACKS.get(item.doc.id) ?? '';
+        return engine.isTextMatch(haystack, normalizedQuery, {
+          mode: 'orthographic',
+          orthographicRules: resolvedRules,
+        });
+      });
+    }
+  }
+
+  if (statusFilter === 'all') return base;
+  return base.filter((item) => item.doc.status === statusFilter);
+}
 
 export interface MethodologyReferencePageProps {
   onBack: () => void;
@@ -234,9 +377,8 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
   );
 
   const filteredCatalog = useMemo(() => {
-    const base = searchMethodologyCatalog(searchQuery);
-    if (statusFilter === 'all') return base;
-    return base.filter((item) => item.doc.status === statusFilter);
+    const activeRules = loadActiveOrthographicRules();
+    return filterMethodologyCatalog(searchQuery, statusFilter, activeRules);
   }, [searchQuery, statusFilter]);
 
   const filteredIds = useMemo(
