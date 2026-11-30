@@ -54,6 +54,7 @@ import { SectionHeader } from './ui/SectionHeader';
 import { SegmentedControl } from './ui/SegmentedControl';
 import { ResearchButton } from './ui/ResearchButton';
 import { LabDrawer } from './ui/ResearchLabShell';
+import { VerseNumberMedallion } from './ui/VerseNumberMedallion';
 import {
   BarChart,
   Bar,
@@ -1258,132 +1259,128 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
           {/* TAB 3: AYAHS FINGERPRINT */}
           {activeTab === 'ayahs' && (
             <div className="space-y-4">
-              
               {/* Shortest & Longest Verses */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                
                 {/* Shortest */}
-                <div className={`p-3.5 rounded-[8px] border space-y-2 font-mono transition-colors ${
-                  isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
-                }`}>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-[#1A5C5C]/10 text-[#1A5C5C] dark:bg-[#1A5C5C]/20 dark:text-[#79A9A0] border border-[#1A5C5C]/30 font-bold">
+                <ResearchCard padding="md" className="space-y-3">
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#DED8C9] dark:border-[#33433F]">
+                    <span className="text-sm font-bold font-sans-arabic text-[#1A5C5C] dark:text-[#79A9A0]">
                       أقصر آية في السورة
                     </span>
-                    <span className={`text-[10px] ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>الآية رقم {surah.ayahs.shortestAyah.numberInSurah}</span>
-                  </div>
-                  <div 
-                    className={`quran-ayah-container p-3 rounded-lg border font-quran text-lg leading-[2.2] sm:leading-[2.5] text-right select-text ${
-                      isLight 
-                        ? 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419] shadow-2xs' 
-                        : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'
-                    }`}
-                    dir="rtl"
-                  >
-                    « {surah.ayahs.shortestAyah.textUthmani} »
-                    <span className="inline-block mr-1 text-[#B8935F] text-sm font-mono font-bold select-none" dir="ltr">
-                      ﴿{surah.ayahs.shortestAyah.numberInSurah}﴾
+                    <span className="text-xs font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
+                      الآية {surah.ayahs.shortestAyah.numberInSurah}
                     </span>
                   </div>
-                  <div className={`flex items-center gap-3 text-[10px] pt-0.5 ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-                    <span>{surah.ayahs.shortestAyah.wordCount} كلمة قرآنية</span>
+                  <div
+                    className="quran-ayah-container p-3.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] font-quran text-lg leading-[2.2] sm:leading-[2.5] text-right select-text text-[#0F1419] dark:text-[#F4F0E7]"
+                    dir="rtl"
+                  >
+                    {surah.ayahs.shortestAyah.textUthmani}
+                    <span className="inline-flex align-middle mr-2 select-none">
+                      <VerseNumberMedallion number={surah.ayahs.shortestAyah.numberInSurah} />
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">
+                    <span className="font-mono tabular-nums">
+                      {surah.ayahs.shortestAyah.wordCount} كلمة قرآنية
+                    </span>
                     {isSplitActive && surah.ayahs.shortestAyah.analyticalUnitCount !== undefined && (
                       <>
-                        <span>•</span>
-                        <span>{surah.ayahs.shortestAyah.analyticalUnitCount} وحدة تحليلية</span>
+                        <span className="text-[#B8935F] dark:text-[#C5A16A]" aria-hidden="true">·</span>
+                        <span className="font-mono tabular-nums">
+                          {surah.ayahs.shortestAyah.analyticalUnitCount} وحدة تحليلية
+                        </span>
                       </>
                     )}
-                    <span>•</span>
-                    <span>{surah.ayahs.shortestAyah.charCount} حرف</span>
+                    <span className="text-[#B8935F] dark:text-[#C5A16A]" aria-hidden="true">·</span>
+                    <span className="font-mono tabular-nums">
+                      {surah.ayahs.shortestAyah.charCount} حرف
+                    </span>
                   </div>
-                </div>
+                </ResearchCard>
 
                 {/* Longest */}
-                <div className={`p-3.5 rounded-[8px] border space-y-2 font-mono transition-colors ${
-                  isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
-                }`}>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] border border-[#B8935F]/30 font-bold">
+                <ResearchCard padding="md" className="space-y-3">
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#DED8C9] dark:border-[#33433F]">
+                    <span className="text-sm font-bold font-sans-arabic text-[#8C6B37] dark:text-[#C5A16A]">
                       أطول آية في السورة
                     </span>
-                    <span className={`text-[10px] ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>الآية رقم {surah.ayahs.longestAyah.numberInSurah}</span>
-                  </div>
-                  <div 
-                    className={`quran-ayah-container p-3 rounded-lg border font-quran text-base leading-[2.4] sm:leading-[2.6] text-right select-text ${
-                      isLight 
-                        ? 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419] shadow-2xs' 
-                        : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'
-                    }`}
-                    dir="rtl"
-                  >
-                    « {surah.ayahs.longestAyah.textUthmani} »
-                    <span className="inline-block mr-1 text-[#B8935F] text-sm font-mono font-bold select-none" dir="ltr">
-                      ﴿{surah.ayahs.longestAyah.numberInSurah}﴾
+                    <span className="text-xs font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
+                      الآية {surah.ayahs.longestAyah.numberInSurah}
                     </span>
                   </div>
-                  <div className={`flex items-center gap-3 text-[10px] pt-0.5 ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-                    <span>{surah.ayahs.longestAyah.wordCount} كلمة قرآنية</span>
+                  <div
+                    className="quran-ayah-container p-3.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] font-quran text-base leading-[2.4] sm:leading-[2.6] text-right select-text text-[#0F1419] dark:text-[#F4F0E7]"
+                    dir="rtl"
+                  >
+                    {surah.ayahs.longestAyah.textUthmani}
+                    <span className="inline-flex align-middle mr-2 select-none">
+                      <VerseNumberMedallion number={surah.ayahs.longestAyah.numberInSurah} />
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">
+                    <span className="font-mono tabular-nums">
+                      {surah.ayahs.longestAyah.wordCount} كلمة قرآنية
+                    </span>
                     {isSplitActive && surah.ayahs.longestAyah.analyticalUnitCount !== undefined && (
                       <>
-                        <span>•</span>
-                        <span>{surah.ayahs.longestAyah.analyticalUnitCount} وحدة تحليلية</span>
+                        <span className="text-[#B8935F] dark:text-[#C5A16A]" aria-hidden="true">·</span>
+                        <span className="font-mono tabular-nums">
+                          {surah.ayahs.longestAyah.analyticalUnitCount} وحدة تحليلية
+                        </span>
                       </>
                     )}
-                    <span>•</span>
-                    <span>{surah.ayahs.longestAyah.charCount} حرف</span>
+                    <span className="text-[#B8935F] dark:text-[#C5A16A]" aria-hidden="true">·</span>
+                    <span className="font-mono tabular-nums">
+                      {surah.ayahs.longestAyah.charCount} حرف
+                    </span>
                   </div>
-                </div>
-
+                </ResearchCard>
               </div>
 
               {/* Verse Length Distribution Histogram & Statistical Analysis Component */}
               <VerseLengthHistogram surah={surah} ayahs={currentAyahs} />
 
               {/* Verse Endings & Rhymes */}
-              <div className={`rounded-[8px] p-4 border transition-colors ${
-                isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
-              }`}>
-                <div className="flex items-center justify-between mb-3">
-                  <div>
-                    <h4 className="text-xs font-mono font-bold text-[#1A5C5C] dark:text-[#C5A16A] uppercase">
-                      نمط فواصل الآيات والقوافي الصوتية (Verse Endings)
-                    </h4>
-                    <p className={`text-[10px] font-mono ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>المقاطع الصوتية والنهايات التي تختم بها آيات السورة</p>
-                  </div>
-                </div>
+              <ResearchCard padding="md" className="space-y-3">
+                <SectionHeader
+                  title="نمط فواصل الآيات والقوافي الصوتية"
+                  subtitle="المقاطع الصوتية والنهايات التي تختم بها آيات السورة · انقر على أي فاصلة لعرض آياتها"
+                  className="mb-3"
+                />
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 font-mono">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
                   {(surah.ayahs?.verseEndings || []).map((rhyme, idx) => (
-                    <div 
-                      key={idx} 
+                    <button
+                      key={idx}
+                      type="button"
                       onClick={() => setSelectedRhymeForModal({
                         rhymeTitle: rhyme.pattern,
                         rhymeValue: rhyme.pattern,
                         expectedCount: rhyme.count,
                         expectedPercentage: rhyme.percentage
                       })}
-                      className={`p-2.5 rounded-lg border flex items-center justify-between transition-all cursor-pointer group hover:scale-[1.02] active:scale-95 shadow-2xs ${
-                        isLight 
-                          ? 'bg-[#F7F4EA] hover:bg-[#F4F9F7] border-[#DED8C9] hover:border-[#1A5C5C]/50' 
-                          : 'bg-[#121C1B] hover:bg-[#162725] border-[#33433F] hover:border-[#79A9A0]/50'
-                      }`}
+                      className="p-3 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817] hover:border-[#1A5C5C]/60 dark:hover:border-[#2B7470]/60 flex items-center justify-between gap-2 transition-colors cursor-pointer group text-right"
                       title={`انقر لعرض آيات قافية «${rhyme.pattern}» في ${formatSurahName(surah.name)} (${rhyme.count} آية)`}
                     >
-                      <div className="flex items-center gap-2">
-                        <span className="font-heading font-bold text-base text-[#1A5C5C] dark:text-[#C5A16A] bg-[#1A5C5C]/10 dark:bg-[#1A5C5C]/20 px-2 py-0.5 rounded border border-[#1A5C5C]/20 group-hover:bg-[#1A5C5C] group-hover:text-white transition-colors">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="font-heading font-bold text-base text-[#1A5C5C] dark:text-[#C5A16A] bg-[#E8F1EF] dark:bg-[#163331] px-2.5 py-0.5 rounded-[4px] border border-[#1A5C5C]/20 dark:border-[#2B7470]/40 group-hover:bg-[#1A5C5C] group-hover:text-[#F4F0E7] dark:group-hover:bg-[#2B7470] transition-colors shrink-0">
                           {rhyme.pattern}
                         </span>
-                        <div>
-                          <div className={`text-[11px] font-bold ${isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'}`}>{rhyme.count} آية</div>
-                          <div className={`text-[10px] ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>{rhyme.percentage}% من السورة</div>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
+                            {rhyme.count} آية
+                          </div>
+                          <div className="text-[11px] font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
+                            {rhyme.percentage}% من السورة
+                          </div>
                         </div>
                       </div>
-                      <Eye className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#79A9A0] opacity-40 group-hover:opacity-100 transition-opacity" />
-                    </div>
+                      <Eye className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#79A9A0] opacity-40 group-hover:opacity-100 transition-opacity shrink-0" />
+                    </button>
                   ))}
                 </div>
-              </div>
-
+              </ResearchCard>
             </div>
           )}
 
