@@ -1,16 +1,12 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
-import { 
-  Flame, 
-  Sparkles, 
-  Layers, 
-  SlidersHorizontal, 
-  ArrowUpDown, 
-  Info, 
-  BookOpen, 
-  ChevronRight, 
-  ChevronLeft, 
-  Eye, 
-  Compass,
+import {
+  SlidersHorizontal,
+  ArrowUpDown,
+  Info,
+  BookOpen,
+  ChevronRight,
+  ChevronLeft,
+  Eye,
   GitMerge,
   RotateCcw,
   Check
@@ -23,10 +19,10 @@ import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
 import { SearchModeControl } from './search/SearchModeControl';
 import { VerseWordBreakdownModal } from './VerseWordBreakdownModal';
 import { formatSurahName } from '../utils/arabic';
-import { 
-  analyzeSurahVerseHeatmap, 
-  HeatmapMetricKey, 
-  VerseHeatmapItem 
+import {
+  analyzeSurahVerseHeatmap,
+  HeatmapMetricKey,
+  VerseHeatmapItem
 } from '../utils/verseHeatmapAnalysis';
 import {
   isAnalyticalSplitActive,
@@ -41,6 +37,11 @@ import {
   WordBreakdownExclusionState,
   WordBreakdownGroupingMode
 } from '../utils/verseWordBreakdownEngine';
+import { ResearchCard } from './ui/ResearchCard';
+import { SectionHeader } from './ui/SectionHeader';
+import { SegmentedControl } from './ui/SegmentedControl';
+import { ResearchButton } from './ui/ResearchButton';
+import { VerseNumberMedallion } from './ui/VerseNumberMedallion';
 
 export interface VerseHeatmapProps {
   surah?: SurahData;
@@ -49,6 +50,7 @@ export interface VerseHeatmapProps {
   onOpenInReader?: (surahNumber: number, verseNumber?: number) => void;
   onSelectSurah?: (surah: SurahData) => void;
   allSurahs?: SurahData[];
+  hideSurahSelector?: boolean;
 }
 
 export interface HeatmapPaletteStop {
@@ -148,7 +150,8 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
   ayahs: propAyahs,
   onOpenInReader,
   onSelectSurah,
-  allSurahs: propAllSurahs
+  allSurahs: propAllSurahs,
+  hideSurahSelector = false
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
@@ -376,53 +379,53 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
 
   // Metric Labels and Definitions
   const METRIC_OPTIONS: Array<{ key: HeatmapMetricKey; label: string; unit: string; description: string }> = [
-    { 
-      key: 'wordCount', 
+    {
+      key: 'wordCount',
       label: isWawConjunction
         ? 'كثافة الوحدات (فصل واو العطف)'
         : isSplitActive
-        ? 'كثافة الوحدات التحليلية (Analytical Units)'
-        : 'كثافة الكلمات القرآنية (Word Count)', 
-      unit: isSplitActive ? unitSingularLabel : 'كلمة قرآنية', 
+        ? 'كثافة الوحدات التحليلية'
+        : 'كثافة الكلمات القرآنية',
+      unit: isSplitActive ? unitSingularLabel : 'كلمة قرآنية',
       description: isWawConjunction
         ? 'كثافة حجم الآية بعدد الوحدات الإحصائية (تُحسب واو العطف المفصولة وحدةً مستقلة مع بقاء سائر السوابق متصلة)'
         : isSplitActive
         ? 'كثافة حجم الآية بعدد الوحدات التحليلية (شاملةً السوابق الوظيفية المفصولة ومستبعدةً علامات الوقف)'
         : 'كثافة حجم الآية بعدد كلماتها القرآنية الأصلية لفرز المقاطع المطولة مقابل الآيات الإيقاعية الموجزة'
     },
-    { 
-      key: 'frequencyScore', 
-      label: 'ثقل التكرار المعجمي (Frequency Weight)', 
-      unit: 'نقطة', 
+    {
+      key: 'frequencyScore',
+      label: 'ثقل التكرار المعجمي',
+      unit: 'نقطة',
       description: isWawConjunction
         ? 'مجموع تكرار كافة الوحدات المعجمية للآية في عموم السورة (بما فيها واو العطف المفصولة)'
-        : 'مجموع تكرار كافة المفردات المعجمية المستقلة للآية في عموم السورة (دون السوابق المفصولة)' 
+        : 'مجموع تكرار كافة المفردات المعجمية المستقلة للآية في عموم السورة (دون السوابق المفصولة)'
     },
-    { 
-      key: 'avgFrequencyScore', 
-      label: 'معدل شيوع المفردات (Commonality Rate)', 
-      unit: 'معدل', 
-      description: 'متوسط تردد المفردات المعجمية في الآية مستقلاً عن طولها لتمييز الآيات ذات المفردات الجارية مقابل النادرة' 
+    {
+      key: 'avgFrequencyScore',
+      label: 'معدل شيوع المفردات',
+      unit: 'معدل',
+      description: 'متوسط تردد المفردات المعجمية في الآية مستقلاً عن طولها لتمييز الآيات ذات المفردات الجارية مقابل النادرة'
     },
-    { 
-      key: 'topKeywordsCount', 
-      label: 'تركيز الألفاظ المحورية (Top Keywords)', 
-      unit: 'لفظة', 
-      description: 'عدد المفردات المعجمية في الآية التي تنتمي لأكثر 10 كلمات محورية تكراراً في السورة' 
+    {
+      key: 'topKeywordsCount',
+      label: 'تركيز الألفاظ المحورية',
+      unit: 'لفظة',
+      description: 'عدد المفردات المعجمية في الآية التي تنتمي لأكثر 10 كلمات محورية تكراراً في السورة'
     },
-    { 
-      key: 'lexicalDensity', 
-      label: isSplitActive ? 'الكثافة الحرفية (Chars per Unit)' : 'الكثافة الحرفية (Chars per Word)', 
-      unit: isSplitActive ? `حرف/${unitSingularLabel}` : 'حرف/كلمة قرآنية', 
+    {
+      key: 'lexicalDensity',
+      label: 'الكثافة الحرفية',
+      unit: 'ح/ك',
       description: isSplitActive
         ? 'متوسط عدد الحروف في كل وحدة إحصائية من وحدات الآية'
-        : 'متوسط عدد الحروف في كل كلمة قرآنية من كلمات الآية لقياس التركيب المعجمي' 
+        : 'متوسط عدد الحروف في كل كلمة قرآنية من كلمات الآية لقياس التركيب المعجمي'
     },
-    { 
-      key: 'charCount', 
-      label: 'كثافة الحروف الكلية (Character Count)', 
-      unit: 'حرف', 
-      description: 'العدد الإجمالي للحروف المجردة في كل آية' 
+    {
+      key: 'charCount',
+      label: 'كثافة الحروف الكلية',
+      unit: 'حرف',
+      description: 'العدد الإجمالي للحروف المجردة في كل آية'
     }
   ];
 
@@ -430,7 +433,6 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
     return METRIC_OPTIONS.find(m => m.key === metricKey) || METRIC_OPTIONS[0];
   }, [metricKey, isSplitActive, isWawConjunction]);
 
-  // Active palette definition & stops for both light & dark modes
   const activePaletteDef = useMemo(() => {
     return HEATMAP_PALETTES[palette] || HEATMAP_PALETTES.emerald;
   }, [palette]);
@@ -439,27 +441,26 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
     return isLight ? activePaletteDef.light : activePaletteDef.dark;
   }, [isLight, activePaletteDef]);
 
-  // Color interpolation helper for heatmaps using the unified 7-stop design tokens
   const getCellColorStyle = (score: number, tier: 'low' | 'moderate' | 'high' | 'peak') => {
     const t = Math.max(0, Math.min(1, score));
     const stops = activePaletteStops;
-    const n = stops.length; // 7 stops
+    const n = stops.length;
 
     let stopIdx = 0;
     if (t === 0) {
       stopIdx = 0;
     } else if (tier === 'peak' || t >= 0.85) {
-      stopIdx = n - 1; // 6 (Max / Peak)
+      stopIdx = n - 1;
     } else if (t >= 0.68 || tier === 'high') {
-      stopIdx = Math.min(n - 2, 5); // 5 (12-16% band)
+      stopIdx = Math.min(n - 2, 5);
     } else if (t >= 0.51) {
-      stopIdx = 4; // 4 (8-12% band)
+      stopIdx = 4;
     } else if (t >= 0.34 || tier === 'moderate') {
-      stopIdx = 3; // 3 (5-8% band)
+      stopIdx = 3;
     } else if (t >= 0.17) {
-      stopIdx = 2; // 2 (2-5% band)
+      stopIdx = 2;
     } else {
-      stopIdx = 1; // 1 (< 2% band)
+      stopIdx = 1;
     }
 
     const stop = stops[stopIdx] || stops[0];
@@ -471,8 +472,6 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
     };
   };
 
-
-  // Step through verses
   const handlePrevVerse = () => {
     if (selectedVerseNumber > 1) {
       setSelectedVerseNumber(prev => prev - 1);
@@ -486,163 +485,118 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
   };
 
   return (
-    <div className="space-y-4 font-sans select-none" id="verse-heatmap-container">
-      
-      {/* 1. HEADER & SURAH SELECTOR */}
-      <div className={`p-4 rounded-[8px] border transition-colors ${
-        isLight ? 'bg-[#FBF9F2] border-[#DED8C9] shadow-2xs' : 'bg-[#172322] border-[#33433F]'
-      }`}>
-        <div className={`flex flex-col md:flex-row items-start md:items-center justify-between gap-3 border-b pb-3 mb-3 ${
-          isLight ? 'border-[#DED8C9]' : 'border-[#33433F]'
-        }`}>
-          <div className="flex items-center gap-3">
-            <div className={`w-10 h-10 rounded-[8px] flex items-center justify-center font-bold shrink-0 transition-colors ${
-              palette === 'flame'
-                ? 'bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] border border-[#B8935F]/30'
-                : 'bg-[#1A5C5C]/15 text-[#1A5C5C] dark:text-[#4FB7B2] border border-[#1A5C5C]/30'
-            }`}>
-              <Flame className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className={`text-lg font-bold font-heading flex items-center gap-2 ${
-                  isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'
-                }`}>
-                  <span>خريطة الكثافة المعجمية للآيات (Verse Word Frequency Heatmap)</span>
-                </h2>
-                <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
-                  currentSurahData.isMeccan
-                    ? 'bg-[#F7F2E8] text-[#8C6B37] dark:bg-[#262118] dark:text-[#C5A16A] border-[#C5A16A]/40'
-                    : 'bg-[#E8F1EF] text-[#1A5C5C] dark:bg-[#163331] dark:text-[#4FB7B2] border-[#1A5C5C]/30'
-                }`}>
-                  {currentSurahData.isMeccan ? 'مكية' : 'مدنية'}
+    <div className="space-y-4 select-none" id="verse-heatmap-container">
+      {/* 1. HEADER & STATISTICAL BENCHMARKS */}
+      <ResearchCard withCorners padding="md" className="space-y-4">
+        <SectionHeader
+          title="خريطة الكثافة المعجمية للآيات"
+          subtitle={`${formatSurahName(currentSurahData.name)} · ${currentSurahData.isMeccan ? 'مكية' : 'مدنية'} · ${currentSurahData.totalAyahs} آية`}
+          className="mb-0"
+          action={
+            !hideSurahSelector ? (
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <span className="text-xs font-sans-arabic text-[#53605E] dark:text-[#B7C1BC] shrink-0">
+                  السورة:
                 </span>
+                <select
+                  id="select-heatmap-surah"
+                  aria-label="اختر السورة لعرض خريطة الكثافة المعجمية"
+                  value={selectedSurahNumber}
+                  onChange={(e) => {
+                    const num = Number(e.target.value);
+                    setSelectedSurahNumber(num);
+                    setSelectedVerseNumber(1);
+                    const s = allSurahsList.find(item => item.number === num);
+                    if (s && onSelectSurah) onSelectSurah(s);
+                  }}
+                  className="w-full sm:w-52 font-heading font-bold text-sm px-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817] text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#C5A16A] cursor-pointer"
+                >
+                  {allSurahsList.map(s => (
+                    <option key={s.number} value={s.number}>
+                      {s.number}. {s.name} ({s.totalAyahs} آية)
+                    </option>
+                  ))}
+                </select>
               </div>
-              <p className={`text-xs font-mono mt-0.5 ${
-                isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'
-              }`}>
-                مصفوفة حرارية شبكية ترصد تدرج وتوزيع الكثافة المعجمية عبر آيات {formatSurahName(currentSurahData.name)} الـ {currentSurahData.totalAyahs}
-              </p>
+            ) : undefined
+          }
+        />
+
+        {/* 6 Unified Statistical Benchmark Tiles */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
+          <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817]">
+            <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">إجمالي الآيات</div>
+            <div className="text-base font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] mt-0.5">
+              {analysis.totalVerses} آية
             </div>
-          </div>
-
-          {/* Quick Surah Selector */}
-          <div className="flex items-center gap-2 w-full md:w-auto">
-            <span className={`text-xs font-mono shrink-0 ${
-              isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'
-            }`}>السورة:</span>
-            <select
-              id="select-heatmap-surah"
-              aria-label="اختر السورة لعرض خريطة الكثافة المعجمية"
-              value={selectedSurahNumber}
-              onChange={(e) => {
-                const num = Number(e.target.value);
-                setSelectedSurahNumber(num);
-                setSelectedVerseNumber(1);
-                const s = allSurahsList.find(item => item.number === num);
-                if (s && onSelectSurah) onSelectSurah(s);
-              }}
-              className={`w-full md:w-56 font-heading font-bold text-sm px-3 py-1.5 rounded-lg border focus:outline-none transition-colors cursor-pointer ${
-                isLight 
-                  ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] focus:border-[#1A5C5C]' 
-                  : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] focus:border-[#2B7470]'
-              }`}
-            >
-              {allSurahsList.map(s => (
-                <option key={s.number} value={s.number}>
-                  {s.number}. {s.name} ({s.totalAyahs} آية)
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {/* 2. STATISTICAL BENCHMARKS STRIP */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 font-mono text-xs">
-          <div className={`p-2.5 rounded-lg border ${
-            isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
-          }`}>
-            <div className={`text-[10px] uppercase font-bold ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>إجمالي الآيات</div>
-            <div className={`text-base font-bold mt-0.5 ${isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'}`}>{analysis.totalVerses} آية</div>
-            <div className={`text-[10px] mt-0.5 ${isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}`}>
-              {analysis.totalWords.toLocaleString('en-US')} كلمة قرآنية
+            <div className="text-[10px] font-mono tabular-nums text-[#7B8885] dark:text-[#8B9B96] mt-0.5 truncate">
+              {analysis.totalWords.toLocaleString('en-US')} كلمة
               {isSplitActive && ` · ${analysis.totalAnalyticalUnits.toLocaleString('en-US')} ${unitSingularLabel}`}
             </div>
           </div>
 
-          <div className={`p-2.5 rounded-lg border ${
-            isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
-          }`}>
-            <div className={`text-[10px] uppercase font-bold ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>المفردات المعجمية المستقلة</div>
-            <div className="text-base font-bold text-[#1A5C5C] dark:text-[#4FB7B2] mt-0.5">{analysis.uniqueVocabularyCount.toLocaleString('en-US')}</div>
-            <div className={`text-[10px] mt-0.5 ${isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}`}>لفظة فريدة</div>
+          <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817]">
+            <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">المفردات المستقلة</div>
+            <div className="text-base font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0] mt-0.5">
+              {analysis.uniqueVocabularyCount.toLocaleString('en-US')}
+            </div>
+            <div className="text-[10px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96] mt-0.5">
+              لفظة فريدة
+            </div>
           </div>
 
-          <div className={`p-2.5 rounded-lg border ${
-            isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
-          }`}>
-            <div className="text-[10px] text-[#8C6B37] dark:text-[#C5A16A] uppercase font-bold flex items-center gap-1">
-              <Sparkles className="w-3 h-3 text-[#B8935F] dark:text-[#C5A16A]" />
-              <span>ذروة الكثافة (Max)</span>
-            </div>
-            <div className="text-base font-bold text-[#8C6B37] dark:text-[#C5A16A] mt-0.5">
-              {analysis.maxVal} {currentMetricDef.unit}
+          <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817]">
+            <div className="text-[11px] font-sans-arabic text-[#8C6B37] dark:text-[#C5A16A]">ذروة الكثافة</div>
+            <div className="text-base font-bold font-mono tabular-nums text-[#8C6B37] dark:text-[#C5A16A] mt-0.5">
+              {analysis.maxVal} <span className="text-[11px] font-sans-arabic font-normal">{currentMetricDef.unit}</span>
             </div>
             <button
               type="button"
               onClick={() => setSelectedVerseNumber(analysis.peakVerseNumber)}
-              className="text-[10px] text-[#8C6B37] dark:text-[#C5A16A] hover:underline cursor-pointer mt-0.5 block truncate"
+              className="text-[10px] font-sans-arabic text-[#8C6B37] dark:text-[#C5A16A] hover:underline cursor-pointer mt-0.5 block truncate"
             >
-              الآية رقم {analysis.peakVerseNumber} (انقر للفحص)
+              الآية {analysis.peakVerseNumber}
             </button>
           </div>
 
-          <div className={`p-2.5 rounded-lg border ${
-            isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
-          }`}>
-            <div className={`text-[10px] uppercase font-bold ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>المتوسط الحسابي (Mean)</div>
-            <div className={`text-base font-bold mt-0.5 ${isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'}`}>{analysis.avgVal} {currentMetricDef.unit}</div>
-            <div className={`text-[10px] mt-0.5 ${isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}`}>لكل آية</div>
+          <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817]">
+            <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">المتوسط الحسابي</div>
+            <div className="text-base font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7] mt-0.5">
+              {analysis.avgVal} <span className="text-[11px] font-sans-arabic font-normal">{currentMetricDef.unit}</span>
+            </div>
+            <div className="text-[10px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96] mt-0.5">لكل آية</div>
           </div>
 
-          <div className={`p-2.5 rounded-lg border ${
-            isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
-          }`}>
-            <div className={`text-[10px] uppercase font-bold ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>الانحراف المعياري (σ)</div>
-            <div className="text-base font-bold text-[#1A5C5C] dark:text-[#4FB7B2] mt-0.5">±{analysis.stdDev}</div>
-            <div className={`text-[10px] mt-0.5 ${isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}`}>مدى التفاوت الهيكلي</div>
+          <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817]">
+            <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">الانحراف المعياري (σ)</div>
+            <div className="text-base font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0] mt-0.5">
+              ±{analysis.stdDev}
+            </div>
+            <div className="text-[10px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96] mt-0.5">تفاوت الأطوال</div>
           </div>
 
-          <div className={`p-2.5 rounded-lg border ${
-            isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
-          }`}>
-            <div className={`text-[10px] uppercase font-bold ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>أدنى كثافة (Min)</div>
-            <div className={`text-base font-bold mt-0.5 ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>{analysis.minVal} {currentMetricDef.unit}</div>
+          <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817]">
+            <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">أدنى كثافة</div>
+            <div className="text-base font-bold font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
+              {analysis.minVal} <span className="text-[11px] font-sans-arabic font-normal">{currentMetricDef.unit}</span>
+            </div>
             <button
               type="button"
               onClick={() => setSelectedVerseNumber(analysis.lowestVerseNumber)}
-              className={`text-[10px] hover:underline cursor-pointer mt-0.5 block truncate ${
-                isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'
-              }`}
+              className="text-[10px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC] hover:underline cursor-pointer mt-0.5 block truncate"
             >
-              الآية رقم {analysis.lowestVerseNumber} (إيجاز)
+              الآية {analysis.lowestVerseNumber}
             </button>
           </div>
         </div>
+      </ResearchCard>
 
-      </div>
-
-      {/* 3. CONTROLS BAR: METRIC LENS, PALETTE, TIER FILTERS & DENSITY */}
-      <div className={`p-3 rounded-[8px] border flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 text-xs font-mono transition-colors ${
-        isLight ? 'bg-[#FBF9F2] border-[#DED8C9] shadow-2xs' : 'bg-[#172322] border-[#33433F]'
-      }`}>
-        
+      {/* 2. CONTROLS BAR */}
+      <ResearchCard padding="sm" className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-3 text-xs">
         {/* Metric Selector Tabs */}
-        <div className="flex flex-wrap items-center gap-1.5 w-full lg:w-auto">
-          <span className={`text-[11px] ml-1 flex items-center gap-1 font-bold ${
-            isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'
-          }`}>
-            <SlidersHorizontal className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#4FB7B2]" />
+        <div className="flex flex-wrap items-center gap-1.5 w-full xl:w-auto">
+          <span className="text-[11px] font-sans-arabic font-bold text-[#53605E] dark:text-[#B7C1BC] ml-1 inline-flex items-center gap-1">
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A]" />
             <span>عدسة الكثافة:</span>
           </span>
           {METRIC_OPTIONS.map(opt => {
@@ -652,216 +606,122 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
                 key={opt.key}
                 type="button"
                 onClick={() => setMetricKey(opt.key)}
-                className={`px-2.5 py-1.5 rounded-md transition-all cursor-pointer whitespace-nowrap text-[11px] ${
+                className={`px-2.5 py-1.5 rounded-[6px] font-sans-arabic transition-colors cursor-pointer whitespace-nowrap text-[11px] ${
                   active
-                    ? isLight 
-                      ? 'bg-[#1A5C5C] text-white font-bold shadow-2xs' 
-                      : 'bg-[#2B7470] text-[#F4F0E7] font-bold shadow-2xs border border-[#358A85]'
-                    : isLight
-                    ? 'bg-[#F7F4EA] text-[#53605E] hover:bg-[#EDE8D8] border border-[#DED8C9]'
-                    : 'bg-[#121C1B] text-[#A8BCB9] hover:bg-[#183431] border border-[#33433F]'
+                    ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] font-bold shadow-2xs'
+                    : 'bg-[#F7F4EA] dark:bg-[#101817] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] border border-[#DED8C9] dark:border-[#33433F]'
                 }`}
                 title={opt.description}
               >
-                {opt.label.split('(')[0]}
+                {opt.label}
               </button>
             );
           })}
         </div>
 
-        {/* View Options: Palette, Filter Tier, Density */}
-        <div className="flex flex-wrap items-center gap-2 self-stretch lg:self-auto justify-between lg:justify-end">
-          
-          {/* Palette Selector */}
-          <div className="flex items-center gap-1">
-            <span className={`text-[10px] font-bold ${
-              isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'
-            }`}>الطيف:</span>
-            <div className={`flex items-center gap-1 p-0.5 rounded border ${
-              isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
-            }`}>
-              {(['emerald', 'ocean', 'flame'] as const).map(pKey => {
-                const pDef = HEATMAP_PALETTES[pKey];
-                const active = palette === pKey;
-                return (
-                  <button
-                    key={pKey}
-                    type="button"
-                    onClick={() => setPalette(pKey)}
-                    className={`px-2 py-0.5 rounded text-[10px] cursor-pointer transition-all ${
-                      active
-                        ? isLight
-                          ? 'bg-[#1A5C5C] text-white font-bold shadow-2xs'
-                          : 'bg-[#2B7470] text-white font-bold'
-                        : isLight
-                        ? 'text-[#53605E] hover:text-[#0F1419]'
-                        : 'text-[#A8BCB9] hover:text-[#F4F0E7]'
-                    }`}
-                    title={pDef.description}
-                  >
-                    {pDef.name}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+        {/* View Options: Palette, Filter Tier, Sort, Density */}
+        <div className="flex flex-wrap items-center gap-2 self-stretch xl:self-auto justify-between xl:justify-end">
+          <SegmentedControl
+            size="sm"
+            value={palette}
+            onChange={(val) => setPalette(val)}
+            options={(['emerald', 'ocean', 'flame'] as const).map(pKey => ({
+              value: pKey,
+              label: HEATMAP_PALETTES[pKey].name
+            }))}
+          />
 
-          {/* Filter Tier */}
-          <div className="flex items-center gap-1">
-            <span className={`text-[10px] font-bold ${
-              isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'
-            }`}>تصفية:</span>
-            <select
-              id="select-heatmap-filter-tier"
-              aria-label="تصفية حسب مستوى الكثافة"
-              value={filterTier}
-              onChange={(e) => setFilterTier(e.target.value as any)}
-              className={`text-[11px] px-2 py-1 rounded border focus:outline-none cursor-pointer transition-colors ${
-                isLight 
-                  ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] focus:border-[#1A5C5C]' 
-                  : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] focus:border-[#2B7470]'
-              }`}
-            >
-              <option value="all">كافة الآيات ({analysis.totalVerses})</option>
-              <option value="peak">مناطق الذروة فقط (Peak &gt;85%)</option>
-              <option value="high">مرتفعة الكثافة (&gt;60%)</option>
-              <option value="moderate">متوسطة الكثافة (30%-60%)</option>
-              <option value="low">منخفضة / موجزة (&lt;30%)</option>
-            </select>
-          </div>
+          <select
+            id="select-heatmap-filter-tier"
+            aria-label="تصفية حسب مستوى الكثافة"
+            value={filterTier}
+            onChange={(e) => setFilterTier(e.target.value as any)}
+            className="text-[11px] font-sans-arabic px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817] text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#C5A16A] cursor-pointer"
+          >
+            <option value="all">كافة الآيات ({analysis.totalVerses})</option>
+            <option value="peak">الذروة فقط (&gt;85%)</option>
+            <option value="high">مرتفعة الكثافة (&gt;60%)</option>
+            <option value="moderate">متوسطة (30%-60%)</option>
+            <option value="low">موجزة (&lt;30%)</option>
+          </select>
 
-          {/* Sort Order */}
-          <div className="flex items-center gap-1">
-            <span className={`text-[10px] font-bold ${
-              isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'
-            }`}>الترتيب:</span>
-            <button
-              type="button"
-              onClick={() => {
-                if (sortOrder === 'verse-order') setSortOrder('intensity-desc');
-                else if (sortOrder === 'intensity-desc') setSortOrder('intensity-asc');
-                else setSortOrder('verse-order');
-              }}
-              className={`flex items-center gap-1 px-2 py-1 rounded border cursor-pointer transition-all ${
-                sortOrder !== 'verse-order'
-                  ? isLight
-                    ? 'bg-[#F7F2E8] text-[#8C6B37] border-[#C5A16A] font-bold'
-                    : 'bg-[#262118] text-[#C5A16A] border-[#8C6B37] font-bold'
-                  : isLight
-                  ? 'bg-[#F7F4EA] text-[#53605E] border-[#DED8C9]'
-                  : 'bg-[#121C1B] text-[#A8BCB9] border-[#33433F]'
-              }`}
-              title="تغيير نظام ترتيب الخلايا"
-            >
-              <ArrowUpDown className="w-3 h-3" />
-              <span>
-                {sortOrder === 'verse-order' && 'المصحف (1..ن)'}
-                {sortOrder === 'intensity-desc' && 'الأعلى كثافة أولاً'}
-                {sortOrder === 'intensity-asc' && 'الأقل كثافة أولاً'}
-              </span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (sortOrder === 'verse-order') setSortOrder('intensity-desc');
+              else if (sortOrder === 'intensity-desc') setSortOrder('intensity-asc');
+              else setSortOrder('verse-order');
+            }}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border font-sans-arabic text-[11px] cursor-pointer transition-colors ${
+              sortOrder !== 'verse-order'
+                ? 'bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] border-[#B8935F]/60 font-bold'
+                : 'bg-[#F7F4EA] dark:bg-[#101817] text-[#53605E] dark:text-[#B7C1BC] border-[#DED8C9] dark:border-[#33433F] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+            }`}
+            title="تغيير نظام ترتيب الخلايا"
+          >
+            <ArrowUpDown className="w-3 h-3 shrink-0" />
+            <span>
+              {sortOrder === 'verse-order' && 'ترتيب المصحف'}
+              {sortOrder === 'intensity-desc' && 'الأعلى كثافة'}
+              {sortOrder === 'intensity-asc' && 'الأقل كثافة'}
+            </span>
+          </button>
 
-          {/* Density Mode */}
-          <div className="flex items-center gap-1">
-            <div className={`flex items-center gap-0.5 p-0.5 rounded border ${
-              isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
-            }`}>
-              <button
-                type="button"
-                onClick={() => setCellDensity('compact')}
-                className={`px-1.5 py-0.5 rounded text-[10px] cursor-pointer transition-all ${
-                  cellDensity === 'compact'
-                    ? isLight ? 'bg-[#1A5C5C] text-white font-bold' : 'bg-[#2B7470] text-white font-bold'
-                    : isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-[#A8BCB9] hover:text-[#F4F0E7]'
-                }`}
-                title="خلايا مدمجة وصغيرة"
-              >
-                مدمج
-              </button>
-              <button
-                type="button"
-                onClick={() => setCellDensity('standard')}
-                className={`px-1.5 py-0.5 rounded text-[10px] cursor-pointer transition-all ${
-                  cellDensity === 'standard'
-                    ? isLight ? 'bg-[#1A5C5C] text-white font-bold' : 'bg-[#2B7470] text-white font-bold'
-                    : isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-[#A8BCB9] hover:text-[#F4F0E7]'
-                }`}
-                title="خلايا قياسية مع الأرقام"
-              >
-                قياسي
-              </button>
-              <button
-                type="button"
-                onClick={() => setCellDensity('detailed')}
-                className={`px-1.5 py-0.5 rounded text-[10px] cursor-pointer transition-all ${
-                  cellDensity === 'detailed'
-                    ? isLight ? 'bg-[#1A5C5C] text-white font-bold' : 'bg-[#2B7470] text-white font-bold'
-                    : isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-[#A8BCB9] hover:text-[#F4F0E7]'
-                }`}
-                title="بطاقات موسعة"
-              >
-                مفصل
-              </button>
-            </div>
-          </div>
-
+          <SegmentedControl
+            size="sm"
+            value={cellDensity}
+            onChange={(val) => setCellDensity(val)}
+            options={[
+              { value: 'compact', label: 'مدمج' },
+              { value: 'standard', label: 'قياسي' },
+              { value: 'detailed', label: 'مفصل' },
+            ]}
+          />
         </div>
+      </ResearchCard>
 
-      </div>
-
-      {/* 4. THE MAIN HEATMAP GRID & LEGEND */}
-      <div className={`p-4 rounded-[8px] border transition-colors ${
-        isLight ? 'bg-[#FBF9F2] border-[#DED8C9] shadow-2xs' : 'bg-[#172322] border-[#33433F]'
-      }`}>
-        
+      {/* 3. MAIN HEATMAP GRID & LEGEND */}
+      <ResearchCard padding="md" className="space-y-3">
         {/* Heatmap Legend Bar */}
-        <div className={`flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pb-3 mb-3 border-b font-mono text-xs ${
-          isLight ? 'border-[#DED8C9]' : 'border-[#33433F]'
-        }`}>
-          <div className="flex items-center gap-2">
-            <span className={`font-bold ${isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'}`}>مقياس التدرج اللوني (Intensity Spectrum):</span>
-            <span className={`text-[11px] ${isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}`}>({currentMetricDef.label})</span>
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pb-3 border-b border-[#DED8C9] dark:border-[#33433F] text-xs">
+          <div className="flex items-center gap-2 font-sans-arabic">
+            <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">مقياس التدرج اللوني</span>
+            <span className="text-[#B8935F] dark:text-[#C5A16A]" aria-hidden="true">·</span>
+            <span className="text-[#53605E] dark:text-[#B7C1BC]">{currentMetricDef.label}</span>
           </div>
 
-          {/* Synchronized Color Ramp Bar using the exact active palette stops */}
-          <div className="flex items-center gap-2">
-            <span className={`text-[10px] ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>أدنى ({analysis.minVal})</span>
-            <div className={`w-36 sm:w-48 h-3 rounded-full overflow-hidden flex border ${
-              isLight ? 'border-[#DED8C9]' : 'border-[#33433F]'
-            }`}>
+          <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums">
+            <span className="text-[#53605E] dark:text-[#B7C1BC]">أدنى ({analysis.minVal})</span>
+            <div className="w-36 sm:w-44 h-2.5 rounded-[3px] overflow-hidden flex border border-[#DED8C9] dark:border-[#33433F]">
               {activePaletteStops.map((stop, sIdx) => (
-                <div 
-                  key={sIdx} 
-                  className="flex-1 h-full transition-colors" 
-                  style={{ backgroundColor: stop.bg }} 
-                  title={`المستوى ${sIdx + 1}`} 
+                <div
+                  key={sIdx}
+                  className="flex-1 h-full transition-colors"
+                  style={{ backgroundColor: stop.bg }}
+                  title={`المستوى ${sIdx + 1}`}
                 />
               ))}
-
             </div>
-            <span className="text-[10px] font-bold text-[#8C6B37] dark:text-[#C5A16A]">ذروة ({analysis.maxVal})</span>
+            <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">ذروة ({analysis.maxVal})</span>
           </div>
         </div>
 
         {/* Heatmap Interactive Grid */}
         <div className="relative">
           {displayedItems.length === 0 ? (
-            <div className={`py-12 text-center font-mono space-y-2 ${
-              isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'
-            }`}>
-              <Info className={`w-6 h-6 mx-auto ${isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}`} />
-              <p>لا توجد آيات مطابقة للتصفية المختارة.</p>
+            <div className="py-12 text-center font-sans-arabic space-y-2 text-[#53605E] dark:text-[#B7C1BC]">
+              <Info className="w-6 h-6 mx-auto text-[#7B8885] dark:text-[#8B9B96]" />
+              <p className="text-sm">لا توجد آيات مطابقة للتصفية المختارة.</p>
               <button
                 type="button"
                 onClick={() => setFilterTier('all')}
-                className="text-xs text-[#1A5C5C] dark:text-[#4FB7B2] underline cursor-pointer"
+                className="text-xs text-[#1A5C5C] dark:text-[#C5A16A] underline cursor-pointer"
               >
                 إعادة ضبط التصفية لعرض الكل
               </button>
             </div>
           ) : cellDensity === 'compact' ? (
-            /* COMPACT GRID: Micro tiles */
+            /* COMPACT GRID */
             <div className="grid grid-cols-6 sm:grid-cols-10 md:grid-cols-14 lg:grid-cols-18 xl:grid-cols-24 gap-1.5 max-h-[500px] overflow-y-auto p-1">
               {displayedItems.map(item => {
                 const isSelected = item.verseNumber === selectedVerseNumber;
@@ -874,24 +734,21 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
                     onMouseEnter={() => setHoveredVerse(item)}
                     onMouseLeave={() => setHoveredVerse(null)}
                     style={style}
-                    className={`h-9 rounded-md border flex flex-col items-center justify-center font-mono text-[10px] transition-all cursor-pointer relative group ${
+                    className={`h-9 rounded-[4px] border flex items-center justify-center font-mono tabular-nums text-[11px] transition-colors cursor-pointer ${
                       isSelected
-                        ? 'ring-2 ring-[#1A5C5C] dark:ring-[#4FB7B2] ring-offset-2 ring-offset-[var(--color-surface)] scale-105 z-10 font-bold shadow-md'
-                        : 'hover:scale-105 hover:z-10'
+                        ? 'ring-2 ring-[#1A5C5C] dark:ring-[#C5A16A] ring-offset-1 font-bold z-10'
+                        : 'hover:opacity-90'
                     }`}
                     title={`الآية ${item.verseNumber}: ${item.metricValue} ${currentMetricDef.unit}`}
                   >
-                    <span className="leading-none">{item.verseNumber}</span>
-                    {item.intensityTier === 'peak' && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#B8935F] dark:bg-[#C5A16A] absolute -top-0.5 -right-0.5 shadow-2xs" />
-                    )}
+                    {item.verseNumber}
                   </button>
                 );
               })}
             </div>
           ) : cellDensity === 'standard' ? (
-            /* STANDARD GRID: Tiles with Verse Number & Metric Value */
-            <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-12 xl:grid-cols-16 gap-2 max-h-[540px] overflow-y-auto p-1">
+            /* STANDARD GRID */
+            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-2.5 max-h-[560px] overflow-y-auto p-1">
               {displayedItems.map(item => {
                 const isSelected = item.verseNumber === selectedVerseNumber;
                 const style = getCellColorStyle(item.normalizedScore, item.intensityTier);
@@ -903,43 +760,31 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
                     onMouseEnter={() => setHoveredVerse(item)}
                     onMouseLeave={() => setHoveredVerse(null)}
                     style={style}
-                    className={`p-1.5 h-14 rounded-lg border flex flex-col justify-between font-mono text-right transition-all cursor-pointer relative ${
+                    className={`p-2.5 min-h-[76px] rounded-[6px] border flex flex-col justify-between gap-2 text-right transition-colors cursor-pointer ${
                       isSelected
-                        ? 'ring-2 ring-[#1A5C5C] dark:ring-[#4FB7B2] ring-offset-2 ring-offset-[var(--color-surface)] scale-105 z-10 font-bold shadow-md'
-                        : 'hover:scale-102 hover:shadow-2xs'
+                        ? 'ring-2 ring-[#1A5C5C] dark:ring-[#C5A16A] ring-offset-1 font-bold z-10'
+                        : 'hover:opacity-90'
                     }`}
                   >
-                    <div className="flex items-center justify-between w-full text-[10px] opacity-80 leading-none">
-                      <span className="font-bold">آية {item.verseNumber}</span>
-                      {item.intensityTier === 'peak' ? (
-                        <Sparkles className="w-2.5 h-2.5 text-[#B8935F] dark:text-[#C5A16A]" />
-                      ) : (
-                        <span className="text-[9px]">#{item.rankInSurah}</span>
-                      )}
-                    </div>
-                    
-                    <div className="flex items-baseline justify-between w-full mt-0.5">
-                      <span className="text-xs font-bold leading-tight">
-                        {item.metricValue}
-                      </span>
-                      <span className="text-[8px] opacity-75">
-                        {currentMetricDef.unit}
-                      </span>
+                    <div className="flex items-center justify-between gap-1 w-full text-xs leading-none">
+                      <span className="font-sans-arabic font-bold">آية {item.verseNumber}</span>
+                      <span className="text-[11px] font-mono tabular-nums opacity-80">#{item.rankInSurah}</span>
                     </div>
 
-                    {/* Micro bar representing intensity */}
-                    <div className="w-full bg-black/15 dark:bg-white/10 h-1 rounded-full overflow-hidden mt-0.5">
-                      <div 
-                        className="h-full bg-current opacity-75 rounded-full" 
-                        style={{ width: `${Math.max(8, item.normalizedScore * 100)}%` }} 
-                      />
+                    <div className="flex items-baseline justify-between gap-1.5 w-full">
+                      <span className="text-sm font-bold font-mono tabular-nums leading-tight">
+                        {item.metricValue}
+                      </span>
+                      <span className="text-[11px] font-sans-arabic opacity-85 truncate">
+                        {currentMetricDef.unit}
+                      </span>
                     </div>
                   </button>
                 );
               })}
             </div>
           ) : (
-            /* DETAILED GRID: Expanded Cards with text snippet */
+            /* DETAILED GRID */
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 max-h-[560px] overflow-y-auto p-1">
               {displayedItems.map(item => {
                 const isSelected = item.verseNumber === selectedVerseNumber;
@@ -952,18 +797,16 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
                     onMouseEnter={() => setHoveredVerse(item)}
                     onMouseLeave={() => setHoveredVerse(null)}
                     style={style}
-                    className={`p-3 rounded-[8px] border text-right transition-all cursor-pointer flex flex-col justify-between space-y-2 ${
+                    className={`p-3 rounded-[8px] border text-right transition-colors cursor-pointer flex flex-col justify-between space-y-2 ${
                       isSelected
-                        ? 'ring-2 ring-[#1A5C5C] dark:ring-[#4FB7B2] ring-offset-2 ring-offset-[var(--color-surface)] scale-101 z-10 font-bold shadow-md'
-                        : 'hover:shadow-2xs'
+                        ? 'ring-2 ring-[#1A5C5C] dark:ring-[#C5A16A] ring-offset-1 font-bold z-10'
+                        : 'hover:opacity-95'
                     }`}
                   >
                     <div className="flex items-center justify-between font-mono text-xs border-b border-current/20 pb-1.5">
-                      <span className="font-bold">آية رقم {item.verseNumber}</span>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-black/15 dark:bg-white/10">
-                          المرتبة {item.rankInSurah}
-                        </span>
+                      <span className="font-bold font-sans-arabic">آية {item.verseNumber}</span>
+                      <div className="flex items-center gap-2 tabular-nums text-[11px]">
+                        <span className="opacity-80">#{item.rankInSurah}</span>
                         <span className="font-bold">
                           {item.metricValue} {currentMetricDef.unit}
                         </span>
@@ -971,16 +814,16 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
                     </div>
 
                     <div className="font-quran text-xs line-clamp-2 leading-relaxed opacity-95">
-                      « {item.textUthmani || item.textSimple} »
+                      {item.textUthmani || item.textSimple}
                     </div>
 
-                    <div className="flex items-center justify-between text-[10px] font-mono opacity-80 pt-1 border-t border-current/15">
+                    <div className="flex items-center justify-between text-[10px] font-mono tabular-nums opacity-85 pt-1 border-t border-current/15">
                       <span>
-                        {item.wordCount} كلمة قرآنية
+                        {item.wordCount} كلمة
                         {isSplitActive && ` · ${item.analyticalUnitCount} ${unitSingularLabel}`}
-                        {' • '}{item.charCount} حرف
+                        {' · '}{item.charCount} حرف
                       </span>
-                      <span>تكرار معجمي: {item.frequencyScore}</span>
+                      <span>شيوع: {item.frequencyScore}</span>
                     </div>
                   </button>
                 );
@@ -989,78 +832,70 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
           )}
         </div>
 
-        {/* Hovered cell quick tooltip bar */}
-        <div className={`mt-3 pt-2.5 border-t flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 font-mono text-[11px] ${
-          isLight ? 'border-[#DED8C9] text-[#53605E]' : 'border-[#33433F] text-[#A8BCB9]'
-        }`}>
-          <div className="flex items-center gap-2">
-            <Eye className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#4FB7B2]" />
+        {/* Hovered cell quick bar */}
+        <div className="pt-2.5 border-t border-[#DED8C9] dark:border-[#33433F] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
+          <div className="flex items-center gap-2 font-sans-arabic">
+            <Eye className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A] shrink-0" />
             {hoveredVerse ? (
               <span>
-                معاينة مؤشر الفأرة: <strong className="text-[#1A5C5C] dark:text-[#4FB7B2]">الآية {hoveredVerse.verseNumber}</strong> — {hoveredVerse.wordCount} كلمة قرآنية{isSplitActive ? ` · ${hoveredVerse.analyticalUnitCount} ${unitSingularLabel}` : ''} ({hoveredVerse.metricValue} {currentMetricDef.unit}) — المرتبة {hoveredVerse.rankInSurah} من {analysis.totalVerses}
+                <strong className="text-[#1A5C5C] dark:text-[#C5A16A]">الآية {hoveredVerse.verseNumber}</strong>
+                {' · '}
+                <span className="font-mono tabular-nums">
+                  {hoveredVerse.wordCount} كلمة قرآنية
+                  {isSplitActive ? ` · ${hoveredVerse.analyticalUnitCount} ${unitSingularLabel}` : ''}
+                  {` (${hoveredVerse.metricValue} ${currentMetricDef.unit})`}
+                </span>
+                {' · '}
+                المرتبة {hoveredVerse.rankInSurah} من {analysis.totalVerses}
               </span>
             ) : (
-              <span>مرر الفأرة فوق أي خلية لمعاينة مؤشراتها، وانقر عليها لفحص مفرداتها بالتفصيل.</span>
+              <span>مرر فوق أي خلية لمعاينة مؤشراتها، أو انقر لفحص مفرداتها بالتفصيل.</span>
             )}
           </div>
-          <div className={`text-[10px] ${isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}`}>
+          <div className="font-mono tabular-nums text-[10px] text-[#7B8885] dark:text-[#8B9B96]">
             المعروض: {displayedItems.length} من {analysis.totalVerses} آية
           </div>
         </div>
+      </ResearchCard>
 
-      </div>
-
-      {/* 5. ACTIVE VERSE INSPECTOR CARD (فحص الآية المحددة بالتفصيل وسحابة المفردات) */}
+      {/* 4. ACTIVE VERSE INSPECTOR */}
       {activeVerseItem && (
-        <div className={`p-4 sm:p-5 rounded-[8px] border transition-all ${
-          isLight ? 'bg-[#FBF9F2] border-[#DED8C9] shadow-2xs' : 'bg-[#172322] border-[#33433F]'
-        }`}>
-          
-          {/* Header & Navigation */}
-          <div className={`flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b pb-3 mb-3 font-mono ${
-            isLight ? 'border-[#DED8C9]' : 'border-[#33433F]'
-          }`}>
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-[#1A5C5C]/10 dark:bg-[#1A5C5C]/20 border border-[#1A5C5C]/30 flex items-center justify-center text-[#1A5C5C] dark:text-[#4FB7B2] font-bold shrink-0">
-                {activeVerseItem.verseNumber}
-              </div>
+        <ResearchCard withCorners padding="md" className="space-y-4">
+          {/* Header & Stepper */}
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-[#DED8C9] dark:border-[#33433F]">
+            <div className="flex items-center gap-3">
+              <VerseNumberMedallion number={activeVerseItem.verseNumber} size="md" />
               <div>
-                <h3 className={`text-sm font-bold flex items-center gap-2 font-heading ${
-                  isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'
-                }`}>
-                  <span>فحص الآية رقم {activeVerseItem.verseNumber} من {formatSurahName(currentSurahData.name)}</span>
-                  {activeVerseItem.intensityTier === 'peak' && (
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#F7F2E8] text-[#8C6B37] dark:bg-[#262118] dark:text-[#C5A16A] border border-[#C5A16A]/40">
-                      ذروة الكثافة ⚡
-                    </span>
-                  )}
+                <h3 className="text-base font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
+                  فحص الآية رقم {activeVerseItem.verseNumber} من {formatSurahName(currentSurahData.name)}
                 </h3>
-                <div className={`text-[11px] flex items-center gap-2 mt-0.5 ${
-                  isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'
-                }`}>
-                  <span>الجزء {activeVerseItem.juz}</span>
-                  <span>•</span>
-                  <span>الصفحة {activeVerseItem.page}</span>
-                  <span>•</span>
-                  <span>المرتبة {activeVerseItem.rankInSurah} من أصل {analysis.totalVerses} آية في مقياس {currentMetricDef.label.split('(')[0]}</span>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
+                  <span className="font-mono tabular-nums">الجزء {activeVerseItem.juz}</span>
+                  <span className="text-[#B8935F] dark:text-[#C5A16A]" aria-hidden="true">·</span>
+                  <span className="font-mono tabular-nums">الصفحة {activeVerseItem.page}</span>
+                  <span className="text-[#B8935F] dark:text-[#C5A16A]" aria-hidden="true">·</span>
+                  <span>
+                    المرتبة {activeVerseItem.rankInSurah} من {analysis.totalVerses} في {currentMetricDef.label}
+                  </span>
+                  {activeVerseItem.intensityTier === 'peak' && (
+                    <>
+                      <span className="text-[#B8935F] dark:text-[#C5A16A]" aria-hidden="true">·</span>
+                      <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">ذروة الكثافة</span>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
 
-            {/* Stepper buttons */}
-            <div className="flex items-center gap-1.5 self-end sm:self-center">
+            <div className="flex items-center gap-1.5 self-end sm:self-center font-sans-arabic">
               <button
                 type="button"
                 onClick={handlePrevVerse}
                 disabled={selectedVerseNumber <= 1}
-                className={`p-1.5 rounded-lg border transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1 text-xs ${
-                  isLight 
-                    ? 'border-[#DED8C9] hover:bg-[#F7F4EA] text-[#0F1419]' 
-                    : 'border-[#33433F] hover:bg-[#121C1B] text-[#F4F0E7]'
-                }`}
+                className="px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817] hover:bg-[#EFECE2] dark:hover:bg-[#192826] text-[#0F1419] dark:text-[#F4F0E7] transition-colors disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer inline-flex items-center gap-1 text-xs"
                 title="الآية السابقة"
               >
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">السابقة</span>
               </button>
 
@@ -1068,144 +903,120 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
                 type="button"
                 onClick={handleNextVerse}
                 disabled={selectedVerseNumber >= analysis.totalVerses}
-                className={`p-1.5 rounded-lg border transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1 text-xs ${
-                  isLight 
-                    ? 'border-[#DED8C9] hover:bg-[#F7F4EA] text-[#0F1419]' 
-                    : 'border-[#33433F] hover:bg-[#121C1B] text-[#F4F0E7]'
-                }`}
+                className="px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817] hover:bg-[#EFECE2] dark:hover:bg-[#192826] text-[#0F1419] dark:text-[#F4F0E7] transition-colors disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer inline-flex items-center gap-1 text-xs"
                 title="الآية التالية"
               >
                 <span className="hidden sm:inline">التالية</span>
-                <ChevronLeft className="w-4 h-4" />
+                <ChevronLeft className="w-3.5 h-3.5" />
               </button>
 
               {onOpenInReader && (
-                <button
+                <ResearchButton
                   type="button"
+                  variant="secondary"
+                  size="sm"
                   onClick={() => onOpenInReader(selectedSurahNumber, activeVerseItem.verseNumber)}
-                  className="px-2.5 py-1.5 rounded-lg bg-[#1A5C5C]/10 hover:bg-[#1A5C5C]/20 text-[#1A5C5C] dark:bg-[#1A5C5C]/25 dark:text-[#4FB7B2] border border-[#1A5C5C]/30 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ml-1"
+                  icon={<BookOpen className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A]" />}
                 >
-                  <BookOpen className="w-3.5 h-3.5" />
                   <span>فتح في المصحف</span>
-                </button>
+                </ResearchButton>
               )}
             </div>
           </div>
 
           {/* Full Quranic Verse Display */}
-          <div 
-            className={`quran-ayah-container p-4 sm:p-5 rounded-[8px] border text-center font-quran text-xl leading-[2.2] sm:leading-[2.5] select-text shadow-2xs ${
-              isLight 
-                ? 'bg-white border-[#DED8C9] text-[#0F1419]' 
-                : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'
-            }`}
+          <div
+            className="quran-ayah-container p-4 sm:p-5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817] text-center font-quran text-xl leading-[2.2] sm:leading-[2.5] text-[#0F1419] dark:text-[#F4F0E7] select-text"
             dir="rtl"
           >
-            <span className="opacity-60 select-none">« </span>
-            {activeVerseItem.textUthmani || activeVerseItem.textSimple}
-            <span className="opacity-60 select-none"> »</span>
-            {' '}
-            <span className="inline-block mr-1 text-[#B8935F] dark:text-[#C5A16A] text-sm font-mono font-bold select-none" dir="ltr">
+            {activeVerseItem.textUthmani || activeVerseItem.textSimple}{' '}
+            <span className="inline-block mr-1 text-[#8C6B37] dark:text-[#C5A16A] text-sm font-mono font-bold select-none" dir="ltr">
               ﴿{activeVerseItem.verseNumber}﴾
             </span>
           </div>
 
-          {/* Metric Badges for the Active Verse */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 my-3 font-mono text-xs">
-            <div className={`p-2.5 rounded-lg border ${
-              isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
-            }`}>
-              <span className={`text-[10px] uppercase font-bold ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-                {isSplitActive ? 'الكلمات والوحدات الإحصائية' : 'حجم الكلمات'}
-              </span>
-              <div className="text-base font-bold text-[#1A5C5C] dark:text-[#4FB7B2] mt-0.5">
+          {/* Active Verse 4 Metric Tiles */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+            <div className="p-3 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817]">
+              <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">
+                {isSplitActive ? 'الكلمات والوحدات' : 'حجم الكلمات'}
+              </div>
+              <div className="text-base font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0] mt-0.5">
                 {activeVerseItem.wordCount} كلمة قرآنية
               </div>
-              <div className={`text-[10px] ${isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}`}>
+              <div className="text-[11px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96] mt-0.5">
                 {isSplitActive ? `${activeVerseItem.analyticalUnitCount} ${unitSingularLabel} · ` : ''}
-                {activeVerseItem.uniqueWordsCount} مفردة معجمية بالآية
+                {activeVerseItem.uniqueWordsCount} مفردة معجمية
               </div>
             </div>
 
-            <div className={`p-2.5 rounded-lg border ${
-              isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
-            }`}>
-              <span className={`text-[10px] uppercase font-bold ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>مجموع تكرار الألفاظ بالسورة</span>
-              <div className="text-base font-bold text-[#1A5C5C] dark:text-[#4FB7B2] mt-0.5">{activeVerseItem.frequencyScore} نقطة</div>
-              <div className={`text-[10px] ${isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}`}>معدل الشيوع: {activeVerseItem.avgFrequencyScore}</div>
+            <div className="p-3 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817]">
+              <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">
+                ثقل التكرار بالسورة
+              </div>
+              <div className="text-base font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0] mt-0.5">
+                {activeVerseItem.frequencyScore} نقطة
+              </div>
+              <div className="text-[11px] font-mono tabular-nums text-[#7B8885] dark:text-[#8B9B96] mt-0.5">
+                معدل الشيوع: {activeVerseItem.avgFrequencyScore}
+              </div>
             </div>
 
-            <div className={`p-2.5 rounded-lg border ${
-              isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
-            }`}>
-              <span className="text-[10px] uppercase font-bold text-[#8C6B37] dark:text-[#C5A16A]">الألفاظ المحورية بالآية</span>
-              <div className="text-base font-bold text-[#8C6B37] dark:text-[#C5A16A] mt-0.5">{activeVerseItem.topKeywordsCount} مفردة</div>
-              <div className={`text-[10px] ${isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}`}>من أكثر 10 كلمات بالسورة</div>
+            <div className="p-3 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817]">
+              <div className="text-[11px] font-sans-arabic text-[#8C6B37] dark:text-[#C5A16A]">
+                الألفاظ المحورية
+              </div>
+              <div className="text-base font-bold font-mono tabular-nums text-[#8C6B37] dark:text-[#C5A16A] mt-0.5">
+                {activeVerseItem.topKeywordsCount} مفردة
+              </div>
+              <div className="text-[11px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96] mt-0.5">
+                ضمن أعلى 10 كلمات بالسورة
+              </div>
             </div>
 
-            <div className={`p-2.5 rounded-lg border ${
-              isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
-            }`}>
-              <span className={`text-[10px] uppercase font-bold ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>الحروف والكثافة</span>
-              <div className="text-base font-bold text-[#1A5C5C] dark:text-[#4FB7B2] mt-0.5">{activeVerseItem.charCount} حرف</div>
-              <div className={`text-[10px] ${isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}`}>
-                معدل {activeVerseItem.lexicalDensity} {isSplitActive ? `حرف/${unitSingularLabel}` : 'حرف/كلمة قرآنية'}
+            <div className="p-3 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817]">
+              <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">
+                الحروف والكثافة
+              </div>
+              <div className="text-base font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0] mt-0.5">
+                {activeVerseItem.charCount} حرف
+              </div>
+              <div className="text-[11px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96] mt-0.5">
+                معدل {activeVerseItem.lexicalDensity} {isSplitActive ? `حرف/${unitSingularLabel}` : 'حرف/كلمة'}
               </div>
             </div>
           </div>
 
           {/* Interactive Word-by-Word Frequency Breakdown */}
-          <div className="space-y-2.5 pt-1 font-mono">
+          <div className="space-y-2.5 pt-1">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className={`font-bold flex items-center gap-1.5 ${
-                isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'
-              }`}>
-                <Layers className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#4FB7B2]" />
-                <span>سحابة مفردات الآية وترددها بالسورة (Word Breakdown):</span>
+              <span className="font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+                مفردات الآية وترددها بالسورة
               </span>
-              <span className={`text-[10px] ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-                انقر على أي كلمة لفحص صيغها ومواضعها في السورة أو إقصاء خيارات منها
+              <span className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">
+                انقر على أي كلمة لفحص صيغها ومواضعها بالسورة
               </span>
             </div>
 
-            {/* شريط التحكم بطريقة الاحتساب والدمج وقواعد الإملاء والرسم */}
-            <div className={`p-2.5 rounded-[8px] border space-y-2 ${
-              isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
-            }`}>
+            <div className="p-2.5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817] space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className={`text-[11px] font-bold font-sans-arabic ${isLight ? 'text-[#53605E]' : 'text-[#B7C1BC]'}`}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-bold font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">
                     احتساب الكلمة:
                   </span>
-                  <div className={`inline-flex p-0.5 rounded-[6px] border ${
-                    isLight ? 'bg-[#F1ECE0] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
-                  }`}>
-                    {(
-                      [
-                        { key: 'exact', label: 'صيغة مطابقة' },
-                        { key: 'affixes', label: 'بلواصقها وضمائرها' },
-                        { key: 'partial', label: 'احتواء جزئي' },
-                      ] as const
-                    ).map(opt => (
-                      <button
-                        key={opt.key}
-                        type="button"
-                        onClick={() => {
-                          setBreakdownGroupingMode(opt.key);
-                          setSelectedMergeTerms([]);
-                        }}
-                        className={`px-2.5 py-1 rounded-[4px] text-[11px] font-sans-arabic font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                          breakdownGroupingMode === opt.key
-                            ? 'bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470]'
-                            : isLight
-                            ? 'text-[#53605E] hover:text-[#0F1419]'
-                            : 'text-[#B7C1BC] hover:text-[#F4F0E7]'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
+                  <SegmentedControl
+                    size="sm"
+                    value={breakdownGroupingMode}
+                    onChange={(val) => {
+                      setBreakdownGroupingMode(val);
+                      setSelectedMergeTerms([]);
+                    }}
+                    options={[
+                      { value: 'exact', label: 'صيغة مطابقة' },
+                      { value: 'affixes', label: 'بلواصقها وضمائرها' },
+                      { value: 'partial', label: 'احتواء جزئي' },
+                    ]}
+                  />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5 font-sans-arabic">
@@ -1215,12 +1026,10 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
                       setIsMergeSelectMode(v => !v);
                       setSelectedMergeTerms([]);
                     }}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] border text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] border text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
                       isMergeSelectMode
                         ? 'bg-[#1A5C5C] text-[#F4F0E7] border-[#1A5C5C] dark:bg-[#2B7470] dark:border-[#2B7470]'
-                        : isLight
-                        ? 'bg-white border-[#DED8C9] text-[#53605E] hover:border-[#1A5C5C]'
-                        : 'bg-[#121C1B] border-[#33433F] text-[#B7C1BC] hover:border-[#4FB7B2]'
+                        : 'bg-[#FBF9F2] dark:bg-[#172322] border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] hover:border-[#1A5C5C]/60'
                     }`}
                   >
                     <GitMerge className="w-3.5 h-3.5" />
@@ -1231,7 +1040,7 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
                     <button
                       type="button"
                       onClick={() => setBreakdownModalQuery(selectedMergeTerms.join(' / '))}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] bg-[#B8935F] hover:bg-[#9E7B4A] text-white text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] bg-[#B8935F] hover:bg-[#9E7B4A] text-[#FFFFFF] text-[11px] font-bold cursor-pointer whitespace-nowrap"
                     >
                       <span>فحص المدمج ({selectedMergeTerms.length})</span>
                     </button>
@@ -1240,12 +1049,10 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowBreakdownSearchRules(v => !v)}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] border text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] border text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
                       showBreakdownSearchRules
-                        ? 'bg-[#B8935F]/20 border-[#B8935F] text-[#8C6B37] dark:text-[#C5A16A]'
-                        : isLight
-                        ? 'bg-white border-[#DED8C9] text-[#53605E] hover:border-[#1A5C5C]'
-                        : 'bg-[#121C1B] border-[#33433F] text-[#B7C1BC] hover:border-[#4FB7B2]'
+                        ? 'bg-[#F7F2E8] dark:bg-[#262118] border-[#B8935F] text-[#8C6B37] dark:text-[#C5A16A]'
+                        : 'bg-[#FBF9F2] dark:bg-[#172322] border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] hover:border-[#1A5C5C]/60'
                     }`}
                   >
                     <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -1256,7 +1063,7 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
                     <button
                       type="button"
                       onClick={() => setExclusionsByGroupId({})}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] border border-[#1A5C5C]/40 dark:border-[#C5A16A]/40 text-[11px] font-bold text-[#1A5C5C] dark:text-[#C5A16A] hover:bg-[#E8F1EF] dark:hover:bg-[#183130] cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] border border-[#1A5C5C]/40 dark:border-[#C5A16A]/40 text-[11px] font-bold text-[#1A5C5C] dark:text-[#C5A16A] hover:bg-[#E8F1EF] dark:hover:bg-[#183130] cursor-pointer whitespace-nowrap"
                     >
                       <RotateCcw className="w-3 h-3" />
                       <span>استعادة الإقصاءات</span>
@@ -1266,7 +1073,7 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
               </div>
 
               {showBreakdownSearchRules && (
-                <div className={`pt-2 border-t ${isLight ? 'border-[#E8E2D6]' : 'border-[#23302D]'}`}>
+                <div className="pt-2 border-t border-[#E8E2D6] dark:border-[#23302D]">
                   <SearchModeControl
                     compact
                     mode={unifiedSearch.searchMode}
@@ -1293,23 +1100,17 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
               )}
             </div>
 
-            <div className={`flex flex-wrap items-center gap-1.5 p-3 rounded-[8px] border ${
-              isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
-            }`}>
+            <div className="flex flex-wrap items-center gap-1.5 p-3 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817]">
               {activeVerseItem.words.map((w, wIdx) => {
                 if (w.isDetachedPrefix) {
                   return (
                     <div
                       key={wIdx}
-                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-dashed text-xs font-mono transition-all select-none ${
-                        isLight
-                          ? 'bg-[#F4F0E4] text-[#7B8885] border-[#C7CEC9]'
-                          : 'bg-[#172322] text-[#8D9E9B] border-[#33433F]'
-                      }`}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] border border-dashed border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0] dark:bg-[#172322] text-[#7B8885] dark:text-[#8B9B96] text-xs select-none"
                       title={`سابقة وظيفية مفصولة: «${w.raw}» — تُحتسب ضمن الوحدات التحليلية ولا تدخل ضمن المفردات المعجمية`}
                     >
                       <span className="font-heading font-bold text-sm">{w.raw}</span>
-                      <span className="text-[9px] px-1 py-0.2 rounded bg-black/5 dark:bg-white/5">سابقة</span>
+                      <span className="text-[10px] font-sans-arabic opacity-80">سابقة</span>
                     </div>
                   );
                 }
@@ -1339,18 +1140,18 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
                         setBreakdownModalQuery(effectiveTerm);
                       }
                     }}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-mono transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A5C5C] ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border text-xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A5C5C] ${
                       isSelectedForMerge
-                        ? 'bg-[#1A5C5C] text-[#F4F0E7] border-[#1A5C5C] dark:bg-[#2B7470] dark:border-[#4FB7B2] shadow-2xs'
+                        ? 'bg-[#1A5C5C] text-[#F4F0E7] border-[#1A5C5C] dark:bg-[#2B7470] dark:border-[#2B7470]'
                         : hasExcludedItems
-                        ? 'border-dashed border-[#B8935F] bg-[#F7F2E8]/70 dark:bg-[#262118]/70 text-[#8C6B37] dark:text-[#C5A16A]'
+                        ? 'border-dashed border-[#B8935F] bg-[#F7F2E8]/80 dark:bg-[#262118]/80 text-[#8C6B37] dark:text-[#C5A16A]'
                         : w.isTopKeyword
-                        ? 'bg-[#F7F2E8] text-[#8C6B37] dark:bg-[#262118] dark:text-[#C5A16A] border-[#C5A16A]/50 font-bold shadow-2xs hover:border-[#B8935F]'
+                        ? 'bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] border-[#C5A16A]/50 font-bold hover:border-[#B8935F]'
                         : isHighFreq
-                        ? 'bg-[#E8F1EF] text-[#1A5C5C] dark:bg-[#163331] dark:text-[#4FB7B2] border-[#1A5C5C]/35 font-medium hover:border-[#1A5C5C]'
+                        ? 'bg-[#E8F1EF] dark:bg-[#163331] text-[#1A5C5C] dark:text-[#79A9A0] border-[#1A5C5C]/35 font-medium hover:border-[#1A5C5C]'
                         : isEffectiveHapax
-                        ? isLight ? 'bg-[#EDE8D8] text-[#53605E] border-[#DED8C9] hover:border-[#1A5C5C]' : 'bg-[#172322] text-[#A8BCB9] border-[#33433F] hover:border-[#4FB7B2]'
-                        : isLight ? 'bg-white text-[#0F1419] border-[#DED8C9] shadow-2xs hover:border-[#1A5C5C]' : 'bg-[#172322] text-[#F4F0E7] border-[#33433F] hover:border-[#4FB7B2]'
+                        ? 'bg-[#EFECE2] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] border-[#DED8C9] dark:border-[#33433F] hover:border-[#1A5C5C]'
+                        : 'bg-[#FBF9F2] dark:bg-[#172322] text-[#0F1419] dark:text-[#F4F0E7] border-[#DED8C9] dark:border-[#33433F] hover:border-[#1A5C5C]'
                     }`}
                     title={
                       isMergeSelectMode
@@ -1359,18 +1160,24 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
                     }
                   >
                     {isSelectedForMerge && <Check className="w-3 h-3 shrink-0" />}
-                    <span className={`font-heading font-bold text-sm ${
-                      isSelectedForMerge
-                        ? 'text-white'
-                        : isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'
-                    }`}>{w.raw}</span>
-                    <span className={`text-[10px] px-1 py-0.2 rounded font-mono tabular-nums ${
-                      isSelectedForMerge
-                        ? 'bg-white/20 text-white'
-                        : w.isTopKeyword
-                        ? 'bg-[#C5A16A]/20 text-[#8C6B37] dark:text-[#C5A16A]'
-                        : isLight ? 'bg-[#DED8C9]/70 text-[#0F1419]' : 'bg-[#101817] text-[#F4F0E7]'
-                    }`}>
+                    <span
+                      className={`font-heading font-bold text-sm ${
+                        isSelectedForMerge
+                          ? 'text-[#F4F0E7]'
+                          : 'text-[#0F1419] dark:text-[#F4F0E7]'
+                      }`}
+                    >
+                      {w.raw}
+                    </span>
+                    <span
+                      className={`text-[10px] px-1 py-0.2 rounded-[3px] font-mono tabular-nums ${
+                        isSelectedForMerge
+                          ? 'bg-black/20 text-[#F4F0E7]'
+                          : w.isTopKeyword
+                          ? 'bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A]'
+                          : 'bg-[#DED8C9]/60 dark:bg-[#101817] text-[#53605E] dark:text-[#B7C1BC]'
+                      }`}
+                    >
                       ×{effectiveCount}{hasExcludedItems ? `/${rawTotalCount}` : ''}
                     </span>
                   </button>
@@ -1378,25 +1185,18 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
               })}
             </div>
           </div>
-
-        </div>
+        </ResearchCard>
       )}
 
-      {/* 6. SURAH HOTSPOTS VS SPARSE REGIONS OVERVIEW */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 font-mono text-xs">
-        
+      {/* 5. SURAH HOTSPOTS VS SPARSE REGIONS */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
         {/* Top 5 Hotspots */}
-        <div className={`p-3.5 rounded-[8px] border space-y-2.5 transition-colors ${
-          isLight ? 'bg-[#FBF9F2] border-[#DED8C9] shadow-2xs' : 'bg-[#172322] border-[#33433F]'
-        }`}>
-          <div className={`flex items-center justify-between gap-2 border-b pb-2 ${
-            isLight ? 'border-[#DED8C9]' : 'border-[#33433F]'
-          }`}>
-            <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A] flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-[#B8935F] dark:text-[#C5A16A]" />
-              <span>أعلى 5 آيات في مؤشر {currentMetricDef.label.split('(')[0]}</span>
+        <ResearchCard padding="sm" className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2 border-b border-[#DED8C9] dark:border-[#33433F] pb-2 font-sans-arabic">
+            <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">
+              أعلى 5 آيات في {currentMetricDef.label}
             </span>
-            <span className={`text-[10px] ${isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}`}>مناطق الذروة المعجمية</span>
+            <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96]">ذروة الكثافة</span>
           </div>
           <div className="space-y-1.5">
             {analysis.topVerses.map((v, i) => (
@@ -1404,47 +1204,36 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
                 key={v.verseNumber}
                 type="button"
                 onClick={() => setSelectedVerseNumber(v.verseNumber)}
-                className={`w-full p-2.5 rounded-lg border text-right transition-all flex items-center justify-between gap-2 cursor-pointer ${
+                className={`w-full p-2.5 rounded-[6px] border text-right transition-colors flex items-center justify-between gap-2 cursor-pointer ${
                   v.verseNumber === selectedVerseNumber
-                    ? isLight
-                      ? 'bg-[#F7F2E8] border-[#C5A16A] text-[#574429] font-bold shadow-2xs'
-                      : 'bg-[#262118] border-[#8C6B37] text-[#C5A16A] font-bold'
-                    : isLight
-                    ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] hover:bg-[#EDE8D8]'
-                    : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] hover:bg-[#183431]'
+                    ? 'bg-[#F7F2E8] dark:bg-[#262118] border-[#B8935F] dark:border-[#C5A16A] text-[#0F1419] dark:text-[#F4F0E7] font-bold'
+                    : 'bg-[#F7F4EA] dark:bg-[#101817] border-[#DED8C9] dark:border-[#33433F] text-[#0F1419] dark:text-[#F4F0E7] hover:border-[#B8935F]/60'
                 }`}
               >
                 <div className="flex items-start gap-2 min-w-0 flex-1">
-                  <span className={`w-5 h-5 mt-1.5 rounded font-bold flex items-center justify-center text-[10px] shrink-0 ${
-                    isLight ? 'bg-[#EFE7DA] text-[#8C6B37]' : 'bg-[#332A1D] text-[#C5A16A]'
-                  }`}>
+                  <span className="w-5 h-5 mt-1 rounded-[4px] bg-[#EFE7DA] dark:bg-[#332A1D] text-[#8C6B37] dark:text-[#C5A16A] font-mono font-bold tabular-nums flex items-center justify-center text-[10px] shrink-0">
                     {i + 1}
                   </span>
-                  <span className="font-bold whitespace-nowrap pt-1">آية {v.verseNumber}:</span>
-                  <span className={`font-quran text-base leading-[2.4] py-1 min-w-0 flex-1 ${
-                    isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'
-                  }`}>« {v.snippet} »</span>
+                  <span className="font-sans-arabic font-bold whitespace-nowrap pt-1">آية {v.verseNumber}:</span>
+                  <span className="font-quran text-base leading-[2.3] py-0.5 min-w-0 flex-1 text-[#0F1419] dark:text-[#F4F0E7]">
+                    {v.snippet}
+                  </span>
                 </div>
-                <div className="font-bold text-[#8C6B37] dark:text-[#C5A16A] shrink-0">
-                  {v.metricValue} {currentMetricDef.unit}
+                <div className="font-mono tabular-nums font-bold text-[#8C6B37] dark:text-[#C5A16A] shrink-0">
+                  {v.metricValue} <span className="text-[10px] font-sans-arabic font-normal">{currentMetricDef.unit}</span>
                 </div>
               </button>
             ))}
           </div>
-        </div>
+        </ResearchCard>
 
-        {/* Top 5 Lowest */}
-        <div className={`p-3.5 rounded-[8px] border space-y-2.5 transition-colors ${
-          isLight ? 'bg-[#FBF9F2] border-[#DED8C9] shadow-2xs' : 'bg-[#172322] border-[#33433F]'
-        }`}>
-          <div className={`flex items-center justify-between gap-2 border-b pb-2 ${
-            isLight ? 'border-[#DED8C9]' : 'border-[#33433F]'
-          }`}>
-            <span className="font-bold text-[#1A5C5C] dark:text-[#4FB7B2] flex items-center gap-1.5">
-              <Compass className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#4FB7B2]" />
-              <span>أوجز 5 آيات في مؤشر {currentMetricDef.label.split('(')[0]}</span>
+        {/* Top 5 Briefest */}
+        <ResearchCard padding="sm" className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2 border-b border-[#DED8C9] dark:border-[#33433F] pb-2 font-sans-arabic">
+            <span className="font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
+              أوجز 5 آيات في {currentMetricDef.label}
             </span>
-            <span className={`text-[10px] ${isLight ? 'text-[#7B8885]' : 'text-[#7D8C87]'}`}>الآيات الأكثر إيجازاً</span>
+            <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96]">الأكثر إيجازاً</span>
           </div>
           <div className="space-y-1.5">
             {analysis.bottomVerses.map((v, i) => (
@@ -1452,37 +1241,28 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
                 key={v.verseNumber}
                 type="button"
                 onClick={() => setSelectedVerseNumber(v.verseNumber)}
-                className={`w-full p-2.5 rounded-lg border text-right transition-all flex items-center justify-between gap-2 cursor-pointer ${
+                className={`w-full p-2.5 rounded-[6px] border text-right transition-colors flex items-center justify-between gap-2 cursor-pointer ${
                   v.verseNumber === selectedVerseNumber
-                    ? isLight
-                      ? 'bg-[#E8F1EF] border-[#1A5C5C] text-[#134747] font-bold shadow-2xs'
-                      : 'bg-[#163331] border-[#2B7470] text-[#4FB7B2] font-bold'
-                    : isLight
-                    ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] hover:bg-[#EDE8D8]'
-                    : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] hover:bg-[#183431]'
+                    ? 'bg-[#E8F1EF] dark:bg-[#163331] border-[#1A5C5C] dark:border-[#2B7470] text-[#0F1419] dark:text-[#F4F0E7] font-bold'
+                    : 'bg-[#F7F4EA] dark:bg-[#101817] border-[#DED8C9] dark:border-[#33433F] text-[#0F1419] dark:text-[#F4F0E7] hover:border-[#1A5C5C]/50'
                 }`}
               >
                 <div className="flex items-start gap-2 min-w-0 flex-1">
-                  <span className={`w-5 h-5 mt-1.5 rounded font-bold flex items-center justify-center text-[10px] shrink-0 ${
-                    isLight ? 'bg-[#DCE9E5] text-[#1A5C5C]' : 'bg-[#122523] text-[#4FB7B2]'
-                  }`}>
+                  <span className="w-5 h-5 mt-1 rounded-[4px] bg-[#E8F1EF] dark:bg-[#163331] text-[#1A5C5C] dark:text-[#79A9A0] font-mono font-bold tabular-nums flex items-center justify-center text-[10px] shrink-0">
                     {i + 1}
                   </span>
-                  <span className="font-bold whitespace-nowrap pt-1">آية {v.verseNumber}:</span>
-                  <span className={`font-quran text-base leading-[2.4] py-1 min-w-0 flex-1 ${
-                    isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'
-                  }`}>« {v.snippet} »</span>
+                  <span className="font-sans-arabic font-bold whitespace-nowrap pt-1">آية {v.verseNumber}:</span>
+                  <span className="font-quran text-base leading-[2.3] py-0.5 min-w-0 flex-1 text-[#0F1419] dark:text-[#F4F0E7]">
+                    {v.snippet}
+                  </span>
                 </div>
-                <div className={`font-bold shrink-0 ${
-                  isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'
-                }`}>
-                  {v.metricValue} {currentMetricDef.unit}
+                <div className="font-mono tabular-nums font-bold text-[#53605E] dark:text-[#B7C1BC] shrink-0">
+                  {v.metricValue} <span className="text-[10px] font-sans-arabic font-normal">{currentMetricDef.unit}</span>
                 </div>
               </button>
             ))}
           </div>
-        </div>
-
+        </ResearchCard>
       </div>
 
       {breakdownModalQuery !== null && activeVerseItem && (
@@ -1506,3 +1286,4 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
     </div>
   );
 };
+
