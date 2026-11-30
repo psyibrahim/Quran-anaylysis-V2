@@ -89,6 +89,7 @@ function installInteractiveDomShim() {
     SVGElement: (globalThis as any).SVGElement,
     Element: (globalThis as any).Element,
     Node: (globalThis as any).Node,
+    NodeFilter: (globalThis as any).NodeFilter,
     Event: (globalThis as any).Event,
     getComputedStyle: (globalThis as any).getComputedStyle,
     ResizeObserver: (globalThis as any).ResizeObserver,
@@ -421,6 +422,39 @@ function installInteractiveDomShim() {
     getElementById(id: string): MockElement | null {
       return findElements(this.body, el => el.id === id)[0] || null;
     }
+    createRange() {
+      return {
+        setStart() {},
+        setEnd() {},
+        getClientRects() {
+          return [];
+        },
+        getBoundingClientRect() {
+          return { top: 0, left: 0, bottom: 0, right: 0, width: 0, height: 0 };
+        },
+      };
+    }
+    createTreeWalker(rootNode: MockNode, whatToShow = -1) {
+      const nodes: MockNode[] = [];
+      const walk = (n: MockNode) => {
+        for (const ch of n.childNodes) {
+          if (whatToShow === 4) {
+            if (ch.nodeType === 3) nodes.push(ch);
+          } else {
+            nodes.push(ch);
+          }
+          walk(ch);
+        }
+      };
+      if (rootNode) walk(rootNode);
+      let idx = -1;
+      return {
+        nextNode() {
+          idx += 1;
+          return nodes[idx] || null;
+        },
+      };
+    }
   }
 
   const storageMap = new Map<string, string>();
@@ -470,7 +504,10 @@ function installInteractiveDomShim() {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   (globalThis as any).window = win;
   (globalThis as any).document = doc;
+  (MockNode as any).TEXT_NODE = 3;
+  (MockNode as any).ELEMENT_NODE = 1;
   (globalThis as any).Node = MockNode;
+  (globalThis as any).NodeFilter = { SHOW_ALL: -1, SHOW_TEXT: 4, SHOW_ELEMENT: 1 };
   (globalThis as any).Element = MockElement;
   (globalThis as any).HTMLElement = MockElement;
   (globalThis as any).HTMLInputElement = MockElement;

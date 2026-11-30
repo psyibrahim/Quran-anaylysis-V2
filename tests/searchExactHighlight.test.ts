@@ -292,6 +292,8 @@ test('8. Shared HighlightedQuranText component and all search UI views enforce u
     'src/components/DiacriticsLab.tsx',
     'src/components/WordVersesModal.tsx',
     'src/components/RhymeVersesModal.tsx',
+    'src/components/VerseWordBreakdownModal.tsx',
+    'src/labs/wordFrequencies/components/FormOccurrencesModal.tsx',
   ];
 
   for (const relPath of uiConsumers) {
@@ -300,6 +302,25 @@ test('8. Shared HighlightedQuranText component and all search UI views enforce u
       src,
       /HighlightedQuranText/,
       `${relPath} must use the shared HighlightedQuranText component for exact search highlighting`
+    );
+  }
+
+  const batch1Targets = [
+    'src/labs/wordFrequencies/components/FormOccurrencesModal.tsx',
+    'src/components/VerseWordBreakdownModal.tsx',
+    'src/components/WordVersesModal.tsx',
+    'src/components/RhymeVersesModal.tsx',
+    'src/components/WordComparatorLab.tsx',
+  ];
+  for (const relPath of batch1Targets) {
+    const src = fs.readFileSync(path.resolve(process.cwd(), relPath), 'utf8');
+    const stripped = src
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/.*$/gm, '');
+    assert.doesNotMatch(
+      stripped,
+      /<mark[\s>]/,
+      `${relPath} must not split Quranic text with <mark> elements`
     );
   }
 });

@@ -10,9 +10,10 @@ import {
   X,
 } from 'lucide-react';
 import { Modal } from './overlay/Modal';
+import { HighlightedQuranText } from './search/HighlightedQuranText';
 import { SearchModeControl } from './search/SearchModeControl';
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
-import { parseSearchQuery } from '../search';
+import { HighlightSpanInput, parseSearchQuery, TextHighlightSegment } from '../search';
 import { tokenizeAyah } from '../search/tokenizer';
 import {
   buildBreakdownGroupId,
@@ -56,8 +57,10 @@ interface GroupedAyahMatch {
 }
 
 const MODAL_PAGE_SIZE = 25;
+const ACTIVE_BREAKDOWN_HIGHLIGHT_CLASS = 'bg-[#1A5C5C]/24 dark:bg-[#2B7470]/38 text-inherit';
+const EXCLUDED_BREAKDOWN_HIGHLIGHT_CLASS = 'bg-[#94A3B8]/28 dark:bg-[#475569]/38 text-inherit';
 
-function renderHighlightedSurahAyah(
+export function buildVerseBreakdownHighlightSpans(
   ayahText: string,
   surahNumber: number,
   ayahNumber: number,
@@ -65,8 +68,8 @@ function renderHighlightedSurahAyah(
   excludedIds: ReadonlySet<string>,
   excludedForms: ReadonlySet<string>,
   excludedRaws: ReadonlySet<string>
-): React.ReactNode {
-  if (!ayahText) return null;
+): HighlightSpanInput[] {
+  if (!ayahText) return [];
   const tokens = tokenizeAyah(ayahText, surahNumber, ayahNumber);
   const tokenByWordIdx = new Map<number, (typeof tokens)[number]>();
   for (const tok of tokens) {
@@ -104,9 +107,7 @@ function renderHighlightedSurahAyah(
     }
   }
 
-  if (rawIntervals.length === 0) {
-    return ayahText;
-  }
+  if (rawIntervals.length === 0) return [];
 
   rawIntervals.sort((a, b) => a.start - b.start || b.end - a.end);
   const mergedIntervals: Array<{ start: number; end: number; excluded: boolean }> = [];
@@ -120,35 +121,61 @@ function renderHighlightedSurahAyah(
     }
   }
 
-  const parts: React.ReactNode[] = [];
-  let cursor = 0;
-
-  for (let i = 0; i < mergedIntervals.length; i++) {
-    const iv = mergedIntervals[i];
-    if (iv.start > cursor) {
-      parts.push(ayahText.slice(cursor, iv.start));
-    }
-    const slice = ayahText.slice(iv.start, iv.end);
-    parts.push(
-      <mark
-        key={`${surahNumber}:${ayahNumber}:iv:${i}`}
-        className={
-          iv.excluded
-            ? 'px-1 py-0.5 rounded-[4px] bg-[#E8E2D6]/60 text-[#7B8885] dark:bg-[#23302D]/60 dark:text-[#8B9B96] line-through'
-            : 'px-1 py-0.5 rounded-[4px] bg-[#E8F1EF] text-[#1A5C5C] dark:bg-[#183130] dark:text-[#C5A16A] border border-[#1A5C5C]/25 dark:border-[#C5A16A]/35'
-        }
-      >
-        {slice}
-      </mark>
-    );
-    cursor = iv.end;
-  }
-
-  if (cursor < ayahText.length) {
-    parts.push(ayahText.slice(cursor));
-  }
-  return parts;
+  return mergedIntervals.map(iv => ({
+    rawStart: iv.start,
+    rawEnd: iv.end,
+    termIndex: iv.excluded ? 1 : 0,
+  }));
 }
+
+export interface VerseWordBreakdownAyahTextProps {
+  ayahText: string;
+  surahNumber: number;
+  ayahNumber: number;
+  matchedOccs: readonly WordBreakdownOccurrence[];
+  excludedIds: ReadonlySet<string>;
+  excludedForms: ReadonlySet<string>;
+  excludedRaws: ReadonlySet<string>;
+}
+
+export const VerseWordBreakdownAyahText: React.FC<VerseWordBreakdownAyahTextProps> = ({
+  ayahText,
+  surahNumber,
+  ayahNumber,
+  matchedOccs,
+  excludedIds,
+  excludedForms,
+  excludedRaws,
+}) => {
+  const spans = useMemo(
+    () =>
+      buildVerseBreakdownHighlightSpans(
+        ayahText,
+        surahNumber,
+        ayahNumber,
+        matchedOccs,
+        excludedIds,
+        excludedForms,
+        excludedRaws
+      ),
+    [ayahText, surahNumber, ayahNumber, matchedOccs, excludedIds, excludedForms, excludedRaws]
+  );
+
+  if (!ayahText) return null;
+
+  return (
+    <HighlightedQuranText
+      text={ayahText}
+      spans={spans}
+      getMarkClassName={(seg: TextHighlightSegment) =>
+        seg.termIndex === 1 ? EXCLUDED_BREAKDOWN_HIGHLIGHT_CLASS : ACTIVE_BREAKDOWN_HIGHLIGHT_CLASS
+      }
+      getMarkTitle={(seg: TextHighlightSegment) =>
+        seg.termIndex === 1 ? 'موضع مُقصى' : undefined
+      }
+    />
+  );
+};
 
 export const VerseWordBreakdownModal: React.FC<VerseWordBreakdownModalProps> = ({
   isOpen,
@@ -825,15 +852,15 @@ export const VerseWordBreakdownModal: React.FC<VerseWordBreakdownModalProps> = (
                         isItemExcluded ? 'line-through decoration-[#7B8885]/50' : ''
                       }`}
                     >
-                      {renderHighlightedSurahAyah(
-                        item.ayahText,
-                        surahNumber,
-                        item.ayahNumber,
-                        item.occurrences,
-                        excludedOccs,
-                        excludedForms,
-                        excludedRaws
-                      )}
+                      <VerseWordBreakdownAyahText
+                        ayahText={item.ayahText}
+                        surahNumber={surahNumber}
+                        ayahNumber={item.ayahNumber}
+                        matchedOccs={item.occurrences}
+                        excludedIds={excludedOccs}
+                        excludedForms={excludedForms}
+                        excludedRaws={excludedRaws}
+                      />
                     </p>
 
                     {/* تحكم فردي بكل موضع داخل الآية إذا تكرر اللفظ فيها أكثر من مرة */}

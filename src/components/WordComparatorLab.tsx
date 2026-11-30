@@ -17,7 +17,8 @@ import {
   WordComparisonReport,
   WordAyahMatch,
   WordOccurItem,
-  ExcludedWordInstance
+  ExcludedWordInstance,
+  Occurrence,
 } from '../types';
 import {
   ComparisonVerseInspectionTarget,
@@ -30,6 +31,7 @@ import {
   parseSearchQuery,
   POPULAR_WORD_COMPARISON_PRESETS,
   resolveComparisonTargetVerses,
+  TextHighlightSegment,
 } from '../search';
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
 import { HighlightedQuranText } from './search/HighlightedQuranText';
@@ -135,6 +137,347 @@ const WORD_COLOR_THEMES = [
 
 type WordComparatorTab = 'overview' | 'dispersion' | 'affixes' | 'verses' | 'hizb-simulator';
 
+export type TokenSlotEntry = {
+  slotIndex: number;
+  groupIndex: number;
+  itemIndex: number;
+  queryText: string;
+  queryWord: string;
+  item: WordOccurItem;
+  instanceKey: string;
+};
+
+export interface WordComparatorActiveTokenData {
+  slotIndex: number;
+  itemIndex: number;
+  queryText: string;
+  queryWord: string;
+  item: WordOccurItem;
+  spans: HighlightSpanInput[];
+  entries: TokenSlotEntry[];
+  instanceKey: string;
+}
+
+export interface WordComparatorExcludedTokenData {
+  slotIndex: number;
+  itemIndex: number;
+  queryText: string;
+  queryWord: string;
+  item: WordOccurItem;
+  entries: TokenSlotEntry[];
+  instanceKey: string;
+}
+
+export function buildWordComparatorInlineSpans({
+  ayah,
+  tokens,
+  activeTokenMap,
+  shownExcludedIndices,
+  sessionOccurrences,
+}: {
+  ayah: Pick<WordAyahMatch, 'surahNumber' | 'verseNumber' | 'textUthmani'>;
+  tokens: ReturnType<typeof mapWhitespaceTokens>;
+  activeTokenMap: Readonly<Record<number, WordComparatorActiveTokenData>>;
+  shownExcludedIndices: ReadonlySet<number>;
+  sessionOccurrences?: readonly Occurrence[];
+}): HighlightSpanInput[] {
+  const result: HighlightSpanInput[] = [];
+  const coveredKeys = new Set<string>();
+
+  if (sessionOccurrences && sessionOccurrences.length > 0) {
+    for (const occ of sessionOccurrences) {
+      if (
+        occ.surahNumber !== ayah.surahNumber ||
+        occ.verseNumber !== ayah.verseNumber ||
+        occ.isExcluded ||
+        occ.rawMatchEnd <= occ.rawMatchStart
+      ) {
+        continue;
+      }
+      const overlapping = tokens.filter(
+        t => t.startOffset < occ.rawMatchEnd && t.endOffset > occ.rawMatchStart
+      );
+      const hasShownExcluded = overlapping.some(t => shownExcludedIndices.has(t.index));
+      coveredKeys.add(`${occ.groupIndex}:${occ.itemIndex}:${occ.occurrenceKey}`);
+
+      if (!hasShownExcluded) {
+        result.push({
+          rawStart: occ.rawMatchStart,
+          rawEnd: occ.rawMatchEnd,
+          term: occ.queryText,
+          termIndex: occ.groupIndex,
+        });
+      } else {
+        for (const tok of overlapping) {
+          if (shownExcludedIndices.has(tok.index)) continue;
+          const cStart = Math.max(tok.startOffset, occ.rawMatchStart);
+          const cEnd = Math.min(tok.endOffset, occ.rawMatchEnd);
+          if (cEnd > cStart) {
+            result.push({
+              rawStart: cStart,
+              rawEnd: cEnd,
+              term: occ.queryText,
+              termIndex: occ.groupIndex,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  // Fallback for activeTokenMap items when sessionOccurrences is unavailable
+  const fallbackGrouped = new Map<
+    string,
+    { minStart: number; maxEnd: number; term: string; termIndex: number }
+  >();
+  for (const [idxStr, activeData] of Object.entries(activeTokenMap)) {
+    const idx = Number(idxStr);
+    if (shownExcludedIndices.has(idx)) continue;
+    const tok = tokens[idx];
+    if (!tok) continue;
+
+    for (const ent of activeData.entries) {
+      const occKey =
+        ent.item.occurrenceId || `${ayah.surahNumber}:${ayah.verseNumber}:${idx}`;
+      const covKey = `${ent.slotIndex}:${ent.itemIndex}:${occKey}`;
+      if (coveredKeys.has(covKey)) continue;
+
+      const rawSpans =
+        ent.item.matchSpans && ent.item.matchSpans.length > 0
+          ? ent.item.matchSpans
+          : typeof ent.item.rawMatchStart === 'number' &&
+            typeof ent.item.rawMatchEnd === 'number' &&
+            ent.item.rawMatchEnd > ent.item.rawMatchStart
+          ? [{ rawStart: ent.item.rawMatchStart, rawEnd: ent.item.rawMatchEnd }]
+          : [{ rawStart: tok.startOffset, rawEnd: tok.endOffset }];
+
+      for (const sp of rawSpans) {
+        if (sp.rawEnd <= sp.rawStart) continue;
+        const prev = fallbackGrouped.get(covKey);
+        if (!prev) {
+          fallbackGrouped.set(covKey, {
+            minStart: sp.rawStart,
+            maxEnd: sp.rawEnd,
+            term: ent.queryText,
+            termIndex: ent.slotIndex,
+          });
+        } else {
+          prev.minStart = Math.min(prev.minStart, sp.rawStart);
+          prev.maxEnd = Math.max(prev.maxEnd, sp.rawEnd);
+        }
+      }
+    }
+  }
+
+  for (const g of fallbackGrouped.values()) {
+    if (g.maxEnd > g.minStart) {
+      result.push({
+        rawStart: g.minStart,
+        rawEnd: g.maxEnd,
+        term: g.term,
+        termIndex: g.termIndex,
+      });
+    }
+  }
+
+  return result;
+}
+
+export interface WordComparatorInlineAyahTextProps {
+  ayah: Pick<WordAyahMatch, 'surahNumber' | 'verseNumber' | 'textUthmani'>;
+  tokens: ReturnType<typeof mapWhitespaceTokens>;
+  activeTokenMap: Readonly<Record<number, WordComparatorActiveTokenData>>;
+  excludedTokenMap: Readonly<Record<number, WordComparatorExcludedTokenData>>;
+  preferredSlot: number | null;
+  sessionOccurrences?: readonly Occurrence[];
+  onSelectActiveToken?: (
+    triggerEl: HTMLElement,
+    activeData: WordComparatorActiveTokenData,
+    wordIndex: number
+  ) => void;
+  onSelectExcludedToken?: (
+    triggerEl: HTMLElement,
+    excludedData: WordComparatorExcludedTokenData,
+    wordIndex: number
+  ) => void;
+}
+
+export const WordComparatorInlineAyahText: React.FC<WordComparatorInlineAyahTextProps> = ({
+  ayah,
+  tokens,
+  activeTokenMap,
+  excludedTokenMap,
+  preferredSlot,
+  sessionOccurrences,
+  onSelectActiveToken,
+  onSelectExcludedToken,
+}) => {
+  const shownExcludedSet = useMemo<Set<number>>(() => {
+    const set = new Set<number>();
+    for (const idxStr of Object.keys(excludedTokenMap)) {
+      const idx = Number(idxStr);
+      const ex = excludedTokenMap[idx];
+      const act = activeTokenMap[idx];
+      if (ex && (preferredSlot === ex.slotIndex || !act)) {
+        set.add(idx);
+      }
+    }
+    return set;
+  }, [excludedTokenMap, activeTokenMap, preferredSlot]);
+
+  const fullActiveSpans = useMemo(
+    () =>
+      buildWordComparatorInlineSpans({
+        ayah,
+        tokens,
+        activeTokenMap,
+        shownExcludedIndices: shownExcludedSet,
+        sessionOccurrences,
+      }),
+    [ayah, tokens, activeTokenMap, shownExcludedSet, sessionOccurrences]
+  );
+
+  const runs = useMemo(() => {
+    const list: Array<
+      | { kind: 'text'; start: number; end: number }
+      | { kind: 'excluded'; tokIdx: number; start: number; end: number }
+    > = [];
+    const sortedExIndices = Array.from<number>(shownExcludedSet).sort((a, b) => a - b);
+    let cursor = 0;
+
+    for (const tokIdx of sortedExIndices) {
+      const tok = tokens[tokIdx];
+      if (!tok) continue;
+      if (tok.startOffset > cursor) {
+        list.push({ kind: 'text', start: cursor, end: tok.startOffset });
+      }
+      list.push({ kind: 'excluded', tokIdx, start: tok.startOffset, end: tok.endOffset });
+      cursor = tok.endOffset;
+    }
+
+    if (cursor < ayah.textUthmani.length) {
+      list.push({ kind: 'text', start: cursor, end: ayah.textUthmani.length });
+    }
+    return list;
+  }, [ayah.textUthmani.length, shownExcludedSet, tokens]);
+
+  const resolveActiveTokensForSegment = useCallback(
+    (absStart: number, absEnd: number): WordComparatorActiveTokenData[] => {
+      const matched: WordComparatorActiveTokenData[] = [];
+      for (const tok of tokens) {
+        if (tok.endOffset <= absStart || tok.startOffset >= absEnd) continue;
+        if (shownExcludedSet.has(tok.index)) continue;
+        const active = activeTokenMap[tok.index];
+        if (active) matched.push(active);
+      }
+      return matched;
+    },
+    [tokens, shownExcludedSet, activeTokenMap]
+  );
+
+  return (
+    <p className="font-mushaf text-xl leading-[2.4] text-[#0F1419] dark:text-[#F4F0E7]">
+      {runs.map((run, rIdx) => {
+        if (run.kind === 'excluded') {
+          const excludedData = excludedTokenMap[run.tokIdx];
+          const tok = tokens[run.tokIdx];
+          if (!excludedData || !tok) return null;
+          const isInstance = excludedData.item.exclusionType === 'instance';
+          return (
+            <span key={`ex-${run.tokIdx}`} className="relative inline-block">
+              <span
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelectExcludedToken?.(e.currentTarget as HTMLElement, excludedData, run.tokIdx);
+                }}
+                title={
+                  isInstance
+                    ? 'شاهد مقصى فردياً: انقر للاسترجاع'
+                    : `صيغة مقصاة عامة (${excludedData.item.tokenClean}): انقر للاسترجاع`
+                }
+                className="line-through decoration-red-600/80 decoration-2 opacity-65 bg-red-500/10 text-red-700 dark:text-red-300 border border-dashed border-red-500/40 rounded-[3px] px-1 cursor-pointer select-none transition-all hover:opacity-100 hover:bg-red-500/20 active:scale-95 inline-flex items-center gap-1"
+              >
+                <span>{tok.text}</span>
+              </span>
+            </span>
+          );
+        }
+
+        const sliceText = ayah.textUthmani.slice(run.start, run.end);
+        const runSpans = fullActiveSpans
+          .filter(sp => sp.rawStart < run.end && sp.rawEnd > run.start)
+          .map(sp => ({
+            rawStart: Math.max(0, sp.rawStart - run.start),
+            rawEnd: Math.min(sliceText.length, sp.rawEnd - run.start),
+            term: sp.term,
+            termIndex: sp.termIndex,
+          }))
+          .filter(sp => sp.rawEnd > sp.rawStart);
+
+        return (
+          <HighlightedQuranText
+            key={`run-${rIdx}-${run.start}`}
+            text={sliceText}
+            spans={runSpans}
+            getMarkClassName={(seg: TextHighlightSegment) => {
+              const sIdx =
+                preferredSlot !== null && seg.termIndices?.includes(preferredSlot)
+                  ? preferredSlot
+                  : seg.termIndex ?? 0;
+              const th = WORD_COLOR_THEMES[sIdx % WORD_COLOR_THEMES.length] || WORD_COLOR_THEMES[0];
+              return th.inlineHighlight;
+            }}
+            getMarkTitle={(seg: TextHighlightSegment) => {
+              const matching = resolveActiveTokensForSegment(
+                run.start + seg.start,
+                run.start + seg.end
+              );
+              if (matching.length === 0) return undefined;
+              const mergedEntries: TokenSlotEntry[] = [];
+              const seen = new Set<string>();
+              for (const m of matching) {
+                for (const ent of m.entries) {
+                  const key = `${ent.slotIndex}:${ent.itemIndex}`;
+                  if (!seen.has(key)) {
+                    seen.add(key);
+                    mergedEntries.push(ent);
+                  }
+                }
+              }
+              return `تطابق من: ${mergedEntries
+                .map(e => `${e.queryText} (ك${e.slotIndex + 1})`)
+                .join(' + ')} (انقر للخيارات)`;
+            }}
+            onMarkClick={
+              onSelectActiveToken
+                ? (e, seg) => {
+                    e.stopPropagation();
+                    const absStart = run.start + seg.start;
+                    const absEnd = run.start + seg.end;
+                    const matching = resolveActiveTokensForSegment(absStart, absEnd);
+                    if (matching.length === 0) return;
+                    const chosen =
+                      (preferredSlot !== null
+                        ? matching.find(m => m.slotIndex === preferredSlot)
+                        : undefined) || matching[0];
+                    onSelectActiveToken(
+                      e.currentTarget as HTMLElement,
+                      chosen,
+                      chosen.item.wordIndex
+                    );
+                  }
+                : undefined
+            }
+          />
+        );
+      })}
+      <span className="inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-mono font-bold border border-[#DED8C9] dark:border-[#33433F] text-[#7B8885] dark:text-[#8B9B96] mx-1 select-none">
+        {ayah.verseNumber}
+      </span>
+    </p>
+  );
+};
+
 export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
   onOpenInReader
 }) => {
@@ -199,15 +542,6 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
   const [excludedVariants, setExcludedVariants] = useState<string[]>([]);
   const [excludedInstances, setExcludedInstances] = useState<Record<string, ExcludedWordInstance>>({});
   const [isExclusionManagerOpen, setIsExclusionManagerOpen] = useState<boolean>(false);
-  type TokenSlotEntry = {
-    slotIndex: number;
-    groupIndex: number;
-    itemIndex: number;
-    queryText: string;
-    queryWord: string;
-    item: WordOccurItem;
-    instanceKey: string;
-  };
   const [activeTokenPopover, setActiveTokenPopover] = useState<{
     instanceKey: string;
     ayahKey: string;
@@ -999,19 +1333,8 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
     const resolveQueryText = (it: WordOccurItem, slotIdx: number, fallbackGroupLabel: string) =>
       it.queryText || report.singleStats[slotIdx]?.items?.[it.itemIndex ?? 0]?.query || fallbackGroupLabel;
 
-    // خريطة التوكنات النشطة: wordIndex -> { slotIndex, itemIndex, queryText, queryWord, item, spans, entries }
-    const activeTokenMap: Record<
-      number,
-      {
-        slotIndex: number;
-        itemIndex: number;
-        queryText: string;
-        queryWord: string;
-        item: WordOccurItem;
-        spans: HighlightSpanInput[];
-        entries: TokenSlotEntry[];
-      }
-    > = {};
+    // خريطة التوكنات النشطة: wordIndex -> WordComparatorActiveTokenData
+    const activeTokenMap: Record<number, WordComparatorActiveTokenData> = {};
 
     const collectItemSpans = (it: WordOccurItem, slotIdx: number, queryText: string): HighlightSpanInput[] => {
       if (it.matchSpans && it.matchSpans.length > 0) {
@@ -1037,6 +1360,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
       const itemIdx = it.itemIndex ?? 0;
       const qText = resolveQueryText(it, slotIdx, queryWord);
       const itemSpans = collectItemSpans(it, slotIdx, qText);
+      const instanceKey = makeInstanceKey(it, slotIdx);
       const entry: TokenSlotEntry = {
         slotIndex: slotIdx,
         groupIndex: slotIdx,
@@ -1044,7 +1368,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
         queryText: qText,
         queryWord,
         item: it,
-        instanceKey: makeInstanceKey(it, slotIdx),
+        instanceKey,
       };
       const existing = activeTokenMap[it.wordIndex];
       if (!existing) {
@@ -1056,6 +1380,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
           item: it,
           spans: [...itemSpans],
           entries: [entry],
+          instanceKey,
         };
       } else {
         if (!existing.entries.some(e => e.slotIndex === slotIdx && e.itemIndex === itemIdx)) {
@@ -1067,6 +1392,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
           existing.queryText = qText;
           existing.queryWord = queryWord;
           existing.item = it;
+          existing.instanceKey = instanceKey;
         }
         existing.spans.push(...itemSpans);
       }
@@ -1085,20 +1411,11 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
     }
 
     // خريطة التوكنات المستبعدة في هذه الآية
-    const excludedTokenMap: Record<
-      number,
-      {
-        slotIndex: number;
-        itemIndex: number;
-        queryText: string;
-        queryWord: string;
-        item: WordOccurItem;
-        entries: TokenSlotEntry[];
-      }
-    > = {};
+    const excludedTokenMap: Record<number, WordComparatorExcludedTokenData> = {};
     const addExcludedEntry = (it: WordOccurItem, slotIdx: number, queryWord: string) => {
       const itemIdx = it.itemIndex ?? 0;
       const qText = resolveQueryText(it, slotIdx, queryWord);
+      const instanceKey = makeInstanceKey(it, slotIdx);
       const entry: TokenSlotEntry = {
         slotIndex: slotIdx,
         groupIndex: slotIdx,
@@ -1106,7 +1423,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
         queryText: qText,
         queryWord,
         item: it,
-        instanceKey: makeInstanceKey(it, slotIdx),
+        instanceKey,
       };
       const existing = excludedTokenMap[it.wordIndex];
       if (!existing) {
@@ -1117,6 +1434,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
           queryWord,
           item: it,
           entries: [entry],
+          instanceKey,
         };
       } else {
         if (!existing.entries.some(e => e.slotIndex === slotIdx && e.itemIndex === itemIdx)) {
@@ -1128,6 +1446,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
           existing.queryText = qText;
           existing.queryWord = queryWord;
           existing.item = it;
+          existing.instanceKey = instanceKey;
         }
       }
     };
@@ -1146,127 +1465,71 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
 
     return (
       <div className="relative">
-        <p className="font-mushaf text-xl leading-[2.4] text-[#0F1419] dark:text-[#F4F0E7]">
-          {tokens.map((tok, idx) => {
-            const activeMatch = activeTokenMap[idx];
-            const excludedMatch = excludedTokenMap[idx];
-            const showExcluded =
-              excludedMatch && (preferredSlot === excludedMatch.slotIndex || !activeMatch);
-
-            if (activeMatch && !showExcluded) {
-              const { slotIndex, itemIndex, queryText, queryWord, item, spans, entries } = activeMatch;
-              const instanceKey = makeInstanceKey(item, slotIndex);
-              const isPopoverOpen = activeTokenPopover?.instanceKey === instanceKey;
-              const relSpans: HighlightSpanInput[] = (spans.length > 0
-                ? spans
-                : [{ rawStart: tok.startOffset, rawEnd: tok.endOffset, term: queryText, termIndex: slotIndex }]
+        <WordComparatorInlineAyahText
+          ayah={ayah}
+          tokens={tokens}
+          activeTokenMap={activeTokenMap}
+          excludedTokenMap={excludedTokenMap}
+          preferredSlot={preferredSlot}
+          sessionOccurrences={report.session?.occurrences}
+          onSelectActiveToken={(triggerEl, activeData, wordIndex) => {
+            const isPopoverOpen = activeTokenPopover?.instanceKey === activeData.instanceKey;
+            const initialSelected = Math.max(
+              0,
+              activeData.entries.findIndex(
+                ent => ent.slotIndex === activeData.slotIndex && ent.itemIndex === activeData.itemIndex
               )
-                .map(sp => ({
-                  rawStart: Math.max(0, sp.rawStart - tok.startOffset),
-                  rawEnd: Math.min(tok.text.length, sp.rawEnd - tok.startOffset),
-                  term: sp.term,
-                  termIndex: sp.termIndex,
-                }))
-                .filter(sp => sp.rawEnd > sp.rawStart);
-              const matchedSourceTitle = `تطابق من: ${entries
-                .map(e => `${e.queryText} (ك${e.slotIndex + 1})`)
-                .join(' + ')} (انقر للخيارات)`;
-
-              return (
-                <React.Fragment key={idx}>
-                  <span
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      const triggerEl = e.currentTarget as HTMLElement;
-                      const initialSelected = Math.max(
-                        0,
-                        entries.findIndex(ent => ent.slotIndex === slotIndex && ent.itemIndex === itemIndex)
-                      );
-                      setActiveTokenPopover(isPopoverOpen ? null : {
-                        instanceKey,
-                        ayahKey: `${ayah.surahNumber}:${ayah.verseNumber}`,
-                        wordIndex: idx,
-                        tokenRaw: item.tokenRaw,
-                        tokenClean: item.tokenClean,
-                        queryWord,
-                        queryText,
-                        slotIndex,
-                        itemIndex,
-                        surahNumber: ayah.surahNumber,
-                        surahName: ayah.surahName,
-                        verseNumber: ayah.verseNumber,
-                        isExcluded: false,
-                        triggerEl,
-                        entries,
-                        selectedEntryIdx: initialSelected,
-                      });
-                    }}
-                    title={matchedSourceTitle}
-                    className="cursor-pointer select-none transition-colors hover:brightness-105"
-                  >
-                    <HighlightedQuranText
-                      text={tok.text}
-                      spans={relSpans}
-                      getMarkClassName={(seg) => {
-                        const sIdx = seg.termIndex ?? slotIndex;
-                        const th = WORD_COLOR_THEMES[sIdx % WORD_COLOR_THEMES.length] || WORD_COLOR_THEMES[0];
-                        return th.inlineHighlight;
-                      }}
-                      getMarkTitle={() => matchedSourceTitle}
-                    />
-                  </span>
-                  {idx < tokens.length - 1 ? ' ' : ''}
-                </React.Fragment>
-              );
-            }
-
-            if (excludedMatch) {
-              const { slotIndex, itemIndex, queryText, queryWord, item, entries } = excludedMatch;
-              const instanceKey = makeInstanceKey(item, slotIndex);
-              const isPopoverOpen = activeTokenPopover?.instanceKey === instanceKey;
-              const isInstance = item.exclusionType === 'instance';
-              return (
-                <span key={idx} className="relative inline-block mx-0.5">
-                  <span
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      const triggerEl = e.currentTarget as HTMLElement;
-                      setActiveTokenPopover(isPopoverOpen ? null : {
-                        instanceKey,
-                        ayahKey: `${ayah.surahNumber}:${ayah.verseNumber}`,
-                        wordIndex: idx,
-                        tokenRaw: item.tokenRaw,
-                        tokenClean: item.tokenClean,
-                        queryWord,
-                        queryText,
-                        slotIndex,
-                        itemIndex,
-                        surahNumber: ayah.surahNumber,
-                        surahName: ayah.surahName,
-                        verseNumber: ayah.verseNumber,
-                        isExcluded: true,
-                        exclusionType: item.exclusionType,
-                        triggerEl,
-                        entries,
-                        selectedEntryIdx: 0,
-                      });
-                    }}
-                    title={isInstance ? 'شاهد مقصى فردياً: انقر للاسترجاع' : `صيغة مقصاة عامة (${item.tokenClean}): انقر للاسترجاع`}
-                    className="line-through decoration-red-600/80 decoration-2 opacity-65 bg-red-500/10 text-red-700 dark:text-red-300 border border-dashed border-red-500/40 rounded-[3px] px-1 cursor-pointer select-none transition-all hover:opacity-100 hover:bg-red-500/20 active:scale-95 inline-flex items-center gap-1"
-                  >
-                    <span>{tok.text}</span>
-                  </span>
-                  {' '}
-                </span>
-              );
-            }
-
-            return <span key={idx}>{tok.text}{idx < tokens.length - 1 ? ' ' : ''}</span>;
-          })}
-          <span className="inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-mono font-bold border border-[#DED8C9] dark:border-[#33433F] text-[#7B8885] dark:text-[#8B9B96] mx-1 select-none">
-            {ayah.verseNumber}
-          </span>
-        </p>
+            );
+            setActiveTokenPopover(
+              isPopoverOpen
+                ? null
+                : {
+                    instanceKey: activeData.instanceKey,
+                    ayahKey: `${ayah.surahNumber}:${ayah.verseNumber}`,
+                    wordIndex,
+                    tokenRaw: activeData.item.tokenRaw,
+                    tokenClean: activeData.item.tokenClean,
+                    queryWord: activeData.queryWord,
+                    queryText: activeData.queryText,
+                    slotIndex: activeData.slotIndex,
+                    itemIndex: activeData.itemIndex,
+                    surahNumber: ayah.surahNumber,
+                    surahName: ayah.surahName,
+                    verseNumber: ayah.verseNumber,
+                    isExcluded: false,
+                    triggerEl,
+                    entries: activeData.entries,
+                    selectedEntryIdx: initialSelected,
+                  }
+            );
+          }}
+          onSelectExcludedToken={(triggerEl, excludedData, wordIndex) => {
+            const isPopoverOpen = activeTokenPopover?.instanceKey === excludedData.instanceKey;
+            setActiveTokenPopover(
+              isPopoverOpen
+                ? null
+                : {
+                    instanceKey: excludedData.instanceKey,
+                    ayahKey: `${ayah.surahNumber}:${ayah.verseNumber}`,
+                    wordIndex,
+                    tokenRaw: excludedData.item.tokenRaw,
+                    tokenClean: excludedData.item.tokenClean,
+                    queryWord: excludedData.queryWord,
+                    queryText: excludedData.queryText,
+                    slotIndex: excludedData.slotIndex,
+                    itemIndex: excludedData.itemIndex,
+                    surahNumber: ayah.surahNumber,
+                    surahName: ayah.surahName,
+                    verseNumber: ayah.verseNumber,
+                    isExcluded: true,
+                    exclusionType: excludedData.item.exclusionType,
+                    triggerEl,
+                    entries: excludedData.entries,
+                    selectedEntryIdx: 0,
+                  }
+            );
+          }}
+        />
       </div>
     );
   };

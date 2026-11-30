@@ -97,6 +97,7 @@ function installInteractiveDomShim() {
     SVGElement: (globalThis as any).SVGElement,
     Element: (globalThis as any).Element,
     Node: (globalThis as any).Node,
+    NodeFilter: (globalThis as any).NodeFilter,
     Event: (globalThis as any).Event,
     getComputedStyle: (globalThis as any).getComputedStyle,
     ResizeObserver: (globalThis as any).ResizeObserver,
@@ -427,6 +428,37 @@ function installInteractiveDomShim() {
   };
   doc.querySelectorAll = () => [];
   doc.querySelector = () => null;
+  doc.createRange = () => ({
+    setStart() {},
+    setEnd() {},
+    getClientRects() {
+      return [];
+    },
+    getBoundingClientRect() {
+      return { top: 0, left: 0, bottom: 0, right: 0, width: 0, height: 0 };
+    },
+  });
+  doc.createTreeWalker = (rootNode: MockNode, whatToShow = -1) => {
+    const nodes: MockNode[] = [];
+    const walk = (n: MockNode) => {
+      for (const ch of n.childNodes) {
+        if (whatToShow === 4) {
+          if (ch.nodeType === 3) nodes.push(ch);
+        } else {
+          nodes.push(ch);
+        }
+        walk(ch);
+      }
+    };
+    if (rootNode) walk(rootNode);
+    let idx = -1;
+    return {
+      nextNode() {
+        idx += 1;
+        return nodes[idx] || null;
+      },
+    };
+  };
 
   class MockEvent {
     type: string;
@@ -488,7 +520,10 @@ function installInteractiveDomShim() {
   (globalThis as any).HTMLIFrameElement = MockElement;
   (globalThis as any).SVGElement = MockElement;
   (globalThis as any).Element = MockElement;
+  (MockNode as any).TEXT_NODE = 3;
+  (MockNode as any).ELEMENT_NODE = 1;
   (globalThis as any).Node = MockNode;
+  (globalThis as any).NodeFilter = { SHOW_ALL: -1, SHOW_TEXT: 4, SHOW_ELEMENT: 1 };
   (globalThis as any).Event = MockEvent;
   (globalThis as any).getComputedStyle = win.getComputedStyle;
   (globalThis as any).ResizeObserver = MockResizeObserver;

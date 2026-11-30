@@ -35,10 +35,12 @@ import {
 import { BASELINE_STANDARD_PROFILE } from '../utils/statisticalStandardsEngine';
 import { formatSurahName } from '../utils/arabic';
 import {
+  getInlineHighlightClass,
   getSharedSearchEngine,
   HighlightSpanInput,
   mapWhitespaceTokens,
   parseSearchQuery,
+  TextHighlightSegment,
 } from '../search';
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
 import { HighlightedQuranText } from './search/HighlightedQuranText';
@@ -67,6 +69,148 @@ function matchesSelectedVariant(
   const normTarget = normalizeOrthography(targetClean, effectiveOptions);
   return Boolean(normUnit && normTarget && normUnit === normTarget);
 }
+
+const PRIMARY_WORD_HIGHLIGHT_CLASS = 'bg-[#1A5C5C]/24 dark:bg-[#2B7470]/38 text-inherit';
+
+export function buildWordVersesHighlightSpans({
+  ayahRawText,
+  matchedTokenIndices,
+  internalSpans,
+  matchedUnits,
+  selectedVariantFilter,
+  effectiveWordRules,
+  effectiveLexicalOptions,
+}: {
+  ayahRawText: string;
+  matchedTokenIndices: readonly number[];
+  internalSpans: readonly HighlightSpanInput[];
+  matchedUnits?: MatchedAyahResult['matchedUnits'];
+  selectedVariantFilter?: string | null;
+  effectiveWordRules: WordStatisticalRules;
+  effectiveLexicalOptions: LexicalFilterOptions;
+}): HighlightSpanInput[] {
+  if (!ayahRawText) return [];
+  const mappedTokens = mapWhitespaceTokens(ayahRawText);
+  const matchedSet = new Set(matchedTokenIndices);
+  const combined: HighlightSpanInput[] = [];
+
+  for (let tIdx = 0; tIdx < mappedTokens.length; tIdx++) {
+    const tokSpan = mappedTokens[tIdx];
+    const isTokenMatched = matchedSet.has(tIdx);
+    const isPrimaryMatch =
+      isTokenMatched &&
+      (!selectedVariantFilter ||
+        (matchedUnits && matchedUnits.length > 0
+          ? matchedUnits.some(
+              unit =>
+                unit.tokenIndex === tIdx &&
+                matchesSelectedVariant(
+                  unit.clean,
+                  unit.surface,
+                  selectedVariantFilter,
+                  effectiveWordRules,
+                  effectiveLexicalOptions
+                )
+            )
+          : matchesSelectedVariant(
+              normalizeLexicalUnitWithWordRules(tokSpan.text, effectiveWordRules, false).clean ||
+                tokSpan.text,
+              tokSpan.text,
+              selectedVariantFilter,
+              effectiveWordRules,
+              effectiveLexicalOptions
+            )));
+
+    if (!isPrimaryMatch) continue;
+
+    // إذا أحاط تطابق عبارة متعددة الكلمات باللفظ الأساسي وتجاوزه، نُبقي العبارة متصلة دون تجزئة
+    const swallowedByWiderInternalSpan = internalSpans.some(
+      sp =>
+        sp.rawStart <= tokSpan.startOffset &&
+        sp.rawEnd >= tokSpan.endOffset &&
+        (sp.rawStart < tokSpan.startOffset || sp.rawEnd > tokSpan.endOffset)
+    );
+    if (!swallowedByWiderInternalSpan) {
+      combined.push({
+        rawStart: tokSpan.startOffset,
+        rawEnd: tokSpan.endOffset,
+        term: '__primary__',
+        termIndex: -1,
+      });
+    }
+  }
+
+  for (const sp of internalSpans) {
+    if (sp.rawEnd > sp.rawStart) {
+      combined.push({
+        rawStart: sp.rawStart,
+        rawEnd: sp.rawEnd,
+        term: sp.term,
+        termIndex: sp.termIndex ?? 0,
+      });
+    }
+  }
+
+  return combined;
+}
+
+export interface WordVersesAyahTextProps {
+  ayahRawText: string;
+  matchedTokenIndices: readonly number[];
+  internalSpans: readonly HighlightSpanInput[];
+  matchedUnits?: MatchedAyahResult['matchedUnits'];
+  selectedVariantFilter?: string | null;
+  effectiveWordRules: WordStatisticalRules;
+  effectiveLexicalOptions: LexicalFilterOptions;
+  primaryClassName?: string;
+}
+
+export const WordVersesAyahText: React.FC<WordVersesAyahTextProps> = ({
+  ayahRawText,
+  matchedTokenIndices,
+  internalSpans,
+  matchedUnits,
+  selectedVariantFilter,
+  effectiveWordRules,
+  effectiveLexicalOptions,
+  primaryClassName = PRIMARY_WORD_HIGHLIGHT_CLASS,
+}) => {
+  const spans = useMemo(
+    () =>
+      buildWordVersesHighlightSpans({
+        ayahRawText,
+        matchedTokenIndices,
+        internalSpans,
+        matchedUnits,
+        selectedVariantFilter,
+        effectiveWordRules,
+        effectiveLexicalOptions,
+      }),
+    [
+      ayahRawText,
+      matchedTokenIndices,
+      internalSpans,
+      matchedUnits,
+      selectedVariantFilter,
+      effectiveWordRules,
+      effectiveLexicalOptions,
+    ]
+  );
+
+  if (!ayahRawText) return null;
+
+  return (
+    <HighlightedQuranText
+      text={ayahRawText}
+      spans={spans}
+      getMarkClassName={(seg: TextHighlightSegment) =>
+        seg.termIndex === -1
+          ? primaryClassName
+          : getInlineHighlightClass(seg.termIndex ?? 0)
+      }
+    />
+  );
+};
 
 export interface WordVersesModalProps {
   isOpen: boolean;
@@ -742,9 +886,6 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
                 const ayahKey = `${itemSurahNum}:${ayah.numberInSurah}`;
                 const isCopied = copiedAyahKey === ayahKey;
                 const ayahRawText = ayah.textUthmani || ayah.textSimple || '';
-                const mappedTokens = mapWhitespaceTokens(ayahRawText);
-                const tokens = mappedTokens.map(t => t.text);
-                const matchedSet = new Set(matchedTokenIndices);
                 let internalSpans: HighlightSpanInput[] = [];
                 if (activeInternalSearch.trim() && !/^\d+$/.test(activeInternalSearch.trim())) {
                   internalSpans = searchEngine.findMatchesInText(ayahRawText, activeInternalSearch, {
@@ -826,80 +967,15 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
                       className="font-quran leading-[2.2] sm:leading-[2.35] text-right select-text"
                       style={{ fontSize: `calc(${fontSize}px * var(--app-font-scale, 1.2) / 1.2)` }}
                     >
-                      {tokens.map((tok, tIdx) => {
-                        const tokSpan = mappedTokens[tIdx];
-                        const isTokenMatched = matchedSet.has(tIdx);
-                        const tokenInternalSpans = tokSpan && internalSpans.length > 0
-                          ? internalSpans
-                              .filter(sp => sp.rawStart < tokSpan.endOffset && sp.rawEnd > tokSpan.startOffset)
-                              .map(sp => ({
-                                rawStart: Math.max(0, sp.rawStart - tokSpan.startOffset),
-                                rawEnd: Math.min(tok.length, sp.rawEnd - tokSpan.startOffset),
-                                term: sp.term,
-                                termIndex: sp.termIndex,
-                              }))
-                              .filter(sp => sp.rawEnd > sp.rawStart)
-                          : [];
-                        const isInternalMatch = tokenInternalSpans.length > 0;
-                        const isPrimaryMatch =
-                          isTokenMatched &&
-                          (!selectedVariantFilter ||
-                            (item.matchedUnits && item.matchedUnits.length > 0
-                              ? item.matchedUnits.some(
-                                  unit =>
-                                    unit.tokenIndex === tIdx &&
-                                    matchesSelectedVariant(
-                                      unit.clean,
-                                      unit.surface,
-                                      selectedVariantFilter,
-                                      effectiveWordRules,
-                                      effectiveLexicalOptions
-                                    )
-                                )
-                              : matchesSelectedVariant(
-                                  normalizeLexicalUnitWithWordRules(
-                                    tok,
-                                    effectiveWordRules,
-                                    false
-                                  ).clean || tok,
-                                  tok,
-                                  selectedVariantFilter,
-                                  effectiveWordRules,
-                                  effectiveLexicalOptions
-                                )));
-
-                        if (isPrimaryMatch) {
-                          return (
-                            <React.Fragment key={tIdx}>
-                              <span
-                                className={`inline-block px-1.5 py-0.5 mx-0.5 rounded-[4px] font-bold transition-colors ${
-                                  isLight
-                                    ? 'bg-[#E8F1EF] text-[#1A5C5C] border border-[#BFD8D2]'
-                                    : 'bg-[#183130] text-[#79A9A0] border border-[#2B7470]/60'
-                                }`}
-                              >
-                                {isInternalMatch ? (
-                                  <HighlightedQuranText text={tok} spans={tokenInternalSpans} />
-                                ) : (
-                                  tok
-                                )}
-                              </span>
-                              {tIdx < tokens.length - 1 ? ' ' : ''}
-                            </React.Fragment>
-                          );
-                        }
-
-                        if (isInternalMatch) {
-                          return (
-                            <React.Fragment key={tIdx}>
-                              <HighlightedQuranText text={tok} spans={tokenInternalSpans} />
-                              {tIdx < tokens.length - 1 ? ' ' : ''}
-                            </React.Fragment>
-                          );
-                        }
-
-                        return <span key={tIdx}>{tok}{tIdx < tokens.length - 1 ? ' ' : ''}</span>;
-                      })}
+                      <WordVersesAyahText
+                        ayahRawText={ayahRawText}
+                        matchedTokenIndices={matchedTokenIndices}
+                        internalSpans={internalSpans}
+                        matchedUnits={item.matchedUnits}
+                        selectedVariantFilter={selectedVariantFilter}
+                        effectiveWordRules={effectiveWordRules}
+                        effectiveLexicalOptions={effectiveLexicalOptions}
+                      />
                     </div>
                   </article>
                 );
@@ -1366,9 +1442,6 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
                 const { ayah, occurrencesCount, matchedTokenIndices } = item;
                 const isCopied = copiedAyahNum === ayah.numberInSurah;
                 const ayahRawText = ayah.textUthmani || ayah.textSimple || '';
-                const mappedTokens = mapWhitespaceTokens(ayahRawText);
-                const tokens = mappedTokens.map(t => t.text);
-                const matchedSet = new Set(matchedTokenIndices);
                 let internalSpans: HighlightSpanInput[] = [];
                 if (activeInternalSearch.trim() && !/^\d+$/.test(activeInternalSearch.trim())) {
                   internalSpans = searchEngine.findMatchesInText(ayahRawText, activeInternalSearch, {
@@ -1473,104 +1546,22 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
 
                     {/* Quranic Text Display with Word Highlighting */}
                     <div 
-                      className="font-quran leading-[2.1] sm:leading-[2.3] text-right"
+                      className={`font-quran leading-[2.1] sm:leading-[2.3] text-right ${isLight ? 'text-ink-900' : 'text-ink-100'}`}
                       style={{ fontSize: `calc(${fontSize}px * var(--app-font-scale, 1.2) / 1.2)` }}
                     >
-                      {tokens.map((tok, tIdx) => {
-                        const tokSpan = mappedTokens[tIdx];
-                        const isTokenMatched = matchedSet.has(tIdx);
-                        const tokenInternalSpans = tokSpan && internalSpans.length > 0
-                          ? internalSpans
-                              .filter(sp => sp.rawStart < tokSpan.endOffset && sp.rawEnd > tokSpan.startOffset)
-                              .map(sp => ({
-                                rawStart: Math.max(0, sp.rawStart - tokSpan.startOffset),
-                                rawEnd: Math.min(tok.length, sp.rawEnd - tokSpan.startOffset),
-                                term: sp.term,
-                                termIndex: sp.termIndex,
-                              }))
-                              .filter(sp => sp.rawEnd > sp.rawStart)
-                          : [];
-                        const isInternalMatch = tokenInternalSpans.length > 0;
-                        const isPrimaryMatch =
-                          isTokenMatched &&
-                          (!selectedVariantFilter ||
-                            (item.matchedUnits && item.matchedUnits.length > 0
-                              ? item.matchedUnits.some(
-                                  unit =>
-                                    unit.tokenIndex === tIdx &&
-                                    matchesSelectedVariant(
-                                      unit.clean,
-                                      unit.surface,
-                                      selectedVariantFilter,
-                                      effectiveWordRules,
-                                      effectiveLexicalOptions
-                                    )
-                                )
-                              : matchesSelectedVariant(
-                                  normalizeLexicalUnitWithWordRules(
-                                    tok,
-                                    effectiveWordRules,
-                                    false
-                                  ).clean || tok,
-                                  tok,
-                                  selectedVariantFilter,
-                                  effectiveWordRules,
-                                  effectiveLexicalOptions
-                                )));
-
-                        if (isPrimaryMatch) {
-                          return (
-                            <React.Fragment key={tIdx}>
-                              <span
-                                className={`inline-block px-1 sm:px-1.5 py-0.5 mx-0.5 rounded-md font-bold transition-all shadow-xs ${
-                                  isLight
-                                    ? 'bg-amber-200 text-amber-950 border border-amber-400'
-                                    : 'bg-amber-400/25 text-amber-200 border border-amber-400/40'
-                                }`}
-                              >
-                                {isInternalMatch ? (
-                                  <HighlightedQuranText
-                                    text={tok}
-                                    spans={tokenInternalSpans}
-                                    markClassName={
-                                      isLight
-                                        ? 'bg-emerald-300/70 text-inherit'
-                                        : 'bg-emerald-500/45 text-inherit'
-                                    }
-                                  />
-                                ) : (
-                                  tok
-                                )}
-                              </span>
-                              {' '}
-                            </React.Fragment>
-                          );
-                        }
-
-                        if (isInternalMatch) {
-                          return (
-                            <React.Fragment key={tIdx}>
-                              <span className={isLight ? 'text-ink-900' : 'text-ink-100'}>
-                                <HighlightedQuranText text={tok} spans={tokenInternalSpans} />
-                              </span>
-                              {tIdx < tokens.length - 1 ? ' ' : ''}
-                            </React.Fragment>
-                          );
-                        }
-
-                        return (
-                          <span 
-                            key={tIdx} 
-                            className={isLight ? 'text-ink-900' : 'text-ink-100'}
-                          >
-                            {tok}{' '}
-                          </span>
-                        );
-                      })}
+                      <WordVersesAyahText
+                        ayahRawText={ayahRawText}
+                        matchedTokenIndices={matchedTokenIndices}
+                        internalSpans={internalSpans}
+                        matchedUnits={item.matchedUnits}
+                        selectedVariantFilter={selectedVariantFilter}
+                        effectiveWordRules={effectiveWordRules}
+                        effectiveLexicalOptions={effectiveLexicalOptions}
+                      />
 
                       {/* Verse Ending Ornament */}
                       <span className="inline-flex items-center justify-center mx-1 text-[#1A5C5C] dark:text-[#C5A16A] font-serif select-none text-base">
-                        ﴿{ayah.numberInSurah}﴾
+                        {' '}﴿{ayah.numberInSurah}﴾
                       </span>
                     </div>
                   </div>

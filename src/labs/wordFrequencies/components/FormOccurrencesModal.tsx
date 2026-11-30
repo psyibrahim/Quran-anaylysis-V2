@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, RotateCcw, X } from 'lucide-react';
 import { Modal } from '../../../components/overlay/Modal';
+import { HighlightedQuranText } from '../../../components/search/HighlightedQuranText';
+import { HighlightSpanInput, TextHighlightSegment } from '../../../search/highlightSpans';
 import { tokenizeAyah } from '../../../search/tokenizer';
 import { getOccurrenceToRecordArray } from '../comprehensiveSearch';
 import { getRawCorpusForRiwayah } from '../corpusLoader';
@@ -54,63 +56,41 @@ interface GroupedAyahOccurrences {
 const MODAL_PAGE_SIZE = 30;
 const EMPTY_EXCLUSIONS = createEmptySessionExclusions();
 
-function renderHighlightedAyah(
+const ACTIVE_FORM_HIGHLIGHT_CLASS = 'bg-[#1A5C5C]/24 dark:bg-[#2B7470]/38 text-inherit';
+const EXCLUDED_FORM_HIGHLIGHT_CLASS = 'bg-[#94A3B8]/28 dark:bg-[#475569]/38 text-inherit';
+
+export function buildFormOccurrencesWordSpans(
   ayahText: string,
   surah: number,
   ayah: number,
   activeWordIndices: ReadonlySet<number>,
   excludedWordIndices: ReadonlySet<number>
-): React.ReactNode {
-  if (!ayahText) return null;
+): HighlightSpanInput[] {
+  if (!ayahText) return [];
   const tokens = tokenizeAyah(ayahText, surah, ayah);
-  const parts: React.ReactNode[] = [];
-  let cursor = 0;
+  const spans: HighlightSpanInput[] = [];
 
   for (let i = 0; i < tokens.length; i++) {
     const tok = tokens[i];
-    if (tok.startOffset > cursor) {
-      parts.push(ayahText.slice(cursor, tok.startOffset));
+    if (tok.wordIndex === null || tok.endOffset <= tok.startOffset) continue;
+    if (activeWordIndices.has(tok.wordIndex)) {
+      spans.push({ rawStart: tok.startOffset, rawEnd: tok.endOffset, termIndex: 0 });
+    } else if (excludedWordIndices.has(tok.wordIndex)) {
+      spans.push({ rawStart: tok.startOffset, rawEnd: tok.endOffset, termIndex: 1 });
     }
-    const slice = ayahText.slice(tok.startOffset, tok.endOffset);
-    if (tok.wordIndex !== null && activeWordIndices.has(tok.wordIndex)) {
-      parts.push(
-        <mark
-          key={`${surah}:${ayah}:${i}`}
-          className="px-1 py-0.5 rounded-[4px] bg-[#E8F1EF] text-[#1A5C5C] dark:bg-[#183130] dark:text-[#C5A16A] border border-[#1A5C5C]/25 dark:border-[#C5A16A]/35"
-        >
-          {slice}
-        </mark>
-      );
-    } else if (tok.wordIndex !== null && excludedWordIndices.has(tok.wordIndex)) {
-      parts.push(
-        <span
-          key={`${surah}:${ayah}:${i}`}
-          className="px-1 py-0.5 rounded-[4px] line-through decoration-rose-500/70 text-[#7B8885] dark:text-[#8B9B96] bg-[#EFECE2]/70 dark:bg-[#23302D]/60"
-        >
-          {slice}
-        </span>
-      );
-    } else {
-      parts.push(slice);
-    }
-    cursor = tok.endOffset;
   }
 
-  if (cursor < ayahText.length) {
-    parts.push(ayahText.slice(cursor));
-  }
-
-  return parts;
+  return spans;
 }
 
-function renderHighlightedAyahBySpans(
+export function buildFormOccurrencesSpanHighlightSpans(
   ayahText: string,
   surah: number,
   ayah: number,
   spans: readonly SearchSpanItem[],
   isSpanExcluded: (sp: SearchSpanItem) => boolean
-): React.ReactNode {
-  if (!ayahText) return null;
+): HighlightSpanInput[] {
+  if (!ayahText) return [];
   const tokens = tokenizeAyah(ayahText, surah, ayah);
   const tokenByWordIndex = new Map<number, { startOffset: number; endOffset: number }>();
   for (const tok of tokens) {
@@ -136,14 +116,14 @@ function renderHighlightedAyahBySpans(
     } else if (sp.wordIndices && sp.wordIndices.length > 0) {
       for (const wIdx of sp.wordIndices) {
         const bounds = tokenByWordIndex.get(wIdx);
-        if (bounds) {
+        if (bounds && bounds.endOffset > bounds.startOffset) {
           rawSegments.push({ start: bounds.startOffset, end: bounds.endOffset, excluded });
         }
       }
     }
   }
 
-  if (rawSegments.length === 0) return ayahText;
+  if (rawSegments.length === 0) return [];
 
   rawSegments.sort((a, b) => a.start - b.start || b.end - a.end);
 
@@ -159,41 +139,58 @@ function renderHighlightedAyahBySpans(
     }
   }
 
-  const parts: React.ReactNode[] = [];
-  let cursor = 0;
-  for (let i = 0; i < merged.length; i++) {
-    const seg = merged[i];
-    if (seg.start > cursor) {
-      parts.push(ayahText.slice(cursor, seg.start));
-    }
-    const slice = ayahText.slice(seg.start, seg.end);
-    if (seg.excluded) {
-      parts.push(
-        <span
-          key={`${surah}:${ayah}:sp:${i}`}
-          className="px-1 py-0.5 rounded-[4px] line-through decoration-rose-500/70 text-[#7B8885] dark:text-[#8B9B96] bg-[#EFECE2]/70 dark:bg-[#23302D]/60"
-        >
-          {slice}
-        </span>
-      );
-    } else {
-      parts.push(
-        <mark
-          key={`${surah}:${ayah}:sp:${i}`}
-          className="px-1 py-0.5 rounded-[4px] bg-[#E8F1EF] text-[#1A5C5C] dark:bg-[#183130] dark:text-[#C5A16A] border border-[#1A5C5C]/25 dark:border-[#C5A16A]/35"
-        >
-          {slice}
-        </mark>
-      );
-    }
-    cursor = seg.end;
-  }
-
-  if (cursor < ayahText.length) {
-    parts.push(ayahText.slice(cursor));
-  }
-  return parts;
+  return merged.map(seg => ({
+    rawStart: seg.start,
+    rawEnd: seg.end,
+    termIndex: seg.excluded ? 1 : 0,
+  }));
 }
+
+export interface FormOccurrencesAyahTextProps {
+  ayahText: string;
+  surah: number;
+  ayah: number;
+  isSpanMode: boolean;
+  spansInAyah?: readonly SearchSpanItem[];
+  isSpanExcluded?: (sp: SearchSpanItem) => boolean;
+  activeWordIndices?: ReadonlySet<number>;
+  excludedWordIndices?: ReadonlySet<number>;
+}
+
+const EMPTY_WORD_SET: ReadonlySet<number> = new Set<number>();
+
+export const FormOccurrencesAyahText: React.FC<FormOccurrencesAyahTextProps> = ({
+  ayahText,
+  surah,
+  ayah,
+  isSpanMode,
+  spansInAyah = [],
+  isSpanExcluded = () => false,
+  activeWordIndices = EMPTY_WORD_SET,
+  excludedWordIndices = EMPTY_WORD_SET,
+}) => {
+  const highlightSpans = useMemo(() => {
+    if (!ayahText) return [];
+    return isSpanMode
+      ? buildFormOccurrencesSpanHighlightSpans(ayahText, surah, ayah, spansInAyah, isSpanExcluded)
+      : buildFormOccurrencesWordSpans(ayahText, surah, ayah, activeWordIndices, excludedWordIndices);
+  }, [ayahText, surah, ayah, isSpanMode, spansInAyah, isSpanExcluded, activeWordIndices, excludedWordIndices]);
+
+  if (!ayahText) return null;
+
+  return (
+    <HighlightedQuranText
+      text={ayahText}
+      spans={highlightSpans}
+      getMarkClassName={(seg: TextHighlightSegment) =>
+        seg.termIndex === 1 ? EXCLUDED_FORM_HIGHLIGHT_CLASS : ACTIVE_FORM_HIGHLIGHT_CLASS
+      }
+      getMarkTitle={(seg: TextHighlightSegment) =>
+        seg.termIndex === 1 ? 'موضع مُقصى' : undefined
+      }
+    />
+  );
+};
 
 export const FormOccurrencesModal: React.FC<FormOccurrencesModalProps> = ({
   isOpen,
@@ -779,23 +776,20 @@ export const FormOccurrencesModal: React.FC<FormOccurrencesModalProps> = ({
                     isItemExcluded ? 'line-through decoration-[#7B8885]/50' : ''
                   }`}
                 >
-                  {ayahData
-                    ? isSpanMode
-                      ? renderHighlightedAyahBySpans(
-                          ayahData.textUthmani,
-                          item.surah,
-                          item.ayah,
-                          item.spansInAyah,
-                          isSpanExcluded
-                        )
-                      : renderHighlightedAyah(
-                          ayahData.textUthmani,
-                          item.surah,
-                          item.ayah,
-                          item.activeWordIndices,
-                          item.excludedWordIndices
-                        )
-                    : 'النص غير متاح'}
+                  {ayahData ? (
+                    <FormOccurrencesAyahText
+                      ayahText={ayahData.textUthmani}
+                      surah={item.surah}
+                      ayah={item.ayah}
+                      isSpanMode={isSpanMode}
+                      spansInAyah={item.spansInAyah}
+                      isSpanExcluded={isSpanExcluded}
+                      activeWordIndices={item.activeWordIndices}
+                      excludedWordIndices={item.excludedWordIndices}
+                    />
+                  ) : (
+                    'النص غير متاح'
+                  )}
                 </p>
               </article>
             );

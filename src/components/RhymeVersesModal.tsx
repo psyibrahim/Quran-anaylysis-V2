@@ -19,7 +19,14 @@ import {
 import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useTheme } from '../context/ThemeContext';
 import { ARABIC_LETTER_NAMES, formatSurahName } from '../utils/arabic';
-import { getSharedSearchEngine, HighlightSpanInput, mapWhitespaceTokens, parseSearchQuery } from '../search';
+import {
+  getInlineHighlightClass,
+  getSharedSearchEngine,
+  HighlightSpanInput,
+  mapWhitespaceTokens,
+  parseSearchQuery,
+  TextHighlightSegment,
+} from '../search';
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
 import { HighlightedQuranText } from './search/HighlightedQuranText';
 import { SearchModeControl } from './search/SearchModeControl';
@@ -53,6 +60,93 @@ export interface RhymeVersesModalProps {
 }
 
 const PAGE_SIZE = 30;
+const RHYME_ENDING_HIGHLIGHT_CLASS = 'bg-[#1A5C5C]/24 dark:bg-[#2B7470]/38 text-inherit';
+
+export function buildRhymeVersesHighlightSpans(
+  textUthmani: string,
+  internalSpans: readonly HighlightSpanInput[]
+): HighlightSpanInput[] {
+  if (!textUthmani) return [];
+  const mappedTokens = mapWhitespaceTokens(textUthmani);
+  const lastToken = mappedTokens.length > 0 ? mappedTokens[mappedTokens.length - 1] : null;
+  const combined: HighlightSpanInput[] = [];
+
+  if (lastToken && lastToken.endOffset > lastToken.startOffset) {
+    const swallowedByWiderInternalSpan = internalSpans.some(
+      sp =>
+        sp.rawStart <= lastToken.startOffset &&
+        sp.rawEnd >= lastToken.endOffset &&
+        (sp.rawStart < lastToken.startOffset || sp.rawEnd > lastToken.endOffset)
+    );
+    if (!swallowedByWiderInternalSpan) {
+      combined.push({
+        rawStart: lastToken.startOffset,
+        rawEnd: lastToken.endOffset,
+        term: '__rhyme__',
+        termIndex: -1,
+      });
+    }
+  }
+
+  for (const sp of internalSpans) {
+    if (sp.rawEnd > sp.rawStart) {
+      combined.push({
+        rawStart: sp.rawStart,
+        rawEnd: sp.rawEnd,
+        term: sp.term,
+        termIndex: sp.termIndex ?? 0,
+      });
+    }
+  }
+
+  return combined;
+}
+
+export interface RhymeVersesAyahTextProps {
+  textUthmani: string;
+  internalSpans: readonly HighlightSpanInput[];
+  rhymeLabel?: string;
+}
+
+export const RhymeVersesAyahText: React.FC<RhymeVersesAyahTextProps> = ({
+  textUthmani,
+  internalSpans,
+  rhymeLabel = '',
+}) => {
+  const spans = useMemo(
+    () => buildRhymeVersesHighlightSpans(textUthmani, internalSpans),
+    [textUthmani, internalSpans]
+  );
+
+  const lastTokenBounds = useMemo(() => {
+    const mappedTokens = mapWhitespaceTokens(textUthmani);
+    return mappedTokens.length > 0 ? mappedTokens[mappedTokens.length - 1] : null;
+  }, [textUthmani]);
+
+  if (!textUthmani) return null;
+
+  return (
+    <HighlightedQuranText
+      text={textUthmani}
+      spans={spans}
+      getMarkClassName={(seg: TextHighlightSegment) =>
+        seg.termIndex === -1
+          ? RHYME_ENDING_HIGHLIGHT_CLASS
+          : getInlineHighlightClass(seg.termIndex ?? 0)
+      }
+      getMarkTitle={(seg: TextHighlightSegment) => {
+        if (!lastTokenBounds) return undefined;
+        const overlapsRhyme =
+          seg.start < lastTokenBounds.endOffset && seg.end > lastTokenBounds.startOffset;
+        if (!overlapsRhyme) return undefined;
+        const hasSearchHit = seg.termIndex !== -1 || (seg.termIndices?.some(idx => idx !== -1) ?? false);
+        return hasSearchHit
+          ? `مطابقة البحث · نمط الفاصلة: ${rhymeLabel}`
+          : `نمط الفاصلة: ${rhymeLabel}`;
+      }}
+    />
+  );
+};
 
 export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
   isOpen,
@@ -758,9 +852,6 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
               const isCopied = copiedAyahKey === ayahKey;
               const textUthmani = ayah.textUthmani || ayah.textSimple || '';
 
-              const mappedTokens = mapWhitespaceTokens(textUthmani);
-              const tokens = mappedTokens.map(t => t.text);
-              const lastTokenIdx = tokens.length - 1;
               let internalSpans: HighlightSpanInput[] = [];
               if (activeInternalSearch.trim() && !/^\d+$/.test(activeInternalSearch.trim())) {
                 internalSpans = searchEngine.findMatchesInText(textUthmani, activeInternalSearch, {
@@ -849,54 +940,11 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
                     className="font-quran leading-[2.2] sm:leading-[2.35] text-right select-text"
                     style={{ fontSize: `calc(${fontSize}px * var(--app-font-scale, 1.2) / 1.2)` }}
                   >
-                    {tokens.map((word, wIdx) => {
-                      const isLastWord = wIdx === lastTokenIdx;
-                      const tokSpan = mappedTokens[wIdx];
-                      const tokenInternalSpans = tokSpan && internalSpans.length > 0
-                        ? internalSpans
-                            .filter(sp => sp.rawStart < tokSpan.endOffset && sp.rawEnd > tokSpan.startOffset)
-                            .map(sp => ({
-                              rawStart: Math.max(0, sp.rawStart - tokSpan.startOffset),
-                              rawEnd: Math.min(word.length, sp.rawEnd - tokSpan.startOffset),
-                              term: sp.term,
-                              termIndex: sp.termIndex,
-                            }))
-                            .filter(sp => sp.rawEnd > sp.rawStart)
-                        : [];
-                      const isSearchHit = tokenInternalSpans.length > 0;
-                      if (isLastWord) {
-                        return (
-                          <span
-                            key={wIdx}
-                            className={`inline-block px-1.5 py-0.5 mx-0.5 rounded-[4px] font-bold transition-colors ${
-                              isLight
-                                ? 'bg-[#E8F1EF] text-[#1A5C5C] border border-[#BFD8D2]'
-                                : 'bg-[#183130] text-[#79A9A0] border border-[#2B7470]/60'
-                            }`}
-                            title={
-                              isSearchHit
-                                ? `مطابقة البحث · نمط الفاصلة: ${item.rhymeEnding || rhymeValue}`
-                                : `نمط الفاصلة: ${item.rhymeEnding || rhymeValue}`
-                            }
-                          >
-                            {isSearchHit ? (
-                              <HighlightedQuranText text={word} spans={tokenInternalSpans} />
-                            ) : (
-                              word
-                            )}
-                          </span>
-                        );
-                      }
-                      if (isSearchHit) {
-                        return (
-                          <React.Fragment key={wIdx}>
-                            <HighlightedQuranText text={word} spans={tokenInternalSpans} />
-                            {wIdx < tokens.length - 1 ? ' ' : ''}
-                          </React.Fragment>
-                        );
-                      }
-                      return <span key={wIdx}>{word} </span>;
-                    })}
+                    <RhymeVersesAyahText
+                      textUthmani={textUthmani}
+                      internalSpans={internalSpans}
+                      rhymeLabel={item.rhymeEnding || rhymeValue}
+                    />
                   </div>
                 </article>
               );
