@@ -225,6 +225,7 @@ export type ActiveTab =
   | 'quran-reader'
   | 'explorer' 
   | 'position-explorer'
+  | 'prime-positions'
   | 'comparator'
   // 2. الحروف والصوتيات
   | 'letters-heatmap'

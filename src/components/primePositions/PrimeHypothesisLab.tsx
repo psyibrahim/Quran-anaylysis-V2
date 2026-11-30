@@ -1,0 +1,679 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { BookOpen, FlaskConical, Play, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
+import { QuranicPositionIndex } from '../../utils/quranicPositionIndex';
+import {
+  deleteSavedHypothesisEntry,
+  evaluateHypothesis,
+  formatHypothesisStatement,
+  getPropertiesForElementKind,
+  HYPOTHESIS_OPERATORS,
+  HypothesisCondition,
+  HypothesisConditionOperator,
+  HypothesisDefinition,
+  HypothesisEvaluationResult,
+  loadSavedHypotheses,
+  NumericPropertyKey,
+  PrimeCoordinateMode,
+  PrimeElementKind,
+  PrimeScope,
+  SavedHypothesisEntry,
+  saveHypothesisEntry,
+} from '../../utils/primePositionsEngine';
+import { formatSurahName } from '../../utils/arabic';
+import { ResearchCard } from '../ui/ResearchCard';
+import { SectionHeader } from '../ui/SectionHeader';
+import { SegmentedControl } from '../ui/SegmentedControl';
+import { StatChip } from '../ui/StatChip';
+import { ResearchButton } from '../ui/ResearchButton';
+import { PaginationBar } from './PaginationBar';
+
+interface PrimeHypothesisLabProps {
+  index: QuranicPositionIndex;
+  activeMushafLabel: string;
+  activeProfileId: string;
+  activeProfileName: string;
+  onOpenInReader: (surahNumber: number, verseNumber?: number) => void;
+}
+
+const PAGE_SIZE = 20;
+
+function createConditionId(): string {
+  return `cond_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function createInitialHypothesis(): HypothesisDefinition {
+  return {
+    id: `hyp_${Date.now()}`,
+    title: 'أولية عدد حروف الكلمة عند أولية موضعها المحلي',
+    elementKind: 'word',
+    scope: 'surah',
+    surahNumber: 1,
+    coordinateMode: 'local',
+    onlyPrimePositioned: true,
+    logicalOperator: 'AND',
+    conditions: [
+      {
+        id: 'cond_default_1',
+        property: 'word_char_count',
+        operator: 'is_prime',
+      },
+    ],
+  };
+}
+
+export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
+  index,
+  activeMushafLabel,
+  activeProfileId,
+  activeProfileName,
+  onOpenInReader,
+}) => {
+  const [draft, setDraft] = useState<HypothesisDefinition>(createInitialHypothesis);
+  const [committed, setCommitted] = useState<HypothesisDefinition>(createInitialHypothesis);
+  const [savedList, setSavedList] = useState<SavedHypothesisEntry[]>(() => loadSavedHypotheses());
+  const [caseTab, setCaseTab] = useState<'matched' | 'failed'>('matched');
+  const [page, setPage] = useState(1);
+  const [saveNotice, setSaveNotice] = useState<string | null>(null);
+
+  const availableProps = useMemo(
+    () => getPropertiesForElementKind(draft.elementKind),
+    [draft.elementKind]
+  );
+
+  const previewStatement = useMemo(
+    () =>
+      formatHypothesisStatement(draft, (num) => {
+        const b = index.getSurahBounds(num);
+        return b ? formatSurahName(b.surahName) : `سورة ${num}`;
+      }),
+    [draft, index]
+  );
+
+  const result: HypothesisEvaluationResult = useMemo(
+    () => evaluateHypothesis(index, committed),
+    [index, committed]
+  );
+
+  useEffect(() => {
+    setPage(1);
+  }, [caseTab, result]);
+
+  const handleElementKindChange = (kind: PrimeElementKind) => {
+    const props = getPropertiesForElementKind(kind);
+    const validKeys = new Set(props.map((p) => p.key));
+    const fallbackProp = props[0].key;
+    setDraft((prev) => ({
+      ...prev,
+      elementKind: kind,
+      conditions: prev.conditions.map((c) => ({
+        ...c,
+        property: validKeys.has(c.property) ? c.property : fallbackProp,
+        targetProperty:
+          c.targetProperty && validKeys.has(c.targetProperty)
+            ? c.targetProperty
+            : fallbackProp,
+      })),
+    }));
+  };
+
+  const handleAddCondition = () => {
+    const props = getPropertiesForElementKind(draft.elementKind);
+    const newCond: HypothesisCondition = {
+      id: createConditionId(),
+      property: props[0].key,
+      operator: 'is_prime',
+    };
+    setDraft((prev) => ({
+      ...prev,
+      conditions: [...prev.conditions, newCond],
+    }));
+  };
+
+  const handleUpdateCondition = (id: string, patch: Partial<HypothesisCondition>) => {
+    setDraft((prev) => ({
+      ...prev,
+      conditions: prev.conditions.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+    }));
+  };
+
+  const handleRemoveCondition = (id: string) => {
+    setDraft((prev) => ({
+      ...prev,
+      conditions:
+        prev.conditions.length > 1
+          ? prev.conditions.filter((c) => c.id !== id)
+          : prev.conditions,
+    }));
+  };
+
+  const handleRunDraft = () => {
+    setCommitted({ ...draft });
+    setPage(1);
+  };
+
+  const handleSaveHypothesis = () => {
+    const evaluated = evaluateHypothesis(index, draft);
+    setCommitted({ ...draft });
+    const entry: SavedHypothesisEntry = {
+      hypothesis: {
+        ...draft,
+        title: draft.title.trim() || previewStatement.slice(0, 72),
+      },
+      savedAt: new Date().toISOString(),
+      lastRun: {
+        mushafType: activeMushafLabel,
+        profileId: activeProfileId,
+        profileName: activeProfileName,
+        totalEvaluated: evaluated.totalEvaluated,
+        matchedCount: evaluated.matchedCount,
+        failedCount: evaluated.failedCount,
+        matchRate: evaluated.matchRate,
+        executedAt: new Date().toISOString(),
+      },
+    };
+    const next = saveHypothesisEntry(entry);
+    setSavedList(next);
+    setSaveNotice('تم حفظ الفرضية ونتائج تشغيلها');
+    setTimeout(() => setSaveNotice(null), 2500);
+  };
+
+  const handleRetestSaved = (entry: SavedHypothesisEntry) => {
+    const hyp = entry.hypothesis;
+    setDraft(hyp);
+    setCommitted(hyp);
+    const evaluated = evaluateHypothesis(index, hyp);
+    const updated = saveHypothesisEntry({
+      ...entry,
+      lastRun: {
+        mushafType: activeMushafLabel,
+        profileId: activeProfileId,
+        profileName: activeProfileName,
+        totalEvaluated: evaluated.totalEvaluated,
+        matchedCount: evaluated.matchedCount,
+        failedCount: evaluated.failedCount,
+        matchRate: evaluated.matchRate,
+        executedAt: new Date().toISOString(),
+      },
+    });
+    setSavedList(updated);
+    setPage(1);
+  };
+
+  const handleDeleteSaved = (id: string) => {
+    setSavedList(deleteSavedHypothesisEntry(id));
+  };
+
+  const activeCases = caseTab === 'matched' ? result.matchedCases : result.failedCases;
+  const totalPages = Math.max(1, Math.ceil(activeCases.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedCases = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return activeCases.slice(start, start + PAGE_SIZE);
+  }, [activeCases, safePage]);
+
+  return (
+    <div className="space-y-4">
+      <ResearchCard padding="md">
+        <SectionHeader
+          title="مختبر الفرضيات العددية"
+          subtitle="بناء فرضيات مركبة بشروط رياضية متعددة واختبارها بدقة على الفهرس الموضعي مع عرض الحالات المحققة والحالات المخالفة دون إخفاء"
+        />
+
+        {/* Title & Scope Controls */}
+        <div className="space-y-3 mb-4">
+          <div>
+            <label className="block text-xs font-bold text-[#53605E] dark:text-[#B7C1BC] mb-1">
+              عنوان الفرضية (اختياري عند الحفظ):
+            </label>
+            <input
+              type="text"
+              value={draft.title}
+              onChange={(e) => setDraft((prev) => ({ ...prev, title: e.target.value }))}
+              placeholder="مثال: الكلمات ذات المواضع الأولية داخل السورة يكون عدد حروفها أولياً"
+              className="w-full px-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-[#53605E] dark:text-[#B7C1BC]">نوع العنصر:</label>
+              <SegmentedControl<PrimeElementKind>
+                size="sm"
+                fullWidth
+                value={draft.elementKind}
+                onChange={handleElementKindChange}
+                options={[
+                  { value: 'surah', label: 'سورة' },
+                  { value: 'verse', label: 'آية' },
+                  { value: 'word', label: 'كلمة' },
+                  { value: 'letter', label: 'حرف' },
+                ]}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-[#53605E] dark:text-[#B7C1BC]">نطاق الاختبار:</label>
+              <div className="flex items-center gap-2">
+                <SegmentedControl<PrimeScope>
+                  size="sm"
+                  value={draft.scope}
+                  onChange={(val) => setDraft((prev) => ({ ...prev, scope: val }))}
+                  options={[
+                    { value: 'quran', label: 'القرآن كاملاً' },
+                    { value: 'surah', label: 'سورة محددة' },
+                  ]}
+                />
+                {draft.scope === 'surah' && (
+                  <select
+                    value={draft.surahNumber ?? 1}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, surahNumber: parseInt(e.target.value, 10) }))
+                    }
+                    className="flex-1 min-w-[120px] px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#0F1419] dark:text-[#F4F0E7]"
+                  >
+                    {index.surahBounds.map((b) => (
+                      <option key={b.surahNumber} value={b.surahNumber}>
+                        {b.surahNumber}. {formatSurahName(b.surahName)}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-[#53605E] dark:text-[#B7C1BC]">نوع الموضع والتصفية:</label>
+              <div className="flex flex-wrap items-center gap-2">
+                <SegmentedControl<PrimeCoordinateMode>
+                  size="sm"
+                  value={draft.coordinateMode}
+                  onChange={(val) => setDraft((prev) => ({ ...prev, coordinateMode: val }))}
+                  options={[
+                    { value: 'local', label: 'محلي' },
+                    { value: 'global', label: 'عام' },
+                  ]}
+                />
+                <label className="inline-flex items-center gap-1.5 text-xs text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={draft.onlyPrimePositioned}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, onlyPrimePositioned: e.target.checked }))
+                    }
+                    className="accent-[#1A5C5C]"
+                  />
+                  <span>ذات موضع أولي فقط</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Multi-Condition Builder */}
+        <div className="p-3 rounded-[6px] bg-[#F1ECE0] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] space-y-3 mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+              الشروط الرياضية للفرضية ({draft.conditions.length}):
+            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-[#53605E] dark:text-[#B7C1BC]">الربط المنطقي:</span>
+              <SegmentedControl<'AND' | 'OR'>
+                size="sm"
+                value={draft.logicalOperator}
+                onChange={(val) => setDraft((prev) => ({ ...prev, logicalOperator: val }))}
+                options={[
+                  { value: 'AND', label: 'و (AND)' },
+                  { value: 'OR', label: 'أو (OR)' },
+                ]}
+              />
+              <button
+                type="button"
+                onClick={handleAddCondition}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] text-xs font-bold text-[#1A5C5C] dark:text-[#79A9A0] hover:border-[#1A5C5C] cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>إضافة شرط</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            {draft.conditions.map((cond, idx) => {
+              const opDef =
+                HYPOTHESIS_OPERATORS.find((o) => o.value === cond.operator) ||
+                HYPOTHESIS_OPERATORS[0];
+              return (
+                <div
+                  key={cond.id}
+                  className="flex flex-wrap items-center gap-2 p-2.5 rounded-[6px] bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F]"
+                >
+                  <span className="text-[11px] font-mono text-[#7B8885] dark:text-[#8B9B96] w-6">
+                    #{idx + 1}
+                  </span>
+
+                  <select
+                    value={cond.property}
+                    onChange={(e) =>
+                      handleUpdateCondition(cond.id, {
+                        property: e.target.value as NumericPropertyKey,
+                      })
+                    }
+                    className="flex-1 min-w-[180px] px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#0F1419] dark:text-[#F4F0E7]"
+                  >
+                    {availableProps.map((p) => (
+                      <option key={p.key} value={p.key}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={cond.operator}
+                    onChange={(e) =>
+                      handleUpdateCondition(cond.id, {
+                        operator: e.target.value as HypothesisConditionOperator,
+                      })
+                    }
+                    className="min-w-[180px] px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#0F1419] dark:text-[#F4F0E7]"
+                  >
+                    {HYPOTHESIS_OPERATORS.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+
+                  {opDef.needsDivisor && (
+                    <div className="flex items-center gap-1">
+                      <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96]">على:</span>
+                      <input
+                        type="number"
+                        value={cond.divisor ?? 2}
+                        onChange={(e) =>
+                          handleUpdateCondition(cond.id, {
+                            divisor: parseInt(e.target.value, 10) || 1,
+                          })
+                        }
+                        className="w-20 px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]"
+                      />
+                    </div>
+                  )}
+
+                  {opDef.needsTargetValue && (
+                    <div className="flex items-center gap-1">
+                      <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96]">القيمة:</span>
+                      <input
+                        type="number"
+                        value={cond.targetValue ?? 0}
+                        onChange={(e) =>
+                          handleUpdateCondition(cond.id, {
+                            targetValue: parseInt(e.target.value, 10) || 0,
+                          })
+                        }
+                        className="w-24 px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]"
+                      />
+                    </div>
+                  )}
+
+                  {opDef.needsTargetProperty && (
+                    <select
+                      value={cond.targetProperty ?? availableProps[0].key}
+                      onChange={(e) =>
+                        handleUpdateCondition(cond.id, {
+                          targetProperty: e.target.value as NumericPropertyKey,
+                        })
+                      }
+                      className="flex-1 min-w-[180px] px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#0F1419] dark:text-[#F4F0E7]"
+                    >
+                      {availableProps.map((p) => (
+                        <option key={p.key} value={p.key}>
+                          {p.label}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
+                  {draft.conditions.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveCondition(cond.id)}
+                      aria-label="حذف الشرط"
+                      className="p-1.5 rounded-[5px] text-[#BE123C] dark:text-[#F43F5E] hover:bg-[#BE123C]/10 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Live Neutral Statement Preview + Actions */}
+        <div className="p-3 rounded-[6px] bg-[#FAF8F2] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] mb-4 text-xs text-[#0F1419] dark:text-[#F4F0E7]">
+          <span className="font-bold text-[#1A5C5C] dark:text-[#79A9A0] ml-1">صياغة الفرضية:</span>
+          <span>{previewStatement}</span>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <ResearchButton
+              variant="primary"
+              icon={<Play className="w-3.5 h-3.5" />}
+              onClick={handleRunDraft}
+            >
+              تشغيل اختبار الفرضية
+            </ResearchButton>
+
+            <ResearchButton
+              variant="gold"
+              icon={<Save className="w-3.5 h-3.5" />}
+              onClick={handleSaveHypothesis}
+            >
+              حفظ الفرضية مع النتائج
+            </ResearchButton>
+
+            {saveNotice && (
+              <span className="text-xs font-bold text-[#15803D] dark:text-[#22C55E]">
+                {saveNotice}
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <StatChip label="إجمالي المفحوص" value={result.totalEvaluated.toLocaleString()} variant="neutral" />
+            <StatChip label="الحالات المحققة" value={result.matchedCount.toLocaleString()} variant="teal" />
+            <StatChip label="الحالات المخالفة" value={result.failedCount.toLocaleString()} variant="gold" />
+            <StatChip label="نسبة المطابقة" value={`${result.matchRate.toFixed(2)}%`} variant="neutral" />
+          </div>
+        </div>
+      </ResearchCard>
+
+      {/* Evaluation Cases (Always exposes BOTH Matched AND Failed / Counterexamples) */}
+      <ResearchCard padding="md" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2 text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+              <FlaskConical className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
+              <span>نتائج التحقق العددي</span>
+            </div>
+            <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
+              {result.statementText}
+            </p>
+          </div>
+
+          <SegmentedControl<'matched' | 'failed'>
+            size="sm"
+            value={caseTab}
+            onChange={setCaseTab}
+            options={[
+              {
+                value: 'matched',
+                label: 'الحالات المحققة',
+                count: result.matchedCount.toLocaleString(),
+              },
+              {
+                value: 'failed',
+                label: 'الحالات المخالفة (الاستثناءات)',
+                count: result.failedCount.toLocaleString(),
+              },
+            ]}
+          />
+        </div>
+
+        {pagedCases.length === 0 ? (
+          <div className="p-6 text-center text-sm text-[#53605E] dark:text-[#B7C1BC]">
+            لا توجد حالات في هذا القسم ({caseTab === 'matched' ? 'المحققة' : 'المخالفة'}).
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {pagedCases.map((rec, idx) => (
+              <div
+                key={`${rec.globalPosition}-${idx}`}
+                className="p-3 rounded-[6px] bg-[#FAF8F2] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] space-y-2 text-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-quran text-lg font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                      {rec.displayText}
+                    </span>
+                    <span className="text-[#B8935F]">·</span>
+                    <span className="font-bold text-[#53605E] dark:text-[#B7C1BC]">
+                      {formatSurahName(rec.surahName)}
+                      {rec.verseNumber ? ` (${rec.verseNumber})` : ''}
+                    </span>
+                    <span className="text-[#B8935F]">·</span>
+                    <span className="font-mono tabular-nums text-[#8C6B37] dark:text-[#C5A16A]">
+                      محلي #{rec.localPosition.toLocaleString()}
+                    </span>
+                    <span className="text-[#B8935F]">·</span>
+                    <span className="font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">
+                      عام #{rec.globalPosition.toLocaleString()}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`font-bold ${
+                        rec.passed
+                          ? 'text-[#15803D] dark:text-[#22C55E]'
+                          : 'text-[#BE123C] dark:text-[#F43F5E]'
+                      }`}
+                    >
+                      {rec.passed ? 'محقق للفرضية' : 'مخالف للفرضية'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onOpenInReader(rec.surahNumber, rec.verseNumber ?? 1)}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-[5px] bg-[#1A5C5C]/10 hover:bg-[#1A5C5C]/20 text-[#1A5C5C] dark:text-[#79A9A0] font-bold cursor-pointer"
+                    >
+                      <BookOpen className="w-3 h-3" />
+                      <span>المصحف</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Per-condition calculation breakdown */}
+                <div className="flex flex-wrap gap-2 pt-1.5 border-t border-[#DED8C9]/50 dark:border-[#33433F]/50 font-mono tabular-nums text-[11px]">
+                  {rec.conditionEvaluations.map((ev) => (
+                    <span
+                      key={ev.conditionId}
+                      className={`px-2 py-0.5 rounded-[4px] border ${
+                        ev.passed
+                          ? 'border-[#15803D]/30 bg-[#15803D]/5 text-[#15803D] dark:text-[#22C55E]'
+                          : 'border-[#BE123C]/30 bg-[#BE123C]/5 text-[#BE123C] dark:text-[#F43F5E]'
+                      }`}
+                    >
+                      {ev.detailText}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <PaginationBar
+          page={safePage}
+          totalPages={totalPages}
+          totalItems={activeCases.length}
+          pageSize={PAGE_SIZE}
+          onPageChange={setPage}
+        />
+      </ResearchCard>
+
+      {/* Saved Hypotheses Archive */}
+      <ResearchCard padding="md" className="space-y-3">
+        <SectionHeader
+          title="الفرضيات المحفوظة وإعادة الاختبار"
+          subtitle="استرجاع الفرضيات المحفوظة وإعادة تشغيلها على المصحف والمعيار الإحصائي النشط حالياً"
+          badge={`${savedList.length} محفوظة`}
+        />
+
+        {savedList.length === 0 ? (
+          <p className="text-xs text-[#53605E] dark:text-[#B7C1BC]">
+            لم تُحفظ فرضيات بعد. اضغط «حفظ الفرضية مع النتائج» للاحتفاظ بأي فرضية وإعادة اختبارها لاحقاً.
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {savedList.map((entry) => (
+              <div
+                key={entry.hypothesis.id}
+                className="p-3 rounded-[6px] bg-[#FAF8F2] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs"
+              >
+                <div className="space-y-1">
+                  <div className="font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7]">
+                    {entry.hypothesis.title}
+                  </div>
+                  <div className="text-[#53605E] dark:text-[#B7C1BC]">
+                    {formatHypothesisStatement(entry.hypothesis)}
+                  </div>
+                  <div className="font-mono tabular-nums text-[11px] text-[#7B8885] dark:text-[#8B9B96] flex flex-wrap items-center gap-2">
+                    <span>آخر تشغيل: {entry.lastRun.mushafType}</span>
+                    <span className="text-[#B8935F]">·</span>
+                    <span>{entry.lastRun.profileName}</span>
+                    <span className="text-[#B8935F]">·</span>
+                    <span>
+                      محقق {entry.lastRun.matchedCount.toLocaleString()} / {entry.lastRun.totalEvaluated.toLocaleString()} ({entry.lastRun.matchRate.toFixed(1)}%)
+                    </span>
+                    <span className="text-[#B8935F]">·</span>
+                    <span>مخالف {entry.lastRun.failedCount.toLocaleString()}</span>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleRetestSaved(entry)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] font-bold cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>إعادة الاختبار الآن</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraft(entry.hypothesis);
+                      setCommitted(entry.hypothesis);
+                    }}
+                    className="px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer"
+                  >
+                    تحميل
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteSaved(entry.hypothesis.id)}
+                    aria-label="حذف الفرضية المحفوظة"
+                    className="p-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] text-[#BE123C] dark:text-[#F43F5E] hover:bg-[#BE123C]/10 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </ResearchCard>
+    </div>
+  );
+};

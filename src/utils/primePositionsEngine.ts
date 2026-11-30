@@ -1,0 +1,1387 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Prime Positions Engine — Built directly on top of QuranicPositionIndex.
+ * Never duplicates corpus tokenization or creates a parallel index.
+ */
+
+import {
+  QuranicPositionIndex,
+  IndexedSurahBounds,
+  IndexedVerse,
+  IndexedWord,
+  LetterUnit,
+} from './quranicPositionIndex';
+import {
+  isPrime,
+  getPrimeMaskUpTo,
+  generatePrimesInRange,
+  countPrimesInRange,
+} from './primeNumbers';
+import { formatSurahName } from './arabic';
+
+export type PrimeCoordinateMode = 'local' | 'global';
+export type PrimeScope = 'quran' | 'surah';
+export type PrimeElementKind = 'surah' | 'verse' | 'word' | 'letter';
+
+export interface PrimeSurahItem {
+  bounds: IndexedSurahBounds;
+  surahNumber: number;
+  reasonText: string;
+}
+
+export interface PrimeVerseItem {
+  verse: IndexedVerse;
+  localPosition: number;
+  globalPosition: number;
+  matchedPosition: number;
+  coordinateMode: PrimeCoordinateMode;
+  reasonText: string;
+}
+
+export interface PrimeWordItem {
+  word: IndexedWord;
+  verse: IndexedVerse;
+  localPosition: number;
+  globalPosition: number;
+  matchedPosition: number;
+  coordinateMode: PrimeCoordinateMode;
+  reasonText: string;
+}
+
+export interface PrimeLetterItem {
+  letter: LetterUnit;
+  word: IndexedWord;
+  verse: IndexedVerse;
+  localPosition: number;
+  globalPosition: number;
+  matchedPosition: number;
+  coordinateMode: PrimeCoordinateMode;
+  reasonText: string;
+}
+
+export interface SurahDistributionRow {
+  surahNumber: number;
+  surahName: string;
+  isMeccan: boolean;
+  isSurahNumberPrime: boolean;
+  totalInSurah: number;
+  primeCount: number;
+  percentage: number;
+  bounds: IndexedSurahBounds;
+}
+
+export interface PrimeDistributionSummary {
+  elementKind: Exclude<PrimeElementKind, 'surah'>;
+  coordinateMode: PrimeCoordinateMode;
+  totalElements: number;
+  totalPrimes: number;
+  overallPercentage: number;
+  surahsWithPrimes: number;
+  maxByCount: SurahDistributionRow | null;
+  maxByPercentage: SurahDistributionRow | null;
+  minNonZeroByPercentage: SurahDistributionRow | null;
+  rows: SurahDistributionRow[];
+}
+
+// Per-index extraction memoization cache so switching views/filters does not recompute
+const extractionCache = new WeakMap<QuranicPositionIndex, Map<string, unknown>>();
+
+function getOrComputeCached<T>(
+  index: QuranicPositionIndex,
+  cacheKey: string,
+  compute: () => T
+): T {
+  let map = extractionCache.get(index);
+  if (!map) {
+    map = new Map<string, unknown>();
+    extractionCache.set(index, map);
+  }
+  if (map.has(cacheKey)) {
+    return map.get(cacheKey) as T;
+  }
+  const value = compute();
+  // Keep cache per index bounded
+  if (map.size > 40) {
+    const firstKey = map.keys().next().value;
+    if (firstKey !== undefined) map.delete(firstKey);
+  }
+  map.set(cacheKey, value);
+  return value;
+}
+
+// =========================================================================
+// 1. CORE EXTRACTION FUNCTIONS (Strictly via QuranicPositionIndex)
+// =========================================================================
+
+export function extractPrimeSurahs(index: QuranicPositionIndex): PrimeSurahItem[] {
+  return getOrComputeCached(index, 'surahs', () => {
+    const primeNumbers = generatePrimesInRange(1, index.surahBounds.length || 114);
+    const items: PrimeSurahItem[] = [];
+    for (const num of primeNumbers) {
+      const bounds = index.getSurahBounds(num);
+      if (bounds) {
+        items.push({
+          bounds,
+          surahNumber: bounds.surahNumber,
+          reasonText: `ترتيب السورة (${bounds.surahNumber}) عدد أولي`,
+        });
+      }
+    }
+    return items;
+  });
+}
+
+export function extractPrimeVerses(
+  index: QuranicPositionIndex,
+  scope: PrimeScope,
+  coordinateMode: PrimeCoordinateMode,
+  surahNumber?: number
+): PrimeVerseItem[] {
+  const key = `verses:${scope}:${coordinateMode}:${scope === 'surah' ? surahNumber ?? 1 : 'all'}`;
+  return getOrComputeCached(index, key, () => {
+    const items: PrimeVerseItem[] = [];
+
+    if (scope === 'surah') {
+      const targetSurah = surahNumber ?? 1;
+      const bounds = index.getSurahBounds(targetSurah);
+      if (!bounds) return items;
+
+      if (coordinateMode === 'local') {
+        const primes = generatePrimesInRange(1, bounds.totalVerses);
+        for (const p of primes) {
+          const res = index.getVersePositionInSurah(targetSurah, p);
+          if (res) {
+            items.push({
+              verse: res.verse,
+              localPosition: res.localVerseIndex,
+              globalPosition: res.globalVerseIndex,
+              matchedPosition: res.localVerseIndex,
+              coordinateMode: 'local',
+              reasonText: `رقم الآية المحلي داخل ${formatSurahName(res.verse.surahName)} (${res.localVerseIndex}) عدد أولي`,
+            });
+          }
+        }
+      } else {
+        const primes = generatePrimesInRange(bounds.startVerse, bounds.endVerse);
+        for (const p of primes) {
+          const res = index.getVersePosition(p);
+          if (res) {
+            items.push({
+              verse: res.verse,
+              localPosition: res.localVerseIndex,
+              globalPosition: res.globalVerseIndex,
+              matchedPosition: res.globalVerseIndex,
+              coordinateMode: 'global',
+              reasonText: `الموضع العام للآية في المصحف (#${res.globalVerseIndex}) عدد أولي`,
+            });
+          }
+        }
+      }
+      return items;
+    }
+
+    // Whole Quran
+    if (coordinateMode === 'global') {
+      const primes = generatePrimesInRange(1, index.totalVerses);
+      for (const p of primes) {
+        const res = index.getVersePosition(p);
+        if (res) {
+          items.push({
+            verse: res.verse,
+            localPosition: res.localVerseIndex,
+            globalPosition: res.globalVerseIndex,
+            matchedPosition: res.globalVerseIndex,
+            coordinateMode: 'global',
+            reasonText: `الموضع العام للآية في المصحف (#${res.globalVerseIndex}) عدد أولي`,
+          });
+        }
+      }
+    } else {
+      for (const bounds of index.surahBounds) {
+        const primes = generatePrimesInRange(1, bounds.totalVerses);
+        for (const p of primes) {
+          const res = index.getVersePositionInSurah(bounds.surahNumber, p);
+          if (res) {
+            items.push({
+              verse: res.verse,
+              localPosition: res.localVerseIndex,
+              globalPosition: res.globalVerseIndex,
+              matchedPosition: res.localVerseIndex,
+              coordinateMode: 'local',
+              reasonText: `رقم الآية المحلي داخل ${formatSurahName(res.verse.surahName)} (${res.localVerseIndex}) عدد أولي`,
+            });
+          }
+        }
+      }
+    }
+
+    return items;
+  });
+}
+
+export function extractPrimeWords(
+  index: QuranicPositionIndex,
+  scope: PrimeScope,
+  coordinateMode: PrimeCoordinateMode,
+  surahNumber?: number
+): PrimeWordItem[] {
+  const key = `words:${scope}:${coordinateMode}:${scope === 'surah' ? surahNumber ?? 1 : 'all'}`;
+  return getOrComputeCached(index, key, () => {
+    const items: PrimeWordItem[] = [];
+
+    if (scope === 'surah') {
+      const targetSurah = surahNumber ?? 1;
+      const bounds = index.getSurahBounds(targetSurah);
+      if (!bounds) return items;
+
+      if (coordinateMode === 'local') {
+        const primes = generatePrimesInRange(1, bounds.totalWords);
+        for (const p of primes) {
+          const res = index.getWordPositionInSurah(targetSurah, p);
+          if (res) {
+            items.push({
+              word: res.word,
+              verse: res.verse,
+              localPosition: res.localWordIndex,
+              globalPosition: res.globalWordIndex,
+              matchedPosition: res.localWordIndex,
+              coordinateMode: 'local',
+              reasonText: `موضع الكلمة المحلي داخل ${formatSurahName(res.verse.surahName)} (#${res.localWordIndex}) عدد أولي`,
+            });
+          }
+        }
+      } else {
+        const primes = generatePrimesInRange(bounds.startWord, bounds.endWord);
+        for (const p of primes) {
+          const res = index.getWordPosition(p);
+          if (res) {
+            items.push({
+              word: res.word,
+              verse: res.verse,
+              localPosition: res.localWordIndex,
+              globalPosition: res.globalWordIndex,
+              matchedPosition: res.globalWordIndex,
+              coordinateMode: 'global',
+              reasonText: `الموضع العام للكلمة في المصحف (#${res.globalWordIndex}) عدد أولي`,
+            });
+          }
+        }
+      }
+      return items;
+    }
+
+    // Whole Quran
+    if (coordinateMode === 'global') {
+      const primes = generatePrimesInRange(1, index.totalWords);
+      for (const p of primes) {
+        const res = index.getWordPosition(p);
+        if (res) {
+          items.push({
+            word: res.word,
+            verse: res.verse,
+            localPosition: res.localWordIndex,
+            globalPosition: res.globalWordIndex,
+            matchedPosition: res.globalWordIndex,
+            coordinateMode: 'global',
+            reasonText: `الموضع العام للكلمة في المصحف (#${res.globalWordIndex}) عدد أولي`,
+          });
+        }
+      }
+    } else {
+      for (const bounds of index.surahBounds) {
+        const primes = generatePrimesInRange(1, bounds.totalWords);
+        for (const p of primes) {
+          const res = index.getWordPositionInSurah(bounds.surahNumber, p);
+          if (res) {
+            items.push({
+              word: res.word,
+              verse: res.verse,
+              localPosition: res.localWordIndex,
+              globalPosition: res.globalWordIndex,
+              matchedPosition: res.localWordIndex,
+              coordinateMode: 'local',
+              reasonText: `موضع الكلمة المحلي داخل ${formatSurahName(res.verse.surahName)} (#${res.localWordIndex}) عدد أولي`,
+            });
+          }
+        }
+      }
+    }
+
+    return items;
+  });
+}
+
+export function extractPrimeLetters(
+  index: QuranicPositionIndex,
+  scope: PrimeScope,
+  coordinateMode: PrimeCoordinateMode,
+  surahNumber?: number
+): PrimeLetterItem[] {
+  const key = `letters:${scope}:${coordinateMode}:${scope === 'surah' ? surahNumber ?? 1 : 'all'}`;
+  return getOrComputeCached(index, key, () => {
+    const items: PrimeLetterItem[] = [];
+
+    if (scope === 'surah') {
+      const targetSurah = surahNumber ?? 1;
+      const bounds = index.getSurahBounds(targetSurah);
+      if (!bounds) return items;
+
+      const maxLimit = coordinateMode === 'local' ? bounds.totalChars : bounds.endChar;
+      const mask = getPrimeMaskUpTo(maxLimit);
+      const verses = index.getVersesInSurah(targetSurah);
+
+      for (let vIdx = 0; vIdx < verses.length; vIdx++) {
+        const verse = verses[vIdx];
+        for (let wIdx = 0; wIdx < verse.words.length; wIdx++) {
+          const word = verse.words[wIdx];
+          for (let lIdx = 0; lIdx < word.letters.length; lIdx++) {
+            const letter = word.letters[lIdx];
+            const pos = coordinateMode === 'local' ? letter.charIndexInSurah : letter.globalCharIndex;
+            if (mask[pos] === 1) {
+              items.push({
+                letter,
+                word,
+                verse,
+                localPosition: letter.charIndexInSurah,
+                globalPosition: letter.globalCharIndex,
+                matchedPosition: pos,
+                coordinateMode,
+                reasonText:
+                  coordinateMode === 'local'
+                    ? `موضع الوحدة الحرفية المحلي داخل ${formatSurahName(verse.surahName)} (#${letter.charIndexInSurah}) عدد أولي`
+                    : `الموضع العام للوحدة الحرفية في المصحف (#${letter.globalCharIndex}) عدد أولي`,
+              });
+            }
+          }
+        }
+      }
+      return items;
+    }
+
+    // Whole Quran: linear scan over indexed verses -> words -> LetterUnit (zero allocation / zero re-tokenization)
+    const maxLimit = index.totalChars;
+    const mask = getPrimeMaskUpTo(maxLimit);
+
+    for (let vIdx = 0; vIdx < index.verses.length; vIdx++) {
+      const verse = index.verses[vIdx];
+      const surahLabel = formatSurahName(verse.surahName);
+      for (let wIdx = 0; wIdx < verse.words.length; wIdx++) {
+        const word = verse.words[wIdx];
+        for (let lIdx = 0; lIdx < word.letters.length; lIdx++) {
+          const letter = word.letters[lIdx];
+          const pos = coordinateMode === 'local' ? letter.charIndexInSurah : letter.globalCharIndex;
+          if (mask[pos] === 1) {
+            items.push({
+              letter,
+              word,
+              verse,
+              localPosition: letter.charIndexInSurah,
+              globalPosition: letter.globalCharIndex,
+              matchedPosition: pos,
+              coordinateMode,
+              reasonText:
+                coordinateMode === 'local'
+                  ? `موضع الوحدة الحرفية المحلي داخل ${surahLabel} (#${letter.charIndexInSurah}) عدد أولي`
+                  : `الموضع العام للوحدة الحرفية في المصحف (#${letter.globalCharIndex}) عدد أولي`,
+            });
+          }
+        }
+      }
+    }
+
+    return items;
+  });
+}
+
+// =========================================================================
+// 2. TOOL A: PRIME DISTRIBUTION MAP ACROSS SURAHS
+// =========================================================================
+
+export function computePrimeDistribution(
+  index: QuranicPositionIndex,
+  elementKind: Exclude<PrimeElementKind, 'surah'>,
+  coordinateMode: PrimeCoordinateMode
+): PrimeDistributionSummary {
+  const key = `dist:${elementKind}:${coordinateMode}`;
+  return getOrComputeCached(index, key, () => {
+    // Ensure sieve covers the global max once
+    const maxNeeded =
+      elementKind === 'verse'
+        ? index.totalVerses
+        : elementKind === 'word'
+          ? index.totalWords
+          : index.totalChars;
+    getPrimeMaskUpTo(maxNeeded);
+
+    let totalElements = 0;
+    let totalPrimes = 0;
+    let surahsWithPrimes = 0;
+    let maxByCount: SurahDistributionRow | null = null;
+    let maxByPercentage: SurahDistributionRow | null = null;
+    let minNonZeroByPercentage: SurahDistributionRow | null = null;
+
+    const rows: SurahDistributionRow[] = index.surahBounds.map((b) => {
+      const totalInSurah =
+        elementKind === 'verse'
+          ? b.totalVerses
+          : elementKind === 'word'
+            ? b.totalWords
+            : b.totalChars;
+
+      const startGlobal =
+        elementKind === 'verse'
+          ? b.startVerse
+          : elementKind === 'word'
+            ? b.startWord
+            : b.startChar;
+
+      const endGlobal =
+        elementKind === 'verse'
+          ? b.endVerse
+          : elementKind === 'word'
+            ? b.endWord
+            : b.endChar;
+
+      const primeCount =
+        coordinateMode === 'local'
+          ? countPrimesInRange(1, totalInSurah)
+          : countPrimesInRange(startGlobal, endGlobal);
+
+      const percentage = totalInSurah > 0 ? (primeCount / totalInSurah) * 100 : 0;
+
+      totalElements += totalInSurah;
+      totalPrimes += primeCount;
+      if (primeCount > 0) surahsWithPrimes++;
+
+      const row: SurahDistributionRow = {
+        surahNumber: b.surahNumber,
+        surahName: b.surahName,
+        isMeccan: b.isMeccan,
+        isSurahNumberPrime: isPrime(b.surahNumber),
+        totalInSurah,
+        primeCount,
+        percentage,
+        bounds: b,
+      };
+
+      if (!maxByCount || row.primeCount > maxByCount.primeCount) {
+        maxByCount = row;
+      }
+      if (!maxByPercentage || row.percentage > maxByPercentage.percentage) {
+        maxByPercentage = row;
+      }
+      if (
+        row.primeCount > 0 &&
+        (!minNonZeroByPercentage || row.percentage < minNonZeroByPercentage.percentage)
+      ) {
+        minNonZeroByPercentage = row;
+      }
+
+      return row;
+    });
+
+    const overallPercentage = totalElements > 0 ? (totalPrimes / totalElements) * 100 : 0;
+
+    return {
+      elementKind,
+      coordinateMode,
+      totalElements,
+      totalPrimes,
+      overallPercentage,
+      surahsWithPrimes,
+      maxByCount,
+      maxByPercentage,
+      minNonZeroByPercentage,
+      rows,
+    };
+  });
+}
+
+// =========================================================================
+// 3. UNIFIED NUMERIC PROPERTY SCHEMA (Shared by Relations & Hypotheses)
+// =========================================================================
+
+export type NumericPropertyKey =
+  | 'surah_number'
+  | 'surah_total_verses'
+  | 'surah_total_words'
+  | 'surah_total_chars'
+  | 'verse_local_pos'
+  | 'verse_global_pos'
+  | 'verse_word_count'
+  | 'verse_char_count'
+  | 'word_local_pos'
+  | 'word_global_pos'
+  | 'word_index_in_verse'
+  | 'word_char_count'
+  | 'letter_local_pos'
+  | 'letter_global_pos'
+  | 'letter_index_in_verse'
+  | 'letter_index_in_word';
+
+export interface NumericPropertyDescriptor {
+  key: NumericPropertyKey;
+  label: string;
+  entityLabel: string;
+  shortLabel: string;
+  supportedKinds: PrimeElementKind[];
+}
+
+export const NUMERIC_PROPERTIES: NumericPropertyDescriptor[] = [
+  // Surah-level
+  {
+    key: 'surah_number',
+    label: 'السورة: رقم السورة في المصحف',
+    entityLabel: 'السورة',
+    shortLabel: 'رقم السورة',
+    supportedKinds: ['surah', 'verse', 'word', 'letter'],
+  },
+  {
+    key: 'surah_total_verses',
+    label: 'السورة: إجمالي عدد الآيات',
+    entityLabel: 'السورة',
+    shortLabel: 'آيات السورة',
+    supportedKinds: ['surah', 'verse', 'word', 'letter'],
+  },
+  {
+    key: 'surah_total_words',
+    label: 'السورة: إجمالي عدد الكلمات',
+    entityLabel: 'السورة',
+    shortLabel: 'كلمات السورة',
+    supportedKinds: ['surah', 'verse', 'word', 'letter'],
+  },
+  {
+    key: 'surah_total_chars',
+    label: 'السورة: إجمالي عدد الحروف',
+    entityLabel: 'السورة',
+    shortLabel: 'حروف السورة',
+    supportedKinds: ['surah', 'verse', 'word', 'letter'],
+  },
+  // Verse-level
+  {
+    key: 'verse_local_pos',
+    label: 'الآية: رقم الآية داخل السورة (محلي)',
+    entityLabel: 'الآية',
+    shortLabel: 'موضع الآية المحلي',
+    supportedKinds: ['verse', 'word', 'letter'],
+  },
+  {
+    key: 'verse_global_pos',
+    label: 'الآية: رقم الآية في المصحف (عام)',
+    entityLabel: 'الآية',
+    shortLabel: 'موضع الآية العام',
+    supportedKinds: ['verse', 'word', 'letter'],
+  },
+  {
+    key: 'verse_word_count',
+    label: 'الآية: عدد كلمات الآية',
+    entityLabel: 'الآية',
+    shortLabel: 'كلمات الآية',
+    supportedKinds: ['verse', 'word', 'letter'],
+  },
+  {
+    key: 'verse_char_count',
+    label: 'الآية: عدد حروف الآية',
+    entityLabel: 'الآية',
+    shortLabel: 'حروف الآية',
+    supportedKinds: ['verse', 'word', 'letter'],
+  },
+  // Word-level
+  {
+    key: 'word_local_pos',
+    label: 'الكلمة: الموضع داخل السورة (محلي)',
+    entityLabel: 'الكلمة',
+    shortLabel: 'موضع الكلمة المحلي',
+    supportedKinds: ['word', 'letter'],
+  },
+  {
+    key: 'word_global_pos',
+    label: 'الكلمة: الموضع في المصحف (عام)',
+    entityLabel: 'الكلمة',
+    shortLabel: 'موضع الكلمة العام',
+    supportedKinds: ['word', 'letter'],
+  },
+  {
+    key: 'word_index_in_verse',
+    label: 'الكلمة: ترتيبها داخل الآية',
+    entityLabel: 'الكلمة',
+    shortLabel: 'ترتيب الكلمة بالآية',
+    supportedKinds: ['word', 'letter'],
+  },
+  {
+    key: 'word_char_count',
+    label: 'الكلمة: عدد حروف الكلمة',
+    entityLabel: 'الكلمة',
+    shortLabel: 'عدد حروف الكلمة',
+    supportedKinds: ['word', 'letter'],
+  },
+  // Letter-level
+  {
+    key: 'letter_local_pos',
+    label: 'الحرف: الموضع داخل السورة (محلي)',
+    entityLabel: 'الحرف',
+    shortLabel: 'موضع الحرف المحلي',
+    supportedKinds: ['letter'],
+  },
+  {
+    key: 'letter_global_pos',
+    label: 'الحرف: الموضع في المصحف (عام)',
+    entityLabel: 'الحرف',
+    shortLabel: 'موضع الحرف العام',
+    supportedKinds: ['letter'],
+  },
+  {
+    key: 'letter_index_in_verse',
+    label: 'الحرف: ترتيبه داخل الآية',
+    entityLabel: 'الحرف',
+    shortLabel: 'ترتيب الحرف بالآية',
+    supportedKinds: ['letter'],
+  },
+  {
+    key: 'letter_index_in_word',
+    label: 'الحرف: ترتيبه داخل الكلمة',
+    entityLabel: 'الحرف',
+    shortLabel: 'ترتيب الحرف بالكلمة',
+    supportedKinds: ['letter'],
+  },
+];
+
+export function getPropertiesForElementKind(kind: PrimeElementKind): NumericPropertyDescriptor[] {
+  return NUMERIC_PROPERTIES.filter((p) => p.supportedKinds.includes(kind));
+}
+
+export function getPropertyDescriptor(key: NumericPropertyKey): NumericPropertyDescriptor {
+  return NUMERIC_PROPERTIES.find((p) => p.key === key) || NUMERIC_PROPERTIES[0];
+}
+
+interface UnifiedElementContext {
+  kind: PrimeElementKind;
+  surah: IndexedSurahBounds;
+  verse?: IndexedVerse;
+  word?: IndexedWord;
+  letter?: LetterUnit;
+  localPosition: number;
+  globalPosition: number;
+  surahNumber: number;
+  surahName: string;
+  verseNumber?: number;
+  displayText: string;
+  contextSnippet: string;
+}
+
+function readPropertyValue(ctx: UnifiedElementContext, prop: NumericPropertyKey): number {
+  switch (prop) {
+    case 'surah_number':
+      return ctx.surah.surahNumber;
+    case 'surah_total_verses':
+      return ctx.surah.totalVerses;
+    case 'surah_total_words':
+      return ctx.surah.totalWords;
+    case 'surah_total_chars':
+      return ctx.surah.totalChars;
+    case 'verse_local_pos':
+      return ctx.verse?.verseNumberInSurah ?? 0;
+    case 'verse_global_pos':
+      return ctx.verse?.globalIndex ?? 0;
+    case 'verse_word_count':
+      return ctx.verse?.wordCount ?? 0;
+    case 'verse_char_count':
+      return ctx.verse?.charCount ?? 0;
+    case 'word_local_pos':
+      return ctx.word?.indexInSurah ?? 0;
+    case 'word_global_pos':
+      return ctx.word?.globalIndex ?? 0;
+    case 'word_index_in_verse':
+      return ctx.word?.indexInVerse ?? 0;
+    case 'word_char_count':
+      return ctx.word?.charCount ?? 0;
+    case 'letter_local_pos':
+      return ctx.letter?.charIndexInSurah ?? 0;
+    case 'letter_global_pos':
+      return ctx.letter?.globalCharIndex ?? 0;
+    case 'letter_index_in_verse':
+      return ctx.letter?.charIndexInVerse ?? 0;
+    case 'letter_index_in_word':
+      return ctx.letter?.indexInWord ?? 0;
+  }
+}
+
+function iterateElementsFromIndex(
+  index: QuranicPositionIndex,
+  elementKind: PrimeElementKind,
+  scope: PrimeScope,
+  coordinateMode: PrimeCoordinateMode,
+  onlyPrimePositioned: boolean,
+  surahNumber: number | undefined,
+  visitor: (ctx: UnifiedElementContext) => void
+): void {
+  const mask = onlyPrimePositioned
+    ? getPrimeMaskUpTo(
+        elementKind === 'surah'
+          ? index.surahBounds.length
+          : elementKind === 'verse'
+            ? index.totalVerses
+            : elementKind === 'word'
+              ? index.totalWords
+              : index.totalChars
+      )
+    : null;
+
+  if (elementKind === 'surah') {
+    const list =
+      scope === 'surah' && surahNumber
+        ? [index.getSurahBounds(surahNumber)].filter((b): b is IndexedSurahBounds => Boolean(b))
+        : index.surahBounds;
+
+    for (const s of list) {
+      if (onlyPrimePositioned && mask && mask[s.surahNumber] !== 1) continue;
+      visitor({
+        kind: 'surah',
+        surah: s,
+        localPosition: s.surahNumber,
+        globalPosition: s.surahNumber,
+        surahNumber: s.surahNumber,
+        surahName: s.surahName,
+        displayText: formatSurahName(s.surahName),
+        contextSnippet: `${s.totalVerses} آية · ${s.totalWords.toLocaleString()} كلمة · ${s.totalChars.toLocaleString()} حرفاً`,
+      });
+    }
+    return;
+  }
+
+  if (elementKind === 'verse') {
+    const targetSurah = scope === 'surah' ? surahNumber ?? 1 : null;
+    const verses = targetSurah !== null ? index.getVersesInSurah(targetSurah) : index.verses;
+    for (let i = 0; i < verses.length; i++) {
+      const v = verses[i];
+      const pos = coordinateMode === 'local' ? v.verseNumberInSurah : v.globalIndex;
+      if (onlyPrimePositioned && mask && mask[pos] !== 1) continue;
+      const surah = index.getSurahBounds(v.surahNumber)!;
+      visitor({
+        kind: 'verse',
+        surah,
+        verse: v,
+        localPosition: v.verseNumberInSurah,
+        globalPosition: v.globalIndex,
+        surahNumber: v.surahNumber,
+        surahName: v.surahName,
+        verseNumber: v.verseNumberInSurah,
+        displayText: `${formatSurahName(v.surahName)} : ${v.verseNumberInSurah}`,
+        contextSnippet: v.textUthmani,
+      });
+    }
+    return;
+  }
+
+  if (elementKind === 'word') {
+    const targetSurah = scope === 'surah' ? surahNumber ?? 1 : null;
+    const verses = targetSurah !== null ? index.getVersesInSurah(targetSurah) : index.verses;
+    for (let vIdx = 0; vIdx < verses.length; vIdx++) {
+      const v = verses[vIdx];
+      const surah = index.getSurahBounds(v.surahNumber)!;
+      for (let wIdx = 0; wIdx < v.words.length; wIdx++) {
+        const w = v.words[wIdx];
+        const pos = coordinateMode === 'local' ? w.indexInSurah : w.globalIndex;
+        if (onlyPrimePositioned && mask && mask[pos] !== 1) continue;
+        visitor({
+          kind: 'word',
+          surah,
+          verse: v,
+          word: w,
+          localPosition: w.indexInSurah,
+          globalPosition: w.globalIndex,
+          surahNumber: v.surahNumber,
+          surahName: v.surahName,
+          verseNumber: v.verseNumberInSurah,
+          displayText: w.token,
+          contextSnippet: v.textUthmani,
+        });
+      }
+    }
+    return;
+  }
+
+  // Letter
+  const targetSurah = scope === 'surah' ? surahNumber ?? 1 : null;
+  const verses = targetSurah !== null ? index.getVersesInSurah(targetSurah) : index.verses;
+  for (let vIdx = 0; vIdx < verses.length; vIdx++) {
+    const v = verses[vIdx];
+    const surah = index.getSurahBounds(v.surahNumber)!;
+    for (let wIdx = 0; wIdx < v.words.length; wIdx++) {
+      const w = v.words[wIdx];
+      for (let lIdx = 0; lIdx < w.letters.length; lIdx++) {
+        const l = w.letters[lIdx];
+        const pos = coordinateMode === 'local' ? l.charIndexInSurah : l.globalCharIndex;
+        if (onlyPrimePositioned && mask && mask[pos] !== 1) continue;
+        visitor({
+          kind: 'letter',
+          surah,
+          verse: v,
+          word: w,
+          letter: l,
+          localPosition: l.charIndexInSurah,
+          globalPosition: l.globalCharIndex,
+          surahNumber: v.surahNumber,
+          surahName: v.surahName,
+          verseNumber: v.verseNumberInSurah,
+          displayText: `${l.grapheme} (${l.letterName}) في [${w.token}]`,
+          contextSnippet: v.textUthmani,
+        });
+      }
+    }
+  }
+}
+
+// =========================================================================
+// 4. TOOL B: NUMERICAL RELATION DETECTOR
+// =========================================================================
+
+export type RelationOperator =
+  | 'eq'
+  | 'gt'
+  | 'lt'
+  | 'multiple_of'
+  | 'divides'
+  | 'both_prime'
+  | 'second_is_prime'
+  | 'sum_is_prime'
+  | 'diff_is_prime';
+
+export const RELATION_OPERATORS: Array<{
+  value: RelationOperator;
+  label: string;
+  shortSymbol: string;
+}> = [
+  { value: 'eq', label: 'تساوي (الخاصية ١ = الخاصية ٢)', shortSymbol: '=' },
+  { value: 'gt', label: 'أكبر من (الخاصية ١ > الخاصية ٢)', shortSymbol: '>' },
+  { value: 'lt', label: 'أصغر من (الخاصية ١ < الخاصية ٢)', shortSymbol: '<' },
+  { value: 'multiple_of', label: 'الخاصية ١ مضاعف للخاصية ٢', shortSymbol: 'مضاعف' },
+  { value: 'divides', label: 'الخاصية ١ قاسم للخاصية ٢', shortSymbol: 'قاسم' },
+  { value: 'both_prime', label: 'كلا القيمتين عدد أولي', shortSymbol: 'أولي ∧ أولي' },
+  { value: 'second_is_prime', label: 'الخاصية ٢ عدد أولي', shortSymbol: '٢ أولي' },
+  { value: 'sum_is_prime', label: 'مجموع القيمتين عدد أولي', shortSymbol: 'أ + ب أولي' },
+  { value: 'diff_is_prime', label: 'الفرق المطلق بينهما عدد أولي', shortSymbol: '|أ − ب| أولي' },
+];
+
+export interface RelationQueryConfig {
+  elementKind: PrimeElementKind;
+  scope: PrimeScope;
+  surahNumber?: number;
+  coordinateMode: PrimeCoordinateMode;
+  onlyPrimePositioned: boolean;
+  propertyA: NumericPropertyKey;
+  propertyB: NumericPropertyKey;
+  operator: RelationOperator;
+}
+
+export interface RelationCaseItem {
+  surahNumber: number;
+  surahName: string;
+  verseNumber?: number;
+  localPosition: number;
+  globalPosition: number;
+  displayText: string;
+  contextSnippet: string;
+  valueA: number;
+  valueB: number;
+  matched: boolean;
+  detailText: string;
+}
+
+export interface RelationEvaluationResult {
+  config: RelationQueryConfig;
+  totalCount: number;
+  matchedCount: number;
+  unmatchedCount: number;
+  matchPercentage: number;
+  matchedItems: RelationCaseItem[];
+  unmatchedItems: RelationCaseItem[];
+}
+
+function testRelationPair(
+  a: number,
+  b: number,
+  operator: RelationOperator
+): { matched: boolean; detailText: string } {
+  switch (operator) {
+    case 'eq':
+      return {
+        matched: a === b,
+        detailText: `${a.toLocaleString()} ${a === b ? '=' : '≠'} ${b.toLocaleString()}`,
+      };
+    case 'gt':
+      return {
+        matched: a > b,
+        detailText: `${a.toLocaleString()} ${a > b ? '>' : '≤'} ${b.toLocaleString()}`,
+      };
+    case 'lt':
+      return {
+        matched: a < b,
+        detailText: `${a.toLocaleString()} ${a < b ? '<' : '≥'} ${b.toLocaleString()}`,
+      };
+    case 'multiple_of': {
+      const ok = b > 0 && a % b === 0;
+      return {
+        matched: ok,
+        detailText: b > 0 ? `${a.toLocaleString()} mod ${b.toLocaleString()} = ${a % b}` : 'القسمة على 0 غير معرفة',
+      };
+    }
+    case 'divides': {
+      const ok = a > 0 && b % a === 0;
+      return {
+        matched: ok,
+        detailText: a > 0 ? `${b.toLocaleString()} mod ${a.toLocaleString()} = ${b % a}` : 'القسمة على 0 غير معرفة',
+      };
+    }
+    case 'both_prime': {
+      const pA = isPrime(a);
+      const pB = isPrime(b);
+      return {
+        matched: pA && pB,
+        detailText: `${a.toLocaleString()} (${pA ? 'أولي' : 'غير أولي'}) · ${b.toLocaleString()} (${pB ? 'أولي' : 'غير أولي'})`,
+      };
+    }
+    case 'second_is_prime': {
+      const pB = isPrime(b);
+      return {
+        matched: pB,
+        detailText: `القيمة الأولى ${a.toLocaleString()} · القيمة الثانية ${b.toLocaleString()} (${pB ? 'أولي' : 'غير أولي'})`,
+      };
+    }
+    case 'sum_is_prime': {
+      const s = a + b;
+      const p = isPrime(s);
+      return {
+        matched: p,
+        detailText: `${a.toLocaleString()} + ${b.toLocaleString()} = ${s.toLocaleString()} (${p ? 'أولي' : 'غير أولي'})`,
+      };
+    }
+    case 'diff_is_prime': {
+      const d = Math.abs(a - b);
+      const p = isPrime(d);
+      return {
+        matched: p,
+        detailText: `|${a.toLocaleString()} − ${b.toLocaleString()}| = ${d.toLocaleString()} (${p ? 'أولي' : 'غير أولي'})`,
+      };
+    }
+  }
+}
+
+export function evaluateNumericalRelation(
+  index: QuranicPositionIndex,
+  config: RelationQueryConfig
+): RelationEvaluationResult {
+  const matchedItems: RelationCaseItem[] = [];
+  const unmatchedItems: RelationCaseItem[] = [];
+
+  iterateElementsFromIndex(
+    index,
+    config.elementKind,
+    config.scope,
+    config.coordinateMode,
+    config.onlyPrimePositioned,
+    config.surahNumber,
+    (ctx) => {
+      const valueA = readPropertyValue(ctx, config.propertyA);
+      const valueB = readPropertyValue(ctx, config.propertyB);
+      const { matched, detailText } = testRelationPair(valueA, valueB, config.operator);
+
+      const item: RelationCaseItem = {
+        surahNumber: ctx.surahNumber,
+        surahName: ctx.surahName,
+        verseNumber: ctx.verseNumber,
+        localPosition: ctx.localPosition,
+        globalPosition: ctx.globalPosition,
+        displayText: ctx.displayText,
+        contextSnippet: ctx.contextSnippet,
+        valueA,
+        valueB,
+        matched,
+        detailText,
+      };
+
+      if (matched) {
+        matchedItems.push(item);
+      } else {
+        unmatchedItems.push(item);
+      }
+    }
+  );
+
+  const totalCount = matchedItems.length + unmatchedItems.length;
+  const matchPercentage = totalCount > 0 ? (matchedItems.length / totalCount) * 100 : 0;
+
+  return {
+    config,
+    totalCount,
+    matchedCount: matchedItems.length,
+    unmatchedCount: unmatchedItems.length,
+    matchPercentage,
+    matchedItems,
+    unmatchedItems,
+  };
+}
+
+// =========================================================================
+// 5. TOOL C: HYPOTHESIS TESTING LAB & PERSISTENCE
+// =========================================================================
+
+export type HypothesisConditionOperator =
+  | 'eq'
+  | 'gt'
+  | 'lt'
+  | 'is_prime'
+  | 'is_not_prime'
+  | 'divisible_by'
+  | 'mod_eq'
+  | 'eq_property';
+
+export const HYPOTHESIS_OPERATORS: Array<{
+  value: HypothesisConditionOperator;
+  label: string;
+  needsTargetValue: boolean;
+  needsDivisor: boolean;
+  needsTargetProperty: boolean;
+}> = [
+  { value: 'is_prime', label: 'عدد أولي', needsTargetValue: false, needsDivisor: false, needsTargetProperty: false },
+  { value: 'is_not_prime', label: 'عدد غير أولي', needsTargetValue: false, needsDivisor: false, needsTargetProperty: false },
+  { value: 'eq', label: 'يساوي عدداً معيناً (=)', needsTargetValue: true, needsDivisor: false, needsTargetProperty: false },
+  { value: 'gt', label: 'أكبر من (>)', needsTargetValue: true, needsDivisor: false, needsTargetProperty: false },
+  { value: 'lt', label: 'أصغر من (<)', needsTargetValue: true, needsDivisor: false, needsTargetProperty: false },
+  { value: 'divisible_by', label: 'يقبل القسمة على', needsTargetValue: false, needsDivisor: true, needsTargetProperty: false },
+  { value: 'mod_eq', label: 'باقي القسمة يساوي', needsTargetValue: true, needsDivisor: true, needsTargetProperty: false },
+  { value: 'eq_property', label: 'يساوي خاصية عددية أخرى للعنصر', needsTargetValue: false, needsDivisor: false, needsTargetProperty: true },
+];
+
+export interface HypothesisCondition {
+  id: string;
+  property: NumericPropertyKey;
+  operator: HypothesisConditionOperator;
+  targetValue?: number;
+  divisor?: number;
+  targetProperty?: NumericPropertyKey;
+}
+
+export interface HypothesisDefinition {
+  id: string;
+  title: string;
+  elementKind: PrimeElementKind;
+  scope: PrimeScope;
+  surahNumber?: number;
+  coordinateMode: PrimeCoordinateMode;
+  onlyPrimePositioned: boolean;
+  logicalOperator: 'AND' | 'OR';
+  conditions: HypothesisCondition[];
+}
+
+export interface HypothesisConditionEvaluation {
+  conditionId: string;
+  propertyLabel: string;
+  actualValue: number;
+  passed: boolean;
+  detailText: string;
+}
+
+export interface HypothesisCaseRecord {
+  surahNumber: number;
+  surahName: string;
+  verseNumber?: number;
+  localPosition: number;
+  globalPosition: number;
+  displayText: string;
+  contextSnippet: string;
+  passed: boolean;
+  conditionEvaluations: HypothesisConditionEvaluation[];
+}
+
+export interface HypothesisEvaluationResult {
+  hypothesis: HypothesisDefinition;
+  statementText: string;
+  totalEvaluated: number;
+  matchedCount: number;
+  failedCount: number;
+  matchRate: number;
+  matchedCases: HypothesisCaseRecord[];
+  failedCases: HypothesisCaseRecord[];
+}
+
+export interface SavedHypothesisEntry {
+  hypothesis: HypothesisDefinition;
+  savedAt: string;
+  lastRun: {
+    mushafType: string;
+    profileId: string;
+    profileName: string;
+    totalEvaluated: number;
+    matchedCount: number;
+    failedCount: number;
+    matchRate: number;
+    executedAt: string;
+  };
+}
+
+function formatConditionPhrase(cond: HypothesisCondition): string {
+  const propLabel = getPropertyDescriptor(cond.property).shortLabel;
+  switch (cond.operator) {
+    case 'is_prime':
+      return `(${propLabel}) عدد أولي`;
+    case 'is_not_prime':
+      return `(${propLabel}) عدد غير أولي`;
+    case 'eq':
+      return `(${propLabel}) = ${(cond.targetValue ?? 0).toLocaleString()}`;
+    case 'gt':
+      return `(${propLabel}) > ${(cond.targetValue ?? 0).toLocaleString()}`;
+    case 'lt':
+      return `(${propLabel}) < ${(cond.targetValue ?? 0).toLocaleString()}`;
+    case 'divisible_by':
+      return `(${propLabel}) يقبل القسمة على ${(cond.divisor ?? 2).toLocaleString()}`;
+    case 'mod_eq':
+      return `باقي قسمة (${propLabel}) على ${(cond.divisor ?? 2).toLocaleString()} يساوي ${(cond.targetValue ?? 0).toLocaleString()}`;
+    case 'eq_property': {
+      const targetDesc = getPropertyDescriptor(cond.targetProperty ?? cond.property);
+      return `(${propLabel}) يساوي (${targetDesc.shortLabel})`;
+    }
+  }
+}
+
+export function formatHypothesisStatement(
+  hyp: HypothesisDefinition,
+  surahNameLookup?: (num: number) => string
+): string {
+  const kindLabel: Record<PrimeElementKind, string> = {
+    surah: 'السور',
+    verse: 'الآيات',
+    word: 'الكلمات',
+    letter: 'الوحدات الحرفية',
+  };
+  const scopeLabel =
+    hyp.scope === 'quran'
+      ? 'في القرآن كاملاً'
+      : `داخل ${surahNameLookup ? surahNameLookup(hyp.surahNumber ?? 1) : `السورة ${hyp.surahNumber ?? 1}`}`;
+  const posClause = hyp.onlyPrimePositioned
+    ? hyp.elementKind === 'surah'
+      ? 'التي أرقام ترتيبها أعداد أولية'
+      : hyp.coordinateMode === 'local'
+        ? 'التي تقع في مواضع محلية أولية'
+        : 'التي تقع في مواضع عامة أولية'
+    : 'كافةً';
+
+  const joiner = hyp.logicalOperator === 'AND' ? ' و ' : ' أو ';
+  const conditionsText =
+    hyp.conditions.length > 0
+      ? hyp.conditions.map(formatConditionPhrase).join(joiner)
+      : 'دون شروط إضافية';
+
+  return `اختبار ما إذا كانت ${kindLabel[hyp.elementKind]} ${posClause} ${scopeLabel} تحقق الشرط: ${conditionsText}.`;
+}
+
+function evaluateSingleCondition(
+  ctx: UnifiedElementContext,
+  cond: HypothesisCondition
+): HypothesisConditionEvaluation {
+  const actual = readPropertyValue(ctx, cond.property);
+  const propLabel = getPropertyDescriptor(cond.property).shortLabel;
+
+  switch (cond.operator) {
+    case 'is_prime': {
+      const passed = isPrime(actual);
+      return {
+        conditionId: cond.id,
+        propertyLabel: propLabel,
+        actualValue: actual,
+        passed,
+        detailText: `${propLabel} = ${actual.toLocaleString()} ← ${passed ? 'أولي (متحقق)' : 'غير أولي (مخالف)'}`,
+      };
+    }
+    case 'is_not_prime': {
+      const passed = !isPrime(actual);
+      return {
+        conditionId: cond.id,
+        propertyLabel: propLabel,
+        actualValue: actual,
+        passed,
+        detailText: `${propLabel} = ${actual.toLocaleString()} ← ${passed ? 'غير أولي (متحقق)' : 'أولي (مخالف)'}`,
+      };
+    }
+    case 'eq': {
+      const target = Number.isFinite(cond.targetValue) ? (cond.targetValue as number) : 0;
+      const passed = actual === target;
+      return {
+        conditionId: cond.id,
+        propertyLabel: propLabel,
+        actualValue: actual,
+        passed,
+        detailText: `${actual.toLocaleString()} ${passed ? '=' : '≠'} ${target.toLocaleString()}`,
+      };
+    }
+    case 'gt': {
+      const target = Number.isFinite(cond.targetValue) ? (cond.targetValue as number) : 0;
+      const passed = actual > target;
+      return {
+        conditionId: cond.id,
+        propertyLabel: propLabel,
+        actualValue: actual,
+        passed,
+        detailText: `${actual.toLocaleString()} ${passed ? '>' : '≤'} ${target.toLocaleString()}`,
+      };
+    }
+    case 'lt': {
+      const target = Number.isFinite(cond.targetValue) ? (cond.targetValue as number) : 0;
+      const passed = actual < target;
+      return {
+        conditionId: cond.id,
+        propertyLabel: propLabel,
+        actualValue: actual,
+        passed,
+        detailText: `${actual.toLocaleString()} ${passed ? '<' : '≥'} ${target.toLocaleString()}`,
+      };
+    }
+    case 'divisible_by': {
+      const div = Number.isFinite(cond.divisor) && (cond.divisor as number) !== 0 ? Math.abs(cond.divisor as number) : 2;
+      const rem = actual % div;
+      const passed = rem === 0;
+      return {
+        conditionId: cond.id,
+        propertyLabel: propLabel,
+        actualValue: actual,
+        passed,
+        detailText: `${actual.toLocaleString()} mod ${div.toLocaleString()} = ${rem} (${passed ? 'يقبل القسمة' : 'لا يقبل'})`,
+      };
+    }
+    case 'mod_eq': {
+      const div = Number.isFinite(cond.divisor) && (cond.divisor as number) !== 0 ? Math.abs(cond.divisor as number) : 2;
+      const target = Number.isFinite(cond.targetValue) ? (cond.targetValue as number) : 0;
+      const rem = actual % div;
+      const passed = rem === target;
+      return {
+        conditionId: cond.id,
+        propertyLabel: propLabel,
+        actualValue: actual,
+        passed,
+        detailText: `${actual.toLocaleString()} mod ${div.toLocaleString()} = ${rem} (${passed ? `= ${target}` : `≠ ${target}`})`,
+      };
+    }
+    case 'eq_property': {
+      const targetProp = cond.targetProperty ?? cond.property;
+      const targetVal = readPropertyValue(ctx, targetProp);
+      const targetLabel = getPropertyDescriptor(targetProp).shortLabel;
+      const passed = actual === targetVal;
+      return {
+        conditionId: cond.id,
+        propertyLabel: propLabel,
+        actualValue: actual,
+        passed,
+        detailText: `${propLabel} (${actual.toLocaleString()}) ${passed ? '=' : '≠'} ${targetLabel} (${targetVal.toLocaleString()})`,
+      };
+    }
+  }
+}
+
+export function evaluateHypothesis(
+  index: QuranicPositionIndex,
+  hypothesis: HypothesisDefinition
+): HypothesisEvaluationResult {
+  const matchedCases: HypothesisCaseRecord[] = [];
+  const failedCases: HypothesisCaseRecord[] = [];
+
+  const statementText = formatHypothesisStatement(hypothesis, (num) => {
+    const b = index.getSurahBounds(num);
+    return b ? formatSurahName(b.surahName) : `سورة ${num}`;
+  });
+
+  iterateElementsFromIndex(
+    index,
+    hypothesis.elementKind,
+    hypothesis.scope,
+    hypothesis.coordinateMode,
+    hypothesis.onlyPrimePositioned,
+    hypothesis.surahNumber,
+    (ctx) => {
+      const evals = hypothesis.conditions.map((cond) => evaluateSingleCondition(ctx, cond));
+      const passed =
+        evals.length === 0
+          ? true
+          : hypothesis.logicalOperator === 'AND'
+            ? evals.every((e) => e.passed)
+            : evals.some((e) => e.passed);
+
+      const record: HypothesisCaseRecord = {
+        surahNumber: ctx.surahNumber,
+        surahName: ctx.surahName,
+        verseNumber: ctx.verseNumber,
+        localPosition: ctx.localPosition,
+        globalPosition: ctx.globalPosition,
+        displayText: ctx.displayText,
+        contextSnippet: ctx.contextSnippet,
+        passed,
+        conditionEvaluations: evals,
+      };
+
+      if (passed) {
+        matchedCases.push(record);
+      } else {
+        failedCases.push(record);
+      }
+    }
+  );
+
+  const totalEvaluated = matchedCases.length + failedCases.length;
+  const matchRate = totalEvaluated > 0 ? (matchedCases.length / totalEvaluated) * 100 : 0;
+
+  return {
+    hypothesis,
+    statementText,
+    totalEvaluated,
+    matchedCount: matchedCases.length,
+    failedCount: failedCases.length,
+    matchRate,
+    matchedCases,
+    failedCases,
+  };
+}
+
+// Hypothesis localStorage persistence
+const SAVED_HYPOTHESES_STORAGE_KEY = 'prime_positions_saved_hypotheses_v1';
+
+export function loadSavedHypotheses(): SavedHypothesisEntry[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(SAVED_HYPOTHESES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveHypothesisEntry(entry: SavedHypothesisEntry): SavedHypothesisEntry[] {
+  const existing = loadSavedHypotheses();
+  const idx = existing.findIndex((e) => e.hypothesis.id === entry.hypothesis.id);
+  const next =
+    idx >= 0
+      ? existing.map((e, i) => (i === idx ? entry : e))
+      : [entry, ...existing];
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(SAVED_HYPOTHESES_STORAGE_KEY, JSON.stringify(next));
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+  return next;
+}
+
+export function deleteSavedHypothesisEntry(id: string): SavedHypothesisEntry[] {
+  const next = loadSavedHypotheses().filter((e) => e.hypothesis.id !== id);
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(SAVED_HYPOTHESES_STORAGE_KEY, JSON.stringify(next));
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+  return next;
+}

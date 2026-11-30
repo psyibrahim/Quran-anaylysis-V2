@@ -1,0 +1,449 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+import kufiCorpusRaw from '../src/data/quranCorpus.json';
+import madaniCorpusRaw from '../src/data/madani/quranCorpus_madani.json';
+import { QuranSurahCorpus } from '../src/types';
+import { getCachedQuranicPositionIndex } from '../src/utils/quranicPositionIndex';
+import {
+  BASELINE_STANDARD_PROFILE,
+  INDEPENDENT_HAMZA_PROFILE,
+} from '../src/utils/statisticalStandardsEngine';
+import {
+  isPrime,
+  getPrimeMaskUpTo,
+  generatePrimesInRange,
+  extractPrimePositions,
+  countPrimesInRange,
+  filterSequenceByPrimePosition,
+} from '../src/utils/primeNumbers';
+import {
+  extractPrimeSurahs,
+  extractPrimeVerses,
+  extractPrimeWords,
+  extractPrimeLetters,
+  computePrimeDistribution,
+  evaluateNumericalRelation,
+  evaluateHypothesis,
+  formatHypothesisStatement,
+} from '../src/utils/primePositionsEngine';
+import { PrimeSurahsSection } from '../src/components/primePositions/PrimeSurahsSection';
+import { PrimeVersesSection } from '../src/components/primePositions/PrimeVersesSection';
+import { PrimeWordsSection } from '../src/components/primePositions/PrimeWordsSection';
+import { PrimeLettersSection } from '../src/components/primePositions/PrimeLettersSection';
+import { PrimeDistributionMap } from '../src/components/primePositions/PrimeDistributionMap';
+import { PrimeRelationsDetector } from '../src/components/primePositions/PrimeRelationsDetector';
+import { PrimeHypothesisLab } from '../src/components/primePositions/PrimeHypothesisLab';
+
+const HAFS_CORPUS = kufiCorpusRaw as unknown as QuranSurahCorpus[];
+const WARSH_CORPUS = madaniCorpusRaw as unknown as QuranSurahCorpus[];
+
+test('1. Pure Prime Math Module: rejects 1, 0, negatives, floats, composites; validates primes and Sieve ranges', () => {
+  // 1 is explicitly NOT prime
+  assert.equal(isPrime(1), false);
+  assert.equal(isPrime(0), false);
+  assert.equal(isPrime(-2), false);
+  assert.equal(isPrime(-7), false);
+  assert.equal(isPrime(2.5), false);
+  assert.equal(isPrime(Number.NaN), false);
+
+  // Known primes
+  for (const p of [2, 3, 5, 7, 11, 13, 17, 19, 23, 97, 113, 6229, 77431]) {
+    assert.equal(isPrime(p), true, `${p} must be prime`);
+  }
+
+  // Known composites
+  for (const c of [4, 6, 8, 9, 10, 12, 15, 21, 25, 49, 100, 114, 6236]) {
+    assert.equal(isPrime(c), false, `${c} must not be prime`);
+  }
+
+  // Boundary range tests
+  assert.deepEqual(generatePrimesInRange(0, 1), []);
+  assert.deepEqual(generatePrimesInRange(-10, 1), []);
+  assert.deepEqual(generatePrimesInRange(10, 5), []);
+  assert.deepEqual(generatePrimesInRange(2, 2), [2]);
+  assert.deepEqual(generatePrimesInRange(1, 20), [2, 3, 5, 7, 11, 13, 17, 19]);
+  assert.deepEqual(extractPrimePositions(10), [2, 3, 5, 7]);
+  assert.equal(countPrimesInRange(1, 114), 30);
+
+  // Sieve mask consistency
+  const mask = getPrimeMaskUpTo(200);
+  assert.equal(mask[0], 0);
+  assert.equal(mask[1], 0);
+  assert.equal(mask[2], 1);
+  assert.equal(mask[113], 1);
+  assert.equal(mask[114], 0);
+
+  // Sequence filtering helper
+  const filtered = filterSequenceByPrimePosition(['a', 'b', 'c', 'd', 'e', 'f']);
+  assert.deepEqual(filtered, ['b', 'c', 'e']); // 1-based positions 2, 3, 5
+});
+
+test('2. Surahs & Verses Extraction matches QuranicPositionIndex 1-to-1 in local and global modes', () => {
+  const hafsIndex = getCachedQuranicPositionIndex(HAFS_CORPUS, BASELINE_STANDARD_PROFILE);
+
+  // 2a. Surahs: 30 primes in 1..114
+  const primeSurahs = extractPrimeSurahs(hafsIndex);
+  assert.equal(primeSurahs.length, 30);
+  assert.equal(primeSurahs[0].surahNumber, 2); // Al-Baqarah (1 is excluded)
+  assert.equal(primeSurahs[primeSurahs.length - 1].surahNumber, 113); // Al-Falaq (114 excluded)
+  for (const item of primeSurahs) {
+    assert.equal(isPrime(item.surahNumber), true);
+    const expectedBounds = hafsIndex.getSurahBounds(item.surahNumber);
+    assert.strictEqual(item.bounds, expectedBounds);
+  }
+
+  // 2b. Verses in Surah 2 (Al-Baqarah) — Local vs Global parity
+  const baqarahLocal = extractPrimeVerses(hafsIndex, 'surah', 'local', 2);
+  assert.equal(baqarahLocal.length, countPrimesInRange(1, 286));
+  assert.equal(baqarahLocal[0].localPosition, 2);
+  assert.equal(baqarahLocal[0].globalPosition, 9); // 7 Fatihah + 2 in Baqarah
+  for (const item of baqarahLocal) {
+    const direct = hafsIndex.getVersePositionInSurah(2, item.localPosition);
+    assert.ok(direct);
+    assert.strictEqual(item.verse, direct.verse);
+    assert.equal(item.globalPosition, direct.globalVerseIndex);
+  }
+
+  const baqarahGlobal = extractPrimeVerses(hafsIndex, 'surah', 'global', 2);
+  const baqarahBounds = hafsIndex.getSurahBounds(2)!;
+  assert.equal(
+    baqarahGlobal.length,
+    countPrimesInRange(baqarahBounds.startVerse, baqarahBounds.endVerse)
+  );
+  for (const item of baqarahGlobal) {
+    const direct = hafsIndex.getVersePosition(item.globalPosition);
+    assert.ok(direct);
+    assert.strictEqual(item.verse, direct.verse);
+    assert.equal(item.localPosition, direct.localVerseIndex);
+    assert.equal(isPrime(item.globalPosition), true);
+  }
+
+  // 2c. Whole Quran global verses
+  const quranGlobalVerses = extractPrimeVerses(hafsIndex, 'quran', 'global');
+  assert.equal(quranGlobalVerses.length, countPrimesInRange(1, hafsIndex.totalVerses));
+  assert.equal(quranGlobalVerses[0].globalPosition, 2);
+  assert.equal(quranGlobalVerses[0].verse.surahNumber, 1);
+  assert.equal(quranGlobalVerses[0].verse.verseNumberInSurah, 2);
+});
+
+test('3. Words & Letters Extraction preserves IndexedWord and LetterUnit definitions identically', () => {
+  const hafsIndex = getCachedQuranicPositionIndex(HAFS_CORPUS, BASELINE_STANDARD_PROFILE);
+
+  // Al-Fatihah words (29 words in Hafs): primes in 1..29 = 10 words
+  const fatihahLocalWords = extractPrimeWords(hafsIndex, 'surah', 'local', 1);
+  assert.equal(fatihahLocalWords.length, 10);
+  assert.equal(fatihahLocalWords[0].localPosition, 2);
+  assert.equal(fatihahLocalWords[0].word.token, 'ٱللَّهِ');
+  for (const w of fatihahLocalWords) {
+    const direct = hafsIndex.getWordPositionInSurah(1, w.localPosition);
+    assert.ok(direct);
+    assert.strictEqual(w.word, direct.word);
+    assert.equal(w.globalPosition, direct.globalWordIndex);
+  }
+
+  // Whole-Quran prime words count == countPrimesInRange(1, totalWords)
+  const allGlobalWords = extractPrimeWords(hafsIndex, 'quran', 'global');
+  assert.equal(allGlobalWords.length, countPrimesInRange(1, hafsIndex.totalWords));
+  // Spot check against index.getWordPosition
+  for (const sampleIdx of [0, 50, 500, allGlobalWords.length - 1]) {
+    const item = allGlobalWords[sampleIdx];
+    const direct = hafsIndex.getWordPosition(item.globalPosition);
+    assert.ok(direct);
+    assert.strictEqual(item.word, direct.word);
+  }
+
+  // Al-Fatihah letters local & global
+  const fatihahLocalLetters = extractPrimeLetters(hafsIndex, 'surah', 'local', 1);
+  const fatihahBounds = hafsIndex.getSurahBounds(1)!;
+  assert.equal(fatihahLocalLetters.length, countPrimesInRange(1, fatihahBounds.totalChars));
+  for (const l of fatihahLocalLetters) {
+    const direct = hafsIndex.getCharPositionInSurah(1, l.localPosition);
+    assert.ok(direct);
+    assert.equal(l.letter.grapheme, direct.grapheme);
+    assert.equal(l.letter.canonical, direct.canonicalLetter);
+    assert.equal(l.globalPosition, direct.globalCharIndex);
+  }
+
+  // Whole-Quran letters global count == countPrimesInRange(1, totalChars)
+  const allGlobalLetters = extractPrimeLetters(hafsIndex, 'quran', 'global');
+  assert.equal(allGlobalLetters.length, countPrimesInRange(1, hafsIndex.totalChars));
+  const lastLetter = allGlobalLetters[allGlobalLetters.length - 1];
+  const directLast = hafsIndex.getCharPosition(lastLetter.globalPosition);
+  assert.ok(directLast);
+  assert.equal(lastLetter.letter.canonical, directLast.canonicalLetter);
+});
+
+test('4. Automatically adapts to Mushaf switching (Hafs vs Warsh) and Statistical Standards switching', () => {
+  const hafsBaseline = getCachedQuranicPositionIndex(HAFS_CORPUS, BASELINE_STANDARD_PROFILE);
+  const warshBaseline = getCachedQuranicPositionIndex(WARSH_CORPUS, BASELINE_STANDARD_PROFILE);
+
+  // Mushaf difference: 6,236 vs 6,214 verses
+  assert.equal(hafsBaseline.totalVerses, 6236);
+  assert.equal(warshBaseline.totalVerses, 6214);
+  const hafsGlobalVerses = extractPrimeVerses(hafsBaseline, 'quran', 'global');
+  const warshGlobalVerses = extractPrimeVerses(warshBaseline, 'quran', 'global');
+  assert.equal(hafsGlobalVerses.length, countPrimesInRange(1, 6236));
+  assert.equal(warshGlobalVerses.length, countPrimesInRange(1, 6214));
+  assert.notEqual(hafsGlobalVerses.length, warshGlobalVerses.length);
+
+  // Statistical Standard difference: Baseline vs Independent Hamza & Shaddah + Multi-Unit (1->2 decomposition)
+  const shaddahAndMultiProfile = {
+    ...BASELINE_STANDARD_PROFILE,
+    id: 'test_shaddah_and_multi',
+    name: 'معيار فك التشديد وتفكيك الوحدات للاختبار',
+    hash: 'test_shaddah_and_multi_hash_v1',
+    mappingRules: {
+      ...BASELINE_STANDARD_PROFILE.mappingRules,
+      '\u0670': {
+        sourceGrapheme: '\u0670',
+        sourceName: 'ألف خنجرية',
+        action: 'map_multi' as const,
+        targetCategoryId: 'alif',
+        producedUnits: ['ا', 'ا'],
+        description: 'تفكيك الألف الخنجرية إلى وحدتين لاختبار الإسناد',
+      },
+    },
+    contextualRules: BASELINE_STANDARD_PROFILE.contextualRules.map((r) =>
+      r.id === 'rule_shaddah_gemination' ? { ...r, enabled: true } : { ...r }
+    ),
+  };
+
+  const hafsCustom = getCachedQuranicPositionIndex(HAFS_CORPUS, shaddahAndMultiProfile);
+  const hafsHamza = getCachedQuranicPositionIndex(HAFS_CORPUS, INDEPENDENT_HAMZA_PROFILE);
+
+  assert.notEqual(hafsBaseline.totalChars, hafsCustom.totalChars);
+  const baseLetters = extractPrimeLetters(hafsBaseline, 'surah', 'local', 2);
+  const customLetters = extractPrimeLetters(hafsCustom, 'surah', 'local', 2);
+  assert.notEqual(baseLetters.length, customLetters.length);
+
+  // Verify 1->N decomposed units provenance is preserved identically to QuranicPositionIndex
+  const decomposedItem = customLetters.find((item) => item.letter.isDecomposedUnit === true);
+  assert.ok(decomposedItem, 'Decomposed 1->N units from custom standard must preserve provenance');
+  assert.equal(decomposedItem.letter.totalUnitsFromGrapheme, 2);
+  const directDecomposed = hafsCustom.getCharPositionInSurah(2, decomposedItem.localPosition);
+  assert.ok(directDecomposed);
+  assert.equal(directDecomposed.isDecomposedUnit, true);
+  assert.equal(directDecomposed.provenanceNote, decomposedItem.letter.provenanceNote);
+
+  // Verify Shaddah contextual provenanceNote is also preserved identically
+  const shaddahItem = customLetters.find((item) =>
+    item.letter.provenanceNote?.includes('فك إدغام الشدة')
+  );
+  assert.ok(shaddahItem, 'Shaddah geminated unit provenance must be preserved');
+  const directShaddah = hafsCustom.getCharPositionInSurah(2, shaddahItem.localPosition);
+  assert.equal(directShaddah?.provenanceNote, shaddahItem.letter.provenanceNote);
+
+  // Independent Hamza profile assigns 'ء' in prime letters
+  const hamzaLetters = extractPrimeLetters(hafsHamza, 'surah', 'local', 2);
+  const hasIndependentHamza = hamzaLetters.some((item) => item.letter.canonical === 'ء');
+  assert.equal(hasIndependentHamza, true);
+});
+
+test('5. Tool A (Distribution Map): aggregates all 114 surahs accurately for local and global modes', () => {
+  const hafsIndex = getCachedQuranicPositionIndex(HAFS_CORPUS, BASELINE_STANDARD_PROFILE);
+
+  const localWordDist = computePrimeDistribution(hafsIndex, 'word', 'local');
+  assert.equal(localWordDist.rows.length, 114);
+  assert.equal(localWordDist.totalElements, hafsIndex.totalWords);
+  const sumLocalRows = localWordDist.rows.reduce((acc, r) => acc + r.primeCount, 0);
+  assert.equal(localWordDist.totalPrimes, sumLocalRows);
+
+  const globalWordDist = computePrimeDistribution(hafsIndex, 'word', 'global');
+  assert.equal(globalWordDist.rows.length, 114);
+  // Sum of global prime words across all 114 surahs MUST equal total primes in 1..totalWords
+  assert.equal(globalWordDist.totalPrimes, countPrimesInRange(1, hafsIndex.totalWords));
+
+  // Verify Surah 108 (Al-Kawthar: 3 verses -> local prime verses = {2, 3} => 2 out of 3 => 66.67%)
+  const localVerseDist = computePrimeDistribution(hafsIndex, 'verse', 'local');
+  const kawthar = localVerseDist.rows.find((r) => r.surahNumber === 108);
+  assert.ok(kawthar);
+  assert.equal(kawthar.totalInSurah, 3);
+  assert.equal(kawthar.primeCount, 2);
+  assert.ok(Math.abs(kawthar.percentage - (2 / 3) * 100) < 0.001);
+});
+
+test('6. Tool B (Numerical Relation Detector): evaluates relations transparently across matched & unmatched cases', () => {
+  const hafsIndex = getCachedQuranicPositionIndex(HAFS_CORPUS, BASELINE_STANDARD_PROFILE);
+
+  // Test: For prime-ordered surahs, check if surah_total_verses is also prime ('second_is_prime')
+  const res = evaluateNumericalRelation(hafsIndex, {
+    elementKind: 'surah',
+    scope: 'quran',
+    coordinateMode: 'local',
+    onlyPrimePositioned: true,
+    propertyA: 'surah_number',
+    propertyB: 'surah_total_verses',
+    operator: 'second_is_prime',
+  });
+
+  assert.equal(res.totalCount, 30);
+  assert.equal(res.matchedCount + res.unmatchedCount, 30);
+  assert.ok(res.matchedCount > 0 && res.unmatchedCount > 0);
+  // Verify Surah 2 (286 verses -> composite) is in unmatchedItems
+  assert.ok(res.unmatchedItems.some((item) => item.surahNumber === 2 && item.valueB === 286));
+  // Verify Surah 3 (200 verses -> composite) is unmatched, Surah 113 (5 verses -> prime) is matched
+  assert.ok(res.matchedItems.some((item) => item.surahNumber === 113 && item.valueB === 5));
+
+  // Test equality within verse words: word_index_in_verse == word_char_count in Surah 1
+  const wordRel = evaluateNumericalRelation(hafsIndex, {
+    elementKind: 'word',
+    scope: 'surah',
+    surahNumber: 1,
+    coordinateMode: 'local',
+    onlyPrimePositioned: true,
+    propertyA: 'word_index_in_verse',
+    propertyB: 'word_char_count',
+    operator: 'eq',
+  });
+  assert.equal(wordRel.totalCount, 10);
+  assert.equal(wordRel.matchedCount + wordRel.unmatchedCount, 10);
+});
+
+test('7. Tool C (Hypothesis Testing Lab): supports AND/OR multi-conditions and always exposes counterexamples', () => {
+  const hafsIndex = getCachedQuranicPositionIndex(HAFS_CORPUS, BASELINE_STANDARD_PROFILE);
+
+  const hypothesisAnd = {
+    id: 'test-and',
+    title: 'فرضية اختبار الآيات',
+    elementKind: 'verse' as const,
+    scope: 'surah' as const,
+    surahNumber: 1,
+    coordinateMode: 'local' as const,
+    onlyPrimePositioned: true,
+    logicalOperator: 'AND' as const,
+    conditions: [
+      { id: 'c1', property: 'verse_word_count' as const, operator: 'is_prime' as const },
+      { id: 'c2', property: 'verse_char_count' as const, operator: 'gt' as const, targetValue: 15 },
+    ],
+  };
+
+  const evalAnd = evaluateHypothesis(hafsIndex, hypothesisAnd);
+  // Fatihah prime local verses are: 2, 3, 5, 7 (4 verses)
+  assert.equal(evalAnd.totalEvaluated, 4);
+  assert.equal(evalAnd.matchedCount + evalAnd.failedCount, 4);
+  assert.equal(evalAnd.matchedCases.length, evalAnd.matchedCount);
+  assert.equal(evalAnd.failedCases.length, evalAnd.failedCount);
+  // Both matched and failed cases exist and expose per-condition breakdowns
+  assert.ok(evalAnd.failedCount > 0, 'Counterexamples must be populated when conditions fail');
+  for (const failed of evalAnd.failedCases) {
+    assert.equal(failed.passed, false);
+    assert.equal(failed.conditionEvaluations.length, 2);
+  }
+
+  // Test OR operator on the same conditions yields >= matched count
+  const evalOr = evaluateHypothesis(hafsIndex, {
+    ...hypothesisAnd,
+    id: 'test-or',
+    logicalOperator: 'OR',
+  });
+  assert.equal(evalOr.totalEvaluated, 4);
+  assert.ok(evalOr.matchedCount >= evalAnd.matchedCount);
+
+  // Neutral Arabic statement must not contain miracle/intentionality framing
+  const stmt = formatHypothesisStatement(hypothesisAnd);
+  assert.ok(stmt.includes('اختبار ما إذا كانت'));
+  assert.doesNotMatch(stmt, /إعجاز|معجزة/);
+});
+
+test('8. UI Components render cleanly in RTL without static rounded-full pills and wire Jump-to-Reader navigation', () => {
+  const hafsIndex = getCachedQuranicPositionIndex(HAFS_CORPUS, BASELINE_STANDARD_PROFILE);
+  const noop = () => {};
+
+  const htmlSurahs = renderToStaticMarkup(
+    React.createElement(PrimeSurahsSection, {
+      index: hafsIndex,
+      onOpenInReader: noop,
+      onInspectSurah: noop,
+    })
+  );
+  assert.match(htmlSurahs, /سُورَةُ البَقَرَةِ|البَقَرَةِ/);
+  assert.match(htmlSurahs, /فتح في المصحف/);
+
+  const htmlVerses = renderToStaticMarkup(
+    React.createElement(PrimeVersesSection, {
+      index: hafsIndex,
+      scope: 'surah',
+      surahNumber: 1,
+      onScopeChange: noop,
+      onSurahChange: noop,
+      onOpenInReader: noop,
+    })
+  );
+  assert.match(htmlVerses, /الموضع المحلي/);
+  assert.match(htmlVerses, /الموضع العام/);
+
+  const htmlWords = renderToStaticMarkup(
+    React.createElement(PrimeWordsSection, {
+      index: hafsIndex,
+      scope: 'surah',
+      surahNumber: 1,
+      onScopeChange: noop,
+      onSurahChange: noop,
+      onOpenInReader: noop,
+    })
+  );
+  assert.match(htmlWords, /تجميع حسب السورة/);
+  assert.match(htmlWords, /تجميع حسب الكلمة/);
+
+  const htmlLetters = renderToStaticMarkup(
+    React.createElement(PrimeLettersSection, {
+      index: hafsIndex,
+      scope: 'surah',
+      surahNumber: 1,
+      onScopeChange: noop,
+      onSurahChange: noop,
+      onOpenInReader: noop,
+    })
+  );
+  assert.match(htmlLetters, /وحدة حرفية|جميع الحروف/);
+
+  const htmlDist = renderToStaticMarkup(
+    React.createElement(PrimeDistributionMap, {
+      index: hafsIndex,
+      onNavigateToSurahResults: noop,
+      onOpenInReader: noop,
+    })
+  );
+  assert.match(htmlDist, /خريطة التوزيع الأولي/);
+
+  const htmlRel = renderToStaticMarkup(
+    React.createElement(PrimeRelationsDetector, {
+      index: hafsIndex,
+      onOpenInReader: noop,
+    })
+  );
+  assert.match(htmlRel, /كاشف العلاقات العددية/);
+
+  const htmlHyp = renderToStaticMarkup(
+    React.createElement(PrimeHypothesisLab, {
+      index: hafsIndex,
+      activeMushafLabel: 'حفص عن عاصم',
+      activeProfileId: BASELINE_STANDARD_PROFILE.id,
+      activeProfileName: BASELINE_STANDARD_PROFILE.name,
+      onOpenInReader: noop,
+    })
+  );
+  assert.match(htmlHyp, /مختبر الفرضيات/);
+  assert.match(htmlHyp, /الحالات المخالفة/);
+
+  // Verify zero rounded-full pills across all primePositions components
+  const uiDir = path.resolve(process.cwd(), 'src/components/primePositions');
+  for (const file of fs.readdirSync(uiDir)) {
+    const content = fs.readFileSync(path.join(uiDir, file), 'utf8');
+    assert.doesNotMatch(
+      content,
+      /rounded-full/,
+      `${file} must follow zero-pill editorial design guidelines (no rounded-full)`
+    );
+  }
+
+  // Verify PrimePositionsLab connects jumpToReaderVerse from QuranCorpusContext
+  const labSrc = fs.readFileSync(path.join(uiDir, 'PrimePositionsLab.tsx'), 'utf8');
+  assert.match(labSrc, /getCachedQuranicPositionIndex\(corpus,\s*activeProfile\)/);
+  assert.match(labSrc, /jumpToReaderVerse\(surahNumber,\s*verseNumber\)/);
+});

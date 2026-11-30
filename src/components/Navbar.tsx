@@ -106,6 +106,12 @@ export const Navbar: React.FC<NavbarProps> = ({
             icon: Hash,
           },
           {
+            id: 'prime-positions',
+            label: 'فهرس المواضع الأولية',
+            desc: 'استكشاف السور والآيات والكلمات والحروف ذات المواضع الأولية والعلاقات العددية',
+            icon: Sparkles,
+          },
+          {
             id: 'dashboard',
             label: 'لوحة الإحصاءات',
             desc: 'المؤشرات العامة والموازين الكلية للسور والآيات',

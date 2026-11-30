@@ -17,6 +17,7 @@ import { LexicalRichnessLab } from './components/LexicalRichnessLab';
 import { WordComparatorLab } from './components/WordComparatorLab';
 import { OpeningsAndFamiliesLab } from './components/OpeningsAndFamiliesLab';
 import { QuranicPositionExplorer } from './components/QuranicPositionExplorer';
+import { PrimePositionsLab } from './components/primePositions/PrimePositionsLab';
 import { StatisticalStandardsLab } from './components/StatisticalStandardsLab';
 import { SurahDetailModal, SurahDetailTabId } from './components/SurahDetailModal';
 import { Dashboard } from './components/Dashboard';
@@ -67,6 +68,7 @@ function AppContent() {
     | 'quran-reader' 
     | 'explorer' 
     | 'position-explorer'
+    | 'prime-positions'
     | 'comparator' 
     | 'letters' 
     | 'verse-endings'
@@ -85,6 +87,7 @@ function AppContent() {
     if (tab === 'quran-reader') return 'quran-reader';
     if (tab === 'explorer') return 'explorer';
     if (tab === 'position-explorer') return 'position-explorer';
+    if (tab === 'prime-positions') return 'prime-positions';
     if (tab === 'comparator') return 'comparator';
     if (tab === 'meccan-medinan') return 'meccan-medinan';
     if (tab === 'verse-endings') return 'verse-endings';
@@ -116,6 +119,7 @@ const TAB_LABELS: Record<ActiveTab, string> = {
   'quran-reader': 'قراءة المصحف',
   'explorer': 'فهرس السور',
   'position-explorer': 'فهرس المواضع القرآنية',
+  'prime-positions': 'فهرس المواضع الأولية',
   'dashboard': 'لوحة الإحصاءات',
   'comparator': 'مقارنة السور',
   'mushaf-direct': 'مقارنة آيات المصحفين',
@@ -474,6 +478,15 @@ const TAB_LABELS: Record<ActiveTab, string> = {
           {visitedFamilies.has('position-explorer') && (
             <div style={{ display: activeTab === 'position-explorer' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
               <QuranicPositionExplorer 
+                onOpenInReader={handleOpenInReader}
+              />
+            </div>
+          )}
+
+          {/* 2.2 فهرس المواضع الأولية */}
+          {visitedFamilies.has('prime-positions') && (
+            <div style={{ display: activeTab === 'prime-positions' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
+              <PrimePositionsLab
                 onOpenInReader={handleOpenInReader}
               />
             </div>

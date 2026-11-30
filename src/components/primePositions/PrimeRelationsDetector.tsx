@@ -1,0 +1,448 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { BookOpen, Play, GitCompare } from 'lucide-react';
+import { QuranicPositionIndex } from '../../utils/quranicPositionIndex';
+import {
+  evaluateNumericalRelation,
+  getPropertiesForElementKind,
+  NumericPropertyKey,
+  PrimeCoordinateMode,
+  PrimeElementKind,
+  PrimeScope,
+  RELATION_OPERATORS,
+  RelationEvaluationResult,
+  RelationOperator,
+  RelationQueryConfig,
+} from '../../utils/primePositionsEngine';
+import { formatSurahName } from '../../utils/arabic';
+import { ResearchCard } from '../ui/ResearchCard';
+import { SectionHeader } from '../ui/SectionHeader';
+import { SegmentedControl } from '../ui/SegmentedControl';
+import { StatChip } from '../ui/StatChip';
+import { ResearchButton } from '../ui/ResearchButton';
+import { PaginationBar } from './PaginationBar';
+
+interface PrimeRelationsDetectorProps {
+  index: QuranicPositionIndex;
+  onOpenInReader: (surahNumber: number, verseNumber?: number) => void;
+}
+
+const PAGE_SIZE = 20;
+
+export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
+  index,
+  onOpenInReader,
+}) => {
+  const [elementKind, setElementKind] = useState<PrimeElementKind>('word');
+  const [scope, setScope] = useState<PrimeScope>('surah');
+  const [surahNumber, setSurahNumber] = useState<number>(1);
+  const [coordinateMode, setCoordinateMode] = useState<PrimeCoordinateMode>('local');
+  const [onlyPrimePositioned, setOnlyPrimePositioned] = useState<boolean>(true);
+  const [propertyA, setPropertyA] = useState<NumericPropertyKey>('word_local_pos');
+  const [propertyB, setPropertyB] = useState<NumericPropertyKey>('word_char_count');
+  const [operator, setOperator] = useState<RelationOperator>('eq');
+
+  const [committedConfig, setCommittedConfig] = useState<RelationQueryConfig>({
+    elementKind: 'word',
+    scope: 'surah',
+    surahNumber: 1,
+    coordinateMode: 'local',
+    onlyPrimePositioned: true,
+    propertyA: 'word_local_pos',
+    propertyB: 'word_char_count',
+    operator: 'eq',
+  });
+
+  const [resultTab, setResultTab] = useState<'matched' | 'unmatched'>('matched');
+  const [page, setPage] = useState(1);
+
+  const availableProperties = useMemo(
+    () => getPropertiesForElementKind(elementKind),
+    [elementKind]
+  );
+
+  // Keep propertyA & propertyB valid when elementKind changes
+  const handleElementKindChange = (nextKind: PrimeElementKind) => {
+    setElementKind(nextKind);
+    const props = getPropertiesForElementKind(nextKind);
+    const keys = new Set(props.map((p) => p.key));
+    if (!keys.has(propertyA)) {
+      setPropertyA(props[0].key);
+    }
+    if (!keys.has(propertyB)) {
+      setPropertyB(props[Math.min(1, props.length - 1)].key);
+    }
+  };
+
+  const applyPresetExample = (preset: RelationQueryConfig) => {
+    setElementKind(preset.elementKind);
+    setScope(preset.scope);
+    setSurahNumber(preset.surahNumber ?? 1);
+    setCoordinateMode(preset.coordinateMode);
+    setOnlyPrimePositioned(preset.onlyPrimePositioned);
+    setPropertyA(preset.propertyA);
+    setPropertyB(preset.propertyB);
+    setOperator(preset.operator);
+    setCommittedConfig(preset);
+    setPage(1);
+    setResultTab('matched');
+  };
+
+  const handleRun = () => {
+    setCommittedConfig({
+      elementKind,
+      scope,
+      surahNumber: scope === 'surah' ? surahNumber : undefined,
+      coordinateMode,
+      onlyPrimePositioned,
+      propertyA,
+      propertyB,
+      operator,
+    });
+    setPage(1);
+  };
+
+  const evaluation: RelationEvaluationResult = useMemo(
+    () => evaluateNumericalRelation(index, committedConfig),
+    [index, committedConfig]
+  );
+
+  useEffect(() => {
+    setPage(1);
+  }, [resultTab, evaluation]);
+
+  const activeItems =
+    resultTab === 'matched' ? evaluation.matchedItems : evaluation.unmatchedItems;
+  const totalPages = Math.max(1, Math.ceil(activeItems.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedItems = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return activeItems.slice(start, start + PAGE_SIZE);
+  }, [activeItems, safePage]);
+
+  return (
+    <div className="space-y-4">
+      <ResearchCard padding="md">
+        <SectionHeader
+          title="كاشف العلاقات العددية بين المواضع والخصائص"
+          subtitle="أداة عامة لاختبار العلاقات الرياضية بين أي خاصيتين عدديتين للعناصر القرآنية وسياقها الهرمي (السورة، الآية، الكلمة، الحرف)"
+        />
+
+        {/* Quick illustrative examples demonstrating capability (not fixed logic) */}
+        <div className="mb-4 p-3 rounded-[6px] bg-[#FAF8F2] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F]">
+          <div className="text-[11px] font-bold text-[#7B8885] dark:text-[#8B9B96] mb-2">
+            أمثلة استرشادية لتهيئة الاختبار (تُضبط في نفس المحرك العام):
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                applyPresetExample({
+                  elementKind: 'word',
+                  scope: 'quran',
+                  coordinateMode: 'local',
+                  onlyPrimePositioned: true,
+                  propertyA: 'word_local_pos',
+                  propertyB: 'word_char_count',
+                  operator: 'eq',
+                })
+              }
+              className="px-2.5 py-1 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] hover:border-[#1A5C5C] text-xs text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer"
+            >
+              موضع الكلمة الأولي المحلي = عدد حروفها
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                applyPresetExample({
+                  elementKind: 'verse',
+                  scope: 'quran',
+                  coordinateMode: 'local',
+                  onlyPrimePositioned: true,
+                  propertyA: 'verse_local_pos',
+                  propertyB: 'verse_char_count',
+                  operator: 'second_is_prime',
+                })
+              }
+              className="px-2.5 py-1 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] hover:border-[#1A5C5C] text-xs text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer"
+            >
+              آية بموضع أولي وعدد حروفها أولي
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                applyPresetExample({
+                  elementKind: 'verse',
+                  scope: 'quran',
+                  coordinateMode: 'local',
+                  onlyPrimePositioned: true,
+                  propertyA: 'surah_number',
+                  propertyB: 'verse_local_pos',
+                  operator: 'eq',
+                })
+              }
+              className="px-2.5 py-1 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] hover:border-[#1A5C5C] text-xs text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer"
+            >
+              رقم السورة = رقم الآية الأولي
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                applyPresetExample({
+                  elementKind: 'letter',
+                  scope: 'surah',
+                  surahNumber: 1,
+                  coordinateMode: 'local',
+                  onlyPrimePositioned: true,
+                  propertyA: 'letter_local_pos',
+                  propertyB: 'word_local_pos',
+                  operator: 'multiple_of',
+                })
+              }
+              className="px-2.5 py-1 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] hover:border-[#1A5C5C] text-xs text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer"
+            >
+              موضع الحرف الأولي مضاعف لموضع كلمته
+            </button>
+          </div>
+        </div>
+
+        {/* Configuration Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 mb-4">
+          <div className="space-y-1.5">
+            <label className="block text-xs font-bold text-[#53605E] dark:text-[#B7C1BC]">مستوى التحليل:</label>
+            <SegmentedControl<PrimeElementKind>
+              size="sm"
+              fullWidth
+              value={elementKind}
+              onChange={handleElementKindChange}
+              options={[
+                { value: 'surah', label: 'السور' },
+                { value: 'verse', label: 'الآيات' },
+                { value: 'word', label: 'الكلمات' },
+                { value: 'letter', label: 'الحروف' },
+              ]}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="block text-xs font-bold text-[#53605E] dark:text-[#B7C1BC]">نطاق الفحص:</label>
+            <div className="flex items-center gap-2">
+              <SegmentedControl<PrimeScope>
+                size="sm"
+                value={scope}
+                onChange={setScope}
+                options={[
+                  { value: 'quran', label: 'القرآن كاملاً' },
+                  { value: 'surah', label: 'سورة محددة' },
+                ]}
+              />
+              {scope === 'surah' && (
+                <select
+                  value={surahNumber}
+                  onChange={(e) => setSurahNumber(parseInt(e.target.value, 10))}
+                  className="flex-1 min-w-[130px] px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#0F1419] dark:text-[#F4F0E7]"
+                >
+                  {index.surahBounds.map((b) => (
+                    <option key={b.surahNumber} value={b.surahNumber}>
+                      {b.surahNumber}. {formatSurahName(b.surahName)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="block text-xs font-bold text-[#53605E] dark:text-[#B7C1BC]">مرجعية الموضع والتصفية:</label>
+            <div className="flex flex-wrap items-center gap-2">
+              <SegmentedControl<PrimeCoordinateMode>
+                size="sm"
+                value={coordinateMode}
+                onChange={setCoordinateMode}
+                options={[
+                  { value: 'local', label: 'محلي' },
+                  { value: 'global', label: 'عام' },
+                ]}
+              />
+              <label className="inline-flex items-center gap-1.5 text-xs text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={onlyPrimePositioned}
+                  onChange={(e) => setOnlyPrimePositioned(e.target.checked)}
+                  className="accent-[#1A5C5C]"
+                />
+                <span>المواضع الأولية فقط</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        {/* Property A, Operator, Property B */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-3 rounded-[6px] bg-[#F1ECE0] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] mb-4">
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+              العنصر والخاصية الأولى:
+            </label>
+            <select
+              value={propertyA}
+              onChange={(e) => setPropertyA(e.target.value as NumericPropertyKey)}
+              className="w-full px-2.5 py-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#172322] text-xs text-[#0F1419] dark:text-[#F4F0E7]"
+            >
+              {availableProperties.map((p) => (
+                <option key={p.key} value={p.key}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+              العلاقة الرياضية:
+            </label>
+            <select
+              value={operator}
+              onChange={(e) => setOperator(e.target.value as RelationOperator)}
+              className="w-full px-2.5 py-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#172322] text-xs text-[#0F1419] dark:text-[#F4F0E7]"
+            >
+              {RELATION_OPERATORS.map((op) => (
+                <option key={op.value} value={op.value}>
+                  {op.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+              العنصر والخاصية الثانية:
+            </label>
+            <select
+              value={propertyB}
+              onChange={(e) => setPropertyB(e.target.value as NumericPropertyKey)}
+              className="w-full px-2.5 py-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#172322] text-xs text-[#0F1419] dark:text-[#F4F0E7]"
+            >
+              {availableProperties.map((p) => (
+                <option key={p.key} value={p.key}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <ResearchButton variant="primary" icon={<Play className="w-3.5 h-3.5" />} onClick={handleRun}>
+            فحص العلاقة العددية
+          </ResearchButton>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <StatChip label="الحالات الكلية" value={evaluation.totalCount.toLocaleString()} variant="neutral" />
+            <StatChip label="المتطابقة" value={evaluation.matchedCount.toLocaleString()} variant="teal" />
+            <StatChip label="غير المتطابقة" value={evaluation.unmatchedCount.toLocaleString()} variant="gold" />
+            <StatChip label="نسبة التطابق" value={`${evaluation.matchPercentage.toFixed(2)}%`} variant="neutral" />
+          </div>
+        </div>
+      </ResearchCard>
+
+      {/* Results Switcher & Table */}
+      <ResearchCard padding="md" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+            <GitCompare className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
+            <span>سجل الحالات المفحوصة</span>
+          </div>
+
+          <SegmentedControl<'matched' | 'unmatched'>
+            size="sm"
+            value={resultTab}
+            onChange={setResultTab}
+            options={[
+              {
+                value: 'matched',
+                label: 'الحالات المتطابقة',
+                count: evaluation.matchedCount.toLocaleString(),
+              },
+              {
+                value: 'unmatched',
+                label: 'الحالات غير المتطابقة',
+                count: evaluation.unmatchedCount.toLocaleString(),
+              },
+            ]}
+          />
+        </div>
+
+        {pagedItems.length === 0 ? (
+          <div className="p-6 text-center text-sm text-[#53605E] dark:text-[#B7C1BC]">
+            لا توجد حالات ضمن هذه الفئة لهذه العلاقة.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-right border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-[#DED8C9] dark:border-[#33433F] text-[#7B8885] dark:text-[#8B9B96]">
+                  <th className="py-2 px-2 font-bold">العنصر</th>
+                  <th className="py-2 px-2 font-bold">السورة والآية</th>
+                  <th className="py-2 px-2 font-bold">الموضع المحلي</th>
+                  <th className="py-2 px-2 font-bold">الموضع العام</th>
+                  <th className="py-2 px-2 font-bold">القيمة ١</th>
+                  <th className="py-2 px-2 font-bold">القيمة ٢</th>
+                  <th className="py-2 px-2 font-bold">التحقق الحسابي</th>
+                  <th className="py-2 px-2 font-bold">إجراء</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#DED8C9]/50 dark:divide-[#33433F]/50">
+                {pagedItems.map((item, idx) => (
+                  <tr
+                    key={`${item.globalPosition}-${idx}`}
+                    className="hover:bg-[#F1ECE0]/50 dark:hover:bg-[#121C1B]/60"
+                  >
+                    <td className="py-2 px-2 font-quran text-base text-[#0F1419] dark:text-[#F4F0E7]">
+                      {item.displayText}
+                    </td>
+                    <td className="py-2 px-2">
+                      {formatSurahName(item.surahName)}
+                      {item.verseNumber ? ` (${item.verseNumber})` : ''}
+                    </td>
+                    <td className="py-2 px-2 font-mono tabular-nums text-[#8C6B37] dark:text-[#C5A16A]">
+                      #{item.localPosition.toLocaleString()}
+                    </td>
+                    <td className="py-2 px-2 font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">
+                      #{item.globalPosition.toLocaleString()}
+                    </td>
+                    <td className="py-2 px-2 font-mono tabular-nums font-bold">
+                      {item.valueA.toLocaleString()}
+                    </td>
+                    <td className="py-2 px-2 font-mono tabular-nums font-bold">
+                      {item.valueB.toLocaleString()}
+                    </td>
+                    <td className="py-2 px-2 font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
+                      {item.detailText}
+                    </td>
+                    <td className="py-2 px-2">
+                      <button
+                        type="button"
+                        onClick={() => onOpenInReader(item.surahNumber, item.verseNumber ?? 1)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-[5px] bg-[#1A5C5C]/10 hover:bg-[#1A5C5C]/20 text-[#1A5C5C] dark:text-[#79A9A0] font-bold cursor-pointer whitespace-nowrap"
+                      >
+                        <BookOpen className="w-3 h-3" />
+                        <span>المصحف</span>
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <PaginationBar
+          page={safePage}
+          totalPages={totalPages}
+          totalItems={activeItems.length}
+          pageSize={PAGE_SIZE}
+          onPageChange={setPage}
+        />
+      </ResearchCard>
+    </div>
+  );
+};

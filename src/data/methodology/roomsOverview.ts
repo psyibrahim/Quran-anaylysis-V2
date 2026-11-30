@@ -713,4 +713,126 @@ export const OVERVIEW_ROOMS_SPECS: readonly ToolMethodologySpec[] = [
       dataFiles: ['src/data/quranCorpus.json', 'src/data/madani/quranCorpus_madani.json'],
     },
   },
+
+  {
+    id: 'room-prime-positions',
+    chapterCode: 'د',
+    group: 'overview',
+    groupLabel: 'المصحف والسور والمؤشرات العامة',
+    title: 'فهرس المواضع الأولية والاستكشاف العددي',
+    roomName: 'فهرس المواضع الأولية',
+    tabId: 'prime-positions',
+    summary:
+      'مختبر بحثي يعتمد مباشرةً على فهرس المواضع المزدوج لاستخراج السور والآيات والكلمات والوحدات الحرفية الواقعة في مواضع أعدادها أولية (محلياً أو عاماً)، مع خريطة توزيع وكاشف علاقات ومختبر فرضيات.',
+    version: '1.0.0',
+    lastUpdated: '2026-11-30',
+    status: 'verified',
+    relatedIds: [
+      'room-position-explorer',
+      'statistical-standards-methodology',
+      'room-quran-reader',
+    ],
+    objectiveAndResearchQuestion:
+      'استخراج كافة العناصر القرآنية التي تقع مواضعها الترتيبية ضمن مجموعة الأعداد الأولية (بدءاً من العدد 2)، ومقارنة توزيعها عبر السور، واختبار العلاقات والفرضيات العددية مع عرض الحالات المتطابقة والمخالفة معاً.',
+    inputDataAndSources:
+      'يقرأ المختبر سلاسل السور والآيات والكلمات والوحدات الحرفية مباشرة من فهرس المواضع النشط وفق القراءة المفعلة والمعيار الإحصائي المختار دون إنشاء فهرس موازٍ.',
+    dataSourceSeparation: {
+      quranText: 'النص القرآني العثماني عبر فهرس المواضع المبني على القراءة النشطة.',
+      preDerivedStats: 'لا يعتمد جداول ثابتة للمواضع الأولية؛ بل يولد غربال الأعداد الأولية ويستخرج المواضع من الفهرس الحي.',
+      lookupAndFallbacks: 'حفظ الفرضيات المختارة محلياً في متصفح الباحث لإعادة اختبارها لاحقاً.',
+    },
+    supportedReadings:
+      'كلا المصحفين (حفص الكوفي وورش المدني) بصورة مستقلة تامة وفق بيانات كل مصحف.',
+    unitOfAnalysisAndCounting:
+      'السور الـ 114، والآيات، والكلمات أو الوحدات التحليلية، والوحدات الإحصائية الحرفية المعتمدة في فهرس المواضع مع حفظ بيانات التفكيك والمصدر.',
+    stepByStepMethodology: [
+      '١. توليد قناع الأعداد الأولية بكفاءة عبر غربال إراتوستينس حتى الحد الأقصى لمواضع النطاق.',
+      '٢. استخراج السور التي تقع أرقامها ضمن الأعداد الأولية، ثم الآيات والكلمات والوحدات الحرفية ذات المواضع الأولية محلياً أو عاماً.',
+      '٣. حساب خريطة التوزيع الأولي لكل سورة ونسبتها من إجمالي مواضع السورة.',
+      '٤. تنفيذ اختبارات العلاقات العددية والفرضيات المركبة مع إظهار الحالات المؤيدة والاستثناءات المخالفة معاً.',
+    ],
+    normalizationAndProcessingRules: [
+      'تتبع جميع عمليات التقطيع والتطبيع وتفكيك الحروف قواعد المعيار الإحصائي المفعّل عبر فهرس المواضع الأصلي دون تعديل.',
+    ],
+    mathematicalFormulas: {
+      narrative: 'يُعدّ الموضع العددي أولياً إذا كان عدداً صحيحاً أكبر من 1 ولا يقبل القسمة إلا على 1 ونفسه:',
+      formulas: [
+        {
+          label: 'الكثافة الأولية داخل السورة',
+          expression: 'R_prime(S) = ( P(S) / T(S) ) × 100%',
+          variables: [
+            { symbol: 'P(S)', meaning: 'عدد المواضع الأولية (المحلية أو العامة) داخل السورة' },
+            { symbol: 'T(S)', meaning: 'إجمالي مواضع العنصر المختار داخل السورة نفسها' },
+          ],
+        },
+      ],
+    },
+    thresholdRegistry: [
+      {
+        name: 'تعريف العدد الأولي المعتمد',
+        value: 'الأعداد الصحيحة p ≥ 2 (العدد 1 مستثنى لأنه ليس أولياً)',
+        classification: 'ثابت رياضي',
+        scope: 'كافة أقسام المختبر وخريطة التوزيع ومختبر الفرضيات',
+        impact: 'يستبعد الموضع رقم 1 من قائمة الأعداد الأولية ويبدأ الاستخراج من الموضع 2.',
+      },
+    ],
+    groupingAndClassificationRules: [
+      'تجميع الكلمات الأولية حسب السورة أو حسب الصيغة اللفظية المعتمدة في الفهرس مع إمكانية التصفية والتصفح.',
+    ],
+    exclusionsAndImpact:
+      'العدد 1 والسور غير الأولية أو العناصر ذات المواضع المركبة لا تدخل في قوائم الاستخراج الأولية، بينما يعرض مختبر الفرضيات وكاشف العلاقات كلاً من الحالات المتطابقة والمخالفة دون إخفاء.',
+    defaultAndOptionalSettings: {
+      settings: [
+        {
+          name: 'نوع الموضع',
+          defaultValue: 'الموضع المحلي داخل السورة',
+          options: 'الموضع المحلي داخل السورة | الموضع العام في المصحف',
+          effect: 'يحدد المرجعية الترتيبية التي يُختبر على أساسها كون الموضع عدداً أولياً.',
+        },
+      ],
+    },
+    recalculableExample: {
+      title: 'استخراج أولى الكلمات ذات المواضع الأولية في سورة الفاتحة',
+      queryOrInput: 'سورة الفاتحة — الموضع المحلي للكلمات',
+      quranVerseRef: 'الفاتحة: 1',
+      uthmaniSample: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
+      steps: [
+        'الكلمة رقم 1 («بِسْمِ») مستبعدة لأن 1 ليس عدداً أولياً.',
+        'الكلمة رقم 2 («ٱللَّهِ») و3 («ٱلرَّحْمَٰنِ») تقعان في موضعين أوليين.',
+        'الكلمة رقم 4 («ٱلرَّحِيمِ») مستبعدة لأن 4 عدد مركب.',
+      ],
+      outputSummary: 'تُعرض الكلمات عند المواضع الأولية مع موضعيها المحلي والعام وسبب ظهورها ورابط فتح الآية في المصحف.',
+    },
+    verificationAndTests: {
+      summary: 'اختبارات مستقلة لوحدة الأعداد الأولية وللتكامل مع فهرس المواضع وتبديل المصحف والمعيار الإحصائي.',
+      automatedTests: [
+        'التحقق من استبعاد 1 والصفر والأعداد السالبة، وأولية 2 و3 و5 و7، وتركيب 4 و9 و15.',
+        'التحقق من تطابق المواضع المحلية والعامة للسور والآيات والكلمات والحروف مع فهرس المواضع في حفص وورش وعند تغيير المعيار.',
+      ],
+      linguisticOrReferenceChecks: ['مراجعة عرض الحالات المخالفة في مختبر الفرضيات وكاشف العلاقات.'],
+      testFiles: ['tests/primePositionsLab.test.ts'],
+      verificationTypeNote: 'اختبارات آلية شاملة لوحدة الرياضيات والتكامل مع فهرس المواضع.',
+    },
+    limitationsAndUnresolved: [
+      'اختبارات الفرضيات والعلاقات عددية وصفية بحتة ولا تستنتج مقاصد دلالية أو أحكاماً تفسيرية.',
+    ],
+    implementationDetails: {
+      components: [
+        'src/components/primePositions/PrimePositionsLab.tsx',
+        'src/components/primePositions/PrimeSurahsSection.tsx',
+        'src/components/primePositions/PrimeVersesSection.tsx',
+        'src/components/primePositions/PrimeWordsSection.tsx',
+        'src/components/primePositions/PrimeLettersSection.tsx',
+        'src/components/primePositions/PrimeDistributionMap.tsx',
+        'src/components/primePositions/PrimeRelationsDetector.tsx',
+        'src/components/primePositions/PrimeHypothesisLab.tsx',
+      ],
+      enginesAndUtils: [
+        'src/utils/primeNumbers.ts',
+        'src/utils/primePositionsEngine.ts',
+        'src/utils/quranicPositionIndex.ts',
+      ],
+      dataFiles: ['src/data/quranCorpus.json', 'src/data/madani/quranCorpus_madani.json'],
+    },
+  },
 ];
