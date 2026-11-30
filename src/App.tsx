@@ -18,7 +18,7 @@ import { WordComparatorLab } from './components/WordComparatorLab';
 import { OpeningsAndFamiliesLab } from './components/OpeningsAndFamiliesLab';
 import { QuranicPositionExplorer } from './components/QuranicPositionExplorer';
 import { StatisticalStandardsLab } from './components/StatisticalStandardsLab';
-import { SurahDetailModal } from './components/SurahDetailModal';
+import { SurahDetailModal, SurahDetailTabId } from './components/SurahDetailModal';
 import { Dashboard } from './components/Dashboard';
 import { MutashabihatLab } from './components/mutashabihat/MutashabihatLab';
 import { WordFrequenciesLab, WORD_FREQUENCIES_LEGACY_STORAGE_KEYS } from './labs/wordFrequencies';
@@ -109,6 +109,7 @@ interface QuickReturnState {
   readerSurah?: number;
   comparatorSurahs?: number[];
   selectedSurahNumber?: number | null;
+  selectedSurahSubTab?: SurahDetailTabId;
 }
 
 const TAB_LABELS: Record<ActiveTab, string> = {
@@ -140,6 +141,8 @@ const TAB_LABELS: Record<ActiveTab, string> = {
 
   const [quickReturn, setQuickReturn] = useState<QuickReturnState | null>(null);
   const [selectedSurahNumber, setSelectedSurahNumber] = useState<number | null>(null);
+  const [surahDetailInitialTab, setSurahDetailInitialTab] = useState<SurahDetailTabId>('letters');
+  const surahDetailSubTabRef = React.useRef<SurahDetailTabId>('letters');
   const [comparatorSurahs, setComparatorSurahs] = useState<number[]>([1, 2]);
   const [isMethodologyOpen, setIsMethodologyOpen] = useState(false);
   const methodologySavedScrollYRef = React.useRef(0);
@@ -188,15 +191,21 @@ const TAB_LABELS: Record<ActiveTab, string> = {
   }, []);
 
   const saveQuickReturn = useCallback(() => {
+    const activeSurahObj = selectedSurahNumber != null
+      ? surahs.find(s => s.number === selectedSurahNumber)
+      : null;
     setQuickReturn({
       tab: activeTab,
-      tabLabel: TAB_LABELS[activeTab] || 'الأداة السابقة',
+      tabLabel: activeSurahObj
+        ? `بصمة ${formatSurahName(activeSurahObj.name)}`
+        : (TAB_LABELS[activeTab] || 'الأداة السابقة'),
       scrollY: typeof window !== 'undefined' ? window.scrollY : 0,
       readerSurah: selectedReaderSurah,
       comparatorSurahs: [...comparatorSurahs],
-      selectedSurahNumber: selectedSurahNumber
+      selectedSurahNumber: selectedSurahNumber,
+      selectedSurahSubTab: selectedSurahNumber != null ? surahDetailSubTabRef.current : undefined
     });
-  }, [activeTab, selectedReaderSurah, comparatorSurahs, selectedSurahNumber]);
+  }, [activeTab, selectedReaderSurah, comparatorSurahs, selectedSurahNumber, surahs]);
 
   const handleQuickNavigate = useCallback((targetTab: ActiveTab) => {
     saveQuickReturn();
@@ -207,13 +216,24 @@ const TAB_LABELS: Record<ActiveTab, string> = {
 
   const handleReturnToPrevious = useCallback(() => {
     if (!quickReturn) return;
-    const { tab, scrollY, readerSurah, comparatorSurahs: prevComp, selectedSurahNumber: prevSurah } = quickReturn;
+    const {
+      tab,
+      scrollY,
+      readerSurah,
+      comparatorSurahs: prevComp,
+      selectedSurahNumber: prevSurah,
+      selectedSurahSubTab: prevSubTab
+    } = quickReturn;
     setQuickReturn(null);
     if (readerSurah !== undefined) {
       setSelectedReaderSurah(readerSurah);
     }
     if (prevComp) {
       setComparatorSurahs(prevComp);
+    }
+    if (prevSubTab) {
+      setSurahDetailInitialTab(prevSubTab);
+      surahDetailSubTabRef.current = prevSubTab;
     }
     setSelectedSurahNumber(prevSurah ?? null);
     markFamilyVisited(tab);
@@ -227,14 +247,14 @@ const TAB_LABELS: Record<ActiveTab, string> = {
 
   // Jump to Quran Reader for a specific surah (and optional specific ayah)
   const handleOpenInReader = useCallback((surahNumber: number, verseNumber?: number) => {
-    if (activeTab !== 'quran-reader') {
+    if (activeTab !== 'quran-reader' || selectedSurahNumber !== null) {
       saveQuickReturn();
     }
     jumpToReaderVerse(surahNumber, verseNumber);
     setSelectedSurahNumber(null);
     markFamilyVisited('quran-reader');
     setActiveTab('quran-reader');
-  }, [activeTab, saveQuickReturn, jumpToReaderVerse, markFamilyVisited]);
+  }, [activeTab, selectedSurahNumber, saveQuickReturn, jumpToReaderVerse, markFamilyVisited]);
 
   const handleOpenMethodology = useCallback(() => {
     if (typeof window !== 'undefined') {
@@ -290,10 +310,14 @@ const TAB_LABELS: Record<ActiveTab, string> = {
   }, [activeTab, saveQuickReturn, markFamilyVisited]);
 
   const handleSelectSurah = useCallback((s: SurahData) => {
+    setSurahDetailInitialTab('letters');
+    surahDetailSubTabRef.current = 'letters';
     setSelectedSurahNumber(s.number);
   }, []);
 
   const handleSelectSurahNumber = useCallback((surahNumber: number) => {
+    setSurahDetailInitialTab('letters');
+    surahDetailSubTabRef.current = 'letters';
     setSelectedSurahNumber(surahNumber);
   }, []);
 
@@ -322,7 +346,7 @@ const TAB_LABELS: Record<ActiveTab, string> = {
   const isMushafActive = activeTab.startsWith('mushaf-');
 
   return (
-    <div className={`min-h-screen font-sans-arabic antialiased flex flex-col transition-colors duration-150 w-full max-w-full overflow-x-hidden ${
+    <div className={`min-h-screen font-sans-arabic antialiased flex flex-col transition-colors duration-150 w-full max-w-full overflow-x-clip ${
       theme === 'light' 
         ? 'bg-[#F7F4EA] text-[#0F1419] selection:bg-[#1A5C5C]/20 selection:text-[#1A5C5C]' 
         : 'bg-[#101817] text-[#F4F0E7] selection:bg-[#2B7470]/35 selection:text-[#F4F0E7]'
@@ -357,9 +381,9 @@ const TAB_LABELS: Record<ActiveTab, string> = {
         className="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 lg:px-6 pt-4 pb-16 min-w-0"
       >
         
-        {/* Quick Return Bar (appears after fast portal jumps - single instance) */}
-        {!selectedSurah && quickReturn && activeTab !== quickReturn.tab && (
-          <div className="mb-4 w-full flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 p-2.5 sm:px-4 sm:py-2.5 rounded-[8px] bg-[#EFECE2] dark:bg-[#122B2A] border border-[#1A5C5C]/30 dark:border-[#B8935F]/40 shadow-xs">
+        {/* Quick Return Bar (appears after fast portal jumps - sticky so it remains reachable while scrolled down) */}
+        {!selectedSurah && quickReturn && (activeTab !== quickReturn.tab || quickReturn.selectedSurahNumber != null) && (
+          <div className="sticky top-2 z-30 mb-4 w-full flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 p-2.5 sm:px-4 sm:py-2.5 rounded-[8px] bg-[#EFECE2]/95 dark:bg-[#122B2A]/95 backdrop-blur-xs border border-[#1A5C5C]/30 dark:border-[#B8935F]/40 shadow-sm">
             <div className="flex items-center gap-2 text-sm font-medium text-[#53605E] dark:text-[#A8BCB9] min-w-0">
               <span className="w-2 h-2 rounded-full bg-[#1A5C5C] dark:bg-[#B8935F] shrink-0"></span>
               <span className="truncate">انتقلت سريعاً من: <strong className="text-[#0F1419] dark:text-[#F4F0E7]">{quickReturn.tabLabel}</strong></span>
@@ -398,6 +422,10 @@ const TAB_LABELS: Record<ActiveTab, string> = {
             allSurahs={surahs}
             similarityMatrix={effectiveSimilarityMatrix}
             onSelectSurah={(s) => setSelectedSurahNumber(s.number)}
+            initialTab={surahDetailInitialTab}
+            onTabChange={(tab) => {
+              surahDetailSubTabRef.current = tab;
+            }}
           />
         )}
 

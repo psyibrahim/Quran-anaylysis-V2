@@ -708,7 +708,8 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     const attemptScroll = () => {
       if (cancelled || !isMountedRef.current) return;
       const el = document.getElementById(`ayah-${targetNum}`);
-      if (el) {
+      const isVisible = !!el && (el.offsetParent !== null || el.getClientRects().length > 0);
+      if (el && isVisible) {
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         setActiveAyahHover(targetNum);
         scheduleAyahHighlight(targetNum);

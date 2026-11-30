@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   BookOpen,
   BarChart2,
@@ -268,15 +268,26 @@ const DEFAULT_METRIC_IDS = [
   'absentCount'
 ];
 
+export type SurahDetailTabId =
+  | 'letters'
+  | 'verse-letters'
+  | 'verse-heatmap'
+  | 'words'
+  | 'ayahs'
+  | 'golden'
+  | 'similarity';
+
 export interface SurahDetailModalProps {
   surah: SurahData | null;
   onClose?: () => void;
   onBack?: () => void;
   onCompareWith: (surahNumber: number) => void;
-  onOpenInReader?: (surahNumber: number) => void;
+  onOpenInReader?: (surahNumber: number, verseNumber?: number) => void;
   allSurahs: SurahData[];
   onSelectSurah: (surah: SurahData) => void;
   similarityMatrix?: number[][];
+  initialTab?: SurahDetailTabId;
+  onTabChange?: (tab: SurahDetailTabId) => void;
 }
 
 export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
@@ -287,7 +298,9 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
   onOpenInReader,
   allSurahs: propAllSurahs,
   onSelectSurah,
-  similarityMatrix
+  similarityMatrix,
+  initialTab,
+  onTabChange
 }) => {
   const handleBack = onBack || onClose || (() => {});
   const { theme } = useTheme();
@@ -327,7 +340,27 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
     return allSurahs.find(s => s.number === initialSurah.number) || initialSurah;
   }, [allSurahs, initialSurah]);
 
-  const [activeTab, setActiveTab] = useState<'letters' | 'verse-letters' | 'verse-heatmap' | 'words' | 'ayahs' | 'golden' | 'similarity'>('letters');
+  const [activeTab, setActiveTabState] = useState<SurahDetailTabId>(initialTab ?? 'letters');
+  const mobileTabRefs = useRef<Partial<Record<SurahDetailTabId, HTMLButtonElement | null>>>({});
+
+  const setActiveTab = useCallback((tab: SurahDetailTabId) => {
+    setActiveTabState(tab);
+    onTabChange?.(tab);
+  }, [onTabChange]);
+
+  useEffect(() => {
+    if (initialTab) {
+      setActiveTabState(initialTab);
+    }
+  }, [initialTab]);
+
+  useEffect(() => {
+    const el = mobileTabRefs.current[activeTab];
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }
+  }, [activeTab]);
+
   const [letterSortBy, setLetterSortBy] = useState<'alphabet' | 'frequency'>('frequency');
   // Default state: collapsed (مطويا افتراضياً) as requested
   const [showMetricsStrip, setShowMetricsStrip] = useState<boolean>(false);
@@ -688,47 +721,90 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
       </ResearchCard>
 
       {/* 3. Mobile / Tablet Compact Horizontal Switcher (< lg) */}
-      <div className="lg:hidden space-y-2">
-        <div
-          className="p-1.5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] flex items-center gap-1 overflow-x-auto scrollbar-none"
-          role="tablist"
-          aria-label="أدوات بصمة السورة"
-        >
-          {subTools.map((t) => {
-            const Icon = t.icon;
-            const active = activeTab === t.id;
-            return (
+      {(() => {
+        const activeToolIndex = subTools.findIndex((t) => t.id === activeTab);
+        const prevTool = activeToolIndex > 0 ? subTools[activeToolIndex - 1] : null;
+        const nextTool = activeToolIndex >= 0 && activeToolIndex < subTools.length - 1 ? subTools[activeToolIndex + 1] : null;
+
+        return (
+          <div className="lg:hidden space-y-2">
+            <div className="p-1.5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] flex items-center gap-1">
               <button
-                key={`mobile-${t.id}`}
                 type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setActiveTab(t.id)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-sans-arabic whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] font-bold shadow-2xs'
-                    : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#EFECE2] dark:hover:bg-[#172322]'
+                onClick={() => prevTool && setActiveTab(prevTool.id)}
+                disabled={!prevTool}
+                aria-label="الأداة السابقة"
+                title={prevTool ? `الأداة السابقة: ${prevTool.label}` : 'الأداة الأولى'}
+                className={`p-1.5 rounded-[6px] border shrink-0 transition-colors ${
+                  prevTool
+                    ? 'border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#0F1419] dark:text-[#F4F0E7] hover:border-[#1A5C5C] dark:hover:border-[#C5A16A] cursor-pointer'
+                    : 'border-transparent text-[#7B8885]/40 dark:text-[#8B9B96]/40 cursor-not-allowed'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span>{t.label}</span>
+                <ChevronRight className="w-4 h-4" />
               </button>
-            );
-          })}
-        </div>
 
-        <div className="flex justify-end">
-          <ResearchButton
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => setShowMetricsStrip(true)}
-            icon={<SlidersHorizontal className="w-3.5 h-3.5 text-[#B8935F] dark:text-[#C5A16A]" />}
-          >
-            <span>المقاييس الإضافية ({preferredMetrics.length})</span>
-          </ResearchButton>
-        </div>
-      </div>
+              <div
+                className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto scrollbar-none"
+                role="tablist"
+                aria-label="أدوات بصمة السورة"
+              >
+                {subTools.map((t) => {
+                  const Icon = t.icon;
+                  const active = activeTab === t.id;
+                  return (
+                    <button
+                      key={`mobile-${t.id}`}
+                      ref={(el) => {
+                        mobileTabRefs.current[t.id] = el;
+                      }}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setActiveTab(t.id)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-sans-arabic whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] font-bold shadow-2xs'
+                          : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#EFECE2] dark:hover:bg-[#172322]'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{t.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => nextTool && setActiveTab(nextTool.id)}
+                disabled={!nextTool}
+                aria-label="الأداة التالية"
+                title={nextTool ? `الأداة التالية: ${nextTool.label}` : 'الأداة الأخيرة'}
+                className={`p-1.5 rounded-[6px] border shrink-0 transition-colors ${
+                  nextTool
+                    ? 'border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#0F1419] dark:text-[#F4F0E7] hover:border-[#1A5C5C] dark:hover:border-[#C5A16A] cursor-pointer'
+                    : 'border-transparent text-[#7B8885]/40 dark:text-[#8B9B96]/40 cursor-not-allowed'
+                }`}
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex justify-end">
+              <ResearchButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setShowMetricsStrip(true)}
+                icon={<SlidersHorizontal className="w-3.5 h-3.5 text-[#B8935F] dark:text-[#C5A16A]" />}
+              >
+                <span>المقاييس الإضافية ({preferredMetrics.length})</span>
+              </ResearchButton>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* 4. Asymmetric Workspace: Sticky RTL Sidebar + Focused Main Viewport */}
       <div className="flex flex-col lg:flex-row items-start gap-4">

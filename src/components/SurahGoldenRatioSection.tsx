@@ -26,7 +26,7 @@ interface SurahGoldenRatioSectionProps {
   surah: SurahData;
   goldenMetrics: GoldenRatioMetrics;
   isLight: boolean;
-  onOpenInReader?: (surahNumber: number) => void;
+  onOpenInReader?: (surahNumber: number, verseNumber?: number) => void;
   activeProfile?: StatisticalStandardProfile;
 }
 
@@ -406,18 +406,21 @@ export const SurahGoldenRatioSection: React.FC<SurahGoldenRatioSectionProps> = (
               {copiedText === 'unified' ? 'نُسخ' : 'نسخ'}
             </ResearchButton>
 
-            {onOpenInReader && (
-              <ResearchButton
-                type="button"
-                variant="primary"
-                size="sm"
-                onClick={() => onOpenInReader(surah.number)}
-                title="فتح في المصحف الشريف"
-                icon={<BookMarked className="w-3.5 h-3.5" />}
-              >
-                المصحف
-              </ResearchButton>
-            )}
+            {onOpenInReader && (() => {
+              const targetReaderVerse = activeVerseDetail?.ayahNumber ?? goldenMetrics.goldenAyahNumber;
+              return (
+                <ResearchButton
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={() => onOpenInReader(surah.number, targetReaderVerse)}
+                  title={`فتح الآية ${targetReaderVerse} في المصحف الشريف`}
+                  icon={<BookMarked className="w-3.5 h-3.5" />}
+                >
+                  المصحف
+                </ResearchButton>
+              );
+            })()}
           </div>
         </div>
 
