@@ -1055,11 +1055,14 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
                             {row.vocalizedPercent}%
                           </td>
                           <td className="px-3 py-2">
-                            <div className="w-24 bg-[#E8E2D6] dark:bg-[#23302D] rounded-[2px] h-1.5 overflow-hidden">
+                            <div
+                              className="w-24 bg-[#E8E2D6] dark:bg-[#23302D] rounded-[2px] h-1.5 overflow-hidden"
+                              title={`${row.plainPercent}%`}
+                            >
                               <div
                                 className="bg-[#1A5C5C] dark:bg-[#2B7470] h-full rounded-[2px]"
                                 style={{
-                                  width: `${Math.min(100, Math.max(0, (row.plainPercent / maxLetterPct) * 100))}%`
+                                  width: `${Math.min(100, Math.max(0, Number(row.plainPercent) || 0))}%`
                                 }}
                               />
                             </div>

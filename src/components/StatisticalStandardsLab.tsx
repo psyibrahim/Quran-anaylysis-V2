@@ -654,15 +654,13 @@ export const StatisticalStandardsLab: React.FC = () => {
                     مختبر المعايير الإحصائية وبصمة السور
                   </h1>
                   <span
-                    className={`px-2 py-0.5 rounded-[4px] text-[11px] font-bold border ${
+                    className={`text-xs font-medium ${
                       isBaselineActive
-                        ? 'bg-[#E8F1EF] dark:bg-[#183130] text-[#1A5C5C] dark:text-[#C5A16A] border-[#1A5C5C]/25 dark:border-[#2B7470]/40'
-                        : 'bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] border-[#B8935F]/40'
+                        ? 'text-[#1A5C5C] dark:text-[#79A9A0]'
+                        : 'text-[#8C6B37] dark:text-[#C5A16A]'
                     }`}
                   >
-                    {isBaselineActive
-                      ? 'المعيار الكانوني (28)'
-                      : activeProfile.name}
+                    · {isBaselineActive ? 'المعيار الكانوني (28)' : activeProfile.name}
                   </span>
                 </div>
 
@@ -691,7 +689,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                     <strong
                       className={`font-mono tabular-nums ${
                         modifiedLettersCount > 0
-                          ? 'text-[#15803D] dark:text-[#22C55E]'
+                          ? 'text-[#1A5C5C] dark:text-[#79A9A0]'
                           : 'text-[#0F1419] dark:text-[#F4F0E7]'
                       }`}
                     >
@@ -706,7 +704,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                     <strong
                       className={
                         isLaamAlifEnabled
-                          ? 'text-[#15803D] dark:text-[#22C55E]'
+                          ? 'text-[#1A5C5C] dark:text-[#79A9A0]'
                           : 'text-[#7B8885] dark:text-[#7D8C87]'
                       }
                     >
@@ -732,12 +730,12 @@ export const StatisticalStandardsLab: React.FC = () => {
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] text-xs font-mono tabular-nums border cursor-pointer transition-colors ${
                     isDark
                       ? 'bg-[#142825] border-[#33433F] text-[#C5A16A] hover:bg-[#1F2E2D]'
-                      : 'bg-[#F1ECE0] border-[#DED8C9] text-[#1A5C5C] hover:bg-[#E8E2D6]'
+                      : 'bg-[#EFECE2] border-[#DED8C9] text-[#1A5C5C] hover:bg-[#E8E2D6]'
                   }`}
                   title="نسخ بصمة التكوين الرقمية"
                 >
                   {copiedHash ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[#15803D] dark:text-[#22C55E]" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#79A9A0]" />
                   ) : (
                     <Copy className="w-3.5 h-3.5" />
                   )}
@@ -869,10 +867,10 @@ export const StatisticalStandardsLab: React.FC = () => {
                   onClick={handleSelectAlphabetPreset}
                   className={`p-2.5 rounded-[6px] border text-right transition-colors cursor-pointer flex flex-col justify-between gap-1.5 ${
                     countingScope === 'alphabet_28'
-                      ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/70 dark:bg-[#183130] ring-1 ring-[#1A5C5C] dark:ring-[#C5A16A]'
+                      ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/80 dark:bg-[#183130] ring-1 ring-[#1A5C5C] dark:ring-[#C5A16A]'
                       : isDark
                         ? 'border-[#33433F] bg-[#142825] hover:border-[#2B7470]'
-                        : 'border-[#DED8C9] bg-[#FFFFFF] hover:border-[#B8935F]'
+                        : 'border-[#DED8C9] bg-[#F7F4EA] hover:bg-[#EFECE2] hover:border-[#B8935F]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -880,7 +878,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                       ا ب ت
                     </span>
                     {isAlphabetScopeActive && (
-                      <span className="text-[10px] font-bold text-[#15803D] dark:text-[#22C55E]">
+                      <span className="text-[10px] font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
                         ✓ نشط
                       </span>
                     )}
@@ -901,10 +899,10 @@ export const StatisticalStandardsLab: React.FC = () => {
                   onClick={handleSelectDotlessPreset}
                   className={`p-2.5 rounded-[6px] border text-right transition-colors cursor-pointer flex flex-col justify-between gap-1.5 ${
                     countingScope === 'phonetic_categories'
-                      ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/70 dark:bg-[#183130] ring-1 ring-[#1A5C5C] dark:ring-[#C5A16A]'
+                      ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/80 dark:bg-[#183130] ring-1 ring-[#1A5C5C] dark:ring-[#C5A16A]'
                       : isDark
                         ? 'border-[#33433F] bg-[#142825] hover:border-[#2B7470]'
-                        : 'border-[#DED8C9] bg-[#FFFFFF] hover:border-[#B8935F]'
+                        : 'border-[#DED8C9] bg-[#F7F4EA] hover:bg-[#EFECE2] hover:border-[#B8935F]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -912,7 +910,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                       ٮ ى ڡ
                     </span>
                     {isDotlessScopeActive && (
-                      <span className="text-[10px] font-bold text-[#15803D] dark:text-[#22C55E]">
+                      <span className="text-[10px] font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
                         ✓ نشط
                       </span>
                     )}
@@ -933,10 +931,10 @@ export const StatisticalStandardsLab: React.FC = () => {
                   onClick={handleSelectHamzaPreset}
                   className={`p-2.5 rounded-[6px] border text-right transition-colors cursor-pointer flex flex-col justify-between gap-1.5 ${
                     countingScope === 'hamza_alif'
-                      ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/70 dark:bg-[#183130] ring-1 ring-[#1A5C5C] dark:ring-[#C5A16A]'
+                      ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/80 dark:bg-[#183130] ring-1 ring-[#1A5C5C] dark:ring-[#C5A16A]'
                       : isDark
                         ? 'border-[#33433F] bg-[#142825] hover:border-[#2B7470]'
-                        : 'border-[#DED8C9] bg-[#FFFFFF] hover:border-[#B8935F]'
+                        : 'border-[#DED8C9] bg-[#F7F4EA] hover:bg-[#EFECE2] hover:border-[#B8935F]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -963,10 +961,10 @@ export const StatisticalStandardsLab: React.FC = () => {
                   onClick={handleSelectLaamAlifPreset}
                   className={`p-2.5 rounded-[6px] border text-right transition-colors cursor-pointer flex flex-col justify-between gap-1.5 ${
                     countingScope === 'laam_alif'
-                      ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/70 dark:bg-[#183130] ring-1 ring-[#1A5C5C] dark:ring-[#C5A16A]'
+                      ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/80 dark:bg-[#183130] ring-1 ring-[#1A5C5C] dark:ring-[#C5A16A]'
                       : isDark
                         ? 'border-[#33433F] bg-[#142825] hover:border-[#2B7470]'
-                        : 'border-[#DED8C9] bg-[#FFFFFF] hover:border-[#B8935F]'
+                        : 'border-[#DED8C9] bg-[#F7F4EA] hover:bg-[#EFECE2] hover:border-[#B8935F]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -974,7 +972,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                       لا
                     </span>
                     {isLaamAlifEnabled && (
-                      <span className="text-[10px] font-bold text-[#15803D] dark:text-[#22C55E]">
+                      <span className="text-[10px] font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
                         ✓ مفعلة
                       </span>
                     )}
@@ -995,10 +993,10 @@ export const StatisticalStandardsLab: React.FC = () => {
                   onClick={() => openResearcherView('presets')}
                   className={`p-2.5 rounded-[6px] border text-right transition-colors cursor-pointer flex flex-col justify-between gap-1.5 ${
                     countingScope === 'custom_standards'
-                      ? 'border-[#B8935F] dark:border-[#C5A16A] bg-[#F7F2E8]/70 dark:bg-[#262118] ring-1 ring-[#B8935F]/50 dark:ring-[#C5A16A]/50'
+                      ? 'border-[#B8935F] dark:border-[#C5A16A] bg-[#F7F2E8]/80 dark:bg-[#262118] ring-1 ring-[#B8935F]/50 dark:ring-[#C5A16A]/50'
                       : isDark
                         ? 'border-[#33433F] bg-[#142825] hover:border-[#C5A16A]/60'
-                        : 'border-[#DED8C9] bg-[#FFFFFF] hover:border-[#B8935F]'
+                        : 'border-[#DED8C9] bg-[#F7F4EA] hover:bg-[#EFECE2] hover:border-[#B8935F]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -1060,7 +1058,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                         className={`w-full pr-8 pl-2.5 py-1 rounded-[6px] border text-xs ${
                           isDark
                             ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
-                            : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
+                            : 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]'
                         }`}
                       />
                     </div>
@@ -1073,7 +1071,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                           ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] border-[#1A5C5C]'
                           : isDark
                             ? 'border-[#33433F] text-[#B7C1BC] hover:bg-[#142825]'
-                            : 'border-[#DED8C9] text-[#53605E] hover:bg-[#F1ECE0]'
+                            : 'border-[#DED8C9] bg-[#F7F4EA] text-[#53605E] hover:bg-[#EFECE2]'
                       }`}
                     >
                       {filterModifiedOnly ? '✓ المعدّلة فقط' : 'عرض الكل'}
@@ -1084,7 +1082,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                     (() => {
                       const p = parseSearchQuery(letterSearchQuery);
                       return p.kind === 'invalid' ? (
-                        <p className="text-[11px] font-bold text-[#BE123C] dark:text-[#F43F5E]">
+                        <p className="text-[11px] font-bold text-[#824436] dark:text-[#C48475]">
                           {p.error}
                         </p>
                       ) : null;
@@ -1094,12 +1092,12 @@ export const StatisticalStandardsLab: React.FC = () => {
 
               {/* Cycle Alert Banner */}
               {cycleAlert && (
-                <div className="p-2.5 rounded-[6px] bg-[#BE123C]/10 border border-[#BE123C]/30 text-[#BE123C] dark:text-[#F43F5E] flex items-center justify-between gap-2 text-xs font-bold">
+                <div className="p-2.5 rounded-[6px] bg-[#824436]/10 dark:bg-[#C48475]/15 border border-[#824436]/30 dark:border-[#C48475]/35 text-[#824436] dark:text-[#C48475] flex items-center justify-between gap-2 text-xs font-bold">
                   <span>{cycleAlert}</span>
                   <button
                     type="button"
                     onClick={() => setCycleAlert(null)}
-                    className="text-xs px-2 py-0.5 rounded-[4px] border border-[#BE123C]/30 hover:bg-[#BE123C]/20 cursor-pointer"
+                    className="text-xs px-2 py-0.5 rounded-[4px] border border-[#824436]/30 dark:border-[#C48475]/35 hover:bg-[#824436]/15 cursor-pointer"
                   >
                     إغلاق
                   </button>
@@ -1111,7 +1109,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                 <div
                   className={`p-2.5 rounded-[6px] border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs ${
                     isLaamAlifEnabled
-                      ? 'bg-[#15803D]/10 border-[#15803D]/30 text-[#0F1419] dark:text-[#F4F0E7]'
+                      ? 'bg-[#E8F1EF] dark:bg-[#183130] border-[#1A5C5C]/30 dark:border-[#2B7470]/50 text-[#0F1419] dark:text-[#F4F0E7]'
                       : 'bg-[#F7F2E8] dark:bg-[#262118] border-[#B8935F]/40 text-[#0F1419] dark:text-[#F4F0E7]'
                   }`}
                 >
@@ -1148,7 +1146,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                   className={`p-2.5 rounded-[6px] border flex flex-col md:flex-row md:items-center justify-between gap-2 text-xs ${
                     isDark
                       ? 'bg-[#142825] border-[#33433F]'
-                      : 'bg-[#F1ECE0] border-[#DED8C9]'
+                      : 'bg-[#EFECE2] border-[#DED8C9]'
                   }`}
                 >
                   <div className="space-y-0.5">
@@ -1156,7 +1154,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                       <span className="font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
                         معيار الفئات غير المنقوطة (رسم المصحف العتيق):
                       </span>
-                      <span className="font-bold text-[#15803D] dark:text-[#22C55E]">
+                      <span className="font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
                         {isDotlessScopeActive ? '✓ مطبق ومفعل' : 'تخصيص يدوي'}
                       </span>
                     </div>
@@ -1214,7 +1212,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                   className={`p-4 rounded-[6px] border text-center text-xs ${
                     isDark
                       ? 'border-[#33433F] bg-[#142825] text-[#B7C1BC]'
-                      : 'border-[#DED8C9] bg-[#FFFFFF] text-[#53605E]'
+                      : 'border-[#DED8C9] bg-[#F7F4EA] text-[#53605E]'
                   }`}
                 >
                   لا توجد حروف مطابقة لمعايير التصفية الحالية.
@@ -1242,10 +1240,10 @@ export const StatisticalStandardsLab: React.FC = () => {
                           isSelected
                             ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF] dark:bg-[#183130] ring-1 ring-[#1A5C5C] dark:ring-[#C5A16A]'
                             : isModified
-                              ? 'border-[#15803D]/55 dark:border-[#22C55E]/50 bg-[#15803D]/5 dark:bg-[#22C55E]/10'
+                              ? 'border-[#1A5C5C]/50 dark:border-[#79A9A0]/50 bg-[#E8F1EF]/70 dark:bg-[#183130]/90'
                               : isDark
                                 ? 'border-[#33433F] bg-[#142825] hover:border-[#2B7470]'
-                                : 'border-[#DED8C9] bg-[#FFFFFF] hover:border-[#B8935F]'
+                                : 'border-[#DED8C9] bg-[#F7F4EA] hover:bg-[#EFECE2] hover:border-[#B8935F]'
                         }`}
                       >
                         {/* Top: Select checkbox + Arabic letter glyph + inline quick reset */}
@@ -1320,10 +1318,10 @@ export const StatisticalStandardsLab: React.FC = () => {
                             }
                             className={`w-full min-w-0 py-0.5 px-1 rounded-[4px] text-[10px] font-bold border cursor-pointer ${
                               isModified
-                                ? 'bg-[#15803D]/12 border-[#15803D]/40 text-[#15803D] dark:text-[#22C55E]'
+                                ? 'bg-[#1A5C5C]/12 dark:bg-[#2B7470]/25 border-[#1A5C5C]/40 dark:border-[#79A9A0]/45 text-[#1A5C5C] dark:text-[#79A9A0]'
                                 : isDark
                                   ? 'bg-[#172322] border-[#33433F] text-[#F4F0E7]'
-                                  : 'bg-[#F1ECE0] border-[#DED8C9] text-[#0F1419]'
+                                  : 'bg-[#EFECE2] border-[#DED8C9] text-[#0F1419]'
                             }`}
                             title={`إسناد حرف ${item.name}`}
                           >
@@ -1376,7 +1374,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                       className={`py-1 px-2 rounded-[6px] border text-xs font-bold cursor-pointer ${
                         isDark
                           ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
-                          : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
+                          : 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]'
                       }`}
                     >
                       <option value="" disabled>
@@ -1414,7 +1412,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                 className={`p-2.5 rounded-[6px] border text-xs space-y-2 ${
                   isDark
                     ? 'bg-[#142825]/80 border-[#33433F]'
-                    : 'bg-[#F1ECE0]/70 border-[#DED8C9]'
+                    : 'bg-[#EFECE2]/80 border-[#DED8C9]'
                 }`}
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -1434,7 +1432,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                             ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] border-[#1A5C5C]'
                             : isDark
                               ? 'border-[#33433F] text-[#B7C1BC] hover:bg-[#1F2E2D]'
-                              : 'border-[#DED8C9] text-[#53605E] hover:bg-[#FFFFFF]'
+                              : 'border-[#DED8C9] bg-[#F7F4EA] text-[#53605E] hover:bg-[#E8E2D6]'
                         }`}
                       >
                         {sample.label}
@@ -1453,7 +1451,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                       className={`w-full px-2.5 py-1.5 rounded-[6px] border text-xs font-sans-arabic ${
                         isDark
                           ? 'bg-[#172322] border-[#33433F] text-[#F4F0E7]'
-                          : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
+                          : 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]'
                       }`}
                     />
                   </div>
@@ -1481,8 +1479,8 @@ export const StatisticalStandardsLab: React.FC = () => {
                       <strong
                         className={
                           previewResult.totalUnits === baselineResult.totalUnits
-                            ? 'text-[#15803D] dark:text-[#22C55E]'
-                            : 'text-[#B45309] dark:text-[#F59E0B]'
+                            ? 'text-[#1A5C5C] dark:text-[#79A9A0]'
+                            : 'text-[#8C6B37] dark:text-[#C5A16A]'
                         }
                       >
                         {previewResult.totalUnits - baselineResult.totalUnits === 0
@@ -1559,7 +1557,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                       className={`w-full pr-8 pl-2.5 py-1 rounded-[6px] border text-xs ${
                         isDark
                           ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
-                          : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
+                          : 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]'
                       }`}
                     />
                   </div>
@@ -1579,7 +1577,7 @@ export const StatisticalStandardsLab: React.FC = () => {
 
               {resultsSearchQuery.trim() &&
                 parseSearchQuery(resultsSearchQuery).kind === 'invalid' && (
-                  <p className="text-[11px] font-sans-arabic text-[#B45309] dark:text-[#F59E0B]">
+                  <p className="text-[11px] font-sans-arabic text-[#8C6B37] dark:text-[#C5A16A]">
                     {parseSearchQuery(resultsSearchQuery).error}
                   </p>
                 )}
@@ -1593,7 +1591,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                       className={`p-2.5 rounded-[6px] border flex flex-col justify-between transition-colors ${
                         isDark
                           ? 'bg-[#142825] border-[#33433F]'
-                          : 'bg-[#FFFFFF] border-[#DED8C9]'
+                          : 'bg-[#F7F4EA] border-[#DED8C9] hover:border-[#B8935F]'
                       }`}
                     >
                       <div>
@@ -1652,7 +1650,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                   className={`overflow-x-auto rounded-[8px] border ${
                     isDark
                       ? 'border-[#33433F] bg-[#142825]'
-                      : 'border-[#DED8C9] bg-[#FFFFFF]'
+                      : 'border-[#DED8C9] bg-[#F7F4EA]'
                   }`}
                 >
                   <table className="w-full text-right text-xs">
@@ -1660,7 +1658,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                       className={`border-b text-[11px] font-bold ${
                         isDark
                           ? 'bg-[#121C1B] border-[#33433F] text-[#B7C1BC]'
-                          : 'bg-[#F1ECE0] border-[#DED8C9] text-[#53605E]'
+                          : 'bg-[#EFECE2] border-[#DED8C9] text-[#53605E]'
                       }`}
                     >
                       <tr>
@@ -1742,10 +1740,10 @@ export const StatisticalStandardsLab: React.FC = () => {
                         onClick={() => setSelectedSurahDetail(surah.number)}
                         className={`p-2.5 rounded-[6px] border text-right cursor-pointer transition-colors hover:border-[#1A5C5C] ${
                           selectedSurahDetail === surah.number
-                            ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/60 dark:bg-[#183130] ring-1 ring-[#1A5C5C]'
+                            ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/80 dark:bg-[#183130] ring-1 ring-[#1A5C5C]'
                             : isDark
                               ? 'bg-[#142825] border-[#33433F]'
-                              : 'bg-[#FFFFFF] border-[#DED8C9]'
+                              : 'bg-[#F7F4EA] border-[#DED8C9] hover:bg-[#EFECE2]'
                         }`}
                       >
                         <div className="flex items-center justify-between mb-1.5">
@@ -1822,7 +1820,7 @@ export const StatisticalStandardsLab: React.FC = () => {
 
         <div className="p-5 overflow-y-auto text-right">
           {newCatError && (
-            <div className="mb-3 p-2 rounded-[6px] bg-[#BE123C]/10 border border-[#BE123C]/25 text-xs text-[#BE123C] dark:text-[#F43F5E]">
+            <div className="mb-3 p-2 rounded-[6px] bg-[#824436]/10 dark:bg-[#C48475]/15 border border-[#824436]/25 dark:border-[#C48475]/35 text-xs text-[#824436] dark:text-[#C48475]">
               {newCatError}
             </div>
           )}
@@ -1840,7 +1838,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                     className={`w-full p-2 rounded-[6px] border font-mono text-xs ${
                       isDark
                         ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
-                        : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
+                        : 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]'
                     }`}
                   />
                 </div>
@@ -1856,7 +1854,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                     className={`w-full p-2 rounded-[6px] border text-xs ${
                       isDark
                         ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
-                        : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
+                        : 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]'
                     }`}
                   />
                 </div>
@@ -1872,7 +1870,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                     className={`w-full p-2 rounded-[6px] border text-xs ${
                       isDark
                         ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
-                        : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
+                        : 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]'
                     }`}
                   />
                 </div>
@@ -1888,7 +1886,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                     className={`w-full p-2 rounded-[6px] border text-xs ${
                       isDark
                         ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
-                        : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
+                        : 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]'
                     }`}
                   />
                 </div>

@@ -335,7 +335,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
               title="نسخ بصمة التكوين الرقمية"
             >
               {copiedHash ? (
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#15803D] dark:text-[#22C55E]" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#79A9A0]" />
               ) : (
                 <Copy className="w-3.5 h-3.5" />
               )}
@@ -379,8 +379,8 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
             <strong
               className={
                 isBaselineActive
-                  ? 'text-[#1A5C5C] dark:text-[#2B7470]'
-                  : 'text-[#B45309] dark:text-[#F59E0B]'
+                  ? 'text-[#1A5C5C] dark:text-[#79A9A0]'
+                  : 'text-[#8C6B37] dark:text-[#C5A16A]'
               }
             >
               {isBaselineActive ? 'كانوني مرجعي' : 'معيار مخصص'}
@@ -409,12 +409,12 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
 
       {/* Cycle Alert Banner */}
       {cycleAlert && (
-        <div className="p-3 rounded-[8px] bg-[#BE123C]/10 border border-[#BE123C]/30 text-[#BE123C] dark:text-[#F43F5E] flex items-center justify-between gap-2 text-xs font-bold">
+        <div className="p-3 rounded-[8px] bg-[#824436]/10 dark:bg-[#C48475]/15 border border-[#824436]/30 dark:border-[#C48475]/35 text-[#824436] dark:text-[#C48475] flex items-center justify-between gap-2 text-xs font-bold">
           <span>{cycleAlert}</span>
           <button
             type="button"
             onClick={() => setCycleAlert(null)}
-            className="text-xs px-2.5 py-1 rounded-[6px] border border-[#BE123C]/30 hover:bg-[#BE123C]/15 cursor-pointer shrink-0"
+            className="text-xs px-2.5 py-1 rounded-[6px] border border-[#824436]/30 dark:border-[#C48475]/35 hover:bg-[#824436]/15 cursor-pointer shrink-0"
           >
             إغلاق
           </button>
@@ -508,19 +508,19 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                         key={profile.id}
                         className={`p-3.5 rounded-[8px] border flex flex-col justify-between transition-colors ${
                           isActive
-                            ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/60 dark:bg-[#183130] ring-1 ring-[#1A5C5C] dark:ring-[#C5A16A]'
+                            ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/75 dark:bg-[#183130] ring-1 ring-[#1A5C5C] dark:ring-[#C5A16A]'
                             : isDark
                               ? 'border-[#33433F] bg-[#142825]'
-                              : 'border-[#DED8C9] bg-[#FFFFFF]'
+                              : 'border-[#DED8C9] bg-[#F7F4EA] hover:bg-[#EFECE2]/60'
                         }`}
                       >
                         <div className="space-y-1.5">
                           <div className="flex items-center justify-between gap-2">
                             <span
-                              className={`px-2 py-0.5 rounded-[4px] text-[10px] font-bold border ${
+                              className={`text-[11px] font-bold ${
                                 profile.isBuiltIn
-                                  ? 'bg-[#E8F1EF] dark:bg-[#183130] border-[#1A5C5C]/25 text-[#1A5C5C] dark:text-[#C5A16A]'
-                                  : 'bg-[#F7F2E8] dark:bg-[#262118] border-[#B8935F]/35 text-[#8C6B37] dark:text-[#C5A16A]'
+                                  ? 'text-[#1A5C5C] dark:text-[#79A9A0]'
+                                  : 'text-[#8C6B37] dark:text-[#C5A16A]'
                               }`}
                             >
                               {profile.isBuiltIn ? 'معيار جاهز' : 'معيار مخصص'}
@@ -560,7 +560,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => deleteCustomProfile(profile.id)}
-                                className="p-1.5 text-[#BE123C] dark:text-[#F43F5E] hover:bg-[#BE123C]/10 rounded-[6px] cursor-pointer"
+                                className="p-1.5 text-[#824436] dark:text-[#C48475] hover:bg-[#824436]/10 rounded-[6px] cursor-pointer"
                                 title="حذف هذا المعيار"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -591,7 +591,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                   className={`overflow-x-auto rounded-[8px] border ${
                     isDark
                       ? 'border-[#33433F] bg-[#142825]'
-                      : 'border-[#DED8C9] bg-[#FFFFFF]'
+                      : 'border-[#DED8C9] bg-[#F7F4EA]'
                   }`}
                 >
                   <table className="w-full text-right text-xs">
@@ -599,7 +599,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                       className={`border-b text-[11px] font-bold ${
                         isDark
                           ? 'bg-[#121C1B] border-[#33433F] text-[#B7C1BC]'
-                          : 'bg-[#F1ECE0] border-[#DED8C9] text-[#53605E]'
+                          : 'bg-[#EFECE2] border-[#DED8C9] text-[#53605E]'
                       }`}
                     >
                       <tr>
@@ -694,7 +694,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                                     if (resolution.isChained) {
                                       return (
                                         <div
-                                          className="mt-1 text-[10px] font-bold text-[#B45309] dark:text-[#F59E0B] truncate cursor-help"
+                                          className="mt-1 text-[10px] font-bold text-[#8C6B37] dark:text-[#C5A16A] truncate cursor-help"
                                           title={`سلسلة الإسناد المتسلسل: ${formatMappingChain(
                                             resolution.chain,
                                             activeProfile
@@ -739,7 +739,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                     className={`p-3.5 rounded-[8px] border ${
                       isDark
                         ? 'bg-[#142825] border-[#33433F]'
-                        : 'bg-[#FFFFFF] border-[#DED8C9]'
+                        : 'bg-[#F7F4EA] border-[#DED8C9]'
                     }`}
                   >
                     <span className="text-sm font-bold text-[#1A5C5C] dark:text-[#C5A16A] block">
@@ -776,7 +776,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                     className={`p-3.5 rounded-[8px] border ${
                       isDark
                         ? 'bg-[#142825] border-[#33433F]'
-                        : 'bg-[#FFFFFF] border-[#DED8C9]'
+                        : 'bg-[#F7F4EA] border-[#DED8C9]'
                     }`}
                   >
                     <span className="text-sm font-bold text-[#1A5C5C] dark:text-[#C5A16A] block">
@@ -825,7 +825,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                     className={`p-3.5 rounded-[8px] border ${
                       isDark
                         ? 'bg-[#142825] border-[#33433F]'
-                        : 'bg-[#FFFFFF] border-[#DED8C9]'
+                        : 'bg-[#F7F4EA] border-[#DED8C9]'
                     }`}
                   >
                     <span className="text-sm font-bold text-[#1A5C5C] dark:text-[#C5A16A] block">
@@ -866,7 +866,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                     className={`p-3.5 rounded-[8px] border ${
                       isDark
                         ? 'bg-[#142825] border-[#33433F]'
-                        : 'bg-[#FFFFFF] border-[#DED8C9]'
+                        : 'bg-[#F7F4EA] border-[#DED8C9]'
                     }`}
                   >
                     <span className="text-sm font-bold text-[#1A5C5C] dark:text-[#C5A16A] block">
@@ -903,7 +903,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                     className={`p-3.5 rounded-[8px] border md:col-span-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                       isDark
                         ? 'bg-[#142825] border-[#33433F]'
-                        : 'bg-[#FFFFFF] border-[#DED8C9]'
+                        : 'bg-[#F7F4EA] border-[#DED8C9]'
                     }`}
                   >
                     <div className="space-y-1">
@@ -943,10 +943,10 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                   <label
                     className={`flex items-start gap-3 p-3.5 rounded-[8px] border cursor-pointer transition-colors ${
                       activeProfile.wordRules.tokenizationStrategy === 'whitespace'
-                        ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/50 dark:bg-[#183130]'
+                        ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/70 dark:bg-[#183130]'
                         : isDark
                           ? 'border-[#33433F] bg-[#142825]'
-                          : 'border-[#DED8C9] bg-[#FFFFFF]'
+                          : 'border-[#DED8C9] bg-[#F7F4EA]'
                     }`}
                   >
                     <input
@@ -978,10 +978,10 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                     className={`flex items-start gap-3 p-3.5 rounded-[8px] border cursor-pointer transition-colors ${
                       activeProfile.wordRules.tokenizationStrategy ===
                       'waw_conjunction'
-                        ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/50 dark:bg-[#183130]'
+                        ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/70 dark:bg-[#183130]'
                         : isDark
                           ? 'border-[#33433F] bg-[#142825]'
-                          : 'border-[#DED8C9] bg-[#FFFFFF]'
+                          : 'border-[#DED8C9] bg-[#F7F4EA]'
                     }`}
                   >
                     <input
@@ -1016,10 +1016,10 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                     className={`flex items-start gap-3 p-3.5 rounded-[8px] border cursor-pointer transition-colors ${
                       activeProfile.wordRules.tokenizationStrategy ===
                       'morphological_clitics'
-                        ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/50 dark:bg-[#183130]'
+                        ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/70 dark:bg-[#183130]'
                         : isDark
                           ? 'border-[#33433F] bg-[#142825]'
-                          : 'border-[#DED8C9] bg-[#FFFFFF]'
+                          : 'border-[#DED8C9] bg-[#F7F4EA]'
                     }`}
                   >
                     <input
@@ -1091,10 +1091,10 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                         key={cat.id}
                         className={`p-2 rounded-[6px] border flex flex-col justify-between ${
                           isForwarded
-                            ? 'opacity-80 border-dashed border-[#B45309]/40 bg-[#B45309]/5'
+                            ? 'opacity-85 border-dashed border-[#B8935F]/50 dark:border-[#C5A16A]/45 bg-[#F7F2E8]/80 dark:bg-[#262118]'
                             : isDark
                               ? 'bg-[#142825] border-[#33433F]'
-                              : 'bg-[#FFFFFF] border-[#DED8C9]'
+                              : 'bg-[#F7F4EA] border-[#DED8C9]'
                         }`}
                       >
                         <div>
@@ -1112,7 +1112,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                         <div className="mt-1.5 pt-1 border-t border-[#E8E2D6] dark:border-[#23302D] text-[9px]">
                           {isForwarded ? (
                             <span
-                              className="text-[#B45309] dark:text-[#F59E0B] font-bold block truncate"
+                              className="text-[#8C6B37] dark:text-[#C5A16A] font-bold block truncate"
                               title={`مُسندة متسلسلاً: ${formatMappingChain(
                                 resolution.chain,
                                 activeProfile
@@ -1121,7 +1121,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                               ← {resolution.terminalCategory?.symbol}
                             </span>
                           ) : (
-                            <span className="text-[#15803D] dark:text-[#22C55E] font-bold block">
+                            <span className="text-[#1A5C5C] dark:text-[#79A9A0] font-bold block">
                               ✓ مستقلة
                             </span>
                           )}
@@ -1177,17 +1177,17 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                   className={`w-full p-3 rounded-[8px] border font-mono text-xs text-left ${
                     isDark
                       ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
-                      : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
+                      : 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]'
                   }`}
                 />
 
                 {jsonStatus.type === 'error' && (
-                  <div className="p-2.5 rounded-[6px] bg-[#BE123C]/10 border border-[#BE123C]/25 text-[#BE123C] dark:text-[#F43F5E]">
+                  <div className="p-2.5 rounded-[6px] bg-[#824436]/10 dark:bg-[#C48475]/15 border border-[#824436]/25 dark:border-[#C48475]/35 text-[#824436] dark:text-[#C48475]">
                     {jsonStatus.message}
                   </div>
                 )}
                 {jsonStatus.type === 'success' && (
-                  <div className="p-2.5 rounded-[6px] bg-[#15803D]/10 border border-[#15803D]/25 text-[#15803D] dark:text-[#22C55E]">
+                  <div className="p-2.5 rounded-[6px] bg-[#E8F1EF] dark:bg-[#183130] border border-[#1A5C5C]/25 dark:border-[#79A9A0]/35 text-[#1A5C5C] dark:text-[#79A9A0]">
                     {jsonStatus.message}
                   </div>
                 )}
