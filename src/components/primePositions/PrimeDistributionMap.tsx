@@ -9,6 +9,9 @@ import {
 import { formatSurahName } from '../../utils/arabic';
 import { SegmentedControl } from '../ui/SegmentedControl';
 
+export type DistSortKey = 'surah' | 'count' | 'percentage' | 'total';
+export type DistFilter = 'all' | 'prime-surahs' | 'meccan' | 'medinan';
+
 interface PrimeDistributionMapProps {
   index: QuranicPositionIndex;
   onNavigateToSurahResults: (
@@ -16,10 +19,18 @@ interface PrimeDistributionMapProps {
     surahNumber: number
   ) => void;
   onOpenInReader: (surahNumber: number, verseNumber?: number) => void;
+  elementKind?: Exclude<PrimeElementKind, 'surah'>;
+  onElementKindChange?: (kind: Exclude<PrimeElementKind, 'surah'>) => void;
+  coordinateMode?: PrimeCoordinateMode;
+  onCoordinateModeChange?: (mode: PrimeCoordinateMode) => void;
+  filterMode?: DistFilter;
+  onFilterModeChange?: (filter: DistFilter) => void;
+  sortBy?: DistSortKey;
+  onSortByChange?: (key: DistSortKey) => void;
+  sortDir?: 'asc' | 'desc';
+  onSortDirChange?: (dir: 'asc' | 'desc') => void;
+  hideInlineFilters?: boolean;
 }
-
-type DistSortKey = 'surah' | 'count' | 'percentage' | 'total';
-type DistFilter = 'all' | 'prime-surahs' | 'meccan' | 'medinan';
 
 /**
  * Computes exact proportional bar width on a unified 0%..100% scale.
@@ -35,12 +46,34 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
   index,
   onNavigateToSurahResults,
   onOpenInReader,
+  elementKind: controlledElementKind,
+  onElementKindChange,
+  coordinateMode: controlledCoordinateMode,
+  onCoordinateModeChange,
+  filterMode: controlledFilterMode,
+  onFilterModeChange,
+  sortBy: controlledSortBy,
+  onSortByChange,
+  sortDir: controlledSortDir,
+  onSortDirChange,
+  hideInlineFilters = false,
 }) => {
-  const [elementKind, setElementKind] = useState<Exclude<PrimeElementKind, 'surah'>>('word');
-  const [coordinateMode, setCoordinateMode] = useState<PrimeCoordinateMode>('local');
-  const [sortBy, setSortBy] = useState<DistSortKey>('surah');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
-  const [filterMode, setFilterMode] = useState<DistFilter>('all');
+  const [internalElementKind, setInternalElementKind] = useState<Exclude<PrimeElementKind, 'surah'>>('word');
+  const [internalCoordinateMode, setInternalCoordinateMode] = useState<PrimeCoordinateMode>('local');
+  const [internalSortBy, setInternalSortBy] = useState<DistSortKey>('surah');
+  const [internalSortDir, setInternalSortDir] = useState<'asc' | 'desc'>('asc');
+  const [internalFilterMode, setInternalFilterMode] = useState<DistFilter>('all');
+
+  const elementKind = controlledElementKind ?? internalElementKind;
+  const setElementKind = onElementKindChange ?? setInternalElementKind;
+  const coordinateMode = controlledCoordinateMode ?? internalCoordinateMode;
+  const setCoordinateMode = onCoordinateModeChange ?? setInternalCoordinateMode;
+  const sortBy = controlledSortBy ?? internalSortBy;
+  const setSortBy = onSortByChange ?? setInternalSortBy;
+  const sortDir = controlledSortDir ?? internalSortDir;
+  const setSortDir = onSortDirChange ?? setInternalSortDir;
+  const filterMode = controlledFilterMode ?? internalFilterMode;
+  const setFilterMode = onFilterModeChange ?? setInternalFilterMode;
 
   const summary = useMemo(
     () => computePrimeDistribution(index, elementKind, coordinateMode),
@@ -75,7 +108,7 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
 
   const handleSort = (key: DistSortKey) => {
     if (sortBy === key) {
-      setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+      setSortDir(sortDir === 'asc' ? 'desc' : 'asc');
     } else {
       setSortBy(key);
       setSortDir(key === 'surah' ? 'asc' : 'desc');
@@ -87,8 +120,8 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
       {/* Main Unified Control & Density Panel */}
       <section className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] overflow-hidden">
         {/* Header */}
-        <div className="px-4 py-4 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1 min-w-0">
+        <div className="px-4 py-3.5 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-0.5 min-w-0">
             <h2 className="text-lg font-bold font-sans-arabic text-[#122B2A] dark:text-[#F4F0E7]">
               خريطة التوزيع الأولي عبر السور الـ 114
             </h2>
@@ -101,39 +134,41 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
           </span>
         </div>
 
-        {/* Selectors Row (Hairline Band, No Nested Cards) */}
-        <div className="px-4 py-3.5 sm:px-6 bg-[#F5F2E9] dark:bg-[#121C1B] border-b border-[#DED8C9] dark:border-[#33433F] grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="space-y-1.5 min-w-0">
-            <div className="text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">
-              مستوى التحليل:
+        {/* Inline Selectors Row (hidden when hosted in sidebar workspace) */}
+        {!hideInlineFilters && (
+          <div className="px-4 py-3.5 sm:px-6 bg-[#F5F2E9] dark:bg-[#121C1B] border-b border-[#DED8C9] dark:border-[#33433F] grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-1.5 min-w-0">
+              <div className="text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">
+                مستوى التحليل:
+              </div>
+              <SegmentedControl<Exclude<PrimeElementKind, 'surah'>>
+                size="sm"
+                value={elementKind}
+                onChange={setElementKind}
+                options={[
+                  { value: 'verse', label: 'الآيات' },
+                  { value: 'word', label: 'الكلمات' },
+                  { value: 'letter', label: 'الحروف' },
+                ]}
+              />
             </div>
-            <SegmentedControl<Exclude<PrimeElementKind, 'surah'>>
-              size="sm"
-              value={elementKind}
-              onChange={setElementKind}
-              options={[
-                { value: 'verse', label: 'الآيات' },
-                { value: 'word', label: 'الكلمات' },
-                { value: 'letter', label: 'الحروف' },
-              ]}
-            />
-          </div>
 
-          <div className="space-y-1.5 min-w-0">
-            <div className="text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">
-              مرجعية الترقيم:
+            <div className="space-y-1.5 min-w-0">
+              <div className="text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">
+                مرجعية الترقيم:
+              </div>
+              <SegmentedControl<PrimeCoordinateMode>
+                size="sm"
+                value={coordinateMode}
+                onChange={setCoordinateMode}
+                options={[
+                  { value: 'local', label: 'الموضع المحلي (داخل كل سورة)' },
+                  { value: 'global', label: 'الموضع العام (في المصحف)' },
+                ]}
+              />
             </div>
-            <SegmentedControl<PrimeCoordinateMode>
-              size="sm"
-              value={coordinateMode}
-              onChange={setCoordinateMode}
-              options={[
-                { value: 'local', label: 'الموضع المحلي (داخل كل سورة)' },
-                { value: 'global', label: 'الموضع العام (في المصحف)' },
-              ]}
-            />
           </div>
-        </div>
+        )}
 
         {/* Clean Summary Metrics Strip */}
         <div className="px-4 py-3 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
@@ -166,7 +201,7 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
         </div>
 
         {/* 114-Surah Responsive Heat Matrix */}
-        <div className="px-4 py-4 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] space-y-2.5">
+        <div className={`px-4 py-4 sm:px-6 ${hideInlineFilters ? '' : 'border-b border-[#DED8C9] dark:border-[#33433F]'} space-y-2.5`}>
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-bold text-[#122B2A] dark:text-[#F4F0E7]">
               خريطة الكثافة الأولية للسور (1 — 114)
@@ -213,54 +248,56 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
           </div>
         </div>
 
-        {/* Table Filter & Sort Controls */}
-        <div className="px-4 py-3 sm:px-6 bg-[#F5F2E9] dark:bg-[#121C1B] flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex flex-wrap rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#172322] p-0.5 text-xs">
-            {([
-              { id: 'all', label: 'جميع السور (114)' },
-              { id: 'prime-surahs', label: 'السور الأولية (30)' },
-              { id: 'meccan', label: 'المكية' },
-              { id: 'medinan', label: 'المدنية' },
-            ] as const).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setFilterMode(opt.id)}
-                className={`px-2.5 py-1 rounded-[4px] cursor-pointer transition-colors ${
-                  filterMode === opt.id
-                    ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#FAF8F2] font-bold'
-                    : 'text-[#162E2D] dark:text-[#B7C1BC]'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+        {/* Table Filter & Sort Controls (hidden when hosted in sidebar workspace) */}
+        {!hideInlineFilters && (
+          <div className="px-4 py-3 sm:px-6 bg-[#F5F2E9] dark:bg-[#121C1B] flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex flex-wrap rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#172322] p-0.5 text-xs">
+              {([
+                { id: 'all', label: 'جميع السور (114)' },
+                { id: 'prime-surahs', label: 'السور الأولية (30)' },
+                { id: 'meccan', label: 'المكية' },
+                { id: 'medinan', label: 'المدنية' },
+              ] as const).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setFilterMode(opt.id)}
+                  className={`px-2.5 py-1 rounded-[4px] cursor-pointer transition-colors ${
+                    filterMode === opt.id
+                      ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#FAF8F2] font-bold'
+                      : 'text-[#162E2D] dark:text-[#B7C1BC]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="text-[#4D6260] dark:text-[#8B9B96] font-bold">ترتيب:</span>
-            {([
-              { key: 'surah', label: 'رقم السورة' },
-              { key: 'count', label: 'عدد الأولية' },
-              { key: 'percentage', label: 'النسبة %' },
-              { key: 'total', label: 'إجمالي السورة' },
-            ] as const).map((btn) => (
-              <button
-                key={btn.key}
-                type="button"
-                onClick={() => handleSort(btn.key)}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border cursor-pointer ${
-                  sortBy === btn.key
-                    ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#FAF8F2] border-[#1A5C5C] font-bold'
-                    : 'bg-[#FAF8F2] dark:bg-[#172322] text-[#162E2D] dark:text-[#B7C1BC] border-[#DED8C9] dark:border-[#33433F]'
-                }`}
-              >
-                <span>{btn.label}</span>
-                {sortBy === btn.key && <ArrowUpDown className="w-3 h-3" />}
-              </button>
-            ))}
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-[#4D6260] dark:text-[#8B9B96] font-bold">ترتيب:</span>
+              {([
+                { key: 'surah', label: 'رقم السورة' },
+                { key: 'count', label: 'عدد الأولية' },
+                { key: 'percentage', label: 'النسبة %' },
+                { key: 'total', label: 'إجمالي السورة' },
+              ] as const).map((btn) => (
+                <button
+                  key={btn.key}
+                  type="button"
+                  onClick={() => handleSort(btn.key)}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border cursor-pointer ${
+                    sortBy === btn.key
+                      ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#FAF8F2] border-[#1A5C5C] font-bold'
+                      : 'bg-[#FAF8F2] dark:bg-[#172322] text-[#162E2D] dark:text-[#B7C1BC] border-[#DED8C9] dark:border-[#33433F]'
+                  }`}
+                >
+                  <span>{btn.label}</span>
+                  {sortBy === btn.key && <ArrowUpDown className="w-3 h-3" />}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </section>
 
       {/* Proportional Comparison Table */}

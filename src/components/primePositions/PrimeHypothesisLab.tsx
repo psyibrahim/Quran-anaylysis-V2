@@ -30,6 +30,17 @@ interface PrimeHypothesisLabProps {
   activeProfileId: string;
   activeProfileName: string;
   onOpenInReader: (surahNumber: number, verseNumber?: number) => void;
+  elementKind?: PrimeElementKind;
+  onElementKindChange?: (kind: PrimeElementKind) => void;
+  scope?: PrimeScope;
+  onScopeChange?: (scope: PrimeScope) => void;
+  surahNumber?: number;
+  onSurahChange?: (surahNumber: number) => void;
+  coordinateMode?: PrimeCoordinateMode;
+  onCoordinateModeChange?: (mode: PrimeCoordinateMode) => void;
+  onlyPrimePositioned?: boolean;
+  onOnlyPrimePositionedChange?: (onlyPrime: boolean) => void;
+  hideSidebarControls?: boolean;
 }
 
 const PAGE_SIZE = 20;
@@ -64,6 +75,17 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
   activeProfileId,
   activeProfileName,
   onOpenInReader,
+  elementKind: controlledElementKind,
+  onElementKindChange,
+  scope: controlledScope,
+  onScopeChange,
+  surahNumber: controlledSurahNumber,
+  onSurahChange,
+  coordinateMode: controlledCoordinateMode,
+  onCoordinateModeChange,
+  onlyPrimePositioned: controlledOnlyPrime,
+  onOnlyPrimePositionedChange,
+  hideSidebarControls = false,
 }) => {
   const [draft, setDraft] = useState<HypothesisDefinition>(createInitialHypothesis);
   const [committed, setCommitted] = useState<HypothesisDefinition>(createInitialHypothesis);
@@ -71,6 +93,50 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
   const [caseTab, setCaseTab] = useState<'matched' | 'failed'>('matched');
   const [page, setPage] = useState(1);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
+
+  // Sync sidebar-controlled target parameters into draft when provided
+  useEffect(() => {
+    if (
+      controlledElementKind === undefined &&
+      controlledScope === undefined &&
+      controlledSurahNumber === undefined &&
+      controlledCoordinateMode === undefined &&
+      controlledOnlyPrime === undefined
+    ) {
+      return;
+    }
+    setDraft((prev) => {
+      const nextKind = controlledElementKind ?? prev.elementKind;
+      const props = getPropertiesForElementKind(nextKind);
+      const validKeys = new Set(props.map((p) => p.key));
+      const fallbackProp = props[0].key;
+      return {
+        ...prev,
+        elementKind: nextKind,
+        scope: controlledScope ?? prev.scope,
+        surahNumber: controlledSurahNumber ?? prev.surahNumber,
+        coordinateMode: controlledCoordinateMode ?? prev.coordinateMode,
+        onlyPrimePositioned: controlledOnlyPrime ?? prev.onlyPrimePositioned,
+        conditions:
+          nextKind !== prev.elementKind
+            ? prev.conditions.map((c) => ({
+                ...c,
+                property: validKeys.has(c.property) ? c.property : fallbackProp,
+                targetProperty:
+                  c.targetProperty && validKeys.has(c.targetProperty)
+                    ? c.targetProperty
+                    : fallbackProp,
+              }))
+            : prev.conditions,
+      };
+    });
+  }, [
+    controlledElementKind,
+    controlledScope,
+    controlledSurahNumber,
+    controlledCoordinateMode,
+    controlledOnlyPrime,
+  ]);
 
   const availableProps = useMemo(
     () => getPropertiesForElementKind(draft.elementKind),
@@ -96,6 +162,7 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
   }, [caseTab, result]);
 
   const handleElementKindChange = (kind: PrimeElementKind) => {
+    onElementKindChange?.(kind);
     const props = getPropertiesForElementKind(kind);
     const validKeys = new Set(props.map((p) => p.key));
     const fallbackProp = props[0].key;
@@ -174,8 +241,17 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
     setTimeout(() => setSaveNotice(null), 2500);
   };
 
+  const syncSidebarFromHypothesis = (hyp: HypothesisDefinition) => {
+    onElementKindChange?.(hyp.elementKind);
+    onScopeChange?.(hyp.scope);
+    if (hyp.surahNumber !== undefined) onSurahChange?.(hyp.surahNumber);
+    onCoordinateModeChange?.(hyp.coordinateMode);
+    onOnlyPrimePositionedChange?.(hyp.onlyPrimePositioned);
+  };
+
   const handleRetestSaved = (entry: SavedHypothesisEntry) => {
     const hyp = entry.hypothesis;
+    syncSidebarFromHypothesis(hyp);
     setDraft(hyp);
     setCommitted(hyp);
     const evaluated = evaluateHypothesis(index, hyp);
@@ -243,79 +319,81 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div className="space-y-1.5 min-w-0">
-              <label className="block text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">نوع العنصر:</label>
-              <SegmentedControl<PrimeElementKind>
-                size="sm"
-                fullWidth
-                value={draft.elementKind}
-                onChange={handleElementKindChange}
-                options={[
-                  { value: 'surah', label: 'سورة' },
-                  { value: 'verse', label: 'آية' },
-                  { value: 'word', label: 'كلمة' },
-                  { value: 'letter', label: 'حرف' },
-                ]}
-              />
-            </div>
-
-            <div className="space-y-1.5 min-w-0">
-              <label className="block text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">نطاق الاختبار:</label>
-              <div className="flex flex-wrap items-center gap-2">
-                <SegmentedControl<PrimeScope>
+          {!hideSidebarControls && (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="space-y-1.5 min-w-0">
+                <label className="block text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">نوع العنصر:</label>
+                <SegmentedControl<PrimeElementKind>
                   size="sm"
-                  value={draft.scope}
-                  onChange={(val) => setDraft((prev) => ({ ...prev, scope: val }))}
+                  fullWidth
+                  value={draft.elementKind}
+                  onChange={handleElementKindChange}
                   options={[
-                    { value: 'quran', label: 'القرآن كاملاً' },
-                    { value: 'surah', label: 'سورة محددة' },
+                    { value: 'surah', label: 'سورة' },
+                    { value: 'verse', label: 'آية' },
+                    { value: 'word', label: 'كلمة' },
+                    { value: 'letter', label: 'حرف' },
                   ]}
                 />
-                {draft.scope === 'surah' && (
-                  <select
-                    value={draft.surahNumber ?? 1}
-                    onChange={(e) =>
-                      setDraft((prev) => ({ ...prev, surahNumber: parseInt(e.target.value, 10) }))
-                    }
-                    className="w-full sm:w-auto sm:flex-1 max-w-full px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#122B2A] dark:text-[#F4F0E7]"
-                  >
-                    {index.surahBounds.map((b) => (
-                      <option key={b.surahNumber} value={b.surahNumber}>
-                        {b.surahNumber}. {formatSurahName(b.surahName)}
-                      </option>
-                    ))}
-                  </select>
-                )}
               </div>
-            </div>
 
-            <div className="space-y-1.5 min-w-0">
-              <label className="block text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">نوع الموضع والتصفية:</label>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <SegmentedControl<PrimeCoordinateMode>
-                  size="sm"
-                  value={draft.coordinateMode}
-                  onChange={(val) => setDraft((prev) => ({ ...prev, coordinateMode: val }))}
-                  options={[
-                    { value: 'local', label: 'محلي' },
-                    { value: 'global', label: 'عام' },
-                  ]}
-                />
-                <label className="inline-flex items-center gap-1.5 text-xs text-[#122B2A] dark:text-[#F4F0E7] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={draft.onlyPrimePositioned}
-                    onChange={(e) =>
-                      setDraft((prev) => ({ ...prev, onlyPrimePositioned: e.target.checked }))
-                    }
-                    className="accent-[#1A5C5C]"
+              <div className="space-y-1.5 min-w-0">
+                <label className="block text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">نطاق الاختبار:</label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <SegmentedControl<PrimeScope>
+                    size="sm"
+                    value={draft.scope}
+                    onChange={(val) => setDraft((prev) => ({ ...prev, scope: val }))}
+                    options={[
+                      { value: 'quran', label: 'القرآن كاملاً' },
+                      { value: 'surah', label: 'سورة محددة' },
+                    ]}
                   />
-                  <span>ذات موضع أولي فقط</span>
-                </label>
+                  {draft.scope === 'surah' && (
+                    <select
+                      value={draft.surahNumber ?? 1}
+                      onChange={(e) =>
+                        setDraft((prev) => ({ ...prev, surahNumber: parseInt(e.target.value, 10) }))
+                      }
+                      className="w-full sm:w-auto sm:flex-1 max-w-full px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#122B2A] dark:text-[#F4F0E7]"
+                    >
+                      {index.surahBounds.map((b) => (
+                        <option key={b.surahNumber} value={b.surahNumber}>
+                          {b.surahNumber}. {formatSurahName(b.surahName)}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-1.5 min-w-0">
+                <label className="block text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">نوع الموضع والتصفية:</label>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <SegmentedControl<PrimeCoordinateMode>
+                    size="sm"
+                    value={draft.coordinateMode}
+                    onChange={(val) => setDraft((prev) => ({ ...prev, coordinateMode: val }))}
+                    options={[
+                      { value: 'local', label: 'محلي' },
+                      { value: 'global', label: 'عام' },
+                    ]}
+                  />
+                  <label className="inline-flex items-center gap-1.5 text-xs text-[#122B2A] dark:text-[#F4F0E7] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={draft.onlyPrimePositioned}
+                      onChange={(e) =>
+                        setDraft((prev) => ({ ...prev, onlyPrimePositioned: e.target.checked }))
+                      }
+                      className="accent-[#1A5C5C]"
+                    />
+                    <span>ذات موضع أولي فقط</span>
+                  </label>
+                </div>
               </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* Multi-Condition Builder Band */}
@@ -675,6 +753,7 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
                   <button
                     type="button"
                     onClick={() => {
+                      syncSidebarFromHypothesis(entry.hypothesis);
                       setDraft(entry.hypothesis);
                       setCommitted(entry.hypothesis);
                     }}

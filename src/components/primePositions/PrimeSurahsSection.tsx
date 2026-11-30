@@ -4,23 +4,51 @@ import { QuranicPositionIndex } from '../../utils/quranicPositionIndex';
 import { extractPrimeSurahs } from '../../utils/primePositionsEngine';
 import { formatSurahName } from '../../utils/arabic';
 
+export type SurahSortKey = 'number' | 'verses' | 'words' | 'chars';
+
 interface PrimeSurahsSectionProps {
   index: QuranicPositionIndex;
   onOpenInReader: (surahNumber: number, verseNumber?: number) => void;
   onInspectSurah?: (surahNumber: number) => void;
+  sortBy?: SurahSortKey;
+  onSortByChange?: (key: SurahSortKey) => void;
+  sortDir?: 'asc' | 'desc';
+  onSortDirChange?: (dir: 'asc' | 'desc') => void;
+  revelationFilter?: 'all' | 'meccan' | 'medinan';
+  onRevelationFilterChange?: (filter: 'all' | 'meccan' | 'medinan') => void;
+  searchText?: string;
+  onSearchTextChange?: (text: string) => void;
+  hideInlineFilters?: boolean;
 }
-
-type SurahSortKey = 'number' | 'verses' | 'words' | 'chars';
 
 export const PrimeSurahsSection: React.FC<PrimeSurahsSectionProps> = ({
   index,
   onOpenInReader,
   onInspectSurah,
+  sortBy: controlledSortBy,
+  onSortByChange,
+  sortDir: controlledSortDir,
+  onSortDirChange,
+  revelationFilter: controlledRevFilter,
+  onRevelationFilterChange,
+  searchText: controlledSearchText,
+  onSearchTextChange,
+  hideInlineFilters = false,
 }) => {
-  const [sortBy, setSortBy] = useState<SurahSortKey>('number');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
-  const [revelationFilter, setRevelationFilter] = useState<'all' | 'meccan' | 'medinan'>('all');
-  const [searchText, setSearchText] = useState('');
+  const [internalSortBy, setInternalSortBy] = useState<SurahSortKey>('number');
+  const [internalSortDir, setInternalSortDir] = useState<'asc' | 'desc'>('asc');
+  const [internalRevFilter, setInternalRevFilter] = useState<'all' | 'meccan' | 'medinan'>('all');
+  const [internalSearchText, setInternalSearchText] = useState('');
+
+  const sortBy = controlledSortBy ?? internalSortBy;
+  const sortDir = controlledSortDir ?? internalSortDir;
+  const revelationFilter = controlledRevFilter ?? internalRevFilter;
+  const searchText = controlledSearchText ?? internalSearchText;
+
+  const setSortBy = onSortByChange ?? setInternalSortBy;
+  const setSortDir = onSortDirChange ?? setInternalSortDir;
+  const setRevelationFilter = onRevelationFilterChange ?? setInternalRevFilter;
+  const setSearchText = onSearchTextChange ?? setInternalSearchText;
 
   const primeSurahs = useMemo(() => extractPrimeSurahs(index), [index]);
 
@@ -71,7 +99,7 @@ export const PrimeSurahsSection: React.FC<PrimeSurahsSectionProps> = ({
 
   const handleSortClick = (key: SurahSortKey) => {
     if (sortBy === key) {
-      setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+      setSortDir(sortDir === 'asc' ? 'desc' : 'asc');
     } else {
       setSortBy(key);
       setSortDir(key === 'number' ? 'asc' : 'desc');
@@ -81,8 +109,8 @@ export const PrimeSurahsSection: React.FC<PrimeSurahsSectionProps> = ({
   return (
     <div className="space-y-4">
       <section className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] overflow-hidden">
-        <div className="px-4 py-4 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1 min-w-0">
+        <div className="px-4 py-3.5 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-0.5 min-w-0">
             <h2 className="text-lg font-bold font-sans-arabic text-[#122B2A] dark:text-[#F4F0E7]">
               السور ذات الأرقام الأولية في المصحف
             </h2>
@@ -96,7 +124,13 @@ export const PrimeSurahsSection: React.FC<PrimeSurahsSectionProps> = ({
         </div>
 
         {/* Summary Metrics Strip */}
-        <div className="px-4 py-3 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] grid grid-cols-3 gap-3 text-xs">
+        <div className={`px-4 py-3 sm:px-6 ${hideInlineFilters ? '' : 'border-b border-[#DED8C9] dark:border-[#33433F]'} grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs`}>
+          <div>
+            <div className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">المعروض حالياً</div>
+            <div className="text-base font-bold font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]">
+              {filteredAndSorted.length} سورة
+            </div>
+          </div>
           <div>
             <div className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">مجموع آياتها</div>
             <div className="text-base font-bold font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]">
@@ -117,69 +151,71 @@ export const PrimeSurahsSection: React.FC<PrimeSurahsSectionProps> = ({
           </div>
         </div>
 
-        {/* Filter & Sort Controls Band */}
-        <div className="px-4 py-3 sm:px-6 bg-[#F5F2E9] dark:bg-[#121C1B] flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
-            <div className="relative flex-1 min-w-[180px] sm:max-w-xs">
-              <Search className="w-3.5 h-3.5 text-[#4D6260] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={searchText}
-                onChange={(e) => setSearchText(e.target.value)}
-                placeholder="تصفية باسم السورة أو رقمها..."
-                className="w-full pr-8 pl-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#172322] text-xs text-[#122B2A] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
-              />
+        {/* Filter & Sort Controls Band (hidden when hosted in sidebar workspace) */}
+        {!hideInlineFilters && (
+          <div className="px-4 py-3 sm:px-6 bg-[#F5F2E9] dark:bg-[#121C1B] flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+              <div className="relative flex-1 min-w-[180px] sm:max-w-xs">
+                <Search className="w-3.5 h-3.5 text-[#4D6260] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchText}
+                  onChange={(e) => setSearchText(e.target.value)}
+                  placeholder="تصفية باسم السورة أو رقمها..."
+                  className="w-full pr-8 pl-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#172322] text-xs text-[#122B2A] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
+                />
+              </div>
+
+              <div className="inline-flex rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#172322] p-0.5 text-xs">
+                {([
+                  { id: 'all', label: 'الكل' },
+                  { id: 'meccan', label: 'مكية' },
+                  { id: 'medinan', label: 'مدنية' },
+                ] as const).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setRevelationFilter(opt.id)}
+                    className={`px-2.5 py-1 rounded-[4px] font-sans-arabic cursor-pointer transition-colors ${
+                      revelationFilter === opt.id
+                        ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#FAF8F2] font-bold'
+                        : 'text-[#162E2D] dark:text-[#B7C1BC]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <div className="inline-flex rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#172322] p-0.5 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-[11px] text-[#4D6260] dark:text-[#8B9B96] font-bold ml-1">ترتيب:</span>
               {([
-                { id: 'all', label: 'الكل' },
-                { id: 'meccan', label: 'مكية' },
-                { id: 'medinan', label: 'مدنية' },
-              ] as const).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setRevelationFilter(opt.id)}
-                  className={`px-2.5 py-1 rounded-[4px] font-sans-arabic cursor-pointer transition-colors ${
-                    revelationFilter === opt.id
-                      ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#FAF8F2] font-bold'
-                      : 'text-[#162E2D] dark:text-[#B7C1BC]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
+                { key: 'number', label: 'رقم السورة' },
+                { key: 'verses', label: 'الآيات' },
+                { key: 'words', label: 'الكلمات' },
+                { key: 'chars', label: 'الحروف' },
+              ] as const).map((btn) => {
+                const active = sortBy === btn.key;
+                return (
+                  <button
+                    key={btn.key}
+                    type="button"
+                    onClick={() => handleSortClick(btn.key)}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#FAF8F2] border-[#1A5C5C] font-bold'
+                        : 'bg-[#FAF8F2] dark:bg-[#172322] text-[#162E2D] dark:text-[#B7C1BC] border-[#DED8C9] dark:border-[#33433F]'
+                    }`}
+                  >
+                    <span>{btn.label}</span>
+                    {active && <ArrowUpDown className="w-3 h-3" />}
+                  </button>
+                );
+              })}
             </div>
           </div>
-
-          <div className="flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="text-[11px] text-[#4D6260] dark:text-[#8B9B96] font-bold ml-1">ترتيب:</span>
-            {([
-              { key: 'number', label: 'رقم السورة' },
-              { key: 'verses', label: 'الآيات' },
-              { key: 'words', label: 'الكلمات' },
-              { key: 'chars', label: 'الحروف' },
-            ] as const).map((btn) => {
-              const active = sortBy === btn.key;
-              return (
-                <button
-                  key={btn.key}
-                  type="button"
-                  onClick={() => handleSortClick(btn.key)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border cursor-pointer transition-colors ${
-                    active
-                      ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#FAF8F2] border-[#1A5C5C] font-bold'
-                      : 'bg-[#FAF8F2] dark:bg-[#172322] text-[#162E2D] dark:text-[#B7C1BC] border-[#DED8C9] dark:border-[#33433F]'
-                  }`}
-                >
-                  <span>{btn.label}</span>
-                  {active && <ArrowUpDown className="w-3 h-3" />}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        )}
       </section>
 
       {filteredAndSorted.length === 0 ? (
@@ -187,7 +223,7 @@ export const PrimeSurahsSection: React.FC<PrimeSurahsSectionProps> = ({
           لا توجد سور أولية مطابقة لمعايير التصفية المحددة.
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
           {filteredAndSorted.map((item) => (
             <article
               key={item.surahNumber}

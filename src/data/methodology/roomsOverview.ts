@@ -819,6 +819,7 @@ export const OVERVIEW_ROOMS_SPECS: readonly ToolMethodologySpec[] = [
     implementationDetails: {
       components: [
         'src/components/primePositions/PrimePositionsLab.tsx',
+        'src/components/primePositions/PrimeSidebarControls.tsx',
         'src/components/primePositions/PrimeSurahsSection.tsx',
         'src/components/primePositions/PrimeVersesSection.tsx',
         'src/components/primePositions/PrimeWordsSection.tsx',

@@ -1,38 +1,32 @@
 import React, { useMemo, useState } from 'react';
-import {
-  BookOpen,
-  Compass,
-  FlaskConical,
-  GitCompare,
-  Hash,
-  Layers,
-  Map as MapIcon,
-  Type,
-} from 'lucide-react';
+import { PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { useQuranCorpus } from '../../context/QuranCorpusContext';
 import { useStatisticalStandards } from '../../context/StatisticalStandardsContext';
 import { getCachedQuranicPositionIndex } from '../../utils/quranicPositionIndex';
-import { PrimeElementKind, PrimeScope } from '../../utils/primePositionsEngine';
-import { PrimeSurahsSection } from './PrimeSurahsSection';
-import { PrimeVersesSection } from './PrimeVersesSection';
-import { PrimeWordsSection } from './PrimeWordsSection';
+import {
+  PrimeCoordinateMode,
+  PrimeElementKind,
+  PrimeScope,
+  RelationQueryConfig,
+} from '../../utils/primePositionsEngine';
+import { formatSurahName } from '../../utils/arabic';
+import { PrimeSurahsSection, SurahSortKey } from './PrimeSurahsSection';
+import { PrimeVersesSection, VersesViewMode } from './PrimeVersesSection';
+import { PrimeWordsSection, WordsViewMode } from './PrimeWordsSection';
 import { PrimeLettersSection } from './PrimeLettersSection';
-import { PrimeDistributionMap } from './PrimeDistributionMap';
+import { DistFilter, DistSortKey, PrimeDistributionMap } from './PrimeDistributionMap';
 import { PrimeRelationsDetector } from './PrimeRelationsDetector';
 import { PrimeHypothesisLab } from './PrimeHypothesisLab';
+import {
+  PRIME_LAB_CORE_SECTIONS,
+  PRIME_LAB_EXPLORATION_TOOLS,
+  PrimeLabSection,
+  PrimeSidebarControls,
+} from './PrimeSidebarControls';
 
 interface PrimePositionsLabProps {
   onOpenInReader?: (surahNumber: number, verseNumber?: number) => void;
 }
-
-type PrimeLabSection =
-  | 'surahs'
-  | 'verses'
-  | 'words'
-  | 'letters'
-  | 'distribution'
-  | 'relations'
-  | 'hypotheses';
 
 export const PrimePositionsLab: React.FC<PrimePositionsLabProps> = ({
   onOpenInReader,
@@ -46,9 +40,54 @@ export const PrimePositionsLab: React.FC<PrimePositionsLabProps> = ({
     [corpus, activeProfile]
   );
 
+  // Navigation & mobile collapsible sidebar drawer
   const [activeSection, setActiveSection] = useState<PrimeLabSection>('surahs');
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+
+  // Shared scope & coordinate state across extraction & distribution views
   const [sharedScope, setSharedScope] = useState<PrimeScope>('surah');
   const [sharedSurahNumber, setSharedSurahNumber] = useState<number>(1);
+  const [sharedCoordinateMode, setSharedCoordinateMode] = useState<PrimeCoordinateMode>('local');
+
+  // Section 1: Surahs
+  const [surahSearch, setSurahSearch] = useState('');
+  const [surahRevelation, setSurahRevelation] = useState<'all' | 'meccan' | 'medinan'>('all');
+  const [surahSortBy, setSurahSortBy] = useState<SurahSortKey>('number');
+  const [surahSortDir, setSurahSortDir] = useState<'asc' | 'desc'>('asc');
+
+  // Section 2: Verses
+  const [versesViewMode, setVersesViewMode] = useState<VersesViewMode>('list');
+  const [versesFilter, setVersesFilter] = useState('');
+
+  // Section 3: Words
+  const [wordsViewMode, setWordsViewMode] = useState<WordsViewMode>('list');
+  const [wordsFilter, setWordsFilter] = useState('');
+  const [wordsSurahFilter, setWordsSurahFilter] = useState<number>(0);
+
+  // Section 4: Letters
+  const [lettersCanonical, setLettersCanonical] = useState<string>('all');
+  const [lettersFilter, setLettersFilter] = useState('');
+
+  // Tool A: Distribution Map
+  const [distElementKind, setDistElementKind] = useState<Exclude<PrimeElementKind, 'surah'>>('word');
+  const [distFilter, setDistFilter] = useState<DistFilter>('all');
+  const [distSortBy, setDistSortBy] = useState<DistSortKey>('surah');
+  const [distSortDir, setDistSortDir] = useState<'asc' | 'desc'>('asc');
+
+  // Tool B: Relations Detector
+  const [relElementKind, setRelElementKind] = useState<PrimeElementKind>('word');
+  const [relScope, setRelScope] = useState<PrimeScope>('surah');
+  const [relSurahNumber, setRelSurahNumber] = useState<number>(1);
+  const [relCoordinateMode, setRelCoordinateMode] = useState<PrimeCoordinateMode>('local');
+  const [relOnlyPrime, setRelOnlyPrime] = useState<boolean>(true);
+  const [relPreset, setRelPreset] = useState<RelationQueryConfig | null>(null);
+
+  // Tool C: Hypotheses Lab
+  const [hypElementKind, setHypElementKind] = useState<PrimeElementKind>('word');
+  const [hypScope, setHypScope] = useState<PrimeScope>('surah');
+  const [hypSurahNumber, setHypSurahNumber] = useState<number>(1);
+  const [hypCoordinateMode, setHypCoordinateMode] = useState<PrimeCoordinateMode>('local');
+  const [hypOnlyPrime, setHypOnlyPrime] = useState<boolean>(true);
 
   const handleOpenInReader = (surahNumber: number, verseNumber?: number) => {
     jumpToReaderVerse(surahNumber, verseNumber);
@@ -61,6 +100,7 @@ export const PrimePositionsLab: React.FC<PrimePositionsLabProps> = ({
     setSharedScope('surah');
     setSharedSurahNumber(surahNum);
     setActiveSection('verses');
+    setMobileSidebarOpen(false);
   };
 
   const handleNavigateFromDistribution = (
@@ -70,209 +110,337 @@ export const PrimePositionsLab: React.FC<PrimePositionsLabProps> = ({
     setSharedScope('surah');
     setSharedSurahNumber(surahNum);
     setActiveSection(kind === 'verse' ? 'verses' : kind === 'word' ? 'words' : 'letters');
+    setMobileSidebarOpen(false);
   };
 
-  const coreSections: Array<{
-    id: PrimeLabSection;
-    label: string;
-    icon: React.ComponentType<{ className?: string }>;
-  }> = [
-    { id: 'surahs', label: '١. السور', icon: Compass },
-    { id: 'verses', label: '٢. الآيات', icon: BookOpen },
-    { id: 'words', label: '٣. الكلمات', icon: Layers },
-    { id: 'letters', label: '٤. الحروف', icon: Type },
-  ];
+  const handleSectionChange = (next: PrimeLabSection) => {
+    setActiveSection(next);
+    setMobileSidebarOpen(false);
+  };
 
-  const explorationTools: Array<{
-    id: PrimeLabSection;
-    label: string;
-    icon: React.ComponentType<{ className?: string }>;
-  }> = [
-    { id: 'distribution', label: 'خريطة التوزيع الأولي', icon: MapIcon },
-    { id: 'relations', label: 'كاشف العلاقات العددية', icon: GitCompare },
-    { id: 'hypotheses', label: 'مختبر الفرضيات', icon: FlaskConical },
-  ];
+  const handleSurahSortClick = (key: SurahSortKey) => {
+    if (surahSortBy === key) {
+      setSurahSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSurahSortBy(key);
+      setSurahSortDir(key === 'number' ? 'asc' : 'desc');
+    }
+  };
+
+  const handleDistSortClick = (key: DistSortKey) => {
+    if (distSortBy === key) {
+      setDistSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setDistSortBy(key);
+      setDistSortDir(key === 'surah' ? 'asc' : 'desc');
+    }
+  };
+
+  const handleApplyRelationPreset = (preset: RelationQueryConfig) => {
+    setRelElementKind(preset.elementKind);
+    setRelScope(preset.scope);
+    setRelSurahNumber(preset.surahNumber ?? 1);
+    setRelCoordinateMode(preset.coordinateMode);
+    setRelOnlyPrime(preset.onlyPrimePositioned);
+    setRelPreset({ ...preset });
+  };
 
   const activeSectionMeta =
-    [...coreSections, ...explorationTools].find((s) => s.id === activeSection) ?? coreSections[0];
+    [...PRIME_LAB_CORE_SECTIONS, ...PRIME_LAB_EXPLORATION_TOOLS].find(
+      (s) => s.id === activeSection
+    ) ?? PRIME_LAB_CORE_SECTIONS[0];
+
+  const activeSurahBounds = index.getSurahBounds(sharedSurahNumber);
+  const contextScopeSummary = useMemo(() => {
+    if (activeSection === 'surahs') {
+      return 'السور الـ 114';
+    }
+    if (activeSection === 'distribution') {
+      return sharedCoordinateMode === 'local' ? 'كثافة محلية · 114 سورة' : 'كثافة عامة · 114 سورة';
+    }
+    if (activeSection === 'relations') {
+      const b = index.getSurahBounds(relSurahNumber);
+      return `${relScope === 'surah' && b ? formatSurahName(b.surahName) : 'المصحف كاملاً'} · ${
+        relCoordinateMode === 'local' ? 'محلي' : 'عام'
+      }`;
+    }
+    if (activeSection === 'hypotheses') {
+      const b = index.getSurahBounds(hypSurahNumber);
+      return `${hypScope === 'surah' && b ? formatSurahName(b.surahName) : 'المصحف كاملاً'} · ${
+        hypCoordinateMode === 'local' ? 'محلي' : 'عام'
+      }`;
+    }
+    return `${
+      sharedScope === 'surah' && activeSurahBounds
+        ? formatSurahName(activeSurahBounds.surahName)
+        : 'المصحف كاملاً'
+    } · ${sharedCoordinateMode === 'local' ? 'محلي' : 'عام'}`;
+  }, [
+    activeSection,
+    sharedCoordinateMode,
+    sharedScope,
+    activeSurahBounds,
+    index,
+    relScope,
+    relSurahNumber,
+    relCoordinateMode,
+    hypScope,
+    hypSurahNumber,
+    hypCoordinateMode,
+  ]);
 
   return (
     <div
-      className="w-full max-w-7xl mx-auto px-2 sm:px-4 py-4 space-y-5 select-text bg-[#FAF8F2] dark:bg-[#101817] text-[#122B2A] dark:text-[#F4F0E7]"
+      className="w-full min-h-[calc(100vh-4rem)] flex flex-col lg:flex-row bg-[#FAF8F2] dark:bg-[#101817] text-[#122B2A] dark:text-[#F4F0E7] select-text"
       dir="rtl"
     >
-      {/* Clean Academic Editorial Header & Two-Track Navigation */}
-      <header className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] overflow-hidden">
-        <div className="px-4 py-5 sm:px-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#DED8C9] dark:border-[#33433F]">
-          <div className="space-y-1.5 min-w-0">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="p-1.5 rounded-[5px] bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#79A9A0] border border-[#1A5C5C]/25">
-                <Hash className="w-5 h-5" />
-              </span>
-              <h1 className="text-2xl font-bold font-sans-arabic text-[#122B2A] dark:text-[#F4F0E7] tracking-tight">
-                فهرس المواضع الأولية
-              </h1>
-            </div>
-            <p className="text-xs sm:text-sm text-[#162E2D] dark:text-[#B7C1BC] leading-relaxed">
-              مختبر استكشاف المواضع المحلية والعامة التي تقع أرقامها ضمن الأعداد الأولية فوق بنية الفهرس الموضعي المعتمد
-            </p>
-          </div>
+      {/* Mobile / Narrow-Zoom Collapsible Sidebar Trigger Bar (< lg) */}
+      <div className="lg:hidden px-3 py-2.5 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#F5F2E9] dark:bg-[#121C1B] flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setMobileSidebarOpen((prev) => !prev)}
+          aria-expanded={mobileSidebarOpen}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#172322] text-xs font-bold text-[#1A5C5C] dark:text-[#79A9A0] cursor-pointer shrink-0"
+        >
+          {mobileSidebarOpen ? (
+            <PanelRightClose className="w-4 h-4" />
+          ) : (
+            <PanelRightOpen className="w-4 h-4" />
+          )}
+          <span>{mobileSidebarOpen ? 'إخفاء القائمة والفلاتر' : 'القائمة والفلاتر'}</span>
+        </button>
 
-          {/* Active Mushaf & Statistical Standard Metadata (Hairline Typographic Context) */}
-          <div className="flex flex-col lg:items-end gap-1 text-xs font-sans-arabic shrink-0">
-            <div className="flex flex-wrap items-center gap-2 font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]">
-              <span className="font-sans-arabic font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
-                {activeMeta.canonicalName}
-              </span>
-              <span className="text-[#C5A16A]">·</span>
-              <span>{index.totalVerses.toLocaleString()} آية</span>
-              <span className="text-[#C5A16A]">·</span>
-              <span>{index.totalWords.toLocaleString()} كلمة</span>
-              <span className="text-[#C5A16A]">·</span>
-              <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">
-                {index.totalChars.toLocaleString()} وحدة حرفية
-              </span>
-            </div>
-            <div className="text-[11px] text-[#4D6260] dark:text-[#B7C1BC]">
-              المعيار الإحصائي النشط:{' '}
-              <strong className="text-[#122B2A] dark:text-[#F4F0E7]">{activeProfile.name}</strong>
-              <span className="text-[#C5A16A] mx-1.5">·</span>
-              <span className="font-mono text-[10px]">{activeProfile.hash}</span>
-            </div>
-          </div>
+        <div className="text-xs font-bold text-[#122B2A] dark:text-[#F4F0E7] truncate">
+          {activeSectionMeta.label}
         </div>
+      </div>
 
-        {/* Navigation Band: Core 4 Extraction Levels + 3 Exploration Tools */}
-        <div className="px-4 py-3.5 sm:px-6 bg-[#F5F2E9] dark:bg-[#121C1B] grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="space-y-1.5 min-w-0">
-            <div className="text-[11px] font-bold text-[#4D6260] dark:text-[#8B9B96]">
-              الأقسام الأساسية (استخراج المواضع الأولية)
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-              {coreSections.map((sec) => {
-                const active = activeSection === sec.id;
-                return (
-                  <button
-                    key={sec.id}
-                    type="button"
-                    onClick={() => setActiveSection(sec.id)}
-                    className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-[6px] text-xs font-sans-arabic border transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#FAF8F2] border-[#1A5C5C] font-bold'
-                        : 'bg-[#FAF8F2] dark:bg-[#172322] text-[#162E2D] dark:text-[#B7C1BC] border-[#DED8C9] dark:border-[#33433F] hover:border-[#1A5C5C]'
-                    }`}
-                  >
-                    <sec.icon className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{sec.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="space-y-1.5 min-w-0">
-            <div className="text-[11px] font-bold text-[#4D6260] dark:text-[#8B9B96]">
-              أدوات الاستكشاف والتحليل العددي
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
-              {explorationTools.map((tool) => {
-                const active = activeSection === tool.id;
-                return (
-                  <button
-                    key={tool.id}
-                    type="button"
-                    onClick={() => setActiveSection(tool.id)}
-                    className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-[6px] text-xs font-sans-arabic border transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-[#C5A16A] text-[#122B2A] border-[#B38E55] font-bold'
-                        : 'bg-[#FAF8F2] dark:bg-[#172322] text-[#162E2D] dark:text-[#B7C1BC] border-[#DED8C9] dark:border-[#33433F] hover:border-[#C5A16A]'
-                    }`}
-                  >
-                    <tool.icon className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{tool.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* Orientation Breadcrumb Bar */}
-        <div className="px-4 py-2 sm:px-6 border-t border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#101817] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#4D6260] dark:text-[#8B9B96]">
-          <div className="flex items-center gap-1.5">
-            <span>الموضع الحالي:</span>
-            <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">{activeSectionMeta.label}</strong>
-          </div>
-          <span>مصدر البيانات: الفهرس الموضعي المعتمد ({activeMeta.name})</span>
-        </div>
-      </header>
-
-      {/* Active Section Content */}
-      {activeSection === 'surahs' && (
-        <PrimeSurahsSection
-          index={index}
-          onOpenInReader={handleOpenInReader}
-          onInspectSurah={handleInspectSurahVerses}
-        />
-      )}
-
-      {activeSection === 'verses' && (
-        <PrimeVersesSection
-          index={index}
-          scope={sharedScope}
-          surahNumber={sharedSurahNumber}
-          onScopeChange={setSharedScope}
-          onSurahChange={setSharedSurahNumber}
-          onOpenInReader={handleOpenInReader}
-        />
-      )}
-
-      {activeSection === 'words' && (
-        <PrimeWordsSection
-          index={index}
-          scope={sharedScope}
-          surahNumber={sharedSurahNumber}
-          onScopeChange={setSharedScope}
-          onSurahChange={setSharedSurahNumber}
-          onOpenInReader={handleOpenInReader}
-        />
-      )}
-
-      {activeSection === 'letters' && (
-        <PrimeLettersSection
-          index={index}
-          scope={sharedScope}
-          surahNumber={sharedSurahNumber}
-          onScopeChange={setSharedScope}
-          onSurahChange={setSharedSurahNumber}
-          onOpenInReader={handleOpenInReader}
-        />
-      )}
-
-      {activeSection === 'distribution' && (
-        <PrimeDistributionMap
-          index={index}
-          onNavigateToSurahResults={handleNavigateFromDistribution}
-          onOpenInReader={handleOpenInReader}
-        />
-      )}
-
-      {activeSection === 'relations' && (
-        <PrimeRelationsDetector
-          index={index}
-          onOpenInReader={handleOpenInReader}
-        />
-      )}
-
-      {activeSection === 'hypotheses' && (
-        <PrimeHypothesisLab
+      {/* Right Workspace Sidebar (First in RTL flex = Right edge; fixed 296-308px on lg+) */}
+      <aside
+        aria-label="الشريط الجانبي لمختبر المواضع الأولية"
+        className={`${
+          mobileSidebarOpen ? 'block border-b' : 'hidden'
+        } lg:block lg:border-b-0 w-full lg:w-[296px] xl:w-[308px] shrink-0 lg:border-l border-[#DED8C9] dark:border-[#33433F] bg-[#F5F2E9] dark:bg-[#121C1B] lg:sticky lg:top-0 lg:max-h-screen lg:overflow-y-auto`}
+      >
+        <PrimeSidebarControls
           index={index}
           activeMushafLabel={activeMeta.canonicalName}
-          activeProfileId={activeProfile.id}
           activeProfileName={activeProfile.name}
-          onOpenInReader={handleOpenInReader}
+          activeSection={activeSection}
+          onSectionChange={handleSectionChange}
+          sharedScope={sharedScope}
+          onSharedScopeChange={(val) => {
+            setSharedScope(val);
+            setWordsSurahFilter(0);
+          }}
+          sharedSurahNumber={sharedSurahNumber}
+          onSharedSurahChange={setSharedSurahNumber}
+          sharedCoordinateMode={sharedCoordinateMode}
+          onSharedCoordinateModeChange={setSharedCoordinateMode}
+          surahSearch={surahSearch}
+          onSurahSearchChange={setSurahSearch}
+          surahRevelation={surahRevelation}
+          onSurahRevelationChange={setSurahRevelation}
+          surahSortBy={surahSortBy}
+          surahSortDir={surahSortDir}
+          onSurahSortClick={handleSurahSortClick}
+          versesViewMode={versesViewMode}
+          onVersesViewModeChange={setVersesViewMode}
+          versesFilter={versesFilter}
+          onVersesFilterChange={setVersesFilter}
+          wordsViewMode={wordsViewMode}
+          onWordsViewModeChange={setWordsViewMode}
+          wordsFilter={wordsFilter}
+          onWordsFilterChange={setWordsFilter}
+          wordsSurahFilter={wordsSurahFilter}
+          onWordsSurahFilterChange={setWordsSurahFilter}
+          lettersCanonical={lettersCanonical}
+          onLettersCanonicalChange={setLettersCanonical}
+          lettersFilter={lettersFilter}
+          onLettersFilterChange={setLettersFilter}
+          distElementKind={distElementKind}
+          onDistElementKindChange={setDistElementKind}
+          distFilter={distFilter}
+          onDistFilterChange={setDistFilter}
+          distSortBy={distSortBy}
+          distSortDir={distSortDir}
+          onDistSortClick={handleDistSortClick}
+          relElementKind={relElementKind}
+          onRelElementKindChange={setRelElementKind}
+          relScope={relScope}
+          onRelScopeChange={setRelScope}
+          relSurahNumber={relSurahNumber}
+          onRelSurahChange={setRelSurahNumber}
+          relCoordinateMode={relCoordinateMode}
+          onRelCoordinateModeChange={setRelCoordinateMode}
+          relOnlyPrime={relOnlyPrime}
+          onRelOnlyPrimeChange={setRelOnlyPrime}
+          onApplyRelationPreset={handleApplyRelationPreset}
+          hypElementKind={hypElementKind}
+          onHypElementKindChange={setHypElementKind}
+          hypScope={hypScope}
+          onHypScopeChange={setHypScope}
+          hypSurahNumber={hypSurahNumber}
+          onHypSurahChange={setHypSurahNumber}
+          hypCoordinateMode={hypCoordinateMode}
+          onHypCoordinateModeChange={setHypCoordinateMode}
+          hypOnlyPrime={hypOnlyPrime}
+          onHypOnlyPrimeChange={setHypOnlyPrime}
         />
-      )}
+      </aside>
+
+      {/* Expansive Main Workspace Canvas (Fills 100% remaining screen width) */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Compact Single-Line Breadcrumb & Active Scope Context Bar */}
+        <div className="px-4 sm:px-6 py-2.5 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <span className="text-[#4D6260] dark:text-[#8B9B96]">فهرس المواضع الأولية</span>
+            <span className="text-[#C5A16A]">/</span>
+            <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">{activeSectionMeta.label}</strong>
+            <span className="text-[#C5A16A]">·</span>
+            <span className="text-[#162E2D] dark:text-[#B7C1BC]">{contextScopeSummary}</span>
+          </div>
+
+          <div className="text-[11px] text-[#4D6260] dark:text-[#8B9B96] truncate">
+            {activeMeta.name} · <span className="font-mono">{activeProfile.hash}</span>
+          </div>
+        </div>
+
+        {/* Full-Width Active Section Content */}
+        <div className="p-3 sm:p-5 lg:p-6 flex-1 min-w-0">
+          {activeSection === 'surahs' && (
+            <PrimeSurahsSection
+              index={index}
+              onOpenInReader={handleOpenInReader}
+              onInspectSurah={handleInspectSurahVerses}
+              sortBy={surahSortBy}
+              onSortByChange={setSurahSortBy}
+              sortDir={surahSortDir}
+              onSortDirChange={setSurahSortDir}
+              revelationFilter={surahRevelation}
+              onRevelationFilterChange={setSurahRevelation}
+              searchText={surahSearch}
+              onSearchTextChange={setSurahSearch}
+              hideInlineFilters
+            />
+          )}
+
+          {activeSection === 'verses' && (
+            <PrimeVersesSection
+              index={index}
+              scope={sharedScope}
+              surahNumber={sharedSurahNumber}
+              onScopeChange={setSharedScope}
+              onSurahChange={setSharedSurahNumber}
+              onOpenInReader={handleOpenInReader}
+              coordinateMode={sharedCoordinateMode}
+              onCoordinateModeChange={setSharedCoordinateMode}
+              viewMode={versesViewMode}
+              onViewModeChange={setVersesViewMode}
+              filterText={versesFilter}
+              onFilterTextChange={setVersesFilter}
+              hideInlineFilters
+            />
+          )}
+
+          {activeSection === 'words' && (
+            <PrimeWordsSection
+              index={index}
+              scope={sharedScope}
+              surahNumber={sharedSurahNumber}
+              onScopeChange={setSharedScope}
+              onSurahChange={setSharedSurahNumber}
+              onOpenInReader={handleOpenInReader}
+              coordinateMode={sharedCoordinateMode}
+              onCoordinateModeChange={setSharedCoordinateMode}
+              viewMode={wordsViewMode}
+              onViewModeChange={setWordsViewMode}
+              filterText={wordsFilter}
+              onFilterTextChange={setWordsFilter}
+              surahFilter={wordsSurahFilter}
+              onSurahFilterChange={setWordsSurahFilter}
+              hideInlineFilters
+            />
+          )}
+
+          {activeSection === 'letters' && (
+            <PrimeLettersSection
+              index={index}
+              scope={sharedScope}
+              surahNumber={sharedSurahNumber}
+              onScopeChange={setSharedScope}
+              onSurahChange={setSharedSurahNumber}
+              onOpenInReader={handleOpenInReader}
+              coordinateMode={sharedCoordinateMode}
+              onCoordinateModeChange={setSharedCoordinateMode}
+              selectedCanonical={lettersCanonical}
+              onSelectedCanonicalChange={setLettersCanonical}
+              filterText={lettersFilter}
+              onFilterTextChange={setLettersFilter}
+              hideInlineFilters
+            />
+          )}
+
+          {activeSection === 'distribution' && (
+            <PrimeDistributionMap
+              index={index}
+              onNavigateToSurahResults={handleNavigateFromDistribution}
+              onOpenInReader={handleOpenInReader}
+              elementKind={distElementKind}
+              onElementKindChange={setDistElementKind}
+              coordinateMode={sharedCoordinateMode}
+              onCoordinateModeChange={setSharedCoordinateMode}
+              filterMode={distFilter}
+              onFilterModeChange={setDistFilter}
+              sortBy={distSortBy}
+              onSortByChange={setDistSortBy}
+              sortDir={distSortDir}
+              onSortDirChange={setDistSortDir}
+              hideInlineFilters
+            />
+          )}
+
+          {activeSection === 'relations' && (
+            <PrimeRelationsDetector
+              index={index}
+              onOpenInReader={handleOpenInReader}
+              elementKind={relElementKind}
+              onElementKindChange={setRelElementKind}
+              scope={relScope}
+              onScopeChange={setRelScope}
+              surahNumber={relSurahNumber}
+              onSurahChange={setRelSurahNumber}
+              coordinateMode={relCoordinateMode}
+              onCoordinateModeChange={setRelCoordinateMode}
+              onlyPrimePositioned={relOnlyPrime}
+              onOnlyPrimePositionedChange={setRelOnlyPrime}
+              activePreset={relPreset}
+              hideSidebarControls
+            />
+          )}
+
+          {activeSection === 'hypotheses' && (
+            <PrimeHypothesisLab
+              index={index}
+              activeMushafLabel={activeMeta.canonicalName}
+              activeProfileId={activeProfile.id}
+              activeProfileName={activeProfile.name}
+              onOpenInReader={handleOpenInReader}
+              elementKind={hypElementKind}
+              onElementKindChange={setHypElementKind}
+              scope={hypScope}
+              onScopeChange={setHypScope}
+              surahNumber={hypSurahNumber}
+              onSurahChange={setHypSurahNumber}
+              coordinateMode={hypCoordinateMode}
+              onCoordinateModeChange={setHypCoordinateMode}
+              onlyPrimePositioned={hypOnlyPrime}
+              onOnlyPrimePositionedChange={setHypOnlyPrime}
+              hideSidebarControls
+            />
+          )}
+        </div>
+      </div>
     </div>
   );
 };

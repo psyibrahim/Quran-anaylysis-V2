@@ -17,6 +17,13 @@ interface PrimeLettersSectionProps {
   onScopeChange: (scope: PrimeScope) => void;
   onSurahChange: (surahNumber: number) => void;
   onOpenInReader: (surahNumber: number, verseNumber?: number) => void;
+  coordinateMode?: PrimeCoordinateMode;
+  onCoordinateModeChange?: (mode: PrimeCoordinateMode) => void;
+  selectedCanonical?: string;
+  onSelectedCanonicalChange?: (canonical: string) => void;
+  filterText?: string;
+  onFilterTextChange?: (text: string) => void;
+  hideInlineFilters?: boolean;
 }
 
 const PAGE_SIZE = 30;
@@ -28,11 +35,25 @@ export const PrimeLettersSection: React.FC<PrimeLettersSectionProps> = ({
   onScopeChange,
   onSurahChange,
   onOpenInReader,
+  coordinateMode: controlledCoordinateMode,
+  onCoordinateModeChange,
+  selectedCanonical: controlledSelectedCanonical,
+  onSelectedCanonicalChange,
+  filterText: controlledFilterText,
+  onFilterTextChange,
+  hideInlineFilters = false,
 }) => {
-  const [coordinateMode, setCoordinateMode] = useState<PrimeCoordinateMode>('local');
-  const [selectedCanonical, setSelectedCanonical] = useState<string>('all');
-  const [filterText, setFilterText] = useState('');
+  const [internalCoordinateMode, setInternalCoordinateMode] = useState<PrimeCoordinateMode>('local');
+  const [internalSelectedCanonical, setInternalSelectedCanonical] = useState<string>('all');
+  const [internalFilterText, setInternalFilterText] = useState('');
   const [page, setPage] = useState(1);
+
+  const coordinateMode = controlledCoordinateMode ?? internalCoordinateMode;
+  const setCoordinateMode = onCoordinateModeChange ?? setInternalCoordinateMode;
+  const selectedCanonical = controlledSelectedCanonical ?? internalSelectedCanonical;
+  const setSelectedCanonical = onSelectedCanonicalChange ?? setInternalSelectedCanonical;
+  const filterText = controlledFilterText ?? internalFilterText;
+  const setFilterText = onFilterTextChange ?? setInternalFilterText;
 
   const rawItems = useMemo(
     () => extractPrimeLetters(index, scope, coordinateMode, surahNumber),
@@ -103,8 +124,8 @@ export const PrimeLettersSection: React.FC<PrimeLettersSectionProps> = ({
   return (
     <div className="space-y-4">
       <section className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] overflow-hidden">
-        <div className="px-4 py-4 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1 min-w-0">
+        <div className={`px-4 py-3.5 sm:px-6 ${hideInlineFilters ? '' : 'border-b border-[#DED8C9] dark:border-[#33433F]'} flex flex-wrap items-center justify-between gap-3`}>
+          <div className="space-y-0.5 min-w-0">
             <h2 className="text-lg font-bold font-sans-arabic text-[#122B2A] dark:text-[#F4F0E7]">
               الحروف (الوحدات الحرفية) ذات المواضع الأولية
             </h2>
@@ -112,93 +133,101 @@ export const PrimeLettersSection: React.FC<PrimeLettersSectionProps> = ({
               استخراج الوحدات الحرفية وفق الفهرس الإحصائي (مع التمييز بين الحرف المرسوم والوحدة المعيارية وبيانات التفكيك)
             </p>
           </div>
-          <span className="text-xs font-mono tabular-nums px-2.5 py-1 rounded-[4px] border border-[#C5A16A]/50 bg-[#F5F2E9] dark:bg-[#121C1B] text-[#8C6B37] dark:text-[#C5A16A] font-bold shrink-0">
-            {rawItems.length.toLocaleString()} / {totalDenominator.toLocaleString()} ({primePercentage}%)
-          </span>
+          <div className="flex flex-wrap items-center gap-2.5 font-mono tabular-nums text-xs shrink-0">
+            <span className="text-[#162E2D] dark:text-[#B7C1BC]">
+              المطابق: <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">{filteredItems.length.toLocaleString()}</strong>
+            </span>
+            <span className="px-2.5 py-1 rounded-[4px] border border-[#C5A16A]/50 bg-[#F5F2E9] dark:bg-[#121C1B] text-[#8C6B37] dark:text-[#C5A16A] font-bold">
+              {rawItems.length.toLocaleString()} / {totalDenominator.toLocaleString()} ({primePercentage}%)
+            </span>
+          </div>
         </div>
 
-        {/* Controls Band */}
-        <div className="px-4 py-3.5 sm:px-6 bg-[#F5F2E9] dark:bg-[#121C1B] border-b border-[#DED8C9] dark:border-[#33433F] grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="space-y-1.5 min-w-0">
-            <div className="text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">نطاق البحث:</div>
-            <div className="flex flex-wrap items-center gap-2">
-              <SegmentedControl<PrimeScope>
-                size="sm"
-                value={scope}
-                onChange={onScopeChange}
-                options={[
-                  { value: 'surah', label: 'بحث داخل سورة' },
-                  { value: 'quran', label: 'بحث في القرآن كاملاً' },
-                ]}
-              />
+        {/* Inline Controls & Filters (hidden when hosted in sidebar workspace) */}
+        {!hideInlineFilters && (
+          <>
+            <div className="px-4 py-3.5 sm:px-6 bg-[#F5F2E9] dark:bg-[#121C1B] border-b border-[#DED8C9] dark:border-[#33433F] grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="space-y-1.5 min-w-0">
+                <div className="text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">نطاق البحث:</div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <SegmentedControl<PrimeScope>
+                    size="sm"
+                    value={scope}
+                    onChange={onScopeChange}
+                    options={[
+                      { value: 'surah', label: 'بحث داخل سورة' },
+                      { value: 'quran', label: 'بحث في القرآن كاملاً' },
+                    ]}
+                  />
 
-              {scope === 'surah' && (
+                  {scope === 'surah' && (
+                    <select
+                      value={surahNumber}
+                      onChange={(e) => onSurahChange(parseInt(e.target.value, 10))}
+                      aria-label="اختيار السورة"
+                      className="w-full sm:w-auto sm:flex-1 max-w-full px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#172322] text-xs font-bold text-[#122B2A] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
+                    >
+                      {index.surahBounds.map((b) => (
+                        <option key={b.surahNumber} value={b.surahNumber}>
+                          {b.surahNumber}. {formatSurahName(b.surahName)} ({b.totalChars.toLocaleString()} وحدة)
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-1.5 min-w-0">
+                <div className="text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">الموضع المفحوص:</div>
+                <SegmentedControl<PrimeCoordinateMode>
+                  size="sm"
+                  value={coordinateMode}
+                  onChange={setCoordinateMode}
+                  options={[
+                    { value: 'local', label: 'الموضع المحلي (داخل السورة)' },
+                    { value: 'global', label: 'الموضع العام (في المصحف)' },
+                  ]}
+                />
+              </div>
+            </div>
+
+            <div className="px-4 py-3.5 sm:px-6 flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs text-[#162E2D] dark:text-[#B7C1BC]">
+                النتائج المطابقة:{' '}
+                <strong className="font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">
+                  {filteredItems.length.toLocaleString()} وحدة حرفية
+                </strong>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
                 <select
-                  value={surahNumber}
-                  onChange={(e) => onSurahChange(parseInt(e.target.value, 10))}
-                  aria-label="اختيار السورة"
-                  className="w-full sm:w-auto sm:flex-1 max-w-full px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#172322] text-xs font-bold text-[#122B2A] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
+                  value={selectedCanonical}
+                  onChange={(e) => setSelectedCanonical(e.target.value)}
+                  aria-label="تصفية حسب الحرف المعياري"
+                  className="w-full sm:w-auto max-w-full px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#122B2A] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
                 >
-                  {index.surahBounds.map((b) => (
-                    <option key={b.surahNumber} value={b.surahNumber}>
-                      {b.surahNumber}. {formatSurahName(b.surahName)} ({b.totalChars.toLocaleString()} وحدة)
+                  <option value="all">جميع الحروف ({availableLetters.length})</option>
+                  {availableLetters.map((l) => (
+                    <option key={l.canonical} value={l.canonical}>
+                      {l.canonical} — {l.name} ({l.count.toLocaleString()})
                     </option>
                   ))}
                 </select>
-              )}
+
+                <div className="relative w-full sm:w-60 min-w-0">
+                  <Search className="w-3.5 h-3.5 text-[#4D6260] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={filterText}
+                    onChange={(e) => setFilterText(e.target.value)}
+                    placeholder="بحث برقم الموضع أو الكلمة..."
+                    className="w-full pr-8 pl-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#122B2A] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
+                  />
+                </div>
+              </div>
             </div>
-          </div>
-
-          <div className="space-y-1.5 min-w-0">
-            <div className="text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">الموضع المفحوص:</div>
-            <SegmentedControl<PrimeCoordinateMode>
-              size="sm"
-              value={coordinateMode}
-              onChange={setCoordinateMode}
-              options={[
-                { value: 'local', label: 'الموضع المحلي (داخل السورة)' },
-                { value: 'global', label: 'الموضع العام (في المصحف)' },
-              ]}
-            />
-          </div>
-        </div>
-
-        {/* Filters */}
-        <div className="px-4 py-3.5 sm:px-6 flex flex-wrap items-center justify-between gap-3">
-          <div className="text-xs text-[#162E2D] dark:text-[#B7C1BC]">
-            النتائج المطابقة:{' '}
-            <strong className="font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">
-              {filteredItems.length.toLocaleString()} وحدة حرفية
-            </strong>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
-            <select
-              value={selectedCanonical}
-              onChange={(e) => setSelectedCanonical(e.target.value)}
-              aria-label="تصفية حسب الحرف المعياري"
-              className="w-full sm:w-auto max-w-full px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#122B2A] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
-            >
-              <option value="all">جميع الحروف ({availableLetters.length})</option>
-              {availableLetters.map((l) => (
-                <option key={l.canonical} value={l.canonical}>
-                  {l.canonical} — {l.name} ({l.count.toLocaleString()})
-                </option>
-              ))}
-            </select>
-
-            <div className="relative w-full sm:w-60 min-w-0">
-              <Search className="w-3.5 h-3.5 text-[#4D6260] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={filterText}
-                onChange={(e) => setFilterText(e.target.value)}
-                placeholder="بحث برقم الموضع أو الكلمة..."
-                className="w-full pr-8 pl-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#122B2A] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
-              />
-            </div>
-          </div>
-        </div>
+          </>
+        )}
       </section>
 
       {pagedItems.length === 0 ? (

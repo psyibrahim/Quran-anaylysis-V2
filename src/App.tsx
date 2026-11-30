@@ -382,12 +382,18 @@ const TAB_LABELS: Record<ActiveTab, string> = {
       {/* Main App Content Body (kept mounted so user workspace state is preserved) */}
       <main
         style={{ display: isMethodologyOpen ? 'none' : 'block' }}
-        className="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 lg:px-6 pt-4 pb-16 min-w-0"
+        className={
+          !selectedSurah && activeTab === 'prime-positions'
+            ? 'flex-1 w-full max-w-none mx-0 px-0 pt-0 pb-0 min-w-0'
+            : 'flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 lg:px-6 pt-4 pb-16 min-w-0'
+        }
       >
         
         {/* Quick Return Bar (appears after fast portal jumps - sticky so it remains reachable while scrolled down) */}
         {!selectedSurah && quickReturn && (activeTab !== quickReturn.tab || quickReturn.selectedSurahNumber != null) && (
-          <div className="sticky top-2 z-30 mb-4 w-full flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 p-2.5 sm:px-4 sm:py-2.5 rounded-[8px] bg-[#EFECE2]/95 dark:bg-[#122B2A]/95 backdrop-blur-xs border border-[#1A5C5C]/30 dark:border-[#B8935F]/40 shadow-sm">
+          <div className={`sticky top-2 z-30 mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 p-2.5 sm:px-4 sm:py-2.5 rounded-[8px] bg-[#EFECE2]/95 dark:bg-[#122B2A]/95 backdrop-blur-xs border border-[#1A5C5C]/30 dark:border-[#B8935F]/40 shadow-sm ${
+            activeTab === 'prime-positions' ? 'mx-3 sm:mx-5 mt-3' : 'w-full'
+          }`}>
             <div className="flex items-center gap-2 text-sm font-medium text-[#53605E] dark:text-[#A8BCB9] min-w-0">
               <span className="w-2 h-2 rounded-full bg-[#1A5C5C] dark:bg-[#B8935F] shrink-0"></span>
               <span className="truncate">انتقلت سريعاً من: <strong className="text-[#0F1419] dark:text-[#F4F0E7]">{quickReturn.tabLabel}</strong></span>

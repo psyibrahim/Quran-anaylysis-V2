@@ -18,9 +18,73 @@ import { SegmentedControl } from '../ui/SegmentedControl';
 import { ResearchButton } from '../ui/ResearchButton';
 import { PaginationBar } from './PaginationBar';
 
+export const RELATION_PRESET_EXAMPLES: Array<{ label: string; config: RelationQueryConfig }> = [
+  {
+    label: 'موضع الكلمة الأولي المحلي = عدد حروفها',
+    config: {
+      elementKind: 'word',
+      scope: 'quran',
+      coordinateMode: 'local',
+      onlyPrimePositioned: true,
+      propertyA: 'word_local_pos',
+      propertyB: 'word_char_count',
+      operator: 'eq',
+    },
+  },
+  {
+    label: 'آية بموضع أولي وعدد حروفها أولي',
+    config: {
+      elementKind: 'verse',
+      scope: 'quran',
+      coordinateMode: 'local',
+      onlyPrimePositioned: true,
+      propertyA: 'verse_local_pos',
+      propertyB: 'verse_char_count',
+      operator: 'second_is_prime',
+    },
+  },
+  {
+    label: 'رقم السورة = رقم الآية الأولي',
+    config: {
+      elementKind: 'verse',
+      scope: 'quran',
+      coordinateMode: 'local',
+      onlyPrimePositioned: true,
+      propertyA: 'surah_number',
+      propertyB: 'verse_local_pos',
+      operator: 'eq',
+    },
+  },
+  {
+    label: 'موضع الحرف الأولي مضاعف لموضع كلمته',
+    config: {
+      elementKind: 'letter',
+      scope: 'surah',
+      surahNumber: 1,
+      coordinateMode: 'local',
+      onlyPrimePositioned: true,
+      propertyA: 'letter_local_pos',
+      propertyB: 'word_local_pos',
+      operator: 'multiple_of',
+    },
+  },
+];
+
 interface PrimeRelationsDetectorProps {
   index: QuranicPositionIndex;
   onOpenInReader: (surahNumber: number, verseNumber?: number) => void;
+  elementKind?: PrimeElementKind;
+  onElementKindChange?: (kind: PrimeElementKind) => void;
+  scope?: PrimeScope;
+  onScopeChange?: (scope: PrimeScope) => void;
+  surahNumber?: number;
+  onSurahChange?: (surahNumber: number) => void;
+  coordinateMode?: PrimeCoordinateMode;
+  onCoordinateModeChange?: (mode: PrimeCoordinateMode) => void;
+  onlyPrimePositioned?: boolean;
+  onOnlyPrimePositionedChange?: (onlyPrime: boolean) => void;
+  activePreset?: RelationQueryConfig | null;
+  hideSidebarControls?: boolean;
 }
 
 const PAGE_SIZE = 20;
@@ -28,15 +92,38 @@ const PAGE_SIZE = 20;
 export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
   index,
   onOpenInReader,
+  elementKind: controlledElementKind,
+  onElementKindChange,
+  scope: controlledScope,
+  onScopeChange,
+  surahNumber: controlledSurahNumber,
+  onSurahChange,
+  coordinateMode: controlledCoordinateMode,
+  onCoordinateModeChange,
+  onlyPrimePositioned: controlledOnlyPrime,
+  onOnlyPrimePositionedChange,
+  activePreset,
+  hideSidebarControls = false,
 }) => {
-  const [elementKind, setElementKind] = useState<PrimeElementKind>('word');
-  const [scope, setScope] = useState<PrimeScope>('surah');
-  const [surahNumber, setSurahNumber] = useState<number>(1);
-  const [coordinateMode, setCoordinateMode] = useState<PrimeCoordinateMode>('local');
-  const [onlyPrimePositioned, setOnlyPrimePositioned] = useState<boolean>(true);
+  const [internalElementKind, setInternalElementKind] = useState<PrimeElementKind>('word');
+  const [internalScope, setInternalScope] = useState<PrimeScope>('surah');
+  const [internalSurahNumber, setInternalSurahNumber] = useState<number>(1);
+  const [internalCoordinateMode, setInternalCoordinateMode] = useState<PrimeCoordinateMode>('local');
+  const [internalOnlyPrime, setInternalOnlyPrime] = useState<boolean>(true);
   const [propertyA, setPropertyA] = useState<NumericPropertyKey>('word_local_pos');
   const [propertyB, setPropertyB] = useState<NumericPropertyKey>('word_char_count');
   const [operator, setOperator] = useState<RelationOperator>('eq');
+
+  const elementKind = controlledElementKind ?? internalElementKind;
+  const setElementKind = onElementKindChange ?? setInternalElementKind;
+  const scope = controlledScope ?? internalScope;
+  const setScope = onScopeChange ?? setInternalScope;
+  const surahNumber = controlledSurahNumber ?? internalSurahNumber;
+  const setSurahNumber = onSurahChange ?? setInternalSurahNumber;
+  const coordinateMode = controlledCoordinateMode ?? internalCoordinateMode;
+  const setCoordinateMode = onCoordinateModeChange ?? setInternalCoordinateMode;
+  const onlyPrimePositioned = controlledOnlyPrime ?? internalOnlyPrime;
+  const setOnlyPrimePositioned = onOnlyPrimePositionedChange ?? setInternalOnlyPrime;
 
   const [committedConfig, setCommittedConfig] = useState<RelationQueryConfig>({
     elementKind: 'word',
@@ -56,6 +143,27 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
     () => getPropertiesForElementKind(elementKind),
     [elementKind]
   );
+
+  useEffect(() => {
+    const props = getPropertiesForElementKind(elementKind);
+    const keys = new Set(props.map((p) => p.key));
+    if (!keys.has(propertyA)) {
+      setPropertyA(props[0].key);
+    }
+    if (!keys.has(propertyB)) {
+      setPropertyB(props[Math.min(1, props.length - 1)].key);
+    }
+  }, [elementKind, propertyA, propertyB]);
+
+  useEffect(() => {
+    if (!activePreset) return;
+    setPropertyA(activePreset.propertyA);
+    setPropertyB(activePreset.propertyB);
+    setOperator(activePreset.operator);
+    setCommittedConfig(activePreset);
+    setPage(1);
+    setResultTab('matched');
+  }, [activePreset]);
 
   const handleElementKindChange = (nextKind: PrimeElementKind) => {
     setElementKind(nextKind);
@@ -135,154 +243,98 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
           </span>
         </div>
 
-        {/* Presets Band */}
-        <div className="px-4 py-3 sm:px-6 bg-[#F5F2E9] dark:bg-[#121C1B] border-b border-[#DED8C9] dark:border-[#33433F] space-y-2">
-          <div className="text-[11px] font-bold text-[#4D6260] dark:text-[#8B9B96]">
-            أمثلة استرشادية لتهيئة الاختبار:
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() =>
-                applyPresetExample({
-                  elementKind: 'word',
-                  scope: 'quran',
-                  coordinateMode: 'local',
-                  onlyPrimePositioned: true,
-                  propertyA: 'word_local_pos',
-                  propertyB: 'word_char_count',
-                  operator: 'eq',
-                })
-              }
-              className="px-2.5 py-1 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#172322] hover:border-[#1A5C5C] text-xs text-[#122B2A] dark:text-[#F4F0E7] cursor-pointer"
-            >
-              موضع الكلمة الأولي المحلي = عدد حروفها
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                applyPresetExample({
-                  elementKind: 'verse',
-                  scope: 'quran',
-                  coordinateMode: 'local',
-                  onlyPrimePositioned: true,
-                  propertyA: 'verse_local_pos',
-                  propertyB: 'verse_char_count',
-                  operator: 'second_is_prime',
-                })
-              }
-              className="px-2.5 py-1 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#172322] hover:border-[#1A5C5C] text-xs text-[#122B2A] dark:text-[#F4F0E7] cursor-pointer"
-            >
-              آية بموضع أولي وعدد حروفها أولي
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                applyPresetExample({
-                  elementKind: 'verse',
-                  scope: 'quran',
-                  coordinateMode: 'local',
-                  onlyPrimePositioned: true,
-                  propertyA: 'surah_number',
-                  propertyB: 'verse_local_pos',
-                  operator: 'eq',
-                })
-              }
-              className="px-2.5 py-1 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#172322] hover:border-[#1A5C5C] text-xs text-[#122B2A] dark:text-[#F4F0E7] cursor-pointer"
-            >
-              رقم السورة = رقم الآية الأولي
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                applyPresetExample({
-                  elementKind: 'letter',
-                  scope: 'surah',
-                  surahNumber: 1,
-                  coordinateMode: 'local',
-                  onlyPrimePositioned: true,
-                  propertyA: 'letter_local_pos',
-                  propertyB: 'word_local_pos',
-                  operator: 'multiple_of',
-                })
-              }
-              className="px-2.5 py-1 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#172322] hover:border-[#1A5C5C] text-xs text-[#122B2A] dark:text-[#F4F0E7] cursor-pointer"
-            >
-              موضع الحرف الأولي مضاعف لموضع كلمته
-            </button>
-          </div>
-        </div>
-
-        {/* Scope & Coordinate Configuration */}
-        <div className="px-4 py-4 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          <div className="space-y-1.5 min-w-0">
-            <label className="block text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">مستوى التحليل:</label>
-            <SegmentedControl<PrimeElementKind>
-              size="sm"
-              fullWidth
-              value={elementKind}
-              onChange={handleElementKindChange}
-              options={[
-                { value: 'surah', label: 'السور' },
-                { value: 'verse', label: 'الآيات' },
-                { value: 'word', label: 'الكلمات' },
-                { value: 'letter', label: 'الحروف' },
-              ]}
-            />
-          </div>
-
-          <div className="space-y-1.5 min-w-0">
-            <label className="block text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">نطاق الفحص:</label>
-            <div className="flex flex-wrap items-center gap-2">
-              <SegmentedControl<PrimeScope>
-                size="sm"
-                value={scope}
-                onChange={setScope}
-                options={[
-                  { value: 'quran', label: 'القرآن كاملاً' },
-                  { value: 'surah', label: 'سورة محددة' },
-                ]}
-              />
-              {scope === 'surah' && (
-                <select
-                  value={surahNumber}
-                  onChange={(e) => setSurahNumber(parseInt(e.target.value, 10))}
-                  className="w-full sm:w-auto sm:flex-1 max-w-full px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#122B2A] dark:text-[#F4F0E7]"
-                >
-                  {index.surahBounds.map((b) => (
-                    <option key={b.surahNumber} value={b.surahNumber}>
-                      {b.surahNumber}. {formatSurahName(b.surahName)}
-                    </option>
-                  ))}
-                </select>
-              )}
+        {/* Presets & Scope Controls (hidden when hosted in sidebar workspace) */}
+        {!hideSidebarControls && (
+          <>
+            <div className="px-4 py-3 sm:px-6 bg-[#F5F2E9] dark:bg-[#121C1B] border-b border-[#DED8C9] dark:border-[#33433F] space-y-2">
+              <div className="text-[11px] font-bold text-[#4D6260] dark:text-[#8B9B96]">
+                أمثلة استرشادية لتهيئة الاختبار:
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {RELATION_PRESET_EXAMPLES.map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => applyPresetExample(preset.config)}
+                    className="px-2.5 py-1 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#172322] hover:border-[#1A5C5C] text-xs text-[#122B2A] dark:text-[#F4F0E7] cursor-pointer"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
 
-          <div className="space-y-1.5 min-w-0">
-            <label className="block text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">مرجعية الموضع والتصفية:</label>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <SegmentedControl<PrimeCoordinateMode>
-                size="sm"
-                value={coordinateMode}
-                onChange={setCoordinateMode}
-                options={[
-                  { value: 'local', label: 'محلي' },
-                  { value: 'global', label: 'عام' },
-                ]}
-              />
-              <label className="inline-flex items-center gap-1.5 text-xs text-[#122B2A] dark:text-[#F4F0E7] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={onlyPrimePositioned}
-                  onChange={(e) => setOnlyPrimePositioned(e.target.checked)}
-                  className="accent-[#1A5C5C]"
+            <div className="px-4 py-4 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="space-y-1.5 min-w-0">
+                <label className="block text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">مستوى التحليل:</label>
+                <SegmentedControl<PrimeElementKind>
+                  size="sm"
+                  fullWidth
+                  value={elementKind}
+                  onChange={handleElementKindChange}
+                  options={[
+                    { value: 'surah', label: 'السور' },
+                    { value: 'verse', label: 'الآيات' },
+                    { value: 'word', label: 'الكلمات' },
+                    { value: 'letter', label: 'الحروف' },
+                  ]}
                 />
-                <span>المواضع الأولية فقط</span>
-              </label>
+              </div>
+
+              <div className="space-y-1.5 min-w-0">
+                <label className="block text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">نطاق الفحص:</label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <SegmentedControl<PrimeScope>
+                    size="sm"
+                    value={scope}
+                    onChange={setScope}
+                    options={[
+                      { value: 'quran', label: 'القرآن كاملاً' },
+                      { value: 'surah', label: 'سورة محددة' },
+                    ]}
+                  />
+                  {scope === 'surah' && (
+                    <select
+                      value={surahNumber}
+                      onChange={(e) => setSurahNumber(parseInt(e.target.value, 10))}
+                      className="w-full sm:w-auto sm:flex-1 max-w-full px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#122B2A] dark:text-[#F4F0E7]"
+                    >
+                      {index.surahBounds.map((b) => (
+                        <option key={b.surahNumber} value={b.surahNumber}>
+                          {b.surahNumber}. {formatSurahName(b.surahName)}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-1.5 min-w-0">
+                <label className="block text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">مرجعية الموضع والتصفية:</label>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <SegmentedControl<PrimeCoordinateMode>
+                    size="sm"
+                    value={coordinateMode}
+                    onChange={setCoordinateMode}
+                    options={[
+                      { value: 'local', label: 'محلي' },
+                      { value: 'global', label: 'عام' },
+                    ]}
+                  />
+                  <label className="inline-flex items-center gap-1.5 text-xs text-[#122B2A] dark:text-[#F4F0E7] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={onlyPrimePositioned}
+                      onChange={(e) => setOnlyPrimePositioned(e.target.checked)}
+                      className="accent-[#1A5C5C]"
+                    />
+                    <span>المواضع الأولية فقط</span>
+                  </label>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
+          </>
+        )}
 
         {/* Property A, Operator, Property B Band */}
         <div className="px-4 py-4 sm:px-6 bg-[#F5F2E9] dark:bg-[#121C1B] border-b border-[#DED8C9] dark:border-[#33433F] grid grid-cols-1 md:grid-cols-3 gap-3">
