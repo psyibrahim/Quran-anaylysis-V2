@@ -23,6 +23,10 @@ import {
 import { Popover } from './overlay/Popover';
 import { DropdownMenu } from './overlay/DropdownMenu';
 import { ResearchLabShell, LabDrawer, ResearchLabNavItem } from './ui/ResearchLabShell';
+import { ResearchCard } from './ui/ResearchCard';
+import { SectionHeader } from './ui/SectionHeader';
+import { SegmentedControl } from './ui/SegmentedControl';
+import { ResearchButton } from './ui/ResearchButton';
 import {
   MAX_COMPARATOR_SURAHS,
   COMPARATOR_PALETTE,
@@ -200,24 +204,23 @@ const ComparatorSurahPicker: React.FC<ComparatorSurahPickerProps> = ({
             setIsOpen(true);
           }
         }}
-        className={`w-full rounded-lg px-2.5 py-1.5 font-heading text-sm font-bold border transition-colors flex items-center justify-between text-right cursor-pointer focus:outline-hidden focus:ring-1 ${
-          isLight 
-            ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] hover:bg-[#F2EDE1] focus:border-[#1A5C5C] focus:ring-[#1A5C5C]/20' 
-            : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] hover:bg-[#162725] focus:border-[#2B7470] focus:ring-[#2B7470]/20'
-        }`}
+        className="w-full rounded-[6px] px-2.5 py-1.5 font-heading text-sm font-bold border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] hover:border-[#1A5C5C]/60 dark:hover:border-[#C5A16A]/60 transition-colors flex items-center justify-between gap-2 text-right cursor-pointer focus:outline-hidden focus:ring-1 focus:ring-[#1A5C5C]/25 dark:focus:ring-[#C5A16A]/30"
       >
-        <div className="flex items-center gap-1.5 truncate">
-          <span className="font-mono text-xs opacity-75">{currentSurah.number}.</span>
+        <div className="flex items-center gap-1.5 min-w-0 truncate">
+          <span className="font-mono tabular-nums text-xs text-[#7B8885] dark:text-[#8B9B96]">
+            {currentSurah.number}.
+          </span>
           <span className="truncate">{formatSurahName(currentSurah.name)}</span>
-          <span className={`text-[10px] px-1.5 py-0.5 rounded font-normal font-mono ${
-            currentSurah.isMeccan 
-              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400' 
-              : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+          <span className="text-[#B8935F] dark:text-[#C5A16A] text-xs" aria-hidden="true">·</span>
+          <span className={`text-[11px] font-sans-arabic font-medium shrink-0 ${
+            currentSurah.isMeccan
+              ? 'text-[#8C6B37] dark:text-[#C5A16A]'
+              : 'text-[#1A5C5C] dark:text-[#79A9A0]'
           }`}>
             {currentSurah.isMeccan ? 'مكية' : 'مدنية'}
           </span>
         </div>
-        <ChevronDown className={`w-4 h-4 transition-transform duration-150 shrink-0 ${isOpen ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`w-4 h-4 text-[#53605E] dark:text-[#B7C1BC] transition-transform duration-150 shrink-0 ${isOpen ? 'rotate-180' : ''}`} />
       </button>
 
       {/* Central Popover Overlay */}
@@ -233,7 +236,7 @@ const ComparatorSurahPicker: React.FC<ComparatorSurahPickerProps> = ({
       >
         {/* Search Input */}
         <div className="relative mb-2">
-          <Search className={`w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 ${isLight ? 'text-[#8C8270]' : 'text-[#8E9F9C]'}`} />
+          <Search className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7B8885] dark:text-[#8B9B96]" />
           <input
             ref={searchInputRef}
             type="text"
@@ -247,17 +250,14 @@ const ComparatorSurahPicker: React.FC<ComparatorSurahPickerProps> = ({
               }
             }}
             placeholder="ابحث باسم السورة أو رقمها..."
-            className={`w-full pr-8 pl-6 py-1.5 rounded text-xs border font-sans outline-hidden ${
-              isLight 
-                ? 'bg-white border-[#DED8C9] text-[#0F1419] focus:border-[#1A5C5C]' 
-                : 'bg-[#101A19] border-[#33433F] text-[#F4F0E7] focus:border-[#2B7470]'
-            }`}
+            className="w-full pr-8 pl-6 py-1.5 rounded-[6px] text-xs border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#101817] text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] dark:placeholder:text-[#8B9B96] font-sans-arabic outline-hidden focus:border-[#1A5C5C] dark:focus:border-[#C5A16A]"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer"
+              aria-label="مسح البحث"
+              className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-[#7B8885] hover:text-[#0F1419] dark:text-[#8B9B96] dark:hover:text-[#F4F0E7] cursor-pointer"
             >
               ×
             </button>
@@ -266,19 +266,19 @@ const ComparatorSurahPicker: React.FC<ComparatorSurahPickerProps> = ({
         {searchQuery.trim() && (() => {
           const p = parseSearchQuery(searchQuery);
           return p.kind === 'invalid' ? (
-            <p className="mb-2 text-[11px] font-bold text-rose-600 dark:text-rose-400">{p.error}</p>
+            <p className="mb-2 text-[11px] font-bold text-[#824436] dark:text-[#C48475]">{p.error}</p>
           ) : null;
         })()}
 
         {/* Filter Type Tabs */}
-        <div className="flex items-center gap-1 mb-2 font-mono text-[10px]">
+        <div className="flex items-center gap-1 p-0.5 mb-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#EFECE2] dark:bg-[#101817] font-mono tabular-nums text-[10px]">
           <button
             type="button"
             onClick={() => setFilterType('all')}
-            className={`flex-1 py-1 rounded text-center transition-colors cursor-pointer ${
-              filterType === 'all' 
-                ? (isLight ? 'bg-[#1A5C5C] text-white font-bold' : 'bg-[#2B7470] text-white font-bold') 
-                : (isLight ? 'bg-black/5 hover:bg-black/10 text-gray-700' : 'bg-white/5 hover:bg-white/10 text-gray-300')
+            className={`flex-1 py-1 rounded-[4px] text-center transition-colors cursor-pointer ${
+              filterType === 'all'
+                ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] font-bold'
+                : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
             }`}
           >
             الكل ({allSurahs.length})
@@ -286,10 +286,10 @@ const ComparatorSurahPicker: React.FC<ComparatorSurahPickerProps> = ({
           <button
             type="button"
             onClick={() => setFilterType('meccan')}
-            className={`flex-1 py-1 rounded text-center transition-colors cursor-pointer ${
-              filterType === 'meccan' 
-                ? (isLight ? 'bg-[#1A5C5C] text-white font-bold' : 'bg-[#2B7470] text-white font-bold') 
-                : (isLight ? 'bg-black/5 hover:bg-black/10 text-gray-700' : 'bg-white/5 hover:bg-white/10 text-gray-300')
+            className={`flex-1 py-1 rounded-[4px] text-center transition-colors cursor-pointer ${
+              filterType === 'meccan'
+                ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] font-bold'
+                : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
             }`}
           >
             مكية ({allSurahs.filter(s => s.isMeccan).length})
@@ -297,10 +297,10 @@ const ComparatorSurahPicker: React.FC<ComparatorSurahPickerProps> = ({
           <button
             type="button"
             onClick={() => setFilterType('medinan')}
-            className={`flex-1 py-1 rounded text-center transition-colors cursor-pointer ${
-              filterType === 'medinan' 
-                ? (isLight ? 'bg-[#1A5C5C] text-white font-bold' : 'bg-[#2B7470] text-white font-bold') 
-                : (isLight ? 'bg-black/5 hover:bg-black/10 text-gray-700' : 'bg-white/5 hover:bg-white/10 text-gray-300')
+            className={`flex-1 py-1 rounded-[4px] text-center transition-colors cursor-pointer ${
+              filterType === 'medinan'
+                ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] font-bold'
+                : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
             }`}
           >
             مدنية ({allSurahs.filter(s => !s.isMeccan).length})
@@ -308,9 +308,9 @@ const ComparatorSurahPicker: React.FC<ComparatorSurahPickerProps> = ({
         </div>
 
         {/* Scrollable list */}
-        <div className="max-h-56 overflow-y-auto space-y-0.5 divide-y divide-[#DED8C9]/30 dark:divide-[#33433F]/30" role="listbox">
+        <div className="max-h-56 overflow-y-auto space-y-0.5 divide-y divide-[#DED8C9]/50 dark:divide-[#33433F]/50" role="listbox">
           {filteredSurahs.length === 0 ? (
-            <div className="py-4 text-center text-xs opacity-60">لا توجد سورة مطابقة للبحث</div>
+            <div className="py-4 text-center text-xs text-[#7B8885] dark:text-[#8B9B96]">لا توجد سورة مطابقة للبحث</div>
           ) : (
             filteredSurahs.map(s => {
               const isSelected = s.number === currentSurah.number;
@@ -340,30 +340,31 @@ const ComparatorSurahPicker: React.FC<ComparatorSurahPickerProps> = ({
                       }
                     }
                   }}
-                  className={`w-full flex items-center justify-between p-1.5 rounded text-right transition-colors cursor-pointer ${
-                    isSelected 
-                      ? (isLight ? 'bg-[#1A5C5C]/15 font-bold text-[#1A5C5C]' : 'bg-[#2B7470]/25 font-bold text-[#79A9A0]') 
-                      : (isLight ? 'hover:bg-black/5' : 'hover:bg-white/5')
+                  className={`w-full flex items-center justify-between p-1.5 rounded-[4px] text-right transition-colors cursor-pointer ${
+                    isSelected
+                      ? 'bg-[#E8F1EF] dark:bg-[#163331] font-bold text-[#1A5C5C] dark:text-[#C5A16A]'
+                      : 'text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#EFECE2] dark:hover:bg-[#1E2D2C]'
                   }`}
                 >
-                  <div className="flex items-center gap-2 truncate">
-                    <span className={`w-5 h-5 rounded-full flex items-center justify-center font-mono text-[10px] shrink-0 ${
-                      isSelected 
-                        ? (isLight ? 'bg-[#1A5C5C] text-white' : 'bg-[#2B7470] text-white') 
-                        : (isLight ? 'bg-[#ECE7DA] text-ink-700' : 'bg-[#1D2B29] text-ink-300')
+                  <div className="flex items-center gap-2 min-w-0 truncate">
+                    <span className={`w-5 h-5 rounded-[4px] border flex items-center justify-center font-mono tabular-nums text-[10px] shrink-0 ${
+                      isSelected
+                        ? 'bg-[#1A5C5C] dark:bg-[#2B7470] border-[#1A5C5C] dark:border-[#2B7470] text-[#F4F0E7]'
+                        : 'bg-[#F7F4EA] dark:bg-[#101817] border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC]'
                     }`}>
                       {s.number}
                     </span>
                     <span className="font-heading text-sm truncate">{formatSurahName(s.name)}</span>
-                    <span className={`text-[10px] px-1 py-0.2 rounded font-mono ${
-                      s.isMeccan ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                    <span className="text-[#B8935F] dark:text-[#C5A16A] text-[10px]" aria-hidden="true">·</span>
+                    <span className={`text-[10px] font-sans-arabic shrink-0 ${
+                      s.isMeccan ? 'text-[#8C6B37] dark:text-[#C5A16A]' : 'text-[#1A5C5C] dark:text-[#79A9A0]'
                     }`}>
                       {s.isMeccan ? 'مكية' : 'مدنية'}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0 text-[10px] font-mono opacity-75">
+                  <div className="flex items-center gap-1.5 shrink-0 text-[10px] font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
                     <span>{s.totalAyahs} آية</span>
-                    {isSelected && <Check className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#79A9A0]" />}
+                    {isSelected && <Check className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A]" />}
                   </div>
                 </button>
               );
@@ -432,16 +433,12 @@ const ComparatorPresetsDropdown: React.FC<ComparatorPresetsDropdownProps> = ({
         aria-haspopup="menu"
         aria-expanded={isOpen}
         onClick={() => setIsOpen(prev => !prev)}
-        className={`px-2.5 py-1 rounded text-[11px] flex items-center gap-1.5 transition-colors font-mono cursor-pointer border ${
-          isLight
-            ? 'bg-[#E8F1EF] hover:bg-[#DCE9E5] text-[#1A5C5C] border-[#1A5C5C]/30'
-            : 'bg-[#183130] hover:bg-[#204947] text-[#79A9A0] border-[#2B7470]/40'
-        }`}
+        className="px-2.5 py-1.5 rounded-[6px] text-xs font-sans-arabic font-medium flex items-center gap-1.5 transition-colors cursor-pointer border border-[#1A5C5C]/30 dark:border-[#2B7470]/45 bg-[#E8F1EF] hover:bg-[#DCE9E5] dark:bg-[#163331] dark:hover:bg-[#1C403E] text-[#1A5C5C] dark:text-[#79A9A0]"
         title="فتح قائمة النماذج الجاهزة المصنفة للمقارنة"
       >
-        <Layers className="w-3.5 h-3.5" />
+        <Layers className="w-3.5 h-3.5 shrink-0" />
         <span>قائمة النماذج المصنفة</span>
-        <ChevronDown className={`w-3 h-3 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`} />
       </button>
 
       <DropdownMenu
@@ -451,15 +448,13 @@ const ComparatorPresetsDropdown: React.FC<ComparatorPresetsDropdownProps> = ({
         id="comparator-presets-dropdown"
         placement="bottom-start"
         width={300}
-        className="p-2 font-mono text-xs"
+        className="p-2.5 font-sans-arabic text-xs"
         ariaLabel="نماذج المقارنة المقترحة"
       >
         <div className="space-y-2.5">
           {COMPARATOR_PRESET_GROUPS.map((group, gIdx) => (
             <div key={gIdx} className="space-y-1">
-              <div className={`text-[10px] font-bold px-1.5 pb-0.5 border-b ${
-                isLight ? 'text-[#1A5C5C] border-[#DED8C9]/60' : 'text-[#79A9A0] border-[#33433F]/60'
-              }`}>
+              <div className="text-[11px] font-bold px-1.5 pb-1 border-b border-[#DED8C9] dark:border-[#33433F] text-[#1A5C5C] dark:text-[#C5A16A]">
                 {group.category}
               </div>
               <div className="space-y-0.5">
@@ -473,15 +468,15 @@ const ComparatorPresetsDropdown: React.FC<ComparatorPresetsDropdownProps> = ({
                       setIsOpen(false);
                       buttonRef.current?.focus();
                     }}
-                    className={`w-full text-right p-1.5 rounded transition-colors flex flex-col cursor-pointer ${
-                      isLight ? 'hover:bg-black/5' : 'hover:bg-white/5'
-                    }`}
+                    className="w-full text-right p-1.5 rounded-[4px] transition-colors flex flex-col cursor-pointer text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#EFECE2] dark:hover:bg-[#1E2D2C]"
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-xs">{preset.name}</span>
-                      <span className="text-[10px] opacity-70">({preset.ids.length} سور)</span>
+                      <span className="text-[10px] font-mono tabular-nums text-[#7B8885] dark:text-[#8B9B96]">
+                        ({preset.ids.length} سور)
+                      </span>
                     </div>
-                    <span className={`text-[10px] truncate ${isLight ? 'text-gray-500' : 'text-gray-400'}`}>
+                    <span className="text-[10px] truncate text-[#53605E] dark:text-[#B7C1BC]">
                       {preset.desc}
                     </span>
                   </button>
@@ -922,18 +917,14 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
               type="button"
               id="comparator-reset-button"
               onClick={handleResetComparator}
-              className={`px-2.5 py-1 rounded text-[11px] flex items-center gap-1.5 transition-colors font-mono cursor-pointer border ${
+              className={`px-2.5 py-1.5 rounded-[6px] text-xs font-sans-arabic flex items-center gap-1.5 transition-colors cursor-pointer border ${
                 hasComparatorChanges
-                  ? isLight
-                    ? 'bg-[#FAF1EF] hover:bg-[#F3E2DE] text-[#824436] border-[#9E5D4E]/40 font-bold'
-                    : 'bg-[#2C1A17] hover:bg-[#3A221E] text-[#C48475] border-[#9E5D4E]/50 font-bold'
-                  : isLight
-                    ? 'bg-[#F7F4EA] hover:bg-[#EFECE2] text-[#53605E] border-[#DED8C9]'
-                    : 'bg-[#121C1B] hover:bg-[#192826] text-[#A8BCB9] border-[#33433F]'
+                  ? 'bg-[#FAF1EF] hover:bg-[#F3E2DE] text-[#824436] border-[#9E5D4E]/45 dark:bg-[#2C1A17] dark:hover:bg-[#3A221E] dark:text-[#C48475] dark:border-[#9E5D4E]/50 font-bold'
+                  : 'bg-[#F7F4EA] hover:bg-[#EFECE2] text-[#53605E] border-[#DED8C9] dark:bg-[#121C1B] dark:hover:bg-[#192826] dark:text-[#B7C1BC] dark:border-[#33433F]'
               }`}
               title="إعادة السور المختارة وإعدادات العرض في المقارن إلى الحالة الابتدائية دون المساس بفلاتر المفردات أو المصحف أو المعيار العام"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <RotateCcw className="w-3.5 h-3.5 shrink-0" />
               <span>إعادة ضبط المقارنة</span>
             </button>
           </div>
@@ -959,44 +950,37 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
           />
         }
         subBar={
-          <div className={`rounded-[8px] p-3 space-y-3 border transition-colors ${
-            isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
-          }`}>
+          <ResearchCard padding="sm" className="space-y-3">
             {/* Dynamic Surah Selector Cards Grid */}
-            <div className="grid [grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr))] gap-2.5 items-stretch">
+            <div className="grid [grid-template-columns:repeat(auto-fill,minmax(min(100%,215px),1fr))] gap-2.5 items-stretch">
               {selectedSurahs.map((surah, index) => {
                 const palette = getSurahPalette(surah.number, effectiveColorMap, index);
                 return (
                   <div
                     key={surah.number}
-                    className={`p-2.5 rounded-[8px] border flex flex-col justify-between space-y-1.5 transition-all shadow-2xs ${
-                      isLight
-                        ? `bg-[#FBF9F2] ${palette.borderLight}`
-                        : `bg-[#172322] ${palette.border}`
+                    className={`p-2.5 rounded-[8px] border flex flex-col justify-between space-y-2 transition-colors bg-[#F7F4EA] dark:bg-[#121C1B] ${
+                      isLight ? palette.borderLight : palette.border
                     }`}
                   >
-                    <div className="flex items-center justify-between text-xs font-mono">
+                    <div className="flex items-center justify-between text-xs font-sans-arabic">
                       <div className="flex items-center gap-1.5 font-bold">
-                        <span className={`w-2.5 h-2.5 rounded-full inline-block ${palette.dot}`}></span>
+                        <span className={`w-2.5 h-2.5 rounded-[2px] inline-block shrink-0 ${palette.dot}`} />
                         <span className={isLight ? palette.textLight : palette.text}>
                           السورة ({index + 1})
                         </span>
                       </div>
 
                       <div className="flex items-center gap-1.5">
-                        <span className={`text-[10px] ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-                          {surah.isMeccan ? 'مكية' : 'مدنية'} • {surah.totalAyahs} آية
+                        <span className="text-[11px] font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
+                          {surah.isMeccan ? 'مكية' : 'مدنية'} · {surah.totalAyahs} آية
                         </span>
                         {selectedSurahs.length > 2 && (
                           <button
                             type="button"
                             onClick={() => handleRemoveSurah(index)}
                             title="إزالة هذه السورة من المقارنة"
-                            className={`p-0.5 rounded-md transition-colors cursor-pointer ${
-                              isLight
-                                ? 'text-[#53605E] hover:text-rose-600 hover:bg-rose-50'
-                                : 'text-[#A8BCB9] hover:text-rose-400 hover:bg-rose-950/40'
-                            }`}
+                            aria-label={`إزالة ${formatSurahName(surah.name)}`}
+                            className="p-0.5 rounded-[4px] transition-colors cursor-pointer text-[#53605E] dark:text-[#B7C1BC] hover:text-[#824436] dark:hover:text-[#C48475] hover:bg-[#FAF1EF] dark:hover:bg-[#2C1A17]"
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
@@ -1014,14 +998,14 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                       useAnalyticalUnits={isSplitActive}
                     />
 
-                    <div className="flex items-center justify-between text-[10px] font-mono pt-0.5">
-                      <span className={isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}>
-                        {getSurahWords(surah).toLocaleString()} {isSplitActive ? 'وحدة' : 'كلمة'} • {surah.totalChars.toLocaleString()} حرف
+                    <div className="flex items-center justify-between text-[11px] font-mono tabular-nums pt-1 border-t border-[#DED8C9]/60 dark:border-[#33433F]/60">
+                      <span className="text-[#53605E] dark:text-[#B7C1BC]">
+                        {getSurahWords(surah).toLocaleString('en-US')} {isSplitActive ? 'وحدة' : 'كلمة'} · {surah.totalChars.toLocaleString('en-US')} حرف
                       </span>
                       <button
                         type="button"
                         onClick={() => onSelectSurah(surah)}
-                        className={`underline cursor-pointer hover:opacity-80 ${isLight ? palette.textLight : palette.text}`}
+                        className={`font-sans-arabic font-semibold hover:underline cursor-pointer ${isLight ? palette.textLight : palette.text}`}
                       >
                         بصمة السورة ←
                       </button>
@@ -1034,15 +1018,9 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                 <button
                   type="button"
                   onClick={handleAddSurah}
-                  className={`p-3 rounded-[8px] border border-dashed flex flex-col items-center justify-center gap-1.5 font-mono text-xs transition-all min-h-[92px] group cursor-pointer ${
-                    isLight
-                      ? 'border-[#DED8C9] bg-[#F7F4EA]/50 hover:bg-[#E8F1EF] hover:border-[#1A5C5C] text-[#53605E] hover:text-[#1A5C5C]'
-                      : 'border-[#33433F] bg-[#172322]/40 hover:bg-[#163331] hover:border-[#2B7470] text-[#A8BCB9] hover:text-[#C5A16A]'
-                  }`}
+                  className="p-3 rounded-[8px] border border-dashed border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA]/60 dark:bg-[#121C1B]/60 hover:bg-[#E8F1EF] dark:hover:bg-[#163331] hover:border-[#1A5C5C] dark:hover:border-[#2B7470] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] flex flex-col items-center justify-center gap-1.5 font-sans-arabic text-xs transition-colors min-h-[96px] cursor-pointer"
                 >
-                  <div className={`w-7 h-7 rounded-full flex items-center justify-center transition-transform group-hover:scale-110 ${
-                    isLight ? 'bg-white shadow-2xs text-[#1A5C5C]' : 'bg-[#121C1B] text-[#C5A16A]'
-                  }`}>
+                  <div className="w-7 h-7 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#1A5C5C] dark:text-[#C5A16A] flex items-center justify-center">
                     <Plus className="w-3.5 h-3.5" />
                   </div>
                   <span className="font-bold">+ إضافة سورة ({selectedSurahs.length}/{MAX_COMPARATOR_SURAHS})</span>
@@ -1051,95 +1029,69 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
             </div>
 
             {/* Compact Quick Presets Strip */}
-            <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs pt-2 border-t border-[#DED8C9] dark:border-[#33433F]">
-              <span className={`text-[10px] ${isLight ? 'text-ink-700 font-bold' : 'text-ink-400'}`}>سريعة:</span>
+            <div className="flex flex-wrap items-center gap-1.5 font-sans-arabic text-xs pt-2.5 border-t border-[#DED8C9] dark:border-[#33433F]">
+              <span className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC] ml-1">سريعة:</span>
               <button
                 type="button"
                 onClick={() => setPreset([1, 114])}
-                className={`px-2 py-0.5 rounded text-[10px] transition-colors cursor-pointer ${
-                  isLight ? 'bg-ink-100 hover:bg-ink-200 text-ink-700' : 'bg-ink-800/90 hover:bg-ink-700 text-ink-300'
-                }`}
+                className="px-2.5 py-1 rounded-[5px] text-[11px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:border-[#1A5C5C] dark:hover:border-[#2B7470] text-[#0F1419] dark:text-[#F4F0E7] transition-colors cursor-pointer"
               >
                 الفاتحة ↔ الناس (2)
               </button>
               <button
                 type="button"
                 onClick={() => setPreset([2, 3])}
-                className={`px-2 py-0.5 rounded text-[10px] transition-colors cursor-pointer ${
-                  isLight ? 'bg-ink-100 hover:bg-ink-200 text-ink-700' : 'bg-ink-800/90 hover:bg-ink-700 text-ink-300'
-                }`}
+                className="px-2.5 py-1 rounded-[5px] text-[11px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:border-[#1A5C5C] dark:hover:border-[#2B7470] text-[#0F1419] dark:text-[#F4F0E7] transition-colors cursor-pointer"
               >
                 البقرة ↔ آل عمران (2)
               </button>
               <button
                 type="button"
                 onClick={() => setPreset([1, 112, 114])}
-                className={`px-2 py-0.5 rounded text-[10px] transition-colors cursor-pointer ${
-                  isLight ? 'bg-ink-100 hover:bg-ink-200 text-ink-700' : 'bg-ink-800/90 hover:bg-ink-700 text-ink-300'
-                }`}
+                className="px-2.5 py-1 rounded-[5px] text-[11px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:border-[#1A5C5C] dark:hover:border-[#2B7470] text-[#0F1419] dark:text-[#F4F0E7] transition-colors cursor-pointer"
               >
                 الفاتحة / الإخلاص / الناس (3)
               </button>
               <button
                 type="button"
                 onClick={() => setPreset([18, 19, 20])}
-                className={`px-2 py-0.5 rounded text-[10px] transition-colors cursor-pointer ${
-                  isLight ? 'bg-ink-100 hover:bg-ink-200 text-ink-700' : 'bg-ink-800/90 hover:bg-ink-700 text-ink-300'
-                }`}
+                className="px-2.5 py-1 rounded-[5px] text-[11px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:border-[#1A5C5C] dark:hover:border-[#2B7470] text-[#0F1419] dark:text-[#F4F0E7] transition-colors cursor-pointer"
               >
                 الكهف / مريم / طه (3)
               </button>
               <button
                 type="button"
                 onClick={() => setPreset([109, 112, 113, 114])}
-                className={`px-2 py-0.5 rounded text-[10px] transition-colors cursor-pointer ${
-                  isLight
-                    ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200'
-                    : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30'
-                }`}
+                className="px-2.5 py-1 rounded-[5px] text-[11px] border border-[#B8935F]/40 dark:border-[#C5A16A]/40 bg-[#F7F2E8] dark:bg-[#262118] hover:border-[#B8935F] text-[#8C6B37] dark:text-[#C5A16A] transition-colors cursor-pointer"
               >
                 المعوذات الأربع (4)
               </button>
               <button
                 type="button"
                 onClick={() => setPreset([57, 59, 61, 62, 64])}
-                className={`px-2 py-0.5 rounded text-[10px] transition-colors cursor-pointer ${
-                  isLight
-                    ? 'bg-[#E8F1EF] hover:bg-[#DCE9E5] text-[#1A5C5C] border border-[#DED8C9]'
-                    : 'bg-[#183130] hover:bg-[#204947] text-[#79A9A0] border border-[#2B7470]/40'
-                }`}
+                className="px-2.5 py-1 rounded-[5px] text-[11px] border border-[#1A5C5C]/30 dark:border-[#2B7470]/45 bg-[#E8F1EF] dark:bg-[#163331] hover:border-[#1A5C5C] text-[#1A5C5C] dark:text-[#79A9A0] transition-colors cursor-pointer"
               >
                 المسبحات (5)
               </button>
               <button
                 type="button"
                 onClick={() => setPreset([40, 41, 42, 43, 44, 45, 46])}
-                className={`px-2 py-0.5 rounded text-[10px] font-bold transition-colors cursor-pointer ${
-                  isLight
-                    ? 'bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 shadow-xs'
-                    : 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 shadow-xs'
-                }`}
+                className="px-2.5 py-1 rounded-[5px] text-[11px] font-bold border border-[#B8935F]/55 dark:border-[#C5A16A]/55 bg-[#EFE6D2] dark:bg-[#2E2618] hover:border-[#8C6B37] text-[#8C6B37] dark:text-[#C5A16A] transition-colors cursor-pointer"
                 title="مقارنة فورية لسور الحواميم السبع (غافر حتى الأحقاف)"
               >
                 الحواميم السبع (7)
               </button>
             </div>
-          </div>
+          </ResearchCard>
         }
       >
         {/* VIEW 1 (DEFAULT): EXECUTIVE SUMMARY + PAIRWISE COSINE + POLAR RADAR */}
         {activeView === 'overview-radar' && (
-          <div className="space-y-4 animate-in fade-in duration-200">
+          <div className="space-y-4">
             {/* Cosine Similarity Strip */}
-            <div className={`rounded-[8px] p-3 border transition-colors ${
-              isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
-            }`}>
+            <ResearchCard padding="sm">
               {selectedSurahs.length === 2 ? (
-                <div className={`p-3 rounded-[8px] border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 transition-colors ${
-                  isLight
-                    ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]'
-                    : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'
-                }`}>
+                <div className="p-3 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-3 flex-wrap">
                     <div className="flex items-center gap-2 font-heading text-base font-bold">
                       {(() => {
@@ -1148,93 +1100,89 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                         return (
                           <>
                             <span className={isLight ? p0.textLight : p0.textSub}>{formatSurahName(selectedSurahs[0]?.name || '')}</span>
-                            <ArrowLeftRight className="w-4 h-4 text-[#B8935F] shrink-0" />
+                            <ArrowLeftRight className="w-4 h-4 text-[#B8935F] dark:text-[#C5A16A] shrink-0" />
                             <span className={isLight ? p1.textLight : p1.textSub}>{formatSurahName(selectedSurahs[1]?.name || '')}</span>
                           </>
                         );
                       })()}
                     </div>
-                    <div className="h-4 w-px bg-[#DED8C9] dark:bg-[#33433F] hidden sm:block"></div>
-                    <span className={`text-xs font-mono ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
+                    <div className="h-4 w-px bg-[#DED8C9] dark:bg-[#33433F] hidden sm:block" />
+                    <span className="text-xs font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">
                       التشابه الكوزيني لتوزيع الحروف الـ {activeLetters.length}:
                     </span>
                   </div>
 
                   <div className="flex items-center gap-3 self-end sm:self-center">
                     <MathTooltip metricId="cosineSimilarity" value={`${pairwiseSimilarities[0]?.similarity}%`}>
-                      <div className="flex items-center gap-1.5 font-mono">
-                        <span className="text-xl font-bold text-[#1A5C5C] dark:text-[#C5A16A] tabular-nums">
+                      <div className="flex items-center gap-2 font-mono tabular-nums">
+                        <span className="text-xl font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
                           {pairwiseSimilarities[0]?.similarity}%
                         </span>
-                        <span className={`text-[10px] px-2 py-0.5 rounded-md font-bold ${
+                        <span className="text-[#B8935F] dark:text-[#C5A16A] text-xs" aria-hidden="true">·</span>
+                        <span className={`text-xs font-sans-arabic font-semibold ${
                           (pairwiseSimilarities[0]?.similarity || 0) >= 98
-                            ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30'
+                            ? 'text-[#1A5C5C] dark:text-[#79A9A0]'
                             : (pairwiseSimilarities[0]?.similarity || 0) >= 90
-                              ? 'bg-[#1A5C5C]/15 text-[#1A5C5C] dark:text-[#79A9A0] border border-[#1A5C5C]/30'
-                              : 'bg-[#B8935F]/20 text-[#8C6B37] dark:text-[#C5A16A] border border-[#B8935F]/30'
+                              ? 'text-[#0F1419] dark:text-[#F4F0E7]'
+                              : 'text-[#8C6B37] dark:text-[#C5A16A]'
                         }`}>
                           {(pairwiseSimilarities[0]?.similarity || 0) >= 98 ? 'توافق هجائي مرتفع جداً' : (pairwiseSimilarities[0]?.similarity || 0) >= 90 ? 'توافق هجائي مرتفع' : 'توافق هجائي أقل'}
                         </span>
                       </div>
                     </MathTooltip>
 
-                    <button
+                    <ResearchButton
                       type="button"
+                      variant="secondary"
+                      size="sm"
                       onClick={handleSwapTwo}
                       title="تبديل موقع السورتين"
-                      className={`p-1.5 rounded-lg border text-xs font-mono transition-colors flex items-center gap-1 cursor-pointer ${
-                        isLight
-                          ? 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419] hover:bg-[#F1ECE0]'
-                          : 'bg-[#172322] border-[#33433F] text-[#F4F0E7] hover:bg-[#19332F]'
-                      }`}
+                      icon={<ArrowUpDown className="w-3.5 h-3.5" />}
                     >
-                      <ArrowUpDown className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline text-[10px]">تبديل</span>
-                    </button>
+                      <span className="hidden sm:inline">تبديل</span>
+                    </ResearchButton>
                   </div>
                 </div>
               ) : (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className={`text-[11px] font-mono font-bold ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
-                      مصفوفة التشابه الثنائي بين السور المختارة ({pairwiseSimilarities.length} تقاطع):
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#DED8C9] dark:border-[#33433F]">
+                    <span className="text-xs font-sans-arabic font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                      مصفوفة التشابه الثنائي بين السور المختارة ({pairwiseSimilarities.length} تقاطع)
                     </span>
                     <div className="flex items-center gap-2">
-                      <span className={`text-[10px] font-mono ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>
+                      <span className="text-xs font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">
                         متوسط التوافق الإجمالي:
                       </span>
                       <MathTooltip metricId="pairwiseAverageSimilarity" value={`${averageSimilarity}%`}>
-                        <span className="px-2 py-0.5 rounded bg-[#1A5C5C]/15 text-[#1A5C5C] dark:text-[#C5A16A] border border-[#1A5C5C]/30 font-mono font-bold text-xs tabular-nums">
+                        <span className="font-mono tabular-nums font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A]">
                           {averageSimilarity}%
                         </span>
                       </MathTooltip>
                     </div>
                   </div>
 
-                  <div className="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr))] gap-2 font-mono text-xs">
+                  <div className="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))] gap-2 text-xs">
                     {pairwiseSimilarities.map((pair, pIdx) => {
                       const p1 = getSurahPalette(pair.s1.number, effectiveColorMap, pair.idx1);
                       const p2 = getSurahPalette(pair.s2.number, effectiveColorMap, pair.idx2);
                       return (
                         <div
                           key={pIdx}
-                          className={`p-2 rounded-lg border flex flex-col justify-between gap-1 transition-colors ${
-                            isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
-                          }`}
+                          className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] flex flex-col justify-between gap-1.5"
                         >
-                          <div className="flex items-center justify-between text-[11px] truncate">
+                          <div className="flex items-center justify-between gap-1 text-[11px] truncate">
                             <span className={`font-heading font-bold truncate ${isLight ? p1.textLight : p1.text}`}>
                               {formatSurahName(pair.s1.name)}
                             </span>
-                            <span className="text-[#B8935F] text-[10px]">↔</span>
+                            <span className="text-[#B8935F] dark:text-[#C5A16A] text-[10px]">↔</span>
                             <span className={`font-heading font-bold truncate ${isLight ? p2.textLight : p2.text}`}>
                               {formatSurahName(pair.s2.name)}
                             </span>
                           </div>
-                          <div className="flex items-center justify-between pt-1 border-t border-[#DED8C9] dark:border-[#33433F]">
-                            <span className={`text-[10px] ${isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}`}>التوافق:</span>
+                          <div className="flex items-center justify-between pt-1 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 font-mono tabular-nums">
+                            <span className="text-[10px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">التوافق</span>
                             <MathTooltip metricId="cosineSimilarity" value={`${pair.similarity}%`}>
-                              <span className="font-bold text-[#1A5C5C] dark:text-[#C5A16A] tabular-nums">{pair.similarity}%</span>
+                              <span className="font-bold text-[#1A5C5C] dark:text-[#C5A16A]">{pair.similarity}%</span>
                             </MathTooltip>
                           </div>
                         </div>
@@ -1243,10 +1191,10 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                   </div>
                 </div>
               )}
-            </div>
+            </ResearchCard>
 
             {/* Summary Metrics Comparison Strip */}
-            <div className="grid [grid-template-columns:repeat(auto-fit,minmax(175px,1fr))] gap-2 font-mono">
+            <div className="grid [grid-template-columns:repeat(auto-fit,minmax(175px,1fr))] gap-2.5">
               {[
                 {
                   label: 'عدد الآيات',
@@ -1285,15 +1233,8 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                   format: (v: number) => `${v} ح`,
                 },
               ].map((m, idx) => (
-                <div
-                  key={idx}
-                  className={`p-2.5 rounded-[8px] border space-y-1.5 transition-colors ${
-                    isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
-                  }`}
-                >
-                  <div className={`text-[10px] text-center font-mono uppercase truncate ${
-                    isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'
-                  }`}>
+                <ResearchCard key={idx} padding="sm" className="space-y-2">
+                  <div className="text-[11px] font-sans-arabic font-semibold text-center text-[#53605E] dark:text-[#B7C1BC] truncate">
                     {m.metricId ? (
                       <MathTooltip metricId={m.metricId} showUnderline={true}>
                         <span>{m.label}</span>
@@ -1304,7 +1245,7 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                   </div>
 
                   <div
-                    className="grid gap-1.5 text-[11px] text-center pt-1.5 border-t border-[#DED8C9] dark:border-[#33433F] tabular-nums"
+                    className="grid gap-1.5 text-[11px] font-mono tabular-nums text-center pt-2 border-t border-[#DED8C9] dark:border-[#33433F]"
                     style={{ gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, 62px), 1fr))` }}
                   >
                     {selectedSurahs.map((s, sIdx) => {
@@ -1312,7 +1253,7 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                       const val = m.getter(s);
                       return (
                         <div key={`${s.number}-${sIdx}`} className="flex items-center justify-center gap-1 min-w-0" title={`${formatSurahName(s.name)}: ${m.format(val)}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${palette.dot}`} />
+                          <span className={`w-1.5 h-1.5 rounded-[1px] shrink-0 ${palette.dot}`} />
                           {m.metricId ? (
                             <MathTooltip metricId={m.metricId} value={m.format(val)} showUnderline={false}>
                               <span className={`font-bold truncate ${isLight ? palette.textLight : palette.text}`}>
@@ -1328,76 +1269,60 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                       );
                     })}
                   </div>
-                </div>
+                </ResearchCard>
               ))}
             </div>
 
             {/* Polar Radar Chart & Docked Letter Inspector */}
-            <div className={`sci-bg sci-border rounded-[8px] p-4 shadow-sm transition-colors ${
-              isLight ? 'bg-white border-ink-200' : 'bg-[#101817] border-ink-800'
-            }`}>
-              <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 mb-3">
-                <div>
-                  <h3 className={`text-sm font-bold flex items-center gap-2 ${
-                    isLight ? 'text-ink-900' : 'text-ink-100'
-                  }`}>
-                    <span className="w-1.5 h-4 rounded-xs bg-[#1A5C5C] dark:bg-[#2B7470]"></span>
-                    <span>مخطط الرادار المتجهي للحروف ({activeLetters.length} حرفاً) ({selectedSurahs.length} سور)</span>
-                  </h3>
-                  <p className={`text-[11px] font-mono mt-0.5 ${isLight ? 'text-ink-500' : 'text-ink-400'}`}>
-                    {radarMetric === 'count'
-                      ? `مقارنة التعداد الحقيقي (العدد الخام) لـ ${selectedSurahs.length} سور عبر المحاور الـ ${activeLetters.length}`
-                      : `مقارنة البصمة الترددية النسبية (%) لـ ${selectedSurahs.length} سور على شبكة قطبية متعددة الأبعاد`}
-                  </p>
-                </div>
+            <ResearchCard withCorners padding="md" className="space-y-3">
+              <SectionHeader
+                title={`مخطط الرادار المتجهي للحروف (${activeLetters.length} حرفاً) (${selectedSurahs.length} سور)`}
+                subtitle={
+                  radarMetric === 'count'
+                    ? `مقارنة التعداد الحقيقي (العدد الخام) لـ ${selectedSurahs.length} سور عبر المحاور الـ ${activeLetters.length}`
+                    : `مقارنة البصمة الترددية النسبية (%) لـ ${selectedSurahs.length} سور على شبكة قطبية متعددة الأبعاد`
+                }
+                className="mb-0"
+                action={
+                  <SegmentedControl
+                    size="sm"
+                    value={radarMetric}
+                    onChange={(val) => setRadarMetric(val as 'percentage' | 'count')}
+                    options={[
+                      { value: 'percentage', label: 'النسبة المئوية (%)', icon: <Percent className="w-3.5 h-3.5" /> },
+                      { value: 'count', label: 'التعداد الحقيقي (العدد الخام)', icon: <Hash className="w-3.5 h-3.5" /> },
+                    ]}
+                  />
+                }
+              />
 
-                <div className="flex flex-wrap items-center gap-3">
-                  <div className={`flex items-center gap-1 p-1 rounded-[8px] border font-mono transition-colors ${
-                    isLight ? 'bg-ink-100 border-ink-300' : 'bg-black/40 border-ink-800'
-                  }`}>
-                    <button
-                      type="button"
-                      onClick={() => setRadarMetric('percentage')}
-                      className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs transition-all cursor-pointer ${
-                        radarMetric === 'percentage'
-                          ? 'bg-[#1A5C5C] text-white font-bold shadow-sm'
-                          : isLight
-                            ? 'text-ink-600 hover:text-ink-900'
-                            : 'text-ink-400 hover:text-ink-200'
-                      }`}
-                      title="عرض مخطط الرادار بالنسبة المئوية من حروف كل سورة"
-                    >
-                      <Percent className="w-3.5 h-3.5" />
-                      <span>النسبة المئوية (%)</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRadarMetric('count')}
-                      className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs transition-all cursor-pointer ${
-                        radarMetric === 'count'
-                          ? 'bg-[#1A5C5C] text-white font-bold shadow-sm'
-                          : isLight
-                            ? 'text-ink-600 hover:text-ink-900'
-                            : 'text-ink-400 hover:text-ink-200'
-                      }`}
-                      title="عرض مخطط الرادار بالتعداد الحقيقي للأحرف (العدد الخام)"
-                    >
-                      <Hash className="w-3.5 h-3.5" />
-                      <span>التعداد الحقيقي (العدد الخام)</span>
-                    </button>
+              {/* Legend & Ordering Bar */}
+              <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] flex flex-col xl:flex-row items-start xl:items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-3 text-xs font-sans-arabic">
+                  <div className="flex items-center gap-1.5 text-[#53605E] dark:text-[#B7C1BC]">
+                    <ListOrdered className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A]" />
+                    <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">ترتيب محاور الرادار:</span>
+                    <span>
+                      {radarLetterOrder === 'alphabet' && 'الهجائي القياسي (ا ب ت ث...)'}
+                      {radarLetterOrder === 'abjad' && 'الأبجدي التاريخي (أبجد هوز...)'}
+                      {radarLetterOrder === 'quran-freq' && 'التواتر القرآني العام (ا ل ن م...)'}
+                    </span>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2.5 text-xs font-mono">
+                  <span className="hidden sm:inline text-[#DED8C9] dark:text-[#33433F]">|</span>
+
+                  <div className="flex flex-wrap items-center gap-3">
                     {selectedSurahs.map((surah, sIdx) => {
                       const palette = getSurahPalette(surah.number, effectiveColorMap, sIdx);
                       return (
-                        <div key={surah.number} className={`flex items-center gap-1.5 font-bold ${
-                          isLight ? palette.textLight : palette.textSub
-                        }`}>
-                          <span className={`w-2.5 h-2.5 rounded-sm inline-block ${palette.dot}`}></span>
+                        <div
+                          key={surah.number}
+                          className={`flex items-center gap-1.5 font-bold ${isLight ? palette.textLight : palette.textSub}`}
+                        >
+                          <span className={`w-2.5 h-2.5 rounded-[2px] inline-block shrink-0 ${palette.dot}`} />
                           <span>{surah.name}</span>
                           {radarMetric === 'count' && (
-                            <span className="text-[10px] font-normal opacity-80">
+                            <span className="text-[10px] font-mono tabular-nums font-normal opacity-80">
                               ({(surah.totalChars ?? surah.letters?.totalLettersPlain ?? 0).toLocaleString('en-US')} حرف)
                             </span>
                           )}
@@ -1406,90 +1331,27 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                     })}
                   </div>
                 </div>
-              </div>
 
-              {/* Sub-bar: Letter Ordering Selector */}
-              <div className={`p-2.5 rounded-[8px] border flex flex-col md:flex-row items-start md:items-center justify-between gap-3 mb-3 transition-colors ${
-                isLight ? 'bg-ink-50 border-ink-300/80 shadow-2xs' : 'bg-black/30 border-ink-800'
-              }`}>
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
-                    isLight ? 'bg-teal-50 text-[#1A5C5C] border-teal-200' : 'bg-teal-500/15 text-teal-300 border-teal-500/30'
-                  }`}>
-                    <ListOrdered className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className={`text-xs font-bold font-mono ${isLight ? 'text-ink-900' : 'text-ink-200'}`}>
-                        ترتيب محاور الرادار:
-                      </span>
-                      <span className={`text-[11px] font-mono px-2 py-0.5 rounded font-bold ${
-                        radarLetterOrder === 'quran-freq'
-                          ? isLight ? 'bg-amber-100 text-amber-950 border border-amber-300' : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                          : radarLetterOrder === 'abjad'
-                            ? isLight ? 'bg-[#E8F1EF] text-[#1A5C5C] border border-[#DED8C9]' : 'bg-[#183130] text-[#79A9A0] border border-[#2B7470]/40'
-                            : isLight ? 'bg-teal-100 text-teal-950 border border-teal-300' : 'bg-teal-500/20 text-teal-300 border border-teal-500/40'
-                      }`}>
-                        {radarLetterOrder === 'alphabet' && 'الهجائي القياسي (ا ب ت ث...)'}
-                        {radarLetterOrder === 'abjad' && 'الأبجدي التاريخي (أبجد هوز...)'}
-                        {radarLetterOrder === 'quran-freq' && 'التواتر القرآني العام (ا ل ن م...)'}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className={`flex items-center gap-1 p-1 rounded-lg border font-mono text-xs shrink-0 ${
-                  isLight ? 'bg-ink-200/80 border-ink-300' : 'bg-black/40 border-ink-800'
-                }`}>
-                  <button
-                    type="button"
-                    onClick={() => setRadarLetterOrder('alphabet')}
-                    className={`px-3 py-1.5 rounded-md transition-all cursor-pointer flex items-center gap-1 ${
-                      radarLetterOrder === 'alphabet'
-                        ? 'bg-[#1A5C5C] text-white font-bold shadow-xs'
-                        : isLight ? 'text-ink-700 hover:text-ink-950 font-medium' : 'text-ink-400 hover:text-ink-200'
-                    }`}
-                  >
-                    <span>هجائي</span>
-                    <span className="text-[10px] opacity-80 font-sans">(ا ب ت)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRadarLetterOrder('abjad')}
-                    className={`px-3 py-1.5 rounded-md transition-all cursor-pointer flex items-center gap-1 ${
-                      radarLetterOrder === 'abjad'
-                        ? 'bg-[#1A5C5C] text-white font-bold shadow-xs'
-                        : isLight ? 'text-ink-700 hover:text-ink-950 font-medium' : 'text-ink-400 hover:text-ink-200'
-                    }`}
-                  >
-                    <span>أبجد هوز</span>
-                    <span className="text-[10px] opacity-80 font-sans">(ا ب ج)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRadarLetterOrder('quran-freq')}
-                    className={`px-3 py-1.5 rounded-md transition-all cursor-pointer flex items-center gap-1.5 ${
-                      radarLetterOrder === 'quran-freq'
-                        ? 'bg-[#1A5C5C] text-white font-bold shadow-xs'
-                        : isLight ? 'text-ink-700 hover:text-ink-950 font-medium' : 'text-ink-400 hover:text-ink-200'
-                    }`}
-                  >
-                    <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                    <span>تواتر قرآني</span>
-                    <span className="text-[10px] opacity-80 font-sans">(ا ل ن م)</span>
-                  </button>
-                </div>
+                <SegmentedControl
+                  size="sm"
+                  value={radarLetterOrder}
+                  onChange={(val) => setRadarLetterOrder(val as ArabicLetterOrderingMode)}
+                  className="shrink-0"
+                  options={[
+                    { value: 'alphabet', label: 'هجائي (ا ب ت)' },
+                    { value: 'abjad', label: 'أبجد هوز (ا ب ج)' },
+                    { value: 'quran-freq', label: 'تواتر قرآني (ا ل ن م)', icon: <Sparkles className="w-3 h-3 text-[#C5A16A]" /> },
+                  ]}
+                />
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                <div className={`lg:col-span-7 xl:col-span-8 p-3 rounded-[8px] border ${
-                  isLight ? 'bg-ink-50/70 border-ink-200' : 'bg-black/20 border-ink-800'
-                }`}>
-                  <div className="flex items-center justify-between mb-2 px-1">
-                    <span className="text-[11px] font-mono text-ink-400">
+                <div className="lg:col-span-7 xl:col-span-8 p-3 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2 px-1 text-[11px] font-sans-arabic">
+                    <span className="text-[#53605E] dark:text-[#B7C1BC]">
                       مرر المؤشر أو اضغط على أي حرف لتحديث لوحة الفحص الجانبية
                     </span>
-                    <span className="text-[11px] font-mono text-[#1A5C5C] dark:text-teal-400 font-bold">
+                    <span className="font-mono font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
                       الحرف النشط: «{activeRadarLetter}»
                     </span>
                   </div>
@@ -1515,15 +1377,15 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                           }
                         }}
                       >
-                        <PolarGrid stroke={isLight ? '#C7CEC9' : '#3A4A47'} strokeDasharray="3 3" />
+                        <PolarGrid stroke={isLight ? '#DED8C9' : '#33433F'} strokeDasharray="3 3" />
                         <PolarAngleAxis
                           dataKey="letter"
-                          tick={{ fill: isLight ? '#121C1B' : '#97A8A3', fontSize: 13, fontFamily: 'Amiri', fontWeight: 'bold' }}
+                          tick={{ fill: isLight ? '#0F1419' : '#F4F0E7', fontSize: 13, fontFamily: 'Amiri', fontWeight: 'bold' }}
                         />
                         <PolarRadiusAxis
                           angle={30}
                           domain={[0, 'auto']}
-                          stroke={isLight ? '#97A8A3' : '#53605E'}
+                          stroke={isLight ? '#7B8885' : '#8B9B96'}
                           fontSize={9}
                           tickFormatter={(val: any) => {
                             if (radarMetric === 'count') {
@@ -1555,38 +1417,34 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                 </div>
 
                 {/* Docked Side Panel for Active Radar Letter */}
-                <div className={`lg:col-span-5 xl:col-span-4 p-4 rounded-[8px] border transition-colors ${
-                  isLight ? 'bg-white border-ink-200 shadow-xs' : 'bg-ink-900/90 border-ink-800 shadow-sm'
-                }`}>
-                  <div className="flex items-center justify-between pb-3 mb-3 border-b border-ink-700/30">
+                <div className="lg:col-span-5 xl:col-span-4 p-4 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
+                  <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#DED8C9] dark:border-[#33433F]">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-11 h-11 rounded-[8px] font-heading font-bold text-2xl flex items-center justify-center bg-teal-500/20 text-[#1A5C5C] dark:text-teal-400 border border-teal-500/40 shadow-xs shrink-0">
+                      <span className="w-11 h-11 rounded-[6px] font-heading font-bold text-2xl flex items-center justify-center bg-[#E8F1EF] dark:bg-[#163331] text-[#1A5C5C] dark:text-[#C5A16A] border border-[#1A5C5C]/30 dark:border-[#2B7470]/50 shrink-0">
                         {activeRadarLetter}
                       </span>
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h4 className={`text-sm font-bold truncate ${isLight ? 'text-ink-900' : 'text-ink-100'}`}>
-                            حرف «{activeRadarLetter}» ({ARABIC_LETTER_NAMES[activeRadarLetter] || 'حرف'})
-                          </h4>
-                          {quranLetterMetadata[activeRadarLetter] && (
-                            <span className={`text-[10px] px-1.5 py-0.2 rounded font-mono font-bold shrink-0 ${
-                              isLight ? 'bg-teal-100 text-teal-950 border border-teal-300' : 'bg-teal-500/20 text-teal-300 border border-teal-500/30'
-                            }`}>
-                              رتبة #{quranLetterMetadata[activeRadarLetter].rank} بالمصحف
-                            </span>
-                          )}
-                        </div>
-                        <p className={`text-[11px] font-mono mt-0.5 truncate ${isLight ? 'text-ink-600' : 'text-ink-400'}`}>
-                          {radarMetric === 'count' ? 'مقارنة التعداد الفعلي' : 'مقارنة النسبة المئوية'}
-                          {quranLetterMetadata[activeRadarLetter] && (
-                            <span className="opacity-80"> • {quranLetterMetadata[activeRadarLetter].count.toLocaleString('en-US')} بالمصحف</span>
+                        <h4 className="text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] truncate">
+                          حرف «{activeRadarLetter}» ({ARABIC_LETTER_NAMES[activeRadarLetter] || 'حرف'})
+                        </h4>
+                        <p className="text-[11px] font-mono tabular-nums mt-0.5 text-[#53605E] dark:text-[#B7C1BC] truncate">
+                          {quranLetterMetadata[activeRadarLetter] ? (
+                            <>
+                              <span className="text-[#8C6B37] dark:text-[#C5A16A] font-semibold">
+                                رتبة #{quranLetterMetadata[activeRadarLetter].rank} بالمصحف
+                              </span>
+                              {' · '}
+                              <span>{quranLetterMetadata[activeRadarLetter].count.toLocaleString('en-US')} تكراراً</span>
+                            </>
+                          ) : (
+                            <span>{radarMetric === 'count' ? 'مقارنة التعداد الفعلي' : 'مقارنة النسبة المئوية'}</span>
                           )}
                         </p>
                       </div>
                     </div>
                   </div>
 
-                  <div className="space-y-2.5 font-mono">
+                  <div className="space-y-2 font-mono tabular-nums">
                     {selectedSurahs.map((surah, sIdx) => {
                       const palette = getSurahPalette(surah.number, effectiveColorMap, sIdx);
                       const pct = surah.letters?.plainPercentages?.[activeRadarLetter] ?? 0;
@@ -1604,19 +1462,17 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                       return (
                         <div
                           key={surah.number}
-                          className={`p-2.5 rounded-lg border transition-all ${
-                            isLight ? 'bg-ink-50 border-ink-200' : 'bg-black/30 border-ink-800/80'
-                          }`}
+                          className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322]"
                         >
-                          <div className="flex items-center justify-between mb-1.5 text-xs">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span className={`w-2.5 h-2.5 rounded-xs shrink-0 ${palette.dot}`} />
+                          <div className="flex items-center justify-between mb-1.5 text-xs gap-2">
+                            <div className="flex items-center gap-1.5 min-w-0 font-sans-arabic">
+                              <span className={`w-2.5 h-2.5 rounded-[2px] shrink-0 ${palette.dot}`} />
                               <span className={`font-bold truncate ${isLight ? palette.textLight : palette.textSub}`}>
                                 {surah.name}
                               </span>
                               {isTop && (
-                                <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 font-sans border border-amber-500/40">
-                                  الأعلى
+                                <span className="text-[10px] font-semibold text-[#8C6B37] dark:text-[#C5A16A] shrink-0">
+                                  · الأعلى
                                 </span>
                               )}
                             </div>
@@ -1626,23 +1482,23 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                                 const formattedPct = (typeof pct === 'number' ? pct : Number(pct || 0)).toFixed(2);
                                 return radarMetric === 'count' ? (
                                   <span className={isLight ? palette.textLight : palette.textSub}>
-                                    {count.toLocaleString('en-US')} <span className="text-[10px] font-normal text-ink-400 font-mono">({formattedPct}%)</span>
+                                    {count.toLocaleString('en-US')} <span className="text-[10px] font-normal text-[#7B8885] dark:text-[#8B9B96]">({formattedPct}%)</span>
                                   </span>
                                 ) : (
                                   <span className={isLight ? palette.textLight : palette.textSub}>
-                                    {formattedPct}% <span className="text-[10px] font-normal text-ink-400 font-mono">({count.toLocaleString('en-US')})</span>
+                                    {formattedPct}% <span className="text-[10px] font-normal text-[#7B8885] dark:text-[#8B9B96]">({count.toLocaleString('en-US')})</span>
                                   </span>
                                 );
                               })()}
                             </div>
                           </div>
 
-                          <div className="w-full bg-ink-700/20 h-1.5 rounded-full overflow-hidden">
+                          <div className="w-full bg-[#DED8C9]/60 dark:bg-[#101817] h-1.5 rounded-[2px] overflow-hidden">
                             <div
-                              className="h-full rounded-full transition-all duration-300"
+                              className="h-full rounded-[2px] transition-all duration-200"
                               style={{
                                 width: `${barPct}%`,
-                                backgroundColor: isLight ? palette.hexLight : palette.hex,
+                                backgroundColor: isLight ? palette.hexLight : palette.hexDark,
                               }}
                             />
                           </div>
@@ -1651,14 +1507,12 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                     })}
                   </div>
 
-                  <div className="mt-4 pt-3 border-t border-ink-700/30">
-                    <div className="flex items-center justify-between mb-2 text-[11px] font-mono">
-                      <span className={isLight ? 'text-ink-700 font-bold' : 'text-ink-300'}>
-                        تثبيت حرف محدد:
+                  <div className="mt-4 pt-3 border-t border-[#DED8C9] dark:border-[#33433F]">
+                    <div className="flex items-center justify-between mb-2 text-[11px] font-sans-arabic">
+                      <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                        تثبيت حرف محدد
                       </span>
-                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                        isLight ? 'bg-ink-200 text-ink-800' : 'bg-ink-800 text-ink-300'
-                      }`}>
+                      <span className="text-[11px] font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
                         {activeRadarSequence.length} حرفاً
                       </span>
                     </div>
@@ -1672,17 +1526,15 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                             key={l}
                             type="button"
                             onClick={() => setActiveRadarLetter(l)}
-                            className={`relative h-8 rounded text-xs font-heading flex flex-col items-center justify-center transition-all cursor-pointer ${
+                            className={`h-8 rounded-[4px] border text-xs font-heading flex flex-col items-center justify-center transition-colors cursor-pointer ${
                               isSelected
-                                ? 'bg-[#1A5C5C] text-white font-bold shadow-xs scale-105 ring-2 ring-teal-400/50 z-10'
-                                : isLight
-                                  ? 'bg-ink-100 hover:bg-teal-50 text-ink-800 border border-ink-200'
-                                  : 'bg-ink-800/80 hover:bg-ink-700 text-ink-200 border border-ink-700/50'
+                                ? 'bg-[#1A5C5C] dark:bg-[#2B7470] border-[#1A5C5C] dark:border-[#2B7470] text-[#F4F0E7] font-bold'
+                                : 'bg-[#FBF9F2] dark:bg-[#172322] border-[#DED8C9] dark:border-[#33433F] text-[#0F1419] dark:text-[#F4F0E7] hover:border-[#1A5C5C]/60 dark:hover:border-[#C5A16A]/60'
                             }`}
                             title={`حرف ${l} (${ARABIC_LETTER_NAMES[l] || l}) - الرتبة #${qMeta?.rank ?? rankNum} في المصحف`}
                           >
                             <span className="text-xs leading-none font-bold">{l}</span>
-                            <span className={`text-[8px] font-mono leading-none mt-0.5 opacity-70 ${isSelected ? 'text-white' : isLight ? 'text-ink-600' : 'text-ink-400'}`}>
+                            <span className={`text-[8px] font-mono tabular-nums leading-none mt-0.5 ${isSelected ? 'text-[#F4F0E7]/85' : 'text-[#7B8885] dark:text-[#8B9B96]'}`}>
                               {radarLetterOrder === 'quran-freq' ? `#${rankNum}` : `${rankNum}`}
                             </span>
                           </button>
@@ -1692,235 +1544,175 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                   </div>
                 </div>
               </div>
-            </div>
+            </ResearchCard>
           </div>
         )}
 
         {/* VIEW 2: UNIFIED LETTERS VIEW (PARALLEL VARIANCE TABLE OR BAR CHART) */}
         {activeView === 'letters' && (
-          <div className="space-y-3 animate-in fade-in duration-200">
-            <div className={`p-2.5 rounded-[8px] border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
-              isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
-            }`}>
-              <div className={`inline-flex p-0.5 rounded-[6px] border text-xs ${
-                isLight ? 'bg-[#EFECE2] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'
-              }`}>
-                <button
-                  type="button"
-                  onClick={() => setLetterViewMode('table')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] font-mono transition-colors cursor-pointer ${
-                    letterViewMode === 'table'
-                      ? 'bg-[#1A5C5C] text-white font-bold shadow-2xs dark:bg-[#2B7470]'
-                      : isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-[#B7C1BC] hover:text-[#F4F0E7]'
-                  }`}
-                >
-                  <Type className="w-3.5 h-3.5" />
-                  <span>جدول التباين المتوازي (Δ)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLetterViewMode('bar-chart')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] font-mono transition-colors cursor-pointer ${
-                    letterViewMode === 'bar-chart'
-                      ? 'bg-[#1A5C5C] text-white font-bold shadow-2xs dark:bg-[#2B7470]'
-                      : isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-[#B7C1BC] hover:text-[#F4F0E7]'
-                  }`}
-                >
-                  <BarChart3 className="w-3.5 h-3.5" />
-                  <span>مخطط الأعمدة المقارن</span>
-                </button>
-              </div>
+          <div className="space-y-3">
+            <ResearchCard padding="sm" className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <SegmentedControl
+                size="sm"
+                value={letterViewMode}
+                onChange={(val) => setLetterViewMode(val as 'table' | 'bar-chart')}
+                options={[
+                  { value: 'table', label: 'جدول التباين المتوازي (Δ)', icon: <Type className="w-3.5 h-3.5" /> },
+                  { value: 'bar-chart', label: 'مخطط الأعمدة المقارن', icon: <BarChart3 className="w-3.5 h-3.5" /> },
+                ]}
+              />
 
               {letterViewMode === 'table' && (
-                <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+                <div className="flex flex-wrap items-center gap-2 font-sans-arabic text-xs">
                   <input
                     type="text"
                     value={letterSearch}
                     onChange={(e) => setLetterSearch(e.target.value)}
                     placeholder="تصفية حرف..."
-                    className={`w-28 px-2.5 py-1 rounded-[5px] border text-xs outline-none ${
-                      isLight ? 'bg-white border-[#DED8C9] text-[#0F1419]' : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'
-                    }`}
+                    className="w-28 px-2.5 py-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] dark:placeholder:text-[#8B9B96] text-xs outline-none focus:border-[#1A5C5C] dark:focus:border-[#C5A16A]"
                   />
-                  <span className={`text-[10px] ${isLight ? 'text-[#0F1419] font-bold' : 'text-[#A8BCB9]'}`}>ترتيب:</span>
-                  <button
-                    type="button"
-                    onClick={() => setSortOption('variance')}
-                    className={`px-2 py-1 rounded text-[10px] transition-colors cursor-pointer ${
-                      sortOption === 'variance'
-                        ? 'bg-[#1A5C5C] text-white font-bold shadow-2xs'
-                        : isLight ? 'bg-[#F1ECE0] text-[#53605E] hover:text-[#0F1419]' : 'bg-[#121C1B] text-[#A8BCB9] hover:text-[#F4F0E7]'
-                    }`}
-                  >
-                    أعلى تباين (Δ)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSortOption('frequency')}
-                    className={`px-2 py-1 rounded text-[10px] transition-colors cursor-pointer ${
-                      sortOption === 'frequency'
-                        ? 'bg-[#1A5C5C] text-white font-bold shadow-2xs'
-                        : isLight ? 'bg-[#F1ECE0] text-[#53605E] hover:text-[#0F1419]' : 'bg-[#121C1B] text-[#A8BCB9] hover:text-[#F4F0E7]'
-                    }`}
-                  >
-                    أعلى تكرار
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSortOption('alphabet')}
-                    className={`px-2 py-1 rounded text-[10px] transition-colors cursor-pointer ${
-                      sortOption === 'alphabet'
-                        ? 'bg-[#1A5C5C] text-white font-bold shadow-2xs'
-                        : isLight ? 'bg-[#F1ECE0] text-[#53605E] hover:text-[#0F1419]' : 'bg-[#121C1B] text-[#A8BCB9] hover:text-[#F4F0E7]'
-                    }`}
-                  >
-                    أبجدي
-                  </button>
+                  <span className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC]">ترتيب:</span>
+                  <SegmentedControl
+                    size="sm"
+                    value={sortOption}
+                    onChange={(val) => setSortOption(val as 'variance' | 'frequency' | 'alphabet')}
+                    options={[
+                      { value: 'variance', label: 'أعلى تباين (Δ)' },
+                      { value: 'frequency', label: 'أعلى تكرار' },
+                      { value: 'alphabet', label: 'أبجدي' },
+                    ]}
+                  />
                 </div>
               )}
-            </div>
+            </ResearchCard>
 
             {letterViewMode === 'table' && (
-              <div className={`sci-bg sci-border rounded-[8px] overflow-hidden shadow-2xs space-y-0 transition-colors ${
-                isLight ? 'bg-[#FFFFFF] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
-              }`}>
+              <ResearchCard padding="none" className="overflow-hidden">
                 <div className="max-h-[580px] overflow-y-auto overflow-x-auto min-w-0">
                   <table className={`w-full text-right text-xs ${selectedSurahs.length >= 6 ? 'min-w-[960px]' : 'min-w-[700px]'}`}>
-                    <thead className={`sticky top-0 border-b font-mono text-[10px] uppercase z-10 ${
-                      isLight ? 'bg-[#EFECE2] text-[#1A5C5C] border-[#DED8C9]' : 'bg-[#121C1B] text-[#C5A16A] border-[#33433F]'
-                    }`}>
-                <tr>
-                  <th className="p-2.5">الحرف</th>
-                  
-                  {/* Dynamic Column Header for Each Selected Surah */}
-                  {selectedSurahs.map((surah, sIdx) => {
-                    const palette = getSurahPalette(surah.number, effectiveColorMap, sIdx);
-                    return (
-                      <th key={surah.number} className={`p-2.5 ${isLight ? palette.textLight : palette.textSub}`}>
-                        {surah.name} (% / تكرار)
-                      </th>
-                    );
-                  })}
+                    <thead className="sticky top-0 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#EFECE2] dark:bg-[#121C1B] text-[#1A5C5C] dark:text-[#C5A16A] font-sans-arabic text-[11px] font-bold z-10">
+                      <tr>
+                        <th className="p-2.5">الحرف</th>
 
-                  <th className="p-2.5 text-amber-400">
-                    <MathTooltip metricId="letterVariance" showUnderline={true}>
-                      <span>التباين الأقصى (Δ)</span>
-                    </MathTooltip>
-                  </th>
-                  <th className="p-2.5">السورة المتصدرة</th>
-                  <th className="p-2.5">التوزيع التناسبي</th>
-                </tr>
-              </thead>
-              <tbody className={`divide-y font-mono text-[11px] ${
-                isLight ? 'divide-ink-200 text-ink-700' : 'divide-ink-800/80 text-ink-300'
-              }`}>
-                {lettersComparisonData.map(row => {
-                  return (
-                    <tr 
-                      key={row.letter} 
-                      className={`transition-colors ${
-                        isLight ? 'hover:bg-ink-50' : 'hover:bg-ink-800/40'
-                      }`}
-                    >
-                      {/* Letter glyph */}
-                      <td className={`p-2.5 font-heading font-bold text-base ${
-                        isLight ? 'text-ink-900' : 'text-ink-100'
-                      }`}>
-                        {row.letter}
-                      </td>
-                      
-                      {/* Percent & Count for each Surah */}
-                      {selectedSurahs.map((surah, sIdx) => {
-                        const palette = getSurahPalette(surah.number, effectiveColorMap, sIdx);
-                        const p = row.values[sIdx];
-                        const c = row.counts[sIdx];
-                        const formattedP = (typeof p === 'number' ? p : Number(p || 0)).toFixed(2);
-                        return (
-                          <td key={surah.number} className="p-2.5">
-                            <MathTooltip metricId="letterPercentage" value={`${formattedP}%`} showUnderline={false}>
-                              <span className={`font-semibold ${isLight ? palette.textLight : palette.textSub}`}>
-                                {formattedP}%
-                              </span> 
-                            </MathTooltip>
-                            <span className={`text-[10px] mr-1 ${isLight ? 'text-ink-600 font-medium' : 'text-ink-400'}`}>
-                              ({c})
-                            </span>
-                          </td>
-                        );
-                      })}
-
-                      {/* Variance Δ */}
-                      <td className="p-2.5">
-                        {(() => {
-                          const formattedVariance = (typeof row.variance === 'number' ? row.variance : Number(row.variance || 0)).toFixed(2);
+                        {/* Dynamic Column Header for Each Selected Surah */}
+                        {selectedSurahs.map((surah, sIdx) => {
+                          const palette = getSurahPalette(surah.number, effectiveColorMap, sIdx);
                           return (
-                            <MathTooltip metricId="letterVariance" value={`${formattedVariance}%`} showUnderline={false}>
-                              <span className={`px-1.5 py-0.5 rounded font-bold ${
-                                row.variance >= 2.0 
-                                  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' 
-                                  : row.variance >= 1.0 
-                                  ? 'text-amber-400' 
-                                  : (isLight ? 'text-ink-500' : 'text-ink-400')
-                              }`}>
-                                {formattedVariance}%
-                              </span>
-                            </MathTooltip>
+                            <th key={surah.number} className={`p-2.5 ${isLight ? palette.textLight : palette.textSub}`}>
+                              {surah.name} (% / تكرار)
+                            </th>
                           );
-                        })()}
-                      </td>
+                        })}
 
-                      {/* Dominant Surah Badge */}
-                      <td className="p-2.5">
-                        {row.dominantSurah ? (
-                          (() => {
-                            const domPalette = getSurahPalette(row.dominantSurah.number, effectiveColorMap, row.dominantIndex);
-                            return (
-                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                                isLight ? domPalette.bgBadgeLight : domPalette.bgBadge
-                              }`}>
-                                {row.dominantSurah.name}
-                              </span>
-                            );
-                          })()
-                        ) : (
-                          <span className={`text-[10px] ${isLight ? 'text-ink-600 font-medium' : 'text-ink-400'}`}>
-                            متقارب
-                          </span>
-                        )}
-                      </td>
+                        <th className="p-2.5 text-[#8C6B37] dark:text-[#C5A16A]">
+                          <MathTooltip metricId="letterVariance" showUnderline={true}>
+                            <span>التباين الأقصى (Δ)</span>
+                          </MathTooltip>
+                        </th>
+                        <th className="p-2.5">السورة المتصدرة</th>
+                        <th className="p-2.5">التوزيع التناسبي</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#DED8C9]/70 dark:divide-[#33433F]/70 font-mono tabular-nums text-[11px] text-[#0F1419] dark:text-[#F4F0E7]">
+                      {lettersComparisonData.map(row => (
+                        <tr
+                          key={row.letter}
+                          className="transition-colors hover:bg-[#F7F4EA] dark:hover:bg-[#121C1B]"
+                        >
+                          {/* Letter glyph */}
+                          <td className="p-2.5 font-heading font-bold text-base text-[#0F1419] dark:text-[#F4F0E7]">
+                            {row.letter}
+                          </td>
 
-                      {/* Mini visual bars in parallel */}
-                      <td className="p-2.5 min-w-[120px]">
-                        <div className="space-y-1">
+                          {/* Percent & Count for each Surah */}
                           {selectedSurahs.map((surah, sIdx) => {
                             const palette = getSurahPalette(surah.number, effectiveColorMap, sIdx);
                             const p = row.values[sIdx];
+                            const c = row.counts[sIdx];
                             const formattedP = (typeof p === 'number' ? p : Number(p || 0)).toFixed(2);
                             return (
-                              <div 
-                                key={surah.number} 
-                                className={`h-1.5 rounded-full overflow-hidden flex ${
-                                  isLight ? 'bg-ink-200' : 'bg-ink-800'
-                                }`}
-                              >
-                                <div 
-                                  className={`h-full rounded-full transition-all ${palette.bar}`} 
-                                  style={{ width: `${Math.min(100, Math.max(0, p))}%` }}
-                                  title={`${surah.name}: ${formattedP}%`}
-                                />
-                              </div>
+                              <td key={surah.number} className="p-2.5">
+                                <MathTooltip metricId="letterPercentage" value={`${formattedP}%`} showUnderline={false}>
+                                  <span className={`font-semibold ${isLight ? palette.textLight : palette.textSub}`}>
+                                    {formattedP}%
+                                  </span>
+                                </MathTooltip>
+                                <span className="text-[10px] mr-1 text-[#7B8885] dark:text-[#8B9B96]">
+                                  ({c})
+                                </span>
+                              </td>
                             );
                           })}
-                        </div>
-                      </td>
 
-                    </tr>
-                  );
-                })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+                          {/* Variance Δ */}
+                          <td className="p-2.5">
+                            {(() => {
+                              const formattedVariance = (typeof row.variance === 'number' ? row.variance : Number(row.variance || 0)).toFixed(2);
+                              return (
+                                <MathTooltip metricId="letterVariance" value={`${formattedVariance}%`} showUnderline={false}>
+                                  <span className={`font-bold ${
+                                    row.variance >= 2.0
+                                      ? 'text-[#824436] dark:text-[#C48475]'
+                                      : row.variance >= 1.0
+                                        ? 'text-[#8C6B37] dark:text-[#C5A16A]'
+                                        : 'text-[#53605E] dark:text-[#B7C1BC]'
+                                  }`}>
+                                    {formattedVariance}%
+                                  </span>
+                                </MathTooltip>
+                              );
+                            })()}
+                          </td>
+
+                          {/* Dominant Surah */}
+                          <td className="p-2.5 font-sans-arabic">
+                            {row.dominantSurah ? (
+                              (() => {
+                                const domPalette = getSurahPalette(row.dominantSurah.number, effectiveColorMap, row.dominantIndex);
+                                return (
+                                  <span className={`inline-flex items-center gap-1.5 text-[11px] font-bold ${
+                                    isLight ? domPalette.textLight : domPalette.textSub
+                                  }`}>
+                                    <span className={`w-2 h-2 rounded-[2px] shrink-0 ${domPalette.dot}`} />
+                                    <span>{row.dominantSurah.name}</span>
+                                  </span>
+                                );
+                              })()
+                            ) : (
+                              <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96]">
+                                متقارب
+                              </span>
+                            )}
+                          </td>
+
+                          {/* Mini visual bars in parallel */}
+                          <td className="p-2.5 min-w-[120px]">
+                            <div className="space-y-1">
+                              {selectedSurahs.map((surah, sIdx) => {
+                                const palette = getSurahPalette(surah.number, effectiveColorMap, sIdx);
+                                const p = row.values[sIdx];
+                                const formattedP = (typeof p === 'number' ? p : Number(p || 0)).toFixed(2);
+                                return (
+                                  <div
+                                    key={surah.number}
+                                    className="h-1.5 rounded-[2px] overflow-hidden flex bg-[#EFECE2] dark:bg-[#101817]"
+                                  >
+                                    <div
+                                      className={`h-full rounded-[2px] transition-all ${palette.bar}`}
+                                      style={{ width: `${Math.min(100, Math.max(0, p))}%` }}
+                                      title={`${surah.name}: ${formattedP}%`}
+                                    />
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </ResearchCard>
             )}
 
             {letterViewMode === 'bar-chart' && (() => {
@@ -1934,10 +1726,8 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
               return (
                 <div className="space-y-3">
                   {selectedSurahs.length > 2 && (
-                    <div className={`p-2.5 rounded-[8px] border flex flex-wrap items-center justify-between gap-2 text-xs font-mono ${
-                      isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
-                    }`}>
-                      <span className={isLight ? 'text-[#53605E]' : 'text-[#A8BCB9]'}>
+                    <ResearchCard padding="sm" className="flex flex-wrap items-center justify-between gap-2 text-xs font-sans-arabic">
+                      <span className="text-[#53605E] dark:text-[#B7C1BC]">
                         اختر السورتين المعروضتين في مخطط الأعمدة الثنائي من بين السور المختارة ({selectedSurahs.length}):
                       </span>
                       <div className="flex flex-wrap items-center gap-2">
@@ -1953,9 +1743,7 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                               return nextPair;
                             });
                           }}
-                          className={`px-2 py-1 rounded border text-xs outline-none ${
-                            isLight ? 'bg-white border-[#DED8C9] text-[#0F1419]' : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'
-                          }`}
+                          className="px-2.5 py-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] text-xs outline-none focus:border-[#1A5C5C] dark:focus:border-[#C5A16A]"
                         >
                           {selectedSurahs.map((s, idx) => (
                             <option key={`bar-a-${s.number}-${idx}`} value={idx} disabled={idx === safeIdxB}>
@@ -1963,7 +1751,7 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                             </option>
                           ))}
                         </select>
-                        <span className="text-[#B8935F]">↔</span>
+                        <span className="text-[#B8935F] dark:text-[#C5A16A]">↔</span>
                         <select
                           aria-label="السورة الثانية في مخطط الأعمدة"
                           value={safeIdxB}
@@ -1976,9 +1764,7 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                               return nextPair;
                             });
                           }}
-                          className={`px-2 py-1 rounded border text-xs outline-none ${
-                            isLight ? 'bg-white border-[#DED8C9] text-[#0F1419]' : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'
-                          }`}
+                          className="px-2.5 py-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] text-xs outline-none focus:border-[#1A5C5C] dark:focus:border-[#C5A16A]"
                         >
                           {selectedSurahs.map((s, idx) => (
                             <option key={`bar-b-${s.number}-${idx}`} value={idx} disabled={idx === safeIdxA}>
@@ -1987,7 +1773,7 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
                           ))}
                         </select>
                       </div>
-                    </div>
+                    </ResearchCard>
                   )}
                   <LetterComparisonBarChart
                     surahs={surahs}
@@ -2018,370 +1804,316 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
           </div>
         )}
 
-      {/* VIEW 3: WORDS COMPARISON & SHARED VOCABULARY */}
-      {activeView === 'words' && (
-        <div className="space-y-4 animate-in fade-in duration-200">
-          <div className={`sci-bg sci-border rounded-[8px] p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm transition-colors ${
-            isLight ? 'bg-white border-ink-200' : 'bg-[#101817] border-ink-800'
-          }`}>
-            <div className="space-y-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h3 className={`text-sm font-bold flex items-center gap-2 ${
-                  isLight ? 'text-ink-900' : 'text-ink-100'
-                }`}>
-                  <span className="w-1.5 h-4 rounded-xs bg-[#1A5C5C] dark:bg-[#2B7470]"></span>
-                  <span>مقارنة الألفاظ والتنوع المعجمي (Lexical Comparison & TTR)</span>
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setIsLexicalFilterDrawerOpen(true)}
-                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[5px] border text-[11px] font-medium transition-colors cursor-pointer ${
-                    isLight
-                      ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#1A5C5C] hover:border-[#1A5C5C]'
-                      : 'bg-[#121C1B] border-[#33433F] text-[#79A9A0] hover:border-[#2B7470]'
-                  }`}
-                >
-                  <SlidersHorizontal className="w-3 h-3" />
-                  <span>تعديل فلاتر المفردات</span>
-                  {activeLexicalFilterCount > 0 && (
-                    <span className="font-mono font-bold text-[10px] px-1 rounded bg-[#1A5C5C] text-white">
-                      {activeLexicalFilterCount}
-                    </span>
-                  )}
-                </button>
+        {/* VIEW 3: WORDS COMPARISON & SHARED VOCABULARY */}
+        {activeView === 'words' && (
+          <div className="space-y-4">
+            <ResearchCard padding="md" className="space-y-3">
+              <SectionHeader
+                title="مقارنة الألفاظ والتنوع المعجمي (Lexical Comparison & TTR)"
+                subtitle={`قوائم الكلمات الـ ${lexicalOptions.topWordsCount} الأكثر تكراراً وفق المعايير والفلترة المختارة مع نسبتها ومعدل التنوع`}
+                className="mb-0"
+                action={
+                  <ResearchButton
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setIsLexicalFilterDrawerOpen(true)}
+                    icon={<SlidersHorizontal className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A]" />}
+                  >
+                    <span>تعديل فلاتر المفردات</span>
+                    {activeLexicalFilterCount > 0 && (
+                      <span className="font-mono tabular-nums font-bold text-[10px] px-1.5 py-0.2 rounded-[4px] bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7]">
+                        {activeLexicalFilterCount}
+                      </span>
+                    )}
+                  </ResearchButton>
+                }
+              />
+
+              {/* TTR metrics for all selected surahs with mode awareness */}
+              <div className="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))] gap-2.5 text-xs font-mono tabular-nums">
+                {selectedSurahs.map((surah, sIdx) => {
+                  const palette = getSurahPalette(surah.number, effectiveColorMap, sIdx);
+                  const lex = surahLexicalResults[sIdx];
+                  const ttrValue = lex ? lex.activeTTR : getSurahTTR(surah);
+                  const modeLabel =
+                    effectiveLexicalOptions.ttrCalculationMode === 'filtered'
+                      ? 'مُصفّى'
+                      : 'شامل — قبل الاستبعاد';
+                  return (
+                    <div
+                      key={surah.number}
+                      className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] flex flex-col gap-0.5"
+                    >
+                      <span className={`font-sans-arabic text-xs ${isLight ? palette.textLight : palette.textSub}`}>
+                        TTR {surah.name}: <strong className="font-mono">{ttrValue}%</strong>{' '}
+                        <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96]">({modeLabel})</span>
+                      </span>
+                      {lex && (
+                        <span className="text-[10px] text-[#53605E] dark:text-[#B7C1BC]">
+                          N={lex.displayTotalTokens} · V={lex.displayUniqueWords}
+                          {lex.excludedTokensCount > 0
+                            ? ` · مستبعد ${lex.excludedTokensCount} (المُصفّى: ${lex.totalFilteredTokens} / ${lex.uniqueFilteredWords})`
+                            : ''}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
-              <p className={`text-[11px] font-mono ${isLight ? 'text-ink-500' : 'text-ink-400'}`}>
-                قوائم الكلمات الـ {lexicalOptions.topWordsCount} الأكثر تكراراً وفق المعايير والفلترة المختارة مع نسبتها ومعدل التنوع
-              </p>
-            </div>
-            
-            {/* TTR badges for all selected surahs with mode awareness */}
-            <div className="text-[11px] font-mono flex flex-wrap items-center gap-3">
+
+              {(isSplitActive ||
+                effectiveNormLevel === 'L5' ||
+                !activeProfile.wordRules.stripDiacriticsInLexical ||
+                !activeProfile.wordRules.normalizeAlifsInLexical ||
+                activeProfile.wordRules.normalizeTaaMarbutaToHaaInLexical ||
+                !activeProfile.wordRules.preserveStandaloneHamzaInLexical) && (
+                <div className="p-3 rounded-[6px] border border-[#1A5C5C]/25 dark:border-[#2B7470]/40 bg-[#E8F1EF] dark:bg-[#163331] text-xs font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] leading-relaxed">
+                  <strong>عقد التحليل المعجمي النشط ({activeProfile.name}):</strong> تُقارن جميع السور المختارة هنا بالضوابط الموحدة نفسها: التقطيع ({tokenizationLabel})، والمستوى ({effectiveNormLevel})
+                  {!activeProfile.wordRules.stripDiacriticsInLexical ? '، مع الإبقاء على التشكيل' : ''}
+                  {!activeProfile.wordRules.normalizeAlifsInLexical ? '، مع التمييز بين صور الألف' : ''}
+                  {activeProfile.wordRules.normalizeTaaMarbutaToHaaInLexical ? '، وتوحيد (ة→ه)' : ''}
+                  {!activeProfile.wordRules.preserveStandaloneHamzaInLexical ? '، وإسقاط (ء)' : ''}.
+                </div>
+              )}
+
+              {/* Quiet editorial interaction hint */}
+              <div className="px-3 py-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs font-sans-arabic flex items-center justify-between gap-2 text-[#53605E] dark:text-[#B7C1BC]">
+                <div className="flex items-center gap-2 min-w-0">
+                  <BookOpen className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A] shrink-0" />
+                  <span>
+                    <strong className="text-[#0F1419] dark:text-[#F4F0E7]">تصفح الآيات الحصرية:</strong> اضغط على أي كلمة في القوائم أدناه لعرض الآيات التي وردت فيها حصراً داخل السورة.
+                  </span>
+                </div>
+                <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] hidden sm:inline shrink-0">
+                  انقر على أي كلمة
+                </span>
+              </div>
+            </ResearchCard>
+
+            {/* Dynamic Grid of Top Words for each Surah */}
+            <div className="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-3">
               {selectedSurahs.map((surah, sIdx) => {
                 const palette = getSurahPalette(surah.number, effectiveColorMap, sIdx);
                 const lex = surahLexicalResults[sIdx];
-                const ttrValue = lex ? lex.activeTTR : getSurahTTR(surah);
-                const modeLabel =
-                  effectiveLexicalOptions.ttrCalculationMode === 'filtered'
-                    ? 'مُصفّى'
-                    : 'شامل — قبل الاستبعاد';
+                const topList = lex ? lex.topWords : [];
+                const totalFilteredTokens = lex ? lex.totalFilteredTokens : getSurahWords(surah);
+
                 return (
-                  <div key={surah.number} className="flex flex-col items-start sm:items-end">
-                    <span className={isLight ? palette.textLight : palette.textSub}>
-                      TTR {surah.name}: <strong>{ttrValue}%</strong> <span className="text-[10px] opacity-75">({modeLabel})</span>
-                    </span>
-                    {lex && (
-                      <span className={`text-[9px] font-mono ${isLight ? 'text-ink-500' : 'text-ink-400'}`}>
-                        N={lex.displayTotalTokens} · V={lex.displayUniqueWords}
-                        {lex.excludedTokensCount > 0
-                          ? ` · مستبعد ${lex.excludedTokensCount} (المُصفّى: ${lex.totalFilteredTokens} / ${lex.uniqueFilteredWords})`
-                          : ''}
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {(isSplitActive ||
-            effectiveNormLevel === 'L5' ||
-            !activeProfile.wordRules.stripDiacriticsInLexical ||
-            !activeProfile.wordRules.normalizeAlifsInLexical ||
-            activeProfile.wordRules.normalizeTaaMarbutaToHaaInLexical ||
-            !activeProfile.wordRules.preserveStandaloneHamzaInLexical) && (
-            <div className={`p-3 rounded-[8px] border text-xs leading-relaxed ${
-              isLight ? 'bg-teal-50/70 border-teal-200 text-teal-900' : 'bg-teal-950/30 border-teal-800/50 text-teal-200'
-            }`}>
-              <strong>عقد التحليل المعجمي النشط ({activeProfile.name}):</strong> تُقارن جميع السور المختارة هنا بالضوابط الموحدة نفسها: التقطيع ({tokenizationLabel})، والمستوى ({effectiveNormLevel})
-              {!activeProfile.wordRules.stripDiacriticsInLexical ? '، مع الإبقاء على التشكيل' : ''}
-              {!activeProfile.wordRules.normalizeAlifsInLexical ? '، مع التمييز بين صور الألف' : ''}
-              {activeProfile.wordRules.normalizeTaaMarbutaToHaaInLexical ? '، وتوحيد (ة→ه)' : ''}
-              {!activeProfile.wordRules.preserveStandaloneHamzaInLexical ? '، وإسقاط (ء)' : ''}.
-            </div>
-          )}
-
-          {/* Interactive Hint Banner for Clicking Words */}
-          <div className={`px-3 py-2 rounded-[8px] text-xs flex items-center justify-between gap-2 border transition-colors ${
-            isLight ? 'bg-teal-50 text-teal-900 border-teal-200' : 'bg-teal-950/40 text-teal-200 border-teal-800/40'
-          }`}>
-            <div className="flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-teal-500 dark:text-teal-400 shrink-0" />
-              <span>
-                <strong>تصفح الآيات الحصرية:</strong> اضغط على أي كلمة في القوائم أدناه لعرض قائمة الآيات التي تحتوي على تلك الكلمة حصراً داخل تلك السورة دون بقية السورة.
-              </span>
-            </div>
-            <span className="text-[10px] font-mono text-teal-500 dark:text-teal-400 opacity-80 hidden sm:inline">
-              (انقر على أي بطاقة كلمة)
-            </span>
-          </div>
-
-          {/* Dynamic Grid of Top Words for each Surah */}
-          <div className="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-3">
-            {selectedSurahs.map((surah, sIdx) => {
-              const palette = getSurahPalette(surah.number, effectiveColorMap, sIdx);
-              const lex = surahLexicalResults[sIdx];
-              const topList = lex ? lex.topWords : [];
-              const totalFilteredTokens = lex ? lex.totalFilteredTokens : getSurahWords(surah);
-
-              return (
-                <div 
-                  key={surah.number}
-                  className={`sci-bg sci-border rounded-[8px] p-3.5 space-y-2.5 transition-colors ${
-                    isLight ? 'bg-white border-ink-200' : 'bg-[#101817] border-ink-800'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 border-b pb-2 border-ink-700/40">
-                    <h4 className={`font-heading font-bold text-sm flex items-center gap-1.5 ${
-                      isLight ? palette.textLight : palette.text
-                    }`}>
-                      <span className={`w-2 h-2 rounded-full ${palette.dot}`}></span>
-                      أكثر كلمات {formatSurahName(surah.name)}
-                    </h4>
-                    <div className="text-[10px] font-mono text-ink-400 text-left">
-                      <div>
-                        {topList.length} من {lex?.uniqueFilteredWords ?? topList.length} مفردة ({totalFilteredTokens} وحدة مُصفّاة)
-                      </div>
-                      {isSplitActive && lex && (
-                        <div className="text-[9px] opacity-80">
-                          {lex.totalSpellingWords} إملائية ← {lex.totalAnalyticalUnits} تحليلية
+                  <ResearchCard key={surah.number} padding="sm" className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 border-b pb-2 border-[#DED8C9] dark:border-[#33433F]">
+                      <h4 className={`font-heading font-bold text-sm flex items-center gap-1.5 ${
+                        isLight ? palette.textLight : palette.text
+                      }`}>
+                        <span className={`w-2 h-2 rounded-[2px] shrink-0 ${palette.dot}`} />
+                        <span>أكثر كلمات {formatSurahName(surah.name)}</span>
+                      </h4>
+                      <div className="text-[10px] font-mono tabular-nums text-[#7B8885] dark:text-[#8B9B96] text-left">
+                        <div>
+                          {topList.length} من {lex?.uniqueFilteredWords ?? topList.length} مفردة ({totalFilteredTokens} وحدة مُصفّاة)
                         </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {topList.length === 0 ? (
-                    <div className="p-4 text-center text-xs text-ink-400 italic">
-                      لا توجد كلمات مطابقة للمعايير المحددة حالياً. جرّب تخفيف الفلاتر.
-                    </div>
-                  ) : (
-                    <div className="space-y-1.5">
-                      {topList.map((w, i) => (
-                        <div 
-                          key={i} 
-                          onClick={() => {
-                            const cSurah = corpus?.find(c => c.number === surah.number);
-                            setSelectedWordModalData({
-                              word: w.word,
-                              wordItem: w,
-                              surah,
-                              corpusSurah: cSurah,
-                            });
-                          }}
-                          className={`p-2.5 rounded-[8px] text-xs font-mono border transition-all space-y-1 cursor-pointer group hover:scale-[1.01] ${
-                            isLight 
-                              ? 'bg-ink-50 hover:bg-teal-50/70 border-ink-200 hover:border-teal-300 hover:shadow-xs' 
-                              : 'bg-[#101817] hover:bg-[#172322] border-ink-800 hover:border-teal-500/50 hover:shadow-md'
-                          }`}
-                          title={`انقر لعرض الآيات التي تحتوي على «${w.word}» حصراً في ${formatSurahName(surah.name)}`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span className={`font-heading font-bold text-base group-hover:text-teal-400 transition-colors ${
-                                isLight ? 'text-ink-900' : 'text-ink-100'
-                              }`}>
-                                {i + 1}. {w.word}
-                              </span>
-                              <span className="text-[10px] text-teal-400 font-sans opacity-0 group-hover:opacity-100 transition-opacity hidden sm:flex items-center gap-0.5">
-                                <BookOpen className="w-3 h-3" />
-                                <span>عرض الآيات</span>
-                              </span>
-                            </div>
-                            <span className={`font-bold shrink-0 ${isLight ? palette.textLight : palette.textSub}`}>
-                              {w.count} مرة ({w.percentage}%)
-                            </span>
+                        {isSplitActive && lex && (
+                          <div className="text-[9px] opacity-85">
+                            {lex.totalSpellingWords} إملائية ← {lex.totalAnalyticalUnits} تحليلية
                           </div>
-
-                          {/* Merged variants indicator (e.g. والله, بالله merged under الله) */}
-                          {w.mergedVariants && w.mergedVariants.length > 1 && (
-                            <div className="text-[10px] flex flex-wrap items-center gap-1 pt-1 border-t border-ink-700/30">
-                              <span className="text-emerald-400 font-semibold text-[9px]">يشمل الصيغ:</span>
-                              {w.mergedVariants.map((v, vIdx) => (
-                                <span 
-                                  key={vIdx} 
-                                  className={`px-1.5 py-0.2 rounded text-[10px] ${
-                                    isLight 
-                                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' 
-                                      : 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/40'
-                                  }`}
-                                >
-                                  {v.variant} ({v.count})
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Shared Vocabulary Box (if common words exist) */}
-          {sharedWords.length > 0 && (
-            <div className={`p-3.5 rounded-[8px] border space-y-2.5 transition-colors ${
-              isLight ? 'bg-teal-50/50 border-teal-200' : 'bg-ink-900/40 border-teal-500/30'
-            }`}>
-              <div className="flex items-center justify-between">
-                <h4 className={`font-heading font-bold text-sm flex items-center gap-1.5 ${
-                  isLight ? 'text-[#1A5C5C]' : 'text-teal-300'
-                }`}>
-                  <Sparkles className="w-4 h-4 text-amber-400" />
-                  الألفاظ المشتركة بين السور المختارة (المعجم المتطابق)
-                </h4>
-                <span className={`text-[10px] font-mono ${isLight ? 'text-ink-500' : 'text-ink-400'}`}>
-                  {sharedWords.length} ألفاظ متكررة في جميع السور المختارة (وفق المعايير الحالية)
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                {sharedWords.map((item, idx) => (
-                  <div 
-                    key={idx}
-                    className={`p-2.5 rounded-lg border text-xs font-mono space-y-2 ${
-                      isLight ? 'bg-white border-ink-200' : 'bg-[#101817] border-ink-800'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between border-b pb-1 border-ink-700/40">
-                      <span className={`font-heading font-bold text-sm ${isLight ? 'text-ink-900' : 'text-ink-100'}`}>
-                        {item.word}
-                      </span>
-                      <span className="text-[10px] text-amber-400 font-bold">مشترك</span>
-                    </div>
-
-                    {item.variantsSummary && (
-                      <div className="text-[9px] text-emerald-400">
-                        الصيغ: {item.variantsSummary}
+                        )}
                       </div>
-                    )}
+                    </div>
 
-                    <div className="flex flex-wrap items-center gap-1 text-[10px]">
-                      {selectedSurahs.map((surah, sIdx) => {
-                        const palette = getSurahPalette(surah.number, effectiveColorMap, sIdx);
-                        const count = item.counts[sIdx];
-                        return (
+                    {topList.length === 0 ? (
+                      <div className="p-4 text-center text-xs font-sans-arabic text-[#7B8885] dark:text-[#8B9B96] italic">
+                        لا توجد كلمات مطابقة للمعايير المحددة حالياً. جرّب تخفيف الفلاتر.
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {topList.map((w, i) => (
                           <button
-                            key={surah.number}
+                            key={i}
                             type="button"
                             onClick={() => {
                               const cSurah = corpus?.find(c => c.number === surah.number);
-                              const matchedWordItem =
-                                surahLexicalResults[sIdx]?.allFilteredWords?.find(
-                                  w => w.word === item.word
-                                );
                               setSelectedWordModalData({
-                                word: item.word,
-                                wordItem: matchedWordItem,
+                                word: w.word,
+                                wordItem: w,
                                 surah,
                                 corpusSurah: cSurah,
                               });
                             }}
-                            className={`px-1.5 py-0.5 rounded border transition-all hover:scale-105 flex items-center gap-0.5 ${
-                              isLight 
-                                ? `${palette.textLight} hover:bg-teal-100 border-ink-200` 
-                                : `${palette.textSub} hover:bg-ink-800 border-ink-700`
-                            }`}
-                            title={`عرض آيات ${formatSurahName(surah.name)} الحاوية للفظ «${item.word}» حصراً`}
+                            className="w-full text-right p-2.5 rounded-[6px] text-xs border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:border-[#1A5C5C]/60 dark:hover:border-[#C5A16A]/60 hover:bg-[#EFECE2]/60 dark:hover:bg-[#1A2A28] transition-colors space-y-1 cursor-pointer group"
+                            title={`انقر لعرض الآيات التي تحتوي على «${w.word}» حصراً في ${formatSurahName(surah.name)}`}
                           >
-                            <BookOpen className="w-2.5 h-2.5" />
-                            <span>{surah.name}: {count}</span>
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="font-heading font-bold text-base text-[#0F1419] dark:text-[#F4F0E7] group-hover:text-[#1A5C5C] dark:group-hover:text-[#C5A16A] transition-colors">
+                                  {i + 1}. {w.word}
+                                </span>
+                                <span className="text-[10px] text-[#1A5C5C] dark:text-[#C5A16A] font-sans-arabic opacity-0 group-hover:opacity-100 transition-opacity hidden sm:inline-flex items-center gap-0.5">
+                                  <BookOpen className="w-3 h-3" />
+                                  <span>عرض الآيات</span>
+                                </span>
+                              </div>
+                              <span className={`font-mono tabular-nums font-bold shrink-0 ${isLight ? palette.textLight : palette.textSub}`}>
+                                {w.count} مرة ({w.percentage}%)
+                              </span>
+                            </div>
+
+                            {/* Merged variants indicator (e.g. والله, بالله merged under الله) - clean unboxed text */}
+                            {w.mergedVariants && w.mergedVariants.length > 1 && (
+                              <div className="text-[10px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC] pt-1 border-t border-[#DED8C9]/60 dark:border-[#33433F]/60 flex flex-wrap items-center gap-1.5">
+                                <span className="text-[#1A5C5C] dark:text-[#79A9A0] font-semibold">يشمل الصيغ:</span>
+                                <span>
+                                  {w.mergedVariants.map((v) => `${v.variant} (${v.count})`).join(' · ')}
+                                </span>
+                              </div>
+                            )}
                           </button>
-                        );
-                      })}
+                        ))}
+                      </div>
+                    )}
+                  </ResearchCard>
+                );
+              })}
+            </div>
+
+            {/* Shared Vocabulary Box (if common words exist) */}
+            {sharedWords.length > 0 && (
+              <ResearchCard padding="md" className="space-y-3">
+                <SectionHeader
+                  title="الألفاظ المشتركة بين السور المختارة (المعجم المتطابق)"
+                  subtitle={`${sharedWords.length} ألفاظ متكررة في جميع السور المختارة وفق المعايير الحالية`}
+                  className="mb-0"
+                />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                  {sharedWords.map((item, idx) => (
+                    <div
+                      key={idx}
+                      className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs space-y-2"
+                    >
+                      <div className="flex items-center justify-between border-b pb-1.5 border-[#DED8C9]/70 dark:border-[#33433F]/70">
+                        <span className="font-heading font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7]">
+                          {item.word}
+                        </span>
+                        <span className="text-[11px] font-sans-arabic text-[#8C6B37] dark:text-[#C5A16A] font-semibold">
+                          مشترك
+                        </span>
+                      </div>
+
+                      {item.variantsSummary && (
+                        <div className="text-[10px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">
+                          الصيغ: {item.variantsSummary}
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono tabular-nums">
+                        {selectedSurahs.map((surah, sIdx) => {
+                          const palette = getSurahPalette(surah.number, effectiveColorMap, sIdx);
+                          const count = item.counts[sIdx];
+                          return (
+                            <button
+                              key={surah.number}
+                              type="button"
+                              onClick={() => {
+                                const cSurah = corpus?.find(c => c.number === surah.number);
+                                const matchedWordItem =
+                                  surahLexicalResults[sIdx]?.allFilteredWords?.find(
+                                    w => w.word === item.word
+                                  );
+                                setSelectedWordModalData({
+                                  word: item.word,
+                                  wordItem: matchedWordItem,
+                                  surah,
+                                  corpusSurah: cSurah,
+                                });
+                              }}
+                              className={`px-2 py-0.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] hover:border-[#1A5C5C] dark:hover:border-[#C5A16A] transition-colors flex items-center gap-1 cursor-pointer ${
+                                isLight ? palette.textLight : palette.textSub
+                              }`}
+                              title={`عرض آيات ${formatSurahName(surah.name)} الحاوية للفظ «${item.word}» حصراً`}
+                            >
+                              <BookOpen className="w-2.5 h-2.5 shrink-0" />
+                              <span className="font-sans-arabic">{surah.name}:</span>
+                              <span>{count}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
+              </ResearchCard>
+            )}
+          </div>
+        )}
+
+        {/* VIEW 4: AYAHS & RHYMES (MULTI-SURAH) */}
+        {activeView === 'ayahs' && (
+          <div className="space-y-3">
+            <ResearchCard padding="md" className="space-y-2.5">
+              <SectionHeader
+                title="مقارنة الآيات وهندسة فواصل القوافي (Verse Endings & Rhymes)"
+                subtitle="تحليل القوافي وفواصل رؤوس الآيات الست الأكثر هيمنة على إيقاع السور المختارة"
+                className="mb-0"
+              />
+
+              {/* Average Verse Length across all surahs */}
+              <div className="text-xs font-mono tabular-nums flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1">
+                {selectedSurahs.map((surah, sIdx) => {
+                  const palette = getSurahPalette(surah.number, effectiveColorMap, sIdx);
+                  return (
+                    <span key={surah.number} className={`flex items-center gap-1.5 ${isLight ? palette.textLight : palette.textSub}`}>
+                      <span className={`w-2 h-2 rounded-[2px] shrink-0 ${palette.dot}`} />
+                      <span className="font-sans-arabic">متوسط {surah.name}:</span>
+                      <strong>{getSurahAvgAyahWords(surah)} {isSplitActive ? 'وحدة/آية' : 'ك/آية'}</strong>
+                    </span>
+                  );
+                })}
               </div>
-            </div>
-          )}
+            </ResearchCard>
 
-        </div>
-      )}
-
-      {/* VIEW 4: AYAHS & RHYMES (MULTI-SURAH) */}
-      {activeView === 'ayahs' && (
-        <div className="space-y-3 animate-in fade-in duration-200">
-          <div className={`sci-bg sci-border rounded-[8px] p-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 shadow-sm transition-colors ${
-            isLight ? 'bg-white border-ink-200' : 'bg-[#101817] border-ink-800'
-          }`}>
-            <div>
-              <h3 className={`text-sm font-bold flex items-center gap-2 ${
-                isLight ? 'text-ink-900' : 'text-ink-100'
-              }`}>
-                <span className="w-1.5 h-1.5 rounded-full bg-teal-400"></span>
-                <span>مقارنة الآيات وهندسة فواصل القوافي (Verse Endings & Rhymes)</span>
-              </h3>
-              <p className={`text-[11px] font-mono ${isLight ? 'text-ink-500' : 'text-ink-400'}`}>
-                تحليل القوافي وفواصل رؤوس الآيات الست الأكثر هيمنة على إيقاع السور المختارة
-              </p>
-            </div>
-
-            {/* Average Verse Length across all surahs */}
-            <div className="text-[11px] font-mono flex flex-wrap items-center gap-3">
+            {/* Dynamic Grid for Rhymes */}
+            <div className="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-3">
               {selectedSurahs.map((surah, sIdx) => {
                 const palette = getSurahPalette(surah.number, effectiveColorMap, sIdx);
                 return (
-                  <span key={surah.number} className={isLight ? palette.textLight : palette.textSub}>
-                    متوسط {surah.name}: <strong>{getSurahAvgAyahWords(surah)} {isSplitActive ? 'وحدة/آية' : 'ك/آية'}</strong>
-                  </span>
+                  <ResearchCard key={surah.number} padding="sm" className="space-y-2.5">
+                    <h4 className={`font-heading font-bold text-sm flex items-center gap-1.5 pb-2 border-b border-[#DED8C9] dark:border-[#33433F] ${
+                      isLight ? palette.textLight : palette.text
+                    }`}>
+                      <span className={`w-2 h-2 rounded-[2px] shrink-0 ${palette.dot}`} />
+                      <span>فواصل وقوافي {formatSurahName(surah.name)}</span>
+                    </h4>
+                    <div className="space-y-1.5">
+                      {(surah.ayahs?.verseEndings || []).slice(0, 6).map((r, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => setSelectedRhymeModalData({
+                            rhymeTitle: r.pattern,
+                            rhymeValue: r.pattern,
+                            surahNumber: surah.number,
+                            surahName: surah.name,
+                            expectedCount: r.count,
+                            expectedPercentage: r.percentage
+                          })}
+                          className="w-full flex items-center justify-between p-2 rounded-[6px] text-xs font-mono tabular-nums border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:border-[#1A5C5C]/60 dark:hover:border-[#C5A16A]/60 hover:bg-[#E8F1EF]/60 dark:hover:bg-[#163331] transition-colors cursor-pointer group text-right"
+                          title={`انقر لعرض آيات قافية «${r.pattern}» في ${formatSurahName(surah.name)} (${r.count} آية)`}
+                        >
+                          <span className={`font-heading font-bold text-sm ${isLight ? palette.textLight : palette.textSub} group-hover:text-[#1A5C5C] dark:group-hover:text-[#C5A16A] transition-colors`}>
+                            {r.pattern}
+                          </span>
+                          <span className="text-[#53605E] dark:text-[#B7C1BC]">
+                            {r.count} آية ({r.percentage}%)
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </ResearchCard>
                 );
               })}
             </div>
           </div>
-
-          {/* Dynamic Grid for Rhymes */}
-          <div className="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-3">
-            {selectedSurahs.map((surah, sIdx) => {
-              const palette = getSurahPalette(surah.number, effectiveColorMap, sIdx);
-              return (
-                <div 
-                  key={surah.number}
-                  className={`sci-bg sci-border rounded-[8px] p-3.5 space-y-2.5 transition-colors ${
-                    isLight ? 'bg-white border-ink-200' : 'bg-[#101817] border-ink-800'
-                  }`}
-                >
-                  <h4 className={`font-heading font-bold text-sm flex items-center gap-1.5 ${
-                    isLight ? palette.textLight : palette.text
-                  }`}>
-                    <span className={`w-2 h-2 rounded-full ${palette.dot}`}></span>
-                    فواصل وقوافي {formatSurahName(surah.name)}
-                  </h4>
-                  <div className="space-y-1">
-                    {(surah.ayahs?.verseEndings || []).slice(0, 6).map((r, i) => (
-                      <div 
-                        key={i} 
-                        onClick={() => setSelectedRhymeModalData({
-                          rhymeTitle: r.pattern,
-                          rhymeValue: r.pattern,
-                          surahNumber: surah.number,
-                          surahName: surah.name,
-                          expectedCount: r.count,
-                          expectedPercentage: r.percentage
-                        })}
-                        className={`flex items-center justify-between p-2 rounded text-xs font-mono border transition-all cursor-pointer group hover:scale-[1.02] active:scale-95 shadow-2xs ${
-                          isLight 
-                            ? 'bg-ink-50 hover:bg-[#F4F9F7] border-ink-200 hover:border-[#1A5C5C]/50' 
-                            : 'bg-[#101817] hover:bg-[#162725] border-ink-800 hover:border-[#79A9A0]/50'
-                        }`}
-                        title={`انقر لعرض آيات قافية «${r.pattern}» في ${formatSurahName(surah.name)} (${r.count} آية)`}
-                      >
-                        <span className={`font-heading font-bold text-sm ${isLight ? palette.textLight : palette.textSub} group-hover:text-[#1A5C5C] dark:group-hover:text-[#79A9A0] transition-colors`}>
-                          {r.pattern}
-                        </span>
-                        <span className={isLight ? 'text-ink-600' : 'text-ink-300'}>
-                          {r.count} آية ({r.percentage}%)
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
+        )}
 
       </ResearchLabShell>
 
