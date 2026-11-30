@@ -31,9 +31,12 @@ import {
   getSharedSearchEngine,
   HighlightSpanInput,
   mapWhitespaceTokens,
+  MushafRasmRulesConfig,
+  OrthographicRulesConfig,
   parseSearchQuery,
   ParsedSearchQuery,
   QuranReading,
+  SearchMode,
   TermSearchResult,
 } from '../search';
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
@@ -45,6 +48,83 @@ import { ToolGuideButton } from './toolGuide/ToolGuideButton';
 
 type ExplorerSearchMode = 'char' | 'word' | 'word-text' | 'verse' | 'range';
 type SearchScope = 'quran' | 'surah';
+
+export function buildPositionExplorerFilterVerseSpans(
+  verseText: string,
+  filterQuery: string,
+  options: {
+    mode: SearchMode;
+    orthographicRules?: Partial<OrthographicRulesConfig>;
+    mushafRasmRules?: Partial<MushafRasmRulesConfig>;
+  }
+): HighlightSpanInput[] {
+  const trimmed = filterQuery.trim();
+  if (!trimmed || /^\d+$/.test(trimmed) || !verseText) {
+    return [];
+  }
+  const parsed = parseSearchQuery(trimmed);
+  if (parsed.kind === 'empty' || parsed.kind === 'invalid') {
+    return [];
+  }
+  return getSharedSearchEngine()
+    .findMatchesInText(verseText, trimmed, options)
+    .map(m => ({
+      rawStart: m.rawStart,
+      rawEnd: m.rawEnd,
+      term: m.term,
+      termIndex: m.termIndex,
+    }));
+}
+
+export function buildPositionExplorerOccurrenceDisplay(
+  rawVerse: string,
+  rawMatchStart: number,
+  rawMatchEnd: number,
+  matchedTerm: string,
+  termIndex: number
+): { text: string; spans: HighlightSpanInput[] } {
+  const wsTokens = mapWhitespaceTokens(rawVerse);
+  const overlapping = wsTokens.filter(
+    t => t.startOffset < rawMatchEnd && t.endOffset > rawMatchStart
+  );
+  const sliceStart = overlapping.length > 0 ? overlapping[0].startOffset : rawMatchStart;
+  const sliceEnd = overlapping.length > 0 ? overlapping[overlapping.length - 1].endOffset : rawMatchEnd;
+  return {
+    text: rawVerse.slice(sliceStart, sliceEnd),
+    spans: [
+      {
+        rawStart: rawMatchStart - sliceStart,
+        rawEnd: rawMatchEnd - sliceStart,
+        term: matchedTerm,
+        termIndex,
+      },
+    ],
+  };
+}
+
+export const PositionExplorerFilterVerseText: React.FC<{
+  verseText: string;
+  filterQuery: string;
+  mode: SearchMode;
+  orthographicRules?: Partial<OrthographicRulesConfig>;
+  mushafRasmRules?: Partial<MushafRasmRulesConfig>;
+}> = ({ verseText, filterQuery, mode, orthographicRules, mushafRasmRules }) => {
+  const spans = useMemo(
+    () =>
+      buildPositionExplorerFilterVerseSpans(verseText, filterQuery, {
+        mode,
+        orthographicRules,
+        mushafRasmRules,
+      }),
+    [verseText, filterQuery, mode, orthographicRules, mushafRasmRules]
+  );
+
+  if (spans.length === 0) {
+    return <>{verseText}</>;
+  }
+
+  return <HighlightedQuranText text={verseText} spans={spans} />;
+};
 
 interface QuranicPositionExplorerProps {
   onOpenInReader?: (surahNumber: number, verseNumber?: number) => void;
@@ -127,7 +207,7 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
   useEffect(() => {
     setWordTextPage(1);
     setSelectedOccurrenceIndex(0);
-  }, [unifiedSearch.searchMode, unifiedSearch.orthographicRules, activeMushaf, excludedPositionTermIndices, focusedPositionTermIndex]);
+  }, [unifiedSearch.searchMode, unifiedSearch.orthographicRules, unifiedSearch.mushafRasmRules, activeMushaf, excludedPositionTermIndices, focusedPositionTermIndex]);
 
   // Reset occurrences list scroll position when navigating pages
   useEffect(() => {
@@ -1038,7 +1118,13 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                       {v.wordCount} ك · {v.charCount} ح
                     </td>
                     <td className="py-2 px-3 font-quran text-sm max-w-xs truncate text-[#0F1419] dark:text-[#F4F0E7]">
-                      {v.textUthmani}
+                      <PositionExplorerFilterVerseText
+                        verseText={v.textUthmani}
+                        filterQuery={surahVerseFilter}
+                        mode={unifiedSearch.searchMode}
+                        orthographicRules={unifiedSearch.orthographicRules}
+                        mushafRasmRules={unifiedSearch.mushafRasmRules}
+                      />
                     </td>
                     <td className="py-2 px-3 text-center">
                       <div className="flex items-center justify-center gap-1.5">
@@ -2222,27 +2308,14 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                           </span>
                           <span className="font-quran text-base text-[#0F1419] dark:text-[#F4F0E7] truncate">
                             {(() => {
-                              const rawVerse = item.verse.textUthmani;
-                              const wsTokens = mapWhitespaceTokens(rawVerse);
-                              const overlapping = wsTokens.filter(
-                                t => t.startOffset < item.rawMatchEnd && t.endOffset > item.rawMatchStart
+                              const { text: displaySlice, spans } = buildPositionExplorerOccurrenceDisplay(
+                                item.verse.textUthmani,
+                                item.rawMatchStart,
+                                item.rawMatchEnd,
+                                item.matchedTerm,
+                                item.termIndex
                               );
-                              const sliceStart = overlapping.length > 0 ? overlapping[0].startOffset : item.rawMatchStart;
-                              const sliceEnd = overlapping.length > 0 ? overlapping[overlapping.length - 1].endOffset : item.rawMatchEnd;
-                              const displaySlice = rawVerse.slice(sliceStart, sliceEnd);
-                              return (
-                                <HighlightedQuranText
-                                  text={displaySlice}
-                                  spans={[
-                                    {
-                                      rawStart: item.rawMatchStart - sliceStart,
-                                      rawEnd: item.rawMatchEnd - sliceStart,
-                                      term: item.matchedTerm,
-                                      termIndex: item.termIndex,
-                                    },
-                                  ]}
-                                />
-                              );
+                              return <HighlightedQuranText text={displaySlice} spans={spans} />;
                             })()}
                           </span>
                         </div>
