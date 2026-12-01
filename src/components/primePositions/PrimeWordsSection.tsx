@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { getHeatmapColorByRatio } from '../../design/heatmapPalette';
-import { QuranicPositionIndex } from '../../utils/quranicPositionIndex';
+import { IndexedWord, QuranicPositionIndex } from '../../utils/quranicPositionIndex';
 import {
   extractPrimeWords,
   PrimeCoordinateMode,
@@ -23,6 +23,7 @@ import { formatSurahName } from '../../utils/arabic';
 import { VerseNumberMedallion } from '../ui/VerseNumberMedallion';
 import { PaginationBar } from './PaginationBar';
 import { ConnectedSurahPrimeReader } from './ConnectedSurahPrimeReader';
+import { HorizontalScrollRibbon } from './HorizontalScrollRibbon';
 
 interface PrimeWordsSectionProps {
   index: QuranicPositionIndex;
@@ -625,19 +626,22 @@ export const PrimeWordsSection: React.FC<PrimeWordsSectionProps> = ({
 
       {/* 3. Quick Top Lexical Forms Ribbon */}
       {viewMode !== 'connected' && quickTopForms.length > 0 && (
-        <div className="p-2.5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] shadow-xs flex items-center gap-1.5 overflow-x-auto scrollbar-none">
-          <span className="text-[11px] font-bold whitespace-nowrap text-[#53605E] dark:text-[#B7C1BC] ml-1 shrink-0">
-            تصفية سريعة:
-          </span>
-          {filterText && (
-            <button
-              type="button"
-              onClick={() => setFilterText('')}
-              className="px-2 py-1 rounded-[5px] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer bg-[#8C6B37]/15 text-[#8C6B37] dark:text-[#C5A16A] border border-[#C5A16A]/40"
-            >
-              الكل
-            </button>
-          )}
+        <HorizontalScrollRibbon
+          label="تصفية سريعة:"
+          dataTestId="prime-words-quick-ribbon"
+          itemSignature={`${scope}-${surahNumber}-${coordinateMode}-${quickTopForms.length}-${filterText ? 1 : 0}`}
+          leadingSlot={
+            filterText ? (
+              <button
+                type="button"
+                onClick={() => setFilterText('')}
+                className="px-2 py-1 rounded-[5px] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer bg-[#8C6B37]/15 text-[#8C6B37] dark:text-[#C5A16A] border border-[#C5A16A]/40"
+              >
+                الكل
+              </button>
+            ) : undefined
+          }
+        >
           {quickTopForms.map((f) => {
             const stop = getHeatmapColorByRatio(f.count / Math.max(1, maxQuickFormCount), isLight);
             const isSelected = filterText.trim() === f.key;
@@ -659,90 +663,122 @@ export const PrimeWordsSection: React.FC<PrimeWordsSectionProps> = ({
               </button>
             );
           })}
-        </div>
+        </HorizontalScrollRibbon>
       )}
 
-      {/* View 1: Sequential Verse Cards */}
+      {/* View 1: Sequential Verse Cards (Unified layout with PrimeVersesSection: right rail + highlighted word in verse) */}
       {viewMode === 'list' &&
         (pagedList.length === 0 ? (
           <div className="p-8 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-center text-sm text-[#162E2D] dark:text-[#B7C1BC]">
             لا توجد كلمات مطابقة لخيارات البحث والتصفية.
           </div>
         ) : (
-          <div className="space-y-3">
-            {pagedList.map((item) => (
-              <article
-                key={`${item.word.globalIndex}-${item.coordinateMode}`}
-                className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] overflow-hidden"
-              >
-                <div className="px-4 py-3 sm:px-5 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70 flex flex-wrap items-start justify-between gap-3">
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className={`${quranFontClass} text-2xl text-[#1A5C5C] dark:text-[#79A9A0]`}>
-                        {item.word.token}
-                      </span>
-                      <span className="text-[#C5A16A]">·</span>
-                      <span className="font-bold text-[#122B2A] dark:text-[#F4F0E7]">
-                        {formatSurahName(item.verse.surahName)} ({item.verse.surahNumber}:{item.verse.verseNumberInSurah})
-                      </span>
-                      <span className="text-[#C5A16A]">·</span>
-                      <span className="font-mono tabular-nums font-bold text-[#8C6B37] dark:text-[#C5A16A]">
-                        الموضع المحلي: #{item.localPosition.toLocaleString()}
-                      </span>
-                      <span className="text-[#C5A16A]">·</span>
-                      <span className="font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
-                        الموضع العام: #{item.globalPosition.toLocaleString()}
-                      </span>
-                      <span className="text-[#C5A16A]">·</span>
-                      <span className="font-mono tabular-nums text-[#4D6260] dark:text-[#B7C1BC]">
-                        {item.word.charCount} أحرف (كلمة {item.word.indexInVerse} من {item.word.totalWordsInVerse})
-                      </span>
+          <div className="space-y-2.5" data-testid="prime-words-unified-list">
+            {pagedList.map((item) => {
+              const wordGroups: IndexedWord[][] = [];
+              for (const w of item.verse.words) {
+                const prevGroup = wordGroups[wordGroups.length - 1];
+                if (
+                  prevGroup &&
+                  w.orthographicWordIndex !== undefined &&
+                  prevGroup[0].orthographicWordIndex === w.orthographicWordIndex
+                ) {
+                  prevGroup.push(w);
+                } else {
+                  wordGroups.push([w]);
+                }
+              }
+
+              return (
+                <article
+                  key={`${item.word.globalIndex}-${item.coordinateMode}`}
+                  title={item.reasonText}
+                  className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] overflow-hidden flex flex-col md:flex-row items-stretch shadow-xs"
+                >
+                  {/* Compact RTL Metadata & Action Rail (matches PrimeVersesSection) */}
+                  <div className="md:w-[216px] lg:w-[228px] shrink-0 bg-[#F1ECE0]/70 dark:bg-[#142825]/80 border-b md:border-b-0 md:border-e border-[#DED8C9]/80 dark:border-[#33433F]/80 px-3 py-2.5 flex flex-col justify-between gap-2 text-xs">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-baseline justify-between gap-2 min-w-0">
+                        <h3 className="font-bold font-heading text-sm leading-snug text-[#0F1419] dark:text-[#F4F0E7] truncate">
+                          {formatSurahName(item.verse.surahName)} · آية {item.verse.verseNumberInSurah}
+                        </h3>
+                        <span
+                          className={`${quranFontClass} text-lg font-bold text-[#1A5C5C] dark:text-[#79A9A0] shrink-0`}
+                        >
+                          {item.word.token}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-mono tabular-nums">
+                        <span
+                          className={
+                            coordinateMode === 'local'
+                              ? 'font-bold text-[#8C6B37] dark:text-[#C5A16A]'
+                              : 'text-[#53605E] dark:text-[#B7C1BC]'
+                          }
+                        >
+                          محلي #{item.localPosition.toLocaleString()}
+                        </span>
+                        <span className="text-[#C5A16A]">·</span>
+                        <span
+                          className={
+                            coordinateMode === 'global'
+                              ? 'font-bold text-[#1A5C5C] dark:text-[#79A9A0]'
+                              : 'text-[#53605E] dark:text-[#B7C1BC]'
+                          }
+                        >
+                          عام #{item.globalPosition.toLocaleString()}
+                        </span>
+                      </div>
+                      <div className="text-[11px] font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
+                        كلمة {item.word.indexInVerse}/{item.word.totalWordsInVerse} · {item.word.charCount} أحرف
+                      </div>
                     </div>
-                    <div className="text-[11px] text-[#162E2D] dark:text-[#B7C1BC]">
-                      سبب الظهور:{' '}
-                      <span className="font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
-                        {item.reasonText}
-                      </span>
+
+                    <div className="pt-1.5 border-t border-[#DED8C9]/65 dark:border-[#33433F]/65 flex items-center justify-start">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onOpenInReader(item.verse.surahNumber, item.verse.verseNumberInSurah)
+                        }
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-[5px] bg-[#1A5C5C]/10 hover:bg-[#1A5C5C]/20 text-[#1A5C5C] dark:text-[#79A9A0] border border-[#1A5C5C]/25 text-[11px] font-bold cursor-pointer transition-colors shrink-0 whitespace-nowrap"
+                      >
+                        <BookOpen className="w-3.5 h-3.5" />
+                        <span>فتح في المصحف</span>
+                      </button>
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onOpenInReader(item.verse.surahNumber, item.verse.verseNumberInSurah)
-                    }
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] bg-[#1A5C5C]/10 hover:bg-[#1A5C5C]/20 text-[#1A5C5C] dark:text-[#79A9A0] border border-[#1A5C5C]/25 text-xs font-bold cursor-pointer transition-colors shrink-0"
-                  >
-                    <BookOpen className="w-3.5 h-3.5" />
-                    <span>فتح الآية في المصحف</span>
-                  </button>
-                </div>
-
-                {/* Verse Context Flow (Hairline surface, no nested card box) */}
-                <div
-                  className={`px-4 py-3.5 sm:px-5 bg-[#FAF8F2] dark:bg-[#121C1B] ${quranFontClass} text-lg leading-[2.3] text-[#122B2A] dark:text-[#F4F0E7]`}
-                  dir="rtl"
-                >
-                  {item.verse.words.map((w, idx) => (
-                    <span
-                      key={w.globalIndex}
-                      className={
-                        w.globalIndex === item.word.globalIndex
-                          ? 'inline-block px-1.5 mx-0.5 rounded-[4px] bg-[#1A5C5C] dark:bg-[#2B7470] text-[#FAF8F2]'
-                          : ''
-                      }
+                  {/* Main Verse Reading Canvas with Highlighted Prime Word */}
+                  <div className="flex-1 min-w-0 px-4 sm:px-5 py-3 bg-[#FAF8F2] dark:bg-[#121C1B] flex items-center">
+                    <p
+                      className={`${quranFontClass} text-xl leading-[2.25] text-[#0F1419] dark:text-[#F4F0E7] text-right w-full`}
+                      dir="rtl"
                     >
-                      {idx > 0 ? ' ' : ''}
-                      {w.token}
-                    </span>
-                  ))}
-                  {' '}
-                  <span className="inline-block align-middle mx-1">
-                    <VerseNumberMedallion number={item.verse.verseNumberInSurah} />
-                  </span>
-                </div>
-              </article>
-            ))}
+                      {wordGroups.map((grp, gIdx) => (
+                        <React.Fragment key={`${item.word.globalIndex}-g-${gIdx}`}>
+                          {gIdx > 0 ? ' ' : ''}
+                          {grp.map((w) => (
+                            <span
+                              key={w.globalIndex}
+                              className={
+                                w.globalIndex === item.word.globalIndex
+                                  ? 'inline-block px-1.5 mx-0.5 rounded-[4px] bg-[#1A5C5C] dark:bg-[#2B7470] text-[#FAF8F2]'
+                                  : ''
+                              }
+                            >
+                              {w.token}
+                            </span>
+                          ))}
+                        </React.Fragment>
+                      ))}{' '}
+                      <span className="inline-block align-middle mx-1">
+                        <VerseNumberMedallion number={item.verse.verseNumberInSurah} />
+                      </span>
+                    </p>
+                  </div>
+                </article>
+              );
+            })}
 
             <PaginationBar
               page={safePage}

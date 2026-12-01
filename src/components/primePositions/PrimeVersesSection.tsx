@@ -21,6 +21,7 @@ import { formatSurahName } from '../../utils/arabic';
 import { VerseNumberMedallion } from '../ui/VerseNumberMedallion';
 import { PaginationBar } from './PaginationBar';
 import { ConnectedSurahPrimeReader } from './ConnectedSurahPrimeReader';
+import { HorizontalScrollRibbon } from './HorizontalScrollRibbon';
 
 export type VersesViewMode = 'list' | 'table' | 'connected';
 
@@ -365,19 +366,22 @@ export const PrimeVersesSection: React.FC<PrimeVersesSectionProps> = ({
 
       {/* 3. Quick Access Ribbon (Prime Verse Numbers inside active surah / Quick Surah chips in Quran scope) */}
       {viewMode !== 'connected' && rawItems.length > 0 && (
-        <div className="p-2.5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] shadow-xs flex items-center gap-1.5 overflow-x-auto scrollbar-none">
-          <span className="text-[11px] font-bold whitespace-nowrap text-[#53605E] dark:text-[#B7C1BC] ml-1 shrink-0">
-            {scope === 'surah' ? 'انتقال سريع للآية:' : 'أوليات النطاق:'}
-          </span>
-          {filterText && (
-            <button
-              type="button"
-              onClick={() => setFilterText('')}
-              className="px-2 py-1 rounded-[5px] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer bg-[#8C6B37]/15 text-[#8C6B37] dark:text-[#C5A16A] border border-[#C5A16A]/40"
-            >
-              عرض الكل
-            </button>
-          )}
+        <HorizontalScrollRibbon
+          label={scope === 'surah' ? 'انتقال سريع للآية:' : 'أوليات النطاق:'}
+          dataTestId="prime-verses-quick-ribbon"
+          itemSignature={`${scope}-${surahNumber}-${coordinateMode}-${rawItems.length}-${filterText ? 1 : 0}`}
+          leadingSlot={
+            filterText ? (
+              <button
+                type="button"
+                onClick={() => setFilterText('')}
+                className="px-2 py-1 rounded-[5px] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer bg-[#8C6B37]/15 text-[#8C6B37] dark:text-[#C5A16A] border border-[#C5A16A]/40"
+              >
+                عرض الكل
+              </button>
+            ) : undefined
+          }
+        >
           {rawItems.slice(0, 28).map((item) => {
             const stop = getHeatmapColorByRatio(
               item.verse.wordCount / Math.max(1, maxWordCountInList),
@@ -405,7 +409,7 @@ export const PrimeVersesSection: React.FC<PrimeVersesSectionProps> = ({
               </button>
             );
           })}
-        </div>
+        </HorizontalScrollRibbon>
       )}
 
       {/* 4. Main View */}

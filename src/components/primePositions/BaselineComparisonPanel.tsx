@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, BarChart3, Info } from 'lucide-react';
+import { AlertCircle, BarChart3, ChevronDown, HelpCircle, Info } from 'lucide-react';
 import {
   assessSmallSampleSensitivity,
   BASELINE_INSUFFICIENT_ELEMENTS_MESSAGE,
@@ -7,6 +7,11 @@ import {
   DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG,
   normalizeSmallSampleThreshold,
 } from '../../utils/primePositionsEngine';
+import { PlainWarningCard } from './PlainWarningCard';
+import {
+  buildBaselineUnavailableExplanation,
+  buildSmallSampleExplanation,
+} from './warningExplanations';
 
 interface BaselineComparisonPanelProps {
   comparison: BaselineComparisonResult;
@@ -16,6 +21,7 @@ interface BaselineComparisonPanelProps {
   hideDiffSummary?: boolean;
   hideSmallSampleNotices?: boolean;
   hideMethodologyDetails?: boolean;
+  onDisablePrimeFilter?: () => void;
 }
 
 function formatSignedPercentagePoints(diff: number): string {
@@ -34,6 +40,7 @@ export const BaselineComparisonPanel: React.FC<BaselineComparisonPanelProps> = (
   hideDiffSummary = false,
   hideSmallSampleNotices = false,
   hideMethodologyDetails = false,
+  onDisablePrimeFilter,
 }) => {
   const isBlockedDefinition =
     comparison.status === 'invalid_definition' ||
@@ -51,9 +58,33 @@ export const BaselineComparisonPanel: React.FC<BaselineComparisonPanelProps> = (
     threshold,
     'المواضع غير الأولية'
   );
-  const smallSampleNotices = [primeSensitivity, nonPrimeSensitivity].filter(
+  const smallSampleNotices = [
+    { label: 'المواضع الأولية', ...primeSensitivity },
+    { label: 'المواضع غير الأولية', ...nonPrimeSensitivity },
+  ].filter(
     (item) => item.isSmallSample && item.singleItemShiftPercentagePoints !== null
   );
+
+  const unavailableExplanation = !comparison.isComparable
+    ? buildBaselineUnavailableExplanation({
+        status:
+          comparison.status === 'comparable'
+            ? 'insufficient_both_elements'
+            : comparison.status,
+        unavailableReason: comparison.unavailableReason ?? undefined,
+        onDisablePrimeFilter,
+      })
+    : null;
+
+  const firstSmallSampleExplanation =
+    smallSampleNotices.length > 0
+      ? buildSmallSampleExplanation({
+          sampleSize: smallSampleNotices[0].sampleSize,
+          threshold,
+          shiftPoints: smallSampleNotices[0].singleItemShiftPercentagePoints as number,
+          groupLabel: smallSampleNotices.map((n) => n.label).join(' و'),
+        })
+      : null;
 
   const tableRows = [
     {
@@ -103,18 +134,16 @@ export const BaselineComparisonPanel: React.FC<BaselineComparisonPanelProps> = (
         )}
       </div>
 
-      {isBlockedDefinition ? (
-        <div
-          data-testid={`${testId}-unavailable`}
-          className="text-xs text-[#162E2D] dark:text-[#B7C1BC] leading-relaxed"
-        >
-          {hideDiffSummary && (
-            <span className="font-bold text-[#122B2A] dark:text-[#F4F0E7] ml-1.5">
-              المقارنة المرجعية غير متاحة لهذا التعريف:
-            </span>
-          )}
-          <span>{comparison.unavailableReason}</span>
-        </div>
+      {isBlockedDefinition && unavailableExplanation ? (
+        <PlainWarningCard
+          dataTestId={`${testId}-unavailable`}
+          explanation={unavailableExplanation}
+          tone={comparison.status === 'invalid_definition' ? 'error' : 'warning'}
+          prefixLabel={hideDiffSummary ? 'المقارنة المرجعية غير متاحة لهذا التعريف:' : undefined}
+          detailsLabel="لماذا لا تتوفر المقارنة؟ عرض الشرح والمثال"
+          iconKind="info"
+          compact
+        />
       ) : (
         <>
           <div className="overflow-x-auto max-w-full rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#172322]">
@@ -148,29 +177,60 @@ export const BaselineComparisonPanel: React.FC<BaselineComparisonPanelProps> = (
             </table>
           </div>
 
-          {!comparison.isComparable && hideDiffSummary && (
-            <p className="text-xs text-[#8C6B37] dark:text-[#C5A16A]">
-              غير متاح — {comparison.unavailableReason || BASELINE_INSUFFICIENT_ELEMENTS_MESSAGE}
-            </p>
+          {!comparison.isComparable && unavailableExplanation && (
+            <PlainWarningCard
+              explanation={unavailableExplanation}
+              tone="warning"
+              prefixLabel={
+                hideDiffSummary
+                  ? `غير متاح — ${comparison.unavailableReason || BASELINE_INSUFFICIENT_ELEMENTS_MESSAGE}`
+                  : undefined
+              }
+              detailsLabel="لماذا لا تتوفر المقارنة؟ عرض الشرح والمثال"
+              iconKind="info"
+              compact
+            />
           )}
 
           {!hideSmallSampleNotices && smallSampleNotices.length > 0 && (
             <div
               data-testid={`${testId}-small-sample-warning`}
-              className="flex items-start gap-2 text-xs text-[#8C6B37] dark:text-[#C5A16A]"
+              className="rounded-[6px] border border-[#B45309]/40 bg-[#FEF3C7]/45 dark:bg-[#2A2011] px-3 py-2 text-xs text-[#78350F] dark:text-[#FCD34D] space-y-1.5"
             >
-              <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-              <div className="space-y-0.5">
-                {smallSampleNotices.map((notice, idx) => (
-                  <p key={idx} className="leading-relaxed">
-                    عينة صغيرة (المقام = {notice.sampleSize.toLocaleString()}): تغيّر عنصر واحد يبدّل النسبة بمقدار{' '}
-                    <span className="font-mono tabular-nums font-bold">
-                      {(notice.singleItemShiftPercentagePoints as number).toFixed(2)} نقطة مئوية
-                    </span>
-                    .
-                  </p>
-                ))}
+              <div className="flex items-start gap-2">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#B45309] dark:text-[#F59E0B]" />
+                <div className="space-y-0.5">
+                  {smallSampleNotices.map((notice, idx) => (
+                    <p key={idx} className="leading-relaxed">
+                      عينة صغيرة (المقام = {notice.sampleSize.toLocaleString()}): تغيّر عنصر واحد يبدّل النسبة بمقدار{' '}
+                      <span className="font-mono tabular-nums font-bold">
+                        {(notice.singleItemShiftPercentagePoints as number).toFixed(2)} نقطة مئوية
+                      </span>
+                      .
+                    </p>
+                  ))}
+                </div>
               </div>
+
+              {firstSmallSampleExplanation && (
+                <details className="text-[11px]">
+                  <summary className="inline-flex items-center gap-1.5 cursor-pointer font-bold opacity-90 hover:opacity-100 select-none">
+                    <HelpCircle className="w-3 h-3 shrink-0" />
+                    <span>لماذا قد تتبدّل النسبة هنا بسهولة؟ عرض الشرح والمثال</span>
+                    <ChevronDown className="w-3 h-3 shrink-0" />
+                  </summary>
+                  <div className="mt-1.5 p-2 rounded-[6px] border border-[#B45309]/25 bg-[#FBF9F2]/90 dark:bg-[#121C1B]/85 text-[#122B2A] dark:text-[#E5ECE9] space-y-1 leading-relaxed">
+                    <p>
+                      <strong className="text-[#1A5C5C] dark:text-[#79A9A0] ml-1">لماذا:</strong>
+                      {firstSmallSampleExplanation.whyText}
+                    </p>
+                    <p>
+                      <strong className="text-[#8C6B37] dark:text-[#C5A16A] ml-1">مثال بالأرقام:</strong>
+                      {firstSmallSampleExplanation.exampleText}
+                    </p>
+                  </div>
+                </details>
+              )}
             </div>
           )}
         </>

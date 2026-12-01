@@ -1,13 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertCircle,
   AlertTriangle,
   BookOpen,
   CheckCircle2,
   ChevronDown,
   GitCompare,
   Info,
-  Layers,
   LayoutGrid,
   LayoutList,
   Play,
@@ -43,6 +41,13 @@ import { SegmentedControl } from '../ui/SegmentedControl';
 import { ResearchButton } from '../ui/ResearchButton';
 import { PaginationBar } from './PaginationBar';
 import { BaselineComparisonPanel } from './BaselineComparisonPanel';
+import { PlainWarningCard } from './PlainWarningCard';
+import { formatVerseSnippet } from './verseSnippet';
+import {
+  buildHierarchyExplanation,
+  buildRelationWarningExplanation,
+  buildSmallSampleExplanation,
+} from './warningExplanations';
 import {
   findMatchingPresetDetail,
   formatRelationQuestion,
@@ -416,7 +421,7 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
         collectBucket: resultTab,
         offset: requestedOffset,
         limit: PAGE_SIZE,
-        includeContextSnippet: false,
+        includeContextSnippet: committedConfig.elementKind === 'verse',
       }),
     [index, committedConfig, resultTab, requestedOffset]
   );
@@ -530,6 +535,67 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
     smallSampleItems.length > 0 ||
     Boolean(hierarchyAssessment?.hasInheritedProperties) ||
     Boolean(isBlockedBaseline);
+
+  const applyDraftRelationUpdate = (
+    updater: (prev: RelationQueryConfig) => RelationQueryConfig
+  ) => {
+    const next = updater(draftConfig);
+    if (next.elementKind !== elementKind) {
+      handleElementKindChange(next.elementKind);
+    }
+    if (next.scope !== scope) {
+      setScope(next.scope);
+    }
+    if (next.surahNumber !== undefined && next.surahNumber !== surahNumber) {
+      setSurahNumber(next.surahNumber);
+    }
+    if (next.coordinateMode !== coordinateMode) {
+      setCoordinateMode(next.coordinateMode);
+    }
+    if (next.onlyPrimePositioned !== onlyPrimePositioned) {
+      setOnlyPrimePositioned(next.onlyPrimePositioned);
+    }
+    if (next.propertyA !== propertyA) {
+      setPropertyA(next.propertyA);
+    }
+    if (next.propertyB !== propertyB) {
+      setPropertyB(next.propertyB);
+    }
+    if (next.operator !== operator) {
+      setOperator(next.operator);
+    }
+  };
+
+  const draftWarningExplanation = buildRelationWarningExplanation({
+    config: draftConfig,
+    integrity: draftIntegrity,
+    onUpdateConfig: applyDraftRelationUpdate,
+  });
+
+  const resultWarningExplanation = buildRelationWarningExplanation({
+    config: committedConfig,
+    integrity: evaluation.integrity,
+    onUpdateConfig: applyDraftRelationUpdate,
+  });
+
+  const smallSampleExplanation =
+    smallSampleItems.length > 0
+      ? buildSmallSampleExplanation({
+          sampleSize: smallSampleItems[0].sampleSize,
+          threshold: smallSampleThreshold,
+          shiftPoints: smallSampleItems[0].shift,
+          groupLabel: smallSampleItems.map((i) => i.label).join(' و'),
+          scope: committedConfig.scope,
+          onExpandToQuran: () => setScope('quran'),
+        })
+      : null;
+
+  const hierarchyExplanation = hierarchyAssessment
+    ? buildHierarchyExplanation({
+        assessment: hierarchyAssessment,
+        onChangeElementKind: (kind) => handleElementKindChange(kind),
+      })
+    : null;
 
   const selectClass =
     'w-full px-2.5 py-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]';
@@ -929,18 +995,13 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
             </ResearchButton>
           </div>
 
-          {!draftIntegrity.isIndependentDiscovery && (
-            <div
-              data-testid="draft-relation-integrity-warning"
-              className={`px-3 py-2 rounded-[6px] border text-xs flex items-start gap-2 ${getRelationIntegrityToneClasses(
-                draftIntegrity.status
-              )}`}
-            >
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              <div className="leading-relaxed">
-                <strong>{draftIntegrity.label}:</strong> {draftIntegrity.summary}
-              </div>
-            </div>
+          {!draftIntegrity.isIndependentDiscovery && draftWarningExplanation && (
+            <PlainWarningCard
+              dataTestId="draft-relation-integrity-warning"
+              tone={draftIntegrity.status === 'prefilter_circular' ? 'warning' : 'error'}
+              prefixLabel={`${draftIntegrity.label}:`}
+              explanation={draftWarningExplanation}
+            />
           )}
 
           {hasPendingChanges && (
@@ -1070,6 +1131,7 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
               smallSampleThreshold={smallSampleThreshold}
               hideSmallSampleNotices
               hideMethodologyDetails
+              onDisablePrimeFilter={() => setOnlyPrimePositioned(false)}
             />
           ) : (
             <div className="px-4 py-2.5 text-xs text-[#4D6260] dark:text-[#8B9B96]">
@@ -1094,62 +1156,62 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
             </div>
           )}
 
-          {!evaluation.integrity.isIndependentDiscovery && (
-            <div
-              data-testid="relation-integrity-banner"
-              className={`px-3 py-2 rounded-[6px] border flex items-start gap-2 ${getRelationIntegrityToneClasses(
-                evaluation.integrity.status
-              )}`}
-            >
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-              <div>
-                <strong>
-                  {evaluation.integrity.status === 'prefilter_circular'
-                    ? 'نتيجة دائرية أو مقيدة بالتصفية المسبقة: '
-                    : evaluation.integrity.status === 'tautological'
-                      ? 'تنبيه علاقة حتمية أو متطابقة بالتعريف: '
-                      : 'تنبيه مدخلات غير صالحة: '}
-                </strong>
-                <span>{evaluation.integrity.summary}</span>
-              </div>
-            </div>
+          {!evaluation.integrity.isIndependentDiscovery && resultWarningExplanation && (
+            <PlainWarningCard
+              dataTestId="relation-integrity-banner"
+              tone={evaluation.integrity.status === 'prefilter_circular' ? 'warning' : 'error'}
+              prefixLabel={
+                evaluation.integrity.status === 'prefilter_circular'
+                  ? 'نتيجة دائرية أو مقيدة بالتصفية المسبقة:'
+                  : evaluation.integrity.status === 'tautological'
+                    ? 'تنبيه علاقة حتمية أو متطابقة بالتعريف:'
+                    : 'تنبيه مدخلات غير صالحة:'
+              }
+              explanation={resultWarningExplanation}
+              compact
+            />
           )}
 
-          {smallSampleItems.length > 0 && (
-            <div
-              data-testid="relation-small-sample-warning"
-              className="px-3 py-2 rounded-[6px] border border-[#C5A16A]/50 bg-[#F5F2E9]/80 dark:bg-[#121C1B]/80 text-[#122B2A] dark:text-[#F4F0E7] flex items-start gap-2"
-            >
-              <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#8C6B37] dark:text-[#C5A16A]" />
-              <div className="flex flex-wrap gap-x-4 gap-y-1">
-                {smallSampleItems.map((item, idx) => (
-                  <span key={`${item.label}-${idx}`}>
-                    <strong className="text-[#8C6B37] dark:text-[#C5A16A]">
-                      عينة صغيرة ({item.label}):
-                    </strong>{' '}
-                    المقام ={' '}
-                    <span className="font-mono tabular-nums">{item.sampleSize.toLocaleString()}</span>{' '}
-                    (تغيّر عنصر واحد يبدّل النسبة بـ {item.shift.toFixed(2)} نقطة مئوية)
-                  </span>
-                ))}
-              </div>
-            </div>
+          {smallSampleItems.length > 0 && smallSampleExplanation && (
+            <PlainWarningCard
+              dataTestId="relation-small-sample-warning"
+              tone="warning"
+              iconKind="circle"
+              compact
+              explanation={smallSampleExplanation}
+              detailsLabel="لماذا نُنبّه عند العينة الصغيرة؟ عرض الشرح والمثال"
+              extraSummaryContent={
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  {smallSampleItems.map((item, idx) => (
+                    <span key={`${item.label}-${idx}`}>
+                      <strong className="text-[#8C6B37] dark:text-[#C5A16A]">
+                        عينة صغيرة ({item.label}):
+                      </strong>{' '}
+                      المقام ={' '}
+                      <span className="font-mono tabular-nums">
+                        {item.sampleSize.toLocaleString()}
+                      </span>{' '}
+                      (تغيّر عنصر واحد يبدّل النسبة بـ {item.shift.toFixed(2)} نقطة مئوية)
+                    </span>
+                  ))}
+                </div>
+              }
+            />
           )}
 
-          {hierarchyAssessment?.hasInheritedProperties && hierarchyAssessment.warningMessage && (
-            <div
-              data-testid="relation-hierarchy-warning"
-              className="px-3 py-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#14201F] text-[#162E2D] dark:text-[#B7C1BC] flex items-start gap-2"
-            >
-              <Layers className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#1A5C5C] dark:text-[#79A9A0]" />
-              <span>
-                <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">
-                  {hierarchyAssessment.warningTitle}:
-                </strong>{' '}
-                {hierarchyAssessment.warningMessage}
-              </span>
-            </div>
-          )}
+          {hierarchyAssessment?.hasInheritedProperties &&
+            hierarchyAssessment.warningMessage &&
+            hierarchyExplanation && (
+              <PlainWarningCard
+                dataTestId="relation-hierarchy-warning"
+                tone="info"
+                iconKind="layers"
+                compact
+                prefixLabel={`${hierarchyAssessment.warningTitle}:`}
+                explanation={hierarchyExplanation}
+                detailsLabel="لماذا يحدث التكرار الهرمي؟ عرض الشرح والمثال"
+              />
+            )}
 
           <details data-testid="relation-methodology-details" className="text-[11px] text-[#53605E] dark:text-[#8B9B96]">
             <summary className="inline-flex items-center gap-1 cursor-pointer font-bold hover:text-[#1A5C5C] dark:hover:text-[#79A9A0]">
@@ -1248,6 +1310,17 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
                   </div>
                 </div>
 
+                {committedConfig.elementKind === 'verse' && item.contextSnippet && (
+                  <p
+                    data-testid={`relation-case-verse-snippet-${item.globalPosition}`}
+                    className={`${quranFontClass} text-base leading-[1.9] text-[#122B2A] dark:text-[#F4F0E7]`}
+                    dir="rtl"
+                    title={item.contextSnippet}
+                  >
+                    {formatVerseSnippet(item.contextSnippet, 7)}
+                  </p>
+                )}
+
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#DED8C9]/60 dark:border-[#33433F]/60 text-[11px]">
                   <span className="font-mono tabular-nums font-bold text-[#122B2A] dark:text-[#F4F0E7]">
                     {item.valueA.toLocaleString()} · {item.valueB.toLocaleString()} ({item.detailText})
@@ -1285,8 +1358,20 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
                     key={`${item.globalPosition}-${idx}`}
                     className="hover:bg-[#F5F2E9]/70 dark:hover:bg-[#121C1B]/60"
                   >
-                    <td className={`py-2.5 px-3 ${quranFontClass} text-base text-[#122B2A] dark:text-[#F4F0E7]`}>
-                      {item.displayText}
+                    <td className="py-2.5 px-3">
+                      <div className={`${quranFontClass} text-base text-[#122B2A] dark:text-[#F4F0E7]`}>
+                        {item.displayText}
+                      </div>
+                      {committedConfig.elementKind === 'verse' && item.contextSnippet && (
+                        <div
+                          data-testid={`relation-case-verse-snippet-${item.globalPosition}`}
+                          className={`${quranFontClass} text-sm text-[#4D6260] dark:text-[#B7C1BC] leading-relaxed mt-0.5 max-w-xs`}
+                          dir="rtl"
+                          title={item.contextSnippet}
+                        >
+                          {formatVerseSnippet(item.contextSnippet, 6)}
+                        </div>
+                      )}
                     </td>
                     <td className="py-2.5 px-3">
                       {formatSurahName(item.surahName)}

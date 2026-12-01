@@ -18,6 +18,7 @@ import {
 } from '../../utils/primePositionsEngine';
 import { formatSurahName } from '../../utils/arabic';
 import { PaginationBar } from './PaginationBar';
+import { HorizontalScrollRibbon } from './HorizontalScrollRibbon';
 
 export type LettersViewMode = 'table' | 'cards';
 
@@ -366,21 +367,24 @@ export const PrimeLettersSection: React.FC<PrimeLettersSectionProps> = ({
 
       {/* 3. Quick Letter Ribbon (LettersLab Reference Style with 7-Stop Density Underline) */}
       {availableLetters.length > 0 && (
-        <div className="p-2.5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] shadow-xs flex items-center gap-1.5 overflow-x-auto scrollbar-none">
-          <span className="text-[11px] font-bold whitespace-nowrap text-[#53605E] dark:text-[#B7C1BC] ml-1 shrink-0">
-            تصفية سريعة:
-          </span>
-          <button
-            type="button"
-            onClick={() => setSelectedCanonical('all')}
-            className={`px-2.5 py-1 rounded-[5px] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
-              selectedCanonical === 'all'
-                ? 'bg-[#1A5C5C] text-[#F7F4EA] border-[#1A5C5C]'
-                : 'bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] border-[#DED8C9] dark:border-[#33433F]'
-            }`}
-          >
-            الكل
-          </button>
+        <HorizontalScrollRibbon
+          label="تصفية سريعة:"
+          dataTestId="prime-letters-quick-ribbon"
+          itemSignature={`${scope}-${surahNumber}-${coordinateMode}-${availableLetters.length}`}
+          leadingSlot={
+            <button
+              type="button"
+              onClick={() => setSelectedCanonical('all')}
+              className={`px-2.5 py-1 rounded-[5px] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
+                selectedCanonical === 'all'
+                  ? 'bg-[#1A5C5C] text-[#F7F4EA] border-[#1A5C5C]'
+                  : 'bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] border-[#DED8C9] dark:border-[#33433F]'
+              }`}
+            >
+              الكل
+            </button>
+          }
+        >
           {availableLetters.map((l) => {
             const isSelected = selectedCanonical === l.canonical;
             const stop = getHeatmapColorByRatio(l.count / Math.max(1, maxLetterCount), isLight);
@@ -404,7 +408,7 @@ export const PrimeLettersSection: React.FC<PrimeLettersSectionProps> = ({
               </button>
             );
           })}
-        </div>
+        </HorizontalScrollRibbon>
       )}
 
       {/* 4. Data Display (Cards or Table) */}

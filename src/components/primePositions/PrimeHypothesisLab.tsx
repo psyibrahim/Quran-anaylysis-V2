@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertCircle,
   AlertTriangle,
   ArrowDown,
   ArrowUp,
@@ -9,7 +8,6 @@ import {
   ChevronDown,
   FlaskConical,
   Info,
-  Layers,
   LayoutGrid,
   LayoutList,
   Play,
@@ -55,6 +53,13 @@ import { SegmentedControl } from '../ui/SegmentedControl';
 import { ResearchButton } from '../ui/ResearchButton';
 import { PaginationBar } from './PaginationBar';
 import { BaselineComparisonPanel } from './BaselineComparisonPanel';
+import { PlainWarningCard } from './PlainWarningCard';
+import { formatVerseSnippet } from './verseSnippet';
+import {
+  buildHierarchyExplanation,
+  buildHypothesisIssueExplanation,
+  buildSmallSampleExplanation,
+} from './warningExplanations';
 import { PROPERTY_UX_META } from './relationDescriptions';
 import {
   describeHypothesisKind,
@@ -526,7 +531,7 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
         collectBucket: caseTab,
         offset: requestedOffset,
         limit: PAGE_SIZE,
-        includeContextSnippet: false,
+        includeContextSnippet: committed.elementKind === 'verse',
       }),
     [index, committed, caseTab, requestedOffset]
   );
@@ -598,6 +603,14 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
     if (hyp.surahNumber !== undefined) onSurahChange?.(hyp.surahNumber);
     onCoordinateModeChange?.(hyp.coordinateMode);
     onOnlyPrimePositionedChange?.(hyp.onlyPrimePositioned);
+  };
+
+  const applyDraftHypothesisUpdate = (
+    updater: (prev: HypothesisDefinition) => HypothesisDefinition
+  ) => {
+    const next = updater(draft);
+    syncSidebarFromHypothesis(next);
+    setDraft(next);
   };
 
   const handleApplyPreset = (presetHyp: HypothesisDefinition) => {
@@ -789,6 +802,48 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
     !result.integrity.isIndependentDiscovery ||
     Boolean(smallSampleAssessment?.isSmallSample) ||
     Boolean(hierarchyAssessment?.hasInheritedProperties);
+
+  const draftPrimaryExplanation =
+    !draftIntegrity.isIndependentDiscovery && draftIntegrity.issues.length > 0
+      ? buildHypothesisIssueExplanation({
+          hypothesis: draft,
+          issue: draftIntegrity.issues[0],
+          onUpdateHypothesis: applyDraftHypothesisUpdate,
+        })
+      : null;
+
+  const resultPrimaryExplanation =
+    !result.integrity.isIndependentDiscovery && result.integrity.issues.length > 0
+      ? buildHypothesisIssueExplanation({
+          hypothesis: committed,
+          issue: result.integrity.issues[0],
+          onUpdateHypothesis: applyDraftHypothesisUpdate,
+        })
+      : null;
+
+  const smallSampleExplanation =
+    smallSampleAssessment?.isSmallSample &&
+    smallSampleAssessment.singleItemShiftPercentagePoints !== null
+      ? buildSmallSampleExplanation({
+          sampleSize: smallSampleAssessment.sampleSize,
+          threshold: smallSampleThreshold,
+          shiftPoints: smallSampleAssessment.singleItemShiftPercentagePoints,
+          groupLabel: denomInfo.denominatorLabel,
+          scope: committed.scope,
+          onExpandToQuran: () =>
+            applyDraftHypothesisUpdate((prev) => ({
+              ...prev,
+              scope: 'quran',
+            })),
+        })
+      : null;
+
+  const hierarchyExplanation = hierarchyAssessment
+    ? buildHierarchyExplanation({
+        assessment: hierarchyAssessment,
+        onChangeElementKind: (kind) => handleElementKindChange(kind),
+      })
+    : null;
 
   return (
     <div className="space-y-4 w-full max-w-full min-w-0">
@@ -1390,16 +1445,16 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
                     </div>
 
                     {conditionIssue && (
-                      <div
-                        className={`px-2.5 py-1.5 rounded-[5px] border text-[11px] font-medium flex items-start gap-1.5 ${
-                          isHypothesisIssueBlockingError(conditionIssue?.code)
-                            ? 'border-[#BE123C]/45 bg-[#FFE4E6]/60 dark:bg-[#881337]/30 text-[#9F1239] dark:text-[#FDA4AF]'
-                            : 'border-[#B45309]/40 bg-[#FEF3C7]/60 dark:bg-[#78350F]/25 text-[#92400E] dark:text-[#FBBF24]'
-                        }`}
-                      >
-                        <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                        <span>{conditionIssue.message}</span>
-                      </div>
+                      <PlainWarningCard
+                        dataTestId={`hypothesis-condition-warning-${idx}`}
+                        tone={isHypothesisIssueBlockingError(conditionIssue.code) ? 'error' : 'warning'}
+                        explanation={buildHypothesisIssueExplanation({
+                          hypothesis: draft,
+                          issue: conditionIssue,
+                          onUpdateHypothesis: applyDraftHypothesisUpdate,
+                        })}
+                        compact
+                      />
                     )}
                   </div>
 
@@ -1455,23 +1510,23 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
             </div>
           </div>
 
-          {!draftIntegrity.isIndependentDiscovery && (
-            <div
-              data-testid="draft-integrity-warning"
-              className={`px-3 py-2 rounded-[6px] border text-xs flex items-start gap-2 ${getIntegrityToneClasses(
-                draftIntegrity.status
-              )}`}
-            >
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              <div>
-                <strong>
-                  {isDraftInvalid
-                    ? `يتعذر تشغيل الفرضية حالياً (${draftIntegrity.label}): `
-                    : `${draftIntegrity.label}: `}
-                </strong>
-                <span>{draftIntegrity.summary}</span>
-              </div>
-            </div>
+          {!draftIntegrity.isIndependentDiscovery && draftPrimaryExplanation && (
+            <PlainWarningCard
+              dataTestId="draft-integrity-warning"
+              tone={
+                isDraftInvalid
+                  ? 'error'
+                  : draftIntegrity.status === 'prefilter_circular'
+                    ? 'warning'
+                    : 'error'
+              }
+              prefixLabel={
+                isDraftInvalid
+                  ? `يتعذر تشغيل الفرضية حالياً (${draftIntegrity.label}):`
+                  : `${draftIntegrity.label}:`
+              }
+              explanation={draftPrimaryExplanation}
+            />
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -1621,60 +1676,78 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
 
         {/* Integrity & Limits */}
         <div className="border-b border-[#DED8C9] dark:border-[#33433F]">
-          <div
-            data-testid="hypothesis-integrity-banner"
-            className={`px-4 py-2.5 text-xs flex items-center justify-between gap-2 ${getIntegrityToneClasses(
-              result.integrity.status
-            )}`}
-          >
-            <div className="flex items-center gap-2 font-bold min-w-0">
-              {result.integrity.isIndependentDiscovery ? (
+          {result.integrity.isIndependentDiscovery || !resultPrimaryExplanation ? (
+            <div
+              data-testid="hypothesis-integrity-banner"
+              className={`px-4 py-2.5 text-xs flex items-center justify-between gap-2 ${getIntegrityToneClasses(
+                result.integrity.status
+              )}`}
+            >
+              <div className="flex items-center gap-2 font-bold min-w-0">
                 <ShieldCheck className="w-4 h-4 shrink-0" />
-              ) : (
-                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>حالة الفرضية: {result.integrity.label}</span>
+              </div>
+              {!hasResultWarnings && (
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium shrink-0">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>سليم</span>
+                </span>
               )}
-              <span>
-                حالة الفرضية: {result.integrity.label}
-                {result.integrity.issues.length > 0 && ` — ${result.integrity.issues[0].message}`}
-              </span>
             </div>
-            {!hasResultWarnings && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-medium shrink-0">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>سليم</span>
-              </span>
+          ) : (
+            <div className="p-2.5 bg-[#FAF8F2]/60 dark:bg-[#121C1B]/50">
+              <PlainWarningCard
+                dataTestId="hypothesis-integrity-banner"
+                tone={
+                  result.integrity.status === 'prefilter_circular'
+                    ? 'warning'
+                    : 'error'
+                }
+                prefixLabel={`حالة الفرضية: ${result.integrity.label} —`}
+                explanation={resultPrimaryExplanation}
+                compact
+              />
+            </div>
+          )}
+
+          {smallSampleAssessment?.isSmallSample &&
+            smallSampleAssessment.warningMessage &&
+            smallSampleExplanation && (
+              <div className="px-2.5 py-2 border-t border-[#DED8C9] dark:border-[#33433F] bg-[#F5F2E9]/70 dark:bg-[#121C1B]/70">
+                <PlainWarningCard
+                  dataTestId="hypothesis-small-sample-warning"
+                  tone="warning"
+                  iconKind="circle"
+                  compact
+                  explanation={smallSampleExplanation}
+                  detailsLabel="لماذا نُنبّه عند العينة الصغيرة؟ عرض الشرح والمثال"
+                  extraSummaryContent={
+                    <p className="leading-relaxed">
+                      <strong className="text-[#8C6B37] dark:text-[#C5A16A]">
+                        تنبيه عينة صغيرة:
+                      </strong>{' '}
+                      {smallSampleAssessment.warningMessage}
+                    </p>
+                  }
+                />
+              </div>
             )}
-          </div>
 
-          {smallSampleAssessment?.isSmallSample && smallSampleAssessment.warningMessage && (
-            <div
-              data-testid="hypothesis-small-sample-warning"
-              className="px-4 py-2 border-t border-[#DED8C9] dark:border-[#33433F] bg-[#F5F2E9]/70 dark:bg-[#121C1B]/70 text-xs text-[#122B2A] dark:text-[#F4F0E7] flex items-center gap-2"
-              title={smallSampleAssessment.rationale}
-            >
-              <AlertCircle className="w-3.5 h-3.5 shrink-0 text-[#8C6B37] dark:text-[#C5A16A]" />
-              <span>
-                <strong className="text-[#8C6B37] dark:text-[#C5A16A]">تنبيه عينة صغيرة:</strong>{' '}
-                {smallSampleAssessment.warningMessage}
-              </span>
-            </div>
-          )}
-
-          {hierarchyAssessment?.hasInheritedProperties && hierarchyAssessment.warningMessage && (
-            <div
-              data-testid="hypothesis-hierarchy-warning"
-              className="px-4 py-2 border-t border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#14201F] text-xs text-[#122B2A] dark:text-[#F4F0E7] flex items-center gap-2"
-              title={hierarchyAssessment.warningMessage}
-            >
-              <Layers className="w-3.5 h-3.5 shrink-0 text-[#1A5C5C] dark:text-[#79A9A0]" />
-              <span>
-                <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">
-                  {hierarchyAssessment.warningTitle}:
-                </strong>{' '}
-                {hierarchyAssessment.warningMessage}
-              </span>
-            </div>
-          )}
+          {hierarchyAssessment?.hasInheritedProperties &&
+            hierarchyAssessment.warningMessage &&
+            hierarchyExplanation && (
+              <div className="px-2.5 py-2 border-t border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#14201F]">
+                <PlainWarningCard
+                  dataTestId="hypothesis-hierarchy-warning"
+                  tone="info"
+                  iconKind="layers"
+                  compact
+                  prefixLabel={`${hierarchyAssessment.warningTitle}:`}
+                  explanation={hierarchyExplanation}
+                  detailsLabel="لماذا يحدث التكرار الهرمي؟ عرض الشرح والمثال"
+                />
+              </div>
+            )}
 
           {baselineComparison ? (
             <BaselineComparisonPanel
@@ -1682,6 +1755,12 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
               testId="hypothesis-baseline-comparison"
               subjectLabel="الفرضية"
               smallSampleThreshold={smallSampleThreshold}
+              onDisablePrimeFilter={() =>
+                applyDraftHypothesisUpdate((prev) => ({
+                  ...prev,
+                  onlyPrimePositioned: false,
+                }))
+              }
             />
           ) : (
             <div className="px-4 py-2 border-t border-[#DED8C9] dark:border-[#33433F] text-xs text-[#53605E] dark:text-[#8B9B96]">
@@ -1784,8 +1863,20 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
                     key={`${rec.globalPosition}-${idx}`}
                     className="hover:bg-[#F5F2E9]/70 dark:hover:bg-[#121C1B]/60"
                   >
-                    <td className={`py-2.5 px-3 ${quranFontClass} text-base text-[#0F1419] dark:text-[#F4F0E7]`}>
-                      {rec.displayText}
+                    <td className="py-2.5 px-3">
+                      <div className={`${quranFontClass} text-base text-[#0F1419] dark:text-[#F4F0E7]`}>
+                        {rec.displayText}
+                      </div>
+                      {committed.elementKind === 'verse' && rec.contextSnippet && (
+                        <div
+                          data-testid={`hypothesis-case-verse-snippet-${rec.globalPosition}`}
+                          className={`${quranFontClass} text-sm text-[#4D6260] dark:text-[#B7C1BC] leading-relaxed mt-0.5 max-w-xs`}
+                          dir="rtl"
+                          title={rec.contextSnippet}
+                        >
+                          {formatVerseSnippet(rec.contextSnippet, 6)}
+                        </div>
+                      )}
                     </td>
                     <td className="py-2.5 px-3">
                       {formatSurahName(rec.surahName)}
@@ -1873,6 +1964,17 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
                     </button>
                   </div>
                 </div>
+
+                {committed.elementKind === 'verse' && rec.contextSnippet && (
+                  <p
+                    data-testid={`hypothesis-case-verse-snippet-${rec.globalPosition}`}
+                    className={`${quranFontClass} text-base leading-[1.95] text-[#122B2A] dark:text-[#F4F0E7]`}
+                    dir="rtl"
+                    title={rec.contextSnippet}
+                  >
+                    {formatVerseSnippet(rec.contextSnippet, 8)}
+                  </p>
+                )}
 
                 <div className="flex flex-wrap gap-2 font-mono tabular-nums text-[11px]">
                   {rec.conditionEvaluations.map((ev) => (

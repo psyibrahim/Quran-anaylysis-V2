@@ -14,6 +14,7 @@ import { getHeatmapColorByRatio } from '../../design/heatmapPalette';
 import { QuranicPositionIndex } from '../../utils/quranicPositionIndex';
 import { extractPrimeSurahs } from '../../utils/primePositionsEngine';
 import { formatSurahName } from '../../utils/arabic';
+import { HorizontalScrollRibbon } from './HorizontalScrollRibbon';
 
 export type SurahSortKey = 'number' | 'verses' | 'words' | 'chars';
 export type SurahViewMode = 'cards' | 'table';
@@ -327,21 +328,24 @@ export const PrimeSurahsSection: React.FC<PrimeSurahsSectionProps> = ({
       )}
 
       {/* 3. Quick-Access Prime Surah Ribbon (30 Prime Surahs with 7-Stop Density Underline) */}
-      <div className="p-2.5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] shadow-xs flex items-center gap-1.5 overflow-x-auto scrollbar-none">
-        <span className="text-[11px] font-bold whitespace-nowrap text-[#53605E] dark:text-[#B7C1BC] ml-1 shrink-0">
-          وصول سريع:
-        </span>
-        <button
-          type="button"
-          onClick={() => setQuickSurahNumber(null)}
-          className={`px-2.5 py-1 rounded-[5px] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
-            quickSurahNumber === null
-              ? 'bg-[#1A5C5C] text-[#F7F4EA] border-[#1A5C5C]'
-              : 'bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] border-[#DED8C9] dark:border-[#33433F]'
-          }`}
-        >
-          الكل ({primeSurahs.length})
-        </button>
+      <HorizontalScrollRibbon
+        label="وصول سريع:"
+        dataTestId="prime-surahs-quick-ribbon"
+        itemSignature={primeSurahs.length}
+        leadingSlot={
+          <button
+            type="button"
+            onClick={() => setQuickSurahNumber(null)}
+            className={`px-2.5 py-1 rounded-[5px] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
+              quickSurahNumber === null
+                ? 'bg-[#1A5C5C] text-[#F7F4EA] border-[#1A5C5C]'
+                : 'bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] border-[#DED8C9] dark:border-[#33433F]'
+            }`}
+          >
+            الكل ({primeSurahs.length})
+          </button>
+        }
+      >
         {primeSurahs.map((s) => {
           const isSelected = quickSurahNumber === s.surahNumber;
           const stop = getHeatmapColorByRatio(
@@ -366,7 +370,7 @@ export const PrimeSurahsSection: React.FC<PrimeSurahsSectionProps> = ({
             </button>
           );
         })}
-      </div>
+      </HorizontalScrollRibbon>
 
       {/* 4. Results Grid or Table */}
       {filteredAndSorted.length === 0 ? (
