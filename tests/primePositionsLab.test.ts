@@ -1392,6 +1392,225 @@ test('15. Cache Integrity & Performance: prevents caller mutations from corrupti
   assert.ok(elapsedMs < 500, `Expected 20 cached full-Quran reads to finish fast, took ${elapsedMs.toFixed(1)}ms`);
 });
 
+test('16. Evaluation Memory & Performance Optimization: windowed/count-only modes match full evaluation exactly across large datasets and UI pagination', () => {
+  const hafsIndex = getCachedQuranicPositionIndex(HAFS_CORPUS, BASELINE_STANDARD_PROFILE);
+  const noop = () => {};
+
+  // 1. Multi-condition hypothesis across ALL Quran verses (6,236 elements)
+  const verseHyp = {
+    id: 'opt-verses-quran',
+    title: 'توافق طول الآية مع أولية عدد كلماتها',
+    elementKind: 'verse' as const,
+    scope: 'quran' as const,
+    coordinateMode: 'local' as const,
+    onlyPrimePositioned: false,
+    logicalOperator: 'AND' as const,
+    conditions: [
+      { id: 'c1', property: 'verse_word_count' as const, operator: 'is_prime' as const },
+      { id: 'c2', property: 'verse_char_count' as const, operator: 'gt' as const, targetValue: 20 },
+    ],
+  };
+
+  const fullVerses = evaluateHypothesis(hafsIndex, verseHyp);
+  const countOnlyVerses = evaluateHypothesis(hafsIndex, verseHyp, { collectBucket: 'none' });
+
+  // Exact counts & rates & integrity preserved across all modes
+  assert.equal(fullVerses.totalEvaluated, hafsIndex.totalVerses);
+  assert.equal(countOnlyVerses.totalEvaluated, fullVerses.totalEvaluated);
+  assert.equal(countOnlyVerses.matchedCount, fullVerses.matchedCount);
+  assert.equal(countOnlyVerses.failedCount, fullVerses.failedCount);
+  assert.equal(countOnlyVerses.matchRate, fullVerses.matchRate);
+  assert.deepEqual(countOnlyVerses.integrity, fullVerses.integrity);
+  assert.equal(countOnlyVerses.matchedCases.length, 0);
+  assert.equal(countOnlyVerses.failedCases.length, 0);
+
+  // Windowed slices preserve exact order, counts, and per-condition breakdown
+  for (const offset of [0, 20, 40, Math.max(0, fullVerses.matchedCount - 7)]) {
+    const winMatched = evaluateHypothesis(hafsIndex, verseHyp, {
+      collectBucket: 'matched',
+      offset,
+      limit: 20,
+      includeContextSnippet: false,
+    });
+    assert.equal(winMatched.totalEvaluated, fullVerses.totalEvaluated);
+    assert.equal(winMatched.matchedCount, fullVerses.matchedCount);
+    assert.equal(winMatched.failedCount, fullVerses.failedCount);
+    assert.equal(winMatched.matchRate, fullVerses.matchRate);
+    assert.equal(winMatched.failedCases.length, 0);
+
+    const expectedSlice = fullVerses.matchedCases.slice(offset, offset + 20);
+    assert.equal(winMatched.matchedCases.length, expectedSlice.length);
+    for (let i = 0; i < expectedSlice.length; i++) {
+      assert.equal(winMatched.matchedCases[i].globalPosition, expectedSlice[i].globalPosition);
+      assert.equal(winMatched.matchedCases[i].localPosition, expectedSlice[i].localPosition);
+      assert.equal(winMatched.matchedCases[i].displayText, expectedSlice[i].displayText);
+      assert.equal(winMatched.matchedCases[i].passed, expectedSlice[i].passed);
+      assert.deepEqual(
+        winMatched.matchedCases[i].conditionEvaluations,
+        expectedSlice[i].conditionEvaluations
+      );
+      assert.equal(winMatched.matchedCases[i].contextSnippet, '');
+    }
+  }
+
+  const winFailed = evaluateHypothesis(hafsIndex, verseHyp, {
+    collectBucket: 'failed',
+    offset: 15,
+    limit: 20,
+    includeContextSnippet: false,
+  });
+  const expectedFailedSlice = fullVerses.failedCases.slice(15, 35);
+  assert.equal(winFailed.failedCases.length, expectedFailedSlice.length);
+  assert.equal(winFailed.matchedCases.length, 0);
+  for (let i = 0; i < expectedFailedSlice.length; i++) {
+    assert.equal(winFailed.failedCases[i].globalPosition, expectedFailedSlice[i].globalPosition);
+    assert.deepEqual(
+      winFailed.failedCases[i].conditionEvaluations,
+      expectedFailedSlice[i].conditionEvaluations
+    );
+  }
+
+  // 2. Integrity classification remains identical for circular & tautological hypotheses in none/windowed modes
+  const circularHyp = {
+    ...verseHyp,
+    id: 'opt-circ',
+    onlyPrimePositioned: true,
+    conditions: [{ id: 'c1', property: 'verse_local_pos' as const, operator: 'is_prime' as const }],
+  };
+  const circFull = evaluateHypothesis(hafsIndex, circularHyp);
+  const circWin = evaluateHypothesis(hafsIndex, circularHyp, {
+    collectBucket: 'matched',
+    offset: 0,
+    limit: 20,
+    includeContextSnippet: false,
+  });
+  assert.equal(circWin.integrity.status, 'prefilter_circular');
+  assert.equal(circWin.integrity.isIndependentDiscovery, false);
+  assert.deepEqual(circWin.integrity, circFull.integrity);
+  assert.equal(circWin.totalEvaluated, circFull.totalEvaluated);
+
+  // 3. Large dataset (whole-Quran words ~77.4k & letters ~325.7k): no elements dropped from counting
+  const fullQuranWordsHyp = {
+    id: 'opt-words-quran',
+    title: 'أولية عدد حروف الكلمة في كامل القرآن',
+    elementKind: 'word' as const,
+    scope: 'quran' as const,
+    coordinateMode: 'local' as const,
+    onlyPrimePositioned: false,
+    logicalOperator: 'OR' as const,
+    conditions: [
+      { id: 'c1', property: 'word_char_count' as const, operator: 'is_prime' as const },
+      { id: 'c2', property: 'word_index_in_verse' as const, operator: 'eq' as const, targetValue: 1 },
+    ],
+  };
+
+  const fullWords = evaluateHypothesis(hafsIndex, fullQuranWordsHyp);
+  const winWordsPage51 = evaluateHypothesis(hafsIndex, fullQuranWordsHyp, {
+    collectBucket: 'matched',
+    offset: 1000,
+    limit: 20,
+    includeContextSnippet: false,
+  });
+  assert.equal(winWordsPage51.totalEvaluated, hafsIndex.totalWords);
+  assert.equal(winWordsPage51.matchedCount + winWordsPage51.failedCount, hafsIndex.totalWords);
+  assert.equal(winWordsPage51.matchedCount, fullWords.matchedCount);
+  assert.equal(winWordsPage51.failedCount, fullWords.failedCount);
+  assert.equal(winWordsPage51.matchedCases.length, 20);
+  assert.equal(winWordsPage51.matchedCases[0].globalPosition, fullWords.matchedCases[1000].globalPosition);
+
+  // 4. Numerical Relations across whole-Quran letters (~325.7k elements): exact counts & slice parity
+  const relLettersConfig = {
+    elementKind: 'letter' as const,
+    scope: 'quran' as const,
+    coordinateMode: 'local' as const,
+    onlyPrimePositioned: false,
+    propertyA: 'letter_local_pos' as const,
+    propertyB: 'word_char_count' as const,
+    operator: 'multiple_of' as const,
+  };
+  const relFull = evaluateNumericalRelation(hafsIndex, relLettersConfig);
+  const relWinMatched = evaluateNumericalRelation(hafsIndex, relLettersConfig, {
+    collectBucket: 'matched',
+    offset: 500,
+    limit: 20,
+    includeContextSnippet: false,
+  });
+  const relWinUnmatched = evaluateNumericalRelation(hafsIndex, relLettersConfig, {
+    collectBucket: 'unmatched',
+    offset: 100,
+    limit: 20,
+    includeContextSnippet: false,
+  });
+
+  assert.equal(relFull.totalCount, hafsIndex.totalChars);
+  assert.equal(relWinMatched.totalCount, relFull.totalCount);
+  assert.equal(relWinMatched.matchedCount, relFull.matchedCount);
+  assert.equal(relWinMatched.unmatchedCount, relFull.unmatchedCount);
+  assert.equal(relWinMatched.matchPercentage, relFull.matchPercentage);
+  assert.equal(relWinMatched.matchedItems.length, 20);
+  assert.equal(relWinMatched.unmatchedItems.length, 0);
+  assert.equal(relWinMatched.matchedItems[0].globalPosition, relFull.matchedItems[500].globalPosition);
+  assert.equal(relWinMatched.matchedItems[0].detailText, relFull.matchedItems[500].detailText);
+  assert.equal(relWinMatched.matchedItems[0].contextSnippet, '');
+
+  assert.equal(relWinUnmatched.unmatchedItems.length, 20);
+  assert.equal(relWinUnmatched.matchedItems.length, 0);
+  assert.equal(relWinUnmatched.unmatchedItems[0].globalPosition, relFull.unmatchedItems[100].globalPosition);
+  assert.equal(relWinUnmatched.unmatchedItems[0].detailText, relFull.unmatchedItems[100].detailText);
+
+  // 5. UI renders exact full totals in PaginationBar without storing all cases
+  const hypUiHtml = renderToStaticMarkup(
+    React.createElement(PrimeHypothesisLab, {
+      index: hafsIndex,
+      activeMushafLabel: 'حفص عن عاصم',
+      activeProfileId: BASELINE_STANDARD_PROFILE.id,
+      activeProfileName: BASELINE_STANDARD_PROFILE.name,
+      onOpenInReader: noop,
+      initialHypothesis: fullQuranWordsHyp,
+    })
+  );
+  assert.match(
+    hypUiHtml,
+    new RegExp(fullWords.totalEvaluated.toLocaleString().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  );
+  assert.match(
+    hypUiHtml,
+    new RegExp(`من أصل ${fullWords.matchedCount.toLocaleString().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`)
+  );
+
+  const relUiHtml = renderToStaticMarkup(
+    React.createElement(PrimeRelationsDetector, {
+      index: hafsIndex,
+      onOpenInReader: noop,
+      activePreset: relLettersConfig,
+    })
+  );
+  assert.match(
+    relUiHtml,
+    new RegExp(relFull.totalCount.toLocaleString().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  );
+  assert.match(
+    relUiHtml,
+    new RegExp(`من أصل ${relFull.matchedCount.toLocaleString().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`)
+  );
+
+  // 6. Multi-run performance guard on large windowed evaluation
+  const perfStart = performance.now();
+  for (let i = 0; i < 5; i++) {
+    const r = evaluateNumericalRelation(hafsIndex, relLettersConfig, {
+      collectBucket: 'matched',
+      offset: i * 20,
+      limit: 20,
+      includeContextSnippet: false,
+    });
+    assert.equal(r.totalCount, hafsIndex.totalChars);
+    assert.equal(r.matchedItems.length, 20);
+  }
+  const perfElapsed = performance.now() - perfStart;
+  assert.ok(perfElapsed < 1000, `Expected 5 full-Quran letter relation scans to complete fast, took ${perfElapsed.toFixed(1)}ms`);
+});
+
+
 
 
 

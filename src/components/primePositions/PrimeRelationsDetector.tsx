@@ -105,14 +105,30 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
   activePreset,
   hideSidebarControls = false,
 }) => {
-  const [internalElementKind, setInternalElementKind] = useState<PrimeElementKind>('word');
-  const [internalScope, setInternalScope] = useState<PrimeScope>('surah');
-  const [internalSurahNumber, setInternalSurahNumber] = useState<number>(1);
-  const [internalCoordinateMode, setInternalCoordinateMode] = useState<PrimeCoordinateMode>('local');
-  const [internalOnlyPrime, setInternalOnlyPrime] = useState<boolean>(true);
-  const [propertyA, setPropertyA] = useState<NumericPropertyKey>('word_local_pos');
-  const [propertyB, setPropertyB] = useState<NumericPropertyKey>('word_char_count');
-  const [operator, setOperator] = useState<RelationOperator>('eq');
+  const [internalElementKind, setInternalElementKind] = useState<PrimeElementKind>(
+    () => activePreset?.elementKind ?? 'word'
+  );
+  const [internalScope, setInternalScope] = useState<PrimeScope>(
+    () => activePreset?.scope ?? 'surah'
+  );
+  const [internalSurahNumber, setInternalSurahNumber] = useState<number>(
+    () => activePreset?.surahNumber ?? 1
+  );
+  const [internalCoordinateMode, setInternalCoordinateMode] = useState<PrimeCoordinateMode>(
+    () => activePreset?.coordinateMode ?? 'local'
+  );
+  const [internalOnlyPrime, setInternalOnlyPrime] = useState<boolean>(
+    () => activePreset?.onlyPrimePositioned ?? true
+  );
+  const [propertyA, setPropertyA] = useState<NumericPropertyKey>(
+    () => activePreset?.propertyA ?? 'word_local_pos'
+  );
+  const [propertyB, setPropertyB] = useState<NumericPropertyKey>(
+    () => activePreset?.propertyB ?? 'word_char_count'
+  );
+  const [operator, setOperator] = useState<RelationOperator>(
+    () => activePreset?.operator ?? 'eq'
+  );
 
   const elementKind = controlledElementKind ?? internalElementKind;
   const setElementKind = onElementKindChange ?? setInternalElementKind;
@@ -125,16 +141,19 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
   const onlyPrimePositioned = controlledOnlyPrime ?? internalOnlyPrime;
   const setOnlyPrimePositioned = onOnlyPrimePositionedChange ?? setInternalOnlyPrime;
 
-  const [committedConfig, setCommittedConfig] = useState<RelationQueryConfig>({
-    elementKind: 'word',
-    scope: 'surah',
-    surahNumber: 1,
-    coordinateMode: 'local',
-    onlyPrimePositioned: true,
-    propertyA: 'word_local_pos',
-    propertyB: 'word_char_count',
-    operator: 'eq',
-  });
+  const [committedConfig, setCommittedConfig] = useState<RelationQueryConfig>(
+    () =>
+      activePreset ?? {
+        elementKind: 'word',
+        scope: 'surah',
+        surahNumber: 1,
+        coordinateMode: 'local',
+        onlyPrimePositioned: true,
+        propertyA: 'word_local_pos',
+        propertyB: 'word_char_count',
+        operator: 'eq',
+      }
+  );
 
   const [resultTab, setResultTab] = useState<'matched' | 'unmatched'>('matched');
   const [page, setPage] = useState(1);
@@ -205,23 +224,29 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
     setPage(1);
   };
 
-  const evaluation: RelationEvaluationResult = useMemo(
-    () => evaluateNumericalRelation(index, committedConfig),
-    [index, committedConfig]
-  );
-
   useEffect(() => {
     setPage(1);
-  }, [resultTab, evaluation]);
+  }, [resultTab, committedConfig, index]);
 
-  const activeItems =
-    resultTab === 'matched' ? evaluation.matchedItems : evaluation.unmatchedItems;
-  const totalPages = Math.max(1, Math.ceil(activeItems.length / PAGE_SIZE));
+  const requestedOffset = (page - 1) * PAGE_SIZE;
+
+  const evaluation: RelationEvaluationResult = useMemo(
+    () =>
+      evaluateNumericalRelation(index, committedConfig, {
+        collectBucket: resultTab,
+        offset: requestedOffset,
+        limit: PAGE_SIZE,
+        includeContextSnippet: false,
+      }),
+    [index, committedConfig, resultTab, requestedOffset]
+  );
+
+  const activeTotalCount =
+    resultTab === 'matched' ? evaluation.matchedCount : evaluation.unmatchedCount;
+  const totalPages = Math.max(1, Math.ceil(activeTotalCount / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
-  const pagedItems = useMemo(() => {
-    const start = (safePage - 1) * PAGE_SIZE;
-    return activeItems.slice(start, start + PAGE_SIZE);
-  }, [activeItems, safePage]);
+  const pagedItems =
+    resultTab === 'matched' ? evaluation.matchedItems : evaluation.unmatchedItems;
 
   const isWarsh = index.mushafType === 'madani';
   const quranFontClass = isWarsh ? 'font-quran-warsh' : 'font-quran-hafs';
@@ -505,7 +530,7 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
           <PaginationBar
             page={safePage}
             totalPages={totalPages}
-            totalItems={activeItems.length}
+            totalItems={activeTotalCount}
             pageSize={PAGE_SIZE}
             onPageChange={setPage}
           />

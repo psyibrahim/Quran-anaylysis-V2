@@ -288,14 +288,22 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
 
   const draftIntegrity = useMemo(() => assessHypothesisIntegrity(draft), [draft]);
 
-  const result: HypothesisEvaluationResult = useMemo(
-    () => evaluateHypothesis(index, committed),
-    [index, committed]
-  );
-
   useEffect(() => {
     setPage(1);
-  }, [caseTab, result]);
+  }, [caseTab, committed, index]);
+
+  const requestedOffset = (page - 1) * PAGE_SIZE;
+
+  const result: HypothesisEvaluationResult = useMemo(
+    () =>
+      evaluateHypothesis(index, committed, {
+        collectBucket: caseTab,
+        offset: requestedOffset,
+        limit: PAGE_SIZE,
+        includeContextSnippet: false,
+      }),
+    [index, committed, caseTab, requestedOffset]
+  );
 
   const handleElementKindChange = (kind: PrimeElementKind) => {
     onElementKindChange?.(kind);
@@ -376,7 +384,7 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
   };
 
   const handleSaveHypothesis = () => {
-    const evaluated = evaluateHypothesis(index, draft);
+    const evaluated = evaluateHypothesis(index, draft, { collectBucket: 'none' });
     setCommitted({ ...draft });
     const entry = buildSavedHypothesisEntry({
       index,
@@ -405,7 +413,7 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
     syncSidebarFromHypothesis(hyp);
     setDraft(hyp);
     setCommitted(hyp);
-    const evaluated = evaluateHypothesis(index, hyp);
+    const evaluated = evaluateHypothesis(index, hyp, { collectBucket: 'none' });
     const updatedEntry = buildSavedHypothesisEntry({
       index,
       hypothesis: hyp,
@@ -429,13 +437,10 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
     if (outcome.ok) setLoadNotice(null);
   };
 
-  const activeCases = caseTab === 'matched' ? result.matchedCases : result.failedCases;
-  const totalPages = Math.max(1, Math.ceil(activeCases.length / PAGE_SIZE));
+  const activeTotalCount = caseTab === 'matched' ? result.matchedCount : result.failedCount;
+  const totalPages = Math.max(1, Math.ceil(activeTotalCount / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
-  const pagedCases = useMemo(() => {
-    const start = (safePage - 1) * PAGE_SIZE;
-    return activeCases.slice(start, start + PAGE_SIZE);
-  }, [activeCases, safePage]);
+  const pagedCases = caseTab === 'matched' ? result.matchedCases : result.failedCases;
 
   const isWarsh = index.mushafType === 'madani';
   const quranFontClass = isWarsh ? 'font-quran-warsh' : 'font-quran-hafs';
@@ -929,7 +934,7 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
           <PaginationBar
             page={safePage}
             totalPages={totalPages}
-            totalItems={activeCases.length}
+            totalItems={activeTotalCount}
             pageSize={PAGE_SIZE}
             onPageChange={setPage}
           />

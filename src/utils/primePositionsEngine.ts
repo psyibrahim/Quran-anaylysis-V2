@@ -688,66 +688,94 @@ export function getPropertyDescriptor(key: NumericPropertyKey): NumericPropertyD
   return NUMERIC_PROPERTIES.find((p) => p.key === key) || NUMERIC_PROPERTIES[0];
 }
 
-interface UnifiedElementContext {
-  kind: PrimeElementKind;
-  surah: IndexedSurahBounds;
-  verse?: IndexedVerse;
-  word?: IndexedWord;
-  letter?: LetterUnit;
-  localPosition: number;
-  globalPosition: number;
-  surahNumber: number;
-  surahName: string;
-  verseNumber?: number;
-  displayText: string;
-  contextSnippet: string;
-}
-
-function readPropertyValue(ctx: UnifiedElementContext, prop: NumericPropertyKey): number {
+function readDirectPropertyValue(
+  prop: NumericPropertyKey,
+  surah: IndexedSurahBounds,
+  verse?: IndexedVerse,
+  word?: IndexedWord,
+  letter?: LetterUnit
+): number {
   switch (prop) {
     case 'surah_number':
-      return ctx.surah.surahNumber;
+      return surah.surahNumber;
     case 'surah_total_verses':
-      return ctx.surah.totalVerses;
+      return surah.totalVerses;
     case 'surah_total_words':
-      return ctx.surah.totalWords;
+      return surah.totalWords;
     case 'surah_total_chars':
-      return ctx.surah.totalChars;
+      return surah.totalChars;
     case 'verse_local_pos':
-      return ctx.verse?.verseNumberInSurah ?? 0;
+      return verse?.verseNumberInSurah ?? 0;
     case 'verse_global_pos':
-      return ctx.verse?.globalIndex ?? 0;
+      return verse?.globalIndex ?? 0;
     case 'verse_word_count':
-      return ctx.verse?.wordCount ?? 0;
+      return verse?.wordCount ?? 0;
     case 'verse_char_count':
-      return ctx.verse?.charCount ?? 0;
+      return verse?.charCount ?? 0;
     case 'word_local_pos':
-      return ctx.word?.indexInSurah ?? 0;
+      return word?.indexInSurah ?? 0;
     case 'word_global_pos':
-      return ctx.word?.globalIndex ?? 0;
+      return word?.globalIndex ?? 0;
     case 'word_index_in_verse':
-      return ctx.word?.indexInVerse ?? 0;
+      return word?.indexInVerse ?? 0;
     case 'word_char_count':
-      return ctx.word?.charCount ?? 0;
+      return word?.charCount ?? 0;
     case 'letter_local_pos':
-      return ctx.letter?.charIndexInSurah ?? 0;
+      return letter?.charIndexInSurah ?? 0;
     case 'letter_global_pos':
-      return ctx.letter?.globalCharIndex ?? 0;
+      return letter?.globalCharIndex ?? 0;
     case 'letter_index_in_verse':
-      return ctx.letter?.charIndexInVerse ?? 0;
+      return letter?.charIndexInVerse ?? 0;
     case 'letter_index_in_word':
-      return ctx.letter?.indexInWord ?? 0;
+      return letter?.indexInWord ?? 0;
   }
 }
 
-function iterateElementsFromIndex(
+function buildElementDisplayText(
+  kind: PrimeElementKind,
+  formattedSurahName: string,
+  verse?: IndexedVerse,
+  word?: IndexedWord,
+  letter?: LetterUnit
+): string {
+  switch (kind) {
+    case 'surah':
+      return formattedSurahName;
+    case 'verse':
+      return `${formattedSurahName} : ${verse?.verseNumberInSurah ?? 0}`;
+    case 'word':
+      return word?.token ?? '';
+    case 'letter':
+      return letter && word ? `${letter.grapheme} (${letter.letterName}) في [${word.token}]` : '';
+  }
+}
+
+function buildElementContextSnippet(
+  kind: PrimeElementKind,
+  surah: IndexedSurahBounds,
+  verse?: IndexedVerse
+): string {
+  if (kind === 'surah') {
+    return `${surah.totalVerses} آية · ${surah.totalWords.toLocaleString()} كلمة · ${surah.totalChars.toLocaleString()} حرفاً`;
+  }
+  return verse?.textUthmani ?? '';
+}
+
+function scanElementsFromIndex(
   index: QuranicPositionIndex,
   elementKind: PrimeElementKind,
   scope: PrimeScope,
   coordinateMode: PrimeCoordinateMode,
   onlyPrimePositioned: boolean,
   surahNumber: number | undefined,
-  visitor: (ctx: UnifiedElementContext) => void
+  visitor: (
+    surah: IndexedSurahBounds,
+    localPosition: number,
+    globalPosition: number,
+    verse?: IndexedVerse,
+    word?: IndexedWord,
+    letter?: LetterUnit
+  ) => void
 ): void {
   const mask = onlyPrimePositioned
     ? getPrimeMaskUpTo(
@@ -767,100 +795,73 @@ function iterateElementsFromIndex(
         ? [index.getSurahBounds(surahNumber)].filter((b): b is IndexedSurahBounds => Boolean(b))
         : index.surahBounds;
 
-    for (const s of list) {
+    for (let i = 0; i < list.length; i++) {
+      const s = list[i];
       if (onlyPrimePositioned && mask && mask[s.surahNumber] !== 1) continue;
-      visitor({
-        kind: 'surah',
-        surah: s,
-        localPosition: s.surahNumber,
-        globalPosition: s.surahNumber,
-        surahNumber: s.surahNumber,
-        surahName: s.surahName,
-        displayText: formatSurahName(s.surahName),
-        contextSnippet: `${s.totalVerses} آية · ${s.totalWords.toLocaleString()} كلمة · ${s.totalChars.toLocaleString()} حرفاً`,
-      });
+      visitor(s, s.surahNumber, s.surahNumber);
     }
     return;
   }
 
+  const targetSurah = scope === 'surah' ? surahNumber ?? 1 : null;
+  const verses = targetSurah !== null ? index.getVersesInSurah(targetSurah) : index.verses;
+  let cachedSurahNum = -1;
+  let cachedSurahBounds: IndexedSurahBounds | undefined;
+
   if (elementKind === 'verse') {
-    const targetSurah = scope === 'surah' ? surahNumber ?? 1 : null;
-    const verses = targetSurah !== null ? index.getVersesInSurah(targetSurah) : index.verses;
     for (let i = 0; i < verses.length; i++) {
       const v = verses[i];
       const pos = coordinateMode === 'local' ? v.verseNumberInSurah : v.globalIndex;
       if (onlyPrimePositioned && mask && mask[pos] !== 1) continue;
-      const surah = index.getSurahBounds(v.surahNumber)!;
-      visitor({
-        kind: 'verse',
-        surah,
-        verse: v,
-        localPosition: v.verseNumberInSurah,
-        globalPosition: v.globalIndex,
-        surahNumber: v.surahNumber,
-        surahName: v.surahName,
-        verseNumber: v.verseNumberInSurah,
-        displayText: `${formatSurahName(v.surahName)} : ${v.verseNumberInSurah}`,
-        contextSnippet: v.textUthmani,
-      });
+      if (v.surahNumber !== cachedSurahNum) {
+        cachedSurahNum = v.surahNumber;
+        cachedSurahBounds = index.getSurahBounds(v.surahNumber);
+      }
+      if (cachedSurahBounds) {
+        visitor(cachedSurahBounds, v.verseNumberInSurah, v.globalIndex, v);
+      }
     }
     return;
   }
 
   if (elementKind === 'word') {
-    const targetSurah = scope === 'surah' ? surahNumber ?? 1 : null;
-    const verses = targetSurah !== null ? index.getVersesInSurah(targetSurah) : index.verses;
     for (let vIdx = 0; vIdx < verses.length; vIdx++) {
       const v = verses[vIdx];
-      const surah = index.getSurahBounds(v.surahNumber)!;
-      for (let wIdx = 0; wIdx < v.words.length; wIdx++) {
-        const w = v.words[wIdx];
+      if (v.surahNumber !== cachedSurahNum) {
+        cachedSurahNum = v.surahNumber;
+        cachedSurahBounds = index.getSurahBounds(v.surahNumber);
+      }
+      const surah = cachedSurahBounds;
+      if (!surah) continue;
+      const words = v.words;
+      for (let wIdx = 0; wIdx < words.length; wIdx++) {
+        const w = words[wIdx];
         const pos = coordinateMode === 'local' ? w.indexInSurah : w.globalIndex;
         if (onlyPrimePositioned && mask && mask[pos] !== 1) continue;
-        visitor({
-          kind: 'word',
-          surah,
-          verse: v,
-          word: w,
-          localPosition: w.indexInSurah,
-          globalPosition: w.globalIndex,
-          surahNumber: v.surahNumber,
-          surahName: v.surahName,
-          verseNumber: v.verseNumberInSurah,
-          displayText: w.token,
-          contextSnippet: v.textUthmani,
-        });
+        visitor(surah, w.indexInSurah, w.globalIndex, v, w);
       }
     }
     return;
   }
 
   // Letter
-  const targetSurah = scope === 'surah' ? surahNumber ?? 1 : null;
-  const verses = targetSurah !== null ? index.getVersesInSurah(targetSurah) : index.verses;
   for (let vIdx = 0; vIdx < verses.length; vIdx++) {
     const v = verses[vIdx];
-    const surah = index.getSurahBounds(v.surahNumber)!;
-    for (let wIdx = 0; wIdx < v.words.length; wIdx++) {
-      const w = v.words[wIdx];
-      for (let lIdx = 0; lIdx < w.letters.length; lIdx++) {
-        const l = w.letters[lIdx];
+    if (v.surahNumber !== cachedSurahNum) {
+      cachedSurahNum = v.surahNumber;
+      cachedSurahBounds = index.getSurahBounds(v.surahNumber);
+    }
+    const surah = cachedSurahBounds;
+    if (!surah) continue;
+    const words = v.words;
+    for (let wIdx = 0; wIdx < words.length; wIdx++) {
+      const w = words[wIdx];
+      const letters = w.letters;
+      for (let lIdx = 0; lIdx < letters.length; lIdx++) {
+        const l = letters[lIdx];
         const pos = coordinateMode === 'local' ? l.charIndexInSurah : l.globalCharIndex;
         if (onlyPrimePositioned && mask && mask[pos] !== 1) continue;
-        visitor({
-          kind: 'letter',
-          surah,
-          verse: v,
-          word: w,
-          letter: l,
-          localPosition: l.charIndexInSurah,
-          globalPosition: l.globalCharIndex,
-          surahNumber: v.surahNumber,
-          surahName: v.surahName,
-          verseNumber: v.verseNumberInSurah,
-          displayText: `${l.grapheme} (${l.letterName}) في [${w.token}]`,
-          contextSnippet: v.textUthmani,
-        });
+        visitor(surah, l.charIndexInSurah, l.globalCharIndex, v, w, l);
       }
     }
   }
@@ -922,6 +923,13 @@ export interface RelationCaseItem {
   detailText: string;
 }
 
+export interface RelationEvaluationOptions {
+  collectBucket?: 'all' | 'matched' | 'unmatched' | 'none';
+  offset?: number;
+  limit?: number;
+  includeContextSnippet?: boolean;
+}
+
 export interface RelationEvaluationResult {
   config: RelationQueryConfig;
   totalCount: number;
@@ -932,124 +940,171 @@ export interface RelationEvaluationResult {
   unmatchedItems: RelationCaseItem[];
 }
 
-function testRelationPair(
-  a: number,
-  b: number,
-  operator: RelationOperator
-): { matched: boolean; detailText: string } {
+function testRelationPairPassed(a: number, b: number, operator: RelationOperator): boolean {
   switch (operator) {
     case 'eq':
-      return {
-        matched: a === b,
-        detailText: `${a.toLocaleString()} ${a === b ? '=' : '≠'} ${b.toLocaleString()}`,
-      };
+      return a === b;
     case 'gt':
-      return {
-        matched: a > b,
-        detailText: `${a.toLocaleString()} ${a > b ? '>' : '≤'} ${b.toLocaleString()}`,
-      };
+      return a > b;
     case 'lt':
-      return {
-        matched: a < b,
-        detailText: `${a.toLocaleString()} ${a < b ? '<' : '≥'} ${b.toLocaleString()}`,
-      };
-    case 'multiple_of': {
-      const ok = b > 0 && a % b === 0;
-      return {
-        matched: ok,
-        detailText: b > 0 ? `${a.toLocaleString()} mod ${b.toLocaleString()} = ${a % b}` : 'القسمة على 0 غير معرفة',
-      };
-    }
-    case 'divides': {
-      const ok = a > 0 && b % a === 0;
-      return {
-        matched: ok,
-        detailText: a > 0 ? `${b.toLocaleString()} mod ${a.toLocaleString()} = ${b % a}` : 'القسمة على 0 غير معرفة',
-      };
-    }
+      return a < b;
+    case 'multiple_of':
+      return b > 0 && a % b === 0;
+    case 'divides':
+      return a > 0 && b % a === 0;
+    case 'both_prime':
+      return isPrime(a) && isPrime(b);
+    case 'second_is_prime':
+      return isPrime(b);
+    case 'sum_is_prime':
+      return isPrime(a + b);
+    case 'diff_is_prime':
+      return isPrime(Math.abs(a - b));
+  }
+}
+
+function formatRelationDetailText(
+  a: number,
+  b: number,
+  operator: RelationOperator,
+  matched: boolean
+): string {
+  switch (operator) {
+    case 'eq':
+      return `${a.toLocaleString()} ${matched ? '=' : '≠'} ${b.toLocaleString()}`;
+    case 'gt':
+      return `${a.toLocaleString()} ${matched ? '>' : '≤'} ${b.toLocaleString()}`;
+    case 'lt':
+      return `${a.toLocaleString()} ${matched ? '<' : '≥'} ${b.toLocaleString()}`;
+    case 'multiple_of':
+      return b > 0 ? `${a.toLocaleString()} mod ${b.toLocaleString()} = ${a % b}` : 'القسمة على 0 غير معرفة';
+    case 'divides':
+      return a > 0 ? `${b.toLocaleString()} mod ${a.toLocaleString()} = ${b % a}` : 'القسمة على 0 غير معرفة';
     case 'both_prime': {
       const pA = isPrime(a);
       const pB = isPrime(b);
-      return {
-        matched: pA && pB,
-        detailText: `${a.toLocaleString()} (${pA ? 'أولي' : 'غير أولي'}) · ${b.toLocaleString()} (${pB ? 'أولي' : 'غير أولي'})`,
-      };
+      return `${a.toLocaleString()} (${pA ? 'أولي' : 'غير أولي'}) · ${b.toLocaleString()} (${pB ? 'أولي' : 'غير أولي'})`;
     }
-    case 'second_is_prime': {
-      const pB = isPrime(b);
-      return {
-        matched: pB,
-        detailText: `القيمة الأولى ${a.toLocaleString()} · القيمة الثانية ${b.toLocaleString()} (${pB ? 'أولي' : 'غير أولي'})`,
-      };
-    }
+    case 'second_is_prime':
+      return `القيمة الأولى ${a.toLocaleString()} · القيمة الثانية ${b.toLocaleString()} (${matched ? 'أولي' : 'غير أولي'})`;
     case 'sum_is_prime': {
       const s = a + b;
-      const p = isPrime(s);
-      return {
-        matched: p,
-        detailText: `${a.toLocaleString()} + ${b.toLocaleString()} = ${s.toLocaleString()} (${p ? 'أولي' : 'غير أولي'})`,
-      };
+      return `${a.toLocaleString()} + ${b.toLocaleString()} = ${s.toLocaleString()} (${matched ? 'أولي' : 'غير أولي'})`;
     }
     case 'diff_is_prime': {
       const d = Math.abs(a - b);
-      const p = isPrime(d);
-      return {
-        matched: p,
-        detailText: `|${a.toLocaleString()} − ${b.toLocaleString()}| = ${d.toLocaleString()} (${p ? 'أولي' : 'غير أولي'})`,
-      };
+      return `|${a.toLocaleString()} − ${b.toLocaleString()}| = ${d.toLocaleString()} (${matched ? 'أولي' : 'غير أولي'})`;
     }
   }
 }
 
 export function evaluateNumericalRelation(
   index: QuranicPositionIndex,
-  config: RelationQueryConfig
+  config: RelationQueryConfig,
+  options?: RelationEvaluationOptions
 ): RelationEvaluationResult {
+  const collectBucket = options?.collectBucket ?? 'all';
+  const offset = Math.max(0, Math.floor(options?.offset ?? 0));
+  const limit =
+    options?.limit !== undefined ? Math.max(0, Math.floor(options.limit)) : Number.POSITIVE_INFINITY;
+  const includeContextSnippet = options?.includeContextSnippet ?? collectBucket === 'all';
+
+  if (
+    config.operator === 'both_prime' ||
+    config.operator === 'second_is_prime' ||
+    config.operator === 'sum_is_prime' ||
+    config.operator === 'diff_is_prime'
+  ) {
+    warmPrimeSieveUpTo(Math.max(index.totalChars, 114));
+  }
+
   const matchedItems: RelationCaseItem[] = [];
   const unmatchedItems: RelationCaseItem[] = [];
+  let matchedCount = 0;
+  let unmatchedCount = 0;
+  const formattedSurahNames = new Map<number, string>();
 
-  iterateElementsFromIndex(
+  const getFormattedSurah = (surah: IndexedSurahBounds): string => {
+    let label = formattedSurahNames.get(surah.surahNumber);
+    if (label === undefined) {
+      label = formatSurahName(surah.surahName);
+      formattedSurahNames.set(surah.surahNumber, label);
+    }
+    return label;
+  };
+
+  scanElementsFromIndex(
     index,
     config.elementKind,
     config.scope,
     config.coordinateMode,
     config.onlyPrimePositioned,
     config.surahNumber,
-    (ctx) => {
-      const valueA = readPropertyValue(ctx, config.propertyA);
-      const valueB = readPropertyValue(ctx, config.propertyB);
-      const { matched, detailText } = testRelationPair(valueA, valueB, config.operator);
-
-      const item: RelationCaseItem = {
-        surahNumber: ctx.surahNumber,
-        surahName: ctx.surahName,
-        verseNumber: ctx.verseNumber,
-        localPosition: ctx.localPosition,
-        globalPosition: ctx.globalPosition,
-        displayText: ctx.displayText,
-        contextSnippet: ctx.contextSnippet,
-        valueA,
-        valueB,
-        matched,
-        detailText,
-      };
+    (surah, localPosition, globalPosition, verse, word, letter) => {
+      const valueA = readDirectPropertyValue(config.propertyA, surah, verse, word, letter);
+      const valueB = readDirectPropertyValue(config.propertyB, surah, verse, word, letter);
+      const matched = testRelationPairPassed(valueA, valueB, config.operator);
 
       if (matched) {
-        matchedItems.push(item);
+        const idxInBucket = matchedCount++;
+        if (
+          (collectBucket === 'all' || collectBucket === 'matched') &&
+          idxInBucket >= offset &&
+          matchedItems.length < limit
+        ) {
+          const surahLabel = getFormattedSurah(surah);
+          matchedItems.push({
+            surahNumber: surah.surahNumber,
+            surahName: surah.surahName,
+            verseNumber: verse?.verseNumberInSurah,
+            localPosition,
+            globalPosition,
+            displayText: buildElementDisplayText(config.elementKind, surahLabel, verse, word, letter),
+            contextSnippet: includeContextSnippet
+              ? buildElementContextSnippet(config.elementKind, surah, verse)
+              : '',
+            valueA,
+            valueB,
+            matched: true,
+            detailText: formatRelationDetailText(valueA, valueB, config.operator, true),
+          });
+        }
       } else {
-        unmatchedItems.push(item);
+        const idxInBucket = unmatchedCount++;
+        if (
+          (collectBucket === 'all' || collectBucket === 'unmatched') &&
+          idxInBucket >= offset &&
+          unmatchedItems.length < limit
+        ) {
+          const surahLabel = getFormattedSurah(surah);
+          unmatchedItems.push({
+            surahNumber: surah.surahNumber,
+            surahName: surah.surahName,
+            verseNumber: verse?.verseNumberInSurah,
+            localPosition,
+            globalPosition,
+            displayText: buildElementDisplayText(config.elementKind, surahLabel, verse, word, letter),
+            contextSnippet: includeContextSnippet
+              ? buildElementContextSnippet(config.elementKind, surah, verse)
+              : '',
+            valueA,
+            valueB,
+            matched: false,
+            detailText: formatRelationDetailText(valueA, valueB, config.operator, false),
+          });
+        }
       }
     }
   );
 
-  const totalCount = matchedItems.length + unmatchedItems.length;
-  const matchPercentage = totalCount > 0 ? (matchedItems.length / totalCount) * 100 : 0;
+  const totalCount = matchedCount + unmatchedCount;
+  const matchPercentage = totalCount > 0 ? (matchedCount / totalCount) * 100 : 0;
 
   return {
     config,
     totalCount,
-    matchedCount: matchedItems.length,
-    unmatchedCount: unmatchedItems.length,
+    matchedCount,
+    unmatchedCount,
     matchPercentage,
     matchedItems,
     unmatchedItems,
@@ -1158,6 +1213,13 @@ export interface HypothesisIntegrityAssessment {
   affectedConditionIds: string[];
 }
 
+export interface HypothesisEvaluationOptions {
+  collectBucket?: 'all' | 'matched' | 'failed' | 'none';
+  offset?: number;
+  limit?: number;
+  includeContextSnippet?: boolean;
+}
+
 export interface HypothesisEvaluationResult {
   hypothesis: HypothesisDefinition;
   statementText: string;
@@ -1261,12 +1323,78 @@ export function formatHypothesisStatement(
   return `اختبار ما إذا كانت ${kindLabel[hyp.elementKind]} ${posClause} ${scopeLabel} تحقق الشرط: ${conditionsText}.`;
 }
 
-function evaluateSingleCondition(
-  ctx: UnifiedElementContext,
-  cond: HypothesisCondition
+interface PreparedHypothesisCondition {
+  cond: HypothesisCondition;
+  propLabel: string;
+  targetLabel: string;
+  targetValue: number;
+  divisor: number;
+  targetProp: NumericPropertyKey;
+}
+
+function prepareHypothesisConditions(
+  conditions: HypothesisCondition[]
+): PreparedHypothesisCondition[] {
+  return conditions.map((cond) => {
+    const propLabel = getPropertyDescriptor(cond.property).shortLabel;
+    const targetProp = cond.targetProperty ?? cond.property;
+    const targetLabel =
+      cond.operator === 'eq_property' ? getPropertyDescriptor(targetProp).shortLabel : '';
+    const targetValue = Number.isFinite(cond.targetValue) ? (cond.targetValue as number) : 0;
+    const divisor =
+      Number.isFinite(cond.divisor) && (cond.divisor as number) !== 0
+        ? Math.abs(cond.divisor as number)
+        : 2;
+    return {
+      cond,
+      propLabel,
+      targetLabel,
+      targetValue,
+      divisor,
+      targetProp,
+    };
+  });
+}
+
+function evalPreparedConditionPassed(
+  p: PreparedHypothesisCondition,
+  surah: IndexedSurahBounds,
+  verse?: IndexedVerse,
+  word?: IndexedWord,
+  letter?: LetterUnit
+): boolean {
+  const actual = readDirectPropertyValue(p.cond.property, surah, verse, word, letter);
+  switch (p.cond.operator) {
+    case 'is_prime':
+      return isPrime(actual);
+    case 'is_not_prime':
+      return !isPrime(actual);
+    case 'eq':
+      return actual === p.targetValue;
+    case 'gt':
+      return actual > p.targetValue;
+    case 'lt':
+      return actual < p.targetValue;
+    case 'divisible_by':
+      return actual % p.divisor === 0;
+    case 'mod_eq':
+      return actual % p.divisor === p.targetValue;
+    case 'eq_property': {
+      const targetVal = readDirectPropertyValue(p.targetProp, surah, verse, word, letter);
+      return actual === targetVal;
+    }
+  }
+}
+
+function evaluatePreparedConditionRecord(
+  p: PreparedHypothesisCondition,
+  surah: IndexedSurahBounds,
+  verse?: IndexedVerse,
+  word?: IndexedWord,
+  letter?: LetterUnit
 ): HypothesisConditionEvaluation {
-  const actual = readPropertyValue(ctx, cond.property);
-  const propLabel = getPropertyDescriptor(cond.property).shortLabel;
+  const actual = readDirectPropertyValue(p.cond.property, surah, verse, word, letter);
+  const { cond, propLabel, targetLabel, targetValue, divisor, targetProp } = p;
 
   switch (cond.operator) {
     case 'is_prime': {
@@ -1290,67 +1418,59 @@ function evaluateSingleCondition(
       };
     }
     case 'eq': {
-      const target = Number.isFinite(cond.targetValue) ? (cond.targetValue as number) : 0;
-      const passed = actual === target;
+      const passed = actual === targetValue;
       return {
         conditionId: cond.id,
         propertyLabel: propLabel,
         actualValue: actual,
         passed,
-        detailText: `${actual.toLocaleString()} ${passed ? '=' : '≠'} ${target.toLocaleString()}`,
+        detailText: `${actual.toLocaleString()} ${passed ? '=' : '≠'} ${targetValue.toLocaleString()}`,
       };
     }
     case 'gt': {
-      const target = Number.isFinite(cond.targetValue) ? (cond.targetValue as number) : 0;
-      const passed = actual > target;
+      const passed = actual > targetValue;
       return {
         conditionId: cond.id,
         propertyLabel: propLabel,
         actualValue: actual,
         passed,
-        detailText: `${actual.toLocaleString()} ${passed ? '>' : '≤'} ${target.toLocaleString()}`,
+        detailText: `${actual.toLocaleString()} ${passed ? '>' : '≤'} ${targetValue.toLocaleString()}`,
       };
     }
     case 'lt': {
-      const target = Number.isFinite(cond.targetValue) ? (cond.targetValue as number) : 0;
-      const passed = actual < target;
+      const passed = actual < targetValue;
       return {
         conditionId: cond.id,
         propertyLabel: propLabel,
         actualValue: actual,
         passed,
-        detailText: `${actual.toLocaleString()} ${passed ? '<' : '≥'} ${target.toLocaleString()}`,
+        detailText: `${actual.toLocaleString()} ${passed ? '<' : '≥'} ${targetValue.toLocaleString()}`,
       };
     }
     case 'divisible_by': {
-      const div = Number.isFinite(cond.divisor) && (cond.divisor as number) !== 0 ? Math.abs(cond.divisor as number) : 2;
-      const rem = actual % div;
+      const rem = actual % divisor;
       const passed = rem === 0;
       return {
         conditionId: cond.id,
         propertyLabel: propLabel,
         actualValue: actual,
         passed,
-        detailText: `${actual.toLocaleString()} mod ${div.toLocaleString()} = ${rem} (${passed ? 'يقبل القسمة' : 'لا يقبل'})`,
+        detailText: `${actual.toLocaleString()} mod ${divisor.toLocaleString()} = ${rem} (${passed ? 'يقبل القسمة' : 'لا يقبل'})`,
       };
     }
     case 'mod_eq': {
-      const div = Number.isFinite(cond.divisor) && (cond.divisor as number) !== 0 ? Math.abs(cond.divisor as number) : 2;
-      const target = Number.isFinite(cond.targetValue) ? (cond.targetValue as number) : 0;
-      const rem = actual % div;
-      const passed = rem === target;
+      const rem = actual % divisor;
+      const passed = rem === targetValue;
       return {
         conditionId: cond.id,
         propertyLabel: propLabel,
         actualValue: actual,
         passed,
-        detailText: `${actual.toLocaleString()} mod ${div.toLocaleString()} = ${rem} (${passed ? `= ${target}` : `≠ ${target}`})`,
+        detailText: `${actual.toLocaleString()} mod ${divisor.toLocaleString()} = ${rem} (${passed ? `= ${targetValue}` : `≠ ${targetValue}`})`,
       };
     }
     case 'eq_property': {
-      const targetProp = cond.targetProperty ?? cond.property;
-      const targetVal = readPropertyValue(ctx, targetProp);
-      const targetLabel = getPropertyDescriptor(targetProp).shortLabel;
+      const targetVal = readDirectPropertyValue(targetProp, surah, verse, word, letter);
       const passed = actual === targetVal;
       return {
         conditionId: cond.id,
@@ -1591,62 +1711,166 @@ export function assessHypothesisIntegrity(
 
 export function evaluateHypothesis(
   index: QuranicPositionIndex,
-  hypothesis: HypothesisDefinition
+  hypothesis: HypothesisDefinition,
+  options?: HypothesisEvaluationOptions
 ): HypothesisEvaluationResult {
+  const collectBucket = options?.collectBucket ?? 'all';
+  const offset = Math.max(0, Math.floor(options?.offset ?? 0));
+  const limit =
+    options?.limit !== undefined ? Math.max(0, Math.floor(options.limit)) : Number.POSITIVE_INFINITY;
+  const includeContextSnippet = options?.includeContextSnippet ?? collectBucket === 'all';
+
   const matchedCases: HypothesisCaseRecord[] = [];
   const failedCases: HypothesisCaseRecord[] = [];
-  const integrity = assessHypothesisIntegrity(hypothesis);
+  let matchedCount = 0;
+  let failedCount = 0;
 
+  const integrity = assessHypothesisIntegrity(hypothesis);
   const statementText = formatHypothesisStatement(hypothesis, (num) => {
     const b = index.getSurahBounds(num);
     return b ? formatSurahName(b.surahName) : `سورة ${num}`;
   });
 
-  iterateElementsFromIndex(
+  const preparedConditions = prepareHypothesisConditions(hypothesis.conditions);
+  const condCount = preparedConditions.length;
+  const isAnd = hypothesis.logicalOperator === 'AND';
+
+  if (
+    preparedConditions.some(
+      (p) => p.cond.operator === 'is_prime' || p.cond.operator === 'is_not_prime'
+    )
+  ) {
+    warmPrimeSieveUpTo(Math.max(index.totalChars, 114));
+  }
+
+  const formattedSurahNames = new Map<number, string>();
+  const getFormattedSurah = (surah: IndexedSurahBounds): string => {
+    let label = formattedSurahNames.get(surah.surahNumber);
+    if (label === undefined) {
+      label = formatSurahName(surah.surahName);
+      formattedSurahNames.set(surah.surahNumber, label);
+    }
+    return label;
+  };
+
+  scanElementsFromIndex(
     index,
     hypothesis.elementKind,
     hypothesis.scope,
     hypothesis.coordinateMode,
     hypothesis.onlyPrimePositioned,
     hypothesis.surahNumber,
-    (ctx) => {
-      const evals = hypothesis.conditions.map((cond) => evaluateSingleCondition(ctx, cond));
-      const passed =
-        evals.length === 0
-          ? true
-          : hypothesis.logicalOperator === 'AND'
-            ? evals.every((e) => e.passed)
-            : evals.some((e) => e.passed);
-
-      const record: HypothesisCaseRecord = {
-        surahNumber: ctx.surahNumber,
-        surahName: ctx.surahName,
-        verseNumber: ctx.verseNumber,
-        localPosition: ctx.localPosition,
-        globalPosition: ctx.globalPosition,
-        displayText: ctx.displayText,
-        contextSnippet: ctx.contextSnippet,
-        passed,
-        conditionEvaluations: evals,
-      };
+    (surah, localPosition, globalPosition, verse, word, letter) => {
+      let passed: boolean;
+      if (condCount === 0) {
+        passed = true;
+      } else if (isAnd) {
+        passed = true;
+        for (let i = 0; i < condCount; i++) {
+          if (!evalPreparedConditionPassed(preparedConditions[i], surah, verse, word, letter)) {
+            passed = false;
+            break;
+          }
+        }
+      } else {
+        passed = false;
+        for (let i = 0; i < condCount; i++) {
+          if (evalPreparedConditionPassed(preparedConditions[i], surah, verse, word, letter)) {
+            passed = true;
+            break;
+          }
+        }
+      }
 
       if (passed) {
-        matchedCases.push(record);
+        const idxInBucket = matchedCount++;
+        if (
+          (collectBucket === 'all' || collectBucket === 'matched') &&
+          idxInBucket >= offset &&
+          matchedCases.length < limit
+        ) {
+          const evals: HypothesisConditionEvaluation[] = new Array(condCount);
+          for (let i = 0; i < condCount; i++) {
+            evals[i] = evaluatePreparedConditionRecord(
+              preparedConditions[i],
+              surah,
+              verse,
+              word,
+              letter
+            );
+          }
+          const surahLabel = getFormattedSurah(surah);
+          matchedCases.push({
+            surahNumber: surah.surahNumber,
+            surahName: surah.surahName,
+            verseNumber: verse?.verseNumberInSurah,
+            localPosition,
+            globalPosition,
+            displayText: buildElementDisplayText(
+              hypothesis.elementKind,
+              surahLabel,
+              verse,
+              word,
+              letter
+            ),
+            contextSnippet: includeContextSnippet
+              ? buildElementContextSnippet(hypothesis.elementKind, surah, verse)
+              : '',
+            passed: true,
+            conditionEvaluations: evals,
+          });
+        }
       } else {
-        failedCases.push(record);
+        const idxInBucket = failedCount++;
+        if (
+          (collectBucket === 'all' || collectBucket === 'failed') &&
+          idxInBucket >= offset &&
+          failedCases.length < limit
+        ) {
+          const evals: HypothesisConditionEvaluation[] = new Array(condCount);
+          for (let i = 0; i < condCount; i++) {
+            evals[i] = evaluatePreparedConditionRecord(
+              preparedConditions[i],
+              surah,
+              verse,
+              word,
+              letter
+            );
+          }
+          const surahLabel = getFormattedSurah(surah);
+          failedCases.push({
+            surahNumber: surah.surahNumber,
+            surahName: surah.surahName,
+            verseNumber: verse?.verseNumberInSurah,
+            localPosition,
+            globalPosition,
+            displayText: buildElementDisplayText(
+              hypothesis.elementKind,
+              surahLabel,
+              verse,
+              word,
+              letter
+            ),
+            contextSnippet: includeContextSnippet
+              ? buildElementContextSnippet(hypothesis.elementKind, surah, verse)
+              : '',
+            passed: false,
+            conditionEvaluations: evals,
+          });
+        }
       }
     }
   );
 
-  const totalEvaluated = matchedCases.length + failedCases.length;
-  const matchRate = totalEvaluated > 0 ? (matchedCases.length / totalEvaluated) * 100 : 0;
+  const totalEvaluated = matchedCount + failedCount;
+  const matchRate = totalEvaluated > 0 ? (matchedCount / totalEvaluated) * 100 : 0;
 
   return {
     hypothesis,
     statementText,
     totalEvaluated,
-    matchedCount: matchedCases.length,
-    failedCount: failedCases.length,
+    matchedCount,
+    failedCount,
     matchRate,
     matchedCases,
     failedCases,
