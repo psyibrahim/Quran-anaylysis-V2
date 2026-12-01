@@ -48,6 +48,7 @@ interface PrimeDistributionMapProps {
   onSortDirChange?: (dir: 'asc' | 'desc') => void;
   hideInlineFilters?: boolean;
   initialSmallSampleThreshold?: number;
+  initialTierFilter?: number | null;
 }
 
 /**
@@ -86,6 +87,7 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
   onSortDirChange,
   hideInlineFilters = false,
   initialSmallSampleThreshold,
+  initialTierFilter = null,
 }) => {
   const { isLight } = useTheme();
   const [internalElementKind, setInternalElementKind] = useState<Exclude<PrimeElementKind, 'surah'>>('word');
@@ -93,7 +95,7 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
   const [internalSortBy, setInternalSortBy] = useState<DistSortKey>('surah');
   const [internalSortDir, setInternalSortDir] = useState<'asc' | 'desc'>('asc');
   const [internalFilterMode, setInternalFilterMode] = useState<DistFilter>('all');
-  const [tierFilter, setTierFilter] = useState<number | null>(null);
+  const [tierFilter, setTierFilter] = useState<number | null>(initialTierFilter);
   const [viewMode, setViewMode] = useState<DistViewMode>('table');
   const [smallSampleThreshold, setSmallSampleThreshold] = useState<number>(() =>
     normalizeSmallSampleThreshold(initialSmallSampleThreshold)
@@ -115,29 +117,27 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
     [index, elementKind, coordinateMode]
   );
 
+  const baseFilteredRows = useMemo(() => {
+    return summary.rows.filter((r) => {
+      if (filterMode === 'prime-surahs' && !r.isSurahNumberPrime) return false;
+      if (filterMode === 'meccan' && !r.isMeccan) return false;
+      if (filterMode === 'medinan' && r.isMeccan) return false;
+      return true;
+    });
+  }, [summary.rows, filterMode]);
+
   const tierCounts = useMemo(() => {
     const counts = [0, 0, 0, 0, 0, 0, 0];
-    for (const r of summary.rows) {
+    for (const r of baseFilteredRows) {
       const stop = getHeatmapColorByPercentage(r.percentage, isLight);
       counts[stop.level] = (counts[stop.level] ?? 0) + 1;
     }
     return counts;
-  }, [summary.rows, isLight]);
+  }, [baseFilteredRows, isLight]);
 
-  const filteredAndSortedRows = useMemo(() => {
-    const filtered = summary.rows.filter((r) => {
-      if (filterMode === 'prime-surahs' && !r.isSurahNumberPrime) return false;
-      if (filterMode === 'meccan' && !r.isMeccan) return false;
-      if (filterMode === 'medinan' && r.isMeccan) return false;
-      if (tierFilter !== null) {
-        const stop = getHeatmapColorByPercentage(r.percentage, isLight);
-        if (stop.level !== tierFilter) return false;
-      }
-      return true;
-    });
-
+  const sortedAllRows = useMemo(() => {
     const mult = sortDir === 'asc' ? 1 : -1;
-    return [...filtered].sort((a, b) => {
+    return [...summary.rows].sort((a, b) => {
       switch (sortBy) {
         case 'count':
           return (a.primeCount - b.primeCount) * mult;
@@ -149,7 +149,27 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
           return (a.surahNumber - b.surahNumber) * mult;
       }
     });
-  }, [summary.rows, filterMode, tierFilter, isLight, sortBy, sortDir]);
+  }, [summary.rows, sortBy, sortDir]);
+
+  const filteredAndSortedRows = useMemo(() => {
+    return sortedAllRows.filter((r) => {
+      if (filterMode === 'prime-surahs' && !r.isSurahNumberPrime) return false;
+      if (filterMode === 'meccan' && !r.isMeccan) return false;
+      if (filterMode === 'medinan' && r.isMeccan) return false;
+      if (tierFilter !== null) {
+        const stop = getHeatmapColorByPercentage(r.percentage, isLight);
+        if (stop.level !== tierFilter) return false;
+      }
+      return true;
+    });
+  }, [sortedAllRows, filterMode, tierFilter, isLight]);
+
+  const matchingSurahSet = useMemo(
+    () => new Set(filteredAndSortedRows.map((r) => r.surahNumber)),
+    [filteredAndSortedRows]
+  );
+
+  const hasActiveFilter = filterMode !== 'all' || tierFilter !== null;
 
   const kindLabel =
     elementKind === 'verse' ? 'الآيات' : elementKind === 'word' ? 'الكلمات' : 'الوحدات الحرفية';
@@ -399,15 +419,26 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
             </span>
           </div>
 
-          {tierFilter !== null && (
-            <button
-              type="button"
-              onClick={() => setTierFilter(null)}
-              className="px-2.5 py-1 rounded-[4px] text-xs font-bold border border-[#1A5C5C] bg-[#E8F1EF] text-[#1A5C5C] dark:bg-[#1A5C5C]/30 dark:text-[#85C4BE] cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0"
-            >
-              <X className="w-3 h-3" />
-              <span>إلغاء تصفية الفئة</span>
-            </button>
+          {hasActiveFilter && (
+            <div className="flex items-center gap-2">
+              <span
+                data-testid="distribution-map-match-count"
+                className="text-[11px] font-mono tabular-nums font-bold px-2 py-1 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#1A5C5C] dark:text-[#79A9A0]"
+              >
+                {filteredAndSortedRows.length} / 114 سورة مطابقة
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setTierFilter(null);
+                  setFilterMode('all');
+                }}
+                className="px-2.5 py-1 rounded-[4px] text-xs font-bold border border-[#1A5C5C] bg-[#E8F1EF] text-[#1A5C5C] dark:bg-[#1A5C5C]/30 dark:text-[#85C4BE] cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0"
+              >
+                <X className="w-3 h-3" />
+                <span>إلغاء التصفية</span>
+              </button>
+            </div>
           )}
         </div>
 
@@ -450,27 +481,44 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
           })}
         </div>
 
-        {/* 114-Surah Color Heat Grid */}
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(2.35rem,1fr))] gap-1.5 pt-1">
-          {summary.rows.map((row) => {
+        {/* 114-Surah Color Heat Grid (reacts to filterMode, tierFilter, sortBy/sortDir, and smallSampleThreshold) */}
+        <div
+          data-testid="distribution-114-map"
+          className="grid grid-cols-[repeat(auto-fill,minmax(2.35rem,1fr))] gap-1.5 pt-1"
+        >
+          {sortedAllRows.map((row) => {
             const stop = getHeatmapColorByPercentage(row.percentage, isLight);
+            const isMatch = !hasActiveFilter || matchingSurahSet.has(row.surahNumber);
+            const isSmall = row.totalInSurah > 0 && row.totalInSurah <= smallSampleThreshold;
             return (
               <button
                 key={row.surahNumber}
                 type="button"
+                data-testid={`dist-map-cell-${row.surahNumber}`}
+                data-map-match={isMatch ? 'true' : 'false'}
                 onClick={() => onNavigateToSurahResults(elementKind, row.surahNumber)}
-                title={`${row.surahNumber}. ${formatSurahName(row.surahName)}: ${row.primeCount.toLocaleString()} من ${row.totalInSurah.toLocaleString()} (${row.percentage.toFixed(2)}%)`}
+                title={`${row.surahNumber}. ${formatSurahName(row.surahName)}: ${row.primeCount.toLocaleString()} من ${row.totalInSurah.toLocaleString()} (${row.percentage.toFixed(2)}%)${isSmall ? ` · مقام صغير ≤ ${smallSampleThreshold}` : ''}`}
                 style={{
-                  backgroundColor: stop.bg,
-                  color: stop.text,
-                  borderColor: row.isSurahNumberPrime
+                  backgroundColor: isMatch ? stop.bg : isLight ? '#F1ECE0' : '#121C1B',
+                  color: isMatch ? stop.text : isLight ? '#8A8375' : '#5E6D68',
+                  borderColor: !isMatch
                     ? isLight
-                      ? '#B8935F'
-                      : '#C5A16A'
-                    : stop.border,
+                      ? '#DED8C9'
+                      : '#263330'
+                    : row.isSurahNumberPrime
+                      ? isLight
+                        ? '#B8935F'
+                        : '#C5A16A'
+                      : stop.border,
                 }}
                 className={`h-8 rounded-[4px] border text-[11px] font-mono tabular-nums flex items-center justify-center cursor-pointer transition-all hover:ring-2 hover:ring-[#C5A16A] ${
-                  row.isSurahNumberPrime ? 'font-bold ring-1 ring-[#C5A16A]/60' : ''
+                  !isMatch
+                    ? 'opacity-25'
+                    : hasActiveFilter
+                      ? 'font-bold ring-2 ring-[#1A5C5C] dark:ring-[#C5A16A]'
+                      : row.isSurahNumberPrime
+                        ? 'font-bold ring-1 ring-[#C5A16A]/60'
+                        : ''
                 }`}
               >
                 {row.surahNumber}
@@ -528,7 +576,11 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
           </div>
         </div>
 
-        {viewMode === 'cards' ? (
+        {filteredAndSortedRows.length === 0 ? (
+          <div className="p-8 text-center text-sm text-[#53605E] dark:text-[#B7C1BC]">
+            لا توجد سور تطابق معايير التصفية الحالية.
+          </div>
+        ) : viewMode === 'cards' ? (
           <div className="p-3.5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
             {filteredAndSortedRows.map((row) => {
               const barWidth = computeProportionalBarWidth(row.percentage);

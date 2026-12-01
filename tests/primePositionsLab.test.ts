@@ -3684,6 +3684,88 @@ test('23. Batch 1 Navigation & Onboarding: 3-Group Sidebar, Unified Active State
   }
 });
 
+test('24. 114-Surah Heat Map reacts to tierFilter (5-8%), filterMode, and sortBy/sortDir', () => {
+  const hafsIndex = getCachedQuranicPositionIndex(HAFS_CORPUS, BASELINE_STANDARD_PROFILE);
+  const globalSummary = computePrimeDistribution(hafsIndex, 'word', 'global');
+  const noop = () => {};
+
+  // 1) Tier filter level 3 (5-8%) in global word mode affects 114-surah map cells and match counter
+  const tier3Html = renderToStaticMarkup(
+    React.createElement(PrimeDistributionMap, {
+      index: hafsIndex,
+      onNavigateToSurahResults: noop,
+      onOpenInReader: noop,
+      elementKind: 'word',
+      coordinateMode: 'global',
+      initialTierFilter: 3,
+    })
+  );
+
+  const tier3MapMatch = tier3Html.match(/data-testid="distribution-114-map"[^>]*>([\s\S]*?)<\/div><\/section>/);
+  assert.ok(tier3MapMatch, 'distribution-114-map must render');
+  const tier3MapHtml = tier3MapMatch[1];
+
+  const expectedTier3Surahs = globalSummary.rows.filter((r) => r.percentage >= 5 && r.percentage < 8);
+  assert.equal(expectedTier3Surahs.length, 18);
+  assert.match(
+    tier3Html,
+    new RegExp(`data-testid="distribution-map-match-count"[^>]*>${expectedTier3Surahs.length} / 114 سورة مطابقة`)
+  );
+
+  // Surah 1 (Al-Fatihah, 34.48% in global word mode) must NOT match 5-8% and must be dimmed
+  assert.match(
+    tier3MapHtml,
+    /data-testid="dist-map-cell-1"[^>]*data-map-match="false"[^>]*opacity-25/
+  );
+  // First 5-8% surah (e.g. Surah 44) MUST match
+  const sampleTier3Surah = expectedTier3Surahs[0];
+  assert.match(
+    tier3MapHtml,
+    new RegExp(`data-testid="dist-map-cell-${sampleTier3Surah.surahNumber}"[^>]*data-map-match="true"`)
+  );
+
+  // 1b) Empty tier (e.g. 5-8% in local word mode) dims all cells and shows 0 / 114 + empty message
+  const emptyTierHtml = renderToStaticMarkup(
+    React.createElement(PrimeDistributionMap, {
+      index: hafsIndex,
+      onNavigateToSurahResults: noop,
+      onOpenInReader: noop,
+      elementKind: 'word',
+      coordinateMode: 'local',
+      initialTierFilter: 3,
+    })
+  );
+  assert.match(emptyTierHtml, /data-testid="distribution-map-match-count"[^>]*>0 \/ 114 سورة مطابقة/);
+  assert.match(emptyTierHtml, /لا توجد سور تطابق معايير التصفية الحالية\./);
+
+  // 2) Filter mode 'prime-surahs' affects both the 114-surah map (Surah 1 dimmed, Surah 2 matched) and tierCounts
+  const primeSurahsHtml = renderToStaticMarkup(
+    React.createElement(PrimeDistributionMap, {
+      index: hafsIndex,
+      onNavigateToSurahResults: noop,
+      onOpenInReader: noop,
+      filterMode: 'prime-surahs',
+      sortBy: 'percentage',
+      sortDir: 'desc',
+    })
+  );
+  assert.match(
+    primeSurahsHtml,
+    /data-testid="distribution-map-match-count"[^>]*>30 \/ 114 سورة مطابقة/
+  );
+  const primeMapMatch = primeSurahsHtml.match(/data-testid="distribution-114-map"[^>]*>([\s\S]*?)<\/div><\/section>/);
+  assert.ok(primeMapMatch);
+  const primeMapHtml = primeMapMatch[1];
+  assert.match(primeMapHtml, /data-testid="dist-map-cell-1"[^>]*data-map-match="false"/);
+  assert.match(primeMapHtml, /data-testid="dist-map-cell-2"[^>]*data-map-match="true"/);
+
+  // 3) Sort order inside distribution-114-map follows sortBy='percentage' desc (Surah 1 appears before Surah 2)
+  const pos1 = primeMapHtml.indexOf('data-testid="dist-map-cell-1"');
+  const pos2 = primeMapHtml.indexOf('data-testid="dist-map-cell-2"');
+  assert.ok(pos1 >= 0 && pos2 >= 0 && pos1 < pos2, 'Higher percentage Surah 1 must precede Surah 2 in sorted map');
+});
+
+
 
 
 
