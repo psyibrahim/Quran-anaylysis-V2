@@ -30,6 +30,7 @@ import {
   evaluateNumericalRelation,
   evaluateHypothesis,
   formatHypothesisStatement,
+  assessHypothesisIntegrity,
 } from '../src/utils/primePositionsEngine';
 import { PrimeSurahsSection } from '../src/components/primePositions/PrimeSurahsSection';
 import { PrimeVersesSection } from '../src/components/primePositions/PrimeVersesSection';
@@ -772,5 +773,225 @@ test('12. Connected Surah Verse Coordinates: hidden by default, shown above sing
   assert.match(defaultHtml, /dir="rtl"/);
   assert.match(defaultHtml, /leading-\[2\.95\] sm:leading-\[3\.2\]/);
 });
+
+test('13. Hypothesis Integrity: blocks circular pre-filter & self-comparison discoveries while preserving independent tests & counterexamples', () => {
+  const hafsIndex = getCachedQuranicPositionIndex(HAFS_CORPUS, BASELINE_STANDARD_PROFILE);
+  const noop = () => {};
+
+  // 1. Pre-filter circularity across element kinds (surah, verse, word, letter)
+  const circularVerseLocal = evaluateHypothesis(hafsIndex, {
+    id: 'circ-verse-local',
+    title: 'circular verse local',
+    elementKind: 'verse',
+    scope: 'surah',
+    surahNumber: 1,
+    coordinateMode: 'local',
+    onlyPrimePositioned: true,
+    logicalOperator: 'AND',
+    conditions: [{ id: 'c1', property: 'verse_local_pos', operator: 'is_prime' }],
+  });
+  assert.equal(circularVerseLocal.matchRate, 100);
+  assert.equal(circularVerseLocal.totalEvaluated, 4);
+  assert.equal(circularVerseLocal.matchedCount, 4);
+  assert.equal(circularVerseLocal.failedCount, 0);
+  assert.equal(circularVerseLocal.integrity.status, 'prefilter_circular');
+  assert.equal(circularVerseLocal.integrity.isIndependentDiscovery, false);
+  assert.ok(circularVerseLocal.integrity.issues.some((i) => i.code === 'prefilter_same_property_prime'));
+
+  for (const [kind, coord, prop] of [
+    ['surah', 'local', 'surah_number'],
+    ['verse', 'global', 'verse_global_pos'],
+    ['word', 'local', 'word_local_pos'],
+    ['word', 'global', 'word_global_pos'],
+    ['letter', 'local', 'letter_local_pos'],
+    ['letter', 'global', 'letter_global_pos'],
+  ] as const) {
+    const assessment = assessHypothesisIntegrity({
+      id: `circ-${kind}-${coord}`,
+      title: '',
+      elementKind: kind,
+      scope: 'surah',
+      surahNumber: 2,
+      coordinateMode: coord,
+      onlyPrimePositioned: true,
+      logicalOperator: 'AND',
+      conditions: [{ id: 'c', property: prop, operator: 'is_prime' }],
+    });
+    assert.equal(assessment.status, 'prefilter_circular', `${kind}/${coord} must be flagged circular`);
+    assert.equal(assessment.isIndependentDiscovery, false);
+  }
+
+  // UI for circular hypothesis must NOT present "100.00% مطابقة" as a discovery
+  const circularUiHtml = renderToStaticMarkup(
+    React.createElement(PrimeHypothesisLab, {
+      index: hafsIndex,
+      activeMushafLabel: 'حفص عن عاصم',
+      activeProfileId: BASELINE_STANDARD_PROFILE.id,
+      activeProfileName: BASELINE_STANDARD_PROFILE.name,
+      onOpenInReader: noop,
+      initialHypothesis: circularVerseLocal.hypothesis,
+    })
+  );
+  assert.doesNotMatch(circularUiHtml, /100\.00% مطابقة/);
+  assert.match(circularUiHtml, /تحقق ناتج عن شرط تصفية مسبق/);
+  assert.match(circularUiHtml, /لا يُعد اكتشافاً مستقلاً/);
+
+  // 2. Self-comparison via eq_property and trivial/repetitive relations are flagged as tautological
+  const selfCompExplicit = evaluateHypothesis(hafsIndex, {
+    id: 'self-explicit',
+    title: 'self comp',
+    elementKind: 'word',
+    scope: 'surah',
+    surahNumber: 1,
+    coordinateMode: 'local',
+    onlyPrimePositioned: false,
+    logicalOperator: 'AND',
+    conditions: [
+      {
+        id: 'c-self',
+        property: 'word_char_count',
+        operator: 'eq_property',
+        targetProperty: 'word_char_count',
+      },
+    ],
+  });
+  assert.equal(selfCompExplicit.matchRate, 100);
+  assert.equal(selfCompExplicit.integrity.status, 'tautological');
+  assert.equal(selfCompExplicit.integrity.isIndependentDiscovery, false);
+  assert.ok(selfCompExplicit.integrity.issues.some((i) => i.code === 'self_property_comparison'));
+
+  const selfCompImplicit = assessHypothesisIntegrity({
+    id: 'self-implicit',
+    title: '',
+    elementKind: 'verse',
+    scope: 'surah',
+    surahNumber: 2,
+    coordinateMode: 'local',
+    onlyPrimePositioned: false,
+    logicalOperator: 'AND',
+    conditions: [{ id: 'c-self-2', property: 'verse_word_count', operator: 'eq_property' }],
+  });
+  assert.equal(selfCompImplicit.status, 'tautological');
+  assert.equal(selfCompImplicit.isIndependentDiscovery, false);
+
+  const duplicateCondition = assessHypothesisIntegrity({
+    id: 'dup-cond',
+    title: '',
+    elementKind: 'word',
+    scope: 'surah',
+    surahNumber: 1,
+    coordinateMode: 'local',
+    onlyPrimePositioned: true,
+    logicalOperator: 'AND',
+    conditions: [
+      { id: 'c1', property: 'word_char_count', operator: 'is_prime' },
+      { id: 'c2', property: 'word_char_count', operator: 'is_prime' },
+    ],
+  });
+  assert.equal(duplicateCondition.status, 'tautological');
+  assert.equal(duplicateCondition.isIndependentDiscovery, false);
+
+  const selfUiHtml = renderToStaticMarkup(
+    React.createElement(PrimeHypothesisLab, {
+      index: hafsIndex,
+      activeMushafLabel: 'حفص عن عاصم',
+      activeProfileId: BASELINE_STANDARD_PROFILE.id,
+      activeProfileName: BASELINE_STANDARD_PROFILE.name,
+      onOpenInReader: noop,
+      initialHypothesis: selfCompExplicit.hypothesis,
+    })
+  );
+  assert.doesNotMatch(selfUiHtml, /100\.00% مطابقة/);
+  assert.match(selfUiHtml, /علاقة حتمية أو تكرارية/);
+  assert.match(selfUiHtml, /disabled=""/);
+
+  // 3. Non-circular hypotheses continue working identically and are classified as independent
+  const independentWords = evaluateHypothesis(hafsIndex, {
+    id: 'indep-words',
+    title: 'independent word char primality on prime local words',
+    elementKind: 'word',
+    scope: 'surah',
+    surahNumber: 1,
+    coordinateMode: 'local',
+    onlyPrimePositioned: true,
+    logicalOperator: 'AND',
+    conditions: [{ id: 'c1', property: 'word_char_count', operator: 'is_prime' }],
+  });
+  assert.equal(independentWords.integrity.status, 'independent');
+  assert.equal(independentWords.integrity.isIndependentDiscovery, true);
+  assert.ok(independentWords.matchedCount > 0);
+  // 4. Counterexamples remain computed and exposed
+  assert.ok(independentWords.failedCount > 0);
+  assert.equal(independentWords.failedCases.length, independentWords.failedCount);
+  assert.equal(
+    independentWords.matchedCount + independentWords.failedCount,
+    independentWords.totalEvaluated
+  );
+
+  const independentUiHtml = renderToStaticMarkup(
+    React.createElement(PrimeHypothesisLab, {
+      index: hafsIndex,
+      activeMushafLabel: 'حفص عن عاصم',
+      activeProfileId: BASELINE_STANDARD_PROFILE.id,
+      activeProfileName: BASELINE_STANDARD_PROFILE.name,
+      onOpenInReader: noop,
+      initialHypothesis: independentWords.hypothesis,
+    })
+  );
+  assert.match(independentUiHtml, /فرضية مستقلة/);
+  assert.match(independentUiHtml, /فرضية مختبرة بصورة مستقلة/);
+  assert.match(independentUiHtml, /الحالات المخالفة \(الاستثناءات\)/);
+
+  // Even when a circular condition is combined with an independent one via AND, counterexamples are preserved
+  const mixedAnd = evaluateHypothesis(hafsIndex, {
+    id: 'mixed-and',
+    title: 'mixed',
+    elementKind: 'verse',
+    scope: 'surah',
+    surahNumber: 1,
+    coordinateMode: 'local',
+    onlyPrimePositioned: true,
+    logicalOperator: 'AND',
+    conditions: [
+      { id: 'c1', property: 'verse_local_pos', operator: 'is_prime' },
+      { id: 'c2', property: 'verse_word_count', operator: 'is_prime' },
+    ],
+  });
+  assert.equal(mixedAnd.integrity.status, 'prefilter_circular');
+  assert.equal(mixedAnd.integrity.isIndependentDiscovery, false);
+  assert.equal(mixedAnd.totalEvaluated, 4);
+  assert.ok(mixedAnd.failedCount > 0, 'Counterexamples must remain populated even when hypothesis is flagged');
+  assert.equal(mixedAnd.failedCases.length, mixedAnd.failedCount);
+
+  // 5. Switching filter type or coordinate mode produces consistent, non-misleading results
+  // Unfiltered verse_local_pos primality test in Al-Fatihah is a valid independent test (4 primes out of 7 verses)
+  const unfilteredVerseLocal = evaluateHypothesis(hafsIndex, {
+    ...circularVerseLocal.hypothesis,
+    id: 'unfiltered-verse-local',
+    onlyPrimePositioned: false,
+  });
+  assert.equal(unfilteredVerseLocal.totalEvaluated, 7);
+  assert.equal(unfilteredVerseLocal.matchedCount, 4);
+  assert.equal(unfilteredVerseLocal.failedCount, 3);
+  assert.equal(unfilteredVerseLocal.integrity.status, 'independent');
+  assert.equal(unfilteredVerseLocal.integrity.isIndependentDiscovery, true);
+
+  // Across the Quran, filtering by global prime position and testing local verse primality is NOT circular
+  const globalFilterLocalTestQuran = evaluateHypothesis(hafsIndex, {
+    id: 'global-filter-local-test-quran',
+    title: 'global filter vs local primality',
+    elementKind: 'verse',
+    scope: 'quran',
+    coordinateMode: 'global',
+    onlyPrimePositioned: true,
+    logicalOperator: 'AND',
+    conditions: [{ id: 'c1', property: 'verse_local_pos', operator: 'is_prime' }],
+  });
+  assert.equal(globalFilterLocalTestQuran.integrity.status, 'independent');
+  assert.equal(globalFilterLocalTestQuran.integrity.isIndependentDiscovery, true);
+  assert.ok(globalFilterLocalTestQuran.matchedCount > 0);
+  assert.ok(globalFilterLocalTestQuran.failedCount > 0);
+});
+
 
 

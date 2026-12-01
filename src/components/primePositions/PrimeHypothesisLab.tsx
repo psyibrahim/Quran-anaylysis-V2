@@ -1,7 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BookOpen, FlaskConical, Play, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  BookOpen,
+  FlaskConical,
+  Play,
+  Plus,
+  RotateCcw,
+  Save,
+  ShieldCheck,
+  Trash2,
+} from 'lucide-react';
 import { QuranicPositionIndex } from '../../utils/quranicPositionIndex';
 import {
+  assessHypothesisIntegrity,
   deleteSavedHypothesisEntry,
   evaluateHypothesis,
   formatHypothesisStatement,
@@ -11,6 +22,7 @@ import {
   HypothesisConditionOperator,
   HypothesisDefinition,
   HypothesisEvaluationResult,
+  HypothesisIntegrityStatus,
   loadSavedHypotheses,
   NumericPropertyKey,
   PrimeCoordinateMode,
@@ -41,12 +53,24 @@ interface PrimeHypothesisLabProps {
   onlyPrimePositioned?: boolean;
   onOnlyPrimePositionedChange?: (onlyPrime: boolean) => void;
   hideSidebarControls?: boolean;
+  initialHypothesis?: HypothesisDefinition;
 }
 
 const PAGE_SIZE = 20;
 
 function createConditionId(): string {
   return `cond_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function getIntegrityToneClasses(status: HypothesisIntegrityStatus): string {
+  switch (status) {
+    case 'independent':
+      return 'border-[#15803D]/35 bg-[#15803D]/8 text-[#15803D] dark:text-[#22C55E]';
+    case 'prefilter_circular':
+      return 'border-[#B45309]/45 bg-[#FEF3C7]/60 dark:bg-[#78350F]/25 text-[#92400E] dark:text-[#FBBF24]';
+    case 'tautological':
+      return 'border-[#BE123C]/40 bg-[#FFE4E6]/55 dark:bg-[#881337]/25 text-[#9F1239] dark:text-[#FDA4AF]';
+  }
 }
 
 function createInitialHypothesis(): HypothesisDefinition {
@@ -86,9 +110,14 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
   onlyPrimePositioned: controlledOnlyPrime,
   onOnlyPrimePositionedChange,
   hideSidebarControls = false,
+  initialHypothesis,
 }) => {
-  const [draft, setDraft] = useState<HypothesisDefinition>(createInitialHypothesis);
-  const [committed, setCommitted] = useState<HypothesisDefinition>(createInitialHypothesis);
+  const [draft, setDraft] = useState<HypothesisDefinition>(
+    () => initialHypothesis ?? createInitialHypothesis()
+  );
+  const [committed, setCommitted] = useState<HypothesisDefinition>(
+    () => initialHypothesis ?? createInitialHypothesis()
+  );
   const [savedList, setSavedList] = useState<SavedHypothesisEntry[]>(() => loadSavedHypotheses());
   const [caseTab, setCaseTab] = useState<'matched' | 'failed'>('matched');
   const [page, setPage] = useState(1);
@@ -152,6 +181,8 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
     [draft, index]
   );
 
+  const draftIntegrity = useMemo(() => assessHypothesisIntegrity(draft), [draft]);
+
   const result: HypothesisEvaluationResult = useMemo(
     () => evaluateHypothesis(index, committed),
     [index, committed]
@@ -169,14 +200,22 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
     setDraft((prev) => ({
       ...prev,
       elementKind: kind,
-      conditions: prev.conditions.map((c) => ({
-        ...c,
-        property: validKeys.has(c.property) ? c.property : fallbackProp,
-        targetProperty:
+      conditions: prev.conditions.map((c) => {
+        const nextProp = validKeys.has(c.property) ? c.property : fallbackProp;
+        const rawTarget =
           c.targetProperty && validKeys.has(c.targetProperty)
             ? c.targetProperty
-            : fallbackProp,
-      })),
+            : fallbackProp;
+        const distinctTarget =
+          rawTarget === nextProp
+            ? props.find((p) => p.key !== nextProp)?.key ?? rawTarget
+            : rawTarget;
+        return {
+          ...c,
+          property: nextProp,
+          targetProperty: distinctTarget,
+        };
+      }),
     }));
   };
 
@@ -194,10 +233,26 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
   };
 
   const handleUpdateCondition = (id: string, patch: Partial<HypothesisCondition>) => {
-    setDraft((prev) => ({
-      ...prev,
-      conditions: prev.conditions.map((c) => (c.id === id ? { ...c, ...patch } : c)),
-    }));
+    setDraft((prev) => {
+      const props = getPropertiesForElementKind(prev.elementKind);
+      return {
+        ...prev,
+        conditions: prev.conditions.map((c) => {
+          if (c.id !== id) return c;
+          const next = { ...c, ...patch };
+          if (next.operator === 'eq_property') {
+            const currentTarget = next.targetProperty ?? next.property;
+            if (currentTarget === next.property) {
+              const alt = props.find((p) => p.key !== next.property);
+              if (alt) {
+                next.targetProperty = alt.key;
+              }
+            }
+          }
+          return next;
+        }),
+      };
+    });
   };
 
   const handleRemoveCondition = (id: string) => {
@@ -299,8 +354,17 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
               بناء فرضيات مركبة بشروط رياضية متعددة واختبارها بدقة مع عرض الحالات المحققة والحالات المخالفة دون إخفاء
             </p>
           </div>
-          <span className="text-xs font-mono tabular-nums px-2.5 py-1 rounded-[4px] border border-[#C5A16A]/50 bg-[#F5F2E9] dark:bg-[#121C1B] text-[#8C6B37] dark:text-[#C5A16A] font-bold shrink-0">
-            {result.matchRate.toFixed(2)}% مطابقة
+          <span
+            data-testid="hypothesis-result-badge"
+            className={`text-xs font-mono tabular-nums px-2.5 py-1 rounded-[4px] border font-bold shrink-0 ${
+              result.integrity.isIndependentDiscovery
+                ? 'border-[#C5A16A]/50 bg-[#F5F2E9] dark:bg-[#121C1B] text-[#8C6B37] dark:text-[#C5A16A]'
+                : getIntegrityToneClasses(result.integrity.status)
+            }`}
+          >
+            {result.integrity.isIndependentDiscovery
+              ? `فرضية مستقلة · ${result.matchRate.toFixed(2)}% مطابقة`
+              : `${result.integrity.label} (لا يُعد اكتشافاً مستقلاً)`}
           </span>
         </div>
 
@@ -429,82 +493,25 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
               const opDef =
                 HYPOTHESIS_OPERATORS.find((o) => o.value === cond.operator) ||
                 HYPOTHESIS_OPERATORS[0];
+              const isFlaggedCondition = draftIntegrity.affectedConditionIds.includes(cond.id);
+              const conditionIssue = draftIntegrity.issues.find((i) => i.conditionId === cond.id);
               return (
-                <div key={cond.id} className="flex flex-wrap items-center gap-2 p-2.5">
-                  <span className="text-[11px] font-mono text-[#4D6260] dark:text-[#8B9B96] w-6">
-                    #{idx + 1}
-                  </span>
+                <div
+                  key={cond.id}
+                  className={`p-2.5 space-y-1.5 ${
+                    isFlaggedCondition ? 'bg-[#FEF3C7]/35 dark:bg-[#78350F]/15' : ''
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] font-mono text-[#4D6260] dark:text-[#8B9B96] w-6">
+                      #{idx + 1}
+                    </span>
 
-                  <select
-                    value={cond.property}
-                    onChange={(e) =>
-                      handleUpdateCondition(cond.id, {
-                        property: e.target.value as NumericPropertyKey,
-                      })
-                    }
-                    className="w-full sm:w-auto sm:flex-1 max-w-full px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#122B2A] dark:text-[#F4F0E7]"
-                  >
-                    {availableProps.map((p) => (
-                      <option key={p.key} value={p.key}>
-                        {p.label}
-                      </option>
-                    ))}
-                  </select>
-
-                  <select
-                    value={cond.operator}
-                    onChange={(e) =>
-                      handleUpdateCondition(cond.id, {
-                        operator: e.target.value as HypothesisConditionOperator,
-                      })
-                    }
-                    className="w-full sm:w-auto max-w-full px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#122B2A] dark:text-[#F4F0E7]"
-                  >
-                    {HYPOTHESIS_OPERATORS.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </select>
-
-                  {opDef.needsDivisor && (
-                    <div className="flex items-center gap-1">
-                      <span className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">على:</span>
-                      <input
-                        type="number"
-                        value={cond.divisor ?? 2}
-                        onChange={(e) =>
-                          handleUpdateCondition(cond.id, {
-                            divisor: parseInt(e.target.value, 10) || 1,
-                          })
-                        }
-                        className="w-20 px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]"
-                      />
-                    </div>
-                  )}
-
-                  {opDef.needsTargetValue && (
-                    <div className="flex items-center gap-1">
-                      <span className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">القيمة:</span>
-                      <input
-                        type="number"
-                        value={cond.targetValue ?? 0}
-                        onChange={(e) =>
-                          handleUpdateCondition(cond.id, {
-                            targetValue: parseInt(e.target.value, 10) || 0,
-                          })
-                        }
-                        className="w-24 px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]"
-                      />
-                    </div>
-                  )}
-
-                  {opDef.needsTargetProperty && (
                     <select
-                      value={cond.targetProperty ?? availableProps[0].key}
+                      value={cond.property}
                       onChange={(e) =>
                         handleUpdateCondition(cond.id, {
-                          targetProperty: e.target.value as NumericPropertyKey,
+                          property: e.target.value as NumericPropertyKey,
                         })
                       }
                       className="w-full sm:w-auto sm:flex-1 max-w-full px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#122B2A] dark:text-[#F4F0E7]"
@@ -515,17 +522,98 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
                         </option>
                       ))}
                     </select>
-                  )}
 
-                  {draft.conditions.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveCondition(cond.id)}
-                      aria-label="حذف الشرط"
-                      className="p-1.5 rounded-[5px] text-[#BE123C] dark:text-[#F43F5E] hover:bg-[#BE123C]/10 cursor-pointer"
+                    <select
+                      value={cond.operator}
+                      onChange={(e) =>
+                        handleUpdateCondition(cond.id, {
+                          operator: e.target.value as HypothesisConditionOperator,
+                        })
+                      }
+                      className="w-full sm:w-auto max-w-full px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#122B2A] dark:text-[#F4F0E7]"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                      {HYPOTHESIS_OPERATORS.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+
+                    {opDef.needsDivisor && (
+                      <div className="flex items-center gap-1">
+                        <span className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">على:</span>
+                        <input
+                          type="number"
+                          value={cond.divisor ?? 2}
+                          onChange={(e) =>
+                            handleUpdateCondition(cond.id, {
+                              divisor: parseInt(e.target.value, 10) || 1,
+                            })
+                          }
+                          className="w-20 px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]"
+                        />
+                      </div>
+                    )}
+
+                    {opDef.needsTargetValue && (
+                      <div className="flex items-center gap-1">
+                        <span className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">القيمة:</span>
+                        <input
+                          type="number"
+                          value={cond.targetValue ?? 0}
+                          onChange={(e) =>
+                            handleUpdateCondition(cond.id, {
+                              targetValue: parseInt(e.target.value, 10) || 0,
+                            })
+                          }
+                          className="w-24 px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]"
+                        />
+                      </div>
+                    )}
+
+                    {opDef.needsTargetProperty && (
+                      <select
+                        value={
+                          cond.targetProperty ??
+                          availableProps.find((p) => p.key !== cond.property)?.key ??
+                          availableProps[0].key
+                        }
+                        onChange={(e) =>
+                          handleUpdateCondition(cond.id, {
+                            targetProperty: e.target.value as NumericPropertyKey,
+                          })
+                        }
+                        className="w-full sm:w-auto sm:flex-1 max-w-full px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#122B2A] dark:text-[#F4F0E7]"
+                      >
+                        {availableProps.map((p) => (
+                          <option
+                            key={p.key}
+                            value={p.key}
+                            disabled={p.key === cond.property}
+                          >
+                            {p.key === cond.property
+                              ? `${p.label} (نفس الخاصية — غير متاح للمقارنة)`
+                              : p.label}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+
+                    {draft.conditions.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveCondition(cond.id)}
+                        aria-label="حذف الشرط"
+                        className="p-1.5 rounded-[5px] text-[#BE123C] dark:text-[#F43F5E] hover:bg-[#BE123C]/10 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  {conditionIssue && (
+                    <p className="text-[11px] text-[#92400E] dark:text-[#FBBF24] pr-8">
+                      {conditionIssue.message}
+                    </p>
                   )}
                 </div>
               );
@@ -533,12 +621,27 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
           </div>
         </div>
 
-        {/* Live Neutral Statement Preview + Actions */}
+        {/* Live Neutral Statement Preview + Integrity Preview + Actions */}
         <div className="px-4 py-3.5 sm:px-6 space-y-3">
           <div className="text-xs text-[#122B2A] dark:text-[#F4F0E7] leading-relaxed">
             <span className="font-bold text-[#1A5C5C] dark:text-[#79A9A0] ml-1">صياغة الفرضية:</span>
             <span>{previewStatement}</span>
           </div>
+
+          {!draftIntegrity.isIndependentDiscovery && (
+            <div
+              data-testid="draft-integrity-warning"
+              className={`px-3 py-2 rounded-[6px] border text-xs flex items-start gap-2 ${getIntegrityToneClasses(
+                draftIntegrity.status
+              )}`}
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <div className="space-y-0.5 min-w-0">
+                <div className="font-bold">{draftIntegrity.label}</div>
+                <p className="leading-relaxed opacity-95">{draftIntegrity.summary}</p>
+              </div>
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70">
             <div className="flex flex-wrap items-center gap-2">
@@ -610,6 +713,37 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
               },
             ]}
           />
+        </div>
+
+        {/* Methodological Integrity Classification Strip */}
+        <div
+          data-testid="hypothesis-integrity-banner"
+          className={`px-4 py-3 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] text-xs flex items-start gap-2.5 ${getIntegrityToneClasses(
+            result.integrity.status
+          )}`}
+        >
+          {result.integrity.isIndependentDiscovery ? (
+            <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
+          ) : (
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          )}
+          <div className="space-y-1 min-w-0">
+            <div className="font-bold">
+              حالة الفرضية: {result.integrity.label}
+              {result.integrity.isIndependentDiscovery
+                ? ` (${result.matchRate.toFixed(2)}% مطابقة)`
+                : ' — النتيجة غير معتبرة اكتشافاً مستقلاً'}
+            </div>
+            {result.integrity.issues.length > 0 ? (
+              <ul className="space-y-0.5 list-disc pr-4 opacity-95">
+                {result.integrity.issues.map((issue, idx) => (
+                  <li key={`${issue.code}-${idx}`}>{issue.message}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="opacity-90">{result.integrity.summary}</p>
+            )}
+          </div>
         </div>
 
         {pagedCases.length === 0 ? (
@@ -716,30 +850,34 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
           </p>
         ) : (
           <div className="divide-y divide-[#DED8C9]/70 dark:divide-[#33433F]/70">
-            {savedList.map((entry) => (
-              <div
-                key={entry.hypothesis.id}
-                className="px-4 py-3.5 sm:px-6 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs"
-              >
-                <div className="space-y-1 min-w-0">
-                  <div className="font-bold text-sm text-[#122B2A] dark:text-[#F4F0E7]">
-                    {entry.hypothesis.title}
+            {savedList.map((entry) => {
+              const savedIntegrity = assessHypothesisIntegrity(entry.hypothesis);
+              return (
+                <div
+                  key={entry.hypothesis.id}
+                  className="px-4 py-3.5 sm:px-6 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="font-bold text-sm text-[#122B2A] dark:text-[#F4F0E7]">
+                      {entry.hypothesis.title}
+                    </div>
+                    <div className="text-[#162E2D] dark:text-[#B7C1BC]">
+                      {formatHypothesisStatement(entry.hypothesis)}
+                    </div>
+                    <div className="font-mono tabular-nums text-[11px] text-[#4D6260] dark:text-[#8B9B96] flex flex-wrap items-center gap-2">
+                      <span>آخر تشغيل: {entry.lastRun.mushafType}</span>
+                      <span className="text-[#C5A16A]">·</span>
+                      <span>{entry.lastRun.profileName}</span>
+                      <span className="text-[#C5A16A]">·</span>
+                      <span>
+                        {savedIntegrity.isIndependentDiscovery
+                          ? `محقق ${entry.lastRun.matchedCount.toLocaleString()} / ${entry.lastRun.totalEvaluated.toLocaleString()} (${entry.lastRun.matchRate.toFixed(1)}%)`
+                          : `${savedIntegrity.label} (محقق ${entry.lastRun.matchedCount.toLocaleString()} / ${entry.lastRun.totalEvaluated.toLocaleString()})`}
+                      </span>
+                      <span className="text-[#C5A16A]">·</span>
+                      <span>مخالف {entry.lastRun.failedCount.toLocaleString()}</span>
+                    </div>
                   </div>
-                  <div className="text-[#162E2D] dark:text-[#B7C1BC]">
-                    {formatHypothesisStatement(entry.hypothesis)}
-                  </div>
-                  <div className="font-mono tabular-nums text-[11px] text-[#4D6260] dark:text-[#8B9B96] flex flex-wrap items-center gap-2">
-                    <span>آخر تشغيل: {entry.lastRun.mushafType}</span>
-                    <span className="text-[#C5A16A]">·</span>
-                    <span>{entry.lastRun.profileName}</span>
-                    <span className="text-[#C5A16A]">·</span>
-                    <span>
-                      محقق {entry.lastRun.matchedCount.toLocaleString()} / {entry.lastRun.totalEvaluated.toLocaleString()} ({entry.lastRun.matchRate.toFixed(1)}%)
-                    </span>
-                    <span className="text-[#C5A16A]">·</span>
-                    <span>مخالف {entry.lastRun.failedCount.toLocaleString()}</span>
-                  </div>
-                </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
@@ -770,8 +908,9 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
-              </div>
-            ))}
+                </div>
+              );
+            })}
           </div>
         )}
       </section>

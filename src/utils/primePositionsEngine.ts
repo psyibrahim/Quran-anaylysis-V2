@@ -1096,6 +1096,36 @@ export interface HypothesisCaseRecord {
   conditionEvaluations: HypothesisConditionEvaluation[];
 }
 
+export type HypothesisIntegrityStatus =
+  | 'independent'
+  | 'prefilter_circular'
+  | 'tautological';
+
+export type HypothesisIntegrityIssueCode =
+  | 'prefilter_same_property_prime'
+  | 'prefilter_same_property_not_prime'
+  | 'self_property_comparison'
+  | 'trivial_divisor_one'
+  | 'duplicate_condition'
+  | 'contradictory_or_complementary_conditions'
+  | 'deterministic_first_surah_local_global'
+  | 'no_conditions';
+
+export interface HypothesisIntegrityIssue {
+  code: HypothesisIntegrityIssueCode;
+  conditionId?: string;
+  message: string;
+}
+
+export interface HypothesisIntegrityAssessment {
+  status: HypothesisIntegrityStatus;
+  isIndependentDiscovery: boolean;
+  label: string;
+  summary: string;
+  issues: HypothesisIntegrityIssue[];
+  affectedConditionIds: string[];
+}
+
 export interface HypothesisEvaluationResult {
   hypothesis: HypothesisDefinition;
   statementText: string;
@@ -1105,6 +1135,7 @@ export interface HypothesisEvaluationResult {
   matchRate: number;
   matchedCases: HypothesisCaseRecord[];
   failedCases: HypothesisCaseRecord[];
+  integrity: HypothesisIntegrityAssessment;
 }
 
 export interface SavedHypothesisEntry {
@@ -1279,12 +1310,239 @@ function evaluateSingleCondition(
   }
 }
 
+export function getFilteredPositionPropertyKey(
+  elementKind: PrimeElementKind,
+  coordinateMode: PrimeCoordinateMode
+): NumericPropertyKey {
+  switch (elementKind) {
+    case 'surah':
+      return 'surah_number';
+    case 'verse':
+      return coordinateMode === 'local' ? 'verse_local_pos' : 'verse_global_pos';
+    case 'word':
+      return coordinateMode === 'local' ? 'word_local_pos' : 'word_global_pos';
+    case 'letter':
+      return coordinateMode === 'local' ? 'letter_local_pos' : 'letter_global_pos';
+  }
+}
+
+function isSameUnitLocalGlobalPair(
+  a: NumericPropertyKey,
+  b: NumericPropertyKey
+): boolean {
+  const pairs: Array<[NumericPropertyKey, NumericPropertyKey]> = [
+    ['verse_local_pos', 'verse_global_pos'],
+    ['word_local_pos', 'word_global_pos'],
+    ['letter_local_pos', 'letter_global_pos'],
+  ];
+  return pairs.some(([x, y]) => (a === x && b === y) || (a === y && b === x));
+}
+
+function normalizeConditionSignature(cond: HypothesisCondition): string {
+  switch (cond.operator) {
+    case 'is_prime':
+    case 'is_not_prime':
+      return `${cond.property}:${cond.operator}`;
+    case 'eq':
+    case 'gt':
+    case 'lt': {
+      const target = Number.isFinite(cond.targetValue) ? (cond.targetValue as number) : 0;
+      return `${cond.property}:${cond.operator}:${target}`;
+    }
+    case 'divisible_by': {
+      const div =
+        Number.isFinite(cond.divisor) && (cond.divisor as number) !== 0
+          ? Math.abs(cond.divisor as number)
+          : 2;
+      return `${cond.property}:divisible_by:${div}`;
+    }
+    case 'mod_eq': {
+      const div =
+        Number.isFinite(cond.divisor) && (cond.divisor as number) !== 0
+          ? Math.abs(cond.divisor as number)
+          : 2;
+      const target = Number.isFinite(cond.targetValue) ? (cond.targetValue as number) : 0;
+      return `${cond.property}:mod_eq:${div}:${target}`;
+    }
+    case 'eq_property': {
+      const targetProp = cond.targetProperty ?? cond.property;
+      const sorted = [cond.property, targetProp].sort();
+      return `eq_property:${sorted[0]}:${sorted[1]}`;
+    }
+  }
+}
+
+export function assessHypothesisIntegrity(
+  hypothesis: HypothesisDefinition
+): HypothesisIntegrityAssessment {
+  const issues: HypothesisIntegrityIssue[] = [];
+  const affectedConditionIds = new Set<string>();
+
+  if (hypothesis.conditions.length === 0) {
+    issues.push({
+      code: 'no_conditions',
+      message: 'لم يُحدد أي شرط رياضي للفرضية، فتتحقق تلقائياً لجميع العناصر دون اختبار فعلي.',
+    });
+  }
+
+  const filteredProp = getFilteredPositionPropertyKey(
+    hypothesis.elementKind,
+    hypothesis.coordinateMode
+  );
+  const isFirstSurahScope =
+    hypothesis.scope === 'surah' && (hypothesis.surahNumber ?? 1) === 1;
+
+  for (const cond of hypothesis.conditions) {
+    const propLabel = getPropertyDescriptor(cond.property).shortLabel;
+
+    // 1. Pre-filter circularity check
+    if (hypothesis.onlyPrimePositioned) {
+      const matchesFilteredProperty =
+        cond.property === filteredProp ||
+        (isFirstSurahScope && isSameUnitLocalGlobalPair(cond.property, filteredProp));
+
+      if (matchesFilteredProperty && cond.operator === 'is_prime') {
+        affectedConditionIds.add(cond.id);
+        issues.push({
+          code: 'prefilter_same_property_prime',
+          conditionId: cond.id,
+          message: `الشرط الخاص بـ «${propLabel}» يختبر أولية الموضع نفسه الذي استُخدم لتصفية العناصر مسبقاً («ذات موضع أولي فقط»)، لذا فإن التحقق ناتج عن التصفية المسبقة وليس اكتشافاً مستقلاً.`,
+        });
+      } else if (matchesFilteredProperty && cond.operator === 'is_not_prime') {
+        affectedConditionIds.add(cond.id);
+        issues.push({
+          code: 'prefilter_same_property_not_prime',
+          conditionId: cond.id,
+          message: `الشرط يختبر عدم أولية «${propLabel}» على عينة مفلترة مسبقاً بأولية الموضع نفسه، ما يجعل الإخفاق (0%) حتمياً بسبب شرط التصفية المسبق.`,
+        });
+      }
+    }
+
+    // 2. Trivial self-comparison or first-surah local/global identity via eq_property
+    if (cond.operator === 'eq_property') {
+      const targetProp = cond.targetProperty ?? cond.property;
+      if (cond.property === targetProp) {
+        affectedConditionIds.add(cond.id);
+        issues.push({
+          code: 'self_property_comparison',
+          conditionId: cond.id,
+          message: `مقارنة الخاصية «${propLabel}» بنفسها علاقة تطابق حتمية (100% دائماً) ولا تقدم اكتشافاً مستقلاً.`,
+        });
+      } else if (isFirstSurahScope && isSameUnitLocalGlobalPair(cond.property, targetProp)) {
+        const targetLabel = getPropertyDescriptor(targetProp).shortLabel;
+        affectedConditionIds.add(cond.id);
+        issues.push({
+          code: 'deterministic_first_surah_local_global',
+          conditionId: cond.id,
+          message: `في سورة الفاتحة يتطابق «${propLabel}» مع «${targetLabel}» بحكم الترقيم المبدئي للسورة الأولى، فالمساواة بينهما حتمية بالتعريف.`,
+        });
+      }
+    }
+
+    // 3. Trivial divisor 1 in divisibility / modulo operators
+    if (
+      (cond.operator === 'divisible_by' || cond.operator === 'mod_eq') &&
+      cond.divisor !== undefined &&
+      Number.isFinite(cond.divisor) &&
+      Math.abs(cond.divisor) === 1
+    ) {
+      affectedConditionIds.add(cond.id);
+      issues.push({
+        code: 'trivial_divisor_one',
+        conditionId: cond.id,
+        message: `القسمة على 1 في شرط «${propLabel}» ذات نتيجة حتمية لجميع الأعداد الصحيحة ولا تشكل اختباراً مستقلاً.`,
+      });
+    }
+  }
+
+  // 4. Repetitive (duplicate) conditions
+  const seenSignatures = new Map<string, string>();
+  for (const cond of hypothesis.conditions) {
+    const sig = normalizeConditionSignature(cond);
+    const firstId = seenSignatures.get(sig);
+    if (firstId) {
+      affectedConditionIds.add(firstId);
+      affectedConditionIds.add(cond.id);
+      const propLabel = getPropertyDescriptor(cond.property).shortLabel;
+      issues.push({
+        code: 'duplicate_condition',
+        conditionId: cond.id,
+        message: `الشرط المرتبط بـ «${propLabel}» مكرر مع شرط آخر مطابق له ولا يضيف اختباراً مستقلاً.`,
+      });
+    } else {
+      seenSignatures.set(sig, cond.id);
+    }
+  }
+
+  // 5. Complementary / contradictory prime vs non-prime on the same property
+  const primeProps = new Map<NumericPropertyKey, string>();
+  const nonPrimeProps = new Map<NumericPropertyKey, string>();
+  for (const cond of hypothesis.conditions) {
+    if (cond.operator === 'is_prime') primeProps.set(cond.property, cond.id);
+    if (cond.operator === 'is_not_prime') nonPrimeProps.set(cond.property, cond.id);
+  }
+  for (const [prop, primeId] of primeProps.entries()) {
+    const nonPrimeId = nonPrimeProps.get(prop);
+    if (nonPrimeId) {
+      affectedConditionIds.add(primeId);
+      affectedConditionIds.add(nonPrimeId);
+      const propLabel = getPropertyDescriptor(prop).shortLabel;
+      issues.push({
+        code: 'contradictory_or_complementary_conditions',
+        conditionId: nonPrimeId,
+        message:
+          hypothesis.logicalOperator === 'OR'
+            ? `الجمع بـ (أو) بين كون «${propLabel}» أولياً وغير أولي يحقق 100% حتمياً بالتعريف.`
+            : `الجمع بـ (و) بين كون «${propLabel}» أولياً وغير أولي متناقض منطقياً (0% حتمياً بالتعريف).`,
+      });
+    }
+  }
+
+  const hasPrefilterIssue = issues.some(
+    (i) =>
+      i.code === 'prefilter_same_property_prime' ||
+      i.code === 'prefilter_same_property_not_prime'
+  );
+
+  if (hasPrefilterIssue) {
+    return {
+      status: 'prefilter_circular',
+      isIndependentDiscovery: false,
+      label: 'تحقق ناتج عن شرط تصفية مسبق',
+      summary: issues[0].message,
+      issues,
+      affectedConditionIds: Array.from(affectedConditionIds),
+    };
+  }
+
+  if (issues.length > 0) {
+    return {
+      status: 'tautological',
+      isIndependentDiscovery: false,
+      label: 'علاقة حتمية أو تكرارية غير مستقلة',
+      summary: issues[0].message,
+      issues,
+      affectedConditionIds: Array.from(affectedConditionIds),
+    };
+  }
+
+  return {
+    status: 'independent',
+    isIndependentDiscovery: true,
+    label: 'فرضية مختبرة بصورة مستقلة',
+    summary: 'الشروط مستقلة عن التصفية المسبقة ولا تحتوي على مقارنات حتمية أو تكرارية.',
+    issues: [],
+    affectedConditionIds: [],
+  };
+}
+
 export function evaluateHypothesis(
   index: QuranicPositionIndex,
   hypothesis: HypothesisDefinition
 ): HypothesisEvaluationResult {
   const matchedCases: HypothesisCaseRecord[] = [];
   const failedCases: HypothesisCaseRecord[] = [];
+  const integrity = assessHypothesisIntegrity(hypothesis);
 
   const statementText = formatHypothesisStatement(hypothesis, (num) => {
     const b = index.getSurahBounds(num);
@@ -1339,6 +1597,7 @@ export function evaluateHypothesis(
     matchRate,
     matchedCases,
     failedCases,
+    integrity,
   };
 }
 
