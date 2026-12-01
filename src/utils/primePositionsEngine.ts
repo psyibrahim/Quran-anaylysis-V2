@@ -1138,19 +1138,40 @@ export interface HypothesisEvaluationResult {
   integrity: HypothesisIntegrityAssessment;
 }
 
+export interface SavedHypothesisLastRun {
+  mushafType: string;
+  mushafId?: 'kufi' | 'madani';
+  profileId: string;
+  profileName: string;
+  surahName?: string;
+  statementText?: string;
+  integrityStatus?: HypothesisIntegrityStatus;
+  integrityLabel?: string;
+  totalEvaluated: number;
+  matchedCount: number;
+  failedCount: number;
+  matchRate: number;
+  executedAt: string;
+}
+
 export interface SavedHypothesisEntry {
   hypothesis: HypothesisDefinition;
   savedAt: string;
-  lastRun: {
-    mushafType: string;
-    profileId: string;
-    profileName: string;
-    totalEvaluated: number;
-    matchedCount: number;
-    failedCount: number;
-    matchRate: number;
-    executedAt: string;
-  };
+  isLegacy?: boolean;
+  lastRun: SavedHypothesisLastRun;
+}
+
+export interface SavedHypothesesLoadReport {
+  entries: SavedHypothesisEntry[];
+  corruptedCount: number;
+  legacyCount: number;
+  errorMessage?: string;
+}
+
+export interface HypothesisPersistenceResult {
+  ok: boolean;
+  entries: SavedHypothesisEntry[];
+  errorMessage?: string;
 }
 
 function formatConditionPhrase(cond: HypothesisCondition): string {
@@ -1601,46 +1622,492 @@ export function evaluateHypothesis(
   };
 }
 
-// Hypothesis localStorage persistence
+// Hypothesis localStorage persistence & schema validation
 const SAVED_HYPOTHESES_STORAGE_KEY = 'prime_positions_saved_hypotheses_v1';
 
-export function loadSavedHypotheses(): SavedHypothesisEntry[] {
+const VALID_ELEMENT_KINDS = new Set<PrimeElementKind>(['surah', 'verse', 'word', 'letter']);
+const VALID_SCOPES = new Set<PrimeScope>(['quran', 'surah']);
+const VALID_COORDINATE_MODES = new Set<PrimeCoordinateMode>(['local', 'global']);
+const VALID_LOGICAL_OPS = new Set<'AND' | 'OR'>(['AND', 'OR']);
+const VALID_CONDITION_OPS = new Set<HypothesisConditionOperator>([
+  'eq',
+  'gt',
+  'lt',
+  'is_prime',
+  'is_not_prime',
+  'divisible_by',
+  'mod_eq',
+  'eq_property',
+]);
+const VALID_PROPERTY_KEYS = new Set<NumericPropertyKey>(NUMERIC_PROPERTIES.map((p) => p.key));
+const VALID_INTEGRITY_STATUSES = new Set<HypothesisIntegrityStatus>([
+  'independent',
+  'prefilter_circular',
+  'tautological',
+]);
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function parseSavedCondition(
+  raw: unknown,
+  idx: number
+): { condition: HypothesisCondition; usedLegacyFallback: boolean } | null {
+  if (!isPlainObject(raw)) return null;
+  if (typeof raw.property !== 'string' || !VALID_PROPERTY_KEYS.has(raw.property as NumericPropertyKey)) {
+    return null;
+  }
+  if (
+    typeof raw.operator !== 'string' ||
+    !VALID_CONDITION_OPS.has(raw.operator as HypothesisConditionOperator)
+  ) {
+    return null;
+  }
+
+  let usedLegacyFallback = false;
+  let id: string;
+  if (typeof raw.id === 'string' && raw.id.trim().length > 0) {
+    id = raw.id;
+  } else if (raw.id === undefined) {
+    id = `legacy_cond_${idx + 1}`;
+    usedLegacyFallback = true;
+  } else {
+    return null;
+  }
+
+  if (raw.targetValue !== undefined && (typeof raw.targetValue !== 'number' || !Number.isFinite(raw.targetValue))) {
+    return null;
+  }
+  if (raw.divisor !== undefined && (typeof raw.divisor !== 'number' || !Number.isFinite(raw.divisor))) {
+    return null;
+  }
+  if (
+    raw.targetProperty !== undefined &&
+    (typeof raw.targetProperty !== 'string' || !VALID_PROPERTY_KEYS.has(raw.targetProperty as NumericPropertyKey))
+  ) {
+    return null;
+  }
+
+  return {
+    condition: {
+      id,
+      property: raw.property as NumericPropertyKey,
+      operator: raw.operator as HypothesisConditionOperator,
+      ...(typeof raw.targetValue === 'number' ? { targetValue: raw.targetValue } : {}),
+      ...(typeof raw.divisor === 'number' ? { divisor: raw.divisor } : {}),
+      ...(typeof raw.targetProperty === 'string'
+        ? { targetProperty: raw.targetProperty as NumericPropertyKey }
+        : {}),
+    },
+    usedLegacyFallback,
+  };
+}
+
+export function parseSavedHypothesisEntry(raw: unknown): SavedHypothesisEntry | null {
+  if (!isPlainObject(raw)) return null;
+
+  let isLegacy = false;
+  // Support both standard { hypothesis, savedAt, lastRun } and legacy top-level HypothesisDefinition
+  const rawHypUnknown = isPlainObject(raw.hypothesis)
+    ? raw.hypothesis
+    : raw.hypothesis === undefined && typeof raw.elementKind === 'string' && Array.isArray(raw.conditions)
+      ? ((isLegacy = true), raw)
+      : null;
+
+  if (!isPlainObject(rawHypUnknown)) return null;
+
+  if (typeof rawHypUnknown.id !== 'string' || rawHypUnknown.id.trim().length === 0) {
+    return null;
+  }
+  if (
+    typeof rawHypUnknown.elementKind !== 'string' ||
+    !VALID_ELEMENT_KINDS.has(rawHypUnknown.elementKind as PrimeElementKind)
+  ) {
+    return null;
+  }
+
+  let scope: PrimeScope;
+  if (rawHypUnknown.scope === undefined) {
+    scope = 'quran';
+    isLegacy = true;
+  } else if (typeof rawHypUnknown.scope === 'string' && VALID_SCOPES.has(rawHypUnknown.scope as PrimeScope)) {
+    scope = rawHypUnknown.scope as PrimeScope;
+  } else {
+    return null;
+  }
+
+  let surahNumber: number | undefined;
+  if (rawHypUnknown.surahNumber !== undefined) {
+    if (
+      typeof rawHypUnknown.surahNumber !== 'number' ||
+      !Number.isInteger(rawHypUnknown.surahNumber) ||
+      rawHypUnknown.surahNumber < 1 ||
+      rawHypUnknown.surahNumber > 114
+    ) {
+      return null;
+    }
+    surahNumber = rawHypUnknown.surahNumber;
+  } else if (scope === 'surah') {
+    surahNumber = 1;
+    isLegacy = true;
+  }
+
+  let coordinateMode: PrimeCoordinateMode;
+  if (rawHypUnknown.coordinateMode === undefined) {
+    coordinateMode = 'local';
+    isLegacy = true;
+  } else if (
+    typeof rawHypUnknown.coordinateMode === 'string' &&
+    VALID_COORDINATE_MODES.has(rawHypUnknown.coordinateMode as PrimeCoordinateMode)
+  ) {
+    coordinateMode = rawHypUnknown.coordinateMode as PrimeCoordinateMode;
+  } else {
+    return null;
+  }
+
+  let onlyPrimePositioned: boolean;
+  if (rawHypUnknown.onlyPrimePositioned === undefined) {
+    onlyPrimePositioned = false;
+    isLegacy = true;
+  } else if (typeof rawHypUnknown.onlyPrimePositioned === 'boolean') {
+    onlyPrimePositioned = rawHypUnknown.onlyPrimePositioned;
+  } else {
+    return null;
+  }
+
+  let logicalOperator: 'AND' | 'OR';
+  if (rawHypUnknown.logicalOperator === undefined) {
+    logicalOperator = 'AND';
+    isLegacy = true;
+  } else if (
+    typeof rawHypUnknown.logicalOperator === 'string' &&
+    VALID_LOGICAL_OPS.has(rawHypUnknown.logicalOperator as 'AND' | 'OR')
+  ) {
+    logicalOperator = rawHypUnknown.logicalOperator as 'AND' | 'OR';
+  } else {
+    return null;
+  }
+
+  let title: string;
+  if (typeof rawHypUnknown.title === 'string') {
+    title = rawHypUnknown.title;
+  } else if (rawHypUnknown.title === undefined) {
+    title = '';
+    isLegacy = true;
+  } else {
+    return null;
+  }
+
+  if (!Array.isArray(rawHypUnknown.conditions)) return null;
+  const conditions: HypothesisCondition[] = [];
+  for (let i = 0; i < rawHypUnknown.conditions.length; i++) {
+    const parsedCond = parseSavedCondition(rawHypUnknown.conditions[i], i);
+    if (!parsedCond) return null;
+    if (parsedCond.usedLegacyFallback) isLegacy = true;
+    conditions.push(parsedCond.condition);
+  }
+
+  const hypothesis: HypothesisDefinition = {
+    id: rawHypUnknown.id,
+    title: title.trim() || formatHypothesisStatement({
+      id: rawHypUnknown.id,
+      title: '',
+      elementKind: rawHypUnknown.elementKind as PrimeElementKind,
+      scope,
+      ...(surahNumber !== undefined ? { surahNumber } : {}),
+      coordinateMode,
+      onlyPrimePositioned,
+      logicalOperator,
+      conditions,
+    }).slice(0, 72),
+    elementKind: rawHypUnknown.elementKind as PrimeElementKind,
+    scope,
+    ...(surahNumber !== undefined ? { surahNumber } : {}),
+    coordinateMode,
+    onlyPrimePositioned,
+    logicalOperator,
+    conditions,
+  };
+
+  let savedAt: string;
+  if (typeof raw.savedAt === 'string' && raw.savedAt.trim().length > 0) {
+    savedAt = raw.savedAt;
+  } else if (raw.savedAt === undefined) {
+    savedAt = '';
+    isLegacy = true;
+  } else {
+    return null;
+  }
+
+  let lastRun: SavedHypothesisLastRun;
+  if (raw.lastRun === undefined) {
+    isLegacy = true;
+    const assessed = assessHypothesisIntegrity(hypothesis);
+    lastRun = {
+      mushafType: 'غير محدد (سجل قديم)',
+      profileId: 'legacy',
+      profileName: 'غير محدد (سجل قديم)',
+      statementText: formatHypothesisStatement(hypothesis),
+      integrityStatus: assessed.status,
+      integrityLabel: assessed.label,
+      totalEvaluated: 0,
+      matchedCount: 0,
+      failedCount: 0,
+      matchRate: 0,
+      executedAt: savedAt,
+    };
+  } else if (isPlainObject(raw.lastRun)) {
+    const lr = raw.lastRun;
+    if (
+      typeof lr.totalEvaluated !== 'number' ||
+      !Number.isFinite(lr.totalEvaluated) ||
+      lr.totalEvaluated < 0
+    ) {
+      return null;
+    }
+    if (
+      typeof lr.matchedCount !== 'number' ||
+      !Number.isFinite(lr.matchedCount) ||
+      lr.matchedCount < 0
+    ) {
+      return null;
+    }
+
+    let failedCount: number;
+    if (lr.failedCount === undefined) {
+      failedCount = Math.max(0, lr.totalEvaluated - lr.matchedCount);
+      isLegacy = true;
+    } else if (typeof lr.failedCount === 'number' && Number.isFinite(lr.failedCount) && lr.failedCount >= 0) {
+      failedCount = lr.failedCount;
+    } else {
+      return null;
+    }
+
+    let matchRate: number;
+    if (lr.matchRate === undefined) {
+      matchRate = lr.totalEvaluated > 0 ? (lr.matchedCount / lr.totalEvaluated) * 100 : 0;
+      isLegacy = true;
+    } else if (typeof lr.matchRate === 'number' && Number.isFinite(lr.matchRate) && lr.matchRate >= 0) {
+      matchRate = lr.matchRate;
+    } else {
+      return null;
+    }
+
+    const mushafType =
+      typeof lr.mushafType === 'string' && lr.mushafType.trim().length > 0
+        ? lr.mushafType
+        : ((isLegacy = true), 'غير محدد (سجل قديم)');
+    const profileId =
+      typeof lr.profileId === 'string' && lr.profileId.trim().length > 0
+        ? lr.profileId
+        : ((isLegacy = true), 'legacy');
+    const profileName =
+      typeof lr.profileName === 'string' && lr.profileName.trim().length > 0
+        ? lr.profileName
+        : ((isLegacy = true), 'غير محدد (سجل قديم)');
+    const executedAt =
+      typeof lr.executedAt === 'string'
+        ? lr.executedAt
+        : lr.executedAt === undefined
+          ? ((isLegacy = true), savedAt)
+          : '';
+    if (lr.executedAt !== undefined && typeof lr.executedAt !== 'string') {
+      return null;
+    }
+
+    if (
+      lr.mushafId !== undefined &&
+      lr.mushafId !== 'kufi' &&
+      lr.mushafId !== 'madani'
+    ) {
+      return null;
+    }
+    if (lr.surahName !== undefined && typeof lr.surahName !== 'string') {
+      return null;
+    }
+    if (lr.statementText !== undefined && typeof lr.statementText !== 'string') {
+      return null;
+    }
+    if (
+      lr.integrityStatus !== undefined &&
+      (typeof lr.integrityStatus !== 'string' ||
+        !VALID_INTEGRITY_STATUSES.has(lr.integrityStatus as HypothesisIntegrityStatus))
+    ) {
+      return null;
+    }
+    if (lr.integrityLabel !== undefined && typeof lr.integrityLabel !== 'string') {
+      return null;
+    }
+
+    lastRun = {
+      mushafType,
+      ...(lr.mushafId === 'kufi' || lr.mushafId === 'madani' ? { mushafId: lr.mushafId } : {}),
+      profileId,
+      profileName,
+      ...(typeof lr.surahName === 'string' ? { surahName: lr.surahName } : {}),
+      ...(typeof lr.statementText === 'string' ? { statementText: lr.statementText } : {}),
+      ...(typeof lr.integrityStatus === 'string'
+        ? { integrityStatus: lr.integrityStatus as HypothesisIntegrityStatus }
+        : {}),
+      ...(typeof lr.integrityLabel === 'string' ? { integrityLabel: lr.integrityLabel } : {}),
+      totalEvaluated: lr.totalEvaluated,
+      matchedCount: lr.matchedCount,
+      failedCount,
+      matchRate,
+      executedAt,
+    };
+  } else {
+    return null;
+  }
+
+  return {
+    hypothesis,
+    savedAt,
+    ...(isLegacy ? { isLegacy: true } : {}),
+    lastRun,
+  };
+}
+
+export function loadSavedHypothesesDetailed(): SavedHypothesesLoadReport {
   try {
-    if (typeof localStorage === 'undefined') return [];
+    if (typeof localStorage === 'undefined') {
+      return { entries: [], corruptedCount: 0, legacyCount: 0 };
+    }
     const raw = localStorage.getItem(SAVED_HYPOTHESES_STORAGE_KEY);
-    if (!raw) return [];
+    if (!raw) {
+      return { entries: [], corruptedCount: 0, legacyCount: 0 };
+    }
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) {
+      return {
+        entries: [],
+        corruptedCount: 1,
+        legacyCount: 0,
+        errorMessage: 'تعذر تحميل الفرضيات المحفوظة لأن بنية البيانات المخزنة غير صالحة.',
+      };
+    }
+
+    const entries: SavedHypothesisEntry[] = [];
+    let corruptedCount = 0;
+    let legacyCount = 0;
+
+    for (const item of parsed) {
+      const valid = parseSavedHypothesisEntry(item);
+      if (!valid) {
+        corruptedCount++;
+        continue;
+      }
+      if (valid.isLegacy) legacyCount++;
+      entries.push(valid);
+    }
+
+    return {
+      entries,
+      corruptedCount,
+      legacyCount,
+      ...(corruptedCount > 0
+        ? {
+            errorMessage: `تم تجاهل ${corruptedCount} سجل تالف أثناء التحميل مع الحفاظ على السجلات السليمة.`,
+          }
+        : {}),
+    };
   } catch {
-    return [];
+    return {
+      entries: [],
+      corruptedCount: 1,
+      legacyCount: 0,
+      errorMessage: 'تعذر قراءة سجل الفرضيات المحفوظة من التخزين المحلي.',
+    };
+  }
+}
+
+export function loadSavedHypotheses(): SavedHypothesisEntry[] {
+  return loadSavedHypothesesDetailed().entries;
+}
+
+export function saveHypothesisEntryWithResult(
+  entry: SavedHypothesisEntry
+): HypothesisPersistenceResult {
+  const validated = parseSavedHypothesisEntry(entry);
+  const current = loadSavedHypothesesDetailed().entries;
+
+  if (!validated) {
+    return {
+      ok: false,
+      entries: current,
+      errorMessage: 'تعذر حفظ الفرضية لأن بيانات السجل غير مكتملة أو غير صالحة.',
+    };
+  }
+
+  if (typeof localStorage === 'undefined') {
+    return {
+      ok: false,
+      entries: current,
+      errorMessage: 'التخزين المحلي غير متاح في هذه البيئة؛ لم يتم حفظ الفرضية.',
+    };
+  }
+
+  const idx = current.findIndex((e) => e.hypothesis.id === validated.hypothesis.id);
+  const next =
+    idx >= 0
+      ? current.map((e, i) => (i === idx ? validated : e))
+      : [validated, ...current];
+
+  try {
+    localStorage.setItem(SAVED_HYPOTHESES_STORAGE_KEY, JSON.stringify(next));
+    return {
+      ok: true,
+      entries: next,
+    };
+  } catch {
+    return {
+      ok: false,
+      entries: current,
+      errorMessage: 'تعذر حفظ الفرضية في التخزين المحلي (قد تكون مساحة التخزين ممتلئة أو محظورة).',
+    };
   }
 }
 
 export function saveHypothesisEntry(entry: SavedHypothesisEntry): SavedHypothesisEntry[] {
-  const existing = loadSavedHypotheses();
-  const idx = existing.findIndex((e) => e.hypothesis.id === entry.hypothesis.id);
-  const next =
-    idx >= 0
-      ? existing.map((e, i) => (i === idx ? entry : e))
-      : [entry, ...existing];
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(SAVED_HYPOTHESES_STORAGE_KEY, JSON.stringify(next));
-    }
-  } catch {
-    // Ignore storage quota errors
+  return saveHypothesisEntryWithResult(entry).entries;
+}
+
+export function deleteSavedHypothesisEntryWithResult(id: string): HypothesisPersistenceResult {
+  const current = loadSavedHypothesesDetailed().entries;
+
+  if (!id || typeof id !== 'string') {
+    return {
+      ok: false,
+      entries: current,
+      errorMessage: 'معرّف الفرضية غير صالح؛ تعذر الحذف.',
+    };
   }
-  return next;
+
+  if (typeof localStorage === 'undefined') {
+    return {
+      ok: false,
+      entries: current,
+      errorMessage: 'التخزين المحلي غير متاح؛ تعذر حذف الفرضية.',
+    };
+  }
+
+  const next = current.filter((e) => e.hypothesis.id !== id);
+  try {
+    localStorage.setItem(SAVED_HYPOTHESES_STORAGE_KEY, JSON.stringify(next));
+    return {
+      ok: true,
+      entries: next,
+    };
+  } catch {
+    return {
+      ok: false,
+      entries: current,
+      errorMessage: 'تعذر حذف الفرضية من التخزين المحلي؛ تم الإبقاء على السجل كما هو.',
+    };
+  }
 }
 
 export function deleteSavedHypothesisEntry(id: string): SavedHypothesisEntry[] {
-  const next = loadSavedHypotheses().filter((e) => e.hypothesis.id !== id);
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(SAVED_HYPOTHESES_STORAGE_KEY, JSON.stringify(next));
-    }
-  } catch {
-    // Ignore storage quota errors
-  }
-  return next;
+  return deleteSavedHypothesisEntryWithResult(id).entries;
 }

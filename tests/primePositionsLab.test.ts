@@ -31,6 +31,11 @@ import {
   evaluateHypothesis,
   formatHypothesisStatement,
   assessHypothesisIntegrity,
+  loadSavedHypothesesDetailed,
+  loadSavedHypotheses,
+  saveHypothesisEntryWithResult,
+  deleteSavedHypothesisEntryWithResult,
+  parseSavedHypothesisEntry,
 } from '../src/utils/primePositionsEngine';
 import { PrimeSurahsSection } from '../src/components/primePositions/PrimeSurahsSection';
 import { PrimeVersesSection } from '../src/components/primePositions/PrimeVersesSection';
@@ -44,7 +49,12 @@ import {
   computeProportionalBarWidth,
 } from '../src/components/primePositions/PrimeDistributionMap';
 import { PrimeRelationsDetector } from '../src/components/primePositions/PrimeRelationsDetector';
-import { PrimeHypothesisLab } from '../src/components/primePositions/PrimeHypothesisLab';
+import {
+  PrimeHypothesisLab,
+  buildSavedHypothesisEntry,
+  performSaveHypothesis,
+  performDeleteHypothesis,
+} from '../src/components/primePositions/PrimeHypothesisLab';
 import {
   ConnectedSurahPrimeReader,
   shouldShowPrimeCoordinateBadge,
@@ -992,6 +1002,263 @@ test('13. Hypothesis Integrity: blocks circular pre-filter & self-comparison dis
   assert.ok(globalFilterLocalTestQuran.matchedCount > 0);
   assert.ok(globalFilterLocalTestQuran.failedCount > 0);
 });
+
+test('14. Saved Hypotheses Persistence: validates schema, isolates corrupted records, migrates legacy entries, and reports save/delete failures honestly', () => {
+  const hafsIndex = getCachedQuranicPositionIndex(HAFS_CORPUS, BASELINE_STANDARD_PROFILE);
+  const STORAGE_KEY = 'prime_positions_saved_hypotheses_v1';
+
+  const makeMockStorage = (options?: { throwOnSet?: boolean; throwOnGet?: boolean }) => {
+    const store = new Map<string, string>();
+    let throwOnSet = options?.throwOnSet ?? false;
+    let throwOnGet = options?.throwOnGet ?? false;
+    return {
+      store,
+      setThrowOnSet: (val: boolean) => {
+        throwOnSet = val;
+      },
+      setThrowOnGet: (val: boolean) => {
+        throwOnGet = val;
+      },
+      storage: {
+        getItem(key: string): string | null {
+          if (throwOnGet) throw new Error('SecurityError');
+          return store.has(key) ? store.get(key)! : null;
+        },
+        setItem(key: string, value: string): void {
+          if (throwOnSet) throw new Error('QuotaExceededError');
+          store.set(key, value);
+        },
+        removeItem(key: string): void {
+          store.delete(key);
+        },
+        clear(): void {
+          store.clear();
+        },
+      },
+    };
+  };
+
+  const originalLocalStorage = (globalThis as Record<string, unknown>).localStorage;
+  const mock = makeMockStorage();
+  (globalThis as Record<string, unknown>).localStorage = mock.storage;
+
+  try {
+    // 1. Building & saving a valid hypothesis preserves full context
+    const hypA = {
+      id: 'hyp-valid-a',
+      title: 'أولية كلمات الفاتحة',
+      elementKind: 'word' as const,
+      scope: 'surah' as const,
+      surahNumber: 1,
+      coordinateMode: 'local' as const,
+      onlyPrimePositioned: true,
+      logicalOperator: 'AND' as const,
+      conditions: [{ id: 'c1', property: 'word_char_count' as const, operator: 'is_prime' as const }],
+    };
+    const evalA = evaluateHypothesis(hafsIndex, hypA);
+    const entryA = buildSavedHypothesisEntry({
+      index: hafsIndex,
+      hypothesis: hypA,
+      evaluated: evalA,
+      activeMushafLabel: 'حفص عن عاصم (العد الكوفي)',
+      activeProfileId: BASELINE_STANDARD_PROFILE.id,
+      activeProfileName: BASELINE_STANDARD_PROFILE.name,
+      savedAt: '2026-12-01T10:00:00.000Z',
+    });
+
+    assert.equal(entryA.lastRun.mushafId, 'kufi');
+    assert.equal(entryA.lastRun.mushafType, 'حفص عن عاصم (العد الكوفي)');
+    assert.equal(entryA.lastRun.profileId, BASELINE_STANDARD_PROFILE.id);
+    assert.equal(entryA.lastRun.profileName, BASELINE_STANDARD_PROFILE.name);
+    assert.ok(entryA.lastRun.surahName && entryA.lastRun.surahName.length > 0);
+    assert.equal(entryA.lastRun.statementText, evalA.statementText);
+    assert.equal(entryA.lastRun.integrityStatus, 'independent');
+
+    // Successful save updates storage and reports save_success
+    const saveOutcome = performSaveHypothesis(entryA, []);
+    assert.equal(saveOutcome.ok, true);
+    assert.equal(saveOutcome.feedback.kind, 'save_success');
+    assert.equal(saveOutcome.entries.length, 1);
+
+    // Loading valid entry returns exact entry with context
+    const validLoad = loadSavedHypothesesDetailed();
+    assert.equal(validLoad.corruptedCount, 0);
+    assert.equal(validLoad.entries.length, 1);
+    assert.equal(validLoad.entries[0].hypothesis.id, 'hyp-valid-a');
+    assert.equal(validLoad.entries[0].lastRun.mushafId, 'kufi');
+
+    // 2. Corrupted record among valid records: keeps valid ones, skips corrupted, does not crash UI
+    const hypB = {
+      id: 'hyp-valid-b',
+      title: 'أولية آيات البقرة',
+      elementKind: 'verse' as const,
+      scope: 'surah' as const,
+      surahNumber: 2,
+      coordinateMode: 'global' as const,
+      onlyPrimePositioned: false,
+      logicalOperator: 'OR' as const,
+      conditions: [{ id: 'cb1', property: 'verse_word_count' as const, operator: 'is_prime' as const }],
+    };
+    const entryB = buildSavedHypothesisEntry({
+      index: hafsIndex,
+      hypothesis: hypB,
+      evaluated: evaluateHypothesis(hafsIndex, hypB),
+      activeMushafLabel: 'حفص عن عاصم',
+      activeProfileId: BASELINE_STANDARD_PROFILE.id,
+      activeProfileName: BASELINE_STANDARD_PROFILE.name,
+    });
+
+    // 3. Legacy records: (a) missing lastRun + missing condition id, (b) partial lastRun missing failedCount/matchRate/profileName
+    const legacyBareEntry = {
+      hypothesis: {
+        id: 'hyp-legacy-1',
+        elementKind: 'verse',
+        scope: 'surah',
+        surahNumber: 1,
+        conditions: [{ property: 'verse_char_count', operator: 'gt', targetValue: 10 }],
+      },
+    };
+    const legacyPartialLastRun = {
+      hypothesis: {
+        id: 'hyp-legacy-2',
+        title: 'سجل قديم جزئي',
+        elementKind: 'surah',
+        scope: 'quran',
+        coordinateMode: 'local',
+        onlyPrimePositioned: true,
+        logicalOperator: 'AND',
+        conditions: [{ id: 'cl2', property: 'surah_total_verses', operator: 'is_prime' }],
+      },
+      savedAt: '2025-05-01T00:00:00.000Z',
+      lastRun: {
+        totalEvaluated: 30,
+        matchedCount: 9,
+      },
+    };
+
+    const mixedRaw = [
+      entryA,
+      null,
+      { broken: true },
+      { hypothesis: { id: 'bad-kind', elementKind: 'unknown_kind', conditions: [] } },
+      { hypothesis: { id: 'bad-cond', elementKind: 'word', conditions: [{ property: 'nonexistent', operator: 'is_prime' }] } },
+      { hypothesis: hypB, savedAt: '2026-01-01', lastRun: 'not-an-object' },
+      entryB,
+      legacyBareEntry,
+      legacyPartialLastRun,
+    ];
+    mock.store.set(STORAGE_KEY, JSON.stringify(mixedRaw));
+
+    const mixedReport = loadSavedHypothesesDetailed();
+    assert.equal(mixedReport.entries.length, 4);
+    assert.equal(mixedReport.corruptedCount, 5);
+    assert.equal(mixedReport.legacyCount, 2);
+    assert.ok(mixedReport.errorMessage && mixedReport.errorMessage.includes('5'));
+
+    const legacy1 = mixedReport.entries.find((e) => e.hypothesis.id === 'hyp-legacy-1');
+    assert.ok(legacy1);
+    assert.equal(legacy1.isLegacy, true);
+    assert.equal(legacy1.hypothesis.coordinateMode, 'local');
+    assert.equal(legacy1.hypothesis.onlyPrimePositioned, false);
+    assert.equal(legacy1.hypothesis.conditions[0].id, 'legacy_cond_1');
+
+    const legacy2 = mixedReport.entries.find((e) => e.hypothesis.id === 'hyp-legacy-2');
+    assert.ok(legacy2);
+    assert.equal(legacy2.isLegacy, true);
+    assert.equal(legacy2.lastRun.failedCount, 21);
+    assert.equal(legacy2.lastRun.matchRate, 30);
+
+    // Malformed JSON never throws and returns safe empty report with errorMessage
+    mock.store.set(STORAGE_KEY, '{not-valid-json');
+    const malformedReport = loadSavedHypothesesDetailed();
+    assert.deepEqual(malformedReport.entries, []);
+    assert.ok(malformedReport.errorMessage);
+    assert.deepEqual(loadSavedHypotheses(), []);
+
+    // Restore clean mixed array and verify UI renders valid + legacy + corrupted notice + full context without crashing
+    mock.store.set(STORAGE_KEY, JSON.stringify(mixedRaw));
+    const uiMixedHtml = renderToStaticMarkup(
+      React.createElement(PrimeHypothesisLab, {
+        index: hafsIndex,
+        activeMushafLabel: 'حفص عن عاصم',
+        activeProfileId: BASELINE_STANDARD_PROFILE.id,
+        activeProfileName: BASELINE_STANDARD_PROFILE.name,
+        onOpenInReader: () => {},
+      })
+    );
+    assert.match(uiMixedHtml, /data-testid="saved-hypotheses-load-notice"/);
+    assert.match(uiMixedHtml, /data-testid="saved-hypothesis-row-hyp-valid-a"/);
+    assert.match(uiMixedHtml, /data-testid="saved-hypothesis-row-hyp-valid-b"/);
+    assert.match(uiMixedHtml, /data-testid="saved-hypothesis-row-hyp-legacy-1"/);
+    assert.match(uiMixedHtml, /سجل قديم/);
+    assert.match(uiMixedHtml, /المصحف:/);
+    assert.match(uiMixedHtml, /المعيار:/);
+    assert.match(uiMixedHtml, /الموضع:/);
+    assert.match(uiMixedHtml, /التصفية:/);
+
+    // 4. Write failure on save: must NOT return ok=true, must NOT update UI list, must NOT emit save_success
+    mock.store.set(STORAGE_KEY, JSON.stringify([entryA]));
+    mock.setThrowOnSet(true);
+
+    const failedSaveRes = saveHypothesisEntryWithResult(entryB);
+    assert.equal(failedSaveRes.ok, false);
+    assert.equal(failedSaveRes.entries.length, 1);
+    assert.ok(failedSaveRes.errorMessage);
+
+    const failedSaveUi = performSaveHypothesis(entryB, [entryA]);
+    assert.equal(failedSaveUi.ok, false);
+    assert.equal(failedSaveUi.feedback.kind, 'save_error');
+    assert.notEqual(failedSaveUi.feedback.kind, 'save_success');
+    assert.equal(failedSaveUi.entries.length, 1);
+    assert.equal(failedSaveUi.entries[0].hypothesis.id, 'hyp-valid-a');
+
+    // 5. Write failure on delete: must NOT remove the record from storage or UI list
+    const failedDeleteRes = deleteSavedHypothesisEntryWithResult('hyp-valid-a');
+    assert.equal(failedDeleteRes.ok, false);
+    assert.equal(failedDeleteRes.entries.length, 1);
+    assert.equal(failedDeleteRes.entries[0].hypothesis.id, 'hyp-valid-a');
+
+    const failedDeleteUi = performDeleteHypothesis('hyp-valid-a', [entryA]);
+    assert.equal(failedDeleteUi.ok, false);
+    assert.equal(failedDeleteUi.feedback.kind, 'delete_error');
+    assert.notEqual(failedDeleteUi.feedback.kind, 'delete_success');
+    assert.equal(failedDeleteUi.entries.length, 1);
+    assert.equal(failedDeleteUi.entries[0].hypothesis.id, 'hyp-valid-a');
+
+    // 6. Successful save then delete updates persisted storage and UI list accurately
+    mock.setThrowOnSet(false);
+    const saveBSuccess = performSaveHypothesis(entryB, [entryA]);
+    assert.equal(saveBSuccess.ok, true);
+    assert.equal(saveBSuccess.feedback.kind, 'save_success');
+    assert.equal(saveBSuccess.entries.length, 2);
+
+    const deleteASuccess = performDeleteHypothesis('hyp-valid-a', saveBSuccess.entries);
+    assert.equal(deleteASuccess.ok, true);
+    assert.equal(deleteASuccess.feedback.kind, 'delete_success');
+    assert.equal(deleteASuccess.entries.length, 1);
+    assert.equal(deleteASuccess.entries[0].hypothesis.id, 'hyp-valid-b');
+
+    const afterDeleteUiHtml = renderToStaticMarkup(
+      React.createElement(PrimeHypothesisLab, {
+        index: hafsIndex,
+        activeMushafLabel: 'حفص عن عاصم',
+        activeProfileId: BASELINE_STANDARD_PROFILE.id,
+        activeProfileName: BASELINE_STANDARD_PROFILE.name,
+        onOpenInReader: () => {},
+      })
+    );
+    assert.doesNotMatch(afterDeleteUiHtml, /data-testid="saved-hypothesis-row-hyp-valid-a"/);
+    assert.match(afterDeleteUiHtml, /data-testid="saved-hypothesis-row-hyp-valid-b"/);
+    assert.equal(parseSavedHypothesisEntry({ bad: true }), null);
+  } finally {
+    if (originalLocalStorage === undefined) {
+      delete (globalThis as Record<string, unknown>).localStorage;
+    } else {
+      (globalThis as Record<string, unknown>).localStorage = originalLocalStorage;
+    }
+  }
+});
+
 
 
 

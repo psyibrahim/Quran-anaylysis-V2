@@ -13,7 +13,7 @@ import {
 import { QuranicPositionIndex } from '../../utils/quranicPositionIndex';
 import {
   assessHypothesisIntegrity,
-  deleteSavedHypothesisEntry,
+  deleteSavedHypothesisEntryWithResult,
   evaluateHypothesis,
   formatHypothesisStatement,
   getPropertiesForElementKind,
@@ -23,13 +23,13 @@ import {
   HypothesisDefinition,
   HypothesisEvaluationResult,
   HypothesisIntegrityStatus,
-  loadSavedHypotheses,
+  loadSavedHypothesesDetailed,
   NumericPropertyKey,
   PrimeCoordinateMode,
   PrimeElementKind,
   PrimeScope,
   SavedHypothesisEntry,
-  saveHypothesisEntry,
+  saveHypothesisEntryWithResult,
 } from '../../utils/primePositionsEngine';
 import { formatSurahName } from '../../utils/arabic';
 import { SegmentedControl } from '../ui/SegmentedControl';
@@ -71,6 +71,109 @@ function getIntegrityToneClasses(status: HypothesisIntegrityStatus): string {
     case 'tautological':
       return 'border-[#BE123C]/40 bg-[#FFE4E6]/55 dark:bg-[#881337]/25 text-[#9F1239] dark:text-[#FDA4AF]';
   }
+}
+
+export type PersistenceFeedback = {
+  kind: 'save_success' | 'save_error' | 'delete_success' | 'delete_error';
+  message: string;
+};
+
+export function buildSavedHypothesisEntry(params: {
+  index: QuranicPositionIndex;
+  hypothesis: HypothesisDefinition;
+  evaluated: HypothesisEvaluationResult;
+  activeMushafLabel: string;
+  activeProfileId: string;
+  activeProfileName: string;
+  savedAt?: string;
+}): SavedHypothesisEntry {
+  const {
+    index,
+    hypothesis,
+    evaluated,
+    activeMushafLabel,
+    activeProfileId,
+    activeProfileName,
+    savedAt,
+  } = params;
+  const nowIso = savedAt ?? new Date().toISOString();
+  const surahBounds =
+    hypothesis.scope === 'surah'
+      ? index.getSurahBounds(hypothesis.surahNumber ?? 1)
+      : undefined;
+
+  return {
+    hypothesis: {
+      ...hypothesis,
+      title: hypothesis.title.trim() || evaluated.statementText.slice(0, 72),
+    },
+    savedAt: nowIso,
+    lastRun: {
+      mushafType: activeMushafLabel,
+      mushafId: index.mushafType,
+      profileId: activeProfileId,
+      profileName: activeProfileName,
+      ...(surahBounds ? { surahName: formatSurahName(surahBounds.surahName) } : {}),
+      statementText: evaluated.statementText,
+      integrityStatus: evaluated.integrity.status,
+      integrityLabel: evaluated.integrity.label,
+      totalEvaluated: evaluated.totalEvaluated,
+      matchedCount: evaluated.matchedCount,
+      failedCount: evaluated.failedCount,
+      matchRate: evaluated.matchRate,
+      executedAt: nowIso,
+    },
+  };
+}
+
+export function performSaveHypothesis(
+  entry: SavedHypothesisEntry,
+  currentSavedList: SavedHypothesisEntry[]
+): { ok: boolean; entries: SavedHypothesisEntry[]; feedback: PersistenceFeedback } {
+  const res = saveHypothesisEntryWithResult(entry);
+  if (!res.ok) {
+    return {
+      ok: false,
+      entries: currentSavedList,
+      feedback: {
+        kind: 'save_error',
+        message: res.errorMessage || 'تعذر حفظ الفرضية في التخزين المحلي.',
+      },
+    };
+  }
+  return {
+    ok: true,
+    entries: res.entries,
+    feedback: {
+      kind: 'save_success',
+      message: 'تم حفظ الفرضية ونتائج تشغيلها وسياقها بنجاح.',
+    },
+  };
+}
+
+export function performDeleteHypothesis(
+  id: string,
+  currentSavedList: SavedHypothesisEntry[]
+): { ok: boolean; entries: SavedHypothesisEntry[]; feedback: PersistenceFeedback } {
+  const res = deleteSavedHypothesisEntryWithResult(id);
+  if (!res.ok) {
+    return {
+      ok: false,
+      entries: currentSavedList,
+      feedback: {
+        kind: 'delete_error',
+        message: res.errorMessage || 'تعذر حذف الفرضية من السجل؛ بقي السجل كما هو.',
+      },
+    };
+  }
+  return {
+    ok: true,
+    entries: res.entries,
+    feedback: {
+      kind: 'delete_success',
+      message: 'تم حذف الفرضية من السجل بنجاح.',
+    },
+  };
 }
 
 function createInitialHypothesis(): HypothesisDefinition {
@@ -118,10 +221,12 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
   const [committed, setCommitted] = useState<HypothesisDefinition>(
     () => initialHypothesis ?? createInitialHypothesis()
   );
-  const [savedList, setSavedList] = useState<SavedHypothesisEntry[]>(() => loadSavedHypotheses());
+  const [initialLoadReport] = useState(() => loadSavedHypothesesDetailed());
+  const [savedList, setSavedList] = useState<SavedHypothesisEntry[]>(initialLoadReport.entries);
+  const [loadNotice, setLoadNotice] = useState<string | null>(initialLoadReport.errorMessage ?? null);
   const [caseTab, setCaseTab] = useState<'matched' | 'failed'>('matched');
   const [page, setPage] = useState(1);
-  const [saveNotice, setSaveNotice] = useState<string | null>(null);
+  const [persistenceFeedback, setPersistenceFeedback] = useState<PersistenceFeedback | null>(null);
 
   // Sync sidebar-controlled target parameters into draft when provided
   useEffect(() => {
@@ -273,27 +378,18 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
   const handleSaveHypothesis = () => {
     const evaluated = evaluateHypothesis(index, draft);
     setCommitted({ ...draft });
-    const entry: SavedHypothesisEntry = {
-      hypothesis: {
-        ...draft,
-        title: draft.title.trim() || previewStatement.slice(0, 72),
-      },
-      savedAt: new Date().toISOString(),
-      lastRun: {
-        mushafType: activeMushafLabel,
-        profileId: activeProfileId,
-        profileName: activeProfileName,
-        totalEvaluated: evaluated.totalEvaluated,
-        matchedCount: evaluated.matchedCount,
-        failedCount: evaluated.failedCount,
-        matchRate: evaluated.matchRate,
-        executedAt: new Date().toISOString(),
-      },
-    };
-    const next = saveHypothesisEntry(entry);
-    setSavedList(next);
-    setSaveNotice('تم حفظ الفرضية ونتائج تشغيلها');
-    setTimeout(() => setSaveNotice(null), 2500);
+    const entry = buildSavedHypothesisEntry({
+      index,
+      hypothesis: draft,
+      evaluated,
+      activeMushafLabel,
+      activeProfileId,
+      activeProfileName,
+    });
+    const outcome = performSaveHypothesis(entry, savedList);
+    setSavedList(outcome.entries);
+    setPersistenceFeedback(outcome.feedback);
+    if (outcome.ok) setLoadNotice(null);
   };
 
   const syncSidebarFromHypothesis = (hyp: HypothesisDefinition) => {
@@ -310,25 +406,27 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
     setDraft(hyp);
     setCommitted(hyp);
     const evaluated = evaluateHypothesis(index, hyp);
-    const updated = saveHypothesisEntry({
-      ...entry,
-      lastRun: {
-        mushafType: activeMushafLabel,
-        profileId: activeProfileId,
-        profileName: activeProfileName,
-        totalEvaluated: evaluated.totalEvaluated,
-        matchedCount: evaluated.matchedCount,
-        failedCount: evaluated.failedCount,
-        matchRate: evaluated.matchRate,
-        executedAt: new Date().toISOString(),
-      },
+    const updatedEntry = buildSavedHypothesisEntry({
+      index,
+      hypothesis: hyp,
+      evaluated,
+      activeMushafLabel,
+      activeProfileId,
+      activeProfileName,
+      savedAt: entry.savedAt || new Date().toISOString(),
     });
-    setSavedList(updated);
+    const outcome = performSaveHypothesis(updatedEntry, savedList);
+    setSavedList(outcome.entries);
+    setPersistenceFeedback(outcome.feedback);
+    if (outcome.ok) setLoadNotice(null);
     setPage(1);
   };
 
   const handleDeleteSaved = (id: string) => {
-    setSavedList(deleteSavedHypothesisEntry(id));
+    const outcome = performDeleteHypothesis(id, savedList);
+    setSavedList(outcome.entries);
+    setPersistenceFeedback(outcome.feedback);
+    if (outcome.ok) setLoadNotice(null);
   };
 
   const activeCases = caseTab === 'matched' ? result.matchedCases : result.failedCases;
@@ -661,11 +759,21 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
                 حفظ الفرضية مع النتائج
               </ResearchButton>
 
-              {saveNotice && (
-                <span className="text-xs font-bold text-[#15803D] dark:text-[#22C55E]">
-                  {saveNotice}
-                </span>
-              )}
+              {persistenceFeedback &&
+                (persistenceFeedback.kind === 'save_success' ||
+                  persistenceFeedback.kind === 'save_error') && (
+                  <span
+                    data-testid="hypothesis-save-feedback"
+                    role={persistenceFeedback.kind === 'save_error' ? 'alert' : 'status'}
+                    className={`text-xs font-bold ${
+                      persistenceFeedback.kind === 'save_success'
+                        ? 'text-[#15803D] dark:text-[#22C55E]'
+                        : 'text-[#BE123C] dark:text-[#F43F5E]'
+                    }`}
+                  >
+                    {persistenceFeedback.message}
+                  </span>
+                )}
             </div>
 
             <div className="flex flex-wrap items-center gap-4 text-xs font-mono tabular-nums">
@@ -844,6 +952,43 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
           </span>
         </div>
 
+        {loadNotice && (
+          <div
+            data-testid="saved-hypotheses-load-notice"
+            role="alert"
+            className="px-4 py-2.5 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FEF3C7]/60 dark:bg-[#78350F]/25 text-xs text-[#92400E] dark:text-[#FBBF24] flex items-center gap-2"
+          >
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{loadNotice}</span>
+          </div>
+        )}
+
+        {persistenceFeedback && (
+          <div
+            data-testid="saved-hypotheses-feedback"
+            role={
+              persistenceFeedback.kind === 'save_error' ||
+              persistenceFeedback.kind === 'delete_error'
+                ? 'alert'
+                : 'status'
+            }
+            className={`px-4 py-2.5 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] text-xs font-bold flex items-center gap-2 ${
+              persistenceFeedback.kind === 'save_error' ||
+              persistenceFeedback.kind === 'delete_error'
+                ? 'bg-[#FFE4E6]/55 dark:bg-[#881337]/25 text-[#9F1239] dark:text-[#FDA4AF]'
+                : 'bg-[#15803D]/8 text-[#15803D] dark:text-[#22C55E]'
+            }`}
+          >
+            {persistenceFeedback.kind === 'save_error' ||
+            persistenceFeedback.kind === 'delete_error' ? (
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+            ) : (
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+            )}
+            <span>{persistenceFeedback.message}</span>
+          </div>
+        )}
+
         {savedList.length === 0 ? (
           <p className="p-6 text-xs text-[#162E2D] dark:text-[#B7C1BC]">
             لم تُحفظ فرضيات بعد. اضغط «حفظ الفرضية مع النتائج» للاحتفاظ بأي فرضية وإعادة اختبارها لاحقاً.
@@ -852,22 +997,52 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
           <div className="divide-y divide-[#DED8C9]/70 dark:divide-[#33433F]/70">
             {savedList.map((entry) => {
               const savedIntegrity = assessHypothesisIntegrity(entry.hypothesis);
+              const surahLookup = (num: number) => {
+                if (entry.lastRun.surahName && entry.hypothesis.surahNumber === num) {
+                  return entry.lastRun.surahName;
+                }
+                const b = index.getSurahBounds(num);
+                return b ? formatSurahName(b.surahName) : `السورة ${num}`;
+              };
+              const displayStatement =
+                entry.lastRun.statementText ||
+                formatHypothesisStatement(entry.hypothesis, surahLookup);
+              const coordLabel = entry.hypothesis.coordinateMode === 'local' ? 'محلي' : 'عام';
+              const filterLabel = entry.hypothesis.onlyPrimePositioned
+                ? 'ذات موضع أولي فقط'
+                : 'جميع العناصر';
               return (
                 <div
                   key={entry.hypothesis.id}
+                  data-testid={`saved-hypothesis-row-${entry.hypothesis.id}`}
                   className="px-4 py-3.5 sm:px-6 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs"
                 >
                   <div className="space-y-1 min-w-0">
-                    <div className="font-bold text-sm text-[#122B2A] dark:text-[#F4F0E7]">
-                      {entry.hypothesis.title}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-sm text-[#122B2A] dark:text-[#F4F0E7]">
+                        {entry.hypothesis.title}
+                      </span>
+                      {entry.isLegacy && (
+                        <span className="text-[11px] font-mono text-[#8C6B37] dark:text-[#C5A16A]">
+                          · سجل قديم
+                        </span>
+                      )}
                     </div>
                     <div className="text-[#162E2D] dark:text-[#B7C1BC]">
-                      {formatHypothesisStatement(entry.hypothesis)}
+                      {displayStatement}
                     </div>
                     <div className="font-mono tabular-nums text-[11px] text-[#4D6260] dark:text-[#8B9B96] flex flex-wrap items-center gap-2">
-                      <span>آخر تشغيل: {entry.lastRun.mushafType}</span>
+                      <span>المصحف: {entry.lastRun.mushafType}</span>
                       <span className="text-[#C5A16A]">·</span>
-                      <span>{entry.lastRun.profileName}</span>
+                      <span>المعيار: {entry.lastRun.profileName}</span>
+                      <span className="text-[#C5A16A]">·</span>
+                      <span>الموضع: {coordLabel}</span>
+                      <span className="text-[#C5A16A]">·</span>
+                      <span>التصفية: {filterLabel}</span>
+                      <span className="text-[#C5A16A]">·</span>
+                      <span>
+                        الشروط: {entry.hypothesis.conditions.length} ({entry.hypothesis.logicalOperator})
+                      </span>
                       <span className="text-[#C5A16A]">·</span>
                       <span>
                         {savedIntegrity.isIndependentDiscovery
