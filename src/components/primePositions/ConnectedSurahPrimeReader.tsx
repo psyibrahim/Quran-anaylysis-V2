@@ -19,6 +19,24 @@ interface ConnectedSurahPrimeReaderProps {
   activeFilterQuery?: string;
   onSurahChange?: (surahNumber: number) => void;
   onOpenInReader: (surahNumber: number, verseNumber?: number) => void;
+  initialShowAllCoordinates?: boolean;
+  initialSelectedVerseGlobalIndex?: number | null;
+  initialSelectedWordGlobalIndex?: number | null;
+}
+
+export function shouldShowPrimeCoordinateBadge(
+  showAllCoordinates: boolean,
+  selectedGlobalIndex: number | null,
+  itemGlobalIndex: number
+): boolean {
+  return showAllCoordinates || selectedGlobalIndex === itemGlobalIndex;
+}
+
+export function toggleSelectedPrimeIndex(
+  currentSelected: number | null,
+  targetGlobalIndex: number
+): number | null {
+  return currentSelected === targetGlobalIndex ? null : targetGlobalIndex;
 }
 
 const BASMALAH_TEXT = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
@@ -33,11 +51,18 @@ export const ConnectedSurahPrimeReader: React.FC<ConnectedSurahPrimeReaderProps>
   activeFilterQuery = '',
   onSurahChange,
   onOpenInReader,
+  initialShowAllCoordinates = false,
+  initialSelectedVerseGlobalIndex = null,
+  initialSelectedWordGlobalIndex = null,
 }) => {
   const [fontSize, setFontSize] = useState<number>(22);
-  const [showPositionNumbers, setShowPositionNumbers] = useState<boolean>(true);
-  const [selectedWordGlobalIndex, setSelectedWordGlobalIndex] = useState<number | null>(null);
-  const [selectedVerseGlobalIndex, setSelectedVerseGlobalIndex] = useState<number | null>(null);
+  const [showAllCoordinates, setShowAllCoordinates] = useState<boolean>(initialShowAllCoordinates);
+  const [selectedWordGlobalIndex, setSelectedWordGlobalIndex] = useState<number | null>(
+    initialSelectedWordGlobalIndex
+  );
+  const [selectedVerseGlobalIndex, setSelectedVerseGlobalIndex] = useState<number | null>(
+    initialSelectedVerseGlobalIndex
+  );
 
   const bounds = useMemo(() => index.getSurahBounds(surahNumber), [index, surahNumber]);
 
@@ -68,16 +93,11 @@ export const ConnectedSurahPrimeReader: React.FC<ConnectedSurahPrimeReaderProps>
 
   const normalizedFilter = activeFilterQuery.trim();
 
-  // Keep selected item synchronized when surah / coordinateMode / mode changes
+  // Clear selected item when surah / coordinateMode / mode changes (keep showAllCoordinates independent)
   useEffect(() => {
-    if (mode === 'words') {
-      const firstInSurah = primeWords.find((w) => w.word.surahNumber === surahNumber);
-      setSelectedWordGlobalIndex(firstInSurah ? firstInSurah.word.globalIndex : null);
-    } else {
-      const firstVerse = primeVerses.find((v) => v.verse.surahNumber === surahNumber);
-      setSelectedVerseGlobalIndex(firstVerse ? firstVerse.verse.globalIndex : null);
-    }
-  }, [mode, surahNumber, coordinateMode, primeWords, primeVerses]);
+    setSelectedWordGlobalIndex(null);
+    setSelectedVerseGlobalIndex(null);
+  }, [mode, surahNumber, coordinateMode]);
 
   const selectedWordItem =
     selectedWordGlobalIndex !== null ? primeWordMap.get(selectedWordGlobalIndex) ?? null : null;
@@ -172,15 +192,17 @@ export const ConnectedSurahPrimeReader: React.FC<ConnectedSurahPrimeReaderProps>
 
           <button
             type="button"
-            onClick={() => setShowPositionNumbers((prev) => !prev)}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border text-xs font-sans-arabic cursor-pointer transition-colors ${
-              showPositionNumbers
+            data-testid="toggle-all-coordinates-btn"
+            aria-pressed={showAllCoordinates}
+            onClick={() => setShowAllCoordinates((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border text-xs font-sans-arabic cursor-pointer transition-colors whitespace-nowrap ${
+              showAllCoordinates
                 ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#FAF8F2] border-[#1A5C5C] font-bold'
                 : 'bg-[#FAF8F2] dark:bg-[#172322] text-[#162E2D] dark:text-[#B7C1BC] border-[#DED8C9] dark:border-[#33433F]'
             }`}
           >
-            <Hash className="w-3.5 h-3.5" />
-            <span>أرقام المواضع</span>
+            <Hash className="w-3.5 h-3.5 shrink-0" />
+            <span>{showAllCoordinates ? 'إخفاء الإحداثيات' : 'إظهار الإحداثيات'}</span>
           </button>
 
           <div className="inline-flex items-center p-0.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#172322] text-xs font-mono">
@@ -252,8 +274,12 @@ export const ConnectedSurahPrimeReader: React.FC<ConnectedSurahPrimeReaderProps>
             </div>
           ) : (
             <div className="text-xs text-[#4D6260] dark:text-[#8B9B96] flex items-center gap-2">
-              <Eye className="w-3.5 h-3.5 text-[#1A5C5C]" />
-              <span>لا توجد كلمات ذات مواضع أولية في هذه السورة ضمن هذا الإحداثي ({coordinateMode === 'local' ? 'محلي' : 'عام'}).</span>
+              <Eye className="w-3.5 h-3.5 text-[#1A5C5C] shrink-0" />
+              <span>
+                {primeWordMap.size > 0
+                  ? 'انقر على أي كلمة مظللة لإظهار موضعها الأولي فوقها وعرض إحداثياتها.'
+                  : `لا توجد كلمات ذات مواضع أولية في هذه السورة ضمن هذا الإحداثي (${coordinateMode === 'local' ? 'محلي' : 'عام'}).`}
+              </span>
             </div>
           )
         ) : selectedVerseItem ? (
@@ -294,14 +320,18 @@ export const ConnectedSurahPrimeReader: React.FC<ConnectedSurahPrimeReaderProps>
           </div>
         ) : (
           <div className="text-xs text-[#4D6260] dark:text-[#8B9B96] flex items-center gap-2">
-            <Eye className="w-3.5 h-3.5 text-[#1A5C5C]" />
-            <span>لا توجد آيات بمواضع أولية في هذه السورة ضمن هذا الإحداثي ({coordinateMode === 'local' ? 'محلي' : 'عام'}).</span>
+            <Eye className="w-3.5 h-3.5 text-[#1A5C5C] shrink-0" />
+            <span>
+              {primeVerseMap.size > 0
+                ? 'انقر على أي آية مظللة لإظهار رقم موضعها فوقها وعرض إحداثياتها.'
+                : `لا توجد آيات بمواضع أولية في هذه السورة ضمن هذا الإحداثي (${coordinateMode === 'local' ? 'محلي' : 'عام'}).`}
+            </span>
           </div>
         )}
       </div>
 
       {/* Connected Reading Canvas */}
-      <div className="p-5 sm:p-8 bg-[#FAF8F2] dark:bg-[#101817]">
+      <div className="p-4 pt-8 sm:p-8 sm:pt-10 bg-[#FAF8F2] dark:bg-[#101817]">
         {showOpeningBasmalah && (
           <div className="pb-5 mb-5 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70 text-center space-y-1">
             <p className={`${quranFontClass} text-xl sm:text-2xl text-[#1A5C5C] dark:text-[#C5A16A] leading-relaxed`}>
@@ -315,51 +345,85 @@ export const ConnectedSurahPrimeReader: React.FC<ConnectedSurahPrimeReaderProps>
 
         <div
           dir="rtl"
-          className={`${quranFontClass} text-right leading-[2.6] sm:leading-[2.85] text-[#122B2A] dark:text-[#F4F0E7]`}
+          className={`${quranFontClass} text-justify text-right leading-[2.95] sm:leading-[3.2] text-[#122B2A] dark:text-[#F4F0E7]`}
           style={{ fontSize: `${fontSize}px` }}
         >
           {surahVerses.map((verse, vIdx) => {
             if (mode === 'verses') {
               const primeVerse = primeVerseMap.get(verse.globalIndex);
-              const isSelected = primeVerse && selectedVerseGlobalIndex === verse.globalIndex;
-              const isFilterMatch = primeVerse && matchesActiveFilterVerse(primeVerse);
+              const isSelected = Boolean(primeVerse && selectedVerseGlobalIndex === verse.globalIndex);
+              const isFilterMatch = Boolean(primeVerse && matchesActiveFilterVerse(primeVerse));
+              const showVerseBadge = Boolean(
+                primeVerse &&
+                  shouldShowPrimeCoordinateBadge(
+                    showAllCoordinates,
+                    selectedVerseGlobalIndex,
+                    verse.globalIndex
+                  )
+              );
+              const firstSpaceIdx = verse.textUthmani.indexOf(' ');
+              const firstWord =
+                firstSpaceIdx === -1
+                  ? verse.textUthmani
+                  : verse.textUthmani.slice(0, firstSpaceIdx);
+              const restOfVerse =
+                firstSpaceIdx === -1 ? '' : verse.textUthmani.slice(firstSpaceIdx);
 
               return (
                 <React.Fragment key={verse.globalIndex}>
                   {vIdx > 0 ? ' ' : ''}
                   {primeVerse ? (
-                    <button
-                      type="button"
-                      onClick={() => setSelectedVerseGlobalIndex(verse.globalIndex)}
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      data-testid={`prime-verse-span-${verse.globalIndex}`}
+                      onClick={() =>
+                        setSelectedVerseGlobalIndex((prev) =>
+                          toggleSelectedPrimeIndex(prev, verse.globalIndex)
+                        )
+                      }
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedVerseGlobalIndex((prev) =>
+                            toggleSelectedPrimeIndex(prev, verse.globalIndex)
+                          );
+                        }
+                      }}
                       title={`${primeVerse.reasonText} · محلي #${primeVerse.localPosition} · عام #${primeVerse.globalPosition}`}
-                      className={`inline text-right rounded-[4px] px-1 py-0.5 cursor-pointer transition-colors align-baseline ${
+                      className={`inline box-decoration-clone rounded-[4px] px-1 cursor-pointer transition-colors ${
                         isSelected
                           ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#FAF8F2]'
                           : isFilterMatch
-                            ? 'bg-[#C5A16A]/35 text-[#122B2A] dark:text-[#F4F0E7] underline decoration-[#1A5C5C] decoration-2'
-                            : 'bg-[#1A5C5C]/12 dark:bg-[#2B7470]/25 hover:bg-[#1A5C5C]/22 text-[#122B2A] dark:text-[#F4F0E7] border-b border-[#1A5C5C]/50'
+                            ? 'bg-[#C5A16A]/35 text-[#122B2A] dark:text-[#F4F0E7] underline decoration-[#1A5C5C] decoration-2 underline-offset-[6px]'
+                            : 'bg-[#1A5C5C]/12 dark:bg-[#2B7470]/25 hover:bg-[#1A5C5C]/22 text-[#122B2A] dark:text-[#F4F0E7] underline decoration-[#1A5C5C]/45 decoration-1 underline-offset-[6px]'
                       }`}
                     >
-                      {verse.textUthmani}
-                      {showPositionNumbers && (
-                        <span
-                          className={`inline-block font-mono text-[10px] tabular-nums mr-1.5 px-1 py-0.2 rounded-[3px] align-middle ${
-                            isSelected
-                              ? 'bg-[#FAF8F2]/20 text-[#FAF8F2]'
-                              : 'bg-[#F5F2E9] dark:bg-[#121C1B] text-[#8C6B37] dark:text-[#C5A16A] border border-[#C5A16A]/40'
-                          }`}
-                        >
-                          #{primeVerse.matchedPosition}
-                        </span>
-                      )}
-                    </button>
+                      <span className="relative inline">
+                        {showVerseBadge && (
+                          <span
+                            aria-hidden="true"
+                            data-testid={`prime-coord-badge-${verse.globalIndex}`}
+                            className={`pointer-events-none select-none absolute right-0 -top-[0.55em] z-10 inline-flex items-center leading-none font-mono font-bold text-[0.58em] tabular-nums px-[0.42em] py-[0.16em] rounded-[4px] whitespace-nowrap ${
+                              isSelected
+                                ? 'bg-[#122B2A] dark:bg-[#FAF8F2] text-[#FAF8F2] dark:text-[#122B2A] border border-[#C5A16A]'
+                                : 'bg-[#F5F2E9] dark:bg-[#172322] text-[#8C6B37] dark:text-[#C5A16A] border border-[#C5A16A]/70'
+                            }`}
+                          >
+                            #{primeVerse.matchedPosition}
+                          </span>
+                        )}
+                        {firstWord}
+                      </span>
+                      {restOfVerse}
+                    </span>
                   ) : (
                     <span>{verse.textUthmani}</span>
                   )}
-                  <span className="inline-block mx-1.5 align-middle">
+                  <span className="inline-flex items-center leading-none mx-1.5 align-middle">
                     <VerseNumberMedallion
                       number={verse.verseNumberInSurah}
-                      isHovered={Boolean(isSelected)}
+                      isHovered={isSelected}
                     />
                   </span>
                 </React.Fragment>
@@ -384,48 +448,74 @@ export const ConnectedSurahPrimeReader: React.FC<ConnectedSurahPrimeReaderProps>
             return (
               <React.Fragment key={verse.globalIndex}>
                 {vIdx > 0 ? ' ' : ''}
-                {wordGroups.map((grp, gIdx) => (
-                  <React.Fragment key={`${verse.globalIndex}-g-${gIdx}`}>
-                    {gIdx > 0 ? ' ' : ''}
-                    {grp.map((w) => {
-                      const primeWord = primeWordMap.get(w.globalIndex);
-                      if (!primeWord) {
-                        return <span key={w.globalIndex}>{w.token}</span>;
-                      }
-                      const isSelected = selectedWordGlobalIndex === w.globalIndex;
-                      const isFilterMatch = matchesActiveFilterWord(primeWord);
-                      return (
-                        <button
-                          key={w.globalIndex}
-                          type="button"
-                          onClick={() => setSelectedWordGlobalIndex(w.globalIndex)}
-                          title={`الآية ${verse.verseNumberInSurah} · محلي #${primeWord.localPosition} · عام #${primeWord.globalPosition} · ${primeWord.reasonText}`}
-                          className={`inline rounded-[4px] px-1 py-0.5 cursor-pointer transition-colors align-baseline ${
-                            isSelected
-                              ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#FAF8F2]'
-                              : isFilterMatch
-                                ? 'bg-[#C5A16A]/35 text-[#122B2A] dark:text-[#F4F0E7] border-b-2 border-[#C5A16A]'
-                                : 'bg-[#1A5C5C]/12 dark:bg-[#2B7470]/25 hover:bg-[#1A5C5C]/22 text-[#122B2A] dark:text-[#F4F0E7] border-b border-[#1A5C5C]/60'
-                          }`}
-                        >
-                          {w.token}
-                          {showPositionNumbers && (
-                            <span
-                              className={`inline-block font-mono text-[10px] tabular-nums mr-1 px-1 rounded-[3px] align-middle ${
-                                isSelected
-                                  ? 'bg-[#FAF8F2]/20 text-[#FAF8F2]'
-                                  : 'bg-[#FAF8F2] dark:bg-[#121C1B] text-[#8C6B37] dark:text-[#C5A16A] border border-[#C5A16A]/45'
-                              }`}
-                            >
-                              #{primeWord.matchedPosition}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </React.Fragment>
-                ))}
-                <span className="inline-block mx-1.5 align-middle">
+                {wordGroups.map((grp, gIdx) => {
+                  const isMultiPart = grp.length > 1;
+                  return (
+                    <React.Fragment key={`${verse.globalIndex}-g-${gIdx}`}>
+                      {gIdx > 0 ? ' ' : ''}
+                      {grp.map((w) => {
+                        const primeWord = primeWordMap.get(w.globalIndex);
+                        if (!primeWord) {
+                          return <span key={w.globalIndex}>{w.token}</span>;
+                        }
+                        const isSelected = selectedWordGlobalIndex === w.globalIndex;
+                        const isFilterMatch = matchesActiveFilterWord(primeWord);
+                        const showWordBadge = shouldShowPrimeCoordinateBadge(
+                          showAllCoordinates,
+                          selectedWordGlobalIndex,
+                          w.globalIndex
+                        );
+                        return (
+                          <span
+                            key={w.globalIndex}
+                            role="button"
+                            tabIndex={0}
+                            data-testid={`prime-word-span-${w.globalIndex}`}
+                            onClick={() =>
+                              setSelectedWordGlobalIndex((prev) =>
+                                toggleSelectedPrimeIndex(prev, w.globalIndex)
+                              )
+                            }
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setSelectedWordGlobalIndex((prev) =>
+                                  toggleSelectedPrimeIndex(prev, w.globalIndex)
+                                );
+                              }
+                            }}
+                            title={`الآية ${verse.verseNumberInSurah} · محلي #${primeWord.localPosition} · عام #${primeWord.globalPosition} · ${primeWord.reasonText}`}
+                            className={`relative inline box-decoration-clone rounded-[4px] ${
+                              isMultiPart ? '' : 'px-0.5'
+                            } cursor-pointer transition-colors ${
+                              isSelected
+                                ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#FAF8F2]'
+                                : isFilterMatch
+                                  ? 'bg-[#C5A16A]/35 text-[#122B2A] dark:text-[#F4F0E7] underline decoration-[#C5A16A] decoration-2 underline-offset-[6px]'
+                                  : 'bg-[#1A5C5C]/12 dark:bg-[#2B7470]/25 hover:bg-[#1A5C5C]/22 text-[#122B2A] dark:text-[#F4F0E7] underline decoration-[#1A5C5C]/55 decoration-1 underline-offset-[6px]'
+                            }`}
+                          >
+                            {showWordBadge && (
+                              <span
+                                aria-hidden="true"
+                                data-testid={`prime-word-coord-badge-${w.globalIndex}`}
+                                className={`pointer-events-none select-none absolute left-1/2 -translate-x-1/2 -top-[0.55em] z-10 inline-flex items-center leading-none font-mono font-bold text-[0.54em] tabular-nums px-[0.35em] py-[0.14em] rounded-[4px] whitespace-nowrap ${
+                                  isSelected
+                                    ? 'bg-[#122B2A] dark:bg-[#FAF8F2] text-[#FAF8F2] dark:text-[#122B2A] border border-[#C5A16A]'
+                                    : 'bg-[#FAF8F2] dark:bg-[#172322] text-[#8C6B37] dark:text-[#C5A16A] border border-[#C5A16A]/70'
+                                }`}
+                              >
+                                #{primeWord.matchedPosition}
+                              </span>
+                            )}
+                            {w.token}
+                          </span>
+                        );
+                      })}
+                    </React.Fragment>
+                  );
+                })}
+                <span className="inline-flex items-center leading-none mx-1.5 align-middle">
                   <VerseNumberMedallion number={verse.verseNumberInSurah} />
                 </span>
               </React.Fragment>

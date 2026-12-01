@@ -215,12 +215,12 @@ export const PrimePositionsLab: React.FC<PrimePositionsLabProps> = ({
         </div>
       </div>
 
-      {/* Right Workspace Sidebar (First in RTL flex = Right edge; fixed 296-308px on lg+) */}
+      {/* Right Workspace Sidebar (First in RTL flex = Right edge; fixed 296-308px on lg+, no internal scroll) */}
       <aside
         aria-label="الشريط الجانبي لمختبر المواضع الأولية"
         className={`${
           mobileSidebarOpen ? 'block border-b' : 'hidden'
-        } lg:block lg:border-b-0 w-full lg:w-[296px] xl:w-[308px] shrink-0 lg:border-l border-[#DED8C9] dark:border-[#33433F] bg-[#F5F2E9] dark:bg-[#121C1B] lg:sticky lg:top-0 lg:max-h-screen lg:overflow-y-auto`}
+        } lg:block lg:border-b-0 w-full lg:w-[296px] xl:w-[308px] shrink-0 lg:border-l border-[#DED8C9] dark:border-[#33433F] bg-[#F5F2E9] dark:bg-[#121C1B] lg:sticky lg:top-0 lg:self-start`}
       >
         <PrimeSidebarControls
           index={index}

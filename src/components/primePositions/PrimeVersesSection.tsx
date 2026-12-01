@@ -8,6 +8,7 @@ import {
 } from '../../utils/primePositionsEngine';
 import { formatSurahName } from '../../utils/arabic';
 import { SegmentedControl } from '../ui/SegmentedControl';
+import { VerseNumberMedallion } from '../ui/VerseNumberMedallion';
 import { PaginationBar } from './PaginationBar';
 import { ConnectedSurahPrimeReader } from './ConnectedSurahPrimeReader';
 
@@ -217,59 +218,69 @@ export const PrimeVersesSection: React.FC<PrimeVersesSectionProps> = ({
           لا توجد آيات بمواضع أولية مطابقة في هذا النطاق.
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2">
           {pagedItems.map((item) => (
             <article
               key={`${item.globalPosition}-${item.coordinateMode}`}
-              className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] overflow-hidden"
+              className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] overflow-hidden flex flex-col md:flex-row items-stretch"
             >
-              <div className="px-4 py-3 sm:px-5 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70 flex flex-wrap items-start justify-between gap-3">
+              {/* Compact RTL Right-Hand Metadata & Action Rail */}
+              <div className="md:w-[216px] lg:w-[228px] shrink-0 bg-[#F1ECE0]/70 dark:bg-[#142825]/80 border-b md:border-b-0 md:border-e border-[#DED8C9]/80 dark:border-[#33433F]/80 px-3 py-2.5 flex flex-col justify-between gap-2 text-xs">
                 <div className="space-y-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="font-bold font-heading text-base text-[#122B2A] dark:text-[#F4F0E7]">
-                      {formatSurahName(item.verse.surahName)}
+                  <h3 className="font-bold font-heading text-sm leading-snug text-[#122B2A] dark:text-[#F4F0E7] truncate">
+                    {formatSurahName(item.verse.surahName)} · آية {item.verse.verseNumberInSurah}
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-mono tabular-nums">
+                    <span
+                      className={
+                        coordinateMode === 'local'
+                          ? 'font-bold text-[#8C6B37] dark:text-[#C5A16A]'
+                          : 'text-[#53605E] dark:text-[#B7C1BC]'
+                      }
+                    >
+                      محلي #{item.localPosition.toLocaleString()}
                     </span>
                     <span className="text-[#C5A16A]">·</span>
-                    <span className="font-mono tabular-nums font-bold text-[#8C6B37] dark:text-[#C5A16A]">
-                      الآية المحلية: #{item.localPosition.toLocaleString()}
-                    </span>
-                    <span className="text-[#C5A16A]">·</span>
-                    <span className="font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
-                      الموضع العام: #{item.globalPosition.toLocaleString()}
-                    </span>
-                    <span className="text-[#C5A16A]">·</span>
-                    <span className="font-mono tabular-nums text-[#4D6260] dark:text-[#B7C1BC]">
-                      {item.verse.wordCount.toLocaleString()} كلمة / {item.verse.charCount.toLocaleString()} حرفاً
+                    <span
+                      className={
+                        coordinateMode === 'global'
+                          ? 'font-bold text-[#1A5C5C] dark:text-[#79A9A0]'
+                          : 'text-[#53605E] dark:text-[#B7C1BC]'
+                      }
+                    >
+                      عام #{item.globalPosition.toLocaleString()}
                     </span>
                   </div>
-                  <div className="text-[11px] text-[#162E2D] dark:text-[#B7C1BC]">
-                    سبب الظهور:{' '}
-                    <span className="font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
-                      {item.reasonText}
-                    </span>
+                  <div className="text-[11px] font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
+                    {item.verse.wordCount.toLocaleString()} كلمة · {item.verse.charCount.toLocaleString()} حرفاً
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    onOpenInReader(item.verse.surahNumber, item.verse.verseNumberInSurah)
-                  }
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] bg-[#1A5C5C]/10 hover:bg-[#1A5C5C]/20 text-[#1A5C5C] dark:text-[#79A9A0] border border-[#1A5C5C]/25 text-xs font-bold cursor-pointer transition-colors shrink-0"
-                >
-                  <BookOpen className="w-3.5 h-3.5" />
-                  <span>فتح في المصحف</span>
-                </button>
+                <div className="pt-1.5 border-t border-[#DED8C9]/65 dark:border-[#33433F]/65 flex items-center justify-start">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onOpenInReader(item.verse.surahNumber, item.verse.verseNumberInSurah)
+                    }
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-[5px] bg-[#1A5C5C]/10 hover:bg-[#1A5C5C]/20 text-[#1A5C5C] dark:text-[#79A9A0] border border-[#1A5C5C]/25 text-[11px] font-bold cursor-pointer transition-colors shrink-0"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>فتح في المصحف</span>
+                  </button>
+                </div>
               </div>
 
-              <div
-                className={`px-4 py-3.5 sm:px-5 bg-[#FAF8F2] dark:bg-[#121C1B] ${quranFontClass} text-xl leading-[2.3] text-[#122B2A] dark:text-[#F4F0E7]`}
-                dir="rtl"
-              >
-                {item.verse.textUthmani}{' '}
-                <span className="font-mono text-sm text-[#8C6B37] dark:text-[#C5A16A] select-none">
-                  ۝{item.verse.verseNumberInSurah}
-                </span>
+              {/* Main Verse Reading Canvas */}
+              <div className="flex-1 min-w-0 px-4 sm:px-5 py-3 bg-[#FAF8F2] dark:bg-[#121C1B] flex items-center">
+                <p
+                  className={`${quranFontClass} text-xl leading-[2.25] text-[#122B2A] dark:text-[#F4F0E7] text-right w-full`}
+                  dir="rtl"
+                >
+                  {item.verse.textUthmani}{' '}
+                  <span className="inline-block align-middle mx-1">
+                    <VerseNumberMedallion number={item.verse.verseNumberInSurah} />
+                  </span>
+                </p>
               </div>
             </article>
           ))}

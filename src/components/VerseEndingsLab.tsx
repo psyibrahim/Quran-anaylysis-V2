@@ -1420,10 +1420,16 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                 </div>
 
                 {/* Verses Presentation: Cards OR Table */}
-                {filteredSurahVerses.length === 0 ? (
+                {ribbonVerseSearch.trim() && ribbonSearchParsed.kind === 'invalid' ? (
+                  <div className="py-10 text-center text-xs space-y-2">
+                    <p className="font-bold text-sm text-amber-700 dark:text-amber-300">
+                      {ribbonSearchParsed.error || 'صيغة البحث غير صالحة.'}
+                    </p>
+                  </div>
+                ) : filteredSurahVerses.length === 0 ? (
                   <div className="py-12 text-center text-xs text-[#7B8885] dark:text-[#8B9B96] space-y-2">
                     <p className="font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7]">
-                      لا توجد آيات مطابقة للتصفية الحالية
+                      لا توجد نتائج مطابقة للتصفية الحالية
                     </p>
                     <button
                       type="button"
@@ -2065,7 +2071,31 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                 )}
 
                 {/* Table or Cards presentation for Corpus Categories */}
-                {corpusViewMode === 'cards' ? (
+                {corpusSearch.trim() && corpusSearchParsed.kind === 'invalid' ? (
+                  <div className="py-10 px-4 text-center text-xs border rounded-[6px] border-amber-300/60 dark:border-amber-800/60 bg-amber-50/40 dark:bg-amber-950/20">
+                    <p className="font-bold text-sm text-amber-700 dark:text-amber-300">
+                      {corpusSearchParsed.error || 'صيغة البحث غير صالحة.'}
+                    </p>
+                  </div>
+                ) : (isRawiyLevel ? filteredLevel1CorpusCategories.length : filteredPhoneticCategories.length) === 0 ? (
+                  <div className="py-10 px-4 text-center text-xs text-[#7B8885] dark:text-[#8B9B96] border rounded-[6px] border-[#DED8C9] dark:border-[#33433F] space-y-2">
+                    <p className="font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7]">
+                      لا توجد نتائج مطابقة
+                    </p>
+                    {(corpusSearch.trim() || corpusTierFilter !== null) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCorpusSearch('');
+                          setCorpusTierFilter(null);
+                        }}
+                        className="px-3 py-1.5 rounded-[6px] bg-[#1A5C5C] text-[#F4F0E7] text-xs font-bold cursor-pointer"
+                      >
+                        عرض كل الفئات
+                      </button>
+                    )}
+                  </div>
+                ) : corpusViewMode === 'cards' ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                     {isRawiyLevel
                       ? filteredLevel1CorpusCategories.map((cat) => {
@@ -2589,7 +2619,32 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                   </div>
                 )}
 
-                {atlasViewMode === 'cards' ? (
+                {atlasSearch.trim() && atlasSearchParsed.kind === 'invalid' ? (
+                  <div className="py-10 px-4 text-center text-xs border rounded-[6px] border-amber-300/60 dark:border-amber-800/60 bg-amber-50/40 dark:bg-amber-950/20">
+                    <p className="font-bold text-sm text-amber-700 dark:text-amber-300">
+                      {atlasSearchParsed.error || 'صيغة البحث غير صالحة.'}
+                    </p>
+                  </div>
+                ) : filteredAtlas.length === 0 ? (
+                  <div className="py-10 px-4 text-center text-xs text-[#7B8885] dark:text-[#8B9B96] border rounded-[6px] border-[#DED8C9] dark:border-[#33433F] space-y-2">
+                    <p className="font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7]">
+                      لا توجد نتائج مطابقة
+                    </p>
+                    {(atlasSearch.trim() || atlasFilter !== 'all' || atlasTierFilter !== null) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAtlasSearch('');
+                          setAtlasFilter('all');
+                          setAtlasTierFilter(null);
+                        }}
+                        className="px-3 py-1.5 rounded-[6px] bg-[#1A5C5C] text-[#F4F0E7] text-xs font-bold cursor-pointer"
+                      >
+                        عرض كل السور
+                      </button>
+                    )}
+                  </div>
+                ) : atlasViewMode === 'cards' ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                     {filteredAtlas.map((item) => {
                       const stop = getHeatmapColorByRatio(item.dominantPct / 100, isLight, item.dominantPct <= 0);

@@ -1190,6 +1190,44 @@ export const SurahGoldenRatioScatterPlot: React.FC<SurahGoldenRatioScatterPlotPr
               );
             })()
           )}
+
+          {filteredPoints.length === 0 && (
+            <div
+              dir="rtl"
+              className="absolute inset-0 z-20 flex items-center justify-center p-4 pointer-events-auto"
+            >
+              <div
+                className={`max-w-md w-full rounded-[8px] border p-4 text-center space-y-2 shadow-sm ${
+                  searchQuery.trim() && searchParsed.kind === 'invalid'
+                    ? isLight
+                      ? 'bg-[#FBF9F2]/95 border-amber-300 text-amber-800'
+                      : 'bg-[#172322]/95 border-amber-800 text-amber-300'
+                    : isLight
+                      ? 'bg-[#FBF9F2]/95 border-[#DED8C9] text-[#0F1419]'
+                      : 'bg-[#172322]/95 border-[#33433F] text-[#F4F0E7]'
+                }`}
+              >
+                {searchQuery.trim() && searchParsed.kind === 'invalid' ? (
+                  <p className="text-xs font-bold leading-relaxed">
+                    {searchParsed.error || 'صيغة البحث غير صالحة.'}
+                  </p>
+                ) : (
+                  <>
+                    <p className="text-sm font-bold">لا توجد نتائج مطابقة</p>
+                    {(searchQuery.trim() || revelationFilter !== 'all' || presetFilter !== 'all') && (
+                      <button
+                        type="button"
+                        onClick={handleResetAll}
+                        className="px-3 py-1.5 rounded-[6px] bg-[#1A5C5C] hover:bg-[#134747] dark:bg-[#2B7470] text-white text-xs font-bold cursor-pointer"
+                      >
+                        إعادة ضبط التصفية
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

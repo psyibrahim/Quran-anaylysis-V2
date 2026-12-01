@@ -16,6 +16,7 @@ import {
 } from '../../utils/primePositionsEngine';
 import { formatSurahName } from '../../utils/arabic';
 import { SegmentedControl } from '../ui/SegmentedControl';
+import { VerseNumberMedallion } from '../ui/VerseNumberMedallion';
 import { PaginationBar } from './PaginationBar';
 import { ConnectedSurahPrimeReader } from './ConnectedSurahPrimeReader';
 
@@ -577,8 +578,9 @@ export const PrimeWordsSection: React.FC<PrimeWordsSectionProps> = ({
                       {w.token}
                     </span>
                   ))}
-                  <span className="font-mono text-xs text-[#8C6B37] dark:text-[#C5A16A] mr-2 select-none">
-                    ۝{item.verse.verseNumberInSurah}
+                  {' '}
+                  <span className="inline-block align-middle mx-1">
+                    <VerseNumberMedallion number={item.verse.verseNumberInSurah} />
                   </span>
                 </div>
               </article>

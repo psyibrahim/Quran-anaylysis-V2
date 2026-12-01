@@ -419,7 +419,11 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
                 ref={searchInputRef}
                 type="text"
                 value={searchQueryInput}
-                onChange={e => setSearchQueryInput(e.target.value)}
+                onChange={e => {
+                  const val = e.target.value;
+                  setSearchQueryInput(val);
+                  if (!val.trim()) setSubmittedSearchQuery('');
+                }}
                 placeholder="ابحث عن صيغ لإضافتها..."
                 className="w-full pr-8 pl-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-xs text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
               />
@@ -435,41 +439,51 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
 
           {groupedFormSearch && (
             <div className="space-y-2 rounded-[6px] border border-[#E8E2D6] dark:border-[#23302D] bg-[#FBF9F2] dark:bg-[#172322] p-2.5">
-              <div className="flex items-center justify-between gap-2 text-[11px]">
-                <span className="text-[#53605E] dark:text-[#B7C1BC]">
-                  النتائج ({formSearchEntries.length.toLocaleString('en-US')})
-                </span>
-                {formSearchEntries.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleSelectAllSearchHits}
-                    className="font-bold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
-                  >
-                    إضافة الكل
-                  </button>
-                )}
-              </div>
-
-              {formSearchEntries.length === 0 ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#7B8885]">
-                  <span>
-                    {groupedFormSearch.scopedPhraseEntries.length > 0
-                      ? 'هذه اللوحة مخصصة لضم الصيغ المفردة؛ لبحث العبارات المتتابعة استخدم قسم «مستكشف الكلمات» أو «العلاقات الترددية».'
-                      : 'لا توجد صيغ مطابقة وفق المنهجية الحالية.'}
-                  </span>
-                  {groupedFormSearch.baseResult.entries.length > 0 &&
-                    groupingMode === 'affixes' &&
-                    onChangeGroupingMode && (
-                      <button
-                        type="button"
-                        onClick={() => onChangeGroupingMode('partial')}
-                        className="font-bold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
-                      >
-                        تجربة الاحتواء الجزئي
-                      </button>
-                    )}
+              {groupedFormSearch.baseResult.parsedQuery.kind === 'invalid' ? (
+                <div
+                  role="alert"
+                  className="rounded-[6px] border border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 p-2.5 text-[11px] font-semibold text-amber-800 dark:text-amber-200"
+                >
+                  {groupedFormSearch.baseResult.parsedQuery.error ||
+                    'صيغة البحث غير صالحة.'}
                 </div>
               ) : (
+                <>
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="text-[#53605E] dark:text-[#B7C1BC]">
+                      النتائج ({formSearchEntries.length.toLocaleString('en-US')})
+                    </span>
+                    {formSearchEntries.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleSelectAllSearchHits}
+                        className="font-bold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
+                      >
+                        إضافة الكل
+                      </button>
+                    )}
+                  </div>
+
+                  {formSearchEntries.length === 0 ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#7B8885]">
+                      <span>
+                        {groupedFormSearch.scopedPhraseEntries.length > 0
+                          ? 'هذه اللوحة مخصصة لضم الصيغ المفردة؛ لبحث العبارات المتتابعة استخدم قسم «مستكشف الكلمات» أو «العلاقات الترددية».'
+                          : 'لا توجد نتائج مطابقة وفق المنهجية الحالية.'}
+                      </span>
+                      {groupedFormSearch.baseResult.entries.length > 0 &&
+                        groupingMode === 'affixes' &&
+                        onChangeGroupingMode && (
+                          <button
+                            type="button"
+                            onClick={() => onChangeGroupingMode('partial')}
+                            className="font-bold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
+                          >
+                            تجربة الاحتواء الجزئي
+                          </button>
+                        )}
+                    </div>
+                  ) : (
                 <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
                   {formSearchEntries.slice(0, 60).map(entry => {
                     const selected = draftKeySet.has(entry.key);
@@ -519,7 +533,9 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
                       </div>
                     );
                   })}
-                </div>
+                  </div>
+                  )}
+                </>
               )}
             </div>
           )}

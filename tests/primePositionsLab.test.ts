@@ -44,7 +44,11 @@ import {
 } from '../src/components/primePositions/PrimeDistributionMap';
 import { PrimeRelationsDetector } from '../src/components/primePositions/PrimeRelationsDetector';
 import { PrimeHypothesisLab } from '../src/components/primePositions/PrimeHypothesisLab';
-import { ConnectedSurahPrimeReader } from '../src/components/primePositions/ConnectedSurahPrimeReader';
+import {
+  ConnectedSurahPrimeReader,
+  shouldShowPrimeCoordinateBadge,
+  toggleSelectedPrimeIndex,
+} from '../src/components/primePositions/ConnectedSurahPrimeReader';
 
 const HAFS_CORPUS = kufiCorpusRaw as unknown as QuranSurahCorpus[];
 const WARSH_CORPUS = madaniCorpusRaw as unknown as QuranSurahCorpus[];
@@ -609,4 +613,164 @@ test('11. Axis 3: Connected Surah mode renders sequential verses, interactive pr
   );
   assert.match(splitHtml, /data-testid="connected-surah-reader"/);
 });
+
+test('12. Connected Surah Verse Coordinates: hidden by default, shown above single selected verse, global toggle without duplication', () => {
+  const hafsIndex = getCachedQuranicPositionIndex(HAFS_CORPUS, BASELINE_STANDARD_PROFILE);
+  const fatihahPrimeVerses = extractPrimeVerses(hafsIndex, 'surah', 'local', 1);
+  // Al-Fatihah local prime verses: 2, 3, 5, 7
+  assert.equal(fatihahPrimeVerses.length, 4);
+  const v2 = fatihahPrimeVerses[0];
+  const v3 = fatihahPrimeVerses[1];
+  const v5 = fatihahPrimeVerses[2];
+  const v7 = fatihahPrimeVerses[3];
+
+  // 1. Default state: highlighted prime verses visible, zero coordinate badges shown, toggle reads "إظهار الإحداثيات"
+  const defaultHtml = renderToStaticMarkup(
+    React.createElement(ConnectedSurahPrimeReader, {
+      mode: 'verses',
+      index: hafsIndex,
+      surahNumber: 1,
+      coordinateMode: 'local',
+      primeVerses: fatihahPrimeVerses,
+      onOpenInReader: () => {},
+    })
+  );
+  assert.match(defaultHtml, /إظهار الإحداثيات/);
+  assert.doesNotMatch(defaultHtml, /data-testid="prime-coord-badge-/);
+  // All 4 prime verses remain highlighted & interactive
+  for (const pv of fatihahPrimeVerses) {
+    assert.ok(defaultHtml.includes(`data-testid="prime-verse-span-${pv.verse.globalIndex}"`));
+  }
+
+  // 2. Selecting a single prime verse shows ONLY its coordinate badge directly above the first word
+  const selectedV2Html = renderToStaticMarkup(
+    React.createElement(ConnectedSurahPrimeReader, {
+      mode: 'verses',
+      index: hafsIndex,
+      surahNumber: 1,
+      coordinateMode: 'local',
+      primeVerses: fatihahPrimeVerses,
+      initialSelectedVerseGlobalIndex: v2.verse.globalIndex,
+      onOpenInReader: () => {},
+    })
+  );
+  assert.equal(
+    (selectedV2Html.match(/data-testid="prime-coord-badge-/g) || []).length,
+    1,
+    'Only 1 verse badge should appear when single verse is selected'
+  );
+  assert.ok(selectedV2Html.includes(`data-testid="prime-coord-badge-${v2.verse.globalIndex}"`));
+  assert.ok(!selectedV2Html.includes(`data-testid="prime-coord-badge-${v3.verse.globalIndex}"`));
+  // Must be positioned above the text with enlarged readable size (-top-[0.55em], text-[0.58em]), never inline beside it
+  assert.match(selectedV2Html, /absolute right-0 -top-\[0\.55em\]/);
+  assert.match(selectedV2Html, /font-bold text-\[0\.58em\]/);
+
+  // 3. Selecting another verse (v5) removes badge from v2 and shows only v5
+  const selectedV5Html = renderToStaticMarkup(
+    React.createElement(ConnectedSurahPrimeReader, {
+      mode: 'verses',
+      index: hafsIndex,
+      surahNumber: 1,
+      coordinateMode: 'local',
+      primeVerses: fatihahPrimeVerses,
+      initialSelectedVerseGlobalIndex: v5.verse.globalIndex,
+      onOpenInReader: () => {},
+    })
+  );
+  assert.equal((selectedV5Html.match(/data-testid="prime-coord-badge-/g) || []).length, 1);
+  assert.ok(!selectedV5Html.includes(`data-testid="prime-coord-badge-${v2.verse.globalIndex}"`));
+  assert.ok(selectedV5Html.includes(`data-testid="prime-coord-badge-${v5.verse.globalIndex}"`));
+
+  // 4. Global toggle ON: button reads "إخفاء الإحداثيات" and all 4 prime verses show badges
+  const allOnHtml = renderToStaticMarkup(
+    React.createElement(ConnectedSurahPrimeReader, {
+      mode: 'verses',
+      index: hafsIndex,
+      surahNumber: 1,
+      coordinateMode: 'local',
+      primeVerses: fatihahPrimeVerses,
+      initialShowAllCoordinates: true,
+      onOpenInReader: () => {},
+    })
+  );
+  assert.match(allOnHtml, /إخفاء الإحداثيات/);
+  assert.equal((allOnHtml.match(/data-testid="prime-coord-badge-/g) || []).length, 4);
+  for (const pv of [v2, v3, v5, v7]) {
+    assert.ok(allOnHtml.includes(`data-testid="prime-coord-badge-${pv.verse.globalIndex}"`));
+  }
+
+  // 5. Priority & no-duplication: when showAllCoordinates=true AND v2 is selected, badge appears once per verse (total 4, not 5)
+  const allOnPlusSelectedHtml = renderToStaticMarkup(
+    React.createElement(ConnectedSurahPrimeReader, {
+      mode: 'verses',
+      index: hafsIndex,
+      surahNumber: 1,
+      coordinateMode: 'local',
+      primeVerses: fatihahPrimeVerses,
+      initialShowAllCoordinates: true,
+      initialSelectedVerseGlobalIndex: v2.verse.globalIndex,
+      onOpenInReader: () => {},
+    })
+  );
+  assert.equal(
+    (allOnPlusSelectedHtml.match(/data-testid="prime-coord-badge-/g) || []).length,
+    4,
+    'Clicking a verse while all coordinates are visible must never duplicate its badge'
+  );
+  assert.equal(
+    (
+      allOnPlusSelectedHtml.match(
+        new RegExp(`data-testid="prime-coord-badge-${v2.verse.globalIndex}"`, 'g')
+      ) || []
+    ).length,
+    1
+  );
+
+  // 6. Toggle helper & global/single independence invariants
+  const v2Id = v2.verse.globalIndex;
+  const v5Id = v5.verse.globalIndex;
+  // Unselected -> selected
+  const step1Selected = toggleSelectedPrimeIndex(null, v2Id);
+  assert.equal(step1Selected, v2Id);
+  assert.equal(shouldShowPrimeCoordinateBadge(false, step1Selected, v2Id), true);
+  // Clicking the same selected verse again -> unselected (hidden)
+  const step2Deselected = toggleSelectedPrimeIndex(step1Selected, v2Id);
+  assert.equal(step2Deselected, null);
+  assert.equal(shouldShowPrimeCoordinateBadge(false, step2Deselected, v2Id), false);
+  // Clicking another verse -> moves coordinate badge to the newly selected verse
+  const step3Moved = toggleSelectedPrimeIndex(v2Id, v5Id);
+  assert.equal(step3Moved, v5Id);
+  assert.equal(shouldShowPrimeCoordinateBadge(false, step3Moved, v2Id), false);
+  assert.equal(shouldShowPrimeCoordinateBadge(false, step3Moved, v5Id), true);
+  // While global "show all coordinates" is active, clicking never hides or duplicates an individual verse badge
+  assert.equal(shouldShowPrimeCoordinateBadge(true, toggleSelectedPrimeIndex(v2Id, v2Id), v2Id), true);
+  assert.equal(shouldShowPrimeCoordinateBadge(true, toggleSelectedPrimeIndex(null, v2Id), v2Id), true);
+
+  // 7. Words mode enlarged badge & toggle invariants + RTL/mobile em-scaled layout
+  const fatihahPrimeWords = extractPrimeWords(hafsIndex, 'surah', 'local', 1);
+  assert.ok(fatihahPrimeWords.length >= 2);
+  const wFirst = fatihahPrimeWords[0].word.globalIndex;
+  const wSecond = fatihahPrimeWords[1].word.globalIndex;
+  const selectedWordHtml = renderToStaticMarkup(
+    React.createElement(ConnectedSurahPrimeReader, {
+      mode: 'words',
+      index: hafsIndex,
+      surahNumber: 1,
+      coordinateMode: 'local',
+      primeWords: fatihahPrimeWords,
+      initialSelectedWordGlobalIndex: wFirst,
+      onOpenInReader: () => {},
+    })
+  );
+  assert.equal((selectedWordHtml.match(/data-testid="prime-word-coord-badge-/g) || []).length, 1);
+  assert.match(selectedWordHtml, /-top-\[0\.55em\]/);
+  assert.match(selectedWordHtml, /font-bold text-\[0\.54em\]/);
+  assert.equal(toggleSelectedPrimeIndex(null, wFirst), wFirst);
+  assert.equal(toggleSelectedPrimeIndex(wFirst, wFirst), null);
+  assert.equal(toggleSelectedPrimeIndex(wFirst, wSecond), wSecond);
+
+  assert.match(defaultHtml, /dir="rtl"/);
+  assert.match(defaultHtml, /leading-\[2\.95\] sm:leading-\[3\.2\]/);
+});
+
 

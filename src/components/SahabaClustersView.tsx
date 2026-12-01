@@ -160,6 +160,11 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
     return clustersStats.find(c => c.clusterDef.id === inspectedClusterId) || null;
   }, [inspectedClusterId, clustersStats]);
 
+  const drawerSearchParsed = useMemo(
+    () => parseSearchQuery(drawerSurahQuery),
+    [drawerSurahQuery]
+  );
+
   const filteredDrawerSurahs = useMemo(() => {
     const baseList =
       inspectedCluster === 'all'
@@ -168,14 +173,13 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
           ? inspectedCluster.surahs
           : [];
     if (!drawerSurahQuery.trim()) return baseList;
-    const parsed = parseSearchQuery(drawerSurahQuery);
-    if (parsed.kind === 'invalid') return [];
+    if (drawerSearchParsed.kind === 'invalid') return [];
     const engine = getSharedSearchEngine();
     return baseList.filter(s =>
       engine.isTextMatch(s.name, drawerSurahQuery, { mode: 'orthographic' }) ||
-      parsed.terms.some(t => s.englishName.toLowerCase().includes(t.toLowerCase()) || s.number.toString() === t)
+      drawerSearchParsed.terms.some(t => s.englishName.toLowerCase().includes(t.toLowerCase()) || s.number.toString() === t)
     );
-  }, [inspectedCluster, surahs, drawerSurahQuery]);
+  }, [inspectedCluster, surahs, drawerSurahQuery, drawerSearchParsed]);
 
   const navItems: ResearchLabNavItem[] = [
     { id: 'overview', label: 'ملخص العناقيد', icon: <Layers className="w-3.5 h-3.5" />, count: '7+1' },
@@ -1037,19 +1041,26 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
             </div>
 
             {/* Search Input */}
-            <div className="relative">
-              <Search className={`w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 ${isLight ? 'text-[#7B8885]' : 'text-[#8B9B96]'}`} />
-              <input
-                type="text"
-                value={drawerSurahQuery}
-                onChange={(e) => setDrawerSurahQuery(e.target.value)}
-                placeholder="ابحث باسم السورة أو رقمها..."
-                className={`w-full pr-9 pl-3 py-2 rounded-[6px] border text-xs outline-none ${
-                  isLight
-                    ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] focus:border-[#1A5C5C]'
-                    : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] focus:border-[#2B7470]'
-                }`}
-              />
+            <div className="space-y-1">
+              <div className="relative">
+                <Search className={`w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 ${isLight ? 'text-[#7B8885]' : 'text-[#8B9B96]'}`} />
+                <input
+                  type="text"
+                  value={drawerSurahQuery}
+                  onChange={(e) => setDrawerSurahQuery(e.target.value)}
+                  placeholder="ابحث باسم السورة أو رقمها..."
+                  className={`w-full pr-9 pl-3 py-2 rounded-[6px] border text-xs outline-none ${
+                    isLight
+                      ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419] focus:border-[#1A5C5C]'
+                      : 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7] focus:border-[#2B7470]'
+                  }`}
+                />
+              </div>
+              {drawerSurahQuery.trim() && drawerSearchParsed.kind === 'invalid' && (
+                <p role="alert" className="text-[11px] font-sans-arabic text-amber-700 dark:text-amber-300">
+                  {drawerSearchParsed.error}
+                </p>
+              )}
             </div>
 
             {/* Cluster Description, Dominant Letters & CLR summary for single cluster */}
@@ -1083,9 +1094,13 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
             )}
 
             {/* Surahs List */}
-            {filteredDrawerSurahs.length === 0 ? (
+            {drawerSurahQuery.trim() && drawerSearchParsed.kind === 'invalid' ? (
+              <div className="py-8 text-center text-xs font-sans-arabic text-amber-700 dark:text-amber-300">
+                {drawerSearchParsed.error || 'صيغة البحث غير صالحة.'}
+              </div>
+            ) : filteredDrawerSurahs.length === 0 ? (
               <div className="py-8 text-center text-xs text-[#7B8885]">
-                لا توجد سور مطابقة للبحث.
+                لا توجد نتائج مطابقة للبحث.
               </div>
             ) : (
               <div className="space-y-1.5">
