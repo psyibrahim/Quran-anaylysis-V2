@@ -293,7 +293,10 @@ export interface RelationQuestionFormulation {
 }
 
 export function describeTargetPopulation(
-  config: RelationQueryConfig,
+  config: Pick<
+    RelationQueryConfig,
+    'elementKind' | 'scope' | 'surahNumber' | 'coordinateMode' | 'onlyPrimePositioned'
+  >,
   surahNameLookup?: (surahNumber: number) => string
 ): {
   elementLabel: string;

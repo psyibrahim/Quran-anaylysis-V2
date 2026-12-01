@@ -983,6 +983,10 @@ export const PrimeSidebarControls: React.FC<PrimeSidebarControlsProps> = ({
         {/* 7. Hypothesis Lab Sidebar Controls */}
         {activeSection === 'hypotheses' && (
           <div className="space-y-2.5" data-testid="prime-settings-hypotheses">
+            <div className="text-[11px] font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
+              الإعدادات الأساسية لنطاق الفرضية
+            </div>
+
             <div className="space-y-1">
               <div className={labelClass}>نوع العنصر</div>
               <div className="grid grid-cols-2 gap-1">
@@ -1006,6 +1010,9 @@ export const PrimeSidebarControls: React.FC<PrimeSidebarControlsProps> = ({
                   </button>
                 ))}
               </div>
+              <p className="text-[10.5px] leading-snug text-[#4D6260] dark:text-[#8B9B96]">
+                يحدد الوحدة القرآنية التي تُختبر عليها الشروط والخصائص المتاحة لها.
+              </p>
             </div>
 
             <div className="space-y-1.5">
@@ -1040,19 +1047,32 @@ export const PrimeSidebarControls: React.FC<PrimeSidebarControlsProps> = ({
                   ))}
                 </select>
               )}
+              <p className="text-[10.5px] leading-snug text-[#4D6260] dark:text-[#8B9B96]">
+                يحصر الاختبار في سورة واحدة أو يشمل سور القرآن الـ 114 كاملةً.
+              </p>
             </div>
 
-            {renderCoordinateToggle(hypCoordinateMode, onHypCoordinateModeChange, 'نوع الموضع')}
+            <div className="space-y-1">
+              {renderCoordinateToggle(hypCoordinateMode, onHypCoordinateModeChange, 'نوع الموضع')}
+              <p className="text-[10.5px] leading-snug text-[#4D6260] dark:text-[#8B9B96]">
+                المحلي يبدأ العدّ من أول كل سورة، والعام يعدّ تراكمياً من أول المصحف.
+              </p>
+            </div>
 
-            <label className="flex items-center gap-2 text-[11px] text-[#122B2A] dark:text-[#F4F0E7] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={hypOnlyPrime}
-                onChange={(e) => onHypOnlyPrimeChange(e.target.checked)}
-                className="accent-[#1A5C5C]"
-              />
-              <span>ذات موضع أولي فقط</span>
-            </label>
+            <div className="space-y-1">
+              <label className="flex items-center gap-2 text-[11px] text-[#122B2A] dark:text-[#F4F0E7] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={hypOnlyPrime}
+                  onChange={(e) => onHypOnlyPrimeChange(e.target.checked)}
+                  className="accent-[#1A5C5C]"
+                />
+                <span>ذات موضع أولي فقط</span>
+              </label>
+              <p className="text-[10.5px] leading-snug text-[#4D6260] dark:text-[#8B9B96]">
+                يقصر الاختبار على المواضع الأولية ويتيح مقارنتها بالمواضع غير الأولية.
+              </p>
+            </div>
           </div>
         )}
       </section>
