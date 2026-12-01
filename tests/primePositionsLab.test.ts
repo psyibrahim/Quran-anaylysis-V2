@@ -71,6 +71,12 @@ import {
   shouldShowPrimeCoordinateBadge,
   toggleSelectedPrimeIndex,
 } from '../src/components/primePositions/ConnectedSurahPrimeReader';
+import {
+  PRIME_LAB_GROUPS,
+  PRIME_LAB_SECTIONS,
+  PrimeLabSection,
+  PrimeSidebarControls,
+} from '../src/components/primePositions/PrimeSidebarControls';
 
 const HAFS_CORPUS = kufiCorpusRaw as unknown as QuranSurahCorpus[];
 const WARSH_CORPUS = madaniCorpusRaw as unknown as QuranSurahCorpus[];
@@ -3524,6 +3530,183 @@ test('22. UI Density Optimization for Relation Results: All 6 Display States, Si
     assert.doesNotMatch(content, /rounded-full/);
   }
 });
+
+test('23. Batch 1 Navigation & Onboarding: 3-Group Sidebar, Unified Active State, Active-Only Settings Isolation & 7-Tool Entry Guide', () => {
+  const hafsIndex = getCachedQuranicPositionIndex(HAFS_CORPUS, BASELINE_STANDARD_PROFILE);
+  const noop = () => {};
+
+  // 1. Exact 3-group taxonomy & 7 tools
+  assert.equal(PRIME_LAB_GROUPS.length, 3);
+  assert.equal(PRIME_LAB_GROUPS[0].title, 'استكشاف المواضع الأولية');
+  assert.equal(
+    PRIME_LAB_GROUPS[0].description,
+    'استكشف العناصر التي تقع أرقام مواضعها ضمن الأعداد الأولية'
+  );
+  assert.deepEqual(
+    PRIME_LAB_GROUPS[0].items.map((i) => i.id),
+    ['surahs', 'verses', 'words', 'letters']
+  );
+
+  assert.equal(PRIME_LAB_GROUPS[1].title, 'تحليل التوزيع');
+  assert.equal(
+    PRIME_LAB_GROUPS[1].description,
+    'قارن انتشار المواضع الأولية بين سور القرآن'
+  );
+  assert.deepEqual(
+    PRIME_LAB_GROUPS[1].items.map((i) => i.id),
+    ['distribution']
+  );
+
+  assert.equal(PRIME_LAB_GROUPS[2].title, 'البحث المتقدم');
+  assert.equal(
+    PRIME_LAB_GROUPS[2].description,
+    'اختبر العلاقات والفرضيات الرياضية بين خصائص العناصر القرآنية'
+  );
+  assert.deepEqual(
+    PRIME_LAB_GROUPS[2].items.map((i) => i.id),
+    ['relations', 'hypotheses']
+  );
+
+  assert.equal(PRIME_LAB_SECTIONS.length, 7);
+
+  // Every tool has clear plain-language onboarding definitions answering both questions
+  for (const sec of PRIME_LAB_SECTIONS) {
+    assert.ok(sec.label.trim().length > 0);
+    assert.ok(sec.shortDesc.trim().length > 0);
+    assert.ok(sec.whatItDoes.trim().length >= 20, `${sec.id} must define whatItDoes`);
+    assert.ok(sec.whatYouGet.trim().length >= 20, `${sec.id} must define whatYouGet`);
+  }
+
+  // 2. Render PrimeSidebarControls for ALL 7 sections and verify:
+  //    - Full readable labels (no truncate class on nav buttons)
+  //    - Only active section has aria-current="page" and unified Deep Teal active styling
+  //    - Settings panel strictly renders ONLY the active section's settings (no inactive tool leakage)
+  const allSectionIds: PrimeLabSection[] = [
+    'surahs',
+    'verses',
+    'words',
+    'letters',
+    'distribution',
+    'relations',
+    'hypotheses',
+  ];
+
+  for (const activeId of allSectionIds) {
+    const html = renderToStaticMarkup(
+      React.createElement(PrimeSidebarControls, {
+        index: hafsIndex,
+        activeMushafLabel: 'حفص عن عاصم',
+        activeProfileName: BASELINE_STANDARD_PROFILE.name,
+        activeSection: activeId,
+        onSectionChange: noop,
+        sharedScope: 'surah',
+        onSharedScopeChange: noop,
+        sharedSurahNumber: 1,
+        onSharedSurahChange: noop,
+        sharedCoordinateMode: 'local',
+        onSharedCoordinateModeChange: noop,
+        surahSearch: '',
+        onSurahSearchChange: noop,
+        surahRevelation: 'all',
+        onSurahRevelationChange: noop,
+        surahSortBy: 'number',
+        surahSortDir: 'asc',
+        onSurahSortClick: noop,
+        versesViewMode: 'list',
+        onVersesViewModeChange: noop,
+        versesFilter: '',
+        onVersesFilterChange: noop,
+        wordsViewMode: 'list',
+        onWordsViewModeChange: noop,
+        wordsFilter: '',
+        onWordsFilterChange: noop,
+        wordsSurahFilter: 0,
+        onWordsSurahFilterChange: noop,
+        lettersCanonical: 'all',
+        onLettersCanonicalChange: noop,
+        lettersFilter: '',
+        onLettersFilterChange: noop,
+        distElementKind: 'word',
+        onDistElementKindChange: noop,
+        distFilter: 'all',
+        onDistFilterChange: noop,
+        distSortBy: 'surah',
+        distSortDir: 'asc',
+        onDistSortClick: noop,
+        relElementKind: 'word',
+        onRelElementKindChange: noop,
+        relScope: 'surah',
+        onRelScopeChange: noop,
+        relSurahNumber: 1,
+        onRelSurahChange: noop,
+        relCoordinateMode: 'local',
+        onRelCoordinateModeChange: noop,
+        relOnlyPrime: true,
+        onRelOnlyPrimeChange: noop,
+        onApplyRelationPreset: noop,
+        hypElementKind: 'word',
+        onHypElementKindChange: noop,
+        hypScope: 'surah',
+        onHypScopeChange: noop,
+        hypSurahNumber: 1,
+        onHypSurahChange: noop,
+        hypCoordinateMode: 'local',
+        onHypCoordinateModeChange: noop,
+        hypOnlyPrime: true,
+        onHypOnlyPrimeChange: noop,
+      })
+    );
+
+    // Separated nav and settings landmarks
+    assert.match(html, /data-testid="prime-lab-navigation"/);
+    assert.match(html, /data-testid="prime-active-section-settings"/);
+
+    // All 3 group headers visible
+    assert.match(html, /استكشاف المواضع الأولية/);
+    assert.match(html, /تحليل التوزيع/);
+    assert.match(html, /البحث المتقدم/);
+
+    // Active section meta explicitly named in settings panel header
+    const activeMeta = PRIME_LAB_SECTIONS.find((s) => s.id === activeId)!;
+    assert.ok(html.includes(`إعدادات: ${activeMeta.label}`));
+
+    // Strictly ONE aria-current="page" on the active nav button
+    const currentMatches = html.match(/aria-current="page"/g) ?? [];
+    assert.equal(currentMatches.length, 1);
+    assert.match(
+      html,
+      new RegExp(`aria-current="page"[^>]*data-testid="prime-nav-${activeId}"`)
+    );
+
+    // Active settings container exists ONLY for activeId, never for inactive sections
+    assert.match(html, new RegExp(`data-testid="prime-settings-${activeId}"`));
+    for (const otherId of allSectionIds) {
+      if (otherId !== activeId) {
+        assert.doesNotMatch(html, new RegExp(`data-testid="prime-settings-${otherId}"`));
+      }
+    }
+  }
+
+  // 3. Verify PrimePositionsLab wires onboarding card, previous section back button, and zero truncate on nav labels
+  const uiDir = path.resolve(process.cwd(), 'src/components/primePositions');
+  const labSrc = fs.readFileSync(path.join(uiDir, 'PrimePositionsLab.tsx'), 'utf8');
+  const sidebarSrc = fs.readFileSync(path.join(uiDir, 'PrimeSidebarControls.tsx'), 'utf8');
+  assert.match(labSrc, /data-testid="prime-tool-guide"/);
+  assert.match(labSrc, /ماذا تفعل هذه الأداة؟/);
+  assert.match(labSrc, /ما نوع النتيجة التي سأحصل عليها؟/);
+  assert.match(labSrc, /data-testid="prime-back-to-previous"/);
+  // Nav block must not apply CSS truncate to tool labels
+  const navBlockMatch = sidebarSrc.match(/<nav[\s\S]*?<\/nav>/);
+  assert.ok(navBlockMatch);
+  assert.doesNotMatch(navBlockMatch[0], /\btruncate\b/);
+
+  // Zero rounded-full across all primePositions components
+  for (const file of fs.readdirSync(uiDir)) {
+    const content = fs.readFileSync(path.join(uiDir, file), 'utf8');
+    assert.doesNotMatch(content, /rounded-full/);
+  }
+});
+
 
 
 
