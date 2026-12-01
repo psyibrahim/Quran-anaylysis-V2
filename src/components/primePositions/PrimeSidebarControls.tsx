@@ -867,6 +867,10 @@ export const PrimeSidebarControls: React.FC<PrimeSidebarControlsProps> = ({
         {/* 6. Relations Detector Sidebar Controls */}
         {activeSection === 'relations' && (
           <div className="space-y-2.5" data-testid="prime-settings-relations">
+            <div className="text-[11px] font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
+              الإعدادات الأساسية لنطاق الاختبار
+            </div>
+
             <div className="space-y-1">
               <div className={labelClass}>مستوى التحليل</div>
               <div className="grid grid-cols-2 gap-1">
@@ -890,6 +894,9 @@ export const PrimeSidebarControls: React.FC<PrimeSidebarControlsProps> = ({
                   </button>
                 ))}
               </div>
+              <p className="text-[10.5px] leading-snug text-[#4D6260] dark:text-[#8B9B96]">
+                يحدد نوع الوحدة التي تُحسب لها العلاقة والخصائص المتاحة لها.
+              </p>
             </div>
 
             <div className="space-y-1.5">
@@ -924,24 +931,40 @@ export const PrimeSidebarControls: React.FC<PrimeSidebarControlsProps> = ({
                   ))}
                 </select>
               )}
+              <p className="text-[10.5px] leading-snug text-[#4D6260] dark:text-[#8B9B96]">
+                يحصر الاختبار في سورة واحدة أو يشمل السور الـ 114 كاملةً.
+              </p>
             </div>
 
-            {renderCoordinateToggle(relCoordinateMode, onRelCoordinateModeChange)}
+            <div className="space-y-1">
+              {renderCoordinateToggle(relCoordinateMode, onRelCoordinateModeChange)}
+              <p className="text-[10.5px] leading-snug text-[#4D6260] dark:text-[#8B9B96]">
+                المحلي يعدّ الموضع من أول كل سورة، والعام يعدّه تراكمياً من أول المصحف.
+              </p>
+            </div>
 
-            <label className="flex items-center gap-2 text-[11px] text-[#122B2A] dark:text-[#F4F0E7] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={relOnlyPrime}
-                onChange={(e) => onRelOnlyPrimeChange(e.target.checked)}
-                className="accent-[#1A5C5C]"
-              />
-              <span>المواضع الأولية فقط</span>
-            </label>
+            <div className="space-y-1">
+              <label className="flex items-center gap-2 text-[11px] text-[#122B2A] dark:text-[#F4F0E7] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={relOnlyPrime}
+                  onChange={(e) => onRelOnlyPrimeChange(e.target.checked)}
+                  className="accent-[#1A5C5C]"
+                />
+                <span>المواضع الأولية فقط</span>
+              </label>
+              <p className="text-[10.5px] leading-snug text-[#4D6260] dark:text-[#8B9B96]">
+                يقصر الاختبار على المواضع الأولية ويتيح مقارنتها بالمواضع غير الأولية.
+              </p>
+            </div>
 
             {renderSecondaryCollapsible(
               'relations',
               `أمثلة استرشادية سريعة (${RELATION_PRESET_EXAMPLES.length})`,
               <div className="flex flex-col gap-1.5">
+                <p className="text-[10.5px] leading-snug text-[#4D6260] dark:text-[#8B9B96]">
+                  اختر مثالاً لتعبئة المسودة ثم راجع الصياغة أو اضغط «فحص العلاقة العددية».
+                </p>
                 {RELATION_PRESET_EXAMPLES.map((preset) => (
                   <button
                     key={preset.label}

@@ -1,13 +1,16 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
   BookOpen,
+  CheckCircle2,
+  ChevronDown,
   GitCompare,
   Info,
   Layers,
   Play,
   ShieldCheck,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { QuranicPositionIndex } from '../../utils/quranicPositionIndex';
 import {
@@ -19,7 +22,9 @@ import {
   describeEvaluationDenominator,
   evaluateNumericalRelation,
   getPropertiesForElementKind,
+  getPropertyDescriptor,
   normalizeSmallSampleThreshold,
+  NumericPropertyDescriptor,
   NumericPropertyKey,
   PrimeCoordinateMode,
   PrimeElementKind,
@@ -35,6 +40,14 @@ import { SegmentedControl } from '../ui/SegmentedControl';
 import { ResearchButton } from '../ui/ResearchButton';
 import { PaginationBar } from './PaginationBar';
 import { BaselineComparisonPanel } from './BaselineComparisonPanel';
+import {
+  describeTargetPopulation,
+  findMatchingPresetDetail,
+  formatRelationQuestion,
+  OPERATOR_UX_META,
+  PROPERTY_UX_META,
+  RELATION_PRESET_DETAILS,
+} from './relationDescriptions';
 
 function getRelationIntegrityToneClasses(status: RelationIntegrityStatus): string {
   switch (status) {
@@ -57,57 +70,47 @@ function formatSignedPercentagePoints(diff: number): string {
   return diff > 0 ? `+${absFormatted}` : `−${absFormatted}`;
 }
 
-export const RELATION_PRESET_EXAMPLES: Array<{ label: string; config: RelationQueryConfig }> = [
-  {
-    label: 'موضع الكلمة الأولي المحلي = عدد حروفها',
-    config: {
-      elementKind: 'word',
-      scope: 'quran',
-      coordinateMode: 'local',
-      onlyPrimePositioned: true,
-      propertyA: 'word_local_pos',
-      propertyB: 'word_char_count',
-      operator: 'eq',
-    },
-  },
-  {
-    label: 'آية بموضع أولي: عدد كلماتها وعدد حروفها أوليان',
-    config: {
-      elementKind: 'verse',
-      scope: 'quran',
-      coordinateMode: 'local',
-      onlyPrimePositioned: true,
-      propertyA: 'verse_word_count',
-      propertyB: 'verse_char_count',
-      operator: 'both_prime',
-    },
-  },
-  {
-    label: 'رقم السورة = رقم الآية الأولي',
-    config: {
-      elementKind: 'verse',
-      scope: 'quran',
-      coordinateMode: 'local',
-      onlyPrimePositioned: true,
-      propertyA: 'surah_number',
-      propertyB: 'verse_local_pos',
-      operator: 'eq',
-    },
-  },
-  {
-    label: 'الحرف بموضع أولي يختم كلمته (ترتيبه = عدد حروفها)',
-    config: {
-      elementKind: 'letter',
-      scope: 'surah',
-      surahNumber: 1,
-      coordinateMode: 'local',
-      onlyPrimePositioned: true,
-      propertyA: 'letter_index_in_word',
-      propertyB: 'word_char_count',
-      operator: 'eq',
-    },
-  },
-];
+export const RELATION_PRESET_EXAMPLES: Array<{ label: string; config: RelationQueryConfig }> =
+  RELATION_PRESET_DETAILS.map((p) => ({
+    label: p.label,
+    config: p.config,
+  }));
+
+export function createInitialRelationConfig(): RelationQueryConfig {
+  return {
+    elementKind: 'word',
+    scope: 'surah',
+    surahNumber: 1,
+    coordinateMode: 'local',
+    onlyPrimePositioned: true,
+    propertyA: 'word_local_pos',
+    propertyB: 'word_char_count',
+    operator: 'eq',
+  };
+}
+
+function groupPropertiesByEntity(
+  props: NumericPropertyDescriptor[]
+): Array<{ groupLabel: string; items: NumericPropertyDescriptor[] }> {
+  const order = ['خصائص الحرف', 'خصائص الكلمة', 'خصائص الآية', 'خصائص السورة'];
+  const map = new Map<string, NumericPropertyDescriptor[]>();
+  for (const p of props) {
+    const groupLabel = PROPERTY_UX_META[p.key]?.groupLabel ?? `خصائص ${p.entityLabel}`;
+    const list = map.get(groupLabel);
+    if (list) {
+      list.push(p);
+    } else {
+      map.set(groupLabel, [p]);
+    }
+  }
+  return Array.from(map.entries())
+    .sort((a, b) => {
+      const ia = order.indexOf(a[0]);
+      const ib = order.indexOf(b[0]);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    })
+    .map(([groupLabel, items]) => ({ groupLabel, items }));
+}
 
 interface PrimeRelationsDetectorProps {
   index: QuranicPositionIndex;
@@ -122,6 +125,22 @@ interface PrimeRelationsDetectorProps {
   onCoordinateModeChange?: (mode: PrimeCoordinateMode) => void;
   onlyPrimePositioned?: boolean;
   onOnlyPrimePositionedChange?: (onlyPrime: boolean) => void;
+  propertyA?: NumericPropertyKey;
+  onPropertyAChange?: (property: NumericPropertyKey) => void;
+  propertyB?: NumericPropertyKey;
+  onPropertyBChange?: (property: NumericPropertyKey) => void;
+  operator?: RelationOperator;
+  onOperatorChange?: (operator: RelationOperator) => void;
+  committedConfig?: RelationQueryConfig;
+  onCommittedConfigChange?: (config: RelationQueryConfig) => void;
+  resultTab?: 'matched' | 'unmatched';
+  onResultTabChange?: (tab: 'matched' | 'unmatched') => void;
+  page?: number;
+  onPageChange?: (page: number) => void;
+  showBaselineComparison?: boolean;
+  onShowBaselineComparisonChange?: (show: boolean) => void;
+  smallSampleThreshold?: number;
+  onSmallSampleThresholdChange?: (threshold: number) => void;
   activePreset?: RelationQueryConfig | null;
   hideSidebarControls?: boolean;
   defaultShowBaselineComparison?: boolean;
@@ -143,6 +162,22 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
   onCoordinateModeChange,
   onlyPrimePositioned: controlledOnlyPrime,
   onOnlyPrimePositionedChange,
+  propertyA: controlledPropertyA,
+  onPropertyAChange,
+  propertyB: controlledPropertyB,
+  onPropertyBChange,
+  operator: controlledOperator,
+  onOperatorChange,
+  committedConfig: controlledCommittedConfig,
+  onCommittedConfigChange,
+  resultTab: controlledResultTab,
+  onResultTabChange,
+  page: controlledPage,
+  onPageChange,
+  showBaselineComparison: controlledShowBaselineComparison,
+  onShowBaselineComparisonChange,
+  smallSampleThreshold: controlledSmallSampleThreshold,
+  onSmallSampleThresholdChange,
   activePreset,
   hideSidebarControls = false,
   defaultShowBaselineComparison = true,
@@ -163,13 +198,13 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
   const [internalOnlyPrime, setInternalOnlyPrime] = useState<boolean>(
     () => activePreset?.onlyPrimePositioned ?? true
   );
-  const [propertyA, setPropertyA] = useState<NumericPropertyKey>(
+  const [internalPropertyA, setInternalPropertyA] = useState<NumericPropertyKey>(
     () => activePreset?.propertyA ?? 'word_local_pos'
   );
-  const [propertyB, setPropertyB] = useState<NumericPropertyKey>(
+  const [internalPropertyB, setInternalPropertyB] = useState<NumericPropertyKey>(
     () => activePreset?.propertyB ?? 'word_char_count'
   );
-  const [operator, setOperator] = useState<RelationOperator>(
+  const [internalOperator, setInternalOperator] = useState<RelationOperator>(
     () => activePreset?.operator ?? 'eq'
   );
 
@@ -183,33 +218,51 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
   const setCoordinateMode = onCoordinateModeChange ?? setInternalCoordinateMode;
   const onlyPrimePositioned = controlledOnlyPrime ?? internalOnlyPrime;
   const setOnlyPrimePositioned = onOnlyPrimePositionedChange ?? setInternalOnlyPrime;
+  const propertyA = controlledPropertyA ?? internalPropertyA;
+  const setPropertyA = onPropertyAChange ?? setInternalPropertyA;
+  const propertyB = controlledPropertyB ?? internalPropertyB;
+  const setPropertyB = onPropertyBChange ?? setInternalPropertyB;
+  const operator = controlledOperator ?? internalOperator;
+  const setOperator = onOperatorChange ?? setInternalOperator;
 
-  const [committedConfig, setCommittedConfig] = useState<RelationQueryConfig>(
-    () =>
-      activePreset ?? {
-        elementKind: 'word',
-        scope: 'surah',
-        surahNumber: 1,
-        coordinateMode: 'local',
-        onlyPrimePositioned: true,
-        propertyA: 'word_local_pos',
-        propertyB: 'word_char_count',
-        operator: 'eq',
-      }
+  const [internalCommittedConfig, setInternalCommittedConfig] = useState<RelationQueryConfig>(
+    () => activePreset ?? createInitialRelationConfig()
   );
+  const committedConfig = controlledCommittedConfig ?? internalCommittedConfig;
+  const setCommittedConfig = onCommittedConfigChange ?? setInternalCommittedConfig;
 
-  const [resultTab, setResultTab] = useState<'matched' | 'unmatched'>('matched');
-  const [page, setPage] = useState(1);
-  const [showBaselineComparison, setShowBaselineComparison] = useState<boolean>(
+  const [internalResultTab, setInternalResultTab] = useState<'matched' | 'unmatched'>('matched');
+  const resultTab = controlledResultTab ?? internalResultTab;
+  const setResultTab = onResultTabChange ?? setInternalResultTab;
+
+  const [internalPage, setInternalPage] = useState(1);
+  const page = controlledPage ?? internalPage;
+  const setPage = onPageChange ?? setInternalPage;
+
+  const [internalShowBaselineComparison, setInternalShowBaselineComparison] = useState<boolean>(
     defaultShowBaselineComparison
   );
-  const [smallSampleThreshold, setSmallSampleThreshold] = useState<number>(() =>
+  const showBaselineComparison =
+    controlledShowBaselineComparison ?? internalShowBaselineComparison;
+  const setShowBaselineComparison =
+    onShowBaselineComparisonChange ?? setInternalShowBaselineComparison;
+
+  const [internalSmallSampleThreshold, setInternalSmallSampleThreshold] = useState<number>(() =>
     normalizeSmallSampleThreshold(initialSmallSampleThreshold)
   );
+  const smallSampleThreshold =
+    controlledSmallSampleThreshold ?? internalSmallSampleThreshold;
+  const setSmallSampleThreshold =
+    onSmallSampleThresholdChange ?? setInternalSmallSampleThreshold;
 
   const availableProperties = useMemo(
     () => getPropertiesForElementKind(elementKind),
     [elementKind]
+  );
+
+  const groupedProperties = useMemo(
+    () => groupPropertiesByEntity(availableProperties),
+    [availableProperties]
   );
 
   useEffect(() => {
@@ -245,6 +298,7 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
     }
   };
 
+  // Load guiding example into DRAFT only — never auto-run without explicit user click
   const applyPresetExample = (preset: RelationQueryConfig) => {
     setElementKind(preset.elementKind);
     setScope(preset.scope);
@@ -254,13 +308,10 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
     setPropertyA(preset.propertyA);
     setPropertyB(preset.propertyB);
     setOperator(preset.operator);
-    setCommittedConfig(preset);
-    setPage(1);
-    setResultTab('matched');
   };
 
-  const handleRun = () => {
-    setCommittedConfig({
+  const draftConfig: RelationQueryConfig = useMemo(
+    () => ({
       elementKind,
       scope,
       surahNumber: scope === 'surah' ? surahNumber : undefined,
@@ -269,30 +320,42 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
       propertyA,
       propertyB,
       operator,
-    });
+    }),
+    [
+      elementKind,
+      scope,
+      surahNumber,
+      coordinateMode,
+      onlyPrimePositioned,
+      propertyA,
+      propertyB,
+      operator,
+    ]
+  );
+
+  const draftIntegrity = useMemo(() => assessRelationIntegrity(draftConfig), [draftConfig]);
+  const isDraftInvalid = draftIntegrity.status === 'invalid_input';
+
+  const handleRun = () => {
+    if (isDraftInvalid) return;
+    setCommittedConfig(draftConfig);
     setPage(1);
   };
 
+  const prevPaginationDepsRef = useRef({ resultTab, committedConfig, index });
   useEffect(() => {
-    setPage(1);
+    const prev = prevPaginationDepsRef.current;
+    if (
+      prev.resultTab !== resultTab ||
+      prev.committedConfig !== committedConfig ||
+      prev.index !== index
+    ) {
+      prevPaginationDepsRef.current = { resultTab, committedConfig, index };
+      setPage(1);
+    }
   }, [resultTab, committedConfig, index]);
 
   const requestedOffset = (page - 1) * PAGE_SIZE;
-
-  const draftIntegrity = useMemo(
-    () =>
-      assessRelationIntegrity({
-        elementKind,
-        scope,
-        surahNumber: scope === 'surah' ? surahNumber : undefined,
-        coordinateMode,
-        onlyPrimePositioned,
-        propertyA,
-        propertyB,
-        operator,
-      }),
-    [elementKind, scope, surahNumber, coordinateMode, onlyPrimePositioned, propertyA, propertyB, operator]
-  );
 
   const hasPendingChanges = useMemo(
     () =>
@@ -316,6 +379,35 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
       committedConfig,
     ]
   );
+
+  const lookupSurahName = (num: number): string => {
+    const bounds = index.getSurahBounds(num);
+    return bounds ? formatSurahName(bounds.surahName) : `السورة رقم ${num}`;
+  };
+
+  const draftFormulation = useMemo(
+    () => formatRelationQuestion(draftConfig, lookupSurahName),
+    [draftConfig, index]
+  );
+
+  const draftTargetSummary = useMemo(
+    () => describeTargetPopulation(draftConfig, lookupSurahName),
+    [draftConfig, index]
+  );
+
+  const committedFormulation = useMemo(
+    () => formatRelationQuestion(committedConfig, lookupSurahName),
+    [committedConfig, index]
+  );
+
+  const activePresetDetail = useMemo(
+    () => findMatchingPresetDetail(draftConfig),
+    [draftConfig]
+  );
+
+  const propAMeta = PROPERTY_UX_META[propertyA];
+  const propBMeta = PROPERTY_UX_META[propertyB];
+  const operatorMeta = OPERATOR_UX_META[operator];
 
   const evaluation: RelationEvaluationResult = useMemo(
     () =>
@@ -436,42 +528,120 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
     ? 'الخاصيتان متمايزتان ولا تعتمد النتيجة على التصفية المسبقة.'
     : evaluation.integrity.summary;
 
-  return (
-    <div className="space-y-4">
-      <section className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] overflow-hidden">
-        <div className="px-4 py-3.5 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F]">
-          <h2 className="text-lg font-bold font-sans-arabic text-[#122B2A] dark:text-[#F4F0E7]">
-            كاشف العلاقات العددية بين المواضع والخصائص
-          </h2>
-          <p className="text-xs text-[#4D6260] dark:text-[#8B9B96] mt-0.5">
-            فحص العلاقات الرياضية بين خاصيتين عدديتين للوحدات القرآنية مع تقييم سلامة التعريف والمقارنة المرجعية.
-          </p>
-        </div>
+  const hasResultWarnings =
+    !evaluation.integrity.isIndependentDiscovery ||
+    smallSampleItems.length > 0 ||
+    Boolean(hierarchyAssessment?.hasInheritedProperties) ||
+    Boolean(isBlockedBaseline);
 
-        {/* Presets & Scope Controls (hidden when hosted in sidebar workspace) */}
-        {!hideSidebarControls && (
-          <>
-            <div className="px-4 py-3 sm:px-6 bg-[#F5F2E9] dark:bg-[#121C1B] border-b border-[#DED8C9] dark:border-[#33433F] space-y-2">
-              <div className="text-[11px] font-bold text-[#4D6260] dark:text-[#8B9B96]">
-                أمثلة استرشادية لتهيئة الاختبار:
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {RELATION_PRESET_EXAMPLES.map((preset) => (
+  const selectClass =
+    'w-full px-2.5 py-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#172322] text-xs text-[#122B2A] dark:text-[#F4F0E7] focus-visible:outline-2 focus-visible:outline-[#1A5C5C]';
+
+  const renderPropertyOptions = (selectedKey: NumericPropertyKey) => {
+    const hasSelectedInAvailable = availableProperties.some((p) => p.key === selectedKey);
+    const fallbackDesc = getPropertyDescriptor(selectedKey);
+    return (
+      <>
+        {!hasSelectedInAvailable && (
+          <option value={selectedKey}>
+            {PROPERTY_UX_META[selectedKey]?.plainLabel ?? fallbackDesc.label} (غير متاحة لهذا المستوى)
+          </option>
+        )}
+        {groupedProperties.map((group) => (
+          <optgroup key={group.groupLabel} label={group.groupLabel}>
+            {group.items.map((p) => (
+              <option key={p.key} value={p.key}>
+                {PROPERTY_UX_META[p.key]?.plainLabel ?? p.label}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </>
+    );
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* =====================================================================
+          SETUP WORKSPACE: Steps 1 -> 5 + Basic/Advanced Settings + Run Action
+         ===================================================================== */}
+      <section className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] overflow-hidden">
+        {/* Step 1: What do you want to test? + Guiding Learning Examples */}
+        <div className="px-4 py-4 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] space-y-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
+              <GitCompare className="w-3.5 h-3.5 shrink-0" />
+              <span>كاشف العلاقات العددية</span>
+            </div>
+            <h2 className="text-base sm:text-lg font-bold font-sans-arabic text-[#122B2A] dark:text-[#F4F0E7]">
+              ١. ماذا تريد أن تختبر؟
+            </h2>
+            <p className="text-xs sm:text-[13px] text-[#162E2D] dark:text-[#B7C1BC] leading-relaxed">
+              اختبر ما إذا كانت هناك علاقة عددية بين خاصيتين من خصائص السور أو الآيات أو الكلمات أو الحروف.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <div className="text-[11px] font-bold text-[#4D6260] dark:text-[#8B9B96]">
+              أمثلة استرشادية لتعلّم فكرة الاختبار (اختر مثالاً لتعبئة الإعدادات ثم عدّلها أو شغّل الفحص):
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              {RELATION_PRESET_DETAILS.map((preset) => {
+                const isSelected = activePresetDetail?.id === preset.id;
+                return (
                   <button
-                    key={preset.label}
+                    key={preset.id}
                     type="button"
+                    data-testid={`relation-preset-${preset.id}`}
                     onClick={() => applyPresetExample(preset.config)}
-                    className="px-2.5 py-1 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#172322] hover:border-[#1A5C5C] text-xs text-[#122B2A] dark:text-[#F4F0E7] cursor-pointer"
+                    className={`text-right px-3 py-2.5 rounded-[6px] border transition-colors cursor-pointer space-y-1 ${
+                      isSelected
+                        ? 'border-[#1A5C5C] dark:border-[#79A9A0] bg-[#1A5C5C]/8 dark:bg-[#2B7470]/20'
+                        : 'border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B] hover:border-[#1A5C5C]'
+                    }`}
                   >
-                    {preset.label}
+                    <div className="text-xs font-bold text-[#122B2A] dark:text-[#F4F0E7] leading-snug">
+                      {preset.label}
+                    </div>
+                    <p className="text-[11px] text-[#4D6260] dark:text-[#8B9B96] leading-relaxed">
+                      {preset.whatItTests}
+                    </p>
                   </button>
-                ))}
-              </div>
+                );
+              })}
             </div>
 
-            <div className="px-4 py-4 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {activePresetDetail && (
+              <div
+                data-testid="relation-preset-explanation"
+                className="px-3 py-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F5F2E9]/70 dark:bg-[#121C1B]/70 text-xs text-[#162E2D] dark:text-[#B7C1BC] leading-relaxed"
+              >
+                <span className="font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
+                  الغرض من المثال المختار:{' '}
+                </span>
+                <span>{activePresetDetail.whyUseful}</span>{' '}
+                <span className="text-[#4D6260] dark:text-[#8B9B96]">
+                  يمكنك تعديل أي خطوة أدناه بحرية قبل الضغط على «فحص العلاقة العددية».
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Basic Settings: Full interactive controls in standalone mode, or live scope summary when hosted in sidebar */}
+        {!hideSidebarControls ? (
+          <div
+            data-testid="relation-basic-settings"
+            className="px-4 py-4 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2]/60 dark:bg-[#121C1B]/50 space-y-3"
+          >
+            <div className="text-xs font-bold text-[#122B2A] dark:text-[#F4F0E7]">
+              الإعدادات الأساسية: على أي عناصر نُجري الاختبار؟
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               <div className="space-y-1.5 min-w-0">
-                <label className="block text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">مستوى التحليل:</label>
+                <label className="block text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">
+                  مستوى العنصر:
+                </label>
                 <SegmentedControl<PrimeElementKind>
                   size="sm"
                   fullWidth
@@ -484,10 +654,15 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
                     { value: 'letter', label: 'الحروف' },
                   ]}
                 />
+                <p className="text-[11px] text-[#4D6260] dark:text-[#8B9B96] leading-snug">
+                  يحدد الوحدة التي يُحسب لها التطابق والخصائص المتاحة لها.
+                </p>
               </div>
 
               <div className="space-y-1.5 min-w-0">
-                <label className="block text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">نطاق الفحص:</label>
+                <label className="block text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">
+                  نطاق التحليل:
+                </label>
                 <div className="flex flex-wrap items-center gap-2">
                   <SegmentedControl<PrimeScope>
                     size="sm"
@@ -502,6 +677,7 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
                     <select
                       value={surahNumber}
                       onChange={(e) => setSurahNumber(parseInt(e.target.value, 10))}
+                      aria-label="سورة التحليل"
                       className="w-full sm:w-auto sm:flex-1 max-w-full px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#122B2A] dark:text-[#F4F0E7]"
                     >
                       {index.surahBounds.map((b) => (
@@ -512,10 +688,15 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
                     </select>
                   )}
                 </div>
+                <p className="text-[11px] text-[#4D6260] dark:text-[#8B9B96] leading-snug">
+                  يحصر الفحص في سورة واحدة أو يشمل المصحف كله (114 سورة).
+                </p>
               </div>
 
               <div className="space-y-1.5 min-w-0">
-                <label className="block text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">مرجعية الموضع والتصفية:</label>
+                <label className="block text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">
+                  مرجعية الموضع والتصفية:
+                </label>
                 <div className="flex flex-wrap items-center gap-2.5">
                   <SegmentedControl<PrimeCoordinateMode>
                     size="sm"
@@ -536,141 +717,309 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
                     <span>المواضع الأولية فقط</span>
                   </label>
                 </div>
+                <p className="text-[11px] text-[#4D6260] dark:text-[#8B9B96] leading-snug">
+                  المحلي يعدّ من أول السورة والعام من أول المصحف؛ والتصفية تقصر الاختبار على المواضع الأولية.
+                </p>
               </div>
             </div>
-          </>
+          </div>
+        ) : (
+          <div
+            data-testid="relation-scope-summary-strip"
+            className="px-4 py-2.5 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2]/65 dark:bg-[#121C1B]/50 flex flex-wrap items-center justify-between gap-2 text-xs"
+          >
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[#162E2D] dark:text-[#B7C1BC]">
+              <span className="font-bold text-[#122B2A] dark:text-[#F4F0E7]">
+                نطاق العناصر المشمولة بالاختبار:
+              </span>
+              <span>المستوى: {draftTargetSummary.elementLabel}</span>
+              <span className="text-[#C5A16A]" aria-hidden="true">·</span>
+              <span>النطاق: {draftTargetSummary.scopeLabel}</span>
+              <span className="text-[#C5A16A]" aria-hidden="true">·</span>
+              <span>المرجعية: {draftTargetSummary.coordinateLabel}</span>
+              <span className="text-[#C5A16A]" aria-hidden="true">·</span>
+              <span>التصفية: {draftTargetSummary.filterLabel}</span>
+            </div>
+            <span className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">
+              يمكن تعديل هذه الإعدادات الأساسية من اللوحة الجانبية.
+            </span>
+          </div>
         )}
 
-        {/* Property A, Operator, Property B Band */}
-        <div className="px-4 py-3.5 sm:px-6 bg-[#F5F2E9] dark:bg-[#121C1B] border-b border-[#DED8C9] dark:border-[#33433F] grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div className="space-y-1 min-w-0">
-            <label className="block text-xs font-bold text-[#122B2A] dark:text-[#F4F0E7]">
-              الخاصية الأولى:
+        {/* Steps 2, 3, 4: Property A -> Operator -> Property B with Plain-Arabic Explanations */}
+        <div className="px-4 py-4 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#F5F2E9]/65 dark:bg-[#121C1B]/70 grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {/* Step 2: Property A */}
+          <div className="space-y-2 min-w-0">
+            <label
+              htmlFor="relation-property-a"
+              className="block text-xs font-bold text-[#122B2A] dark:text-[#F4F0E7]"
+            >
+              ٢. اختر الخاصية الأولى (الطرف الأول):
             </label>
             <select
+              id="relation-property-a"
               value={propertyA}
               onChange={(e) => setPropertyA(e.target.value as NumericPropertyKey)}
-              className="w-full px-2.5 py-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#172322] text-xs text-[#122B2A] dark:text-[#F4F0E7]"
+              className={selectClass}
             >
-              {availableProperties.map((p) => (
-                <option key={p.key} value={p.key}>
-                  {p.label}
-                </option>
-              ))}
+              {renderPropertyOptions(propertyA)}
             </select>
+            {propAMeta && (
+              <div className="space-y-1 text-[11px] text-[#4D6260] dark:text-[#8B9B96] leading-relaxed">
+                <p className="text-[#162E2D] dark:text-[#B7C1BC]">{propAMeta.description}</p>
+                <p>{propAMeta.example}</p>
+                {propAMeta.distinction && (
+                  <p className="text-[#8C6B37] dark:text-[#C5A16A]">{propAMeta.distinction}</p>
+                )}
+              </div>
+            )}
           </div>
 
-          <div className="space-y-1 min-w-0">
-            <label className="block text-xs font-bold text-[#122B2A] dark:text-[#F4F0E7]">
-              العلاقة الرياضية:
+          {/* Step 3: Relation Operator */}
+          <div className="space-y-2 min-w-0">
+            <label
+              htmlFor="relation-operator"
+              className="block text-xs font-bold text-[#122B2A] dark:text-[#F4F0E7]"
+            >
+              ٣. اختر العلاقة الرياضية:
             </label>
             <select
+              id="relation-operator"
               value={operator}
               onChange={(e) => setOperator(e.target.value as RelationOperator)}
-              className="w-full px-2.5 py-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#172322] text-xs text-[#122B2A] dark:text-[#F4F0E7]"
+              className={selectClass}
             >
               {RELATION_OPERATORS.map((op) => (
                 <option key={op.value} value={op.value}>
-                  {op.label}
+                  {OPERATOR_UX_META[op.value]?.plainLabel ?? op.label}
                 </option>
               ))}
             </select>
+            {operatorMeta && (
+              <div className="space-y-1 text-[11px] text-[#4D6260] dark:text-[#8B9B96] leading-relaxed">
+                <p className="text-[#162E2D] dark:text-[#B7C1BC]">{operatorMeta.questionMeaning}</p>
+                <p>{operatorMeta.example}</p>
+                {operatorMeta.note && (
+                  <p className="text-[#8C6B37] dark:text-[#C5A16A]">{operatorMeta.note}</p>
+                )}
+              </div>
+            )}
           </div>
 
-          <div className="space-y-1 min-w-0">
-            <label className="block text-xs font-bold text-[#122B2A] dark:text-[#F4F0E7]">
-              الخاصية الثانية:
+          {/* Step 4: Property B */}
+          <div className="space-y-2 min-w-0">
+            <label
+              htmlFor="relation-property-b"
+              className="block text-xs font-bold text-[#122B2A] dark:text-[#F4F0E7]"
+            >
+              ٤. اختر الخاصية الثانية (الطرف الثاني):
             </label>
             <select
+              id="relation-property-b"
               value={propertyB}
               onChange={(e) => setPropertyB(e.target.value as NumericPropertyKey)}
-              className="w-full px-2.5 py-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#172322] text-xs text-[#122B2A] dark:text-[#F4F0E7]"
+              className={selectClass}
             >
-              {availableProperties.map((p) => (
-                <option key={p.key} value={p.key}>
-                  {p.label}
-                </option>
-              ))}
+              {renderPropertyOptions(propertyB)}
             </select>
+            {propBMeta && (
+              <div className="space-y-1 text-[11px] text-[#4D6260] dark:text-[#8B9B96] leading-relaxed">
+                <p className="text-[#162E2D] dark:text-[#B7C1BC]">{propBMeta.description}</p>
+                <p>{propBMeta.example}</p>
+                {propBMeta.distinction && (
+                  <p className="text-[#8C6B37] dark:text-[#C5A16A]">{propBMeta.distinction}</p>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Action Bar */}
-        <div className="px-4 py-3 sm:px-6 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex flex-wrap items-center gap-3">
-            <ResearchButton variant="primary" icon={<Play className="w-3.5 h-3.5" />} onClick={handleRun}>
-              فحص العلاقة العددية
-            </ResearchButton>
-
-            <label className="inline-flex items-center gap-1.5 text-xs text-[#122B2A] dark:text-[#F4F0E7] cursor-pointer px-1">
-              <input
-                type="checkbox"
-                data-testid="relation-baseline-toggle"
-                checked={showBaselineComparison}
-                onChange={(e) => setShowBaselineComparison(e.target.checked)}
-                disabled={!onlyPrimePositioned && !committedConfig.onlyPrimePositioned}
-                className="accent-[#1A5C5C]"
-              />
-              <span className={!onlyPrimePositioned && !committedConfig.onlyPrimePositioned ? 'opacity-60' : ''}>
-                المقارنة المرجعية بخط الأساس
+        {/* Step 5: Dynamic Arabic Formulation Preview + Run Action + Collapsible Advanced Settings */}
+        <div className="px-4 py-4 sm:px-6 space-y-3.5">
+          <div
+            data-testid="relation-draft-formulation"
+            className="px-3.5 py-3 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B] space-y-1.5"
+          >
+            <div className="text-[11px] font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
+              ٥. صياغة العلاقة قبل الاختبار
+            </div>
+            <p className="text-sm font-bold text-[#122B2A] dark:text-[#F4F0E7] leading-relaxed">
+              {draftFormulation.fullSentence}
+            </p>
+            <div className="text-xs text-[#4D6260] dark:text-[#8B9B96]">
+              <span>الصيغة الرياضية: </span>
+              <span className="font-mono text-[#162E2D] dark:text-[#B7C1BC]">
+                {draftFormulation.mathFormula}
               </span>
-            </label>
-
-            <label
-              className="inline-flex items-center gap-1.5 text-[11px] text-[#4D6260] dark:text-[#8B9B96] px-1"
-              title={DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG.rationale}
-            >
-              <span>حد تنبيه العينة (≤):</span>
-              <input
-                type="number"
-                data-testid="relation-small-sample-threshold-input"
-                min={DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG.minThreshold}
-                max={DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG.maxThreshold}
-                step={1}
-                value={smallSampleThreshold}
-                onChange={(e) =>
-                  setSmallSampleThreshold(normalizeSmallSampleThreshold(Number(e.target.value)))
-                }
-                className="w-16 px-2 py-1 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]"
-              />
-            </label>
+            </div>
           </div>
-        </div>
 
-        {hasPendingChanges && (
-          <div className="px-4 pb-3 sm:px-6 space-y-2">
+          {/* Draft validation / methodological preview warnings before running */}
+          {!draftIntegrity.isIndependentDiscovery && (
+            <div
+              data-testid="draft-relation-integrity-warning"
+              className={`px-3 py-2.5 rounded-[6px] border text-xs flex items-start gap-2 ${getRelationIntegrityToneClasses(
+                draftIntegrity.status
+              )}`}
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <div className="space-y-0.5 leading-relaxed">
+                <div>
+                  <strong>تنبيه قبل التشغيل ({draftIntegrity.label}):</strong>{' '}
+                  {draftIntegrity.summary}
+                </div>
+                {isDraftInvalid && (
+                  <div>
+                    أصلح هذا الإعداد في الخطوات أعلاه ليتمكن المحرك من تشغيل اختبار صالح.
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Primary CTA Row */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <ResearchButton
+                variant="primary"
+                size="md"
+                icon={<Play className="w-4 h-4" />}
+                onClick={handleRun}
+                disabled={isDraftInvalid}
+              >
+                فحص العلاقة العددية
+              </ResearchButton>
+
+              {hasPendingChanges && !isDraftInvalid && (
+                <span className="text-xs font-medium text-[#8C6B37] dark:text-[#C5A16A]">
+                  لديك تعديلات جديدة في المسودة لم تُختبر بعد.
+                </span>
+              )}
+            </div>
+          </div>
+
+          {hasPendingChanges && (
             <div
               data-testid="relation-pending-changes-notice"
               className="px-3 py-2 rounded-[6px] border border-[#C5A16A]/55 bg-[#F5F2E9] dark:bg-[#121C1B] text-xs text-[#8C6B37] dark:text-[#C5A16A]"
             >
-              توجد تعديلات غير مطبّقة؛ النتائج أدناه تخص الفحص السابق حتى تضغط «فحص العلاقة العددية».
+              توجد تعديلات غير مطبّقة في المسودة؛ النتائج المعروضة أدناه ما زالت تخص الفحص السابق حتى تضغط «فحص العلاقة العددية».
             </div>
+          )}
 
-            {!draftIntegrity.isIndependentDiscovery && (
-              <div
-                data-testid="draft-relation-integrity-warning"
-                className={`px-3 py-2 rounded-[6px] border text-xs flex items-center gap-2 ${getRelationIntegrityToneClasses(
-                  draftIntegrity.status
-                )}`}
-              >
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>
-                  <strong>معاينة المسودة:</strong> {draftIntegrity.label} — {draftIntegrity.summary}
-                </span>
+          {/* Collapsible Advanced Settings (always mounted in DOM for tests & immediate interaction when opened) */}
+          <details
+            data-testid="relation-advanced-settings"
+            className="pt-2 border-t border-[#DED8C9]/80 dark:border-[#33433F]/80 text-xs"
+          >
+            <summary className="inline-flex items-center gap-1.5 cursor-pointer font-bold text-[#162E2D] dark:text-[#B7C1BC] hover:text-[#1A5C5C] dark:hover:text-[#79A9A0] focus-visible:outline-2 focus-visible:outline-[#1A5C5C]">
+              <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+              <span>إعدادات متقدمة (المقارنة المرجعية وحد تنبيه العينة)</span>
+              <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+            </summary>
+
+            <div className="mt-3 pt-3 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <label className="inline-flex items-center gap-2 text-xs font-bold text-[#122B2A] dark:text-[#F4F0E7] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    data-testid="relation-baseline-toggle"
+                    checked={showBaselineComparison}
+                    onChange={(e) => setShowBaselineComparison(e.target.checked)}
+                    disabled={!onlyPrimePositioned && !committedConfig.onlyPrimePositioned}
+                    className="accent-[#1A5C5C]"
+                  />
+                  <span
+                    className={
+                      !onlyPrimePositioned && !committedConfig.onlyPrimePositioned
+                        ? 'opacity-60'
+                        : ''
+                    }
+                  >
+                    المقارنة المرجعية بخط الأساس
+                  </span>
+                </label>
+                <p className="text-[11px] text-[#4D6260] dark:text-[#8B9B96] leading-relaxed">
+                  تقارن نسبة تحقق العلاقة في المواضع الأولية بنسبة تحققها في المواضع غير الأولية داخل النطاق نفسه (عند تفعيل التصفية بالمواضع الأولية).
+                </p>
               </div>
-            )}
-          </div>
-        )}
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="relation-small-sample-threshold"
+                  className="inline-flex items-center gap-2 text-xs font-bold text-[#122B2A] dark:text-[#F4F0E7]"
+                >
+                  <span>حد تنبيه العينة الصغيرة (≤):</span>
+                  <input
+                    id="relation-small-sample-threshold"
+                    type="number"
+                    data-testid="relation-small-sample-threshold-input"
+                    min={DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG.minThreshold}
+                    max={DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG.maxThreshold}
+                    step={1}
+                    value={smallSampleThreshold}
+                    onChange={(e) =>
+                      setSmallSampleThreshold(
+                        normalizeSmallSampleThreshold(Number(e.target.value))
+                      )
+                    }
+                    className="w-16 px-2 py-1 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]"
+                  />
+                </label>
+                <p className="text-[11px] text-[#4D6260] dark:text-[#8B9B96] leading-relaxed">
+                  يُظهر تنبيهاً عندما يكون عدد العناصر المفحوصة صغيراً بحيث يغيّر العنصر الواحد النسبة بشكل ملموس.
+                </p>
+              </div>
+            </div>
+          </details>
+        </div>
       </section>
 
-      {/* Primary Results Summary + Baseline + Collapsible Methodological Details + Elements Table */}
-      <section className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] overflow-hidden">
-        {/* Primary Summary Block */}
+      {/* =====================================================================
+          RESULTS WORKSPACE: Organized Around 4 Clear Questions + Cases Table
+         ===================================================================== */}
+      <section
+        className={`rounded-[8px] border bg-[#FBF9F2] dark:bg-[#172322] overflow-hidden ${
+          hasPendingChanges
+            ? 'border-[#C5A16A]/65'
+            : 'border-[#DED8C9] dark:border-[#33433F]'
+        }`}
+      >
+        {hasPendingChanges && (
+          <div className="px-4 py-2 sm:px-6 bg-[#F5F2E9] dark:bg-[#121C1B] border-b border-[#C5A16A]/45 text-xs text-[#8C6B37] dark:text-[#C5A16A] font-medium">
+            نتائج الفحص السابق — هذه النتائج تخص الإعدادات السابقة ولا تعكس التعديلات الجديدة في المسودة حتى تضغط «فحص العلاقة العددية».
+          </div>
+        )}
+
+        {/* Question A: What did we test? */}
+        <div
+          data-testid="relation-results-what-tested"
+          className="px-4 py-3.5 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2]/60 dark:bg-[#121C1B]/50 space-y-1.5"
+        >
+          <div className="text-[11px] font-bold text-[#4D6260] dark:text-[#8B9B96]">
+            أ. ماذا اختبرنا؟
+          </div>
+          <p className="text-sm font-bold text-[#122B2A] dark:text-[#F4F0E7] leading-relaxed">
+            {committedFormulation.fullSentence}
+          </p>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#4D6260] dark:text-[#8B9B96]">
+            <span>{committedFormulation.scopeSummary}</span>
+            <span className="text-[#C5A16A]" aria-hidden="true">·</span>
+            <span>الصيغة: <span className="font-mono">{committedFormulation.mathFormula}</span></span>
+            <span className="text-[#C5A16A]" aria-hidden="true">·</span>
+            <span>المقام: {denomInfo.denominatorLabel}</span>
+          </div>
+        </div>
+
+        {/* Question B: What was the result? */}
         <div
           data-testid="relation-integrity-banner"
           className="px-4 py-4 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] space-y-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-[11px] font-bold text-[#4D6260] dark:text-[#8B9B96]">
+              ب. ماذا كانت النتيجة؟
+            </div>
             <div className="flex flex-wrap items-center gap-2 min-w-0">
               <span
                 data-testid="relation-result-badge"
@@ -685,13 +1034,14 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
                 )}
                 <span>{statusLabel}</span>
               </span>
-              <span className="text-xs text-[#162E2D] dark:text-[#B7C1BC] leading-relaxed">
-                {conciseIntegritySummary}
-              </span>
             </div>
           </div>
 
-          {/* Primary KPI Strip */}
+          <p className="text-xs text-[#162E2D] dark:text-[#B7C1BC] leading-relaxed">
+            {conciseIntegritySummary}
+          </p>
+
+          {/* Primary KPI Strip (No duplicate numbers) */}
           <div
             className={`grid grid-cols-1 gap-2.5 ${
               hasBaselineDiff ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
@@ -699,7 +1049,7 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
           >
             <div className="px-3 py-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B]">
               <div className="text-[11px] font-medium text-[#4D6260] dark:text-[#8B9B96]">
-                التطابقات / المقام ({denomInfo.denominatorShortLabel})
+                العناصر المطابقة / إجمالي المفحوصة ({denomInfo.denominatorShortLabel})
               </div>
               <div className="mt-1 text-sm font-mono tabular-nums font-bold text-[#122B2A] dark:text-[#F4F0E7]">
                 {isInvalidInput
@@ -712,7 +1062,7 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
 
             <div className="px-3 py-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B]">
               <div className="text-[11px] font-medium text-[#4D6260] dark:text-[#8B9B96]">
-                النسبة ({denomInfo.denominatorShortLabel})
+                نسبة التطابق ({denomInfo.denominatorShortLabel})
               </div>
               <div className="mt-1 text-sm font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
                 {isInvalidInput || !denomInfo.hasElements
@@ -737,6 +1087,78 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
               </div>
             )}
           </div>
+        </div>
+
+        {/* Question C: How do we compare the result? */}
+        <div className="border-b border-[#DED8C9] dark:border-[#33433F]">
+          <div className="px-4 pt-3.5 pb-1.5 sm:px-6 bg-[#F5F2E9]/60 dark:bg-[#121C1B]/70 space-y-1">
+            <div className="text-[11px] font-bold text-[#4D6260] dark:text-[#8B9B96]">
+              ج. كيف نقارن النتيجة؟
+            </div>
+            {baselineComparison ? (
+              <p className="text-xs text-[#162E2D] dark:text-[#B7C1BC] leading-relaxed">
+                يوضح الجدول التالي نسبة تحقق العلاقة نفسها في المواضع الأولية مقارنةً بالمواضع غير الأولية وفي المجتمع الكامل؛ والفرق المعروض وصفي فقط ولا يعني علاقة سببية أو دلالة إحصائية.
+              </p>
+            ) : (
+              <p className="text-xs text-[#4D6260] dark:text-[#8B9B96] leading-relaxed pb-2">
+                {!committedConfig.onlyPrimePositioned
+                  ? 'المقارنة بين المواضع الأولية وغير الأولية غير مفعّلة لأن الاختبار الحالي يشمل جميع العناصر دون تصفية بالأولية.'
+                  : 'المقارنة المرجعية بخط الأساس معطّلة حالياً من «الإعدادات المتقدمة».'}
+              </p>
+            )}
+          </div>
+
+          {baselineComparison && (
+            <BaselineComparisonPanel
+              comparison={baselineComparison}
+              testId="relation-baseline-comparison"
+              subjectLabel="العلاقة"
+              smallSampleThreshold={smallSampleThreshold}
+              hideDiffSummary
+              hideSmallSampleNotices
+              hideMethodologyDetails
+            />
+          )}
+        </div>
+
+        {/* Question D: What are the limits of this result? */}
+        <div
+          data-testid="relation-limits-section"
+          className="px-4 py-3.5 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2]/70 dark:bg-[#121C1B]/50 space-y-2.5"
+        >
+          <div className="text-[11px] font-bold text-[#4D6260] dark:text-[#8B9B96]">
+            د. ما حدود هذه النتيجة؟
+          </div>
+
+          {!hasResultWarnings && (
+            <div className="flex items-center gap-2 text-xs text-[#15803D] dark:text-[#22C55E]">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>
+                لا توجد تحذيرات دائرية أو عينة صغيرة أو تبعية هرمية في هذا الاختبار؛ مع بقاء النتيجة وصفية ضمن نطاقها.
+              </span>
+            </div>
+          )}
+
+          {!evaluation.integrity.isIndependentDiscovery && (
+            <div
+              data-testid="relation-limit-integrity-card"
+              className={`px-3 py-2 rounded-[6px] border text-xs flex items-start gap-2 ${getRelationIntegrityToneClasses(
+                evaluation.integrity.status
+              )}`}
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <div className="space-y-0.5 leading-relaxed">
+                <div className="font-bold">
+                  {evaluation.integrity.status === 'prefilter_circular'
+                    ? 'تنبيه علاقة دائرية بسبب التصفية المسبقة'
+                    : evaluation.integrity.status === 'tautological'
+                      ? 'تنبيه علاقة حتمية أو متطابقة بالتعريف'
+                      : 'تنبيه مدخلات غير صالحة'}
+                </div>
+                <p>{evaluation.integrity.summary}</p>
+              </div>
+            </div>
+          )}
 
           {/* Deduplicated Small-Sample Alert */}
           {smallSampleItems.length > 0 && (
@@ -766,7 +1188,7 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
             </div>
           )}
 
-          {/* Concise 1-Line Hierarchical Dependency Notice */}
+          {/* Concise Hierarchical Dependency Notice */}
           {hierarchyAssessment?.hasInheritedProperties && (
             <div
               data-testid="relation-hierarchy-warning"
@@ -775,31 +1197,16 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
               <Layers className="w-4 h-4 shrink-0 mt-0.5 text-[#1A5C5C] dark:text-[#79A9A0]" />
               <p className="leading-relaxed">
                 <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">تجميع هرمي:</strong> الحساب على مستوى «
-                {hierarchyAssessment.evaluationLevelLabel}» بخصائص موروثة (
-                {hierarchyAssessment.inheritedProperties.map((p) => p.shortLabel).join('، ')})؛ التكرارات ليست ملاحظات مستقلة.
+                {hierarchyAssessment.evaluationLevelLabel}» بخصائص موروثة من مستوى أعلى (
+                {hierarchyAssessment.inheritedProperties.map((p) => p.shortLabel).join('، ')})؛ لذا فإن تكرارها عبر العناصر التابعة لا يُعدّ ملاحظات مستقلة.
               </p>
             </div>
           )}
-        </div>
 
-        {/* Baseline Comparison 3-Row Table (deduplicated: single diff & warnings live above, methodology below) */}
-        {baselineComparison && (
-          <BaselineComparisonPanel
-            comparison={baselineComparison}
-            testId="relation-baseline-comparison"
-            subjectLabel="العلاقة"
-            smallSampleThreshold={smallSampleThreshold}
-            hideDiffSummary
-            hideSmallSampleNotices
-            hideMethodologyDetails
-          />
-        )}
-
-        {/* Single Collapsible Methodological Details Section */}
-        <div className="px-4 py-2.5 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2]/70 dark:bg-[#121C1B]/50">
+          {/* Single Collapsible Methodological Details Section */}
           <details
             data-testid="relation-methodology-details"
-            className="text-xs text-[#4D6260] dark:text-[#8B9B96]"
+            className="text-xs text-[#4D6260] dark:text-[#8B9B96] pt-1"
           >
             <summary className="inline-flex items-center gap-1.5 cursor-pointer font-bold text-[#162E2D] dark:text-[#B7C1BC] hover:text-[#1A5C5C] dark:hover:text-[#79A9A0] focus-visible:outline-2 focus-visible:outline-[#1A5C5C]">
               <Info className="w-3.5 h-3.5 shrink-0" />

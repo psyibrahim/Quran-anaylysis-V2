@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -60,6 +60,18 @@ interface PrimeHypothesisLabProps {
   onCoordinateModeChange?: (mode: PrimeCoordinateMode) => void;
   onlyPrimePositioned?: boolean;
   onOnlyPrimePositionedChange?: (onlyPrime: boolean) => void;
+  draft?: HypothesisDefinition;
+  onDraftChange?: React.Dispatch<React.SetStateAction<HypothesisDefinition>>;
+  committed?: HypothesisDefinition;
+  onCommittedChange?: React.Dispatch<React.SetStateAction<HypothesisDefinition>>;
+  caseTab?: 'matched' | 'failed';
+  onCaseTabChange?: (tab: 'matched' | 'failed') => void;
+  page?: number;
+  onPageChange?: (page: number) => void;
+  showBaselineComparison?: boolean;
+  onShowBaselineComparisonChange?: (show: boolean) => void;
+  smallSampleThreshold?: number;
+  onSmallSampleThresholdChange?: (threshold: number) => void;
   hideSidebarControls?: boolean;
   initialHypothesis?: HypothesisDefinition;
   defaultShowBaselineComparison?: boolean;
@@ -219,7 +231,7 @@ function areHypothesisConfigsEqual(a: HypothesisDefinition, b: HypothesisDefinit
   return true;
 }
 
-function createInitialHypothesis(): HypothesisDefinition {
+export function createInitialHypothesis(): HypothesisDefinition {
   return {
     id: `hyp_${Date.now()}`,
     title: 'أولية عدد حروف الكلمة عند أولية موضعها المحلي',
@@ -239,6 +251,44 @@ function createInitialHypothesis(): HypothesisDefinition {
   };
 }
 
+export function cloneHypothesisDefinition(hyp: HypothesisDefinition): HypothesisDefinition {
+  return {
+    ...hyp,
+    conditions: hyp.conditions.map((c) => ({ ...c })),
+  };
+}
+
+export function updateHypothesisElementKind(
+  prev: HypothesisDefinition,
+  kind: PrimeElementKind
+): HypothesisDefinition {
+  const props = getPropertiesForElementKind(kind);
+  const validKeys = new Set(props.map((p) => p.key));
+  const fallbackProp = props[0].key;
+  return {
+    ...prev,
+    elementKind: kind,
+    conditions: prev.conditions.map((c) => {
+      const nextProp = validKeys.has(c.property) ? c.property : fallbackProp;
+      const rawTarget =
+        c.targetProperty && validKeys.has(c.targetProperty)
+          ? c.targetProperty
+          : fallbackProp;
+      const distinctTarget =
+        rawTarget === nextProp
+          ? props.find((p) => p.key !== nextProp)?.key ?? rawTarget
+          : rawTarget;
+      return {
+        ...c,
+        property: nextProp,
+        ...(c.operator === 'eq_property' || c.targetProperty !== undefined
+          ? { targetProperty: distinctTarget }
+          : {}),
+      };
+    }),
+  };
+}
+
 export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
   index,
   activeMushafLabel,
@@ -255,38 +305,74 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
   onCoordinateModeChange,
   onlyPrimePositioned: controlledOnlyPrime,
   onOnlyPrimePositionedChange,
+  draft: controlledDraft,
+  onDraftChange,
+  committed: controlledCommitted,
+  onCommittedChange,
+  caseTab: controlledCaseTab,
+  onCaseTabChange,
+  page: controlledPage,
+  onPageChange,
+  showBaselineComparison: controlledShowBaselineComparison,
+  onShowBaselineComparisonChange,
+  smallSampleThreshold: controlledSmallSampleThreshold,
+  onSmallSampleThresholdChange,
   hideSidebarControls = false,
   initialHypothesis,
   defaultShowBaselineComparison = true,
   initialSmallSampleThreshold,
 }) => {
-  const [draft, setDraft] = useState<HypothesisDefinition>(
+  const [internalDraft, setInternalDraft] = useState<HypothesisDefinition>(
     () => initialHypothesis ?? createInitialHypothesis()
   );
-  const [committed, setCommitted] = useState<HypothesisDefinition>(
+  const draft = controlledDraft ?? internalDraft;
+  const setDraft = onDraftChange ?? setInternalDraft;
+
+  const [internalCommitted, setInternalCommitted] = useState<HypothesisDefinition>(
     () => initialHypothesis ?? createInitialHypothesis()
   );
+  const committed = controlledCommitted ?? internalCommitted;
+  const setCommitted = onCommittedChange ?? setInternalCommitted;
+
   const [initialLoadReport] = useState(() => loadSavedHypothesesDetailed());
   const [savedList, setSavedList] = useState<SavedHypothesisEntry[]>(initialLoadReport.entries);
   const [loadNotice, setLoadNotice] = useState<string | null>(initialLoadReport.errorMessage ?? null);
-  const [caseTab, setCaseTab] = useState<'matched' | 'failed'>('matched');
-  const [page, setPage] = useState(1);
-  const [showBaselineComparison, setShowBaselineComparison] = useState<boolean>(
+
+  const [internalCaseTab, setInternalCaseTab] = useState<'matched' | 'failed'>('matched');
+  const caseTab = controlledCaseTab ?? internalCaseTab;
+  const setCaseTab = onCaseTabChange ?? setInternalCaseTab;
+
+  const [internalPage, setInternalPage] = useState(1);
+  const page = controlledPage ?? internalPage;
+  const setPage = onPageChange ?? setInternalPage;
+
+  const [internalShowBaselineComparison, setInternalShowBaselineComparison] = useState<boolean>(
     defaultShowBaselineComparison
   );
-  const [smallSampleThreshold, setSmallSampleThreshold] = useState<number>(() =>
+  const showBaselineComparison =
+    controlledShowBaselineComparison ?? internalShowBaselineComparison;
+  const setShowBaselineComparison =
+    onShowBaselineComparisonChange ?? setInternalShowBaselineComparison;
+
+  const [internalSmallSampleThreshold, setInternalSmallSampleThreshold] = useState<number>(() =>
     normalizeSmallSampleThreshold(initialSmallSampleThreshold)
   );
+  const smallSampleThreshold =
+    controlledSmallSampleThreshold ?? internalSmallSampleThreshold;
+  const setSmallSampleThreshold =
+    onSmallSampleThresholdChange ?? setInternalSmallSampleThreshold;
+
   const [persistenceFeedback, setPersistenceFeedback] = useState<PersistenceFeedback | null>(null);
 
-  // Sync sidebar-controlled target parameters into draft when provided
+  // Sync sidebar-controlled target parameters into draft when provided without controlledDraft
   useEffect(() => {
     if (
-      controlledElementKind === undefined &&
-      controlledScope === undefined &&
-      controlledSurahNumber === undefined &&
-      controlledCoordinateMode === undefined &&
-      controlledOnlyPrime === undefined
+      controlledDraft !== undefined ||
+      (controlledElementKind === undefined &&
+        controlledScope === undefined &&
+        controlledSurahNumber === undefined &&
+        controlledCoordinateMode === undefined &&
+        controlledOnlyPrime === undefined)
     ) {
       return;
     }
@@ -316,6 +402,7 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
       };
     });
   }, [
+    controlledDraft,
     controlledElementKind,
     controlledScope,
     controlledSurahNumber,
@@ -343,8 +430,17 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
     [draft, committed]
   );
 
+  const prevPaginationDepsRef = useRef({ caseTab, committed, index });
   useEffect(() => {
-    setPage(1);
+    const prev = prevPaginationDepsRef.current;
+    if (
+      prev.caseTab !== caseTab ||
+      prev.committed !== committed ||
+      prev.index !== index
+    ) {
+      prevPaginationDepsRef.current = { caseTab, committed, index };
+      setPage(1);
+    }
   }, [caseTab, committed, index]);
 
   const requestedOffset = (page - 1) * PAGE_SIZE;
@@ -407,29 +503,7 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
 
   const handleElementKindChange = (kind: PrimeElementKind) => {
     onElementKindChange?.(kind);
-    const props = getPropertiesForElementKind(kind);
-    const validKeys = new Set(props.map((p) => p.key));
-    const fallbackProp = props[0].key;
-    setDraft((prev) => ({
-      ...prev,
-      elementKind: kind,
-      conditions: prev.conditions.map((c) => {
-        const nextProp = validKeys.has(c.property) ? c.property : fallbackProp;
-        const rawTarget =
-          c.targetProperty && validKeys.has(c.targetProperty)
-            ? c.targetProperty
-            : fallbackProp;
-        const distinctTarget =
-          rawTarget === nextProp
-            ? props.find((p) => p.key !== nextProp)?.key ?? rawTarget
-            : rawTarget;
-        return {
-          ...c,
-          property: nextProp,
-          targetProperty: distinctTarget,
-        };
-      }),
-    }));
+    setDraft((prev) => updateHypothesisElementKind(prev, kind));
   };
 
   const handleAddCondition = () => {
@@ -489,7 +563,7 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
 
   const handleRunDraft = () => {
     setCommitted({
-      ...draft,
+      ...cloneHypothesisDefinition(draft),
       surahNumber: draft.scope === 'surah' ? (draft.surahNumber ?? 1) : undefined,
     });
     setPage(1);
@@ -497,7 +571,7 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
 
   const handleSaveHypothesis = () => {
     const evaluated = evaluateHypothesis(index, draft, { collectBucket: 'none' });
-    setCommitted({ ...draft });
+    setCommitted(cloneHypothesisDefinition(draft));
     const entry = buildSavedHypothesisEntry({
       index,
       hypothesis: draft,
@@ -521,10 +595,10 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
   };
 
   const handleRetestSaved = (entry: SavedHypothesisEntry) => {
-    const hyp = entry.hypothesis;
+    const hyp = cloneHypothesisDefinition(entry.hypothesis);
     syncSidebarFromHypothesis(hyp);
     setDraft(hyp);
-    setCommitted(hyp);
+    setCommitted(cloneHypothesisDefinition(hyp));
     const evaluated = evaluateHypothesis(index, hyp, { collectBucket: 'none' });
     const updatedEntry = buildSavedHypothesisEntry({
       index,
@@ -1341,9 +1415,10 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      syncSidebarFromHypothesis(entry.hypothesis);
-                      setDraft(entry.hypothesis);
-                      setCommitted(entry.hypothesis);
+                      const hyp = cloneHypothesisDefinition(entry.hypothesis);
+                      syncSidebarFromHypothesis(hyp);
+                      setDraft(hyp);
+                      setCommitted(cloneHypothesisDefinition(hyp));
                     }}
                     className="px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B] text-[#122B2A] dark:text-[#F4F0E7] cursor-pointer"
                   >

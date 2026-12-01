@@ -4,9 +4,14 @@ import { useQuranCorpus } from '../../context/QuranCorpusContext';
 import { useStatisticalStandards } from '../../context/StatisticalStandardsContext';
 import { getCachedQuranicPositionIndex } from '../../utils/quranicPositionIndex';
 import {
+  DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG,
+  getPropertiesForElementKind,
+  HypothesisDefinition,
+  NumericPropertyKey,
   PrimeCoordinateMode,
   PrimeElementKind,
   PrimeScope,
+  RelationOperator,
   RelationQueryConfig,
 } from '../../utils/primePositionsEngine';
 import { formatSurahName } from '../../utils/arabic';
@@ -15,8 +20,16 @@ import { PrimeVersesSection, VersesViewMode } from './PrimeVersesSection';
 import { PrimeWordsSection, WordsViewMode } from './PrimeWordsSection';
 import { PrimeLettersSection } from './PrimeLettersSection';
 import { DistFilter, DistSortKey, PrimeDistributionMap } from './PrimeDistributionMap';
-import { PrimeRelationsDetector } from './PrimeRelationsDetector';
-import { PrimeHypothesisLab } from './PrimeHypothesisLab';
+import {
+  createInitialRelationConfig,
+  PrimeRelationsDetector,
+} from './PrimeRelationsDetector';
+import {
+  cloneHypothesisDefinition,
+  createInitialHypothesis,
+  PrimeHypothesisLab,
+  updateHypothesisElementKind,
+} from './PrimeHypothesisLab';
 import {
   PRIME_LAB_GROUPS,
   PRIME_LAB_SECTIONS,
@@ -82,14 +95,32 @@ export const PrimePositionsLab: React.FC<PrimePositionsLabProps> = ({
   const [relSurahNumber, setRelSurahNumber] = useState<number>(1);
   const [relCoordinateMode, setRelCoordinateMode] = useState<PrimeCoordinateMode>('local');
   const [relOnlyPrime, setRelOnlyPrime] = useState<boolean>(true);
-  const [relPreset, setRelPreset] = useState<RelationQueryConfig | null>(null);
+  const [relPropertyA, setRelPropertyA] = useState<NumericPropertyKey>('word_local_pos');
+  const [relPropertyB, setRelPropertyB] = useState<NumericPropertyKey>('word_char_count');
+  const [relOperator, setRelOperator] = useState<RelationOperator>('eq');
+  const [relCommittedConfig, setRelCommittedConfig] = useState<RelationQueryConfig>(() =>
+    createInitialRelationConfig()
+  );
+  const [relResultTab, setRelResultTab] = useState<'matched' | 'unmatched'>('matched');
+  const [relPage, setRelPage] = useState<number>(1);
+  const [relShowBaselineComparison, setRelShowBaselineComparison] = useState<boolean>(true);
+  const [relSmallSampleThreshold, setRelSmallSampleThreshold] = useState<number>(
+    DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG.threshold
+  );
 
   // Tool C: Hypotheses Lab
-  const [hypElementKind, setHypElementKind] = useState<PrimeElementKind>('word');
-  const [hypScope, setHypScope] = useState<PrimeScope>('surah');
-  const [hypSurahNumber, setHypSurahNumber] = useState<number>(1);
-  const [hypCoordinateMode, setHypCoordinateMode] = useState<PrimeCoordinateMode>('local');
-  const [hypOnlyPrime, setHypOnlyPrime] = useState<boolean>(true);
+  const [hypDraft, setHypDraft] = useState<HypothesisDefinition>(() =>
+    createInitialHypothesis()
+  );
+  const [hypCommitted, setHypCommitted] = useState<HypothesisDefinition>(() =>
+    cloneHypothesisDefinition(hypDraft)
+  );
+  const [hypCaseTab, setHypCaseTab] = useState<'matched' | 'failed'>('matched');
+  const [hypPage, setHypPage] = useState<number>(1);
+  const [hypShowBaselineComparison, setHypShowBaselineComparison] = useState<boolean>(true);
+  const [hypSmallSampleThreshold, setHypSmallSampleThreshold] = useState<number>(
+    DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG.threshold
+  );
 
   const handleOpenInReader = (surahNumber: number, verseNumber?: number) => {
     jumpToReaderVerse(surahNumber, verseNumber);
@@ -148,13 +179,27 @@ export const PrimePositionsLab: React.FC<PrimePositionsLabProps> = ({
     }
   };
 
+  const handleRelElementKindChange = (nextKind: PrimeElementKind) => {
+    setRelElementKind(nextKind);
+    const props = getPropertiesForElementKind(nextKind);
+    const keys = new Set(props.map((p) => p.key));
+    if (!keys.has(relPropertyA)) {
+      setRelPropertyA(props[0].key);
+    }
+    if (!keys.has(relPropertyB)) {
+      setRelPropertyB(props[Math.min(1, props.length - 1)].key);
+    }
+  };
+
   const handleApplyRelationPreset = (preset: RelationQueryConfig) => {
     setRelElementKind(preset.elementKind);
     setRelScope(preset.scope);
     setRelSurahNumber(preset.surahNumber ?? 1);
     setRelCoordinateMode(preset.coordinateMode);
     setRelOnlyPrime(preset.onlyPrimePositioned);
-    setRelPreset({ ...preset });
+    setRelPropertyA(preset.propertyA);
+    setRelPropertyB(preset.propertyB);
+    setRelOperator(preset.operator);
   };
 
   const activeSectionMeta =
@@ -181,9 +226,9 @@ export const PrimePositionsLab: React.FC<PrimePositionsLabProps> = ({
       }`;
     }
     if (activeSection === 'hypotheses') {
-      const b = index.getSurahBounds(hypSurahNumber);
-      return `${hypScope === 'surah' && b ? formatSurahName(b.surahName) : 'المصحف كاملاً'} · ${
-        hypCoordinateMode === 'local' ? 'محلي' : 'عام'
+      const b = index.getSurahBounds(hypDraft.surahNumber ?? 1);
+      return `${hypDraft.scope === 'surah' && b ? formatSurahName(b.surahName) : 'المصحف كاملاً'} · ${
+        hypDraft.coordinateMode === 'local' ? 'محلي' : 'عام'
       }`;
     }
     return `${
@@ -200,9 +245,9 @@ export const PrimePositionsLab: React.FC<PrimePositionsLabProps> = ({
     relScope,
     relSurahNumber,
     relCoordinateMode,
-    hypScope,
-    hypSurahNumber,
-    hypCoordinateMode,
+    hypDraft.scope,
+    hypDraft.surahNumber,
+    hypDraft.coordinateMode,
   ]);
 
   return (
@@ -283,7 +328,7 @@ export const PrimePositionsLab: React.FC<PrimePositionsLabProps> = ({
           distSortDir={distSortDir}
           onDistSortClick={handleDistSortClick}
           relElementKind={relElementKind}
-          onRelElementKindChange={setRelElementKind}
+          onRelElementKindChange={handleRelElementKindChange}
           relScope={relScope}
           onRelScopeChange={setRelScope}
           relSurahNumber={relSurahNumber}
@@ -293,16 +338,22 @@ export const PrimePositionsLab: React.FC<PrimePositionsLabProps> = ({
           relOnlyPrime={relOnlyPrime}
           onRelOnlyPrimeChange={setRelOnlyPrime}
           onApplyRelationPreset={handleApplyRelationPreset}
-          hypElementKind={hypElementKind}
-          onHypElementKindChange={setHypElementKind}
-          hypScope={hypScope}
-          onHypScopeChange={setHypScope}
-          hypSurahNumber={hypSurahNumber}
-          onHypSurahChange={setHypSurahNumber}
-          hypCoordinateMode={hypCoordinateMode}
-          onHypCoordinateModeChange={setHypCoordinateMode}
-          hypOnlyPrime={hypOnlyPrime}
-          onHypOnlyPrimeChange={setHypOnlyPrime}
+          hypElementKind={hypDraft.elementKind}
+          onHypElementKindChange={(kind) =>
+            setHypDraft((prev) => updateHypothesisElementKind(prev, kind))
+          }
+          hypScope={hypDraft.scope}
+          onHypScopeChange={(val) => setHypDraft((prev) => ({ ...prev, scope: val }))}
+          hypSurahNumber={hypDraft.surahNumber ?? 1}
+          onHypSurahChange={(val) => setHypDraft((prev) => ({ ...prev, surahNumber: val }))}
+          hypCoordinateMode={hypDraft.coordinateMode}
+          onHypCoordinateModeChange={(val) =>
+            setHypDraft((prev) => ({ ...prev, coordinateMode: val }))
+          }
+          hypOnlyPrime={hypDraft.onlyPrimePositioned}
+          onHypOnlyPrimeChange={(val) =>
+            setHypDraft((prev) => ({ ...prev, onlyPrimePositioned: val }))
+          }
         />
       </aside>
 
@@ -497,7 +548,7 @@ export const PrimePositionsLab: React.FC<PrimePositionsLabProps> = ({
               index={index}
               onOpenInReader={handleOpenInReader}
               elementKind={relElementKind}
-              onElementKindChange={setRelElementKind}
+              onElementKindChange={handleRelElementKindChange}
               scope={relScope}
               onScopeChange={setRelScope}
               surahNumber={relSurahNumber}
@@ -506,7 +557,22 @@ export const PrimePositionsLab: React.FC<PrimePositionsLabProps> = ({
               onCoordinateModeChange={setRelCoordinateMode}
               onlyPrimePositioned={relOnlyPrime}
               onOnlyPrimePositionedChange={setRelOnlyPrime}
-              activePreset={relPreset}
+              propertyA={relPropertyA}
+              onPropertyAChange={setRelPropertyA}
+              propertyB={relPropertyB}
+              onPropertyBChange={setRelPropertyB}
+              operator={relOperator}
+              onOperatorChange={setRelOperator}
+              committedConfig={relCommittedConfig}
+              onCommittedConfigChange={setRelCommittedConfig}
+              resultTab={relResultTab}
+              onResultTabChange={setRelResultTab}
+              page={relPage}
+              onPageChange={setRelPage}
+              showBaselineComparison={relShowBaselineComparison}
+              onShowBaselineComparisonChange={setRelShowBaselineComparison}
+              smallSampleThreshold={relSmallSampleThreshold}
+              onSmallSampleThresholdChange={setRelSmallSampleThreshold}
               hideSidebarControls
             />
           )}
@@ -518,16 +584,18 @@ export const PrimePositionsLab: React.FC<PrimePositionsLabProps> = ({
               activeProfileId={activeProfile.id}
               activeProfileName={activeProfile.name}
               onOpenInReader={handleOpenInReader}
-              elementKind={hypElementKind}
-              onElementKindChange={setHypElementKind}
-              scope={hypScope}
-              onScopeChange={setHypScope}
-              surahNumber={hypSurahNumber}
-              onSurahChange={setHypSurahNumber}
-              coordinateMode={hypCoordinateMode}
-              onCoordinateModeChange={setHypCoordinateMode}
-              onlyPrimePositioned={hypOnlyPrime}
-              onOnlyPrimePositionedChange={setHypOnlyPrime}
+              draft={hypDraft}
+              onDraftChange={setHypDraft}
+              committed={hypCommitted}
+              onCommittedChange={setHypCommitted}
+              caseTab={hypCaseTab}
+              onCaseTabChange={setHypCaseTab}
+              page={hypPage}
+              onPageChange={setHypPage}
+              showBaselineComparison={hypShowBaselineComparison}
+              onShowBaselineComparisonChange={setHypShowBaselineComparison}
+              smallSampleThreshold={hypSmallSampleThreshold}
+              onSmallSampleThresholdChange={setHypSmallSampleThreshold}
               hideSidebarControls
             />
           )}
