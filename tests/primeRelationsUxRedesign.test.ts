@@ -569,38 +569,25 @@ describe('Batch 2 UX Redesign: PrimeRelationsDetector End-to-End Verification', 
       const lab = await mountPrimeLab(env);
       await lab.navigate('relations');
 
-      // Step 1 definition & guiding examples visible
-      assert.match(
-        lab.container.textContent,
-        /اختبر ما إذا كانت هناك علاقة عددية بين خاصيتين من خصائص السور أو الآيات أو الكلمات أو الحروف/
-      );
-      assert.match(lab.container.textContent, /١\. ماذا تريد أن تختبر؟/);
-      assert.match(lab.container.textContent, /٢\. اختر الخاصية الأولى/);
-      assert.match(lab.container.textContent, /٣\. اختر العلاقة الرياضية/);
-      assert.match(lab.container.textContent, /٤\. اختر الخاصية الثانية/);
-      assert.match(lab.container.textContent, /٥\. صياغة العلاقة قبل الاختبار/);
-
-      // Results structured around 4 clear questions
-      assert.match(lab.container.textContent, /أ\. ماذا اختبرنا؟/);
-      assert.match(lab.container.textContent, /ب\. ماذا كانت النتيجة؟/);
-      assert.match(lab.container.textContent, /ج\. كيف نقارن النتيجة؟/);
-      assert.match(lab.container.textContent, /د\. ما حدود هذه النتيجة؟/);
+      // Simplified visual builder & horizontal presets ribbon visible (verbose step prose moved to hover tooltips)
+      assert.match(lab.container.textContent, /كاشف العلاقات العددية/);
+      assert.match(lab.container.textContent, /الخاصية الأولى/);
+      assert.match(lab.container.textContent, /العلاقة بينهما/);
+      assert.match(lab.container.textContent, /الخاصية الثانية/);
+      assert.match(lab.container.textContent, /قوالب جاهزة:/);
+      assert.match(lab.container.textContent, /سجل الحالات المفحوصة/);
 
       // Initial committed test is Al-Fatihah prime words (10 elements)
       const whatTested = env.findByTestId(lab.container, 'relation-results-what-tested')!;
       assert.match(whatTested.textContent, /الكلمات الواقعة في مواضع محلية أولية داخل/);
 
-      // Scenario 7: Clicking a guiding example populates DRAFT + explanation WITHOUT auto-running
+      // Scenario 7: Clicking a preset chip populates DRAFT + hover tooltip WITHOUT auto-running
       const presetBtn = env.findByTestId(lab.container, 'relation-preset-verse_words_chars_both_prime')!;
       assert.ok(presetBtn);
+      assert.ok((presetBtn.getAttribute('title') || '').length > 10);
       await env.clickEl(presetBtn);
 
-      // Explanation is shown for the chosen example
-      const explanation = env.findByTestId(lab.container, 'relation-preset-explanation')!;
-      assert.ok(explanation);
-      assert.match(explanation.textContent, /الغرض من المثال المختار:/);
-
-      // Step 5 formulation reflects the loaded preset (both_prime on Quran verses)
+      // Formulation reflects the loaded preset (both_prime on Quran verses)
       const draftFormulation = env.findByTestId(lab.container, 'relation-draft-formulation')!;
       assert.match(draftFormulation.textContent, /هل كلٌّ من «عدد كلمات الآية» و«عدد حروف الآية» عدد أولي/);
 
@@ -608,15 +595,13 @@ describe('Batch 2 UX Redesign: PrimeRelationsDetector End-to-End Verification', 
       assert.ok(env.findByTestId(lab.container, 'relation-pending-changes-notice'));
       assert.match(lab.container.textContent, /\/ 10/);
 
-      // Also test sidebar preset never auto-runs! First click secondary toggle in sidebar
-      const sidebarToggle = env.findByTestId(lab.container, 'prime-secondary-toggle-relations')!;
-      await env.clickEl(sidebarToggle);
-      const sidebarPreset = env.findElements(
-        env.findByTestId(lab.container, 'prime-settings-relations')!,
+      // Clicking another preset directly from the quick ribbon also never auto-runs!
+      const secondPresetBtn = env.findElements(
+        lab.container,
         (el) => el.tagName === 'BUTTON' && el.textContent.includes('الحرف بموضع أولي يختم كلمته')
       )[0];
-      assert.ok(sidebarPreset);
-      await env.clickEl(sidebarPreset);
+      assert.ok(secondPresetBtn);
+      await env.clickEl(secondPresetBtn);
       assert.match(
         env.findByTestId(lab.container, 'relation-draft-formulation')!.textContent,
         /الحروف الواقعة في مواضع محلية أولية/

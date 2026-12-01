@@ -1,5 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BookOpen, Search } from 'lucide-react';
+import {
+  BookOpen,
+  CheckCircle2,
+  LayoutGrid,
+  LayoutList,
+  Search,
+  TrendingUp,
+  X,
+} from 'lucide-react';
+import { useTheme } from '../../context/ThemeContext';
+import { getHeatmapColorByRatio } from '../../design/heatmapPalette';
 import { QuranicPositionIndex } from '../../utils/quranicPositionIndex';
 import {
   extractPrimeLetters,
@@ -7,8 +17,9 @@ import {
   PrimeScope,
 } from '../../utils/primePositionsEngine';
 import { formatSurahName } from '../../utils/arabic';
-import { SegmentedControl } from '../ui/SegmentedControl';
 import { PaginationBar } from './PaginationBar';
+
+export type LettersViewMode = 'table' | 'cards';
 
 interface PrimeLettersSectionProps {
   index: QuranicPositionIndex;
@@ -43,9 +54,11 @@ export const PrimeLettersSection: React.FC<PrimeLettersSectionProps> = ({
   onFilterTextChange,
   hideInlineFilters = false,
 }) => {
+  const { isLight } = useTheme();
   const [internalCoordinateMode, setInternalCoordinateMode] = useState<PrimeCoordinateMode>('local');
   const [internalSelectedCanonical, setInternalSelectedCanonical] = useState<string>('all');
   const [internalFilterText, setInternalFilterText] = useState('');
+  const [viewMode, setViewMode] = useState<LettersViewMode>('table');
   const [page, setPage] = useState(1);
 
   const coordinateMode = controlledCoordinateMode ?? internalCoordinateMode;
@@ -73,6 +86,9 @@ export const PrimeLettersSection: React.FC<PrimeLettersSectionProps> = ({
     }
     return Array.from(counts.values()).sort((a, b) => b.count - a.count);
   }, [rawItems]);
+
+  const maxLetterCount = availableLetters[0]?.count ?? 1;
+  const topLetter = availableLetters[0] ?? null;
 
   const filteredItems = useMemo(() => {
     const q = filterText.trim();
@@ -122,128 +138,357 @@ export const PrimeLettersSection: React.FC<PrimeLettersSectionProps> = ({
   const quranFontClass = isWarsh ? 'font-quran-warsh' : 'font-quran-hafs';
 
   return (
-    <div className="space-y-4">
-      <section className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] overflow-hidden">
-        <div className={`px-4 py-3.5 sm:px-6 ${hideInlineFilters ? '' : 'border-b border-[#DED8C9] dark:border-[#33433F]'} flex flex-wrap items-center justify-between gap-3`}>
-          <div className="space-y-0.5 min-w-0">
-            <h2 className="text-lg font-bold font-sans-arabic text-[#122B2A] dark:text-[#F4F0E7]">
-              الحروف (الوحدات الحرفية) ذات المواضع الأولية
-            </h2>
-            <p className="text-xs text-[#162E2D] dark:text-[#B7C1BC]">
-              استخراج الوحدات الحرفية وفق الفهرس الإحصائي (مع التمييز بين الحرف المرسوم والوحدة المعيارية وبيانات التفكيك)
-            </p>
+    <div className="space-y-4 w-full max-w-full min-w-0">
+      {/* 1. 4-Card KPI Summary Strip (LettersLab Reference Style) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div
+          className="p-3 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] shadow-xs"
+          title="الوحدات الحرفية الواقعة في مواضع أولية وفق معيار الإحصاء النشط"
+        >
+          <div className="text-[10px] font-bold text-[#53605E] dark:text-[#B7C1BC] mb-1">
+            الحروف بمواضع أولية
           </div>
-          <div className="flex flex-wrap items-center gap-2.5 font-mono tabular-nums text-xs shrink-0">
-            <span className="text-[#162E2D] dark:text-[#B7C1BC]">
-              المعروض بالتصفية: <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">{filteredItems.length.toLocaleString()}</strong> / {rawItems.length.toLocaleString()}
-            </span>
-            <span className="px-2.5 py-1 rounded-[4px] border border-[#C5A16A]/50 bg-[#F5F2E9] dark:bg-[#121C1B] text-[#8C6B37] dark:text-[#C5A16A] font-bold">
-              {totalDenominator > 0
-                ? `${rawItems.length.toLocaleString()} / ${totalDenominator.toLocaleString()} (${primePercentage}% ${
-                    scope === 'surah' ? 'من وحدات السورة الحرفية' : 'من وحدات المصحف الحرفية'
-                  })`
-                : 'غير متاح (المقام = 0)'}
-            </span>
+          <div className="text-base font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
+            {rawItems.length.toLocaleString()} وحدة حرفية
+          </div>
+          <div className="text-[10px] font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
+            {totalDenominator > 0
+              ? `${primePercentage}% من أصل ${totalDenominator.toLocaleString()}`
+              : 'المقام = 0'}
           </div>
         </div>
 
-        {/* Inline Controls & Filters (hidden when hosted in sidebar workspace) */}
-        {!hideInlineFilters && (
-          <>
-            <div className="px-4 py-3.5 sm:px-6 bg-[#F5F2E9] dark:bg-[#121C1B] border-b border-[#DED8C9] dark:border-[#33433F] grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div className="space-y-1.5 min-w-0">
-                <div className="text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">نطاق البحث:</div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <SegmentedControl<PrimeScope>
-                    size="sm"
-                    value={scope}
-                    onChange={onScopeChange}
-                    options={[
-                      { value: 'surah', label: 'بحث داخل سورة' },
-                      { value: 'quran', label: 'بحث في القرآن كاملاً' },
-                    ]}
-                  />
+        <div
+          className="p-3 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] shadow-xs"
+          title="عدد الحروف المعيارية المميزة التي ظهرت في المواضع الأولية داخل النطاق"
+        >
+          <div className="text-[10px] font-bold text-[#1A5C5C] dark:text-[#79A9A0] mb-1 flex items-center gap-1">
+            <CheckCircle2 className="w-3 h-3 shrink-0" />
+            <span>الحروف المميزة الحاضرة</span>
+          </div>
+          <div className="text-base font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">
+            {availableLetters.length} حرفاً
+          </div>
+          <div className="text-[10px] text-[#53605E] dark:text-[#B7C1BC] mt-0.5 truncate">
+            {scope === 'surah' && activeBounds
+              ? `${formatSurahName(activeBounds.surahName)} · ${coordinateMode === 'local' ? 'محلي' : 'عام'}`
+              : `القرآن كاملاً · ${coordinateMode === 'local' ? 'محلي' : 'عام'}`}
+          </div>
+        </div>
 
-                  {scope === 'surah' && (
-                    <select
-                      value={surahNumber}
-                      onChange={(e) => onSurahChange(parseInt(e.target.value, 10))}
-                      aria-label="اختيار السورة"
-                      className="w-full sm:w-auto sm:flex-1 max-w-full px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#172322] text-xs font-bold text-[#122B2A] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
-                    >
-                      {index.surahBounds.map((b) => (
-                        <option key={b.surahNumber} value={b.surahNumber}>
-                          {b.surahNumber}. {formatSurahName(b.surahName)} ({b.totalChars.toLocaleString()} وحدة)
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </div>
-              </div>
+        <div
+          className="p-3 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] shadow-xs"
+          title="النتائج المطابقة لتصفية الحرف أو البحث"
+        >
+          <div className="text-[10px] font-bold text-[#8C6B37] dark:text-[#C5A16A] mb-1">
+            المعروض بالتصفية
+          </div>
+          <div className="text-base font-bold font-mono tabular-nums text-[#8C6B37] dark:text-[#C5A16A]">
+            {filteredItems.length.toLocaleString()} / {rawItems.length.toLocaleString()}
+          </div>
+          <div className="text-[10px] font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
+            {selectedCanonical === 'all' ? 'جميع الحروف' : `حرف: ${selectedCanonical}`}
+          </div>
+        </div>
 
-              <div className="space-y-1.5 min-w-0">
-                <div className="text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">الموضع المفحوص:</div>
-                <SegmentedControl<PrimeCoordinateMode>
-                  size="sm"
-                  value={coordinateMode}
-                  onChange={setCoordinateMode}
-                  options={[
-                    { value: 'local', label: 'الموضع المحلي (داخل السورة)' },
-                    { value: 'global', label: 'الموضع العام (في المصحف)' },
-                  ]}
-                />
-              </div>
-            </div>
+        {/* 4th Highlight Card */}
+        <div
+          style={{
+            backgroundColor: isLight ? '#1A5C5C' : '#1D4E4A',
+            borderColor: isLight ? '#B8935F' : '#C5A16A',
+            color: '#F4F0E7',
+          }}
+          className="p-3 rounded-[8px] border shadow-xs"
+          title="أكثر حرف معياري ظهوراً في المواضع الأولية داخل هذا النطاق"
+        >
+          <div className="text-[10px] font-bold text-[#F4F0E7]/80 mb-1 flex items-center gap-1">
+            <TrendingUp className="w-3 h-3 text-[#C5A16A] shrink-0" />
+            <span>أكثر الحروف تكراراً بالأوليات</span>
+          </div>
+          <div className="text-base font-bold text-[#F4F0E7] flex items-center gap-1.5">
+            <span className="font-heading font-black text-xl text-[#F4F0E7]">
+              {topLetter ? `${topLetter.name} (${topLetter.canonical})` : '—'}
+            </span>
+          </div>
+          <div className="text-[10px] font-mono tabular-nums text-[#C5A16A] font-bold mt-0.5">
+            {topLetter ? `${topLetter.count.toLocaleString()} ظهور أولي` : '—'}
+          </div>
+        </div>
+      </div>
 
-            <div className="px-4 py-3.5 sm:px-6 flex flex-wrap items-center justify-between gap-3">
-              <div className="text-xs text-[#162E2D] dark:text-[#B7C1BC]">
-                النتائج المطابقة:{' '}
-                <strong className="font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">
-                  {filteredItems.length.toLocaleString()} وحدة حرفية
-                </strong>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
-                <select
-                  value={selectedCanonical}
-                  onChange={(e) => setSelectedCanonical(e.target.value)}
-                  aria-label="تصفية حسب الحرف المعياري"
-                  className="w-full sm:w-auto max-w-full px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#122B2A] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
+      {/* 2. Integrated Horizontal Toolbar */}
+      {!hideInlineFilters && (
+        <div
+          data-testid="prime-settings-letters"
+          className="p-3 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] shadow-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              {/* Scope */}
+              <div className="flex items-center gap-1 p-0.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
+                <button
+                  type="button"
+                  onClick={() => onScopeChange('surah')}
+                  className={`px-2.5 py-1 rounded-[4px] text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    scope === 'surah'
+                      ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F7F4EA] font-bold shadow-xs'
+                      : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                  }`}
                 >
-                  <option value="all">جميع الحروف ({availableLetters.length})</option>
-                  {availableLetters.map((l) => (
-                    <option key={l.canonical} value={l.canonical}>
-                      {l.canonical} — {l.name} ({l.count.toLocaleString()})
+                  داخل سورة
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onScopeChange('quran')}
+                  className={`px-2.5 py-1 rounded-[4px] text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    scope === 'quran'
+                      ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F7F4EA] font-bold shadow-xs'
+                      : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                  }`}
+                >
+                  القرآن كاملاً
+                </button>
+              </div>
+
+              {scope === 'surah' && (
+                <select
+                  value={surahNumber}
+                  onChange={(e) => onSurahChange(parseInt(e.target.value, 10))}
+                  aria-label="اختيار السورة"
+                  className="px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
+                >
+                  {index.surahBounds.map((b) => (
+                    <option key={b.surahNumber} value={b.surahNumber}>
+                      {b.surahNumber}. {formatSurahName(b.surahName)} ({b.totalChars.toLocaleString()} وحدة)
                     </option>
                   ))}
                 </select>
+              )}
 
-                <div className="relative w-full sm:w-60 min-w-0">
-                  <Search className="w-3.5 h-3.5 text-[#4D6260] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={filterText}
-                    onChange={(e) => setFilterText(e.target.value)}
-                    placeholder="بحث برقم الموضع أو الكلمة..."
-                    className="w-full pr-8 pl-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#122B2A] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
-                  />
-                </div>
+              {/* Coordinate Mode */}
+              <div
+                className="flex items-center gap-1 p-0.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]"
+                title="الموضع المحلي: ترتيب الحرف داخل السورة | الموضع العام: ترتيب الحرف من أول المصحف"
+              >
+                <button
+                  type="button"
+                  onClick={() => setCoordinateMode('local')}
+                  className={`px-2.5 py-1 rounded-[4px] text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    coordinateMode === 'local'
+                      ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F7F4EA] font-bold shadow-xs'
+                      : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                  }`}
+                >
+                  الموضع المحلي
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCoordinateMode('global')}
+                  className={`px-2.5 py-1 rounded-[4px] text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    coordinateMode === 'global'
+                      ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F7F4EA] font-bold shadow-xs'
+                      : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                  }`}
+                >
+                  الموضع العام
+                </button>
               </div>
             </div>
-          </>
-        )}
-      </section>
 
+            {/* Canonical Filter + Search + View Switcher */}
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={selectedCanonical}
+                onChange={(e) => setSelectedCanonical(e.target.value)}
+                aria-label="تصفية حسب الحرف المعياري"
+                className="px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
+              >
+                <option value="all">جميع الحروف ({availableLetters.length})</option>
+                {availableLetters.map((l) => (
+                  <option key={l.canonical} value={l.canonical}>
+                    {l.canonical} — {l.name} ({l.count.toLocaleString()})
+                  </option>
+                ))}
+              </select>
+
+              <div className="relative w-full sm:w-52 min-w-0">
+                <Search className="w-3.5 h-3.5 text-[#53605E] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={filterText}
+                  onChange={(e) => setFilterText(e.target.value)}
+                  placeholder="بحث بالموضع أو الكلمة..."
+                  title="ابحث برقم الموضع أو الحرف أو الكلمة الحاضنة"
+                  className="w-full pr-8 pl-7 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
+                />
+                {filterText && (
+                  <button
+                    type="button"
+                    onClick={() => setFilterText('')}
+                    className="absolute left-2 top-1/2 -translate-y-1/2 text-[#53605E] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
+                    title="مسح البحث"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1 p-0.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('cards')}
+                  className={`flex items-center gap-1 px-2.5 py-1 rounded-[4px] text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    viewMode === 'cards'
+                      ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F7F4EA] font-bold shadow-xs'
+                      : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                  }`}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                  <span>البطاقات</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('table')}
+                  className={`flex items-center gap-1 px-2.5 py-1 rounded-[4px] text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    viewMode === 'table'
+                      ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F7F4EA] font-bold shadow-xs'
+                      : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                  }`}
+                >
+                  <LayoutList className="w-3.5 h-3.5" />
+                  <span>الجدول</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 3. Quick Letter Ribbon (LettersLab Reference Style with 7-Stop Density Underline) */}
+      {availableLetters.length > 0 && (
+        <div className="p-2.5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] shadow-xs flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+          <span className="text-[11px] font-bold whitespace-nowrap text-[#53605E] dark:text-[#B7C1BC] ml-1 shrink-0">
+            تصفية سريعة:
+          </span>
+          <button
+            type="button"
+            onClick={() => setSelectedCanonical('all')}
+            className={`px-2.5 py-1 rounded-[5px] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
+              selectedCanonical === 'all'
+                ? 'bg-[#1A5C5C] text-[#F7F4EA] border-[#1A5C5C]'
+                : 'bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] border-[#DED8C9] dark:border-[#33433F]'
+            }`}
+          >
+            الكل
+          </button>
+          {availableLetters.map((l) => {
+            const isSelected = selectedCanonical === l.canonical;
+            const stop = getHeatmapColorByRatio(l.count / Math.max(1, maxLetterCount), isLight);
+            return (
+              <button
+                key={l.canonical}
+                type="button"
+                onClick={() => setSelectedCanonical(isSelected ? 'all' : l.canonical)}
+                title={`${l.name} (${l.canonical}): ${l.count.toLocaleString()} مرة في المواضع الأولية`}
+                style={{ borderBottomColor: stop.bg, borderBottomWidth: '3px' }}
+                className={`px-2.5 py-1 rounded-[5px] text-xs font-heading font-bold whitespace-nowrap shrink-0 cursor-pointer border transition-all flex items-center gap-1 ${
+                  isSelected
+                    ? 'bg-[#1A5C5C] text-[#F7F4EA] border-[#1A5C5C]'
+                    : 'bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] border-[#DED8C9] dark:border-[#33433F] hover:border-[#1A5C5C]'
+                }`}
+              >
+                <span>{l.canonical}</span>
+                <span className="text-[10px] font-mono tabular-nums opacity-75">
+                  {l.count.toLocaleString()}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* 4. Data Display (Cards or Table) */}
       {pagedItems.length === 0 ? (
-        <div className="p-8 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-center text-sm text-[#162E2D] dark:text-[#B7C1BC]">
+        <div className="p-8 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-center text-sm text-[#53605E] dark:text-[#B7C1BC]">
           لا توجد وحدات حرفية أولية مطابقة لمعايير البحث.
         </div>
+      ) : viewMode === 'cards' ? (
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+            {pagedItems.map((item) => (
+              <article
+                key={`${item.globalPosition}-${item.coordinateMode}`}
+                className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] p-3.5 flex flex-col justify-between gap-2.5 shadow-xs"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className={`w-10 h-10 rounded-[6px] bg-[#1A5C5C]/10 dark:bg-[#2B7470]/20 border border-[#1A5C5C]/25 flex items-center justify-center ${quranFontClass} text-2xl text-[#1A5C5C] dark:text-[#79A9A0] shrink-0`}
+                    >
+                      {item.letter.grapheme}
+                    </span>
+                    <div>
+                      <div className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                        {item.letter.letterName} ({item.letter.canonical})
+                      </div>
+                      <div className="text-[11px] font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
+                        محلي #{item.localPosition.toLocaleString()} · عام #{item.globalPosition.toLocaleString()}
+                      </div>
+                    </div>
+                  </div>
+                  {item.letter.isDecomposedUnit && (
+                    <span
+                      className="text-[10px] font-mono px-1.5 py-0.5 rounded-[4px] bg-[#F5F2E9] dark:bg-[#121C1B] text-[#8C6B37] dark:text-[#C5A16A] border border-[#C5A16A]/40 shrink-0"
+                      title={item.letter.provenanceNote || 'وحدة مفككة وفق المعيار النشط'}
+                    >
+                      وحدة {(item.letter.unitIndexInChar ?? 0) + 1}/{item.letter.totalUnitsFromGrapheme || 2}
+                    </span>
+                  )}
+                </div>
+
+                <div className="py-2 border-y border-[#DED8C9]/70 dark:border-[#33433F]/70 flex items-center justify-between gap-2 text-xs">
+                  <span className={`${quranFontClass} text-base text-[#0F1419] dark:text-[#F4F0E7]`}>
+                    {item.word.token}
+                  </span>
+                  <span className="text-[10px] font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
+                    حرف {item.letter.indexInWord}/{item.word.charCount}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] truncate">
+                    {formatSurahName(item.verse.surahName)} · آية {item.verse.verseNumberInSurah}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onOpenInReader(item.verse.surahNumber, item.verse.verseNumberInSurah)
+                    }
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-[5px] bg-[#1A5C5C]/10 hover:bg-[#1A5C5C]/20 text-[#1A5C5C] dark:text-[#79A9A0] border border-[#1A5C5C]/25 font-bold cursor-pointer whitespace-nowrap shrink-0"
+                    title={item.reasonText}
+                  >
+                    <BookOpen className="w-3 h-3" />
+                    <span>المصحف</span>
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          <PaginationBar
+            page={safePage}
+            totalPages={totalPages}
+            totalItems={filteredItems.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={setPage}
+          />
+        </div>
       ) : (
-        <section className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] overflow-hidden">
+        <section className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] overflow-hidden shadow-xs">
           <div className="overflow-x-auto max-w-full">
             <table className="w-full text-right border-collapse text-xs">
               <thead>
-                <tr className="border-b border-[#DED8C9] dark:border-[#33433F] bg-[#F5F2E9] dark:bg-[#121C1B] text-[#162E2D] dark:text-[#B7C1BC]">
+                <tr className="border-b border-[#DED8C9] dark:border-[#33433F] bg-[#F5F2E9] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC]">
                   <th className="py-2.5 px-3 font-bold">الرسم</th>
                   <th className="py-2.5 px-3 font-bold">المعياري</th>
                   <th className="py-2.5 px-3 font-bold">الاسم</th>
@@ -251,7 +496,6 @@ export const PrimeLettersSection: React.FC<PrimeLettersSectionProps> = ({
                   <th className="py-2.5 px-3 font-bold whitespace-nowrap">الموضع العام</th>
                   <th className="py-2.5 px-3 font-bold">السورة والآية</th>
                   <th className="py-2.5 px-3 font-bold">الكلمة الحاضنة</th>
-                  <th className="py-2.5 px-3 font-bold">تفاصيل المصدر</th>
                   <th className="py-2.5 px-3 font-bold">إجراء</th>
                 </tr>
               </thead>
@@ -259,15 +503,16 @@ export const PrimeLettersSection: React.FC<PrimeLettersSectionProps> = ({
                 {pagedItems.map((item) => (
                   <tr
                     key={`${item.globalPosition}-${item.coordinateMode}`}
+                    title={item.letter.provenanceNote ? `${item.reasonText} — ${item.letter.provenanceNote}` : item.reasonText}
                     className="hover:bg-[#F5F2E9]/70 dark:hover:bg-[#121C1B]/60 transition-colors"
                   >
                     <td className={`py-2.5 px-3 ${quranFontClass} text-xl text-[#1A5C5C] dark:text-[#79A9A0]`}>
                       {item.letter.grapheme}
                     </td>
-                    <td className={`py-2.5 px-3 ${quranFontClass} text-lg text-[#122B2A] dark:text-[#F4F0E7]`}>
+                    <td className={`py-2.5 px-3 ${quranFontClass} text-lg text-[#0F1419] dark:text-[#F4F0E7]`}>
                       {item.letter.canonical}
                     </td>
-                    <td className="py-2.5 px-3 text-[#122B2A] dark:text-[#F4F0E7]">
+                    <td className="py-2.5 px-3 text-[#0F1419] dark:text-[#F4F0E7]">
                       <div>{item.letter.letterName}</div>
                       {item.letter.isDecomposedUnit && (
                         <div className="text-[10px] text-[#8C6B37] dark:text-[#C5A16A] font-mono">
@@ -282,29 +527,21 @@ export const PrimeLettersSection: React.FC<PrimeLettersSectionProps> = ({
                       #{item.globalPosition.toLocaleString()}
                     </td>
                     <td className="py-2.5 px-3">
-                      <span className="font-bold text-[#122B2A] dark:text-[#F4F0E7]">
+                      <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
                         {formatSurahName(item.verse.surahName)}
                       </span>
                       <span className="text-[#C5A16A] mx-1">·</span>
-                      <span className="font-mono tabular-nums text-[#162E2D] dark:text-[#B7C1BC]">
+                      <span className="font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
                         آية {item.verse.verseNumberInSurah}
                       </span>
                     </td>
                     <td className="py-2.5 px-3">
-                      <span className={`${quranFontClass} text-base text-[#122B2A] dark:text-[#F4F0E7]`}>
+                      <span className={`${quranFontClass} text-base text-[#0F1419] dark:text-[#F4F0E7]`}>
                         {item.word.token}
                       </span>
-                      <div className="text-[10px] font-mono tabular-nums text-[#4D6260] dark:text-[#8B9B96]">
+                      <div className="text-[10px] font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
                         حرف {item.letter.indexInWord} من {item.word.charCount}
                       </div>
-                    </td>
-                    <td className="py-2.5 px-3 text-[11px] text-[#162E2D] dark:text-[#B7C1BC] max-w-[240px]">
-                      <div>{item.reasonText}</div>
-                      {item.letter.provenanceNote && (
-                        <div className="text-[10px] text-[#4D6260] dark:text-[#8B9B96] truncate" title={item.letter.provenanceNote}>
-                          {item.letter.provenanceNote}
-                        </div>
-                      )}
                     </td>
                     <td className="py-2.5 px-3">
                       <button

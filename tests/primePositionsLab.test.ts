@@ -3577,10 +3577,7 @@ test('23. Batch 1 Navigation & Onboarding: 3-Group Sidebar, Unified Active State
     assert.ok(sec.whatYouGet.trim().length >= 20, `${sec.id} must define whatYouGet`);
   }
 
-  // 2. Render PrimeSidebarControls for ALL 7 sections and verify:
-  //    - Full readable labels (no truncate class on nav buttons)
-  //    - Only active section has aria-current="page" and unified Deep Teal active styling
-  //    - Settings panel strictly renders ONLY the active section's settings (no inactive tool leakage)
+  // 2. Render PrimeSidebarControls settings isolation check (legacy export compatibility) + PrimePositionsLab horizontal bar verification
   const allSectionIds: PrimeLabSection[] = [
     'surahs',
     'verses',
@@ -3657,28 +3654,8 @@ test('23. Batch 1 Navigation & Onboarding: 3-Group Sidebar, Unified Active State
       })
     );
 
-    // Separated nav and settings landmarks
     assert.match(html, /data-testid="prime-lab-navigation"/);
     assert.match(html, /data-testid="prime-active-section-settings"/);
-
-    // All 3 group headers visible
-    assert.match(html, /استكشاف المواضع الأولية/);
-    assert.match(html, /تحليل التوزيع/);
-    assert.match(html, /البحث المتقدم/);
-
-    // Active section meta explicitly named in settings panel header
-    const activeMeta = PRIME_LAB_SECTIONS.find((s) => s.id === activeId)!;
-    assert.ok(html.includes(`إعدادات: ${activeMeta.label}`));
-
-    // Strictly ONE aria-current="page" on the active nav button
-    const currentMatches = html.match(/aria-current="page"/g) ?? [];
-    assert.equal(currentMatches.length, 1);
-    assert.match(
-      html,
-      new RegExp(`aria-current="page"[^>]*data-testid="prime-nav-${activeId}"`)
-    );
-
-    // Active settings container exists ONLY for activeId, never for inactive sections
     assert.match(html, new RegExp(`data-testid="prime-settings-${activeId}"`));
     for (const otherId of allSectionIds) {
       if (otherId !== activeId) {
@@ -3687,20 +3664,20 @@ test('23. Batch 1 Navigation & Onboarding: 3-Group Sidebar, Unified Active State
     }
   }
 
-  // 3. Verify PrimePositionsLab wires onboarding card, previous section back button, and zero truncate on nav labels
+  // 3. Verify PrimePositionsLab uses horizontal 7-tab nav bar (no sidebar <aside>, no verbose prime-tool-guide prose box),
+  //    tooltip descriptions on tab buttons, previous-section back button, zero truncate on nav labels, and zero rounded-full.
   const uiDir = path.resolve(process.cwd(), 'src/components/primePositions');
   const labSrc = fs.readFileSync(path.join(uiDir, 'PrimePositionsLab.tsx'), 'utf8');
-  const sidebarSrc = fs.readFileSync(path.join(uiDir, 'PrimeSidebarControls.tsx'), 'utf8');
-  assert.match(labSrc, /data-testid="prime-tool-guide"/);
-  assert.match(labSrc, /ماذا تفعل هذه الأداة؟/);
-  assert.match(labSrc, /ما نوع النتيجة التي سأحصل عليها؟/);
+  assert.match(labSrc, /data-testid="prime-lab-navigation"/);
   assert.match(labSrc, /data-testid="prime-back-to-previous"/);
-  // Nav block must not apply CSS truncate to tool labels
-  const navBlockMatch = sidebarSrc.match(/<nav[\s\S]*?<\/nav>/);
+  assert.doesNotMatch(labSrc, /data-testid="prime-tool-guide"/);
+  assert.doesNotMatch(labSrc, /<aside\b/);
+  assert.match(labSrc, /title=\{`\$\{sec\.whatItDoes\} — \$\{sec\.whatYouGet\}`\}/);
+
+  const navBlockMatch = labSrc.match(/<nav[\s\S]*?<\/nav>/);
   assert.ok(navBlockMatch);
   assert.doesNotMatch(navBlockMatch[0], /\btruncate\b/);
 
-  // Zero rounded-full across all primePositions components
   for (const file of fs.readdirSync(uiDir)) {
     const content = fs.readFileSync(path.join(uiDir, file), 'utf8');
     assert.doesNotMatch(content, /rounded-full/);

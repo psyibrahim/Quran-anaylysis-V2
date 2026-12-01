@@ -728,7 +728,7 @@ describe('PrimePositionsLab Draft Preservation Across Section Navigation', () =>
       )[0];
       assert.equal(onlyPrimeCbAfter.checked, false);
 
-      assert.match(lab.container.textContent, /الشروط الرياضية للفرضية \(3\):/);
+      assert.match(lab.container.textContent, /شروط الفرضية \(3\)/);
       assert.match(lab.container.textContent, /\(كلمات الآية\) > 12 أو \(حروف الآية\)/);
 
       const selectsAfter = lab.getHypothesisConditionRows();
@@ -773,13 +773,11 @@ describe('PrimePositionsLab Draft Preservation Across Section Navigation', () =>
     try {
       const lab = await mountPrimeLab(env);
 
-      // Go to relations, apply a preset from sidebar, then customize it
+      // Go to relations, apply a preset from the quick ribbon, then customize it
       await lab.navigate('relations');
-      const togglePresetsBtn = env.findByTestId(lab.container, 'prime-secondary-toggle-relations')!;
-      await env.clickEl(togglePresetsBtn);
 
       const firstPresetBtn = env.findElements(
-        env.findByTestId(lab.container, 'prime-settings-relations')!,
+        lab.container,
         (el) =>
           el.tagName === 'BUTTON' &&
           el.textContent.includes('موضع الكلمة الأولي المحلي = عدد حروفها')

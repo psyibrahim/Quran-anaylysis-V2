@@ -639,15 +639,20 @@ describe('Batch 3 UX Redesign: PrimeHypothesisLab End-to-End Verification', () =
       const lab = await mountPrimeLab(env);
       await lab.navigate('hypotheses');
 
-      // 1. Direct framing question & 3 builder sections exist; no duplicate sidebar settings inside main canvas
-      assert.match(lab.container.textContent, /ما الفرضية العددية التي تريد اختبارها؟/);
+      // 1. Compact visual builder sections & horizontal scope toolbar exist
+      assert.match(lab.container.textContent, /مختبر الفرضيات/);
       assert.ok(env.findByTestId(lab.container, 'hypothesis-definition-section'));
       assert.ok(env.findByTestId(lab.container, 'hypothesis-conditions-section'));
       assert.ok(env.findByTestId(lab.container, 'hypothesis-scope-section'));
-      assert.ok(env.findByTestId(lab.container, 'hypothesis-scope-summary-strip'));
+      assert.ok(env.findByTestId(lab.container, 'prime-settings-hypotheses'));
 
-      // Title note explains it's organizational only and not part of calculation
-      assert.match(lab.container.textContent, /لا يدخل في الحساب الرياضي/);
+      // Title note is provided as a hover tooltip rather than inline prose
+      const titleInput = env.findElements(
+        lab.container,
+        (el) => el.tagName === 'INPUT' && el.getAttribute('id') === 'hypothesis-title-input'
+      )[0];
+      assert.ok(titleInput);
+      assert.match(titleInput.getAttribute('title') || '', /لا يدخل في الحساب الرياضي/);
 
       // 2. Guiding examples populate DRAFT ONLY, never auto-run, and stay freely editable
       const secondPresetBtn = env.findByTestId(

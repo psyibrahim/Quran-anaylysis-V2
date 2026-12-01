@@ -3,10 +3,15 @@ import {
   ArrowRight,
   ArrowUpDown,
   BookOpen,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Search,
+  TrendingUp,
+  X,
 } from 'lucide-react';
+import { useTheme } from '../../context/ThemeContext';
+import { getHeatmapColorByRatio } from '../../design/heatmapPalette';
 import { QuranicPositionIndex } from '../../utils/quranicPositionIndex';
 import {
   extractPrimeWords,
@@ -15,7 +20,6 @@ import {
   PrimeWordItem,
 } from '../../utils/primePositionsEngine';
 import { formatSurahName } from '../../utils/arabic';
-import { SegmentedControl } from '../ui/SegmentedControl';
 import { VerseNumberMedallion } from '../ui/VerseNumberMedallion';
 import { PaginationBar } from './PaginationBar';
 import { ConnectedSurahPrimeReader } from './ConnectedSurahPrimeReader';
@@ -137,6 +141,7 @@ export const PrimeWordsSection: React.FC<PrimeWordsSectionProps> = ({
   onSurahFilterChange,
   hideInlineFilters = false,
 }) => {
+  const { isLight } = useTheme();
   const [internalCoordinateMode, setInternalCoordinateMode] = useState<PrimeCoordinateMode>('local');
   const [internalViewMode, setInternalViewMode] = useState<WordsViewMode>(initialViewMode);
   const [internalFilterText, setInternalFilterText] = useState('');
@@ -210,6 +215,9 @@ export const PrimeWordsSection: React.FC<PrimeWordsSectionProps> = ({
     });
   }, [rawItems, filterText, scope, surahFilter]);
 
+  const quickTopForms = useMemo(() => groupSurahWordsByLexicalForm(rawItems).slice(0, 18), [rawItems]);
+  const maxQuickFormCount = quickTopForms[0]?.count ?? 1;
+
   // Grouping 1: By Surah -> groups each surah's prime occurrences by lexical form
   const groupedBySurah: SurahWordGroupingSummary[] = useMemo(() => {
     if (viewMode !== 'by-surah') return [];
@@ -246,8 +254,6 @@ export const PrimeWordsSection: React.FC<PrimeWordsSectionProps> = ({
   }, [filteredItems, viewMode]);
 
   // Effective inspected surah inside 'by-surah' mode:
-  // - If scope === 'surah', show that surah's grouped lexical list directly
-  // - If scope === 'quran', show selectedGroupedSurah when opened from a card
   const activeGroupedSurahNumber =
     viewMode === 'by-surah'
       ? scope === 'surah'
@@ -379,139 +385,282 @@ export const PrimeWordsSection: React.FC<PrimeWordsSectionProps> = ({
   const quranFontClass = isWarsh ? 'font-quran-warsh' : 'font-quran-hafs';
 
   return (
-    <div className="space-y-4">
-      {/* Unified Controls Panel (Single Elevation + Hairline Dividers) */}
-      <section className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] overflow-hidden">
-        <div className={`px-4 py-3.5 sm:px-6 ${hideInlineFilters ? '' : 'border-b border-[#DED8C9] dark:border-[#33433F]'} flex flex-wrap items-center justify-between gap-3`}>
-          <div className="space-y-0.5 min-w-0">
-            <h2 className="text-lg font-bold font-sans-arabic text-[#122B2A] dark:text-[#F4F0E7]">
-              الكلمات ذات المواضع الأولية
-            </h2>
-            <p className="text-xs text-[#162E2D] dark:text-[#B7C1BC]">
-              استخراج الكلمات أو الوحدات التحليلية المعتمدة في فهرس المواضع عند الأعداد الأولية واستعراضها تسلسلياً أو متصلة أو مجمعة
-            </p>
+    <div className="space-y-4 w-full max-w-full min-w-0">
+      {/* 1. 4-Card KPI Summary Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div
+          className="p-3 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] shadow-xs"
+          title="الكلمات الواقعة في مواضع أولية وفق معيار الإحصاء النشط"
+        >
+          <div className="text-[10px] font-bold text-[#53605E] dark:text-[#B7C1BC] mb-1">
+            الكلمات بمواضع أولية
           </div>
-          <div className="flex flex-wrap items-center gap-3 font-mono tabular-nums text-xs shrink-0">
-            {filteredItems.length !== rawItems.length && (
-              <span className="text-[#4D6260] dark:text-[#8B9B96]">
-                المعروض بالتصفية: <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">{filteredItems.length.toLocaleString()}</strong> / {rawItems.length.toLocaleString()}
-              </span>
-            )}
-            <span className="px-2.5 py-1 rounded-[4px] border border-[#C5A16A]/50 bg-[#F5F2E9] dark:bg-[#121C1B] text-[#8C6B37] dark:text-[#C5A16A] font-bold">
-              {totalDenominator > 0
-                ? `${rawItems.length.toLocaleString()} / ${totalDenominator.toLocaleString()} (${primePercentage}% ${
-                    scope === 'surah' ? 'من كلمات السورة' : 'من كلمات المصحف'
-                  })`
-                : 'غير متاح (المقام = 0)'}
-            </span>
+          <div className="text-base font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
+            {rawItems.length.toLocaleString()} كلمة
+          </div>
+          <div className="text-[10px] font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
+            {totalDenominator > 0
+              ? `${primePercentage}% من أصل ${totalDenominator.toLocaleString()}`
+              : 'المقام = 0'}
           </div>
         </div>
 
-        {/* Inline Scope, Coordinate & Display Controls (hidden when hosted in sidebar workspace) */}
-        {!hideInlineFilters && (
-          <>
-            <div className="px-4 py-3.5 sm:px-6 bg-[#F5F2E9] dark:bg-[#121C1B] border-b border-[#DED8C9] dark:border-[#33433F] grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div className="space-y-1.5 min-w-0">
-                <div className="text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">نطاق البحث:</div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <SegmentedControl<PrimeScope>
-                    size="sm"
-                    value={scope}
-                    onChange={(val) => {
-                      onScopeChange(val);
-                      setSurahFilter(0);
-                      setSelectedGroupedSurah(null);
-                    }}
-                    options={[
-                      { value: 'surah', label: 'بحث داخل سورة' },
-                      { value: 'quran', label: 'بحث في القرآن كاملاً' },
-                    ]}
-                  />
+        <div
+          className="p-3 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] shadow-xs"
+          title="نطاق الفحص ونظام الموضع النشط"
+        >
+          <div className="text-[10px] font-bold text-[#1A5C5C] dark:text-[#79A9A0] mb-1 flex items-center gap-1">
+            <CheckCircle2 className="w-3 h-3 shrink-0" />
+            <span>النطاق ونظام الموضع</span>
+          </div>
+          <div className="text-base font-bold font-heading text-[#1A5C5C] dark:text-[#79A9A0] truncate">
+            {scope === 'surah' && activeBounds
+              ? formatSurahName(activeBounds.surahName)
+              : 'القرآن كاملاً'}
+          </div>
+          <div className="text-[10px] text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
+            {coordinateMode === 'local' ? 'الموضع المحلي (داخل السورة)' : 'الموضع العام (في المصحف)'}
+          </div>
+        </div>
 
-                  {scope === 'surah' && (
-                    <select
-                      value={surahNumber}
-                      onChange={(e) => {
-                        onSurahChange(parseInt(e.target.value, 10));
-                        setSelectedGroupedSurah(null);
-                      }}
-                      aria-label="اختيار السورة"
-                      className="w-full sm:w-auto sm:flex-1 max-w-full px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#172322] text-xs font-bold text-[#122B2A] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
-                    >
-                      {index.surahBounds.map((b) => (
-                        <option key={b.surahNumber} value={b.surahNumber}>
-                          {b.surahNumber}. {formatSurahName(b.surahName)} ({b.totalWords.toLocaleString()} كلمة)
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </div>
+        <div
+          className="p-3 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] shadow-xs"
+          title="عدد النتائج المطابقة للتصفية الحالية"
+        >
+          <div className="text-[10px] font-bold text-[#8C6B37] dark:text-[#C5A16A] mb-1">
+            المعروض بالتصفية
+          </div>
+          <div className="text-base font-bold font-mono tabular-nums text-[#8C6B37] dark:text-[#C5A16A]">
+            {filteredItems.length.toLocaleString()} / {rawItems.length.toLocaleString()}
+          </div>
+          <div className="text-[10px] font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
+            صفحة {safePage} من {totalPages}
+          </div>
+        </div>
+
+        {/* 4th Highlight Card */}
+        <div
+          style={{
+            backgroundColor: isLight ? '#1A5C5C' : '#1D4E4A',
+            borderColor: isLight ? '#B8935F' : '#C5A16A',
+            color: '#F4F0E7',
+          }}
+          className="p-3 rounded-[8px] border shadow-xs"
+          title="أكثر صيغة لفظية تكررت في المواضع الأولية داخل هذا النطاق"
+        >
+          <div className="text-[10px] font-bold text-[#F4F0E7]/80 mb-1 flex items-center gap-1">
+            <TrendingUp className="w-3 h-3 text-[#C5A16A] shrink-0" />
+            <span>الأكثر تكراراً بالأوليات</span>
+          </div>
+          <div className="text-base font-bold text-[#F4F0E7] flex items-center gap-1.5 min-w-0">
+            <span className={`${quranFontClass} font-bold text-lg text-[#F4F0E7] truncate`}>
+              {quickTopForms[0]?.sampleToken ?? '—'}
+            </span>
+          </div>
+          <div className="text-[10px] font-mono tabular-nums text-[#C5A16A] font-bold mt-0.5">
+            {quickTopForms[0] ? `${quickTopForms[0].count.toLocaleString()} تكرار أولي` : '—'}
+          </div>
+        </div>
+      </div>
+
+      {/* 2. Integrated Horizontal Toolbar */}
+      {!hideInlineFilters && (
+        <div
+          data-testid="prime-settings-words"
+          className="p-3 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] shadow-xs space-y-2.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              {/* Scope */}
+              <div className="flex items-center gap-1 p-0.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onScopeChange('surah');
+                    setSurahFilter(0);
+                    setSelectedGroupedSurah(null);
+                  }}
+                  className={`px-2.5 py-1 rounded-[4px] text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    scope === 'surah'
+                      ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F7F4EA] font-bold shadow-xs'
+                      : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                  }`}
+                >
+                  داخل سورة
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onScopeChange('quran');
+                    setSurahFilter(0);
+                    setSelectedGroupedSurah(null);
+                  }}
+                  className={`px-2.5 py-1 rounded-[4px] text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    scope === 'quran'
+                      ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F7F4EA] font-bold shadow-xs'
+                      : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                  }`}
+                >
+                  القرآن كاملاً
+                </button>
               </div>
 
-              <div className="space-y-1.5 min-w-0">
-                <div className="text-xs font-bold text-[#162E2D] dark:text-[#B7C1BC]">الموضع المفحوص:</div>
-                <SegmentedControl<PrimeCoordinateMode>
-                  size="sm"
-                  value={coordinateMode}
-                  onChange={setCoordinateMode}
-                  options={[
-                    { value: 'local', label: 'الموضع المحلي (داخل السورة)' },
-                    { value: 'global', label: 'الموضع العام (في المصحف)' },
-                  ]}
-                />
+              {scope === 'surah' && (
+                <select
+                  value={surahNumber}
+                  onChange={(e) => {
+                    onSurahChange(parseInt(e.target.value, 10));
+                    setSelectedGroupedSurah(null);
+                  }}
+                  aria-label="اختيار السورة"
+                  className="px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
+                >
+                  {index.surahBounds.map((b) => (
+                    <option key={b.surahNumber} value={b.surahNumber}>
+                      {b.surahNumber}. {formatSurahName(b.surahName)} ({b.totalWords.toLocaleString()} كلمة)
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {/* Coordinate Mode */}
+              <div
+                className="flex items-center gap-1 p-0.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]"
+                title="الموضع المحلي: داخل السورة | الموضع العام: في المصحف"
+              >
+                <button
+                  type="button"
+                  onClick={() => setCoordinateMode('local')}
+                  className={`px-2.5 py-1 rounded-[4px] text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    coordinateMode === 'local'
+                      ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F7F4EA] font-bold shadow-xs'
+                      : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                  }`}
+                >
+                  الموضع المحلي
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCoordinateMode('global')}
+                  className={`px-2.5 py-1 rounded-[4px] text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    coordinateMode === 'global'
+                      ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F7F4EA] font-bold shadow-xs'
+                      : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                  }`}
+                >
+                  الموضع العام
+                </button>
               </div>
             </div>
 
-            <div className="px-4 py-3.5 sm:px-6 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <SegmentedControl<WordsViewMode>
-                size="sm"
-                value={viewMode}
-                onChange={(next) => {
-                  setViewMode(next);
-                  if (next !== 'by-surah') {
-                    setSelectedGroupedSurah(null);
-                  }
-                }}
-                options={[
+            {/* View Mode Switcher + Search */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1 p-0.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] overflow-x-auto">
+                {([
                   { value: 'list', label: 'عرض تسلسلي' },
                   { value: 'connected', label: 'عرض السورة متصلة' },
                   { value: 'by-surah', label: 'تجميع حسب السورة' },
                   { value: 'by-word', label: 'تجميع حسب الكلمة' },
-                ]}
-              />
-
-              <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1 lg:max-w-lg lg:justify-end">
-                <div className="relative flex-1 min-w-[190px] w-full sm:w-auto">
-                  <Search className="w-3.5 h-3.5 text-[#4D6260] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={filterText}
-                    onChange={(e) => setFilterText(e.target.value)}
-                    placeholder="تصفية بنص الكلمة أو رقم الموضع أو السورة..."
-                    className="w-full pr-8 pl-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#122B2A] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
-                  />
-                </div>
-
-                {scope === 'quran' && viewMode !== 'connected' && !activeSurahGroupingDetail && (
-                  <select
-                    value={surahFilter}
-                    onChange={(e) => setSurahFilter(parseInt(e.target.value, 10))}
-                    aria-label="تصفية حسب السورة"
-                    className="w-full sm:w-auto max-w-full px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs text-[#122B2A] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
+                ] as const).map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => {
+                      setViewMode(opt.value);
+                      if (opt.value !== 'by-surah') {
+                        setSelectedGroupedSurah(null);
+                      }
+                    }}
+                    className={`px-2.5 py-1 rounded-[4px] text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                      viewMode === opt.value
+                        ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F7F4EA] font-bold shadow-xs'
+                        : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                    }`}
                   >
-                    <option value={0}>جميع السور (114)</option>
-                    {index.surahBounds.map((b) => (
-                      <option key={b.surahNumber} value={b.surahNumber}>
-                        {b.surahNumber}. {formatSurahName(b.surahName)}
-                      </option>
-                    ))}
-                  </select>
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="relative w-full sm:w-52 min-w-0">
+                <Search className="w-3.5 h-3.5 text-[#53605E] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={filterText}
+                  onChange={(e) => setFilterText(e.target.value)}
+                  placeholder="بحث بالكلمة أو الموضع..."
+                  className="w-full pr-8 pl-7 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
+                />
+                {filterText && (
+                  <button
+                    type="button"
+                    onClick={() => setFilterText('')}
+                    className="absolute left-2 top-1/2 -translate-y-1/2 text-[#53605E] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] cursor-pointer"
+                    title="مسح البحث"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
                 )}
               </div>
+
+              {scope === 'quran' && viewMode !== 'connected' && !activeSurahGroupingDetail && (
+                <select
+                  value={surahFilter}
+                  onChange={(e) => setSurahFilter(parseInt(e.target.value, 10))}
+                  aria-label="تصفية حسب السورة"
+                  className="px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C]"
+                >
+                  <option value={0}>جميع السور (114)</option>
+                  {index.surahBounds.map((b) => (
+                    <option key={b.surahNumber} value={b.surahNumber}>
+                      {b.surahNumber}. {formatSurahName(b.surahName)}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
-          </>
-        )}
-      </section>
+          </div>
+        </div>
+      )}
+
+      {/* 3. Quick Top Lexical Forms Ribbon */}
+      {viewMode !== 'connected' && quickTopForms.length > 0 && (
+        <div className="p-2.5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] shadow-xs flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+          <span className="text-[11px] font-bold whitespace-nowrap text-[#53605E] dark:text-[#B7C1BC] ml-1 shrink-0">
+            تصفية سريعة:
+          </span>
+          {filterText && (
+            <button
+              type="button"
+              onClick={() => setFilterText('')}
+              className="px-2 py-1 rounded-[5px] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer bg-[#8C6B37]/15 text-[#8C6B37] dark:text-[#C5A16A] border border-[#C5A16A]/40"
+            >
+              الكل
+            </button>
+          )}
+          {quickTopForms.map((f) => {
+            const stop = getHeatmapColorByRatio(f.count / Math.max(1, maxQuickFormCount), isLight);
+            const isSelected = filterText.trim() === f.key;
+            return (
+              <button
+                key={f.key}
+                type="button"
+                onClick={() => setFilterText(isSelected ? '' : f.key)}
+                title={`تصفية بكلمة «${f.sampleToken}» (${f.count.toLocaleString()} تكرار في الأوليات)`}
+                style={{ borderBottomColor: stop.bg, borderBottomWidth: '3px' }}
+                className={`px-2 py-1 rounded-[5px] text-xs whitespace-nowrap shrink-0 cursor-pointer border transition-all flex items-center gap-1 ${
+                  isSelected
+                    ? 'bg-[#1A5C5C] text-[#F7F4EA] border-[#1A5C5C] font-bold'
+                    : 'bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] border-[#DED8C9] dark:border-[#33433F] hover:border-[#1A5C5C]'
+                }`}
+              >
+                <span className={`${quranFontClass} text-sm`}>{f.sampleToken}</span>
+                <span className="text-[10px] font-mono tabular-nums opacity-75">×{f.count}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* View 1: Sequential Verse Cards */}
       {viewMode === 'list' &&
