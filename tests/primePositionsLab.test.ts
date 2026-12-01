@@ -1259,6 +1259,140 @@ test('14. Saved Hypotheses Persistence: validates schema, isolates corrupted rec
   }
 });
 
+test('15. Cache Integrity & Performance: prevents caller mutations from corrupting sieve or extraction caches while preserving reference identity and speed', () => {
+  const hafsIndex = getCachedQuranicPositionIndex(HAFS_CORPUS, BASELINE_STANDARD_PROFILE);
+
+  // 1. Mutating Uint8Array returned by getPrimeMaskUpTo must not corrupt cache or prime helpers
+  const mask200a = getPrimeMaskUpTo(200);
+  assert.equal(mask200a.length, 201);
+  assert.equal(mask200a[2], 1);
+  assert.equal(mask200a[4], 0);
+  mask200a[2] = 0;
+  mask200a[3] = 0;
+  mask200a[4] = 1;
+  mask200a[9] = 1;
+
+  const mask200b = getPrimeMaskUpTo(200);
+  assert.notStrictEqual(mask200a, mask200b);
+  assert.equal(mask200b.length, 201);
+  assert.equal(mask200b[2], 1);
+  assert.equal(mask200b[3], 1);
+  assert.equal(mask200b[4], 0);
+  assert.equal(mask200b[9], 0);
+  assert.equal(isPrime(2), true);
+  assert.equal(isPrime(4), false);
+  assert.equal(countPrimesInRange(1, 200), 46);
+  assert.equal(generatePrimesInRange(1, 10).join(','), '2,3,5,7');
+
+  // Growing cache and mutating larger mask still preserves smaller & subsequent masks
+  const mask1000a = getPrimeMaskUpTo(1000);
+  assert.equal(mask1000a.length, 1001);
+  mask1000a[5] = 0;
+  mask1000a[10] = 1;
+  const mask1000b = getPrimeMaskUpTo(1000);
+  assert.equal(mask1000b[5], 1);
+  assert.equal(mask1000b[10], 0);
+  const mask50 = getPrimeMaskUpTo(50);
+  assert.equal(mask50.length, 51);
+  assert.equal(mask50[5], 1);
+  assert.equal(mask50[10], 0);
+
+  // 2. Cached array extractions: caller array mutations do not affect cache, wrapper items are frozen,
+  //    and underlying QuranicPositionIndex references remain shared and un-frozen
+  const surahsA = extractPrimeSurahs(hafsIndex);
+  const expectedSurahCount = surahsA.length;
+  const firstSurahBounds = surahsA[0].bounds;
+  assert.strictEqual(firstSurahBounds, hafsIndex.getSurahBounds(2));
+  assert.equal(Object.isFrozen(firstSurahBounds), false);
+  assert.throws(() => {
+    (surahsA[0] as { surahNumber: number }).surahNumber = 999;
+  }, TypeError);
+  surahsA.pop();
+  surahsA.reverse();
+  const surahsB = extractPrimeSurahs(hafsIndex);
+  assert.notStrictEqual(surahsA, surahsB);
+  assert.equal(surahsB.length, expectedSurahCount);
+  assert.equal(surahsB[0].surahNumber, 2);
+
+  const versesA = extractPrimeVerses(hafsIndex, 'surah', 'local', 2);
+  const expectedVerseCount = versesA.length;
+  const firstVerseRef = versesA[0].verse;
+  assert.equal(Object.isFrozen(firstVerseRef), false);
+  assert.throws(() => {
+    (versesA[0] as { localPosition: number }).localPosition = 999;
+  }, TypeError);
+  versesA.splice(0, 5);
+  const versesB = extractPrimeVerses(hafsIndex, 'surah', 'local', 2);
+  assert.equal(versesB.length, expectedVerseCount);
+  assert.equal(versesB[0].localPosition, 2);
+  assert.strictEqual(versesB[0].verse, firstVerseRef);
+
+  const wordsA = extractPrimeWords(hafsIndex, 'surah', 'local', 1);
+  const expectedWordCount = wordsA.length;
+  assert.equal(Object.isFrozen(wordsA[0].word), false);
+  assert.throws(() => {
+    (wordsA[0] as { localPosition: number }).localPosition = 999;
+  }, TypeError);
+  wordsA.length = 0;
+  const wordsB = extractPrimeWords(hafsIndex, 'surah', 'local', 1);
+  assert.equal(wordsB.length, expectedWordCount);
+  assert.equal(wordsB[0].localPosition, 2);
+
+  const lettersA = extractPrimeLetters(hafsIndex, 'surah', 'local', 1);
+  const expectedLetterCount = lettersA.length;
+  assert.equal(Object.isFrozen(lettersA[0].letter), false);
+  assert.throws(() => {
+    (lettersA[0] as { reasonText: string }).reasonText = 'mutated';
+  }, TypeError);
+  lettersA.pop();
+  const lettersB = extractPrimeLetters(hafsIndex, 'surah', 'local', 1);
+  assert.equal(lettersB.length, expectedLetterCount);
+  assert.equal(lettersB[0].localPosition, 2);
+
+  // 3. Cached distribution summary: top-level and rows array mutations do not affect cache,
+  //    and row objects (including max/min pointers) are frozen
+  const distA = computePrimeDistribution(hafsIndex, 'word', 'local');
+  const expectedTotalPrimes = distA.totalPrimes;
+  const expectedFirstSurah = distA.rows[0].surahNumber;
+  const expectedMaxCount = distA.maxByCount?.primeCount;
+  assert.ok(expectedTotalPrimes > 0);
+  assert.throws(() => {
+    (distA.rows[0] as { primeCount: number }).primeCount = 999_999;
+  }, TypeError);
+  assert.throws(() => {
+    (distA.maxByCount as { primeCount: number }).primeCount = 999_999;
+  }, TypeError);
+  distA.totalPrimes = 0;
+  distA.overallPercentage = 0;
+  distA.rows.sort((a, b) => b.surahNumber - a.surahNumber);
+  distA.rows.pop();
+
+  const distB = computePrimeDistribution(hafsIndex, 'word', 'local');
+  assert.notStrictEqual(distA, distB);
+  assert.notStrictEqual(distA.rows, distB.rows);
+  assert.equal(distB.totalPrimes, expectedTotalPrimes);
+  assert.equal(distB.rows.length, 114);
+  assert.equal(distB.rows[0].surahNumber, expectedFirstSurah);
+  assert.equal(distB.maxByCount?.primeCount, expectedMaxCount);
+
+  // 4. Large-scale cache hit performance & accuracy check (whole-Quran letters ~35k+ items & distribution)
+  const firstFullLetters = extractPrimeLetters(hafsIndex, 'quran', 'local');
+  const firstFullDist = computePrimeDistribution(hafsIndex, 'letter', 'global');
+  assert.ok(firstFullLetters.length > 20_000);
+  assert.equal(firstFullDist.rows.length, 114);
+
+  const startMs = performance.now();
+  for (let i = 0; i < 20; i++) {
+    const cachedLetters = extractPrimeLetters(hafsIndex, 'quran', 'local');
+    const cachedDist = computePrimeDistribution(hafsIndex, 'letter', 'global');
+    assert.equal(cachedLetters.length, firstFullLetters.length);
+    assert.equal(cachedDist.totalPrimes, firstFullDist.totalPrimes);
+  }
+  const elapsedMs = performance.now() - startMs;
+  assert.ok(elapsedMs < 500, `Expected 20 cached full-Quran reads to finish fast, took ${elapsedMs.toFixed(1)}ms`);
+});
+
+
 
 
 

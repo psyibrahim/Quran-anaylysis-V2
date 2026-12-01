@@ -37,24 +37,19 @@ export function isPrime(n: number): boolean {
 }
 
 /**
- * Builds (or reuses a cached) Sieve of Eratosthenes primality mask of size `limit + 1`
- * where `mask[i] === 1` iff `i` is prime.
+ * Internal helper that computes and caches the Sieve of Eratosthenes mask up to
+ * `SIEVE_CACHE_MAX_LIMIT` for read-only internal consumers without extra copies.
  */
-export function getPrimeMaskUpTo(limit: number): Uint8Array {
-  const safeLimit = Math.floor(limit);
+function ensurePrimeSieveMask(safeLimit: number): Uint8Array {
   if (safeLimit < 2) {
-    const empty = new Uint8Array(Math.max(0, safeLimit + 1));
-    return empty;
+    return new Uint8Array(Math.max(0, safeLimit + 1));
   }
 
   if (safeLimit <= cachedSieveLimit) {
     return cachedSieveMask;
   }
 
-  const computeLimit = safeLimit <= SIEVE_CACHE_MAX_LIMIT
-    ? Math.max(safeLimit, Math.min(SIEVE_CACHE_MAX_LIMIT, safeLimit))
-    : safeLimit;
-
+  const computeLimit = safeLimit;
   const mask = new Uint8Array(computeLimit + 1);
   mask.fill(1, 2);
 
@@ -75,6 +70,34 @@ export function getPrimeMaskUpTo(limit: number): Uint8Array {
 }
 
 /**
+ * Pre-warms the internal prime sieve cache up to `limit` without allocating a caller copy.
+ */
+export function warmPrimeSieveUpTo(limit: number): void {
+  const safeLimit = Math.floor(limit);
+  if (safeLimit >= 2 && safeLimit <= SIEVE_CACHE_MAX_LIMIT && safeLimit > cachedSieveLimit) {
+    ensurePrimeSieveMask(safeLimit);
+  }
+}
+
+/**
+ * Builds (or reuses a cached) Sieve of Eratosthenes primality mask of size `limit + 1`
+ * where `mask[i] === 1` iff `i` is prime.
+ * Always returns an independent Uint8Array so caller mutations cannot corrupt the sieve cache.
+ */
+export function getPrimeMaskUpTo(limit: number): Uint8Array {
+  const safeLimit = Math.floor(limit);
+  if (safeLimit < 2) {
+    return new Uint8Array(Math.max(0, safeLimit + 1));
+  }
+
+  const mask = ensurePrimeSieveMask(safeLimit);
+  if (safeLimit <= SIEVE_CACHE_MAX_LIMIT) {
+    return mask.slice(0, safeLimit + 1);
+  }
+  return mask;
+}
+
+/**
  * Generates all prime numbers within the inclusive integer range [min, max]
  * using the Sieve of Eratosthenes.
  */
@@ -85,7 +108,7 @@ export function generatePrimesInRange(min: number, max: number): number[] {
     return [];
   }
 
-  const mask = getPrimeMaskUpTo(safeMax);
+  const mask = ensurePrimeSieveMask(safeMax);
   const primes: number[] = [];
   for (let n = safeMin; n <= safeMax; n++) {
     if (mask[n] === 1) {
@@ -111,7 +134,7 @@ export function countPrimesInRange(minPosition: number, maxPosition: number): nu
   if (safeMax < 2 || safeMin > safeMax) {
     return 0;
   }
-  const mask = getPrimeMaskUpTo(safeMax);
+  const mask = ensurePrimeSieveMask(safeMax);
   let count = 0;
   for (let n = safeMin; n <= safeMax; n++) {
     if (mask[n] === 1) {
@@ -136,7 +159,7 @@ export function filterSequenceByPrimePosition<T>(
     if (p > maxPos) maxPos = p;
   }
   if (maxPos < 2) return [];
-  const mask = getPrimeMaskUpTo(maxPos);
+  const mask = ensurePrimeSieveMask(maxPos);
   const result: T[] = [];
   for (let i = 0; i < items.length; i++) {
     const p = getPosition(items[i], i);

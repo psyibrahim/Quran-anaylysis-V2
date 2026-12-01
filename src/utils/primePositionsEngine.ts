@@ -16,6 +16,7 @@ import {
 import {
   isPrime,
   getPrimeMaskUpTo,
+  warmPrimeSieveUpTo,
   generatePrimesInRange,
   countPrimesInRange,
 } from './primeNumbers';
@@ -116,21 +117,24 @@ function getOrComputeCached<T>(
 // =========================================================================
 
 export function extractPrimeSurahs(index: QuranicPositionIndex): PrimeSurahItem[] {
-  return getOrComputeCached(index, 'surahs', () => {
+  const cached = getOrComputeCached<readonly PrimeSurahItem[]>(index, 'surahs', () => {
     const primeNumbers = generatePrimesInRange(1, index.surahBounds.length || 114);
     const items: PrimeSurahItem[] = [];
     for (const num of primeNumbers) {
       const bounds = index.getSurahBounds(num);
       if (bounds) {
-        items.push({
-          bounds,
-          surahNumber: bounds.surahNumber,
-          reasonText: `ترتيب السورة (${bounds.surahNumber}) عدد أولي`,
-        });
+        items.push(
+          Object.freeze({
+            bounds,
+            surahNumber: bounds.surahNumber,
+            reasonText: `ترتيب السورة (${bounds.surahNumber}) عدد أولي`,
+          })
+        );
       }
     }
-    return items;
+    return Object.freeze(items);
   });
+  return cached.slice();
 }
 
 export function extractPrimeVerses(
@@ -140,27 +144,29 @@ export function extractPrimeVerses(
   surahNumber?: number
 ): PrimeVerseItem[] {
   const key = `verses:${scope}:${coordinateMode}:${scope === 'surah' ? surahNumber ?? 1 : 'all'}`;
-  return getOrComputeCached(index, key, () => {
+  const cached = getOrComputeCached<readonly PrimeVerseItem[]>(index, key, () => {
     const items: PrimeVerseItem[] = [];
 
     if (scope === 'surah') {
       const targetSurah = surahNumber ?? 1;
       const bounds = index.getSurahBounds(targetSurah);
-      if (!bounds) return items;
+      if (!bounds) return Object.freeze(items);
 
       if (coordinateMode === 'local') {
         const primes = generatePrimesInRange(1, bounds.totalVerses);
         for (const p of primes) {
           const res = index.getVersePositionInSurah(targetSurah, p);
           if (res) {
-            items.push({
-              verse: res.verse,
-              localPosition: res.localVerseIndex,
-              globalPosition: res.globalVerseIndex,
-              matchedPosition: res.localVerseIndex,
-              coordinateMode: 'local',
-              reasonText: `رقم الآية المحلي داخل ${formatSurahName(res.verse.surahName)} (${res.localVerseIndex}) عدد أولي`,
-            });
+            items.push(
+              Object.freeze({
+                verse: res.verse,
+                localPosition: res.localVerseIndex,
+                globalPosition: res.globalVerseIndex,
+                matchedPosition: res.localVerseIndex,
+                coordinateMode: 'local',
+                reasonText: `رقم الآية المحلي داخل ${formatSurahName(res.verse.surahName)} (${res.localVerseIndex}) عدد أولي`,
+              })
+            );
           }
         }
       } else {
@@ -168,18 +174,20 @@ export function extractPrimeVerses(
         for (const p of primes) {
           const res = index.getVersePosition(p);
           if (res) {
-            items.push({
-              verse: res.verse,
-              localPosition: res.localVerseIndex,
-              globalPosition: res.globalVerseIndex,
-              matchedPosition: res.globalVerseIndex,
-              coordinateMode: 'global',
-              reasonText: `الموضع العام للآية في المصحف (#${res.globalVerseIndex}) عدد أولي`,
-            });
+            items.push(
+              Object.freeze({
+                verse: res.verse,
+                localPosition: res.localVerseIndex,
+                globalPosition: res.globalVerseIndex,
+                matchedPosition: res.globalVerseIndex,
+                coordinateMode: 'global',
+                reasonText: `الموضع العام للآية في المصحف (#${res.globalVerseIndex}) عدد أولي`,
+              })
+            );
           }
         }
       }
-      return items;
+      return Object.freeze(items);
     }
 
     // Whole Quran
@@ -188,14 +196,16 @@ export function extractPrimeVerses(
       for (const p of primes) {
         const res = index.getVersePosition(p);
         if (res) {
-          items.push({
-            verse: res.verse,
-            localPosition: res.localVerseIndex,
-            globalPosition: res.globalVerseIndex,
-            matchedPosition: res.globalVerseIndex,
-            coordinateMode: 'global',
-            reasonText: `الموضع العام للآية في المصحف (#${res.globalVerseIndex}) عدد أولي`,
-          });
+          items.push(
+            Object.freeze({
+              verse: res.verse,
+              localPosition: res.localVerseIndex,
+              globalPosition: res.globalVerseIndex,
+              matchedPosition: res.globalVerseIndex,
+              coordinateMode: 'global',
+              reasonText: `الموضع العام للآية في المصحف (#${res.globalVerseIndex}) عدد أولي`,
+            })
+          );
         }
       }
     } else {
@@ -204,21 +214,24 @@ export function extractPrimeVerses(
         for (const p of primes) {
           const res = index.getVersePositionInSurah(bounds.surahNumber, p);
           if (res) {
-            items.push({
-              verse: res.verse,
-              localPosition: res.localVerseIndex,
-              globalPosition: res.globalVerseIndex,
-              matchedPosition: res.localVerseIndex,
-              coordinateMode: 'local',
-              reasonText: `رقم الآية المحلي داخل ${formatSurahName(res.verse.surahName)} (${res.localVerseIndex}) عدد أولي`,
-            });
+            items.push(
+              Object.freeze({
+                verse: res.verse,
+                localPosition: res.localVerseIndex,
+                globalPosition: res.globalVerseIndex,
+                matchedPosition: res.localVerseIndex,
+                coordinateMode: 'local',
+                reasonText: `رقم الآية المحلي داخل ${formatSurahName(res.verse.surahName)} (${res.localVerseIndex}) عدد أولي`,
+              })
+            );
           }
         }
       }
     }
 
-    return items;
+    return Object.freeze(items);
   });
+  return cached.slice();
 }
 
 export function extractPrimeWords(
@@ -228,28 +241,30 @@ export function extractPrimeWords(
   surahNumber?: number
 ): PrimeWordItem[] {
   const key = `words:${scope}:${coordinateMode}:${scope === 'surah' ? surahNumber ?? 1 : 'all'}`;
-  return getOrComputeCached(index, key, () => {
+  const cached = getOrComputeCached<readonly PrimeWordItem[]>(index, key, () => {
     const items: PrimeWordItem[] = [];
 
     if (scope === 'surah') {
       const targetSurah = surahNumber ?? 1;
       const bounds = index.getSurahBounds(targetSurah);
-      if (!bounds) return items;
+      if (!bounds) return Object.freeze(items);
 
       if (coordinateMode === 'local') {
         const primes = generatePrimesInRange(1, bounds.totalWords);
         for (const p of primes) {
           const res = index.getWordPositionInSurah(targetSurah, p);
           if (res) {
-            items.push({
-              word: res.word,
-              verse: res.verse,
-              localPosition: res.localWordIndex,
-              globalPosition: res.globalWordIndex,
-              matchedPosition: res.localWordIndex,
-              coordinateMode: 'local',
-              reasonText: `موضع الكلمة المحلي داخل ${formatSurahName(res.verse.surahName)} (#${res.localWordIndex}) عدد أولي`,
-            });
+            items.push(
+              Object.freeze({
+                word: res.word,
+                verse: res.verse,
+                localPosition: res.localWordIndex,
+                globalPosition: res.globalWordIndex,
+                matchedPosition: res.localWordIndex,
+                coordinateMode: 'local',
+                reasonText: `موضع الكلمة المحلي داخل ${formatSurahName(res.verse.surahName)} (#${res.localWordIndex}) عدد أولي`,
+              })
+            );
           }
         }
       } else {
@@ -257,19 +272,21 @@ export function extractPrimeWords(
         for (const p of primes) {
           const res = index.getWordPosition(p);
           if (res) {
-            items.push({
-              word: res.word,
-              verse: res.verse,
-              localPosition: res.localWordIndex,
-              globalPosition: res.globalWordIndex,
-              matchedPosition: res.globalWordIndex,
-              coordinateMode: 'global',
-              reasonText: `الموضع العام للكلمة في المصحف (#${res.globalWordIndex}) عدد أولي`,
-            });
+            items.push(
+              Object.freeze({
+                word: res.word,
+                verse: res.verse,
+                localPosition: res.localWordIndex,
+                globalPosition: res.globalWordIndex,
+                matchedPosition: res.globalWordIndex,
+                coordinateMode: 'global',
+                reasonText: `الموضع العام للكلمة في المصحف (#${res.globalWordIndex}) عدد أولي`,
+              })
+            );
           }
         }
       }
-      return items;
+      return Object.freeze(items);
     }
 
     // Whole Quran
@@ -278,15 +295,17 @@ export function extractPrimeWords(
       for (const p of primes) {
         const res = index.getWordPosition(p);
         if (res) {
-          items.push({
-            word: res.word,
-            verse: res.verse,
-            localPosition: res.localWordIndex,
-            globalPosition: res.globalWordIndex,
-            matchedPosition: res.globalWordIndex,
-            coordinateMode: 'global',
-            reasonText: `الموضع العام للكلمة في المصحف (#${res.globalWordIndex}) عدد أولي`,
-          });
+          items.push(
+            Object.freeze({
+              word: res.word,
+              verse: res.verse,
+              localPosition: res.localWordIndex,
+              globalPosition: res.globalWordIndex,
+              matchedPosition: res.globalWordIndex,
+              coordinateMode: 'global',
+              reasonText: `الموضع العام للكلمة في المصحف (#${res.globalWordIndex}) عدد أولي`,
+            })
+          );
         }
       }
     } else {
@@ -295,22 +314,25 @@ export function extractPrimeWords(
         for (const p of primes) {
           const res = index.getWordPositionInSurah(bounds.surahNumber, p);
           if (res) {
-            items.push({
-              word: res.word,
-              verse: res.verse,
-              localPosition: res.localWordIndex,
-              globalPosition: res.globalWordIndex,
-              matchedPosition: res.localWordIndex,
-              coordinateMode: 'local',
-              reasonText: `موضع الكلمة المحلي داخل ${formatSurahName(res.verse.surahName)} (#${res.localWordIndex}) عدد أولي`,
-            });
+            items.push(
+              Object.freeze({
+                word: res.word,
+                verse: res.verse,
+                localPosition: res.localWordIndex,
+                globalPosition: res.globalWordIndex,
+                matchedPosition: res.localWordIndex,
+                coordinateMode: 'local',
+                reasonText: `موضع الكلمة المحلي داخل ${formatSurahName(res.verse.surahName)} (#${res.localWordIndex}) عدد أولي`,
+              })
+            );
           }
         }
       }
     }
 
-    return items;
+    return Object.freeze(items);
   });
+  return cached.slice();
 }
 
 export function extractPrimeLetters(
@@ -320,13 +342,13 @@ export function extractPrimeLetters(
   surahNumber?: number
 ): PrimeLetterItem[] {
   const key = `letters:${scope}:${coordinateMode}:${scope === 'surah' ? surahNumber ?? 1 : 'all'}`;
-  return getOrComputeCached(index, key, () => {
+  const cached = getOrComputeCached<readonly PrimeLetterItem[]>(index, key, () => {
     const items: PrimeLetterItem[] = [];
 
     if (scope === 'surah') {
       const targetSurah = surahNumber ?? 1;
       const bounds = index.getSurahBounds(targetSurah);
-      if (!bounds) return items;
+      if (!bounds) return Object.freeze(items);
 
       const maxLimit = coordinateMode === 'local' ? bounds.totalChars : bounds.endChar;
       const mask = getPrimeMaskUpTo(maxLimit);
@@ -340,24 +362,26 @@ export function extractPrimeLetters(
             const letter = word.letters[lIdx];
             const pos = coordinateMode === 'local' ? letter.charIndexInSurah : letter.globalCharIndex;
             if (mask[pos] === 1) {
-              items.push({
-                letter,
-                word,
-                verse,
-                localPosition: letter.charIndexInSurah,
-                globalPosition: letter.globalCharIndex,
-                matchedPosition: pos,
-                coordinateMode,
-                reasonText:
-                  coordinateMode === 'local'
-                    ? `موضع الوحدة الحرفية المحلي داخل ${formatSurahName(verse.surahName)} (#${letter.charIndexInSurah}) عدد أولي`
-                    : `الموضع العام للوحدة الحرفية في المصحف (#${letter.globalCharIndex}) عدد أولي`,
-              });
+              items.push(
+                Object.freeze({
+                  letter,
+                  word,
+                  verse,
+                  localPosition: letter.charIndexInSurah,
+                  globalPosition: letter.globalCharIndex,
+                  matchedPosition: pos,
+                  coordinateMode,
+                  reasonText:
+                    coordinateMode === 'local'
+                      ? `موضع الوحدة الحرفية المحلي داخل ${formatSurahName(verse.surahName)} (#${letter.charIndexInSurah}) عدد أولي`
+                      : `الموضع العام للوحدة الحرفية في المصحف (#${letter.globalCharIndex}) عدد أولي`,
+                })
+              );
             }
           }
         }
       }
-      return items;
+      return Object.freeze(items);
     }
 
     // Whole Quran: linear scan over indexed verses -> words -> LetterUnit (zero allocation / zero re-tokenization)
@@ -373,26 +397,29 @@ export function extractPrimeLetters(
           const letter = word.letters[lIdx];
           const pos = coordinateMode === 'local' ? letter.charIndexInSurah : letter.globalCharIndex;
           if (mask[pos] === 1) {
-            items.push({
-              letter,
-              word,
-              verse,
-              localPosition: letter.charIndexInSurah,
-              globalPosition: letter.globalCharIndex,
-              matchedPosition: pos,
-              coordinateMode,
-              reasonText:
-                coordinateMode === 'local'
-                  ? `موضع الوحدة الحرفية المحلي داخل ${surahLabel} (#${letter.charIndexInSurah}) عدد أولي`
-                  : `الموضع العام للوحدة الحرفية في المصحف (#${letter.globalCharIndex}) عدد أولي`,
-            });
+            items.push(
+              Object.freeze({
+                letter,
+                word,
+                verse,
+                localPosition: letter.charIndexInSurah,
+                globalPosition: letter.globalCharIndex,
+                matchedPosition: pos,
+                coordinateMode,
+                reasonText:
+                  coordinateMode === 'local'
+                    ? `موضع الوحدة الحرفية المحلي داخل ${surahLabel} (#${letter.charIndexInSurah}) عدد أولي`
+                    : `الموضع العام للوحدة الحرفية في المصحف (#${letter.globalCharIndex}) عدد أولي`,
+              })
+            );
           }
         }
       }
     }
 
-    return items;
+    return Object.freeze(items);
   });
+  return cached.slice();
 }
 
 // =========================================================================
@@ -405,15 +432,15 @@ export function computePrimeDistribution(
   coordinateMode: PrimeCoordinateMode
 ): PrimeDistributionSummary {
   const key = `dist:${elementKind}:${coordinateMode}`;
-  return getOrComputeCached(index, key, () => {
-    // Ensure sieve covers the global max once
+  const cached = getOrComputeCached<PrimeDistributionSummary>(index, key, () => {
+    // Ensure sieve covers the global max once without allocating a caller copy
     const maxNeeded =
       elementKind === 'verse'
         ? index.totalVerses
         : elementKind === 'word'
           ? index.totalWords
           : index.totalChars;
-    getPrimeMaskUpTo(maxNeeded);
+    warmPrimeSieveUpTo(maxNeeded);
 
     let totalElements = 0;
     let totalPrimes = 0;
@@ -455,7 +482,7 @@ export function computePrimeDistribution(
       totalPrimes += primeCount;
       if (primeCount > 0) surahsWithPrimes++;
 
-      const row: SurahDistributionRow = {
+      const row: SurahDistributionRow = Object.freeze({
         surahNumber: b.surahNumber,
         surahName: b.surahName,
         isMeccan: b.isMeccan,
@@ -464,7 +491,7 @@ export function computePrimeDistribution(
         primeCount,
         percentage,
         bounds: b,
-      };
+      });
 
       if (!maxByCount || row.primeCount > maxByCount.primeCount) {
         maxByCount = row;
@@ -484,7 +511,7 @@ export function computePrimeDistribution(
 
     const overallPercentage = totalElements > 0 ? (totalPrimes / totalElements) * 100 : 0;
 
-    return {
+    return Object.freeze({
       elementKind,
       coordinateMode,
       totalElements,
@@ -494,9 +521,14 @@ export function computePrimeDistribution(
       maxByCount,
       maxByPercentage,
       minNonZeroByPercentage,
-      rows,
-    };
+      rows: Object.freeze(rows) as unknown as SurahDistributionRow[],
+    });
   });
+
+  return {
+    ...cached,
+    rows: cached.rows.slice(),
+  };
 }
 
 // =========================================================================
