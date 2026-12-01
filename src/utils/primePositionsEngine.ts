@@ -930,6 +930,39 @@ export interface RelationEvaluationOptions {
   includeContextSnippet?: boolean;
 }
 
+export type RelationIntegrityStatus =
+  | 'independent'
+  | 'prefilter_circular'
+  | 'tautological'
+  | 'invalid_input';
+
+export type RelationIntegrityIssueCode =
+  | 'invalid_scope_surah'
+  | 'unsupported_property_for_kind'
+  | 'self_property_comparison'
+  | 'unary_operator_ignores_property_a'
+  | 'prefilter_one_side_already_prime'
+  | 'prefilter_second_already_prime'
+  | 'prefilter_prime_divisor_constraint'
+  | 'deterministic_first_surah_local_global'
+  | 'impossible_surah_offset_local_global'
+  | 'deterministic_hierarchical_relation'
+  | 'impossible_hierarchical_relation'
+  | 'surah_constant_pair_in_single_surah';
+
+export interface RelationIntegrityIssue {
+  code: RelationIntegrityIssueCode;
+  message: string;
+}
+
+export interface RelationIntegrityAssessment {
+  status: RelationIntegrityStatus;
+  isIndependentDiscovery: boolean;
+  label: string;
+  summary: string;
+  issues: RelationIntegrityIssue[];
+}
+
 export interface RelationEvaluationResult {
   config: RelationQueryConfig;
   totalCount: number;
@@ -938,6 +971,307 @@ export interface RelationEvaluationResult {
   matchPercentage: number;
   matchedItems: RelationCaseItem[];
   unmatchedItems: RelationCaseItem[];
+  integrity: RelationIntegrityAssessment;
+}
+
+function isPropertyAlwaysLessOrEqual(
+  a: NumericPropertyKey,
+  b: NumericPropertyKey
+): boolean {
+  if (a === b) return true;
+  if (isSameUnitLocalGlobalPair(a, b)) {
+    return a.endsWith('_local_pos') && b.endsWith('_global_pos');
+  }
+  const pairs = new Set<string>([
+    'surah_total_verses<=surah_total_words',
+    'surah_total_verses<=surah_total_chars',
+    'surah_total_words<=surah_total_chars',
+    'verse_local_pos<=surah_total_verses',
+    'verse_local_pos<=verse_global_pos',
+    'verse_word_count<=surah_total_words',
+    'verse_word_count<=verse_char_count',
+    'verse_word_count<=surah_total_chars',
+    'verse_char_count<=surah_total_chars',
+    'word_index_in_verse<=verse_word_count',
+    'word_index_in_verse<=word_local_pos',
+    'word_index_in_verse<=word_global_pos',
+    'word_index_in_verse<=surah_total_words',
+    'word_local_pos<=surah_total_words',
+    'word_local_pos<=word_global_pos',
+    'word_char_count<=verse_char_count',
+    'word_char_count<=surah_total_chars',
+    'letter_index_in_word<=word_char_count',
+    'letter_index_in_word<=verse_char_count',
+    'letter_index_in_word<=surah_total_chars',
+    'letter_index_in_word<=letter_index_in_verse',
+    'letter_index_in_word<=letter_local_pos',
+    'letter_index_in_word<=letter_global_pos',
+    'letter_index_in_verse<=verse_char_count',
+    'letter_index_in_verse<=surah_total_chars',
+    'letter_index_in_verse<=letter_local_pos',
+    'letter_index_in_verse<=letter_global_pos',
+    'letter_local_pos<=surah_total_chars',
+    'letter_local_pos<=letter_global_pos',
+  ]);
+  return pairs.has(`${a}<=${b}`);
+}
+
+export function assessRelationIntegrity(
+  config: RelationQueryConfig
+): RelationIntegrityAssessment {
+  const issues: RelationIntegrityIssue[] = [];
+  const supportedProps = new Set(
+    getPropertiesForElementKind(config.elementKind).map((p) => p.key)
+  );
+  const descA = getPropertyDescriptor(config.propertyA);
+  const descB = getPropertyDescriptor(config.propertyB);
+  const labelA = descA.shortLabel;
+  const labelB = descB.shortLabel;
+
+  // 1. Input validity checks
+  if (
+    config.scope === 'surah' &&
+    config.surahNumber !== undefined &&
+    (!Number.isInteger(config.surahNumber) ||
+      config.surahNumber < 1 ||
+      config.surahNumber > 114)
+  ) {
+    issues.push({
+      code: 'invalid_scope_surah',
+      message: 'رقم السورة المحدد غير صالح؛ يجب أن يكون عدداً صحيحاً بين 1 و 114.',
+    });
+  }
+
+  if (!supportedProps.has(config.propertyA)) {
+    issues.push({
+      code: 'unsupported_property_for_kind',
+      message: `الخاصية «${labelA}» غير متاحة لمستوى التحليل المختار.`,
+    });
+  }
+  if (!supportedProps.has(config.propertyB)) {
+    issues.push({
+      code: 'unsupported_property_for_kind',
+      message: `الخاصية «${labelB}» غير متاحة لمستوى التحليل المختار.`,
+    });
+  }
+
+  if (issues.length > 0) {
+    return {
+      status: 'invalid_input',
+      isIndependentDiscovery: false,
+      label: 'مدخلات غير صالحة للاستكشاف',
+      summary: issues[0].message,
+      issues,
+    };
+  }
+
+  const isFirstSurahScope =
+    config.scope === 'surah' && (config.surahNumber ?? 1) === 1;
+  const isLaterSurahScope =
+    config.scope === 'surah' && (config.surahNumber ?? 1) > 1;
+  const filteredProp = getFilteredPositionPropertyKey(
+    config.elementKind,
+    config.coordinateMode
+  );
+  const isAFiltered =
+    config.propertyA === filteredProp ||
+    (isFirstSurahScope && isSameUnitLocalGlobalPair(config.propertyA, filteredProp));
+  const isBFiltered =
+    config.propertyB === filteredProp ||
+    (isFirstSurahScope && isSameUnitLocalGlobalPair(config.propertyB, filteredProp));
+
+  // 2. Identical property comparison
+  if (config.propertyA === config.propertyB) {
+    let detail = `الخاصيتان متطابقتان («${labelA}»)، لذا لا تمثلان مقارنة بين خاصيتين مختلفتين.`;
+    if (
+      config.operator === 'eq' ||
+      config.operator === 'multiple_of' ||
+      config.operator === 'divides'
+    ) {
+      detail = `مقارنة «${labelA}» بنفسها بعامل التطابق أو القابلية تتحقق بنسبة 100% حتمياً بالتعريف.`;
+    } else if (
+      config.operator === 'gt' ||
+      config.operator === 'lt' ||
+      config.operator === 'diff_is_prime'
+    ) {
+      detail = `مقارنة «${labelA}» بنفسها بهذا العامل نتيجتها 0% حتمياً بالتعريف.`;
+    } else if (config.operator === 'sum_is_prime') {
+      detail = `جمع «${labelA}» مع نفسها يعطي 2×القيمة، ولا يكون أولياً إلا إذا كانت القيمة تساوي 1 فقط.`;
+    }
+    issues.push({
+      code: 'self_property_comparison',
+      message: detail,
+    });
+  }
+
+  // 3. Pre-filter circularity / prime-divisor restrictions
+  if (config.onlyPrimePositioned) {
+    if (config.operator === 'second_is_prime' && isBFiltered) {
+      issues.push({
+        code: 'prefilter_second_already_prime',
+        message: `العامل يختبر أولية «${labelB}» على عناصر مفلترة مسبقاً بأولية الموضع نفسه، ما يجعل النتيجة (100%) تحصيل حاصل للتصفية المسبقة.`,
+      });
+    } else if (config.operator === 'both_prime' && (isAFiltered || isBFiltered)) {
+      const filteredSide = isAFiltered ? labelA : labelB;
+      issues.push({
+        code: 'prefilter_one_side_already_prime',
+        message: `أحد طرفي العلاقة («${filteredSide}») مضمون الأولية مسبقاً بسبب خيار «المواضع الأولية فقط»، لذا تتحول العلاقة إلى فحص الطرف الآخر فقط ولا تمثل اقتراناً مستقلاً لعددين أوليين.`,
+      });
+    } else if (config.operator === 'multiple_of' && isAFiltered) {
+      issues.push({
+        code: 'prefilter_prime_divisor_constraint',
+        message: `لأن «${labelA}» مفلتر ليكون عدداً أولياً، فإنه لا يقبل القسمة إلا على 1 أو على نفسه؛ لذا تنحصر المطابقات الممكنة رياضياً في تساوي «${labelB}» مع 1 أو مع قيمة الموضع الأولي نفسه (متى سمح مجال الخاصية بذلك).`,
+      });
+    } else if (config.operator === 'divides' && isBFiltered) {
+      issues.push({
+        code: 'prefilter_prime_divisor_constraint',
+        message: `لأن «${labelB}» مفلتر ليكون عدداً أولياً، فإن قواسمه الممكنة تنحصر رياضياً في 1 أو في قيمة الموضع الأولي نفسه؛ لذا تقيد التصفية المسبقة نتيجة العلاقة بحكم تعريف العدد الأولي.`,
+      });
+    } else if (
+      config.operator === 'sum_is_prime' &&
+      isSameUnitLocalGlobalPair(config.propertyA, config.propertyB) &&
+      isFirstSurahScope
+    ) {
+      issues.push({
+        code: 'deterministic_first_surah_local_global',
+        message: `في سورة الفاتحة يتساوى الموضع المحلي والعام، ومجموعهما عدد زوجي يساوي 2×الموضع، وبسبب التصفية الأولية (≥ 2) يكون المجموع دائماً غير أولي (0% حتمياً).`,
+      });
+    }
+  }
+
+  // 4. Unary operator ignoring propertyA
+  if (
+    config.operator === 'second_is_prime' &&
+    !(config.onlyPrimePositioned && isBFiltered) &&
+    config.propertyA !== config.propertyB
+  ) {
+    issues.push({
+      code: 'unary_operator_ignores_property_a',
+      message: `العلاقة «الخاصية ٢ عدد أولي» تتجاهل الخاصية الأولى («${labelA}») تماماً ولا تختبر علاقة ثنائية بين الخاصيتين؛ لاختبار أولية «${labelB}» منفردة استخدم مختبر الفرضيات.`,
+    });
+  }
+
+  // 5. Surah-level constant pair inside a single surah on sub-surah units
+  if (
+    config.scope === 'surah' &&
+    config.elementKind !== 'surah' &&
+    config.propertyA.startsWith('surah_') &&
+    config.propertyB.startsWith('surah_')
+  ) {
+    issues.push({
+      code: 'surah_constant_pair_in_single_surah',
+      message: `كلتا الخاصيتين («${labelA}» و«${labelB}») قيمتان ثابتتان على مستوى السورة نفسها، فتتكرر نفس النتيجة (100% أو 0%) عبر جميع عناصر السورة لعينة فعلية مقدارها سورة واحدة فقط.`,
+    });
+  }
+
+  // 6. Local vs Global coordinate determinism within single surah
+  if (
+    config.propertyA !== config.propertyB &&
+    isSameUnitLocalGlobalPair(config.propertyA, config.propertyB)
+  ) {
+    if (isFirstSurahScope) {
+      if (
+        config.operator === 'eq' ||
+        config.operator === 'multiple_of' ||
+        config.operator === 'divides'
+      ) {
+        issues.push({
+          code: 'deterministic_first_surah_local_global',
+          message: `في سورة الفاتحة يتطابق «${labelA}» مع «${labelB}» بحكم بداية الترقيم، لذا تتحقق هذه العلاقة بنسبة 100% بالتعريف.`,
+        });
+      } else if (
+        config.operator === 'gt' ||
+        config.operator === 'lt' ||
+        config.operator === 'diff_is_prime'
+      ) {
+        issues.push({
+          code: 'deterministic_first_surah_local_global',
+          message: `في سورة الفاتحة يتساوى «${labelA}» مع «${labelB}»، لذا تكون هذه العلاقة مستحيلة (0%) بالتعريف.`,
+        });
+      }
+    } else if (isLaterSurahScope) {
+      const aIsLocal = config.propertyA.endsWith('_local_pos');
+      if (config.operator === 'eq') {
+        issues.push({
+          code: 'impossible_surah_offset_local_global',
+          message: `في السور بعد الفاتحة توجد إزاحة تراكمية موجبة دائماً بين الترقيم المحلي والعام، لذا يستحيل تساوي «${labelA}» مع «${labelB}» (0% حتمياً).`,
+        });
+      } else if (
+        (aIsLocal && config.operator === 'lt') ||
+        (!aIsLocal && config.operator === 'gt')
+      ) {
+        issues.push({
+          code: 'deterministic_hierarchical_relation',
+          message: `في أي سورة بعد الفاتحة يكون الموضع العام أكبر من الموضع المحلي دائماً بسبب الإزاحة التراكمية، ما يجعل العلاقة صحيحة بنسبة 100% بالتعريف.`,
+        });
+      } else if (
+        (aIsLocal && config.operator === 'gt') ||
+        (!aIsLocal && config.operator === 'lt')
+      ) {
+        issues.push({
+          code: 'impossible_hierarchical_relation',
+          message: `لا يمكن للموضع المحلي أن يتجاوز الموضع العام أبداً، لذا تبقى النتيجة 0% حتمياً بالتعريف.`,
+        });
+      }
+    }
+  }
+
+  // 7. General directional hierarchical containment inequalities
+  if (
+    config.propertyA !== config.propertyB &&
+    !(isLaterSurahScope && isSameUnitLocalGlobalPair(config.propertyA, config.propertyB)) &&
+    !(isFirstSurahScope && isSameUnitLocalGlobalPair(config.propertyA, config.propertyB))
+  ) {
+    const aLEb = isPropertyAlwaysLessOrEqual(config.propertyA, config.propertyB);
+    const bLEa = isPropertyAlwaysLessOrEqual(config.propertyB, config.propertyA);
+    if (aLEb && config.operator === 'gt') {
+      issues.push({
+        code: 'impossible_hierarchical_relation',
+        message: `بحكم التسلسل الهرمي للمواضع والوحدات، لا تتجاوز قيمة «${labelA}» قيمة «${labelB}» أبداً، لذا فإن تحقق الشرط (>) مستحيل (0% حتمياً).`,
+      });
+    } else if (bLEa && config.operator === 'lt') {
+      issues.push({
+        code: 'impossible_hierarchical_relation',
+        message: `بحكم التسلسل الهرمي للمواضع والوحدات، لا تقل قيمة «${labelA}» عن قيمة «${labelB}» أبداً، لذا فإن تحقق الشرط (<) مستحيل (0% حتمياً).`,
+      });
+    }
+  }
+
+  const hasPrefilterIssue = issues.some(
+    (i) =>
+      i.code === 'prefilter_one_side_already_prime' ||
+      i.code === 'prefilter_second_already_prime' ||
+      i.code === 'prefilter_prime_divisor_constraint'
+  );
+
+  if (hasPrefilterIssue) {
+    return {
+      status: 'prefilter_circular',
+      isIndependentDiscovery: false,
+      label: 'نتيجة دائرية أو مقيدة بالتصفية المسبقة',
+      summary: issues[0].message,
+      issues,
+    };
+  }
+
+  if (issues.length > 0) {
+    return {
+      status: 'tautological',
+      isIndependentDiscovery: false,
+      label: 'علاقة حتمية أو غير مقارنة بحكم التعريف',
+      summary: issues[0].message,
+      issues,
+    };
+  }
+
+  return {
+    status: 'independent',
+    isIndependentDiscovery: true,
+    label: 'علاقة مستقلة منطقياً عن التصفية',
+    summary:
+      'العلاقة تقارن خاصيتين متمايزتين دون حتمية تعريفية أو استنتاج دائري من التصفية المسبقة (فحص منطقي لا يُعد دلالة إحصائية).',
+    issues: [],
+  };
 }
 
 function testRelationPairPassed(a: number, b: number, operator: RelationOperator): boolean {
@@ -1100,6 +1434,8 @@ export function evaluateNumericalRelation(
   const totalCount = matchedCount + unmatchedCount;
   const matchPercentage = totalCount > 0 ? (matchedCount / totalCount) * 100 : 0;
 
+  const integrity = assessRelationIntegrity(config);
+
   return {
     config,
     totalCount,
@@ -1108,6 +1444,7 @@ export function evaluateNumericalRelation(
     matchPercentage,
     matchedItems,
     unmatchedItems,
+    integrity,
   };
 }
 
@@ -1186,16 +1523,32 @@ export interface HypothesisCaseRecord {
 export type HypothesisIntegrityStatus =
   | 'independent'
   | 'prefilter_circular'
-  | 'tautological';
+  | 'tautological'
+  | 'invalid_input';
 
 export type HypothesisIntegrityIssueCode =
+  | 'invalid_divisor'
+  | 'invalid_target_value'
+  | 'invalid_scope_surah'
+  | 'unsupported_property_for_kind'
   | 'prefilter_same_property_prime'
   | 'prefilter_same_property_not_prime'
+  | 'prefilter_deterministic_bound'
+  | 'prefilter_impossible_non_prime_equality'
+  | 'prefilter_impossible_composite_divisor'
+  | 'prefilter_impossible_mod_residue'
+  | 'prefilter_global_later_surah_parity'
+  | 'surah_constant_in_single_surah_scope'
   | 'self_property_comparison'
   | 'trivial_divisor_one'
+  | 'impossible_mod_target'
+  | 'deterministic_positive_domain_bound'
   | 'duplicate_condition'
   | 'contradictory_or_complementary_conditions'
+  | 'contradictory_range_or_modulo_conditions'
+  | 'tautological_range_or_conditions'
   | 'deterministic_first_surah_local_global'
+  | 'impossible_surah_offset_local_global'
   | 'no_conditions';
 
 export interface HypothesisIntegrityIssue {
@@ -1268,6 +1621,30 @@ export interface HypothesisPersistenceResult {
   errorMessage?: string;
 }
 
+export function isValidPositiveIntegerDivisor(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    Number.isInteger(value) &&
+    value >= 1
+  );
+}
+
+export function isValidFiniteNumberInput(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function gcdPositive(a: number, b: number): number {
+  let x = Math.abs(Math.trunc(a));
+  let y = Math.abs(Math.trunc(b));
+  while (y !== 0) {
+    const t = x % y;
+    x = y;
+    y = t;
+  }
+  return x || 1;
+}
+
 function formatConditionPhrase(cond: HypothesisCondition): string {
   const propLabel = getPropertyDescriptor(cond.property).shortLabel;
   switch (cond.operator) {
@@ -1276,15 +1653,22 @@ function formatConditionPhrase(cond: HypothesisCondition): string {
     case 'is_not_prime':
       return `(${propLabel}) عدد غير أولي`;
     case 'eq':
-      return `(${propLabel}) = ${(cond.targetValue ?? 0).toLocaleString()}`;
+      return `(${propLabel}) = ${isValidFiniteNumberInput(cond.targetValue) ? cond.targetValue.toLocaleString() : '[قيمة غير محددة]'}`;
     case 'gt':
-      return `(${propLabel}) > ${(cond.targetValue ?? 0).toLocaleString()}`;
+      return `(${propLabel}) > ${isValidFiniteNumberInput(cond.targetValue) ? cond.targetValue.toLocaleString() : '[قيمة غير محددة]'}`;
     case 'lt':
-      return `(${propLabel}) < ${(cond.targetValue ?? 0).toLocaleString()}`;
+      return `(${propLabel}) < ${isValidFiniteNumberInput(cond.targetValue) ? cond.targetValue.toLocaleString() : '[قيمة غير محددة]'}`;
     case 'divisible_by':
-      return `(${propLabel}) يقبل القسمة على ${(cond.divisor ?? 2).toLocaleString()}`;
-    case 'mod_eq':
-      return `باقي قسمة (${propLabel}) على ${(cond.divisor ?? 2).toLocaleString()} يساوي ${(cond.targetValue ?? 0).toLocaleString()}`;
+      return `(${propLabel}) يقبل القسمة على ${isValidPositiveIntegerDivisor(cond.divisor) ? cond.divisor.toLocaleString() : '[قاسم غير صالح]'}`;
+    case 'mod_eq': {
+      const divStr = isValidPositiveIntegerDivisor(cond.divisor)
+        ? cond.divisor.toLocaleString()
+        : '[قاسم غير صالح]';
+      const valStr = isValidFiniteNumberInput(cond.targetValue)
+        ? cond.targetValue.toLocaleString()
+        : '[قيمة غير محددة]';
+      return `باقي قسمة (${propLabel}) على ${divStr} يساوي ${valStr}`;
+    }
     case 'eq_property': {
       const targetDesc = getPropertyDescriptor(cond.targetProperty ?? cond.property);
       return `(${propLabel}) يساوي (${targetDesc.shortLabel})`;
@@ -1329,6 +1713,8 @@ interface PreparedHypothesisCondition {
   targetLabel: string;
   targetValue: number;
   divisor: number;
+  isTargetValueValid: boolean;
+  isDivisorValid: boolean;
   targetProp: NumericPropertyKey;
 }
 
@@ -1340,17 +1726,32 @@ function prepareHypothesisConditions(
     const targetProp = cond.targetProperty ?? cond.property;
     const targetLabel =
       cond.operator === 'eq_property' ? getPropertyDescriptor(targetProp).shortLabel : '';
-    const targetValue = Number.isFinite(cond.targetValue) ? (cond.targetValue as number) : 0;
-    const divisor =
-      Number.isFinite(cond.divisor) && (cond.divisor as number) !== 0
-        ? Math.abs(cond.divisor as number)
-        : 2;
+    const needsTargetValue =
+      cond.operator === 'eq' ||
+      cond.operator === 'gt' ||
+      cond.operator === 'lt' ||
+      cond.operator === 'mod_eq';
+    const needsDivisor =
+      cond.operator === 'divisible_by' || cond.operator === 'mod_eq';
+
+    const isTargetValueValid = !needsTargetValue || isValidFiniteNumberInput(cond.targetValue);
+    const isDivisorValid = !needsDivisor || isValidPositiveIntegerDivisor(cond.divisor);
+
+    const targetValue = isValidFiniteNumberInput(cond.targetValue)
+      ? (cond.targetValue as number)
+      : Number.NaN;
+    const divisor = isValidPositiveIntegerDivisor(cond.divisor)
+      ? (cond.divisor as number)
+      : Number.NaN;
+
     return {
       cond,
       propLabel,
       targetLabel,
       targetValue,
       divisor,
+      isTargetValueValid,
+      isDivisorValid,
       targetProp,
     };
   });
@@ -1363,6 +1764,9 @@ function evalPreparedConditionPassed(
   word?: IndexedWord,
   letter?: LetterUnit
 ): boolean {
+  if (!p.isDivisorValid || !p.isTargetValueValid) {
+    return false;
+  }
   const actual = readDirectPropertyValue(p.cond.property, surah, verse, word, letter);
   switch (p.cond.operator) {
     case 'is_prime':
@@ -1395,6 +1799,25 @@ function evaluatePreparedConditionRecord(
 ): HypothesisConditionEvaluation {
   const actual = readDirectPropertyValue(p.cond.property, surah, verse, word, letter);
   const { cond, propLabel, targetLabel, targetValue, divisor, targetProp } = p;
+
+  if (!p.isDivisorValid) {
+    return {
+      conditionId: cond.id,
+      propertyLabel: propLabel,
+      actualValue: actual,
+      passed: false,
+      detailText: `${propLabel} = ${actual.toLocaleString()} · قاسم غير صالح (القسمة غير معرّفة)`,
+    };
+  }
+  if (!p.isTargetValueValid) {
+    return {
+      conditionId: cond.id,
+      propertyLabel: propLabel,
+      actualValue: actual,
+      passed: false,
+      detailText: `${propLabel} = ${actual.toLocaleString()} · قيمة المقارنة غير محددة`,
+    };
+  }
 
   switch (cond.operator) {
     case 'is_prime': {
@@ -1519,22 +1942,24 @@ function normalizeConditionSignature(cond: HypothesisCondition): string {
     case 'eq':
     case 'gt':
     case 'lt': {
-      const target = Number.isFinite(cond.targetValue) ? (cond.targetValue as number) : 0;
+      const target = isValidFiniteNumberInput(cond.targetValue)
+        ? String(cond.targetValue)
+        : 'invalid';
       return `${cond.property}:${cond.operator}:${target}`;
     }
     case 'divisible_by': {
-      const div =
-        Number.isFinite(cond.divisor) && (cond.divisor as number) !== 0
-          ? Math.abs(cond.divisor as number)
-          : 2;
+      const div = isValidPositiveIntegerDivisor(cond.divisor)
+        ? String(cond.divisor)
+        : `invalid:${String(cond.divisor)}`;
       return `${cond.property}:divisible_by:${div}`;
     }
     case 'mod_eq': {
-      const div =
-        Number.isFinite(cond.divisor) && (cond.divisor as number) !== 0
-          ? Math.abs(cond.divisor as number)
-          : 2;
-      const target = Number.isFinite(cond.targetValue) ? (cond.targetValue as number) : 0;
+      const div = isValidPositiveIntegerDivisor(cond.divisor)
+        ? String(cond.divisor)
+        : `invalid:${String(cond.divisor)}`;
+      const target = isValidFiniteNumberInput(cond.targetValue)
+        ? String(cond.targetValue)
+        : 'invalid';
       return `${cond.property}:mod_eq:${div}:${target}`;
     }
     case 'eq_property': {
@@ -1550,6 +1975,22 @@ export function assessHypothesisIntegrity(
 ): HypothesisIntegrityAssessment {
   const issues: HypothesisIntegrityIssue[] = [];
   const affectedConditionIds = new Set<string>();
+  const supportedProps = new Set(
+    getPropertiesForElementKind(hypothesis.elementKind).map((p) => p.key)
+  );
+
+  if (
+    hypothesis.scope === 'surah' &&
+    hypothesis.surahNumber !== undefined &&
+    (!Number.isInteger(hypothesis.surahNumber) ||
+      hypothesis.surahNumber < 1 ||
+      hypothesis.surahNumber > 114)
+  ) {
+    issues.push({
+      code: 'invalid_scope_surah',
+      message: 'رقم السورة المحدد غير صالح؛ يجب أن يكون عدداً صحيحاً بين 1 و 114.',
+    });
+  }
 
   if (hypothesis.conditions.length === 0) {
     issues.push({
@@ -1564,36 +2005,249 @@ export function assessHypothesisIntegrity(
   );
   const isFirstSurahScope =
     hypothesis.scope === 'surah' && (hypothesis.surahNumber ?? 1) === 1;
+  const isLaterSurahScope =
+    hypothesis.scope === 'surah' && (hypothesis.surahNumber ?? 1) > 1;
 
   for (const cond of hypothesis.conditions) {
     const propLabel = getPropertyDescriptor(cond.property).shortLabel;
+    const targetProp = cond.targetProperty ?? cond.property;
 
-    // 1. Pre-filter circularity check
-    if (hypothesis.onlyPrimePositioned) {
-      const matchesFilteredProperty =
-        cond.property === filteredProp ||
-        (isFirstSurahScope && isSameUnitLocalGlobalPair(cond.property, filteredProp));
+    if (!supportedProps.has(cond.property)) {
+      affectedConditionIds.add(cond.id);
+      issues.push({
+        code: 'unsupported_property_for_kind',
+        conditionId: cond.id,
+        message: `الخاصية «${propLabel}» غير متاحة لنوع العنصر المحدد.`,
+      });
+      continue;
+    }
 
-      if (matchesFilteredProperty && cond.operator === 'is_prime') {
+    if (cond.operator === 'eq_property' && !supportedProps.has(targetProp)) {
+      affectedConditionIds.add(cond.id);
+      const targetLabel = getPropertyDescriptor(targetProp).shortLabel;
+      issues.push({
+        code: 'unsupported_property_for_kind',
+        conditionId: cond.id,
+        message: `الخاصية المقارنة «${targetLabel}» غير متاحة لنوع العنصر المحدد.`,
+      });
+      continue;
+    }
+
+    // Input validation: divisor & targetValue (never coerce invalid inputs silently)
+    let hasConditionInputError = false;
+    if (cond.operator === 'divisible_by' || cond.operator === 'mod_eq') {
+      if (cond.divisor === undefined || !Number.isFinite(cond.divisor)) {
+        affectedConditionIds.add(cond.id);
+        hasConditionInputError = true;
+        issues.push({
+          code: 'invalid_divisor',
+          conditionId: cond.id,
+          message: `القاسم في شرط «${propLabel}» فارغ أو غير صالح؛ يرجى إدخال عدد صحيح موجب (≥ 1).`,
+        });
+      } else if (cond.divisor === 0) {
+        affectedConditionIds.add(cond.id);
+        hasConditionInputError = true;
+        issues.push({
+          code: 'invalid_divisor',
+          conditionId: cond.id,
+          message: `القسمة على صفر غير معرّفة في شرط «${propLabel}»؛ يجب أن يكون القاسم عدداً صحيحاً موجباً.`,
+        });
+      } else if (!Number.isInteger(cond.divisor) || cond.divisor < 0) {
+        affectedConditionIds.add(cond.id);
+        hasConditionInputError = true;
+        issues.push({
+          code: 'invalid_divisor',
+          conditionId: cond.id,
+          message: `القاسم (${cond.divisor}) في شرط «${propLabel}» غير صالح؛ يجب أن يكون عدداً صحيحاً موجباً (≥ 1).`,
+        });
+      }
+    }
+
+    if (
+      cond.operator === 'eq' ||
+      cond.operator === 'gt' ||
+      cond.operator === 'lt' ||
+      cond.operator === 'mod_eq'
+    ) {
+      if (!isValidFiniteNumberInput(cond.targetValue)) {
+        affectedConditionIds.add(cond.id);
+        hasConditionInputError = true;
+        issues.push({
+          code: 'invalid_target_value',
+          conditionId: cond.id,
+          message: `قيمة المقارنة في شرط «${propLabel}» غير محددة أو غير صالحة؛ يرجى إدخال عدد صحيح.`,
+        });
+      }
+    }
+
+    if (hasConditionInputError) {
+      continue;
+    }
+
+    // 1. Pre-filter circularity & prime-induced determinism
+    const matchesFilteredProperty =
+      cond.property === filteredProp ||
+      (isFirstSurahScope && isSameUnitLocalGlobalPair(cond.property, filteredProp));
+
+    if (hypothesis.onlyPrimePositioned && matchesFilteredProperty) {
+      if (cond.operator === 'is_prime') {
         affectedConditionIds.add(cond.id);
         issues.push({
           code: 'prefilter_same_property_prime',
           conditionId: cond.id,
           message: `الشرط الخاص بـ «${propLabel}» يختبر أولية الموضع نفسه الذي استُخدم لتصفية العناصر مسبقاً («ذات موضع أولي فقط»)، لذا فإن التحقق ناتج عن التصفية المسبقة وليس اكتشافاً مستقلاً.`,
         });
-      } else if (matchesFilteredProperty && cond.operator === 'is_not_prime') {
+      } else if (cond.operator === 'is_not_prime') {
         affectedConditionIds.add(cond.id);
         issues.push({
           code: 'prefilter_same_property_not_prime',
           conditionId: cond.id,
           message: `الشرط يختبر عدم أولية «${propLabel}» على عينة مفلترة مسبقاً بأولية الموضع نفسه، ما يجعل الإخفاق (0%) حتمياً بسبب شرط التصفية المسبق.`,
         });
+      } else if (cond.operator === 'gt' && (cond.targetValue as number) < 2) {
+        affectedConditionIds.add(cond.id);
+        issues.push({
+          code: 'prefilter_deterministic_bound',
+          conditionId: cond.id,
+          message: `جميع الأعداد الأولية ≥ 2 بحكم التعريف، لذا فإن شرط «${propLabel} > ${(cond.targetValue as number).toLocaleString()}» يتحقق بنسبة 100% بسبب التصفية الأولية المسبقة.`,
+        });
+      } else if (cond.operator === 'lt' && (cond.targetValue as number) <= 2) {
+        affectedConditionIds.add(cond.id);
+        issues.push({
+          code: 'prefilter_deterministic_bound',
+          conditionId: cond.id,
+          message: `جميع الأعداد الأولية ≥ 2 بحكم التعريف، لذا فإن شرط «${propLabel} < ${(cond.targetValue as number).toLocaleString()}» مستحيل (0% حتمياً) على العينة المفلترة بالأولية.`,
+        });
+      } else if (
+        cond.operator === 'eq' &&
+        ((cond.targetValue as number) < 2 || !isPrime(cond.targetValue as number))
+      ) {
+        affectedConditionIds.add(cond.id);
+        issues.push({
+          code: 'prefilter_impossible_non_prime_equality',
+          conditionId: cond.id,
+          message: `القيمة ${(cond.targetValue as number).toLocaleString()} ليست عدداً أولياً، لذا فإن مساواتها بـ «${propLabel}» على عينة مفلترة بالأولية مستحيلة (0% حتمياً).`,
+        });
+      } else if (cond.operator === 'divisible_by') {
+        const d = cond.divisor as number;
+        if (d >= 4 && !isPrime(d)) {
+          affectedConditionIds.add(cond.id);
+          issues.push({
+            code: 'prefilter_impossible_composite_divisor',
+            conditionId: cond.id,
+            message: `العدد الأولي لا يقبل القسمة على العدد المركب (${d.toLocaleString()})، لذا فإن النتيجة (0%) حتمية بسبب التصفية الأولية المسبقة.`,
+          });
+        } else if (
+          d === 2 &&
+          isLaterSurahScope &&
+          hypothesis.coordinateMode === 'global' &&
+          hypothesis.elementKind !== 'surah'
+        ) {
+          affectedConditionIds.add(cond.id);
+          issues.push({
+            code: 'prefilter_global_later_surah_parity',
+            conditionId: cond.id,
+            message: `في أي سورة بعد الفاتحة تكون جميع المواضع العامة أكبر من 2، وكل عدد أولي > 2 فردي ولا يقبل القسمة على 2 (0% حتمياً).`,
+          });
+        }
+      } else if (cond.operator === 'mod_eq') {
+        const d = cond.divisor as number;
+        const r = cond.targetValue as number;
+        if (Number.isInteger(r) && r >= 0 && r < d) {
+          if (r === 0 && d >= 4 && !isPrime(d)) {
+            affectedConditionIds.add(cond.id);
+            issues.push({
+              code: 'prefilter_impossible_composite_divisor',
+              conditionId: cond.id,
+              message: `باقي قسمة عدد أولي على العدد المركب (${d.toLocaleString()}) لا يمكن أن يساوي 0، لذا فإن النتيجة (0%) حتمية بسبب التصفية المسبقة.`,
+            });
+          } else if (r > 0) {
+            const g = gcdPositive(r, d);
+            if (g > 1 && !(g === r && isPrime(r))) {
+              affectedConditionIds.add(cond.id);
+              issues.push({
+                code: 'prefilter_impossible_mod_residue',
+                conditionId: cond.id,
+                message: `أي عدد يحقق (${propLabel} mod ${d} = ${r}) يكون مضاعفاً للعدد ${g} وأكبر منه (غير أولي دائماً)، لذا تستحيل مطابقة أي موضع أولي (0% حتمياً).`,
+              });
+            }
+          }
+          if (
+            d === 2 &&
+            isLaterSurahScope &&
+            hypothesis.coordinateMode === 'global' &&
+            hypothesis.elementKind !== 'surah' &&
+            (r === 0 || r === 1)
+          ) {
+            affectedConditionIds.add(cond.id);
+            issues.push({
+              code: 'prefilter_global_later_surah_parity',
+              conditionId: cond.id,
+              message:
+                r === 1
+                  ? `كل موضع عام أولي في السور بعد الفاتحة أكبر من 2، وبالتالي هو عدد فردي يحقق (mod 2 = 1) بنسبة 100% بحكم التصفية المسبقة.`
+                  : `كل موضع عام أولي في السور بعد الفاتحة فردي (> 2)، لذا يستحيل أن يكون باقيه على 2 مساوياً 0 (0% حتمياً).`,
+            });
+          }
+        }
       }
     }
 
-    // 2. Trivial self-comparison or first-surah local/global identity via eq_property
+    // 2. Surah-level constant condition when testing sub-surah elements in a single surah
+    if (
+      hypothesis.scope === 'surah' &&
+      hypothesis.elementKind !== 'surah' &&
+      cond.property.startsWith('surah_') &&
+      (cond.operator !== 'eq_property' || targetProp.startsWith('surah_'))
+    ) {
+      affectedConditionIds.add(cond.id);
+      issues.push({
+        code: 'surah_constant_in_single_surah_scope',
+        conditionId: cond.id,
+        message: `الخاصية «${propLabel}» ثابتة لا تتغير داخل السورة المختارة، فشرطها يختبر سورة واحدة فقط ويعطي نتيجة موحدة (100% أو 0%) لجميع عناصرها دون اختبار على مستوى العنصر.`,
+      });
+    }
+
+    // 3. Intrinsic positive-domain bounds (>= 1) for gt / lt / eq and invalid mod target
+    if (cond.operator === 'gt' && (cond.targetValue as number) < 1) {
+      affectedConditionIds.add(cond.id);
+      issues.push({
+        code: 'deterministic_positive_domain_bound',
+        conditionId: cond.id,
+        message: `جميع المواضع والأطوال في الفهرس أعداد صحيحة موجبة (≥ 1)، لذا فإن الشرط «${propLabel} > ${(cond.targetValue as number).toLocaleString()}» يتحقق بنسبة 100% حتمياً.`,
+      });
+    } else if (cond.operator === 'lt' && (cond.targetValue as number) <= 1) {
+      affectedConditionIds.add(cond.id);
+      issues.push({
+        code: 'deterministic_positive_domain_bound',
+        conditionId: cond.id,
+        message: `جميع المواضع والأطوال في الفهرس ≥ 1، لذا فإن الشرط «${propLabel} < ${(cond.targetValue as number).toLocaleString()}» مستحيل (0% حتمياً).`,
+      });
+    } else if (
+      cond.operator === 'eq' &&
+      ((cond.targetValue as number) < 1 || !Number.isInteger(cond.targetValue))
+    ) {
+      affectedConditionIds.add(cond.id);
+      issues.push({
+        code: 'deterministic_positive_domain_bound',
+        conditionId: cond.id,
+        message: `القيمة ${(cond.targetValue as number).toLocaleString()} تقع خارج مجال الأعداد الصحيحة الموجبة (≥ 1) لخاصية «${propLabel}»، لذا تكون النتيجة 0% حتمياً.`,
+      });
+    } else if (cond.operator === 'mod_eq') {
+      const d = cond.divisor as number;
+      const r = cond.targetValue as number;
+      if (!Number.isInteger(r) || r < 0 || r >= d) {
+        affectedConditionIds.add(cond.id);
+        issues.push({
+          code: 'impossible_mod_target',
+          conditionId: cond.id,
+          message: `باقي القسمة الصحيحة على ${d.toLocaleString()} ينحصر دائماً بين 0 و ${(d - 1).toLocaleString()}، لذا يستحيل أن يساوي ${r.toLocaleString()} (0% حتمياً).`,
+        });
+      }
+    }
+
+    // 4. Trivial self-comparison or single-surah local/global identity/impossibility via eq_property
     if (cond.operator === 'eq_property') {
-      const targetProp = cond.targetProperty ?? cond.property;
       if (cond.property === targetProp) {
         affectedConditionIds.add(cond.id);
         issues.push({
@@ -1607,28 +2261,37 @@ export function assessHypothesisIntegrity(
         issues.push({
           code: 'deterministic_first_surah_local_global',
           conditionId: cond.id,
-          message: `في سورة الفاتحة يتطابق «${propLabel}» مع «${targetLabel}» بحكم الترقيم المبدئي للسورة الأولى، فالمساواة بينهما حتمية بالتعريف.`,
+          message: `في سورة الفاتحة يتطابق «${propLabel}» مع «${targetLabel}» بحكم الترقيم المبدئي للسورة الأولى، فالمساواة بينهما حتمية بالتعريف (100%).`,
+        });
+      } else if (isLaterSurahScope && isSameUnitLocalGlobalPair(cond.property, targetProp)) {
+        const targetLabel = getPropertyDescriptor(targetProp).shortLabel;
+        affectedConditionIds.add(cond.id);
+        issues.push({
+          code: 'impossible_surah_offset_local_global',
+          message: `في السور بعد الفاتحة توجد إزاحة تراكمية موجبة بين «${propLabel}» و«${targetLabel}»، لذا يستحيل تساويهما (0% حتمياً).`,
+          conditionId: cond.id,
         });
       }
     }
 
-    // 3. Trivial divisor 1 in divisibility / modulo operators
+    // 5. Trivial divisor 1 in divisibility / modulo operators
     if (
       (cond.operator === 'divisible_by' || cond.operator === 'mod_eq') &&
-      cond.divisor !== undefined &&
-      Number.isFinite(cond.divisor) &&
-      Math.abs(cond.divisor) === 1
+      cond.divisor === 1
     ) {
       affectedConditionIds.add(cond.id);
       issues.push({
         code: 'trivial_divisor_one',
         conditionId: cond.id,
-        message: `القسمة على 1 في شرط «${propLabel}» ذات نتيجة حتمية لجميع الأعداد الصحيحة ولا تشكل اختباراً مستقلاً.`,
+        message:
+          cond.operator === 'divisible_by'
+            ? `القسمة على 1 في شرط «${propLabel}» ذات نتيجة حتمية (100%) لجميع الأعداد الصحيحة ولا تشكل اختباراً مستقلاً.`
+            : `باقي القسمة على 1 في شرط «${propLabel}» يساوي 0 دائماً لكل عدد صحيح (نتيجة حتمية لاختبار القسمة).`,
       });
     }
   }
 
-  // 4. Repetitive (duplicate) conditions
+  // 6. Repetitive (duplicate) conditions
   const seenSignatures = new Map<string, string>();
   for (const cond of hypothesis.conditions) {
     const sig = normalizeConditionSignature(cond);
@@ -1647,34 +2310,190 @@ export function assessHypothesisIntegrity(
     }
   }
 
-  // 5. Complementary / contradictory prime vs non-prime on the same property
-  const primeProps = new Map<NumericPropertyKey, string>();
-  const nonPrimeProps = new Map<NumericPropertyKey, string>();
+  // 7. Same-property contradictory or tautological compound conditions (respecting AND / OR)
+  const conditionsByProperty = new Map<NumericPropertyKey, HypothesisCondition[]>();
   for (const cond of hypothesis.conditions) {
-    if (cond.operator === 'is_prime') primeProps.set(cond.property, cond.id);
-    if (cond.operator === 'is_not_prime') nonPrimeProps.set(cond.property, cond.id);
+    const list = conditionsByProperty.get(cond.property);
+    if (list) list.push(cond);
+    else conditionsByProperty.set(cond.property, [cond]);
   }
-  for (const [prop, primeId] of primeProps.entries()) {
-    const nonPrimeId = nonPrimeProps.get(prop);
-    if (nonPrimeId) {
-      affectedConditionIds.add(primeId);
-      affectedConditionIds.add(nonPrimeId);
-      const propLabel = getPropertyDescriptor(prop).shortLabel;
+
+  for (const [prop, conds] of conditionsByProperty.entries()) {
+    if (conds.length < 2) continue;
+    const propLabel = getPropertyDescriptor(prop).shortLabel;
+
+    // 7a. prime vs not_prime
+    const primeCond = conds.find((c) => c.operator === 'is_prime');
+    const nonPrimeCond = conds.find((c) => c.operator === 'is_not_prime');
+    if (primeCond && nonPrimeCond) {
+      affectedConditionIds.add(primeCond.id);
+      affectedConditionIds.add(nonPrimeCond.id);
       issues.push({
         code: 'contradictory_or_complementary_conditions',
-        conditionId: nonPrimeId,
+        conditionId: nonPrimeCond.id,
         message:
           hypothesis.logicalOperator === 'OR'
             ? `الجمع بـ (أو) بين كون «${propLabel}» أولياً وغير أولي يحقق 100% حتمياً بالتعريف.`
             : `الجمع بـ (و) بين كون «${propLabel}» أولياً وغير أولي متناقض منطقياً (0% حتمياً بالتعريف).`,
       });
     }
+
+    // 7b. Numeric interval and modular compatibility checks on the same property
+    const validConds = conds.filter((c) => {
+      if (
+        (c.operator === 'divisible_by' || c.operator === 'mod_eq') &&
+        !isValidPositiveIntegerDivisor(c.divisor)
+      ) {
+        return false;
+      }
+      if (
+        (c.operator === 'eq' ||
+          c.operator === 'gt' ||
+          c.operator === 'lt' ||
+          c.operator === 'mod_eq') &&
+        !isValidFiniteNumberInput(c.targetValue)
+      ) {
+        return false;
+      }
+      return true;
+    });
+
+    if (hypothesis.logicalOperator === 'AND') {
+      let lowerInt = 1;
+      let upperInt = Number.POSITIVE_INFINITY;
+      const boundCondIds: string[] = [];
+
+      for (const c of validConds) {
+        if (c.operator === 'gt') {
+          lowerInt = Math.max(lowerInt, Math.floor(c.targetValue as number) + 1);
+          boundCondIds.push(c.id);
+        } else if (c.operator === 'lt') {
+          upperInt = Math.min(upperInt, Math.ceil(c.targetValue as number) - 1);
+          boundCondIds.push(c.id);
+        } else if (c.operator === 'eq') {
+          const v = c.targetValue as number;
+          if (Number.isInteger(v)) {
+            lowerInt = Math.max(lowerInt, v);
+            upperInt = Math.min(upperInt, v);
+            boundCondIds.push(c.id);
+          }
+        }
+      }
+
+      if (boundCondIds.length >= 2 && lowerInt > upperInt) {
+        boundCondIds.forEach((id) => affectedConditionIds.add(id));
+        issues.push({
+          code: 'contradictory_range_or_modulo_conditions',
+          conditionId: boundCondIds[boundCondIds.length - 1],
+          message: `الجمع بـ (و) بين حدود المقارنة على «${propLabel}» متناقض رياضياً ولا يوجد أي عدد صحيح يحقق جميع الشروط معاً (0% حتمياً).`,
+        });
+      }
+
+      // Check eq v against prime / not_prime / divisibility / modulo on the same property
+      const eqConds = validConds.filter(
+        (c) => c.operator === 'eq' && Number.isInteger(c.targetValue)
+      );
+      for (const eqC of eqConds) {
+        const v = eqC.targetValue as number;
+        for (const other of validConds) {
+          if (other.id === eqC.id) continue;
+          let conflicts = false;
+          if (other.operator === 'is_prime') conflicts = !isPrime(v);
+          else if (other.operator === 'is_not_prime') conflicts = isPrime(v);
+          else if (other.operator === 'divisible_by') conflicts = v % (other.divisor as number) !== 0;
+          else if (other.operator === 'mod_eq') conflicts = v % (other.divisor as number) !== (other.targetValue as number);
+          if (conflicts) {
+            affectedConditionIds.add(eqC.id);
+            affectedConditionIds.add(other.id);
+            issues.push({
+              code: 'contradictory_range_or_modulo_conditions',
+              conditionId: other.id,
+              message: `شرط التساوي («${propLabel} = ${v.toLocaleString()}») يتعارض مع شرط آخر على الخاصية نفسها بالربط (و)، ما يجعل النتيجة 0% حتمياً.`,
+            });
+          }
+        }
+      }
+
+      // Check CRT consistency between modular conditions (divisible_by / mod_eq)
+      const modConds = validConds
+        .filter((c) => c.operator === 'divisible_by' || c.operator === 'mod_eq')
+        .map((c) => ({
+          id: c.id,
+          d: c.divisor as number,
+          r: c.operator === 'divisible_by' ? 0 : (c.targetValue as number),
+        }))
+        .filter((m) => Number.isInteger(m.r) && m.r >= 0 && m.r < m.d);
+
+      for (let i = 0; i < modConds.length; i++) {
+        for (let j = i + 1; j < modConds.length; j++) {
+          const a = modConds[i];
+          const b = modConds[j];
+          const g = gcdPositive(a.d, b.d);
+          if (a.r % g !== b.r % g) {
+            affectedConditionIds.add(a.id);
+            affectedConditionIds.add(b.id);
+            issues.push({
+              code: 'contradictory_range_or_modulo_conditions',
+              conditionId: b.id,
+              message: `شروط القسمة والباقي على «${propLabel}» (mod ${a.d} = ${a.r} و mod ${b.d} = ${b.r}) متناقضة رياضياً (0% حتمياً).`,
+            });
+          }
+        }
+      }
+    } else {
+      // OR: check whether a gt and lt pair covers ALL integers >= 1 (L_int <= U_int + 1)
+      const gtConds = validConds.filter((c) => c.operator === 'gt');
+      const ltConds = validConds.filter((c) => c.operator === 'lt');
+      let foundUniversalOrPair = false;
+      for (const gtC of gtConds) {
+        const lInt = Math.floor(gtC.targetValue as number) + 1;
+        for (const ltC of ltConds) {
+          const uInt = Math.ceil(ltC.targetValue as number) - 1;
+          if (lInt <= uInt + 1) {
+            affectedConditionIds.add(gtC.id);
+            affectedConditionIds.add(ltC.id);
+            if (!foundUniversalOrPair) {
+              foundUniversalOrPair = true;
+              issues.push({
+                code: 'tautological_range_or_conditions',
+                conditionId: ltC.id,
+                message: `الجمع بـ (أو) بين «${propLabel} > ${(gtC.targetValue as number).toLocaleString()}» و«${propLabel} < ${(ltC.targetValue as number).toLocaleString()}» يغطي جميع الأعداد الصحيحة (100% تحصيل حاصل).`,
+              });
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const hasInvalidInput = issues.some(
+    (i) =>
+      i.code === 'invalid_divisor' ||
+      i.code === 'invalid_target_value' ||
+      i.code === 'invalid_scope_surah' ||
+      i.code === 'unsupported_property_for_kind'
+  );
+
+  if (hasInvalidInput) {
+    return {
+      status: 'invalid_input',
+      isIndependentDiscovery: false,
+      label: 'مدخلات غير صالحة للاستكشاف',
+      summary: issues[0].message,
+      issues,
+      affectedConditionIds: Array.from(affectedConditionIds),
+    };
   }
 
   const hasPrefilterIssue = issues.some(
     (i) =>
       i.code === 'prefilter_same_property_prime' ||
-      i.code === 'prefilter_same_property_not_prime'
+      i.code === 'prefilter_same_property_not_prime' ||
+      i.code === 'prefilter_deterministic_bound' ||
+      i.code === 'prefilter_impossible_non_prime_equality' ||
+      i.code === 'prefilter_impossible_composite_divisor' ||
+      i.code === 'prefilter_impossible_mod_residue' ||
+      i.code === 'prefilter_global_later_surah_parity'
   );
 
   if (hasPrefilterIssue) {
@@ -1692,7 +2511,7 @@ export function assessHypothesisIntegrity(
     return {
       status: 'tautological',
       isIndependentDiscovery: false,
-      label: 'علاقة حتمية أو تكرارية غير مستقلة',
+      label: 'علاقة حتمية أو تكرارية أو مستحيلة بحكم التعريف',
       summary: issues[0].message,
       issues,
       affectedConditionIds: Array.from(affectedConditionIds),
@@ -1703,7 +2522,8 @@ export function assessHypothesisIntegrity(
     status: 'independent',
     isIndependentDiscovery: true,
     label: 'فرضية مختبرة بصورة مستقلة',
-    summary: 'الشروط مستقلة عن التصفية المسبقة ولا تحتوي على مقارنات حتمية أو تكرارية.',
+    summary:
+      'الشروط مستقلة منطقياً عن التصفية المسبقة ولا تحتوي على مقارنات حتمية أو تكرارية (هذا التصنيف يفحص السلامة المنطقية فقط ولا يعني دلالة إحصائية).',
     issues: [],
     affectedConditionIds: [],
   };
@@ -1900,6 +2720,7 @@ const VALID_INTEGRITY_STATUSES = new Set<HypothesisIntegrityStatus>([
   'independent',
   'prefilter_circular',
   'tautological',
+  'invalid_input',
 ]);
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -1908,7 +2729,8 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 function parseSavedCondition(
   raw: unknown,
-  idx: number
+  idx: number,
+  allowLegacyDefaults: boolean
 ): { condition: HypothesisCondition; usedLegacyFallback: boolean } | null {
   if (!isPlainObject(raw)) return null;
   if (typeof raw.property !== 'string' || !VALID_PROPERTY_KEYS.has(raw.property as NumericPropertyKey)) {
@@ -1945,13 +2767,29 @@ function parseSavedCondition(
     return null;
   }
 
+  const op = raw.operator as HypothesisConditionOperator;
+  let targetValue = typeof raw.targetValue === 'number' ? raw.targetValue : undefined;
+  let divisor = typeof raw.divisor === 'number' ? raw.divisor : undefined;
+
+  // Legacy compatibility: older saved entries could omit default divisor (2) or targetValue (0)
+  if (allowLegacyDefaults) {
+    if ((op === 'divisible_by' || op === 'mod_eq') && raw.divisor === undefined) {
+      divisor = 2;
+      usedLegacyFallback = true;
+    }
+    if ((op === 'eq' || op === 'gt' || op === 'lt' || op === 'mod_eq') && raw.targetValue === undefined) {
+      targetValue = 0;
+      usedLegacyFallback = true;
+    }
+  }
+
   return {
     condition: {
       id,
       property: raw.property as NumericPropertyKey,
-      operator: raw.operator as HypothesisConditionOperator,
-      ...(typeof raw.targetValue === 'number' ? { targetValue: raw.targetValue } : {}),
-      ...(typeof raw.divisor === 'number' ? { divisor: raw.divisor } : {}),
+      operator: op,
+      ...(targetValue !== undefined ? { targetValue } : {}),
+      ...(divisor !== undefined ? { divisor } : {}),
       ...(typeof raw.targetProperty === 'string'
         ? { targetProperty: raw.targetProperty as NumericPropertyKey }
         : {}),
@@ -1960,7 +2798,11 @@ function parseSavedCondition(
   };
 }
 
-export function parseSavedHypothesisEntry(raw: unknown): SavedHypothesisEntry | null {
+export function parseSavedHypothesisEntry(
+  raw: unknown,
+  options?: { allowLegacyDefaults?: boolean }
+): SavedHypothesisEntry | null {
+  const allowLegacyDefaults = options?.allowLegacyDefaults ?? true;
   if (!isPlainObject(raw)) return null;
 
   let isLegacy = false;
@@ -2058,7 +2900,7 @@ export function parseSavedHypothesisEntry(raw: unknown): SavedHypothesisEntry | 
   if (!Array.isArray(rawHypUnknown.conditions)) return null;
   const conditions: HypothesisCondition[] = [];
   for (let i = 0; i < rawHypUnknown.conditions.length; i++) {
-    const parsedCond = parseSavedCondition(rawHypUnknown.conditions[i], i);
+    const parsedCond = parseSavedCondition(rawHypUnknown.conditions[i], i, allowLegacyDefaults);
     if (!parsedCond) return null;
     if (parsedCond.usedLegacyFallback) isLegacy = true;
     conditions.push(parsedCond.condition);
@@ -2285,7 +3127,7 @@ export function loadSavedHypotheses(): SavedHypothesisEntry[] {
 export function saveHypothesisEntryWithResult(
   entry: SavedHypothesisEntry
 ): HypothesisPersistenceResult {
-  const validated = parseSavedHypothesisEntry(entry);
+  const validated = parseSavedHypothesisEntry(entry, { allowLegacyDefaults: false });
   const current = loadSavedHypothesesDetailed().entries;
 
   if (!validated) {
@@ -2293,6 +3135,15 @@ export function saveHypothesisEntryWithResult(
       ok: false,
       entries: current,
       errorMessage: 'تعذر حفظ الفرضية لأن بيانات السجل غير مكتملة أو غير صالحة.',
+    };
+  }
+
+  const integrity = assessHypothesisIntegrity(validated.hypothesis);
+  if (integrity.status === 'invalid_input') {
+    return {
+      ok: false,
+      entries: current,
+      errorMessage: integrity.summary || 'تعذر حفظ الفرضية لوجود مدخلات غير صالحة.',
     };
   }
 

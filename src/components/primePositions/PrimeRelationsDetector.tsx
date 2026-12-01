@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BookOpen, GitCompare, Play } from 'lucide-react';
+import { AlertTriangle, BookOpen, GitCompare, Play, ShieldCheck } from 'lucide-react';
 import { QuranicPositionIndex } from '../../utils/quranicPositionIndex';
 import {
+  assessRelationIntegrity,
   evaluateNumericalRelation,
   getPropertiesForElementKind,
   NumericPropertyKey,
@@ -10,6 +11,7 @@ import {
   PrimeScope,
   RELATION_OPERATORS,
   RelationEvaluationResult,
+  RelationIntegrityStatus,
   RelationOperator,
   RelationQueryConfig,
 } from '../../utils/primePositionsEngine';
@@ -17,6 +19,19 @@ import { formatSurahName } from '../../utils/arabic';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { ResearchButton } from '../ui/ResearchButton';
 import { PaginationBar } from './PaginationBar';
+
+function getRelationIntegrityToneClasses(status: RelationIntegrityStatus): string {
+  switch (status) {
+    case 'independent':
+      return 'border-[#15803D]/35 bg-[#15803D]/8 text-[#15803D] dark:text-[#22C55E]';
+    case 'prefilter_circular':
+      return 'border-[#B45309]/45 bg-[#FEF3C7]/60 dark:bg-[#78350F]/25 text-[#92400E] dark:text-[#FBBF24]';
+    case 'tautological':
+      return 'border-[#BE123C]/40 bg-[#FFE4E6]/55 dark:bg-[#881337]/25 text-[#9F1239] dark:text-[#FDA4AF]';
+    case 'invalid_input':
+      return 'border-[#BE123C]/55 bg-[#FFE4E6]/75 dark:bg-[#881337]/35 text-[#9F1239] dark:text-[#FDA4AF]';
+  }
+}
 
 export const RELATION_PRESET_EXAMPLES: Array<{ label: string; config: RelationQueryConfig }> = [
   {
@@ -32,15 +47,15 @@ export const RELATION_PRESET_EXAMPLES: Array<{ label: string; config: RelationQu
     },
   },
   {
-    label: 'آية بموضع أولي وعدد حروفها أولي',
+    label: 'آية بموضع أولي: عدد كلماتها وعدد حروفها أوليان',
     config: {
       elementKind: 'verse',
       scope: 'quran',
       coordinateMode: 'local',
       onlyPrimePositioned: true,
-      propertyA: 'verse_local_pos',
+      propertyA: 'verse_word_count',
       propertyB: 'verse_char_count',
-      operator: 'second_is_prime',
+      operator: 'both_prime',
     },
   },
   {
@@ -56,16 +71,16 @@ export const RELATION_PRESET_EXAMPLES: Array<{ label: string; config: RelationQu
     },
   },
   {
-    label: 'موضع الحرف الأولي مضاعف لموضع كلمته',
+    label: 'الحرف بموضع أولي يختم كلمته (ترتيبه = عدد حروفها)',
     config: {
       elementKind: 'letter',
       scope: 'surah',
       surahNumber: 1,
       coordinateMode: 'local',
       onlyPrimePositioned: true,
-      propertyA: 'letter_local_pos',
-      propertyB: 'word_local_pos',
-      operator: 'multiple_of',
+      propertyA: 'letter_index_in_word',
+      propertyB: 'word_char_count',
+      operator: 'eq',
     },
   },
 ];
@@ -230,6 +245,21 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
 
   const requestedOffset = (page - 1) * PAGE_SIZE;
 
+  const draftIntegrity = useMemo(
+    () =>
+      assessRelationIntegrity({
+        elementKind,
+        scope,
+        surahNumber: scope === 'surah' ? surahNumber : undefined,
+        coordinateMode,
+        onlyPrimePositioned,
+        propertyA,
+        propertyB,
+        operator,
+      }),
+    [elementKind, scope, surahNumber, coordinateMode, onlyPrimePositioned, propertyA, propertyB, operator]
+  );
+
   const evaluation: RelationEvaluationResult = useMemo(
     () =>
       evaluateNumericalRelation(index, committedConfig, {
@@ -263,8 +293,19 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
               اختبار العلاقات الرياضية بين أي خاصيتين عدديتين للعناصر القرآنية وسياقها الهرمي مع عرض الحالات المتطابقة وغير المتطابقة
             </p>
           </div>
-          <span className="text-xs font-mono tabular-nums px-2.5 py-1 rounded-[4px] border border-[#C5A16A]/50 bg-[#F5F2E9] dark:bg-[#121C1B] text-[#8C6B37] dark:text-[#C5A16A] font-bold shrink-0">
-            {evaluation.matchPercentage.toFixed(2)}% تطابق
+          <span
+            data-testid="relation-result-badge"
+            className={`text-xs font-mono tabular-nums px-2.5 py-1 rounded-[4px] border font-bold shrink-0 ${
+              evaluation.integrity.isIndependentDiscovery
+                ? 'border-[#C5A16A]/50 bg-[#F5F2E9] dark:bg-[#121C1B] text-[#8C6B37] dark:text-[#C5A16A]'
+                : getRelationIntegrityToneClasses(evaluation.integrity.status)
+            }`}
+          >
+            {evaluation.integrity.isIndependentDiscovery
+              ? `علاقة مستقلة منطقياً · ${evaluation.matchPercentage.toFixed(2)}% تطابق`
+              : evaluation.integrity.status === 'invalid_input'
+                ? evaluation.integrity.label
+                : `${evaluation.integrity.label} · ${evaluation.matchPercentage.toFixed(2)}% خام`}
           </span>
         </div>
 
@@ -415,6 +456,24 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
           </div>
         </div>
 
+        {/* Live Integrity Preview */}
+        {!draftIntegrity.isIndependentDiscovery && (
+          <div className="px-4 pt-3 sm:px-6">
+            <div
+              data-testid="draft-relation-integrity-warning"
+              className={`px-3 py-2 rounded-[6px] border text-xs flex items-start gap-2 ${getRelationIntegrityToneClasses(
+                draftIntegrity.status
+              )}`}
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <div className="space-y-0.5 min-w-0">
+                <div className="font-bold">{draftIntegrity.label}</div>
+                <p className="leading-relaxed opacity-95">{draftIntegrity.summary}</p>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Action & Compact Results Telemetry */}
         <div className="px-4 py-3.5 sm:px-6 flex flex-wrap items-center justify-between gap-3 text-xs">
           <ResearchButton variant="primary" icon={<Play className="w-3.5 h-3.5" />} onClick={handleRun}>
@@ -460,6 +519,39 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
               },
             ]}
           />
+        </div>
+
+        {/* Methodological Integrity Classification Strip */}
+        <div
+          data-testid="relation-integrity-banner"
+          className={`px-4 py-3 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] text-xs flex items-start gap-2.5 ${getRelationIntegrityToneClasses(
+            evaluation.integrity.status
+          )}`}
+        >
+          {evaluation.integrity.isIndependentDiscovery ? (
+            <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
+          ) : (
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          )}
+          <div className="space-y-1 min-w-0">
+            <div className="font-bold">
+              حالة العلاقة: {evaluation.integrity.label}
+              {evaluation.integrity.isIndependentDiscovery
+                ? ` (${evaluation.matchPercentage.toFixed(2)}% تطابق)`
+                : evaluation.integrity.status === 'invalid_input'
+                  ? ' — يرجى تصحيح المدخلات غير الصالحة'
+                  : ` (${evaluation.matchPercentage.toFixed(2)}% خام — النتيجة غير معتبرة اكتشافاً مستقلاً)`}
+            </div>
+            {evaluation.integrity.issues.length > 0 ? (
+              <ul className="space-y-0.5 list-disc pr-4 opacity-95">
+                {evaluation.integrity.issues.map((issue, idx) => (
+                  <li key={`${issue.code}-${idx}`}>{issue.message}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="opacity-90">{evaluation.integrity.summary}</p>
+            )}
+          </div>
         </div>
 
         {pagedItems.length === 0 ? (

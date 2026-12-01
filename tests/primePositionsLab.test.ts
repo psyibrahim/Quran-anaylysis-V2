@@ -31,6 +31,7 @@ import {
   evaluateHypothesis,
   formatHypothesisStatement,
   assessHypothesisIntegrity,
+  assessRelationIntegrity,
   loadSavedHypothesesDetailed,
   loadSavedHypotheses,
   saveHypothesisEntryWithResult,
@@ -48,7 +49,10 @@ import {
   PrimeDistributionMap,
   computeProportionalBarWidth,
 } from '../src/components/primePositions/PrimeDistributionMap';
-import { PrimeRelationsDetector } from '../src/components/primePositions/PrimeRelationsDetector';
+import {
+  PrimeRelationsDetector,
+  RELATION_PRESET_EXAMPLES,
+} from '../src/components/primePositions/PrimeRelationsDetector';
 import {
   PrimeHypothesisLab,
   buildSavedHypothesisEntry,
@@ -1609,6 +1613,519 @@ test('16. Evaluation Memory & Performance Optimization: windowed/count-only mode
   const perfElapsed = performance.now() - perfStart;
   assert.ok(perfElapsed < 1000, `Expected 5 full-Quran letter relation scans to complete fast, took ${perfElapsed.toFixed(1)}ms`);
 });
+
+test('17. Batch 5A Integrity: Extended Hypothesis Rules, Invalid/Empty Inputs, Relation Integrity, Presets, and UI Banners', () => {
+  const hafsIndex = getCachedQuranicPositionIndex(HAFS_CORPUS, BASELINE_STANDARD_PROFILE);
+  const noop = () => {};
+
+  const baseHyp = {
+    id: 'b5a',
+    title: 'اختبار الدفعة 5A',
+    elementKind: 'verse' as const,
+    scope: 'quran' as const,
+    coordinateMode: 'local' as const,
+    onlyPrimePositioned: true,
+    logicalOperator: 'AND' as const,
+    conditions: [] as any[],
+  };
+
+  // --- A. Extended prefilter circularity on filtered prime property ---
+  assert.equal(
+    assessHypothesisIntegrity({
+      ...baseHyp,
+      conditions: [{ id: 'c1', property: 'verse_local_pos', operator: 'gt', targetValue: 1 }],
+    }).status,
+    'prefilter_circular'
+  );
+  assert.equal(
+    assessHypothesisIntegrity({
+      ...baseHyp,
+      conditions: [{ id: 'c1', property: 'verse_local_pos', operator: 'lt', targetValue: 2 }],
+    }).status,
+    'prefilter_circular'
+  );
+  assert.equal(
+    assessHypothesisIntegrity({
+      ...baseHyp,
+      conditions: [{ id: 'c1', property: 'verse_local_pos', operator: 'eq', targetValue: 4 }],
+    }).status,
+    'prefilter_circular'
+  );
+  assert.equal(
+    assessHypothesisIntegrity({
+      ...baseHyp,
+      conditions: [{ id: 'c1', property: 'verse_local_pos', operator: 'divisible_by', divisor: 4 }],
+    }).status,
+    'prefilter_circular'
+  );
+  assert.equal(
+    assessHypothesisIntegrity({
+      ...baseHyp,
+      conditions: [{ id: 'c1', property: 'verse_local_pos', operator: 'mod_eq', divisor: 6, targetValue: 4 }],
+    }).status,
+    'prefilter_circular'
+  );
+  // Zero false positives: p = 2 satisfies mod_eq 6 == 2
+  assert.equal(
+    assessHypothesisIntegrity({
+      ...baseHyp,
+      conditions: [{ id: 'c1', property: 'verse_local_pos', operator: 'mod_eq', divisor: 6, targetValue: 2 }],
+    }).status,
+    'independent'
+  );
+  // Global mode parity in Surah >= 2 (all primes > 2 are odd; in Surah >= 2 global position > 2)
+  assert.equal(
+    assessHypothesisIntegrity({
+      ...baseHyp,
+      scope: 'surah',
+      surahNumber: 2,
+      coordinateMode: 'global',
+      conditions: [{ id: 'c1', property: 'verse_global_pos', operator: 'divisible_by', divisor: 2 }],
+    }).status,
+    'prefilter_circular'
+  );
+  // In whole Quran scope, p = 2 matches so divisible_by 2 must remain independent
+  assert.equal(
+    assessHypothesisIntegrity({
+      ...baseHyp,
+      scope: 'quran',
+      coordinateMode: 'global',
+      conditions: [{ id: 'c1', property: 'verse_global_pos', operator: 'divisible_by', divisor: 2 }],
+    }).status,
+    'independent'
+  );
+
+  // --- B. Surah constants, local vs global in Surah > 1, and positive-integer domain ---
+  assert.equal(
+    assessHypothesisIntegrity({
+      ...baseHyp,
+      elementKind: 'word',
+      scope: 'surah',
+      surahNumber: 2,
+      onlyPrimePositioned: false,
+      conditions: [{ id: 'c1', property: 'surah_total_verses', operator: 'is_prime' }],
+    }).status,
+    'tautological'
+  );
+  // Comparing a varying property against a surah constant via eq_property IS independent
+  assert.equal(
+    assessHypothesisIntegrity({
+      ...baseHyp,
+      elementKind: 'verse',
+      scope: 'surah',
+      surahNumber: 2,
+      onlyPrimePositioned: false,
+      conditions: [{ id: 'c1', property: 'verse_local_pos', operator: 'eq_property', targetProperty: 'surah_number' }],
+    }).status,
+    'independent'
+  );
+  // Surah 2 local vs global equality is impossible (0%)
+  assert.equal(
+    assessHypothesisIntegrity({
+      ...baseHyp,
+      elementKind: 'verse',
+      scope: 'surah',
+      surahNumber: 2,
+      onlyPrimePositioned: false,
+      conditions: [{ id: 'c1', property: 'verse_local_pos', operator: 'eq_property', targetProperty: 'verse_global_pos' }],
+    }).status,
+    'tautological'
+  );
+  // Positive domain bounds
+  assert.equal(
+    assessHypothesisIntegrity({
+      ...baseHyp,
+      onlyPrimePositioned: false,
+      conditions: [{ id: 'c1', property: 'verse_char_count', operator: 'lt', targetValue: 1 }],
+    }).status,
+    'tautological'
+  );
+  assert.equal(
+    assessHypothesisIntegrity({
+      ...baseHyp,
+      onlyPrimePositioned: false,
+      conditions: [{ id: 'c1', property: 'verse_char_count', operator: 'mod_eq', divisor: 5, targetValue: 7 }],
+    }).status,
+    'tautological'
+  );
+
+  // --- C. Compound AND/OR same-property contradiction & tautology ---
+  assert.equal(
+    assessHypothesisIntegrity({
+      ...baseHyp,
+      onlyPrimePositioned: false,
+      logicalOperator: 'AND',
+      conditions: [
+        { id: 'c1', property: 'verse_word_count', operator: 'gt', targetValue: 5 },
+        { id: 'c2', property: 'verse_word_count', operator: 'lt', targetValue: 6 },
+      ],
+    }).status,
+    'tautological'
+  );
+  // gt 5 AND lt 7 has integer solution x = 6 -> independent
+  assert.equal(
+    assessHypothesisIntegrity({
+      ...baseHyp,
+      onlyPrimePositioned: false,
+      logicalOperator: 'AND',
+      conditions: [
+        { id: 'c1', property: 'verse_word_count', operator: 'gt', targetValue: 5 },
+        { id: 'c2', property: 'verse_word_count', operator: 'lt', targetValue: 7 },
+      ],
+    }).status,
+    'independent'
+  );
+  // CRT contradiction: divisible_by 4 AND mod_eq 2 == 1
+  assert.equal(
+    assessHypothesisIntegrity({
+      ...baseHyp,
+      onlyPrimePositioned: false,
+      logicalOperator: 'AND',
+      conditions: [
+        { id: 'c1', property: 'verse_word_count', operator: 'divisible_by', divisor: 4 },
+        { id: 'c2', property: 'verse_word_count', operator: 'mod_eq', divisor: 2, targetValue: 1 },
+      ],
+    }).status,
+    'tautological'
+  );
+  // OR tautology: gt 5 OR lt 7 covers every integer
+  assert.equal(
+    assessHypothesisIntegrity({
+      ...baseHyp,
+      onlyPrimePositioned: false,
+      logicalOperator: 'OR',
+      conditions: [
+        { id: 'c1', property: 'verse_word_count', operator: 'gt', targetValue: 5 },
+        { id: 'c2', property: 'verse_word_count', operator: 'lt', targetValue: 7 },
+      ],
+    }).status,
+    'tautological'
+  );
+  // gt 5 OR lt 5 leaves x = 5 uncovered -> independent
+  assert.equal(
+    assessHypothesisIntegrity({
+      ...baseHyp,
+      onlyPrimePositioned: false,
+      logicalOperator: 'OR',
+      conditions: [
+        { id: 'c1', property: 'verse_word_count', operator: 'gt', targetValue: 5 },
+        { id: 'c2', property: 'verse_word_count', operator: 'lt', targetValue: 5 },
+      ],
+    }).status,
+    'independent'
+  );
+
+  // --- D. Invalid / Zero / Empty Divisor & TargetValue (never silently coerced) ---
+  for (const badDivisor of [0, -2, 2.5, Number.NaN, undefined]) {
+    const invalidHyp = {
+      ...baseHyp,
+      scope: 'surah' as const,
+      surahNumber: 1,
+      onlyPrimePositioned: false,
+      conditions: [
+        { id: 'bad', property: 'verse_word_count' as const, operator: 'divisible_by' as const, divisor: badDivisor },
+      ],
+    };
+    const ev = evaluateHypothesis(hafsIndex, invalidHyp);
+    assert.equal(ev.integrity.status, 'invalid_input');
+    assert.equal(ev.integrity.isIndependentDiscovery, false);
+    assert.equal(ev.matchedCount, 0, `Invalid divisor ${String(badDivisor)} must not silently coerce to 1 or 2`);
+    assert.equal(ev.failedCount, ev.totalEvaluated);
+  }
+
+  // Saving an invalid_input hypothesis must fail cleanly without silent coercion
+  const memStorage: Record<string, string> = {};
+  const mockStorage: Storage = {
+    get length() {
+      return Object.keys(memStorage).length;
+    },
+    clear() {
+      for (const k of Object.keys(memStorage)) delete memStorage[k];
+    },
+    getItem(k: string) {
+      return Object.prototype.hasOwnProperty.call(memStorage, k) ? memStorage[k] : null;
+    },
+    key(i: number) {
+      return Object.keys(memStorage)[i] ?? null;
+    },
+    removeItem(k: string) {
+      delete memStorage[k];
+    },
+    setItem(k: string, v: string) {
+      memStorage[k] = v;
+    },
+  };
+  const badSaveHyp = {
+    ...baseHyp,
+    id: 'bad-save',
+    onlyPrimePositioned: false,
+    conditions: [
+      { id: 'bad', property: 'verse_word_count' as const, operator: 'divisible_by' as const, divisor: undefined },
+    ],
+  };
+  const badEval = evaluateHypothesis(hafsIndex, badSaveHyp);
+  const badEntry = buildSavedHypothesisEntry({
+    index: hafsIndex,
+    hypothesis: badSaveHyp,
+    evaluated: badEval,
+    activeMushafLabel: 'حفص عن عاصم',
+    activeProfileId: BASELINE_STANDARD_PROFILE.id,
+    activeProfileName: BASELINE_STANDARD_PROFILE.name,
+  });
+  const origStorage = (globalThis as { localStorage?: Storage }).localStorage;
+  try {
+    (globalThis as { localStorage?: Storage }).localStorage = mockStorage;
+    const saveAttempt = saveHypothesisEntryWithResult(badEntry);
+    assert.equal(saveAttempt.ok, false);
+    assert.equal(saveAttempt.entries.length, 0);
+  } finally {
+    if (origStorage === undefined) {
+      delete (globalThis as { localStorage?: Storage }).localStorage;
+    } else {
+      (globalThis as { localStorage?: Storage }).localStorage = origStorage;
+    }
+  }
+
+  // Legacy saved hypothesis without divisor field still loads cleanly with legacy fallback
+  const legacyParsed = parseSavedHypothesisEntry({
+    hypothesis: {
+      id: 'legacy-div',
+      title: 'قديم',
+      elementKind: 'verse',
+      scope: 'surah',
+      surahNumber: 1,
+      coordinateMode: 'local',
+      onlyPrimePositioned: false,
+      logicalOperator: 'AND',
+      conditions: [{ id: 'c1', property: 'verse_word_count', operator: 'divisible_by' }],
+    },
+    savedAt: '2026-01-01T00:00:00.000Z',
+    lastRun: {
+      mushafType: 'kufi',
+      profileId: BASELINE_STANDARD_PROFILE.id,
+      profileName: BASELINE_STANDARD_PROFILE.name,
+      totalEvaluated: 7,
+      matchedCount: 3,
+      failedCount: 4,
+      matchRate: 42.85,
+      statementText: 'قديم',
+      integrityStatus: 'independent',
+    },
+  });
+  assert.ok(legacyParsed);
+  assert.equal(legacyParsed.isLegacy, true);
+  assert.equal(legacyParsed.hypothesis.conditions[0].divisor, 2);
+
+  // --- E. Relation Integrity (assessRelationIntegrity & evaluateNumericalRelation.integrity) ---
+  // 1. Self-property comparison
+  const relSelf = evaluateNumericalRelation(hafsIndex, {
+    elementKind: 'verse',
+    scope: 'surah',
+    surahNumber: 1,
+    coordinateMode: 'local',
+    onlyPrimePositioned: false,
+    propertyA: 'verse_word_count',
+    propertyB: 'verse_word_count',
+    operator: 'eq',
+  });
+  assert.equal(relSelf.integrity.status, 'tautological');
+  assert.equal(relSelf.matchPercentage, 100);
+
+  // 2. second_is_prime ignoring propertyA vs circular prefilter
+  assert.equal(
+    assessRelationIntegrity({
+      elementKind: 'verse',
+      scope: 'quran',
+      coordinateMode: 'local',
+      onlyPrimePositioned: false,
+      propertyA: 'verse_local_pos',
+      propertyB: 'verse_char_count',
+      operator: 'second_is_prime',
+    }).status,
+    'tautological'
+  );
+  assert.equal(
+    assessRelationIntegrity({
+      elementKind: 'verse',
+      scope: 'quran',
+      coordinateMode: 'local',
+      onlyPrimePositioned: true,
+      propertyA: 'verse_char_count',
+      propertyB: 'verse_local_pos',
+      operator: 'second_is_prime',
+    }).status,
+    'prefilter_circular'
+  );
+
+  // 3. onlyPrimePositioned + both_prime / multiple_of / divides
+  assert.equal(
+    assessRelationIntegrity({
+      elementKind: 'verse',
+      scope: 'quran',
+      coordinateMode: 'local',
+      onlyPrimePositioned: true,
+      propertyA: 'verse_local_pos',
+      propertyB: 'verse_char_count',
+      operator: 'both_prime',
+    }).status,
+    'prefilter_circular'
+  );
+  const multPrimeAssessment = assessRelationIntegrity({
+    elementKind: 'letter',
+    scope: 'surah',
+    surahNumber: 1,
+    coordinateMode: 'local',
+    onlyPrimePositioned: true,
+    propertyA: 'letter_local_pos',
+    propertyB: 'word_local_pos',
+    operator: 'multiple_of',
+  });
+  assert.equal(multPrimeAssessment.status, 'prefilter_circular');
+  // Must accurately describe both 1 and the prime position itself (never falsely claim only 1)
+  assert.match(multPrimeAssessment.summary, /1 أو مع قيمة الموضع الأولي نفسه/);
+
+  assert.equal(
+    assessRelationIntegrity({
+      elementKind: 'word',
+      scope: 'quran',
+      coordinateMode: 'local',
+      onlyPrimePositioned: true,
+      propertyA: 'word_char_count',
+      propertyB: 'word_local_pos',
+      operator: 'divides',
+    }).status,
+    'prefilter_circular'
+  );
+
+  // 4. Directional hierarchical containment inequalities
+  const impossibleLetterGtWord = evaluateNumericalRelation(hafsIndex, {
+    elementKind: 'letter',
+    scope: 'surah',
+    surahNumber: 1,
+    coordinateMode: 'local',
+    onlyPrimePositioned: false,
+    propertyA: 'letter_index_in_word',
+    propertyB: 'word_char_count',
+    operator: 'gt',
+  });
+  assert.equal(impossibleLetterGtWord.integrity.status, 'tautological');
+  assert.equal(impossibleLetterGtWord.matchedCount, 0);
+
+  // Valid directions remain independent
+  assert.equal(
+    assessRelationIntegrity({
+      elementKind: 'letter',
+      scope: 'surah',
+      surahNumber: 1,
+      coordinateMode: 'local',
+      onlyPrimePositioned: false,
+      propertyA: 'letter_index_in_word',
+      propertyB: 'word_char_count',
+      operator: 'lt',
+    }).status,
+    'independent'
+  );
+  assert.equal(
+    assessRelationIntegrity({
+      elementKind: 'letter',
+      scope: 'surah',
+      surahNumber: 1,
+      coordinateMode: 'local',
+      onlyPrimePositioned: false,
+      propertyA: 'letter_index_in_word',
+      propertyB: 'word_char_count',
+      operator: 'eq',
+    }).status,
+    'independent'
+  );
+
+  // 5. Surah 1 vs Surah 2 local == global
+  assert.equal(
+    assessRelationIntegrity({
+      elementKind: 'verse',
+      scope: 'surah',
+      surahNumber: 1,
+      coordinateMode: 'local',
+      onlyPrimePositioned: false,
+      propertyA: 'verse_local_pos',
+      propertyB: 'verse_global_pos',
+      operator: 'eq',
+    }).status,
+    'tautological'
+  );
+  assert.equal(
+    assessRelationIntegrity({
+      elementKind: 'verse',
+      scope: 'surah',
+      surahNumber: 2,
+      coordinateMode: 'local',
+      onlyPrimePositioned: false,
+      propertyA: 'verse_local_pos',
+      propertyB: 'verse_global_pos',
+      operator: 'eq',
+    }).status,
+    'tautological'
+  );
+  assert.equal(
+    assessRelationIntegrity({
+      elementKind: 'verse',
+      scope: 'quran',
+      coordinateMode: 'local',
+      onlyPrimePositioned: false,
+      propertyA: 'verse_local_pos',
+      propertyB: 'verse_global_pos',
+      operator: 'eq',
+    }).status,
+    'independent'
+  );
+
+  // 6. All RELATION_PRESET_EXAMPLES must pass integrity as independent discoveries
+  assert.ok(RELATION_PRESET_EXAMPLES.length >= 4);
+  for (const preset of RELATION_PRESET_EXAMPLES) {
+    const presetAssessment = assessRelationIntegrity(preset.config);
+    assert.equal(
+      presetAssessment.status,
+      'independent',
+      `Preset "${preset.label}" must be logically independent, got ${presetAssessment.status}: ${presetAssessment.summary}`
+    );
+  }
+
+  // --- F. UI SSR checks for invalid_input and PrimeRelationsDetector integrity banner ---
+  const invalidUiHtml = renderToStaticMarkup(
+    React.createElement(PrimeHypothesisLab, {
+      index: hafsIndex,
+      activeMushafLabel: 'حفص عن عاصم',
+      activeProfileId: BASELINE_STANDARD_PROFILE.id,
+      activeProfileName: BASELINE_STANDARD_PROFILE.name,
+      onOpenInReader: noop,
+      initialHypothesis: badSaveHyp,
+    })
+  );
+  assert.match(invalidUiHtml, /مدخلات غير صالحة/);
+  assert.match(invalidUiHtml, /data-testid="draft-integrity-warning"/);
+  assert.match(invalidUiHtml, /data-testid="hypothesis-integrity-banner"/);
+
+  const circularRelUiHtml = renderToStaticMarkup(
+    React.createElement(PrimeRelationsDetector, {
+      index: hafsIndex,
+      onOpenInReader: noop,
+      activePreset: {
+        elementKind: 'verse',
+        scope: 'quran',
+        coordinateMode: 'local',
+        onlyPrimePositioned: true,
+        propertyA: 'verse_local_pos',
+        propertyB: 'verse_char_count',
+        operator: 'both_prime',
+      },
+    })
+  );
+  assert.match(circularRelUiHtml, /data-testid="relation-result-badge"/);
+  assert.match(circularRelUiHtml, /data-testid="relation-integrity-banner"/);
+  assert.match(circularRelUiHtml, /نتيجة دائرية أو مقيدة بالتصفية المسبقة/);
+  assert.match(circularRelUiHtml, /خام/);
+});
+
 
 
 

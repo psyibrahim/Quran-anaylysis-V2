@@ -70,6 +70,8 @@ function getIntegrityToneClasses(status: HypothesisIntegrityStatus): string {
       return 'border-[#B45309]/45 bg-[#FEF3C7]/60 dark:bg-[#78350F]/25 text-[#92400E] dark:text-[#FBBF24]';
     case 'tautological':
       return 'border-[#BE123C]/40 bg-[#FFE4E6]/55 dark:bg-[#881337]/25 text-[#9F1239] dark:text-[#FDA4AF]';
+    case 'invalid_input':
+      return 'border-[#BE123C]/55 bg-[#FFE4E6]/75 dark:bg-[#881337]/35 text-[#9F1239] dark:text-[#FDA4AF]';
   }
 }
 
@@ -353,6 +355,15 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
         conditions: prev.conditions.map((c) => {
           if (c.id !== id) return c;
           const next = { ...c, ...patch };
+          if (patch.operator !== undefined) {
+            const opMeta = HYPOTHESIS_OPERATORS.find((o) => o.value === patch.operator);
+            if (opMeta?.needsDivisor && !('divisor' in patch) && next.divisor === undefined) {
+              next.divisor = 2;
+            }
+            if (opMeta?.needsTargetValue && !('targetValue' in patch) && next.targetValue === undefined) {
+              next.targetValue = 0;
+            }
+          }
           if (next.operator === 'eq_property') {
             const currentTarget = next.targetProperty ?? next.property;
             if (currentTarget === next.property) {
@@ -466,8 +477,10 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
             }`}
           >
             {result.integrity.isIndependentDiscovery
-              ? `فرضية مستقلة · ${result.matchRate.toFixed(2)}% مطابقة`
-              : `${result.integrity.label} (لا يُعد اكتشافاً مستقلاً)`}
+              ? `فرضية مستقلة منطقياً · ${result.matchRate.toFixed(2)}% مطابقة`
+              : result.integrity.status === 'invalid_input'
+                ? result.integrity.label
+                : `${result.integrity.label} (لا يُعد اكتشافاً مستقلاً)`}
           </span>
         </div>
 
@@ -647,13 +660,30 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
                         <span className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">على:</span>
                         <input
                           type="number"
-                          value={cond.divisor ?? 2}
-                          onChange={(e) =>
-                            handleUpdateCondition(cond.id, {
-                              divisor: parseInt(e.target.value, 10) || 1,
-                            })
+                          min={1}
+                          step={1}
+                          aria-label="القاسم"
+                          value={
+                            cond.divisor === undefined || !Number.isFinite(cond.divisor)
+                              ? ''
+                              : cond.divisor
                           }
-                          className="w-20 px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]"
+                          onChange={(e) => {
+                            const raw = e.target.value.trim();
+                            if (raw === '') {
+                              handleUpdateCondition(cond.id, { divisor: undefined });
+                            } else {
+                              const parsed = Number(raw);
+                              handleUpdateCondition(cond.id, {
+                                divisor: Number.isFinite(parsed) ? parsed : Number.NaN,
+                              });
+                            }
+                          }}
+                          className={`w-20 px-2 py-1.5 rounded-[6px] border bg-[#FFFFFF] dark:bg-[#121C1B] text-xs font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7] ${
+                            conditionIssue?.code === 'invalid_divisor'
+                              ? 'border-[#BE123C] dark:border-[#F43F5E]'
+                              : 'border-[#DED8C9] dark:border-[#33433F]'
+                          }`}
                         />
                       </div>
                     )}
@@ -663,13 +693,29 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
                         <span className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">القيمة:</span>
                         <input
                           type="number"
-                          value={cond.targetValue ?? 0}
-                          onChange={(e) =>
-                            handleUpdateCondition(cond.id, {
-                              targetValue: parseInt(e.target.value, 10) || 0,
-                            })
+                          step={1}
+                          aria-label="القيمة"
+                          value={
+                            cond.targetValue === undefined || !Number.isFinite(cond.targetValue)
+                              ? ''
+                              : cond.targetValue
                           }
-                          className="w-24 px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]"
+                          onChange={(e) => {
+                            const raw = e.target.value.trim();
+                            if (raw === '') {
+                              handleUpdateCondition(cond.id, { targetValue: undefined });
+                            } else {
+                              const parsed = Number(raw);
+                              handleUpdateCondition(cond.id, {
+                                targetValue: Number.isFinite(parsed) ? parsed : Number.NaN,
+                              });
+                            }
+                          }}
+                          className={`w-24 px-2 py-1.5 rounded-[6px] border bg-[#FFFFFF] dark:bg-[#121C1B] text-xs font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7] ${
+                            conditionIssue?.code === 'invalid_target_value'
+                              ? 'border-[#BE123C] dark:border-[#F43F5E]'
+                              : 'border-[#DED8C9] dark:border-[#33433F]'
+                          }`}
                         />
                       </div>
                     )}
@@ -845,7 +891,9 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
               حالة الفرضية: {result.integrity.label}
               {result.integrity.isIndependentDiscovery
                 ? ` (${result.matchRate.toFixed(2)}% مطابقة)`
-                : ' — النتيجة غير معتبرة اكتشافاً مستقلاً'}
+                : result.integrity.status === 'invalid_input'
+                  ? ' — يرجى تصحيح المدخلات غير الصالحة'
+                  : ' — النتيجة غير معتبرة اكتشافاً مستقلاً'}
             </div>
             {result.integrity.issues.length > 0 ? (
               <ul className="space-y-0.5 list-disc pr-4 opacity-95">
