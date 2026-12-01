@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   BookOpen,
   GitCompare,
+  Info,
   Layers,
   Play,
   ShieldCheck,
@@ -13,6 +14,7 @@ import {
   assessHierarchicalRepetition,
   assessRelationIntegrity,
   assessSmallSampleSensitivity,
+  BASELINE_METHODOLOGY_NOTE,
   DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG,
   describeEvaluationDenominator,
   evaluateNumericalRelation,
@@ -45,6 +47,14 @@ function getRelationIntegrityToneClasses(status: RelationIntegrityStatus): strin
     case 'invalid_input':
       return 'border-[#BE123C]/55 bg-[#FFE4E6]/75 dark:bg-[#881337]/35 text-[#9F1239] dark:text-[#FDA4AF]';
   }
+}
+
+function formatSignedPercentagePoints(diff: number): string {
+  if (Math.abs(diff) < 0.0005) {
+    return '0.00';
+  }
+  const absFormatted = Math.abs(diff).toFixed(2);
+  return diff > 0 ? `+${absFormatted}` : `−${absFormatted}`;
 }
 
 export const RELATION_PRESET_EXAMPLES: Array<{ label: string; config: RelationQueryConfig }> = [
@@ -344,26 +354,69 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
     ]
   );
 
-  const smallSampleAssessment = useMemo(
-    () =>
-      evaluation.integrity.status === 'invalid_input'
-        ? null
-        : assessSmallSampleSensitivity(
-            evaluation.totalCount,
-            smallSampleThreshold,
-            denomInfo.denominatorLabel
-          ),
-    [evaluation.integrity.status, evaluation.totalCount, smallSampleThreshold, denomInfo.denominatorLabel]
-  );
+  const isInvalidInput = evaluation.integrity.status === 'invalid_input';
+  const isBlockedBaseline =
+    baselineComparison?.status === 'invalid_definition' ||
+    baselineComparison?.status === 'circular_definition' ||
+    baselineComparison?.status === 'tautological_definition';
+
+  const smallSampleItems = useMemo(() => {
+    if (isInvalidInput) return [];
+    const items: Array<{ label: string; sampleSize: number; shift: number }> = [];
+
+    const mainAssessment = assessSmallSampleSensitivity(
+      evaluation.totalCount,
+      smallSampleThreshold,
+      denomInfo.denominatorShortLabel
+    );
+    if (mainAssessment.isSmallSample && mainAssessment.singleItemShiftPercentagePoints !== null) {
+      items.push({
+        label: denomInfo.denominatorShortLabel,
+        sampleSize: mainAssessment.sampleSize,
+        shift: mainAssessment.singleItemShiftPercentagePoints,
+      });
+    }
+
+    if (baselineComparison && !isBlockedBaseline && baselineComparison.nonPrimeGroup.hasEnoughElements) {
+      const nonPrimeAssessment = assessSmallSampleSensitivity(
+        baselineComparison.nonPrimeGroup.totalCount,
+        smallSampleThreshold,
+        'المواضع غير الأولية'
+      );
+      if (
+        nonPrimeAssessment.isSmallSample &&
+        nonPrimeAssessment.singleItemShiftPercentagePoints !== null
+      ) {
+        items.push({
+          label: 'المواضع غير الأولية',
+          sampleSize: nonPrimeAssessment.sampleSize,
+          shift: nonPrimeAssessment.singleItemShiftPercentagePoints,
+        });
+      }
+    }
+
+    return items;
+  }, [
+    isInvalidInput,
+    evaluation.totalCount,
+    smallSampleThreshold,
+    denomInfo.denominatorShortLabel,
+    baselineComparison,
+    isBlockedBaseline,
+  ]);
 
   const hierarchyAssessment = useMemo(() => {
-    if (evaluation.integrity.status === 'invalid_input') return null;
+    if (isInvalidInput) return null;
     const usedProps: NumericPropertyKey[] =
       committedConfig.operator === 'second_is_prime'
         ? [committedConfig.propertyB]
         : [committedConfig.propertyA, committedConfig.propertyB];
     return assessHierarchicalRepetition(committedConfig.elementKind, usedProps);
-  }, [evaluation.integrity.status, committedConfig]);
+  }, [isInvalidInput, committedConfig]);
+
+  const hasBaselineDiff = Boolean(
+    baselineComparison?.isComparable && baselineComparison.differencePercentagePoints !== null
+  );
 
   const activeTotalCount =
     resultTab === 'matched' ? evaluation.matchedCount : evaluation.unmatchedCount;
@@ -375,38 +428,24 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
   const isWarsh = index.mushafType === 'madani';
   const quranFontClass = isWarsh ? 'font-quran-warsh' : 'font-quran-hafs';
 
+  const statusLabel = evaluation.integrity.isIndependentDiscovery
+    ? 'علاقة مستقلة منطقياً'
+    : evaluation.integrity.label;
+
+  const conciseIntegritySummary = evaluation.integrity.isIndependentDiscovery
+    ? 'الخاصيتان متمايزتان ولا تعتمد النتيجة على التصفية المسبقة.'
+    : evaluation.integrity.summary;
+
   return (
     <div className="space-y-4">
       <section className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] overflow-hidden">
-        <div className="px-4 py-4 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1 min-w-0">
-            <h2 className="text-lg font-bold font-sans-arabic text-[#122B2A] dark:text-[#F4F0E7]">
-              كاشف العلاقات العددية بين المواضع والخصائص
-            </h2>
-            <p className="text-xs text-[#162E2D] dark:text-[#B7C1BC]">
-              اختبار العلاقات الرياضية بين أي خاصيتين عدديتين للعناصر القرآنية وسياقها الهرمي مع عرض الحالات المتطابقة وغير المتطابقة
-            </p>
-          </div>
-          <span
-            data-testid="relation-result-badge"
-            className={`text-xs font-mono tabular-nums px-2.5 py-1 rounded-[4px] border font-bold shrink-0 ${
-              evaluation.integrity.isIndependentDiscovery
-                ? 'border-[#C5A16A]/50 bg-[#F5F2E9] dark:bg-[#121C1B] text-[#8C6B37] dark:text-[#C5A16A]'
-                : getRelationIntegrityToneClasses(evaluation.integrity.status)
-            }`}
-          >
-            {evaluation.integrity.status === 'invalid_input'
-              ? evaluation.integrity.label
-              : !denomInfo.hasElements
-                ? `${
-                    evaluation.integrity.isIndependentDiscovery
-                      ? 'علاقة مستقلة منطقياً'
-                      : evaluation.integrity.label
-                  } · غير متاح — لا توجد عناصر كافية للحساب (المقام = 0)`
-                : evaluation.integrity.isIndependentDiscovery
-                  ? `علاقة مستقلة منطقياً · ${evaluation.matchPercentage.toFixed(2)}% تطابق (${denomInfo.ratioText} ${denomInfo.denominatorShortLabel})`
-                  : `${evaluation.integrity.label} · ${evaluation.matchPercentage.toFixed(2)}% خام (${denomInfo.ratioText} ${denomInfo.denominatorShortLabel})`}
-          </span>
+        <div className="px-4 py-3.5 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F]">
+          <h2 className="text-lg font-bold font-sans-arabic text-[#122B2A] dark:text-[#F4F0E7]">
+            كاشف العلاقات العددية بين المواضع والخصائص
+          </h2>
+          <p className="text-xs text-[#4D6260] dark:text-[#8B9B96] mt-0.5">
+            فحص العلاقات الرياضية بين خاصيتين عدديتين للوحدات القرآنية مع تقييم سلامة التعريف والمقارنة المرجعية.
+          </p>
         </div>
 
         {/* Presets & Scope Controls (hidden when hosted in sidebar workspace) */}
@@ -503,7 +542,7 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
         )}
 
         {/* Property A, Operator, Property B Band */}
-        <div className="px-4 py-4 sm:px-6 bg-[#F5F2E9] dark:bg-[#121C1B] border-b border-[#DED8C9] dark:border-[#33433F] grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="px-4 py-3.5 sm:px-6 bg-[#F5F2E9] dark:bg-[#121C1B] border-b border-[#DED8C9] dark:border-[#33433F] grid grid-cols-1 md:grid-cols-3 gap-3">
           <div className="space-y-1 min-w-0">
             <label className="block text-xs font-bold text-[#122B2A] dark:text-[#F4F0E7]">
               الخاصية الأولى:
@@ -556,26 +595,8 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
           </div>
         </div>
 
-        {/* Live Integrity Preview */}
-        {!draftIntegrity.isIndependentDiscovery && (
-          <div className="px-4 pt-3 sm:px-6">
-            <div
-              data-testid="draft-relation-integrity-warning"
-              className={`px-3 py-2 rounded-[6px] border text-xs flex items-start gap-2 ${getRelationIntegrityToneClasses(
-                draftIntegrity.status
-              )}`}
-            >
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              <div className="space-y-0.5 min-w-0">
-                <div className="font-bold">{draftIntegrity.label}</div>
-                <p className="leading-relaxed opacity-95">{draftIntegrity.summary}</p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Action & Compact Results Telemetry */}
-        <div className="px-4 py-3.5 sm:px-6 flex flex-wrap items-center justify-between gap-3 text-xs">
+        {/* Action Bar */}
+        <div className="px-4 py-3 sm:px-6 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex flex-wrap items-center gap-3">
             <ResearchButton variant="primary" icon={<Play className="w-3.5 h-3.5" />} onClick={handleRun}>
               فحص العلاقة العددية
@@ -591,7 +612,7 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
                 className="accent-[#1A5C5C]"
               />
               <span className={!onlyPrimePositioned && !committedConfig.onlyPrimePositioned ? 'opacity-60' : ''}>
-                مقارنة مرجعية بخط الأساس (الأولية مقابل غير الأولية)
+                المقارنة المرجعية بخط الأساس
               </span>
             </label>
 
@@ -599,7 +620,7 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
               className="inline-flex items-center gap-1.5 text-[11px] text-[#4D6260] dark:text-[#8B9B96] px-1"
               title={DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG.rationale}
             >
-              <span>حد تنبيه العينة التفسيري (≤):</span>
+              <span>حد تنبيه العينة (≤):</span>
               <input
                 type="number"
                 data-testid="relation-small-sample-threshold-input"
@@ -614,44 +635,212 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
               />
             </label>
           </div>
-
-          <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums">
-            <span>
-              المفحوص ({denomInfo.denominatorShortLabel}):{' '}
-              <strong className="text-[#122B2A] dark:text-[#F4F0E7]">{evaluation.totalCount.toLocaleString()}</strong>
-            </span>
-            <span>
-              المتطابقة:{' '}
-              <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">{evaluation.matchedCount.toLocaleString()}</strong>{' '}
-              <span className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">
-                (
-                {evaluation.integrity.status !== 'invalid_input' && denomInfo.hasElements
-                  ? `${evaluation.matchPercentage.toFixed(2)}%`
-                  : 'غير متاحة'}
-                )
-              </span>
-            </span>
-            <span>
-              غير المتطابقة:{' '}
-              <strong className="text-[#8C6B37] dark:text-[#C5A16A]">{evaluation.unmatchedCount.toLocaleString()}</strong>
-            </span>
-          </div>
         </div>
 
         {hasPendingChanges && (
-          <div className="px-4 pb-3.5 sm:px-6">
+          <div className="px-4 pb-3 sm:px-6 space-y-2">
             <div
               data-testid="relation-pending-changes-notice"
               className="px-3 py-2 rounded-[6px] border border-[#C5A16A]/55 bg-[#F5F2E9] dark:bg-[#121C1B] text-xs text-[#8C6B37] dark:text-[#C5A16A]"
             >
-              توجد تعديلات في إعدادات العلاقة أو نطاقها لم تُطبَّق بعد؛ النتائج المعروضة أدناه تخص التشغيل السابق حتى تضغط «فحص العلاقة العددية».
+              توجد تعديلات غير مطبّقة؛ النتائج أدناه تخص الفحص السابق حتى تضغط «فحص العلاقة العددية».
             </div>
+
+            {!draftIntegrity.isIndependentDiscovery && (
+              <div
+                data-testid="draft-relation-integrity-warning"
+                className={`px-3 py-2 rounded-[6px] border text-xs flex items-center gap-2 ${getRelationIntegrityToneClasses(
+                  draftIntegrity.status
+                )}`}
+              >
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>
+                  <strong>معاينة المسودة:</strong> {draftIntegrity.label} — {draftIntegrity.summary}
+                </span>
+              </div>
+            )}
           </div>
         )}
       </section>
 
-      {/* Results Switcher & Table */}
+      {/* Primary Results Summary + Baseline + Collapsible Methodological Details + Elements Table */}
       <section className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] overflow-hidden">
+        {/* Primary Summary Block */}
+        <div
+          data-testid="relation-integrity-banner"
+          className="px-4 py-4 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span
+                data-testid="relation-result-badge"
+                className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-[4px] border font-bold ${getRelationIntegrityToneClasses(
+                  evaluation.integrity.status
+                )}`}
+              >
+                {evaluation.integrity.isIndependentDiscovery ? (
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>{statusLabel}</span>
+              </span>
+              <span className="text-xs text-[#162E2D] dark:text-[#B7C1BC] leading-relaxed">
+                {conciseIntegritySummary}
+              </span>
+            </div>
+          </div>
+
+          {/* Primary KPI Strip */}
+          <div
+            className={`grid grid-cols-1 gap-2.5 ${
+              hasBaselineDiff ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+            }`}
+          >
+            <div className="px-3 py-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B]">
+              <div className="text-[11px] font-medium text-[#4D6260] dark:text-[#8B9B96]">
+                التطابقات / المقام ({denomInfo.denominatorShortLabel})
+              </div>
+              <div className="mt-1 text-sm font-mono tabular-nums font-bold text-[#122B2A] dark:text-[#F4F0E7]">
+                {isInvalidInput
+                  ? 'غير متاح'
+                  : !denomInfo.hasElements
+                    ? 'غير متاح — لا توجد عناصر كافية للحساب (المقام = 0)'
+                    : `${evaluation.matchedCount.toLocaleString()} / ${evaluation.totalCount.toLocaleString()}`}
+              </div>
+            </div>
+
+            <div className="px-3 py-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B]">
+              <div className="text-[11px] font-medium text-[#4D6260] dark:text-[#8B9B96]">
+                النسبة ({denomInfo.denominatorShortLabel})
+              </div>
+              <div className="mt-1 text-sm font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
+                {isInvalidInput || !denomInfo.hasElements
+                  ? 'غير متاحة'
+                  : `${evaluation.matchPercentage.toFixed(2)}%${
+                      evaluation.integrity.isIndependentDiscovery ? ' تطابق' : ' خام'
+                    }`}
+              </div>
+            </div>
+
+            {hasBaselineDiff && baselineComparison?.differencePercentagePoints !== null && (
+              <div
+                data-testid="relation-baseline-diff-summary"
+                className="px-3 py-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B]"
+              >
+                <div className="text-[11px] font-medium text-[#4D6260] dark:text-[#8B9B96]">
+                  الفرق الوصفي بين النسبتين (الأولية − غير الأولية)
+                </div>
+                <div className="mt-1 text-sm font-mono tabular-nums font-bold text-[#122B2A] dark:text-[#F4F0E7]">
+                  {formatSignedPercentagePoints(baselineComparison.differencePercentagePoints)} نقطة مئوية
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Deduplicated Small-Sample Alert */}
+          {smallSampleItems.length > 0 && (
+            <div
+              data-testid="relation-small-sample-warning"
+              className="px-3 py-2 rounded-[6px] border border-[#C5A16A]/50 bg-[#F5F2E9]/80 dark:bg-[#121C1B]/80 text-xs text-[#122B2A] dark:text-[#F4F0E7] flex items-start gap-2"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#8C6B37] dark:text-[#C5A16A]" />
+              <div className="space-y-0.5 min-w-0">
+                {smallSampleItems.map((item, idx) => (
+                  <p key={`${item.label}-${idx}`} className="leading-relaxed">
+                    <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">
+                      عينة صغيرة ({item.label}):
+                    </span>{' '}
+                    المقام ={' '}
+                    <span className="font-mono tabular-nums font-bold">
+                      {item.sampleSize.toLocaleString()}
+                    </span>{' '}
+                    — تغيّر عنصر واحد يبدّل النسبة بمقدار{' '}
+                    <span className="font-mono tabular-nums font-bold">
+                      {item.shift.toFixed(2)} نقطة مئوية
+                    </span>
+                    .
+                  </p>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Concise 1-Line Hierarchical Dependency Notice */}
+          {hierarchyAssessment?.hasInheritedProperties && (
+            <div
+              data-testid="relation-hierarchy-warning"
+              className="px-3 py-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#14201F] text-xs text-[#162E2D] dark:text-[#B7C1BC] flex items-start gap-2"
+            >
+              <Layers className="w-4 h-4 shrink-0 mt-0.5 text-[#1A5C5C] dark:text-[#79A9A0]" />
+              <p className="leading-relaxed">
+                <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">تجميع هرمي:</strong> الحساب على مستوى «
+                {hierarchyAssessment.evaluationLevelLabel}» بخصائص موروثة (
+                {hierarchyAssessment.inheritedProperties.map((p) => p.shortLabel).join('، ')})؛ التكرارات ليست ملاحظات مستقلة.
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Baseline Comparison 3-Row Table (deduplicated: single diff & warnings live above, methodology below) */}
+        {baselineComparison && (
+          <BaselineComparisonPanel
+            comparison={baselineComparison}
+            testId="relation-baseline-comparison"
+            subjectLabel="العلاقة"
+            smallSampleThreshold={smallSampleThreshold}
+            hideDiffSummary
+            hideSmallSampleNotices
+            hideMethodologyDetails
+          />
+        )}
+
+        {/* Single Collapsible Methodological Details Section */}
+        <div className="px-4 py-2.5 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2]/70 dark:bg-[#121C1B]/50">
+          <details
+            data-testid="relation-methodology-details"
+            className="text-xs text-[#4D6260] dark:text-[#8B9B96]"
+          >
+            <summary className="inline-flex items-center gap-1.5 cursor-pointer font-bold text-[#162E2D] dark:text-[#B7C1BC] hover:text-[#1A5C5C] dark:hover:text-[#79A9A0] focus-visible:outline-2 focus-visible:outline-[#1A5C5C]">
+              <Info className="w-3.5 h-3.5 shrink-0" />
+              <span>تفاصيل منهجية وحدود التفسير</span>
+            </summary>
+            <div className="mt-2.5 pt-2.5 border-t border-[#DED8C9]/80 dark:border-[#33433F]/80 space-y-2 leading-relaxed text-[#162E2D] dark:text-[#B7C1BC]">
+              <div>
+                <span className="font-bold text-[#122B2A] dark:text-[#F4F0E7]">الاستقلال المنطقي وسلامة التعريف: </span>
+                <span>{evaluation.integrity.summary}</span>
+                {evaluation.integrity.issues.length > 1 && (
+                  <ul className="mt-1 list-disc pr-4 space-y-0.5">
+                    {evaluation.integrity.issues.map((issue, idx) => (
+                      <li key={`${issue.code}-${idx}`}>{issue.message}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              {hierarchyAssessment?.hasInheritedProperties && hierarchyAssessment.warningMessage && (
+                <div>
+                  <span className="font-bold text-[#122B2A] dark:text-[#F4F0E7]">التبعية البنيوية والهرمية: </span>
+                  <span>{hierarchyAssessment.warningMessage}</span>
+                </div>
+              )}
+
+              <div>
+                <span className="font-bold text-[#122B2A] dark:text-[#F4F0E7]">طبيعة خط الأساس وحدود الاستدلال: </span>
+                <span>{baselineComparison?.methodologyNote || BASELINE_METHODOLOGY_NOTE}</span>
+              </div>
+
+              <div>
+                <span className="font-bold text-[#122B2A] dark:text-[#F4F0E7]">
+                  حد تنبيه العينة الصغيرة (الحد النشط ≤ {smallSampleThreshold.toLocaleString()}):{' '}
+                </span>
+                <span>{DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG.rationale}</span>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        {/* Elements Table Header & Filter */}
         <div className="px-4 py-3.5 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-sm font-bold text-[#122B2A] dark:text-[#F4F0E7]">
             <GitCompare className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
@@ -676,88 +865,6 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
             ]}
           />
         </div>
-
-        {/* Methodological Integrity Classification Strip */}
-        <div
-          data-testid="relation-integrity-banner"
-          className={`px-4 py-3 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] text-xs flex items-start gap-2.5 ${getRelationIntegrityToneClasses(
-            evaluation.integrity.status
-          )}`}
-        >
-          {evaluation.integrity.isIndependentDiscovery ? (
-            <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
-          ) : (
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-          )}
-          <div className="space-y-1 min-w-0">
-            <div className="font-bold">
-              حالة العلاقة: {evaluation.integrity.label}
-              {evaluation.integrity.status === 'invalid_input'
-                ? ' — يرجى تصحيح المدخلات غير الصالحة'
-                : !denomInfo.hasElements
-                  ? ` — النسبة غير متاحة (المقام = 0 ${denomInfo.denominatorShortLabel})`
-                  : evaluation.integrity.isIndependentDiscovery
-                    ? ` (${evaluation.matchPercentage.toFixed(2)}% تطابق — ${evaluation.matchedCount.toLocaleString()} من ${evaluation.totalCount.toLocaleString()} ${denomInfo.denominatorShortLabel})`
-                    : ` (${evaluation.matchPercentage.toFixed(2)}% خام — ${evaluation.matchedCount.toLocaleString()} من ${evaluation.totalCount.toLocaleString()} ${denomInfo.denominatorShortLabel} — النتيجة غير معتبرة اكتشافاً مستقلاً)`}
-            </div>
-            {evaluation.integrity.issues.length > 0 ? (
-              <ul className="space-y-0.5 list-disc pr-4 opacity-95">
-                {evaluation.integrity.issues.map((issue, idx) => (
-                  <li key={`${issue.code}-${idx}`}>{issue.message}</li>
-                ))}
-              </ul>
-            ) : (
-              <p className="opacity-90">{evaluation.integrity.summary}</p>
-            )}
-          </div>
-        </div>
-
-        {smallSampleAssessment?.isSmallSample && smallSampleAssessment.warningMessage && (
-          <div
-            data-testid="relation-small-sample-warning"
-            className="px-4 py-3 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#F5F2E9]/70 dark:bg-[#121C1B]/70 text-xs text-[#122B2A] dark:text-[#F4F0E7] flex items-start gap-2.5"
-          >
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#8C6B37] dark:text-[#C5A16A]" />
-            <div className="space-y-1 min-w-0">
-              <div className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">
-                تنبيه حساسية العينة الصغيرة (المقام = {evaluation.totalCount.toLocaleString()}{' '}
-                {denomInfo.denominatorShortLabel})
-              </div>
-              <p className="leading-relaxed text-[#162E2D] dark:text-[#B7C1BC]">
-                {smallSampleAssessment.warningMessage}
-              </p>
-              <p className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">
-                {smallSampleAssessment.rationale}
-              </p>
-            </div>
-          </div>
-        )}
-
-        {hierarchyAssessment?.hasInheritedProperties && hierarchyAssessment.warningMessage && (
-          <div
-            data-testid="relation-hierarchy-warning"
-            className="px-4 py-3 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#14201F] text-xs text-[#122B2A] dark:text-[#F4F0E7] flex items-start gap-2.5"
-          >
-            <Layers className="w-4 h-4 shrink-0 mt-0.5 text-[#1A5C5C] dark:text-[#79A9A0]" />
-            <div className="space-y-1 min-w-0">
-              <div className="font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
-                {hierarchyAssessment.warningTitle}
-              </div>
-              <p className="leading-relaxed text-[#162E2D] dark:text-[#B7C1BC]">
-                {hierarchyAssessment.warningMessage}
-              </p>
-            </div>
-          </div>
-        )}
-
-        {baselineComparison && (
-          <BaselineComparisonPanel
-            comparison={baselineComparison}
-            testId="relation-baseline-comparison"
-            subjectLabel="العلاقة"
-            smallSampleThreshold={smallSampleThreshold}
-          />
-        )}
 
         {pagedItems.length === 0 ? (
           <div className="p-8 text-center text-sm text-[#162E2D] dark:text-[#B7C1BC]">

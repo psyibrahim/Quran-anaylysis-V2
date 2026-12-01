@@ -2794,9 +2794,12 @@ test('19. Batch 5C Interpretive Safeguards: Denominator Clarity, Small Samples, 
   assert.doesNotMatch(emptyBaselineHtml, /0\.00 نقطة مئوية/);
 
   assert.match(fatihahVersesHtml, /\(الأولية − غير الأولية\)/);
-  assert.match(fatihahVersesHtml, /نسبة المطابقة \(من المجموعة الأولية\)/);
-  assert.match(fatihahVersesHtml, /نسبة المطابقة \(من غير الأولية\)/);
-  assert.match(fatihahVersesHtml, /المطابقة \(من المجتمع الكامل\)/);
+  assert.match(fatihahVersesHtml, /عدد التطابقات/);
+  assert.match(fatihahVersesHtml, /المقام/);
+  assert.match(fatihahVersesHtml, /النسبة/);
+  assert.match(fatihahVersesHtml, /data-testid="hypothesis-baseline-comparison-prime-group"/);
+  assert.match(fatihahVersesHtml, /data-testid="hypothesis-baseline-comparison-non-prime-group"/);
+  assert.match(fatihahVersesHtml, /data-testid="hypothesis-baseline-comparison-full-population"/);
 
   // --- G. UI Checks: PrimeDistributionMap (Scale Distinction, Short Surah Indicators, Sort Warning) ---
   const distPercentSortHtml = renderToStaticMarkup(
@@ -3317,6 +3320,209 @@ test('21. Post-5D Fixes: Level-Scoped prefilter_sum_even_composite & Tautologica
   );
   assert.match(tautologicalUiHtml, /المقارنة المرجعية غير متاحة لهذا التعريف/);
   assert.doesNotMatch(tautologicalUiHtml, /100\.00% −/);
+});
+
+test('22. UI Density Optimization for Relation Results: All 6 Display States, Single Diff, Collapsible Methodology & Zero Duplication', () => {
+  const hafsIndex = getCachedQuranicPositionIndex(HAFS_CORPUS, BASELINE_STANDARD_PROFILE);
+  const noop = () => {};
+
+  const countMatches = (html: string, pattern: RegExp): number => {
+    const flags = pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`;
+    return (html.match(new RegExp(pattern.source, flags)) ?? []).length;
+  };
+
+  // --- (a) Independent relation with baseline + small sample (Al-Fatihah local verses) ---
+  const independentSmallHtml = renderToStaticMarkup(
+    React.createElement(PrimeRelationsDetector, {
+      index: hafsIndex,
+      onOpenInReader: noop,
+      defaultShowBaselineComparison: true,
+      activePreset: {
+        elementKind: 'verse',
+        scope: 'surah',
+        surahNumber: 1,
+        coordinateMode: 'local',
+        onlyPrimePositioned: true,
+        propertyA: 'verse_word_count',
+        propertyB: 'verse_char_count',
+        operator: 'sum_is_prime',
+      },
+    })
+  );
+  assert.match(independentSmallHtml, /data-testid="relation-result-badge"[^>]*>.*علاقة مستقلة منطقياً/);
+  assert.match(independentSmallHtml, /data-testid="relation-baseline-diff-summary"/);
+  // Percentage-point diff header appears ONCE only
+  assert.equal(countMatches(independentSmallHtml, /الفرق الوصفي بين النسبتين/), 1);
+  // 3-row baseline table present with exact row test IDs & column headers
+  assert.match(independentSmallHtml, /data-testid="relation-baseline-comparison-prime-group"/);
+  assert.match(independentSmallHtml, /data-testid="relation-baseline-comparison-non-prime-group"/);
+  assert.match(independentSmallHtml, /data-testid="relation-baseline-comparison-full-population"/);
+  assert.match(independentSmallHtml, /عدد التطابقات/);
+  // Small sample alerts shown once per small group without duplicating prime group shift or repeating threshold rationale outside <details>
+  assert.match(independentSmallHtml, /data-testid="relation-small-sample-warning"/);
+  assert.doesNotMatch(
+    independentSmallHtml,
+    /data-testid="relation-baseline-comparison-small-sample-warning"/
+  );
+  assert.equal(countMatches(independentSmallHtml, /تغيّر عنصر واحد يبدّل النسبة/), 2);
+  const plainIndependentText = independentSmallHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.match(plainIndependentText, /المقام = 4 .*25\.00 نقطة مئوية/);
+  assert.match(plainIndependentText, /المقام = 3 .*33\.33 نقطة مئوية/);
+  // Collapsible methodological details closed by default, contains rationale inside <details> only (plus input tooltip)
+  assert.match(independentSmallHtml, /<details data-testid="relation-methodology-details"/);
+  assert.doesNotMatch(independentSmallHtml, /<details data-testid="relation-methodology-details" open/);
+  const detailsBodyMatch = independentSmallHtml.match(
+    /<details data-testid="relation-methodology-details"[\s\S]*?<\/details>/
+  );
+  assert.ok(detailsBodyMatch, 'collapsible methodology details should exist');
+  assert.match(detailsBodyMatch[0], /ليس معياراً إحصائياً/);
+  const htmlWithoutInputTitleAndDetails = independentSmallHtml
+    .replace(/title="[^"]*"/g, '')
+    .replace(/<details data-testid="relation-methodology-details"[\s\S]*?<\/details>/g, '');
+  assert.doesNotMatch(htmlWithoutInputTitleAndDetails, /ليس معياراً إحصائياً/);
+  // Elements verification table preserved
+  assert.match(independentSmallHtml, /سجل الحالات المفحوصة/);
+  assert.match(independentSmallHtml, /التحقق الحسابي/);
+
+  // --- (b) Circular relation (prefilter_circular) ---
+  const circularHtml = renderToStaticMarkup(
+    React.createElement(PrimeRelationsDetector, {
+      index: hafsIndex,
+      onOpenInReader: noop,
+      defaultShowBaselineComparison: true,
+      activePreset: {
+        elementKind: 'verse',
+        scope: 'quran',
+        coordinateMode: 'local',
+        onlyPrimePositioned: true,
+        propertyA: 'verse_local_pos',
+        propertyB: 'verse_char_count',
+        operator: 'both_prime',
+      },
+    })
+  );
+  assert.match(circularHtml, /نتيجة دائرية أو مقيدة بالتصفية المسبقة/);
+  assert.match(circularHtml, /خام/);
+  assert.doesNotMatch(circularHtml, /data-testid="relation-baseline-diff-summary"/);
+  assert.doesNotMatch(circularHtml, /data-testid="relation-baseline-comparison-prime-group"/);
+  assert.equal(countMatches(circularHtml, /المقارنة المرجعية غير متاحة لهذا التعريف/), 1);
+
+  // --- (c) Tautological relation ---
+  const tautologicalHtml = renderToStaticMarkup(
+    React.createElement(PrimeRelationsDetector, {
+      index: hafsIndex,
+      onOpenInReader: noop,
+      defaultShowBaselineComparison: true,
+      activePreset: {
+        elementKind: 'verse',
+        scope: 'quran',
+        coordinateMode: 'local',
+        onlyPrimePositioned: true,
+        propertyA: 'verse_word_count',
+        propertyB: 'verse_word_count',
+        operator: 'eq',
+      },
+    })
+  );
+  assert.match(tautologicalHtml, /علاقة حتمية أو غير مقارنة بحكم التعريف/);
+  assert.match(tautologicalHtml, /100\.00% خام/);
+  assert.doesNotMatch(tautologicalHtml, /data-testid="relation-baseline-diff-summary"/);
+  assert.equal(countMatches(tautologicalHtml, /المقارنة المرجعية غير متاحة لهذا التعريف/), 1);
+
+  // --- (d) Invalid input ---
+  const invalidHtml = renderToStaticMarkup(
+    React.createElement(PrimeRelationsDetector, {
+      index: hafsIndex,
+      onOpenInReader: noop,
+      defaultShowBaselineComparison: true,
+      activePreset: {
+        elementKind: 'verse',
+        scope: 'surah',
+        surahNumber: 1,
+        coordinateMode: 'local',
+        onlyPrimePositioned: true,
+        propertyA: 'word_char_count',
+        propertyB: 'verse_char_count',
+        operator: 'eq',
+      },
+    })
+  );
+  assert.match(invalidHtml, /مدخلات غير صالحة للاستكشاف/);
+  assert.match(invalidHtml, /غير متاح/);
+  assert.doesNotMatch(invalidHtml, /0\.00%/);
+  assert.doesNotMatch(invalidHtml, /data-testid="relation-small-sample-warning"/);
+  assert.doesNotMatch(invalidHtml, /data-testid="relation-hierarchy-warning"/);
+
+  // --- (e) Large sample (Quran-wide local words) hides small sample notice cleanly ---
+  const largeSampleHtml = renderToStaticMarkup(
+    React.createElement(PrimeRelationsDetector, {
+      index: hafsIndex,
+      onOpenInReader: noop,
+      defaultShowBaselineComparison: true,
+      activePreset: {
+        elementKind: 'word',
+        scope: 'quran',
+        coordinateMode: 'local',
+        onlyPrimePositioned: true,
+        propertyA: 'word_local_pos',
+        propertyB: 'word_char_count',
+        operator: 'eq',
+      },
+    })
+  );
+  assert.doesNotMatch(largeSampleHtml, /data-testid="relation-small-sample-warning"/);
+  assert.equal(countMatches(largeSampleHtml, /الفرق الوصفي بين النسبتين/), 1);
+
+  // --- (f) Missing / unavailable baseline states ---
+  // f1. onlyPrimePositioned = false disables baseline panel and diff KPI
+  const fullScopeNoBaselineHtml = renderToStaticMarkup(
+    React.createElement(PrimeRelationsDetector, {
+      index: hafsIndex,
+      onOpenInReader: noop,
+      defaultShowBaselineComparison: true,
+      activePreset: {
+        elementKind: 'verse',
+        scope: 'quran',
+        coordinateMode: 'local',
+        onlyPrimePositioned: false,
+        propertyA: 'verse_word_count',
+        propertyB: 'verse_char_count',
+        operator: 'both_prime',
+      },
+    })
+  );
+  assert.doesNotMatch(fullScopeNoBaselineHtml, /data-testid="relation-baseline-comparison"/);
+  assert.doesNotMatch(fullScopeNoBaselineHtml, /data-testid="relation-baseline-diff-summary"/);
+
+  // f2. Zero prime elements (Surah 108 global verses) shows unavailable denominator & unavailable baseline without diff KPI or fake 0.00%
+  const zeroPrimeBaselineHtml = renderToStaticMarkup(
+    React.createElement(PrimeRelationsDetector, {
+      index: hafsIndex,
+      onOpenInReader: noop,
+      defaultShowBaselineComparison: true,
+      activePreset: {
+        elementKind: 'verse',
+        scope: 'surah',
+        surahNumber: 108,
+        coordinateMode: 'global',
+        onlyPrimePositioned: true,
+        propertyA: 'verse_word_count',
+        propertyB: 'verse_char_count',
+        operator: 'both_prime',
+      },
+    })
+  );
+  assert.doesNotMatch(zeroPrimeBaselineHtml, /0\.00% تطابق/);
+  assert.doesNotMatch(zeroPrimeBaselineHtml, /data-testid="relation-baseline-diff-summary"/);
+  assert.match(zeroPrimeBaselineHtml, /data-testid="relation-baseline-comparison"/);
+  assert.match(zeroPrimeBaselineHtml, /غير متاح — لا توجد عناصر كافية للحساب/);
+
+  // Zero rounded-full across all primePositions components
+  const uiDir = path.resolve(process.cwd(), 'src/components/primePositions');
+  for (const file of fs.readdirSync(uiDir)) {
+    const content = fs.readFileSync(path.join(uiDir, file), 'utf8');
+    assert.doesNotMatch(content, /rounded-full/);
+  }
 });
 
 

@@ -13,6 +13,9 @@ interface BaselineComparisonPanelProps {
   testId: string;
   subjectLabel: 'الفرضية' | 'العلاقة';
   smallSampleThreshold?: number;
+  hideDiffSummary?: boolean;
+  hideSmallSampleNotices?: boolean;
+  hideMethodologyDetails?: boolean;
 }
 
 function formatSignedPercentagePoints(diff: number): string {
@@ -28,6 +31,9 @@ export const BaselineComparisonPanel: React.FC<BaselineComparisonPanelProps> = (
   testId,
   subjectLabel,
   smallSampleThreshold,
+  hideDiffSummary = false,
+  hideSmallSampleNotices = false,
+  hideMethodologyDetails = false,
 }) => {
   const isBlockedDefinition =
     comparison.status === 'invalid_definition' ||
@@ -38,201 +44,152 @@ export const BaselineComparisonPanel: React.FC<BaselineComparisonPanelProps> = (
   const primeSensitivity = assessSmallSampleSensitivity(
     comparison.primeGroup.totalCount,
     threshold,
-    'مجموعة المواضع الأولية'
+    'المواضع الأولية'
   );
   const nonPrimeSensitivity = assessSmallSampleSensitivity(
     comparison.nonPrimeGroup.totalCount,
     threshold,
-    'مجموعة المواضع غير الأولية'
+    'المواضع غير الأولية'
   );
   const smallSampleNotices = [primeSensitivity, nonPrimeSensitivity].filter(
-    (item) => item.isSmallSample && item.warningMessage
+    (item) => item.isSmallSample && item.singleItemShiftPercentagePoints !== null
   );
 
-  const primeUnavailableText =
-    comparison.primeGroup.unavailableReason || BASELINE_INSUFFICIENT_ELEMENTS_MESSAGE;
-  const nonPrimeUnavailableText =
-    comparison.nonPrimeGroup.unavailableReason || BASELINE_INSUFFICIENT_ELEMENTS_MESSAGE;
-  const fullUnavailableText =
-    comparison.fullPopulation.unavailableReason || BASELINE_INSUFFICIENT_ELEMENTS_MESSAGE;
+  const tableRows = [
+    {
+      rowTestId: `${testId}-prime-group`,
+      label: 'المواضع الأولية',
+      stats: comparison.primeGroup,
+      accentClass: 'text-[#1A5C5C] dark:text-[#79A9A0]',
+    },
+    {
+      rowTestId: `${testId}-non-prime-group`,
+      label: 'المواضع غير الأولية',
+      stats: comparison.nonPrimeGroup,
+      accentClass: 'text-[#8C6B37] dark:text-[#C5A16A]',
+    },
+    {
+      rowTestId: `${testId}-full-population`,
+      label: 'المجتمع الكامل',
+      stats: comparison.fullPopulation,
+      accentClass: 'text-[#122B2A] dark:text-[#F4F0E7]',
+    },
+  ];
 
   return (
     <div
       data-testid={testId}
-      className="px-4 py-3.5 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#F5F2E9]/70 dark:bg-[#121C1B]/75 space-y-3"
+      className="px-4 py-3.5 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#F5F2E9]/60 dark:bg-[#121C1B]/70 space-y-2.5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs font-bold text-[#122B2A] dark:text-[#F4F0E7]">
-          <BarChart3 className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0]" />
-          <span>خط الأساس الوصفي للمقارنة المرجعية (المواضع الأولية مقابل غير الأولية)</span>
+          <BarChart3 className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0] shrink-0" />
+          <span>خط الأساس الوصفي للمقارنة المرجعية</span>
         </div>
 
-        <span
-          data-testid={`${testId}-diff-badge`}
-          className="text-xs font-mono tabular-nums px-2.5 py-1 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#172322] text-[#122B2A] dark:text-[#F4F0E7] font-bold"
-        >
-          {comparison.isComparable && comparison.differencePercentagePoints !== null
-            ? `الفرق الوصفي بين النسبتين (الأولية − غير الأولية): ${formatSignedPercentagePoints(
-                comparison.differencePercentagePoints
-              )} نقطة مئوية`
-            : isBlockedDefinition
-              ? 'المقارنة المرجعية غير متاحة لهذا التعريف'
-              : `غير متاح — ${comparison.unavailableReason || BASELINE_INSUFFICIENT_ELEMENTS_MESSAGE}`}
-        </span>
+        {!hideDiffSummary && (
+          <span
+            data-testid={`${testId}-diff-badge`}
+            className="text-xs font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7] font-bold"
+          >
+            {comparison.isComparable && comparison.differencePercentagePoints !== null
+              ? `الفرق الوصفي بين النسبتين (الأولية − غير الأولية): ${formatSignedPercentagePoints(
+                  comparison.differencePercentagePoints
+                )} نقطة مئوية`
+              : isBlockedDefinition
+                ? 'المقارنة المرجعية غير متاحة لهذا التعريف'
+                : `غير متاح — ${comparison.unavailableReason || BASELINE_INSUFFICIENT_ELEMENTS_MESSAGE}`}
+          </span>
+        )}
       </div>
 
       {isBlockedDefinition ? (
         <div
           data-testid={`${testId}-unavailable`}
-          className="px-3 py-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#172322] text-xs text-[#162E2D] dark:text-[#B7C1BC] leading-relaxed"
+          className="text-xs text-[#162E2D] dark:text-[#B7C1BC] leading-relaxed"
         >
-          {comparison.unavailableReason}
+          {hideDiffSummary && (
+            <span className="font-bold text-[#122B2A] dark:text-[#F4F0E7] ml-1.5">
+              المقارنة المرجعية غير متاحة لهذا التعريف:
+            </span>
+          )}
+          <span>{comparison.unavailableReason}</span>
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-            {/* Group 1: Prime-positioned elements */}
-            <div
-              data-testid={`${testId}-prime-group`}
-              className="p-3 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#172322] space-y-1.5"
-            >
-              <div className="font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
-                مجموعة المواضع الأولية
-              </div>
-              <div className="flex items-center justify-between gap-2 text-[#162E2D] dark:text-[#B7C1BC]">
-                <span>حجم المجموعة (المقام):</span>
-                <strong className="font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]">
-                  {comparison.primeGroup.totalCount.toLocaleString()}
-                </strong>
-              </div>
-              <div className="flex items-center justify-between gap-2 text-[#162E2D] dark:text-[#B7C1BC]">
-                <span>المطابقة لـ{subjectLabel}:</span>
-                <strong className="font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]">
-                  {comparison.primeGroup.hasEnoughElements
-                    ? `${comparison.primeGroup.matchedCount.toLocaleString()} / ${comparison.primeGroup.totalCount.toLocaleString()}`
-                    : 'غير متاح (المقام = 0)'}
-                </strong>
-              </div>
-              <div className="pt-1 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 flex items-center justify-between gap-2">
-                <span className="text-[#4D6260] dark:text-[#8B9B96]">
-                  نسبة المطابقة (من المجموعة الأولية):
-                </span>
-                <strong className="font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">
-                  {comparison.primeGroup.hasEnoughElements &&
-                  comparison.primeGroup.matchRate !== null
-                    ? `${comparison.primeGroup.matchRate.toFixed(2)}%`
-                    : `غير متاح — ${primeUnavailableText}`}
-                </strong>
-              </div>
-            </div>
-
-            {/* Group 2: Non-prime-positioned elements (complement) */}
-            <div
-              data-testid={`${testId}-non-prime-group`}
-              className="p-3 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#172322] space-y-1.5"
-            >
-              <div className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">
-                مجموعة المواضع غير الأولية (المكمّلة)
-              </div>
-              <div className="flex items-center justify-between gap-2 text-[#162E2D] dark:text-[#B7C1BC]">
-                <span>حجم المجموعة (المقام):</span>
-                <strong className="font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]">
-                  {comparison.nonPrimeGroup.totalCount.toLocaleString()}
-                </strong>
-              </div>
-              <div className="flex items-center justify-between gap-2 text-[#162E2D] dark:text-[#B7C1BC]">
-                <span>المطابقة لـ{subjectLabel}:</span>
-                <strong className="font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]">
-                  {comparison.nonPrimeGroup.hasEnoughElements
-                    ? `${comparison.nonPrimeGroup.matchedCount.toLocaleString()} / ${comparison.nonPrimeGroup.totalCount.toLocaleString()}`
-                    : 'غير متاح (المقام = 0)'}
-                </strong>
-              </div>
-              <div className="pt-1 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 flex items-center justify-between gap-2">
-                <span className="text-[#4D6260] dark:text-[#8B9B96]">
-                  نسبة المطابقة (من غير الأولية):
-                </span>
-                <strong className="font-mono tabular-nums text-[#8C6B37] dark:text-[#C5A16A]">
-                  {comparison.nonPrimeGroup.hasEnoughElements &&
-                  comparison.nonPrimeGroup.matchRate !== null
-                    ? `${comparison.nonPrimeGroup.matchRate.toFixed(2)}%`
-                    : `غير متاح — ${nonPrimeUnavailableText}`}
-                </strong>
-              </div>
-            </div>
-
-            {/* Group 3: Full population & descriptive difference */}
-            <div
-              data-testid={`${testId}-full-population`}
-              className="p-3 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#172322] space-y-1.5"
-            >
-              <div className="font-bold text-[#122B2A] dark:text-[#F4F0E7]">
-                المجتمع الكامل والفرق الوصفي
-              </div>
-              <div className="flex items-center justify-between gap-2 text-[#162E2D] dark:text-[#B7C1BC]">
-                <span>إجمالي المجتمع الكامل (المقام):</span>
-                <strong className="font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]">
-                  {comparison.fullPopulation.totalCount.toLocaleString()}
-                </strong>
-              </div>
-              <div className="flex items-center justify-between gap-2 text-[#162E2D] dark:text-[#B7C1BC]">
-                <span>المطابقة (من المجتمع الكامل):</span>
-                <strong className="font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]">
-                  {comparison.fullPopulation.hasEnoughElements &&
-                  comparison.fullPopulation.matchRate !== null
-                    ? `${comparison.fullPopulation.matchedCount.toLocaleString()} / ${comparison.fullPopulation.totalCount.toLocaleString()} (${comparison.fullPopulation.matchRate.toFixed(2)}%)`
-                    : `غير متاح — ${fullUnavailableText}`}
-                </strong>
-              </div>
-              <div className="pt-1 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 space-y-0.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[#4D6260] dark:text-[#8B9B96]">
-                    الفرق (الأولية − غير الأولية):
-                  </span>
-                  <strong className="font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]">
-                    {comparison.isComparable && comparison.differencePercentagePoints !== null
-                      ? `${formatSignedPercentagePoints(comparison.differencePercentagePoints)} نقطة مئوية`
-                      : `غير متاح — ${comparison.unavailableReason || BASELINE_INSUFFICIENT_ELEMENTS_MESSAGE}`}
-                  </strong>
-                </div>
-                {comparison.isComparable &&
-                  comparison.primeGroup.matchRate !== null &&
-                  comparison.nonPrimeGroup.matchRate !== null && (
-                    <div className="text-[10px] font-mono tabular-nums text-[#4D6260] dark:text-[#8B9B96] text-left">
-                      ({comparison.primeGroup.matchRate.toFixed(2)}% −{' '}
-                      {comparison.nonPrimeGroup.matchRate.toFixed(2)}%)
-                    </div>
-                  )}
-              </div>
-            </div>
+          <div className="overflow-x-auto max-w-full rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#172322]">
+            <table className="w-full text-right border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-[#DED8C9] dark:border-[#33433F] bg-[#F5F2E9]/70 dark:bg-[#121C1B]/80 text-[#4D6260] dark:text-[#8B9B96]">
+                  <th className="py-2 px-3 font-bold">المجموعة ({subjectLabel})</th>
+                  <th className="py-2 px-3 font-bold">عدد التطابقات</th>
+                  <th className="py-2 px-3 font-bold">المقام</th>
+                  <th className="py-2 px-3 font-bold">النسبة</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#DED8C9]/70 dark:divide-[#33433F]/70">
+                {tableRows.map((row) => (
+                  <tr key={row.rowTestId} data-testid={row.rowTestId}>
+                    <td className={`py-2 px-3 font-bold ${row.accentClass}`}>{row.label}</td>
+                    <td className="py-2 px-3 font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]">
+                      {row.stats.hasEnoughElements ? row.stats.matchedCount.toLocaleString() : '—'}
+                    </td>
+                    <td className="py-2 px-3 font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]">
+                      {row.stats.totalCount.toLocaleString()}
+                    </td>
+                    <td className={`py-2 px-3 font-mono tabular-nums font-bold ${row.accentClass}`}>
+                      {row.stats.hasEnoughElements && row.stats.matchRate !== null
+                        ? `${row.stats.matchRate.toFixed(2)}%`
+                        : 'غير متاح'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
 
-          {smallSampleNotices.length > 0 && (
+          {!comparison.isComparable && hideDiffSummary && (
+            <p className="text-xs text-[#8C6B37] dark:text-[#C5A16A]">
+              غير متاح — {comparison.unavailableReason || BASELINE_INSUFFICIENT_ELEMENTS_MESSAGE}
+            </p>
+          )}
+
+          {!hideSmallSampleNotices && smallSampleNotices.length > 0 && (
             <div
               data-testid={`${testId}-small-sample-warning`}
-              className="px-3 py-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#172322] text-xs text-[#162E2D] dark:text-[#B7C1BC] space-y-1"
+              className="flex items-start gap-2 text-xs text-[#8C6B37] dark:text-[#C5A16A]"
             >
-              <div className="font-bold text-[#8C6B37] dark:text-[#C5A16A] flex items-center gap-1.5">
-                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                <span>تنبيه حساسية المقام الصغير في المقارنة المرجعية (الحد التفسيري ≤ {threshold})</span>
+              <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                {smallSampleNotices.map((notice, idx) => (
+                  <p key={idx} className="leading-relaxed">
+                    عينة صغيرة (المقام = {notice.sampleSize.toLocaleString()}): تغيّر عنصر واحد يبدّل النسبة بمقدار{' '}
+                    <span className="font-mono tabular-nums font-bold">
+                      {(notice.singleItemShiftPercentagePoints as number).toFixed(2)} نقطة مئوية
+                    </span>
+                    .
+                  </p>
+                ))}
               </div>
-              {smallSampleNotices.map((notice, idx) => (
-                <p key={idx} className="leading-relaxed">
-                  {notice.warningMessage}
-                </p>
-              ))}
-              <p className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">
-                {DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG.rationale}
-              </p>
             </div>
           )}
         </>
       )}
 
-      <p className="text-[11px] text-[#4D6260] dark:text-[#8B9B96] flex items-start gap-1.5 leading-relaxed">
-        <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-        <span>{comparison.methodologyNote}</span>
-      </p>
+      {!hideMethodologyDetails && (
+        <details className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">
+          <summary className="inline-flex items-center gap-1.5 cursor-pointer font-medium hover:text-[#122B2A] dark:hover:text-[#F4F0E7] focus-visible:outline-2 focus-visible:outline-[#1A5C5C]">
+            <Info className="w-3.5 h-3.5 shrink-0" />
+            <span>تفاصيل منهجية حول خط الأساس وحد التفسير</span>
+          </summary>
+          <div className="mt-2 pt-2 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 space-y-1 leading-relaxed">
+            <p>{comparison.methodologyNote}</p>
+            {smallSampleNotices.length > 0 && (
+              <p>{DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG.rationale}</p>
+            )}
+          </div>
+        </details>
+      )}
     </div>
   );
 };
