@@ -35,6 +35,7 @@ import { formatSurahName } from '../../utils/arabic';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { ResearchButton } from '../ui/ResearchButton';
 import { PaginationBar } from './PaginationBar';
+import { BaselineComparisonPanel } from './BaselineComparisonPanel';
 
 interface PrimeHypothesisLabProps {
   index: QuranicPositionIndex;
@@ -54,6 +55,7 @@ interface PrimeHypothesisLabProps {
   onOnlyPrimePositionedChange?: (onlyPrime: boolean) => void;
   hideSidebarControls?: boolean;
   initialHypothesis?: HypothesisDefinition;
+  defaultShowBaselineComparison?: boolean;
 }
 
 const PAGE_SIZE = 20;
@@ -216,6 +218,7 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
   onOnlyPrimePositionedChange,
   hideSidebarControls = false,
   initialHypothesis,
+  defaultShowBaselineComparison = true,
 }) => {
   const [draft, setDraft] = useState<HypothesisDefinition>(
     () => initialHypothesis ?? createInitialHypothesis()
@@ -228,6 +231,9 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
   const [loadNotice, setLoadNotice] = useState<string | null>(initialLoadReport.errorMessage ?? null);
   const [caseTab, setCaseTab] = useState<'matched' | 'failed'>('matched');
   const [page, setPage] = useState(1);
+  const [showBaselineComparison, setShowBaselineComparison] = useState<boolean>(
+    defaultShowBaselineComparison
+  );
   const [persistenceFeedback, setPersistenceFeedback] = useState<PersistenceFeedback | null>(null);
 
   // Sync sidebar-controlled target parameters into draft when provided
@@ -306,6 +312,16 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
       }),
     [index, committed, caseTab, requestedOffset]
   );
+
+  const baselineComparison = useMemo(() => {
+    if (!showBaselineComparison || !committed.onlyPrimePositioned) {
+      return undefined;
+    }
+    return evaluateHypothesis(index, committed, {
+      collectBucket: 'none',
+      includeBaselineComparison: true,
+    }).baselineComparison;
+  }, [index, committed, showBaselineComparison]);
 
   const handleElementKindChange = (kind: PrimeElementKind) => {
     onElementKindChange?.(kind);
@@ -810,6 +826,20 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
                 حفظ الفرضية مع النتائج
               </ResearchButton>
 
+              <label className="inline-flex items-center gap-1.5 text-xs text-[#122B2A] dark:text-[#F4F0E7] cursor-pointer px-1">
+                <input
+                  type="checkbox"
+                  data-testid="hypothesis-baseline-toggle"
+                  checked={showBaselineComparison}
+                  onChange={(e) => setShowBaselineComparison(e.target.checked)}
+                  disabled={!draft.onlyPrimePositioned}
+                  className="accent-[#1A5C5C]"
+                />
+                <span className={!draft.onlyPrimePositioned ? 'opacity-60' : ''}>
+                  مقارنة مرجعية بخط الأساس (الأولية مقابل غير الأولية)
+                </span>
+              </label>
+
               {persistenceFeedback &&
                 (persistenceFeedback.kind === 'save_success' ||
                   persistenceFeedback.kind === 'save_error') && (
@@ -906,6 +936,14 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
             )}
           </div>
         </div>
+
+        {baselineComparison && (
+          <BaselineComparisonPanel
+            comparison={baselineComparison}
+            testId="hypothesis-baseline-comparison"
+            subjectLabel="الفرضية"
+          />
+        )}
 
         {pagedCases.length === 0 ? (
           <div className="p-8 text-center text-sm text-[#162E2D] dark:text-[#B7C1BC]">

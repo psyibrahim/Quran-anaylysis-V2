@@ -2126,6 +2126,406 @@ test('17. Batch 5A Integrity: Extended Hypothesis Rules, Invalid/Empty Inputs, R
   assert.match(circularRelUiHtml, /خام/);
 });
 
+test('18. Batch 5B Reference Baseline Comparison: Exact Partitioning, Zero Denominator Safety, Relations Validation, Hafs/Warsh, Performance & UI', () => {
+  const hafsIndex = getCachedQuranicPositionIndex(HAFS_CORPUS, BASELINE_STANDARD_PROFILE);
+  const warshIndex = getCachedQuranicPositionIndex(WARSH_CORPUS, INDEPENDENT_HAMZA_PROFILE);
+  const noop = () => {};
+
+  // --- A. Exact Partitioning & Condition Parity in Hypothesis Lab (Quran & Surah, Local & Global, Hafs & Warsh) ---
+  const testCases = [
+    {
+      name: 'Hafs verses Quran local',
+      idx: hafsIndex,
+      hyp: {
+        id: 'b5b-hafs-verse-local',
+        title: 'أولية عدد كلمات الآية وطولها > 15',
+        elementKind: 'verse' as const,
+        scope: 'quran' as const,
+        coordinateMode: 'local' as const,
+        onlyPrimePositioned: true,
+        logicalOperator: 'AND' as const,
+        conditions: [
+          { id: 'c1', property: 'verse_word_count' as const, operator: 'is_prime' as const },
+          { id: 'c2', property: 'verse_char_count' as const, operator: 'gt' as const, targetValue: 15 },
+        ],
+      },
+    },
+    {
+      name: 'Hafs words Surah 2 global',
+      idx: hafsIndex,
+      hyp: {
+        id: 'b5b-hafs-word-s2-global',
+        title: 'كلمات البقرة بعدد حروف أولي أو يساوي 3',
+        elementKind: 'word' as const,
+        scope: 'surah' as const,
+        surahNumber: 2,
+        coordinateMode: 'global' as const,
+        onlyPrimePositioned: true,
+        logicalOperator: 'OR' as const,
+        conditions: [
+          { id: 'c1', property: 'word_char_count' as const, operator: 'is_prime' as const },
+          { id: 'c2', property: 'word_char_count' as const, operator: 'eq' as const, targetValue: 3 },
+        ],
+      },
+    },
+    {
+      name: 'Warsh verses Quran global',
+      idx: warshIndex,
+      hyp: {
+        id: 'b5b-warsh-verse-global',
+        title: 'آيات ورش في المواضع العامة الأولية',
+        elementKind: 'verse' as const,
+        scope: 'quran' as const,
+        coordinateMode: 'global' as const,
+        onlyPrimePositioned: true,
+        logicalOperator: 'AND' as const,
+        conditions: [
+          { id: 'c1', property: 'verse_char_count' as const, operator: 'divisible_by' as const, divisor: 3 },
+        ],
+      },
+    },
+    {
+      name: 'Warsh surahs local',
+      idx: warshIndex,
+      hyp: {
+        id: 'b5b-warsh-surah',
+        title: 'سور بعدد آيات أولي',
+        elementKind: 'surah' as const,
+        scope: 'quran' as const,
+        coordinateMode: 'local' as const,
+        onlyPrimePositioned: true,
+        logicalOperator: 'AND' as const,
+        conditions: [
+          { id: 'c1', property: 'surah_total_verses' as const, operator: 'is_prime' as const },
+        ],
+      },
+    },
+  ];
+
+  for (const tc of testCases) {
+    const legacyDefault = evaluateHypothesis(tc.idx, tc.hyp);
+    const disabledBaseline = evaluateHypothesis(tc.idx, tc.hyp, {
+      includeBaselineComparison: false,
+    });
+    const withBaseline = evaluateHypothesis(tc.idx, tc.hyp, {
+      collectBucket: 'matched',
+      offset: 0,
+      limit: 20,
+      includeContextSnippet: false,
+      includeBaselineComparison: true,
+    });
+    const fullPopulationDirect = evaluateHypothesis(tc.idx, {
+      ...tc.hyp,
+      onlyPrimePositioned: false,
+    }, { collectBucket: 'none' });
+
+    // Unchanged legacy results when baseline comparison is disabled or enabled
+    assert.equal(legacyDefault.baselineComparison, undefined);
+    assert.equal(disabledBaseline.baselineComparison, undefined);
+    assert.equal(disabledBaseline.totalEvaluated, legacyDefault.totalEvaluated);
+    assert.equal(disabledBaseline.matchedCount, legacyDefault.matchedCount);
+    assert.equal(disabledBaseline.failedCount, legacyDefault.failedCount);
+    assert.equal(withBaseline.totalEvaluated, legacyDefault.totalEvaluated);
+    assert.equal(withBaseline.matchedCount, legacyDefault.matchedCount);
+    assert.equal(withBaseline.failedCount, legacyDefault.failedCount);
+    assert.equal(withBaseline.matchRate, legacyDefault.matchRate);
+    assert.deepEqual(withBaseline.integrity, legacyDefault.integrity);
+    assert.deepEqual(
+      withBaseline.matchedCases.map((c) => c.globalPosition),
+      legacyDefault.matchedCases.slice(0, 20).map((c) => c.globalPosition)
+    );
+
+    const bc = withBaseline.baselineComparison;
+    assert.ok(bc, `${tc.name}: expected baselineComparison`);
+    assert.equal(bc.status, 'comparable');
+    assert.equal(bc.isComparable, true);
+
+    // Complement & total partitioning invariant
+    assert.equal(bc.primeGroup.totalCount, legacyDefault.totalEvaluated);
+    assert.equal(bc.primeGroup.matchedCount, legacyDefault.matchedCount);
+    assert.equal(bc.primeGroup.unmatchedCount, legacyDefault.failedCount);
+    assert.equal(
+      bc.primeGroup.totalCount + bc.nonPrimeGroup.totalCount,
+      bc.fullPopulation.totalCount
+    );
+    assert.equal(
+      bc.primeGroup.matchedCount + bc.nonPrimeGroup.matchedCount,
+      bc.fullPopulation.matchedCount
+    );
+    assert.equal(
+      bc.primeGroup.unmatchedCount + bc.nonPrimeGroup.unmatchedCount,
+      bc.fullPopulation.unmatchedCount
+    );
+    assert.equal(bc.fullPopulation.totalCount, fullPopulationDirect.totalEvaluated);
+    assert.equal(bc.fullPopulation.matchedCount, fullPopulationDirect.matchedCount);
+
+    // Exact match rate and percentage-point difference calculation
+    const expectedPrimeRate = (bc.primeGroup.matchedCount / bc.primeGroup.totalCount) * 100;
+    const expectedNonPrimeRate =
+      (bc.nonPrimeGroup.matchedCount / bc.nonPrimeGroup.totalCount) * 100;
+    assert.ok(Math.abs((bc.primeGroup.matchRate as number) - expectedPrimeRate) < 1e-12);
+    assert.ok(Math.abs((bc.nonPrimeGroup.matchRate as number) - expectedNonPrimeRate) < 1e-12);
+    assert.ok(
+      Math.abs(
+        (bc.differencePercentagePoints as number) - (expectedPrimeRate - expectedNonPrimeRate)
+      ) < 1e-12
+    );
+  }
+
+  // --- B. Zero-denominator handling (never replaced with misleading 0%) ---
+  // 1. Surah level single prime surah (Surah 2): nonPrimeGroup has 0 elements
+  const singlePrimeSurahEval = evaluateHypothesis(
+    hafsIndex,
+    {
+      id: 'b5b-zero-nonprime',
+      title: 'سورة واحدة أولية',
+      elementKind: 'surah',
+      scope: 'surah',
+      surahNumber: 2,
+      coordinateMode: 'local',
+      onlyPrimePositioned: true,
+      logicalOperator: 'AND',
+      conditions: [{ id: 'c1', property: 'surah_total_verses', operator: 'is_prime' }],
+    },
+    { collectBucket: 'none', includeBaselineComparison: true }
+  );
+  assert.equal(singlePrimeSurahEval.baselineComparison?.status, 'insufficient_non_prime_elements');
+  assert.equal(singlePrimeSurahEval.baselineComparison?.isComparable, false);
+  assert.equal(singlePrimeSurahEval.baselineComparison?.nonPrimeGroup.totalCount, 0);
+  assert.equal(singlePrimeSurahEval.baselineComparison?.nonPrimeGroup.matchRate, null);
+  assert.equal(
+    singlePrimeSurahEval.baselineComparison?.nonPrimeGroup.unavailableReason,
+    'لا توجد عناصر كافية للحساب'
+  );
+  assert.equal(singlePrimeSurahEval.baselineComparison?.differencePercentagePoints, null);
+
+  // 2. Real verse global scope where ALL global verse positions are composite (Surah 108 Al-Kawthar: 6205, 6206, 6207)
+  const zeroPrimeVersesGlobal = evaluateHypothesis(
+    hafsIndex,
+    {
+      id: 'b5b-kawthar-global',
+      title: 'الكوثر بالترقيم العام',
+      elementKind: 'verse',
+      scope: 'surah',
+      surahNumber: 108,
+      coordinateMode: 'global',
+      onlyPrimePositioned: true,
+      logicalOperator: 'AND',
+      conditions: [{ id: 'c1', property: 'verse_word_count', operator: 'is_prime' }],
+    },
+    { collectBucket: 'none', includeBaselineComparison: true }
+  );
+  assert.equal(zeroPrimeVersesGlobal.totalEvaluated, 0);
+  assert.equal(zeroPrimeVersesGlobal.baselineComparison?.status, 'insufficient_prime_elements');
+  assert.equal(zeroPrimeVersesGlobal.baselineComparison?.isComparable, false);
+  assert.equal(zeroPrimeVersesGlobal.baselineComparison?.primeGroup.totalCount, 0);
+  assert.equal(zeroPrimeVersesGlobal.baselineComparison?.primeGroup.matchRate, null);
+  assert.equal(
+    zeroPrimeVersesGlobal.baselineComparison?.primeGroup.unavailableReason,
+    'لا توجد عناصر كافية للحساب'
+  );
+  assert.equal(zeroPrimeVersesGlobal.baselineComparison?.nonPrimeGroup.totalCount, 3);
+  assert.equal(zeroPrimeVersesGlobal.baselineComparison?.differencePercentagePoints, null);
+
+  // --- C. Numerical Relations Baseline Comparison & Invalid/Circular Rejection ---
+  const relConfig = {
+    elementKind: 'verse' as const,
+    scope: 'quran' as const,
+    coordinateMode: 'local' as const,
+    onlyPrimePositioned: true,
+    propertyA: 'verse_word_count' as const,
+    propertyB: 'verse_char_count' as const,
+    operator: 'both_prime' as const,
+  };
+  const relDisabled = evaluateNumericalRelation(hafsIndex, relConfig, {
+    collectBucket: 'matched',
+    offset: 0,
+    limit: 20,
+    includeBaselineComparison: false,
+  });
+  const relEnabled = evaluateNumericalRelation(hafsIndex, relConfig, {
+    collectBucket: 'matched',
+    offset: 0,
+    limit: 20,
+    includeBaselineComparison: true,
+  });
+  const relFullPop = evaluateNumericalRelation(
+    hafsIndex,
+    { ...relConfig, onlyPrimePositioned: false },
+    { collectBucket: 'none' }
+  );
+
+  assert.equal(relDisabled.baselineComparison, undefined);
+  assert.equal(relEnabled.totalCount, relDisabled.totalCount);
+  assert.equal(relEnabled.matchedCount, relDisabled.matchedCount);
+  assert.equal(relEnabled.unmatchedCount, relDisabled.unmatchedCount);
+  assert.deepEqual(
+    relEnabled.matchedItems.map((m) => m.globalPosition),
+    relDisabled.matchedItems.map((m) => m.globalPosition)
+  );
+  assert.ok(relEnabled.baselineComparison?.isComparable);
+  assert.equal(
+    (relEnabled.baselineComparison?.primeGroup.totalCount ?? 0) +
+      (relEnabled.baselineComparison?.nonPrimeGroup.totalCount ?? 0),
+    relFullPop.totalCount
+  );
+  assert.equal(
+    (relEnabled.baselineComparison?.primeGroup.matchedCount ?? 0) +
+      (relEnabled.baselineComparison?.nonPrimeGroup.matchedCount ?? 0),
+    relFullPop.matchedCount
+  );
+
+  // Invalid relation definition (unsupported property for verse) MUST NOT create fake comparison numbers
+  const invalidRel = evaluateNumericalRelation(
+    hafsIndex,
+    {
+      elementKind: 'verse',
+      scope: 'quran',
+      coordinateMode: 'local',
+      onlyPrimePositioned: true,
+      propertyA: 'word_char_count',
+      propertyB: 'verse_char_count',
+      operator: 'eq',
+    },
+    { collectBucket: 'none', includeBaselineComparison: true }
+  );
+  assert.equal(invalidRel.integrity.status, 'invalid_input');
+  assert.equal(invalidRel.baselineComparison?.status, 'invalid_definition');
+  assert.equal(invalidRel.baselineComparison?.isComparable, false);
+  assert.equal(invalidRel.baselineComparison?.primeGroup.matchRate, null);
+  assert.equal(invalidRel.baselineComparison?.nonPrimeGroup.matchRate, null);
+  assert.equal(invalidRel.baselineComparison?.differencePercentagePoints, null);
+
+  // Circular relation definition MUST NOT create fake 0% non-prime comparison numbers
+  const circularRel = evaluateNumericalRelation(
+    hafsIndex,
+    {
+      elementKind: 'verse',
+      scope: 'quran',
+      coordinateMode: 'local',
+      onlyPrimePositioned: true,
+      propertyA: 'verse_local_pos',
+      propertyB: 'verse_char_count',
+      operator: 'both_prime',
+    },
+    { collectBucket: 'none', includeBaselineComparison: true }
+  );
+  assert.equal(circularRel.integrity.status, 'prefilter_circular');
+  assert.equal(circularRel.baselineComparison?.status, 'circular_definition');
+  assert.equal(circularRel.baselineComparison?.isComparable, false);
+  assert.equal(circularRel.baselineComparison?.primeGroup.matchRate, null);
+  assert.equal(circularRel.baselineComparison?.nonPrimeGroup.matchRate, null);
+  assert.equal(circularRel.baselineComparison?.differencePercentagePoints, null);
+
+  // --- D. Large dataset single-pass performance check (325k+ whole-Quran letters) ---
+  const perfStart = performance.now();
+  const fullLetterBaseline = evaluateNumericalRelation(
+    hafsIndex,
+    {
+      elementKind: 'letter',
+      scope: 'quran',
+      coordinateMode: 'local',
+      onlyPrimePositioned: true,
+      propertyA: 'letter_index_in_word',
+      propertyB: 'word_char_count',
+      operator: 'eq',
+    },
+    {
+      collectBucket: 'matched',
+      offset: 0,
+      limit: 20,
+      includeContextSnippet: false,
+      includeBaselineComparison: true,
+    }
+  );
+  const perfMs = performance.now() - perfStart;
+  assert.equal(fullLetterBaseline.matchedItems.length, 20);
+  assert.equal(fullLetterBaseline.baselineComparison?.fullPopulation.totalCount, hafsIndex.totalChars);
+  assert.ok(perfMs < 500, `Single-pass 325k letter baseline scan expected fast, took ${perfMs.toFixed(1)}ms`);
+
+  // --- E. UI SSR checks (neutral phrasing, toggle disable, zero denominator display, no statistical significance claims, no rounded-full) ---
+  const hypEnabledHtml = renderToStaticMarkup(
+    React.createElement(PrimeHypothesisLab, {
+      index: hafsIndex,
+      activeMushafLabel: 'حفص عن عاصم',
+      activeProfileId: BASELINE_STANDARD_PROFILE.id,
+      activeProfileName: BASELINE_STANDARD_PROFILE.name,
+      onOpenInReader: noop,
+      initialHypothesis: testCases[0].hyp,
+      defaultShowBaselineComparison: true,
+    })
+  );
+  assert.match(hypEnabledHtml, /data-testid="hypothesis-baseline-comparison"/);
+  assert.match(hypEnabledHtml, /خط الأساس الوصفي للمقارنة المرجعية/);
+  assert.match(hypEnabledHtml, /الفرق الوصفي بين النسبتين/);
+  assert.match(hypEnabledHtml, /وليست اختباراً للدلالة الإحصائية/);
+  assert.match(hypEnabledHtml, /ولا تثبت وجود نمط أو علاقة سببية/);
+  assert.doesNotMatch(hypEnabledHtml, /rounded-full/);
+  assert.doesNotMatch(
+    hypEnabledHtml,
+    /p-value|قيمة p|فترة ثقة|فواصل ثقة|إثبات لوجود نمط|دليل على أن الأولية تؤثر/
+  );
+
+  const hypDisabledHtml = renderToStaticMarkup(
+    React.createElement(PrimeHypothesisLab, {
+      index: hafsIndex,
+      activeMushafLabel: 'حفص عن عاصم',
+      activeProfileId: BASELINE_STANDARD_PROFILE.id,
+      activeProfileName: BASELINE_STANDARD_PROFILE.name,
+      onOpenInReader: noop,
+      initialHypothesis: testCases[0].hyp,
+      defaultShowBaselineComparison: false,
+    })
+  );
+  assert.doesNotMatch(hypDisabledHtml, /data-testid="hypothesis-baseline-comparison"/);
+
+  const zeroDenomUiHtml = renderToStaticMarkup(
+    React.createElement(PrimeHypothesisLab, {
+      index: hafsIndex,
+      activeMushafLabel: 'حفص عن عاصم',
+      activeProfileId: BASELINE_STANDARD_PROFILE.id,
+      activeProfileName: BASELINE_STANDARD_PROFILE.name,
+      onOpenInReader: noop,
+      initialHypothesis: {
+        id: 'b5b-ui-zero',
+        title: 'الكوثر عام',
+        elementKind: 'verse',
+        scope: 'surah',
+        surahNumber: 108,
+        coordinateMode: 'global',
+        onlyPrimePositioned: true,
+        logicalOperator: 'AND',
+        conditions: [{ id: 'c1', property: 'verse_word_count', operator: 'is_prime' }],
+      },
+      defaultShowBaselineComparison: true,
+    })
+  );
+  assert.match(zeroDenomUiHtml, /لا توجد عناصر كافية للحساب/);
+
+  const relEnabledHtml = renderToStaticMarkup(
+    React.createElement(PrimeRelationsDetector, {
+      index: hafsIndex,
+      onOpenInReader: noop,
+      activePreset: relConfig,
+      defaultShowBaselineComparison: true,
+    })
+  );
+  assert.match(relEnabledHtml, /data-testid="relation-baseline-comparison"/);
+  assert.match(relEnabledHtml, /الفرق الوصفي بين النسبتين/);
+  assert.doesNotMatch(relEnabledHtml, /rounded-full/);
+
+  const relDisabledHtml = renderToStaticMarkup(
+    React.createElement(PrimeRelationsDetector, {
+      index: hafsIndex,
+      onOpenInReader: noop,
+      activePreset: relConfig,
+      defaultShowBaselineComparison: false,
+    })
+  );
+  assert.doesNotMatch(relDisabledHtml, /data-testid="relation-baseline-comparison"/);
+});
+
+
 
 
 

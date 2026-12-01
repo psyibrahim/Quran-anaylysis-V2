@@ -774,10 +774,13 @@ function scanElementsFromIndex(
     globalPosition: number,
     verse?: IndexedVerse,
     word?: IndexedWord,
-    letter?: LetterUnit
-  ) => void
+    letter?: LetterUnit,
+    isPrimePosition?: boolean
+  ) => void,
+  includeNonPrimeForBaseline = false
 ): void {
-  const mask = onlyPrimePositioned
+  const needMask = onlyPrimePositioned || includeNonPrimeForBaseline;
+  const mask = needMask
     ? getPrimeMaskUpTo(
         elementKind === 'surah'
           ? index.surahBounds.length
@@ -797,8 +800,9 @@ function scanElementsFromIndex(
 
     for (let i = 0; i < list.length; i++) {
       const s = list[i];
-      if (onlyPrimePositioned && mask && mask[s.surahNumber] !== 1) continue;
-      visitor(s, s.surahNumber, s.surahNumber);
+      const isPrimePos = mask ? mask[s.surahNumber] === 1 : true;
+      if (onlyPrimePositioned && !includeNonPrimeForBaseline && !isPrimePos) continue;
+      visitor(s, s.surahNumber, s.surahNumber, undefined, undefined, undefined, isPrimePos);
     }
     return;
   }
@@ -812,13 +816,14 @@ function scanElementsFromIndex(
     for (let i = 0; i < verses.length; i++) {
       const v = verses[i];
       const pos = coordinateMode === 'local' ? v.verseNumberInSurah : v.globalIndex;
-      if (onlyPrimePositioned && mask && mask[pos] !== 1) continue;
+      const isPrimePos = mask ? mask[pos] === 1 : true;
+      if (onlyPrimePositioned && !includeNonPrimeForBaseline && !isPrimePos) continue;
       if (v.surahNumber !== cachedSurahNum) {
         cachedSurahNum = v.surahNumber;
         cachedSurahBounds = index.getSurahBounds(v.surahNumber);
       }
       if (cachedSurahBounds) {
-        visitor(cachedSurahBounds, v.verseNumberInSurah, v.globalIndex, v);
+        visitor(cachedSurahBounds, v.verseNumberInSurah, v.globalIndex, v, undefined, undefined, isPrimePos);
       }
     }
     return;
@@ -837,8 +842,9 @@ function scanElementsFromIndex(
       for (let wIdx = 0; wIdx < words.length; wIdx++) {
         const w = words[wIdx];
         const pos = coordinateMode === 'local' ? w.indexInSurah : w.globalIndex;
-        if (onlyPrimePositioned && mask && mask[pos] !== 1) continue;
-        visitor(surah, w.indexInSurah, w.globalIndex, v, w);
+        const isPrimePos = mask ? mask[pos] === 1 : true;
+        if (onlyPrimePositioned && !includeNonPrimeForBaseline && !isPrimePos) continue;
+        visitor(surah, w.indexInSurah, w.globalIndex, v, w, undefined, isPrimePos);
       }
     }
     return;
@@ -860,8 +866,9 @@ function scanElementsFromIndex(
       for (let lIdx = 0; lIdx < letters.length; lIdx++) {
         const l = letters[lIdx];
         const pos = coordinateMode === 'local' ? l.charIndexInSurah : l.globalCharIndex;
-        if (onlyPrimePositioned && mask && mask[pos] !== 1) continue;
-        visitor(surah, l.charIndexInSurah, l.globalCharIndex, v, w, l);
+        const isPrimePos = mask ? mask[pos] === 1 : true;
+        if (onlyPrimePositioned && !includeNonPrimeForBaseline && !isPrimePos) continue;
+        visitor(surah, l.charIndexInSurah, l.globalCharIndex, v, w, l, isPrimePos);
       }
     }
   }
@@ -923,11 +930,155 @@ export interface RelationCaseItem {
   detailText: string;
 }
 
+export interface BaselineGroupStats {
+  totalCount: number;
+  matchedCount: number;
+  unmatchedCount: number;
+  matchRate: number | null;
+  hasEnoughElements: boolean;
+  unavailableReason?: string;
+}
+
+export type BaselineComparisonStatus =
+  | 'comparable'
+  | 'insufficient_prime_elements'
+  | 'insufficient_non_prime_elements'
+  | 'insufficient_both_elements'
+  | 'invalid_definition'
+  | 'circular_definition';
+
+export interface BaselineComparisonResult {
+  status: BaselineComparisonStatus;
+  isComparable: boolean;
+  unavailableReason?: string;
+  fullPopulation: BaselineGroupStats;
+  primeGroup: BaselineGroupStats;
+  nonPrimeGroup: BaselineGroupStats;
+  differencePercentagePoints: number | null;
+  methodologyNote: string;
+}
+
+export const BASELINE_INSUFFICIENT_ELEMENTS_MESSAGE = 'لا توجد عناصر كافية للحساب';
+export const BASELINE_METHODOLOGY_NOTE =
+  'ملاحظة منهجية: هذه المقارنة خط أساس وصفي بين المجموعتين وليست اختباراً للدلالة الإحصائية، ولا تثبت وجود نمط أو علاقة سببية؛ كما أن العناصر داخل القرآن قد تكون مترابطة بنيوياً.';
+
+function buildBaselineGroupStats(totalCount: number, matchedCount: number): BaselineGroupStats {
+  if (totalCount <= 0) {
+    return {
+      totalCount: 0,
+      matchedCount: 0,
+      unmatchedCount: 0,
+      matchRate: null,
+      hasEnoughElements: false,
+      unavailableReason: BASELINE_INSUFFICIENT_ELEMENTS_MESSAGE,
+    };
+  }
+  const safeMatched = Math.max(0, Math.min(totalCount, matchedCount));
+  return {
+    totalCount,
+    matchedCount: safeMatched,
+    unmatchedCount: totalCount - safeMatched,
+    matchRate: (safeMatched / totalCount) * 100,
+    hasEnoughElements: true,
+  };
+}
+
+function buildUnavailableBaselineComparison(
+  status: 'invalid_definition' | 'circular_definition',
+  reason: string
+): BaselineComparisonResult {
+  const unavailableGroup = (): BaselineGroupStats => ({
+    totalCount: 0,
+    matchedCount: 0,
+    unmatchedCount: 0,
+    matchRate: null,
+    hasEnoughElements: false,
+    unavailableReason: reason,
+  });
+  return {
+    status,
+    isComparable: false,
+    unavailableReason: reason,
+    fullPopulation: unavailableGroup(),
+    primeGroup: unavailableGroup(),
+    nonPrimeGroup: unavailableGroup(),
+    differencePercentagePoints: null,
+    methodologyNote: BASELINE_METHODOLOGY_NOTE,
+  };
+}
+
+function buildBaselineComparisonResult(params: {
+  primeTotal: number;
+  primeMatched: number;
+  nonPrimeTotal: number;
+  nonPrimeMatched: number;
+}): BaselineComparisonResult {
+  const { primeTotal, primeMatched, nonPrimeTotal, nonPrimeMatched } = params;
+  const primeGroup = buildBaselineGroupStats(primeTotal, primeMatched);
+  const nonPrimeGroup = buildBaselineGroupStats(nonPrimeTotal, nonPrimeMatched);
+  const fullPopulation = buildBaselineGroupStats(
+    primeTotal + nonPrimeTotal,
+    primeMatched + nonPrimeMatched
+  );
+
+  if (!primeGroup.hasEnoughElements && !nonPrimeGroup.hasEnoughElements) {
+    return {
+      status: 'insufficient_both_elements',
+      isComparable: false,
+      unavailableReason: BASELINE_INSUFFICIENT_ELEMENTS_MESSAGE,
+      fullPopulation,
+      primeGroup,
+      nonPrimeGroup,
+      differencePercentagePoints: null,
+      methodologyNote: BASELINE_METHODOLOGY_NOTE,
+    };
+  }
+
+  if (!primeGroup.hasEnoughElements) {
+    return {
+      status: 'insufficient_prime_elements',
+      isComparable: false,
+      unavailableReason: `${BASELINE_INSUFFICIENT_ELEMENTS_MESSAGE} في مجموعة المواضع الأولية.`,
+      fullPopulation,
+      primeGroup,
+      nonPrimeGroup,
+      differencePercentagePoints: null,
+      methodologyNote: BASELINE_METHODOLOGY_NOTE,
+    };
+  }
+
+  if (!nonPrimeGroup.hasEnoughElements) {
+    return {
+      status: 'insufficient_non_prime_elements',
+      isComparable: false,
+      unavailableReason: `${BASELINE_INSUFFICIENT_ELEMENTS_MESSAGE} في مجموعة المواضع غير الأولية.`,
+      fullPopulation,
+      primeGroup,
+      nonPrimeGroup,
+      differencePercentagePoints: null,
+      methodologyNote: BASELINE_METHODOLOGY_NOTE,
+    };
+  }
+
+  const diff = (primeGroup.matchRate as number) - (nonPrimeGroup.matchRate as number);
+
+  return {
+    status: 'comparable',
+    isComparable: true,
+    fullPopulation,
+    primeGroup,
+    nonPrimeGroup,
+    differencePercentagePoints: diff,
+    methodologyNote: BASELINE_METHODOLOGY_NOTE,
+  };
+}
+
 export interface RelationEvaluationOptions {
   collectBucket?: 'all' | 'matched' | 'unmatched' | 'none';
   offset?: number;
   limit?: number;
   includeContextSnippet?: boolean;
+  includeBaselineComparison?: boolean;
 }
 
 export type RelationIntegrityStatus =
@@ -972,6 +1123,7 @@ export interface RelationEvaluationResult {
   matchedItems: RelationCaseItem[];
   unmatchedItems: RelationCaseItem[];
   integrity: RelationIntegrityAssessment;
+  baselineComparison?: BaselineComparisonResult;
 }
 
 function isPropertyAlwaysLessOrEqual(
@@ -1342,6 +1494,13 @@ export function evaluateNumericalRelation(
   const limit =
     options?.limit !== undefined ? Math.max(0, Math.floor(options.limit)) : Number.POSITIVE_INFINITY;
   const includeContextSnippet = options?.includeContextSnippet ?? collectBucket === 'all';
+  const includeBaseline = Boolean(options?.includeBaselineComparison);
+
+  const integrity = assessRelationIntegrity(config);
+  const canComputeBaseline =
+    includeBaseline &&
+    integrity.status !== 'invalid_input' &&
+    integrity.status !== 'prefilter_circular';
 
   if (
     config.operator === 'both_prime' ||
@@ -1356,6 +1515,10 @@ export function evaluateNumericalRelation(
   const unmatchedItems: RelationCaseItem[] = [];
   let matchedCount = 0;
   let unmatchedCount = 0;
+  let primeTotal = 0;
+  let primeMatched = 0;
+  let nonPrimeTotal = 0;
+  let nonPrimeMatched = 0;
   const formattedSurahNames = new Map<number, string>();
 
   const getFormattedSurah = (surah: IndexedSurahBounds): string => {
@@ -1374,10 +1537,24 @@ export function evaluateNumericalRelation(
     config.coordinateMode,
     config.onlyPrimePositioned,
     config.surahNumber,
-    (surah, localPosition, globalPosition, verse, word, letter) => {
+    (surah, localPosition, globalPosition, verse, word, letter, isPrimePosition = true) => {
       const valueA = readDirectPropertyValue(config.propertyA, surah, verse, word, letter);
       const valueB = readDirectPropertyValue(config.propertyB, surah, verse, word, letter);
       const matched = testRelationPairPassed(valueA, valueB, config.operator);
+
+      if (canComputeBaseline) {
+        if (isPrimePosition) {
+          primeTotal++;
+          if (matched) primeMatched++;
+        } else {
+          nonPrimeTotal++;
+          if (matched) nonPrimeMatched++;
+        }
+      }
+
+      if (config.onlyPrimePositioned && !isPrimePosition) {
+        return;
+      }
 
       if (matched) {
         const idxInBucket = matchedCount++;
@@ -1428,13 +1605,31 @@ export function evaluateNumericalRelation(
           });
         }
       }
-    }
+    },
+    canComputeBaseline
   );
 
   const totalCount = matchedCount + unmatchedCount;
   const matchPercentage = totalCount > 0 ? (matchedCount / totalCount) * 100 : 0;
 
-  const integrity = assessRelationIntegrity(config);
+  let baselineComparison: BaselineComparisonResult | undefined;
+  if (includeBaseline) {
+    if (integrity.status === 'invalid_input') {
+      baselineComparison = buildUnavailableBaselineComparison('invalid_definition', integrity.summary);
+    } else if (integrity.status === 'prefilter_circular') {
+      baselineComparison = buildUnavailableBaselineComparison(
+        'circular_definition',
+        'لا تُنشأ مقارنة مرجعية لعلاقة دائرية تعتمد على أولية الموضع نفسه المستخدم في تقسيم المجموعتين.'
+      );
+    } else {
+      baselineComparison = buildBaselineComparisonResult({
+        primeTotal,
+        primeMatched,
+        nonPrimeTotal,
+        nonPrimeMatched,
+      });
+    }
+  }
 
   return {
     config,
@@ -1445,6 +1640,7 @@ export function evaluateNumericalRelation(
     matchedItems,
     unmatchedItems,
     integrity,
+    ...(baselineComparison ? { baselineComparison } : {}),
   };
 }
 
@@ -1571,6 +1767,7 @@ export interface HypothesisEvaluationOptions {
   offset?: number;
   limit?: number;
   includeContextSnippet?: boolean;
+  includeBaselineComparison?: boolean;
 }
 
 export interface HypothesisEvaluationResult {
@@ -1583,6 +1780,7 @@ export interface HypothesisEvaluationResult {
   matchedCases: HypothesisCaseRecord[];
   failedCases: HypothesisCaseRecord[];
   integrity: HypothesisIntegrityAssessment;
+  baselineComparison?: BaselineComparisonResult;
 }
 
 export interface SavedHypothesisLastRun {
@@ -2539,13 +2737,20 @@ export function evaluateHypothesis(
   const limit =
     options?.limit !== undefined ? Math.max(0, Math.floor(options.limit)) : Number.POSITIVE_INFINITY;
   const includeContextSnippet = options?.includeContextSnippet ?? collectBucket === 'all';
+  const includeBaseline = Boolean(options?.includeBaselineComparison);
 
   const matchedCases: HypothesisCaseRecord[] = [];
   const failedCases: HypothesisCaseRecord[] = [];
   let matchedCount = 0;
   let failedCount = 0;
+  let primeTotal = 0;
+  let primeMatched = 0;
+  let nonPrimeTotal = 0;
+  let nonPrimeMatched = 0;
 
   const integrity = assessHypothesisIntegrity(hypothesis);
+  const canComputeBaseline = includeBaseline && integrity.status !== 'invalid_input';
+
   const statementText = formatHypothesisStatement(hypothesis, (num) => {
     const b = index.getSurahBounds(num);
     return b ? formatSurahName(b.surahName) : `سورة ${num}`;
@@ -2580,7 +2785,7 @@ export function evaluateHypothesis(
     hypothesis.coordinateMode,
     hypothesis.onlyPrimePositioned,
     hypothesis.surahNumber,
-    (surah, localPosition, globalPosition, verse, word, letter) => {
+    (surah, localPosition, globalPosition, verse, word, letter, isPrimePosition = true) => {
       let passed: boolean;
       if (condCount === 0) {
         passed = true;
@@ -2600,6 +2805,20 @@ export function evaluateHypothesis(
             break;
           }
         }
+      }
+
+      if (canComputeBaseline) {
+        if (isPrimePosition) {
+          primeTotal++;
+          if (passed) primeMatched++;
+        } else {
+          nonPrimeTotal++;
+          if (passed) nonPrimeMatched++;
+        }
+      }
+
+      if (hypothesis.onlyPrimePositioned && !isPrimePosition) {
+        return;
       }
 
       if (passed) {
@@ -2679,11 +2898,26 @@ export function evaluateHypothesis(
           });
         }
       }
-    }
+    },
+    canComputeBaseline
   );
 
   const totalEvaluated = matchedCount + failedCount;
   const matchRate = totalEvaluated > 0 ? (matchedCount / totalEvaluated) * 100 : 0;
+
+  let baselineComparison: BaselineComparisonResult | undefined;
+  if (includeBaseline) {
+    if (integrity.status === 'invalid_input') {
+      baselineComparison = buildUnavailableBaselineComparison('invalid_definition', integrity.summary);
+    } else {
+      baselineComparison = buildBaselineComparisonResult({
+        primeTotal,
+        primeMatched,
+        nonPrimeTotal,
+        nonPrimeMatched,
+      });
+    }
+  }
 
   return {
     hypothesis,
@@ -2695,6 +2929,7 @@ export function evaluateHypothesis(
     matchedCases,
     failedCases,
     integrity,
+    ...(baselineComparison ? { baselineComparison } : {}),
   };
 }
 

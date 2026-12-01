@@ -19,6 +19,7 @@ import { formatSurahName } from '../../utils/arabic';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { ResearchButton } from '../ui/ResearchButton';
 import { PaginationBar } from './PaginationBar';
+import { BaselineComparisonPanel } from './BaselineComparisonPanel';
 
 function getRelationIntegrityToneClasses(status: RelationIntegrityStatus): string {
   switch (status) {
@@ -100,6 +101,7 @@ interface PrimeRelationsDetectorProps {
   onOnlyPrimePositionedChange?: (onlyPrime: boolean) => void;
   activePreset?: RelationQueryConfig | null;
   hideSidebarControls?: boolean;
+  defaultShowBaselineComparison?: boolean;
 }
 
 const PAGE_SIZE = 20;
@@ -119,6 +121,7 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
   onOnlyPrimePositionedChange,
   activePreset,
   hideSidebarControls = false,
+  defaultShowBaselineComparison = true,
 }) => {
   const [internalElementKind, setInternalElementKind] = useState<PrimeElementKind>(
     () => activePreset?.elementKind ?? 'word'
@@ -172,6 +175,9 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
 
   const [resultTab, setResultTab] = useState<'matched' | 'unmatched'>('matched');
   const [page, setPage] = useState(1);
+  const [showBaselineComparison, setShowBaselineComparison] = useState<boolean>(
+    defaultShowBaselineComparison
+  );
 
   const availableProperties = useMemo(
     () => getPropertiesForElementKind(elementKind),
@@ -270,6 +276,16 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
       }),
     [index, committedConfig, resultTab, requestedOffset]
   );
+
+  const baselineComparison = useMemo(() => {
+    if (!showBaselineComparison || !committedConfig.onlyPrimePositioned) {
+      return undefined;
+    }
+    return evaluateNumericalRelation(index, committedConfig, {
+      collectBucket: 'none',
+      includeBaselineComparison: true,
+    }).baselineComparison;
+  }, [index, committedConfig, showBaselineComparison]);
 
   const activeTotalCount =
     resultTab === 'matched' ? evaluation.matchedCount : evaluation.unmatchedCount;
@@ -476,9 +492,25 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
 
         {/* Action & Compact Results Telemetry */}
         <div className="px-4 py-3.5 sm:px-6 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <ResearchButton variant="primary" icon={<Play className="w-3.5 h-3.5" />} onClick={handleRun}>
-            فحص العلاقة العددية
-          </ResearchButton>
+          <div className="flex flex-wrap items-center gap-3">
+            <ResearchButton variant="primary" icon={<Play className="w-3.5 h-3.5" />} onClick={handleRun}>
+              فحص العلاقة العددية
+            </ResearchButton>
+
+            <label className="inline-flex items-center gap-1.5 text-xs text-[#122B2A] dark:text-[#F4F0E7] cursor-pointer px-1">
+              <input
+                type="checkbox"
+                data-testid="relation-baseline-toggle"
+                checked={showBaselineComparison}
+                onChange={(e) => setShowBaselineComparison(e.target.checked)}
+                disabled={!onlyPrimePositioned}
+                className="accent-[#1A5C5C]"
+              />
+              <span className={!onlyPrimePositioned ? 'opacity-60' : ''}>
+                مقارنة مرجعية بخط الأساس (الأولية مقابل غير الأولية)
+              </span>
+            </label>
+          </div>
 
           <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums">
             <span>
@@ -553,6 +585,14 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
             )}
           </div>
         </div>
+
+        {baselineComparison && (
+          <BaselineComparisonPanel
+            comparison={baselineComparison}
+            testId="relation-baseline-comparison"
+            subjectLabel="العلاقة"
+          />
+        )}
 
         {pagedItems.length === 0 ? (
           <div className="p-8 text-center text-sm text-[#162E2D] dark:text-[#B7C1BC]">
