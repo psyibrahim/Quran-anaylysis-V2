@@ -135,10 +135,14 @@ export const PrimeLettersSection: React.FC<PrimeLettersSectionProps> = ({
           </div>
           <div className="flex flex-wrap items-center gap-2.5 font-mono tabular-nums text-xs shrink-0">
             <span className="text-[#162E2D] dark:text-[#B7C1BC]">
-              المطابق: <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">{filteredItems.length.toLocaleString()}</strong>
+              المعروض بالتصفية: <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">{filteredItems.length.toLocaleString()}</strong> / {rawItems.length.toLocaleString()}
             </span>
             <span className="px-2.5 py-1 rounded-[4px] border border-[#C5A16A]/50 bg-[#F5F2E9] dark:bg-[#121C1B] text-[#8C6B37] dark:text-[#C5A16A] font-bold">
-              {rawItems.length.toLocaleString()} / {totalDenominator.toLocaleString()} ({primePercentage}%)
+              {totalDenominator > 0
+                ? `${rawItems.length.toLocaleString()} / ${totalDenominator.toLocaleString()} (${primePercentage}% ${
+                    scope === 'surah' ? 'من وحدات السورة الحرفية' : 'من وحدات المصحف الحرفية'
+                  })`
+                : 'غير متاح (المقام = 0)'}
             </span>
           </div>
         </div>

@@ -32,12 +32,19 @@ import {
   formatHypothesisStatement,
   assessHypothesisIntegrity,
   assessRelationIntegrity,
+  assessSmallSampleSensitivity,
+  assessHierarchicalRepetition,
+  DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG,
+  describeEvaluationDenominator,
+  getPropertyHierarchyLevel,
+  normalizeSmallSampleThreshold,
   loadSavedHypothesesDetailed,
   loadSavedHypotheses,
   saveHypothesisEntryWithResult,
   deleteSavedHypothesisEntryWithResult,
   parseSavedHypothesisEntry,
 } from '../src/utils/primePositionsEngine';
+import { BaselineComparisonPanel } from '../src/components/primePositions/BaselineComparisonPanel';
 import { PrimeSurahsSection } from '../src/components/primePositions/PrimeSurahsSection';
 import { PrimeVersesSection } from '../src/components/primePositions/PrimeVersesSection';
 import {
@@ -2524,6 +2531,795 @@ test('18. Batch 5B Reference Baseline Comparison: Exact Partitioning, Zero Denom
   );
   assert.doesNotMatch(relDisabledHtml, /data-testid="relation-baseline-comparison"/);
 });
+
+test('19. Batch 5C Interpretive Safeguards: Denominator Clarity, Small Samples, Surah Scale Distinction, Hierarchical Warnings & Baseline UI', () => {
+  const hafsIndex = getCachedQuranicPositionIndex(HAFS_CORPUS, BASELINE_STANDARD_PROFILE);
+  const noop = () => {};
+
+  // --- A. Denominator Descriptor & Zero-Denominator Guard ---
+  const primeDenom = describeEvaluationDenominator({
+    onlyPrimePositioned: true,
+    totalCount: 4,
+    matchedCount: 3,
+    rate: 75,
+  });
+  assert.equal(primeDenom.hasElements, true);
+  assert.equal(primeDenom.denominatorKind, 'prime_subset');
+  assert.match(primeDenom.denominatorShortLabel, /من المجموعة الأولية/);
+  assert.equal(primeDenom.percentageText, '75.00%');
+
+  const fullDenom = describeEvaluationDenominator({
+    onlyPrimePositioned: false,
+    totalCount: 7,
+    matchedCount: 5,
+    rate: (5 / 7) * 100,
+  });
+  assert.equal(fullDenom.denominatorKind, 'full_scope');
+  assert.match(fullDenom.denominatorShortLabel, /من كامل النطاق/);
+
+  const zeroDenom = describeEvaluationDenominator({
+    onlyPrimePositioned: true,
+    totalCount: 0,
+    matchedCount: 0,
+    rate: 0,
+  });
+  assert.equal(zeroDenom.hasElements, false);
+  assert.match(zeroDenom.percentageText, /غير متاحة/);
+
+  // --- B. Small Sample Sensitivity Configuration & Assessment ---
+  assert.equal(DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG.threshold, 20);
+  assert.match(DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG.rationale, /ليس معياراً إحصائياً/);
+  assert.equal(normalizeSmallSampleThreshold(undefined), 20);
+  assert.equal(normalizeSmallSampleThreshold(0), 20);
+  assert.equal(normalizeSmallSampleThreshold(10000), 20);
+  assert.equal(normalizeSmallSampleThreshold(12.5), 20);
+  assert.equal(normalizeSmallSampleThreshold(10), 10);
+
+  const small4 = assessSmallSampleSensitivity(4, undefined, 'آيات الفاتحة');
+  assert.equal(small4.isSmallSample, true);
+  assert.equal(small4.singleItemShiftPercentagePoints, 25);
+  assert.ok(small4.warningMessage && small4.warningMessage.includes('25.00 نقطة مئوية'));
+
+  const suppressedWithLowThreshold = assessSmallSampleSensitivity(4, 3);
+  assert.equal(suppressedWithLowThreshold.isSmallSample, false);
+  assert.equal(suppressedWithLowThreshold.warningMessage, null);
+
+  const zeroSample = assessSmallSampleSensitivity(0);
+  assert.equal(zeroSample.isSmallSample, false);
+  assert.equal(zeroSample.singleItemShiftPercentagePoints, null);
+
+  // --- C. Hierarchical Repetition Assessment ---
+  assert.equal(getPropertyHierarchyLevel('surah_total_verses'), 'surah');
+  assert.equal(getPropertyHierarchyLevel('verse_word_count'), 'verse');
+  assert.equal(getPropertyHierarchyLevel('word_char_count'), 'word');
+  assert.equal(getPropertyHierarchyLevel('letter_index_in_word'), 'letter');
+
+  const sameLevelWord = assessHierarchicalRepetition('word', ['word_local_pos', 'word_char_count']);
+  assert.equal(sameLevelWord.hasInheritedProperties, false);
+
+  const versePropOnWord = assessHierarchicalRepetition('word', ['verse_word_count', 'word_char_count']);
+  assert.equal(versePropOnWord.hasInheritedProperties, true);
+  assert.equal(versePropOnWord.allPropertiesInherited, false);
+  assert.match(versePropOnWord.warningTitle ?? '', /على مستوى «الكلمة»/);
+  assert.match(versePropOnWord.warningMessage ?? '', /الآية/);
+  assert.match(versePropOnWord.warningMessage ?? '', /لا يُعد.*ملاحظات مستقلة/);
+
+  const surahPropOnLetter = assessHierarchicalRepetition('letter', ['surah_total_verses']);
+  assert.equal(surahPropOnLetter.hasInheritedProperties, true);
+  assert.equal(surahPropOnLetter.allPropertiesInherited, true);
+  assert.match(surahPropOnLetter.warningMessage ?? '', /دون تصحيح هرمي/);
+
+  // --- D. UI Checks: PrimeHypothesisLab (Denominators, Small Sample, Threshold, Hierarchy, Zero Denom) ---
+  // 1. Surah 1 verses (prime count = 4 <= 20): warns small sample, keeps full results visible, distinguishes denominator
+  const fatihahVersesHtml = renderToStaticMarkup(
+    React.createElement(PrimeHypothesisLab, {
+      index: hafsIndex,
+      activeMushafLabel: 'حفص عن عاصم',
+      activeProfileId: BASELINE_STANDARD_PROFILE.id,
+      activeProfileName: BASELINE_STANDARD_PROFILE.name,
+      onOpenInReader: noop,
+      initialHypothesis: {
+        id: 'b5c-fatihah-small',
+        title: 'اختبار آيات الفاتحة',
+        elementKind: 'verse',
+        scope: 'surah',
+        surahNumber: 1,
+        coordinateMode: 'local',
+        onlyPrimePositioned: true,
+        logicalOperator: 'AND',
+        conditions: [{ id: 'c1', property: 'verse_word_count', operator: 'is_prime' }],
+      },
+    })
+  );
+  assert.match(fatihahVersesHtml, /من المجموعة الأولية/);
+  assert.match(fatihahVersesHtml, /data-testid="hypothesis-small-sample-warning"/);
+  assert.match(fatihahVersesHtml, /25\.00 نقطة مئوية/);
+  assert.match(fatihahVersesHtml, /data-testid="hypothesis-baseline-comparison-small-sample-warning"/);
+  assert.doesNotMatch(fatihahVersesHtml, /data-testid="hypothesis-hierarchy-warning"/);
+
+  // Lowering threshold below 4 hides the small-sample notice cleanly while keeping results intact
+  const thresholdSuppressedHtml = renderToStaticMarkup(
+    React.createElement(PrimeHypothesisLab, {
+      index: hafsIndex,
+      activeMushafLabel: 'حفص عن عاصم',
+      activeProfileId: BASELINE_STANDARD_PROFILE.id,
+      activeProfileName: BASELINE_STANDARD_PROFILE.name,
+      onOpenInReader: noop,
+      initialSmallSampleThreshold: 3,
+      initialHypothesis: {
+        id: 'b5c-fatihah-suppressed',
+        title: 'اختبار الحد',
+        elementKind: 'verse',
+        scope: 'surah',
+        surahNumber: 1,
+        coordinateMode: 'local',
+        onlyPrimePositioned: true,
+        logicalOperator: 'AND',
+        conditions: [{ id: 'c1', property: 'verse_word_count', operator: 'is_prime' }],
+      },
+    })
+  );
+  assert.doesNotMatch(thresholdSuppressedHtml, /data-testid="hypothesis-small-sample-warning"/);
+
+  // 2. Full scope hypothesis shows "من كامل النطاق" and inherited verse property on word triggers hierarchy warning
+  const hierarchyHypHtml = renderToStaticMarkup(
+    React.createElement(PrimeHypothesisLab, {
+      index: hafsIndex,
+      activeMushafLabel: 'حفص عن عاصم',
+      activeProfileId: BASELINE_STANDARD_PROFILE.id,
+      activeProfileName: BASELINE_STANDARD_PROFILE.name,
+      onOpenInReader: noop,
+      initialHypothesis: {
+        id: 'b5c-hierarchy-hyp',
+        title: 'خاصية الآية على مستوى الكلمة',
+        elementKind: 'word',
+        scope: 'quran',
+        coordinateMode: 'local',
+        onlyPrimePositioned: false,
+        logicalOperator: 'AND',
+        conditions: [{ id: 'c1', property: 'verse_word_count', operator: 'is_prime' }],
+      },
+    })
+  );
+  assert.match(hierarchyHypHtml, /من كامل النطاق/);
+  assert.match(hierarchyHypHtml, /data-testid="hypothesis-hierarchy-warning"/);
+  assert.match(hierarchyHypHtml, /مستوى العنصر الذي أُجري عليه الحساب هو «الكلمة»/);
+
+  // 3. Zero denominator (Surah 108 global prime verses = 0) must NOT show fake "0.00% مطابقة"
+  const zeroHypUiHtml = renderToStaticMarkup(
+    React.createElement(PrimeHypothesisLab, {
+      index: hafsIndex,
+      activeMushafLabel: 'حفص عن عاصم',
+      activeProfileId: BASELINE_STANDARD_PROFILE.id,
+      activeProfileName: BASELINE_STANDARD_PROFILE.name,
+      onOpenInReader: noop,
+      initialHypothesis: {
+        id: 'b5c-kawthar-zero-hyp',
+        title: 'الكوثر عام',
+        elementKind: 'verse',
+        scope: 'surah',
+        surahNumber: 108,
+        coordinateMode: 'global',
+        onlyPrimePositioned: true,
+        logicalOperator: 'AND',
+        conditions: [{ id: 'c1', property: 'verse_word_count', operator: 'is_prime' }],
+      },
+      defaultShowBaselineComparison: true,
+    })
+  );
+  assert.doesNotMatch(zeroHypUiHtml, /0\.00% مطابقة/);
+  assert.match(zeroHypUiHtml, /غير متاح — لا توجد عناصر كافية للحساب/);
+  assert.match(zeroHypUiHtml, /المقام = 0/);
+
+  // --- E. UI Checks: PrimeRelationsDetector (Hierarchical Warning, Small Sample, Zero Denom) ---
+  const relHierarchyHtml = renderToStaticMarkup(
+    React.createElement(PrimeRelationsDetector, {
+      index: hafsIndex,
+      onOpenInReader: noop,
+      activePreset: {
+        elementKind: 'letter',
+        scope: 'surah',
+        surahNumber: 1,
+        coordinateMode: 'local',
+        onlyPrimePositioned: true,
+        propertyA: 'letter_index_in_word',
+        propertyB: 'word_char_count',
+        operator: 'eq',
+      },
+    })
+  );
+  assert.match(relHierarchyHtml, /data-testid="relation-hierarchy-warning"/);
+  assert.match(relHierarchyHtml, /الحرف \(الوحدة الحرفية\)/);
+  assert.match(relHierarchyHtml, /من المجموعة الأولية/);
+
+  const relZeroHtml = renderToStaticMarkup(
+    React.createElement(PrimeRelationsDetector, {
+      index: hafsIndex,
+      onOpenInReader: noop,
+      activePreset: {
+        elementKind: 'verse',
+        scope: 'surah',
+        surahNumber: 108,
+        coordinateMode: 'global',
+        onlyPrimePositioned: true,
+        propertyA: 'verse_word_count',
+        propertyB: 'verse_char_count',
+        operator: 'both_prime',
+      },
+    })
+  );
+  assert.doesNotMatch(relZeroHtml, /0\.00% تطابق/);
+  assert.match(relZeroHtml, /غير متاح — لا توجد عناصر كافية للحساب/);
+
+  // --- F. UI Checks: BaselineComparisonPanel (Direction, Denominators, No Fake Zeros, Neutrality) ---
+  const emptyBaselineHtml = renderToStaticMarkup(
+    React.createElement(BaselineComparisonPanel, {
+      testId: 'test-empty-baseline',
+      subjectLabel: 'الفرضية',
+      comparison: {
+        status: 'insufficient_both_elements',
+        isComparable: false,
+        unavailableReason: 'لا توجد عناصر كافية للحساب',
+        fullPopulation: {
+          totalCount: 0,
+          matchedCount: 0,
+          unmatchedCount: 0,
+          matchRate: null,
+          hasEnoughElements: false,
+          unavailableReason: 'لا توجد عناصر كافية للحساب',
+        },
+        primeGroup: {
+          totalCount: 0,
+          matchedCount: 0,
+          unmatchedCount: 0,
+          matchRate: null,
+          hasEnoughElements: false,
+          unavailableReason: 'لا توجد عناصر كافية للحساب',
+        },
+        nonPrimeGroup: {
+          totalCount: 0,
+          matchedCount: 0,
+          unmatchedCount: 0,
+          matchRate: null,
+          hasEnoughElements: false,
+          unavailableReason: 'لا توجد عناصر كافية للحساب',
+        },
+        differencePercentagePoints: null,
+        methodologyNote: 'ملاحظة منهجية',
+      },
+    })
+  );
+  assert.match(emptyBaselineHtml, /غير متاح — لا توجد عناصر كافية للحساب/);
+  assert.doesNotMatch(emptyBaselineHtml, /0\.00%/);
+  assert.doesNotMatch(emptyBaselineHtml, /0\.00 نقطة مئوية/);
+
+  assert.match(fatihahVersesHtml, /\(الأولية − غير الأولية\)/);
+  assert.match(fatihahVersesHtml, /نسبة المطابقة \(من المجموعة الأولية\)/);
+  assert.match(fatihahVersesHtml, /نسبة المطابقة \(من غير الأولية\)/);
+  assert.match(fatihahVersesHtml, /المطابقة \(من المجتمع الكامل\)/);
+
+  // --- G. UI Checks: PrimeDistributionMap (Scale Distinction, Short Surah Indicators, Sort Warning) ---
+  const distPercentSortHtml = renderToStaticMarkup(
+    React.createElement(PrimeDistributionMap, {
+      index: hafsIndex,
+      onNavigateToSurahResults: noop,
+      onOpenInReader: noop,
+      elementKind: 'verse',
+      sortBy: 'percentage',
+      sortDir: 'desc',
+    })
+  );
+  assert.match(distPercentSortHtml, /data-testid="distribution-scale-warning"/);
+  assert.match(distPercentSortHtml, /data-testid="distribution-percentage-sort-notice"/);
+  assert.match(distPercentSortHtml, /العدد المطلق/);
+  assert.match(distPercentSortHtml, /النسبة داخل السورة/);
+  assert.match(distPercentSortHtml, /من المجتمع الكامل/);
+  assert.match(distPercentSortHtml, /من أوليات المصحف/);
+  assert.match(distPercentSortHtml, /data-testid="dist-small-sample-108"/);
+
+  // --- H. UI Checks: PrimeWordsSection by-surah percentage denominator clarification ---
+  const wordsGroupedHtml = renderToStaticMarkup(
+    React.createElement(PrimeWordsSection, {
+      index: hafsIndex,
+      scope: 'surah',
+      surahNumber: 2,
+      initialViewMode: 'by-surah',
+      onScopeChange: noop,
+      onSurahChange: noop,
+      onOpenInReader: noop,
+    })
+  );
+  assert.match(wordsGroupedHtml, /من أوليات السورة/);
+
+  // Zero rounded-full regression across all updated components
+  const uiDir = path.resolve(process.cwd(), 'src/components/primePositions');
+  for (const file of fs.readdirSync(uiDir)) {
+    const content = fs.readFileSync(path.join(uiDir, file), 'utf8');
+    assert.doesNotMatch(content, /rounded-full/);
+  }
+});
+
+test('20. Batch 5D Final Audit: Circular Hypothesis Baseline Blocking, Surah-Scope Edge Cases, Relation Integrity, Hafs/Warsh & UI Consistency', () => {
+  const hafsIndex = getCachedQuranicPositionIndex(HAFS_CORPUS, BASELINE_STANDARD_PROFILE);
+  const warshIndex = getCachedQuranicPositionIndex(WARSH_CORPUS, BASELINE_STANDARD_PROFILE);
+  const noop = () => {};
+
+  // --- A. Circular hypothesis MUST block baseline comparison just like circular relation ---
+  const circularHyp = {
+    id: 'b5d-circ-hyp',
+    title: 'فرضية دائرية على الموضع الأولي',
+    elementKind: 'verse' as const,
+    scope: 'quran' as const,
+    coordinateMode: 'local' as const,
+    onlyPrimePositioned: true,
+    logicalOperator: 'AND' as const,
+    conditions: [{ id: 'c1', property: 'verse_local_pos' as const, operator: 'is_prime' as const }],
+  };
+  const circHypRes = evaluateHypothesis(hafsIndex, circularHyp, {
+    collectBucket: 'none',
+    includeBaselineComparison: true,
+  });
+  assert.equal(circHypRes.integrity.status, 'prefilter_circular');
+  assert.equal(circHypRes.baselineComparison?.status, 'circular_definition');
+  assert.equal(circHypRes.baselineComparison?.isComparable, false);
+  assert.equal(circHypRes.baselineComparison?.primeGroup.matchRate, null);
+  assert.equal(circHypRes.baselineComparison?.nonPrimeGroup.matchRate, null);
+  assert.equal(circHypRes.baselineComparison?.differencePercentagePoints, null);
+
+  const circHypUiHtml = renderToStaticMarkup(
+    React.createElement(PrimeHypothesisLab, {
+      index: hafsIndex,
+      activeMushafLabel: 'حفص عن عاصم',
+      activeProfileId: BASELINE_STANDARD_PROFILE.id,
+      activeProfileName: BASELINE_STANDARD_PROFILE.name,
+      onOpenInReader: noop,
+      initialHypothesis: circularHyp,
+      defaultShowBaselineComparison: true,
+    })
+  );
+  assert.match(circHypUiHtml, /المقارنة المرجعية غير متاحة لهذا التعريف/);
+  assert.doesNotMatch(circHypUiHtml, /\+100\.00 نقطة مئوية/);
+
+  // --- B. Surah-level scope edge cases (omitted surahNumber -> Surah 1; invalid 0 -> 0 elements) ---
+  const surahScopeOmitted = evaluateHypothesis(
+    hafsIndex,
+    {
+      id: 'b5d-surah-omitted',
+      title: 'نطاق السورة بدون رقم صريح',
+      elementKind: 'surah',
+      scope: 'surah',
+      coordinateMode: 'local',
+      onlyPrimePositioned: true,
+      logicalOperator: 'AND',
+      conditions: [{ id: 'c1', property: 'surah_total_verses', operator: 'is_prime' }],
+    },
+    { collectBucket: 'none', includeBaselineComparison: true }
+  );
+  // Defaults consistently to Surah 1 (non-prime): 0 prime surahs, 1 non-prime surah
+  assert.equal(surahScopeOmitted.totalEvaluated, 0);
+  assert.equal(surahScopeOmitted.baselineComparison?.status, 'insufficient_prime_elements');
+  assert.equal(surahScopeOmitted.baselineComparison?.primeGroup.totalCount, 0);
+  assert.equal(surahScopeOmitted.baselineComparison?.nonPrimeGroup.totalCount, 1);
+
+  const surahScopeInvalidZero = evaluateHypothesis(
+    hafsIndex,
+    {
+      id: 'b5d-surah-zero',
+      title: 'رقم سورة غير صالح (0)',
+      elementKind: 'surah',
+      scope: 'surah',
+      surahNumber: 0,
+      coordinateMode: 'local',
+      onlyPrimePositioned: false,
+      logicalOperator: 'AND',
+      conditions: [{ id: 'c1', property: 'surah_total_verses', operator: 'is_prime' }],
+    },
+    { collectBucket: 'none', includeBaselineComparison: true }
+  );
+  assert.equal(surahScopeInvalidZero.integrity.status, 'invalid_input');
+  assert.equal(surahScopeInvalidZero.totalEvaluated, 0);
+  assert.equal(surahScopeInvalidZero.baselineComparison?.status, 'invalid_definition');
+
+  // --- C. Numerical relation integrity & directionality checks ---
+  // 1. Al-Fatihah sum_is_prime with onlyPrimePositioned=true is prefilter_circular
+  const fatihahSumRel = evaluateNumericalRelation(
+    hafsIndex,
+    {
+      elementKind: 'verse',
+      scope: 'surah',
+      surahNumber: 1,
+      coordinateMode: 'local',
+      onlyPrimePositioned: true,
+      propertyA: 'verse_local_pos',
+      propertyB: 'verse_global_pos',
+      operator: 'sum_is_prime',
+    },
+    { collectBucket: 'none', includeBaselineComparison: true }
+  );
+  assert.equal(fatihahSumRel.integrity.status, 'prefilter_circular');
+  assert.equal(fatihahSumRel.baselineComparison?.status, 'circular_definition');
+  assert.equal(fatihahSumRel.baselineComparison?.isComparable, false);
+
+  // 2. Later-surah strict local < global impossibility for multiple_of / divides, without swapping sides
+  assert.equal(
+    assessRelationIntegrity({
+      elementKind: 'verse',
+      scope: 'surah',
+      surahNumber: 2,
+      coordinateMode: 'local',
+      onlyPrimePositioned: false,
+      propertyA: 'verse_local_pos',
+      propertyB: 'verse_global_pos',
+      operator: 'multiple_of',
+    }).status,
+    'tautological'
+  );
+  assert.equal(
+    assessRelationIntegrity({
+      elementKind: 'verse',
+      scope: 'surah',
+      surahNumber: 2,
+      coordinateMode: 'local',
+      onlyPrimePositioned: false,
+      propertyA: 'verse_global_pos',
+      propertyB: 'verse_local_pos',
+      operator: 'divides',
+    }).status,
+    'tautological'
+  );
+  // Reverse direction (global multiple_of local) CAN hold and remains independent
+  assert.equal(
+    assessRelationIntegrity({
+      elementKind: 'verse',
+      scope: 'surah',
+      surahNumber: 2,
+      coordinateMode: 'local',
+      onlyPrimePositioned: false,
+      propertyA: 'verse_global_pos',
+      propertyB: 'verse_local_pos',
+      operator: 'multiple_of',
+    }).status,
+    'independent'
+  );
+
+  // 3. Transitive hierarchical containment bounds
+  assert.equal(
+    assessRelationIntegrity({
+      elementKind: 'verse',
+      scope: 'quran',
+      coordinateMode: 'local',
+      onlyPrimePositioned: false,
+      propertyA: 'verse_local_pos',
+      propertyB: 'surah_total_words',
+      operator: 'gt',
+    }).status,
+    'tautological'
+  );
+  assert.equal(
+    assessRelationIntegrity({
+      elementKind: 'word',
+      scope: 'quran',
+      coordinateMode: 'local',
+      onlyPrimePositioned: false,
+      propertyA: 'word_local_pos',
+      propertyB: 'surah_total_chars',
+      operator: 'gt',
+    }).status,
+    'tautological'
+  );
+
+  // --- D. Hafs vs Warsh & all 4 levels baseline partitioning parity ---
+  for (const idx of [hafsIndex, warshIndex]) {
+    for (const kind of ['surah', 'verse', 'word', 'letter'] as const) {
+      const prop =
+        kind === 'surah'
+          ? 'surah_total_verses'
+          : kind === 'verse'
+            ? 'verse_word_count'
+            : kind === 'word'
+              ? 'word_char_count'
+              : 'word_char_count';
+      const res = evaluateHypothesis(
+        idx,
+        {
+          id: `b5d-${idx.mushafType}-${kind}`,
+          title: `فحص ${kind}`,
+          elementKind: kind,
+          scope: 'quran',
+          coordinateMode: 'global',
+          onlyPrimePositioned: true,
+          logicalOperator: 'AND',
+          conditions: [{ id: 'c1', property: prop, operator: 'is_prime' }],
+        },
+        { collectBucket: 'none', includeBaselineComparison: true }
+      );
+      const expectedTotal =
+        kind === 'surah'
+          ? 114
+          : kind === 'verse'
+            ? idx.totalVerses
+            : kind === 'word'
+              ? idx.totalWords
+              : idx.totalChars;
+      assert.equal(res.baselineComparison?.status, 'comparable');
+      assert.equal(res.baselineComparison?.fullPopulation.totalCount, expectedTotal);
+      assert.equal(
+        (res.baselineComparison?.primeGroup.totalCount ?? 0) +
+          (res.baselineComparison?.nonPrimeGroup.totalCount ?? 0),
+        expectedTotal
+      );
+    }
+
+    // Short surah (Surah 108 Al-Kawthar): local vs global verse baseline
+    const kawtharLocal = evaluateHypothesis(
+      idx,
+      {
+        id: `b5d-k-local-${idx.mushafType}`,
+        title: 'الكوثر محلي',
+        elementKind: 'verse',
+        scope: 'surah',
+        surahNumber: 108,
+        coordinateMode: 'local',
+        onlyPrimePositioned: true,
+        logicalOperator: 'AND',
+        conditions: [{ id: 'c1', property: 'verse_word_count', operator: 'is_prime' }],
+      },
+      { collectBucket: 'none', includeBaselineComparison: true }
+    );
+    assert.equal(kawtharLocal.baselineComparison?.status, 'comparable');
+    assert.equal(kawtharLocal.baselineComparison?.primeGroup.totalCount, 2);
+    assert.equal(kawtharLocal.baselineComparison?.nonPrimeGroup.totalCount, 1);
+  }
+
+  // --- E. UI Consistency: invalid_input telemetry must NEVER display fake 0.00% ---
+  const invalidHypHtml = renderToStaticMarkup(
+    React.createElement(PrimeHypothesisLab, {
+      index: hafsIndex,
+      activeMushafLabel: 'حفص عن عاصم',
+      activeProfileId: BASELINE_STANDARD_PROFILE.id,
+      activeProfileName: BASELINE_STANDARD_PROFILE.name,
+      onOpenInReader: noop,
+      initialHypothesis: {
+        id: 'b5d-invalid-ui',
+        title: 'فرضية بمدخل غير صالح',
+        elementKind: 'verse',
+        scope: 'surah',
+        surahNumber: 1,
+        coordinateMode: 'local',
+        onlyPrimePositioned: false,
+        logicalOperator: 'AND',
+        conditions: [{ id: 'c1', property: 'verse_word_count', operator: 'divisible_by', divisor: 0 }],
+      },
+    })
+  );
+  assert.doesNotMatch(invalidHypHtml, /0\.00%/);
+  assert.match(invalidHypHtml, /غير متاحة/);
+
+  const invalidRelHtml = renderToStaticMarkup(
+    React.createElement(PrimeRelationsDetector, {
+      index: hafsIndex,
+      onOpenInReader: noop,
+      activePreset: {
+        elementKind: 'verse',
+        scope: 'surah',
+        surahNumber: 1,
+        coordinateMode: 'local',
+        onlyPrimePositioned: true,
+        propertyA: 'word_char_count',
+        propertyB: 'verse_char_count',
+        operator: 'eq',
+      },
+    })
+  );
+  assert.doesNotMatch(invalidRelHtml, /0\.00%/);
+  assert.match(invalidRelHtml, /غير متاحة/);
+});
+
+test('21. Post-5D Fixes: Level-Scoped prefilter_sum_even_composite & Tautological Relation Baseline Blocking', () => {
+  const hafsIndex = getCachedQuranicPositionIndex(HAFS_CORPUS, BASELINE_STANDARD_PROFILE);
+  const warshIndex = getCachedQuranicPositionIndex(WARSH_CORPUS, BASELINE_STANDARD_PROFILE);
+  const noop = () => {};
+
+  // --- 1. Cross-level vs same-level prefilter_sum_even_composite in Al-Fatihah ---
+  for (const [label, idx, wordPrimeTotal, letterPrimeTotal, warshLetterMatched] of [
+    ['Hafs', hafsIndex, 10, 34, 2],
+    ['Warsh', warshIndex, 9, 30, 3],
+  ] as const) {
+    // Same-level verse + verse_local_pos + verse_global_pos MUST stay prefilter_circular with 0 matches
+    for (const coord of ['local', 'global'] as const) {
+      const sameLevelVerse = evaluateNumericalRelation(
+        idx,
+        {
+          elementKind: 'verse',
+          scope: 'surah',
+          surahNumber: 1,
+          coordinateMode: coord,
+          onlyPrimePositioned: true,
+          propertyA: 'verse_local_pos',
+          propertyB: 'verse_global_pos',
+          operator: 'sum_is_prime',
+        },
+        { collectBucket: 'none', includeBaselineComparison: true }
+      );
+      assert.equal(sameLevelVerse.integrity.status, 'prefilter_circular', `${label} ${coord} verse`);
+      assert.equal(sameLevelVerse.totalCount, 4);
+      assert.equal(sameLevelVerse.matchedCount, 0);
+      assert.equal(sameLevelVerse.baselineComparison?.status, 'circular_definition');
+      assert.equal(sameLevelVerse.baselineComparison?.isComparable, false);
+    }
+
+    // Same-level word + word_local_pos + word_global_pos MUST stay prefilter_circular with 0 matches
+    const sameLevelWord = evaluateNumericalRelation(
+      idx,
+      {
+        elementKind: 'word',
+        scope: 'surah',
+        surahNumber: 1,
+        coordinateMode: 'local',
+        onlyPrimePositioned: true,
+        propertyA: 'word_local_pos',
+        propertyB: 'word_global_pos',
+        operator: 'sum_is_prime',
+      },
+      { collectBucket: 'none', includeBaselineComparison: true }
+    );
+    assert.equal(sameLevelWord.integrity.status, 'prefilter_circular', `${label} same-level word`);
+    assert.equal(sameLevelWord.matchedCount, 0);
+    assert.equal(sameLevelWord.baselineComparison?.status, 'circular_definition');
+
+    // Cross-level word + verse_local_pos + verse_global_pos is NOT circular and actually matches 2 words in Verse 1 (1+1=2)
+    const crossWordVerse = evaluateNumericalRelation(
+      idx,
+      {
+        elementKind: 'word',
+        scope: 'surah',
+        surahNumber: 1,
+        coordinateMode: 'local',
+        onlyPrimePositioned: true,
+        propertyA: 'verse_local_pos',
+        propertyB: 'verse_global_pos',
+        operator: 'sum_is_prime',
+      },
+      { collectBucket: 'matched', includeBaselineComparison: true }
+    );
+    assert.equal(crossWordVerse.integrity.status, 'independent', `${label} cross-level word/verse`);
+    assert.equal(crossWordVerse.totalCount, wordPrimeTotal);
+    assert.equal(crossWordVerse.matchedCount, 2);
+    assert.equal(crossWordVerse.baselineComparison?.status, 'comparable');
+    assert.equal(crossWordVerse.baselineComparison?.isComparable, true);
+
+    // Cross-level letter + word_local_pos + word_global_pos is NOT circular and actually matches letters in Word 1 (1+1=2)
+    const crossLetterWord = evaluateNumericalRelation(
+      idx,
+      {
+        elementKind: 'letter',
+        scope: 'surah',
+        surahNumber: 1,
+        coordinateMode: 'local',
+        onlyPrimePositioned: true,
+        propertyA: 'word_local_pos',
+        propertyB: 'word_global_pos',
+        operator: 'sum_is_prime',
+      },
+      { collectBucket: 'matched', includeBaselineComparison: true }
+    );
+    assert.equal(crossLetterWord.integrity.status, 'independent', `${label} cross-level letter/word`);
+    assert.equal(crossLetterWord.totalCount, letterPrimeTotal);
+    assert.equal(crossLetterWord.matchedCount, warshLetterMatched);
+    assert.equal(crossLetterWord.baselineComparison?.status, 'comparable');
+    assert.equal(crossLetterWord.baselineComparison?.isComparable, true);
+  }
+
+  // --- 2. Tautological relations MUST NOT produce comparable baselineComparison ---
+  // 2a. Self-property comparison without prefilter
+  const selfEqNoFilter = evaluateNumericalRelation(
+    hafsIndex,
+    {
+      elementKind: 'verse',
+      scope: 'quran',
+      coordinateMode: 'local',
+      onlyPrimePositioned: false,
+      propertyA: 'verse_word_count',
+      propertyB: 'verse_word_count',
+      operator: 'eq',
+    },
+    { collectBucket: 'none', includeBaselineComparison: true }
+  );
+  assert.equal(selfEqNoFilter.integrity.status, 'tautological');
+  assert.equal(selfEqNoFilter.totalCount, hafsIndex.totalVerses);
+  assert.equal(selfEqNoFilter.matchedCount, hafsIndex.totalVerses);
+  assert.equal(selfEqNoFilter.matchPercentage, 100);
+  assert.equal(selfEqNoFilter.baselineComparison?.status, 'tautological_definition');
+  assert.equal(selfEqNoFilter.baselineComparison?.isComparable, false);
+  assert.equal(selfEqNoFilter.baselineComparison?.primeGroup.matchRate, null);
+  assert.equal(selfEqNoFilter.baselineComparison?.nonPrimeGroup.matchRate, null);
+  assert.equal(selfEqNoFilter.baselineComparison?.differencePercentagePoints, null);
+
+  // 2b. Self-property repetition WITH prime prefilter (e.g., verse_local_pos + verse_local_pos sum_is_prime & eq)
+  for (const op of ['eq', 'sum_is_prime'] as const) {
+    const selfFiltered = evaluateNumericalRelation(
+      hafsIndex,
+      {
+        elementKind: 'verse',
+        scope: 'quran',
+        coordinateMode: 'local',
+        onlyPrimePositioned: true,
+        propertyA: 'verse_local_pos',
+        propertyB: 'verse_local_pos',
+        operator: op,
+      },
+      { collectBucket: 'none', includeBaselineComparison: true }
+    );
+    assert.equal(selfFiltered.integrity.status, 'tautological');
+    assert.equal(selfFiltered.baselineComparison?.status, 'tautological_definition');
+    assert.equal(selfFiltered.baselineComparison?.isComparable, false);
+    assert.equal(selfFiltered.baselineComparison?.primeGroup.matchRate, null);
+    assert.equal(selfFiltered.baselineComparison?.nonPrimeGroup.matchRate, null);
+    assert.equal(selfFiltered.baselineComparison?.differencePercentagePoints, null);
+  }
+
+  // 2c. Circular prefilter relation stays circular_definition (distinct from tautological_definition)
+  const circularRelCheck = evaluateNumericalRelation(
+    hafsIndex,
+    {
+      elementKind: 'verse',
+      scope: 'quran',
+      coordinateMode: 'local',
+      onlyPrimePositioned: true,
+      propertyA: 'verse_local_pos',
+      propertyB: 'verse_char_count',
+      operator: 'both_prime',
+    },
+    { collectBucket: 'none', includeBaselineComparison: true }
+  );
+  assert.equal(circularRelCheck.integrity.status, 'prefilter_circular');
+  assert.equal(circularRelCheck.baselineComparison?.status, 'circular_definition');
+  assert.equal(circularRelCheck.baselineComparison?.isComparable, false);
+
+  // 2d. Independent relation retains its comparable baseline
+  const independentRelCheck = evaluateNumericalRelation(
+    hafsIndex,
+    {
+      elementKind: 'verse',
+      scope: 'quran',
+      coordinateMode: 'local',
+      onlyPrimePositioned: true,
+      propertyA: 'verse_word_count',
+      propertyB: 'verse_char_count',
+      operator: 'both_prime',
+    },
+    { collectBucket: 'none', includeBaselineComparison: true }
+  );
+  assert.equal(independentRelCheck.integrity.status, 'independent');
+  assert.equal(independentRelCheck.baselineComparison?.status, 'comparable');
+  assert.equal(independentRelCheck.baselineComparison?.isComparable, true);
+  assert.equal(
+    independentRelCheck.baselineComparison?.fullPopulation.totalCount,
+    hafsIndex.totalVerses
+  );
+
+  // 2e. UI rendering for tautological relation shows unavailable notice cleanly
+  const tautologicalUiHtml = renderToStaticMarkup(
+    React.createElement(PrimeRelationsDetector, {
+      index: hafsIndex,
+      onOpenInReader: noop,
+      defaultShowBaselineComparison: true,
+      activePreset: {
+        elementKind: 'verse',
+        scope: 'quran',
+        coordinateMode: 'local',
+        onlyPrimePositioned: true,
+        propertyA: 'verse_word_count',
+        propertyB: 'verse_word_count',
+        operator: 'eq',
+      },
+    })
+  );
+  assert.match(tautologicalUiHtml, /المقارنة المرجعية غير متاحة لهذا التعريف/);
+  assert.doesNotMatch(tautologicalUiHtml, /100\.00% −/);
+});
+
+
 
 
 

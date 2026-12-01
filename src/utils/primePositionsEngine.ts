@@ -688,6 +688,13 @@ export function getPropertyDescriptor(key: NumericPropertyKey): NumericPropertyD
   return NUMERIC_PROPERTIES.find((p) => p.key === key) || NUMERIC_PROPERTIES[0];
 }
 
+export function getPropertyHierarchyLevel(key: NumericPropertyKey): PrimeElementKind {
+  if (key.startsWith('surah_')) return 'surah';
+  if (key.startsWith('verse_')) return 'verse';
+  if (key.startsWith('word_')) return 'word';
+  return 'letter';
+}
+
 function readDirectPropertyValue(
   prop: NumericPropertyKey,
   surah: IndexedSurahBounds,
@@ -780,10 +787,14 @@ function scanElementsFromIndex(
   includeNonPrimeForBaseline = false
 ): void {
   const needMask = onlyPrimePositioned || includeNonPrimeForBaseline;
+  const maxSurahNum = index.surahBounds.reduce(
+    (max, b) => Math.max(max, b.surahNumber),
+    114
+  );
   const mask = needMask
     ? getPrimeMaskUpTo(
         elementKind === 'surah'
-          ? index.surahBounds.length
+          ? maxSurahNum
           : elementKind === 'verse'
             ? index.totalVerses
             : elementKind === 'word'
@@ -794,8 +805,10 @@ function scanElementsFromIndex(
 
   if (elementKind === 'surah') {
     const list =
-      scope === 'surah' && surahNumber
-        ? [index.getSurahBounds(surahNumber)].filter((b): b is IndexedSurahBounds => Boolean(b))
+      scope === 'surah'
+        ? [index.getSurahBounds(surahNumber ?? 1)].filter(
+            (b): b is IndexedSurahBounds => Boolean(b)
+          )
         : index.surahBounds;
 
     for (let i = 0; i < list.length; i++) {
@@ -945,7 +958,8 @@ export type BaselineComparisonStatus =
   | 'insufficient_non_prime_elements'
   | 'insufficient_both_elements'
   | 'invalid_definition'
-  | 'circular_definition';
+  | 'circular_definition'
+  | 'tautological_definition';
 
 export interface BaselineComparisonResult {
   status: BaselineComparisonStatus;
@@ -961,6 +975,203 @@ export interface BaselineComparisonResult {
 export const BASELINE_INSUFFICIENT_ELEMENTS_MESSAGE = 'لا توجد عناصر كافية للحساب';
 export const BASELINE_METHODOLOGY_NOTE =
   'ملاحظة منهجية: هذه المقارنة خط أساس وصفي بين المجموعتين وليست اختباراً للدلالة الإحصائية، ولا تثبت وجود نمط أو علاقة سببية؛ كما أن العناصر داخل القرآن قد تكون مترابطة بنيوياً.';
+
+// =========================================================================
+// 4B. INTERPRETIVE SAFEGUARDS (Denominators, Small Samples, Hierarchy)
+// =========================================================================
+
+export interface SmallSampleThresholdConfig {
+  threshold: number;
+  minThreshold: number;
+  maxThreshold: number;
+  rationale: string;
+}
+
+export const DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG: SmallSampleThresholdConfig = {
+  threshold: 20,
+  minThreshold: 2,
+  maxThreshold: 500,
+  rationale:
+    'إعداد تفسيري عملي قابل للمراجعة — وليس معياراً إحصائياً علمياً — اختير عند (20) لأن تغيّر عنصر واحد فقط في مجموعة من 20 عنصراً أو أقل يُحدث فرقاً لا يقل عن 5 نقاط مئوية (1 ÷ 20 = 5%)، وتشتد هذه الحساسية كلما صغر المقام.',
+};
+
+export function normalizeSmallSampleThreshold(rawThreshold?: number): number {
+  if (
+    typeof rawThreshold === 'number' &&
+    Number.isFinite(rawThreshold) &&
+    Number.isInteger(rawThreshold) &&
+    rawThreshold >= DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG.minThreshold &&
+    rawThreshold <= DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG.maxThreshold
+  ) {
+    return rawThreshold;
+  }
+  return DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG.threshold;
+}
+
+export interface SmallSampleSensitivityAssessment {
+  isSmallSample: boolean;
+  sampleSize: number;
+  threshold: number;
+  singleItemShiftPercentagePoints: number | null;
+  rationale: string;
+  warningMessage: string | null;
+}
+
+export function assessSmallSampleSensitivity(
+  sampleSize: number,
+  threshold?: number,
+  groupLabel?: string
+): SmallSampleSensitivityAssessment {
+  const safeThreshold = normalizeSmallSampleThreshold(threshold);
+  if (!Number.isFinite(sampleSize) || sampleSize <= 0) {
+    return {
+      isSmallSample: false,
+      sampleSize: Math.max(0, Math.floor(sampleSize || 0)),
+      threshold: safeThreshold,
+      singleItemShiftPercentagePoints: null,
+      rationale: DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG.rationale,
+      warningMessage: null,
+    };
+  }
+
+  const singleItemShift = 100 / sampleSize;
+  const isSmallSample = sampleSize <= safeThreshold;
+  const groupSuffix = groupLabel ? ` في «${groupLabel}»` : '';
+
+  return {
+    isSmallSample,
+    sampleSize,
+    threshold: safeThreshold,
+    singleItemShiftPercentagePoints: singleItemShift,
+    rationale: DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG.rationale,
+    warningMessage: isSmallSample
+      ? `تنبيه عينة صغيرة${groupSuffix}: عدد العناصر المفحوصة (${sampleSize.toLocaleString()}) يقع ضمن الحد التفسيري (≤ ${safeThreshold.toLocaleString()})، لذا فإن تغيّر عنصر واحد فقط يبدّل النسبة بمقدار ${singleItemShift.toFixed(2)} نقطة مئوية. تُعرض جميع النتائج كاملةً دون حجب مع التوصية بالحذر في التفسير.`
+      : null,
+  };
+}
+
+const ELEMENT_LEVEL_RANK: Record<PrimeElementKind, number> = {
+  surah: 0,
+  verse: 1,
+  word: 2,
+  letter: 3,
+};
+
+const ELEMENT_LEVEL_ARABIC_LABEL: Record<PrimeElementKind, string> = {
+  surah: 'السورة',
+  verse: 'الآية',
+  word: 'الكلمة',
+  letter: 'الحرف (الوحدة الحرفية)',
+};
+
+export interface InheritedPropertyDetail {
+  key: NumericPropertyKey;
+  shortLabel: string;
+  sourceLevel: PrimeElementKind;
+  sourceLevelLabel: string;
+}
+
+export interface HierarchicalRepetitionAssessment {
+  hasInheritedProperties: boolean;
+  evaluationLevel: PrimeElementKind;
+  evaluationLevelLabel: string;
+  inheritedProperties: InheritedPropertyDetail[];
+  allPropertiesInherited: boolean;
+  warningTitle: string | null;
+  warningMessage: string | null;
+}
+
+export function assessHierarchicalRepetition(
+  elementKind: PrimeElementKind,
+  propertyKeys: NumericPropertyKey[]
+): HierarchicalRepetitionAssessment {
+  const evalRank = ELEMENT_LEVEL_RANK[elementKind];
+  const evaluationLevelLabel = ELEMENT_LEVEL_ARABIC_LABEL[elementKind];
+  const uniqueKeys = Array.from(new Set(propertyKeys));
+  const inheritedProperties: InheritedPropertyDetail[] = [];
+
+  for (const key of uniqueKeys) {
+    const sourceLevel = getPropertyHierarchyLevel(key);
+    if (ELEMENT_LEVEL_RANK[sourceLevel] < evalRank) {
+      const desc = getPropertyDescriptor(key);
+      inheritedProperties.push({
+        key,
+        shortLabel: desc.shortLabel,
+        sourceLevel,
+        sourceLevelLabel: ELEMENT_LEVEL_ARABIC_LABEL[sourceLevel],
+      });
+    }
+  }
+
+  const hasInheritedProperties = inheritedProperties.length > 0;
+  const allPropertiesInherited =
+    uniqueKeys.length > 0 && inheritedProperties.length === uniqueKeys.length;
+
+  if (!hasInheritedProperties) {
+    return {
+      hasInheritedProperties: false,
+      evaluationLevel: elementKind,
+      evaluationLevelLabel,
+      inheritedProperties: [],
+      allPropertiesInherited: false,
+      warningTitle: null,
+      warningMessage: null,
+    };
+  }
+
+  const propNames = inheritedProperties.map((p) => `«${p.shortLabel}»`).join(' و');
+  const sourceLevels = Array.from(
+    new Set(inheritedProperties.map((p) => p.sourceLevelLabel))
+  ).join(' / ');
+
+  return {
+    hasInheritedProperties: true,
+    evaluationLevel: elementKind,
+    evaluationLevelLabel,
+    inheritedProperties,
+    allPropertiesInherited,
+    warningTitle: `تنبيه التجميع الهرمي — الحساب على مستوى «${evaluationLevelLabel}»`,
+    warningMessage: allPropertiesInherited
+      ? `مستوى العنصر الذي أُجري عليه الحساب هو «${evaluationLevelLabel}»، بينما جميع الخصائص المختارة (${propNames}) تنتمي أصلاً إلى مستوى أعلى (${sourceLevels}) وتُورَّث أو تتكرر بنيوياً لجميع عناصر «${evaluationLevelLabel}» التابعة لها. لذلك لا يمثل كل صف أو تكرار ملاحظة مستقلة، بل يعكس وزن الوحدات التابعة داخل الوحدة الأم دون تصحيح هرمي في هذه الدفعة.`
+      : `مستوى العنصر الذي أُجري عليه الحساب هو «${evaluationLevelLabel}»، غير أن الخاصية (${propNames}) تنتمي إلى مستوى أعلى (${sourceLevels}) وتتكرر قيمتها بنيوياً عبر جميع عناصر «${evaluationLevelLabel}» التابعة للوحدة الأم نفسه. لذلك لا يُعد تكرار قيمتها بين العناصر التابعة ملاحظات مستقلة إحصائياً.`,
+  };
+}
+
+export interface EvaluationDenominatorContext {
+  hasElements: boolean;
+  denominatorKind: 'prime_subset' | 'full_scope';
+  denominatorLabel: string;
+  denominatorShortLabel: string;
+  ratioText: string;
+  percentageText: string;
+}
+
+export function describeEvaluationDenominator(params: {
+  onlyPrimePositioned: boolean;
+  totalCount: number;
+  matchedCount: number;
+  rate: number;
+}): EvaluationDenominatorContext {
+  const { onlyPrimePositioned, totalCount, matchedCount, rate } = params;
+  const denominatorKind = onlyPrimePositioned ? 'prime_subset' : 'full_scope';
+  const denominatorLabel = onlyPrimePositioned
+    ? 'المجموعة الأولية داخل النطاق المحدد'
+    : 'المجتمع الكامل داخل النطاق المحدد';
+  const denominatorShortLabel = onlyPrimePositioned
+    ? 'من المجموعة الأولية'
+    : 'من كامل النطاق';
+  const hasElements = totalCount > 0;
+  return {
+    hasElements,
+    denominatorKind,
+    denominatorLabel,
+    denominatorShortLabel,
+    ratioText: `${matchedCount.toLocaleString()} / ${totalCount.toLocaleString()}`,
+    percentageText: hasElements
+      ? `${rate.toFixed(2)}%`
+      : 'غير متاحة (المقام = 0)',
+  };
+}
 
 function buildBaselineGroupStats(totalCount: number, matchedCount: number): BaselineGroupStats {
   if (totalCount <= 0) {
@@ -984,7 +1195,7 @@ function buildBaselineGroupStats(totalCount: number, matchedCount: number): Base
 }
 
 function buildUnavailableBaselineComparison(
-  status: 'invalid_definition' | 'circular_definition',
+  status: 'invalid_definition' | 'circular_definition' | 'tautological_definition',
   reason: string
 ): BaselineComparisonResult {
   const unavailableGroup = (): BaselineGroupStats => ({
@@ -1095,6 +1306,7 @@ export type RelationIntegrityIssueCode =
   | 'prefilter_one_side_already_prime'
   | 'prefilter_second_already_prime'
   | 'prefilter_prime_divisor_constraint'
+  | 'prefilter_sum_even_composite'
   | 'deterministic_first_surah_local_global'
   | 'impossible_surah_offset_local_global'
   | 'deterministic_hierarchical_relation'
@@ -1139,16 +1351,21 @@ function isPropertyAlwaysLessOrEqual(
     'surah_total_verses<=surah_total_chars',
     'surah_total_words<=surah_total_chars',
     'verse_local_pos<=surah_total_verses',
+    'verse_local_pos<=surah_total_words',
+    'verse_local_pos<=surah_total_chars',
     'verse_local_pos<=verse_global_pos',
     'verse_word_count<=surah_total_words',
     'verse_word_count<=verse_char_count',
     'verse_word_count<=surah_total_chars',
     'verse_char_count<=surah_total_chars',
     'word_index_in_verse<=verse_word_count',
+    'word_index_in_verse<=verse_char_count',
     'word_index_in_verse<=word_local_pos',
     'word_index_in_verse<=word_global_pos',
     'word_index_in_verse<=surah_total_words',
+    'word_index_in_verse<=surah_total_chars',
     'word_local_pos<=surah_total_words',
+    'word_local_pos<=surah_total_chars',
     'word_local_pos<=word_global_pos',
     'word_char_count<=verse_char_count',
     'word_char_count<=surah_total_chars',
@@ -1282,10 +1499,12 @@ export function assessRelationIntegrity(
     } else if (
       config.operator === 'sum_is_prime' &&
       isSameUnitLocalGlobalPair(config.propertyA, config.propertyB) &&
+      getPropertyHierarchyLevel(config.propertyA) === config.elementKind &&
+      (isAFiltered || isBFiltered) &&
       isFirstSurahScope
     ) {
       issues.push({
-        code: 'deterministic_first_surah_local_global',
+        code: 'prefilter_sum_even_composite',
         message: `في سورة الفاتحة يتساوى الموضع المحلي والعام، ومجموعهما عدد زوجي يساوي 2×الموضع، وبسبب التصفية الأولية (≥ 2) يكون المجموع دائماً غير أولي (0% حتمياً).`,
       });
     }
@@ -1364,6 +1583,14 @@ export function assessRelationIntegrity(
           code: 'impossible_hierarchical_relation',
           message: `لا يمكن للموضع المحلي أن يتجاوز الموضع العام أبداً، لذا تبقى النتيجة 0% حتمياً بالتعريف.`,
         });
+      } else if (
+        (aIsLocal && config.operator === 'multiple_of') ||
+        (!aIsLocal && config.operator === 'divides')
+      ) {
+        issues.push({
+          code: 'impossible_hierarchical_relation',
+          message: `في أي سورة بعد الفاتحة يكون الموضع المحلي أصغر تماماً من الموضع العام، لذا يستحيل أن يكون الموضع المحلي مضاعفاً للموضع العام أو أن يقسم الموضع العام الموضع المحلي (0% حتمياً).`,
+        });
       }
     }
   }
@@ -1393,7 +1620,8 @@ export function assessRelationIntegrity(
     (i) =>
       i.code === 'prefilter_one_side_already_prime' ||
       i.code === 'prefilter_second_already_prime' ||
-      i.code === 'prefilter_prime_divisor_constraint'
+      i.code === 'prefilter_prime_divisor_constraint' ||
+      i.code === 'prefilter_sum_even_composite'
   );
 
   if (hasPrefilterIssue) {
@@ -1500,7 +1728,8 @@ export function evaluateNumericalRelation(
   const canComputeBaseline =
     includeBaseline &&
     integrity.status !== 'invalid_input' &&
-    integrity.status !== 'prefilter_circular';
+    integrity.status !== 'prefilter_circular' &&
+    integrity.status !== 'tautological';
 
   if (
     config.operator === 'both_prime' ||
@@ -1620,6 +1849,11 @@ export function evaluateNumericalRelation(
       baselineComparison = buildUnavailableBaselineComparison(
         'circular_definition',
         'لا تُنشأ مقارنة مرجعية لعلاقة دائرية تعتمد على أولية الموضع نفسه المستخدم في تقسيم المجموعتين.'
+      );
+    } else if (integrity.status === 'tautological') {
+      baselineComparison = buildUnavailableBaselineComparison(
+        'tautological_definition',
+        `لا تُنشأ مقارنة مرجعية لعلاقة حتمية أو غير مقارنة بحكم التعريف: ${integrity.summary}`
       );
     } else {
       baselineComparison = buildBaselineComparisonResult({
@@ -2749,7 +2983,10 @@ export function evaluateHypothesis(
   let nonPrimeMatched = 0;
 
   const integrity = assessHypothesisIntegrity(hypothesis);
-  const canComputeBaseline = includeBaseline && integrity.status !== 'invalid_input';
+  const canComputeBaseline =
+    includeBaseline &&
+    integrity.status !== 'invalid_input' &&
+    integrity.status !== 'prefilter_circular';
 
   const statementText = formatHypothesisStatement(hypothesis, (num) => {
     const b = index.getSurahBounds(num);
@@ -2909,6 +3146,11 @@ export function evaluateHypothesis(
   if (includeBaseline) {
     if (integrity.status === 'invalid_input') {
       baselineComparison = buildUnavailableBaselineComparison('invalid_definition', integrity.summary);
+    } else if (integrity.status === 'prefilter_circular') {
+      baselineComparison = buildUnavailableBaselineComparison(
+        'circular_definition',
+        'لا تُنشأ مقارنة مرجعية لفرضية دائرية تعتمد على أولية الموضع نفسه المستخدم في تقسيم المجموعتين.'
+      );
     } else {
       baselineComparison = buildBaselineComparisonResult({
         primeTotal,

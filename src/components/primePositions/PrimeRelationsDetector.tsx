@@ -1,10 +1,23 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, BookOpen, GitCompare, Play, ShieldCheck } from 'lucide-react';
+import {
+  AlertCircle,
+  AlertTriangle,
+  BookOpen,
+  GitCompare,
+  Layers,
+  Play,
+  ShieldCheck,
+} from 'lucide-react';
 import { QuranicPositionIndex } from '../../utils/quranicPositionIndex';
 import {
+  assessHierarchicalRepetition,
   assessRelationIntegrity,
+  assessSmallSampleSensitivity,
+  DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG,
+  describeEvaluationDenominator,
   evaluateNumericalRelation,
   getPropertiesForElementKind,
+  normalizeSmallSampleThreshold,
   NumericPropertyKey,
   PrimeCoordinateMode,
   PrimeElementKind,
@@ -102,6 +115,7 @@ interface PrimeRelationsDetectorProps {
   activePreset?: RelationQueryConfig | null;
   hideSidebarControls?: boolean;
   defaultShowBaselineComparison?: boolean;
+  initialSmallSampleThreshold?: number;
 }
 
 const PAGE_SIZE = 20;
@@ -122,6 +136,7 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
   activePreset,
   hideSidebarControls = false,
   defaultShowBaselineComparison = true,
+  initialSmallSampleThreshold,
 }) => {
   const [internalElementKind, setInternalElementKind] = useState<PrimeElementKind>(
     () => activePreset?.elementKind ?? 'word'
@@ -177,6 +192,9 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
   const [page, setPage] = useState(1);
   const [showBaselineComparison, setShowBaselineComparison] = useState<boolean>(
     defaultShowBaselineComparison
+  );
+  const [smallSampleThreshold, setSmallSampleThreshold] = useState<number>(() =>
+    normalizeSmallSampleThreshold(initialSmallSampleThreshold)
   );
 
   const availableProperties = useMemo(
@@ -266,6 +284,29 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
     [elementKind, scope, surahNumber, coordinateMode, onlyPrimePositioned, propertyA, propertyB, operator]
   );
 
+  const hasPendingChanges = useMemo(
+    () =>
+      elementKind !== committedConfig.elementKind ||
+      scope !== committedConfig.scope ||
+      (scope === 'surah' && (surahNumber ?? 1) !== (committedConfig.surahNumber ?? 1)) ||
+      coordinateMode !== committedConfig.coordinateMode ||
+      onlyPrimePositioned !== committedConfig.onlyPrimePositioned ||
+      propertyA !== committedConfig.propertyA ||
+      propertyB !== committedConfig.propertyB ||
+      operator !== committedConfig.operator,
+    [
+      elementKind,
+      scope,
+      surahNumber,
+      coordinateMode,
+      onlyPrimePositioned,
+      propertyA,
+      propertyB,
+      operator,
+      committedConfig,
+    ]
+  );
+
   const evaluation: RelationEvaluationResult = useMemo(
     () =>
       evaluateNumericalRelation(index, committedConfig, {
@@ -286,6 +327,43 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
       includeBaselineComparison: true,
     }).baselineComparison;
   }, [index, committedConfig, showBaselineComparison]);
+
+  const denomInfo = useMemo(
+    () =>
+      describeEvaluationDenominator({
+        onlyPrimePositioned: committedConfig.onlyPrimePositioned,
+        totalCount: evaluation.totalCount,
+        matchedCount: evaluation.matchedCount,
+        rate: evaluation.matchPercentage,
+      }),
+    [
+      committedConfig.onlyPrimePositioned,
+      evaluation.totalCount,
+      evaluation.matchedCount,
+      evaluation.matchPercentage,
+    ]
+  );
+
+  const smallSampleAssessment = useMemo(
+    () =>
+      evaluation.integrity.status === 'invalid_input'
+        ? null
+        : assessSmallSampleSensitivity(
+            evaluation.totalCount,
+            smallSampleThreshold,
+            denomInfo.denominatorLabel
+          ),
+    [evaluation.integrity.status, evaluation.totalCount, smallSampleThreshold, denomInfo.denominatorLabel]
+  );
+
+  const hierarchyAssessment = useMemo(() => {
+    if (evaluation.integrity.status === 'invalid_input') return null;
+    const usedProps: NumericPropertyKey[] =
+      committedConfig.operator === 'second_is_prime'
+        ? [committedConfig.propertyB]
+        : [committedConfig.propertyA, committedConfig.propertyB];
+    return assessHierarchicalRepetition(committedConfig.elementKind, usedProps);
+  }, [evaluation.integrity.status, committedConfig]);
 
   const activeTotalCount =
     resultTab === 'matched' ? evaluation.matchedCount : evaluation.unmatchedCount;
@@ -317,11 +395,17 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
                 : getRelationIntegrityToneClasses(evaluation.integrity.status)
             }`}
           >
-            {evaluation.integrity.isIndependentDiscovery
-              ? `علاقة مستقلة منطقياً · ${evaluation.matchPercentage.toFixed(2)}% تطابق`
-              : evaluation.integrity.status === 'invalid_input'
-                ? evaluation.integrity.label
-                : `${evaluation.integrity.label} · ${evaluation.matchPercentage.toFixed(2)}% خام`}
+            {evaluation.integrity.status === 'invalid_input'
+              ? evaluation.integrity.label
+              : !denomInfo.hasElements
+                ? `${
+                    evaluation.integrity.isIndependentDiscovery
+                      ? 'علاقة مستقلة منطقياً'
+                      : evaluation.integrity.label
+                  } · غير متاح — لا توجد عناصر كافية للحساب (المقام = 0)`
+                : evaluation.integrity.isIndependentDiscovery
+                  ? `علاقة مستقلة منطقياً · ${evaluation.matchPercentage.toFixed(2)}% تطابق (${denomInfo.ratioText} ${denomInfo.denominatorShortLabel})`
+                  : `${evaluation.integrity.label} · ${evaluation.matchPercentage.toFixed(2)}% خام (${denomInfo.ratioText} ${denomInfo.denominatorShortLabel})`}
           </span>
         </div>
 
@@ -503,27 +587,67 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
                 data-testid="relation-baseline-toggle"
                 checked={showBaselineComparison}
                 onChange={(e) => setShowBaselineComparison(e.target.checked)}
-                disabled={!onlyPrimePositioned}
+                disabled={!onlyPrimePositioned && !committedConfig.onlyPrimePositioned}
                 className="accent-[#1A5C5C]"
               />
-              <span className={!onlyPrimePositioned ? 'opacity-60' : ''}>
+              <span className={!onlyPrimePositioned && !committedConfig.onlyPrimePositioned ? 'opacity-60' : ''}>
                 مقارنة مرجعية بخط الأساس (الأولية مقابل غير الأولية)
               </span>
+            </label>
+
+            <label
+              className="inline-flex items-center gap-1.5 text-[11px] text-[#4D6260] dark:text-[#8B9B96] px-1"
+              title={DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG.rationale}
+            >
+              <span>حد تنبيه العينة التفسيري (≤):</span>
+              <input
+                type="number"
+                data-testid="relation-small-sample-threshold-input"
+                min={DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG.minThreshold}
+                max={DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG.maxThreshold}
+                step={1}
+                value={smallSampleThreshold}
+                onChange={(e) =>
+                  setSmallSampleThreshold(normalizeSmallSampleThreshold(Number(e.target.value)))
+                }
+                className="w-16 px-2 py-1 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]"
+              />
             </label>
           </div>
 
           <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums">
             <span>
-              الإجمالي: <strong className="text-[#122B2A] dark:text-[#F4F0E7]">{evaluation.totalCount.toLocaleString()}</strong>
+              المفحوص ({denomInfo.denominatorShortLabel}):{' '}
+              <strong className="text-[#122B2A] dark:text-[#F4F0E7]">{evaluation.totalCount.toLocaleString()}</strong>
             </span>
             <span>
-              المتطابقة: <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">{evaluation.matchedCount.toLocaleString()}</strong>
+              المتطابقة:{' '}
+              <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">{evaluation.matchedCount.toLocaleString()}</strong>{' '}
+              <span className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">
+                (
+                {evaluation.integrity.status !== 'invalid_input' && denomInfo.hasElements
+                  ? `${evaluation.matchPercentage.toFixed(2)}%`
+                  : 'غير متاحة'}
+                )
+              </span>
             </span>
             <span>
-              غير المتطابقة: <strong className="text-[#8C6B37] dark:text-[#C5A16A]">{evaluation.unmatchedCount.toLocaleString()}</strong>
+              غير المتطابقة:{' '}
+              <strong className="text-[#8C6B37] dark:text-[#C5A16A]">{evaluation.unmatchedCount.toLocaleString()}</strong>
             </span>
           </div>
         </div>
+
+        {hasPendingChanges && (
+          <div className="px-4 pb-3.5 sm:px-6">
+            <div
+              data-testid="relation-pending-changes-notice"
+              className="px-3 py-2 rounded-[6px] border border-[#C5A16A]/55 bg-[#F5F2E9] dark:bg-[#121C1B] text-xs text-[#8C6B37] dark:text-[#C5A16A]"
+            >
+              توجد تعديلات في إعدادات العلاقة أو نطاقها لم تُطبَّق بعد؛ النتائج المعروضة أدناه تخص التشغيل السابق حتى تضغط «فحص العلاقة العددية».
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Results Switcher & Table */}
@@ -568,11 +692,13 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
           <div className="space-y-1 min-w-0">
             <div className="font-bold">
               حالة العلاقة: {evaluation.integrity.label}
-              {evaluation.integrity.isIndependentDiscovery
-                ? ` (${evaluation.matchPercentage.toFixed(2)}% تطابق)`
-                : evaluation.integrity.status === 'invalid_input'
-                  ? ' — يرجى تصحيح المدخلات غير الصالحة'
-                  : ` (${evaluation.matchPercentage.toFixed(2)}% خام — النتيجة غير معتبرة اكتشافاً مستقلاً)`}
+              {evaluation.integrity.status === 'invalid_input'
+                ? ' — يرجى تصحيح المدخلات غير الصالحة'
+                : !denomInfo.hasElements
+                  ? ` — النسبة غير متاحة (المقام = 0 ${denomInfo.denominatorShortLabel})`
+                  : evaluation.integrity.isIndependentDiscovery
+                    ? ` (${evaluation.matchPercentage.toFixed(2)}% تطابق — ${evaluation.matchedCount.toLocaleString()} من ${evaluation.totalCount.toLocaleString()} ${denomInfo.denominatorShortLabel})`
+                    : ` (${evaluation.matchPercentage.toFixed(2)}% خام — ${evaluation.matchedCount.toLocaleString()} من ${evaluation.totalCount.toLocaleString()} ${denomInfo.denominatorShortLabel} — النتيجة غير معتبرة اكتشافاً مستقلاً)`}
             </div>
             {evaluation.integrity.issues.length > 0 ? (
               <ul className="space-y-0.5 list-disc pr-4 opacity-95">
@@ -586,11 +712,50 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
           </div>
         </div>
 
+        {smallSampleAssessment?.isSmallSample && smallSampleAssessment.warningMessage && (
+          <div
+            data-testid="relation-small-sample-warning"
+            className="px-4 py-3 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#F5F2E9]/70 dark:bg-[#121C1B]/70 text-xs text-[#122B2A] dark:text-[#F4F0E7] flex items-start gap-2.5"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#8C6B37] dark:text-[#C5A16A]" />
+            <div className="space-y-1 min-w-0">
+              <div className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">
+                تنبيه حساسية العينة الصغيرة (المقام = {evaluation.totalCount.toLocaleString()}{' '}
+                {denomInfo.denominatorShortLabel})
+              </div>
+              <p className="leading-relaxed text-[#162E2D] dark:text-[#B7C1BC]">
+                {smallSampleAssessment.warningMessage}
+              </p>
+              <p className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">
+                {smallSampleAssessment.rationale}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {hierarchyAssessment?.hasInheritedProperties && hierarchyAssessment.warningMessage && (
+          <div
+            data-testid="relation-hierarchy-warning"
+            className="px-4 py-3 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#14201F] text-xs text-[#122B2A] dark:text-[#F4F0E7] flex items-start gap-2.5"
+          >
+            <Layers className="w-4 h-4 shrink-0 mt-0.5 text-[#1A5C5C] dark:text-[#79A9A0]" />
+            <div className="space-y-1 min-w-0">
+              <div className="font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
+                {hierarchyAssessment.warningTitle}
+              </div>
+              <p className="leading-relaxed text-[#162E2D] dark:text-[#B7C1BC]">
+                {hierarchyAssessment.warningMessage}
+              </p>
+            </div>
+          </div>
+        )}
+
         {baselineComparison && (
           <BaselineComparisonPanel
             comparison={baselineComparison}
             testId="relation-baseline-comparison"
             subjectLabel="العلاقة"
+            smallSampleThreshold={smallSampleThreshold}
           />
         )}
 

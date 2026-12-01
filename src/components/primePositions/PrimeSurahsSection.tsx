@@ -119,32 +119,32 @@ export const PrimeSurahsSection: React.FC<PrimeSurahsSectionProps> = ({
             </p>
           </div>
           <span className="text-xs font-mono tabular-nums px-2.5 py-1 rounded-[4px] border border-[#C5A16A]/50 bg-[#F5F2E9] dark:bg-[#121C1B] text-[#8C6B37] dark:text-[#C5A16A] font-bold shrink-0">
-            {primeSurahs.length} / 114 ({((primeSurahs.length / 114) * 100).toFixed(1)}%)
+            {primeSurahs.length} / 114 سورة ({((primeSurahs.length / 114) * 100).toFixed(1)}% من سور المصحف)
           </span>
         </div>
 
         {/* Summary Metrics Strip */}
         <div className={`px-4 py-3 sm:px-6 ${hideInlineFilters ? '' : 'border-b border-[#DED8C9] dark:border-[#33433F]'} grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs`}>
           <div>
-            <div className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">المعروض حالياً</div>
+            <div className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">المعروض حالياً (من الأولية)</div>
             <div className="text-base font-bold font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]">
-              {filteredAndSorted.length} سورة
+              {filteredAndSorted.length} / {primeSurahs.length} سورة
             </div>
           </div>
           <div>
-            <div className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">مجموع آياتها</div>
+            <div className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">مجموع آيات السور الأولية الـ {primeSurahs.length}</div>
             <div className="text-base font-bold font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]">
               {totalStats.verses.toLocaleString()}
             </div>
           </div>
           <div>
-            <div className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">مجموع كلماتها</div>
+            <div className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">مجموع كلمات السور الأولية الـ {primeSurahs.length}</div>
             <div className="text-base font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">
               {totalStats.words.toLocaleString()}
             </div>
           </div>
           <div>
-            <div className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">مجموع حروفها</div>
+            <div className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">مجموع حروف السور الأولية الـ {primeSurahs.length}</div>
             <div className="text-base font-bold font-mono tabular-nums text-[#8C6B37] dark:text-[#C5A16A]">
               {totalStats.chars.toLocaleString()}
             </div>

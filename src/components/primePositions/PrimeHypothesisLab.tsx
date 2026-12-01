@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertCircle,
   AlertTriangle,
   BookOpen,
   FlaskConical,
+  Layers,
   Play,
   Plus,
   RotateCcw,
@@ -12,8 +14,12 @@ import {
 } from 'lucide-react';
 import { QuranicPositionIndex } from '../../utils/quranicPositionIndex';
 import {
+  assessHierarchicalRepetition,
   assessHypothesisIntegrity,
+  assessSmallSampleSensitivity,
+  DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG,
   deleteSavedHypothesisEntryWithResult,
+  describeEvaluationDenominator,
   evaluateHypothesis,
   formatHypothesisStatement,
   getPropertiesForElementKind,
@@ -24,6 +30,7 @@ import {
   HypothesisEvaluationResult,
   HypothesisIntegrityStatus,
   loadSavedHypothesesDetailed,
+  normalizeSmallSampleThreshold,
   NumericPropertyKey,
   PrimeCoordinateMode,
   PrimeElementKind,
@@ -56,6 +63,7 @@ interface PrimeHypothesisLabProps {
   hideSidebarControls?: boolean;
   initialHypothesis?: HypothesisDefinition;
   defaultShowBaselineComparison?: boolean;
+  initialSmallSampleThreshold?: number;
 }
 
 const PAGE_SIZE = 20;
@@ -180,6 +188,37 @@ export function performDeleteHypothesis(
   };
 }
 
+function areHypothesisConfigsEqual(a: HypothesisDefinition, b: HypothesisDefinition): boolean {
+  if (
+    a.elementKind !== b.elementKind ||
+    a.scope !== b.scope ||
+    a.coordinateMode !== b.coordinateMode ||
+    a.onlyPrimePositioned !== b.onlyPrimePositioned ||
+    a.logicalOperator !== b.logicalOperator ||
+    a.conditions.length !== b.conditions.length
+  ) {
+    return false;
+  }
+  if (a.scope === 'surah' && (a.surahNumber ?? 1) !== (b.surahNumber ?? 1)) {
+    return false;
+  }
+  for (let i = 0; i < a.conditions.length; i++) {
+    const ca = a.conditions[i];
+    const cb = b.conditions[i];
+    if (
+      ca.id !== cb.id ||
+      ca.property !== cb.property ||
+      ca.operator !== cb.operator ||
+      !Object.is(ca.targetValue, cb.targetValue) ||
+      !Object.is(ca.divisor, cb.divisor) ||
+      ca.targetProperty !== cb.targetProperty
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function createInitialHypothesis(): HypothesisDefinition {
   return {
     id: `hyp_${Date.now()}`,
@@ -219,6 +258,7 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
   hideSidebarControls = false,
   initialHypothesis,
   defaultShowBaselineComparison = true,
+  initialSmallSampleThreshold,
 }) => {
   const [draft, setDraft] = useState<HypothesisDefinition>(
     () => initialHypothesis ?? createInitialHypothesis()
@@ -233,6 +273,9 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
   const [page, setPage] = useState(1);
   const [showBaselineComparison, setShowBaselineComparison] = useState<boolean>(
     defaultShowBaselineComparison
+  );
+  const [smallSampleThreshold, setSmallSampleThreshold] = useState<number>(() =>
+    normalizeSmallSampleThreshold(initialSmallSampleThreshold)
   );
   const [persistenceFeedback, setPersistenceFeedback] = useState<PersistenceFeedback | null>(null);
 
@@ -295,6 +338,10 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
   );
 
   const draftIntegrity = useMemo(() => assessHypothesisIntegrity(draft), [draft]);
+  const hasPendingChanges = useMemo(
+    () => !areHypothesisConfigsEqual(draft, committed),
+    [draft, committed]
+  );
 
   useEffect(() => {
     setPage(1);
@@ -322,6 +369,41 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
       includeBaselineComparison: true,
     }).baselineComparison;
   }, [index, committed, showBaselineComparison]);
+
+  const denomInfo = useMemo(
+    () =>
+      describeEvaluationDenominator({
+        onlyPrimePositioned: committed.onlyPrimePositioned,
+        totalCount: result.totalEvaluated,
+        matchedCount: result.matchedCount,
+        rate: result.matchRate,
+      }),
+    [committed.onlyPrimePositioned, result.totalEvaluated, result.matchedCount, result.matchRate]
+  );
+
+  const smallSampleAssessment = useMemo(
+    () =>
+      result.integrity.status === 'invalid_input'
+        ? null
+        : assessSmallSampleSensitivity(
+            result.totalEvaluated,
+            smallSampleThreshold,
+            denomInfo.denominatorLabel
+          ),
+    [result.integrity.status, result.totalEvaluated, smallSampleThreshold, denomInfo.denominatorLabel]
+  );
+
+  const hierarchyAssessment = useMemo(() => {
+    if (result.integrity.status === 'invalid_input') return null;
+    const usedProps: NumericPropertyKey[] = [];
+    for (const c of committed.conditions) {
+      usedProps.push(c.property);
+      if (c.operator === 'eq_property' && c.targetProperty) {
+        usedProps.push(c.targetProperty);
+      }
+    }
+    return assessHierarchicalRepetition(committed.elementKind, usedProps);
+  }, [result.integrity.status, committed]);
 
   const handleElementKindChange = (kind: PrimeElementKind) => {
     onElementKindChange?.(kind);
@@ -406,7 +488,10 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
   };
 
   const handleRunDraft = () => {
-    setCommitted({ ...draft });
+    setCommitted({
+      ...draft,
+      surahNumber: draft.scope === 'surah' ? (draft.surahNumber ?? 1) : undefined,
+    });
     setPage(1);
   };
 
@@ -492,11 +577,17 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
                 : getIntegrityToneClasses(result.integrity.status)
             }`}
           >
-            {result.integrity.isIndependentDiscovery
-              ? `فرضية مستقلة منطقياً · ${result.matchRate.toFixed(2)}% مطابقة`
-              : result.integrity.status === 'invalid_input'
-                ? result.integrity.label
-                : `${result.integrity.label} (لا يُعد اكتشافاً مستقلاً)`}
+            {result.integrity.status === 'invalid_input'
+              ? result.integrity.label
+              : !denomInfo.hasElements
+                ? `${
+                    result.integrity.isIndependentDiscovery
+                      ? 'فرضية مستقلة منطقياً'
+                      : result.integrity.label
+                  } · غير متاح — لا توجد عناصر كافية للحساب (المقام = 0)`
+                : result.integrity.isIndependentDiscovery
+                  ? `فرضية مستقلة منطقياً · ${result.matchRate.toFixed(2)}% مطابقة (${denomInfo.ratioText} ${denomInfo.denominatorShortLabel})`
+                  : `${result.integrity.label} (لا يُعد اكتشافاً مستقلاً · ${denomInfo.ratioText} ${denomInfo.denominatorShortLabel})`}
           </span>
         </div>
 
@@ -832,12 +923,31 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
                   data-testid="hypothesis-baseline-toggle"
                   checked={showBaselineComparison}
                   onChange={(e) => setShowBaselineComparison(e.target.checked)}
-                  disabled={!draft.onlyPrimePositioned}
+                  disabled={!draft.onlyPrimePositioned && !committed.onlyPrimePositioned}
                   className="accent-[#1A5C5C]"
                 />
-                <span className={!draft.onlyPrimePositioned ? 'opacity-60' : ''}>
+                <span className={!draft.onlyPrimePositioned && !committed.onlyPrimePositioned ? 'opacity-60' : ''}>
                   مقارنة مرجعية بخط الأساس (الأولية مقابل غير الأولية)
                 </span>
+              </label>
+
+              <label
+                className="inline-flex items-center gap-1.5 text-[11px] text-[#4D6260] dark:text-[#8B9B96] px-1"
+                title={DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG.rationale}
+              >
+                <span>حد تنبيه العينة التفسيري (≤):</span>
+                <input
+                  type="number"
+                  data-testid="hypothesis-small-sample-threshold-input"
+                  min={DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG.minThreshold}
+                  max={DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG.maxThreshold}
+                  step={1}
+                  value={smallSampleThreshold}
+                  onChange={(e) =>
+                    setSmallSampleThreshold(normalizeSmallSampleThreshold(Number(e.target.value)))
+                  }
+                  className="w-16 px-2 py-1 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]"
+                />
               </label>
 
               {persistenceFeedback &&
@@ -859,16 +969,39 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
 
             <div className="flex flex-wrap items-center gap-4 text-xs font-mono tabular-nums">
               <span>
-                المفحوص: <strong>{result.totalEvaluated.toLocaleString()}</strong>
+                المفحوص ({denomInfo.denominatorShortLabel}):{' '}
+                <strong>{result.totalEvaluated.toLocaleString()}</strong>
               </span>
               <span>
-                المحققة: <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">{result.matchedCount.toLocaleString()}</strong>
+                المحققة:{' '}
+                <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">
+                  {result.matchedCount.toLocaleString()}
+                </strong>{' '}
+                <span className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">
+                  (
+                  {result.integrity.status !== 'invalid_input' && denomInfo.hasElements
+                    ? `${result.matchRate.toFixed(2)}%`
+                    : 'غير متاحة'}
+                  )
+                </span>
               </span>
               <span>
-                المخالفة: <strong className="text-[#8C6B37] dark:text-[#C5A16A]">{result.failedCount.toLocaleString()}</strong>
+                المخالفة:{' '}
+                <strong className="text-[#8C6B37] dark:text-[#C5A16A]">
+                  {result.failedCount.toLocaleString()}
+                </strong>
               </span>
             </div>
           </div>
+
+          {hasPendingChanges && (
+            <div
+              data-testid="hypothesis-pending-changes-notice"
+              className="px-3 py-2 rounded-[6px] border border-[#C5A16A]/55 bg-[#F5F2E9] dark:bg-[#121C1B] text-xs text-[#8C6B37] dark:text-[#C5A16A]"
+            >
+              توجد تعديلات في إعدادات الفرضية أو نطاقها لم تُطبَّق بعد؛ النتائج المعروضة أدناه تخص التشغيل السابق حتى تضغط «تشغيل اختبار الفرضية».
+            </div>
+          )}
         </div>
       </section>
 
@@ -919,11 +1052,13 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
           <div className="space-y-1 min-w-0">
             <div className="font-bold">
               حالة الفرضية: {result.integrity.label}
-              {result.integrity.isIndependentDiscovery
-                ? ` (${result.matchRate.toFixed(2)}% مطابقة)`
-                : result.integrity.status === 'invalid_input'
-                  ? ' — يرجى تصحيح المدخلات غير الصالحة'
-                  : ' — النتيجة غير معتبرة اكتشافاً مستقلاً'}
+              {result.integrity.status === 'invalid_input'
+                ? ' — يرجى تصحيح المدخلات غير الصالحة'
+                : !denomInfo.hasElements
+                  ? ` — النسبة غير متاحة (المقام = 0 ${denomInfo.denominatorShortLabel})`
+                  : result.integrity.isIndependentDiscovery
+                    ? ` (${result.matchRate.toFixed(2)}% مطابقة — ${result.matchedCount.toLocaleString()} من ${result.totalEvaluated.toLocaleString()} ${denomInfo.denominatorShortLabel})`
+                    : ` (${result.matchedCount.toLocaleString()} من ${result.totalEvaluated.toLocaleString()} ${denomInfo.denominatorShortLabel} — النتيجة غير معتبرة اكتشافاً مستقلاً)`}
             </div>
             {result.integrity.issues.length > 0 ? (
               <ul className="space-y-0.5 list-disc pr-4 opacity-95">
@@ -937,11 +1072,50 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
           </div>
         </div>
 
+        {smallSampleAssessment?.isSmallSample && smallSampleAssessment.warningMessage && (
+          <div
+            data-testid="hypothesis-small-sample-warning"
+            className="px-4 py-3 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#F5F2E9]/70 dark:bg-[#121C1B]/70 text-xs text-[#122B2A] dark:text-[#F4F0E7] flex items-start gap-2.5"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#8C6B37] dark:text-[#C5A16A]" />
+            <div className="space-y-1 min-w-0">
+              <div className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">
+                تنبيه حساسية العينة الصغيرة (المقام = {result.totalEvaluated.toLocaleString()}{' '}
+                {denomInfo.denominatorShortLabel})
+              </div>
+              <p className="leading-relaxed text-[#162E2D] dark:text-[#B7C1BC]">
+                {smallSampleAssessment.warningMessage}
+              </p>
+              <p className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">
+                {smallSampleAssessment.rationale}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {hierarchyAssessment?.hasInheritedProperties && hierarchyAssessment.warningMessage && (
+          <div
+            data-testid="hypothesis-hierarchy-warning"
+            className="px-4 py-3 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#14201F] text-xs text-[#122B2A] dark:text-[#F4F0E7] flex items-start gap-2.5"
+          >
+            <Layers className="w-4 h-4 shrink-0 mt-0.5 text-[#1A5C5C] dark:text-[#79A9A0]" />
+            <div className="space-y-1 min-w-0">
+              <div className="font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
+                {hierarchyAssessment.warningTitle}
+              </div>
+              <p className="leading-relaxed text-[#162E2D] dark:text-[#B7C1BC]">
+                {hierarchyAssessment.warningMessage}
+              </p>
+            </div>
+          </div>
+        )}
+
         {baselineComparison && (
           <BaselineComparisonPanel
             comparison={baselineComparison}
             testId="hypothesis-baseline-comparison"
             subjectLabel="الفرضية"
+            smallSampleThreshold={smallSampleThreshold}
           />
         )}
 
@@ -1136,9 +1310,19 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
                       </span>
                       <span className="text-[#C5A16A]">·</span>
                       <span>
-                        {savedIntegrity.isIndependentDiscovery
-                          ? `محقق ${entry.lastRun.matchedCount.toLocaleString()} / ${entry.lastRun.totalEvaluated.toLocaleString()} (${entry.lastRun.matchRate.toFixed(1)}%)`
-                          : `${savedIntegrity.label} (محقق ${entry.lastRun.matchedCount.toLocaleString()} / ${entry.lastRun.totalEvaluated.toLocaleString()})`}
+                        {entry.lastRun.totalEvaluated <= 0
+                          ? 'غير متاح (المقام = 0)'
+                          : savedIntegrity.isIndependentDiscovery
+                            ? `محقق ${entry.lastRun.matchedCount.toLocaleString()} / ${entry.lastRun.totalEvaluated.toLocaleString()} ${
+                                entry.hypothesis.onlyPrimePositioned
+                                  ? 'من المجموعة الأولية'
+                                  : 'من كامل النطاق'
+                              } (${entry.lastRun.matchRate.toFixed(2)}%)`
+                            : `${savedIntegrity.label} (محقق ${entry.lastRun.matchedCount.toLocaleString()} / ${entry.lastRun.totalEvaluated.toLocaleString()} ${
+                                entry.hypothesis.onlyPrimePositioned
+                                  ? 'من المجموعة الأولية'
+                                  : 'من كامل النطاق'
+                              })`}
                       </span>
                       <span className="text-[#C5A16A]">·</span>
                       <span>مخالف {entry.lastRun.failedCount.toLocaleString()}</span>

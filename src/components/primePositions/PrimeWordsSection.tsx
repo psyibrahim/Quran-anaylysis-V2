@@ -391,9 +391,18 @@ export const PrimeWordsSection: React.FC<PrimeWordsSectionProps> = ({
               استخراج الكلمات أو الوحدات التحليلية المعتمدة في فهرس المواضع عند الأعداد الأولية واستعراضها تسلسلياً أو متصلة أو مجمعة
             </p>
           </div>
-          <div className="flex items-center gap-3 font-mono tabular-nums text-xs shrink-0">
+          <div className="flex flex-wrap items-center gap-3 font-mono tabular-nums text-xs shrink-0">
+            {filteredItems.length !== rawItems.length && (
+              <span className="text-[#4D6260] dark:text-[#8B9B96]">
+                المعروض بالتصفية: <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">{filteredItems.length.toLocaleString()}</strong> / {rawItems.length.toLocaleString()}
+              </span>
+            )}
             <span className="px-2.5 py-1 rounded-[4px] border border-[#C5A16A]/50 bg-[#F5F2E9] dark:bg-[#121C1B] text-[#8C6B37] dark:text-[#C5A16A] font-bold">
-              {rawItems.length.toLocaleString()} / {totalDenominator.toLocaleString()} ({primePercentage}%)
+              {totalDenominator > 0
+                ? `${rawItems.length.toLocaleString()} / ${totalDenominator.toLocaleString()} (${primePercentage}% ${
+                    scope === 'surah' ? 'من كلمات السورة' : 'من كلمات المصحف'
+                  })`
+                : 'غير متاح (المقام = 0)'}
             </span>
           </div>
         </div>
@@ -651,7 +660,7 @@ export const PrimeWordsSection: React.FC<PrimeWordsSectionProps> = ({
                   <span className="font-mono tabular-nums font-bold text-[#8C6B37] dark:text-[#C5A16A]">
                     {activeSurahGroupingDetail.totalPrimeOccurrences.toLocaleString()}
                   </span>{' '}
-                  موضعاً أولياً ({coordinateMode === 'local' ? 'محلياً' : 'عاماً'}) · تجميع وفق الصيغة المطبّعة لوحدات الفهرس النشط (دون خلط بالتحليل الجذري).
+                  موضعاً أولياً ({coordinateMode === 'local' ? 'محلياً' : 'عاماً'}) · النسب تُحسب من أوليات السورة ({activeSurahGroupingDetail.totalPrimeOccurrences.toLocaleString()}) وفق الصيغة المطبّعة لوحدات الفهرس النشط (دون خلط بالتحليل الجذري).
                 </p>
               </div>
 
@@ -747,7 +756,7 @@ export const PrimeWordsSection: React.FC<PrimeWordsSectionProps> = ({
 
                         <div className="flex flex-wrap items-center gap-2 shrink-0 text-xs">
                           <span className="font-mono tabular-nums font-bold px-2.5 py-1 rounded-[4px] bg-[#F5F2E9] dark:bg-[#121C1B] text-[#8C6B37] dark:text-[#C5A16A] border border-[#C5A16A]/45">
-                            {entry.count.toLocaleString()} {entry.count === 1 ? 'تكرار' : 'تكرارات'} ({entry.percentageOfSurahPrimes.toFixed(1)}%)
+                            {entry.count.toLocaleString()} {entry.count === 1 ? 'تكرار' : 'تكرارات'} ({entry.percentageOfSurahPrimes.toFixed(1)}% من أوليات السورة)
                           </span>
 
                           <button
@@ -914,7 +923,10 @@ export const PrimeWordsSection: React.FC<PrimeWordsSectionProps> = ({
                       <span className="text-xs text-[#4D6260] dark:text-[#8B9B96]">({group.key})</span>
                     </div>
                     <span className="text-xs font-mono tabular-nums font-bold px-2 py-0.5 rounded-[4px] bg-[#F5F2E9] dark:bg-[#121C1B] text-[#8C6B37] dark:text-[#C5A16A] border border-[#C5A16A]/45 shrink-0">
-                      {group.count.toLocaleString()} موضع أولي
+                      {group.count.toLocaleString()} / {filteredItems.length.toLocaleString()}{' '}
+                      {filteredItems.length !== rawItems.length
+                        ? 'من المواضع الأولية المعروضة'
+                        : 'من المواضع الأولية'}
                     </span>
                   </div>
 

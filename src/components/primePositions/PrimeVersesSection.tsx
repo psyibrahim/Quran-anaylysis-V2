@@ -124,9 +124,20 @@ export const PrimeVersesSection: React.FC<PrimeVersesSectionProps> = ({
               استخراج الآيات التي يقع رقمها ضمن الأعداد الأولية محلياً (داخل السورة) أو عاماً (في المصحف)
             </p>
           </div>
-          <span className="text-xs font-mono tabular-nums px-2.5 py-1 rounded-[4px] border border-[#C5A16A]/50 bg-[#F5F2E9] dark:bg-[#121C1B] text-[#8C6B37] dark:text-[#C5A16A] font-bold shrink-0">
-            {rawItems.length.toLocaleString()} / {totalDenominator.toLocaleString()} ({primePercentage}%)
-          </span>
+          <div className="flex flex-wrap items-center gap-2 font-mono tabular-nums text-xs shrink-0">
+            {filteredItems.length !== rawItems.length && (
+              <span className="text-[#4D6260] dark:text-[#8B9B96]">
+                المعروض بالتصفية: <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">{filteredItems.length.toLocaleString()}</strong> / {rawItems.length.toLocaleString()}
+              </span>
+            )}
+            <span className="px-2.5 py-1 rounded-[4px] border border-[#C5A16A]/50 bg-[#F5F2E9] dark:bg-[#121C1B] text-[#8C6B37] dark:text-[#C5A16A] font-bold">
+              {totalDenominator > 0
+                ? `${rawItems.length.toLocaleString()} / ${totalDenominator.toLocaleString()} (${primePercentage}% ${
+                    scope === 'surah' ? 'من آيات السورة' : 'من آيات المصحف'
+                  })`
+                : 'غير متاح (المقام = 0)'}
+            </span>
+          </div>
         </div>
 
         {/* Scope & Coordinate Controls + View Switcher (hidden when hosted in sidebar workspace) */}

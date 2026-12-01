@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, ArrowUpDown, BookOpen } from 'lucide-react';
+import { ArrowLeft, ArrowUpDown, BookOpen, Info } from 'lucide-react';
 import { QuranicPositionIndex } from '../../utils/quranicPositionIndex';
 import {
   computePrimeDistribution,
+  DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG,
+  normalizeSmallSampleThreshold,
   PrimeCoordinateMode,
   PrimeElementKind,
 } from '../../utils/primePositionsEngine';
@@ -30,6 +32,7 @@ interface PrimeDistributionMapProps {
   sortDir?: 'asc' | 'desc';
   onSortDirChange?: (dir: 'asc' | 'desc') => void;
   hideInlineFilters?: boolean;
+  initialSmallSampleThreshold?: number;
 }
 
 /**
@@ -57,12 +60,16 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
   sortDir: controlledSortDir,
   onSortDirChange,
   hideInlineFilters = false,
+  initialSmallSampleThreshold,
 }) => {
   const [internalElementKind, setInternalElementKind] = useState<Exclude<PrimeElementKind, 'surah'>>('word');
   const [internalCoordinateMode, setInternalCoordinateMode] = useState<PrimeCoordinateMode>('local');
   const [internalSortBy, setInternalSortBy] = useState<DistSortKey>('surah');
   const [internalSortDir, setInternalSortDir] = useState<'asc' | 'desc'>('asc');
   const [internalFilterMode, setInternalFilterMode] = useState<DistFilter>('all');
+  const [smallSampleThreshold, setSmallSampleThreshold] = useState<number>(() =>
+    normalizeSmallSampleThreshold(initialSmallSampleThreshold)
+  );
 
   const elementKind = controlledElementKind ?? internalElementKind;
   const setElementKind = onElementKindChange ?? setInternalElementKind;
@@ -177,11 +184,17 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
             <div className="text-base font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">
               {summary.totalPrimes.toLocaleString()}
             </div>
+            <div className="text-[11px] font-mono tabular-nums text-[#4D6260] dark:text-[#8B9B96]">
+              من أصل {summary.totalElements.toLocaleString()} في المصحف
+            </div>
           </div>
           <div>
-            <div className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">النسبة العامة</div>
+            <div className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">النسبة في المجتمع الكامل</div>
             <div className="text-base font-bold font-mono tabular-nums text-[#8C6B37] dark:text-[#C5A16A]">
               {summary.overallPercentage.toFixed(2)}%
+            </div>
+            <div className="text-[11px] font-mono tabular-nums text-[#4D6260] dark:text-[#8B9B96]">
+              {summary.totalPrimes.toLocaleString()} / {summary.totalElements.toLocaleString()}
             </div>
           </div>
           <div>
@@ -191,12 +204,18 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
             </div>
           </div>
           <div>
-            <div className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">الأعلى نسبة من السورة</div>
+            <div className="text-[11px] text-[#4D6260] dark:text-[#8B9B96]">الأعلى نسبة محلية داخل سورة</div>
             <div className="text-sm font-bold text-[#122B2A] dark:text-[#F4F0E7] truncate">
               {summary.maxByPercentage
                 ? `${formatSurahName(summary.maxByPercentage.surahName)} (${summary.maxByPercentage.percentage.toFixed(1)}%)`
                 : '—'}
             </div>
+            {summary.maxByPercentage && (
+              <div className="text-[11px] font-mono tabular-nums text-[#4D6260] dark:text-[#8B9B96]">
+                {summary.maxByPercentage.primeCount.toLocaleString()} /{' '}
+                {summary.maxByPercentage.totalInSurah.toLocaleString()} (تتأثر بقصر السورة)
+              </div>
+            )}
           </div>
         </div>
 
@@ -302,33 +321,89 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
 
       {/* Proportional Comparison Table */}
       <section className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] overflow-hidden">
+        {/* Interpretive Scale & Denominator Caution Banner */}
+        <div
+          data-testid="distribution-scale-warning"
+          className="px-4 py-3 sm:px-6 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#F5F2E9]/70 dark:bg-[#121C1B]/70 text-xs text-[#162E2D] dark:text-[#B7C1BC] space-y-2"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="font-bold text-[#122B2A] dark:text-[#F4F0E7] flex items-center gap-1.5">
+              <Info className="w-4 h-4 text-[#1A5C5C] dark:text-[#79A9A0] shrink-0" />
+              <span>دليل قراءة المقارنة بين السور (العدد المطلق مقابل النسبة داخل السورة مقابل المجتمع الكامل)</span>
+            </div>
+            <label
+              className="inline-flex items-center gap-1.5 text-[11px] text-[#4D6260] dark:text-[#8B9B96]"
+              title={DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG.rationale}
+            >
+              <span>حد تنبيه المقام الصغير (≤):</span>
+              <input
+                type="number"
+                data-testid="distribution-small-sample-threshold-input"
+                min={DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG.minThreshold}
+                max={DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG.maxThreshold}
+                step={1}
+                value={smallSampleThreshold}
+                onChange={(e) =>
+                  setSmallSampleThreshold(normalizeSmallSampleThreshold(Number(e.target.value)))
+                }
+                className="w-16 px-2 py-0.5 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-xs font-mono tabular-nums text-[#122B2A] dark:text-[#F4F0E7]"
+              />
+            </label>
+          </div>
+          <p className="leading-relaxed">
+            يميز الجدول بين ثلاثة مقاييس مختلفة: <strong>العدد المطلق</strong> للمواضع الأولية في السورة،
+            و<strong>النسبة داخل السورة</strong> (مقسومة على إجمالي {kindLabel} السورة)،
+            و<strong>النسبة من المجتمع الكامل</strong> (مقسومة على إجمالي {kindLabel} المصحف وحصتها من أوليات المصحف).
+            تتفاوت أطوال السور تفاوتاً كبيراً؛ لذا فإن ارتفاع النسبة المحلية في سورة قصيرة لا يعني أن الظاهرة فيها أكثر أهمية من سورة طويلة ذات مقام أكبر.
+          </p>
+          {sortBy === 'percentage' && (
+            <p
+              data-testid="distribution-percentage-sort-notice"
+              className="text-[11px] font-bold text-[#8C6B37] dark:text-[#C5A16A]"
+            >
+              تنبيه الترتيب حسب النسبة داخل السورة: تصدّر سورة بنسبة محلية مرتفعة قد يعكس صغر مقامها (قلة عناصرها) ولا يعني بالضرورة أهمية أكبر؛ قارن دائماً بالعدد المطلق والنسبة من المجتمع الكامل.
+            </p>
+          )}
+        </div>
+
         <div className="overflow-x-auto max-w-full">
           <table className="w-full text-right border-collapse text-xs">
             <thead>
               <tr className="border-b border-[#DED8C9] dark:border-[#33433F] bg-[#F5F2E9] dark:bg-[#121C1B] text-[#162E2D] dark:text-[#B7C1BC]">
                 <th className="py-2.5 px-3 font-bold">#</th>
                 <th className="py-2.5 px-3 font-bold">السورة</th>
-                <th className="py-2.5 px-3 font-bold whitespace-nowrap">المواضع الأولية</th>
-                <th className="py-2.5 px-3 font-bold whitespace-nowrap">إجمالي {kindLabel}</th>
+                <th className="py-2.5 px-3 font-bold whitespace-nowrap">العدد المطلق (أولي)</th>
+                <th className="py-2.5 px-3 font-bold whitespace-nowrap">إجمالي {kindLabel} السورة</th>
                 <th className="py-2.5 px-3 font-bold min-w-[230px]">
                   <div className="flex flex-col gap-1">
-                    <span>التمثيل النسبي والنسبة المئوية</span>
+                    <span>النسبة داخل السورة (من المقام المحلي)</span>
                     <div className="flex items-center gap-2 font-mono text-[10px] font-normal text-[#4D6260] dark:text-[#8B9B96]">
                       <div className="flex-1 flex justify-between" dir="ltr">
                         <span>0%</span>
                         <span>50%</span>
                         <span>100%</span>
                       </div>
-                      <span className="w-14 text-left">القيمة</span>
+                      <span className="w-14 text-left">محلية</span>
                     </div>
                   </div>
                 </th>
+                <th className="py-2.5 px-3 font-bold whitespace-nowrap">من المجتمع الكامل</th>
                 <th className="py-2.5 px-3 font-bold">إجراءات</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#DED8C9]/70 dark:divide-[#33433F]/70">
               {filteredAndSortedRows.map((row) => {
                 const barWidth = computeProportionalBarWidth(row.percentage);
+                const isSmallSurahDenominator =
+                  row.totalInSurah > 0 && row.totalInSurah <= smallSampleThreshold;
+                const fullPopulationPct =
+                  summary.totalElements > 0
+                    ? (row.primeCount / summary.totalElements) * 100
+                    : null;
+                const shareOfPrimesPct =
+                  summary.totalPrimes > 0
+                    ? (row.primeCount / summary.totalPrimes) * 100
+                    : null;
                 return (
                   <tr
                     key={row.surahNumber}
@@ -345,6 +420,15 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
                         {row.isMeccan ? 'مكية' : 'مدنية'}
                         {row.isSurahNumberPrime ? ' · رقمها أولي' : ''}
                       </div>
+                      {isSmallSurahDenominator && (
+                        <div
+                          data-testid={`dist-small-sample-${row.surahNumber}`}
+                          className="text-[10px] font-mono tabular-nums text-[#8C6B37] dark:text-[#C5A16A] mt-0.5"
+                        >
+                          مقام صغير (≤ {smallSampleThreshold}) · تغيّر عنصر = ±
+                          {(100 / row.totalInSurah).toFixed(1)} ن.م
+                        </div>
+                      )}
                     </td>
                     <td className="py-2.5 px-3 font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
                       {row.primeCount.toLocaleString()}
@@ -357,7 +441,7 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
                         <div
                           className="flex-1 h-3 rounded-[3px] bg-[#F5F2E9] dark:bg-[#121C1B] overflow-hidden border border-[#DED8C9] dark:border-[#33433F] relative"
                           dir="ltr"
-                          title={`النسبة: ${row.percentage.toFixed(2)}%`}
+                          title={`النسبة داخل السورة: ${row.percentage.toFixed(2)}% (${row.primeCount} / ${row.totalInSurah})`}
                         >
                           {/* Subtle 50% midpoint guide */}
                           <span
@@ -374,6 +458,16 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
                         <span className="w-14 shrink-0 text-left font-mono tabular-nums font-bold text-[#8C6B37] dark:text-[#C5A16A]">
                           {row.percentage.toFixed(2)}%
                         </span>
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-3 font-mono tabular-nums whitespace-nowrap">
+                      <div className="font-bold text-[#122B2A] dark:text-[#F4F0E7]">
+                        {fullPopulationPct !== null ? `${fullPopulationPct.toFixed(3)}%` : 'غير متاح'}
+                      </div>
+                      <div className="text-[10px] text-[#4D6260] dark:text-[#8B9B96]">
+                        {shareOfPrimesPct !== null
+                          ? `${shareOfPrimesPct.toFixed(2)}% من أوليات المصحف`
+                          : 'غير متاح'}
                       </div>
                     </td>
                     <td className="py-2.5 px-3">
