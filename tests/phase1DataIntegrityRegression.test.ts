@@ -184,74 +184,80 @@ test('Phase 1 Regression Suite: Data & Calculation Integrity', async (t) => {
   });
 
   // =========================================================================
-  // Task 2: Muqatta'at — Full Coverage Across All 29 Surahs & Both Mushafs
+  // Task 2: Muqatta'at & Riwayah Guard — Explicit Hafs, Warsh Blocked, No Silent Default
   // =========================================================================
-  await t.test('Task 2: Muqattaat detection works on Ash-Shura عسق and all 29 surahs in Kufi & Madani', () => {
+  await t.test('Task 2: Muqattaat detection works with explicit Hafs, blocks Warsh, and rejects missing Riwayah identity', () => {
     const normalizeWs = (s: string) => s.trim().split(/\s+/).filter(Boolean);
 
-    // Explicitly verify Surah Ash-Shura (42) in both scripts
+    // Explicitly verify Surah Ash-Shura (42) in Kufi (Hafs) with explicit identity
     const kufi42 = kufiCorpus.find(s => s.number === 42)!;
     const madani42 = madaniCorpus.find(s => s.number === 42)!;
-    const analysisKufi42 = analyzeSurahTajweed(kufi42.ayahs, 42);
-    const analysisMadani42 = analyzeSurahTajweed(madani42.ayahs, 42);
+    const analysisKufi42 = analyzeSurahTajweed(kufi42.ayahs, 42, { riwayah: 'hafs' });
+    const analysisKufi42ByMushaf = analyzeSurahTajweed(kufi42.ayahs, 42, { mushaf: 'kufi' });
+
+    assert.equal(analysisKufi42.isSupported, true);
+    assert.equal(analysisKufi42.riwayah, 'hafs');
+    assert.equal(analysisKufi42ByMushaf.isSupported, true);
+    assert.equal(analysisKufi42ByMushaf.allEvents.length, analysisKufi42.allEvents.length);
 
     const kufi42HarfiLazim = analysisKufi42.allEvents.filter(e => e.nameArabic === 'مد لازم حرفي');
     const kufi42HarfiTabii = analysisKufi42.allEvents.filter(e => e.nameArabic === 'مد طبيعي حرفي (حي طهر)');
-    const madani42HarfiLazim = analysisMadani42.allEvents.filter(e => e.nameArabic === 'مد لازم حرفي');
-    const madani42HarfiTabii = analysisMadani42.allEvents.filter(e => e.nameArabic === 'مد طبيعي حرفي (حي طهر)');
 
     assert.deepEqual(
       kufi42HarfiLazim.map(e => `${e.verseNumber}:${e.letter}`),
       ['1:م', '2:ع', '2:س', '2:ق'],
-      'Kufi S42 must detect م in ayah 1 and ع، س، ق in ayah 2'
+      'Explicit Hafs S42 must detect م in ayah 1 and ع، س، ق in ayah 2'
     );
     assert.deepEqual(
       kufi42HarfiTabii.map(e => `${e.verseNumber}:${e.letter}`),
       ['1:ح'],
-      'Kufi S42 must detect ح in ayah 1'
-    );
-    assert.deepEqual(
-      madani42HarfiLazim.map(e => `${e.verseNumber}:${e.letter}`),
-      ['1:م', '1:ع', '1:س', '1:ق'],
-      'Madani S42 must detect م and ع، س، ق in merged ayah 1'
-    );
-    assert.deepEqual(
-      madani42HarfiTabii.map(e => `${e.verseNumber}:${e.letter}`),
-      ['1:ح'],
-      'Madani S42 must detect ح in ayah 1'
+      'Explicit Hafs S42 must detect ح in ayah 1'
     );
 
-    // Verify all 29 Muqatta'at surahs across both Kufi and Madani
+    // Warsh (warsh / madani) must NEVER run Hafs Tajweed rules
+    for (const warshOpts of [{ riwayah: 'warsh' as const }, { mushaf: 'madani' as const }]) {
+      const analysisMadani42 = analyzeSurahTajweed(madani42.ayahs, 42, warshOpts);
+      assert.equal(analysisMadani42.isSupported, false, 'Warsh must not run Hafs Tajweed engine');
+      assert.equal(analysisMadani42.riwayah, 'warsh');
+      assert.equal(analysisMadani42.allEvents.length, 0);
+      assert.equal(analysisMadani42.madd.total, 0);
+      assert.ok(analysisMadani42.unsupportedReason && analysisMadani42.unsupportedReason.includes('ورش'));
+    }
+
+    // Absence of Riwayah identity must NEVER silently default to Hafs
+    for (const missingCall of [
+      () => analyzeSurahTajweed(kufi42.ayahs, 42),
+      () => analyzeSurahTajweed(kufi42.ayahs, 42, {}),
+      () => analyzeSurahTajweed(kufi42.ayahs, 42, { riwayah: undefined }),
+      () => analyzeSurahTajweed(kufi42.ayahs, 42, { riwayah: '' }),
+      () => analyzeSurahTajweed(kufi42.ayahs, 42, { riwayah: 'unspecified' }),
+      () => analyzeSurahTajweed(madani42.ayahs, 42)
+    ]) {
+      const missingRes = missingCall();
+      assert.equal(missingRes.isSupported, false, 'Missing or unspecified riwayah must not default to Hafs');
+      assert.equal(missingRes.riwayah, 'unspecified');
+      assert.equal(missingRes.allEvents.length, 0);
+      assert.equal(missingRes.madd.total, 0);
+      assert.ok(missingRes.unsupportedReason);
+    }
+
+    // Verify all 29 Muqatta'at surahs: Hafs detects Harfi Madd, Warsh remains blocked, skeleton parity holds
     for (const surahNum of MUQATTAAT_SURAHS) {
       const sKufi = kufiCorpus.find(s => s.number === surahNum)!;
       const sMadani = madaniCorpus.find(s => s.number === surahNum)!;
-      const aKufi = analyzeSurahTajweed(sKufi.ayahs, surahNum);
-      const aMadani = analyzeSurahTajweed(sMadani.ayahs, surahNum);
+      const aKufi = analyzeSurahTajweed(sKufi.ayahs, surahNum, { riwayah: 'hafs' });
+      const aMadani = analyzeSurahTajweed(sMadani.ayahs, surahNum, { riwayah: 'warsh' });
 
+      assert.equal(aKufi.isSupported, true);
       const kufiLazim = aKufi.allEvents.filter(e => e.nameArabic === 'مد لازم حرفي');
-      const madaniLazim = aMadani.allEvents.filter(e => e.nameArabic === 'مد لازم حرفي');
       const kufiTabii = aKufi.allEvents.filter(e => e.nameArabic === 'مد طبيعي حرفي (حي طهر)');
-      const madaniTabii = aMadani.allEvents.filter(e => e.nameArabic === 'مد طبيعي حرفي (حي طهر)');
-
-      assert.equal(
-        kufiLazim.length,
-        madaniLazim.length,
-        `Surah ${surahNum}: Kufi (${kufiLazim.length}) and Madani (${madaniLazim.length}) must detect identical Harfi Lazim counts`
-      );
-      assert.equal(
-        kufiTabii.length,
-        madaniTabii.length,
-        `Surah ${surahNum}: Kufi (${kufiTabii.length}) and Madani (${madaniTabii.length}) must detect identical Harfi Tabii counts`
-      );
       assert.ok(
         kufiLazim.length + kufiTabii.length > 0,
-        `Surah ${surahNum} must detect at least 1 Muqattaat Madd event`
+        `Kufi Surah ${surahNum} must detect at least 1 Muqattaat Madd event`
       );
-      assert.deepEqual(
-        kufiLazim.map(e => e.letter),
-        madaniLazim.map(e => e.letter),
-        `Surah ${surahNum}: Harfi Lazim letters must match across scripts`
-      );
+
+      assert.equal(aMadani.isSupported, false, `Warsh Surah ${surahNum} must not run Hafs rules`);
+      assert.equal(aMadani.allEvents.length, 0);
 
       // Opening word skeleton matches across both corpora
       const firstKufiWord = normalizeWs(sKufi.ayahs[0].textUthmani || '')[0];
@@ -261,20 +267,25 @@ test('Phase 1 Regression Suite: Data & Calculation Integrity', async (t) => {
         normalizeMuqattaatSkeleton(firstMadaniWord),
         `Surah ${surahNum} opening skeleton parity`
       );
+      assert.equal(isExpectedMuqattaatOpeningWord(surahNum, 1, 0, firstKufiWord), true);
+      assert.equal(isExpectedMuqattaatOpeningWord(surahNum, 1, 0, firstMadaniWord), true);
     }
 
-    // Negative checks: non-Muqatta'at surahs & later verses must not emit Harfi events
+    // Structural Ash-Shura (42) Madani merged ayah 1 word index 1 (عسق) recognition
+    const madani42Words = normalizeWs(madani42.ayahs[0].textUthmani || '');
+    assert.equal(isExpectedMuqattaatOpeningWord(42, 1, 1, madani42Words[1]), true);
+
+    // Negative checks: non-Muqatta'at surahs in Hafs must not emit Harfi events, and Warsh stays blocked
     for (const nonMuqSurah of [1, 4, 18, 112]) {
       const sK = kufiCorpus.find(s => s.number === nonMuqSurah)!;
       const sM = madaniCorpus.find(s => s.number === nonMuqSurah)!;
-      assert.equal(
-        analyzeSurahTajweed(sK.ayahs, nonMuqSurah).allEvents.filter(e => e.nameArabic.includes('حرفي')).length,
-        0
-      );
-      assert.equal(
-        analyzeSurahTajweed(sM.ayahs, nonMuqSurah).allEvents.filter(e => e.nameArabic.includes('حرفي')).length,
-        0
-      );
+      const resK = analyzeSurahTajweed(sK.ayahs, nonMuqSurah, { riwayah: 'hafs' });
+      assert.equal(resK.isSupported, true);
+      assert.equal(resK.allEvents.filter(e => e.nameArabic.includes('حرفي')).length, 0);
+
+      const resM = analyzeSurahTajweed(sM.ayahs, nonMuqSurah, { mushaf: 'madani' });
+      assert.equal(resM.isSupported, false);
+      assert.equal(resM.allEvents.length, 0);
     }
 
     // Wrong verse / wrong word index inside Surah 42 or 2 must return false

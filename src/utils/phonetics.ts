@@ -960,8 +960,8 @@ const DAMMATAN = '\u064C';
 const KASRATAN = '\u064D';
 const DAMMATAN_ALT = '\u065E'; // Quranic inverted dammatan
 const MADDAH = '\u0653';
-const IQLAB_MEEM_1 = '\u06E2'; // ۢ
-const IQLAB_MEEM_2 = '\u06ED'; // ۭ
+const IQLAB_MEEM_1 = '\u06E2'; // ۢ — الميم الصغيرة العلوية (ترد للإقلاب وللتنوين المركب/المتتابع في الرسم العثماني)
+const IQLAB_MEEM_2 = '\u06ED'; // ۭ — الميم الصغيرة السفلية (ترد لإقلاب الكسر ولتنوين الإدغام والإخفاء في الرسم العثماني)
 
 export function isQuranicDiacritic(ch: string): boolean {
   const code = ch.charCodeAt(0);
@@ -978,7 +978,7 @@ export interface LetterUnit {
   hasDammah: boolean;
   hasKasrah: boolean;
   hasTanween: boolean;
-  hasIqlabSign: boolean;
+  hasIqlabSign: boolean; // وجود رمز الميم الصغيرة (U+06E2 أو U+06ED) في الرسم؛ لا يثبت الإقلاب بمفرده دون مجيء الباء
   hasMaddah: boolean;
   hasDaggerAlif: boolean;
   hasHamzahAbove: boolean;
@@ -1353,7 +1353,7 @@ export function detectNoonTanweenType(
   nextWordUnits: LetterUnit[]
 ): { ruleType: string; nameArabic: string; description: string; letter: string } | null {
   const isNoonSakinah = unit.base === 'ن' && (unit.hasSukun || (!unit.hasVowel && !unit.hasShaddah && !unit.hasTanween));
-  const hasTanween = unit.hasTanween || unit.hasIqlabSign;
+  const hasTanween = unit.hasTanween;
 
   if (!isNoonSakinah && !hasTanween) return null;
 
@@ -1371,17 +1371,22 @@ export function detectNoonTanweenType(
   }
 
   let targetLetter = '';
+  let hasDirectFollowingBaa = false;
   if (isNoonSakinah && uIdx + 1 < units.length) {
     targetLetter = units[uIdx + 1].base;
+    hasDirectFollowingBaa = targetLetter === 'ب';
   } else if (nextWordUnits.length > 0) {
     targetLetter = nextWordUnits[0].base === 'ٱ' && nextWordUnits.length > 1 ? nextWordUnits[1].base : nextWordUnits[0].base;
+    // لا يتحقق الإقلاب إذا سبقت همزة الوصل الباءَ (نحو عُزَيْرٌ ٱبْنُ) لأن التنوين يُكسر لالتقاء الساكنين
+    hasDirectFollowingBaa = nextWordUnits[0].base === 'ب';
   }
 
   if (!targetLetter) return null;
 
   const letterLabel = isNoonSakinah ? 'ن' : 'تنوين';
 
-  if (unit.hasIqlabSign || targetLetter === 'ب') {
+  // الإقلاب مشروط حصراً بتلو الباء مباشرةً للنون الساكنة أو التنوين (لا بوجود U+06E2/U+06ED بمفردهما)
+  if (hasDirectFollowingBaa) {
     return {
       ruleType: 'iqlab',
       nameArabic: 'إقلاب',
