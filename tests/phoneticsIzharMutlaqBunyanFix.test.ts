@@ -250,23 +250,23 @@ test('4. المسح الشامل على 114 سورة في الوضعين: تحد
     noonCont.total += resC.noonTanween.total;
   }
 
-  // قبل: izharHalqi 3126 (3008+118) و idghamWithGhunnah 3941 -> بعد: 3133 (3008+125) و 3934
+  // بعد استبعاد موضع السكت 75:27 مَنْ ۜ رَاقٍ (1036->1035 و 13965->13964)
   assert.deepEqual(noonPause, {
     izharHalqi: 3133,
     idghamWithGhunnah: 3934,
-    idghamWithoutGhunnah: 1036,
+    idghamWithoutGhunnah: 1035,
     iqlab: 562,
     ikhfaHaqiqi: 5300,
-    total: 13965
+    total: 13964
   });
 
-  // قبل: izharHalqi 3511 (3393+118) و idghamWithGhunnah 4876 -> بعد: 3518 (3393+125) و 4869
+  // بعد استبعاد موضع السكت 75:27 مَنْ ۜ رَاقٍ (1151->1150 و 15876->15875)
   assert.deepEqual(noonCont, {
     izharHalqi: 3518,
     idghamWithGhunnah: 4869,
-    idghamWithoutGhunnah: 1151,
+    idghamWithoutGhunnah: 1150,
     iqlab: 573,
     ikhfaHaqiqi: 5765,
-    total: 15876
+    total: 15875
   });
 });

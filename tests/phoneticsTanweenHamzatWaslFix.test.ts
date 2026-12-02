@@ -356,24 +356,24 @@ test('5. مسح مصحف حفص كاملاً (114 سورة): الأعداد ال
     othersCont.leen += resC.leen.total;
   }
 
-  // إزالة 43 موضعاً خاطئاً في وضع verse_endings (14008 -> 13965)، مع تصحيح 7 مواضع بُنْيَٰن (3126->3133 و 3941->3934)
+  // استبعاد موضع السكت 75:27 مَنْ ۜ رَاقٍ (1036->1035 و 13965->13964)
   assert.deepEqual(noonPause, {
     izharHalqi: 3133,
     idghamWithGhunnah: 3934,
-    idghamWithoutGhunnah: 1036,
+    idghamWithoutGhunnah: 1035,
     iqlab: 562,
     ikhfaHaqiqi: 5300,
-    total: 13965
+    total: 13964
   });
 
-  // إزالة 104 مواضع خاطئة في وضع continuous (15980 -> 15876)، مع تصحيح 7 مواضع بُنْيَٰن (3511->3518 و 4876->4869)
+  // استبعاد موضع السكت 75:27 مَنْ ۜ رَاقٍ (1151->1150 و 15876->15875)
   assert.deepEqual(noonCont, {
     izharHalqi: 3518,
     idghamWithGhunnah: 4869,
-    idghamWithoutGhunnah: 1151,
+    idghamWithoutGhunnah: 1150,
     iqlab: 573,
     ikhfaHaqiqi: 5765,
-    total: 15876
+    total: 15875
   });
 
   // ثبات بقية الكواشف دون أي تغيير

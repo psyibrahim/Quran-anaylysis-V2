@@ -2226,6 +2226,7 @@ export function analyzeSurahTajweed(
     wordIndexInAyah: number;
     isLastWordOfAyah: boolean;
     isFirstWordOfAyah: boolean;
+    hasSaktAfter: boolean;
     units: LetterUnit[];
   }
 
@@ -2234,20 +2235,31 @@ export function analyzeSurahTajweed(
   safeAyahs.forEach(ayah => {
     const vNum = ayah.numberInSurah;
     const text = (ayah.textUthmani || ayah.textSimple || '').trim().replace(/[\uFEFF]/g, '');
-    const parsedWords = text
-      .split(/\s+/)
-      .filter(w => Boolean(w) && !/^[\u06D6-\u06DC\u06DE\u06E9]+$/.test(w))
-      .map(rawWord => ({ rawWord, units: parseWordUnits(rawWord) }))
-      .filter(entry => entry.units.length > 0);
+    const parsedWords: Array<{ rawWord: string; units: LetterUnit[]; hasSaktAfter: boolean }> = [];
+    for (const token of text.split(/\s+/)) {
+      if (!token) continue;
+      if (/^[\u06D6-\u06DC\u06DE\u06E9]+$/.test(token)) {
+        // علامة السكت المستقلة (U+06DC) تمنع عبور الأحكام التجويدية إلى الكلمة التالية دون المساس ببقية علامات الوقف أو U+06DC المتصلة داخل الكلمات
+        if (token.includes('\u06DC') && parsedWords.length > 0) {
+          parsedWords[parsedWords.length - 1].hasSaktAfter = true;
+        }
+        continue;
+      }
+      const units = parseWordUnits(token);
+      if (units.length > 0) {
+        parsedWords.push({ rawWord: token, units, hasSaktAfter: false });
+      }
+    }
     totalWordsCount += parsedWords.length;
 
-    parsedWords.forEach(({ rawWord, units }, wIdx) => {
+    parsedWords.forEach(({ rawWord, units, hasSaktAfter }, wIdx) => {
       flattenedWords.push({
         rawWord,
         verseNumber: vNum,
         wordIndexInAyah: wIdx,
         isLastWordOfAyah: wIdx === parsedWords.length - 1,
         isFirstWordOfAyah: wIdx === 0,
+        hasSaktAfter,
         units
       });
     });
@@ -2255,10 +2267,10 @@ export function analyzeSurahTajweed(
 
   for (let wIdx = 0; wIdx < flattenedWords.length; wIdx++) {
     const item = flattenedWords[wIdx];
-    const { rawWord, verseNumber: vNum, wordIndexInAyah, units, isLastWordOfAyah } = item;
+    const { rawWord, verseNumber: vNum, wordIndexInAyah, units, isLastWordOfAyah, hasSaktAfter } = item;
 
     let nextItem: WordItem | null = null;
-    if (wIdx + 1 < flattenedWords.length) {
+    if (wIdx + 1 < flattenedWords.length && !hasSaktAfter) {
       if (!isLastWordOfAyah || pauseMode === 'continuous') {
         nextItem = flattenedWords[wIdx + 1];
       }
@@ -2266,7 +2278,7 @@ export function analyzeSurahTajweed(
     const nextWordUnits = nextItem ? nextItem.units : [];
 
     let prevItem: WordItem | null = null;
-    if (wIdx > 0) {
+    if (wIdx > 0 && !flattenedWords[wIdx - 1].hasSaktAfter) {
       if (!item.isFirstWordOfAyah || pauseMode === 'continuous') {
         prevItem = flattenedWords[wIdx - 1];
       }
