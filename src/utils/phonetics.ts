@@ -1591,10 +1591,14 @@ export function detectNoonTanweenType(
 
   if (!isNoonSakinah && !hasTanween) return null;
 
-  // الإظهار المطلق في الكلمات الأربع (دنيا، بنيان، قنوان، صنوان)
+  // الإظهار المطلق في الكلمات الأربع (دنيا، بنيان، قنوان، صنوان) مع حفظ الألف الخنجرية (U+0670) في الرسم العثماني نحو «بُنْيَٰن»
   if (isNoonSakinah && uIdx + 1 < units.length) {
-    const cleanW = rawWord.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '');
-    if (cleanW.includes('دنيا') || cleanW.includes('بنيان') || cleanW.includes('قنوان') || cleanW.includes('صنوان')) {
+    const cleanW = rawWord.replace(/\u0670/g, 'ا').replace(/[\u064B-\u065F\u06D6-\u06ED]/g, '');
+    const nextBase = units[uIdx + 1].base;
+    if (
+      (nextBase === 'ي' && (cleanW.includes('دنيا') || cleanW.includes('بنيان'))) ||
+      (nextBase === 'و' && (cleanW.includes('قنوان') || cleanW.includes('صنوان')))
+    ) {
       return {
         ruleType: 'izhar_mutlaq',
         nameArabic: 'إظهار مطلق',
