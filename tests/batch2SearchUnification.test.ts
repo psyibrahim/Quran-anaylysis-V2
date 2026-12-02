@@ -494,7 +494,7 @@ test('4. VerseEndingsLab & verseEndingsLevel1Engine respect active searchMode & 
 });
 
 test('5. PhoneticRadarAnalysis respects orthographic, mushaf_rasm, active rules, and Tajweed category filters', () => {
-  const surah1Analysis = analyzeSurahTajweed(hafsCorpus[0].ayahs, 1, { pauseMode: 'verse_endings' });
+  const surah1Analysis = analyzeSurahTajweed(hafsCorpus[0].ayahs, 1, { pauseMode: 'verse_endings', riwayah: 'hafs' });
   assert.ok(surah1Analysis.allEvents.length > 0);
 
   // Surah 1 contains events on ٱلرَّحِيمِ (v1, v3) and ٱلْعَٰلَمِينَ (v2)

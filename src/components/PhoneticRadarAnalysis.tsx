@@ -41,7 +41,9 @@ import {
   analyzeSurahTajweed, 
   SurahTajweedAnalysis,
   TajweedEvent,
-  TajweedPauseMode
+  TajweedPauseMode,
+  TajweedRiwayahInput,
+  checkTajweedRiwayahCompatibility
 } from '../utils/phonetics';
 import { downloadFile } from '../utils/exportData';
 import { formatSurahName, getCleanSurahName } from '../utils/arabic';
@@ -63,6 +65,7 @@ interface PhoneticRadarAnalysisProps {
   selectedSurahNumber?: number;
   onSelectSurah?: (surahNum: number) => void;
   unifiedSearch?: ReturnType<typeof useUnifiedSearchState>;
+  riwayah?: TajweedRiwayahInput;
 }
 
 export interface TajweedSearchOptions {
@@ -102,7 +105,8 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
   letterStats,
   selectedSurahNumber = 1,
   onSelectSurah,
-  unifiedSearch: externalUnifiedSearch
+  unifiedSearch: externalUnifiedSearch,
+  riwayah: explicitRiwayah
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
@@ -110,6 +114,15 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
   // Quran Context for corpus access
   const { corpus, activeMushaf, activeMeta } = useQuranCorpus();
   const { activeProfile, isBaselineActive } = useStatisticalStandards();
+
+  const resolvedRiwayah: TajweedRiwayahInput =
+    explicitRiwayah ??
+    (activeMushaf === 'kufi' ? 'hafs' : activeMushaf === 'madani' ? 'warsh' : 'unspecified');
+
+  const riwayahCompatibility = useMemo(
+    () => checkTajweedRiwayahCompatibility(resolvedRiwayah),
+    [resolvedRiwayah]
+  );
 
   const localUnifiedSearch = useUnifiedSearchState('orthographic');
   const unifiedSearch = externalUnifiedSearch ?? localUnifiedSearch;
@@ -163,10 +176,13 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
     return calculatePhoneticStats(totalCounts);
   }, [letterStats, surahs]);
 
-  // 2. Calculate Real Contextual Tajweed Events
+  // 2. Calculate Real Contextual Tajweed Events (only when Riwayah is supported)
   const tajweedAnalysis = useMemo<SurahTajweedAnalysis>(() => {
-    return analyzeSurahTajweed(currentSurahAyahs, activeSurahNum, { pauseMode });
-  }, [currentSurahAyahs, activeSurahNum, pauseMode]);
+    return analyzeSurahTajweed(currentSurahAyahs, activeSurahNum, {
+      pauseMode,
+      riwayah: resolvedRiwayah
+    });
+  }, [currentSurahAyahs, activeSurahNum, pauseMode, resolvedRiwayah]);
 
   const activeSearchOptions = useMemo<TajweedSearchOptions>(
     () => ({
@@ -185,6 +201,7 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
 
   // Filtered Tajweed Events for interactive explorer
   const filteredEvents = useMemo(() => {
+    if (!tajweedAnalysis.isSupported) return [];
     return filterTajweedEvents(
       tajweedAnalysis.allEvents,
       selectedEventCategory,
@@ -295,12 +312,40 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
 
   // Export Comprehensive Phonetics & Tajweed Data to CSV
   const handleExportCSV = () => {
+    const contextualRows = tajweedAnalysis.isSupported
+      ? [
+          ['=== ثانياً: الأحداث التجويدية السياقية المستخرجة من النص المشكول (Contextual Tajweed Events) ==='],
+          ['الحكم التجويدي', 'العدد بالسورة', 'النسبة ضمن بابه (%)', 'ملاحظات وتفصيل'],
+          ['قلقلة صغرى (سكون أصلي موصول)', tajweedAnalysis.qalqalah.sughra.count, `${tajweedAnalysis.qalqalah.sughra.percentage}%`, 'في وسط الكلمة أو وصل الكلام'],
+          ['قلقلة كبرى (موقوف عليه غير مشدد)', tajweedAnalysis.qalqalah.kubra.count, `${tajweedAnalysis.qalqalah.kubra.percentage}%`, 'عند الوقف على رأس الآية'],
+          ['قلقلة أكبر (مشدد موقوف عليه)', tajweedAnalysis.qalqalah.akbar.count, `${tajweedAnalysis.qalqalah.akbar.percentage}%`, 'عند الوقف على مشدد'],
+          ['إظهار حلقي (نون وتنوين)', tajweedAnalysis.noonTanween.izharHalqi.count, `${tajweedAnalysis.noonTanween.izharHalqi.percentage}%`, 'قبل حروف الحلق الستة'],
+          ['إدغام بغنة', tajweedAnalysis.noonTanween.idghamWithGhunnah.count, `${tajweedAnalysis.noonTanween.idghamWithGhunnah.percentage}%`, 'في حروف ينمو'],
+          ['إدغام بغير غنة', tajweedAnalysis.noonTanween.idghamWithoutGhunnah.count, `${tajweedAnalysis.noonTanween.idghamWithoutGhunnah.percentage}%`, 'في اللام والراء'],
+          ['إقلاب', tajweedAnalysis.noonTanween.iqlab.count, `${tajweedAnalysis.noonTanween.iqlab.percentage}%`, 'قبل الباء'],
+          ['إخفاء حقيقي', tajweedAnalysis.noonTanween.ikhfaHaqiqi.count, `${tajweedAnalysis.noonTanween.ikhfaHaqiqi.percentage}%`, 'في حروف الإخفاء الـ 15'],
+          ['إخفاء شفوي (ميم ساكنة)', tajweedAnalysis.meemSakinah.ikhfaShafawi.count, `${tajweedAnalysis.meemSakinah.ikhfaShafawi.percentage}%`, 'قبل الباء'],
+          ['إدغام متماثلين شفوي', tajweedAnalysis.meemSakinah.idghamShafawi.count, `${tajweedAnalysis.meemSakinah.idghamShafawi.percentage}%`, 'في ميم مثلها'],
+          ['إظهار شفوي', tajweedAnalysis.meemSakinah.izharShafawi.count, `${tajweedAnalysis.meemSakinah.izharShafawi.percentage}%`, 'قبل باقي الحروف'],
+          ['نون مشددة (أكمل غنة)', tajweedAnalysis.mushaddadGhunnah.noon.count, '-', 'غنة حركتان لازمة'],
+          ['ميم مشددة (أكمل غنة)', tajweedAnalysis.mushaddadGhunnah.meem.count, '-', 'غنة حركتان لازمة'],
+          ['مد طبيعي أصلي', tajweedAnalysis.madd.maddTabii.count, '-', 'حركتان دون همز أو سكون'],
+          ['مد متصل واجب', tajweedAnalysis.madd.maddMuttasil.count, '-', 'همز في نفس الكلمة'],
+          ['مد منفصل جائز', tajweedAnalysis.madd.maddMunfasil.count, '-', 'همز في الكلمة التالية'],
+          ['مد لازم', tajweedAnalysis.madd.maddLazim.count, '-', 'سكون أصلي أو شدة بعد المد'],
+          ['مد عارض للسكون', tajweedAnalysis.madd.maddAarid.count, '-', 'عند الوقف على رأس الآية']
+        ]
+      : [
+          ['=== ثانياً: الأحداث التجويدية السياقية (Contextual Tajweed Events) ==='],
+          ['الحالة', 'غير متاح للرواية النشطة', riwayahCompatibility.labelArabic, tajweedAnalysis.unsupportedReason || 'التحليل التجويدي السياقي يدعم رواية حفص عن عاصم فقط حالياً']
+        ];
+
     const rows = [
       ['=== التقرير الصوتي والتجويدي الشامل بالسورة ==='],
       ['السورة', currentSurah.number, currentSurah.name],
       ['المصحف المعتمد', activeMeta.name, activeMushaf],
       ['المعيار الإحصائي النشط', activeProfile.name, activeProfile.id],
-      ['نمط الوقف المطبق', pauseMode === 'verse_endings' ? 'الوقف على رؤوس الآي' : 'الوصل التام'],
+      ['نمط الوقف المطبق', tajweedAnalysis.isSupported ? (pauseMode === 'verse_endings' ? 'الوقف على رؤوس الآي' : 'الوصل التام') : 'غير مطبق (الرواية غير مدعومة سياقياً)'],
       [''],
       ['=== أولاً: الصفات الذاتية للحروف ومخارجها (Intrinsic Traits) ==='],
       ['الصفة / المخرج', 'التكرار بالسورة', 'النسبة بالسورة (%)', 'المتوسط العام بالقرآن (%)'],
@@ -334,26 +379,7 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
       ['مخرج الشفتين', surahPhonetics.makharij.shafatan.count, `${surahPhonetics.makharij.shafatan.percentage}%`, `${quranPhonetics.makharij.shafatan.percentage}%`],
       ['مخرج الحلق', surahPhonetics.makharij.halq.count, `${surahPhonetics.makharij.halq.percentage}%`, `${quranPhonetics.makharij.halq.percentage}%`],
       [''],
-      ['=== ثانياً: الأحداث التجويدية السياقية المستخرجة من النص المشكول (Contextual Tajweed Events) ==='],
-      ['الحكم التجويدي', 'العدد بالسورة', 'النسبة ضمن بابه (%)', 'ملاحظات وتفصيل'],
-      ['قلقلة صغرى (سكون أصلي موصول)', tajweedAnalysis.qalqalah.sughra.count, `${tajweedAnalysis.qalqalah.sughra.percentage}%`, 'في وسط الكلمة أو وصل الكلام'],
-      ['قلقلة كبرى (موقوف عليه غير مشدد)', tajweedAnalysis.qalqalah.kubra.count, `${tajweedAnalysis.qalqalah.kubra.percentage}%`, 'عند الوقف على رأس الآية'],
-      ['قلقلة أكبر (مشدد موقوف عليه)', tajweedAnalysis.qalqalah.akbar.count, `${tajweedAnalysis.qalqalah.akbar.percentage}%`, 'عند الوقف على مشدد'],
-      ['إظهار حلقي (نون وتنوين)', tajweedAnalysis.noonTanween.izharHalqi.count, `${tajweedAnalysis.noonTanween.izharHalqi.percentage}%`, 'قبل حروف الحلق الستة'],
-      ['إدغام بغنة', tajweedAnalysis.noonTanween.idghamWithGhunnah.count, `${tajweedAnalysis.noonTanween.idghamWithGhunnah.percentage}%`, 'في حروف ينمو'],
-      ['إدغام بغير غنة', tajweedAnalysis.noonTanween.idghamWithoutGhunnah.count, `${tajweedAnalysis.noonTanween.idghamWithoutGhunnah.percentage}%`, 'في اللام والراء'],
-      ['إقلاب', tajweedAnalysis.noonTanween.iqlab.count, `${tajweedAnalysis.noonTanween.iqlab.percentage}%`, 'قبل الباء'],
-      ['إخفاء حقيقي', tajweedAnalysis.noonTanween.ikhfaHaqiqi.count, `${tajweedAnalysis.noonTanween.ikhfaHaqiqi.percentage}%`, 'في حروف الإخفاء الـ 15'],
-      ['إخفاء شفوي (ميم ساكنة)', tajweedAnalysis.meemSakinah.ikhfaShafawi.count, `${tajweedAnalysis.meemSakinah.ikhfaShafawi.percentage}%`, 'قبل الباء'],
-      ['إدغام متماثلين شفوي', tajweedAnalysis.meemSakinah.idghamShafawi.count, `${tajweedAnalysis.meemSakinah.idghamShafawi.percentage}%`, 'في ميم مثلها'],
-      ['إظهار شفوي', tajweedAnalysis.meemSakinah.izharShafawi.count, `${tajweedAnalysis.meemSakinah.izharShafawi.percentage}%`, 'قبل باقي الحروف'],
-      ['نون مشددة (أكمل غنة)', tajweedAnalysis.mushaddadGhunnah.noon.count, '-', 'غنة حركتان لازمة'],
-      ['ميم مشددة (أكمل غنة)', tajweedAnalysis.mushaddadGhunnah.meem.count, '-', 'غنة حركتان لازمة'],
-      ['مد طبيعي أصلي', tajweedAnalysis.madd.maddTabii.count, '-', 'حركتان دون همز أو سكون'],
-      ['مد متصل واجب', tajweedAnalysis.madd.maddMuttasil.count, '-', 'همز في نفس الكلمة'],
-      ['مد منفصل جائز', tajweedAnalysis.madd.maddMunfasil.count, '-', 'همز في الكلمة التالية'],
-      ['مد لازم', tajweedAnalysis.madd.maddLazim.count, '-', 'سكون أصلي أو شدة بعد المد'],
-      ['مد عارض للسكون', tajweedAnalysis.madd.maddAarid.count, '-', 'عند الوقف على رأس الآية']
+      ...contextualRows
     ];
 
     const content = rows.map(r => r.join(',')).join('\r\n');
@@ -624,13 +650,13 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
               value: 'tajweed', 
               label: 'مختبر الأحداث التجويدية السياقية', 
               icon: <Sparkles className="w-4 h-4" />,
-              count: tajweedAnalysis.allEvents.length
+              ...(tajweedAnalysis.isSupported ? { count: tajweedAnalysis.allEvents.length } : {})
             },
           ]}
         />
 
-        {/* When in Tajweed tab: Pause Mode Toggle */}
-        {activeTab === 'tajweed' && (
+        {/* When in Tajweed tab and supported: Pause Mode Toggle */}
+        {activeTab === 'tajweed' && tajweedAnalysis.isSupported && (
           <div className="flex items-center gap-2">
             <span className="text-xs font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">
               فرضية القراءة:
@@ -868,7 +894,29 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
       {/* ============================================================== */}
       {/* VIEW B: CONTEXTUAL TAJWEED EVENTS LAB                         */}
       {/* ============================================================== */}
-      {activeTab === 'tajweed' && (
+      {activeTab === 'tajweed' && !tajweedAnalysis.isSupported && (
+        <div
+          data-testid="tajweed-unsupported-riwayah-notice"
+          className="p-5 sm:p-6 rounded-[8px] border border-amber-500/40 bg-[#FBF6EB] dark:bg-[#231E15] text-[#0F1419] dark:text-[#F4F0E7] space-y-3"
+        >
+          <div className="flex items-start gap-3">
+            <Info className="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="space-y-2">
+              <h4 className="text-base font-bold font-sans-arabic">
+                التحليل التجويدي السياقي غير مدعوم حالياً للرواية النشطة ({riwayahCompatibility.labelArabic})
+              </h4>
+              <p className="text-xs sm:text-sm leading-relaxed text-[#53605E] dark:text-[#D1CBC0] font-sans-arabic">
+                {tajweedAnalysis.unsupportedReason}
+              </p>
+              <p className="text-xs leading-relaxed text-[#53605E] dark:text-[#B7C1BC] font-sans-arabic">
+                يمكنك متابعة استعراض <strong>الصفات والمخارج الذاتية للحروف (الرادار)</strong> في التبويب الأول لهذه الرواية بصورة طبيعية، أو التحويل إلى مصحف <strong>حفص عن عاصم (الكوفي)</strong> لتشغيل مختبر الأحداث التجويدية السياقية.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'tajweed' && tajweedAnalysis.isSupported && (
         <div className="space-y-6">
           {/* Pause Assumption Status Banner */}
           <div className="p-3.5 sm:p-4 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] flex items-center justify-between gap-3 text-xs leading-relaxed text-[#53605E] dark:text-[#B7C1BC]">

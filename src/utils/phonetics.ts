@@ -14,6 +14,8 @@
  *    - Explicit Pause-Mode assumption configuration ('verse_endings' vs 'continuous').
  */
 
+import type { MushafType } from '../types';
+
 // ============================================================================
 // 1. INTRINSIC PHONETIC TRAITS (الصفات الذاتية للحروف ومخارجها)
 // ============================================================================
@@ -770,6 +772,58 @@ export function calculatePhoneticStats(letterCounts: Record<string, number>): Su
 
 export type TajweedPauseMode = 'verse_endings' | 'continuous';
 
+export type TajweedRiwayah = 'hafs' | 'warsh';
+export type TajweedRiwayahInput = TajweedRiwayah | MushafType | 'unspecified' | (string & {});
+
+export interface TajweedCompatibilityResult {
+  supported: boolean;
+  riwayah: TajweedRiwayah | 'unspecified' | string;
+  labelArabic: string;
+  reason?: string;
+}
+
+export function resolveTajweedRiwayah(
+  input?: TajweedRiwayahInput | null
+): TajweedRiwayah | 'unspecified' | string {
+  if (typeof input !== 'string') return 'unspecified';
+  const normalized = input.trim().toLowerCase();
+  if (!normalized || normalized === 'unspecified') return 'unspecified';
+  if (normalized === 'hafs' || normalized === 'kufi') return 'hafs';
+  if (normalized === 'warsh' || normalized === 'madani') return 'warsh';
+  return normalized;
+}
+
+export function checkTajweedRiwayahCompatibility(
+  input?: TajweedRiwayahInput | null
+): TajweedCompatibilityResult {
+  const riwayah = resolveTajweedRiwayah(input);
+  if (riwayah === 'hafs') {
+    return {
+      supported: true,
+      riwayah: 'hafs',
+      labelArabic: 'حفص عن عاصم (الكوفي)'
+    };
+  }
+  if (riwayah === 'warsh') {
+    return {
+      supported: false,
+      riwayah: 'warsh',
+      labelArabic: 'ورش عن نافع (المدني)',
+      reason:
+        'محرك التحليل التجويدي السياقي مضبوط حالياً وفق قواعد رواية حفص عن عاصم من طريق الشاطبية فقط، ولا يدعم رواية ورش عن نافع بصورة مكتملة؛ لذا أُوقف التحليل التجويدي السياقي منعاً لتطبيق أحكام حفص على نص ورش.'
+    };
+  }
+  return {
+    supported: false,
+    riwayah,
+    labelArabic: riwayah === 'unspecified' ? 'غير محددة' : String(riwayah),
+    reason:
+      riwayah === 'unspecified'
+        ? 'تعذّر التحقق من توافق الرواية لغياب هوية الرواية؛ يشترط محرك التحليل التجويدي السياقي تمرير هوية الرواية صراحةً (حفص عن عاصم فقط).'
+        : `الرواية المحددة (${riwayah}) غير مدعومة حالياً في محرك التحليل التجويدي السياقي (المدعوم حالياً: حفص عن عاصم فقط).`
+  };
+}
+
 export type TajweedEventCategory =
   | 'qalqalah'
   | 'noon_tanween'
@@ -799,6 +853,9 @@ export interface RuleCategoryBreakdown {
 
 export interface SurahTajweedAnalysis {
   surahNumber: number;
+  riwayah: string;
+  isSupported: boolean;
+  unsupportedReason?: string;
   totalAyahs: number;
   totalWords: number;
   pauseMode: TajweedPauseMode;
@@ -1234,12 +1291,23 @@ export function detectQalqalahType(
 ): { ruleType: 'qalqalah_sughra' | 'qalqalah_kubra' | 'qalqalah_akbar'; nameArabic: string; description: string } | null {
   if (!QALQALAH_LETTERS.has(unit.base)) return null;
 
-  const isLastConsonantOfWord =
-    uIdx === units.length - 1 ||
-    (uIdx === units.length - 2 && (units[uIdx + 1].base === 'ا' || units[uIdx + 1].base === 'ى' || units[uIdx + 1].base === 'ي'));
+  const nextUnit = uIdx + 1 < units.length ? units[uIdx + 1] : null;
+  // الحرف الذي يقع عليه الوقف فعلاً هو الحرف الأخير المنطوق، ولا يصح افتراض سكون الحرف
+  // لمجرد مجاورته للألف أو الألف المقصورة أو الياء اللاحقة (مثل رَقِيبًا، عِوَجَا، تَرَدَّىٰ، مَّوْعِدِى).
+  // الاستثناء الكتابي الوحيد هو الألف الزائدة المرسومة بالصفر المستدير (ا۟) بشرط خلوّ الحرف السابق من تنوين الفتح.
+  const isTrailingSilentSifrAlif =
+    uIdx === units.length - 2 &&
+    nextUnit !== null &&
+    nextUnit.base === 'ا' &&
+    nextUnit.diacritics.includes('\u06DF') &&
+    !(unit.hasFathah && unit.hasTanween);
+
+  const isActualPausedLetter =
+    (uIdx === units.length - 1 && !unit.hasDaggerAlif && !(unit.hasFathah && unit.hasTanween)) ||
+    isTrailingSilentSifrAlif;
 
   // 1. عند الوقف في رأس الآية (pauseMode === 'verse_endings')
-  if (isLastConsonantOfWord && isLastWordOfAyah && pauseMode === 'verse_endings') {
+  if (isActualPausedLetter && isLastWordOfAyah && pauseMode === 'verse_endings') {
     if (unit.hasShaddah) {
       return {
         ruleType: 'qalqalah_akbar',
@@ -1255,7 +1323,7 @@ export function detectQalqalahType(
     }
   }
 
-  // 2. في درج الكلام أو الوصل:
+  // 2. في درج الكلام أو الوصل أو عند عدم وقوع الوقف على حرف القلقلة:
   // شرط حاسم: الحرف المتحرك (فتح أو ضم أو كسر أو تنوين) لا يقلقل إطلاقاً
   if (unit.hasVowel || unit.hasTanween) {
     return null;
@@ -1694,10 +1762,116 @@ export function isExpectedMuqattaatOpeningWord(
   );
 }
 
+interface TajweedCacheEntry {
+  contentSignature: string;
+  analysis: SurahTajweedAnalysis;
+}
+
 /**
- * WeakMap cache for memoized Tajweed analysis by Ayahs array reference and pauseMode.
+ * WeakMap cache for memoized Tajweed analysis keyed by Ayahs array reference,
+ * surahNumber, riwayah, pauseMode, and verified Ayahs content signature.
  */
-const tajweedAnalysisCache = new WeakMap<object, Map<TajweedPauseMode, SurahTajweedAnalysis>>();
+let tajweedAnalysisCache = new WeakMap<object, Map<string, TajweedCacheEntry>>();
+
+export function clearTajweedAnalysisCache(): void {
+  tajweedAnalysisCache = new WeakMap<object, Map<string, TajweedCacheEntry>>();
+}
+
+function computeAyahsContentSignature(
+  ayahs: { textUthmani?: string; textSimple?: string; numberInSurah: number }[]
+): string {
+  let sig = `${ayahs.length}:`;
+  for (let i = 0; i < ayahs.length; i++) {
+    const a = ayahs[i];
+    sig += `${a?.numberInSurah ?? ''}|${a?.textUthmani ?? ''}|${a?.textSimple ?? ''}\u0000`;
+  }
+  return sig;
+}
+
+function createEmptyTajweedAnalysis(
+  surahNumber: number,
+  riwayah: string,
+  isSupported: boolean,
+  pauseMode: TajweedPauseMode,
+  totalAyahs: number,
+  totalWords: number,
+  unsupportedReason?: string
+): SurahTajweedAnalysis {
+  const emptyBreakdown = (): RuleCategoryBreakdown => ({
+    count: 0,
+    percentage: 0,
+    examples: []
+  });
+
+  return {
+    surahNumber,
+    riwayah,
+    isSupported,
+    ...(unsupportedReason ? { unsupportedReason } : {}),
+    totalAyahs,
+    totalWords,
+    pauseMode,
+    qalqalah: {
+      total: 0,
+      sughra: emptyBreakdown(),
+      kubra: emptyBreakdown(),
+      akbar: emptyBreakdown()
+    },
+    noonTanween: {
+      total: 0,
+      izharHalqi: emptyBreakdown(),
+      idghamWithGhunnah: emptyBreakdown(),
+      idghamWithoutGhunnah: emptyBreakdown(),
+      iqlab: emptyBreakdown(),
+      ikhfaHaqiqi: emptyBreakdown()
+    },
+    meemSakinah: {
+      total: 0,
+      ikhfaShafawi: emptyBreakdown(),
+      idghamShafawi: emptyBreakdown(),
+      izharShafawi: emptyBreakdown()
+    },
+    mushaddadGhunnah: {
+      total: 0,
+      noon: emptyBreakdown(),
+      meem: emptyBreakdown()
+    },
+    ghunnahHierarchy: {
+      akmal: 0,
+      kamilah: 0,
+      naqisah: 0,
+      totalEvents: 0
+    },
+    tafkheemTarqeeq: {
+      totalEmphaticLetters: 0,
+      raMufakhkhamah: emptyBreakdown(),
+      raMuraqqaqah: emptyBreakdown(),
+      lamLafzJalalahMufakhkhamah: emptyBreakdown(),
+      lamLafzJalalahMuraqqaqah: emptyBreakdown()
+    },
+    madd: {
+      total: 0,
+      maddTabii: emptyBreakdown(),
+      maddMuttasil: emptyBreakdown(),
+      maddMunfasil: emptyBreakdown(),
+      maddLazim: emptyBreakdown(),
+      maddAarid: emptyBreakdown()
+    },
+    leen: {
+      total: 0,
+      wawLeen: emptyBreakdown(),
+      yaLeen: emptyBreakdown()
+    },
+    densities: {
+      qalqalahPerAyah: 0,
+      ghunnahEventsPerAyah: 0,
+      noonTanweenPerAyah: 0,
+      maddPerAyah: 0,
+      totalTajweedEventsPerAyah: 0
+    },
+    allEvents: []
+  };
+}
 
 /**
  * Rigorously analyzes all Tajweed and contextual phonetic events for a Surah.
@@ -1705,15 +1879,44 @@ const tajweedAnalysisCache = new WeakMap<object, Map<TajweedPauseMode, SurahTajw
 export function analyzeSurahTajweed(
   ayahs: { textUthmani?: string; textSimple?: string; numberInSurah: number }[],
   surahNumber: number = 1,
-  options?: { pauseMode?: TajweedPauseMode }
+  options?: {
+    pauseMode?: TajweedPauseMode;
+    riwayah?: TajweedRiwayahInput;
+    mushaf?: MushafType;
+  }
 ): SurahTajweedAnalysis {
   const pauseMode: TajweedPauseMode = options?.pauseMode ?? 'verse_endings';
+  const riwayahInput = options?.riwayah ?? options?.mushaf;
+  const compatibility = checkTajweedRiwayahCompatibility(riwayahInput);
 
-  // Check cache
+  if (!compatibility.supported) {
+    return createEmptyTajweedAnalysis(
+      surahNumber,
+      compatibility.riwayah,
+      false,
+      pauseMode,
+      ayahs?.length || 0,
+      0,
+      compatibility.reason
+    );
+  }
+
+  const safeAyahs = Array.isArray(ayahs) ? ayahs : [];
+  const cacheKey = `${surahNumber}::${compatibility.riwayah}::${pauseMode}`;
+  const contentSignature = computeAyahsContentSignature(safeAyahs);
+
+  // Check cache with full surah, riwayah, pauseMode, and content verification
   if (ayahs && typeof ayahs === 'object') {
     const existingMap = tajweedAnalysisCache.get(ayahs);
-    if (existingMap && existingMap.has(pauseMode)) {
-      return existingMap.get(pauseMode)!;
+    if (existingMap) {
+      const cached = existingMap.get(cacheKey);
+      if (cached) {
+        if (cached.contentSignature === contentSignature) {
+          return cached.analysis;
+        }
+        // Ayahs contents changed in place: invalidate stale cached entries on this array reference
+        existingMap.clear();
+      }
     }
   }
 
@@ -1765,20 +1968,22 @@ export function analyzeSurahTajweed(
 
   const flattenedWords: WordItem[] = [];
 
-  ayahs.forEach(ayah => {
+  safeAyahs.forEach(ayah => {
     const vNum = ayah.numberInSurah;
     const text = (ayah.textUthmani || ayah.textSimple || '').trim().replace(/[\uFEFF]/g, '');
-    const rawWords = text.split(/\s+/).filter(w => !/^[\u06D6-\u06DC\u06DE]+$/.test(w) && Boolean(w));
-    totalWordsCount += rawWords.length;
+    const parsedWords = text
+      .split(/\s+/)
+      .filter(w => Boolean(w) && !/^[\u06D6-\u06DC\u06DE\u06E9]+$/.test(w))
+      .map(rawWord => ({ rawWord, units: parseWordUnits(rawWord) }))
+      .filter(entry => entry.units.length > 0);
+    totalWordsCount += parsedWords.length;
 
-    rawWords.forEach((rawWord, wIdx) => {
-      const units = parseWordUnits(rawWord);
-      if (units.length === 0) return;
+    parsedWords.forEach(({ rawWord, units }, wIdx) => {
       flattenedWords.push({
         rawWord,
         verseNumber: vNum,
         wordIndexInAyah: wIdx,
-        isLastWordOfAyah: wIdx === rawWords.length - 1,
+        isLastWordOfAyah: wIdx === parsedWords.length - 1,
         isFirstWordOfAyah: wIdx === 0,
         units
       });
@@ -2047,7 +2252,7 @@ export function analyzeSurahTajweed(
     }
   }
 
-  const totalAyahs = ayahs.length || 1;
+  const totalAyahs = safeAyahs.length || 1;
 
   const buildBreakdown = (list: TajweedEvent[], parentTotal: number): RuleCategoryBreakdown => ({
     count: list.length,
@@ -2081,6 +2286,8 @@ export function analyzeSurahTajweed(
 
   const analysis: SurahTajweedAnalysis = {
     surahNumber,
+    riwayah: compatibility.riwayah,
+    isSupported: true,
     totalAyahs,
     totalWords: totalWordsCount,
     pauseMode,
@@ -2158,7 +2365,7 @@ export function analyzeSurahTajweed(
       map = new Map();
       tajweedAnalysisCache.set(ayahs, map);
     }
-    map.set(pauseMode, analysis);
+    map.set(cacheKey, { contentSignature, analysis });
   }
 
   return analysis;

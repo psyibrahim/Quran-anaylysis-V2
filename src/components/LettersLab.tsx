@@ -2114,6 +2114,7 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
         <PhoneticRadarAnalysis
           surahs={surahs}
           letterStats={letterStats}
+          riwayah={activeMushaf === 'kufi' ? 'hafs' : activeMushaf === 'madani' ? 'warsh' : 'unspecified'}
           onSelectSurah={(num) => {
             const target = surahs.find(s => s.number === num);
             if (target) onSelectSurah(target);
