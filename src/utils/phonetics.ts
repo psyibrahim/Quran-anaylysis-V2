@@ -918,6 +918,7 @@ export interface SurahTajweedAnalysis {
     maddMunfasil: RuleCategoryBreakdown;
     maddLazim: RuleCategoryBreakdown;
     maddAarid: RuleCategoryBreakdown;
+    maddIwad: RuleCategoryBreakdown;
   };
 
   // 8. أحكام حرفي اللين (الواو والياء الساكنتان المفتوح ما قبلهما)
@@ -1034,7 +1035,7 @@ export function parseWordUnits(word: string): LetterUnit[] {
 // ============================================================================
 
 export interface MaddDetectionResult {
-  ruleType: 'madd_tabii' | 'madd_muttasil' | 'madd_munfasil' | 'madd_lazim' | 'madd_aarid';
+  ruleType: 'madd_tabii' | 'madd_muttasil' | 'madd_munfasil' | 'madd_lazim' | 'madd_aarid' | 'madd_iwad';
   nameArabic: string;
   description: string;
   letter: string;
@@ -1147,6 +1148,39 @@ export function detectMaddType(
     }
   }
 
+  // 2b. مد العوض (Madd al-'Iwad):
+  // يُرصد حصراً عند الوقف على رأس الآية (pauseMode === 'verse_endings') على آخر وحدة منطوقة في الكلمة:
+  // - تنوين الفتح المتلو بألف مكتوبة (رَقِيبًۭا، مَّرِيٓـًۭٔا) عدا التاء المربوطة،
+  // - أو الهمزة المتطرفة/حاملها المنونة بالفتح دون ألف مكتوبة (مثل: إِنشَآءًۭ 56:35).
+  // (تُستبعد التاء المربوطة ةً ويُترك رسم ـًى لمسار المد الطبيعي عند الوقف.)
+  if (isLastWordOfAyah && pauseMode === 'verse_endings' && sIdx === spokenUnits.length - 1) {
+    const isIwadAfterWrittenAlif =
+      unit.base === 'ا' &&
+      !unit.hasVowel &&
+      !unit.hasSukun &&
+      !unit.hasShaddah &&
+      prev !== null &&
+      prev.hasTanween &&
+      prev.hasFathah &&
+      prev.base !== 'ة';
+
+    const isBareHamzaTanweenIwad =
+      (HAMZAT_QAT_LETTERS.has(unit.base) || unit.hasHamzahAbove) &&
+      unit.base !== 'ة' &&
+      unit.hasTanween &&
+      unit.hasFathah &&
+      !unit.hasDaggerAlif;
+
+    if (isIwadAfterWrittenAlif || isBareHamzaTanweenIwad) {
+      return {
+        ruleType: 'madd_iwad',
+        nameArabic: 'مد عوض',
+        description: 'الوقف على تنوين الفتح بألف مدية مقدارها حركتان عوضاً عن التنوين',
+        letter: 'ا'
+      };
+    }
+  }
+
   // 3. حروف المد الأصلية الصريحة: الألف والواو والياء والألف المقصورة
   let isMaddLetter = false;
   let maddLetterChar = '';
@@ -1176,7 +1210,12 @@ export function detectMaddType(
       if (prev && prev.hasKasrah) {
         isMaddLetter = true;
         maddLetterChar = 'ي';
-      } else if (prev && prev.hasFathah && !prev.hasTanween) {
+      } else if (
+        prev &&
+        prev.hasFathah &&
+        (!prev.hasTanween || (isLastWordOfAyah && pauseMode === 'verse_endings' && sIdx === spokenUnits.length - 1))
+      ) {
+        // الألف المقصورة المسبوقة بفتح (أو تنوين فتح عند الوقف فقط نحو هُدًى، طُوًى) تأخذ حكم المد الطبيعي وقفاً لا مد العوض
         isMaddLetter = true;
         maddLetterChar = 'ا';
       }
@@ -1231,11 +1270,22 @@ export function detectMaddType(
 
   // D. المد العارض للسكون (Madd Aarid lis-Sukoon):
   // حرف مد حقيقي قبل الحرف الأخير المنطوق الموقوف عليه عارضاً في رأس الآية عند تطبيق فرضية الوقف (pauseMode === 'verse_endings')
+  // لا يُحتسب الحرف المدي السابق لنمط تنوين الفتح النهائي (ـًا أو ـًى) عارضاً للسكون لأن الوقف يكون بألف مفتوح ما قبلها لا بسكون عارض.
   if (isLastWordOfAyah && pauseMode === 'verse_endings') {
+    const lastSpoken = spokenUnits[spokenUnits.length - 1];
+    const penSpoken = spokenUnits.length >= 2 ? spokenUnits[spokenUnits.length - 2] : null;
+    const endsWithFinalTanweenFathAlifPattern = Boolean(
+      penSpoken &&
+      penSpoken.hasTanween &&
+      penSpoken.hasFathah &&
+      penSpoken.base !== 'ة' &&
+      (lastSpoken.base === 'ا' || lastSpoken.base === 'ى')
+    );
     const isPenultimateMadd = (sIdx === spokenUnits.length - 2) || (
+      !endsWithFinalTanweenFathAlifPattern &&
       sIdx === spokenUnits.length - 3 && (
-        spokenUnits[spokenUnits.length - 1].base === 'ا' ||
-        spokenUnits[spokenUnits.length - 1].base === 'ى'
+        lastSpoken.base === 'ا' ||
+        lastSpoken.base === 'ى'
       )
     );
     if (isPenultimateMadd) {
@@ -1886,7 +1936,8 @@ function createEmptyTajweedAnalysis(
       maddMuttasil: emptyBreakdown(),
       maddMunfasil: emptyBreakdown(),
       maddLazim: emptyBreakdown(),
-      maddAarid: emptyBreakdown()
+      maddAarid: emptyBreakdown(),
+      maddIwad: emptyBreakdown()
     },
     leen: {
       total: 0,
@@ -1984,6 +2035,7 @@ export function analyzeSurahTajweed(
   const evMaddMunfasil: TajweedEvent[] = [];
   const evMaddLazim: TajweedEvent[] = [];
   const evMaddAarid: TajweedEvent[] = [];
+  const evMaddIwad: TajweedEvent[] = [];
 
   const evWawLeen: TajweedEvent[] = [];
   const evYaLeen: TajweedEvent[] = [];
@@ -2276,6 +2328,7 @@ export function analyzeSurahTajweed(
           else if (maddRes.ruleType === 'madd_muttasil') evMaddMuttasil.push(ev);
           else if (maddRes.ruleType === 'madd_munfasil') evMaddMunfasil.push(ev);
           else if (maddRes.ruleType === 'madd_aarid') evMaddAarid.push(ev);
+          else if (maddRes.ruleType === 'madd_iwad') evMaddIwad.push(ev);
           else evMaddTabii.push(ev);
           allEvents.push(ev);
         }
@@ -2306,7 +2359,8 @@ export function analyzeSurahTajweed(
     evMaddMuttasil.length +
     evMaddMunfasil.length +
     evMaddLazim.length +
-    evMaddAarid.length;
+    evMaddAarid.length +
+    evMaddIwad.length;
   const totalLeen = evWawLeen.length + evYaLeen.length;
 
   // Ghunnah Hierarchy
@@ -2372,7 +2426,8 @@ export function analyzeSurahTajweed(
       maddMuttasil: buildBreakdown(evMaddMuttasil, totalMadd),
       maddMunfasil: buildBreakdown(evMaddMunfasil, totalMadd),
       maddLazim: buildBreakdown(evMaddLazim, totalMadd),
-      maddAarid: buildBreakdown(evMaddAarid, totalMadd)
+      maddAarid: buildBreakdown(evMaddAarid, totalMadd),
+      maddIwad: buildBreakdown(evMaddIwad, totalMadd)
     },
     leen: {
       total: totalLeen,

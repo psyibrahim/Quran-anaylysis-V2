@@ -245,7 +245,7 @@ test('9. تجاوز الحرف الحامل للصفر المستدير في ف�
 
 test('10. مسح شامل لمصحف حفص (114 سورة): صفر أحداث مد على U+06DF، وثبات بقية الأحكام، والأعداد الدقيقة', () => {
   let maddOnSifrMustadir = 0;
-  const maddPause = { tabii: 0, muttasil: 0, munfasil: 0, lazim: 0, aarid: 0, total: 0 };
+  const maddPause = { tabii: 0, muttasil: 0, munfasil: 0, lazim: 0, aarid: 0, iwad: 0, total: 0 };
   const maddCont = { tabii: 0, muttasil: 0, munfasil: 0, lazim: 0, aarid: 0, total: 0 };
   let qalqalahTotal = 0;
   let noonTotal = 0;
@@ -260,6 +260,7 @@ test('10. مسح شامل لمصحف حفص (114 سورة): صفر أحداث م
     maddPause.munfasil += resPause.madd.maddMunfasil.count;
     maddPause.lazim += resPause.madd.maddLazim.count;
     maddPause.aarid += resPause.madd.maddAarid.count;
+    maddPause.iwad += resPause.madd.maddIwad.count;
     maddPause.total += resPause.madd.total;
 
     maddCont.tabii += resCont.madd.maddTabii.count;
@@ -298,14 +299,15 @@ test('10. مسح شامل لمصحف حفص (114 سورة): صفر أحداث م
 
   assert.equal(maddOnSifrMustadir, 0, 'يجب ألا ينتج أي حدث مد على أي حرف يحمل U+06DF في كامل المصحف');
 
-  // الأعداد الدقيقة المتحققة بعد إصلاح U+06DF في وضع الوقف على رؤوس الآي (قبل: 45,902)
+  // الأعداد الدقيقة المتحققة في وضع الوقف على رؤوس الآي (بعد إصلاح U+06DF ثم إضافة مد العوض)
   assert.deepEqual(maddPause, {
-    tabii: 35469,
+    tabii: 36059,
     muttasil: 2165,
     munfasil: 2673,
     lazim: 139,
-    aarid: 5178,
-    total: 45624
+    aarid: 4596,
+    iwad: 903,
+    total: 46535
   });
 
   // الأعداد الدقيقة المتحققة في وضع الوصل المستمر (قبل: 45,890)
