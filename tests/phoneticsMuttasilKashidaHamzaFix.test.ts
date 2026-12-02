@@ -157,13 +157,13 @@ test('1. شواهد الياء المدية قبل همزة الكشيدة (ـٔ
   }
 });
 
-test('2. شواهد الألف الخنجرية قبل همزة الكشيدة (ـٔ): أَسَٰٓـُٔوا۟، ٱلَّٰٓـِٔى، يَٰٓـَٔادَمُ تصنف مداً متصلاً واجباً', () => {
+test('2. شواهد الألف الخنجرية قبل همزة الكشيدة (ـٔ): أَسَٰٓـُٔوا۟ وٱلَّٰٓـِٔى متصلة واجبة، ويَٰٓـَٔادَمُ منفصلة حكمياً', () => {
   const cases: Array<{ surah: number; ayah: number; word: string; expected: string[] }> = [
-    { surah: 2, ayah: 33, word: 'يَٰٓـَٔادَمُ', expected: ['madd_muttasil:ا', 'madd_badal:ا'] },
-    { surah: 2, ayah: 35, word: 'يَٰٓـَٔادَمُ', expected: ['madd_muttasil:ا', 'madd_badal:ا'] },
-    { surah: 7, ayah: 19, word: 'وَيَٰٓـَٔادَمُ', expected: ['madd_muttasil:ا', 'madd_badal:ا'] },
-    { surah: 20, ayah: 117, word: 'يَٰٓـَٔادَمُ', expected: ['madd_muttasil:ا', 'madd_badal:ا'] },
-    { surah: 20, ayah: 120, word: 'يَٰٓـَٔادَمُ', expected: ['madd_muttasil:ا', 'madd_badal:ا'] },
+    { surah: 2, ayah: 33, word: 'يَٰٓـَٔادَمُ', expected: ['madd_munfasil:ا', 'madd_badal:ا'] },
+    { surah: 2, ayah: 35, word: 'يَٰٓـَٔادَمُ', expected: ['madd_munfasil:ا', 'madd_badal:ا'] },
+    { surah: 7, ayah: 19, word: 'وَيَٰٓـَٔادَمُ', expected: ['madd_munfasil:ا', 'madd_badal:ا'] },
+    { surah: 20, ayah: 117, word: 'يَٰٓـَٔادَمُ', expected: ['madd_munfasil:ا', 'madd_badal:ا'] },
+    { surah: 20, ayah: 120, word: 'يَٰٓـَٔادَمُ', expected: ['madd_munfasil:ا', 'madd_badal:ا'] },
     { surah: 30, ayah: 10, word: 'أَسَٰٓـُٔوا۟', expected: ['madd_muttasil:ا'] },
     { surah: 53, ayah: 31, word: 'أَسَٰٓـُٔوا۟', expected: ['madd_muttasil:ا', 'madd_badal:و'] },
     { surah: 33, ayah: 4, word: 'ٱلَّٰٓـِٔى', expected: ['madd_muttasil:ا', 'madd_badal:ي'] },
@@ -227,17 +227,22 @@ test('3. غياب U+0655 فعلياً في بيانات مصحف حفص، مع �
 // ============================================================================
 
 test('4. بقاء المد المتصل العادي صحيحاً وعدم تحويل المد المنفصل أو الطبيعي أو 2:72 فَٱدَّٰرَْٰٔتُمْ إلى مد متصل', () => {
-  // مد متصل عادي: 2:19 ٱلسَّمَآءِ، 2:21 يَٰٓأَيُّهَا، 2:31 هَٰٓؤُلَآءِ، 110:1 جَآءَ
+  // مد متصل عادي: 2:19 ٱلسَّمَآءِ، 2:31 هَٰٓؤُلَآءِ (المد الثاني لَآءِ)، 110:1 جَآءَ؛ ومنفصل حكمي: 2:21 يَٰٓأَيُّهَا، 2:31 هَٰٓؤُلَآءِ (المد الأول هَٰٓ)
   const baqarah19 = analyzeSingleAyah(2, 19);
   assert.ok(baqarah19.madd.maddMuttasil.examples.some(e => e.word === 'ٱلسَّمَآءِ'));
 
   const baqarah21 = analyzeSingleAyah(2, 21);
-  assert.ok(baqarah21.madd.maddMuttasil.examples.some(e => e.word === 'يَٰٓأَيُّهَا'));
+  assert.ok(baqarah21.madd.maddMunfasil.examples.some(e => e.word === 'يَٰٓأَيُّهَا'));
+  assert.ok(!baqarah21.madd.maddMuttasil.examples.some(e => e.word === 'يَٰٓأَيُّهَا'));
 
   const baqarah31 = analyzeSingleAyah(2, 31);
   assert.equal(
     baqarah31.madd.maddMuttasil.examples.filter(e => e.word === 'هَٰٓؤُلَآءِ').length,
-    2
+    1
+  );
+  assert.equal(
+    baqarah31.madd.maddMunfasil.examples.filter(e => e.word === 'هَٰٓؤُلَآءِ').length,
+    1
   );
 
   const nasr1 = analyzeSingleAyah(110, 1);
@@ -313,8 +318,8 @@ test('5. مسح شامل لمصحف حفص (114 سورة): ارتفاع المد
 
   assert.deepEqual(maddPause, {
     tabii: 34191,
-    muttasil: 2189,
-    munfasil: 2673,
+    muttasil: 1949,
+    munfasil: 2913,
     lazim: 143,
     aarid: 4585,
     iwad: 903,
@@ -324,8 +329,8 @@ test('5. مسح شامل لمصحف حفص (114 سورة): ارتفاع المد
 
   assert.deepEqual(maddCont, {
     tabii: 38656,
-    muttasil: 2189,
-    munfasil: 2729,
+    muttasil: 1949,
+    munfasil: 2969,
     lazim: 143,
     aarid: 0,
     iwad: 0,

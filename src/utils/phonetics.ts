@@ -1109,8 +1109,35 @@ export function detectMaddType(
       };
     }
 
-    // مد متصل: ألف خنجرية تلتها همزة قطع في نفس الكلمة
+    // مد متصل حقيقي أو منفصل حكمي: ألف خنجرية تلتها همزة قطع في نفس الرسم الكتابي
     if (nextCons && isHamzatQatUnit(nextCons)) {
+      const hasSingleOpenPrefix =
+        sIdx === 1 &&
+        prev !== null &&
+        (prev.base === 'و' || prev.base === 'ف' || prev.base === 'أ') &&
+        prev.hasFathah &&
+        !prev.hasShaddah &&
+        !prev.hasSukun &&
+        !prev.hasTanween;
+
+      const isHukmiMunfasil =
+        (unit.base === 'ي' || unit.base === 'ه') &&
+        unit.hasFathah &&
+        !unit.hasShaddah &&
+        !unit.hasSukun &&
+        !unit.hasTanween &&
+        (sIdx === 0 || hasSingleOpenPrefix) &&
+        nextCons.base !== 'ئ';
+
+      if (isHukmiMunfasil) {
+        return {
+          ruleType: 'madd_munfasil',
+          nameArabic: 'مد منفصل جائز (حكمي)',
+          description: 'ياء النداء أو هاء التنبيه المتصلتان رسماً بهمزة قطع في أول الكلمة التالية (4-5 حركات)',
+          letter: 'ا'
+        };
+      }
+
       return {
         ruleType: 'madd_muttasil',
         nameArabic: 'مد متصل واجب',

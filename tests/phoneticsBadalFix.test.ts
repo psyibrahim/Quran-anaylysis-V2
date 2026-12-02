@@ -434,8 +434,8 @@ test('9. مسح شامل لمصحف حفص (114 سورة): ثبات العوض �
 
   assert.deepEqual(maddPause, {
     tabii: 34191,
-    muttasil: 2189,
-    munfasil: 2673,
+    muttasil: 1949,
+    munfasil: 2913,
     lazim: 143,
     aarid: 4585,
     iwad: 903,
@@ -445,8 +445,8 @@ test('9. مسح شامل لمصحف حفص (114 سورة): ثبات العوض �
 
   assert.deepEqual(maddCont, {
     tabii: 38656,
-    muttasil: 2189,
-    munfasil: 2729,
+    muttasil: 1949,
+    munfasil: 2969,
     lazim: 143,
     aarid: 0,
     iwad: 0,
