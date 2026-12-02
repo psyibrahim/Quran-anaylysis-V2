@@ -184,7 +184,7 @@ test('5. حالات الاستبعاد: التاء المربوطة (69:10 رّ�
   assert.ok(alaq15.noonTanween.iqlab.examples.some(e => e.word === 'لَنَسْفَعًۢا'));
 
   // الحالات التي تحمل فيها الهمزة التنوين على تطويل (19:9 شَيْـًۭٔا، 4:4 مَّرِيٓـًۭٔا): ترصد مد عوض على الألف
-  // مع الإبقاء على السلوك الحالي المنفصل للهمزة على التطويل في 4:4 (عدم توسيعه إلى madd_muttasil هنا)
+  // مع تصنيف الياء المدية قبل همزة الكشيدة (ـٔ) في 4:4 مَّرِيٓـًۭٔا مداً متصلاً واجباً
   const maryam9 = analyzeSingleAyah(19, 9, 'verse_endings');
   assert.deepEqual(
     maryam9.allEvents.filter(e => e.category === 'madd' && e.word === 'شَيْـًۭٔا').map(e => `${e.ruleType}:${e.letter}`),
@@ -193,7 +193,7 @@ test('5. حالات الاستبعاد: التاء المربوطة (69:10 رّ�
   const nisa4 = analyzeSingleAyah(4, 4, 'verse_endings');
   assert.deepEqual(
     nisa4.allEvents.filter(e => e.category === 'madd' && e.word === 'مَّرِيٓـًۭٔا').map(e => `${e.ruleType}:${e.letter}`),
-    ['madd_tabii:ي', 'madd_iwad:ا']
+    ['madd_muttasil:ي', 'madd_iwad:ا']
   );
 });
 
@@ -238,10 +238,10 @@ test('6. مسح شامل لمصحف حفص (114 سورة): رصد 903 مد عو�
 
   assert.equal(duplicateIwadWords, 0, 'لا يجوز تكرار مد العوض في الكلمة أو نهاية الآية الواحدة');
 
-  // التفصيل الدقيق لـ 903 مد عوض في وضع الوقف (مع تصنيف 1853 مد بدل و143 مداً لازماً شاملاً مد الفرق و4585 عارضاً للسكون)
+  // التفصيل الدقيق لـ 903 مد عوض في وضع الوقف (مع تصنيف 1853 مد بدل و143 مداً لازماً و4585 عارضاً و2189 متصلاً)
   assert.deepEqual(pauseCounts, {
-    tabii: 34215,
-    muttasil: 2165,
+    tabii: 34191,
+    muttasil: 2189,
     munfasil: 2673,
     lazim: 143,
     aarid: 4585,
@@ -249,10 +249,10 @@ test('6. مسح شامل لمصحف حفص (114 سورة): رصد 903 مد عو�
     total: 46537
   });
 
-  // وضع الوصل المستمر لا يتأثر بمد العوض (0 مد عوض، مع 1897 مد بدل و143 مداً لازماً)
+  // وضع الوصل المستمر لا يتأثر بمد العوض (0 مد عوض، مع 1897 مد بدل و143 مداً لازماً و2189 متصلاً)
   assert.deepEqual(contCounts, {
-    tabii: 38680,
-    muttasil: 2165,
+    tabii: 38656,
+    muttasil: 2189,
     munfasil: 2729,
     lazim: 143,
     aarid: 0,

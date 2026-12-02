@@ -1085,9 +1085,10 @@ export function detectMaddType(
   const prev = sIdx > 0 ? spokenUnits[sIdx - 1] : null;
   const nextCons = sIdx + 1 < spokenUnits.length ? spokenUnits[sIdx + 1] : null;
 
-  const isBadalHamzaUnit = (u: LetterUnit): boolean =>
+  const isHamzatQatUnit = (u: LetterUnit): boolean =>
     HAMZAT_QAT_LETTERS.has(u.base) ||
     (u.base === 'ـ' && (u.hasHamzahAbove || u.diacritics.includes('\u0655')));
+  const isBadalHamzaUnit = isHamzatQatUnit;
 
   // 1. الألف الخنجرية (Dagger Alif) على حرف مستقل (مثل: مَٰلِكِ، ٱلرَّحْمَٰنِ، هَٰذَا، ٱلرِّبَوٰٓا۟، ٱلْـَٰٔنَ)
   if (unit.hasDaggerAlif && unit.base !== 'ا' && unit.base !== 'ى') {
@@ -1109,7 +1110,7 @@ export function detectMaddType(
     }
 
     // مد متصل: ألف خنجرية تلتها همزة قطع في نفس الكلمة
-    if (nextCons && HAMZAT_QAT_LETTERS.has(nextCons.base)) {
+    if (nextCons && isHamzatQatUnit(nextCons)) {
       return {
         ruleType: 'madd_muttasil',
         nameArabic: 'مد متصل واجب',
@@ -1121,7 +1122,7 @@ export function detectMaddType(
     // مد منفصل: ألف خنجرية في طرف الكلمة المنطوق تلتها همزة قطع في أول الكلمة التالية
     if (sIdx === spokenUnits.length - 1 && spokenNextWordUnits.length > 0) {
       const firstNext = spokenNextWordUnits[0];
-      if (HAMZAT_QAT_LETTERS.has(firstNext.base)) {
+      if (isHamzatQatUnit(firstNext)) {
         return {
           ruleType: 'madd_munfasil',
           nameArabic: 'مد منفصل جائز',
@@ -1178,7 +1179,7 @@ export function detectMaddType(
           letter: smallMaddLetter
         };
       }
-      if (nextCons && HAMZAT_QAT_LETTERS.has(nextCons.base)) {
+      if (nextCons && isHamzatQatUnit(nextCons)) {
         return {
           ruleType: 'madd_muttasil',
           nameArabic: 'مد متصل واجب',
@@ -1186,7 +1187,7 @@ export function detectMaddType(
           letter: smallMaddLetter
         };
       }
-      if (sIdx === spokenUnits.length - 1 && spokenNextWordUnits.length > 0 && HAMZAT_QAT_LETTERS.has(spokenNextWordUnits[0].base)) {
+      if (sIdx === spokenUnits.length - 1 && spokenNextWordUnits.length > 0 && isHamzatQatUnit(spokenNextWordUnits[0])) {
         return {
           ruleType: 'madd_munfasil',
           nameArabic: 'مد منفصل جائز',
@@ -1338,8 +1339,8 @@ export function detectMaddType(
   }
 
   // B. المد المتصل الواجب (Madd Muttasil):
-  // حرف مد تليه همزة قطع حقيقية منطوقة في نفس الكلمة مباشرة (مثل: جَاءَ، السَّمَاءِ، سُوءَ، جِيءَ، وَجِا۟ىٓءَ)
-  if (nextCons && HAMZAT_QAT_LETTERS.has(nextCons.base)) {
+  // حرف مد تليه همزة قطع حقيقية منطوقة في نفس الكلمة مباشرة (مثل: جَاءَ، السَّمَاءِ، سُوءَ، جِيءَ، وَجِا۟ىٓءَ، خَطِيٓـَٔتُهُۥ)
+  if (nextCons && isHamzatQatUnit(nextCons)) {
     return {
       ruleType: 'madd_muttasil',
       nameArabic: 'مد متصل واجب',
@@ -1349,7 +1350,7 @@ export function detectMaddType(
   }
 
   // C. المد المنفصل الجائز (Madd Munfasil):
-  // حرف مد في آخر الكلمة المنطوق وهمزة قطع حقيقية (أ، إ، ء، ؤ، ئ - دون همزة الوصل ٱ) في بداية الكلمة التالية
+  // حرف مد في آخر الكلمة المنطوق وهمزة قطع حقيقية (أ، إ، ء، ؤ، ئ، أو همزة الكشيدة ـٔ/ـٕ - دون همزة الوصل ٱ) في بداية الكلمة التالية
   const isAtWordEnd = (sIdx === spokenUnits.length - 1) || (
     sIdx === spokenUnits.length - 2 && (
       spokenUnits[sIdx + 1].base === 'ا' ||
@@ -1359,7 +1360,7 @@ export function detectMaddType(
 
   if (isAtWordEnd && spokenNextWordUnits.length > 0) {
     const firstNext = spokenNextWordUnits[0];
-    if (HAMZAT_QAT_LETTERS.has(firstNext.base)) {
+    if (isHamzatQatUnit(firstNext)) {
       return {
         ruleType: 'madd_munfasil',
         nameArabic: 'مد منفصل جائز',
