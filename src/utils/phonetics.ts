@@ -1610,12 +1610,14 @@ export function detectNoonTanweenType(
     targetLetter = units[uIdx + 1].base;
     hasDirectFollowingBaa = targetLetter === 'ب';
   } else if (nextWordUnits.length > 0) {
-    targetLetter = nextWordUnits[0].base === 'ٱ' && nextWordUnits.length > 1 ? nextWordUnits[1].base : nextWordUnits[0].base;
-    // لا يتحقق الإقلاب إذا سبقت همزة الوصل الباءَ (نحو عُزَيْرٌ ٱبْنُ) لأن التنوين يُكسر لالتقاء الساكنين
-    hasDirectFollowingBaa = nextWordUnits[0].base === 'ب';
+    // عند التقاء النون الساكنة أو التنوين بهمزة الوصل (ٱ)، تُكسر الساكنة للتخلص من التقاء الساكنين،
+    // فلا يُطبَّق أي حكم من أحكام النون الساكنة والتنوين اعتماداً على الحرف الذي يلي همزة الوصل.
+    if (nextWordUnits[0].base === 'ٱ') return null;
+    targetLetter = nextWordUnits[0].base;
+    hasDirectFollowingBaa = targetLetter === 'ب';
   }
 
-  if (!targetLetter) return null;
+  if (!targetLetter || targetLetter === 'ٱ') return null;
 
   const letterLabel = isNoonSakinah ? 'ن' : 'تنوين';
 
