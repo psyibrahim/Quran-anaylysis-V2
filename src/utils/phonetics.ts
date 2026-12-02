@@ -1759,10 +1759,10 @@ export function detectMeemSakinahType(
   const isSakin = unit.hasSukun || (!unit.hasVowel && !unit.hasShaddah && !unit.hasTanween);
   if (!isSakin) return null;
 
-  const targetUnit = findNextTargetUnit(uIdx + 1, units, nextWordUnits, true);
+  const targetUnit = findNextTargetUnit(uIdx + 1, units, nextWordUnits, false);
   const targetLetter = targetUnit ? resolveTajweedConsonantLetter(targetUnit) : '';
 
-  if (!targetLetter) return null;
+  if (!targetLetter || targetLetter === 'ٱ') return null;
 
   if (targetLetter === 'ب') {
     return {

@@ -239,11 +239,11 @@ test('د. المسح الشامل (114 سورة) في الوضعين: +1 فقط 
   });
   assert.deepEqual(othersCont, {
     qalqalah: 3415,
-    meem: 7542,
+    meem: 7541,
     mushaddad: 7342,
     madd: 45614,
     leen: 5514,
     ghKamilah: 11704,
-    ghTot: 29611
+    ghTot: 29610
   });
 });

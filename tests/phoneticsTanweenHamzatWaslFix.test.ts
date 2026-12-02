@@ -386,7 +386,7 @@ test('5. مسح مصحف حفص كاملاً (114 سورة): الأعداد ال
   });
   assert.deepEqual(othersCont, {
     qalqalah: 3415,
-    meem: 7542,
+    meem: 7541,
     mushaddad: 7342,
     madd: 45614,
     leen: 5514

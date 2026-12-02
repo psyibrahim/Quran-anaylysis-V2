@@ -303,7 +303,7 @@ test('هـ. المسح الشامل (114 سورة) في الوضعين: نقصا
   });
   assert.deepEqual(othersCont, {
     qalqalah: 3415,
-    meem: 7542,
+    meem: 7541,
     mushaddad: 7342,
     madd: 45614,
     leen: 5514

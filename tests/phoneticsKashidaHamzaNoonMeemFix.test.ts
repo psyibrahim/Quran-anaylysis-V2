@@ -248,9 +248,22 @@ test('ج3. اختبارات منطق اصطناعية: تجاوز التطويل
   const meemPlainEnd = parseWordUnits('لَهُمْـ');
   assert.equal(detectMeemSakinahType(meemPlainEnd[2], 2, meemPlainEnd, []), null);
   assert.equal(
-    detectMeemSakinahType(meemPlainEnd[2], 2, meemPlainEnd, parseWordUnits('ٱلْحَقُّ'))?.description,
-    'ميم ساكنة تظهر نطقاً عند (ل)'
+    detectMeemSakinahType(meemPlainEnd[2], 2, meemPlainEnd, parseWordUnits('ٱلْحَقُّ')),
+    null
   );
+
+  // الحالة القرآنية الحاسمة: آل عمران 3:1–3:2 (الٓمٓ ٱللَّهُ) — لا يتجاوز كاشف الميم همزة الوصل ولا يسجل إظهاراً شفوياً في الوضعين
+  const alImran1_2 = [1, 2].map(n => ({ numberInSurah: n, textUthmani: getAyahText(3, n) }));
+  const almUnits = parseWordUnits('الٓمٓ');
+  assert.equal(
+    detectMeemSakinahType(almUnits[2], 2, almUnits, parseWordUnits('ٱللَّهُ')),
+    null
+  );
+  for (const mode of ['verse_endings', 'continuous'] as const) {
+    const res = analyzeSurahTajweed(alImran1_2, 3, { pauseMode: mode, riwayah: 'hafs' });
+    const v1Meem = res.allEvents.filter(e => e.verseNumber === 1 && e.category === 'meem_sakinah');
+    assert.equal(v1Meem.length, 0, `3:1 الٓمٓ (${mode}) يجب ألا يسجل حدث ميم ساكنة قبل همزة الوصل`);
+  }
 
   // بقاء التطويل العادي في المد الطبيعي (قِيـلَ)
   const plainMaddUnits = parseWordUnits('قِيـلَ');
@@ -386,7 +399,7 @@ test('د. المسح الشامل لمصحف حفص (114 سورة): زيادة �
     total: 15877
   });
 
-  // ثبات الميم الساكنة (7484 / 7542) والقلقلة والمشدد والمد واللين، وزيادة naqisah و totalEvents بـ +1
+  // ثبات الميم الساكنة في الوقف (7484) وانخفاض الوصل (-1 في 3:1 الٓمٓ ٱللَّهُ: 7542 -> 7541)، مع انخفاض ghNaqisah وghTot في الوصل بـ -1
   assert.deepEqual(othersPause, {
     qalqalah: 3834,
     meem: 7484,
@@ -398,11 +411,11 @@ test('د. المسح الشامل لمصحف حفص (114 سورة): زيادة �
   });
   assert.deepEqual(othersCont, {
     qalqalah: 3415,
-    meem: 7542,
+    meem: 7541,
     mushaddad: 7342,
     madd: 45614,
     leen: 5514,
-    ghNaqisah: 9732,
-    ghTot: 29611
+    ghNaqisah: 9731,
+    ghTot: 29610
   });
 });
