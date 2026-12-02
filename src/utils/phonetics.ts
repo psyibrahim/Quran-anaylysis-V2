@@ -1439,6 +1439,15 @@ export function detectLeenType(
 ): { ruleType: 'waw_leen' | 'ya_leen'; nameArabic: string; description: string; letter: string } | null {
   if (unit.base !== 'و' && unit.base !== 'ي') return null;
 
+  // استبعاد الحرف الحامل للألف الخنجرية (حرف مد ألفي رسماً لا حرف لين) أو الصفر المستدير (ساقط لفظاً)
+  if (
+    unit.hasDaggerAlif ||
+    unit.hasSifrMustadir ||
+    unit.diacritics.includes(SIFR_MUSTADIR)
+  ) {
+    return null;
+  }
+
   // شرط السكون: سكون صريح أو خلو من الحركة والشدة والتنوين
   const isSakin = unit.hasSukun || (!unit.hasVowel && !unit.hasShaddah && !unit.hasTanween);
   if (!isSakin || uIdx === 0) return null;
