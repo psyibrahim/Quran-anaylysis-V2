@@ -311,8 +311,8 @@ test('5. المسح الشامل لـ 114 سورة في الوقف والوصل:
     total: 45614
   });
 
-  // ثبات بقية الأبواب
-  assert.equal(qalqalahPause, 3882);
+  // ثبات بقية الأبواب (مع تحديث القلقلة بعد إزالة 48 إيجاباً كاذباً: 3882 -> 3834)
+  assert.equal(qalqalahPause, 3834);
   assert.equal(noonPause, 14008);
   assert.equal(leenPause, 5514);
 });

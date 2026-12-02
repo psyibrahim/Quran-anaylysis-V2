@@ -1522,6 +1522,7 @@ export function detectQalqalahType(
   // الحرف الذي يقع عليه الوقف فعلاً هو الحرف الأخير المنطوق، ولا يصح افتراض سكون الحرف
   // لمجرد مجاورته للألف أو الألف المقصورة أو الياء اللاحقة (مثل رَقِيبًا، عِوَجَا، تَرَدَّىٰ، مَّوْعِدِى).
   // الاستثناء الكتابي الوحيد هو الألف الزائدة المرسومة بالصفر المستدير (ا۟) بشرط خلوّ الحرف السابق من تنوين الفتح.
+  // كما يُستثنى الحرف الحامل لعلامة المدة (ٓ) نحو قٓ في عٓسٓقٓ (42:2) لأنها من فواتح السور لا من الحروف الموقوف عليها بسكون عارض.
   const isTrailingSilentSifrAlif =
     uIdx === units.length - 2 &&
     nextUnit !== null &&
@@ -1530,7 +1531,10 @@ export function detectQalqalahType(
     !(unit.hasFathah && unit.hasTanween);
 
   const isActualPausedLetter =
-    (uIdx === units.length - 1 && !unit.hasDaggerAlif && !(unit.hasFathah && unit.hasTanween)) ||
+    (uIdx === units.length - 1 &&
+      !unit.hasDaggerAlif &&
+      !unit.hasMaddah &&
+      !(unit.hasFathah && unit.hasTanween)) ||
     isTrailingSilentSifrAlif;
 
   // 1. عند الوقف في رأس الآية (pauseMode === 'verse_endings')
@@ -1551,13 +1555,16 @@ export function detectQalqalahType(
   }
 
   // 2. في درج الكلام أو الوصل أو عند عدم وقوع الوقف على حرف القلقلة:
-  // شرط حاسم: الحرف المتحرك (فتح أو ضم أو كسر أو تنوين) لا يقلقل إطلاقاً
-  if (unit.hasVowel || unit.hasTanween) {
+  // شرط حاسم: الحرف المتحرك (فتح أو ضم أو كسر أو تنوين) أو المشدد لا يقلقل إطلاقاً
+  if (unit.hasVowel || unit.hasTanween || unit.hasShaddah) {
     return null;
   }
 
-  // حرف قلقلة ساكن سكوناً أصلياً
-  if (unit.hasSukun || (!unit.hasShaddah && uIdx < units.length - 1)) {
+  // حرف قلقلة ساكن سكوناً أصلياً:
+  // يُشترط وجود علامة السكون الصريحة (unit.hasSukun)؛ لأن غياب الحركة وحده ليس دليلاً كافياً على السكون
+  // (فالحرف المدغم في التالي إدغاماً كاملاً أو ناقصاً مثل أَرَدتُّمْ وبَسَطتَ ونَخْلُقكُّم، والطاء في فواتح السور،
+  // تُترك مجردة من السكون في الرسم العثماني).
+  if (unit.hasSukun) {
     return {
       ruleType: 'qalqalah_sughra',
       nameArabic: 'قلقلة صغرى',

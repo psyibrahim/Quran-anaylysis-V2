@@ -454,14 +454,14 @@ test('9. مسح شامل لمصحف حفص (114 سورة): ثبات العوض �
     total: 45614
   });
 
-  // عدم حدوث أي تغيير في العوض والإقلاب والقلقلة وU+06DF، وتحديث اللين إلى 5514 بعد إزالة 184 واو لين زائفة على الواو الحاملة للألف الخنجرية، وتحول 24 موضع مد قبل همزة الكشيدة إلى متصل
+  // ثبات العوض والإقلاب وU+06DF واللين (5514) والبدل (1853/1897)، وتحديث إجمالي القلقلة بعد إزالة 48 إيجاباً كاذباً في الوقف (3882 -> 3834) و47 في الوصل (3462 -> 3415)
   assert.equal(maddPause.iwad, 903);
   assert.equal(maddCont.iwad, 0);
   assert.equal(iqlabPause, 562);
   assert.equal(iqlabCont, 573);
   assert.equal(noonPause, 14008);
-  assert.equal(qalqalahPause, 3882);
-  assert.equal(qalqalahCont, 3462);
+  assert.equal(qalqalahPause, 3834);
+  assert.equal(qalqalahCont, 3415);
   assert.equal(leenPause, 5514);
   assert.equal(maddOnSifrMustadir, 0);
 });
