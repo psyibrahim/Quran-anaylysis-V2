@@ -919,6 +919,7 @@ export interface SurahTajweedAnalysis {
     maddLazim: RuleCategoryBreakdown;
     maddAarid: RuleCategoryBreakdown;
     maddIwad: RuleCategoryBreakdown;
+    maddBadal: RuleCategoryBreakdown;
   };
 
   // 8. أحكام حرفي اللين (الواو والياء الساكنتان المفتوح ما قبلهما)
@@ -964,6 +965,8 @@ const MADDAH = '\u0653';
 const IQLAB_MEEM_1 = '\u06E2'; // ۢ — الميم الصغيرة العلوية (ترد للإقلاب وللتنوين المركب/المتتابع في الرسم العثماني)
 const IQLAB_MEEM_2 = '\u06ED'; // ۭ — الميم الصغيرة السفلية (ترد لإقلاب الكسر ولتنوين الإدغام والإخفاء في الرسم العثماني)
 const SIFR_MUSTADIR = '\u06DF'; // ۟ — الصفر المستدير: حرف زائد رسماً ساقط لفظاً وصلاً ووقفاً
+const SMALL_WAW = '\u06E5'; // ۥ — الواو الصغيرة المدية بعد الهمزة (نحو ٱلْمَوْءُۥدَةُ)
+const SMALL_YAA = '\u06E6'; // ۦ — الياء الصغيرة المدية بعد الهمزة (نحو إِۦلَٰفِهِمْ)
 
 export function isQuranicDiacritic(ch: string): boolean {
   const code = ch.charCodeAt(0);
@@ -1035,7 +1038,7 @@ export function parseWordUnits(word: string): LetterUnit[] {
 // ============================================================================
 
 export interface MaddDetectionResult {
-  ruleType: 'madd_tabii' | 'madd_muttasil' | 'madd_munfasil' | 'madd_lazim' | 'madd_aarid' | 'madd_iwad';
+  ruleType: 'madd_tabii' | 'madd_muttasil' | 'madd_munfasil' | 'madd_lazim' | 'madd_aarid' | 'madd_iwad' | 'madd_badal';
   nameArabic: string;
   description: string;
   letter: string;
@@ -1082,8 +1085,29 @@ export function detectMaddType(
   const prev = sIdx > 0 ? spokenUnits[sIdx - 1] : null;
   const nextCons = sIdx + 1 < spokenUnits.length ? spokenUnits[sIdx + 1] : null;
 
-  // 1. الألف الخنجرية (Dagger Alif) على حرف مستقل (مثل: مَٰلِكِ، ٱلرَّحْمَٰنِ، هَٰذَا، ٱلرِّبَوٰٓا۟)
+  const isBadalHamzaUnit = (u: LetterUnit): boolean =>
+    HAMZAT_QAT_LETTERS.has(u.base) ||
+    (u.base === 'ـ' && (u.hasHamzahAbove || u.diacritics.includes('\u0655')));
+
+  // 1. الألف الخنجرية (Dagger Alif) على حرف مستقل (مثل: مَٰلِكِ، ٱلرَّحْمَٰنِ، هَٰذَا، ٱلرِّبَوٰٓا۟، ٱلْـَٰٔنَ)
   if (unit.hasDaggerAlif && unit.base !== 'ا' && unit.base !== 'ى') {
+    const isHamzaDaggerBadal =
+      isBadalHamzaUnit(unit) &&
+      !unit.hasTanween &&
+      !unit.hasSukun &&
+      !unit.hasShaddah &&
+      (unit.hasFathah || !unit.hasVowel);
+
+    // مد لازم: ألف خنجرية محمولة على الهمزة تلاها ساكن أصلي أو مشدد في نفس الكلمة
+    if (isHamzaDaggerBadal && nextCons && (nextCons.hasShaddah || nextCons.hasSukun)) {
+      return {
+        ruleType: 'madd_lazim',
+        nameArabic: 'مد لازم كلمي',
+        description: 'ألف خنجرية مدية ملاصقة لساكن أصلي أو مشدد في كلمتها تمد 6 حركات لزوماً',
+        letter: 'ا'
+      };
+    }
+
     // مد متصل: ألف خنجرية تلتها همزة قطع في نفس الكلمة
     if (nextCons && HAMZAT_QAT_LETTERS.has(nextCons.base)) {
       return {
@@ -1122,6 +1146,15 @@ export function detectMaddType(
       return null;
     }
 
+    if (isHamzaDaggerBadal) {
+      return {
+        ruleType: 'madd_badal',
+        nameArabic: 'مد بدل (ألف خنجرية)',
+        description: 'همزة متقدمة على ألف خنجرية مدية مجانسة لفتحها (حركتان)',
+        letter: 'ا'
+      };
+    }
+
     // المد الطبيعي للألف الخنجرية
     return {
       ruleType: 'madd_tabii',
@@ -1129,6 +1162,56 @@ export function detectMaddType(
       description: 'ألف خنجرية ساكنة مفتوح ما قبلها لا يتبعها همز ولا سكون (حركتان)',
       letter: 'ا'
     };
+  }
+
+  // 1b. الواو الصغيرة (U+06E5) والياء الصغيرة (U+06E6) بعد الهمزة (مثل: ٱلْمَوْءُۥدَةُ 81:8، إِۦلَٰفِهِمْ 106:2)
+  if (isBadalHamzaUnit(unit) && !unit.hasTanween && !unit.hasSukun && !unit.hasShaddah) {
+    const hasHamzaSmallWaw = unit.diacritics.includes(SMALL_WAW) && unit.hasDammah;
+    const hasHamzaSmallYa = unit.diacritics.includes(SMALL_YAA) && unit.hasKasrah;
+    if (hasHamzaSmallWaw || hasHamzaSmallYa) {
+      const smallMaddLetter = hasHamzaSmallWaw ? 'و' : 'ي';
+      if (nextCons && (nextCons.hasShaddah || nextCons.hasSukun)) {
+        return {
+          ruleType: 'madd_lazim',
+          nameArabic: 'مد لازم كلمي',
+          description: 'حرف مد ملاصق لساكن أصلي أو مشدد في كلمته يمد 6 حركات لزوماً',
+          letter: smallMaddLetter
+        };
+      }
+      if (nextCons && HAMZAT_QAT_LETTERS.has(nextCons.base)) {
+        return {
+          ruleType: 'madd_muttasil',
+          nameArabic: 'مد متصل واجب',
+          description: 'حرف مد بعده همزة قطع متصلة ملاصقة به في نفس الكلمة يمد 4-5 حركات وجوباً',
+          letter: smallMaddLetter
+        };
+      }
+      if (sIdx === spokenUnits.length - 1 && spokenNextWordUnits.length > 0 && HAMZAT_QAT_LETTERS.has(spokenNextWordUnits[0].base)) {
+        return {
+          ruleType: 'madd_munfasil',
+          nameArabic: 'مد منفصل جائز',
+          description: 'حرف مد في آخر الكلمة وأول الكلمة التالية همزة قطع يمد 4-5 حركات جوازاً',
+          letter: smallMaddLetter
+        };
+      }
+      if (isLastWordOfAyah && pauseMode === 'verse_endings' && sIdx === spokenUnits.length - 2) {
+        return {
+          ruleType: 'madd_aarid',
+          nameArabic: 'مد عارض للسكون',
+          description: 'حرف مد حقيقي قبل الحرف الأخير الموقوف عليه عارضاً في رأس الآية (يمد 2 أو 4 أو 6 حركات)',
+          letter: smallMaddLetter
+        };
+      }
+      if (sIdx === spokenUnits.length - 1 && spokenNextWordUnits.length > 0 && spokenNextWordUnits[0].base === 'ٱ') {
+        return null;
+      }
+      return {
+        ruleType: 'madd_badal',
+        nameArabic: 'مد بدل',
+        description: 'همزة متقدمة على حرف مد صغير مجانس لحركتها (حركتان)',
+        letter: smallMaddLetter
+      };
+    }
   }
 
   // 2. حالة خاصة منضبطة لكلمة "إِيَّاكَ":
@@ -1224,14 +1307,32 @@ export function detectMaddType(
 
   if (!isMaddLetter) return null;
 
-  // A. المد اللازم الكلمي (Madd Lazim):
+  const isMaddBadal = Boolean(prev && isBadalHamzaUnit(prev) && !prev.hasTanween);
+  const afterNextCons = sIdx + 2 < spokenUnits.length ? spokenUnits[sIdx + 2] : null;
+  const isMaddFarq = Boolean(
+    isMaddBadal &&
+    unit.base === 'ا' &&
+    unit.hasMaddah &&
+    nextCons &&
+    nextCons.base === 'ل' &&
+    !nextCons.hasVowel &&
+    !nextCons.hasSukun &&
+    !nextCons.hasShaddah &&
+    !nextCons.hasTanween &&
+    afterNextCons &&
+    afterNextCons.hasShaddah
+  );
+
+  // A. المد اللازم الكلمي ومد الفرق (Madd Lazim / Madd al-Farq):
   // حرف مد متبوع مباشرة بحرف منطوق مشدد أو ساكن سكوناً أصلياً في نفس الكلمة (مثل: الضَّالِّينَ، دَابَّة، الحَاقَّة)
-  // لا يستخدم .some()؛ يعتمد حصراً على الحرف المنطوق الموالي مباشرة.
-  if (nextCons && (nextCons.hasShaddah || nextCons.hasSukun)) {
+  // ومواضع مد الفرق الأربعة (ءَآلذَّكَرَيْنِ 6:143، 6:144، ءَآللَّهُ 10:59، 27:59) حيث تسبق المدة لاماً غير مشكولة مدغمة في مشدد بعدها.
+  if ((nextCons && (nextCons.hasShaddah || nextCons.hasSukun)) || isMaddFarq) {
     return {
       ruleType: 'madd_lazim',
-      nameArabic: 'مد لازم كلمي',
-      description: 'حرف مد ملاصق لساكن أصلي أو مشدد في كلمته يمد 6 حركات لزوماً',
+      nameArabic: isMaddFarq ? 'مد لازم كلمي (مد فرق)' : 'مد لازم كلمي',
+      description: isMaddFarq
+        ? 'مد فرق بعد همزة الاستفهام متلو بلام التعريف المدغمة يمد 6 حركات لزوماً'
+        : 'حرف مد ملاصق لساكن أصلي أو مشدد في كلمته يمد 6 حركات لزوماً',
       letter: maddLetterChar
     };
   }
@@ -1271,6 +1372,7 @@ export function detectMaddType(
   // D. المد العارض للسكون (Madd Aarid lis-Sukoon):
   // حرف مد حقيقي قبل الحرف الأخير المنطوق الموقوف عليه عارضاً في رأس الآية عند تطبيق فرضية الوقف (pauseMode === 'verse_endings')
   // لا يُحتسب الحرف المدي السابق لنمط تنوين الفتح النهائي (ـًا أو ـًى) عارضاً للسكون لأن الوقف يكون بألف مفتوح ما قبلها لا بسكون عارض.
+  // كما لا يُطبق شرط (spokenUnits.length - 3) على مد البدل (مثل ٱلْأُولَىٰ العشرة و93:6 فَـَٔاوَىٰ) لئلا يتحول البدل إلى عارض للسكون.
   if (isLastWordOfAyah && pauseMode === 'verse_endings') {
     const lastSpoken = spokenUnits[spokenUnits.length - 1];
     const penSpoken = spokenUnits.length >= 2 ? spokenUnits[spokenUnits.length - 2] : null;
@@ -1282,6 +1384,7 @@ export function detectMaddType(
       (lastSpoken.base === 'ا' || lastSpoken.base === 'ى')
     );
     const isPenultimateMadd = (sIdx === spokenUnits.length - 2) || (
+      !isMaddBadal &&
       !endsWithFinalTanweenFathAlifPattern &&
       sIdx === spokenUnits.length - 3 && (
         lastSpoken.base === 'ا' ||
@@ -1303,7 +1406,18 @@ export function detectMaddType(
     return null;
   }
 
-  // F. المد الطبيعي الأصلي (Madd Tabii):
+  // F. مد البدل (Madd Badal):
+  // همزة متقدمة على حرف مد مجانس لحركتها دون سبب أقوى بعده (يشمل البدل الأصلي والشبيه بالبدل)
+  if (isMaddBadal) {
+    return {
+      ruleType: 'madd_badal',
+      nameArabic: 'مد بدل',
+      description: 'همزة متقدمة على حرف مد مجانس لحركتها (حركتان)',
+      letter: maddLetterChar
+    };
+  }
+
+  // G. المد الطبيعي الأصلي (Madd Tabii):
   // حرف مد ساكن مسبوق بحركة مجانسة ليس بعده همز ولا سكون (مثل: قَالَ، يَقُولُ، قِيلَ)
   return {
     ruleType: 'madd_tabii',
@@ -1937,7 +2051,8 @@ function createEmptyTajweedAnalysis(
       maddMunfasil: emptyBreakdown(),
       maddLazim: emptyBreakdown(),
       maddAarid: emptyBreakdown(),
-      maddIwad: emptyBreakdown()
+      maddIwad: emptyBreakdown(),
+      maddBadal: emptyBreakdown()
     },
     leen: {
       total: 0,
@@ -2036,6 +2151,7 @@ export function analyzeSurahTajweed(
   const evMaddLazim: TajweedEvent[] = [];
   const evMaddAarid: TajweedEvent[] = [];
   const evMaddIwad: TajweedEvent[] = [];
+  const evMaddBadal: TajweedEvent[] = [];
 
   const evWawLeen: TajweedEvent[] = [];
   const evYaLeen: TajweedEvent[] = [];
@@ -2329,6 +2445,7 @@ export function analyzeSurahTajweed(
           else if (maddRes.ruleType === 'madd_munfasil') evMaddMunfasil.push(ev);
           else if (maddRes.ruleType === 'madd_aarid') evMaddAarid.push(ev);
           else if (maddRes.ruleType === 'madd_iwad') evMaddIwad.push(ev);
+          else if (maddRes.ruleType === 'madd_badal') evMaddBadal.push(ev);
           else evMaddTabii.push(ev);
           allEvents.push(ev);
         }
@@ -2360,7 +2477,8 @@ export function analyzeSurahTajweed(
     evMaddMunfasil.length +
     evMaddLazim.length +
     evMaddAarid.length +
-    evMaddIwad.length;
+    evMaddIwad.length +
+    evMaddBadal.length;
   const totalLeen = evWawLeen.length + evYaLeen.length;
 
   // Ghunnah Hierarchy
@@ -2427,7 +2545,8 @@ export function analyzeSurahTajweed(
       maddMunfasil: buildBreakdown(evMaddMunfasil, totalMadd),
       maddLazim: buildBreakdown(evMaddLazim, totalMadd),
       maddAarid: buildBreakdown(evMaddAarid, totalMadd),
-      maddIwad: buildBreakdown(evMaddIwad, totalMadd)
+      maddIwad: buildBreakdown(evMaddIwad, totalMadd),
+      maddBadal: buildBreakdown(evMaddBadal, totalMadd)
     },
     leen: {
       total: totalLeen,
