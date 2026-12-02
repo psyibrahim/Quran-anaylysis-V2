@@ -962,6 +962,7 @@ const DAMMATAN_ALT = '\u065E'; // Quranic inverted dammatan
 const MADDAH = '\u0653';
 const IQLAB_MEEM_1 = '\u06E2'; // ۢ — الميم الصغيرة العلوية (ترد للإقلاب وللتنوين المركب/المتتابع في الرسم العثماني)
 const IQLAB_MEEM_2 = '\u06ED'; // ۭ — الميم الصغيرة السفلية (ترد لإقلاب الكسر ولتنوين الإدغام والإخفاء في الرسم العثماني)
+const SIFR_MUSTADIR = '\u06DF'; // ۟ — الصفر المستدير: حرف زائد رسماً ساقط لفظاً وصلاً ووقفاً
 
 export function isQuranicDiacritic(ch: string): boolean {
   const code = ch.charCodeAt(0);
@@ -982,6 +983,7 @@ export interface LetterUnit {
   hasMaddah: boolean;
   hasDaggerAlif: boolean;
   hasHamzahAbove: boolean;
+  hasSifrMustadir: boolean; // وجود علامة الصفر المستدير (U+06DF): يسقط الحرف لفظاً في الوصل والوقف ولا يُمد
 }
 
 export function parseWordUnits(word: string): LetterUnit[] {
@@ -1019,7 +1021,8 @@ export function parseWordUnits(word: string): LetterUnit[] {
       hasIqlabSign: d.includes(IQLAB_MEEM_1) || d.includes(IQLAB_MEEM_2),
       hasMaddah: d.includes(MADDAH),
       hasDaggerAlif: d.includes('ٰ'),
-      hasHamzahAbove: d.includes('ٔ')
+      hasHamzahAbove: d.includes('ٔ'),
+      hasSifrMustadir: d.includes(SIFR_MUSTADIR)
     });
   }
 
@@ -1051,12 +1054,35 @@ export function detectMaddType(
   pauseMode: TajweedPauseMode,
   nextWordUnits: LetterUnit[]
 ): MaddDetectionResult | null {
-  const prev = uIdx > 0 ? units[uIdx - 1] : null;
+  const isSifrMustadirUnit = (u: LetterUnit): boolean =>
+    Boolean(u.hasSifrMustadir || u.diacritics.includes(SIFR_MUSTADIR));
 
-  // 1. الألف الخنجرية (Dagger Alif) على حرف مستقل (مثل: مَٰلِكِ، ٱلرَّحْمَٰنِ، هَٰذَا)
+  // الحرف الحامل للصفر المستدير (U+06DF) زائد رسماً ساقط لفظاً وصلاً ووقفاً فلا يكون حرف مد إطلاقاً
+  if (isSifrMustadirUnit(unit)) {
+    return null;
+  }
+
+  // إسقاط الأحرف الحاملة للصفر المستدير من تسلسل الكلمة والكلمة التالية عند فحص السياق والوقف
+  const spokenUnits: LetterUnit[] = [];
+  let sIdx = -1;
+  for (let i = 0; i < units.length; i++) {
+    if (!isSifrMustadirUnit(units[i])) {
+      if (i === uIdx) {
+        sIdx = spokenUnits.length;
+      }
+      spokenUnits.push(units[i]);
+    }
+  }
+  if (sIdx === -1) {
+    return null;
+  }
+
+  const spokenNextWordUnits = nextWordUnits.filter(u => !isSifrMustadirUnit(u));
+  const prev = sIdx > 0 ? spokenUnits[sIdx - 1] : null;
+  const nextCons = sIdx + 1 < spokenUnits.length ? spokenUnits[sIdx + 1] : null;
+
+  // 1. الألف الخنجرية (Dagger Alif) على حرف مستقل (مثل: مَٰلِكِ، ٱلرَّحْمَٰنِ، هَٰذَا، ٱلرِّبَوٰٓا۟)
   if (unit.hasDaggerAlif && unit.base !== 'ا' && unit.base !== 'ى') {
-    const nextCons = uIdx + 1 < units.length ? units[uIdx + 1] : null;
-
     // مد متصل: ألف خنجرية تلتها همزة قطع في نفس الكلمة
     if (nextCons && HAMZAT_QAT_LETTERS.has(nextCons.base)) {
       return {
@@ -1067,9 +1093,9 @@ export function detectMaddType(
       };
     }
 
-    // مد منفصل: ألف خنجرية في طرف الكلمة تلتها همزة قطع في أول الكلمة التالية
-    if (uIdx === units.length - 1 && nextWordUnits.length > 0) {
-      const firstNext = nextWordUnits[0];
+    // مد منفصل: ألف خنجرية في طرف الكلمة المنطوق تلتها همزة قطع في أول الكلمة التالية
+    if (sIdx === spokenUnits.length - 1 && spokenNextWordUnits.length > 0) {
+      const firstNext = spokenNextWordUnits[0];
       if (HAMZAT_QAT_LETTERS.has(firstNext.base)) {
         return {
           ruleType: 'madd_munfasil',
@@ -1080,8 +1106,8 @@ export function detectMaddType(
       }
     }
 
-    // مد عارض للسكون: ألف خنجرية قبل الحرف الأخير الموقوف عليه عارضاً في رأس الآية
-    if (isLastWordOfAyah && pauseMode === 'verse_endings' && uIdx === units.length - 2) {
+    // مد عارض للسكون: ألف خنجرية قبل الحرف الأخير المنطوق الموقوف عليه عارضاً في رأس الآية
+    if (isLastWordOfAyah && pauseMode === 'verse_endings' && sIdx === spokenUnits.length - 2) {
       return {
         ruleType: 'madd_aarid',
         nameArabic: 'مد عارض للسكون',
@@ -1091,7 +1117,7 @@ export function detectMaddType(
     }
 
     // سقوط حرف المد وصلاً لالتقاء الساكنين قبل همزة الوصل (ٱ)
-    if (uIdx === units.length - 1 && nextWordUnits.length > 0 && nextWordUnits[0].base === 'ٱ') {
+    if (sIdx === spokenUnits.length - 1 && spokenNextWordUnits.length > 0 && spokenNextWordUnits[0].base === 'ٱ') {
       return null;
     }
 
@@ -1159,11 +1185,9 @@ export function detectMaddType(
 
   if (!isMaddLetter) return null;
 
-  const nextCons = uIdx + 1 < units.length ? units[uIdx + 1] : null;
-
   // A. المد اللازم الكلمي (Madd Lazim):
-  // حرف مد متبوع مباشرة بحرف مشدد أو ساكن سكوناً أصلياً في نفس الكلمة (مثل: الضَّالِّينَ، دَابَّة، الحَاقَّة)
-  // لا يستخدم .some()؛ يعتمد حصراً على الحرف الموالي مباشرة.
+  // حرف مد متبوع مباشرة بحرف منطوق مشدد أو ساكن سكوناً أصلياً في نفس الكلمة (مثل: الضَّالِّينَ، دَابَّة، الحَاقَّة)
+  // لا يستخدم .some()؛ يعتمد حصراً على الحرف المنطوق الموالي مباشرة.
   if (nextCons && (nextCons.hasShaddah || nextCons.hasSukun)) {
     return {
       ruleType: 'madd_lazim',
@@ -1174,7 +1198,7 @@ export function detectMaddType(
   }
 
   // B. المد المتصل الواجب (Madd Muttasil):
-  // حرف مد تليه همزة قطع حقيقية في نفس الكلمة مباشرة (مثل: جَاءَ، السَّمَاءِ، سُوءَ، جِيءَ)
+  // حرف مد تليه همزة قطع حقيقية منطوقة في نفس الكلمة مباشرة (مثل: جَاءَ، السَّمَاءِ، سُوءَ، جِيءَ، وَجِا۟ىٓءَ)
   if (nextCons && HAMZAT_QAT_LETTERS.has(nextCons.base)) {
     return {
       ruleType: 'madd_muttasil',
@@ -1185,17 +1209,16 @@ export function detectMaddType(
   }
 
   // C. المد المنفصل الجائز (Madd Munfasil):
-  // حرف مد في آخر الكلمة وهمزة قطع حقيقية (أ، إ، ء، ؤ، ئ - دون همزة الوصل ٱ) في بداية الكلمة التالية
-  const isAtWordEnd = (uIdx === units.length - 1) || (
-    uIdx === units.length - 2 && (
-      units[uIdx + 1].base === 'ا' ||
-      units[uIdx + 1].base === 'ى' ||
-      units[uIdx + 1].diacritics.includes('\u06DF')
+  // حرف مد في آخر الكلمة المنطوق وهمزة قطع حقيقية (أ، إ، ء، ؤ، ئ - دون همزة الوصل ٱ) في بداية الكلمة التالية
+  const isAtWordEnd = (sIdx === spokenUnits.length - 1) || (
+    sIdx === spokenUnits.length - 2 && (
+      spokenUnits[sIdx + 1].base === 'ا' ||
+      spokenUnits[sIdx + 1].base === 'ى'
     )
   );
 
-  if (isAtWordEnd && nextWordUnits.length > 0) {
-    const firstNext = nextWordUnits[0];
+  if (isAtWordEnd && spokenNextWordUnits.length > 0) {
+    const firstNext = spokenNextWordUnits[0];
     if (HAMZAT_QAT_LETTERS.has(firstNext.base)) {
       return {
         ruleType: 'madd_munfasil',
@@ -1207,10 +1230,13 @@ export function detectMaddType(
   }
 
   // D. المد العارض للسكون (Madd Aarid lis-Sukoon):
-  // حرف مد حقيقي قبل الحرف الأخير الموقوف عليه عارضاً في رأس الآية عند تطبيق فرضية الوقف (pauseMode === 'verse_endings')
+  // حرف مد حقيقي قبل الحرف الأخير المنطوق الموقوف عليه عارضاً في رأس الآية عند تطبيق فرضية الوقف (pauseMode === 'verse_endings')
   if (isLastWordOfAyah && pauseMode === 'verse_endings') {
-    const isPenultimateMadd = (uIdx === units.length - 2) || (
-      uIdx === units.length - 3 && (units[units.length - 1].base === 'ا' || units[units.length - 1].base === 'ى')
+    const isPenultimateMadd = (sIdx === spokenUnits.length - 2) || (
+      sIdx === spokenUnits.length - 3 && (
+        spokenUnits[spokenUnits.length - 1].base === 'ا' ||
+        spokenUnits[spokenUnits.length - 1].base === 'ى'
+      )
     );
     if (isPenultimateMadd) {
       return {
@@ -1223,7 +1249,7 @@ export function detectMaddType(
   }
 
   // E. سقوط حرف المد وصلاً لالتقاء الساكنين قبل همزة الوصل (ٱ)
-  if (isAtWordEnd && nextWordUnits.length > 0 && nextWordUnits[0].base === 'ٱ') {
+  if (isAtWordEnd && spokenNextWordUnits.length > 0 && spokenNextWordUnits[0].base === 'ٱ') {
     return null;
   }
 
