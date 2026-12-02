@@ -49,11 +49,15 @@ test('Quran Reader and Word Comparator Layout & Responsiveness Verification Suit
     assert.ok(quranReaderCode.includes('الآيات المفصلة'));
     assert.ok(quranReaderCode.includes('المصحف المتصل'));
 
-    // Group 4: Tools & Settings (Font size, Tool Guide, Analysis, Fingerprint)
+    // Group 4: Tools & Settings (Font size, Analysis, Fingerprint — Tool Guide consolidated into top Navbar)
     assert.ok(quranReaderCode.includes('setFontSize'));
     assert.ok(quranReaderCode.includes('تحليلات السورة'));
     assert.ok(quranReaderCode.includes('بصمة السورة'));
-    assert.ok(quranReaderCode.includes('toolId="quran-reader"'));
+    assert.strictEqual(
+      quranReaderCode.includes('<ToolGuideButton'),
+      false,
+      'Local ToolGuideButton must be consolidated out of QuranReader into top Navbar'
+    );
   });
 
   await t.test('3. QuranReader toolbar implements dedicated 2-row layout for Tablet (768px <= width < 1280px)', () => {
@@ -89,12 +93,12 @@ test('Quran Reader and Word Comparator Layout & Responsiveness Verification Suit
       'Header card must use responsive flex-col lg:flex-row to avoid crushing title at tablet width'
     );
 
-    // Duplicate ToolGuideButton in title row must be removed
-    const matches = wordComparatorCode.match(/<ToolGuideButton[^>]*toolId="word-comparator"[^>]*\/>/g) || [];
+    // Local ToolGuideButton consolidated out of WordComparatorLab into top Navbar
+    const matches = wordComparatorCode.match(/<ToolGuideButton[^>]*>/g) || [];
     assert.strictEqual(
       matches.length,
-      1,
-      'There must only be 1 canonical ToolGuideButton in the Word Comparator header'
+      0,
+      'Local ToolGuideButton must be consolidated out of WordComparatorLab into top Navbar'
     );
   });
 

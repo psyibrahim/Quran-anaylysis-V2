@@ -44,8 +44,6 @@ import { HighlightedQuranText } from './search/HighlightedQuranText';
 import { SearchModeControl } from './search/SearchModeControl';
 import { ResearchCard } from './ui/ResearchCard';
 
-import { ToolGuideButton } from './toolGuide/ToolGuideButton';
-
 type ExplorerSearchMode = 'char' | 'word' | 'word-text' | 'verse' | 'range';
 type SearchScope = 'quran' | 'surah';
 
@@ -779,7 +777,6 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
               <span className="text-[11px] font-mono px-2 py-0.5 rounded-[4px] bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] border border-[#B8935F]/30">
                 Quranic Position Explorer
               </span>
-              <ToolGuideButton toolId="position-explorer" variant="pill" size="sm" />
             </div>
             <p className="text-sm text-[#53605E] dark:text-[#B7C1BC] pr-3.5">
               نظام الفهرسة الموضعية المزدوج: استكشاف مواضع الحروف والكلمات والآيات محلياً (داخل السورة) وعاماً (في المصحف كاملًا)

@@ -15,7 +15,6 @@ import {
   ResponsiveContainer
 } from 'recharts';
 import { ManuscriptCorner } from './ui/ManuscriptCorner';
-import { ToolGuideButton } from './toolGuide/ToolGuideButton';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
 import { isAnalyticalSplitActive, getWordTokenizationLabel } from '../utils/statisticalStandardsEngine';
 
@@ -131,7 +130,6 @@ const MeccanMedinanLabComponent: React.FC<MeccanMedinanLabProps> = ({
           </div>
         </div>
 
-        <ToolGuideButton toolId="meccan-medinan" variant="pill" size="sm" />
       </div>
 
       {/* Macro Metric Cards */}

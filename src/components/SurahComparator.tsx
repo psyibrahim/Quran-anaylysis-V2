@@ -74,7 +74,6 @@ import {
   formatSurahName 
 } from '../utils/arabic';
 import { MathTooltip } from './MathTooltip';
-import { ToolGuideButton } from './toolGuide/ToolGuideButton';
 import {
   getSharedSearchEngine,
   loadActiveOrthographicRules,
@@ -1009,15 +1008,6 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
             title: 'فتح لوحة تخصيص معايير توحيد وفلترة الألفاظ والتنوع المعجمي',
           },
         ]}
-        toolGuide={
-          <ToolGuideButton
-            toolId="comparator"
-            label="دليل الأداة"
-            size="md"
-            variant="outline"
-            tooltipText="دليل وشرح أداة مقارنة السور"
-          />
-        }
         subBar={
           <ResearchCard padding="sm" className="space-y-3">
             {/* Dynamic Surah Selector Cards Grid */}

@@ -28,6 +28,8 @@ import { useTheme } from '../context/ThemeContext';
 import { useAppearance } from '../context/AppearanceContext';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
+import { useQueryDrawer } from '../context/QueryDrawerContext';
+import { useToolGuide } from '../context/ToolGuideContext';
 import { GlobalStandardsSwitcher } from './GlobalStandardsSwitcher';
 import { ToolGuideButton } from './toolGuide/ToolGuideButton';
 import { DropdownMenu } from './overlay/DropdownMenu';
@@ -73,6 +75,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   const { openAppearanceSettings, uiScale, fontScale } = useAppearance();
   const { activeMushaf, toggleActiveMushaf, setActiveMushaf, activeMeta } = useQuranCorpus();
   const { activeProfile, isBaselineActive } = useStatisticalStandards();
+  const { openQuery, isOpen: isQueryOpen } = useQueryDrawer();
+  const { openGuide } = useToolGuide();
 
   const [openGroupDropdown, setOpenGroupDropdown] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -174,12 +178,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             icon: Layers,
           },
           {
-            id: 'letters-phonetics',
-            label: 'مخارج وأصوات الحروف',
-            desc: 'رادار المخارج والصفات الصوتية والتجانس الصوتي',
-            icon: Sparkles,
-          },
-          {
             id: 'letters-diacritics',
             label: 'حركات التشكيل',
             desc: 'إحصاء الحركات والتنوين والسكون والشدات',
@@ -203,6 +201,12 @@ export const Navbar: React.FC<NavbarProps> = ({
             label: 'فواصل الآيات والإيقاع',
             desc: 'حروف الروي وتجانس الفواصل الصوتية والإيقاع',
             icon: Music,
+          },
+          {
+            id: 'letters-phonetics',
+            label: 'مخارج وأصوات الحروف',
+            desc: 'رادار المخارج والصفات الصوتية والتجانس الصوتي',
+            icon: Sparkles,
           },
           {
             id: 'openings-families',
@@ -265,6 +269,8 @@ export const Navbar: React.FC<NavbarProps> = ({
     }
     return navGroups[0].items[0];
   }, [navGroups, activeTab]);
+
+  const activeToolLabel = activeTab === 'statistical-standards' ? 'مختبر المعايير الإحصائية' : activeItem.label;
 
   const handleSelectTab = (tabId: ActiveTab) => {
     setActiveTab(tabId);
@@ -421,12 +427,12 @@ export const Navbar: React.FC<NavbarProps> = ({
               onOpenFullLab={() => setActiveTab('statistical-standards')}
             />
 
-            {/* Appearance Settings */}
+            {/* Appearance Settings (Zoom) */}
             <button
               type="button"
               onClick={openAppearanceSettings}
               className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-[6px] bg-[#FAF8F2] dark:bg-[#122B2A] border border-[#DED8C9] dark:border-[#235251] text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] text-xs font-bold transition-colors cursor-pointer shadow-2xs shrink-0 whitespace-nowrap"
-              title={`إعدادات المظهر والخطوط (${uiScale}٪)`}
+              title={`إعدادات المظهر والتكبير (${uiScale}٪)`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-[#B8935F] shrink-0" />
               <span className="font-sans-arabic hidden xl:inline">المظهر</span>
@@ -435,14 +441,31 @@ export const Navbar: React.FC<NavbarProps> = ({
               </span>
             </button>
 
-            {/* Tool Guide Button */}
+            {/* Unified Queries Button */}
+            <button
+              type="button"
+              onClick={() => openQuery(activeTab)}
+              aria-pressed={isQueryOpen}
+              aria-label="الاستعلامات"
+              className={`flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-[6px] border text-xs font-bold font-sans-arabic transition-colors cursor-pointer shadow-2xs shrink-0 whitespace-nowrap ${
+                isQueryOpen
+                  ? 'bg-[#E8F1EF] dark:bg-[#183130] border-[#1A5C5C]/50 dark:border-[#C5A16A]/60 text-[#1A5C5C] dark:text-[#C5A16A]'
+                  : 'bg-[#FAF8F2] dark:bg-[#122B2A] border-[#DED8C9] dark:border-[#235251] text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:border-[#1A5C5C]/50'
+              }`}
+              title={`الاستعلامات والشرح المعرفي: ${activeToolLabel}`}
+            >
+              <BookOpen className="w-3.5 h-3.5 text-[#B8935F] shrink-0" />
+              <span className="font-sans-arabic hidden xl:inline">الاستعلامات</span>
+            </button>
+
+            {/* Unified Tool Guide & Interactive Explanation Button */}
             <div className="shrink-0">
               <ToolGuideButton
                 toolId={activeTab}
                 label="دليل الأداة"
                 size="md"
                 variant="outline"
-                tooltipText={`دليل وشرح تفاعلي: ${activeItem.label}`}
+                tooltipText={`دليل الأداة والشرح التفاعلي: ${activeToolLabel}`}
                 className="shadow-2xs whitespace-nowrap [&>span.font-sans-arabic]:hidden [&>span.font-sans-arabic]:xl:inline"
               />
             </div>
@@ -567,14 +590,25 @@ export const Navbar: React.FC<NavbarProps> = ({
             </span>
           </button>
 
-          {/* 4. Quick Tool Guide Button */}
+          {/* 4. Quick Queries Button */}
+          <button
+            type="button"
+            onClick={() => openQuery(activeTab)}
+            className="flex items-center gap-1 px-2 py-1 rounded-[5px] bg-[#FAF8F2] dark:bg-[#122B2A] border border-[#DED8C9] dark:border-[#235251] text-[#53605E] dark:text-[#A8BCB9] text-[11px] font-bold font-sans-arabic cursor-pointer shrink-0 whitespace-nowrap"
+            title={`الاستعلامات: ${activeToolLabel}`}
+          >
+            <BookOpen className="w-3 h-3 text-[#B8935F] shrink-0" />
+            <span>الاستعلامات</span>
+          </button>
+
+          {/* 5. Quick Tool Guide Button */}
           <div className="shrink-0">
             <ToolGuideButton
               toolId={activeTab}
               label="دليل الأداة"
               size="sm"
               variant="outline"
-              tooltipText={`دليل الأداة: ${activeItem.label}`}
+              tooltipText={`دليل الأداة والشرح التفاعلي: ${activeToolLabel}`}
               className="text-[11px] py-1 px-2 shrink-0 whitespace-nowrap"
             />
           </div>
@@ -780,18 +814,30 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <ChevronDown className="w-3 h-3 text-[#7B8885] -rotate-90" />
                 </button>
 
+                {/* Queries trigger */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    openQuery(activeTab);
+                  }}
+                  className="flex items-center justify-center gap-1.5 p-2 rounded-[6px] text-xs font-bold bg-[#FAF8F2] dark:bg-[#172322] text-[#1A5C5C] dark:text-[#C5A16A] border border-[#DED8C9] dark:border-[#33433F] cursor-pointer"
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-[#B8935F] shrink-0" />
+                  <span>الاستعلامات</span>
+                </button>
+
                 {/* Tool Guide trigger */}
                 <button
                   type="button"
                   onClick={() => {
                     setMobileMenuOpen(false);
-                    const guideBtn = document.getElementById('tool-guide-modal-btn');
-                    if (guideBtn) guideBtn.click();
+                    openGuide(activeTab);
                   }}
-                  className="col-span-2 flex items-center justify-center gap-2 p-2 rounded-[6px] text-xs font-bold bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#C5A16A] border border-[#1A5C5C]/30 cursor-pointer"
+                  className="flex items-center justify-center gap-1.5 p-2 rounded-[6px] text-xs font-bold bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#C5A16A] border border-[#1A5C5C]/30 cursor-pointer"
                 >
-                  <BookOpen className="w-3.5 h-3.5 text-[#B8935F]" />
-                  <span>دليل الأداة النشطة: {activeItem.label}</span>
+                  <Compass className="w-3.5 h-3.5 text-[#B8935F] shrink-0" />
+                  <span className="truncate">دليل الأداة: {activeToolLabel}</span>
                 </button>
               </div>
             </div>

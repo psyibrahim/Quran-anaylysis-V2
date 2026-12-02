@@ -27,12 +27,12 @@ describe('Comprehensive Labs & Tools Navigation Audit', () => {
     {
       id: 'letters',
       label: 'الحروف والتشكيل',
-      tools: ['letters-heatmap', 'letters-extremes', 'letters-phonetics', 'letters-diacritics', 'letters-cumulative']
+      tools: ['letters-heatmap', 'letters-extremes', 'letters-diacritics', 'letters-cumulative']
     },
     {
       id: 'linguistics',
       label: 'اللسانيات والإيقاع',
-      tools: ['verse-endings', 'openings-families', 'lexical-richness']
+      tools: ['verse-endings', 'letters-phonetics', 'openings-families', 'lexical-richness']
     },
     {
       id: 'similarity',

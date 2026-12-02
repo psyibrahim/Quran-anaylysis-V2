@@ -46,7 +46,6 @@ import {
   CategorySpectrumItem
 } from './VerseEndingsSpectrumTrack';
 import { Modal } from './overlay/Modal';
-import { ToolGuideButton } from './toolGuide/ToolGuideButton';
 import {
   Music,
   Search,
@@ -1056,20 +1055,6 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
               })}
             </div>
           </nav>
-
-          {/* Sidebar Footer: Tool Guide */}
-          <div className="p-3 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] flex items-center justify-between gap-2">
-            <span className="text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
-              المنهجية والدليل العلمي
-            </span>
-            <ToolGuideButton
-              toolId="verse-endings"
-              label="دليل الأداة"
-              size="md"
-              variant="outline"
-              tooltipText="دليل وشرح مختبر فواصل الآيات"
-            />
-          </div>
         </aside>
 
         {/* ═══════════════════════════════════════════════════════════════════

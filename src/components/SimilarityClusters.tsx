@@ -13,7 +13,6 @@ import { getTerminalCategories } from '../utils/statisticalStandardsEngine';
 import { SurahSimilarityExplorer } from './SurahSimilarityExplorer';
 import { SahabaClustersView } from './SahabaClustersView';
 import { D3SimilarityHeatmap } from './D3SimilarityHeatmap';
-import { ToolGuideButton } from './toolGuide/ToolGuideButton';
 
 export type SimilarityViewMode = 'matrix' | 'closest' | 'clusters-list';
 
@@ -103,15 +102,6 @@ const SimilarityClustersComponent: React.FC<SimilarityClustersProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <ToolGuideButton 
-              toolId="similarity-closest" 
-              label="دليل الأداة" 
-              size="md" 
-              variant="outline" 
-              tooltipText="دليل مستكشف أقرب السور"
-            />
-          </div>
         </div>
       )}
 

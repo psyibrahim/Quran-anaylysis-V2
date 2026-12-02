@@ -11,7 +11,6 @@ import { useTheme } from '../context/ThemeContext';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { formatSurahName } from '../utils/arabic';
 import { getSharedSearchEngine, parseSearchQuery } from '../search';
-import { ToolGuideButton } from './toolGuide/ToolGuideButton';
 
 export interface MushafDiffTableProps {
   onOpenSurah?: (surahNumber: number) => void;
@@ -112,7 +111,6 @@ export const MushafDiffTable: React.FC<MushafDiffTableProps> = ({ onOpenSurah })
                 <h2 className="text-base font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
                   جدول فوارق المصاحف · حصر السور الخمسين المختلفة في عدد الآيات
                 </h2>
-                <ToolGuideButton toolId="mushaf-diff-table" size="sm" />
               </div>
               <p className="text-xs text-[#7B8885] dark:text-[#8B9B96] mt-0.5">
                 مقارنة منهجية لرؤوس الآي وفواصلها بين المصحف الكوفي (حفص) والمدني (ورش)
@@ -121,13 +119,6 @@ export const MushafDiffTable: React.FC<MushafDiffTableProps> = ({ onOpenSurah })
           </div>
 
           <div className="flex items-center gap-3 self-end sm:self-center flex-wrap">
-            <ToolGuideButton 
-              toolId="mushaf-diff-table" 
-              label="دليل الأداة" 
-              size="md" 
-              variant="outline" 
-              tooltipText="دليل وشرح جدول فوارق المصاحف"
-            />
             <div className="flex items-center gap-2 text-xs font-mono">
               {(() => {
                 const kufiTotal = comparisonList.reduce((acc, item) => acc + item.kufi.ayahs, 0);

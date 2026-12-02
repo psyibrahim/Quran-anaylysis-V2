@@ -23,7 +23,6 @@ import { WordVersesModal } from './WordVersesModal';
 import { LexicalNormalizationExplainer } from './LexicalNormalizationExplainer';
 import { LEXICAL_NORMALIZATION_LEVELS } from '../utils/lexicalNormalizationMeta';
 import { useLexicalWorker } from '../hooks/useLexicalWorker';
-import { ToolGuideButton } from './toolGuide/ToolGuideButton';
 import { ResearchLabShell, LabDrawer, ResearchLabNavItem } from './ui/ResearchLabShell';
 import {
   TrendingDown,
@@ -328,15 +327,6 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
             title: 'الأسس الرياضية واللسانية المعتمدة في المختبر',
           },
         ]}
-        toolGuide={
-          <ToolGuideButton
-            toolId="lexical-richness"
-            label="دليل الأداة"
-            size="md"
-            variant="outline"
-            tooltipText="دليل وشرح مختبر زيف والتنوع المعجمي"
-          />
-        }
         topNotice={topNoticeNode}
       >
 

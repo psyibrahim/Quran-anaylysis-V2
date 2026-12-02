@@ -2,22 +2,31 @@ import React, { createContext, useContext, useState, useMemo, useCallback } from
 import { SECTION_GUIDES, SectionGuide } from '../data/sectionGuides';
 
 const GUIDE_ALIASES: Record<string, string> = {
+  'dashboard': 'quran-normalization-pipeline',
+  'position-explorer': 'quran-normalization-pipeline',
+  'prime-positions': 'quran-normalization-pipeline',
   'meccan-medinan-lab': 'meccan-medinan',
   'mushaf-diff-table': 'mushaf-comparison',
   'mushaf-direct': 'mushaf-comparison',
   'word-comparator': 'word-comparator-lab',
+  'word-frequencies': 'lexical-richness-lab',
   'letters-phonetics': 'letters-phonetics-lab',
   'letters-heatmap': 'letters-lab-matrix',
   'letters-comparator': 'comparator-letters-table',
   'letters-extremes': 'letters-lab-extrema',
+  'letters-diacritics': 'letters-lab-diacritics',
+  'letters-cumulative': 'letters-lab-cumulative',
   'similarity-closest': 'similarity-closest-finder',
   'similarity-matrix': 'similarity-matrix-114',
   'openings-families': 'openings-and-families-lab',
   'verse-endings': 'verse-endings-lab',
   'lexical-richness': 'lexical-richness-lab',
   'surah-detail-overview': 'surah-detail-overview',
+  'similarity-clusters': 'similarity-sahaba-clusters',
   'similarity-sahaba-clusters': 'similarity-sahaba-clusters',
-  'similarity-clusters-list': 'similarity-sahaba-clusters'
+  'similarity-clusters-list': 'similarity-sahaba-clusters',
+  'statistical-standards': 'quran-normalization-pipeline',
+  'mutashabihat-lab': 'quran-normalization-pipeline'
 };
 
 function resolveGuideId(rawId?: string): string {

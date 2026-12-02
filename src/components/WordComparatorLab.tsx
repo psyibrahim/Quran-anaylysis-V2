@@ -63,7 +63,6 @@ import {
   TrendingUp,
   Sparkles
 } from 'lucide-react';
-import { ToolGuideButton } from './toolGuide/ToolGuideButton';
 import { Modal } from './overlay/Modal';
 import { Popover } from './overlay/Popover';
 import { LexicalHizbSimulator } from './LexicalHizbSimulator';
@@ -1838,15 +1837,6 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
             <Download className="w-3.5 h-3.5" />
             <span>تصدير التقرير (CSV)</span>
           </button>
-        }
-        toolGuide={
-          <ToolGuideButton
-            toolId="word-comparator"
-            label="دليل الأداة"
-            size="md"
-            variant="outline"
-            tooltipText="دليل وشرح أداة مقارنة الكلمات"
-          />
         }
         topNotice={topNoticeNode}
         subBar={wordInputsSubBar}

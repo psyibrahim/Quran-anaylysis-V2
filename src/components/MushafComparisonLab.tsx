@@ -41,7 +41,6 @@ import { MushafGlobalDiffModal, GlobalDiffItem } from './MushafGlobalDiffModal';
 import { exportMushafDiffsToCSV, printFormattedReport, DiffExportRow } from '../utils/exportData';
 import { formatSurahName } from '../utils/arabic';
 import { getSharedSearchEngine, parseSearchQuery } from '../search';
-import { ToolGuideButton } from './toolGuide/ToolGuideButton';
 import { MushafAyahCard, WordClickInfo } from './MushafAyahCard';
 
 export interface MushafComparisonLabProps {
@@ -918,13 +917,6 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
             <h2 className="text-xl font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
               مقارنة المصحفين: الكوفي والمدني
             </h2>
-            <ToolGuideButton
-              toolId="mushaf-direct"
-              label="دليل الأداة"
-              size="sm"
-              variant="outline"
-              tooltipText="دليل وشرح أداة مقارنة المصاحف"
-            />
           </div>
 
           <button

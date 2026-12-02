@@ -33,7 +33,6 @@ import { Modal } from './overlay/Modal';
 import { useTheme } from '../context/ThemeContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
-import { ToolGuideButton } from './toolGuide/ToolGuideButton';
 import {
   StatisticalCategory,
   StatisticalMappingRule,
@@ -714,15 +713,8 @@ export const StatisticalStandardsLab: React.FC = () => {
                 </div>
               </div>
 
-              {/* Action Strip: Guide, Hash, Reset, and Independent Researcher Workspace Entry */}
+              {/* Action Strip: Hash, Reset, and Independent Researcher Workspace Entry */}
               <div className="flex items-center gap-2 self-start lg:self-center shrink-0 flex-wrap">
-                <ToolGuideButton
-                  toolId="statistical-standards"
-                  label="دليل الأداة"
-                  size="sm"
-                  variant="outline"
-                  tooltipText="دليل وشرح مختبر المعايير الإحصائية"
-                />
 
                 <button
                   type="button"

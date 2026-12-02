@@ -34,7 +34,6 @@ import { DiacriticsLab } from './DiacriticsLab';
 import { formatSurahName, NOORANI_LETTERS_SET, formatStatValue } from '../utils/arabic';
 import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { getHeatmapColorByPercentage, getHeatmapColorByRatio, getHeatmapStops } from '../design/heatmapPalette';
-import { ToolGuideButton } from './toolGuide/ToolGuideButton';
 import { getTerminalCategories } from '../utils/statisticalStandardsEngine';
 import { computeRankedCategoriesByStandard } from '../utils/statisticalStandardsIntegration';
 import { computeAhzabLetterStats, CategoryHizbStat, AhzabLetterStatsResult } from '../utils/hizbLetterStatsEngine';
@@ -500,22 +499,6 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
 
         {/* Action Controls Container */}
         <div className="flex items-center gap-1.5 w-full lg:w-auto justify-start lg:justify-end shrink-0 flex-wrap min-w-0">
-          {/* Unified Tool Guide Button */}
-          <ToolGuideButton 
-            toolId={
-              activeSubTab === 'heatmap' ? 'letters-heatmap' :
-              activeSubTab === 'alphabet' ? 'letters-extremes' :
-              activeSubTab === 'phonetics' ? 'letters-phonetics' :
-              activeSubTab === 'diacritics' ? 'letters-diacritics' :
-              activeSubTab === 'cumulative' ? 'letters-cumulative' :
-              'comparator'
-            }
-            label="دليل الأداة"
-            size="md"
-            variant="outline"
-            tooltipText="دليل وشرح تفاعلي للأداة الحالية"
-          />
-
           {/* Export Matrix CSV Button */}
           <button
             onClick={() => {

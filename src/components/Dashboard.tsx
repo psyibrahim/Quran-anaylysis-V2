@@ -19,8 +19,6 @@ import {
 } from 'lucide-react';
 import { ResearchCard } from './ui/ResearchCard';
 
-import { ToolGuideButton } from './toolGuide/ToolGuideButton';
-
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
 import { isAnalyticalSplitActive, getWordTokenizationLabel } from '../utils/statisticalStandardsEngine';
 
@@ -162,11 +160,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </p>
           </div>
 
-          {/* Action Buttons: Guide + Explorer */}
-          <div className="flex items-center gap-2 self-start md:self-auto shrink-0 flex-wrap">
-            <ToolGuideButton toolId="dashboard" variant="outline" size="sm" />
-            
-            {onNavigateTab && (
+          {/* Action Buttons: Explorer */}
+          {onNavigateTab && (
+            <div className="flex items-center gap-2 self-start md:self-auto shrink-0 flex-wrap">
               <button
                 type="button"
                 onClick={() => onNavigateTab('explorer')}
@@ -176,8 +172,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <span>فهرس السور الـ 114</span>
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </ResearchCard>
 

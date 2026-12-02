@@ -57,7 +57,6 @@ import { ManuscriptCorner } from './ui/ManuscriptCorner';
 import { SegmentedControl } from './ui/SegmentedControl';
 import { ResearchButton } from './ui/ResearchButton';
 import { ResearchCard } from './ui/ResearchCard';
-import { ToolGuideButton } from './toolGuide/ToolGuideButton';
 
 
 interface QuranReaderProps {
@@ -1393,8 +1392,6 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                   A+
                 </button>
               </div>
-
-              <ToolGuideButton toolId="quran-reader" variant="subtle" size="sm" />
             </div>
 
             {/* الصف الثاني للأدوات: تحليلات السورة + بصمة السورة في صف متوازن */}
@@ -1561,9 +1558,6 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                   بصمة السورة
                 </ResearchButton>
               )}
-
-              {/* دليل الأداة */}
-              <ToolGuideButton toolId="quran-reader" variant="subtle" size="sm" className="shrink-0" />
             </div>
 
           </div>
@@ -1674,9 +1668,6 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                 A+
               </button>
             </div>
-
-            {/* Tool Guide Button */}
-            <ToolGuideButton toolId="quran-reader" variant="subtle" size="sm" className="shrink-0" />
 
             {/* Jump to Deep Surah Analysis Action */}
             {onSelectSurahForAnalysis && (

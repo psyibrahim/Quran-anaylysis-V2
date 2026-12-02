@@ -33,7 +33,6 @@ import { SAHABA_CLUSTERS, getSurahClusterDisplayInfo } from '../data/sahabaClust
 import { ResearchCard } from './ui/ResearchCard';
 import { ResearchButton } from './ui/ResearchButton';
 import { SegmentedControl } from './ui/SegmentedControl';
-import { ToolGuideButton } from './toolGuide/ToolGuideButton';
 import { SurahCard } from './SurahCard';
 import { useTheme } from '../context/ThemeContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
@@ -642,9 +641,6 @@ const SurahExplorerComponent: React.FC<SurahExplorerProps> = ({
                 <span className="hidden sm:inline">لوحة الإحصاءات</span>
               </ResearchButton>
             )}
-
-            {/* زر المساعدة الصغير */}
-            <ToolGuideButton toolId="explorer" variant="subtle" size="sm" />
           </div>
 
         </div>

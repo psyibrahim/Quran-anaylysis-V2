@@ -29,7 +29,6 @@ import { SahabaClusterWordsAnalysis } from './SahabaClusterWordsAnalysis';
 import { formatSurahName } from '../utils/arabic';
 import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { LabDrawer, ResearchLabNavItem } from './ui/ResearchLabShell';
-import { ToolGuideButton } from './toolGuide/ToolGuideButton';
 import { getHeatmapColorByRatio, getHeatmapStops } from '../design/heatmapPalette';
 
 interface SahabaClustersViewProps {
@@ -293,13 +292,6 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
               <span>المنهجية</span>
             </button>
 
-            <ToolGuideButton
-              toolId="similarity-clusters"
-              label="دليل الأداة"
-              size="md"
-              variant="outline"
-              tooltipText="دليل عناقيد السور وتحزيب الصحابة"
-            />
           </div>
         </div>
       </header>

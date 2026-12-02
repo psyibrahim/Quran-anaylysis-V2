@@ -39,7 +39,6 @@ import {
   Loader2,
   Grid3x3
 } from 'lucide-react';
-import { useToolGuide } from '../context/ToolGuideContext';
 import { formatSurahName } from '../utils/arabic';
 import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { useSafeQuranCorpus } from '../context/QuranCorpusContext';
@@ -54,7 +53,6 @@ import { ResearchCard } from './ui/ResearchCard';
 import { ResearchButton } from './ui/ResearchButton';
 import { SegmentedControl } from './ui/SegmentedControl';
 import { ResearchLabShell, LabDrawer, ResearchLabNavItem } from './ui/ResearchLabShell';
-import { ToolGuideButton } from './toolGuide/ToolGuideButton';
 
 export interface CellData {
   i: number; // 0-indexed row (Surah A - 1)
@@ -88,7 +86,6 @@ export const D3SimilarityHeatmap: React.FC<D3SimilarityHeatmapProps> = ({
   const { theme } = useTheme();
   const isLight = theme === 'light';
   const { activeProfile, isBaselineActive } = useStatisticalStandards();
-  const { openGuide } = useToolGuide();
 
   // Root container & DOM element refs
   const containerRef = useRef<HTMLDivElement>(null);
@@ -706,15 +703,6 @@ export const D3SimilarityHeatmap: React.FC<D3SimilarityHeatmapProps> = ({
             title: 'فتح الشرح المنهجي والمعادلة الرياضية للمعيار النشط'
           }
         ]}
-        toolGuide={
-          <ToolGuideButton
-            toolId="similarity-matrix"
-            label="دليل الأداة"
-            size="md"
-            variant="outline"
-            tooltipText="دليل وشرح مصفوفة تشابه السور 114×114"
-          />
-        }
         subBar={
           <ResearchCard padding="sm" className="space-y-2">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
@@ -1475,17 +1463,6 @@ export const D3SimilarityHeatmap: React.FC<D3SimilarityHeatmapProps> = ({
             >
               {currentCriterionDef.badge}
             </span>
-            <button
-              type="button"
-              onClick={() => {
-                setShowCriterionInfo(false);
-                openGuide('similarity-matrix');
-              }}
-              className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
-            >
-              <Compass className="w-3.5 h-3.5" />
-              <span>التفاصيل المنهجية الكاملة للدليل</span>
-            </button>
           </div>
 
           <div className={`p-3 rounded-lg border space-y-1 ${isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#121C1B] border-[#33433F]'}`}>

@@ -231,16 +231,16 @@ export type ActiveTab =
   | 'letters-heatmap'
   | 'letters-comparator'
   | 'letters-extremes'
-  | 'letters-phonetics'
   | 'letters-diacritics'
   | 'letters-cumulative'
   // 3. اللسانيات والإيقاع القرآني
   | 'verse-endings'
+  | 'letters-phonetics'
+  | 'openings-families'
   | 'lexical-richness'
   | 'word-frequencies'
   | 'word-comparator'
-  // 4. التشابه والعوائل وفواتح السور
-  | 'openings-families'
+  // 4. التشابه والتنقيب
   | 'similarity-matrix'
   | 'similarity-closest'
   | 'similarity-clusters'

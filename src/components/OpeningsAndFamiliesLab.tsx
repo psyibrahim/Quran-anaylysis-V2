@@ -20,7 +20,6 @@ import {
 } from 'lucide-react';
 import { ARABIC_LETTER_NAMES, formatSurahName } from '../utils/arabic';
 import { getSharedSearchEngine, parseSearchQuery } from '../search';
-import { ToolGuideButton } from './toolGuide/ToolGuideButton';
 
 interface OpeningsAndFamiliesLabProps {
   surahs: SurahData[];
@@ -160,7 +159,6 @@ const OpeningsAndFamiliesLabComponent: React.FC<OpeningsAndFamiliesLabProps> = (
                 <h1 className={`text-2xl font-bold tracking-tight font-sans-arabic ${isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'}`}>
                   مختبر عوائل السور وفواتح الحروف المقطعة
                 </h1>
-                <ToolGuideButton toolId="openings-families" size="sm" />
                 <span className="px-2 py-0.5 rounded-[4px] text-[11px] font-bold font-mono bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] border border-[#B8935F]/40">
                   29 سورة مقطعة + عوائل القرآن
                 </span>
@@ -171,15 +169,8 @@ const OpeningsAndFamiliesLabComponent: React.FC<OpeningsAndFamiliesLabProps> = (
             </div>
           </div>
 
-          {/* Navigation Controls & Tool Guide */}
+          {/* Navigation Controls */}
           <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
-            <ToolGuideButton 
-              toolId="openings-families" 
-              label="دليل الأداة" 
-              size="md" 
-              variant="outline" 
-              tooltipText="دليل وشرح مختبر عوائل السور وفواتح الحروف"
-            />
             <button
               onClick={() => setActiveMainTab('muqattaat')}
               className={`px-3 py-1.5 rounded-[4px] text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
