@@ -347,8 +347,8 @@ test('5. المسح الشامل لمصحف حفص (114 سورة): الأعدا�
   assert.deepEqual(pauseCounts, { sughra: 3413, kubra: 420, akbar: 1, total: 3834 });
   assert.deepEqual(contCounts, { sughra: 3415, kubra: 0, akbar: 0, total: 3415 });
 
-  // ثبات بقية الكواشف (وتحديث النون والتنوين إلى 13965 بعد رصد إخفاء النون الصغيرة في 21:88 نُۨجِى)
+  // ثبات بقية الكواشف (وتحديث النون والتنوين إلى 13966 بعد رصد إظهار 6:26 وَيَنْـَٔوْنَ)
   assert.equal(otherPause.madd, 46537);
-  assert.equal(otherPause.noon, 13965);
+  assert.equal(otherPause.noon, 13966);
   assert.equal(otherPause.leen, 5514);
 });

@@ -1597,6 +1597,57 @@ export function detectQalqalahType(
   return null;
 }
 
+function isPlainTatweelUnit(unit: LetterUnit): boolean {
+  return (
+    unit.base === 'ـ' &&
+    !unit.hasHamzahAbove &&
+    !unit.diacritics.includes('\u0654') &&
+    !unit.diacritics.includes('\u0655')
+  );
+}
+
+function resolveTajweedConsonantLetter(unit: LetterUnit): string {
+  if (
+    unit.base === 'ـ' &&
+    (unit.hasHamzahAbove || unit.diacritics.includes('\u0654') || unit.diacritics.includes('\u0655'))
+  ) {
+    return 'ء';
+  }
+  return unit.base;
+}
+
+function findNextTargetUnit(
+  startIdx: number,
+  units: LetterUnit[],
+  nextWordUnits: LetterUnit[],
+  skipLeadingHamzatWasl: boolean
+): LetterUnit | null {
+  for (let i = startIdx; i < units.length; i++) {
+    if (!isPlainTatweelUnit(units[i])) {
+      return units[i];
+    }
+  }
+  if (nextWordUnits.length > 0) {
+    let j = 0;
+    while (j < nextWordUnits.length && isPlainTatweelUnit(nextWordUnits[j])) {
+      j++;
+    }
+    if (j >= nextWordUnits.length) return null;
+    if (nextWordUnits[j].base === 'ٱ') {
+      if (!skipLeadingHamzatWasl) {
+        return nextWordUnits[j];
+      }
+      let k = j + 1;
+      while (k < nextWordUnits.length && isPlainTatweelUnit(nextWordUnits[k])) {
+        k++;
+      }
+      return k < nextWordUnits.length ? nextWordUnits[k] : nextWordUnits[j];
+    }
+    return nextWordUnits[j];
+  }
+  return null;
+}
+
 /**
  * دالة فحص أحكام النون الساكنة والتنوين (detectNoonTanweenType):
  * تطبق الحكم حتمياً من الحرف التالي مباشرة.
@@ -1630,18 +1681,16 @@ export function detectNoonTanweenType(
     }
   }
 
-  let targetLetter = '';
-  let hasDirectFollowingBaa = false;
-  if (isNoonSakinah && uIdx + 1 < units.length) {
-    targetLetter = units[uIdx + 1].base;
-    hasDirectFollowingBaa = targetLetter === 'ب';
-  } else if (nextWordUnits.length > 0) {
-    // عند التقاء النون الساكنة أو التنوين بهمزة الوصل (ٱ)، تُكسر الساكنة للتخلص من التقاء الساكنين،
-    // فلا يُطبَّق أي حكم من أحكام النون الساكنة والتنوين اعتماداً على الحرف الذي يلي همزة الوصل.
-    if (nextWordUnits[0].base === 'ٱ') return null;
-    targetLetter = nextWordUnits[0].base;
-    hasDirectFollowingBaa = targetLetter === 'ب';
-  }
+  // عند التقاء النون الساكنة أو التنوين بهمزة الوصل (ٱ)، تُكسر الساكنة للتخلص من التقاء الساكنين،
+  // فلا يُطبَّق أي حكم من أحكام النون الساكنة والتنوين اعتماداً على الحرف الذي يلي همزة الوصل.
+  const targetUnit = findNextTargetUnit(
+    isNoonSakinah ? uIdx + 1 : units.length,
+    units,
+    nextWordUnits,
+    false
+  );
+  const targetLetter = targetUnit ? resolveTajweedConsonantLetter(targetUnit) : '';
+  const hasDirectFollowingBaa = targetLetter === 'ب';
 
   if (!targetLetter || targetLetter === 'ٱ') return null;
 
@@ -1710,12 +1759,8 @@ export function detectMeemSakinahType(
   const isSakin = unit.hasSukun || (!unit.hasVowel && !unit.hasShaddah && !unit.hasTanween);
   if (!isSakin) return null;
 
-  let targetLetter = '';
-  if (uIdx + 1 < units.length) {
-    targetLetter = units[uIdx + 1].base;
-  } else if (nextWordUnits.length > 0) {
-    targetLetter = nextWordUnits[0].base === 'ٱ' && nextWordUnits.length > 1 ? nextWordUnits[1].base : nextWordUnits[0].base;
-  }
+  const targetUnit = findNextTargetUnit(uIdx + 1, units, nextWordUnits, true);
+  const targetLetter = targetUnit ? resolveTajweedConsonantLetter(targetUnit) : '';
 
   if (!targetLetter) return null;
 

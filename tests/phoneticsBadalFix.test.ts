@@ -459,7 +459,7 @@ test('9. مسح شامل لمصحف حفص (114 سورة): ثبات العوض �
   assert.equal(maddCont.iwad, 0);
   assert.equal(iqlabPause, 562);
   assert.equal(iqlabCont, 573);
-  assert.equal(noonPause, 13965);
+  assert.equal(noonPause, 13966);
   assert.equal(qalqalahPause, 3834);
   assert.equal(qalqalahCont, 3415);
   assert.equal(leenPause, 5514);

@@ -208,24 +208,24 @@ test('د. المسح الشامل (114 سورة) في الوضعين: +1 فقط 
 
   assert.equal(smallNoonCorpusCount, 1);
 
-  // قبل: ikhfaHaqiqi 5300 و total 13964 -> بعد: 5301 و 13965 (+1 في 21:88 نُۨجِى)
+  // بعد رصد إظهار همزة الكشيدة في 6:26 وَيَنْـَٔوْنَ (3133->3134 و 13965->13966)
   assert.deepEqual(noonPause, {
-    izharHalqi: 3133,
+    izharHalqi: 3134,
     idghamWithGhunnah: 3934,
     idghamWithoutGhunnah: 1035,
     iqlab: 562,
     ikhfaHaqiqi: 5301,
-    total: 13965
+    total: 13966
   });
 
-  // قبل: ikhfaHaqiqi 5765 و total 15875 -> بعد: 5766 و 15876 (+1 في 21:88 نُۨجِى)
+  // بعد رصد إظهار همزة الكشيدة في 6:26 وَيَنْـَٔوْنَ (3518->3519 و 15876->15877)
   assert.deepEqual(noonCont, {
-    izharHalqi: 3518,
+    izharHalqi: 3519,
     idghamWithGhunnah: 4869,
     idghamWithoutGhunnah: 1150,
     iqlab: 573,
     ikhfaHaqiqi: 5766,
-    total: 15876
+    total: 15877
   });
 
   assert.deepEqual(othersPause, {
@@ -235,7 +235,7 @@ test('د. المسح الشامل (114 سورة) في الوضعين: +1 فقط 
     madd: 46537,
     leen: 5514,
     ghKamilah: 10293,
-    ghTot: 27756
+    ghTot: 27757
   });
   assert.deepEqual(othersCont, {
     qalqalah: 3415,
@@ -244,6 +244,6 @@ test('د. المسح الشامل (114 سورة) في الوضعين: +1 فقط 
     madd: 45614,
     leen: 5514,
     ghKamilah: 11704,
-    ghTot: 29610
+    ghTot: 29611
   });
 });
