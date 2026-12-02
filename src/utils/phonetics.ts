@@ -1687,26 +1687,15 @@ export function detectRaRule(
 ): { ruleType: 'ra_mufakhkhamah' | 'ra_muraqqaqah' | 'unsupported'; nameArabic: string; description: string; letter: string } | null {
   if (unit.base !== 'ر') return null;
 
-  // 1. الراء المتحركة
-  if (unit.hasFathah || unit.hasDammah) {
-    return {
-      ruleType: 'ra_mufakhkhamah',
-      nameArabic: 'راء مفخمة',
-      description: 'راء مفتوحة أو مضمومة تفخم تفخيماً حتمياً',
-      letter: 'ر'
-    };
+  // 1. الراء الساكنة عارضاً للوقف في رأس الآية (يُفحص أولاً لأن الوقف يُسقط حركة الإعراب المكتوبة)
+  let lastSpokenIdx = units.length - 1;
+  while (
+    lastSpokenIdx >= 0 &&
+    (units[lastSpokenIdx].hasSifrMustadir || units[lastSpokenIdx].diacritics.includes(SIFR_MUSTADIR))
+  ) {
+    lastSpokenIdx--;
   }
-  if (unit.hasKasrah) {
-    return {
-      ruleType: 'ra_muraqqaqah',
-      nameArabic: 'راء مرققة',
-      description: 'راء مكسورة كسراً أصلياً ترقق ترقيقاً حتمياً',
-      letter: 'ر'
-    };
-  }
-
-  // 2. الراء الساكنة للوقف في رأس الآية
-  const isLastConsonantOfWord = uIdx === units.length - 1;
+  const isLastConsonantOfWord = uIdx === lastSpokenIdx;
   if (isLastConsonantOfWord && isLastWordOfAyah && pauseMode === 'verse_endings') {
     if (uIdx > 0) {
       const prev = units[uIdx - 1];
@@ -1755,6 +1744,31 @@ export function detectRaRule(
         }
       }
     }
+
+    return {
+      ruleType: 'unsupported',
+      nameArabic: 'حكم الراء غير مدعوم سياقياً',
+      description: 'راء موقوف عليها لم تتوفر قرائن حتمية لحركتها السابقة',
+      letter: 'ر'
+    };
+  }
+
+  // 2. الراء المتحركة (في غير موضع الوقف)
+  if (unit.hasFathah || unit.hasDammah) {
+    return {
+      ruleType: 'ra_mufakhkhamah',
+      nameArabic: 'راء مفخمة',
+      description: 'راء مفتوحة أو مضمومة تفخم تفخيماً حتمياً',
+      letter: 'ر'
+    };
+  }
+  if (unit.hasKasrah) {
+    return {
+      ruleType: 'ra_muraqqaqah',
+      nameArabic: 'راء مرققة',
+      description: 'راء مكسورة كسراً أصلياً ترقق ترقيقاً حتمياً',
+      letter: 'ر'
+    };
   }
 
   // 3. الراء الساكنة في درج الكلام
