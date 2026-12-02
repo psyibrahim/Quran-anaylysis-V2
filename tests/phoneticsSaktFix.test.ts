@@ -274,24 +274,24 @@ test('هـ. المسح الشامل (114 سورة) في الوضعين: نقصا
   assert.equal(standalone06DC, 5);
   assert.equal(intraWord06DC, 2);
 
-  // قبل: idghamWithoutGhunnah 1036 و total 13965 -> بعد: 1035 و 13964 (استبعاد 75:27 مَنْ ۜ رَاقٍ)
+  // بعد رصد إخفاء النون الصغيرة U+06E8 في 21:88 نُۨجِى (5300->5301 و 13964->13965)
   assert.deepEqual(noonPause, {
     izharHalqi: 3133,
     idghamWithGhunnah: 3934,
     idghamWithoutGhunnah: 1035,
     iqlab: 562,
-    ikhfaHaqiqi: 5300,
-    total: 13964
+    ikhfaHaqiqi: 5301,
+    total: 13965
   });
 
-  // قبل: idghamWithoutGhunnah 1151 و total 15876 -> بعد: 1150 و 15875 (استبعاد 75:27 مَنْ ۜ رَاقٍ)
+  // بعد رصد إخفاء النون الصغيرة U+06E8 في 21:88 نُۨجِى (5765->5766 و 15875->15876)
   assert.deepEqual(noonCont, {
     izharHalqi: 3518,
     idghamWithGhunnah: 4869,
     idghamWithoutGhunnah: 1150,
     iqlab: 573,
-    ikhfaHaqiqi: 5765,
-    total: 15875
+    ikhfaHaqiqi: 5766,
+    total: 15876
   });
 
   assert.deepEqual(othersPause, {

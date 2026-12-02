@@ -967,6 +967,7 @@ const IQLAB_MEEM_2 = '\u06ED'; // ۭ — الميم الصغيرة السفلي�
 const SIFR_MUSTADIR = '\u06DF'; // ۟ — الصفر المستدير: حرف زائد رسماً ساقط لفظاً وصلاً ووقفاً
 const SMALL_WAW = '\u06E5'; // ۥ — الواو الصغيرة المدية بعد الهمزة (نحو ٱلْمَوْءُۥدَةُ)
 const SMALL_YAA = '\u06E6'; // ۦ — الياء الصغيرة المدية بعد الهمزة (نحو إِۦلَٰفِهِمْ)
+const SMALL_NOON = '\u06E8'; // ۨ — النون الصغيرة الساكنة المثبتة نطقاً (نحو نُۨجِى 21:88)
 
 export function isQuranicDiacritic(ch: string): boolean {
   const code = ch.charCodeAt(0);
@@ -988,6 +989,7 @@ export interface LetterUnit {
   hasDaggerAlif: boolean;
   hasHamzahAbove: boolean;
   hasSifrMustadir: boolean; // وجود علامة الصفر المستدير (U+06DF): يسقط الحرف لفظاً في الوصل والوقف ولا يُمد
+  isSmallNoon?: boolean; // تمييز النون الصغيرة الساكنة (U+06E8) عن النون الأصلية
 }
 
 export function parseWordUnits(word: string): LetterUnit[] {
@@ -998,10 +1000,30 @@ export function parseWordUnits(word: string): LetterUnit[] {
 
   for (let i = 0; i < chars.length; i++) {
     const ch = chars[i];
+    if (ch === SMALL_NOON) {
+      units.push({
+        base: 'ن',
+        diacritics: SMALL_NOON,
+        hasSukun: true,
+        hasShaddah: false,
+        hasVowel: false,
+        hasFathah: false,
+        hasDammah: false,
+        hasKasrah: false,
+        hasTanween: false,
+        hasIqlabSign: false,
+        hasMaddah: false,
+        hasDaggerAlif: false,
+        hasHamzahAbove: false,
+        hasSifrMustadir: false,
+        isSmallNoon: true
+      });
+      continue;
+    }
     if (isQuranicDiacritic(ch)) continue;
 
     let d = '';
-    while (i + 1 < chars.length && isQuranicDiacritic(chars[i + 1])) {
+    while (i + 1 < chars.length && chars[i + 1] !== SMALL_NOON && isQuranicDiacritic(chars[i + 1])) {
       d += chars[++i];
     }
 
