@@ -333,7 +333,9 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
           ['مد متصل واجب', tajweedAnalysis.madd.maddMuttasil.count, '-', 'همز في نفس الكلمة'],
           ['مد منفصل جائز', tajweedAnalysis.madd.maddMunfasil.count, '-', 'همز في الكلمة التالية'],
           ['مد لازم', tajweedAnalysis.madd.maddLazim.count, '-', 'سكون أصلي أو شدة بعد المد'],
-          ['مد عارض للسكون', tajweedAnalysis.madd.maddAarid.count, '-', 'عند الوقف على رأس الآية']
+          ['مد عارض للسكون', tajweedAnalysis.madd.maddAarid.count, '-', 'عند الوقف على رأس الآية'],
+          ['مد البدل', tajweedAnalysis.madd.maddBadal.count, '-', 'تقدم الهمز على حرف المد (حركتان)'],
+          ['مد العوض', tajweedAnalysis.madd.maddIwad.count, '-', 'عند الوقف على تنوين الفتح بألف مدية (حركتان)']
         ]
       : [
           ['=== ثانياً: الأحداث التجويدية السياقية (Contextual Tajweed Events) ==='],
@@ -926,11 +928,11 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
                 <strong className="text-[#0F1419] dark:text-[#F4F0E7]">الوضع المعتمد حالياً: </strong>
                 {pauseMode === 'verse_endings' ? (
                   <span>
-                    الوقف على رؤوس الآي — يُعتبر آخر حرف في كل آية ساكناً سكوناً عارضاً للوقف؛ فتُحتسب القلقلة الكبرى والأكبر عند فواصل الآيات، ويُحتسب المد العارض للسكون.
+                    الوقف على رؤوس الآي — يُعتبر آخر حرف في كل آية ساكناً سكوناً عارضاً للوقف؛ فتُحتسب القلقلة الكبرى والأكبر عند فواصل الآيات، ويُحتسب المد العارض للسكون ومد العوض.
                   </span>
                 ) : (
                   <span>
-                    وضع الوصل (continuous) — يُجري التحليل الصوتي عبر حدود الآيات (نهاية الآية N مع بداية الآية N+1) بأحكام النون والتنوين والميم والمد المنفصل وحركات الإعراب، مع عدم احتساب السكون العارض.
+                    وضع الوصل (continuous) — يُجري التحليل الصوتي عبر حدود الآيات (نهاية الآية N مع بداية الآية N+1) بأحكام النون والتنوين والميم والمد المنفصل وحركات الإعراب، مع عدم احتساب السكون العارض أو مد العوض.
                   </span>
                 )}
               </div>
@@ -973,7 +975,7 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
             </div>
 
             <div className="p-3.5 sm:p-4 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] transition-colors">
-              <div className="text-xs font-bold font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">المدود الفرعية والعارضة</div>
+              <div className="text-xs font-bold font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">إجمالي أحداث المدود</div>
               <div className="text-2xl font-mono font-bold text-[#1A5C5C] dark:text-[#79A9A0] mt-1 tabular-nums">
                 {tajweedAnalysis.madd.total}
               </div>
@@ -1166,13 +1168,13 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
               </div>
             </div>
 
-            {/* Panel 4: أحكام المدود والتفخيم */}
+            {/* Panel 4: أحكام المدود التفصيلية */}
             <div className="p-4 sm:p-5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] transition-colors">
               <h4 className="text-sm font-bold font-sans-arabic mb-3 flex items-center justify-between text-[#0F1419] dark:text-[#F4F0E7]">
                 <span className="flex items-center gap-2">
                   <span className="w-1.5 h-3.5 bg-[#B8935F] dark:bg-[#C5A16A] rounded-xs" />
                   <Sparkles className="w-4 h-4 text-[#B8935F] dark:text-[#C5A16A]" />
-                  <span>المدود الفرعية والتفخيم والترقيق</span>
+                  <span>أحكام المدود التفصيلية</span>
                 </span>
                 <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-[4px] border border-[#B8935F]/40 bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A]">
                   {tajweedAnalysis.madd.total} مداً
@@ -1208,6 +1210,18 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
                   <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">المد العارض للسكون (عند الوقف):</span>
                   <span className="font-mono font-bold text-[#8C6B37] dark:text-[#C5A16A] tabular-nums">
                     {tajweedAnalysis.madd.maddAarid.count} موضعاً
+                  </span>
+                </div>
+                <div className="flex items-center justify-between p-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
+                  <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">مد البدل (تقدم الهمز على المد):</span>
+                  <span className="font-mono font-bold text-[#1A5C5C] dark:text-[#79A9A0] tabular-nums">
+                    {tajweedAnalysis.madd.maddBadal.count} موضعاً
+                  </span>
+                </div>
+                <div className="flex items-center justify-between p-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
+                  <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">مد العوض (عند الوقف على تنوين الفتح):</span>
+                  <span className="font-mono font-bold text-[#8C6B37] dark:text-[#C5A16A] tabular-nums">
+                    {tajweedAnalysis.madd.maddIwad.count} موضعاً
                   </span>
                 </div>
               </div>
