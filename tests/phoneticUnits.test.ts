@@ -459,10 +459,8 @@ test('8.1 الحالات القرآنية غير المحسومة تُعاد ص�
 test('9.1 جميع أصناف unresolved لا تملك phoneme ولا تدخل realizedUnitsCount ولا العدادات الصوتية، والخيشوم محصور بموضعه المثبت', () => {
   const unresolvedSamples: Array<{ text: string; options: { pauseMode: 'wasl' | 'waqf'; startMode: 'wasl' | 'ibtida' }; expectedOrigin: string; expectKhayshoom: boolean }> = [
     { text: 'مِن سِجِّيلٍ', options: { pauseMode: 'waqf', startMode: 'wasl' }, expectedOrigin: 'noon_ikhfa', expectKhayshoom: true },
-    { text: 'مِنۢ بَعْدِ', options: { pauseMode: 'waqf', startMode: 'wasl' }, expectedOrigin: 'noon_iqlab', expectKhayshoom: true },
     { text: 'مَن يَقُولُ', options: { pauseMode: 'waqf', startMode: 'wasl' }, expectedOrigin: 'noon_idgham_naqis', expectKhayshoom: true },
     { text: 'عَذَابًۭا شَدِيدًا', options: { pauseMode: 'waqf', startMode: 'wasl' }, expectedOrigin: 'tanween_ikhfa', expectKhayshoom: true },
-    { text: 'سَمِيعٌۢ بَصِيرٌ', options: { pauseMode: 'waqf', startMode: 'wasl' }, expectedOrigin: 'tanween_iqlab', expectKhayshoom: true },
     { text: 'يَوْمَئِذٍ يَصْدُرُ', options: { pauseMode: 'waqf', startMode: 'wasl' }, expectedOrigin: 'tanween_idgham_naqis', expectKhayshoom: true },
     { text: 'أَحَدٌ', options: { pauseMode: 'wasl', startMode: 'wasl' }, expectedOrigin: 'tanween_end_without_context', expectKhayshoom: false },
     { text: 'بَسَطتَ', options: { pauseMode: 'wasl', startMode: 'wasl' }, expectedOrigin: 'idgham_naqis_ta_taa', expectKhayshoom: false },
@@ -1032,8 +1030,8 @@ test('16.1 دعم المحرف القياسي آ (U+0622) في المدخلات 
 
 test('17.1 ثوابت كامل مصحف حفص في الوقف والوصل: عدم تحقق unresolved/silent/excluded وفصل العدادات الثلاثة للخيشوم والغنة', () => {
   for (const mode of [
-    { pauseMode: 'waqf' as const, startMode: 'ibtida' as const, expectedRealizedKh: 56460, expectedPendingGh: 8293, expectedGhEvents: 49180 },
-    { pauseMode: 'wasl' as const, startMode: 'ibtida' as const, expectedRealizedKh: 56966, expectedPendingGh: 9644, expectedGhEvents: 49625 }
+    { pauseMode: 'waqf' as const, startMode: 'ibtida' as const, expectedRealizedKh: 57022, expectedPendingGh: 7731, expectedGhEvents: 49742 },
+    { pauseMode: 'wasl' as const, startMode: 'ibtida' as const, expectedRealizedKh: 57539, expectedPendingGh: 9071, expectedGhEvents: 50198 }
   ]) {
     let totalRealizedKh = 0;
     let totalPendingGh = 0;
@@ -1256,4 +1254,335 @@ test('18.4 اتساق أعداد الوحدات والإحصاءات وعدم ا
     }
   }
 });
+
+// ============================================================================
+// 19. توحيد التمثيل الصوتي للإخفاء والإقلاب والإخفاء الشفوي (المرحلة 2B-2)
+// ============================================================================
+
+test('19.1 الإقلاب في النون الساكنة والتنوين يتحقق صامتاً ميمياً مع حفظ الأصل الكتابي ومصدر الغنة', () => {
+  // 2:27 مِنْ بَعْدِ (مِنۢ بَعْدِ)
+  const ayah2_27 = getAyahText(HAFS_CORPUS, 2, 27);
+  const res2_27 = analyzeAyahPhoneticUnits(ayah2_27, {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'ibtida',
+    surahNumber: 2,
+    verseNumber: 27
+  });
+  const noonIqlab2_27 = res2_27.units.find(u => u.position.wordText === 'مِنۢ' && u.orthographicBase === 'ن')!;
+  assert.ok(noonIqlab2_27, 'Expected مِنۢ in 2:27');
+  assert.equal(noonIqlab2_27.kind, 'consonant');
+  assert.equal(noonIqlab2_27.phoneme, 'م');
+  assert.equal(noonIqlab2_27.orthographicBase, 'ن');
+  assert.ok(noonIqlab2_27.originalMarks.includes('\u06E2'));
+  assert.equal(noonIqlab2_27.origin, 'noon_iqlab');
+  assert.equal(noonIqlab2_27.isRealized, true);
+  assert.equal(noonIqlab2_27.nasalOverlay.hasKhayshoomOverlap, true);
+  assert.equal(noonIqlab2_27.nasalOverlay.ghunnahSource, 'noon_sakinah_iqlab');
+
+  // 2:33 أَنۢبِئْهُم (إقلاب داخل الكلمة الواحدة)
+  const ayah2_33 = getAyahText(HAFS_CORPUS, 2, 33);
+  const res2_33 = analyzeAyahPhoneticUnits(ayah2_33, {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'ibtida',
+    surahNumber: 2,
+    verseNumber: 33
+  });
+  const anbihum = res2_33.units.filter(u => u.position.wordText === 'أَنۢبِئْهُم');
+  const anbihumIqlab = anbihum.find(u => u.origin === 'noon_iqlab')!;
+  assert.equal(anbihumIqlab.kind, 'consonant');
+  assert.equal(anbihumIqlab.phoneme, 'م');
+  assert.equal(anbihumIqlab.orthographicBase, 'ن');
+  assert.equal(anbihumIqlab.isRealized, true);
+  assert.equal(anbihumIqlab.nasalOverlay.ghunnahSource, 'noon_sakinah_iqlab');
+
+  // 2:10 أَلِيمٌۢ بِمَا (تنوين ضم بالإقلاب) و 2:95 أَبَدًۢا بِمَا (تنوين فتح بالإقلاب مع كرسي الألف)
+  const ayah2_10 = getAyahText(HAFS_CORPUS, 2, 10);
+  const res2_10 = analyzeAyahPhoneticUnits(ayah2_10, {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'ibtida',
+    surahNumber: 2,
+    verseNumber: 10
+  });
+  const tanweenIqlab2_10 = res2_10.units.find(u => u.position.wordText === 'أَلِيمٌۢ' && u.origin === 'tanween_iqlab')!;
+  assert.equal(tanweenIqlab2_10.kind, 'consonant');
+  assert.equal(tanweenIqlab2_10.phoneme, 'م');
+  assert.equal(tanweenIqlab2_10.orthographicBase, '\u064C');
+  assert.equal(tanweenIqlab2_10.isRealized, true);
+  assert.equal(tanweenIqlab2_10.nasalOverlay.hasKhayshoomOverlap, true);
+  assert.equal(tanweenIqlab2_10.nasalOverlay.ghunnahSource, 'tanween_iqlab');
+
+  const ayah2_95 = getAyahText(HAFS_CORPUS, 2, 95);
+  const res2_95 = analyzeAyahPhoneticUnits(ayah2_95, {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'ibtida',
+    surahNumber: 2,
+    verseNumber: 95
+  });
+  const abadanUnits = res2_95.units.filter(u => u.position.wordText === 'أَبَدًۢا');
+  assert.deepEqual(
+    abadanUnits.map(u => ({ kind: u.kind, phoneme: u.phoneme, origin: u.origin, base: u.orthographicBase, kh: u.nasalOverlay.hasKhayshoomOverlap, gh: u.nasalOverlay.ghunnahSource })),
+    [
+      { kind: 'consonant', phoneme: 'ء', origin: 'hamza_on_chair', base: 'أ', kh: false, gh: 'none' },
+      { kind: 'short_vowel', phoneme: 'َ', origin: 'short_fathah', base: 'َ', kh: false, gh: 'none' },
+      { kind: 'consonant', phoneme: 'ب', origin: 'base_consonant', base: 'ب', kh: false, gh: 'none' },
+      { kind: 'short_vowel', phoneme: 'َ', origin: 'short_fathah', base: 'َ', kh: false, gh: 'none' },
+      { kind: 'consonant', phoneme: 'د', origin: 'base_consonant', base: 'د', kh: false, gh: 'none' },
+      { kind: 'short_vowel', phoneme: 'َ', origin: 'tanween_short_vowel', base: 'ً', kh: false, gh: 'none' },
+      { kind: 'consonant', phoneme: 'م', origin: 'tanween_iqlab', base: 'ً', kh: true, gh: 'tanween_iqlab' },
+      { kind: 'silent', phoneme: null, origin: 'tanween_fath_alif_seat_in_wasl', base: 'ا', kh: false, gh: 'none' }
+    ]
+  );
+
+  // تحقق أن مِنۢ بَعْدِ تعد ميمين (مِ + م القلبية) وصفر نونات، وحدثي غنة (مِ + الإقلاب)
+  const minBadi = analyzeAyahPhoneticUnits('مِنۢ بَعْدِ', { riwayah: 'hafs', pauseMode: 'wasl', startMode: 'wasl' });
+  assert.equal(minBadi.summary.consonantCounts['م'], 2);
+  assert.equal(minBadi.summary.consonantCounts['ن'] || 0, 0);
+  assert.equal(minBadi.summary.realizedKhayshoomOverlapCount, 2);
+  assert.equal(minBadi.summary.pendingGhunnahContextCount, 0);
+  assert.equal(minBadi.summary.ghunnahEventsCount, 2);
+});
+
+test('19.2 الإخفاء الشفوي يتوحد بين التمثيل العثماني المجرد والسكون الصريح دون تغيير سياقات الميم الأخرى', () => {
+  // 2:8 وَمَا هُم بِمُؤْمِنِينَ (ميم عارية في الرسم العثماني)
+  const ayah2_8 = getAyahText(HAFS_CORPUS, 2, 8);
+  const res2_8 = analyzeAyahPhoneticUnits(ayah2_8, {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'ibtida',
+    surahNumber: 2,
+    verseNumber: 8
+  });
+  const humMeem = res2_8.units.find(u => u.position.wordText === 'هُم' && u.orthographicBase === 'م')!;
+  assert.equal(humMeem.kind, 'consonant');
+  assert.equal(humMeem.phoneme, 'م');
+  assert.equal(humMeem.origin, 'base_consonant');
+  assert.equal(humMeem.isRealized, true);
+  assert.equal(humMeem.nasalOverlay.hasKhayshoomOverlap, true);
+  assert.equal(humMeem.nasalOverlay.ghunnahSource, 'meem_sakinah_ikhfa');
+
+  // التمثيل بالسكون الصريح (U+0652 و U+06E1) قبل الباء يعطي الإخفاء الشفوي نفسه لا الإظهار الشفوي
+  for (const variant of ['هُمْ بِمُؤْمِنِينَ', 'هُمۡ بِمُؤْمِنِينَ']) {
+    const resVar = analyzeAyahPhoneticUnits(variant, { riwayah: 'hafs', pauseMode: 'wasl', startMode: 'wasl' });
+    const firstWordMeem = resVar.units.find(u => u.position.wordIndex === 0 && u.orthographicBase === 'م')!;
+    assert.equal(firstWordMeem.kind, 'consonant');
+    assert.equal(firstWordMeem.phoneme, 'م');
+    assert.equal(firstWordMeem.origin, 'base_consonant');
+    assert.equal(firstWordMeem.isRealized, true);
+    assert.equal(firstWordMeem.nasalOverlay.hasKhayshoomOverlap, true);
+    assert.equal(firstWordMeem.nasalOverlay.ghunnahSource, 'meem_sakinah_ikhfa');
+  }
+
+  // الإظهار الشفوي (2:25 لَهُمْ فِيهَا) والإدغام الشفوي (2:10 قُلُوبِهِم مَّرَضٌۭ) لا يتأثران
+  const izharShafawi = analyzeAyahPhoneticUnits('لَهُمْ فِيهَا', { riwayah: 'hafs', pauseMode: 'wasl', startMode: 'wasl' });
+  const izharMeem = izharShafawi.units.find(u => u.position.wordIndex === 0 && u.orthographicBase === 'م')!;
+  assert.equal(izharMeem.nasalOverlay.ghunnahSource, 'meem_sakinah_izhar');
+
+  const idghamShafawi = analyzeAyahPhoneticUnits(getAyahText(HAFS_CORPUS, 2, 10), {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'ibtida',
+    surahNumber: 2,
+    verseNumber: 10
+  });
+  const qulubihimMeem = idghamShafawi.units.find(u => u.position.wordText === 'قُلُوبِهِم' && u.position.slotIndex === 5)!;
+  assert.equal(qulubihimMeem.kind, 'silent');
+  assert.equal(qulubihimMeem.isRealized, false);
+  assert.equal(qulubihimMeem.nasalOverlay.hasKhayshoomOverlap, false);
+  assert.equal(qulubihimMeem.nasalOverlay.ghunnahSource, 'meem_sakinah_idgham');
+});
+
+test('19.3 الإخفاء الحقيقي والإدغام الناقص تبقيان unresolved، والإدغام الكامل بغنة وبغير غنة تبقيان silent دون تكرار غنة', () => {
+  // 1) الإخفاء الحقيقي: 2:3 يُنفِقُونَ و 2:17 نَارًۭا فَلَمَّآ
+  const ayah2_3 = getAyahText(HAFS_CORPUS, 2, 3);
+  const res2_3 = analyzeAyahPhoneticUnits(ayah2_3, {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'ibtida',
+    surahNumber: 2,
+    verseNumber: 3
+  });
+  const yunfiqunNoon = res2_3.units.find(u => u.position.wordText === 'يُنفِقُونَ' && u.orthographicBase === 'ن')!;
+  assert.equal(yunfiqunNoon.kind, 'unresolved');
+  assert.equal(yunfiqunNoon.phoneme, null);
+  assert.equal(yunfiqunNoon.isRealized, false);
+  assert.equal(yunfiqunNoon.origin, 'noon_ikhfa');
+  assert.equal(yunfiqunNoon.nasalOverlay.hasKhayshoomOverlap, true);
+  assert.equal(yunfiqunNoon.nasalOverlay.ghunnahSource, 'noon_sakinah_ikhfa');
+
+  const ayah2_17 = getAyahText(HAFS_CORPUS, 2, 17);
+  const res2_17 = analyzeAyahPhoneticUnits(ayah2_17, {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'ibtida',
+    surahNumber: 2,
+    verseNumber: 17
+  });
+  const naranIkhfa = res2_17.units.find(u => u.position.wordText === 'نَارًۭا' && u.origin === 'tanween_ikhfa')!;
+  assert.equal(naranIkhfa.kind, 'unresolved');
+  assert.equal(naranIkhfa.phoneme, null);
+  assert.equal(naranIkhfa.isRealized, false);
+  assert.equal(naranIkhfa.nasalOverlay.hasKhayshoomOverlap, true);
+  assert.equal(naranIkhfa.nasalOverlay.ghunnahSource, 'tanween_ikhfa');
+
+  // 2) الإدغام الناقص بغنة: 2:8 مَن يَقُولُ و 2:19 ظُلُمَٰتٌۭ وَرَعْدٌۭ
+  const ayah2_8 = getAyahText(HAFS_CORPUS, 2, 8);
+  const res2_8 = analyzeAyahPhoneticUnits(ayah2_8, {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'ibtida',
+    surahNumber: 2,
+    verseNumber: 8
+  });
+  const manYaqulNoon = res2_8.units.find(u => u.position.wordText === 'مَن' && u.orthographicBase === 'ن')!;
+  assert.equal(manYaqulNoon.kind, 'unresolved');
+  assert.equal(manYaqulNoon.phoneme, null);
+  assert.equal(manYaqulNoon.isRealized, false);
+  assert.equal(manYaqulNoon.origin, 'noon_idgham_naqis');
+  assert.equal(manYaqulNoon.nasalOverlay.hasKhayshoomOverlap, true);
+  assert.equal(manYaqulNoon.nasalOverlay.ghunnahSource, 'noon_sakinah_idgham_ghunnah');
+
+  const ayah2_19 = getAyahText(HAFS_CORPUS, 2, 19);
+  const res2_19 = analyzeAyahPhoneticUnits(ayah2_19, {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'ibtida',
+    surahNumber: 2,
+    verseNumber: 19
+  });
+  const zulumatIdgham = res2_19.units.find(u => u.position.wordText === 'ظُلُمَٰتٌۭ' && u.origin === 'tanween_idgham_naqis')!;
+  assert.equal(zulumatIdgham.kind, 'unresolved');
+  assert.equal(zulumatIdgham.phoneme, null);
+  assert.equal(zulumatIdgham.isRealized, false);
+  assert.equal(zulumatIdgham.nasalOverlay.hasKhayshoomOverlap, true);
+  assert.equal(zulumatIdgham.nasalOverlay.ghunnahSource, 'tanween_idgham_ghunnah');
+
+  // 3) الإدغام الكامل بغنة (2:19 كَصَيِّبٍۢ مِّنَ و 2:23 مِّن مِّثْلِهِۦ) — صامت ساكن بلا خيشوم والغنة مرة واحدة في المشدد التالي
+  const kasayyibTanween = res2_19.units.find(u => u.position.wordText === 'كَصَيِّبٍۢ' && u.origin === 'tanween_idgham_total')!;
+  assert.equal(kasayyibTanween.kind, 'silent');
+  assert.equal(kasayyibTanween.phoneme, null);
+  assert.equal(kasayyibTanween.isRealized, false);
+  assert.equal(kasayyibTanween.nasalOverlay.hasKhayshoomOverlap, false);
+  assert.equal(kasayyibTanween.nasalOverlay.ghunnahSource, 'tanween_idgham_ghunnah');
+
+  const kasayyibMina = analyzeAyahPhoneticUnits('كَصَيِّبٍۢ مِّنَ', { riwayah: 'hafs', pauseMode: 'wasl', startMode: 'wasl' });
+  assert.equal(kasayyibMina.summary.consonantCounts['م'], 2); // مِّ المشددة فقط
+  assert.equal(kasayyibMina.summary.consonantCounts['ن'], 1); // نَ فقط
+  assert.equal(kasayyibMina.summary.ghunnahEventsCount, 2); // مِّ (حدث واحد) + نَ (حدث واحد) دون تكرار على التنوين المدغم
+
+  // 4) الإدغام بغير غنة: 2:5 مِّن رَّبِّهِمْ و 2:2 هُدًۭى لِّلْمُتَّقِينَ
+  const ayah2_5 = getAyahText(HAFS_CORPUS, 2, 5);
+  const res2_5 = analyzeAyahPhoneticUnits(ayah2_5, {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'ibtida',
+    surahNumber: 2,
+    verseNumber: 5
+  });
+  const minRabb = res2_5.units.find(u => u.position.wordText === 'مِّن' && u.orthographicBase === 'ن')!;
+  assert.equal(minRabb.kind, 'silent');
+  assert.equal(minRabb.phoneme, null);
+  assert.equal(minRabb.isRealized, false);
+  assert.equal(minRabb.origin, 'total_idgham_into_next_shaddah');
+  assert.equal(minRabb.nasalOverlay.hasKhayshoomOverlap, false);
+  assert.equal(minRabb.nasalOverlay.ghunnahSource, 'none');
+
+  const ayah2_2 = getAyahText(HAFS_CORPUS, 2, 2);
+  const res2_2 = analyzeAyahPhoneticUnits(ayah2_2, {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'ibtida',
+    surahNumber: 2,
+    verseNumber: 2
+  });
+  const hudanLilMuttaqin = res2_2.units.find(u => u.position.wordText === 'هُدًۭى' && u.origin === 'tanween_idgham_total')!;
+  assert.equal(hudanLilMuttaqin.kind, 'silent');
+  assert.equal(hudanLilMuttaqin.phoneme, null);
+  assert.equal(hudanLilMuttaqin.isRealized, false);
+  assert.equal(hudanLilMuttaqin.nasalOverlay.hasKhayshoomOverlap, false);
+  assert.equal(hudanLilMuttaqin.nasalOverlay.ghunnahSource, 'none');
+});
+
+test('19.4 النون المنفردة ذات علامة الإقلاب واللام والراء غير المشددتين تعودان unresolved ولا تدخلان الإخفاء ولا الإدغام', () => {
+  // 1) مِنۢ منفردة (دون باء تالية): لا تفترض إقلاباً ولا تُصنف نوناً محققة، وتحتفظ بالعلامة الأصلية
+  for (const pauseMode of ['wasl', 'waqf'] as const) {
+    const isolatedIqlab = analyzeWordPhoneticUnits('مِنۢ', {
+      riwayah: 'hafs',
+      pauseMode,
+      startMode: 'wasl'
+    });
+    const noonUnit = isolatedIqlab.units.find(u => u.orthographicBase === 'ن')!;
+    assert.equal(noonUnit.kind, 'unresolved');
+    assert.equal(noonUnit.phoneme, null);
+    assert.equal(noonUnit.isRealized, false);
+    assert.ok(noonUnit.originalMarks.includes('\u06E2'));
+    assert.equal(noonUnit.nasalOverlay.hasKhayshoomOverlap, false);
+    assert.equal(noonUnit.nasalOverlay.ghunnahSource, 'none');
+    assert.equal(isolatedIqlab.summary.consonantCounts['ن'] || 0, 0);
+    assert.equal(isolatedIqlab.summary.consonantCounts['م'], 1); // الميم الأولى فقط
+  }
+
+  // 2) اللام والراء غير المشددتين بعد نون عارية أو تنوين: لا تُصنف ikhfa ولا idgham_total ولا غنة لها
+  for (const sample of ['مِن رَبِّهِمْ', 'مِن لَدُنْهُ', 'غَفُورٌ رَحِيمٌ', 'هُدًى لِلْمُتَّقِينَ']) {
+    const res = analyzeAyahPhoneticUnits(sample, {
+      riwayah: 'hafs',
+      pauseMode: 'waqf',
+      startMode: 'wasl'
+    });
+    const unres = res.units.filter(u => u.position.wordIndex === 0 && u.kind === 'unresolved');
+    assert.equal(unres.length, 1, `Expected 1 unresolved unit for unshaddah lam/ra in ${sample}`);
+    assert.equal(unres[0].origin, 'bare_letter_unclassified');
+    assert.equal(unres[0].phoneme, null);
+    assert.equal(unres[0].isRealized, false);
+    assert.notEqual(unres[0].origin, 'noon_ikhfa');
+    assert.notEqual(unres[0].origin, 'tanween_ikhfa');
+    assert.equal(unres[0].nasalOverlay.hasKhayshoomOverlap, false);
+    assert.equal(unres[0].nasalOverlay.ghunnahSource, 'none');
+    assert.equal(res.units.filter(u => u.origin === 'total_idgham_into_next_shaddah' || u.origin === 'tanween_idgham_total').length, 0);
+  }
+});
+
+test('19.5 اتساق nasalOverlay عبر كامل مصحف حفص: مطابقة صارمة بين hasKhayshoomOverlap وghunnahSource وisRealized', () => {
+  for (const pauseMode of ['waqf', 'wasl'] as const) {
+    for (const s of HAFS_CORPUS) {
+      const res = analyzeSurahPhoneticUnits(s.ayahs, s.number, {
+        riwayah: 'hafs',
+        pauseMode,
+        startMode: 'ibtida'
+      });
+      for (const u of res.units) {
+        if (u.nasalOverlay.hasKhayshoomOverlap) {
+          assert.notEqual(
+            u.nasalOverlay.ghunnahSource,
+            'none',
+            `hasKhayshoomOverlap=true must carry non-none ghunnahSource in ${s.number}:${u.position.verseNumber}`
+          );
+          if (u.isRealized) {
+            assert.equal(u.kind, 'consonant');
+            assert.ok(u.phoneme === 'ن' || u.phoneme === 'م');
+          } else {
+            assert.equal(u.kind, 'unresolved');
+            assert.equal(u.phoneme, null);
+          }
+        }
+        if (u.origin === 'noon_iqlab' || u.origin === 'tanween_iqlab') {
+          assert.equal(u.kind, 'consonant');
+          assert.equal(u.phoneme, 'م');
+          assert.equal(u.isRealized, true);
+          assert.equal(u.nasalOverlay.hasKhayshoomOverlap, true);
+        }
+        if (u.origin === 'noon_ikhfa' || u.origin === 'tanween_ikhfa') {
+          assert.equal(u.kind, 'unresolved');
+          assert.equal(u.phoneme, null);
+          assert.equal(u.isRealized, false);
+          assert.equal(u.nasalOverlay.hasKhayshoomOverlap, true);
+        }
+      }
+    }
+  }
+});
+
 

@@ -636,7 +636,7 @@ function resolveNoonOrTanweenFollowBehavior(
   nextWordFirstRealizedSlot: RawSlot | null,
   nextInSameWordSlot: RawSlot | null
 ): {
-  kind: 'izhar' | 'iltiqa_sakinayn_wasl' | 'idgham_total_no_ghunnah' | 'idgham_total_ghunnah' | 'idgham_naqis' | 'iqlab' | 'ikhfa' | 'end_of_stream';
+  kind: 'izhar' | 'iltiqa_sakinayn_wasl' | 'idgham_total_no_ghunnah' | 'idgham_total_ghunnah' | 'idgham_naqis' | 'iqlab' | 'ikhfa' | 'unverified_lam_ra' | 'end_of_stream';
   nextConsonant?: string;
 } {
   const target = nextInSameWordSlot ?? nextWordFirstRealizedSlot;
@@ -656,7 +656,7 @@ function resolveNoonOrTanweenFollowBehavior(
   if (IDGHAM_NO_GHUNNAH_LETTERS.has(targetChar)) {
     return slotHasShaddah(target)
       ? { kind: 'idgham_total_no_ghunnah', nextConsonant: targetChar }
-      : { kind: 'ikhfa', nextConsonant: targetChar }; // احتياط محافظ في حال عدم التشديد
+      : { kind: 'unverified_lam_ra', nextConsonant: targetChar };
   }
   if (IDGHAM_KAMIL_GHUNNAH_LETTERS.has(targetChar)) {
     return slotHasShaddah(target)
@@ -1853,6 +1853,7 @@ function analyzeLexicalWordItemsHafs(
 
         // ج) النون المجردة في الإقلاب / الإدغام الناقص (ي، و) / الإخفاء الحقيقي
         if (realizedConsonant === 'ن') {
+          const hasIqlabMark = slot.marks.includes(IQLAB_MEEM_TOP) || slot.marks.includes(IQLAB_MEEM_BOTTOM);
           const behavior = resolveNoonOrTanweenFollowBehavior(
             nextSpoken && nextSpoken.wordIndex !== wi ? nextSpoken.slot : null,
             nextSpoken && nextSpoken.wordIndex === wi ? nextSpoken.slot : null
@@ -1860,16 +1861,32 @@ function analyzeLexicalWordItemsHafs(
 
           if (behavior.kind === 'iqlab') {
             pushUnit({
+              kind: 'consonant',
+              phoneme: 'م',
+              orthographicBase: 'ن',
+              rawSegment: slot.rawSegment,
+              originalMarks: [...slot.marks],
+              origin: 'noon_iqlab',
+              isRealized: true,
+              geminationRole: 'none',
+              nasalOverlay: { hasKhayshoomOverlap: true, ghunnahSource: 'noon_sakinah_iqlab' },
+              reason: 'إقلاب النون الساكنة ميماً مخفاة بغنة عند الباء: الأصل الكتابي نون والصامت المتحقق صوتياً ميم مع تداخل خيشومي.'
+            });
+            continue;
+          }
+
+          if (hasIqlabMark) {
+            pushUnit({
               kind: 'unresolved',
               phoneme: null,
               orthographicBase: 'ن',
               rawSegment: slot.rawSegment,
               originalMarks: [...slot.marks],
-              origin: 'noon_iqlab',
+              origin: 'bare_letter_unclassified',
               isRealized: false,
               geminationRole: 'none',
-              nasalOverlay: { hasKhayshoomOverlap: true, ghunnahSource: 'noon_sakinah_iqlab' },
-              reason: 'إقلاب النون الساكنة ميماً مخفاة بغنة قبل الباء: يقتضي حسماً بين احتساب أصل النون أو بدلها الشفوي.'
+              nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' },
+              reason: 'نون ساكنة تحمل علامة الإقلاب دون سياق لاحق يثبت وجود الباء؛ بقيت غير محسومة مع حفظ العلامة الأصلية.'
             });
             continue;
           }
@@ -1905,24 +1922,50 @@ function analyzeLexicalWordItemsHafs(
             });
             continue;
           }
-        }
 
-        // د) الميم المجردة قبل الباء (إخفاء شفوي): مخرجها يبقى الشفتين مع تداخل الخيشوم
-        if (realizedConsonant === 'م' && targetCons === 'ب') {
-          pushUnit({
-            kind: 'consonant',
-            phoneme: 'م',
-            orthographicBase: 'م',
-            rawSegment: slot.rawSegment,
-            originalMarks: [...slot.marks],
-            origin: 'base_consonant',
-            isRealized: true,
-            geminationRole: 'none',
-            nasalOverlay: { hasKhayshoomOverlap: true, ghunnahSource: 'meem_sakinah_ikhfa' },
-            reason: 'ميم إخفاء شفوي تحتفظ بمخرجها الشفوي مع غنة متداخلة من الخيشوم.'
-          });
-          continue;
+          if (behavior.kind === 'unverified_lam_ra') {
+            pushUnit({
+              kind: 'unresolved',
+              phoneme: null,
+              orthographicBase: 'ن',
+              rawSegment: slot.rawSegment,
+              originalMarks: [...slot.marks],
+              origin: 'bare_letter_unclassified',
+              isRealized: false,
+              geminationRole: 'none',
+              nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' },
+              reason: `نون ساكنة مجردة قبل (${behavior.nextConsonant}) غير المشددة: لا تُصنَّف إخفاءً ولا يُجزم بإدغامها التام دون تشديد أو سياق قرائي.`
+            });
+            continue;
+          }
         }
+      }
+
+      // د) الميم الساكنة (المجردة في الرسم العثماني أو بالسكون الصريح) قبل الباء (إخفاء شفوي): مخرجها يبقى الشفتين مع تداخل الخيشوم
+      const nextConsForMeem = nextSpoken?.slot
+        ? (slotGetPhoneticConsonantIdentity(nextSpoken.slot) ?? nextSpoken.slot.base)
+        : null;
+      if (
+        realizedConsonant === 'م' &&
+        !shortVowel &&
+        !hasShaddah &&
+        !hasTanween &&
+        !hasDagger &&
+        nextConsForMeem === 'ب'
+      ) {
+        pushUnit({
+          kind: 'consonant',
+          phoneme: 'م',
+          orthographicBase: 'م',
+          rawSegment: slot.rawSegment,
+          originalMarks: [...slot.marks],
+          origin: 'base_consonant',
+          isRealized: true,
+          geminationRole: 'none',
+          nasalOverlay: { hasKhayshoomOverlap: true, ghunnahSource: 'meem_sakinah_ikhfa' },
+          reason: 'ميم إخفاء شفوي تحتفظ بمخرجها الشفوي مع غنة متداخلة من الخيشوم.'
+        });
+        continue;
       }
 
       // تحديد التحقق الصوتي للتاء المربوطة حسب وضع الوقف والوصل
@@ -2292,16 +2335,16 @@ function analyzeLexicalWordItemsHafs(
             });
           } else if (followBehavior.kind === 'iqlab') {
             pushUnit({
-              kind: 'unresolved',
-              phoneme: null,
+              kind: 'consonant',
+              phoneme: 'م',
               orthographicBase: tanweenMark,
               rawSegment: tanweenMark,
               originalMarks: [tanweenMark],
               origin: 'tanween_iqlab',
-              isRealized: false,
+              isRealized: true,
               geminationRole: 'none',
               nasalOverlay: { hasKhayshoomOverlap: true, ghunnahSource: 'tanween_iqlab' },
-              reason: 'تنوين إقلاب قبل الباء (ميم مخفاة بغنة): لا يُصنَّف نوناً مستقلة ويتطلب سياسة تصنيفية.'
+              reason: 'تنوين إقلاب قبل الباء: الأصل الكتابي تنوين والصامت المتحقق صوتياً ميم مخفاة بغنة مع تداخل خيشومي.'
             });
           } else if (followBehavior.kind === 'idgham_naqis') {
             pushUnit({
@@ -2328,6 +2371,19 @@ function analyzeLexicalWordItemsHafs(
               geminationRole: 'none',
               nasalOverlay: { hasKhayshoomOverlap: true, ghunnahSource: 'tanween_ikhfa' },
               reason: `تنوين إخفاء حقيقي قبل (${followBehavior.nextConsonant}): غنة خيشومية غير محسومة المخرج اللساني.`
+            });
+          } else if (followBehavior.kind === 'unverified_lam_ra') {
+            pushUnit({
+              kind: 'unresolved',
+              phoneme: null,
+              orthographicBase: tanweenMark,
+              rawSegment: tanweenMark,
+              originalMarks: [tanweenMark],
+              origin: 'bare_letter_unclassified',
+              isRealized: false,
+              geminationRole: 'none',
+              nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' },
+              reason: `تنوين قبل (${followBehavior.nextConsonant}) غير المشددة: لا يُصنَّف إخفاءً ولا يُجزم بإدغامه التام دون تشديد أو سياق قرائي.`
             });
           } else {
             // نهاية جملة في وضع الوصل دون كلمة تالية: غير محدد السياق اللاحق (لا يُفترض تداخل خيشوم دون معرفة الحرف التالي)
