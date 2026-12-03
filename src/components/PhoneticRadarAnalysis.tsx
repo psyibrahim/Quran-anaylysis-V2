@@ -73,6 +73,7 @@ interface PhoneticRadarAnalysisProps {
   onOpenInReader?: (surahNumber: number, verseNumber?: number) => void;
   unifiedSearch?: ReturnType<typeof useUnifiedSearchState>;
   riwayah?: TajweedRiwayahInput;
+  isActive?: boolean;
 }
 
 export interface TajweedSearchOptions {
@@ -114,7 +115,8 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
   onSelectSurah,
   onOpenInReader,
   unifiedSearch: externalUnifiedSearch,
-  riwayah: explicitRiwayah
+  riwayah: explicitRiwayah,
+  isActive = true
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
@@ -192,14 +194,49 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
     });
   }, [currentSurahAyahs, activeSurahNum, pauseMode, resolvedRiwayah]);
 
-  // 2b. Standalone Phonetic Units Lab ViewModel (Phase 2C-6, Hafs only, computed only in phonetic_units tab)
+  const [hasVisitedPhoneticUnits, setHasVisitedPhoneticUnits] = useState<boolean>(false);
+  React.useEffect(() => {
+    if (isActive && activeTab === 'phonetic_units') {
+      setHasVisitedPhoneticUnits(true);
+    }
+  }, [isActive, activeTab]);
+
+  const lastPhoneticUnitsCacheRef = React.useRef<{
+    ayahs: typeof currentSurahAyahs;
+    surahNumber: number;
+    pauseMode: TajweedPauseMode;
+    riwayah: TajweedRiwayahInput;
+    viewModel: PhoneticUnitsRadarViewModel;
+  } | null>(null);
+
+  // 2b. Standalone Phonetic Units Lab ViewModel (Phase 2C-6, Hafs only, computed only when active in phonetic_units tab)
   const phoneticUnitsView = useMemo<PhoneticUnitsRadarViewModel | null>(() => {
-    if (activeTab !== 'phonetic_units') return null;
-    return buildPhoneticUnitsRadarViewModel(currentSurahAyahs, activeSurahNum, {
+    if (!isActive || activeTab !== 'phonetic_units') {
+      return lastPhoneticUnitsCacheRef.current?.viewModel ?? null;
+    }
+    const cached = lastPhoneticUnitsCacheRef.current;
+    if (
+      cached &&
+      cached.ayahs === currentSurahAyahs &&
+      cached.surahNumber === activeSurahNum &&
+      cached.pauseMode === pauseMode &&
+      cached.riwayah === resolvedRiwayah
+    ) {
+      return cached.viewModel;
+    }
+    const vm = buildPhoneticUnitsRadarViewModel(currentSurahAyahs, activeSurahNum, {
       riwayah: resolvedRiwayah,
       radarPauseMode: pauseMode,
     });
-  }, [activeTab, currentSurahAyahs, activeSurahNum, pauseMode, resolvedRiwayah]);
+    lastPhoneticUnitsCacheRef.current = {
+      ayahs: currentSurahAyahs,
+      surahNumber: activeSurahNum,
+      pauseMode,
+      riwayah: resolvedRiwayah,
+      viewModel: vm,
+    };
+    return vm;
+  }, [isActive, activeTab, currentSurahAyahs, activeSurahNum, pauseMode, resolvedRiwayah]);
 
   const handleOpenAyahInReader = React.useCallback(
     (surahNum: number, verseNum?: number) => {
@@ -1401,16 +1438,18 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
       {/* ========================================================================== */}
       {/* VIEW B: STANDALONE TEXT-DERIVED PHONETIC UNITS RESEARCH LAB (PHASE 2C-6)  */}
       {/* ========================================================================== */}
-      {activeTab === 'phonetic_units' && phoneticUnitsView && (
-        <PhoneticUnitsExplorer
-          viewModel={phoneticUnitsView}
-          surah={currentSurah}
-          ayahs={currentSurahAyahs}
-          pauseMode={pauseMode}
-          unifiedSearch={unifiedSearch}
-          corpus={corpus}
-          onOpenInReader={handleOpenAyahInReader}
-        />
+      {(hasVisitedPhoneticUnits || activeTab === 'phonetic_units') && phoneticUnitsView && (
+        <div style={{ display: activeTab === 'phonetic_units' ? 'block' : 'none' }}>
+          <PhoneticUnitsExplorer
+            viewModel={phoneticUnitsView}
+            surah={currentSurah}
+            ayahs={currentSurahAyahs}
+            pauseMode={pauseMode}
+            unifiedSearch={unifiedSearch}
+            corpus={corpus}
+            onOpenInReader={handleOpenAyahInReader}
+          />
+        </div>
       )}
 
     </div>

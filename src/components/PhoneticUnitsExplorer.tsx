@@ -136,15 +136,16 @@ export const PhoneticUnitsExplorer: React.FC<PhoneticUnitsExplorerProps> = ({
   const [showQuickGuide, setShowQuickGuide] = useState<boolean>(false);
   const [showAdvancedDetails, setShowAdvancedDetails] = useState<boolean>(false);
 
-  // إعادة ضبط الصفحة والموضع المختار عند تغيير السورة أو وضع الوقف والوصل
+  // إعادة ضبط الصفحة والموضع المختار والمرشحات الخاصة بالسورة عند تغيير السورة أو وضع الوقف والوصل أو الرواية
   useEffect(() => {
     setPage(1);
     setSelectedUnitIndex(null);
     setFilters((prev) => ({
       ...prev,
       verseNumber: 'all',
+      unresolvedReason: 'all',
     }));
-  }, [viewModel.surahNumber, pauseMode]);
+  }, [viewModel.surahNumber, pauseMode, viewModel.riwayah]);
 
   // إعادة ضبط رقم الصفحة عند تغيّر أي مرشح
   useEffect(() => {

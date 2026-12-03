@@ -72,6 +72,12 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
   const terminalCategoriesCount = terminalCategories.length;
 
   const activeSubTab = view;
+  const [hasVisitedPhonetics, setHasVisitedPhonetics] = useState<boolean>(() => view === 'phonetics');
+  React.useEffect(() => {
+    if (activeSubTab === 'phonetics') {
+      setHasVisitedPhonetics(true);
+    }
+  }, [activeSubTab]);
   const [alphabetSortOrder, setAlphabetSortOrder] = useState<AlphabetSortOrder>('hijai');
   const [selectedLetter, setSelectedLetter] = useState<string | 'all'>('all');
   const [heatmapFilter, setHeatmapFilter] = useState<'all' | 'Meccan' | 'Medinan'>('all');
@@ -2110,17 +2116,20 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
       )}
 
       {/* SUB TAB: PHONETIC & TAJWEED RADAR ANALYSIS */}
-      {activeSubTab === 'phonetics' && (
-        <PhoneticRadarAnalysis
-          surahs={surahs}
-          letterStats={letterStats}
-          riwayah={activeMushaf === 'kufi' ? 'hafs' : activeMushaf === 'madani' ? 'warsh' : 'unspecified'}
-          onSelectSurah={(num) => {
-            const target = surahs.find(s => s.number === num);
-            if (target) onSelectSurah(target);
-          }}
-          onOpenInReader={onOpenInReader}
-        />
+      {(hasVisitedPhonetics || activeSubTab === 'phonetics') && (
+        <div style={{ display: activeSubTab === 'phonetics' ? 'block' : 'none' }}>
+          <PhoneticRadarAnalysis
+            surahs={surahs}
+            letterStats={letterStats}
+            riwayah={activeMushaf === 'kufi' ? 'hafs' : activeMushaf === 'madani' ? 'warsh' : 'unspecified'}
+            isActive={activeSubTab === 'phonetics'}
+            onSelectSurah={(num) => {
+              const target = surahs.find(s => s.number === num);
+              if (target) onSelectSurah(target);
+            }}
+            onOpenInReader={onOpenInReader}
+          />
+        </div>
       )}
 
       {/* SUB TAB 4: RECHARTS CUMULATIVE LETTER DISTRIBUTION */}

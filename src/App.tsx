@@ -327,16 +327,24 @@ const TAB_LABELS: Record<ActiveTab, string> = {
 
   // Derived active flags and sub-views for consolidated components
   const isLettersActive = activeTab.startsWith('letters-');
-  const lettersView = useMemo<'heatmap' | 'comparator' | 'alphabet' | 'phonetics' | 'diacritics' | 'cumulative'>(() => {
+  const activeLettersView = useMemo<'heatmap' | 'comparator' | 'alphabet' | 'phonetics' | 'diacritics' | 'cumulative' | null>(() => {
     switch (activeTab) {
+      case 'letters-heatmap': return 'heatmap';
       case 'letters-comparator': return 'comparator';
       case 'letters-extremes': return 'alphabet';
       case 'letters-phonetics': return 'phonetics';
       case 'letters-diacritics': return 'diacritics';
       case 'letters-cumulative': return 'cumulative';
-      default: return 'heatmap';
+      default: return null;
     }
   }, [activeTab]);
+  const [lastLettersView, setLastLettersView] = useState<'heatmap' | 'comparator' | 'alphabet' | 'phonetics' | 'diacritics' | 'cumulative'>('heatmap');
+  useEffect(() => {
+    if (activeLettersView !== null) {
+      setLastLettersView(activeLettersView);
+    }
+  }, [activeLettersView]);
+  const lettersView = activeLettersView ?? lastLettersView;
 
   const isSimilarityActive = activeTab.startsWith('similarity-');
   const similarityView = useMemo<'matrix' | 'closest' | 'clusters-list'>(() => {

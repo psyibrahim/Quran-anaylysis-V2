@@ -27,6 +27,7 @@ import { ThemeProvider } from '../src/context/ThemeContext';
 import { QuranCorpusProvider, useQuranCorpus } from '../src/context/QuranCorpusContext';
 import { StatisticalStandardsProvider } from '../src/context/StatisticalStandardsContext';
 import { PhoneticRadarAnalysis } from '../src/components/PhoneticRadarAnalysis';
+import { LettersLab, type LettersViewMode } from '../src/components/LettersLab';
 import type { LetterStatsData, QuranSurahCorpus, SurahData } from '../src/types';
 
 function loadJson<T>(relPath: string): T {
@@ -235,12 +236,28 @@ function installMiniDom() {
     _classes = new Set<string>();
     clientWidth = 1000;
     clientHeight = 700;
-    value = '';
+    _value = '';
     selected = false;
     constructor(tag: string, doc: any) {
       super(1, tag.toUpperCase());
       this.tagName = tag.toUpperCase();
       this.ownerDocument = doc;
+    }
+    get value(): string {
+      if (this.tagName === 'SELECT') {
+        const chosen = this.options.find((o) => o.selected);
+        if (chosen) return chosen._value;
+      }
+      return this._value;
+    }
+    set value(v: string) {
+      const s = String(v ?? '');
+      this._value = s;
+      if (this.tagName === 'SELECT') {
+        for (const o of this.options) {
+          o.selected = o._value === s;
+        }
+      }
     }
     get options(): MockElement[] {
       const result: MockElement[] = [];
@@ -1067,3 +1084,479 @@ test('5.1 مختبر الوحدات الصوتية في الواجهة: معزو
     dom.restore();
   }
 });
+
+// ============================================================================
+// 6. اختبارات المرحلة 2C-7: حفظ حالة الباحث عبر التبويبات والتنقل + التحديث السياقي
+// ============================================================================
+
+function getReactPropsFromMock(el: any): Record<string, any> | null {
+  if (!el) return null;
+  const key = Object.keys(el).find((k) => k.startsWith('__reactProps$'));
+  return key ? el[key] : null;
+}
+
+async function triggerSelectChange(selectEl: any, nextVal: string | number) {
+  await act(async () => {
+    selectEl.value = String(nextVal);
+    const props = getReactPropsFromMock(selectEl);
+    props?.onChange?.({ target: selectEl, currentTarget: selectEl });
+  });
+}
+
+async function triggerInputChange(inputEl: any, nextVal: string) {
+  await act(async () => {
+    inputEl.value = nextVal;
+    const props = getReactPropsFromMock(inputEl);
+    props?.onChange?.({ target: inputEl, currentTarget: inputEl });
+  });
+}
+
+test('6.1 السيناريو 1: الحفاظ على السورة والمرشحات والبحث والصفحة والوحدة المحددة عند التبديل بين التبويبات الفرعية', async () => {
+  const dom = installMiniDom();
+  const container = dom.doc.createElement('div');
+  dom.doc.body.appendChild(container);
+  const root = createRoot(container as any);
+
+  const Harness: React.FC = () =>
+    React.createElement(PhoneticRadarAnalysis, {
+      surahs: HAFS_SURAHS,
+      letterStats: HAFS_LETTER_STATS,
+      riwayah: 'hafs',
+    });
+
+  try {
+    await act(async () => {
+      flushSync(() => {
+        root.render(
+          React.createElement(
+            ThemeProvider,
+            null,
+            React.createElement(
+              QuranCorpusProvider,
+              null,
+              React.createElement(
+                StatisticalStandardsProvider,
+                null,
+                React.createElement(Harness)
+              )
+            )
+          )
+        );
+      });
+    });
+
+    // اختيار سورة الإخلاص (112)
+    const surahSelect = dom.findAll(container, (el) => el.tagName === 'SELECT')[0];
+    assert.ok(surahSelect);
+    await triggerSelectChange(surahSelect, 112);
+
+    // الانتقال إلى تبويب الوحدات الصوتية
+    const unitsTabBtn = dom.findAll(
+      container,
+      (el) => el.tagName === 'BUTTON' && el.textContent.trim() === 'الوحدات الصوتية'
+    )[0];
+    await act(async () => {
+      dom.click(unitsTabBtn);
+    });
+
+    // تفعيل مرشح صامت + الانتقال للصفحة 2 + التحقق من بقائها، ثم كتابة عبارة بحث واختيار وحدة من الجدول
+    const consonantBtn = dom.findAll(
+      container,
+      (el) => el.getAttribute('data-testid') === 'kind-filter-consonant'
+    )[0];
+    await act(async () => {
+      dom.click(consonantBtn);
+    });
+
+    const nextPageBtn = dom.findAll(
+      container,
+      (el) => el.getAttribute('data-testid') === 'phonetic-units-next-page'
+    )[0];
+    await act(async () => {
+      dom.click(nextPageBtn);
+    });
+    assert.ok(
+      dom
+        .findAll(container, (el) => el.getAttribute('data-testid') === 'phonetic-units-pagination-info')[0]
+        .textContent.includes('صفحة 2 من')
+    );
+
+    // التبديل للتجويد والعودة للتحقق من بقاء الصفحة 2
+    const tajweedTabBtnEarly = dom.findAll(
+      container,
+      (el) => el.tagName === 'BUTTON' && el.textContent.includes('مختبر الأحداث التجويدية السياقية')
+    )[0];
+    await act(async () => {
+      dom.click(tajweedTabBtnEarly);
+    });
+    await act(async () => {
+      dom.click(unitsTabBtn);
+    });
+    assert.ok(
+      dom
+        .findAll(container, (el) => el.getAttribute('data-testid') === 'phonetic-units-pagination-info')[0]
+        .textContent.includes('صفحة 2 من'),
+      'يجب الحفاظ على رقم الصفحة 2 عند التبديل بين التبويبات'
+    );
+
+    const searchInput = dom.findAll(
+      container,
+      (el) => el.getAttribute('data-testid') === 'phonetic-units-search-input'
+    )[0];
+    await triggerInputChange(searchInput, 'أحد');
+
+    const filteredRows = dom.findAll(
+      container,
+      (el) => el.getAttribute('data-testid')?.startsWith('phonetic-unit-row-') ?? false
+    );
+    assert.ok(filteredRows.length >= 2, 'يجب وجود وحدات صامتة مطابقة لكلمة أحد في الإخلاص');
+
+    // اختيار الصف الثاني لتمييزه عن الافتراضي
+    await act(async () => {
+      dom.click(filteredRows[1]);
+    });
+    const selectedTestIdBefore = filteredRows[1].getAttribute('data-testid');
+    const filteredCountBefore = dom
+      .findAll(container, (el) => el.getAttribute('data-testid') === 'phonetic-units-filtered-count')[0]
+      .textContent.trim();
+    const detailsBefore = dom
+      .findAll(container, (el) => el.getAttribute('data-testid') === 'selected-unit-details')[0]
+      .textContent.trim();
+
+    // الانتقال إلى تبويب التجويد ثم تبويب الصفات: المستكشف يبقى مركباً لكن مخفياً بـ display: none
+    const tajweedTabBtn = dom.findAll(
+      container,
+      (el) => el.tagName === 'BUTTON' && el.textContent.includes('مختبر الأحداث التجويدية السياقية')
+    )[0];
+    await act(async () => {
+      dom.click(tajweedTabBtn);
+    });
+
+    const explorerWrapperHidden = dom.findAll(
+      container,
+      (el) =>
+        el.tagName === 'DIV' &&
+        el.childNodes.some(
+          (c: any) => typeof c.getAttribute === 'function' && c.getAttribute('data-testid') === 'phonetic-units-explorer'
+        )
+    )[0];
+    assert.ok(explorerWrapperHidden);
+    assert.equal(explorerWrapperHidden.style.display, 'none');
+
+    // العودة إلى تبويب الوحدات الصوتية
+    await act(async () => {
+      dom.click(unitsTabBtn);
+    });
+    assert.equal(explorerWrapperHidden.style.display, 'block');
+    assert.equal(surahSelect.value, '112');
+    assert.equal(
+      dom.findAll(container, (el) => el.getAttribute('data-testid') === 'phonetic-units-search-input')[0].value,
+      'أحد'
+    );
+    assert.equal(
+      dom
+        .findAll(container, (el) => el.getAttribute('data-testid') === 'phonetic-units-filtered-count')[0]
+        .textContent.trim(),
+      filteredCountBefore
+    );
+    assert.equal(
+      dom
+        .findAll(container, (el) => el.getAttribute('data-testid') === 'selected-unit-details')[0]
+        .textContent.trim(),
+      detailsBefore
+    );
+    const activeRowAfter = dom.findAll(
+      container,
+      (el) => el.getAttribute('data-testid') === selectedTestIdBefore
+    )[0];
+    assert.ok(activeRowAfter);
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    dom.restore();
+  }
+});
+
+test('6.2 السيناريو 2 و3: الحفاظ على حالة المختبر والمستكشف عند مغادرة المختبر (القارئ / أداة أخرى) ثم العودة', async () => {
+  const dom = installMiniDom();
+  const container = dom.doc.createElement('div');
+  dom.doc.body.appendChild(container);
+  const root = createRoot(container as any);
+  const readerCalls: Array<{ s: number; v?: number }> = [];
+
+  let setOuterView!: (view: LettersViewMode) => void;
+
+  const Harness: React.FC = () => {
+    const [view, setView] = React.useState<LettersViewMode>('phonetics');
+    setOuterView = setView;
+    return React.createElement(LettersLab, {
+      surahs: HAFS_SURAHS,
+      letterStats: HAFS_LETTER_STATS,
+      view,
+      onSelectSurah: () => {},
+      onOpenInReader: (s: number, v?: number) => {
+        readerCalls.push({ s, v });
+      },
+    });
+  };
+
+  try {
+    await act(async () => {
+      flushSync(() => {
+        root.render(
+          React.createElement(
+            ThemeProvider,
+            null,
+            React.createElement(
+              QuranCorpusProvider,
+              null,
+              React.createElement(
+                StatisticalStandardsProvider,
+                null,
+                React.createElement(Harness)
+              )
+            )
+          )
+        );
+      });
+    });
+
+    // اختيار سورة البقرة (2)
+    const surahSelect = dom.findAll(container, (el) => el.tagName === 'SELECT')[0];
+    await triggerSelectChange(surahSelect, 2);
+
+    // الانتقال إلى تبويب الوحدات الصوتية
+    const unitsTabBtn = dom.findAll(
+      container,
+      (el) => el.tagName === 'BUTTON' && el.textContent.trim() === 'الوحدات الصوتية'
+    )[0];
+    await act(async () => {
+      dom.click(unitsTabBtn);
+    });
+
+    // اختيار الآية 255 + مرشح صامت + بحث عن "الله"
+    const verseSelect = dom.findAll(
+      container,
+      (el) => el.getAttribute('data-testid') === 'filter-verse'
+    )[0];
+    await triggerSelectChange(verseSelect, '255');
+
+    const consonantBtn = dom.findAll(
+      container,
+      (el) => el.getAttribute('data-testid') === 'kind-filter-consonant'
+    )[0];
+    await act(async () => {
+      dom.click(consonantBtn);
+    });
+
+    const searchInput = dom.findAll(
+      container,
+      (el) => el.getAttribute('data-testid') === 'phonetic-units-search-input'
+    )[0];
+    await triggerInputChange(searchInput, 'الله');
+
+    const rowsBefore = dom.findAll(
+      container,
+      (el) => el.getAttribute('data-testid')?.startsWith('phonetic-unit-row-') ?? false
+    );
+    assert.ok(rowsBefore.length >= 2, 'يجب وجود عدة وحدات صامتة مطابقة في آية الكرسي');
+    await act(async () => {
+      dom.click(rowsBefore[1]);
+    });
+
+    const filteredCountBefore = dom
+      .findAll(container, (el) => el.getAttribute('data-testid') === 'phonetic-units-filtered-count')[0]
+      .textContent.trim();
+    const detailsBefore = dom
+      .findAll(container, (el) => el.getAttribute('data-testid') === 'selected-unit-details')[0]
+      .textContent.trim();
+
+    // فتح الآية في القارئ
+    const openReaderBtn = dom.findAll(
+      container,
+      (el) => el.getAttribute('data-testid') === 'phonetic-units-open-reader'
+    )[0];
+    await act(async () => {
+      dom.click(openReaderBtn);
+    });
+    assert.deepEqual(readerCalls, [{ s: 2, v: 255 }]);
+
+    // محاكاة الانتقال إلى عرض فرعي آخر داخل LettersLab (أو إخفاء المختبر عند زيارة القارئ/أداة أخرى) ثم العودة
+    await act(async () => {
+      setOuterView('heatmap');
+    });
+    await act(async () => {
+      setOuterView('phonetics');
+    });
+
+    assert.equal(surahSelect.value, '2');
+    assert.equal(
+      dom.findAll(container, (el) => el.getAttribute('data-testid') === 'filter-verse')[0].value,
+      '255'
+    );
+    assert.equal(
+      dom.findAll(container, (el) => el.getAttribute('data-testid') === 'phonetic-units-search-input')[0].value,
+      'الله'
+    );
+    assert.equal(
+      dom
+        .findAll(container, (el) => el.getAttribute('data-testid') === 'phonetic-units-filtered-count')[0]
+        .textContent.trim(),
+      filteredCountBefore
+    );
+    assert.equal(
+      dom
+        .findAll(container, (el) => el.getAttribute('data-testid') === 'selected-unit-details')[0]
+        .textContent.trim(),
+      detailsBefore
+    );
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    dom.restore();
+  }
+});
+
+test('6.3 السيناريو 4: التغيير المقصود للسورة أو وضع الوقف والوصل أو الرواية يحدث البيانات فوراً دون نتائج قديمة', async () => {
+  const dom = installMiniDom();
+  const container = dom.doc.createElement('div');
+  dom.doc.body.appendChild(container);
+  const root = createRoot(container as any);
+  let corpusApi!: ReturnType<typeof useQuranCorpus>;
+
+  const Harness: React.FC = () => {
+    corpusApi = useQuranCorpus();
+    const isMadani = corpusApi.activeMushaf === 'madani';
+    return React.createElement(PhoneticRadarAnalysis, {
+      surahs: isMadani ? WARSH_SURAHS : HAFS_SURAHS,
+      letterStats: isMadani ? WARSH_LETTER_STATS : HAFS_LETTER_STATS,
+      riwayah: isMadani ? 'warsh' : 'hafs',
+    });
+  };
+
+  try {
+    await act(async () => {
+      flushSync(() => {
+        root.render(
+          React.createElement(
+            ThemeProvider,
+            null,
+            React.createElement(
+              QuranCorpusProvider,
+              null,
+              React.createElement(
+                StatisticalStandardsProvider,
+                null,
+                React.createElement(Harness)
+              )
+            )
+          )
+        );
+      });
+    });
+
+    const surahSelect = dom.findAll(container, (el) => el.tagName === 'SELECT')[0];
+    await triggerSelectChange(surahSelect, 2);
+
+    const unitsTabBtn = dom.findAll(
+      container,
+      (el) => el.tagName === 'BUTTON' && el.textContent.trim() === 'الوحدات الصوتية'
+    )[0];
+    await act(async () => {
+      dom.click(unitsTabBtn);
+    });
+
+    // تصفية على الآية 255
+    const verseSelect = dom.findAll(
+      container,
+      (el) => el.getAttribute('data-testid') === 'filter-verse'
+    )[0];
+    await triggerSelectChange(verseSelect, '255');
+    assert.equal(verseSelect.value, '255');
+    const baqarahAyah255Vm = buildPhoneticUnitsRadarViewModel(getSurahAyahs(2), 2, {
+      riwayah: 'hafs',
+      radarPauseMode: 'verse_endings',
+    });
+    const ayah255Count = baqarahAyah255Vm.units.filter((r) => r.position.verseNumber === 255).length;
+    assert.ok(
+      dom
+        .findAll(container, (el) => el.getAttribute('data-testid') === 'phonetic-units-filtered-count')[0]
+        .textContent.includes(`النتائج المعروضة: ${ayah255Count.toLocaleString()} من`)
+    );
+
+    // 1) تبديل وضع الوقف والوصل -> تتحدث النتائج ويعاد ضبط مرشح الآية والوحدة المختارة
+    const continuousBtn = dom.findAll(
+      container,
+      (el) => el.tagName === 'BUTTON' && el.textContent.includes('الوصل التام')
+    )[0];
+    await act(async () => {
+      dom.click(continuousBtn);
+    });
+    assert.equal(
+      dom.findAll(container, (el) => el.getAttribute('data-testid') === 'filter-verse')[0].value,
+      'all'
+    );
+    assert.ok(
+      dom
+        .findAll(container, (el) => el.getAttribute('data-testid') === 'phonetic-units-reading-context')[0]
+        .textContent.includes('الوصل التام')
+    );
+    const baqarahWaslVm = buildPhoneticUnitsRadarViewModel(getSurahAyahs(2), 2, {
+      riwayah: 'hafs',
+      radarPauseMode: 'continuous',
+    });
+    assert.ok(
+      dom
+        .findAll(container, (el) => el.getAttribute('data-testid') === 'phonetic-units-filtered-count')[0]
+        .textContent.includes(`النتائج المعروضة: ${baqarahWaslVm.units.length.toLocaleString()} من`)
+    );
+
+    // 2) تغيير السورة إلى الإخلاص (112) -> تختفي أرقام البقرة وتظهر أرقام الإخلاص فوراً
+    await triggerSelectChange(surahSelect, 112);
+    const ikhlasWaslVm = buildPhoneticUnitsRadarViewModel(getSurahAyahs(112), 112, {
+      riwayah: 'hafs',
+      radarPauseMode: 'continuous',
+    });
+    assert.ok(
+      dom
+        .findAll(container, (el) => el.getAttribute('data-testid') === 'phonetic-units-explorer')[0]
+        .textContent.includes(`${ikhlasWaslVm.totalUnitsEmitted.toLocaleString()} وحدة`)
+    );
+    assert.equal(
+      dom.findAll(container, (el) => el.getAttribute('data-testid') === 'filter-verse')[0].value,
+      'all'
+    );
+
+    // 3) التبديل إلى ورش ثم العودة إلى حفص -> اختفاء التحليل في ورش وعودة الإخلاص دقيقة في حفص
+    await act(async () => {
+      corpusApi.setActiveMushaf('madani');
+    });
+    assert.equal(
+      dom.findAll(container, (el) => el.getAttribute('data-testid') === 'phonetic-units-unsupported-notice')
+        .length,
+      1
+    );
+
+    await act(async () => {
+      corpusApi.setActiveMushaf('kufi');
+    });
+    assert.equal(
+      dom.findAll(container, (el) => el.getAttribute('data-testid') === 'phonetic-units-unsupported-notice')
+        .length,
+      0
+    );
+    assert.ok(
+      dom
+        .findAll(container, (el) => el.getAttribute('data-testid') === 'phonetic-units-explorer')[0]
+        .textContent.includes(`${ikhlasWaslVm.totalUnitsEmitted.toLocaleString()} وحدة`)
+    );
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    dom.restore();
+  }
+});
+
