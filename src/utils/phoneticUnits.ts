@@ -438,6 +438,7 @@ function splitWordIntoSlots(cleanWord: string): RawSlot[] {
     const baseStart = i;
     const baseMarks: string[] = [];
     let j = i + 1;
+    let handledBySpecialMark = false;
 
     while (j < chars.length && isDiacriticChar(chars[j])) {
       const m = chars[j];
@@ -462,6 +463,7 @@ function splitWordIntoSlots(cleanWord: string): RawSlot[] {
         // بعد نۨ لا توجد عادة حركات لها ولكن نكمل لو وجد شيء غير عادي
         i = j - 1;
         baseMarks.length = 0;
+        handledBySpecialMark = true;
         break;
       }
 
@@ -490,6 +492,7 @@ function splitWordIntoSlots(cleanWord: string): RawSlot[] {
         j = k;
         i = k - 1;
         baseMarks.length = 0;
+        handledBySpecialMark = true;
         break;
       }
 
@@ -518,6 +521,7 @@ function splitWordIntoSlots(cleanWord: string): RawSlot[] {
         j = k;
         i = k - 1;
         baseMarks.length = 0;
+        handledBySpecialMark = true;
         break;
       }
 
@@ -526,8 +530,7 @@ function splitWordIntoSlots(cleanWord: string): RawSlot[] {
     }
 
     // في الحالات العادية التي لم تنكسر مبكراً بسبب همزة تركيبية أو علامة مستقلة
-    if (i < j && slots[slots.length - 1]?.rawSegment !== chars.slice(baseStart, j).join('') &&
-        !chars.slice(baseStart, j).some(c => c === SMALL_NOON || c === SMALL_WAW || c === SMALL_YAA || ((c === HAMZA_ABOVE || c === HAMZA_BELOW) && ch !== TATWEEL))) {
+    if (!handledBySpecialMark) {
       slots.push({
         slotIndex: slots.length,
         base: ch,

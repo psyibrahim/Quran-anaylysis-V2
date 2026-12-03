@@ -1030,8 +1030,8 @@ test('16.1 دعم المحرف القياسي آ (U+0622) في المدخلات 
 
 test('17.1 ثوابت كامل مصحف حفص في الوقف والوصل: عدم تحقق unresolved/silent/excluded وفصل العدادات الثلاثة للخيشوم والغنة', () => {
   for (const mode of [
-    { pauseMode: 'waqf' as const, startMode: 'ibtida' as const, expectedRealizedKh: 57022, expectedPendingGh: 7731, expectedGhEvents: 49742 },
-    { pauseMode: 'wasl' as const, startMode: 'ibtida' as const, expectedRealizedKh: 57537, expectedPendingGh: 9071, expectedGhEvents: 50196 }
+    { pauseMode: 'waqf' as const, startMode: 'ibtida' as const, expectedRealizedKh: 57049, expectedPendingGh: 7731, expectedGhEvents: 49769 },
+    { pauseMode: 'wasl' as const, startMode: 'ibtida' as const, expectedRealizedKh: 57564, expectedPendingGh: 9071, expectedGhEvents: 50223 }
   ]) {
     let totalRealizedKh = 0;
     let totalPendingGh = 0;
@@ -1962,6 +1962,210 @@ test('21.3 مسح الحالات الـ 176 للشدة الأولية في ال�
 
   assert.equal(verifiedSingleAyahs, 176);
 });
+
+// ============================================================================
+// 22. دقة مواقع الخانات (slotIndex) والحفاظ على الخانات المتجاورة المتطابقة (المرحلة 2C-5)
+// ============================================================================
+
+test('22.1 الكلمات الـ 28 المتأثرة بحرفي اللين: استعادة الخانات المسقطة وثبات slotIndex لكل خانة', () => {
+  const cases28: Array<{
+    sn: number;
+    an: number;
+    wordIndex: number;
+    wordText: string;
+    expectedLeenPhoneme: 'و' | 'ي';
+    expectedLeenSlot: number;
+    expectedDistinctSlots: Array<{ slotIndex: number; rawSegment: string }>;
+  }> = [
+    { sn: 2, an: 79, wordIndex: 20, wordText: 'وَوَيْلٌۭ', expectedLeenPhoneme: 'ي', expectedLeenSlot: 2, expectedDistinctSlots: [{ slotIndex: 0, rawSegment: 'وَ' }, { slotIndex: 1, rawSegment: 'وَ' }, { slotIndex: 2, rawSegment: 'يْ' }, { slotIndex: 3, rawSegment: 'لٌۭ' }] },
+    { sn: 3, an: 64, wordIndex: 7, wordText: 'بَيْنَنَا', expectedLeenPhoneme: 'ي', expectedLeenSlot: 1, expectedDistinctSlots: [{ slotIndex: 0, rawSegment: 'بَ' }, { slotIndex: 1, rawSegment: 'يْ' }, { slotIndex: 2, rawSegment: 'نَ' }, { slotIndex: 3, rawSegment: 'نَ' }, { slotIndex: 4, rawSegment: 'ا' }] },
+    { sn: 4, an: 32, wordIndex: 1, wordText: 'تَتَمَنَّوْا۟', expectedLeenPhoneme: 'و', expectedLeenSlot: 4, expectedDistinctSlots: [{ slotIndex: 0, rawSegment: 'تَ' }, { slotIndex: 1, rawSegment: 'تَ' }, { slotIndex: 2, rawSegment: 'مَ' }, { slotIndex: 3, rawSegment: 'نَّ' }, { slotIndex: 4, rawSegment: 'وْ' }, { slotIndex: 5, rawSegment: 'ا۟' }] },
+    { sn: 4, an: 92, wordIndex: 52, wordText: 'مُتَتَابِعَيْنِ', expectedLeenPhoneme: 'ي', expectedLeenSlot: 6, expectedDistinctSlots: [{ slotIndex: 0, rawSegment: 'مُ' }, { slotIndex: 1, rawSegment: 'تَ' }, { slotIndex: 2, rawSegment: 'تَ' }, { slotIndex: 3, rawSegment: 'ا' }, { slotIndex: 4, rawSegment: 'بِ' }, { slotIndex: 5, rawSegment: 'عَ' }, { slotIndex: 6, rawSegment: 'يْ' }, { slotIndex: 7, rawSegment: 'نِ' }] },
+    { sn: 5, an: 25, wordIndex: 9, wordText: 'بَيْنَنَا', expectedLeenPhoneme: 'ي', expectedLeenSlot: 1, expectedDistinctSlots: [{ slotIndex: 0, rawSegment: 'بَ' }, { slotIndex: 1, rawSegment: 'يْ' }, { slotIndex: 2, rawSegment: 'نَ' }, { slotIndex: 3, rawSegment: 'نَ' }, { slotIndex: 4, rawSegment: 'ا' }] },
+    { sn: 7, an: 87, wordIndex: 15, wordText: 'بَيْنَنَا', expectedLeenPhoneme: 'ي', expectedLeenSlot: 1, expectedDistinctSlots: [{ slotIndex: 0, rawSegment: 'بَ' }, { slotIndex: 1, rawSegment: 'يْ' }, { slotIndex: 2, rawSegment: 'نَ' }, { slotIndex: 3, rawSegment: 'نَ' }, { slotIndex: 4, rawSegment: 'ا' }] },
+    { sn: 7, an: 89, wordIndex: 35, wordText: 'بَيْنَنَا', expectedLeenPhoneme: 'ي', expectedLeenSlot: 1, expectedDistinctSlots: [{ slotIndex: 0, rawSegment: 'بَ' }, { slotIndex: 1, rawSegment: 'يْ' }, { slotIndex: 2, rawSegment: 'نَ' }, { slotIndex: 3, rawSegment: 'نَ' }, { slotIndex: 4, rawSegment: 'ا' }] },
+    { sn: 10, an: 29, wordIndex: 3, wordText: 'بَيْنَنَا', expectedLeenPhoneme: 'ي', expectedLeenSlot: 1, expectedDistinctSlots: [{ slotIndex: 0, rawSegment: 'بَ' }, { slotIndex: 1, rawSegment: 'يْ' }, { slotIndex: 2, rawSegment: 'نَ' }, { slotIndex: 3, rawSegment: 'نَ' }, { slotIndex: 4, rawSegment: 'ا' }] },
+    { sn: 11, an: 52, wordIndex: 15, wordText: 'تَتَوَلَّوْا۟', expectedLeenPhoneme: 'و', expectedLeenSlot: 4, expectedDistinctSlots: [{ slotIndex: 0, rawSegment: 'تَ' }, { slotIndex: 1, rawSegment: 'تَ' }, { slotIndex: 2, rawSegment: 'وَ' }, { slotIndex: 3, rawSegment: 'لَّ' }, { slotIndex: 4, rawSegment: 'وْ' }, { slotIndex: 5, rawSegment: 'ا۟' }] },
+    { sn: 14, an: 2, wordIndex: 9, wordText: 'وَوَيْلٌۭ', expectedLeenPhoneme: 'ي', expectedLeenSlot: 2, expectedDistinctSlots: [{ slotIndex: 0, rawSegment: 'وَ' }, { slotIndex: 1, rawSegment: 'وَ' }, { slotIndex: 2, rawSegment: 'يْ' }, { slotIndex: 3, rawSegment: 'لٌۭ' }] },
+    { sn: 18, an: 94, wordIndex: 16, wordText: 'بَيْنَنَا', expectedLeenPhoneme: 'ي', expectedLeenSlot: 1, expectedDistinctSlots: [{ slotIndex: 0, rawSegment: 'بَ' }, { slotIndex: 1, rawSegment: 'يْ' }, { slotIndex: 2, rawSegment: 'نَ' }, { slotIndex: 3, rawSegment: 'نَ' }, { slotIndex: 4, rawSegment: 'ا' }] },
+    { sn: 20, an: 58, wordIndex: 4, wordText: 'بَيْنَنَا', expectedLeenPhoneme: 'ي', expectedLeenSlot: 1, expectedDistinctSlots: [{ slotIndex: 0, rawSegment: 'بَ' }, { slotIndex: 1, rawSegment: 'يْ' }, { slotIndex: 2, rawSegment: 'نَ' }, { slotIndex: 3, rawSegment: 'نَ' }, { slotIndex: 4, rawSegment: 'ا' }] },
+    { sn: 29, an: 8, wordIndex: 0, wordText: 'وَوَصَّيْنَا', expectedLeenPhoneme: 'ي', expectedLeenSlot: 3, expectedDistinctSlots: [{ slotIndex: 0, rawSegment: 'وَ' }, { slotIndex: 1, rawSegment: 'وَ' }, { slotIndex: 2, rawSegment: 'صَّ' }, { slotIndex: 3, rawSegment: 'يْ' }, { slotIndex: 4, rawSegment: 'نَ' }, { slotIndex: 5, rawSegment: 'ا' }] },
+    { sn: 31, an: 14, wordIndex: 0, wordText: 'وَوَصَّيْنَا', expectedLeenPhoneme: 'ي', expectedLeenSlot: 3, expectedDistinctSlots: [{ slotIndex: 0, rawSegment: 'وَ' }, { slotIndex: 1, rawSegment: 'وَ' }, { slotIndex: 2, rawSegment: 'صَّ' }, { slotIndex: 3, rawSegment: 'يْ' }, { slotIndex: 4, rawSegment: 'نَ' }, { slotIndex: 5, rawSegment: 'ا' }] },
+    { sn: 34, an: 26, wordIndex: 2, wordText: 'بَيْنَنَا', expectedLeenPhoneme: 'ي', expectedLeenSlot: 1, expectedDistinctSlots: [{ slotIndex: 0, rawSegment: 'بَ' }, { slotIndex: 1, rawSegment: 'يْ' }, { slotIndex: 2, rawSegment: 'نَ' }, { slotIndex: 3, rawSegment: 'نَ' }, { slotIndex: 4, rawSegment: 'ا' }] },
+    { sn: 34, an: 26, wordIndex: 6, wordText: 'بَيْنَنَا', expectedLeenPhoneme: 'ي', expectedLeenSlot: 1, expectedDistinctSlots: [{ slotIndex: 0, rawSegment: 'بَ' }, { slotIndex: 1, rawSegment: 'يْ' }, { slotIndex: 2, rawSegment: 'نَ' }, { slotIndex: 3, rawSegment: 'نَ' }, { slotIndex: 4, rawSegment: 'ا' }] },
+    { sn: 37, an: 59, wordIndex: 1, wordText: 'مَوْتَتَنَا', expectedLeenPhoneme: 'و', expectedLeenSlot: 1, expectedDistinctSlots: [{ slotIndex: 0, rawSegment: 'مَ' }, { slotIndex: 1, rawSegment: 'وْ' }, { slotIndex: 2, rawSegment: 'تَ' }, { slotIndex: 3, rawSegment: 'تَ' }, { slotIndex: 4, rawSegment: 'نَ' }, { slotIndex: 5, rawSegment: 'ا' }] },
+    { sn: 38, an: 22, wordIndex: 15, wordText: 'بَيْنَنَا', expectedLeenPhoneme: 'ي', expectedLeenSlot: 1, expectedDistinctSlots: [{ slotIndex: 0, rawSegment: 'بَ' }, { slotIndex: 1, rawSegment: 'يْ' }, { slotIndex: 2, rawSegment: 'نَ' }, { slotIndex: 3, rawSegment: 'نَ' }, { slotIndex: 4, rawSegment: 'ا' }] },
+    { sn: 41, an: 6, wordIndex: 14, wordText: 'وَوَيْلٌۭ', expectedLeenPhoneme: 'ي', expectedLeenSlot: 2, expectedDistinctSlots: [{ slotIndex: 0, rawSegment: 'وَ' }, { slotIndex: 1, rawSegment: 'وَ' }, { slotIndex: 2, rawSegment: 'يْ' }, { slotIndex: 3, rawSegment: 'لٌۭ' }] },
+    { sn: 42, an: 15, wordIndex: 27, wordText: 'بَيْنَنَا', expectedLeenPhoneme: 'ي', expectedLeenSlot: 1, expectedDistinctSlots: [{ slotIndex: 0, rawSegment: 'بَ' }, { slotIndex: 1, rawSegment: 'يْ' }, { slotIndex: 2, rawSegment: 'نَ' }, { slotIndex: 3, rawSegment: 'نَ' }, { slotIndex: 4, rawSegment: 'ا' }] },
+    { sn: 42, an: 15, wordIndex: 31, wordText: 'بَيْنَنَا', expectedLeenPhoneme: 'ي', expectedLeenSlot: 1, expectedDistinctSlots: [{ slotIndex: 0, rawSegment: 'بَ' }, { slotIndex: 1, rawSegment: 'يْ' }, { slotIndex: 2, rawSegment: 'نَ' }, { slotIndex: 3, rawSegment: 'نَ' }, { slotIndex: 4, rawSegment: 'ا' }] },
+    { sn: 46, an: 15, wordIndex: 0, wordText: 'وَوَصَّيْنَا', expectedLeenPhoneme: 'ي', expectedLeenSlot: 3, expectedDistinctSlots: [{ slotIndex: 0, rawSegment: 'وَ' }, { slotIndex: 1, rawSegment: 'وَ' }, { slotIndex: 2, rawSegment: 'صَّ' }, { slotIndex: 3, rawSegment: 'يْ' }, { slotIndex: 4, rawSegment: 'نَ' }, { slotIndex: 5, rawSegment: 'ا' }] },
+    { sn: 47, an: 38, wordIndex: 21, wordText: 'تَتَوَلَّوْا۟', expectedLeenPhoneme: 'و', expectedLeenSlot: 4, expectedDistinctSlots: [{ slotIndex: 0, rawSegment: 'تَ' }, { slotIndex: 1, rawSegment: 'تَ' }, { slotIndex: 2, rawSegment: 'وَ' }, { slotIndex: 3, rawSegment: 'لَّ' }, { slotIndex: 4, rawSegment: 'وْ' }, { slotIndex: 5, rawSegment: 'ا۟' }] },
+    { sn: 48, an: 16, wordIndex: 20, wordText: 'تَتَوَلَّوْا۟', expectedLeenPhoneme: 'و', expectedLeenSlot: 4, expectedDistinctSlots: [{ slotIndex: 0, rawSegment: 'تَ' }, { slotIndex: 1, rawSegment: 'تَ' }, { slotIndex: 2, rawSegment: 'وَ' }, { slotIndex: 3, rawSegment: 'لَّ' }, { slotIndex: 4, rawSegment: 'وْ' }, { slotIndex: 5, rawSegment: 'ا۟' }] },
+    { sn: 58, an: 4, wordIndex: 5, wordText: 'مُتَتَابِعَيْنِ', expectedLeenPhoneme: 'ي', expectedLeenSlot: 6, expectedDistinctSlots: [{ slotIndex: 0, rawSegment: 'مُ' }, { slotIndex: 1, rawSegment: 'تَ' }, { slotIndex: 2, rawSegment: 'تَ' }, { slotIndex: 3, rawSegment: 'ا' }, { slotIndex: 4, rawSegment: 'بِ' }, { slotIndex: 5, rawSegment: 'عَ' }, { slotIndex: 6, rawSegment: 'يْ' }, { slotIndex: 7, rawSegment: 'نِ' }] },
+    { sn: 58, an: 9, wordIndex: 6, wordText: 'تَتَنَٰجَوْا۟', expectedLeenPhoneme: 'و', expectedLeenSlot: 4, expectedDistinctSlots: [{ slotIndex: 0, rawSegment: 'تَ' }, { slotIndex: 1, rawSegment: 'تَ' }, { slotIndex: 2, rawSegment: 'نَٰ' }, { slotIndex: 3, rawSegment: 'جَ' }, { slotIndex: 4, rawSegment: 'وْ' }, { slotIndex: 5, rawSegment: 'ا۟' }] },
+    { sn: 60, an: 4, wordIndex: 23, wordText: 'بَيْنَنَا', expectedLeenPhoneme: 'ي', expectedLeenSlot: 1, expectedDistinctSlots: [{ slotIndex: 0, rawSegment: 'بَ' }, { slotIndex: 1, rawSegment: 'يْ' }, { slotIndex: 2, rawSegment: 'نَ' }, { slotIndex: 3, rawSegment: 'نَ' }, { slotIndex: 4, rawSegment: 'ا' }] },
+    { sn: 60, an: 13, wordIndex: 4, wordText: 'تَتَوَلَّوْا۟', expectedLeenPhoneme: 'و', expectedLeenSlot: 4, expectedDistinctSlots: [{ slotIndex: 0, rawSegment: 'تَ' }, { slotIndex: 1, rawSegment: 'تَ' }, { slotIndex: 2, rawSegment: 'وَ' }, { slotIndex: 3, rawSegment: 'لَّ' }, { slotIndex: 4, rawSegment: 'وْ' }, { slotIndex: 5, rawSegment: 'ا۟' }] }
+  ];
+
+  assert.equal(cases28.length, 28);
+
+  for (const c of cases28) {
+    const ayahText = getAyahText(HAFS_CORPUS, c.sn, c.an);
+    const res = analyzeAyahPhoneticUnits(ayahText, {
+      riwayah: 'hafs',
+      pauseMode: 'waqf',
+      startMode: 'ibtida',
+      surahNumber: c.sn,
+      verseNumber: c.an
+    });
+    const wordUnits = res.units.filter(u => u.position.wordIndex === c.wordIndex);
+    assert.ok(wordUnits.length > 0, `Expected units for ${c.sn}:${c.an}#${c.wordIndex}`);
+    assert.equal(wordUnits[0].position.wordText, c.wordText);
+
+    const leenUnits = wordUnits.filter(u => u.kind === 'leen');
+    assert.equal(leenUnits.length, 1);
+    assert.equal(leenUnits[0].phoneme, c.expectedLeenPhoneme);
+    assert.equal(leenUnits[0].position.slotIndex, c.expectedLeenSlot);
+
+    const uniqueSlotIndices = Array.from(new Set(wordUnits.map(u => u.position.slotIndex))).sort((a, b) => a - b);
+    assert.deepEqual(
+      uniqueSlotIndices,
+      c.expectedDistinctSlots.map(s => s.slotIndex),
+      `Expected contiguous restored slots in ${c.sn}:${c.an} ${c.wordText}`
+    );
+
+    const primaryBySlot = uniqueSlotIndices.map(idx => {
+      const u =
+        wordUnits.find(x => x.position.slotIndex === idx && x.kind !== 'short_vowel') ??
+        wordUnits.find(x => x.position.slotIndex === idx)!;
+      return { slotIndex: idx, rawSegment: u.rawSegment };
+    });
+    assert.deepEqual(
+      primaryBySlot,
+      c.expectedDistinctSlots,
+      `Expected exact rawSegment alignment per slot in ${c.sn}:${c.an} ${c.wordText}`
+    );
+  }
+});
+
+test('22.2 عدم إسقاط الحروف المتجاورة المتطابقة متى مثلت خانات كتابية مستقلة واستقرار slotIndex للخانات التالية', () => {
+  const nan = analyzeWordPhoneticUnits('سُنَنَ', { riwayah: 'hafs', pauseMode: 'wasl', startMode: 'ibtida' });
+  assert.deepEqual(
+    nan.units.map(u => ({ slot: u.position.slotIndex, kind: u.kind, phoneme: u.phoneme })),
+    [
+      { slot: 0, kind: 'consonant', phoneme: 'س' },
+      { slot: 0, kind: 'short_vowel', phoneme: 'ُ' },
+      { slot: 1, kind: 'consonant', phoneme: 'ن' },
+      { slot: 1, kind: 'short_vowel', phoneme: 'َ' },
+      { slot: 2, kind: 'consonant', phoneme: 'ن' },
+      { slot: 2, kind: 'short_vowel', phoneme: 'َ' }
+    ]
+  );
+
+  const wujuhuhum = analyzeWordPhoneticUnits('وُجُوهُهُمْ', { riwayah: 'hafs', pauseMode: 'waqf', startMode: 'ibtida' });
+  const hSlots = wujuhuhum.units.filter(u => u.kind === 'consonant' && u.phoneme === 'ه').map(u => u.position.slotIndex);
+  assert.deepEqual(hSlots, [3, 4]);
+  assert.equal(wujuhuhum.units.find(u => u.kind === 'consonant' && u.phoneme === 'م')?.position.slotIndex, 5);
+
+  const twoBareLetters = analyzeWordPhoneticUnits('نن', { riwayah: 'hafs', pauseMode: 'waqf', startMode: 'ibtida' });
+  const bareSlots = twoBareLetters.units.filter(u => u.orthographicBase === 'ن').map(u => u.position.slotIndex);
+  assert.deepEqual(bareSlots, [0, 1]);
+});
+
+test('22.3 ثبات تصنيفات اللين في الحالات المرجعية الأربعة (68:6، 83:3، 12:87، 18:23) وقفاً ووصلاً', () => {
+  for (const pauseMode of ['waqf', 'wasl'] as const) {
+    // 1) 68:6 — بِأَييِّكُمُ (الياء الأولى unresolved، الثانية مشددة مكسورة، لا لين)
+    const a68_6 = analyzeAyahPhoneticUnits(getAyahText(HAFS_CORPUS, 68, 6), {
+      riwayah: 'hafs',
+      pauseMode,
+      startMode: 'ibtida',
+      surahNumber: 68,
+      verseNumber: 6
+    });
+    const biayyikum = a68_6.units.filter(u => u.position.wordText.includes('بِأَيي'));
+    assert.equal(biayyikum.filter(u => u.kind === 'leen').length, 0);
+    assert.equal(biayyikum.find(u => u.position.slotIndex === 2)?.origin, 'bare_letter_unclassified');
+    assert.equal(biayyikum.filter(u => u.position.slotIndex === 3 && u.kind === 'consonant').length, 2);
+
+    // 2) 83:3 — أَو وَّزَنُوهُمْ (الواو الأولى ساكنة مدغمة في الواو الثانية المشددة، لا لين)
+    const a83_3 = analyzeAyahPhoneticUnits(getAyahText(HAFS_CORPUS, 83, 3), {
+      riwayah: 'hafs',
+      pauseMode,
+      startMode: 'ibtida',
+      surahNumber: 83,
+      verseNumber: 3
+    });
+    assert.equal(a83_3.units.filter(u => u.kind === 'leen').length, 0);
+
+    // 3) 12:87 — تَا۟يْـَٔسُوا۟ و يَا۟يْـَٔسُ
+    const a12_87 = analyzeAyahPhoneticUnits(getAyahText(HAFS_CORPUS, 12, 87), {
+      riwayah: 'hafs',
+      pauseMode,
+      startMode: 'ibtida',
+      surahNumber: 12,
+      verseNumber: 87
+    });
+    const leen12_87 = a12_87.units.filter(u => u.kind === 'leen').map(u => `${u.position.wordText}@${u.position.slotIndex}:${u.origin}`);
+    assert.deepEqual(leen12_87, [
+      'تَا۟يْـَٔسُوا۟@2:leen_yaa',
+      'رَّوْحِ@1:leen_waw',
+      'يَا۟يْـَٔسُ@2:leen_yaa',
+      'رَّوْحِ@1:leen_waw',
+      'ٱلْقَوْمُ@3:leen_waw'
+    ]);
+
+    // 4) 18:23 — لِشَا۟ىْءٍ
+    const a18_23 = analyzeAyahPhoneticUnits(getAyahText(HAFS_CORPUS, 18, 23), {
+      riwayah: 'hafs',
+      pauseMode,
+      startMode: 'ibtida',
+      surahNumber: 18,
+      verseNumber: 23
+    });
+    const leen18_23 = a18_23.units.filter(u => u.kind === 'leen').map(u => `${u.position.wordText}@${u.position.slotIndex}:${u.origin}`);
+    assert.deepEqual(leen18_23, ['لِشَا۟ىْءٍ@3:leen_yaa']);
+  }
+});
+
+test('22.4 ثبات إجمالي وحدات اللين وتوزيع الواو والياء في مصحف حفص كاملاً (5,734 = 2,445 و + 3,289 ي) وقفاً ووصلاً', () => {
+  for (const pauseMode of ['waqf', 'wasl'] as const) {
+    let totalLeen = 0;
+    let totalLeenWaw = 0;
+    let totalLeenYaa = 0;
+    let prevSlotOrderViolations = 0;
+
+    for (const s of HAFS_CORPUS) {
+      const res = analyzeSurahPhoneticUnits(s.ayahs, s.number, {
+        riwayah: 'hafs',
+        pauseMode,
+        startMode: 'ibtida'
+      });
+      totalLeen += res.summary.byKind.leen;
+      totalLeenWaw += res.summary.leenCounts['و'];
+      totalLeenYaa += res.summary.leenCounts['ي'];
+
+      // التحقق من تزايد slotIndex بترتيب رتيب غير متراجع داخل كل كلمة في المصحف
+      let prevKey = '';
+      let prevSlot = -1;
+      for (const u of res.units) {
+        const key = `${u.position.verseNumber}:${u.position.wordIndex}`;
+        if (key !== prevKey) {
+          prevKey = key;
+          prevSlot = u.position.slotIndex;
+        } else {
+          if (u.position.slotIndex < prevSlot) prevSlotOrderViolations++;
+          prevSlot = u.position.slotIndex;
+        }
+      }
+    }
+
+    assert.equal(totalLeen, 5734);
+    assert.equal(totalLeenWaw, 2445);
+    assert.equal(totalLeenYaa, 3289);
+    assert.equal(prevSlotOrderViolations, 0);
+  }
+});
+
 
 
 
