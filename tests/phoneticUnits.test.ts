@@ -170,21 +170,35 @@ test('3.1 تفكيك الشدة إلى وحدتين مرتبطتين بأصل و
   assert.equal(gemUnits[0].geminationGroupId, gemUnits[1].geminationGroupId);
 
   // تحقق شامل على جميع سور مصحف حفص (114 سورة / 6,236 آية)
+  // في وضع الوصل المتصل تتحقق جميع الشدات (22,678)، وفي وضع الوقف والابتداء تسقط شدات الابتداء الوصلية الموثقة في أول الآية (176) فيكون المجموع 22,502
   let totalShaddahMarks = 0;
-  let totalGeminatedGroups = 0;
+  let totalGeminatedGroupsWaqfIbtida = 0;
+  let totalInitialDropped = 0;
+  let totalGeminatedGroupsWasl = 0;
   for (const s of HAFS_CORPUS) {
     for (const a of s.ayahs) {
       totalShaddahMarks += (a.textUthmani.match(/\u0651/g) || []).length;
     }
-    const res = analyzeSurahPhoneticUnits(s.ayahs, s.number, {
+    const resWaqf = analyzeSurahPhoneticUnits(s.ayahs, s.number, {
       riwayah: 'hafs',
       pauseMode: 'waqf',
       startMode: 'ibtida'
     });
-    totalGeminatedGroups += res.summary.geminatedSourceLettersCount;
+    totalGeminatedGroupsWaqfIbtida += resWaqf.summary.geminatedSourceLettersCount;
+    totalInitialDropped += resWaqf.units.filter(u => u.origin === 'initial_wasl_shaddah_dropped_in_ibtida').length;
+
+    const resWasl = analyzeSurahPhoneticUnits(s.ayahs, s.number, {
+      riwayah: 'hafs',
+      pauseMode: 'wasl',
+      startMode: 'ibtida'
+    });
+    totalGeminatedGroupsWasl += resWasl.summary.geminatedSourceLettersCount;
   }
-  assert.equal(totalGeminatedGroups, totalShaddahMarks);
-  assert.equal(totalGeminatedGroups, 22678);
+  assert.equal(totalShaddahMarks, 22678);
+  assert.equal(totalInitialDropped, 176);
+  assert.equal(totalGeminatedGroupsWaqfIbtida, totalShaddahMarks - totalInitialDropped);
+  assert.equal(totalGeminatedGroupsWaqfIbtida, 22502);
+  assert.equal(totalGeminatedGroupsWasl, totalShaddahMarks);
 });
 
 // ============================================================================
@@ -396,10 +410,13 @@ test('8.1 الحالات القرآنية غير المحسومة تُعاد ص�
       surahNumber: sn,
       verseNumber: an
     });
-    assert.ok(
-      res.units.some(u => u.kind === 'unresolved' && u.origin === c.expectedOrigin && Boolean(u.reason)),
-      `Expected unresolved(${c.expectedOrigin}) in ${c.ref}`
-    );
+    const unresolvedMatches = res.units.filter(u => u.kind === 'unresolved' && u.origin === c.expectedOrigin);
+    assert.ok(unresolvedMatches.length >= 1, `Expected unresolved(${c.expectedOrigin}) in ${c.ref}`);
+    for (const u of unresolvedMatches) {
+      assert.equal(u.isRealized, false);
+      assert.equal(u.phoneme, null);
+      assert.ok(Boolean(u.reason));
+    }
   }
 
   // صۜ في 2:245 وَيَبْصُۜطُ محسومة سيناً في حفص (مقابل صۣ 52:37 غير المحسومة)
@@ -412,3 +429,496 @@ test('8.1 الحالات القرآنية غير المحسومة تُعاد ص�
   assert.equal(yabsutu.summary.consonantCounts['ص'] || 0, 0);
   assert.equal(yabsutu.summary.byKind.unresolved, 0);
 });
+
+// ============================================================================
+// 9. منع الوحدات غير المحسومة من الدخول في العدادات المحققة
+// ============================================================================
+
+test('9.1 جميع أصناف unresolved لا تملك phoneme ولا تدخل realizedUnitsCount ولا العدادات الصوتية، والخيشوم محصور بموضعه المثبت', () => {
+  const unresolvedSamples: Array<{ text: string; options: { pauseMode: 'wasl' | 'waqf'; startMode: 'wasl' | 'ibtida' }; expectedOrigin: string; expectKhayshoom: boolean }> = [
+    { text: 'مِن سِجِّيلٍ', options: { pauseMode: 'waqf', startMode: 'wasl' }, expectedOrigin: 'noon_ikhfa', expectKhayshoom: true },
+    { text: 'مِنۢ بَعْدِ', options: { pauseMode: 'waqf', startMode: 'wasl' }, expectedOrigin: 'noon_iqlab', expectKhayshoom: true },
+    { text: 'مَن يَقُولُ', options: { pauseMode: 'waqf', startMode: 'wasl' }, expectedOrigin: 'noon_idgham_naqis', expectKhayshoom: true },
+    { text: 'عَذَابًۭا شَدِيدًا', options: { pauseMode: 'waqf', startMode: 'wasl' }, expectedOrigin: 'tanween_ikhfa', expectKhayshoom: true },
+    { text: 'سَمِيعٌۢ بَصِيرٌ', options: { pauseMode: 'waqf', startMode: 'wasl' }, expectedOrigin: 'tanween_iqlab', expectKhayshoom: true },
+    { text: 'يَوْمَئِذٍ يَصْدُرُ', options: { pauseMode: 'waqf', startMode: 'wasl' }, expectedOrigin: 'tanween_idgham_naqis', expectKhayshoom: true },
+    { text: 'أَحَدٌ', options: { pauseMode: 'wasl', startMode: 'wasl' }, expectedOrigin: 'tanween_end_without_context', expectKhayshoom: false },
+    { text: 'بَسَطتَ', options: { pauseMode: 'wasl', startMode: 'wasl' }, expectedOrigin: 'idgham_naqis_ta_taa', expectKhayshoom: false },
+    { text: 'نَخْلُقكُّم', options: { pauseMode: 'wasl', startMode: 'wasl' }, expectedOrigin: 'idgham_qaf_kaf', expectKhayshoom: false },
+    { text: 'سَّالِمٌ', options: { pauseMode: 'wasl', startMode: 'ibtida' }, expectedOrigin: 'shaddah_at_ibtida_unresolved', expectKhayshoom: false },
+    { text: getAyahText(HAFS_CORPUS, 11, 41), options: { pauseMode: 'waqf', startMode: 'ibtida' }, expectedOrigin: 'imalah_kubra', expectKhayshoom: false },
+    { text: getAyahText(HAFS_CORPUS, 12, 11), options: { pauseMode: 'waqf', startMode: 'ibtida' }, expectedOrigin: 'ishmam_rawm', expectKhayshoom: false },
+    { text: getAyahText(HAFS_CORPUS, 41, 44), options: { pauseMode: 'waqf', startMode: 'ibtida' }, expectedOrigin: 'tasheel_hamza', expectKhayshoom: false },
+    { text: getAyahText(HAFS_CORPUS, 52, 37), options: { pauseMode: 'waqf', startMode: 'ibtida' }, expectedOrigin: 'sad_seen_dual_reading', expectKhayshoom: false },
+    { text: getAyahText(HAFS_CORPUS, 68, 6), options: { pauseMode: 'waqf', startMode: 'ibtida' }, expectedOrigin: 'bare_letter_unclassified', expectKhayshoom: false }
+  ];
+
+  for (const sample of unresolvedSamples) {
+    const res = analyzeAyahPhoneticUnits(sample.text, {
+      riwayah: 'hafs',
+      pauseMode: sample.options.pauseMode,
+      startMode: sample.options.startMode
+    });
+    const unresolved = res.units.filter(u => u.kind === 'unresolved');
+    const target = unresolved.find(u => u.origin === sample.expectedOrigin);
+    assert.ok(target, `Expected unresolved origin ${sample.expectedOrigin} in ${sample.text}`);
+    assert.equal(target.isRealized, false);
+    assert.equal(target.phoneme, null);
+    assert.equal(target.nasalOverlay.hasKhayshoomOverlap, sample.expectKhayshoom);
+    assert.ok(Boolean(target.reason));
+
+    const realizedFromFlags = res.units.filter(
+      u => u.isRealized && u.kind !== 'unresolved' && u.kind !== 'excluded' && u.kind !== 'silent'
+    ).length;
+    assert.equal(res.summary.realizedUnitsCount, realizedFromFlags);
+    assert.equal(
+      res.summary.byKind.consonant +
+        res.summary.byKind.long_vowel +
+        res.summary.byKind.short_vowel +
+        res.summary.byKind.leen +
+        res.summary.byKind.hamzat_wasl_realized,
+      res.summary.realizedUnitsCount
+    );
+  }
+
+  // ختام أَحَدٌ وصلاً بلا كلمة تالية: الدال + فتحة/ضمة التنوين فقط محققتان، أما نهاية التنوين فـ unresolved دون خيشوم
+  const ahadunWasl = analyzeWordPhoneticUnits('أَحَدٌ', { riwayah: 'hafs', pauseMode: 'wasl', startMode: 'wasl' });
+  assert.deepEqual(
+    ahadunWasl.units.map(u => ({ kind: u.kind, phoneme: u.phoneme, origin: u.origin, isRealized: u.isRealized, kh: u.nasalOverlay.hasKhayshoomOverlap })),
+    [
+      { kind: 'consonant', phoneme: 'ء', origin: 'hamza_on_chair', isRealized: true, kh: false },
+      { kind: 'short_vowel', phoneme: 'َ', origin: 'short_fathah', isRealized: true, kh: false },
+      { kind: 'consonant', phoneme: 'ح', origin: 'base_consonant', isRealized: true, kh: false },
+      { kind: 'short_vowel', phoneme: 'َ', origin: 'short_fathah', isRealized: true, kh: false },
+      { kind: 'consonant', phoneme: 'د', origin: 'base_consonant', isRealized: true, kh: false },
+      { kind: 'short_vowel', phoneme: 'ُ', origin: 'tanween_short_vowel', isRealized: true, kh: false },
+      { kind: 'unresolved', phoneme: null, origin: 'tanween_end_without_context', isRealized: false, kh: false }
+    ]
+  );
+  assert.equal(ahadunWasl.summary.realizedUnitsCount, 6);
+  assert.equal(ahadunWasl.summary.khayshoomOverlapCount, 0);
+});
+
+// ============================================================================
+// 10. عدم تكرار الحركات قبل المد الساقط (الفتحة والضمة والكسرة)
+// ============================================================================
+
+test('10.1 الحركة قبل المد الساقط لالتقاء الساكنين تصدر مرة واحدة كـ shortened_before_wasl مع حفظ مصدرها الكتابي', () => {
+  // 1) الفتحة: ٱهْدِنَا ٱلصِّرَٰطَ
+  const ihdinaSirat = analyzeAyahPhoneticUnits('ٱهْدِنَا ٱلصِّرَٰطَ', {
+    riwayah: 'hafs',
+    pauseMode: 'wasl',
+    startMode: 'ibtida'
+  });
+  const ihdinaUnits = ihdinaSirat.units.filter(u => u.position.wordIndex === 0);
+  assert.deepEqual(
+    ihdinaUnits.map(u => ({ kind: u.kind, phoneme: u.phoneme, origin: u.origin, carrier: u.orthographicCarrier, raw: u.rawSegment })),
+    [
+      { kind: 'hamzat_wasl', phoneme: 'ء', origin: 'hamzat_wasl_ibtida', carrier: undefined, raw: 'ٱ' },
+      { kind: 'consonant', phoneme: 'ه', origin: 'base_consonant', carrier: undefined, raw: 'هْ' },
+      { kind: 'consonant', phoneme: 'د', origin: 'base_consonant', carrier: undefined, raw: 'دِ' },
+      { kind: 'short_vowel', phoneme: 'ِ', origin: 'short_kasrah', carrier: undefined, raw: 'ِ' },
+      { kind: 'consonant', phoneme: 'ن', origin: 'base_consonant', carrier: undefined, raw: 'نَ' },
+      { kind: 'short_vowel', phoneme: 'َ', origin: 'shortened_before_wasl', carrier: 'ن', raw: 'نَ' },
+      { kind: 'silent', phoneme: null, origin: 'madd_dropped_before_wasl', carrier: undefined, raw: 'ا' }
+    ]
+  );
+  assert.equal(ihdinaUnits.filter(u => u.kind === 'short_vowel' && u.phoneme === 'َ').length, 1);
+
+  // 2) الفتحة على الألف المقصورة: عَلَى ٱللَّهِ
+  const alaAllah = analyzeAyahPhoneticUnits('عَلَى ٱللَّهِ', {
+    riwayah: 'hafs',
+    pauseMode: 'wasl',
+    startMode: 'wasl'
+  });
+  const alaUnits = alaAllah.units.filter(u => u.position.wordIndex === 0);
+  assert.deepEqual(
+    alaUnits.map(u => ({ kind: u.kind, phoneme: u.phoneme, origin: u.origin, carrier: u.orthographicCarrier })),
+    [
+      { kind: 'consonant', phoneme: 'ع', origin: 'base_consonant', carrier: undefined },
+      { kind: 'short_vowel', phoneme: 'َ', origin: 'short_fathah', carrier: undefined },
+      { kind: 'consonant', phoneme: 'ل', origin: 'base_consonant', carrier: undefined },
+      { kind: 'short_vowel', phoneme: 'َ', origin: 'shortened_before_wasl', carrier: 'ل' },
+      { kind: 'silent', phoneme: null, origin: 'madd_dropped_before_wasl', carrier: undefined }
+    ]
+  );
+  assert.equal(alaUnits.filter(u => u.kind === 'short_vowel' && u.phoneme === 'َ').length, 2);
+
+  // 3) الكسرة: فِى ٱلْأَرْضِ
+  const fiAlArd = analyzeAyahPhoneticUnits('فِى ٱلْأَرْضِ', {
+    riwayah: 'hafs',
+    pauseMode: 'wasl',
+    startMode: 'wasl'
+  });
+  const fiUnits = fiAlArd.units.filter(u => u.position.wordIndex === 0);
+  assert.deepEqual(
+    fiUnits.map(u => ({ kind: u.kind, phoneme: u.phoneme, origin: u.origin, carrier: u.orthographicCarrier, raw: u.rawSegment })),
+    [
+      { kind: 'consonant', phoneme: 'ف', origin: 'base_consonant', carrier: undefined, raw: 'فِ' },
+      { kind: 'short_vowel', phoneme: 'ِ', origin: 'shortened_before_wasl', carrier: 'ف', raw: 'فِ' },
+      { kind: 'silent', phoneme: null, origin: 'madd_dropped_before_wasl', carrier: undefined, raw: 'ى' }
+    ]
+  );
+
+  // 4) الضمة: ذُو ٱلْفَضْلِ
+  const dhuAlFadl = analyzeAyahPhoneticUnits('ذُو ٱلْفَضْلِ', {
+    riwayah: 'hafs',
+    pauseMode: 'wasl',
+    startMode: 'wasl'
+  });
+  const dhuUnits = dhuAlFadl.units.filter(u => u.position.wordIndex === 0);
+  assert.deepEqual(
+    dhuUnits.map(u => ({ kind: u.kind, phoneme: u.phoneme, origin: u.origin, carrier: u.orthographicCarrier, raw: u.rawSegment })),
+    [
+      { kind: 'consonant', phoneme: 'ذ', origin: 'base_consonant', carrier: undefined, raw: 'ذُ' },
+      { kind: 'short_vowel', phoneme: 'ُ', origin: 'shortened_before_wasl', carrier: 'ذ', raw: 'ذُ' },
+      { kind: 'silent', phoneme: null, origin: 'madd_dropped_before_wasl', carrier: undefined, raw: 'و' }
+    ]
+  );
+});
+
+// ============================================================================
+// 11. الواو المدية مع ألف الصفر المستدير قبل همزة الوصل
+// ============================================================================
+
+test('11.1 الواو المدية المتبوعة بألف الصفر المستدير (و۟ / وا۟) تسقط قبل همزة الوصل وتبقى مدّاً عند الوقف', () => {
+  // 2:14 لَقُوا۟ ٱلَّذِينَ
+  const laqu = analyzeAyahPhoneticUnits('لَقُوا۟ ٱلَّذِينَ', {
+    riwayah: 'hafs',
+    pauseMode: 'wasl',
+    startMode: 'wasl'
+  });
+  const laquFirstWord = laqu.units.filter(u => u.position.wordIndex === 0);
+  assert.deepEqual(
+    laquFirstWord.map(u => ({ kind: u.kind, phoneme: u.phoneme, origin: u.origin })),
+    [
+      { kind: 'consonant', phoneme: 'ل', origin: 'base_consonant' },
+      { kind: 'short_vowel', phoneme: 'َ', origin: 'short_fathah' },
+      { kind: 'consonant', phoneme: 'ق', origin: 'base_consonant' },
+      { kind: 'short_vowel', phoneme: 'ُ', origin: 'shortened_before_wasl' },
+      { kind: 'silent', phoneme: null, origin: 'madd_dropped_before_wasl' },
+      { kind: 'silent', phoneme: null, origin: 'sifr_mustadir' }
+    ]
+  );
+  assert.equal(laquFirstWord.filter(u => u.kind === 'long_vowel').length, 0);
+
+  // 2:24 فَٱتَّقُوا۟ ٱلنَّارَ
+  const fattaqu = analyzeAyahPhoneticUnits('فَٱتَّقُوا۟ ٱلنَّارَ', {
+    riwayah: 'hafs',
+    pauseMode: 'wasl',
+    startMode: 'ibtida'
+  });
+  assert.equal(fattaqu.summary.longVowelCounts['و'], 0);
+  assert.equal(fattaqu.summary.shortVowelCounts['ُ'], 1);
+  assert.equal(fattaqu.units.filter(u => u.origin === 'madd_dropped_before_wasl').length, 1);
+
+  // عند الوقف على لَقُوا۟ تبقى الواو المدية محققة
+  const laquWaqf = analyzeWordPhoneticUnits('لَقُوا۟', {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'wasl'
+  });
+  assert.equal(laquWaqf.summary.longVowelCounts['و'], 1);
+  assert.equal(laquWaqf.summary.shortVowelCounts['ُ'], 0);
+});
+
+// ============================================================================
+// 12. الشدة في بداية الآية والتمييز بين الابتداء والوصل
+// ============================================================================
+
+test('12.1 الشدة في أول الآية تسقط صوتياً عند الابتداء الموثق وتتحقق تضعيفاً عند الوصل، وتُحفظ الشدة في الأصل الكتابي', () => {
+  // 2:284 لِّلَّهِ: في الابتداء ل واحدة، في الوصل بعد تنوين أو نون (مِن قَبْلُ -> أو عبر السياق) لّ مشددة
+  const lillahIbtida = analyzeWordPhoneticUnits('لِّلَّهِ', {
+    riwayah: 'hafs',
+    pauseMode: 'wasl',
+    startMode: 'ibtida'
+  });
+  assert.deepEqual(
+    lillahIbtida.units.map(u => ({ kind: u.kind, phoneme: u.phoneme, origin: u.origin, marks: u.originalMarks })),
+    [
+      { kind: 'consonant', phoneme: 'ل', origin: 'initial_wasl_shaddah_dropped_in_ibtida', marks: ['ّ', 'ِ'] },
+      { kind: 'short_vowel', phoneme: 'ِ', origin: 'short_kasrah', marks: ['ِ'] },
+      { kind: 'consonant', phoneme: 'ل', origin: 'geminated_consonant', marks: ['ّ', 'َ'] },
+      { kind: 'consonant', phoneme: 'ل', origin: 'geminated_consonant', marks: ['ّ', 'َ'] },
+      { kind: 'short_vowel', phoneme: 'َ', origin: 'short_fathah', marks: ['َ'] },
+      { kind: 'consonant', phoneme: 'ه', origin: 'base_consonant', marks: ['ِ'] },
+      { kind: 'short_vowel', phoneme: 'ِ', origin: 'short_kasrah', marks: ['ِ'] }
+    ]
+  );
+
+  // أمثلة قرآنية فعلية: 2:105 مَّا، 3:193 رَّبَّنَا، 17:47 نَّحْنُ، 47:15 مَّثَلُ
+  for (const [sn, an, expectedLetter, hasNasal] of [
+    [2, 105, 'م', true],
+    [3, 193, 'ر', false],
+    [17, 47, 'ن', true],
+    [47, 15, 'م', true]
+  ] as const) {
+    const ayahTxt = getAyahText(HAFS_CORPUS, sn, an);
+    const ibtidaRes = analyzeAyahPhoneticUnits(ayahTxt, {
+      riwayah: 'hafs',
+      pauseMode: 'waqf',
+      startMode: 'ibtida',
+      surahNumber: sn,
+      verseNumber: an
+    });
+    const firstUnit = ibtidaRes.units[0];
+    assert.equal(firstUnit.kind, 'consonant');
+    assert.equal(firstUnit.phoneme, expectedLetter);
+    assert.equal(firstUnit.origin, 'initial_wasl_shaddah_dropped_in_ibtida');
+    assert.equal(firstUnit.geminationRole, 'none');
+    assert.ok(firstUnit.originalMarks.includes('\u0651'));
+    assert.equal(firstUnit.nasalOverlay.hasKhayshoomOverlap, hasNasal);
+    if (hasNasal) {
+      assert.notEqual(firstUnit.nasalOverlay.ghunnahSource, 'noon_mushaddadah');
+      assert.notEqual(firstUnit.nasalOverlay.ghunnahSource, 'meem_mushaddadah');
+    }
+  }
+
+  // في الوصل الحقيقي مع الآية السابقة (47:14 -> 47:15 مَّثَلُ) تتحقق الشدة وحدتين مع إدغام ميم أَهْوَآءَهُم
+  const s47 = HAFS_CORPUS.find(s => s.number === 47)!;
+  const connected47 = analyzeSurahPhoneticUnits(s47.ayahs.slice(13, 15), 47, {
+    riwayah: 'hafs',
+    pauseMode: 'wasl',
+    startMode: 'ibtida'
+  });
+  const firstOf15 = connected47.units.filter(u => u.position.verseNumber === 15 && u.position.wordIndex === 0 && u.orthographicBase === 'م');
+  assert.deepEqual(
+    firstOf15.map(u => ({ origin: u.origin, gem: u.geminationRole })),
+    [
+      { origin: 'geminated_consonant', gem: 'first_sakin' },
+      { origin: 'geminated_consonant', gem: 'second_mutaharrik' }
+    ]
+  );
+
+  // حالة شدة في الابتداء لا تطابق موضع إدغام وصلي موثق -> unresolved
+  const unverifiedInit = analyzeWordPhoneticUnits('سَّالِمٌ', {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'ibtida'
+  });
+  assert.equal(unverifiedInit.units[0].kind, 'unresolved');
+  assert.equal(unverifiedInit.units[0].origin, 'shaddah_at_ibtida_unresolved');
+  assert.equal(unverifiedInit.units[0].isRealized, false);
+});
+
+// ============================================================================
+// 13. الإدغام الكامل والناقص والمتماثلين والمتجانسين
+// ============================================================================
+
+test('13.1 الإدغام الكامل في المتماثلين والمتجانسين لا يُنتج ثلاثة صوامت، وإدغام نَخْلُقكُّم وبَسَطتَ يُفصلان كـ unresolved', () => {
+  const totalCases: Array<{ label: string; text: string; targetConsonant: string; expectedCount: number; expectedGhunnah: boolean }> = [
+    { label: '17:33 يُسْرِف فِّى', text: 'يُسْرِف فِّى', targetConsonant: 'ف', expectedCount: 2, expectedGhunnah: false },
+    { label: '18:78 تَسْتَطِع عَّلَيْهِ', text: 'تَسْتَطِع عَّلَيْهِ', targetConsonant: 'ع', expectedCount: 2, expectedGhunnah: false },
+    { label: '18:82 تَسْطِع عَّلَيْهِ', text: 'تَسْطِع عَّلَيْهِ', targetConsonant: 'ع', expectedCount: 2, expectedGhunnah: false },
+    { label: '16:76 يُوَجِّههُّ', text: 'يُوَجِّههُّ', targetConsonant: 'ه', expectedCount: 2, expectedGhunnah: false },
+    { label: '24:33 يُكْرِههُّنَّ', text: 'يُكْرِههُّنَّ', targetConsonant: 'ه', expectedCount: 2, expectedGhunnah: false },
+    { label: '7:176 يَلْهَث ذَّٰلِكَ', text: 'يَلْهَث ذَّٰلِكَ', targetConsonant: 'ذ', expectedCount: 2, expectedGhunnah: false },
+    { label: '83:3 أَو وَّزَنُوهُمْ', text: 'أَو وَّزَنُوهُمْ', targetConsonant: 'و', expectedCount: 2, expectedGhunnah: false },
+    { label: '2:88 بَل لَّعَنَهُمُ', text: 'بَل لَّعَنَهُمُ', targetConsonant: 'ل', expectedCount: 2, expectedGhunnah: false },
+    { label: '3:122 وَدَّت طَّآئِفَةٌ', text: 'وَدَّت طَّآئِفَةٌ', targetConsonant: 'ط', expectedCount: 2, expectedGhunnah: false }
+  ];
+
+  for (const c of totalCases) {
+    const res = analyzeAyahPhoneticUnits(c.text, { riwayah: 'hafs', pauseMode: 'wasl', startMode: 'wasl' });
+    assert.equal(
+      res.summary.consonantCounts[c.targetConsonant],
+      c.expectedCount,
+      `${c.label}: expected exactly ${c.expectedCount} of ${c.targetConsonant}`
+    );
+    const idghamSilent = res.units.filter(u => u.kind === 'silent' && u.origin === 'total_idgham_into_next_shaddah');
+    assert.equal(idghamSilent.length, 1, `${c.label}: expected 1 silent total_idgham_into_next_shaddah`);
+    assert.equal(idghamSilent[0].nasalOverlay.hasKhayshoomOverlap, c.expectedGhunnah);
+  }
+
+  // 77:20 أَلَمْ نَخْلُقكُّم: لا تُحذف ق صامتة ولا تُحتسب ثلاثة صوامت، بل ق = unresolved(idgham_qaf_kaf) وكّ = 2
+  const nakhluqkum = analyzeAyahPhoneticUnits(getAyahText(HAFS_CORPUS, 77, 20), {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'ibtida',
+    surahNumber: 77,
+    verseNumber: 20
+  });
+  const nakhlWords = nakhluqkum.units.filter(u => u.position.wordText.includes('نَخْلُق'));
+  assert.equal(nakhlWords.filter(u => u.origin === 'idgham_qaf_kaf' && u.kind === 'unresolved' && !u.isRealized).length, 1);
+  assert.equal(nakhlWords.filter(u => u.phoneme === 'ك' && u.isRealized).length, 2);
+  assert.equal(nakhlWords.filter(u => u.phoneme === 'ق').length, 0);
+
+  // الإدغام الناقص مفصول عن الكامل: 5:28 بَسَطتَ ومَن يَقُولُ
+  const basatta = analyzeWordPhoneticUnits('بَسَطتَ', { riwayah: 'hafs', pauseMode: 'wasl', startMode: 'wasl' });
+  assert.equal(basatta.units.filter(u => u.origin === 'idgham_naqis_ta_taa' && u.kind === 'unresolved').length, 1);
+  assert.equal(basatta.summary.consonantCounts['ت'], 1);
+
+  const manYaqul = analyzeAyahPhoneticUnits('مَن يَقُولُ', { riwayah: 'hafs', pauseMode: 'wasl', startMode: 'wasl' });
+  assert.equal(manYaqul.units.filter(u => u.origin === 'noon_idgham_naqis' && u.kind === 'unresolved').length, 1);
+
+  // صامت مجرد قبل مشدد لا يطابق قاعدة إدغام موثقة -> unresolved لا تعميم
+  const arbitraryBeforeShaddah = analyzeAyahPhoneticUnits('ج كَّتَبَ', { riwayah: 'hafs', pauseMode: 'wasl', startMode: 'wasl' });
+  assert.equal(arbitraryBeforeShaddah.units[0].kind, 'unresolved');
+  assert.equal(arbitraryBeforeShaddah.units[0].origin, 'bare_letter_unclassified');
+});
+
+// ============================================================================
+// 14. الياء الصغيرة المفتوحة والمكسورة والمتحركة
+// ============================================================================
+
+test('14.1 الياء الصغيرة المتحركة (27:36 ءَاتَىٰنِۦَ، 25:49، 7:196، وۦُ) تصنف صامتاً يائياً مع حفظ الحركات', () => {
+  // 27:36 ءَاتَىٰنِۦَ وصلاً: كسرة النون + ياء صامتة + فتحة الياء، وصفر مد ياء
+  const aataniWasl = analyzeWordPhoneticUnits('ءَاتَىٰنِۦَ', {
+    riwayah: 'hafs',
+    pauseMode: 'wasl',
+    startMode: 'wasl'
+  });
+  assert.deepEqual(
+    aataniWasl.units.map(u => ({ kind: u.kind, phoneme: u.phoneme, origin: u.origin })),
+    [
+      { kind: 'consonant', phoneme: 'ء', origin: 'hamza_standalone' },
+      { kind: 'long_vowel', phoneme: 'ا', origin: 'madd_alif' },
+      { kind: 'consonant', phoneme: 'ت', origin: 'base_consonant' },
+      { kind: 'long_vowel', phoneme: 'ا', origin: 'madd_alif_maqsura' },
+      { kind: 'consonant', phoneme: 'ن', origin: 'base_consonant' },
+      { kind: 'short_vowel', phoneme: 'ِ', origin: 'short_kasrah' },
+      { kind: 'consonant', phoneme: 'ي', origin: 'small_yaa_consonant' },
+      { kind: 'short_vowel', phoneme: 'َ', origin: 'short_fathah' }
+    ]
+  );
+  assert.equal(aataniWasl.summary.longVowelCounts['ي'], 0);
+
+  // 27:36 ءَاتَىٰنِۦَ وقفاً: تسقط الفتحة الأخيرة فقط بينما تبقى كسرة النون وصامت الياء
+  const aataniWaqf = analyzeWordPhoneticUnits('ءَاتَىٰنِۦَ', {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'wasl'
+  });
+  assert.equal(aataniWaqf.summary.shortVowelCounts['ِ'], 1);
+  assert.equal(aataniWaqf.summary.consonantCounts['ي'], 1);
+  assert.equal(aataniWaqf.summary.longVowelCounts['ي'], 0);
+  assert.equal(aataniWaqf.units[aataniWaqf.units.length - 1].origin, 'short_vowel_dropped_in_waqf');
+
+  // 7:196 وَلِۦِّىَ: الياء الصغيرة المشددة تتفكك ياءين وتبقى كسرة اللام
+  const waliyyiya = analyzeWordPhoneticUnits(
+    getAyahText(HAFS_CORPUS, 7, 196).split(/\s+/).find(w => w.includes('\u06E6'))!,
+    { riwayah: 'hafs', pauseMode: 'wasl', startMode: 'wasl' }
+  );
+  assert.equal(waliyyiya.summary.consonantCounts['ي'], 3); // ۦّ (2) + ىَ (1)
+  assert.equal(waliyyiya.summary.longVowelCounts['ي'], 0);
+  assert.equal(waliyyiya.summary.shortVowelCounts['ِ'], 2); // لِ + ۦِّ
+
+  // حالة اصطناعية بياء صغيرة مضمومة (ۦُ) مقابل ياء صلة مدية غير مشكولة (بِهِۦ)
+  const smallYaaDammah = analyzeWordPhoneticUnits('نِۦُ', { riwayah: 'hafs', pauseMode: 'wasl', startMode: 'wasl' });
+  assert.deepEqual(
+    smallYaaDammah.units.map(u => ({ kind: u.kind, phoneme: u.phoneme, origin: u.origin })),
+    [
+      { kind: 'consonant', phoneme: 'ن', origin: 'base_consonant' },
+      { kind: 'short_vowel', phoneme: 'ِ', origin: 'short_kasrah' },
+      { kind: 'consonant', phoneme: 'ي', origin: 'small_yaa_consonant' },
+      { kind: 'short_vowel', phoneme: 'ُ', origin: 'short_dammah' }
+    ]
+  );
+
+  const bihi = analyzeWordPhoneticUnits('بِهِۦ', { riwayah: 'hafs', pauseMode: 'wasl', startMode: 'wasl' });
+  assert.equal(bihi.summary.longVowelCounts['ي'], 1);
+  assert.equal(bihi.summary.consonantCounts['ي'] || 0, 0);
+});
+
+// ============================================================================
+// 15. تحليل الوصل عبر حدود الآيات وعقد pauseMode / startMode
+// ============================================================================
+
+test('15.1 الوصل على مستوى السورة يصل نهاية الآية ببداية الآية التالية ويرفض الوضع المتناقض waqf+wasl', () => {
+  // سورة الإخلاص (112) في الوصل المتصل:
+  // أَحَدٌ (112:1) + ٱللَّهُ (112:2) -> التقاء الساكنين (ن مكسورة)، همزات وصل 112:2 و 112:3 ساقطة، وأَحَدٌ (112:4) فقط end_without_context
+  const s112 = HAFS_CORPUS.find(s => s.number === 112)!;
+  const res112Wasl = analyzeSurahPhoneticUnits(s112.ayahs, 112, {
+    riwayah: 'hafs',
+    pauseMode: 'wasl',
+    startMode: 'ibtida'
+  });
+  assert.equal(res112Wasl.isSupported, true);
+  assert.equal(res112Wasl.summary.byKind.hamzat_wasl_realized, 0);
+  assert.equal(res112Wasl.summary.byKind.hamzat_wasl_dropped, 3);
+  assert.equal(res112Wasl.units.filter(u => u.origin === 'tanween_iltiqa_sakinayn' && u.position.verseNumber === 1).length, 1);
+  assert.equal(res112Wasl.units.filter(u => u.origin === 'tanween_end_without_context').length, 1);
+  assert.equal(res112Wasl.units.find(u => u.origin === 'tanween_end_without_context')!.position.verseNumber, 4);
+
+  // 2:104 -> 2:105: عَذَابٌ أَلِيمٌ (104) + مَّا (105) -> إدغام تنوين (104) في ميم (105) المشددة، ولا تُسقط شدة مَّا في الوصل
+  const s2 = HAFS_CORPUS.find(s => s.number === 2)!;
+  const res2Boundary = analyzeSurahPhoneticUnits(s2.ayahs.slice(103, 105), 2, {
+    riwayah: 'hafs',
+    pauseMode: 'wasl',
+    startMode: 'ibtida'
+  });
+  assert.equal(
+    res2Boundary.units.filter(u => u.position.verseNumber === 104 && u.origin === 'tanween_idgham_total').length,
+    1
+  );
+  assert.equal(
+    res2Boundary.units.filter(u => u.position.verseNumber === 105 && u.position.wordIndex === 0 && u.origin === 'geminated_consonant').length,
+    2
+  );
+  assert.equal(res2Boundary.units.filter(u => u.origin === 'tanween_end_without_context').length, 0);
+
+  // على مستوى المصحف كله في الوصل المتصل: فقط 36 تنويناً في أواخر السور تبقى tanween_end_without_context (لا 2,008)
+  let surahFinalUnresolvedTanween = 0;
+  for (const s of HAFS_CORPUS) {
+    const res = analyzeSurahPhoneticUnits(s.ayahs, s.number, {
+      riwayah: 'hafs',
+      pauseMode: 'wasl',
+      startMode: 'ibtida'
+    });
+    surahFinalUnresolvedTanween += res.units.filter(u => u.origin === 'tanween_end_without_context').length;
+  }
+  assert.equal(surahFinalUnresolvedTanween, 36);
+
+  // الجمع المتناقض pauseMode: 'waqf' + startMode: 'wasl' عبر أكثر من آية مرفوض صراحةً
+  const incoherent = analyzeSurahPhoneticUnits(s112.ayahs, 112, {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'wasl'
+  });
+  assert.equal(incoherent.isSupported, false);
+  assert.equal(incoherent.units.length, 0);
+  assert.ok(incoherent.unsupportedReason && incoherent.unsupportedReason.includes('متعارض'));
+});
+
+// ============================================================================
+// 16. المحرف القياسي آ (U+0622)
+// ============================================================================
+
+test('16.1 دعم المحرف القياسي آ (U+0622) في المدخلات غير العثمانية مع فصل الهمزة عن كرسيها دون التأثير في النص العثماني', () => {
+  const amana = analyzeWordPhoneticUnits('آمَنَ', {
+    riwayah: 'hafs',
+    pauseMode: 'wasl',
+    startMode: 'ibtida'
+  });
+  assert.deepEqual(
+    amana.units.map(u => ({ kind: u.kind, phoneme: u.phoneme, origin: u.origin, carrier: u.orthographicCarrier, base: u.orthographicBase })),
+    [
+      { kind: 'consonant', phoneme: 'ء', origin: 'hamza_on_chair', carrier: 'ا', base: '\u0622' },
+      { kind: 'long_vowel', phoneme: 'ا', origin: 'madd_alif', carrier: '\u0622', base: 'ا' },
+      { kind: 'consonant', phoneme: 'م', origin: 'base_consonant', carrier: undefined, base: 'م' },
+      { kind: 'short_vowel', phoneme: 'َ', origin: 'short_fathah', carrier: undefined, base: 'َ' },
+      { kind: 'consonant', phoneme: 'ن', origin: 'base_consonant', carrier: undefined, base: 'ن' },
+      { kind: 'short_vowel', phoneme: 'َ', origin: 'short_fathah', carrier: undefined, base: 'َ' }
+    ]
+  );
+
+  // آ في وسط الكلمة (مَآبٍ) وقبل سقوط مد وصلاً وعند تنوين سابق (عَلِيمٌ آمَنَ)
+  const maabin = analyzeWordPhoneticUnits('مَآبٍ', { riwayah: 'hafs', pauseMode: 'waqf', startMode: 'wasl' });
+  assert.equal(maabin.summary.consonantCounts['ء'], 1);
+  assert.equal(maabin.summary.longVowelCounts['ا'], 1);
+  assert.equal(maabin.summary.consonantCounts['م'], 1);
+  assert.equal(maabin.summary.consonantCounts['ب'], 1);
+
+  const tanweenBeforeMadda = analyzeAyahPhoneticUnits('عَلِيمٌ آمَنَ', { riwayah: 'hafs', pauseMode: 'wasl', startMode: 'wasl' });
+  assert.equal(tanweenBeforeMadda.units.filter(u => u.origin === 'tanween_izhar').length, 1);
+
+  // التأكد أن النص العثماني في مصحف حفص لا يحتوي على U+0622 وأن عدده لا يتأثر
+  let uthmaniAlefMaddaCount = 0;
+  for (const s of HAFS_CORPUS) {
+    for (const a of s.ayahs) {
+      uthmaniAlefMaddaCount += (a.textUthmani.match(/\u0622/g) || []).length;
+    }
+  }
+  assert.equal(uthmaniAlefMaddaCount, 0);
+});
+

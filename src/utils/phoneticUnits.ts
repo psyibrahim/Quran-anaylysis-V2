@@ -49,6 +49,8 @@ export type PhoneticOriginKind =
   | 'sad_as_seen'
   | 'small_noon'
   | 'small_yaa_consonant'
+  | 'small_waw_consonant'
+  | 'initial_wasl_shaddah_dropped_in_ibtida'
   | 'tanween_izhar'
   | 'tanween_iltiqa_sakinayn'
   // Long vowels
@@ -94,6 +96,8 @@ export type PhoneticOriginKind =
   | 'noon_iqlab'
   | 'noon_idgham_naqis'
   | 'idgham_naqis_ta_taa'
+  | 'idgham_qaf_kaf'
+  | 'shaddah_at_ibtida_unresolved'
   | 'imalah_kubra'
   | 'ishmam_rawm'
   | 'tasheel_hamza'
@@ -250,6 +254,7 @@ const HAMZA_BELOW = '\u0655';
 const INVERTED_DAMMATAN = '\u065E';
 const DAGGER_ALIF = '\u0670';
 const ALIF_WASL = '\u0671';
+const ALEF_MADDA = '\u0622';
 const TATWEEL = '\u0640';
 
 const WAQF_AND_STRUCTURAL_RE = /[\uFEFF\u06D6-\u06DB\u06DE\u06E9]/g;
@@ -281,6 +286,16 @@ const IDGHAM_NAQIS_LETTERS = new Set(['ي', 'و']);
 const IDGHAM_KAMIL_GHUNNAH_LETTERS = new Set(['ن', 'م']);
 const IKHFA_HAQIQI_LETTERS = new Set([
   'ص', 'ذ', 'ث', 'ك', 'ج', 'ش', 'ق', 'س', 'د', 'ط', 'ز', 'ف', 'ت', 'ض', 'ظ'
+]);
+const SUN_LETTERS = new Set([
+  'ت', 'ث', 'د', 'ذ', 'ر', 'ز', 'س', 'ش', 'ص', 'ض', 'ط', 'ظ', 'ل', 'ن'
+]);
+const NOON_IDGHAM_KAMIL_LETTERS = new Set(['ن', 'م', 'ل', 'ر']);
+const MUTAJANISAYN_IDGHAM_KAMIL_PAIRS = new Set([
+  'د>ت', 'ت>د', 'ت>ط', 'ذ>ظ', 'ث>ذ', 'ب>م'
+]);
+const INITIAL_WASL_IDGHAM_LETTERS = new Set([
+  'ل', 'م', 'ر', 'ن', 'ت', 'د', 'ذ', 'ط', 'ظ', 'ب', 'ع', 'ف', 'ه', 'ك', 'و'
 ]);
 
 const MUQATTAAT_SURAH_EXPECTATIONS: Record<number, Array<{ skeleton: string; verseNumbers: number[]; wordIndices: number[] }>> = {
@@ -555,16 +570,28 @@ function slotGetShortVowel(slot: RawSlot): 'َ' | 'ُ' | 'ِ' | null {
   return null;
 }
 
+function slotHasArticulatoryMarks(slot: RawSlot): boolean {
+  return Boolean(
+    slotGetShortVowel(slot) ||
+      slotHasShaddah(slot) ||
+      slotHasSukun(slot) ||
+      slotHasTanween(slot)
+  );
+}
+
 function slotGetPhoneticConsonantIdentity(slot: RawSlot): string | null {
   if (slot.isSmallNoonSlot) return 'ن';
   if (slot.isCombiningHamzaSlot) return 'ء';
   if (slot.base === TATWEEL && (slot.marks.includes(HAMZA_ABOVE) || slot.marks.includes(HAMZA_BELOW))) return 'ء';
-  if (HAMZA_CHAIR_LETTERS.has(slot.base) || slot.base === 'ء') return 'ء';
+  if (slot.base === ALEF_MADDA || HAMZA_CHAIR_LETTERS.has(slot.base) || slot.base === 'ء') return 'ء';
   if (slot.base === 'ص' && slot.marks.includes(SEEN_ABOVE)) return 'س';
   if (slot.base === ALIF_WASL) return null;
   if (slot.base === 'ى') return 'ي';
-  if (slot.isSmallWawSlot || slot.isSmallYaaSlot) {
-    return slot.isSmallYaaSlot && (slot.marks.includes(KASRAH) || slotHasShaddah(slot)) ? 'ي' : null;
+  if (slot.isSmallYaaSlot) {
+    return slotHasArticulatoryMarks(slot) ? 'ي' : null;
+  }
+  if (slot.isSmallWawSlot) {
+    return slotHasArticulatoryMarks(slot) ? 'و' : null;
   }
   return slot.base;
 }
@@ -572,10 +599,10 @@ function slotGetPhoneticConsonantIdentity(slot: RawSlot): string | null {
 function isConsonantLikeSlot(slot: RawSlot): boolean {
   if (slotHasSifrMustadir(slot)) return false;
   if (slot.base === ALIF_WASL || slot.base === 'ا') return false;
+  if (slot.base === ALEF_MADDA) return true;
   if (slot.isSmallNoonSlot || slot.isCombiningHamzaSlot) return true;
   if (slot.base === TATWEEL) return slot.marks.includes(HAMZA_ABOVE) || slot.marks.includes(HAMZA_BELOW);
-  if (slot.isSmallYaaSlot) return slot.marks.includes(KASRAH) || slotHasShaddah(slot);
-  if (slot.isSmallWawSlot) return false;
+  if (slot.isSmallYaaSlot || slot.isSmallWawSlot) return slotHasArticulatoryMarks(slot);
   if (slot.base === 'و' || slot.base === 'ي' || slot.base === 'ى') {
     return Boolean(slotGetShortVowel(slot) || slotHasShaddah(slot) || slotHasSukun(slot));
   }
@@ -684,37 +711,43 @@ function summarizeUnits(units: PhoneticUnit[]): PhoneticUnitBreakdown {
     if (u.nasalOverlay.hasKhayshoomOverlap) {
       summary.khayshoomOverlapCount++;
     }
-    if (u.isRealized) {
+    const isResolvedRealized =
+      u.isRealized &&
+      u.kind !== 'unresolved' &&
+      u.kind !== 'excluded' &&
+      u.kind !== 'silent';
+
+    if (isResolvedRealized) {
       summary.realizedUnitsCount++;
     }
 
     switch (u.kind) {
       case 'consonant':
         summary.byKind.consonant++;
-        if (u.phoneme) {
+        if (isResolvedRealized && u.phoneme) {
           summary.consonantCounts[u.phoneme] = (summary.consonantCounts[u.phoneme] || 0) + 1;
         }
         break;
       case 'long_vowel':
         summary.byKind.long_vowel++;
-        if (u.phoneme === 'ا' || u.phoneme === 'و' || u.phoneme === 'ي') {
+        if (isResolvedRealized && (u.phoneme === 'ا' || u.phoneme === 'و' || u.phoneme === 'ي')) {
           summary.longVowelCounts[u.phoneme]++;
         }
         break;
       case 'short_vowel':
         summary.byKind.short_vowel++;
-        if (u.phoneme === 'َ' || u.phoneme === 'ُ' || u.phoneme === 'ِ') {
+        if (isResolvedRealized && (u.phoneme === 'َ' || u.phoneme === 'ُ' || u.phoneme === 'ِ')) {
           summary.shortVowelCounts[u.phoneme]++;
         }
         break;
       case 'leen':
         summary.byKind.leen++;
-        if (u.phoneme === 'و' || u.phoneme === 'ي') {
+        if (isResolvedRealized && (u.phoneme === 'و' || u.phoneme === 'ي')) {
           summary.leenCounts[u.phoneme]++;
         }
         break;
       case 'hamzat_wasl':
-        if (u.isRealized) summary.byKind.hamzat_wasl_realized++;
+        if (isResolvedRealized) summary.byKind.hamzat_wasl_realized++;
         else summary.byKind.hamzat_wasl_dropped++;
         break;
       case 'silent':
@@ -772,10 +805,24 @@ function summarizeUnits(units: PhoneticUnit[]): PhoneticUnitBreakdown {
 // 4. CORE AYAH / WORD / SURAH DECOMPOSITION (HAFS ONLY)
 // ============================================================================
 
-function analyzeWordsSequenceHafs(
+interface LexicalWordItem {
+  rawWord: string;
+  cleanWord: string;
+  surahNumber?: number;
+  verseNumber?: number;
+  wordIndexInAyah: number;
+  isAyahStart: boolean;
+  isAyahEnd: boolean;
+  isWordPaused: boolean;
+  wordStartMode: PhoneticStartMode;
+  utteranceWordRole: PhoneticUnitPosition['utteranceWordRole'];
+  isExcluded: boolean;
+}
+
+function buildSingleSequenceWordItems(
   rawTokens: string[],
   options: PhoneticUnitAnalysisOptions
-): { units: PhoneticUnit[]; totalWordsProcessed: number; ignoredEditorialMarksCount: number } {
+): { items: LexicalWordItem[]; ignoredEditorialMarksCount: number } {
   let ignoredEditorialMarksCount = 0;
   const lexicalWords: string[] = [];
 
@@ -794,17 +841,6 @@ function analyzeWordsSequenceHafs(
   const wordExcluded = cleanWords.map((cw, wi) =>
     excludeMuqattaat && isMuqattaatWord(options.surahNumber, options.verseNumber, wi, cw)
   );
-  const wordsSlots = cleanWords.map((cw, wi) => (wordExcluded[wi] ? [] : splitWordIntoSlots(cw)));
-  const ayahSpokenStream = buildSpokenStreamForAyah(wordsSlots, wordExcluded);
-
-  // ربط كل (wordIndex, slotIndex) بموقعه في تسلسل الموضع المنطوق للآية
-  const spokenPosLookup = new Map<string, number>();
-  ayahSpokenStream.forEach((ref, idx) => {
-    spokenPosLookup.set(`${ref.wordIndex}:${ref.slot.slotIndex}`, idx);
-  });
-
-  const units: PhoneticUnit[] = [];
-  let sourceLetterCounter = 0;
 
   const lastNonExcludedWordIdx = (() => {
     for (let i = lexicalWords.length - 1; i >= 0; i--) {
@@ -813,27 +849,71 @@ function analyzeWordsSequenceHafs(
     return -1;
   })();
 
-  for (let wi = 0; wi < lexicalWords.length; wi++) {
-    const rawWord = lexicalWords[wi];
-    const cleanWord = cleanWords[wi];
+  const items: LexicalWordItem[] = lexicalWords.map((rawWord, wi) => {
     const isAyahStart = wi === 0;
     const isAyahEnd = wi === lastNonExcludedWordIdx;
-    const isWordPaused = options.pauseMode === 'waqf' && isAyahEnd;
-    const wordStartMode: PhoneticStartMode = wi === 0 ? options.startMode : 'wasl';
-
-    const utteranceWordRole: PhoneticUnitPosition['utteranceWordRole'] =
-      lexicalWords.length === 1
-        ? 'single'
-        : isAyahStart
-        ? 'initial'
-        : isAyahEnd
-        ? 'final'
-        : 'medial';
-
-    const makePos = (slotIndex: number): PhoneticUnitPosition => ({
+    return {
+      rawWord,
+      cleanWord: cleanWords[wi],
       surahNumber: options.surahNumber,
       verseNumber: options.verseNumber,
-      wordIndex: wi,
+      wordIndexInAyah: wi,
+      isAyahStart,
+      isAyahEnd,
+      isWordPaused: options.pauseMode === 'waqf' && isAyahEnd,
+      wordStartMode: wi === 0 ? options.startMode : 'wasl',
+      utteranceWordRole:
+        lexicalWords.length === 1
+          ? 'single'
+          : isAyahStart
+          ? 'initial'
+          : isAyahEnd
+          ? 'final'
+          : 'medial',
+      isExcluded: wordExcluded[wi]
+    };
+  });
+
+  return { items, ignoredEditorialMarksCount };
+}
+
+function analyzeLexicalWordItemsHafs(
+  wordItems: LexicalWordItem[],
+  pauseMode: PhoneticPauseMode
+): { units: PhoneticUnit[]; totalWordsProcessed: number } {
+  const wordExcluded = wordItems.map(item => item.isExcluded);
+  const wordsSlots = wordItems.map(item => (item.isExcluded ? [] : splitWordIntoSlots(item.cleanWord)));
+  const spokenStream = buildSpokenStreamForAyah(wordsSlots, wordExcluded);
+
+  // ربط كل (globalWordIndex, slotIndex) بموقعه في تسلسل الموضع المنطوق
+  const spokenPosLookup = new Map<string, number>();
+  spokenStream.forEach((ref, idx) => {
+    spokenPosLookup.set(`${ref.wordIndex}:${ref.slot.slotIndex}`, idx);
+  });
+
+  const units: PhoneticUnit[] = [];
+  let sourceLetterCounter = 0;
+
+  for (let wi = 0; wi < wordItems.length; wi++) {
+    const item = wordItems[wi];
+    const {
+      rawWord,
+      cleanWord,
+      surahNumber,
+      verseNumber,
+      wordIndexInAyah,
+      isAyahStart,
+      isAyahEnd,
+      isWordPaused,
+      wordStartMode,
+      utteranceWordRole,
+      isExcluded
+    } = item;
+
+    const makePos = (slotIndex: number): PhoneticUnitPosition => ({
+      surahNumber,
+      verseNumber,
+      wordIndex: wordIndexInAyah,
       wordText: rawWord,
       slotIndex,
       isAyahStart,
@@ -843,13 +923,13 @@ function analyzeWordsSequenceHafs(
 
     const ctx = {
       riwayah: 'hafs' as const,
-      pauseMode: options.pauseMode,
+      pauseMode,
       startMode: wordStartMode
     };
 
-    if (wordExcluded[wi]) {
+    if (isExcluded) {
       units.push({
-        id: `u_${options.surahNumber ?? 0}_${options.verseNumber ?? 0}_${wi}_0_excl`,
+        id: `u_${surahNumber ?? 0}_${verseNumber ?? 0}_${wordIndexInAyah}_0_excl_${units.length}`,
         kind: 'excluded',
         phoneme: null,
         orthographicBase: cleanWord,
@@ -869,18 +949,22 @@ function analyzeWordsSequenceHafs(
 
     const slots = wordsSlots[wi];
 
-    // العثور على أول موقع منطوق في الكلمة التالية (في الوصل) لفحص التقاء الساكنين أو أحكام النون/التنوين
-    const getNextSpokenInWordOrAyah = (si: number): SpokenSlotRef | null => {
+    // العثور على أول موقع منطوق لاحق (سواء في الكلمة نفسها أو الكلمة التالية في الوصل، بما فيها عبر حدود الآيات)
+    const getNextSpokenInStream = (si: number): SpokenSlotRef | null => {
       const idx = spokenPosLookup.get(`${wi}:${si}`);
       if (idx === undefined) {
-        // إذا كان الموضع الحالي ساقطاً بالصفر المستدير فنجد أول لاحق بعده
+        // إذا كان الموضع الحالي ساقطاً بالصفر المستدير فنجد أول لاحق بعده في نفس الكلمة أو التي تليها
         for (let nextSi = si + 1; nextSi < slots.length; nextSi++) {
           const k = spokenPosLookup.get(`${wi}:${nextSi}`);
-          if (k !== undefined) return ayahSpokenStream[k];
+          if (k !== undefined) return spokenStream[k];
+        }
+        // وإن لم يوجد في نفس الكلمة، نبحث عن أول موضع منطوق قبل/بعد في بقية المجرى بدءاً من أول موضع بعد الكلمة الحالية
+        for (let k = 0; k < spokenStream.length; k++) {
+          if (spokenStream[k].wordIndex > wi) return spokenStream[k];
         }
         return null;
       }
-      return idx + 1 < ayahSpokenStream.length ? ayahSpokenStream[idx + 1] : null;
+      return idx + 1 < spokenStream.length ? spokenStream[idx + 1] : null;
     };
 
     const getPrevNonSilentInWord = (si: number): RawSlot | null => {
@@ -890,19 +974,25 @@ function analyzeWordsSequenceHafs(
       return null;
     };
 
-    // التحقق من المواضع التي استُهلك فيها الصائت القصير ضمن مد طويل لاحق (مثل قَالَ، مَٰلِكِ، يَقُولُ، فِى)
+    const isSlotAtPhoneticWordEndBeforeWasl = (si: number): boolean => {
+      if (isWordPaused) return false;
+      const after = getNextSpokenInStream(si);
+      return after !== null && after.wordIndex !== wi && after.slot.base === ALIF_WASL;
+    };
+
+    // التحقق من المواضع التي استُهلك فيها الصائت القصير ضمن مد طويل لاحق (مثل قَالَ، مَٰلِكِ، يَقُولُ، فِى، أو الساقط وصلاً)
     const absorbedShortVowelSlotIndices = new Set<number>();
 
     for (let si = 0; si < slots.length; si++) {
       const slot = slots[si];
       const currentLetterId = sourceLetterCounter++;
       const nextSameWordSlot = si + 1 < slots.length ? slots[si + 1] : null;
-      const nextSpoken = getNextSpokenInWordOrAyah(si);
+      const nextSpoken = getNextSpokenInStream(si);
 
       const pushUnit = (partial: Omit<PhoneticUnit, 'id' | 'position' | 'appliedContext' | 'sourceLetterIndex'> & { sourceLetterIndex?: number }) => {
         units.push({
           ...partial,
-          id: `u_${options.surahNumber ?? 0}_${options.verseNumber ?? 0}_${wi}_${si}_${units.length}`,
+          id: `u_${surahNumber ?? 0}_${verseNumber ?? 0}_${wordIndexInAyah}_${si}_${units.length}`,
           sourceLetterIndex: partial.sourceLetterIndex ?? currentLetterId,
           position: makePos(si),
           appliedContext: ctx
@@ -997,7 +1087,7 @@ function analyzeWordsSequenceHafs(
             rawSegment: slot.rawSegment,
             originalMarks: [...slot.marks],
             origin: 'tasheel_hamza',
-            isRealized: true,
+            isRealized: false,
             geminationRole: 'none',
             nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' },
             reason: 'همزة مسهلة بين الهمزة والألف (U+06EC في نحو ءَا۬عْجَمِىٌّ) تتطلب تصنيفاً صوتياً مستقلاً.'
@@ -1040,20 +1130,16 @@ function analyzeWordsSequenceHafs(
         }
 
         // سقوط الألف المدية في آخر الكلمة وصلاً لالتقاء الساكنين قبل همزة الوصل
-        const isDroppedBeforeWasl =
-          !isWordPaused &&
-          si === slots.length - 1 &&
-          nextSpoken !== null &&
-          nextSpoken.wordIndex !== wi &&
-          nextSpoken.slot.base === ALIF_WASL;
+        const isDroppedBeforeWasl = isSlotAtPhoneticWordEndBeforeWasl(si);
 
         if (isDroppedBeforeWasl) {
-          // إن كان الحرف السابق فتحاً، نعيد ضبط حركته كصائت قصير محقق لأن الألف المدية سقطت بالوصل
+          // إن كان الحرف السابق فتحاً، نصدر الفتحة المتبقية كوحدة واحدة فقط (shortened_before_wasl)
           if (prevSlot && prevSlot.marks.includes(FATHAH)) {
             pushUnit({
               kind: 'short_vowel',
               phoneme: 'َ',
               orthographicBase: 'َ',
+              orthographicCarrier: prevSlot.base,
               rawSegment: prevSlot.rawSegment,
               originalMarks: ['َ'],
               origin: 'shortened_before_wasl',
@@ -1090,6 +1176,68 @@ function analyzeWordsSequenceHafs(
           geminationRole: 'none',
           nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' }
         });
+        continue;
+      }
+
+      // ------------------------------------------------------------------
+      // 4-ب. المحرف القياسي آ (U+0622) في المدخلات غير العثمانية (مثل آمَنَ، الْقُرْآنُ)
+      // ------------------------------------------------------------------
+      if (slot.base === ALEF_MADDA) {
+        pushUnit({
+          kind: 'consonant',
+          phoneme: 'ء',
+          orthographicBase: ALEF_MADDA,
+          orthographicCarrier: 'ا',
+          rawSegment: slot.rawSegment,
+          originalMarks: [ALEF_MADDA, ...slot.marks],
+          origin: 'hamza_on_chair',
+          isRealized: true,
+          geminationRole: 'none',
+          nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' },
+          reason: 'همزة قطع مبدوء بها على كرسي الألف في المحرف القياسي آ (U+0622).'
+        });
+
+        if (isSlotAtPhoneticWordEndBeforeWasl(si)) {
+          pushUnit({
+            kind: 'short_vowel',
+            phoneme: 'َ',
+            orthographicBase: 'َ',
+            orthographicCarrier: ALEF_MADDA,
+            rawSegment: slot.rawSegment,
+            originalMarks: [ALEF_MADDA],
+            origin: 'shortened_before_wasl',
+            isRealized: true,
+            geminationRole: 'none',
+            nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' },
+            reason: 'بقيت الفتحة القصيرة بعد سقوط المد الألفي للمحرف (آ) لالتقاء الساكنين وصلاً.'
+          });
+          pushUnit({
+            kind: 'silent',
+            phoneme: null,
+            orthographicBase: 'ا',
+            orthographicCarrier: ALEF_MADDA,
+            rawSegment: slot.rawSegment,
+            originalMarks: [ALEF_MADDA, ...slot.marks],
+            origin: 'madd_dropped_before_wasl',
+            isRealized: false,
+            geminationRole: 'none',
+            nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' }
+          });
+        } else {
+          pushUnit({
+            kind: 'long_vowel',
+            phoneme: 'ا',
+            orthographicBase: 'ا',
+            orthographicCarrier: ALEF_MADDA,
+            rawSegment: slot.rawSegment,
+            originalMarks: [ALEF_MADDA, ...slot.marks],
+            origin: 'madd_alif',
+            isRealized: true,
+            geminationRole: 'none',
+            nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' },
+            reason: 'مد ألفي مدمج في المحرف القياسي آ (U+0622).'
+          });
+        }
         continue;
       }
 
@@ -1138,18 +1286,48 @@ function analyzeWordsSequenceHafs(
 
         // أ) وٰ (ٱلصَّلَوٰةَ، ٱلزَّكَوٰةَ، ٱلْحَيَوٰةِ، ٱلرِّبَوٰا۟) — الواو مجرد كرسي للألف الخنجرية
         if (slot.base === 'و' && slot.marks.includes(DAGGER_ALIF)) {
-          pushUnit({
-            kind: 'long_vowel',
-            phoneme: 'ا',
-            orthographicBase: DAGGER_ALIF,
-            orthographicCarrier: 'و',
-            rawSegment: slot.rawSegment,
-            originalMarks: ['َ', ...slot.marks],
-            origin: 'madd_alif_dagger',
-            isRealized: true,
-            geminationRole: 'none',
-            nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' }
-          });
+          if (isSlotAtPhoneticWordEndBeforeWasl(si)) {
+            if (prevVowel === 'َ' && prevSlot) {
+              pushUnit({
+                kind: 'short_vowel',
+                phoneme: 'َ',
+                orthographicBase: 'َ',
+                orthographicCarrier: prevSlot.base,
+                rawSegment: prevSlot.rawSegment,
+                originalMarks: ['َ'],
+                origin: 'shortened_before_wasl',
+                isRealized: true,
+                geminationRole: 'none',
+                nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' },
+                reason: 'بقيت الفتحة القصيرة بعد سقوط الألف الخنجرية على كرسي الواو وصلاً لالتقاء الساكنين.'
+              });
+            }
+            pushUnit({
+              kind: 'silent',
+              phoneme: null,
+              orthographicBase: DAGGER_ALIF,
+              orthographicCarrier: 'و',
+              rawSegment: slot.rawSegment,
+              originalMarks: [...slot.marks],
+              origin: 'madd_dropped_before_wasl',
+              isRealized: false,
+              geminationRole: 'none',
+              nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' }
+            });
+          } else {
+            pushUnit({
+              kind: 'long_vowel',
+              phoneme: 'ا',
+              orthographicBase: DAGGER_ALIF,
+              orthographicCarrier: 'و',
+              rawSegment: slot.rawSegment,
+              originalMarks: ['َ', ...slot.marks],
+              origin: 'madd_alif_dagger',
+              isRealized: true,
+              geminationRole: 'none',
+              nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' }
+            });
+          }
           continue;
         }
 
@@ -1195,7 +1373,7 @@ function analyzeWordsSequenceHafs(
             rawSegment: slot.rawSegment,
             originalMarks: [...slot.marks],
             origin: 'imalah_kubra',
-            isRealized: true,
+            isRealized: false,
             geminationRole: 'none',
             nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' },
             reason: 'ألف ممالة إمالة كبرى في رواية حفص (مَجْر۪ىٰهَا 11:41)؛ لا تتطابق مع الألف الخالصة ولا الياء الخالصة.'
@@ -1235,13 +1413,8 @@ function analyzeWordsSequenceHafs(
           continue;
         }
 
-        // هـ) التحقق من سقوط المد وصلاً لالتقاء الساكنين قبل همزة الوصل التالية
-        const isDroppedMaddBeforeWasl =
-          !isWordPaused &&
-          si === slots.length - 1 &&
-          nextSpoken !== null &&
-          nextSpoken.wordIndex !== wi &&
-          nextSpoken.slot.base === ALIF_WASL;
+        // هـ) التحقق من سقوط المد وصلاً لالتقاء الساكنين قبل همزة الوصل التالية (بما يشمل ما يليه صفر مستدير مثل لَقُوا۟ ٱلَّذِينَ)
+        const isDroppedMaddBeforeWasl = isSlotAtPhoneticWordEndBeforeWasl(si);
 
         // و) و مدية بعد ضم، أو ي/ى مدية بعد كسر، أو ى مدية ألفية بعد فتح (مع عدم تكرار عدّ ى + ٰ)
         if (slot.base === 'و' && prevVowel === 'ُ') {
@@ -1250,6 +1423,7 @@ function analyzeWordsSequenceHafs(
               kind: 'short_vowel',
               phoneme: 'ُ',
               orthographicBase: 'ُ',
+              orthographicCarrier: prevSlot?.base,
               rawSegment: prevSlot?.rawSegment || 'ُ',
               originalMarks: ['ُ'],
               origin: 'shortened_before_wasl',
@@ -1267,7 +1441,8 @@ function analyzeWordsSequenceHafs(
               origin: 'madd_dropped_before_wasl',
               isRealized: false,
               geminationRole: 'none',
-              nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' }
+              nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' },
+              reason: 'سقوط الواو المدية وصلاً لالتقاء الساكنين مع همزة الوصل التالية.'
             });
           } else {
             pushUnit({
@@ -1291,6 +1466,7 @@ function analyzeWordsSequenceHafs(
               kind: 'short_vowel',
               phoneme: 'ِ',
               orthographicBase: 'ِ',
+              orthographicCarrier: prevSlot?.base,
               rawSegment: prevSlot?.rawSegment || 'ِ',
               originalMarks: ['ِ'],
               origin: 'shortened_before_wasl',
@@ -1308,7 +1484,8 @@ function analyzeWordsSequenceHafs(
               origin: 'madd_dropped_before_wasl',
               isRealized: false,
               geminationRole: 'none',
-              nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' }
+              nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' },
+              reason: 'سقوط الياء المدية وصلاً لالتقاء الساكنين مع همزة الوصل التالية.'
             });
           } else {
             pushUnit({
@@ -1329,12 +1506,14 @@ function analyzeWordsSequenceHafs(
 
         if (slot.base === 'ى' && (prevVowel === 'َ' || slot.marks.includes(DAGGER_ALIF))) {
           if (isDroppedMaddBeforeWasl) {
+            const hasPrevFathah = prevVowel === 'َ' && prevSlot;
             pushUnit({
               kind: 'short_vowel',
               phoneme: 'َ',
               orthographicBase: 'َ',
-              rawSegment: prevSlot?.rawSegment || 'َ',
-              originalMarks: ['َ'],
+              orthographicCarrier: hasPrevFathah ? prevSlot.base : slot.base,
+              rawSegment: hasPrevFathah ? prevSlot.rawSegment : slot.rawSegment,
+              originalMarks: hasPrevFathah ? ['َ'] : [DAGGER_ALIF],
               origin: 'shortened_before_wasl',
               isRealized: true,
               geminationRole: 'none',
@@ -1350,7 +1529,8 @@ function analyzeWordsSequenceHafs(
               origin: 'madd_dropped_before_wasl',
               isRealized: false,
               geminationRole: 'none',
-              nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' }
+              nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' },
+              reason: 'سقوط الألف المقصورة المدية وصلاً لالتقاء الساكنين مع همزة الوصل التالية.'
             });
           } else {
             // وحدة واحدة تجمع الألف المقصورة مع الألف الخنجرية فوقها (عَلَىٰ) دون عدّ مزدوج
@@ -1436,7 +1616,7 @@ function analyzeWordsSequenceHafs(
           rawSegment: slot.rawSegment,
           originalMarks: [...slot.marks],
           origin: 'sad_seen_dual_reading',
-          isRealized: true,
+          isRealized: false,
           geminationRole: 'none',
           nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' },
           reason: 'حرف الصاد تحته سين (ٱلْمُصَۣيْطِرُونَ 52:37) يُقرأ بوجهي الصاد والسين في رواية حفص.'
@@ -1452,7 +1632,7 @@ function analyzeWordsSequenceHafs(
           rawSegment: slot.rawSegment,
           originalMarks: [...slot.marks],
           origin: 'ishmam_rawm',
-          isRealized: true,
+          isRealized: false,
           geminationRole: 'none',
           nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' },
           reason: 'موضع إشمام/روم (تَأْمَ۫نَّا 12:11) يتداخل فيه تفكيك التضعيف مع الأداء الإشاري.'
@@ -1473,32 +1653,90 @@ function analyzeWordsSequenceHafs(
         const target = nextSpoken?.slot ?? null;
         const targetCons = target ? (slotGetPhoneticConsonantIdentity(target) ?? target.base) : null;
 
-        // أ) إدغام تام في حرف مشدد تالٍ (مثل اللام الشمسية ٱلرَّحْمَٰنِ، قَد تَّبَيَّنَ، مِّن رَّبِّهِمْ، مِّن نِّعْمَةٍ، لَكُم مَّا)
-        if (target && slotHasShaddah(target) && (realizedConsonant === 'ل' || realizedConsonant === 'ن' || realizedConsonant === 'م' || realizedConsonant === 'ت' || realizedConsonant === 'د' || realizedConsonant === 'ب' || realizedConsonant === 'ذ' || realizedConsonant === 'ر' || realizedConsonant === 'ك')) {
-          const idghamWithGhunnah =
-            (realizedConsonant === 'ن' && (targetCons === 'ن' || targetCons === 'م')) ||
-            (realizedConsonant === 'م' && targetCons === 'م');
+        // أ) فحص الحالات المتبوعة بحرف مشدد: تفريق دقيق بين الإدغام الكامل المحقق والحالات غير المحسومة أو الناقصة
+        if (target && slotHasShaddah(target) && targetCons) {
+          // أ-1) 77:20 أَلَمْ نَخْلُقكُّم: تردد قرائي بين الإدغام الكامل والناقص دون سياسة مرجِّحة معتمدة
+          if (realizedConsonant === 'ق' && targetCons === 'ك') {
+            pushUnit({
+              kind: 'unresolved',
+              phoneme: null,
+              orthographicBase: 'ق',
+              rawSegment: slot.rawSegment,
+              originalMarks: [...slot.marks],
+              origin: 'idgham_qaf_kaf',
+              isRealized: false,
+              geminationRole: 'none',
+              nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' },
+              reason: 'إدغام القاف في الكاف (نَخْلُقكُّم 77:20) يتردد بين الإدغام الكامل والناقص دون سياسة قرائية مرجِّحة معتمدة.'
+            });
+            continue;
+          }
 
-          pushUnit({
-            kind: 'silent',
-            phoneme: null,
-            orthographicBase: slot.base,
-            rawSegment: slot.rawSegment,
-            originalMarks: [...slot.marks],
-            origin: 'total_idgham_into_next_shaddah',
-            isRealized: false,
-            geminationRole: 'none',
-            nasalOverlay: {
-              hasKhayshoomOverlap: idghamWithGhunnah,
-              ghunnahSource: idghamWithGhunnah
-                ? realizedConsonant === 'م'
-                  ? 'meem_sakinah_idgham'
-                  : 'noon_sakinah_idgham_ghunnah'
-                : 'none'
-            },
-            reason: 'حرف مدغم إدغاماً تاماً في الحرف المشدد التالي (تُسند الوحدتان الصوتيتان للحرف المشدد التالي دون تكرار).'
-          });
-          continue;
+          // أ-2) إدغام ناقص للطاء في التاء حتى لو رُسمت شدة في مدخل غير عثماني
+          if (realizedConsonant === 'ط' && targetCons === 'ت') {
+            pushUnit({
+              kind: 'unresolved',
+              phoneme: null,
+              orthographicBase: 'ط',
+              rawSegment: slot.rawSegment,
+              originalMarks: [...slot.marks],
+              origin: 'idgham_naqis_ta_taa',
+              isRealized: false,
+              geminationRole: 'none',
+              nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' },
+              reason: 'إدغام ناقص للطاء في التاء تبقى معه صفة الإطباق والاستعلاء دون قلقلة؛ يتطلب سياسة حسم تصنيفي.'
+            });
+            continue;
+          }
+
+          const isIdenticalTotalIdgham = realizedConsonant === targetCons && realizedConsonant !== 'ء';
+          const isSunLamIdgham = realizedConsonant === 'ل' && SUN_LETTERS.has(targetCons);
+          const isNoonTotalIdgham = realizedConsonant === 'ن' && NOON_IDGHAM_KAMIL_LETTERS.has(targetCons);
+          const isMutajanisaynTotalIdgham = MUTAJANISAYN_IDGHAM_KAMIL_PAIRS.has(`${realizedConsonant}>${targetCons}`);
+
+          if (isIdenticalTotalIdgham || isSunLamIdgham || isNoonTotalIdgham || isMutajanisaynTotalIdgham) {
+            const idghamWithGhunnah =
+              (realizedConsonant === 'ن' && (targetCons === 'ن' || targetCons === 'م')) ||
+              (realizedConsonant === 'م' && targetCons === 'م');
+
+            pushUnit({
+              kind: 'silent',
+              phoneme: null,
+              orthographicBase: slot.base,
+              rawSegment: slot.rawSegment,
+              originalMarks: [...slot.marks],
+              origin: 'total_idgham_into_next_shaddah',
+              isRealized: false,
+              geminationRole: 'none',
+              nasalOverlay: {
+                hasKhayshoomOverlap: idghamWithGhunnah,
+                ghunnahSource: idghamWithGhunnah
+                  ? realizedConsonant === 'م'
+                    ? 'meem_sakinah_idgham'
+                    : 'noon_sakinah_idgham_ghunnah'
+                  : 'none'
+              },
+              reason: 'حرف مدغم إدغاماً تاماً في الحرف المشدد التالي (تُسند الوحدتان الصوتيتان للحرف المشدد التالي دون تكرار).'
+            });
+            continue;
+          }
+
+          // أي صامت مجرد غير النون/الميم متبوع بمشدد خارج القواعد الموثقة -> unresolved بدلاً من التعميم
+          if (realizedConsonant !== 'ن' && realizedConsonant !== 'م') {
+            pushUnit({
+              kind: 'unresolved',
+              phoneme: null,
+              orthographicBase: slot.base,
+              rawSegment: slot.rawSegment,
+              originalMarks: [...slot.marks],
+              origin: 'bare_letter_unclassified',
+              isRealized: false,
+              geminationRole: 'none',
+              nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' },
+              reason: `صامت مجرد (${realizedConsonant}) قبل مشدد (${targetCons}) لا يطابق قاعدة إدغام تام موثقة؛ أُبقي غير محسوم دون تعميم.`
+            });
+            continue;
+          }
         }
 
         // ب) إدغام ناقص للطاء في التاء (بَسَطتَ، فَرَّطتُمْ)
@@ -1510,7 +1748,7 @@ function analyzeWordsSequenceHafs(
             rawSegment: slot.rawSegment,
             originalMarks: [...slot.marks],
             origin: 'idgham_naqis_ta_taa',
-            isRealized: true,
+            isRealized: false,
             geminationRole: 'none',
             nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' },
             reason: 'إدغام ناقص للطاء في التاء تبقى معه صفة الإطباق والاستعلاء دون قلقلة؛ يتطلب سياسة حسم تصنيفي.'
@@ -1533,7 +1771,7 @@ function analyzeWordsSequenceHafs(
               rawSegment: slot.rawSegment,
               originalMarks: [...slot.marks],
               origin: 'noon_iqlab',
-              isRealized: true,
+              isRealized: false,
               geminationRole: 'none',
               nasalOverlay: { hasKhayshoomOverlap: true, ghunnahSource: 'noon_sakinah_iqlab' },
               reason: 'إقلاب النون الساكنة ميماً مخفاة بغنة قبل الباء: يقتضي حسماً بين احتساب أصل النون أو بدلها الشفوي.'
@@ -1549,7 +1787,7 @@ function analyzeWordsSequenceHafs(
               rawSegment: slot.rawSegment,
               originalMarks: [...slot.marks],
               origin: 'noon_idgham_naqis',
-              isRealized: true,
+              isRealized: false,
               geminationRole: 'none',
               nasalOverlay: { hasKhayshoomOverlap: true, ghunnahSource: 'noon_sakinah_idgham_ghunnah' },
               reason: `إدغام ناقص بغنة في (${behavior.nextConsonant}): تذوب النون اللسانية في الغنة والانزلاق.`
@@ -1565,7 +1803,7 @@ function analyzeWordsSequenceHafs(
               rawSegment: slot.rawSegment,
               originalMarks: [...slot.marks],
               origin: 'noon_ikhfa',
-              isRealized: true,
+              isRealized: false,
               geminationRole: 'none',
               nasalOverlay: { hasKhayshoomOverlap: true, ghunnahSource: 'noon_sakinah_ikhfa' },
               reason: `إخفاء حقيقي للنون قبل (${behavior.nextConsonant}): يتعطل التحقق اللساني الكامل بين الإظهار والإدغام.`
@@ -1617,6 +1855,9 @@ function analyzeWordsSequenceHafs(
       } else if (slot.isSmallYaaSlot) {
         finalConsonantPhoneme = 'ي';
         consonantOrigin = 'small_yaa_consonant';
+      } else if (slot.isSmallWawSlot) {
+        finalConsonantPhoneme = 'و';
+        consonantOrigin = 'small_waw_consonant';
       } else if (slot.base === 'ة') {
         if (isWordPaused && si === slots.length - 1) {
           finalConsonantPhoneme = 'ه';
@@ -1628,24 +1869,62 @@ function analyzeWordsSequenceHafs(
       }
 
       // مؤشر الخيشوم غير الحصري على النون والميم
-      const getNasalForConsonant = (c: string): NasalOverlayInfo => {
+      const getNasalForConsonant = (c: string, effectiveShaddah: boolean): NasalOverlayInfo => {
         if (c === 'ن') {
-          if (hasShaddah) return { hasKhayshoomOverlap: true, ghunnahSource: 'noon_mushaddadah' };
+          if (effectiveShaddah) return { hasKhayshoomOverlap: true, ghunnahSource: 'noon_mushaddadah' };
           if (hasSukun) return { hasKhayshoomOverlap: true, ghunnahSource: 'noon_sakinah_izhar' };
           return { hasKhayshoomOverlap: true, ghunnahSource: 'noon_inherent' };
         }
         if (c === 'م') {
-          if (hasShaddah) return { hasKhayshoomOverlap: true, ghunnahSource: 'meem_mushaddadah' };
+          if (effectiveShaddah) return { hasKhayshoomOverlap: true, ghunnahSource: 'meem_mushaddadah' };
           if (hasSukun) return { hasKhayshoomOverlap: true, ghunnahSource: 'meem_sakinah_izhar' };
           return { hasKhayshoomOverlap: true, ghunnahSource: 'meem_inherent' };
         }
         return { hasKhayshoomOverlap: false, ghunnahSource: 'none' };
       };
 
-      // قرار #1: الحرف المشدد يمثل وحدتين صوتيتين (ساكناً فمتحركاً) مرتبطتين بحرف أصلي واحد
-      if (hasShaddah) {
-        const gemGroupId = `gem_${options.surahNumber ?? 0}_${options.verseNumber ?? 0}_${wi}_${si}`;
-        const nasal = getNasalForConsonant(finalConsonantPhoneme);
+      // فحص الشدة في أول موضع من الكلمة عند الابتداء الحقيقي (startMode === 'ibtida' && si === 0)
+      if (hasShaddah && wordStartMode === 'ibtida' && si === 0) {
+        const isVerifiedInitialWaslShaddah =
+          INITIAL_WASL_IDGHAM_LETTERS.has(finalConsonantPhoneme) &&
+          Boolean(shortVowel || hasDagger || hasTanween) &&
+          !hasSukun;
+
+        if (!isVerifiedInitialWaslShaddah) {
+          pushUnit({
+            kind: 'unresolved',
+            phoneme: null,
+            orthographicBase: slot.base,
+            orthographicCarrier: chairInfo,
+            rawSegment: slot.rawSegment,
+            originalMarks: [...slot.marks],
+            origin: 'shaddah_at_ibtida_unresolved',
+            isRealized: false,
+            geminationRole: 'none',
+            nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' },
+            reason: 'شدة في أول الكلمة عند الابتداء لا تطابق موضع إدغام وصلي موثقاً أو تفتقر إلى حركة ظاهرة، فبقيت غير محسومة دون تفكيك أو حذف آلي.'
+          });
+          continue;
+        }
+
+        // شدة ناتجة عن الإدغام الوصلي من الكلمة السابقة في الرسم العثماني -> لا تتحقق تضعيفاً عند الابتداء، ويحفظ الأصل الكتابي
+        pushUnit({
+          kind: 'consonant',
+          phoneme: finalConsonantPhoneme,
+          orthographicBase: slot.base,
+          orthographicCarrier: chairInfo,
+          rawSegment: slot.rawSegment,
+          originalMarks: [...slot.marks],
+          origin: 'initial_wasl_shaddah_dropped_in_ibtida',
+          isRealized: true,
+          geminationRole: 'none',
+          nasalOverlay: getNasalForConsonant(finalConsonantPhoneme, false),
+          reason: 'شدة ناتجة عن الإدغام الوصلي من سياق سابق في الرسم العثماني؛ تسقط صوتياً عند الابتداء ويُلفظ الحرف مخففاً واحداً مع حفظ علامة الشدة في الأصل الكتابي.'
+        });
+      } else if (hasShaddah) {
+        // قرار #1: الحرف المشدد في الوصل أو وسط الكلمة يمثل وحدتين صوتيتين (ساكناً فمتحركاً) مرتبطتين بحرف أصلي واحد
+        const gemGroupId = `gem_${surahNumber ?? 0}_${verseNumber ?? 0}_${wordIndexInAyah}_${si}`;
+        const nasal = getNasalForConsonant(finalConsonantPhoneme, true);
 
         pushUnit({
           kind: 'consonant',
@@ -1687,18 +1966,17 @@ function analyzeWordsSequenceHafs(
           origin: consonantOrigin,
           isRealized: true,
           geminationRole: 'none',
-          nasalOverlay: getNasalForConsonant(finalConsonantPhoneme)
+          nasalOverlay: getNasalForConsonant(finalConsonantPhoneme, false)
         });
       }
 
       // ------------------------------------------------------------------
       // 9. معالجة الصوائت التالية للصامت (الألف الخنجرية / التنوين / الحركة القصيرة)
       // ------------------------------------------------------------------
-      // أ) هل الصائت القصير المرسوم على هذا الصامت يُمد في موضع تالٍ؟
+      // أ) هل الصائت القصير المرسوم على هذا الصامت يُمد في موضع تالٍ (أو يسقط مدّه فيُعاد إصداره من الموضع التالي كـ shortened_before_wasl)؟
       // ملحوظة: إذا جاء بعده وْ (لين) أو سكون عادي أو صامت آخر فلا يُمتص!
       const isFollowedByHomogeneousMadd = (() => {
         if (!shortVowel || hasTanween || hasDagger) return false;
-        // إذا كان الموضع التالي نفسه هو ۦ أو ۥ أو ا/و/ي/ى مدية (وليس ساقطاً قبل ٱ في الوصل، ولا ليناً بعد فتح)
         let checkIdx = si + 1;
         while (checkIdx < slots.length && slotHasSifrMustadir(slots[checkIdx])) {
           checkIdx++;
@@ -1708,61 +1986,33 @@ function analyzeWordsSequenceHafs(
 
         if (shortVowel === 'َ') {
           if (follow.base === 'ا' && !slotHasSifrMustateel(follow)) {
-            // إذا سقطت الألف قبل همزة الوصل، تعالج حالة السقوط إعادة الحركة القصيرة
-            const afterFollow = getNextSpokenInWordOrAyah(checkIdx);
-            const willDropBeforeWasl =
-              !isWordPaused &&
-              checkIdx === slots.length - 1 &&
-              afterFollow !== null &&
-              afterFollow.wordIndex !== wi &&
-              afterFollow.slot.base === ALIF_WASL;
-            return !willDropBeforeWasl;
+            // إذا سقطت الألف قبل همزة الوصل، تعالج حالة السقوط إصدار الحركة القصيرة مرة واحدة (shortened_before_wasl)
+            return true;
           }
           if (follow.base === 'ا' && slotHasSifrMustateel(follow) && isWordPaused && checkIdx === slots.length - 1) {
             return true;
           }
           if (follow.base === 'و' && follow.marks.includes(DAGGER_ALIF)) return true;
           if (follow.base === 'ى' && !isConsonantLikeSlot(follow)) {
-            const afterFollow = getNextSpokenInWordOrAyah(checkIdx);
-            const willDropBeforeWasl =
-              !isWordPaused &&
-              checkIdx === slots.length - 1 &&
-              afterFollow !== null &&
-              afterFollow.wordIndex !== wi &&
-              afterFollow.slot.base === ALIF_WASL;
-            return !willDropBeforeWasl && !slot.marks.includes(IMALAH_MARK);
+            return !slot.marks.includes(IMALAH_MARK);
           }
         }
         if (shortVowel === 'ُ') {
-          if (follow.isSmallWawSlot) {
+          if (follow.isSmallWawSlot && !isConsonantLikeSlot(follow)) {
             const isEndSilah = isWordPaused && checkIdx === slots.length - 1 && slot.base === 'ه';
             return !isEndSilah;
           }
           if (follow.base === 'و' && !isConsonantLikeSlot(follow) && !follow.marks.includes(DAGGER_ALIF)) {
-            const afterFollow = getNextSpokenInWordOrAyah(checkIdx);
-            const willDropBeforeWasl =
-              !isWordPaused &&
-              checkIdx === slots.length - 1 &&
-              afterFollow !== null &&
-              afterFollow.wordIndex !== wi &&
-              afterFollow.slot.base === ALIF_WASL;
-            return !willDropBeforeWasl;
+            return true;
           }
         }
         if (shortVowel === 'ِ') {
-          if (follow.isSmallYaaSlot && !follow.marks.includes(KASRAH)) {
+          if (follow.isSmallYaaSlot && !isConsonantLikeSlot(follow)) {
             const isEndSilah = isWordPaused && checkIdx === slots.length - 1 && slot.base === 'ه';
             return !isEndSilah;
           }
           if ((follow.base === 'ي' || follow.base === 'ى') && !isConsonantLikeSlot(follow)) {
-            const afterFollow = getNextSpokenInWordOrAyah(checkIdx);
-            const willDropBeforeWasl =
-              !isWordPaused &&
-              checkIdx === slots.length - 1 &&
-              afterFollow !== null &&
-              afterFollow.wordIndex !== wi &&
-              afterFollow.slot.base === ALIF_WASL;
-            return !willDropBeforeWasl;
+            return true;
           }
         }
         return false;
@@ -1770,29 +2020,27 @@ function analyzeWordsSequenceHafs(
 
       if (hasDagger) {
         // الألف الخنجرية على الصامت (مثل مَٰلِكِ، يَٰٓأَيُّهَا، لَٰكِن، فَٱدَّٰرَْٰٔتُمْ) تستوعب الفتحة دون عد مزدوج
-        const isFinalDaggerDroppedBeforeWasl =
-          !isWordPaused &&
-          si === slots.length - 1 &&
-          nextSpoken !== null &&
-          nextSpoken.wordIndex !== wi &&
-          nextSpoken.slot.base === ALIF_WASL;
+        const isFinalDaggerDroppedBeforeWasl = isSlotAtPhoneticWordEndBeforeWasl(si);
 
         if (isFinalDaggerDroppedBeforeWasl) {
           pushUnit({
             kind: 'short_vowel',
             phoneme: 'َ',
             orthographicBase: 'َ',
-            rawSegment: 'َ',
-            originalMarks: ['َ'],
+            orthographicCarrier: slot.base,
+            rawSegment: slot.rawSegment,
+            originalMarks: shortVowel ? [shortVowel] : [DAGGER_ALIF],
             origin: 'shortened_before_wasl',
             isRealized: true,
             geminationRole: 'none',
-            nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' }
+            nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' },
+            reason: 'بقيت الفتحة القصيرة بعد سقوط الألف الخنجرية وصلاً لالتقاء الساكنين.'
           });
           pushUnit({
             kind: 'silent',
             phoneme: null,
             orthographicBase: DAGGER_ALIF,
+            orthographicCarrier: slot.base,
             rawSegment: DAGGER_ALIF,
             originalMarks: [DAGGER_ALIF],
             origin: 'madd_dropped_before_wasl',
@@ -1872,8 +2120,8 @@ function analyzeWordsSequenceHafs(
           let nextRealAfterTanween: SpokenSlotRef | null = null;
           const idxNow = spokenPosLookup.get(`${wi}:${si}`);
           if (idxNow !== undefined) {
-            for (let k = idxNow + 1; k < ayahSpokenStream.length; k++) {
-              const cand = ayahSpokenStream[k];
+            for (let k = idxNow + 1; k < spokenStream.length; k++) {
+              const cand = spokenStream[k];
               if (cand.wordIndex === wi && (cand.slot.base === 'ا' || cand.slot.base === 'ى') && !slotGetShortVowel(cand.slot) && !slotHasShaddah(cand.slot)) {
                 continue;
               }
@@ -1949,7 +2197,7 @@ function analyzeWordsSequenceHafs(
               rawSegment: tanweenMark,
               originalMarks: [tanweenMark],
               origin: 'tanween_iqlab',
-              isRealized: true,
+              isRealized: false,
               geminationRole: 'none',
               nasalOverlay: { hasKhayshoomOverlap: true, ghunnahSource: 'tanween_iqlab' },
               reason: 'تنوين إقلاب قبل الباء (ميم مخفاة بغنة): لا يُصنَّف نوناً مستقلة ويتطلب سياسة تصنيفية.'
@@ -1962,7 +2210,7 @@ function analyzeWordsSequenceHafs(
               rawSegment: tanweenMark,
               originalMarks: [tanweenMark],
               origin: 'tanween_idgham_naqis',
-              isRealized: true,
+              isRealized: false,
               geminationRole: 'none',
               nasalOverlay: { hasKhayshoomOverlap: true, ghunnahSource: 'tanween_idgham_ghunnah' },
               reason: `تنوين إدغام ناقص بغنة في (${followBehavior.nextConsonant}): لا يتطابق مع نون صامتة مستقلة.`
@@ -1975,13 +2223,13 @@ function analyzeWordsSequenceHafs(
               rawSegment: tanweenMark,
               originalMarks: [tanweenMark],
               origin: 'tanween_ikhfa',
-              isRealized: true,
+              isRealized: false,
               geminationRole: 'none',
               nasalOverlay: { hasKhayshoomOverlap: true, ghunnahSource: 'tanween_ikhfa' },
               reason: `تنوين إخفاء حقيقي قبل (${followBehavior.nextConsonant}): غنة خيشومية غير محسومة المخرج اللساني.`
             });
           } else {
-            // نهاية جملة في وضع الوصل دون كلمة تالية: غير محدد السياق اللاحق
+            // نهاية جملة في وضع الوصل دون كلمة تالية: غير محدد السياق اللاحق (لا يُفترض تداخل خيشوم دون معرفة الحرف التالي)
             pushUnit({
               kind: 'unresolved',
               phoneme: null,
@@ -1989,9 +2237,9 @@ function analyzeWordsSequenceHafs(
               rawSegment: tanweenMark,
               originalMarks: [tanweenMark],
               origin: 'tanween_end_without_context',
-              isRealized: true,
+              isRealized: false,
               geminationRole: 'none',
-              nasalOverlay: { hasKhayshoomOverlap: true, ghunnahSource: 'tanween_izhar' },
+              nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' },
               reason: 'تنوين في نهاية النص في وضع الوصل دون كلمة تالية لحسم حكمه السياقي.'
             });
           }
@@ -2034,7 +2282,16 @@ function analyzeWordsSequenceHafs(
     }
   }
 
-  return { units, totalWordsProcessed: lexicalWords.length, ignoredEditorialMarksCount };
+  return { units, totalWordsProcessed: wordItems.length };
+}
+
+function analyzeWordsSequenceHafs(
+  rawTokens: string[],
+  options: PhoneticUnitAnalysisOptions
+): { units: PhoneticUnit[]; totalWordsProcessed: number; ignoredEditorialMarksCount: number } {
+  const { items, ignoredEditorialMarksCount } = buildSingleSequenceWordItems(rawTokens, options);
+  const { units, totalWordsProcessed } = analyzeLexicalWordItemsHafs(items, options.pauseMode);
+  return { units, totalWordsProcessed, ignoredEditorialMarksCount };
 }
 
 // ============================================================================
@@ -2120,20 +2377,126 @@ export function analyzeSurahPhoneticUnits(
     };
   }
 
-  const allUnits: PhoneticUnit[] = [];
-  let totalWordsProcessed = 0;
+  const safeAyahs = ayahs || [];
+
+  // منع الخلط المتناقض في السورة متعددة الآيات: الوقف على رأس كل آية مع افتراض الوصل في بداية كل آية
+  if (options.pauseMode === 'waqf' && options.startMode === 'wasl' && safeAyahs.length > 1) {
+    return {
+      isSupported: false,
+      unsupportedReason:
+        'الجمع بين الوقف على رؤوس الآيات (pauseMode: "waqf") والبدء بحكم الوصل (startMode: "wasl") عبر آيات متعددة متعارض صوتياً؛ الوقف على رأس الآية يوجب الابتداء (startMode: "ibtida") في الآية التالية، بينما تقتضي التلاوة المتصلة عبر الآيات استخدام pauseMode: "wasl".',
+      appliedContext: {
+        riwayah: 'hafs',
+        pauseMode: options.pauseMode,
+        startMode: options.startMode,
+        excludeMuqattaat
+      },
+      surahNumber,
+      totalWordsProcessed: 0,
+      ignoredEditorialMarksCount: 0,
+      units: [],
+      summary: createEmptySummary()
+    };
+  }
+
+  // وضع الوقف على رؤوس الآيات: كل آية وحدة وقف وابتداء مستقلة
+  if (options.pauseMode === 'waqf') {
+    const allUnits: PhoneticUnit[] = [];
+    let totalWordsProcessed = 0;
+    let ignoredEditorialMarksCount = 0;
+
+    for (const ayah of safeAyahs) {
+      const res = analyzeAyahPhoneticUnits(ayah.textUthmani || '', {
+        ...options,
+        surahNumber,
+        verseNumber: ayah.numberInSurah
+      });
+      allUnits.push(...res.units);
+      totalWordsProcessed += res.totalWordsProcessed;
+      ignoredEditorialMarksCount += res.ignoredEditorialMarksCount;
+    }
+
+    return {
+      isSupported: true,
+      appliedContext: {
+        riwayah: 'hafs',
+        pauseMode: options.pauseMode,
+        startMode: options.startMode,
+        excludeMuqattaat
+      },
+      surahNumber,
+      totalWordsProcessed,
+      ignoredEditorialMarksCount,
+      units: allUnits,
+      summary: summarizeUnits(allUnits)
+    };
+  }
+
+  // وضع الوصل المتصل عبر حدود الآيات (pauseMode === 'wasl'): بناء تسلسل سياقي واحد متصل للسورة
+  const connectedItems: LexicalWordItem[] = [];
   let ignoredEditorialMarksCount = 0;
 
-  for (const ayah of ayahs || []) {
-    const res = analyzeAyahPhoneticUnits(ayah.textUthmani || '', {
-      ...options,
-      surahNumber,
-      verseNumber: ayah.numberInSurah
-    });
-    allUnits.push(...res.units);
-    totalWordsProcessed += res.totalWordsProcessed;
-    ignoredEditorialMarksCount += res.ignoredEditorialMarksCount;
+  for (const ayah of safeAyahs) {
+    const tokens = (ayah.textUthmani || '').trim().split(/\s+/).filter(Boolean);
+    const ayahWords: string[] = [];
+    for (const tok of tokens) {
+      const trimmed = tok.trim();
+      if (!trimmed) continue;
+      if (WAQF_STANDALONE_TOKEN_RE.test(trimmed)) {
+        ignoredEditorialMarksCount++;
+        continue;
+      }
+      ayahWords.push(trimmed);
+    }
+
+    const cleanWords = ayahWords.map(w => w.replace(WAQF_AND_STRUCTURAL_RE, ''));
+    const wordExcluded = cleanWords.map((cw, wi) =>
+      excludeMuqattaat && isMuqattaatWord(surahNumber, ayah.numberInSurah, wi, cw)
+    );
+    const lastNonExcludedInAyah = (() => {
+      for (let i = ayahWords.length - 1; i >= 0; i--) {
+        if (!wordExcluded[i]) return i;
+      }
+      return -1;
+    })();
+
+    for (let wi = 0; wi < ayahWords.length; wi++) {
+      connectedItems.push({
+        rawWord: ayahWords[wi],
+        cleanWord: cleanWords[wi],
+        surahNumber,
+        verseNumber: ayah.numberInSurah,
+        wordIndexInAyah: wi,
+        isAyahStart: wi === 0,
+        isAyahEnd: wi === lastNonExcludedInAyah,
+        isWordPaused: false,
+        wordStartMode: connectedItems.length === 0 ? options.startMode : 'wasl',
+        utteranceWordRole: 'medial',
+        isExcluded: wordExcluded[wi]
+      });
+    }
   }
+
+  const lastNonExcludedGlobalIdx = (() => {
+    for (let i = connectedItems.length - 1; i >= 0; i--) {
+      if (!connectedItems[i].isExcluded) return i;
+    }
+    return -1;
+  })();
+
+  for (let i = 0; i < connectedItems.length; i++) {
+    if (connectedItems.length === 1) {
+      connectedItems[i].utteranceWordRole = 'single';
+    } else if (i === 0) {
+      connectedItems[i].utteranceWordRole = 'initial';
+    } else if (i === lastNonExcludedGlobalIdx) {
+      connectedItems[i].utteranceWordRole = 'final';
+    } else {
+      connectedItems[i].utteranceWordRole = 'medial';
+    }
+  }
+
+  const { units, totalWordsProcessed } = analyzeLexicalWordItemsHafs(connectedItems, 'wasl');
 
   return {
     isSupported: true,
@@ -2146,7 +2509,7 @@ export function analyzeSurahPhoneticUnits(
     surahNumber,
     totalWordsProcessed,
     ignoredEditorialMarksCount,
-    units: allUnits,
-    summary: summarizeUnits(allUnits)
+    units,
+    summary: summarizeUnits(units)
   };
 }
