@@ -174,11 +174,13 @@ test('3.1 تفكيك الشدة إلى وحدتين مرتبطتين بأصل و
   assert.equal(gemUnits[0].geminationGroupId, gemUnits[1].geminationGroupId);
 
   // تحقق شامل على جميع سور مصحف حفص (114 سورة / 6,236 آية)
-  // في وضع الوصل المتصل تتحقق جميع الشدات (22,678)، وفي وضع الوقف والابتداء تسقط شدات الابتداء الوصلية الموثقة في أول الآية (176) فيكون المجموع 22,502
+  // في وضع الوصل المتصل تتحقق جميع الشدات ما عدا شدة الإشمام/الروم غير المحسومة في 12:11 (22,678 - 1 = 22,677)،
+  // وفي وضع الوقف والابتداء تسقط أيضاً شدات الابتداء الوصلية الموثقة في أول الآية (176) فيكون المجموع 22,501
   let totalShaddahMarks = 0;
   let totalGeminatedGroupsWaqfIbtida = 0;
   let totalInitialDropped = 0;
   let totalGeminatedGroupsWasl = 0;
+  let totalUnresolvedIshmamShaddah = 0;
   for (const s of HAFS_CORPUS) {
     for (const a of s.ayahs) {
       totalShaddahMarks += (a.textUthmani.match(/\u0651/g) || []).length;
@@ -197,12 +199,17 @@ test('3.1 تفكيك الشدة إلى وحدتين مرتبطتين بأصل و
       startMode: 'ibtida'
     });
     totalGeminatedGroupsWasl += resWasl.summary.geminatedSourceLettersCount;
+    totalUnresolvedIshmamShaddah += resWasl.units.filter(
+      u => u.origin === 'ishmam_rawm' && u.originalMarks.includes('\u0651')
+    ).length;
   }
   assert.equal(totalShaddahMarks, 22678);
   assert.equal(totalInitialDropped, 176);
-  assert.equal(totalGeminatedGroupsWaqfIbtida, totalShaddahMarks - totalInitialDropped);
-  assert.equal(totalGeminatedGroupsWaqfIbtida, 22502);
-  assert.equal(totalGeminatedGroupsWasl, totalShaddahMarks);
+  assert.equal(totalUnresolvedIshmamShaddah, 1);
+  assert.equal(totalGeminatedGroupsWaqfIbtida, totalShaddahMarks - totalInitialDropped - totalUnresolvedIshmamShaddah);
+  assert.equal(totalGeminatedGroupsWaqfIbtida, 22501);
+  assert.equal(totalGeminatedGroupsWasl, totalShaddahMarks - totalUnresolvedIshmamShaddah);
+  assert.equal(totalGeminatedGroupsWasl, 22677);
 });
 
 // ============================================================================
@@ -1025,8 +1032,8 @@ test('16.1 دعم المحرف القياسي آ (U+0622) في المدخلات 
 
 test('17.1 ثوابت كامل مصحف حفص في الوقف والوصل: عدم تحقق unresolved/silent/excluded وفصل العدادات الثلاثة للخيشوم والغنة', () => {
   for (const mode of [
-    { pauseMode: 'waqf' as const, startMode: 'ibtida' as const, expectedRealizedKh: 56461, expectedPendingGh: 8293, expectedGhEvents: 49180 },
-    { pauseMode: 'wasl' as const, startMode: 'ibtida' as const, expectedRealizedKh: 56967, expectedPendingGh: 9644, expectedGhEvents: 49625 }
+    { pauseMode: 'waqf' as const, startMode: 'ibtida' as const, expectedRealizedKh: 56460, expectedPendingGh: 8293, expectedGhEvents: 49180 },
+    { pauseMode: 'wasl' as const, startMode: 'ibtida' as const, expectedRealizedKh: 56966, expectedPendingGh: 9644, expectedGhEvents: 49625 }
   ]) {
     let totalRealizedKh = 0;
     let totalPendingGh = 0;
@@ -1055,6 +1062,198 @@ test('17.1 ثوابت كامل مصحف حفص في الوقف والوصل: ع�
     assert.equal(totalRealizedKh, mode.expectedRealizedKh);
     assert.equal(totalPendingGh, mode.expectedPendingGh);
     assert.equal(totalGhEvents, mode.expectedGhEvents);
+  }
+});
+
+// ============================================================================
+// 18. الحفاظ على الوحدات المحققة داخل المواضع غير المحسومة (41:44، 52:37، 12:11)
+// ============================================================================
+
+test('18.1 41:44 (ءَا۬عْجَمِىٌّۭ): بقاء فتحة الهمزة الأولى محققةً مع إبقاء موضع التسهيل unresolved دون ابتلاع', () => {
+  const ayah41_44 = getAyahText(HAFS_CORPUS, 41, 44);
+  const res = analyzeAyahPhoneticUnits(ayah41_44, {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'ibtida',
+    surahNumber: 41,
+    verseNumber: 44
+  });
+
+  const targetUnits = res.units.filter(u => u.position.wordText.includes('\u06EC'));
+  assert.deepEqual(
+    targetUnits.map(u => ({ kind: u.kind, phoneme: u.phoneme, origin: u.origin, isRealized: u.isRealized })),
+    [
+      { kind: 'consonant', phoneme: 'ء', origin: 'hamza_standalone', isRealized: true },
+      { kind: 'short_vowel', phoneme: 'َ', origin: 'short_fathah', isRealized: true },
+      { kind: 'unresolved', phoneme: null, origin: 'tasheel_hamza', isRealized: false },
+      { kind: 'consonant', phoneme: 'ع', origin: 'base_consonant', isRealized: true },
+      { kind: 'consonant', phoneme: 'ج', origin: 'base_consonant', isRealized: true },
+      { kind: 'short_vowel', phoneme: 'َ', origin: 'short_fathah', isRealized: true },
+      { kind: 'consonant', phoneme: 'م', origin: 'base_consonant', isRealized: true },
+      { kind: 'short_vowel', phoneme: 'ِ', origin: 'short_kasrah', isRealized: true },
+      { kind: 'consonant', phoneme: 'ي', origin: 'geminated_consonant', isRealized: true },
+      { kind: 'consonant', phoneme: 'ي', origin: 'geminated_consonant', isRealized: true },
+      { kind: 'short_vowel', phoneme: 'ُ', origin: 'tanween_short_vowel', isRealized: true },
+      { kind: 'unresolved', phoneme: null, origin: 'tanween_idgham_naqis', isRealized: false }
+    ]
+  );
+
+  // تحقق من الكلمة منفردة واتساق العدادات في الملخص
+  const wordOnly = analyzeWordPhoneticUnits(targetUnits[0].position.wordText, {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'wasl'
+  });
+  assert.equal(wordOnly.summary.consonantCounts['ء'], 1);
+  assert.equal(wordOnly.summary.shortVowelCounts['َ'], 2); // فتحة ءَ + فتحة جَ
+  assert.equal(wordOnly.summary.longVowelCounts['ا'], 0);
+  assert.equal(wordOnly.summary.byKind.unresolved, 1);
+  assert.equal(wordOnly.summary.realizedUnitsCount, 9);
+});
+
+test('18.2 52:37 (ٱلْمُصَۣيْطِرُونَ): بقاء الفتحة المحققة على صَۣ مرةً واحدةً مع إبقاء الصاد/السين unresolved', () => {
+  const ayah52_37 = getAyahText(HAFS_CORPUS, 52, 37);
+
+  for (const pauseMode of ['waqf', 'wasl'] as const) {
+    const res = analyzeAyahPhoneticUnits(ayah52_37, {
+      riwayah: 'hafs',
+      pauseMode,
+      startMode: 'ibtida',
+      surahNumber: 52,
+      verseNumber: 37
+    });
+
+    const musaytirUnits = res.units.filter(u => u.position.wordText.includes('\u06E3'));
+    const sadSeenUnit = musaytirUnits.find(u => u.origin === 'sad_seen_dual_reading')!;
+    assert.equal(sadSeenUnit.kind, 'unresolved');
+    assert.equal(sadSeenUnit.isRealized, false);
+    assert.equal(sadSeenUnit.phoneme, null);
+
+    // الفتحة على صَۣ تصدر مرة واحدة مباشرة بعد وحدة صَۣ، وقبل ياء اللين
+    const sadIdx = musaytirUnits.indexOf(sadSeenUnit);
+    assert.deepEqual(
+      musaytirUnits.slice(sadIdx, sadIdx + 3).map(u => ({
+        kind: u.kind,
+        phoneme: u.phoneme,
+        origin: u.origin,
+        isRealized: u.isRealized
+      })),
+      [
+        { kind: 'unresolved', phoneme: null, origin: 'sad_seen_dual_reading', isRealized: false },
+        { kind: 'short_vowel', phoneme: 'َ', origin: 'short_fathah', isRealized: true },
+        { kind: 'leen', phoneme: 'ي', origin: 'leen_yaa', isRealized: true }
+      ]
+    );
+
+    const fathahCountInWord = musaytirUnits.filter(u => u.kind === 'short_vowel' && u.phoneme === 'َ').length;
+    assert.equal(fathahCountInWord, pauseMode === 'waqf' ? 1 : 2);
+  }
+
+  // اتساق عدادات الكلمة كاملة
+  const wordWasl = analyzeWordPhoneticUnits('ٱلْمُصَۣيْطِرُونَ', {
+    riwayah: 'hafs',
+    pauseMode: 'wasl',
+    startMode: 'ibtida'
+  });
+  assert.equal(wordWasl.summary.shortVowelCounts['َ'], 2);
+  assert.equal(wordWasl.summary.leenCounts['ي'], 1);
+  assert.equal(wordWasl.summary.byKind.unresolved, 1);
+  assert.equal(wordWasl.summary.realizedUnitsCount, 12);
+});
+
+test('18.3 12:11 (تَأْمَ۫نَّا): بقاء الميم وفتحتها محققتين ووضع تضعيف النون في unresolved (ishmam_rawm)', () => {
+  const ayah12_11 = getAyahText(HAFS_CORPUS, 12, 11);
+  const res = analyzeAyahPhoneticUnits(ayah12_11, {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'ibtida',
+    surahNumber: 12,
+    verseNumber: 11
+  });
+
+  const tamannaUnits = res.units.filter(u => u.position.wordText.includes('\u06EB'));
+  assert.deepEqual(
+    tamannaUnits.map(u => ({
+      kind: u.kind,
+      phoneme: u.phoneme,
+      origin: u.origin,
+      isRealized: u.isRealized,
+      gem: u.geminationRole,
+      kh: u.nasalOverlay.hasKhayshoomOverlap
+    })),
+    [
+      { kind: 'consonant', phoneme: 'ت', origin: 'base_consonant', isRealized: true, gem: 'none', kh: false },
+      { kind: 'short_vowel', phoneme: 'َ', origin: 'short_fathah', isRealized: true, gem: 'none', kh: false },
+      { kind: 'consonant', phoneme: 'ء', origin: 'hamza_on_chair', isRealized: true, gem: 'none', kh: false },
+      { kind: 'consonant', phoneme: 'م', origin: 'base_consonant', isRealized: true, gem: 'none', kh: true },
+      { kind: 'short_vowel', phoneme: 'َ', origin: 'short_fathah', isRealized: true, gem: 'none', kh: false },
+      { kind: 'unresolved', phoneme: null, origin: 'ishmam_rawm', isRealized: false, gem: 'none', kh: false },
+      { kind: 'long_vowel', phoneme: 'ا', origin: 'madd_alif', isRealized: true, gem: 'none', kh: false }
+    ]
+  );
+
+  const ishmamUnit = tamannaUnits.find(u => u.origin === 'ishmam_rawm')!;
+  assert.equal(ishmamUnit.orthographicBase, 'ن');
+  assert.ok(ishmamUnit.originalMarks.includes('\u06EB'));
+  assert.ok(ishmamUnit.originalMarks.includes('\u0651'));
+
+  const wordRes = analyzeWordPhoneticUnits(tamannaUnits[0].position.wordText, {
+    riwayah: 'hafs',
+    pauseMode: 'wasl',
+    startMode: 'wasl'
+  });
+  assert.equal(wordRes.summary.consonantCounts['م'], 1);
+  assert.equal(wordRes.summary.consonantCounts['ن'] || 0, 0);
+  assert.equal(wordRes.summary.shortVowelCounts['َ'], 2);
+  assert.equal(wordRes.summary.longVowelCounts['ا'], 1);
+  assert.equal(wordRes.summary.geminatedSourceLettersCount, 0);
+  assert.equal(wordRes.summary.byKind.unresolved, 1);
+  assert.equal(wordRes.summary.realizedUnitsCount, 6);
+  assert.equal(wordRes.summary.realizedKhayshoomOverlapCount, 1);
+  assert.equal(wordRes.summary.ghunnahEventsCount, 1);
+});
+
+test('18.4 اتساق أعداد الوحدات والإحصاءات وعدم التراجع على بقية المدود والحالات غير المحسومة في كامل المصحف', () => {
+  for (const pauseMode of ['waqf', 'wasl'] as const) {
+    for (const s of HAFS_CORPUS) {
+      const res = analyzeSurahPhoneticUnits(s.ayahs, s.number, {
+        riwayah: 'hafs',
+        pauseMode,
+        startMode: 'ibtida'
+      });
+
+      const byKindSum =
+        res.summary.byKind.consonant +
+        res.summary.byKind.long_vowel +
+        res.summary.byKind.short_vowel +
+        res.summary.byKind.leen +
+        res.summary.byKind.hamzat_wasl_realized +
+        res.summary.byKind.hamzat_wasl_dropped +
+        res.summary.byKind.silent +
+        res.summary.byKind.unresolved +
+        res.summary.byKind.excluded;
+
+      assert.equal(byKindSum, res.summary.totalUnitsEmitted);
+      assert.equal(res.summary.totalUnitsEmitted, res.units.length);
+      assert.equal(
+        res.summary.byKind.consonant +
+          res.summary.byKind.long_vowel +
+          res.summary.byKind.short_vowel +
+          res.summary.byKind.leen +
+          res.summary.byKind.hamzat_wasl_realized,
+        res.summary.realizedUnitsCount
+      );
+
+      const consSum = Object.values(res.summary.consonantCounts).reduce((a, b) => a + b, 0);
+      const longSum = res.summary.longVowelCounts['ا'] + res.summary.longVowelCounts['و'] + res.summary.longVowelCounts['ي'];
+      const shortSum = res.summary.shortVowelCounts['َ'] + res.summary.shortVowelCounts['ُ'] + res.summary.shortVowelCounts['ِ'];
+      const leenSum = res.summary.leenCounts['و'] + res.summary.leenCounts['ي'];
+
+      assert.equal(consSum, res.summary.byKind.consonant);
+      assert.equal(longSum, res.summary.byKind.long_vowel);
+      assert.equal(shortSum, res.summary.byKind.short_vowel);
+      assert.equal(leenSum, res.summary.byKind.leen);
+    }
   }
 });
 

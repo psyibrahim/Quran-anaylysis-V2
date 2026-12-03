@@ -1688,7 +1688,23 @@ function analyzeLexicalWordItemsHafs(
       }
 
       // فحص الحالات الخاصة النادرة غير القابلة للحسم بدون قرار علمي
-      if (slot.base === 'ص' && slot.marks.includes(SEEN_BELOW)) {
+      const shortVowel = slotGetShortVowel(slot);
+      const hasSukun = slotHasSukun(slot);
+      const hasShaddah = slotHasShaddah(slot);
+      const hasTanween = slotHasTanween(slot);
+      const hasDagger = slot.marks.includes(DAGGER_ALIF);
+
+      const prevNonSilentSameWord = getPrevNonSilentInWord(si);
+      const isDualSadSeenSlot = slot.base === 'ص' && slot.marks.includes(SEEN_BELOW);
+      const isNoonIshmamRawmSlot =
+        slot.base === 'ن' &&
+        (slot.marks.includes(ISHMAM_MARK) || Boolean(prevNonSilentSameWord?.marks.includes(ISHMAM_MARK)));
+      const isStandaloneIshmamSlot =
+        slot.marks.includes(ISHMAM_MARK) &&
+        !(nextSameWordSlot && nextSameWordSlot.base === 'ن') &&
+        !isNoonIshmamRawmSlot;
+
+      if (isDualSadSeenSlot) {
         pushUnit({
           kind: 'unresolved',
           phoneme: null,
@@ -1701,31 +1717,28 @@ function analyzeLexicalWordItemsHafs(
           nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' },
           reason: 'حرف الصاد تحته سين (ٱلْمُصَۣيْطِرُونَ 52:37) يُقرأ بوجهي الصاد والسين في رواية حفص.'
         });
-        continue;
-      }
-
-      if (slot.marks.includes(ISHMAM_MARK)) {
+      } else if (isNoonIshmamRawmSlot || isStandaloneIshmamSlot) {
+        const marksWithIshmam = slot.marks.includes(ISHMAM_MARK)
+          ? [...slot.marks]
+          : [...slot.marks, ISHMAM_MARK];
         pushUnit({
           kind: 'unresolved',
           phoneme: null,
           orthographicBase: slot.base,
           rawSegment: slot.rawSegment,
-          originalMarks: [...slot.marks],
+          originalMarks: marksWithIshmam,
           origin: 'ishmam_rawm',
           isRealized: false,
           geminationRole: 'none',
           nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' },
-          reason: 'موضع إشمام/روم (تَأْمَ۫نَّا 12:11) يتداخل فيه تفكيك التضعيف مع الأداء الإشاري.'
+          reason: 'موضع إشمام/روم في تضعيف النون (تَأْمَ۫نَّا 12:11) يتردد بين الإدغام مع الإشمام وبين فك الإدغام بالروم/الاختلاس.'
         });
-        continue;
-      }
+        if (isNoonIshmamRawmSlot) {
+          continue;
+        }
+      } else {
 
       const realizedConsonant = slotGetPhoneticConsonantIdentity(slot) ?? slot.base;
-      const shortVowel = slotGetShortVowel(slot);
-      const hasSukun = slotHasSukun(slot);
-      const hasShaddah = slotHasShaddah(slot);
-      const hasTanween = slotHasTanween(slot);
-      const hasDagger = slot.marks.includes(DAGGER_ALIF);
 
       // فحص الإدغام الكامل أو الناقص أو الإخفاء أو الإقلاب للصوامت المجردة (لا حركة ولا سكون ولا شدة ولا خنجرية)
       const isBareConsonant = !shortVowel && !hasSukun && !hasShaddah && !hasTanween && !hasDagger;
@@ -2054,6 +2067,7 @@ function analyzeLexicalWordItemsHafs(
           nasalOverlay: getNasalForConsonant(finalConsonantPhoneme, false)
         });
       }
+      }
 
       // ------------------------------------------------------------------
       // 9. معالجة الصوائت التالية للصامت (الألف الخنجرية / التنوين / الحركة القصيرة)
@@ -2070,7 +2084,7 @@ function analyzeLexicalWordItemsHafs(
         const follow = slots[checkIdx];
 
         if (shortVowel === 'َ') {
-          if (follow.base === 'ا' && !slotHasSifrMustateel(follow)) {
+          if (follow.base === 'ا' && !slotHasSifrMustateel(follow) && !follow.marks.includes(TASHEEL_MARK)) {
             // إذا سقطت الألف قبل همزة الوصل، تعالج حالة السقوط إصدار الحركة القصيرة مرة واحدة (shortened_before_wasl)
             return true;
           }
