@@ -1968,6 +1968,38 @@ function analyzeLexicalWordItemsHafs(
         continue;
       }
 
+      // هـ) الميم العارية (بلا حركة ولا سكون ولا شدة ولا تنوين ولا خنجرية) عند غياب السياق اللاحق
+      if (isBareConsonant && realizedConsonant === 'م' && !nextSpoken) {
+        if (isWordPaused) {
+          pushUnit({
+            kind: 'consonant',
+            phoneme: 'م',
+            orthographicBase: slot.base,
+            rawSegment: slot.rawSegment,
+            originalMarks: [...slot.marks],
+            origin: 'base_consonant',
+            isRealized: true,
+            geminationRole: 'none',
+            nasalOverlay: { hasKhayshoomOverlap: true, ghunnahSource: 'meem_sakinah_izhar' },
+            reason: 'ميم ساكنة عارية موقوف عليها في وضع الوقف؛ تتحقق شفهياً بإظهار ساكن مع غنة خيشومية أصلية.'
+          });
+        } else {
+          pushUnit({
+            kind: 'unresolved',
+            phoneme: null,
+            orthographicBase: slot.base,
+            rawSegment: slot.rawSegment,
+            originalMarks: [...slot.marks],
+            origin: 'bare_letter_unclassified',
+            isRealized: false,
+            geminationRole: 'none',
+            nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' },
+            reason: 'ميم ساكنة عارية في وضع الوصل دون حرف لاحق متاح؛ لا يمكن الحسم بالإظهار أو الإخفاء الشفوي أو الإدغام الشفوي قبل توفر السياق التالي.'
+          });
+        }
+        continue;
+      }
+
       // تحديد التحقق الصوتي للتاء المربوطة حسب وضع الوقف والوصل
       let finalConsonantPhoneme = realizedConsonant;
       let consonantOrigin: PhoneticOriginKind = 'base_consonant';

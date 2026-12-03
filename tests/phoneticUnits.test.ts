@@ -1031,7 +1031,7 @@ test('16.1 دعم المحرف القياسي آ (U+0622) في المدخلات 
 test('17.1 ثوابت كامل مصحف حفص في الوقف والوصل: عدم تحقق unresolved/silent/excluded وفصل العدادات الثلاثة للخيشوم والغنة', () => {
   for (const mode of [
     { pauseMode: 'waqf' as const, startMode: 'ibtida' as const, expectedRealizedKh: 57022, expectedPendingGh: 7731, expectedGhEvents: 49742 },
-    { pauseMode: 'wasl' as const, startMode: 'ibtida' as const, expectedRealizedKh: 57539, expectedPendingGh: 9071, expectedGhEvents: 50198 }
+    { pauseMode: 'wasl' as const, startMode: 'ibtida' as const, expectedRealizedKh: 57537, expectedPendingGh: 9071, expectedGhEvents: 50196 }
   ]) {
     let totalRealizedKh = 0;
     let totalPendingGh = 0;
@@ -1584,5 +1584,214 @@ test('19.5 اتساق nasalOverlay عبر كامل مصحف حفص: مطابقة
     }
   }
 });
+
+// ============================================================================
+// 20. توحيد تصنيف الميم الساكنة عند غياب السياق اللاحق (المرحلة 2B-3)
+// ============================================================================
+
+test('20.1 الميم العارية في نهاية الآية والسورة بوضع الوقف تصبح meem_sakinah_izhar محققة', () => {
+  const s47 = HAFS_CORPUS.find(s => s.number === 47)!;
+  const s88 = HAFS_CORPUS.find(s => s.number === 88)!;
+
+  const res47Waqf = analyzeSurahPhoneticUnits(s47.ayahs, 47, {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'ibtida'
+  });
+  const res88Waqf = analyzeSurahPhoneticUnits(s88.ayahs, 88, {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'ibtida'
+  });
+
+  // 47:14 أَهْوَآءَهُم (نهاية آية وسط سورة، تليها مَّثَلُ في 47:15، لكن الوقف يمنع الوصل)
+  const a47_14Meem = res47Waqf.units
+    .filter(u => u.position.verseNumber === 14 && u.position.wordText === 'أَهْوَآءَهُم' && u.orthographicBase === 'م')
+    .slice(-1)[0];
+  assert.ok(a47_14Meem);
+  assert.equal(a47_14Meem.kind, 'consonant');
+  assert.equal(a47_14Meem.phoneme, 'م');
+  assert.equal(a47_14Meem.origin, 'base_consonant');
+  assert.equal(a47_14Meem.isRealized, true);
+  assert.equal(a47_14Meem.nasalOverlay.hasKhayshoomOverlap, true);
+  assert.equal(a47_14Meem.nasalOverlay.ghunnahSource, 'meem_sakinah_izhar');
+
+  // 47:38 أَمْثَٰلَكُم و 88:26 حِسَابَهُم (نهاية سورة في وضع الوقف)
+  const a47_38Meem = res47Waqf.units
+    .filter(u => u.position.verseNumber === 38 && u.position.wordText === 'أَمْثَٰلَكُم' && u.orthographicBase === 'م')
+    .slice(-1)[0];
+  const a88_26Meem = res88Waqf.units
+    .filter(u => u.position.verseNumber === 26 && u.position.wordText === 'حِسَابَهُم' && u.orthographicBase === 'م')
+    .slice(-1)[0];
+
+  for (const unit of [a47_38Meem, a88_26Meem]) {
+    assert.ok(unit);
+    assert.equal(unit.kind, 'consonant');
+    assert.equal(unit.phoneme, 'م');
+    assert.equal(unit.origin, 'base_consonant');
+    assert.equal(unit.isRealized, true);
+    assert.equal(unit.nasalOverlay.hasKhayshoomOverlap, true);
+    assert.equal(unit.nasalOverlay.ghunnahSource, 'meem_sakinah_izhar');
+  }
+});
+
+test('20.2 الميم العارية في وضع الوصل دون حرف تالٍ (نهاية سورة، كلمة منفردة، آية مقتطعة) تصبح unresolved بلا خيشوم، وتُحسم عند تمرير البسملة أو السياق', () => {
+  const s47 = HAFS_CORPUS.find(s => s.number === 47)!;
+  const s88 = HAFS_CORPUS.find(s => s.number === 88)!;
+
+  const res47Wasl = analyzeSurahPhoneticUnits(s47.ayahs, 47, {
+    riwayah: 'hafs',
+    pauseMode: 'wasl',
+    startMode: 'ibtida'
+  });
+  const res88Wasl = analyzeSurahPhoneticUnits(s88.ayahs, 88, {
+    riwayah: 'hafs',
+    pauseMode: 'wasl',
+    startMode: 'ibtida'
+  });
+
+  // 1) 47:14 في السورة وصلاً تحسم إدغاماً شفوياً في 47:15 مَّثَلُ
+  const a47_14SurahWasl = res47Wasl.units
+    .filter(u => u.position.verseNumber === 14 && u.position.wordText === 'أَهْوَآءَهُم' && u.orthographicBase === 'م')
+    .slice(-1)[0];
+  assert.equal(a47_14SurahWasl.kind, 'silent');
+  assert.equal(a47_14SurahWasl.phoneme, null);
+  assert.equal(a47_14SurahWasl.origin, 'total_idgham_into_next_shaddah');
+  assert.equal(a47_14SurahWasl.isRealized, false);
+  assert.equal(a47_14SurahWasl.nasalOverlay.hasKhayshoomOverlap, false);
+  assert.equal(a47_14SurahWasl.nasalOverlay.ghunnahSource, 'meem_sakinah_idgham');
+
+  // 2) نهاية السورة في وضع الوصل دون بسملة تالية (47:38 و 88:26)
+  const a47_38Wasl = res47Wasl.units
+    .filter(u => u.position.verseNumber === 38 && u.position.wordText === 'أَمْثَٰلَكُم' && u.orthographicBase === 'م')
+    .slice(-1)[0];
+  const a88_26Wasl = res88Wasl.units
+    .filter(u => u.position.verseNumber === 26 && u.position.wordText === 'حِسَابَهُم' && u.orthographicBase === 'م')
+    .slice(-1)[0];
+
+  // 3) آية 47:14 مقتطعةً وحدها في وضع الوصل
+  const a47_14Truncated = analyzeAyahPhoneticUnits(getAyahText(HAFS_CORPUS, 47, 14), {
+    riwayah: 'hafs',
+    pauseMode: 'wasl',
+    startMode: 'ibtida',
+    surahNumber: 47,
+    verseNumber: 14
+  });
+  const a47_14TruncMeem = a47_14Truncated.units
+    .filter(u => u.position.wordText === 'أَهْوَآءَهُم' && u.orthographicBase === 'م')
+    .slice(-1)[0];
+
+  // 4) كلمة منفردة عارية في وضع الوصل
+  const isolatedHumWasl = analyzeWordPhoneticUnits('هُم', {
+    riwayah: 'hafs',
+    pauseMode: 'wasl',
+    startMode: 'wasl'
+  });
+  const humWaslMeem = isolatedHumWasl.units.filter(u => u.orthographicBase === 'م').slice(-1)[0];
+
+  for (const unit of [a47_38Wasl, a88_26Wasl, a47_14TruncMeem, humWaslMeem]) {
+    assert.ok(unit);
+    assert.equal(unit.kind, 'unresolved');
+    assert.equal(unit.phoneme, null);
+    assert.equal(unit.orthographicBase, 'م');
+    assert.deepEqual(unit.originalMarks, []);
+    assert.equal(unit.origin, 'bare_letter_unclassified');
+    assert.equal(unit.isRealized, false);
+    assert.equal(unit.nasalOverlay.hasKhayshoomOverlap, false);
+    assert.equal(unit.nasalOverlay.ghunnahSource, 'none');
+    assert.ok(Boolean(unit.reason) && unit.reason!.includes('دون حرف لاحق'));
+  }
+
+  // الكلمة المنفردة العارية في وضع الوقف تصنف meem_sakinah_izhar لا unresolved
+  const isolatedHumWaqf = analyzeWordPhoneticUnits('هُم', {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'ibtida'
+  });
+  const humWaqfMeem = isolatedHumWaqf.units.filter(u => u.orthographicBase === 'م').slice(-1)[0];
+  assert.equal(humWaqfMeem.kind, 'consonant');
+  assert.equal(humWaqfMeem.phoneme, 'م');
+  assert.equal(humWaqfMeem.isRealized, true);
+  assert.equal(humWaqfMeem.nasalOverlay.hasKhayshoomOverlap, true);
+  assert.equal(humWaqfMeem.nasalOverlay.ghunnahSource, 'meem_sakinah_izhar');
+
+  // عند تمرير البسملة التالية فعلياً في الوصل مع 47:38، يُحسم الإخفاء الشفوي
+  const withBasmalah = analyzeAyahPhoneticUnits('أَمْثَٰلَكُم بِسْمِ ٱللَّهِ', {
+    riwayah: 'hafs',
+    pauseMode: 'wasl',
+    startMode: 'wasl'
+  });
+  const meemBeforeBasmalah = withBasmalah.units.filter(u => u.position.wordIndex === 0 && u.orthographicBase === 'م').slice(-1)[0];
+  assert.equal(meemBeforeBasmalah.kind, 'consonant');
+  assert.equal(meemBeforeBasmalah.phoneme, 'م');
+  assert.equal(meemBeforeBasmalah.isRealized, true);
+  assert.equal(meemBeforeBasmalah.nasalOverlay.hasKhayshoomOverlap, true);
+  assert.equal(meemBeforeBasmalah.nasalOverlay.ghunnahSource, 'meem_sakinah_ikhfa');
+});
+
+test('20.3 التمييز بين السكون الأصلي الصريح والسكون العارض للوقف وغياب السياق في الوصل', () => {
+  // 1) السكون الأصلي الصريح دون سياق تالٍ (20:78 غَشِيَهُمْ وقفاً ووصلاً، و لَهُمْ منفردة)
+  const s20 = HAFS_CORPUS.find(s => s.number === 20)!;
+  for (const pauseMode of ['waqf', 'wasl'] as const) {
+    const res20 = analyzeSurahPhoneticUnits(s20.ayahs, 20, {
+      riwayah: 'hafs',
+      pauseMode,
+      startMode: 'ibtida'
+    });
+    const meem20_78 = res20.units
+      .filter(u => u.position.verseNumber === 78 && u.position.wordText === 'غَشِيَهُمْ' && u.orthographicBase === 'م')
+      .slice(-1)[0];
+    assert.equal(meem20_78.kind, 'consonant');
+    assert.equal(meem20_78.phoneme, 'م');
+    assert.equal(meem20_78.isRealized, true);
+    assert.equal(meem20_78.nasalOverlay.hasKhayshoomOverlap, true);
+    assert.equal(meem20_78.nasalOverlay.ghunnahSource, 'meem_sakinah_izhar');
+  }
+
+  const lahumWasl = analyzeWordPhoneticUnits('لَهُمْ', { riwayah: 'hafs', pauseMode: 'wasl', startMode: 'wasl' });
+  const lahumMeem = lahumWasl.units.filter(u => u.orthographicBase === 'م').slice(-1)[0];
+  assert.equal(lahumMeem.kind, 'consonant');
+  assert.equal(lahumMeem.phoneme, 'م');
+  assert.equal(lahumMeem.isRealized, true);
+  assert.equal(lahumMeem.nasalOverlay.hasKhayshoomOverlap, true);
+  assert.equal(lahumMeem.nasalOverlay.ghunnahSource, 'meem_sakinah_izhar');
+
+  // 2) الميم المتحركة الموقوف عليها بالسكون العارض (1:1 ٱلرَّحِيمِ) تبقى meem_inherent مع سقوط الحركة
+  const a1_1Waqf = analyzeAyahPhoneticUnits(getAyahText(HAFS_CORPUS, 1, 1), {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'ibtida',
+    surahNumber: 1,
+    verseNumber: 1
+  });
+  const rahimMeem = a1_1Waqf.units.filter(u => u.position.wordText === 'ٱلرَّحِيمِ' && u.orthographicBase === 'م').slice(-1)[0];
+  const rahimDroppedKasrah = a1_1Waqf.units.slice(-1)[0];
+  assert.equal(rahimMeem.kind, 'consonant');
+  assert.equal(rahimMeem.phoneme, 'م');
+  assert.equal(rahimMeem.isRealized, true);
+  assert.equal(rahimMeem.nasalOverlay.hasKhayshoomOverlap, true);
+  assert.equal(rahimMeem.nasalOverlay.ghunnahSource, 'meem_inherent');
+  assert.equal(rahimDroppedKasrah.kind, 'silent');
+  assert.equal(rahimDroppedKasrah.origin, 'short_vowel_dropped_in_waqf');
+
+  // 3) الميم المنونة الموقوف عليها (2:7 عَظِيمٌۭ) تبقى meem_inherent مع سقوط التنوين
+  const a2_7Waqf = analyzeAyahPhoneticUnits(getAyahText(HAFS_CORPUS, 2, 7), {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'ibtida',
+    surahNumber: 2,
+    verseNumber: 7
+  });
+  const azimMeem = a2_7Waqf.units.filter(u => u.position.wordText === 'عَظِيمٌۭ' && u.orthographicBase === 'م').slice(-1)[0];
+  const azimDroppedTanween = a2_7Waqf.units.slice(-1)[0];
+  assert.equal(azimMeem.kind, 'consonant');
+  assert.equal(azimMeem.phoneme, 'م');
+  assert.equal(azimMeem.isRealized, true);
+  assert.equal(azimMeem.nasalOverlay.hasKhayshoomOverlap, true);
+  assert.equal(azimMeem.nasalOverlay.ghunnahSource, 'meem_inherent');
+  assert.equal(azimDroppedTanween.kind, 'silent');
+  assert.equal(azimDroppedTanween.origin, 'tanween_dropped_in_waqf');
+});
+
 
 
