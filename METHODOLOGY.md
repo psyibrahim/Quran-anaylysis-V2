@@ -415,6 +415,7 @@ npm.cmd run build
 | 2026-11-09 | توثيق المنهجية في هذا الملف. |
 | 2026-11-29 | اعتماد إغلاق **المرحلة 2C — الموجة الثانية** رسمياً (الدفعات 1–4D، وإصلاح العيوب الثلاثة، وإصلاح `MatchedLemmasProvenance` وإزالة `isMultiProcessedKeys`). |
 | 2026-12-03 | اعتماد الإغلاق الرسمي للمرحلة **2B** في محرك الوحدات الصوتية (`src/utils/phoneticUnits.ts`) بعد اكتمال الدفعات `2B-1` و`2B-2` و`2B-3` و`2B-4`. |
+| 2026-12-03 | توثيق **عقد التكامل الرسمي لمحرك الوحدات الصوتية (المرحلة 2C-1)** في القسم 16 استناداً إلى نتائج تدقيق الجاهزية 2C والقرارات الستة المعتمدة. |
 
 ---
 
@@ -512,3 +513,85 @@ npm.cmd run build
 4. **عدم إثبات الغنة أو التداخل الخيشومي دون دليل:** لا تُثبت الغنة ولا التداخل الخيشومي على وحدة غير محسومة أو صامتة ما لم يقم دليل سياقي وموضعي صريح.
 5. **عدم الخلط بين التمثيل النصي الصوتي وقياس الأداء الصوتي الفعلي:** مخرجات المحرك تمثيل تحليلي مستنتج من النص القرآني المشكول لا قياساً أكوستيكياً أو نطقياً لتلاوة فعلية.
 6. **عدم اعتبار إغلاق المرحلة اكتمالاً نهائياً لكل مسائل التحليل الصوتي:** إغلاق المرحلة `2B` يغلق الدفعات الأربع المحددة فيها فقط، مع بقاء القيود المنهجية ومسائل التحليل المفتوحة مستقبلًا خارج هذا النطاق دون ادعاء اكتمال شامل.
+
+---
+
+## 16. عقد التكامل الرسمي لمحرك الوحدات الصوتية (المرحلة 2C-1 — معتمد بتاريخ 2026-12-03)
+
+> **طبيعة العقد:** وثيقة مرجعية ملزمة لكيفية استهلاك مخرجات `src/utils/phoneticUnits.ts` من أي مختبر أو واجهة مستقبلية، بناءً على تدقيق الجاهزية `2C` والقرارات الستة المعتمدة، دون أي تعديل على الشيفرة أو الأنواع أو أسماء الحقول والعدادات.
+
+### 16.1 نطاق المحرك والرواية المدعومة
+- **المصدر الوحيد للحقيقة:** `src/utils/phoneticUnits.ts` عبر الدوال العامة المصدرة: `checkPhoneticUnitRiwayahSupport`، و`analyzeWordPhoneticUnits`، و`analyzeAyahPhoneticUnits`، و`analyzeSurahPhoneticUnits`.
+- **الرواية المدعومة حصراً:** رواية **حفص عن عاصم** (`'hafs'` أو `'kufi'`). يرفض المحرك صراحةً رواية ورش (`'warsh'` / `'madani'`) أو أي رواية غير محددة أو غير مدعومة (`isSupported: false` مع `unsupportedReason`).
+- **الاستقلال التشغيلي:** تحليل حتمي في الذاكرة على النص العثماني المشكول، دون أي اعتماد على شبكة أو API أو خادم أو `letterStats` أو `plainCounts` أو `statisticalStandardsEngine`.
+
+### 16.2 أنواع الوحدات وحقولها الأساسية (`PhoneticUnit` و`PhoneticAnalysisResult`)
+- **أنواع الوحدات الثمانية (`PhoneticUnitKind`):**
+  1. منطوقة/محققة عند تحقق السياق: `consonant`، `long_vowel`، `short_vowel`، `leen`، و`hamzat_wasl` (في الابتداء فقط).
+  2. غير محققة: `silent` (ساقطة بحكم صوتي/وقفي/إدغام كامل)، `unresolved` (غير محسومة لغياب السياق أو وجود تردد قرائي/منهجية معلّقة)، `excluded` (مستثناة من الإحصاء الأساسي كالفواتح المقطعة)، و`hamzat_wasl` (في الوصل).
+- **الحقول الأساسية في `PhoneticUnit`:**
+  - الدلالة والهوية الصوتية: `id`، `kind`، `phoneme`، `origin` (`PhoneticOriginKind`)، `isRealized`.
+  - التمثيل الكتابي والضبطي: `orthographicBase`، `orthographicCarrier` (اختياري)، `rawSegment`، `originalMarks`.
+  - التضعيف والموضع: `sourceLetterIndex`، `geminationGroupId` (اختياري)، `geminationRole` (`'none' | 'first_sakin' | 'second_mutaharrik'`)، `position` (`surahNumber`, `verseNumber`, `wordIndex`, `wordText`, `slotIndex`, `isAyahStart`, `isAyahEnd`, `utteranceWordRole`)، `appliedContext`.
+  - الخيشوم والتعليل: `nasalOverlay` (`hasKhayshoomOverlap`, `ghunnahSource`)، و`reason` (اختياري).
+- **مخرجات النتيجة الكلية (`PhoneticAnalysisResult`):** `isSupported`، `unsupportedReason`، `appliedContext`، `surahNumber`، `verseNumber`، `totalWordsProcessed`، `ignoredEditorialMarksCount`، `units`، و`summary` (`PhoneticUnitBreakdown`).
+
+### 16.3 دلالات `isRealized` و`phoneme` و`kind` و`origin` والتمثيل الكتابي
+- **التلازم الدلالي الصارم:**
+  - `isRealized === true` يقابل دائماً `phoneme !== null`، ولا يظهر إلا في `consonant`، `long_vowel`، `short_vowel`، `leen`، و`hamzat_wasl` (`origin: 'hamzat_wasl_ibtida'`).
+  - `isRealized === false` يقابل دائماً `phoneme === null`، ويظهر حصراً في `silent`، `unresolved`، `excluded`، و`hamzat_wasl` (`origin: 'hamzat_wasl_wasl'`).
+  - يصف `origin` العلة السياقية أو الرسمّية الدقيقة (مثل `noon_iqlab`، `taa_marbuta_waqf`، `shaddah_at_ibtida_unresolved`، `muqattaat_opening`).
+- **قرار التمثيل الكتابي (القرار 3):**
+  - **لا يُفترض أن `orthographicBase` يمثل دائماً الحرف الحامل للوحدة:** قد يمثل حرفاً هجائياً (في الصوامت والمدود القياسية مثل `ن` في الإقلاب أو `ة` في التاء المربوطة)، وقد يمثل علامة ضبط أو تنويناً أو ألفاً خنجرية (في `short_vowel`، و`tanween_short_vowel`، و`tanween_izhar`، و`tanween_iqlab`، و`tanween_iltiqa_sakinayn`، و`madd_alif_dagger`)، وفي الهمزة التركيبية (`hamza_combining` مثل `2:72 فَٱدَّٰرَْٰٔتُمْ`) يأخذ `'ء'` دون `orthographicCarrier`.
+  - يجب على المستهلك الحفاظ على `rawSegment` و`originalMarks` و`orthographicCarrier` (عند توفره) كما هي، وعدم فرض معنى موحد غير صحيح على `orthographicBase`.
+- **قرار همزة الوصل (القرار 1):**
+  - تبقى `hamzat_wasl` فئة مستقلة، **ولا تُدمج تلقائياً في `consonantCounts['ء']`** حتى عند الابتداء (`hamzat_wasl_ibtida` حيث `phoneme: 'ء'` و`isRealized: true`).
+  - لا يُصدر المحرك حركة قصيرة لهمزة الوصل عند الابتداء لأن حركتها تتحدد صرفياً وليست مرسومة. على المستهلك التعامل معها وفق نوعها الأصلي (`kind: 'hamzat_wasl'` / `byKind.hamzat_wasl_realized` و`byKind.hamzat_wasl_dropped`).
+
+### 16.4 قواعد استهلاك العدادات والغنة والخيشوم (القرار 2)
+- **العلاقات الحسابية الثابتة في `summary`:**
+  - `totalUnitsEmitted` = مجموع الحقول التسعة في `summary.byKind`.
+  - `realizedUnitsCount` = مجموع قيم (`consonantCounts` + `longVowelCounts` + `shortVowelCounts` + `leenCounts`) + `byKind.hamzat_wasl_realized`.
+  - `geminatedSourceLettersCount` يعدّ الحروف المشددة الأصلية عبر `geminationGroupId` دون عدّ وحدتَي التشديد حرفين أصلين.
+- **التمييز الإلزامي بين مستويات الغنة والخيشوم الأربعة:**
+  1. **التداخل الخيشومي (`nasalOverlay.hasKhayshoomOverlap`):** إشارة ثنائية على مستوى الوحدة لوجود مشاركة خيشومية.
+  2. **الغنة/الخيشوم المحقق (`realizedKhayshoomOverlapCount` و`ghunnahEventsCount`):** يعدّان الوحدات **المحققة** ذات `hasKhayshoomOverlap === true`، مع تفادي تكرار جزئي المشدد في `ghunnahEventsCount`. ويشمل هذا العداد النون والميم المتحركتين والمظهرتين (`noon_inherent`, `meem_inherent`, `noon_sakinah_izhar`, `meem_sakinah_izhar`, `tanween_izhar`, `tanween_iltiqa_sakinayn`) إلى جانب `noon_mushaddadah` و`meem_mushaddadah` و`noon_iqlab` و`tanween_iqlab` و`meem_sakinah_ikhfa`.
+  3. **الغنة السياقية المعلّقة (`pendingGhunnahContextCount`):** يعدّ وحدات `unresolved` ذات التداخل الخيشومي المؤكد سياقياً (`noon_ikhfa`, `tanween_ikhfa`, `noon_idgham_naqis`, `tanween_idgham_naqis`).
+  4. **مصدر الغنة (`nasalOverlay.ghunnahSource`):** يحدّد المصدر الصوتي/التجويدي للغنة، وقد يحمل قيمة غير `'none'` حتى على وحدات صامتة (`kind: 'silent'`) في الإدغام الكامل بغنة (`total_idgham_into_next_shaddah`, `tanween_idgham_total`) مع `hasKhayshoomOverlap: false` منعاً للتكرار مع المشدد التالي.
+- **موانع الاستهلاك الإلزامية:**
+  - **يُمنع** تفسير `ghunnahSource !== 'none'` وحده على أنه إثبات لغنة محققة.
+  - **يُمنع** عرض `realizedKhayshoomOverlapCount` أو `ghunnahEventsCount` على أنها إحصاءات لأحكام الغنة التجويدية وحدها دون بيان شمولها للخيشوم الذاتي في كل نون وميم محققة.
+
+### 16.5 سياسة السياق والمقطعات وحدود المؤشرات (القراران 4 و5)
+- **استخدام أوضاع القراءة (`pauseMode`, `startMode`):**
+  - `analyzeSurahPhoneticUnits` يمنع الجمع بين `pauseMode: 'waqf'` و`startMode: 'wasl'` عند تعدد الآيات (`safeAyahs.length > 1`)؛ أما التحليل المنفرد (`analyzeAyahPhoneticUnits` / `analyzeWordPhoneticUnits`) فيسمح به لتمثيل كلمة/آية معزولة موقوف عليها ومسبوقة بوصل.
+  - في تحليل الوصل المتتابع عبر الآيات يجب **تفضيل `analyzeSurahPhoneticUnits`** عندما يتطلب الحكم سياق الآية التالية أو السابقة (مثل حسم تنوين نهاية الآية، والميم الساكنة العارية، وسقوط المد قبل همزة الوصل التالية، والشدة الأولية عند الابتداء).
+- **المقطعات والكلمات المستثناة (`muqattaat_opening`, `excludeMuqattaat`):**
+  - يعتمد التعرف على الفواتح المقطعة في `isMuqattaatWord` على تمرير `surahNumber` و`verseNumber` (مع `excludeMuqattaat !== false`). لذلك **يجب تمرير `surahNumber` و`verseNumber`** عند استدعاء `analyzeAyahPhoneticUnits` أو `analyzeWordPhoneticUnits` كلما تعلق التحليل بموضع قرآني معروف؛ وإلا فلن تُستثنى المقطعات.
+- **حدود المؤشرات والأدوار المرجعية (القرار 5):**
+  - **`sourceLetterIndex`:** يعاد تصفيره إلى `0` في بداية كل آية في `analyzeSurahPhoneticUnits` عند `pauseMode: 'waqf'`، بينما يتسلسل مستمراً على مستوى السورة في `pauseMode: 'wasl'`. لذا **لا يُستخدم `sourceLetterIndex` وحده معرفاً فريداً على مستوى السورة**، ويجب إقرانه بـ `position.verseNumber` أو الاعتماد على `u.id` و`u.geminationGroupId`.
+  - **`utteranceWordRole`:** وفق السلوك الحالي المثبت، في السور المبدوءة بمقطعات مستثناة (`isExcluded: true`, مثل `2:1 الٓمٓ` و`29:1 الٓمٓ`) يأخذ العنصر المستثنى دور `'initial'` في وضع `wasl` وتأخذ الكلمة المنطوقة التالية دور `'medial'`، بينما يتجاوز دور `'final'` الكلمات المستثناة. **لا يجوز للمستهلك افتراض أن `utteranceWordRole` يتجاهل الكلمات المستثناة.**
+
+### 16.6 حدود الاستنتاج: ما يجوز عرضه وما لا يجوز ادعاؤه (القرار 6)
+- **ما يجوز للمختبرات المستهلكة عرضه:**
+  1. إحصاءات الوحدات الصوتية النصية المحققة (`consonant`, `long_vowel`, `short_vowel`, `leen`, `hamzat_wasl_realized`) مقارنةً بـ `silent` و`unresolved` و`excluded` في رواية حفص.
+  2. المقارنة الوصفية بين أوضاع `waqf` و`wasl` و`ibtida` في سياق النص المتاح.
+  3. الفصل بين الحرف المكتوب (`orthographicBase` / `rawSegment`) والصامت المتحقق (`phoneme`) مع إظهار أسباب عدم الحسم (`unresolvedBreakdown`).
+  4. مؤشرات التداخل الخيشومي المحققة والمعلّقة بصفتها تصنيفاً نصياً صريح التعريف (مع فصل الخيشوم الذاتي عن السياقي المعلّق).
+- **ما لا يجوز للمختبرات المستهلكة ادعاؤه أو عرضه:**
+  1. تقديم مخرجات المحرك بوصفها قياساً صوتياً مباشراً أو تحليلاً أكوستيكياً للأداء الفعلي للقارئ.
+  2. استنتاج **مقدار الغنة** أو **زمن المد** بالحركات أو الملي ثانية.
+  3. استنتاج **التفخيم والترقيق والقلقلة والهمس** أو أي صفات نطقية غير مرمّزة في وحدات المحرك.
+  4. استنتاج الحركة الصرفية غير المرسومة لهمزة الوصل عند الابتداء.
+  5. تسويق `ghunnahEventsCount` أو `realizedKhayshoomOverlapCount` بوصفهما إحصاءً لأحكام الغنة التجويدية وحدها، أو ادعاء اكتمال حسم جميع مسائل التجويد من النص وحده.
+
+### 16.7 أمثلة تطبيقية قصيرة (الاستهلاك الصحيح مقابل الخاطئ)
+
+| المحور | الاستهلاك الصحيح | الاستهلاك الخاطئ (ممنوع) |
+|---|---|---|
+| **همزة الوصل** | قراءة `summary.byKind.hamzat_wasl_realized` بوصفها فئة مستقلة (`phoneme: 'ء'`)، وإبقاؤها منفصلة أو توضيح ضمّها الصريح في طبقة العرض. | افتراض أن `summary.consonantCounts['ء']` يتضمن همزات الوصل المبدوء بها. |
+| **الغنة والخيشوم** | لغنّة محققة: `u.isRealized && u.nasalOverlay.hasKhayshoomOverlap` (مع بيان شمولها `noon_inherent`/`meem_inherent`)؛ وللمعلّقة: `u.kind === 'unresolved' && u.nasalOverlay.hasKhayshoomOverlap`؛ ولحكم تجويدي محدد: التصفية بـ `origin`/`ghunnahSource` مع التحقق من `isRealized`. | الاعتماد على `u.nasalOverlay.ghunnahSource !== 'none'` وحده (لأنه يلتقط وحدات `silent` في الإدغام الكامل ووحدات `unresolved`)، أو تسمية `ghunnahEventsCount` «عدد أحكام الغنة التجويدية». |
+| **التمثيل الكتابي** | عرض `u.phoneme` للصوت المتحقق، والرجوع إلى `u.rawSegment` و`u.origin` و`u.orthographicCarrier` لتفسير الرسم. | افتراض أن `u.orthographicBase` حرف هجائي دائماً وتجميعه في إحصاء حروف (فهو يحوي علامات تشكيل وتنوين وخنجرية). |
+| **السياق والمقطعات** | تمرير `surahNumber` و`verseNumber` عند استدعاء `analyzeAyahPhoneticUnits`، واستعمال `analyzeSurahPhoneticUnits` لتحليل الوصل عبر الآيات. | استدعاء `analyzeAyahPhoneticUnits('الٓمٓ', ...)` بدون `surahNumber/verseNumber` وتوقع تصنيفها `excluded`، أو اعتماد `wasl` على آية مفردة لتمثيل الوصل القرآني المتتابع. |
+| **المؤشرات والأدوار** | بناء المفتاح المركب `${u.position.verseNumber}:${u.sourceLetterIndex}` أو الاعتماد على `u.id` و`u.geminationGroupId`. | استخدام `u.sourceLetterIndex` وحده معرفاً فريداً على مستوى السورة في وضع `waqf`، أو افتراض تخطي `utteranceWordRole: 'initial'` للمقطعات المستثناة. |
+
