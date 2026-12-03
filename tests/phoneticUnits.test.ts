@@ -1793,5 +1793,176 @@ test('20.3 التمييز بين السكون الأصلي الصريح والس
   assert.equal(azimDroppedTanween.origin, 'tanween_dropped_in_waqf');
 });
 
+// ============================================================================
+// 21. حفظ الحركات والعلامات التابعة للشدة الأولية غير المحسومة (المرحلة 2B-4)
+// ============================================================================
+
+test('21.1 حفظ الحركة القصيرة التابعة لصامت shaddah_at_ibtida_unresolved في الكلمة والآية المفردة دون إسقاط أو تكرار', () => {
+  const cases: Array<{
+    sn: number;
+    an: number;
+    word: string;
+    expectedBase: string;
+    expectedVowel: 'َ' | 'ُ' | 'ِ';
+    expectedVowelOrigin: 'short_fathah' | 'short_dammah' | 'short_kasrah';
+    expectedWordGhunnah: number;
+  }> = [
+    { sn: 2, an: 245, word: 'مَّن', expectedBase: 'م', expectedVowel: 'َ', expectedVowelOrigin: 'short_fathah', expectedWordGhunnah: 1 },
+    { sn: 2, an: 261, word: 'مَّثَلُ', expectedBase: 'م', expectedVowel: 'َ', expectedVowelOrigin: 'short_fathah', expectedWordGhunnah: 0 },
+    { sn: 17, an: 47, word: 'نَّحْنُ', expectedBase: 'ن', expectedVowel: 'َ', expectedVowelOrigin: 'short_fathah', expectedWordGhunnah: 1 },
+    { sn: 2, an: 177, word: 'لَّيْسَ', expectedBase: 'ل', expectedVowel: 'َ', expectedVowelOrigin: 'short_fathah', expectedWordGhunnah: 0 },
+    { sn: 2, an: 284, word: 'لِّلَّهِ', expectedBase: 'ل', expectedVowel: 'ِ', expectedVowelOrigin: 'short_kasrah', expectedWordGhunnah: 0 },
+    { sn: 3, an: 193, word: 'رَّبَّنَآ', expectedBase: 'ر', expectedVowel: 'َ', expectedVowelOrigin: 'short_fathah', expectedWordGhunnah: 1 }
+  ];
+
+  for (const c of cases) {
+    // 1) تحليل الكلمة منفردة في وضع الابتداء
+    const wordRes = analyzeWordPhoneticUnits(c.word, {
+      riwayah: 'hafs',
+      pauseMode: 'waqf',
+      startMode: 'ibtida'
+    });
+    assert.equal(wordRes.units[0].kind, 'unresolved');
+    assert.equal(wordRes.units[0].phoneme, null);
+    assert.equal(wordRes.units[0].orthographicBase, c.expectedBase);
+    assert.equal(wordRes.units[0].origin, 'shaddah_at_ibtida_unresolved');
+    assert.equal(wordRes.units[0].isRealized, false);
+    assert.equal(wordRes.units[0].nasalOverlay.hasKhayshoomOverlap, false);
+    assert.equal(wordRes.units[0].nasalOverlay.ghunnahSource, 'none');
+
+    assert.equal(wordRes.units[1].kind, 'short_vowel');
+    assert.equal(wordRes.units[1].phoneme, c.expectedVowel);
+    assert.equal(wordRes.units[1].origin, c.expectedVowelOrigin);
+    assert.equal(wordRes.units[1].isRealized, true);
+    assert.equal(wordRes.units[1].position.slotIndex, 0);
+
+    // عدم تكرار الصامت غير المحسوم أو الحركة في الموضع الأول (slotIndex === 0)
+    const slot0UnitsWord = wordRes.units.filter(u => u.position.wordIndex === 0 && u.position.slotIndex === 0);
+    assert.equal(slot0UnitsWord.length, 2);
+    assert.equal(wordRes.summary.ghunnahEventsCount, c.expectedWordGhunnah);
+    assert.equal(wordRes.summary.realizedKhayshoomOverlapCount, c.expectedWordGhunnah);
+
+    // 2) تحليل الآية منفردة في وضع الابتداء
+    const ayahRes = analyzeAyahPhoneticUnits(getAyahText(HAFS_CORPUS, c.sn, c.an), {
+      riwayah: 'hafs',
+      pauseMode: 'waqf',
+      startMode: 'ibtida',
+      surahNumber: c.sn,
+      verseNumber: c.an
+    });
+    const w0 = ayahRes.units.filter(u => u.position.wordIndex === 0);
+    assert.equal(w0[0].kind, 'unresolved');
+    assert.equal(w0[0].phoneme, null);
+    assert.equal(w0[0].origin, 'shaddah_at_ibtida_unresolved');
+    assert.equal(w0[0].isRealized, false);
+    assert.equal(w0[0].nasalOverlay.hasKhayshoomOverlap, false);
+    assert.equal(w0[0].nasalOverlay.ghunnahSource, 'none');
+
+    assert.equal(w0[1].kind, 'short_vowel');
+    assert.equal(w0[1].phoneme, c.expectedVowel);
+    assert.equal(w0[1].origin, c.expectedVowelOrigin);
+    assert.equal(w0[1].isRealized, true);
+    assert.equal(w0[1].position.slotIndex, 0);
+
+    const slot0UnitsAyah = w0.filter(u => u.position.slotIndex === 0);
+    assert.equal(slot0UnitsAyah.length, 2);
+    assert.equal(
+      w0.filter(u => u.kind === 'consonant' && u.phoneme === c.expectedBase && u.position.slotIndex === 0).length,
+      0
+    );
+  }
+});
+
+test('21.2 شدة أولية بلا حركة تابعة لا تُصدر وحدة زائدة، والألف الخنجرية/المد المجانس لا يسقطان ولا يتكرران', () => {
+  // 1) شدة أولية دون حركة (حالة تركيبية) -> وحدة unresolved واحدة فقط ولا وحدة صائت زائدة
+  const bareShaddahWord = analyzeWordPhoneticUnits('مّ', {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'ibtida'
+  });
+  assert.equal(bareShaddahWord.units.length, 1);
+  assert.equal(bareShaddahWord.units[0].kind, 'unresolved');
+  assert.equal(bareShaddahWord.units[0].origin, 'shaddah_at_ibtida_unresolved');
+  assert.equal(bareShaddahWord.summary.realizedUnitsCount, 0);
+
+  // 2) شدة أولية مع فتحة متلوة بألف مدية (مَّا): تبقى unresolved + long_vowel 'ا' فقط دون تكرار فتحة قصيرة
+  const maWord = analyzeWordPhoneticUnits('مَّا', {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'ibtida'
+  });
+  assert.deepEqual(
+    maWord.units.map(u => ({ kind: u.kind, phoneme: u.phoneme, origin: u.origin })),
+    [
+      { kind: 'unresolved', phoneme: null, origin: 'shaddah_at_ibtida_unresolved' },
+      { kind: 'long_vowel', phoneme: 'ا', origin: 'madd_alif' }
+    ]
+  );
+
+  // 3) شدة أولية مع ألف خنجرية (مَّٰلِكِ): تبقى unresolved + madd_alif_dagger دون إسقاط الخنجرية
+  const daggerInitial = analyzeWordPhoneticUnits('مَّٰلِكِ', {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'ibtida'
+  });
+  assert.equal(daggerInitial.units[0].kind, 'unresolved');
+  assert.equal(daggerInitial.units[0].origin, 'shaddah_at_ibtida_unresolved');
+  assert.equal(daggerInitial.units[1].kind, 'long_vowel');
+  assert.equal(daggerInitial.units[1].phoneme, 'ا');
+  assert.equal(daggerInitial.units[1].origin, 'madd_alif_dagger');
+});
+
+test('21.3 مسح الحالات الـ 176 للشدة الأولية في الآيات المفردة: تطابق الصوائت مع تحليل السورة الكاملة مع بقاء الصامت unresolved', () => {
+  let verifiedSingleAyahs = 0;
+
+  for (const s of HAFS_CORPUS) {
+    const surahRes = analyzeSurahPhoneticUnits(s.ayahs, s.number, {
+      riwayah: 'hafs',
+      pauseMode: 'waqf',
+      startMode: 'ibtida'
+    });
+
+    for (const a of s.ayahs) {
+      const singleRes = analyzeAyahPhoneticUnits(a.textUthmani, {
+        riwayah: 'hafs',
+        pauseMode: 'waqf',
+        startMode: 'ibtida',
+        surahNumber: s.number,
+        verseNumber: a.numberInSurah
+      });
+
+      const unres = singleRes.units.find(u => u.origin === 'shaddah_at_ibtida_unresolved');
+      if (!unres) continue;
+
+      verifiedSingleAyahs++;
+      assert.equal(unres.kind, 'unresolved');
+      assert.equal(unres.phoneme, null);
+      assert.equal(unres.isRealized, false);
+      assert.equal(unres.nasalOverlay.hasKhayshoomOverlap, false);
+
+      const singleW0Vowels = singleRes.units
+        .filter(u => u.position.wordIndex === 0 && (u.kind === 'short_vowel' || u.kind === 'long_vowel'))
+        .map(u => `${u.kind}:${u.phoneme}:${u.origin}`);
+      const surahW0Vowels = surahRes.units
+        .filter(
+          u =>
+            u.position.verseNumber === a.numberInSurah &&
+            u.position.wordIndex === 0 &&
+            (u.kind === 'short_vowel' || u.kind === 'long_vowel')
+        )
+        .map(u => `${u.kind}:${u.phoneme}:${u.origin}`);
+
+      assert.deepEqual(
+        singleW0Vowels,
+        surahW0Vowels,
+        `Vowel mismatch on ${s.number}:${a.numberInSurah} (${unres.position.wordText})`
+      );
+    }
+  }
+
+  assert.equal(verifiedSingleAyahs, 176);
+});
+
+
 
 

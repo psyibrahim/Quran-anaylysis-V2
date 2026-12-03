@@ -2077,23 +2077,22 @@ function analyzeLexicalWordItemsHafs(
               ? 'شدة في أول الكلمة عند الابتداء لا تطابق إدغاماً وصلـياً موثقاً من السياق السابق أو تفتقر إلى حركة ظاهرة، فبقيت غير محسومة.'
               : 'شدة في أول الكلمة عند الابتداء دون توافر سياق سابق يثبت أنها ناتجة عن إدغام وصلي؛ بقيت غير محسومة دون إسقاط أو تفكيك.'
           });
-          continue;
+        } else {
+          // شدة ناتجة عن الإدغام الوصلي من السياق السابق الموثق في الرسم العثماني -> لا تتحقق تضعيفاً عند الابتداء، ويحفظ الأصل الكتابي
+          pushUnit({
+            kind: 'consonant',
+            phoneme: finalConsonantPhoneme,
+            orthographicBase: slot.base,
+            orthographicCarrier: chairInfo,
+            rawSegment: slot.rawSegment,
+            originalMarks: [...slot.marks],
+            origin: 'initial_wasl_shaddah_dropped_in_ibtida',
+            isRealized: true,
+            geminationRole: 'none',
+            nasalOverlay: getNasalForConsonant(finalConsonantPhoneme, false),
+            reason: 'شدة ناتجة عن الإدغام الوصلي من سياق سابق في الرسم العثماني؛ تسقط صوتياً عند الابتداء ويُلفظ الحرف مخففاً واحداً مع حفظ علامة الشدة في الأصل الكتابي.'
+          });
         }
-
-        // شدة ناتجة عن الإدغام الوصلي من السياق السابق الموثق في الرسم العثماني -> لا تتحقق تضعيفاً عند الابتداء، ويحفظ الأصل الكتابي
-        pushUnit({
-          kind: 'consonant',
-          phoneme: finalConsonantPhoneme,
-          orthographicBase: slot.base,
-          orthographicCarrier: chairInfo,
-          rawSegment: slot.rawSegment,
-          originalMarks: [...slot.marks],
-          origin: 'initial_wasl_shaddah_dropped_in_ibtida',
-          isRealized: true,
-          geminationRole: 'none',
-          nasalOverlay: getNasalForConsonant(finalConsonantPhoneme, false),
-          reason: 'شدة ناتجة عن الإدغام الوصلي من سياق سابق في الرسم العثماني؛ تسقط صوتياً عند الابتداء ويُلفظ الحرف مخففاً واحداً مع حفظ علامة الشدة في الأصل الكتابي.'
-        });
       } else if (hasShaddah) {
         // قرار #1: الحرف المشدد في الوصل أو وسط الكلمة يمثل وحدتين صوتيتين (ساكناً فمتحركاً) مرتبطتين بحرف أصلي واحد
         const gemGroupId = `gem_${surahNumber ?? 0}_${verseNumber ?? 0}_${wordIndexInAyah}_${si}`;
