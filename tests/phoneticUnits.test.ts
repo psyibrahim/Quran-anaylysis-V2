@@ -8,7 +8,11 @@ import {
   analyzeWordPhoneticUnits,
   checkPhoneticUnitRiwayahSupport
 } from '../src/utils/phoneticUnits';
-import { BUILT_IN_PROFILES } from '../src/utils/statisticalStandardsEngine';
+import {
+  analyzeTextWithStandard,
+  BASELINE_STANDARD_PROFILE,
+  INDEPENDENT_SPECIAL_CATEGORIES_PROFILE
+} from '../src/utils/statisticalStandardsEngine';
 import type { QuranSurahCorpus } from '../src/types';
 
 function loadCorpus(relPath: string): QuranSurahCorpus[] {
@@ -315,7 +319,9 @@ test('6.1 الخيشوم مؤشر متداخل لا يقتطع النون وال
   const inna = analyzeWordPhoneticUnits('إِنَّ', { riwayah: 'hafs', pauseMode: 'wasl', startMode: 'wasl' });
   // إِ (همزة + كسرة) + نَّ (2 نون + فتحة) = 5 وحدات محققة، ولا تضاف وحدة سادسة للخيشوم
   assert.equal(inna.summary.consonantCounts['ن'], 2);
-  assert.equal(inna.summary.khayshoomOverlapCount, 2);
+  assert.equal(inna.summary.realizedKhayshoomOverlapCount, 2);
+  assert.equal(inna.summary.pendingGhunnahContextCount, 0);
+  assert.equal(inna.summary.ghunnahEventsCount, 1);
   assert.equal(inna.summary.realizedUnitsCount, 5);
 
   // التنوين: في الوقف مد عوض أو سقوط، وفي الإظهار نون، وفي الإخفاء unresolved
@@ -360,30 +366,39 @@ test('6.2 لا تُطبَّق قواعد حفص على ورش أو الرواي�
 });
 
 // ============================================================================
-// 7. ثبات النتائج عند تغيير المعيار الإحصائي العام
+// 7. استقلال التحليل الصوتي عن معايير الرسم الإحصائية
 // ============================================================================
 
-test('7.1 نتائج الوحدات الصوتية مستقلة كلياً عن المعيار الإحصائي العام (28 / 29 / غير المعجمة)', () => {
-  const surah112 = HAFS_CORPUS.find(s => s.number === 112)!;
-  // الدالة لا تقبل أي profile أو plainCounts أصلاً؛ نتحقق أن توقيعاتها ونتائجها ثابتة مهما كان المعيار المحيط
-  assert.ok(BUILT_IN_PROFILES.length >= 3);
+test('7.1 التحليل الصوتي مستقل عن تصنيفات معايير الرسم (28 / الخاصة) ويعطي لكل مدخل مخرجاته الصوتية المتوقعة مستقلةً', () => {
+  // 1) التحقق البنيوي أن المحرك الصوتي لا يستورد محرك المعايير ولا يقرأ منه
+  const engineSource = fs.readFileSync(path.resolve(process.cwd(), 'src/utils/phoneticUnits.ts'), 'utf8');
+  assert.equal(/import\b[^;]*statisticalStandardsEngine/.test(engineSource), false);
+  assert.equal(/import\b[^;]*\b(plainCounts|analyzeTextWithStandard)\b/.test(engineSource), false);
+  assert.equal(engineSource.includes('analyzeSurahTajweed'), false);
 
-  const baselineRun = analyzeSurahPhoneticUnits(surah112.ayahs, 112, {
-    riwayah: 'hafs',
-    pauseMode: 'waqf',
-    startMode: 'ibtida'
-  });
+  // 2) تباين معايير الرسم على النص نفسه ('ٱلصَّلَوٰةَ') مقابل ثبات وتمايز التحليل الصوتي بين مدخلات مختلفة
+  const std28 = analyzeTextWithStandard('ٱلصَّلَوٰةَ', BASELINE_STANDARD_PROFILE);
+  const stdSpecial = analyzeTextWithStandard('ٱلصَّلَوٰةَ', INDEPENDENT_SPECIAL_CATEGORIES_PROFILE);
+  // معايير الرسم تعدّ وٰ واواً، وتفصل التاء المربوطة عن التاء فقط في المعيار الخاص
+  assert.equal(std28.categoryCounts['waw'], 1);
+  assert.equal(std28.categoryCounts['taa'], 1);
+  assert.equal(stdSpecial.categoryCounts['taa'], 0);
+  assert.equal(stdSpecial.categoryCounts['taa_marbuta'], 1);
 
-  // محاكاة تغيير المعيار في المحيط دون تغيير نص الآيات العثماني
-  for (const profile of BUILT_IN_PROFILES) {
-    assert.ok(profile.id);
-    const run = analyzeSurahPhoneticUnits(surah112.ayahs, 112, {
-      riwayah: 'hafs',
-      pauseMode: 'waqf',
-      startMode: 'ibtida'
-    });
-    assert.deepEqual(run.summary, baselineRun.summary);
-  }
+  // بينما في المحرك الصوتي: صَّ=2 ص، وٰ=0 واو + 1 مد ألف، وة=ت (وصلاً) أو ه (وقفاً)
+  const salahPhonetic = analyzeWordPhoneticUnits('ٱلصَّلَوٰةَ', { riwayah: 'hafs', pauseMode: 'wasl', startMode: 'ibtida' });
+  assert.equal(salahPhonetic.summary.consonantCounts['و'] || 0, 0);
+  assert.equal(salahPhonetic.summary.consonantCounts['ص'], 2);
+  assert.equal(salahPhonetic.summary.consonantCounts['ت'], 1);
+  assert.equal(salahPhonetic.summary.longVowelCounts['ا'], 1);
+
+  // 3) مدخلات مختلفة كلياً بتوقعات صوتية مستقلة محسوبة يدوياً: مَٰلِكِ (مع مد) مقابل مَلِكِ (بلا مد)
+  const malikiLong = analyzeWordPhoneticUnits('مَٰلِكِ', { riwayah: 'hafs', pauseMode: 'wasl', startMode: 'wasl' });
+  const malikiShort = analyzeWordPhoneticUnits('مَلِكِ', { riwayah: 'hafs', pauseMode: 'wasl', startMode: 'wasl' });
+  assert.equal(malikiLong.summary.longVowelCounts['ا'], 1);
+  assert.equal(malikiLong.summary.shortVowelCounts['َ'], 0);
+  assert.equal(malikiShort.summary.longVowelCounts['ا'], 0);
+  assert.equal(malikiShort.summary.shortVowelCounts['َ'], 1);
 });
 
 // ============================================================================
@@ -479,6 +494,21 @@ test('9.1 جميع أصناف unresolved لا تملك phoneme ولا تدخل r
         res.summary.byKind.hamzat_wasl_realized,
       res.summary.realizedUnitsCount
     );
+
+    // الفصل التام بين التداخل الخيشومي المحقق وسياق الغنة غير المحسوم
+    const expectedRealizedKh = res.units.filter(
+      u => u.isRealized && u.kind !== 'unresolved' && u.kind !== 'silent' && u.kind !== 'excluded' && u.nasalOverlay.hasKhayshoomOverlap
+    ).length;
+    const expectedPendingGh = res.units.filter(
+      u => u.kind === 'unresolved' && u.nasalOverlay.hasKhayshoomOverlap
+    ).length;
+    assert.equal(res.summary.realizedKhayshoomOverlapCount, expectedRealizedKh);
+    assert.equal(res.summary.pendingGhunnahContextCount, expectedPendingGh);
+    assert.equal(
+      res.summary.pendingGhunnahContextCount >= (sample.expectKhayshoom ? 1 : 0),
+      true,
+      `Expected pendingGhunnahContextCount consistency in ${sample.text}`
+    );
   }
 
   // ختام أَحَدٌ وصلاً بلا كلمة تالية: الدال + فتحة/ضمة التنوين فقط محققتان، أما نهاية التنوين فـ unresolved دون خيشوم
@@ -496,7 +526,39 @@ test('9.1 جميع أصناف unresolved لا تملك phoneme ولا تدخل r
     ]
   );
   assert.equal(ahadunWasl.summary.realizedUnitsCount, 6);
-  assert.equal(ahadunWasl.summary.khayshoomOverlapCount, 0);
+  assert.equal(ahadunWasl.summary.realizedKhayshoomOverlapCount, 0);
+  assert.equal(ahadunWasl.summary.pendingGhunnahContextCount, 0);
+  assert.equal(ahadunWasl.summary.ghunnahEventsCount, 0);
+
+  // منع تكرار الغنة عند الإدغام في نون أو ميم مشددتين: مِن مَّالٍ
+  const minMal = analyzeAyahPhoneticUnits('مِن مَّالٍ', { riwayah: 'hafs', pauseMode: 'waqf', startMode: 'wasl' });
+  const silentIdghamNoon = minMal.units.find(u => u.origin === 'total_idgham_into_next_shaddah')!;
+  assert.equal(silentIdghamNoon.kind, 'silent');
+  assert.equal(silentIdghamNoon.isRealized, false);
+  assert.equal(silentIdghamNoon.nasalOverlay.hasKhayshoomOverlap, false);
+  assert.equal(silentIdghamNoon.nasalOverlay.ghunnahSource, 'noon_sakinah_idgham_ghunnah');
+  assert.equal(minMal.summary.realizedKhayshoomOverlapCount, 3); // مِ (1) + مَّ (2 وحدتان محققتان)
+  assert.equal(minMal.summary.pendingGhunnahContextCount, 0);
+  assert.equal(minMal.summary.ghunnahEventsCount, 2); // مِ (1) + مَّ المدغم فيها (1) دون تكرار على ن الصامتة
+
+  // إخفاء النون الساكنة: النون تبقى غير محققة (realizedKh=1 للميم فقط، pendingGh=1 للنون المخفاة)
+  const minSijjil = analyzeAyahPhoneticUnits('مِن سِجِّيلٍ', { riwayah: 'hafs', pauseMode: 'waqf', startMode: 'wasl' });
+  assert.equal(minSijjil.summary.realizedKhayshoomOverlapCount, 1); // مِ فقط
+  assert.equal(minSijjil.summary.pendingGhunnahContextCount, 1); // نْ المخفاة
+  assert.equal(minSijjil.summary.ghunnahEventsCount, 1); // مِ المحققة فقط
+
+  // الحروف المقطعة (excluded) وsilent لا تدخل في realizedKhayshoomOverlapCount
+  const alifLamMeem = analyzeAyahPhoneticUnits(getAyahText(HAFS_CORPUS, 2, 1), {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'ibtida',
+    surahNumber: 2,
+    verseNumber: 1
+  });
+  assert.equal(alifLamMeem.summary.byKind.excluded, 1);
+  assert.equal(alifLamMeem.summary.realizedKhayshoomOverlapCount, 0);
+  assert.equal(alifLamMeem.summary.pendingGhunnahContextCount, 0);
+  assert.equal(alifLamMeem.summary.ghunnahEventsCount, 0);
 });
 
 // ============================================================================
@@ -626,42 +688,37 @@ test('11.1 الواو المدية المتبوعة بألف الصفر المس
 // 12. الشدة في بداية الآية والتمييز بين الابتداء والوصل
 // ============================================================================
 
-test('12.1 الشدة في أول الآية تسقط صوتياً عند الابتداء الموثق وتتحقق تضعيفاً عند الوصل، وتُحفظ الشدة في الأصل الكتابي', () => {
-  // 2:284 لِّلَّهِ: في الابتداء ل واحدة، في الوصل بعد تنوين أو نون (مِن قَبْلُ -> أو عبر السياق) لّ مشددة
-  const lillahIbtida = analyzeWordPhoneticUnits('لِّلَّهِ', {
-    riwayah: 'hafs',
-    pauseMode: 'wasl',
-    startMode: 'ibtida'
-  });
-  assert.deepEqual(
-    lillahIbtida.units.map(u => ({ kind: u.kind, phoneme: u.phoneme, origin: u.origin, marks: u.originalMarks })),
-    [
-      { kind: 'consonant', phoneme: 'ل', origin: 'initial_wasl_shaddah_dropped_in_ibtida', marks: ['ّ', 'ِ'] },
-      { kind: 'short_vowel', phoneme: 'ِ', origin: 'short_kasrah', marks: ['ِ'] },
-      { kind: 'consonant', phoneme: 'ل', origin: 'geminated_consonant', marks: ['ّ', 'َ'] },
-      { kind: 'consonant', phoneme: 'ل', origin: 'geminated_consonant', marks: ['ّ', 'َ'] },
-      { kind: 'short_vowel', phoneme: 'َ', origin: 'short_fathah', marks: ['َ'] },
-      { kind: 'consonant', phoneme: 'ه', origin: 'base_consonant', marks: ['ِ'] },
-      { kind: 'short_vowel', phoneme: 'ِ', origin: 'short_kasrah', marks: ['ِ'] }
-    ]
-  );
+test('12.1 إسقاط الشدة عند الابتداء مشروط بسياق إدغام وصلي موثق فعلياً؛ والكلمات المستقلة بلا سياق تُعاد unresolved', () => {
+  // 1) كلمات منفردة تبدأ بحروف مشددة بدون أي سياق سابق -> لا يجوز إسقاط شدتها افتراضاً، بل تعاد unresolved
+  for (const isolated of ['فِّى', 'عَّلَيْهِ', 'تَّوَّابُ', 'صَّالِحٌ', 'سَّالِمٌ', 'لِّلَّهِ', 'مَّا']) {
+    const res = analyzeWordPhoneticUnits(isolated, {
+      riwayah: 'hafs',
+      pauseMode: 'wasl',
+      startMode: 'ibtida'
+    });
+    assert.equal(res.units[0].kind, 'unresolved', `Expected unresolved on contextless ${isolated}`);
+    assert.equal(res.units[0].origin, 'shaddah_at_ibtida_unresolved');
+    assert.equal(res.units[0].isRealized, false);
+    assert.equal(res.units[0].phoneme, null);
+    assert.ok(res.units[0].originalMarks.includes('\u0651'));
+  }
 
-  // أمثلة قرآنية فعلية: 2:105 مَّا، 3:193 رَّبَّنَا، 17:47 نَّحْنُ، 47:15 مَّثَلُ
+  // 2) داخل السورة الكاملة (مع وجود الآية السابقة المثبتة للإدغام الوصلي) تسقط الشدة عند الابتداء وتتحقق تضعيفاً عند الوصل
   for (const [sn, an, expectedLetter, hasNasal] of [
     [2, 105, 'م', true],
+    [2, 284, 'ل', false],
     [3, 193, 'ر', false],
     [17, 47, 'ن', true],
     [47, 15, 'م', true]
   ] as const) {
-    const ayahTxt = getAyahText(HAFS_CORPUS, sn, an);
-    const ibtidaRes = analyzeAyahPhoneticUnits(ayahTxt, {
+    const surah = HAFS_CORPUS.find(s => s.number === sn)!;
+    const twoAyahs = surah.ayahs.slice(an - 2, an); // الآية السابقة + الآية المستهدفة
+    const ibtidaRes = analyzeSurahPhoneticUnits(twoAyahs, sn, {
       riwayah: 'hafs',
       pauseMode: 'waqf',
-      startMode: 'ibtida',
-      surahNumber: sn,
-      verseNumber: an
+      startMode: 'ibtida'
     });
-    const firstUnit = ibtidaRes.units[0];
+    const firstUnit = ibtidaRes.units.find(u => u.position.verseNumber === an && u.position.wordIndex === 0)!;
     assert.equal(firstUnit.kind, 'consonant');
     assert.equal(firstUnit.phoneme, expectedLetter);
     assert.equal(firstUnit.origin, 'initial_wasl_shaddah_dropped_in_ibtida');
@@ -672,33 +729,46 @@ test('12.1 الشدة في أول الآية تسقط صوتياً عند الا
       assert.notEqual(firstUnit.nasalOverlay.ghunnahSource, 'noon_mushaddadah');
       assert.notEqual(firstUnit.nasalOverlay.ghunnahSource, 'meem_mushaddadah');
     }
+
+    // في الوصل مع الآية السابقة تتحقق وحدتان مشددتان
+    const waslRes = analyzeSurahPhoneticUnits(twoAyahs, sn, {
+      riwayah: 'hafs',
+      pauseMode: 'wasl',
+      startMode: 'ibtida'
+    });
+    const firstInWasl = waslRes.units.filter(u => u.position.verseNumber === an && u.position.wordIndex === 0 && u.phoneme === expectedLetter);
+    assert.deepEqual(
+      firstInWasl.slice(0, 2).map(u => ({ origin: u.origin, gem: u.geminationRole })),
+      [
+        { origin: 'geminated_consonant', gem: 'first_sakin' },
+        { origin: 'geminated_consonant', gem: 'second_mutaharrik' }
+      ]
+    );
   }
 
-  // في الوصل الحقيقي مع الآية السابقة (47:14 -> 47:15 مَّثَلُ) تتحقق الشدة وحدتين مع إدغام ميم أَهْوَآءَهُم
-  const s47 = HAFS_CORPUS.find(s => s.number === 47)!;
-  const connected47 = analyzeSurahPhoneticUnits(s47.ayahs.slice(13, 15), 47, {
-    riwayah: 'hafs',
-    pauseMode: 'wasl',
-    startMode: 'ibtida'
-  });
-  const firstOf15 = connected47.units.filter(u => u.position.verseNumber === 15 && u.position.wordIndex === 0 && u.orthographicBase === 'م');
-  assert.deepEqual(
-    firstOf15.map(u => ({ origin: u.origin, gem: u.geminationRole })),
-    [
-      { origin: 'geminated_consonant', gem: 'first_sakin' },
-      { origin: 'geminated_consonant', gem: 'second_mutaharrik' }
-    ]
-  );
-
-  // حالة شدة في الابتداء لا تطابق موضع إدغام وصلي موثق -> unresolved
-  const unverifiedInit = analyzeWordPhoneticUnits('سَّالِمٌ', {
-    riwayah: 'hafs',
-    pauseMode: 'waqf',
-    startMode: 'ibtida'
-  });
-  assert.equal(unverifiedInit.units[0].kind, 'unresolved');
-  assert.equal(unverifiedInit.units[0].origin, 'shaddah_at_ibtida_unresolved');
-  assert.equal(unverifiedInit.units[0].isRealized, false);
+  // 3) التحقق من جميع الحالات الـ 176 في مصحف حفص بأن لكل حالة آية سابقة مبررة فعلياً لإدغامها (تنوين أو ميم ساكنة)
+  let verifiedCount = 0;
+  for (const s of HAFS_CORPUS) {
+    const res = analyzeSurahPhoneticUnits(s.ayahs, s.number, {
+      riwayah: 'hafs',
+      pauseMode: 'waqf',
+      startMode: 'ibtida'
+    });
+    const droppedHere = res.units.filter(u => u.origin === 'initial_wasl_shaddah_dropped_in_ibtida');
+    for (const u of droppedHere) {
+      verifiedCount++;
+      const verseNum = u.position.verseNumber!;
+      assert.ok(verseNum > 1, `Expected verse > 1 for ${s.number}:${verseNum}`);
+      const prevAyah = s.ayahs.find(a => a.numberInSurah === verseNum - 1)!.textUthmani;
+      const prevLastWord = prevAyah.trim().split(/\s+/).filter(t => !/^[\uFEFF\u06D6-\u06DC\u06DE\u06E9]+$/.test(t)).pop()!;
+      const hasPrevTanween = /[\u064B\u064C\u064D\u065E]/.test(prevLastWord);
+      const prevPlain = prevLastWord.replace(/[\uFEFF\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '');
+      const isMeemBeforeMeem = u.phoneme === 'م' && prevPlain.endsWith('م');
+      assert.ok(hasPrevTanween || isMeemBeforeMeem, `Missing preceding assimilation context before ${s.number}:${verseNum}`);
+    }
+    assert.equal(res.units.filter(u => u.origin === 'shaddah_at_ibtida_unresolved').length, 0);
+  }
+  assert.equal(verifiedCount, 176);
 });
 
 // ============================================================================
@@ -857,6 +927,18 @@ test('15.1 الوصل على مستوى السورة يصل نهاية الآي�
   );
   assert.equal(res2Boundary.units.filter(u => u.origin === 'tanween_end_without_context').length, 0);
 
+  // عبر حدود الآيات في سورة طه (20:4 ٱلْعُلَى -> 20:5 ٱلرَّحْمَٰنُ): سقوط مد الألف المقصورة أمام همزة الوصل في الآية التالية
+  const s20 = HAFS_CORPUS.find(s => s.number === 20)!;
+  const res20Boundary = analyzeSurahPhoneticUnits(s20.ayahs.slice(3, 5), 20, {
+    riwayah: 'hafs',
+    pauseMode: 'wasl',
+    startMode: 'ibtida'
+  });
+  const alUlaUnits = res20Boundary.units.filter(u => u.position.verseNumber === 4 && u.position.isAyahEnd);
+  assert.equal(alUlaUnits.filter(u => u.origin === 'shortened_before_wasl' && u.phoneme === 'َ').length, 1);
+  assert.equal(alUlaUnits.filter(u => u.origin === 'madd_dropped_before_wasl').length, 1);
+  assert.equal(alUlaUnits.filter(u => u.kind === 'long_vowel').length, 0);
+
   // على مستوى المصحف كله في الوصل المتصل: فقط 36 تنويناً في أواخر السور تبقى tanween_end_without_context (لا 2,008)
   let surahFinalUnresolvedTanween = 0;
   for (const s of HAFS_CORPUS) {
@@ -902,12 +984,27 @@ test('16.1 دعم المحرف القياسي آ (U+0622) في المدخلات 
     ]
   );
 
-  // آ في وسط الكلمة (مَآبٍ) وقبل سقوط مد وصلاً وعند تنوين سابق (عَلِيمٌ آمَنَ)
+  // آ في وسط الكلمة (مَآبٍ) وقبل همزة الوصل (قَرَآ ٱلْكِتَابَ) وعند تنوين سابق (عَلِيمٌ آمَنَ)
   const maabin = analyzeWordPhoneticUnits('مَآبٍ', { riwayah: 'hafs', pauseMode: 'waqf', startMode: 'wasl' });
   assert.equal(maabin.summary.consonantCounts['ء'], 1);
   assert.equal(maabin.summary.longVowelCounts['ا'], 1);
   assert.equal(maabin.summary.consonantCounts['م'], 1);
   assert.equal(maabin.summary.consonantCounts['ب'], 1);
+
+  const qaraaWasl = analyzeAyahPhoneticUnits('قَرَآ ٱلْكِتَابَ', { riwayah: 'hafs', pauseMode: 'wasl', startMode: 'wasl' });
+  const qaraaWord = qaraaWasl.units.filter(u => u.position.wordIndex === 0);
+  assert.deepEqual(
+    qaraaWord.map(u => ({ kind: u.kind, phoneme: u.phoneme, origin: u.origin })),
+    [
+      { kind: 'consonant', phoneme: 'ق', origin: 'base_consonant' },
+      { kind: 'short_vowel', phoneme: 'َ', origin: 'short_fathah' },
+      { kind: 'consonant', phoneme: 'ر', origin: 'base_consonant' },
+      { kind: 'short_vowel', phoneme: 'َ', origin: 'short_fathah' },
+      { kind: 'consonant', phoneme: 'ء', origin: 'hamza_on_chair' },
+      { kind: 'short_vowel', phoneme: 'َ', origin: 'shortened_before_wasl' },
+      { kind: 'silent', phoneme: null, origin: 'madd_dropped_before_wasl' }
+    ]
+  );
 
   const tanweenBeforeMadda = analyzeAyahPhoneticUnits('عَلِيمٌ آمَنَ', { riwayah: 'hafs', pauseMode: 'wasl', startMode: 'wasl' });
   assert.equal(tanweenBeforeMadda.units.filter(u => u.origin === 'tanween_izhar').length, 1);
@@ -920,5 +1017,44 @@ test('16.1 دعم المحرف القياسي آ (U+0622) في المدخلات 
     }
   }
   assert.equal(uthmaniAlefMaddaCount, 0);
+});
+
+// ============================================================================
+// 17. ثوابت الإغلاق الشاملة على كامل مصحف حفص (6,236 آية)
+// ============================================================================
+
+test('17.1 ثوابت كامل مصحف حفص في الوقف والوصل: عدم تحقق unresolved/silent/excluded وفصل العدادات الثلاثة للخيشوم والغنة', () => {
+  for (const mode of [
+    { pauseMode: 'waqf' as const, startMode: 'ibtida' as const, expectedRealizedKh: 56461, expectedPendingGh: 8293, expectedGhEvents: 49180 },
+    { pauseMode: 'wasl' as const, startMode: 'ibtida' as const, expectedRealizedKh: 56967, expectedPendingGh: 9644, expectedGhEvents: 49625 }
+  ]) {
+    let totalRealizedKh = 0;
+    let totalPendingGh = 0;
+    let totalGhEvents = 0;
+
+    for (const s of HAFS_CORPUS) {
+      const res = analyzeSurahPhoneticUnits(s.ayahs, s.number, {
+        riwayah: 'hafs',
+        pauseMode: mode.pauseMode,
+        startMode: mode.startMode
+      });
+      for (const u of res.units) {
+        if (u.kind === 'unresolved' || u.kind === 'silent' || u.kind === 'excluded') {
+          assert.equal(u.isRealized, false, `Non-realized kind ${u.kind} marked realized in ${s.number}:${u.position.verseNumber}`);
+          assert.equal(u.phoneme, null, `Non-realized kind ${u.kind} has non-null phoneme in ${s.number}:${u.position.verseNumber}`);
+        }
+        if (u.kind === 'silent') {
+          assert.equal(u.nasalOverlay.hasKhayshoomOverlap, false, `Silent unit should not claim khayshoom overlap in ${s.number}:${u.position.verseNumber}`);
+        }
+      }
+      totalRealizedKh += res.summary.realizedKhayshoomOverlapCount;
+      totalPendingGh += res.summary.pendingGhunnahContextCount;
+      totalGhEvents += res.summary.ghunnahEventsCount;
+    }
+
+    assert.equal(totalRealizedKh, mode.expectedRealizedKh);
+    assert.equal(totalPendingGh, mode.expectedPendingGh);
+    assert.equal(totalGhEvents, mode.expectedGhEvents);
+  }
 });
 

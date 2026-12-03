@@ -214,7 +214,12 @@ export interface PhoneticUnitBreakdown {
   shortVowelCounts: Record<'َ' | 'ُ' | 'ِ', number>;
   leenCounts: Record<'و' | 'ي', number>;
   geminatedSourceLettersCount: number;
-  khayshoomOverlapCount: number;
+  /** عدد الوحدات الصوتية المحققة فقط التي يشاركها الخيشوم (لا يشمل unresolved ولا silent ولا excluded) */
+  realizedKhayshoomOverlapCount: number;
+  /** عدد المواضع غير المحسومة (unresolved) التي يثبت سياقياً استلزامها للغنة */
+  pendingGhunnahContextCount: number;
+  /** عدد الحروف/المجموعات المحققة المستقلة ذات الخيشوم دون تكرار التشديد أو الإدغام التام */
+  ghunnahEventsCount: number;
   unresolvedBreakdown: PhoneticReasonBreakdown[];
   excludedBreakdown: PhoneticReasonBreakdown[];
 }
@@ -293,9 +298,6 @@ const SUN_LETTERS = new Set([
 const NOON_IDGHAM_KAMIL_LETTERS = new Set(['ن', 'م', 'ل', 'ر']);
 const MUTAJANISAYN_IDGHAM_KAMIL_PAIRS = new Set([
   'د>ت', 'ت>د', 'ت>ط', 'ذ>ظ', 'ث>ذ', 'ب>م'
-]);
-const INITIAL_WASL_IDGHAM_LETTERS = new Set([
-  'ل', 'م', 'ر', 'ن', 'ت', 'د', 'ذ', 'ط', 'ظ', 'ب', 'ع', 'ف', 'ه', 'ك', 'و'
 ]);
 
 const MUQATTAAT_SURAH_EXPECTATIONS: Record<number, Array<{ skeleton: string; verseNumbers: number[]; wordIndices: number[] }>> = {
@@ -690,7 +692,9 @@ function createEmptySummary(): PhoneticUnitBreakdown {
     shortVowelCounts: { 'َ': 0, 'ُ': 0, 'ِ': 0 },
     leenCounts: { 'و': 0, 'ي': 0 },
     geminatedSourceLettersCount: 0,
-    khayshoomOverlapCount: 0,
+    realizedKhayshoomOverlapCount: 0,
+    pendingGhunnahContextCount: 0,
+    ghunnahEventsCount: 0,
     unresolvedBreakdown: [],
     excludedBreakdown: []
   };
@@ -699,6 +703,7 @@ function createEmptySummary(): PhoneticUnitBreakdown {
 function summarizeUnits(units: PhoneticUnit[]): PhoneticUnitBreakdown {
   const summary = createEmptySummary();
   const gemGroups = new Set<string>();
+  const ghunnahGemGroups = new Set<string>();
   const unresolvedMap = new Map<string, PhoneticReasonBreakdown>();
   const excludedMap = new Map<string, PhoneticReasonBreakdown>();
 
@@ -708,9 +713,6 @@ function summarizeUnits(units: PhoneticUnit[]): PhoneticUnitBreakdown {
     if (u.geminationGroupId) {
       gemGroups.add(u.geminationGroupId);
     }
-    if (u.nasalOverlay.hasKhayshoomOverlap) {
-      summary.khayshoomOverlapCount++;
-    }
     const isResolvedRealized =
       u.isRealized &&
       u.kind !== 'unresolved' &&
@@ -719,6 +721,19 @@ function summarizeUnits(units: PhoneticUnit[]): PhoneticUnitBreakdown {
 
     if (isResolvedRealized) {
       summary.realizedUnitsCount++;
+      if (u.nasalOverlay.hasKhayshoomOverlap) {
+        summary.realizedKhayshoomOverlapCount++;
+        if (u.geminationGroupId) {
+          if (!ghunnahGemGroups.has(u.geminationGroupId)) {
+            ghunnahGemGroups.add(u.geminationGroupId);
+            summary.ghunnahEventsCount++;
+          }
+        } else {
+          summary.ghunnahEventsCount++;
+        }
+      }
+    } else if (u.kind === 'unresolved' && u.nasalOverlay.hasKhayshoomOverlap) {
+      summary.pendingGhunnahContextCount++;
     }
 
     switch (u.kind) {
@@ -817,6 +832,71 @@ interface LexicalWordItem {
   wordStartMode: PhoneticStartMode;
   utteranceWordRole: PhoneticUnitPosition['utteranceWordRole'];
   isExcluded: boolean;
+  precedingAssimilationSlot?: RawSlot | null;
+}
+
+function extractTrailingAssimilationSlot(
+  ayahText: string,
+  surahNumber: number,
+  verseNumber: number,
+  excludeMuqattaat: boolean
+): RawSlot | null {
+  const tokens = (ayahText || '').trim().split(/\s+/).filter(Boolean);
+  const words: string[] = [];
+  for (const tok of tokens) {
+    const trimmed = tok.trim();
+    if (!trimmed || WAQF_STANDALONE_TOKEN_RE.test(trimmed)) continue;
+    words.push(trimmed);
+  }
+  const cleanWords = words.map(w => w.replace(WAQF_AND_STRUCTURAL_RE, ''));
+  for (let wi = cleanWords.length - 1; wi >= 0; wi--) {
+    if (excludeMuqattaat && isMuqattaatWord(surahNumber, verseNumber, wi, cleanWords[wi])) {
+      continue;
+    }
+    const slots = splitWordIntoSlots(cleanWords[wi]);
+    const nonSilent: RawSlot[] = [];
+    for (const s of slots) {
+      if (!slotHasSifrMustadir(s)) nonSilent.push(s);
+    }
+    if (nonSilent.length === 0) continue;
+    const last = nonSilent[nonSilent.length - 1];
+    const prev = nonSilent.length >= 2 ? nonSilent[nonSilent.length - 2] : null;
+    if (
+      prev &&
+      prev.marks.includes(FATHATAN) &&
+      (last.base === 'ا' || last.base === 'ى') &&
+      !slotGetShortVowel(last) &&
+      !slotHasShaddah(last)
+    ) {
+      return prev;
+    }
+    return last;
+  }
+  return null;
+}
+
+function isTotalWaslIdghamFromPrecedingSlot(
+  prevSlot: RawSlot | null | undefined,
+  targetConsonantPhoneme: string
+): boolean {
+  if (!prevSlot) return false;
+  if (slotHasTanween(prevSlot)) {
+    return IDGHAM_NO_GHUNNAH_LETTERS.has(targetConsonantPhoneme) || IDGHAM_KAMIL_GHUNNAH_LETTERS.has(targetConsonantPhoneme);
+  }
+  const prevVowel = slotGetShortVowel(prevSlot);
+  const prevSukun = slotHasSukun(prevSlot);
+  const prevShaddah = slotHasShaddah(prevSlot);
+  const prevDagger = prevSlot.marks.includes(DAGGER_ALIF);
+  const isBarePrev = !prevVowel && !prevSukun && !prevShaddah && !prevDagger;
+  if (!isBarePrev) return false;
+
+  const prevCons = slotGetPhoneticConsonantIdentity(prevSlot) ?? prevSlot.base;
+  if (!prevCons) return false;
+  if (prevCons === targetConsonantPhoneme && prevCons !== 'ء') return true;
+  if (prevCons === 'ل' && SUN_LETTERS.has(targetConsonantPhoneme)) return true;
+  if (prevCons === 'ن' && NOON_IDGHAM_KAMIL_LETTERS.has(targetConsonantPhoneme)) return true;
+  if (MUTAJANISAYN_IDGHAM_KAMIL_PAIRS.has(`${prevCons}>${targetConsonantPhoneme}`)) return true;
+  return false;
 }
 
 function buildSingleSequenceWordItems(
@@ -1709,14 +1789,16 @@ function analyzeLexicalWordItemsHafs(
               isRealized: false,
               geminationRole: 'none',
               nasalOverlay: {
-                hasKhayshoomOverlap: idghamWithGhunnah,
+                hasKhayshoomOverlap: false,
                 ghunnahSource: idghamWithGhunnah
                   ? realizedConsonant === 'م'
                     ? 'meem_sakinah_idgham'
                     : 'noon_sakinah_idgham_ghunnah'
                   : 'none'
               },
-              reason: 'حرف مدغم إدغاماً تاماً في الحرف المشدد التالي (تُسند الوحدتان الصوتيتان للحرف المشدد التالي دون تكرار).'
+              reason: idghamWithGhunnah
+                ? 'حرف مدغم إدغاماً تاماً بغنة في الحرف المشدد التالي (تُسند الغنة والوحدتان الصوتيتان للحرف المشدد التالي دون تكرار).'
+                : 'حرف مدغم إدغاماً تاماً في الحرف المشدد التالي (تُسند الوحدتان الصوتيتان للحرف المشدد التالي دون تكرار).'
             });
             continue;
           }
@@ -1886,7 +1968,8 @@ function analyzeLexicalWordItemsHafs(
       // فحص الشدة في أول موضع من الكلمة عند الابتداء الحقيقي (startMode === 'ibtida' && si === 0)
       if (hasShaddah && wordStartMode === 'ibtida' && si === 0) {
         const isVerifiedInitialWaslShaddah =
-          INITIAL_WASL_IDGHAM_LETTERS.has(finalConsonantPhoneme) &&
+          Boolean(item.precedingAssimilationSlot) &&
+          isTotalWaslIdghamFromPrecedingSlot(item.precedingAssimilationSlot, finalConsonantPhoneme) &&
           Boolean(shortVowel || hasDagger || hasTanween) &&
           !hasSukun;
 
@@ -1902,12 +1985,14 @@ function analyzeLexicalWordItemsHafs(
             isRealized: false,
             geminationRole: 'none',
             nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' },
-            reason: 'شدة في أول الكلمة عند الابتداء لا تطابق موضع إدغام وصلي موثقاً أو تفتقر إلى حركة ظاهرة، فبقيت غير محسومة دون تفكيك أو حذف آلي.'
+            reason: item.precedingAssimilationSlot
+              ? 'شدة في أول الكلمة عند الابتداء لا تطابق إدغاماً وصلـياً موثقاً من السياق السابق أو تفتقر إلى حركة ظاهرة، فبقيت غير محسومة.'
+              : 'شدة في أول الكلمة عند الابتداء دون توافر سياق سابق يثبت أنها ناتجة عن إدغام وصلي؛ بقيت غير محسومة دون إسقاط أو تفكيك.'
           });
           continue;
         }
 
-        // شدة ناتجة عن الإدغام الوصلي من الكلمة السابقة في الرسم العثماني -> لا تتحقق تضعيفاً عند الابتداء، ويحفظ الأصل الكتابي
+        // شدة ناتجة عن الإدغام الوصلي من السياق السابق الموثق في الرسم العثماني -> لا تتحقق تضعيفاً عند الابتداء، ويحفظ الأصل الكتابي
         pushUnit({
           kind: 'consonant',
           phoneme: finalConsonantPhoneme,
@@ -2184,10 +2269,12 @@ function analyzeLexicalWordItemsHafs(
               isRealized: false,
               geminationRole: 'none',
               nasalOverlay: {
-                hasKhayshoomOverlap: withGh,
+                hasKhayshoomOverlap: false,
                 ghunnahSource: withGh ? 'tanween_idgham_ghunnah' : 'none'
               },
-              reason: `إدغام التنوين إدغاماً كاملاً في (${followBehavior.nextConsonant}) المشدد التالي فلا تتولد نون مستقلة.`
+              reason: withGh
+                ? `إدغام التنوين إدغاماً كاملاً بغنة في (${followBehavior.nextConsonant}) المشدد التالي (تتحقق الغنة في المشدد التالي دون تكرار).`
+                : `إدغام التنوين إدغاماً كاملاً في (${followBehavior.nextConsonant}) المشدد التالي فلا تتولد نون مستقلة.`
             });
           } else if (followBehavior.kind === 'iqlab') {
             pushUnit({
@@ -2399,21 +2486,32 @@ export function analyzeSurahPhoneticUnits(
     };
   }
 
-  // وضع الوقف على رؤوس الآيات: كل آية وحدة وقف وابتداء مستقلة
+  // وضع الوقف على رؤوس الآيات: كل آية وحدة وقف وابتداء مستقلة، مع تمرير نهاية الآية السابقة للتحقق السياقي من الشدة الأولية
   if (options.pauseMode === 'waqf') {
     const allUnits: PhoneticUnit[] = [];
     let totalWordsProcessed = 0;
     let ignoredEditorialMarksCount = 0;
 
-    for (const ayah of safeAyahs) {
-      const res = analyzeAyahPhoneticUnits(ayah.textUthmani || '', {
+    for (let ai = 0; ai < safeAyahs.length; ai++) {
+      const ayah = safeAyahs[ai];
+      const prevAyah = ai > 0 ? safeAyahs[ai - 1] : null;
+      const precedingSlot = prevAyah
+        ? extractTrailingAssimilationSlot(prevAyah.textUthmani || '', surahNumber, prevAyah.numberInSurah, excludeMuqattaat)
+        : null;
+
+      const tokens = (ayah.textUthmani || '').trim().split(/\s+/).filter(Boolean);
+      const { items, ignoredEditorialMarksCount: ignoredInAyah } = buildSingleSequenceWordItems(tokens, {
         ...options,
         surahNumber,
         verseNumber: ayah.numberInSurah
       });
-      allUnits.push(...res.units);
-      totalWordsProcessed += res.totalWordsProcessed;
-      ignoredEditorialMarksCount += res.ignoredEditorialMarksCount;
+      if (items.length > 0 && precedingSlot) {
+        items[0].precedingAssimilationSlot = precedingSlot;
+      }
+      const { units } = analyzeLexicalWordItemsHafs(items, 'waqf');
+      allUnits.push(...units);
+      totalWordsProcessed += items.length;
+      ignoredEditorialMarksCount += ignoredInAyah;
     }
 
     return {
