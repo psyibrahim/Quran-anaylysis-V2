@@ -54,7 +54,7 @@ interface LettersLabProps {
   surahs: SurahData[];
   letterStats: LetterStatsData;
   onSelectSurah: (surah: SurahData) => void;
-  onOpenInReader?: (surahNumber: number) => void;
+  onOpenInReader?: (surahNumber: number, verseNumber?: number) => void;
   view?: LettersViewMode;
 }
 
@@ -2119,6 +2119,7 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
             const target = surahs.find(s => s.number === num);
             if (target) onSelectSurah(target);
           }}
+          onOpenInReader={onOpenInReader}
         />
       )}
 

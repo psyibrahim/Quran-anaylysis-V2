@@ -1030,12 +1030,36 @@ test('16.1 دعم المحرف القياسي آ (U+0622) في المدخلات 
 
 test('17.1 ثوابت كامل مصحف حفص في الوقف والوصل: عدم تحقق unresolved/silent/excluded وفصل العدادات الثلاثة للخيشوم والغنة', () => {
   for (const mode of [
-    { pauseMode: 'waqf' as const, startMode: 'ibtida' as const, expectedRealizedKh: 57049, expectedPendingGh: 7731, expectedGhEvents: 49769 },
-    { pauseMode: 'wasl' as const, startMode: 'ibtida' as const, expectedRealizedKh: 57564, expectedPendingGh: 9071, expectedGhEvents: 50223 }
+    {
+      pauseMode: 'waqf' as const,
+      startMode: 'ibtida' as const,
+      expectedRealizedKh: 57049,
+      expectedPendingGh: 7731,
+      expectedGhEvents: 49769,
+      expectedTotalUnits: 531539,
+      expectedRealizedUnits: 487798,
+      expectedConsonant: 271595,
+      expectedShortVowel: 161612
+    },
+    {
+      pauseMode: 'wasl' as const,
+      startMode: 'ibtida' as const,
+      expectedRealizedKh: 57564,
+      expectedPendingGh: 9071,
+      expectedGhEvents: 50223,
+      expectedTotalUnits: 534682,
+      expectedRealizedUnits: 493145,
+      expectedConsonant: 272225,
+      expectedShortVowel: 167448
+    }
   ]) {
     let totalRealizedKh = 0;
     let totalPendingGh = 0;
     let totalGhEvents = 0;
+    let totalUnitsEmitted = 0;
+    let totalRealizedUnits = 0;
+    let totalConsonant = 0;
+    let totalShortVowel = 0;
 
     for (const s of HAFS_CORPUS) {
       const res = analyzeSurahPhoneticUnits(s.ayahs, s.number, {
@@ -1055,11 +1079,19 @@ test('17.1 ثوابت كامل مصحف حفص في الوقف والوصل: ع�
       totalRealizedKh += res.summary.realizedKhayshoomOverlapCount;
       totalPendingGh += res.summary.pendingGhunnahContextCount;
       totalGhEvents += res.summary.ghunnahEventsCount;
+      totalUnitsEmitted += res.summary.totalUnitsEmitted;
+      totalRealizedUnits += res.summary.realizedUnitsCount;
+      totalConsonant += res.summary.byKind.consonant;
+      totalShortVowel += res.summary.byKind.short_vowel;
     }
 
     assert.equal(totalRealizedKh, mode.expectedRealizedKh);
     assert.equal(totalPendingGh, mode.expectedPendingGh);
     assert.equal(totalGhEvents, mode.expectedGhEvents);
+    assert.equal(totalUnitsEmitted, mode.expectedTotalUnits);
+    assert.equal(totalRealizedUnits, mode.expectedRealizedUnits);
+    assert.equal(totalConsonant, mode.expectedConsonant);
+    assert.equal(totalShortVowel, mode.expectedShortVowel);
   }
 });
 

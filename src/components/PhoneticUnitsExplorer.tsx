@@ -1,0 +1,1466 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  BarChart3,
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  ExternalLink,
+  Filter,
+  Info,
+  Layers,
+  RotateCcw,
+  Search,
+  SlidersHorizontal,
+} from 'lucide-react';
+import type { QuranAyah, QuranSurahCorpus, SurahData } from '../types';
+import {
+  buildPhoneticUnitsCsvContent,
+  buildSurahVsCorpusComparisonRows,
+  computePhoneticUnitsFilterFacets,
+  DEFAULT_PHONETIC_UNITS_FILTER_STATE,
+  filterPhoneticUnitRecords,
+  formatDiacriticMarkLabel,
+  formatGeminationRoleLabel,
+  formatGhunnahClassLabel,
+  formatPhoneticKindLabel,
+  getEffectiveUnresolvedReason,
+  getOrComputeHafsCorpusPhoneticSummary,
+  inspectPhoneticUnitWordAndAyah,
+  type PhoneticUnitExplorerRecord,
+  type PhoneticUnitsFilterState,
+  type PhoneticUnitsRadarViewModel,
+  type PhoneticUnitsSearchOptions,
+  type RadarPauseMode,
+} from '../utils/phoneticUnitsAdapter';
+import type { PhoneticUnitKind } from '../utils/phoneticUnits';
+import { downloadFile } from '../utils/exportData';
+import { formatSurahName } from '../utils/arabic';
+import { parseSearchQuery } from '../search';
+import type { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
+import { SearchModeControl } from './search/SearchModeControl';
+
+interface PhoneticUnitsExplorerProps {
+  viewModel: PhoneticUnitsRadarViewModel;
+  surah: SurahData;
+  ayahs: QuranAyah[];
+  pauseMode: RadarPauseMode;
+  unifiedSearch?: ReturnType<typeof useUnifiedSearchState>;
+  corpus?: QuranSurahCorpus[];
+  onOpenInReader?: (surahNumber: number, verseNumber?: number) => void;
+}
+
+const KIND_FILTER_BUTTONS: Array<{
+  value: 'all' | PhoneticUnitKind;
+  label: string;
+}> = [
+  { value: 'all', label: 'الكل' },
+  { value: 'consonant', label: 'صامت (consonant)' },
+  { value: 'long_vowel', label: 'مد طويل (long_vowel)' },
+  { value: 'short_vowel', label: 'حركة قصيرة (short_vowel)' },
+  { value: 'leen', label: 'لين (leen)' },
+  { value: 'hamzat_wasl', label: 'همزة وصل (hamzat_wasl)' },
+  { value: 'silent', label: 'صامتة (silent)' },
+  { value: 'unresolved', label: 'غير محسومة (unresolved)' },
+  { value: 'excluded', label: 'مستثناة (excluded)' },
+];
+
+function getVerificationBadge(record: PhoneticUnitExplorerRecord): {
+  label: string;
+  className: string;
+} {
+  switch (record.verificationStatus) {
+    case 'realized':
+      return {
+        label: 'محققة',
+        className:
+          'border-[#1A5C5C]/40 bg-[#E8F1EF] dark:bg-[#183130] text-[#1A5C5C] dark:text-[#79A9A0]',
+      };
+    case 'non_realized_rule':
+      return {
+        label: 'غير محققة حكماً',
+        className:
+          'border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0] dark:bg-[#1E2B2A] text-[#53605E] dark:text-[#B7C1BC]',
+      };
+    case 'excluded':
+      return {
+        label: 'مستثناة',
+        className:
+          'border-[#B8935F]/40 bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A]',
+      };
+    case 'unresolved_adapter_isolated':
+      return {
+        label: 'غير محسومة (عزل المحول)',
+        className:
+          'border-red-500/45 bg-red-500/10 text-red-800 dark:text-red-300',
+      };
+    case 'unresolved_engine':
+    default:
+      return {
+        label: 'غير محسومة',
+        className:
+          'border-amber-500/45 bg-amber-500/10 text-amber-800 dark:text-amber-300',
+      };
+  }
+}
+
+export const PhoneticUnitsExplorer: React.FC<PhoneticUnitsExplorerProps> = ({
+  viewModel,
+  surah,
+  ayahs,
+  pauseMode,
+  unifiedSearch,
+  corpus,
+  onOpenInReader,
+}) => {
+  const [filters, setFilters] = useState<PhoneticUnitsFilterState>(
+    DEFAULT_PHONETIC_UNITS_FILTER_STATE
+  );
+  const [page, setPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(25);
+  const [selectedUnitIndex, setSelectedUnitIndex] = useState<number | null>(null);
+  const [showSearchOptions, setShowSearchOptions] = useState<boolean>(false);
+  const [showCorpusComparison, setShowCorpusComparison] = useState<boolean>(false);
+
+  // Reset pagination & selection cleanly when surah or pause mode changes
+  useEffect(() => {
+    setPage(1);
+    setSelectedUnitIndex(null);
+    setFilters((prev) => ({
+      ...prev,
+      verseNumber: 'all',
+    }));
+  }, [viewModel.surahNumber, pauseMode]);
+
+  // Reset page when any filter changes
+  useEffect(() => {
+    setPage(1);
+  }, [
+    filters.kind,
+    filters.realization,
+    filters.phoneme,
+    filters.orthographicBase,
+    filters.origin,
+    filters.unresolvedReason,
+    filters.ghunnahFilter,
+    filters.verseNumber,
+    filters.searchQuery,
+    pageSize,
+  ]);
+
+  const searchOptions = useMemo<PhoneticUnitsSearchOptions>(
+    () => ({
+      mode: unifiedSearch?.searchMode ?? 'orthographic',
+      orthographicRules: unifiedSearch?.orthographicRules,
+      mushafRasmRules: unifiedSearch?.mushafRasmRules,
+    }),
+    [
+      unifiedSearch?.searchMode,
+      unifiedSearch?.orthographicRules,
+      unifiedSearch?.mushafRasmRules,
+    ]
+  );
+
+  const parsedSearch = useMemo(
+    () => (filters.searchQuery.trim() ? parseSearchQuery(filters.searchQuery) : null),
+    [filters.searchQuery]
+  );
+
+  const facets = useMemo(
+    () => computePhoneticUnitsFilterFacets(viewModel.units),
+    [viewModel.units]
+  );
+
+  const filteredUnits = useMemo(
+    () => filterPhoneticUnitRecords(viewModel.units, filters, searchOptions),
+    [viewModel.units, filters, searchOptions]
+  );
+
+  const totalPages = Math.max(1, Math.ceil(filteredUnits.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+
+  const pagedUnits = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filteredUnits.slice(start, start + pageSize);
+  }, [filteredUnits, safePage, pageSize]);
+
+  const selectedUnit = useMemo(() => {
+    if (filteredUnits.length === 0) return null;
+    if (selectedUnitIndex !== null) {
+      const found = filteredUnits.find((u) => u.unitIndex === selectedUnitIndex);
+      if (found) return found;
+      // Also allow selecting a sibling unit inside the inspected word even if outside current filter
+      const fromAll = viewModel.units.find((u) => u.unitIndex === selectedUnitIndex);
+      if (fromAll) return fromAll;
+    }
+    return pagedUnits[0] || filteredUnits[0];
+  }, [filteredUnits, pagedUnits, selectedUnitIndex, viewModel.units]);
+
+  const wordInspection = useMemo(() => {
+    if (!selectedUnit || !viewModel.isSupported) return null;
+    return inspectPhoneticUnitWordAndAyah(viewModel.units, selectedUnit, ayahs);
+  }, [selectedUnit, viewModel.isSupported, viewModel.units, ayahs]);
+
+  // Lazy & cached 114-surah Hafs comparison: computed ONLY when toggled open
+  const corpusComparison = useMemo(() => {
+    if (!showCorpusComparison || !viewModel.isSupported) return null;
+    return getOrComputeHafsCorpusPhoneticSummary(corpus, {
+      riwayah: viewModel.riwayah === 'hafs' ? 'hafs' : 'unspecified',
+      radarPauseMode: pauseMode,
+    });
+  }, [showCorpusComparison, viewModel.isSupported, viewModel.riwayah, corpus, pauseMode]);
+
+  const comparisonRows = useMemo(() => {
+    if (!corpusComparison || !corpusComparison.isAvailable) return [];
+    return buildSurahVsCorpusComparisonRows(viewModel, corpusComparison);
+  }, [viewModel, corpusComparison]);
+
+  const hasActiveFilters =
+    filters.kind !== 'all' ||
+    filters.realization !== 'all' ||
+    filters.phoneme !== 'all' ||
+    filters.orthographicBase !== 'all' ||
+    filters.origin !== 'all' ||
+    filters.unresolvedReason !== 'all' ||
+    filters.ghunnahFilter !== 'all' ||
+    filters.verseNumber !== 'all' ||
+    filters.searchQuery.trim().length > 0;
+
+  const handleResetFilters = () => {
+    setFilters(DEFAULT_PHONETIC_UNITS_FILTER_STATE);
+    setSelectedUnitIndex(null);
+    setPage(1);
+  };
+
+  const handleExportUnitsCsv = () => {
+    if (!viewModel.isSupported) return;
+    const csv = buildPhoneticUnitsCsvContent(filteredUnits, {
+      surahNumber: surah.number,
+      surahName: surah.name,
+      riwayahLabel: viewModel.riwayahLabelArabic,
+      pauseMode: viewModel.appliedContext.pauseMode,
+      startMode: viewModel.appliedContext.startMode,
+    });
+    downloadFile(
+      `Phonetic_Units_Surah_${surah.number}_${surah.name}_${viewModel.appliedContext.pauseMode}.csv`,
+      csv
+    );
+  };
+
+  const pauseModeArabicLabel =
+    pauseMode === 'verse_endings' ? 'الوقف على رؤوس الآي (waqf)' : 'الوصل التام (wasl)';
+
+  return (
+    <section
+      data-testid="phonetic-units-explorer"
+      className="space-y-5"
+    >
+      {/* 1. Lab Header & Actions */}
+      <div className="p-4 sm:p-5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] space-y-4 transition-colors">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-[#DED8C9] dark:border-[#33433F] pb-3.5">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="w-1.5 h-4 bg-[#1A5C5C] dark:bg-[#2B7470] rounded-xs" />
+              <h4 className="text-base font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+                مختبر الوحدات الصوتية النصية — {formatSurahName(surah.name)} ({viewModel.riwayahLabelArabic})
+              </h4>
+              {viewModel.isSupported && (
+                <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-[4px] border border-[#B8935F]/40 bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A]">
+                  pause: {viewModel.appliedContext.pauseMode} · start: {viewModel.appliedContext.startMode}
+                </span>
+              )}
+            </div>
+            <p className="text-xs font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">
+              استكشاف بحثي مستقل للوحدات الصوتية المستنتجة على مستوى السورة والآية والكلمة والخانة الصرفية، مع فصل تام عن عدادات الصفات والتجويد السياقي.
+            </p>
+          </div>
+
+          {viewModel.isSupported && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <span className="text-xs font-mono font-bold text-[#0F1419] dark:text-[#F4F0E7] tabular-nums px-2.5 py-1 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
+                {viewModel.totalWordsProcessed.toLocaleString()} كلمة ·{' '}
+                {viewModel.totalUnitsEmitted.toLocaleString()} وحدة
+              </span>
+
+              <button
+                type="button"
+                data-testid="phonetic-units-comparison-toggle"
+                onClick={() => setShowCorpusComparison((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-sans-arabic font-bold border transition-colors cursor-pointer ${
+                  showCorpusComparison
+                    ? 'bg-[#1A5C5C] text-[#F4F0E7] border-[#1A5C5C] dark:bg-[#2B7470] dark:border-[#2B7470]'
+                    : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] hover:bg-[#EFEAE0] dark:bg-[#121C1B] dark:hover:bg-[#1E2D2C] text-[#0F1419] dark:text-[#F4F0E7]'
+                }`}
+              >
+                <BarChart3 className="w-3.5 h-3.5" />
+                <span>مقارنة بإجمالي المصحف</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="phonetic-units-export-csv"
+                onClick={handleExportUnitsCsv}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-sans-arabic font-bold border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] hover:bg-[#EFEAE0] dark:bg-[#121C1B] dark:hover:bg-[#1E2D2C] text-[#0F1419] dark:text-[#F4F0E7] transition-colors cursor-pointer"
+                title="تصدير الوحدات الصوتية المطابقة للتصفية الحالية بصيغة CSV"
+              >
+                <Download className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A]" />
+                <span>تصدير CSV ({filteredUnits.length.toLocaleString()})</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Mandatory Methodology Notice */}
+        <div
+          data-testid="phonetic-units-methodology-notice"
+          className="p-3 rounded-[6px] border border-[#B8935F]/45 bg-[#F7F2E8] dark:bg-[#262118] text-xs font-sans-arabic text-[#6E5327] dark:text-[#DFC492] flex items-start gap-2.5"
+        >
+          <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#8C6B37] dark:text-[#C5A16A]" />
+          <span>{viewModel.methodologyNotice}</span>
+        </div>
+
+        {/* Unsupported Riwayah Guard */}
+        {!viewModel.isSupported && (
+          <div
+            data-testid="phonetic-units-unsupported-notice"
+            className="p-4 rounded-[6px] border border-amber-500/40 bg-amber-500/10 text-xs sm:text-sm font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] space-y-1.5"
+          >
+            <div className="font-bold">
+              مختبر الوحدات الصوتية النصية غير متاح للرواية النشطة ({viewModel.riwayahLabelArabic})
+            </div>
+            <p className="text-xs text-[#53605E] dark:text-[#D1CBC0] leading-relaxed">
+              {viewModel.unsupportedReason}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Stop rendering numerical stats/tables if unsupported */}
+      {viewModel.isSupported && (
+        <>
+          {/* 2. Summary Panel */}
+          <div
+            data-testid="phonetic-units-summary"
+            className="p-4 sm:p-5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] space-y-4 transition-colors"
+          >
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <h5 className="text-sm font-bold font-sans-arabic flex items-center gap-2 text-[#0F1419] dark:text-[#F4F0E7]">
+                <span className="w-1.5 h-3.5 bg-[#1A5C5C] dark:bg-[#2B7470] rounded-xs" />
+                <span>لوحة الملخص الإحصائي للوحدات الصوتية</span>
+              </h5>
+              <div className="flex items-center gap-3 text-xs font-mono text-[#53605E] dark:text-[#B7C1BC] tabular-nums">
+                <span>
+                  المُصدَرة: <strong className="text-[#0F1419] dark:text-[#F4F0E7]">{viewModel.totalUnitsEmitted.toLocaleString()}</strong>
+                </span>
+                <span>
+                  المحققة: <strong className="text-[#1A5C5C] dark:text-[#79A9A0]">{viewModel.realizedUnitsCount.toLocaleString()}</strong>
+                </span>
+                {viewModel.ignoredEditorialMarksCount > 0 && (
+                  <span>
+                    علامات ضبط مُتجاهَلة: <strong>{viewModel.ignoredEditorialMarksCount.toLocaleString()}</strong>
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {viewModel.unresolved.adapterFallbackCount > 0 && (
+              <div
+                data-testid="phonetic-units-adapter-warning"
+                className="p-3 rounded-[6px] border border-red-500/40 bg-red-500/10 text-xs font-sans-arabic text-red-900 dark:text-red-200 flex items-start gap-2"
+              >
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>
+                  تم عزل {viewModel.unresolved.adapterFallbackCount.toLocaleString()} وحدة من طرف المحول تحت تصنيف غير محسومة (unresolved) بسبب خلل في عقد الوحدة، دون إسقاطها أو تحويلها لوحدة محققة.
+                </span>
+              </div>
+            )}
+
+            {/* Primary byKind cards */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 text-xs">
+              <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
+                <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">إجمالي المُصدَرة</div>
+                <div className="text-base font-mono font-bold text-[#0F1419] dark:text-[#F4F0E7] tabular-nums mt-0.5">
+                  {viewModel.totalUnitsEmitted.toLocaleString()}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
+                <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">الوحدات المحققة</div>
+                <div className="text-base font-mono font-bold text-[#1A5C5C] dark:text-[#79A9A0] tabular-nums mt-0.5">
+                  {viewModel.realizedUnitsCount.toLocaleString()}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
+                <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">الصوامت (consonant)</div>
+                <div className="text-base font-mono font-bold text-[#1A5C5C] dark:text-[#79A9A0] tabular-nums mt-0.5">
+                  {viewModel.byKind.consonant.toLocaleString()}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
+                <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">المدود الطويلة (ا/و/ي)</div>
+                <div className="text-base font-mono font-bold text-[#1A5C5C] dark:text-[#79A9A0] tabular-nums mt-0.5">
+                  {viewModel.byKind.long_vowel.toLocaleString()}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
+                <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">الحركات القصيرة (َ/ُ/ِ)</div>
+                <div className="text-base font-mono font-bold text-[#1A5C5C] dark:text-[#79A9A0] tabular-nums mt-0.5">
+                  {viewModel.byKind.short_vowel.toLocaleString()}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
+                <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">اللين (و/ي)</div>
+                <div className="text-base font-mono font-bold text-[#8C6B37] dark:text-[#C5A16A] tabular-nums mt-0.5">
+                  {viewModel.byKind.leen.toLocaleString()}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
+                <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">همزة الوصل (محققة / ساقطة)</div>
+                <div className="text-base font-mono font-bold text-[#1A5C5C] dark:text-[#79A9A0] tabular-nums mt-0.5">
+                  {viewModel.hamzatWasl.realized.toLocaleString()} / {viewModel.hamzatWasl.dropped.toLocaleString()}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
+                <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">الصامتة (silent)</div>
+                <div className="text-base font-mono font-bold text-[#53605E] dark:text-[#B7C1BC] tabular-nums mt-0.5">
+                  {viewModel.silentCount.toLocaleString()}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
+                <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">غير المحسومة (unresolved)</div>
+                <div className="text-base font-mono font-bold text-amber-700 dark:text-amber-400 tabular-nums mt-0.5">
+                  {viewModel.unresolved.totalCount.toLocaleString()}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
+                <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">المستثناة (excluded)</div>
+                <div className="text-base font-mono font-bold text-[#53605E] dark:text-[#B7C1BC] tabular-nums mt-0.5">
+                  {viewModel.excluded.totalCount.toLocaleString()}
+                </div>
+              </div>
+            </div>
+
+            {/* Detailed Consonants, Vowels/Leen, Nasal/Khayshoom separation */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
+              <div className="p-3.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] space-y-2">
+                <div className="font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+                  تفكيك الصوامت والتشديد
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#53605E] dark:text-[#B7C1BC]">الأصول الحرفية الصامتة (دون مضاعفة المشدد):</span>
+                  <span className="font-mono font-bold text-[#1A5C5C] dark:text-[#79A9A0] tabular-nums">
+                    {viewModel.consonants.sourceLettersCount.toLocaleString()}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#53605E] dark:text-[#B7C1BC]">الوحدات الصوتية الصامتة (المشدد = 2):</span>
+                  <span className="font-mono font-bold text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
+                    {viewModel.consonants.phoneticUnitsCount.toLocaleString()}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#53605E] dark:text-[#B7C1BC]">الحروف المشددة الأصلية:</span>
+                  <span className="font-mono font-bold text-[#8C6B37] dark:text-[#C5A16A] tabular-nums">
+                    {viewModel.consonants.geminatedSourceLettersCount.toLocaleString()}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#53605E] dark:text-[#B7C1BC]">همزة القطع (ء) دون همزة الوصل:</span>
+                  <span className="font-mono font-bold text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
+                    {viewModel.consonants.hamzaStandaloneAndChairCount.toLocaleString()}
+                  </span>
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] space-y-2">
+                <div className="font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+                  المدود الطويلة والحركات واللين
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#53605E] dark:text-[#B7C1BC]">المدود (ا / و / ي):</span>
+                  <span className="font-mono font-bold text-[#1A5C5C] dark:text-[#79A9A0] tabular-nums">
+                    {viewModel.longVowels.total.toLocaleString()} ({viewModel.longVowels.alif} / {viewModel.longVowels.waw} / {viewModel.longVowels.yaa})
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#53605E] dark:text-[#B7C1BC]">اللين (و / ي):</span>
+                  <span className="font-mono font-bold text-[#8C6B37] dark:text-[#C5A16A] tabular-nums">
+                    {viewModel.leen.total.toLocaleString()} ({viewModel.leen.waw} / {viewModel.leen.yaa})
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#53605E] dark:text-[#B7C1BC]">الحركات القصيرة (َ / ُ / ِ):</span>
+                  <span className="font-mono font-bold text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
+                    {viewModel.shortVowels.total.toLocaleString()} ({viewModel.shortVowels.fathah} / {viewModel.shortVowels.dammah} / {viewModel.shortVowels.kasrah})
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] leading-snug pt-0.5">
+                  تصنيف نصي لهوية الصوائت واللين دون استنتاج مقدار المد بالحركات أو الزمن الصوتي.
+                </p>
+              </div>
+
+              <div className="p-3.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] space-y-2">
+                <div className="font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+                  أحداث الخيشوم والغنة (فصل دلالي)
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#53605E] dark:text-[#B7C1BC]">وحدات التداخل الخيشومي المحققة:</span>
+                  <span className="font-mono font-bold text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
+                    {viewModel.nasalKhayshoom.realizedUnitsCount.toLocaleString()}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#53605E] dark:text-[#B7C1BC]">أحداث الخيشوم المحقق (دون تكرار التشديد):</span>
+                  <span className="font-mono font-bold text-[#1A5C5C] dark:text-[#79A9A0] tabular-nums">
+                    {viewModel.nasalKhayshoom.realizedEventsCount.toLocaleString()}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2 text-[11px]">
+                  <span className="text-[#53605E] dark:text-[#B7C1BC]">— غنة ذاتية (ن/م متحركة أو مظهرة):</span>
+                  <span className="font-mono font-bold text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
+                    {viewModel.nasalKhayshoom.inherentEventsCount.toLocaleString()}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2 text-[11px]">
+                  <span className="text-[#53605E] dark:text-[#B7C1BC]">— غنة سياقية محققة (مشددة/إقلاب/إخفاء شفوي):</span>
+                  <span className="font-mono font-bold text-[#8C6B37] dark:text-[#C5A16A] tabular-nums">
+                    {viewModel.nasalKhayshoom.contextualRealizedEventsCount.toLocaleString()}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#53605E] dark:text-[#B7C1BC]">سياق خيشومي معلّق (غير محسوم):</span>
+                  <span className="font-mono font-bold text-amber-700 dark:text-amber-400 tabular-nums">
+                    {viewModel.nasalKhayshoom.pendingContextualCount.toLocaleString()}
+                  </span>
+                </div>
+                {viewModel.nasalKhayshoom.silentTotalIdghamWithGhunnahCount > 0 && (
+                  <div className="text-[10.5px] text-[#7B8885] dark:text-[#8B9B96] pt-0.5">
+                    إدغام تام بغنة (صامت هنا ومُسند للمشدد التالي):{' '}
+                    {viewModel.nasalKhayshoom.silentTotalIdghamWithGhunnahCount.toLocaleString()}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Interactive Breakdown of Unresolved & Excluded */}
+            {(viewModel.unresolved.breakdown.length > 0 || viewModel.excluded.breakdown.length > 0) && (
+              <div className="p-3.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] space-y-2.5 text-xs">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <span className="font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+                    تفصيل الحالات غير المحسومة والمستثناة (انقر على سبب للتصفية المباشرة)
+                  </span>
+                  <span className="font-mono font-bold text-amber-700 dark:text-amber-400 tabular-nums">
+                    غير محسومة: {viewModel.unresolved.totalCount.toLocaleString()} · مستثناة: {viewModel.excluded.totalCount.toLocaleString()}
+                  </span>
+                </div>
+
+                {viewModel.unresolved.breakdown.length > 0 && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {viewModel.unresolved.breakdown.map((entry) => {
+                      const isActive =
+                        filters.kind === 'unresolved' && filters.unresolvedReason === entry.reason;
+                      return (
+                        <button
+                          key={`${entry.origin}::${entry.reason}`}
+                          type="button"
+                          onClick={() =>
+                            setFilters((prev) => ({
+                              ...prev,
+                              kind: 'unresolved',
+                              unresolvedReason: isActive ? 'all' : entry.reason,
+                            }))
+                          }
+                          className={`text-right p-2.5 rounded-[5px] border transition-colors cursor-pointer space-y-1 ${
+                            isActive
+                              ? 'border-amber-600 bg-amber-500/15 dark:bg-amber-500/20'
+                              : 'border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] hover:border-amber-500/60'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <span className="font-mono text-[11px] font-bold text-[#8C6B37] dark:text-[#C5A16A]">
+                              {entry.origin}
+                            </span>
+                            <span className="font-mono font-bold text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
+                              {entry.count.toLocaleString()}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] leading-snug">
+                            {entry.reason}
+                          </p>
+                          {entry.samples.length > 0 && (
+                            <div className="text-[11px] font-heading text-[#0F1419] dark:text-[#F4F0E7] opacity-85 truncate">
+                              أمثلة: {entry.samples.join('، ')}
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {viewModel.excluded.breakdown.length > 0 && (
+                  <div className="pt-2 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 flex flex-wrap items-center justify-between gap-2">
+                    <div className="space-y-1">
+                      {viewModel.excluded.breakdown.map((ex) => (
+                        <div key={`${ex.origin}::${ex.reason}`} className="text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
+                          <span className="font-mono font-bold text-[#8C6B37] dark:text-[#C5A16A]">{ex.origin}</span>{' '}
+                          ({ex.count}): {ex.reason}
+                          {ex.samples.length > 0 ? ` — أمثلة: ${ex.samples.join('، ')}` : ''}
+                        </div>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setFilters((prev) => ({ ...prev, kind: 'excluded' }))}
+                      className="px-2.5 py-1 rounded-[5px] border border-[#B8935F]/45 bg-[#F7F2E8] dark:bg-[#262118] text-[11px] font-bold font-sans-arabic text-[#8C6B37] dark:text-[#C5A16A] cursor-pointer"
+                    >
+                      عرض الوحدات المستثناة ({viewModel.excluded.totalCount})
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* 3. Lazy Statistical Comparison vs 114-Surah Hafs Corpus */}
+          {showCorpusComparison && (
+            <div
+              data-testid="phonetic-units-comparison"
+              className="p-4 sm:p-5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] space-y-3 transition-colors"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#DED8C9] dark:border-[#33433F] pb-3">
+                <div>
+                  <h5 className="text-sm font-bold font-sans-arabic flex items-center gap-2 text-[#0F1419] dark:text-[#F4F0E7]">
+                    <span className="w-1.5 h-3.5 bg-[#B8935F] rounded-xs" />
+                    <span>المقارنة الإحصائية: {formatSurahName(surah.name)} مقابل إجمالي المصحف (114 سورة)</span>
+                  </h5>
+                  <p className="text-xs font-sans-arabic text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
+                    الرواية: <strong>{viewModel.riwayahLabelArabic}</strong> · وضع التحليل المطبق على الطرفين: <strong>{pauseModeArabicLabel}</strong> (حساب محلي كسول ومخزن مؤقتاً بالذاكرة)
+                  </p>
+                </div>
+                {corpusComparison?.isAvailable && (
+                  <span className="text-xs font-mono font-bold text-[#1A5C5C] dark:text-[#79A9A0] tabular-nums">
+                    إجمالي المصحف: {corpusComparison.totalUnitsEmitted.toLocaleString()} وحدة ({corpusComparison.totalSurahsAnalyzed} سورة)
+                  </span>
+                )}
+              </div>
+
+              {!corpusComparison?.isAvailable ? (
+                <div
+                  data-testid="phonetic-units-comparison-unavailable"
+                  className="p-3 rounded-[6px] border border-amber-500/40 bg-amber-500/10 text-xs font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]"
+                >
+                  {corpusComparison?.unavailableReason ||
+                    'تعذر توفير مقارنة إجمالي المصحف بناءً على البيانات المحلية المتاحة.'}
+                </div>
+              ) : (
+                <div className="overflow-x-auto rounded-[6px] border border-[#DED8C9] dark:border-[#33433F]">
+                  <table className="w-full text-right text-xs font-sans-arabic">
+                    <thead className="bg-[#F1ECE0] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] border-b border-[#DED8C9] dark:border-[#33433F]">
+                      <tr>
+                        <th className="p-2.5">نوع الوحدة</th>
+                        <th className="p-2.5">عددها في السورة</th>
+                        <th className="p-2.5">عددها في المصحف</th>
+                        <th className="p-2.5">مساهمة السورة (%)</th>
+                        <th className="p-2.5">توزيع السورة مقابل المصحف</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#DED8C9]/60 dark:divide-[#33433F]/60">
+                      {comparisonRows.map((row) => (
+                        <tr key={row.key} className="hover:bg-[#F7F4EA] dark:hover:bg-[#1E2D2C]/40">
+                          <td className="p-2.5 font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                            {row.labelArabic}
+                          </td>
+                          <td className="p-2.5 font-mono font-bold text-[#1A5C5C] dark:text-[#79A9A0] tabular-nums">
+                            {row.surahCount.toLocaleString()}
+                          </td>
+                          <td className="p-2.5 font-mono text-[#53605E] dark:text-[#B7C1BC] tabular-nums">
+                            {row.corpusCount.toLocaleString()}
+                          </td>
+                          <td className="p-2.5 font-mono font-bold text-[#8C6B37] dark:text-[#C5A16A] tabular-nums">
+                            {row.contributionPct}%
+                          </td>
+                          <td className="p-2.5 min-w-[190px]">
+                            <div className="flex items-center justify-between text-[11px] font-mono tabular-nums mb-1">
+                              <span className="text-[#1A5C5C] dark:text-[#79A9A0]">
+                                السورة: {row.surahDistributionPct}%
+                              </span>
+                              <span className="text-[#7B8885] dark:text-[#8B9B96]">
+                                المصحف: {row.corpusDistributionPct}%
+                              </span>
+                            </div>
+                            <div className="w-full h-2 rounded-[4px] bg-[#DED8C9]/50 dark:bg-[#33433F] overflow-hidden relative">
+                              <div
+                                className="h-full bg-[#1A5C5C] dark:bg-[#2B7470] rounded-[4px]"
+                                style={{ width: `${Math.min(100, row.surahDistributionPct)}%` }}
+                              />
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 4. Filters & Unified Search Bar */}
+          <div
+            data-testid="phonetic-units-filters"
+            className="p-4 sm:p-5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] space-y-3.5 transition-colors"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <h5 className="text-sm font-bold font-sans-arabic flex items-center gap-2 text-[#0F1419] dark:text-[#F4F0E7]">
+                <Filter className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A]" />
+                <span>مرشحات الوحدات الصوتية والبحث الدقيق</span>
+              </h5>
+              <div className="flex items-center gap-2 text-xs font-sans-arabic">
+                <span
+                  data-testid="phonetic-units-filtered-count"
+                  className="font-mono font-bold text-[#1A5C5C] dark:text-[#79A9A0] tabular-nums"
+                >
+                  المعروض بالتصفية: {filteredUnits.length.toLocaleString()} من {viewModel.units.length.toLocaleString()}
+                </span>
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={handleResetFilters}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>إعادة ضبط</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Kind Filter Strip with Synchronized Counts */}
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="تصفية حسب نوع الوحدة">
+              {KIND_FILTER_BUTTONS.map((btn) => {
+                const count =
+                  btn.value === 'all'
+                    ? viewModel.units.length
+                    : facets.kindCounts[btn.value];
+                const isSelected = filters.kind === btn.value;
+                return (
+                  <button
+                    key={btn.value}
+                    type="button"
+                    data-testid={`kind-filter-${btn.value}`}
+                    onClick={() =>
+                      setFilters((prev) => ({
+                        ...prev,
+                        kind: btn.value,
+                        unresolvedReason:
+                          btn.value === 'unresolved' ? prev.unresolvedReason : 'all',
+                      }))
+                    }
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[5px] border text-xs font-sans-arabic font-bold transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#1A5C5C] text-[#F4F0E7] border-[#1A5C5C] dark:bg-[#2B7470] dark:border-[#2B7470]'
+                        : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] hover:border-[#1A5C5C]/50'
+                    }`}
+                  >
+                    <span>{btn.label}</span>
+                    <span
+                      className={`font-mono text-[10.5px] px-1.5 py-0.2 rounded-[4px] tabular-nums ${
+                        isSelected
+                          ? 'bg-black/20 text-[#F4F0E7]'
+                          : 'bg-[#DED8C9]/50 dark:bg-[#33433F]/70 text-[#53605E] dark:text-[#B7C1BC]'
+                      }`}
+                    >
+                      {count.toLocaleString()}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Search + Secondary Filter Controls */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs font-sans-arabic">
+              <div className="sm:col-span-2 flex flex-col gap-1">
+                <label className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC]">
+                  بحث بالكلمة أو رقم الآية أو الصوت المستنتج أو الأصل الكتابي
+                </label>
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <Search className="w-3.5 h-3.5 absolute right-2.5 top-2.5 text-[#7B8885]" />
+                    <input
+                      type="text"
+                      data-testid="phonetic-units-search-input"
+                      placeholder="مثال: الرحمن، 3، ن، ا..."
+                      value={filters.searchQuery}
+                      onChange={(e) =>
+                        setFilters((prev) => ({ ...prev, searchQuery: e.target.value }))
+                      }
+                      className="w-full pr-8 pl-3 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] text-xs font-sans-arabic focus:outline-none focus:border-[#1A5C5C]"
+                    />
+                  </div>
+                  {unifiedSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setShowSearchOptions((v) => !v)}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] border text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                        showSearchOptions
+                          ? 'bg-[#B8935F]/20 border-[#B8935F] text-[#8C6B37] dark:text-[#C5A16A]'
+                          : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC]'
+                      }`}
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                      <span>خيارات البحث</span>
+                    </button>
+                  )}
+                </div>
+                {parsedSearch && parsedSearch.kind === 'invalid' && (
+                  <p className="text-[11px] text-amber-700 dark:text-amber-300">
+                    {parsedSearch.error}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC]">
+                  حالة التحقق (realization)
+                </label>
+                <select
+                  data-testid="filter-realization"
+                  value={filters.realization}
+                  onChange={(e) =>
+                    setFilters((prev) => ({
+                      ...prev,
+                      realization: e.target.value as PhoneticUnitsFilterState['realization'],
+                    }))
+                  }
+                  className="px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] text-xs font-bold"
+                >
+                  <option value="all">الكل (محققة وغير محققة)</option>
+                  <option value="realized">محققة فقط</option>
+                  <option value="non_realized">غير محققة / ساقطة / مستثناة / غير محسومة</option>
+                </select>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC]">
+                  رقم الآية
+                </label>
+                <select
+                  data-testid="filter-verse"
+                  value={filters.verseNumber === 'all' ? 'all' : String(filters.verseNumber)}
+                  onChange={(e) =>
+                    setFilters((prev) => ({
+                      ...prev,
+                      verseNumber:
+                        e.target.value === 'all' ? 'all' : Number(e.target.value),
+                    }))
+                  }
+                  className="px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] text-xs font-bold"
+                >
+                  <option value="all">جميع الآيات ({facets.verseNumbers.length})</option>
+                  {facets.verseNumbers.map((v) => (
+                    <option key={v} value={String(v)}>
+                      الآية {v}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC]">
+                  الصوت المستنتج (phoneme)
+                </label>
+                <select
+                  data-testid="filter-phoneme"
+                  value={filters.phoneme}
+                  onChange={(e) =>
+                    setFilters((prev) => ({ ...prev, phoneme: e.target.value }))
+                  }
+                  className="px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] text-xs font-bold"
+                >
+                  <option value="all">كل الصيغ الصوتية</option>
+                  {facets.phonemes.map((p) => (
+                    <option key={p.value} value={p.value}>
+                      {p.label} ({p.count.toLocaleString()})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC]">
+                  الأصل الكتابي (orthographicBase)
+                </label>
+                <select
+                  data-testid="filter-orthographic-base"
+                  value={filters.orthographicBase}
+                  onChange={(e) =>
+                    setFilters((prev) => ({ ...prev, orthographicBase: e.target.value }))
+                  }
+                  className="px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] text-xs font-bold"
+                >
+                  <option value="all">كل الأصول الكتابية</option>
+                  {facets.orthographicBases.map((b) => (
+                    <option key={b.value} value={b.value}>
+                      {b.value} ({b.count.toLocaleString()})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC]">
+                  مصدر التصنيف (origin)
+                </label>
+                <select
+                  data-testid="filter-origin"
+                  value={filters.origin}
+                  onChange={(e) =>
+                    setFilters((prev) => ({ ...prev, origin: e.target.value }))
+                  }
+                  className="px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] text-xs font-bold"
+                >
+                  <option value="all">كل المصادر ({facets.origins.length})</option>
+                  {facets.origins.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.value} ({o.count.toLocaleString()})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC]">
+                  الخيشوم والغنة / سبب عدم الحسم
+                </label>
+                <div className="flex gap-1.5">
+                  <select
+                    data-testid="filter-ghunnah"
+                    value={filters.ghunnahFilter}
+                    onChange={(e) =>
+                      setFilters((prev) => ({
+                        ...prev,
+                        ghunnahFilter:
+                          e.target.value as PhoneticUnitsFilterState['ghunnahFilter'],
+                      }))
+                    }
+                    className="flex-1 min-w-0 px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] text-xs font-bold"
+                  >
+                    <option value="all">كل حالات الغنة</option>
+                    <option value="any_khayshoom">أي خيشوم محقق</option>
+                    <option value="inherent">غنة ذاتية فقط</option>
+                    <option value="contextual_realized">غنة سياقية محققة</option>
+                    <option value="pending_contextual">سياق خيشومي معلق</option>
+                    <option value="silent_total_idgham">إدغام تام بغنة (صامتة)</option>
+                  </select>
+                  {facets.unresolvedReasons.length > 0 && (
+                    <select
+                      data-testid="filter-unresolved-reason"
+                      value={filters.unresolvedReason}
+                      onChange={(e) =>
+                        setFilters((prev) => ({
+                          ...prev,
+                          unresolvedReason: e.target.value,
+                          kind: e.target.value !== 'all' ? 'unresolved' : prev.kind,
+                        }))
+                      }
+                      className="flex-1 min-w-0 px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] text-xs font-bold"
+                    >
+                      <option value="all">كل أسباب عدم الحسم</option>
+                      {facets.unresolvedReasons.map((r) => (
+                        <option key={r.value} value={r.value}>
+                          {r.value.slice(0, 42)} ({r.count})
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {showSearchOptions && unifiedSearch && (
+              <div className="pt-2 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70">
+                <SearchModeControl
+                  compact
+                  mode={unifiedSearch.searchMode}
+                  onModeChange={unifiedSearch.setSearchMode}
+                  rules={unifiedSearch.orthographicRules}
+                  presets={unifiedSearch.presets}
+                  activePresetId={unifiedSearch.activePresetId}
+                  isCustomModified={unifiedSearch.isCustomModified}
+                  isSettingsOpen={unifiedSearch.isSettingsOpen}
+                  onToggleSettings={() => unifiedSearch.setIsSettingsOpen((v) => !v)}
+                  onUpdateRule={unifiedSearch.updateRule}
+                  onApplyPreset={unifiedSearch.applyPreset}
+                  onSavePreset={unifiedSearch.savePreset}
+                  onDeletePreset={unifiedSearch.deletePreset}
+                  onResetDefaults={unifiedSearch.resetDefaultRules}
+                  mushafRasmRules={unifiedSearch.mushafRasmRules}
+                  isRasmCustomModified={unifiedSearch.isRasmCustomModified}
+                  isRasmSettingsOpen={unifiedSearch.isRasmSettingsOpen}
+                  onToggleRasmSettings={() => unifiedSearch.setIsRasmSettingsOpen((v) => !v)}
+                  onUpdateMushafRasmRule={unifiedSearch.updateMushafRasmRule}
+                  onResetMushafRasmDefaults={unifiedSearch.resetDefaultMushafRasmRules}
+                  onInsertRasmChar={(ch) =>
+                    setFilters((prev) => ({ ...prev, searchQuery: prev.searchQuery + ch }))
+                  }
+                />
+              </div>
+            )}
+          </div>
+
+          {/* 5. Explorer Split: Paginated Units Table + Word/Ayah Detail Panel */}
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+            {/* Paginated Units List (7 cols) */}
+            <div
+              data-testid="phonetic-units-list"
+              className="xl:col-span-7 p-4 sm:p-5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] space-y-3 transition-colors"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h5 className="text-sm font-bold font-sans-arabic flex items-center gap-2 text-[#0F1419] dark:text-[#F4F0E7]">
+                  <Layers className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A]" />
+                  <span>قائمة الوحدات الصوتية (عرض مرحلي مقسّم)</span>
+                </h5>
+
+                <div className="flex items-center gap-2 text-xs font-sans-arabic">
+                  <span className="text-[#53605E] dark:text-[#B7C1BC]">حجم الصفحة:</span>
+                  <select
+                    data-testid="phonetic-units-pagesize"
+                    value={pageSize}
+                    onChange={(e) => setPageSize(Number(e.target.value))}
+                    className="px-2 py-1 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] font-mono font-bold text-xs"
+                  >
+                    <option value={25}>25</option>
+                    <option value={50}>50</option>
+                    <option value={100}>100</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto rounded-[6px] border border-[#DED8C9] dark:border-[#33433F]">
+                <table className="w-full text-right text-xs font-sans-arabic">
+                  <thead className="bg-[#F1ECE0] dark:bg-[#121C1B] text-[#0F1419] dark:text-[#F4F0E7] border-b border-[#DED8C9] dark:border-[#33433F]">
+                    <tr>
+                      <th className="p-2">الموضع</th>
+                      <th className="p-2">النص الأصلي</th>
+                      <th className="p-2">الصيغة الصوتية</th>
+                      <th className="p-2">النوع</th>
+                      <th className="p-2">الأصل والمصدر</th>
+                      <th className="p-2">التحقق</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#DED8C9]/60 dark:divide-[#33433F]/60">
+                    {pagedUnits.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={6}
+                          className="p-6 text-center text-[#7B8885] font-sans-arabic"
+                        >
+                          لا توجد وحدات صوتية مطابقة للمرشحات الحالية.
+                        </td>
+                      </tr>
+                    ) : (
+                      pagedUnits.map((unit) => {
+                        const isSelected = selectedUnit?.unitIndex === unit.unitIndex;
+                        const badge = getVerificationBadge(unit);
+                        return (
+                          <tr
+                            key={unit.unitIndex}
+                            data-testid={`phonetic-unit-row-${unit.unitIndex}`}
+                            onClick={() => setSelectedUnitIndex(unit.unitIndex)}
+                            className={`cursor-pointer transition-colors ${
+                              isSelected
+                                ? 'bg-[#1A5C5C]/12 dark:bg-[#2B7470]/25'
+                                : 'hover:bg-[#F7F4EA] dark:hover:bg-[#1E2D2C]/40'
+                            }`}
+                          >
+                            <td className="p-2 align-top">
+                              <div className="font-mono font-bold text-[#1A5C5C] dark:text-[#79A9A0] tabular-nums">
+                                {unit.position.surahNumber ?? viewModel.surahNumber}:
+                                {unit.position.verseNumber ?? '-'}
+                              </div>
+                              <div className="font-heading text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                                {unit.position.wordText}
+                              </div>
+                              <div className="text-[10.5px] font-mono text-[#7B8885] tabular-nums">
+                                كلمة #{unit.position.wordIndex + 1} · خانة {unit.position.slotIndex}
+                              </div>
+                            </td>
+
+                            <td className="p-2 align-top font-heading text-base font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                              {unit.rawSegment || '∅'}
+                            </td>
+
+                            <td className="p-2 align-top font-heading text-base font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
+                              {unit.effectiveIsRealized && unit.phoneme !== null ? (
+                                unit.phoneme
+                              ) : (
+                                <span className="text-xs font-mono text-[#7B8885]">—</span>
+                              )}
+                            </td>
+
+                            <td className="p-2 align-top">
+                              <div className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                                {formatPhoneticKindLabel(unit.effectiveKind)}
+                              </div>
+                              {unit.isAdapterIsolated && (
+                                <div className="text-[10.5px] text-red-700 dark:text-red-300 font-mono">
+                                  أصل المحرك: {unit.kind}
+                                </div>
+                              )}
+                            </td>
+
+                            <td className="p-2 align-top">
+                              <div className="font-heading font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                                {unit.orthographicBase}
+                                {unit.orthographicCarrier &&
+                                  unit.orthographicCarrier !== unit.orthographicBase && (
+                                    <span className="text-[11px] font-sans-arabic text-[#7B8885] mr-1">
+                                      (حامل: {unit.orthographicCarrier})
+                                    </span>
+                                  )}
+                              </div>
+                              <div className="font-mono text-[10.5px] text-[#53605E] dark:text-[#B7C1BC]">
+                                {unit.origin}
+                              </div>
+                            </td>
+
+                            <td className="p-2 align-top">
+                              <span
+                                className={`inline-block px-2 py-0.5 rounded-[4px] border text-[11px] font-bold whitespace-nowrap ${badge.className}`}
+                              >
+                                {badge.label}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Pagination Controls */}
+              {filteredUnits.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs font-sans-arabic">
+                  <span
+                    data-testid="phonetic-units-pagination-info"
+                    className="font-mono text-[#53605E] dark:text-[#B7C1BC] tabular-nums"
+                  >
+                    صفحة {safePage.toLocaleString()} من {totalPages.toLocaleString()} (عرض{' '}
+                    {pagedUnits.length.toLocaleString()} من {filteredUnits.length.toLocaleString()})
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      data-testid="phonetic-units-prev-page"
+                      disabled={safePage <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" />
+                      <span>السابق</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="phonetic-units-next-page"
+                      disabled={safePage >= totalPages}
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      <span>التالي</span>
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Word, Unit & Ayah Inspector Panel (5 cols) */}
+            <div
+              data-testid="phonetic-units-inspector"
+              className="xl:col-span-5 p-4 sm:p-5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] space-y-4 transition-colors"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-[#DED8C9] dark:border-[#33433F] pb-3">
+                <h5 className="text-sm font-bold font-sans-arabic flex items-center gap-2 text-[#0F1419] dark:text-[#F4F0E7]">
+                  <BookOpen className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A]" />
+                  <span>فحص الوحدة المفردة والكلمة والآية</span>
+                </h5>
+                {wordInspection && onOpenInReader && (
+                  <button
+                    type="button"
+                    data-testid="phonetic-units-open-reader"
+                    onClick={() =>
+                      onOpenInReader(wordInspection.surahNumber, wordInspection.verseNumber)
+                    }
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[5px] text-xs font-sans-arabic font-bold border border-[#1A5C5C]/40 bg-[#E8F1EF] dark:bg-[#183130] text-[#1A5C5C] dark:text-[#79A9A0] hover:opacity-90 cursor-pointer"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>فتح الآية في القارئ</span>
+                  </button>
+                )}
+              </div>
+
+              {!wordInspection ? (
+                <p className="text-xs font-sans-arabic text-[#7B8885] py-6 text-center">
+                  اختر وحدة صوتية من القائمة لفحص خصائصها وتفكيك كلمتها وآيتها.
+                </p>
+              ) : (
+                <div className="space-y-4 text-xs">
+                  {/* Single Selected Unit Card */}
+                  <div
+                    data-testid="selected-unit-details"
+                    className="p-3.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="font-mono text-[11px] font-bold text-[#8C6B37] dark:text-[#C5A16A]">
+                        ID: {wordInspection.targetUnit.id}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-[4px] border text-[11px] font-bold ${
+                          getVerificationBadge(wordInspection.targetUnit).className
+                        }`}
+                      >
+                        {getVerificationBadge(wordInspection.targetUnit).label}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      <div>
+                        <span className="text-[#53605E] dark:text-[#B7C1BC] block">النص الأصلي:</span>
+                        <span className="font-heading text-lg font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                          {wordInspection.targetUnit.rawSegment || '∅'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[#53605E] dark:text-[#B7C1BC] block">الصيغة الصوتية:</span>
+                        <span className="font-heading text-lg font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
+                          {wordInspection.targetUnit.effectiveIsRealized &&
+                          wordInspection.targetUnit.phoneme !== null
+                            ? wordInspection.targetUnit.phoneme
+                            : 'غير محققة'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[#53605E] dark:text-[#B7C1BC] block">نوع الوحدة:</span>
+                        <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                          {formatPhoneticKindLabel(wordInspection.targetUnit.effectiveKind)}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[#53605E] dark:text-[#B7C1BC] block">الأصل الكتابي / الحامل:</span>
+                        <span className="font-heading font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                          {wordInspection.targetUnit.orthographicBase}
+                          {wordInspection.targetUnit.orthographicCarrier
+                            ? ` / ${wordInspection.targetUnit.orthographicCarrier}`
+                            : ''}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[#53605E] dark:text-[#B7C1BC] block">مصدر التصنيف:</span>
+                        <span className="font-mono text-[#0F1419] dark:text-[#F4F0E7]">
+                          {wordInspection.targetUnit.origin}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[#53605E] dark:text-[#B7C1BC] block">الموضع والفهارس:</span>
+                        <span className="font-mono text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
+                          slot:{wordInspection.targetUnit.position.slotIndex} · sourceLetter:
+                          {wordInspection.targetUnit.sourceLetterIndex}
+                        </span>
+                      </div>
+                    </div>
+
+                    {wordInspection.targetUnit.originalMarks.length > 0 && (
+                      <div className="pt-1">
+                        <span className="text-[#53605E] dark:text-[#B7C1BC]">علامات الضبط الأصلية: </span>
+                        <span className="font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+                          {wordInspection.targetUnit.originalMarks
+                            .map(formatDiacriticMarkLabel)
+                            .join('، ')}
+                        </span>
+                      </div>
+                    )}
+
+                    {(wordInspection.targetUnit.geminationRole !== 'none' ||
+                      wordInspection.targetUnit.ghunnahClassification !== 'none') && (
+                      <div className="pt-1 border-t border-[#DED8C9]/60 dark:border-[#33433F]/60 space-y-1">
+                        {wordInspection.targetUnit.geminationRole !== 'none' && (
+                          <div>
+                            <span className="text-[#53605E] dark:text-[#B7C1BC]">التشديد: </span>
+                            <span className="font-bold text-[#8C6B37] dark:text-[#C5A16A]">
+                              {formatGeminationRoleLabel(wordInspection.targetUnit.geminationRole)}
+                            </span>
+                            {wordInspection.targetUnit.geminationGroupId && (
+                              <span className="font-mono text-[10.5px] text-[#7B8885] mr-1.5">
+                                ({wordInspection.targetUnit.geminationGroupId})
+                              </span>
+                            )}
+                          </div>
+                        )}
+                        {wordInspection.targetUnit.ghunnahClassification !== 'none' && (
+                          <div>
+                            <span className="text-[#53605E] dark:text-[#B7C1BC]">الخيشوم والغنة: </span>
+                            <span className="font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
+                              {formatGhunnahClassLabel(wordInspection.targetUnit.ghunnahClassification)}
+                            </span>
+                            <span className="font-mono text-[10.5px] text-[#7B8885] mr-1.5">
+                              ({wordInspection.targetUnit.nasalOverlay.ghunnahSource})
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {(wordInspection.targetUnit.reason ||
+                      wordInspection.targetUnit.adapterIsolationReason) && (
+                      <div className="p-2 rounded-[5px] border border-amber-500/35 bg-amber-500/10 text-amber-900 dark:text-amber-200 text-[11px]">
+                        <strong>التعليل / سبب التوقف: </strong>
+                        {getEffectiveUnresolvedReason(wordInspection.targetUnit)}
+                      </div>
+                    )}
+
+                    <div className="text-[10.5px] font-mono text-[#7B8885] pt-0.5">
+                      السياق: {wordInspection.targetUnit.appliedContext.riwayah} · pause:
+                      {wordInspection.targetUnit.appliedContext.pauseMode} · start:
+                      {wordInspection.targetUnit.appliedContext.startMode} · role:
+                      {wordInspection.targetUnit.position.utteranceWordRole}
+                    </div>
+                  </div>
+
+                  {/* Word Phonetic Sequence grouped by slotIndex */}
+                  <div
+                    data-testid="word-phonetic-sequence"
+                    className="p-3.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <div>
+                        <span className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC] block">
+                          الكلمة الكاملة وتسلسل وحداتها ({wordInspection.surahNumber}:
+                          {wordInspection.verseNumber} · كلمة #{wordInspection.wordIndex + 1})
+                        </span>
+                        <span className="font-heading text-xl font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                          {wordInspection.wordText}
+                        </span>
+                      </div>
+                      <span className="font-mono text-[11px] font-bold text-[#1A5C5C] dark:text-[#79A9A0] tabular-nums">
+                        {wordInspection.wordUnits.length} وحدة في {wordInspection.slots.length} خانة
+                      </span>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      {wordInspection.slots.map((slot) => (
+                        <div
+                          key={slot.slotIndex}
+                          className="p-2 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between text-[11px] font-mono text-[#53605E] dark:text-[#B7C1BC]">
+                            <span>
+                              slotIndex: <strong>{slot.slotIndex}</strong> · sourceLetterIndex:{' '}
+                              <strong>{slot.sourceLetterIndices.join(', ')}</strong>
+                            </span>
+                            <span className="font-heading text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                              {slot.rawSegment}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {slot.units.map((wu) => {
+                              const isCurrent = wu.unitIndex === wordInspection.targetUnit.unitIndex;
+                              const badge = getVerificationBadge(wu);
+                              return (
+                                <button
+                                  key={wu.unitIndex}
+                                  type="button"
+                                  onClick={() => setSelectedUnitIndex(wu.unitIndex)}
+                                  className={`px-2 py-1 rounded-[4px] border text-[11px] flex items-center gap-1.5 cursor-pointer transition-colors ${
+                                    isCurrent
+                                      ? 'border-[#1A5C5C] bg-[#1A5C5C]/15 dark:bg-[#2B7470]/30 font-bold'
+                                      : 'border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] hover:border-[#1A5C5C]/50'
+                                  }`}
+                                >
+                                  <span className="font-heading text-sm text-[#0F1419] dark:text-[#F4F0E7]">
+                                    {wu.effectiveIsRealized && wu.phoneme !== null
+                                      ? wu.phoneme
+                                      : '∅'}
+                                  </span>
+                                  <span className="font-mono text-[10px] text-[#53605E] dark:text-[#B7C1BC]">
+                                    {wu.effectiveKind}
+                                  </span>
+                                  {wu.effectiveKind === 'unresolved' && (
+                                    <span className="text-[10px] text-amber-700 dark:text-amber-300 font-bold">
+                                      ({badge.label})
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {wordInspection.unresolvedUnitsInWord.length > 0 && (
+                      <div className="p-2.5 rounded-[5px] border border-amber-500/40 bg-amber-500/10 space-y-1">
+                        <div className="font-bold text-amber-900 dark:text-amber-200 text-[11px]">
+                          وحدات غير محسومة داخل هذه الكلمة ({wordInspection.unresolvedUnitsInWord.length}):
+                        </div>
+                        {wordInspection.unresolvedUnitsInWord.map((uu) => (
+                          <div key={uu.unitIndex} className="text-[11px] text-amber-900 dark:text-amber-200">
+                            • الخانة {uu.position.slotIndex} ({uu.rawSegment}):{' '}
+                            {getEffectiveUnresolvedReason(uu)}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Ayah Uthmani Context */}
+                  <div
+                    data-testid="ayah-uthmani-context"
+                    className="p-3.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">
+                      <span>
+                        نص الآية الكامل (السورة {wordInspection.surahNumber} · الآية{' '}
+                        {wordInspection.verseNumber})
+                      </span>
+                      <span className="font-mono">
+                        موضع الكلمة: {wordInspection.wordIndex + 1}
+                      </span>
+                    </div>
+
+                    {wordInspection.ayahTokens.length > 0 ? (
+                      <p
+                        dir="rtl"
+                        className="font-heading text-lg leading-loose text-[#0F1419] dark:text-[#F4F0E7]"
+                      >
+                        {wordInspection.ayahTokens.map((tk, idx) => (
+                          <React.Fragment key={idx}>
+                            {idx > 0 ? ' ' : ''}
+                            {tk.isTargetWord ? (
+                              <mark
+                                data-testid="ayah-target-word-highlight"
+                                className="px-1 py-0.5 rounded-[4px] bg-[#1A5C5C]/20 dark:bg-[#2B7470]/45 text-[#0F1419] dark:text-[#F4F0E7] border-b-2 border-[#1A5C5C] dark:border-[#C5A16A]"
+                              >
+                                {tk.token}
+                              </mark>
+                            ) : (
+                              <span>{tk.token}</span>
+                            )}
+                          </React.Fragment>
+                        ))}
+                      </p>
+                    ) : (
+                      <p className="text-[11px] text-[#7B8885]">
+                        تعذر تحميل نص الآية الكامل لهذه السورة.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </section>
+  );
+};

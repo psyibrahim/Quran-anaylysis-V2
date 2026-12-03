@@ -15,7 +15,8 @@ import {
   Search, 
   PauseCircle, 
   PlayCircle,
-  SlidersHorizontal
+  SlidersHorizontal,
+  Layers
 } from 'lucide-react';
 import { 
   Radar, 
@@ -62,12 +63,14 @@ import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
 import { SearchModeControl } from './search/SearchModeControl';
 import { ManuscriptCorner } from './ui/ManuscriptCorner';
 import { SegmentedControl } from './ui/SegmentedControl';
+import { PhoneticUnitsExplorer } from './PhoneticUnitsExplorer';
 
 interface PhoneticRadarAnalysisProps {
   surahs: SurahData[];
   letterStats: LetterStatsData;
   selectedSurahNumber?: number;
   onSelectSurah?: (surahNum: number) => void;
+  onOpenInReader?: (surahNumber: number, verseNumber?: number) => void;
   unifiedSearch?: ReturnType<typeof useUnifiedSearchState>;
   riwayah?: TajweedRiwayahInput;
 }
@@ -109,6 +112,7 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
   letterStats,
   selectedSurahNumber = 1,
   onSelectSurah,
+  onOpenInReader,
   unifiedSearch: externalUnifiedSearch,
   riwayah: explicitRiwayah
 }) => {
@@ -116,7 +120,7 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
   const isLight = theme === 'light';
 
   // Quran Context for corpus access
-  const { corpus, activeMushaf, activeMeta } = useQuranCorpus();
+  const { corpus, activeMushaf, activeMeta, jumpToReaderVerse } = useQuranCorpus();
   const { activeProfile, isBaselineActive } = useStatisticalStandards();
 
   const resolvedRiwayah: TajweedRiwayahInput =
@@ -133,7 +137,7 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
   const [showSearchOptions, setShowSearchOptions] = useState<boolean>(false);
 
   const [activeSurahNum, setActiveSurahNum] = useState<number>(selectedSurahNumber);
-  const [activeTab, setActiveTab] = useState<'traits' | 'tajweed'>('traits');
+  const [activeTab, setActiveTab] = useState<'traits' | 'phonetic_units' | 'tajweed'>('traits');
   const [pauseMode, setPauseMode] = useState<TajweedPauseMode>('verse_endings');
   const [selectedEventCategory, setSelectedEventCategory] = useState<string>('all');
   const [eventSearchQuery, setEventSearchQuery] = useState<string>('');
@@ -188,14 +192,25 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
     });
   }, [currentSurahAyahs, activeSurahNum, pauseMode, resolvedRiwayah]);
 
-  // 2b. Isolated Phonetic Units Diagnostic ViewModel (Phase 2C-3, Hafs only, computed only in tajweed tab)
+  // 2b. Standalone Phonetic Units Lab ViewModel (Phase 2C-6, Hafs only, computed only in phonetic_units tab)
   const phoneticUnitsView = useMemo<PhoneticUnitsRadarViewModel | null>(() => {
-    if (activeTab !== 'tajweed') return null;
+    if (activeTab !== 'phonetic_units') return null;
     return buildPhoneticUnitsRadarViewModel(currentSurahAyahs, activeSurahNum, {
       riwayah: resolvedRiwayah,
       radarPauseMode: pauseMode,
     });
   }, [activeTab, currentSurahAyahs, activeSurahNum, pauseMode, resolvedRiwayah]);
+
+  const handleOpenAyahInReader = React.useCallback(
+    (surahNum: number, verseNum?: number) => {
+      if (onOpenInReader) {
+        onOpenInReader(surahNum, verseNum);
+      } else {
+        jumpToReaderVerse(surahNum, verseNum);
+      }
+    },
+    [onOpenInReader, jumpToReaderVerse]
+  );
 
   const activeSearchOptions = useMemo<TajweedSearchOptions>(
     () => ({
@@ -658,9 +673,10 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
         <SegmentedControl
           size="md"
           value={activeTab}
-          onChange={(val) => setActiveTab(val as 'traits' | 'tajweed')}
+          onChange={(val) => setActiveTab(val as 'traits' | 'phonetic_units' | 'tajweed')}
           options={[
             { value: 'traits', label: 'الصفات والمخارج الذاتية للحروف', icon: <Wind className="w-4 h-4" /> },
+            { value: 'phonetic_units', label: 'الوحدات الصوتية', icon: <Layers className="w-4 h-4" /> },
             { 
               value: 'tajweed', 
               label: 'مختبر الأحداث التجويدية السياقية', 
@@ -670,8 +686,8 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
           ]}
         />
 
-        {/* When in Tajweed tab and supported: Pause Mode Toggle */}
-        {activeTab === 'tajweed' && tajweedAnalysis.isSupported && (
+        {/* Pause Mode Toggle for Tajweed and Phonetic Units tabs when supported */}
+        {(activeTab === 'tajweed' || activeTab === 'phonetic_units') && riwayahCompatibility.supported && (
           <div className="flex items-center gap-2">
             <span className="text-xs font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">
               فرضية القراءة:
@@ -1383,305 +1399,18 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
       )}
 
       {/* ========================================================================== */}
-      {/* ISOLATED DIAGNOSTIC CARD: TEXT-DERIVED PHONETIC UNITS (PHASE 2C-3, HAFS)  */}
+      {/* VIEW B: STANDALONE TEXT-DERIVED PHONETIC UNITS RESEARCH LAB (PHASE 2C-6)  */}
       {/* ========================================================================== */}
-      {activeTab === 'tajweed' && phoneticUnitsView && (
-        <section
-          data-testid="phonetic-units-diagnostic-card"
-          className="p-4 sm:p-5 rounded-[8px] border-2 border-dashed border-[#1A5C5C]/45 dark:border-[#2B7470]/60 bg-[#FBF9F2] dark:bg-[#172322] space-y-5 transition-colors"
-        >
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[#DED8C9] dark:border-[#33433F] pb-3.5">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="w-1.5 h-4 bg-[#1A5C5C] dark:bg-[#2B7470] rounded-xs" />
-                <h4 className="text-base font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
-                  تحليل الوحدات الصوتية النصية — حفص
-                </h4>
-                <span className="text-[11px] font-sans-arabic font-bold px-2 py-0.5 rounded-[4px] border border-[#1A5C5C]/35 bg-[#E8F1EF] dark:bg-[#183130] text-[#1A5C5C] dark:text-[#79A9A0]">
-                  تجربة تشخيصية معزولة
-                </span>
-                {phoneticUnitsView.isSupported && (
-                  <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-[4px] border border-[#B8935F]/40 bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A]">
-                    pause: {phoneticUnitsView.appliedContext.pauseMode} · start: {phoneticUnitsView.appliedContext.startMode}
-                  </span>
-                )}
-              </div>
-              <p className="text-xs font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">
-                عرض مستقل لمخرجات محرك الوحدات الصوتية وفق عقد القسم 16، منفصل وظيفياً وحسابياً عن عدادات الأحكام التجويدية أعلاه.
-              </p>
-            </div>
-
-            {phoneticUnitsView.isSupported && (
-              <div className="text-xs font-mono font-bold text-[#0F1419] dark:text-[#F4F0E7] shrink-0 tabular-nums">
-                {phoneticUnitsView.totalWordsProcessed.toLocaleString()} كلمة · {phoneticUnitsView.totalUnitsEmitted.toLocaleString()} وحدة
-              </div>
-            )}
-          </div>
-
-          {/* Mandatory fixed methodology disclaimer */}
-          <div
-            data-testid="phonetic-units-methodology-notice"
-            className="p-3 rounded-[6px] border border-[#B8935F]/45 bg-[#F7F2E8] dark:bg-[#262118] text-xs font-sans-arabic text-[#6E5327] dark:text-[#DFC492] flex items-start gap-2.5"
-          >
-            <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#8C6B37] dark:text-[#C5A16A]" />
-            <span>{phoneticUnitsView.methodologyNotice}</span>
-          </div>
-
-          {!phoneticUnitsView.isSupported ? (
-            <div
-              data-testid="phonetic-units-unsupported-notice"
-              className="p-4 rounded-[6px] border border-amber-500/40 bg-amber-500/10 text-xs sm:text-sm font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] space-y-1.5"
-            >
-              <div className="font-bold">
-                التجربة التشخيصية للوحدات الصوتية غير متاحة للرواية النشطة ({phoneticUnitsView.riwayahLabelArabic})
-              </div>
-              <p className="text-xs text-[#53605E] dark:text-[#D1CBC0] leading-relaxed">
-                {phoneticUnitsView.unsupportedReason}
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-5">
-              {/* 1. Total units & summary.byKind distribution */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <h5 className="text-xs font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
-                    1. إجمالي الوحدات وتوزيعها حسب النوع (byKind)
-                  </h5>
-                  <span className="text-xs font-mono text-[#53605E] dark:text-[#B7C1BC] tabular-nums">
-                    المُصدَرة: {phoneticUnitsView.totalUnitsEmitted.toLocaleString()} · المحققة: {phoneticUnitsView.realizedUnitsCount.toLocaleString()}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 text-xs">
-                  <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
-                    <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">وحدات الصوامت</div>
-                    <div className="text-base font-mono font-bold text-[#1A5C5C] dark:text-[#79A9A0] tabular-nums mt-0.5">
-                      {phoneticUnitsView.byKind.consonant.toLocaleString()}
-                    </div>
-                  </div>
-                  <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
-                    <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">الصوائت الطويلة (مدود)</div>
-                    <div className="text-base font-mono font-bold text-[#1A5C5C] dark:text-[#79A9A0] tabular-nums mt-0.5">
-                      {phoneticUnitsView.byKind.long_vowel.toLocaleString()}
-                    </div>
-                  </div>
-                  <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
-                    <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">الصوائت القصيرة (حركات)</div>
-                    <div className="text-base font-mono font-bold text-[#1A5C5C] dark:text-[#79A9A0] tabular-nums mt-0.5">
-                      {phoneticUnitsView.byKind.short_vowel.toLocaleString()}
-                    </div>
-                  </div>
-                  <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
-                    <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">حرفا اللين (و/ي)</div>
-                    <div className="text-base font-mono font-bold text-[#8C6B37] dark:text-[#C5A16A] tabular-nums mt-0.5">
-                      {phoneticUnitsView.byKind.leen.toLocaleString()}
-                    </div>
-                  </div>
-                  <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
-                    <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">همزة وصل محققة</div>
-                    <div className="text-base font-mono font-bold text-[#1A5C5C] dark:text-[#79A9A0] tabular-nums mt-0.5">
-                      {phoneticUnitsView.byKind.hamzat_wasl_realized.toLocaleString()}
-                    </div>
-                  </div>
-                  <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
-                    <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">همزة وصل ساقطة</div>
-                    <div className="text-base font-mono font-bold text-[#53605E] dark:text-[#B7C1BC] tabular-nums mt-0.5">
-                      {phoneticUnitsView.byKind.hamzat_wasl_dropped.toLocaleString()}
-                    </div>
-                  </div>
-                  <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
-                    <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">صامتة / ساقطة (silent)</div>
-                    <div className="text-base font-mono font-bold text-[#53605E] dark:text-[#B7C1BC] tabular-nums mt-0.5">
-                      {phoneticUnitsView.byKind.silent.toLocaleString()}
-                    </div>
-                  </div>
-                  <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
-                    <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">غير محسومة (unresolved)</div>
-                    <div className="text-base font-mono font-bold text-amber-700 dark:text-amber-400 tabular-nums mt-0.5">
-                      {phoneticUnitsView.byKind.unresolved.toLocaleString()}
-                    </div>
-                  </div>
-                  <div className="p-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
-                    <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC]">مستثناة (excluded)</div>
-                    <div className="text-base font-mono font-bold text-[#53605E] dark:text-[#B7C1BC] tabular-nums mt-0.5">
-                      {phoneticUnitsView.byKind.excluded.toLocaleString()}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* 2 & 3. Consonants vs Long Vowels vs Short Vowels vs Leen + Hamzat Wasl */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
-                {/* Consonants (with shaddah separation) */}
-                <div className="p-3.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] space-y-2">
-                  <div className="font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
-                    2. الصوامت وتفكيك المشدد
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[#53605E] dark:text-[#B7C1BC]">الأصول الحرفية الصامتة (دون مضاعفة المشدد):</span>
-                    <span className="font-mono font-bold text-[#1A5C5C] dark:text-[#79A9A0] tabular-nums">
-                      {phoneticUnitsView.consonants.sourceLettersCount.toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[#53605E] dark:text-[#B7C1BC]">الوحدات الصوتية الصامتة (المشدد = 2):</span>
-                    <span className="font-mono font-bold text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
-                      {phoneticUnitsView.consonants.phoneticUnitsCount.toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[#53605E] dark:text-[#B7C1BC]">الحروف المشددة الأصلية:</span>
-                    <span className="font-mono font-bold text-[#8C6B37] dark:text-[#C5A16A] tabular-nums">
-                      {phoneticUnitsView.consonants.geminatedSourceLettersCount.toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[#53605E] dark:text-[#B7C1BC]">همزة القطع (ء) دون همزة الوصل:</span>
-                    <span className="font-mono font-bold text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
-                      {phoneticUnitsView.consonants.hamzaStandaloneAndChairCount.toLocaleString()}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Long Vowels, Short Vowels & Leen */}
-                <div className="p-3.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] space-y-2">
-                  <div className="font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
-                    المدود واللين والحركات (فصل مستقل)
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[#53605E] dark:text-[#B7C1BC]">المدود الطويلة (ا / و / ي):</span>
-                    <span className="font-mono font-bold text-[#1A5C5C] dark:text-[#79A9A0] tabular-nums">
-                      {phoneticUnitsView.longVowels.total.toLocaleString()} ({phoneticUnitsView.longVowels.alif} / {phoneticUnitsView.longVowels.waw} / {phoneticUnitsView.longVowels.yaa})
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[#53605E] dark:text-[#B7C1BC]">اللين (واو / ياء):</span>
-                    <span className="font-mono font-bold text-[#8C6B37] dark:text-[#C5A16A] tabular-nums">
-                      {phoneticUnitsView.leen.total.toLocaleString()} ({phoneticUnitsView.leen.waw} / {phoneticUnitsView.leen.yaa})
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[#53605E] dark:text-[#B7C1BC]">الحركات القصيرة (َ / ُ / ِ):</span>
-                    <span className="font-mono font-bold text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
-                      {phoneticUnitsView.shortVowels.total.toLocaleString()} ({phoneticUnitsView.shortVowels.fathah} / {phoneticUnitsView.shortVowels.dammah} / {phoneticUnitsView.shortVowels.kasrah})
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] leading-snug pt-0.5">
-                    تصنيف نصي لهوية الصوائت واللين دون استنتاج مقدار المد بالحركات أو الزمن الصوتي.
-                  </p>
-                </div>
-
-                {/* 3. Hamzat Wasl + 4. Nasal/Khayshoom separation */}
-                <div className="p-3.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] space-y-2">
-                  <div className="font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
-                    3 و4. همزة الوصل والتداخل الخيشومي
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[#53605E] dark:text-[#B7C1BC]">همزة الوصل (محققة / ساقطة):</span>
-                    <span className="font-mono font-bold text-[#1A5C5C] dark:text-[#79A9A0] tabular-nums">
-                      {phoneticUnitsView.hamzatWasl.realized.toLocaleString()} / {phoneticUnitsView.hamzatWasl.dropped.toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[#53605E] dark:text-[#B7C1BC]">أحداث الخيشوم المحقق (دون تكرار التشديد):</span>
-                    <span className="font-mono font-bold text-[#1A5C5C] dark:text-[#79A9A0] tabular-nums">
-                      {phoneticUnitsView.nasalKhayshoom.realizedEventsCount.toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-[11px]">
-                    <span className="text-[#53605E] dark:text-[#B7C1BC]">— غنة ذاتية (ن/م متحركة ومظهرة):</span>
-                    <span className="font-mono font-bold text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
-                      {phoneticUnitsView.nasalKhayshoom.inherentEventsCount.toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-[11px]">
-                    <span className="text-[#53605E] dark:text-[#B7C1BC]">— غنة سياقية محققة (مشدد/إقلاب/إخفاء شفوي):</span>
-                    <span className="font-mono font-bold text-[#8C6B37] dark:text-[#C5A16A] tabular-nums">
-                      {phoneticUnitsView.nasalKhayshoom.contextualRealizedEventsCount.toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[#53605E] dark:text-[#B7C1BC]">سياق خيشومي معلّق (غير محسوم):</span>
-                    <span className="font-mono font-bold text-amber-700 dark:text-amber-400 tabular-nums">
-                      {phoneticUnitsView.nasalKhayshoom.pendingContextualCount.toLocaleString()}
-                    </span>
-                  </div>
-                  {phoneticUnitsView.nasalKhayshoom.silentTotalIdghamWithGhunnahCount > 0 && (
-                    <div className="text-[10.5px] text-[#7B8885] dark:text-[#8B9B96] pt-0.5">
-                      مواضع إدغام تام بغنة مسندة للمشدد التالي (صامتة هنا منعاً للتكرار): {phoneticUnitsView.nasalKhayshoom.silentTotalIdghamWithGhunnahCount.toLocaleString()}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* 5. Unresolved Breakdown with reasons (and Excluded if present) */}
-              <div className="p-3.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] space-y-2.5 text-xs">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <span className="font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
-                    5. تفصيل الحالات غير المحسومة وأسبابها (unresolvedBreakdown)
-                  </span>
-                  <span className="font-mono font-bold text-amber-700 dark:text-amber-400 tabular-nums">
-                    {phoneticUnitsView.unresolved.totalCount.toLocaleString()} موضعاً
-                  </span>
-                </div>
-
-                {phoneticUnitsView.unresolved.breakdown.length === 0 ? (
-                  <p className="text-[#53605E] dark:text-[#B7C1BC]">
-                    لا توجد وحدات غير محسومة في هذه السورة تحت وضع القراءة النشط.
-                  </p>
-                ) : (
-                  <div className="space-y-2 max-h-64 overflow-y-auto">
-                    {phoneticUnitsView.unresolved.breakdown.map((entry) => (
-                      <div
-                        key={`${entry.origin}::${entry.reason}`}
-                        className="p-2.5 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] space-y-1"
-                      >
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <span className="font-mono text-[11px] font-bold text-[#8C6B37] dark:text-[#C5A16A]">
-                            {entry.origin}
-                          </span>
-                          <span className="font-mono font-bold text-[#0F1419] dark:text-[#F4F0E7] tabular-nums">
-                            {entry.count.toLocaleString()}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] leading-snug">
-                          {entry.reason}
-                        </p>
-                        {entry.samples.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5 pt-0.5">
-                            {entry.samples.map((sample, sIdx) => (
-                              <span
-                                key={sIdx}
-                                className="px-1.5 py-0.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[11px] font-heading"
-                              >
-                                {sample}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {phoneticUnitsView.excluded.totalCount > 0 && (
-                  <div className="pt-2 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 space-y-1.5">
-                    <div className="flex items-center justify-between text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC]">
-                      <span>وحدات مستثناة من الإحصاء الأساسي (excludedBreakdown — الفواتح المقطعة)</span>
-                      <span className="font-mono tabular-nums">{phoneticUnitsView.excluded.totalCount.toLocaleString()}</span>
-                    </div>
-                    {phoneticUnitsView.excluded.breakdown.map((ex) => (
-                      <div key={`${ex.origin}::${ex.reason}`} className="text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
-                        <span className="font-mono font-bold">{ex.origin}</span> ({ex.count}): {ex.reason}
-                        {ex.samples.length > 0 ? ` — أمثلة: ${ex.samples.join('، ')}` : ''}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-        </section>
+      {activeTab === 'phonetic_units' && phoneticUnitsView && (
+        <PhoneticUnitsExplorer
+          viewModel={phoneticUnitsView}
+          surah={currentSurah}
+          ayahs={currentSurahAyahs}
+          pauseMode={pauseMode}
+          unifiedSearch={unifiedSearch}
+          corpus={corpus}
+          onOpenInReader={handleOpenAyahInReader}
+        />
       )}
 
     </div>

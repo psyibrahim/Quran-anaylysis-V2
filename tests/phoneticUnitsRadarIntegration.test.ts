@@ -866,7 +866,7 @@ test('4.1 اختبار سورة البقرة (286 آية) في وضعي الوق
 // 5. اختبار واجهة PhoneticRadarAnalysis: التبويبات، التبديل، عدم بقاء بيانات قديمة، ورش
 // ============================================================================
 
-test('5.1 البطاقة التشخيصية في الواجهة: معزولة في التبويب الثاني، تتحدث فورياً عند تبديل السورة والوضع، وتُرفض في ورش', async () => {
+test('5.1 مختبر الوحدات الصوتية في الواجهة: معزول في تبويب مستقل ثالث، يتحدث فورياً عند تبديل السورة والوضع، ويُرفض في ورش', async () => {
   const dom = installMiniDom();
   const container = dom.doc.createElement('div');
   dom.doc.body.appendChild(container);
@@ -909,27 +909,54 @@ test('5.1 البطاقة التشخيصية في الواجهة: معزولة ف
   try {
     await renderWithSurah(1);
 
-    // 1) في التبويب الأول traits: لا تظهر البطاقة التشخيصية إطلاقاً
+    // 1) في التبويب الأول traits: لا يظهر مختبر الوحدات الصوتية ولا البطاقة القديمة
+    assert.equal(
+      dom.findAll(container, (el) => el.getAttribute('data-testid') === 'phonetic-units-explorer')
+        .length,
+      0
+    );
     assert.equal(
       dom.findAll(container, (el) => el.getAttribute('data-testid') === 'phonetic-units-diagnostic-card')
         .length,
       0
     );
 
-    // 2) الانتقال للتبويب الثاني tajweed: تظهر البطاقة + التنبيه الثابت + أرقام الفاتحة في وضع waqf
+    // التأكد من وجود التبويبات الثلاثة المستقلة
+    const unitsTabBtn = dom.findAll(
+      container,
+      (el) => el.tagName === 'BUTTON' && el.textContent.trim() === 'الوحدات الصوتية'
+    )[0];
     const tajweedTabBtn = dom.findAll(
       container,
       (el) => el.tagName === 'BUTTON' && el.textContent.includes('مختبر الأحداث التجويدية السياقية')
     )[0];
-    assert.ok(tajweedTabBtn);
+    assert.ok(unitsTabBtn, 'يجب وجود التبويب المستقل الوحدات الصوتية');
+    assert.ok(tajweedTabBtn, 'يجب وجود تبويب مختبر الأحداث التجويدية السياقية');
+
+    // 1b) في تبويب التجويد: لا يتكرر عرض الوحدات الصوتية
     await act(async () => {
       dom.click(tajweedTabBtn);
     });
+    assert.equal(
+      dom.findAll(container, (el) => el.getAttribute('data-testid') === 'phonetic-units-explorer')
+        .length,
+      0
+    );
+    assert.equal(
+      dom.findAll(container, (el) => el.getAttribute('data-testid') === 'phonetic-units-diagnostic-card')
+        .length,
+      0
+    );
 
-    const getCard = () =>
+    // 2) الانتقال لتبويب الوحدات الصوتية: يظهر المختبر + التنبيه الثابت + أرقام الفاتحة في وضع waqf
+    await act(async () => {
+      dom.click(unitsTabBtn);
+    });
+
+    const getExplorer = () =>
       dom.findAll(
         container,
-        (el) => el.getAttribute('data-testid') === 'phonetic-units-diagnostic-card'
+        (el) => el.getAttribute('data-testid') === 'phonetic-units-explorer'
       )[0];
 
     const fatihahWaqfVm = buildPhoneticUnitsRadarViewModel(getSurahAyahs(1), 1, {
@@ -945,15 +972,14 @@ test('5.1 البطاقة التشخيصية في الواجهة: معزولة ف
       radarPauseMode: 'verse_endings',
     });
 
-    const card1 = getCard();
-    assert.ok(card1, 'يجب ظهور البطاقة التشخيصية في التبويب الثاني');
-    assert.ok(card1.textContent.includes('تحليل الوحدات الصوتية النصية — حفص'));
-    assert.ok(card1.textContent.includes(PHONETIC_UNITS_METHODOLOGY_NOTICE));
-    assert.ok(card1.textContent.includes('pause: waqf · start: ibtida'));
-    assert.ok(card1.textContent.includes(`${fatihahWaqfVm.totalUnitsEmitted.toLocaleString()} وحدة`));
-    // يجب ألا تدّعي البطاقة قياس الزمن أو جودة النطق
-    assert.equal(card1.textContent.includes('زمن الغنة'), false);
-    assert.equal(card1.textContent.includes('جودة النطق'), false);
+    const explorer1 = getExplorer();
+    assert.ok(explorer1, 'يجب ظهور مختبر الوحدات الصوتية في التبويب المستقل');
+    assert.ok(explorer1.textContent.includes('مختبر الوحدات الصوتية النصية'));
+    assert.ok(explorer1.textContent.includes(PHONETIC_UNITS_METHODOLOGY_NOTICE));
+    assert.ok(explorer1.textContent.includes('pause: waqf · start: ibtida'));
+    assert.ok(explorer1.textContent.includes(`${fatihahWaqfVm.totalUnitsEmitted.toLocaleString()} وحدة`));
+    assert.equal(explorer1.textContent.includes('زمن الغنة'), false);
+    assert.equal(explorer1.textContent.includes('جودة النطق'), false);
 
     // 3) تبديل وضع القراءة إلى الوصل: تختفي أرقام الوقف القديمة وتظهر أرقام الوصل فوراً
     const continuousBtn = dom.findAll(
@@ -965,32 +991,20 @@ test('5.1 البطاقة التشخيصية في الواجهة: معزولة ف
       dom.click(continuousBtn);
     });
 
-    const card1Wasl = getCard();
-    assert.ok(card1Wasl.textContent.includes('pause: wasl · start: ibtida'));
+    const explorer1Wasl = getExplorer();
+    assert.ok(explorer1Wasl.textContent.includes('pause: wasl · start: ibtida'));
     assert.equal(
-      card1Wasl.textContent.includes('pause: waqf · start: ibtida'),
+      explorer1Wasl.textContent.includes('pause: waqf · start: ibtida'),
       false,
       'لا يجوز بقاء سياق الوقف القديم ظاهراً بعد الانتقال إلى الوصل'
     );
     assert.ok(
-      card1Wasl.textContent.includes(
-        `المُصدَرة: ${fatihahWaslVm.totalUnitsEmitted.toLocaleString()} · المحققة: ${fatihahWaslVm.realizedUnitsCount.toLocaleString()}`
-      )
-    );
-    assert.equal(
-      card1Wasl.textContent.includes(
-        `المحققة: ${fatihahWaqfVm.realizedUnitsCount.toLocaleString()}`
-      ),
-      false,
-      'لا يجوز بقاء عداد الوحدات المحققة لوضع الوقف القديم ظاهراً بعد الانتقال إلى الوصل'
-    );
-    assert.ok(
-      card1Wasl.textContent.includes(
+      explorer1Wasl.textContent.includes(
         `${fatihahWaslVm.hamzatWasl.realized.toLocaleString()} / ${fatihahWaslVm.hamzatWasl.dropped.toLocaleString()}`
       )
     );
     assert.equal(
-      card1Wasl.textContent.includes(
+      explorer1Wasl.textContent.includes(
         `${fatihahWaqfVm.hamzatWasl.realized.toLocaleString()} / ${fatihahWaqfVm.hamzatWasl.dropped.toLocaleString()}`
       ),
       false
@@ -1006,12 +1020,12 @@ test('5.1 البطاقة التشخيصية في الواجهة: معزولة ف
     });
     await renderWithSurah(112);
 
-    const cardIkhlas = getCard();
+    const explorerIkhlas = getExplorer();
     assert.ok(
-      cardIkhlas.textContent.includes(`${ikhlasWaqfVm.totalUnitsEmitted.toLocaleString()} وحدة`)
+      explorerIkhlas.textContent.includes(`${ikhlasWaqfVm.totalUnitsEmitted.toLocaleString()} وحدة`)
     );
     assert.equal(
-      cardIkhlas.textContent.includes(`${fatihahWaqfVm.totalUnitsEmitted.toLocaleString()} وحدة`),
+      explorerIkhlas.textContent.includes(`${fatihahWaqfVm.totalUnitsEmitted.toLocaleString()} وحدة`),
       false,
       'لا يجوز بقاء بيانات الفاتحة القديمة بعد الانتقال إلى الإخلاص'
     );
@@ -1027,7 +1041,10 @@ test('5.1 البطاقة التشخيصية في الواجهة: معزولة ف
     assert.equal(unsupportedNotice.length, 1);
     assert.ok(unsupportedNotice[0].textContent.includes('حفص'));
     assert.ok(unsupportedNotice[0].textContent.includes('ورش'));
-    assert.equal(getCard().textContent.includes('وحدات الصوامت'), false);
+    assert.equal(
+      dom.findAll(container, (el) => el.getAttribute('data-testid') === 'phonetic-units-summary').length,
+      0
+    );
 
     // 5) العودة إلى حفص (kufi): استئناف العرض طبيعياً
     await act(async () => {
@@ -1041,7 +1058,7 @@ test('5.1 البطاقة التشخيصية في الواجهة: معزولة ف
       0
     );
     assert.ok(
-      getCard().textContent.includes(`${ikhlasWaqfVm.totalUnitsEmitted.toLocaleString()} وحدة`)
+      getExplorer().textContent.includes(`${ikhlasWaqfVm.totalUnitsEmitted.toLocaleString()} وحدة`)
     );
   } finally {
     await act(async () => {
