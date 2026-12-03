@@ -818,7 +818,7 @@ export function computePhoneticUnitsFilterFacets(
   const phonemes = Array.from(phonemeMap.entries())
     .map(([value, count]) => ({
       value,
-      label: value === '__none__' ? 'بدون صيغة صوتية (ساقط / غير محسوم)' : value,
+      label: value === '__none__' ? 'بدون صوت منطوق (غير منطوق أو غير محسوم)' : value,
       count,
     }))
     .sort((a, b) => {
@@ -1042,34 +1042,233 @@ export function inspectPhoneticUnitWordAndAyah(
 export function formatPhoneticKindLabel(kind: PhoneticUnitKind): string {
   switch (kind) {
     case 'consonant':
-      return 'صامت (consonant)';
+      return 'صامت';
     case 'long_vowel':
-      return 'مد طويل (long_vowel)';
+      return 'مدّ طويل';
     case 'short_vowel':
-      return 'حركة قصيرة (short_vowel)';
+      return 'حركة قصيرة';
     case 'leen':
-      return 'لين (leen)';
+      return 'حرف لين';
     case 'hamzat_wasl':
-      return 'همزة وصل (hamzat_wasl)';
+      return 'همزة وصل';
     case 'silent':
-      return 'صامتة / ساقطة (silent)';
+      return 'غير منطوق في هذا السياق';
     case 'unresolved':
-      return 'غير محسومة (unresolved)';
+      return 'غير محسوم';
     case 'excluded':
-      return 'مستثناة (excluded)';
+      return 'مستبعد من التحليل';
+  }
+}
+
+export function explainPhoneticUnitStatus(record: PhoneticUnitExplorerRecord): string {
+  switch (record.verificationStatus) {
+    case 'realized':
+      return 'متحقق صوتياً بحسب التحليل النصي للسياق المختار.';
+    case 'non_realized_rule':
+      if (record.effectiveKind === 'hamzat_wasl') {
+        return 'همزة وصل ساقطة في درج الكلام لأنها مسبوقة بكلمة متصلة.';
+      }
+      return 'غير منطوق في هذا السياق: حرف مرسوم يسقط نطقه بحسب قاعدة القراءة أو الوقف المختارة.';
+    case 'excluded':
+      return 'مستبعد من التحليل: لم تُحتسب هذه الوحدة ضمن النتائج الصوتية (مثل الحروف المقطعة في فواتح السور).';
+    case 'unresolved_adapter_isolated':
+      return 'غير محسوم: لم تتوفر بيانات مكتملة متسقة للتحقق من هذه الوحدة، فعُزلت دون تخمين.';
+    case 'unresolved_engine':
+    default:
+      return 'غير محسوم: لم تتوفر في النص أو السياق معلومات كافية لتحديد هذه الوحدة بثقة.';
+  }
+}
+
+export function formatPhoneticOriginLabel(origin: PhoneticOriginKind): string {
+  switch (origin) {
+    case 'base_consonant':
+      return 'حرف صامت أصلي';
+    case 'hamza_standalone':
+      return 'همزة قطع مفردة';
+    case 'hamza_on_chair':
+      return 'همزة قطع على كرسي';
+    case 'hamza_combining':
+      return 'همزة قطع تركيبية';
+    case 'geminated_consonant':
+      return 'حرف مشدد (مفكك إلى ساكن فمتحرك)';
+    case 'taa_marbuta_wasl':
+      return 'تاء مربوطة تنطق تاءً في الوصل';
+    case 'taa_marbuta_waqf':
+      return 'تاء مربوطة تنطق هاءً عند الوقف';
+    case 'sad_as_seen':
+      return 'صاد تقرأ سيناً في رواية حفص';
+    case 'small_noon':
+      return 'نون وقائية صغيرة';
+    case 'small_yaa_consonant':
+      return 'ياء صغيرة صامتة';
+    case 'small_waw_consonant':
+      return 'واو صغيرة صامتة';
+    case 'initial_wasl_shaddah_dropped_in_ibtida':
+      return 'تخفيف التشديد بعد همزة الوصل عند الابتداء';
+    case 'tanween_izhar':
+      return 'نون تنوين محققة عند الإظهار';
+    case 'tanween_iltiqa_sakinayn':
+      return 'نون تنوين محركة لالتقاء الساكنين';
+    case 'madd_alif':
+      return 'ألف مدية';
+    case 'madd_alif_dagger':
+      return 'ألف خنجرية مدية';
+    case 'madd_alif_maqsura':
+      return 'ألف مقصورة مدية';
+    case 'madd_waw':
+      return 'واو مدية';
+    case 'madd_yaa':
+      return 'ياء مدية';
+    case 'madd_yaa_maqsura':
+      return 'ياء مدية في رسم الألف المقصورة';
+    case 'madd_small_waw':
+      return 'صلة صغرى بواو مدية';
+    case 'madd_small_yaa':
+      return 'صلة صغرى بياء مدية';
+    case 'madd_iwad_waqf':
+      return 'مد العوض عند الوقف على تنوين الفتح';
+    case 'sifr_mustateel_waqf':
+      return 'ألف عليها صفر مستطيل تثبت وقفاً';
+    case 'short_fathah':
+      return 'فتحة قصيرة';
+    case 'short_dammah':
+      return 'ضمة قصيرة';
+    case 'short_kasrah':
+      return 'كسرة قصيرة';
+    case 'shortened_before_wasl':
+      return 'حركة مقصورة لالتقاء الساكنين في الوصل';
+    case 'iltiqa_sakinayn_kasrah':
+      return 'كسرة عارضة لالتقاء الساكنين';
+    case 'tanween_short_vowel':
+      return 'حركة التنوين القصيرة';
+    case 'leen_waw':
+      return 'واو لين ساكنة بعد فتح';
+    case 'leen_yaa':
+      return 'ياء لين ساكنة بعد فتح';
+    case 'hamzat_wasl_ibtida':
+      return 'همزة وصل منطوقة عند الابتداء';
+    case 'hamzat_wasl_wasl':
+      return 'همزة وصل ساقطة في الوصل';
+    case 'sifr_mustadir':
+      return 'حرف عليه صفر مستدير لا ينطق';
+    case 'sifr_mustateel_wasl':
+      return 'ألف عليها صفر مستطيل تسقط وصلاً';
+    case 'total_idgham_into_next_shaddah':
+      return 'حرف مدغم إدغاماً تاماً في المشدد التالي';
+    case 'silah_dropped_in_waqf':
+      return 'مد الصلة الساقط عند الوقف';
+    case 'short_vowel_dropped_in_waqf':
+      return 'حركة قصيرة ساقطة عند الوقف';
+    case 'tanween_dropped_in_waqf':
+      return 'تنوين ساقط عند الوقف';
+    case 'tanween_idgham_total':
+      return 'نون تنوين مدغمة إدغاماً تاماً';
+    case 'tanween_fath_alif_seat_in_wasl':
+      return 'ألف تنوين الفتح الساقطة في الوصل';
+    case 'madd_dropped_before_wasl':
+      return 'حرف مد ساقط لالتقاء الساكنين في الوصل';
+    case 'tanween_ikhfa':
+      return 'إخفاء نون التنوين';
+    case 'tanween_iqlab':
+      return 'إقلاب نون التنوين';
+    case 'tanween_idgham_naqis':
+      return 'إدغام ناقص لنون التنوين';
+    case 'tanween_end_without_context':
+      return 'تنوين في آخر الآية دون سياق وصل تالٍ';
+    case 'noon_ikhfa':
+      return 'إخفاء النون الساكنة';
+    case 'noon_iqlab':
+      return 'إقلاب النون الساكنة';
+    case 'noon_idgham_naqis':
+      return 'إدغام ناقص للنون الساكنة';
+    case 'idgham_naqis_ta_taa':
+      return 'إدغام متجانسين ناقص (الطاء في التاء)';
+    case 'idgham_qaf_kaf':
+      return 'إدغام القاف في الكاف (موضع خلاف بين التمام والنقصان)';
+    case 'shaddah_at_ibtida_unresolved':
+      return 'حرف مشدد في موضع الابتداء';
+    case 'imalah_kubra':
+      return 'موضع إمالة كبرى';
+    case 'ishmam_rawm':
+      return 'موضع إشمام أو روم';
+    case 'tasheel_hamza':
+      return 'موضع تسهيل للهمزة';
+    case 'sad_seen_dual_reading':
+      return 'موضع يجوز فيه الوجهان: الصاد والسين';
+    case 'bare_letter_unclassified':
+      return 'حرف مجرد غير مضبوط بالحركات';
+    case 'unrecognized_orthographic_unit':
+      return 'رسم كتابي غير متعرف عليه في قواعد التحليل';
+    case 'muqattaat_opening':
+      return 'حروف مقطعة في فواتح السور';
+    default:
+      return 'قاعدة تحليلية أخرى';
+  }
+}
+
+export function formatGhunnahSourceLabel(source: PhoneticUnit['nasalOverlay']['ghunnahSource']): string {
+  switch (source) {
+    case 'noon_inherent':
+      return 'غنة ذاتية أصلية في حرف النون';
+    case 'meem_inherent':
+      return 'غنة ذاتية أصلية في حرف الميم';
+    case 'noon_mushaddadah':
+      return 'غنة أكمل ما تكون في النون المشددة';
+    case 'meem_mushaddadah':
+      return 'غنة أكمل ما تكون في الميم المشددة';
+    case 'noon_sakinah_izhar':
+      return 'غنة أصلية خفيفة مع إظهار النون الساكنة';
+    case 'noon_sakinah_ikhfa':
+      return 'سياق إخفاء النون الساكنة';
+    case 'noon_sakinah_iqlab':
+      return 'غنة الإقلاب للنون الساكنة';
+    case 'noon_sakinah_idgham_ghunnah':
+      return 'إدغام النون الساكنة بغنة';
+    case 'meem_sakinah_izhar':
+      return 'غنة أصلية خفيفة مع الإظهار الشفوي';
+    case 'meem_sakinah_ikhfa':
+      return 'غنة الإخفاء الشفوي للميم الساكنة';
+    case 'meem_sakinah_idgham':
+      return 'إدغام الميم الساكنة في مثلها';
+    case 'tanween_izhar':
+      return 'غنة أصلية خفيفة مع إظهار التنوين';
+    case 'tanween_ikhfa':
+      return 'سياق إخفاء التنوين';
+    case 'tanween_iqlab':
+      return 'غنة الإقلاب للتنوين';
+    case 'tanween_idgham_ghunnah':
+      return 'إدغام التنوين بغنة';
+    case 'none':
+    default:
+      return 'لا يوجد تداخل خيشومي';
+  }
+}
+
+export function formatUtteranceWordRoleLabel(
+  role: PhoneticUnitPosition['utteranceWordRole']
+): string {
+  switch (role) {
+    case 'single':
+      return 'كلمة مستقلة (ابتداءً ووقفاً)';
+    case 'initial':
+      return 'بداية المقطع القرائي (ابتداء)';
+    case 'medial':
+      return 'وسط المقطع القرائي (درج الوصل)';
+    case 'final':
+      return 'نهاية المقطع القرائي (موضع وقف)';
   }
 }
 
 export function formatGhunnahClassLabel(cls: PhoneticUnitGhunnahClass): string {
   switch (cls) {
     case 'inherent':
-      return 'غنة ذاتية (نون/ميم متحركة أو مظهرة)';
+      return 'غنة ذاتية (نون أو ميم متحركة أو مظهرة)';
     case 'contextual_realized':
-      return 'غنة سياقية محققة (مشددة/إقلاب/إخفاء شفوي)';
+      return 'غنة سياقية محققة (مشددة أو إقلاب أو إخفاء شفوي)';
     case 'pending_contextual':
       return 'سياق خيشومي معلّق (غير محسوم)';
     case 'silent_total_idgham':
-      return 'إدغام تام بغنة (مسند للمشدد التالي)';
+      return 'إدغام تام بغنة (مسند للحرف المشدد التالي)';
     default:
       return 'لا يوجد';
   }
@@ -1078,9 +1277,9 @@ export function formatGhunnahClassLabel(cls: PhoneticUnitGhunnahClass): string {
 export function formatGeminationRoleLabel(role: GeminationRole): string {
   switch (role) {
     case 'first_sakin':
-      return 'المشدد الأول (ساكن)';
+      return 'الجزء الأول من الحرف المشدد (ساكن)';
     case 'second_mutaharrik':
-      return 'المشدد الثاني (متحرك)';
+      return 'الجزء الثاني من الحرف المشدد (متحرك)';
     default:
       return 'غير مشدد';
   }
@@ -1139,7 +1338,7 @@ export function formatDiacriticMarkLabel(mark: string): string {
     case '\u0655':
       return 'همزة تحتية (ٕ)';
     default:
-      return `${mark} (U+${mark.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')})`;
+      return `علامة ضبط (${mark})`;
   }
 }
 
@@ -1163,13 +1362,26 @@ export function buildPhoneticUnitsCsvContent(
 ): string {
   const metaLines: string[] = [];
   if (meta?.surahNumber) {
+    const pauseArabic =
+      meta.pauseMode === 'waqf'
+        ? 'وضع القراءة: الوقف على رؤوس الآي'
+        : meta.pauseMode === 'wasl'
+        ? 'وضع القراءة: الوصل التام'
+        : '';
+    const startArabic =
+      meta.startMode === 'ibtida'
+        ? 'حالة الابتداء: بداية الآية'
+        : meta.startMode === 'wasl'
+        ? 'حالة الابتداء: موصول بما قبله'
+        : '';
+
     metaLines.push(
       [
         'مختبر الوحدات الصوتية النصية',
         `السورة ${meta.surahNumber}${meta.surahName ? ` - ${meta.surahName}` : ''}`,
         meta.riwayahLabel || 'حفص عن عاصم',
-        meta.pauseMode ? `pause:${meta.pauseMode}` : '',
-        meta.startMode ? `start:${meta.startMode}` : '',
+        pauseArabic,
+        startArabic,
         `عدد الوحدات المصدرة بالتصفية: ${units.length}`,
       ]
         .map(escapeCsvCell)
@@ -1182,34 +1394,34 @@ export function buildPhoneticUnitsCsvContent(
     'الآية',
     'رقم الكلمة',
     'الكلمة',
-    'موضع الخانة',
-    'فهرس الأصل الحرفي',
-    'الشريحة الأصلية',
-    'نوع الوحدة',
-    'نوع الوحدة الأصلي بالمحرك',
+    'ترتيب الوحدة داخل الكلمة',
+    'موضع الحرف الأصلي',
+    'الجزء المكتوب',
+    'تصنيف الوحدة',
+    'التصنيف الأساسي قبل التحقق',
     'الصوت المستنتج',
-    'الأصل الكتابي',
-    'الحامل الكتابي',
-    'المصدر',
-    'حالة التحقق',
+    'الحرف الأصلي',
+    'كرسي الحرف',
+    'القاعدة المفسرة',
+    'حالة النطق الصوتي',
     'سبب عدم الحسم أو التوصيف',
     'تداخل الخيشوم',
     'مصدر الغنة',
     'تصنيف الغنة',
-    'التشديد',
-    'مجموعة التشديد',
+    'حالة التشديد',
+    'معرف مجموعة التشديد',
   ];
 
   const rows = units.map((u) => {
     const verificationText = u.isAdapterIsolated
-      ? 'غير محسومة (عزل المحول)'
+      ? 'غير محسوم (تعذّر التحقق التلقائي)'
       : u.effectiveIsRealized
-      ? 'محققة'
+      ? 'متحقق صوتياً'
       : u.effectiveKind === 'excluded'
-      ? 'مستثناة'
+      ? 'مستبعد من التحليل'
       : u.effectiveKind === 'unresolved'
-      ? 'غير محسومة'
-      : 'غير محققة حكماً';
+      ? 'غير محسوم'
+      : 'غير منطوق في هذا السياق';
 
     const reasonText = u.isAdapterIsolated
       ? u.adapterIsolationReason || u.reason || ''
@@ -1220,19 +1432,19 @@ export function buildPhoneticUnitsCsvContent(
       u.position.verseNumber ?? '',
       u.position.wordIndex + 1,
       u.position.wordText,
-      u.position.slotIndex,
-      u.sourceLetterIndex,
+      u.position.slotIndex + 1,
+      u.sourceLetterIndex + 1,
       u.rawSegment,
       formatPhoneticKindLabel(u.effectiveKind),
-      u.kind,
+      formatPhoneticKindLabel(u.kind),
       u.effectiveIsRealized ? (u.phoneme ?? '') : '',
       u.orthographicBase,
       u.orthographicCarrier ?? '',
-      u.origin,
+      formatPhoneticOriginLabel(u.origin),
       verificationText,
       reasonText,
       u.effectiveIsRealized && u.nasalOverlay?.hasKhayshoomOverlap ? 'نعم' : 'لا',
-      u.nasalOverlay?.ghunnahSource ?? 'none',
+      formatGhunnahSourceLabel(u.nasalOverlay?.ghunnahSource ?? 'none'),
       formatGhunnahClassLabel(u.ghunnahClassification),
       formatGeminationRoleLabel(u.geminationRole),
       u.geminationGroupId ?? '',
@@ -1494,15 +1706,15 @@ const COMPARISON_KIND_LABELS: Array<{
   key: keyof PhoneticUnitBreakdown['byKind'];
   labelArabic: string;
 }> = [
-  { key: 'consonant', labelArabic: 'الصوامت (consonant)' },
-  { key: 'long_vowel', labelArabic: 'المدود الطويلة (long_vowel)' },
-  { key: 'short_vowel', labelArabic: 'الحركات القصيرة (short_vowel)' },
-  { key: 'leen', labelArabic: 'اللين (leen)' },
-  { key: 'hamzat_wasl_realized', labelArabic: 'همزة الوصل المحققة' },
+  { key: 'consonant', labelArabic: 'الصوامت' },
+  { key: 'long_vowel', labelArabic: 'المدود الطويلة' },
+  { key: 'short_vowel', labelArabic: 'الحركات القصيرة' },
+  { key: 'leen', labelArabic: 'حروف اللين' },
+  { key: 'hamzat_wasl_realized', labelArabic: 'همزة الوصل المنطوقة' },
   { key: 'hamzat_wasl_dropped', labelArabic: 'همزة الوصل الساقطة' },
-  { key: 'silent', labelArabic: 'الوحدات الصامتة (silent)' },
-  { key: 'unresolved', labelArabic: 'غير المحسومة (unresolved)' },
-  { key: 'excluded', labelArabic: 'المستثناة (excluded)' },
+  { key: 'silent', labelArabic: 'غير المنطوقة في هذا السياق' },
+  { key: 'unresolved', labelArabic: 'غير المحسومة' },
+  { key: 'excluded', labelArabic: 'المستبعدة من التحليل' },
 ];
 
 export function buildSurahVsCorpusComparisonRows(

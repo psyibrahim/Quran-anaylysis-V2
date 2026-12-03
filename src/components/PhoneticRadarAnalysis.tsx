@@ -698,7 +698,7 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
               onChange={(val) => setPauseMode(val as TajweedPauseMode)}
               options={[
                 { value: 'verse_endings', label: 'الوقف على رؤوس الآي', icon: <PauseCircle className="w-3.5 h-3.5" /> },
-                { value: 'continuous', label: 'الوصل (continuous)', icon: <PlayCircle className="w-3.5 h-3.5" /> },
+                { value: 'continuous', label: 'الوصل التام', icon: <PlayCircle className="w-3.5 h-3.5" /> },
               ]}
             />
           </div>

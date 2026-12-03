@@ -976,7 +976,7 @@ test('5.1 مختبر الوحدات الصوتية في الواجهة: معزو
     assert.ok(explorer1, 'يجب ظهور مختبر الوحدات الصوتية في التبويب المستقل');
     assert.ok(explorer1.textContent.includes('مختبر الوحدات الصوتية النصية'));
     assert.ok(explorer1.textContent.includes(PHONETIC_UNITS_METHODOLOGY_NOTICE));
-    assert.ok(explorer1.textContent.includes('pause: waqf · start: ibtida'));
+    assert.ok(explorer1.textContent.includes('وضع القراءة: الوقف على رؤوس الآي'));
     assert.ok(explorer1.textContent.includes(`${fatihahWaqfVm.totalUnitsEmitted.toLocaleString()} وحدة`));
     assert.equal(explorer1.textContent.includes('زمن الغنة'), false);
     assert.equal(explorer1.textContent.includes('جودة النطق'), false);
@@ -984,7 +984,7 @@ test('5.1 مختبر الوحدات الصوتية في الواجهة: معزو
     // 3) تبديل وضع القراءة إلى الوصل: تختفي أرقام الوقف القديمة وتظهر أرقام الوصل فوراً
     const continuousBtn = dom.findAll(
       container,
-      (el) => el.tagName === 'BUTTON' && el.textContent.includes('الوصل (continuous)')
+      (el) => el.tagName === 'BUTTON' && el.textContent.includes('الوصل التام')
     )[0];
     assert.ok(continuousBtn);
     await act(async () => {
@@ -992,9 +992,9 @@ test('5.1 مختبر الوحدات الصوتية في الواجهة: معزو
     });
 
     const explorer1Wasl = getExplorer();
-    assert.ok(explorer1Wasl.textContent.includes('pause: wasl · start: ibtida'));
+    assert.ok(explorer1Wasl.textContent.includes('وضع القراءة: الوصل التام'));
     assert.equal(
-      explorer1Wasl.textContent.includes('pause: waqf · start: ibtida'),
+      explorer1Wasl.textContent.includes('وضع القراءة: الوقف على رؤوس الآي'),
       false,
       'لا يجوز بقاء سياق الوقف القديم ظاهراً بعد الانتقال إلى الوصل'
     );

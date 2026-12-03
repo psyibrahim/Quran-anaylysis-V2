@@ -732,7 +732,11 @@ test('4.1 تصدير CSV للوحدات الصوتية يحترم المرشحا
   // سطر بيانات وصفية + سطر ترويسة + عدد الوحدات المصفاة
   assert.equal(lines.length, 2 + leenUnits.length);
   assert.ok(csv.includes('مختبر الوحدات الصوتية النصية'));
-  assert.ok(csv.includes('لين (leen)'));
+  assert.ok(csv.includes('حرف لين'));
+  assert.ok(csv.includes('ترتيب الوحدة داخل الكلمة'));
+  assert.ok(csv.includes('القاعدة المفسرة'));
+  assert.ok(csv.includes('حالة النطق الصوتي'));
+  assert.equal(csv.includes('لين (leen)'), false);
   assert.equal(csv.includes('الشدة'), false, 'CSV مستقل تماماً عن تبويب الصفات');
 });
 
@@ -889,6 +893,118 @@ test('6.1 التفاعل داخل PhoneticUnitsExplorer: تقسيم الصفحا
     )[0];
     assert.ok(compPanel);
     assert.ok(compPanel.textContent.includes('114 سورة'));
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    dom.restore();
+  }
+});
+
+test('6.2 الواجهة العربية تخلو من المصطلحات البرمجية والإنجليزية وتدعم دليل المفاهيم والتفاصيل العلمية الاختيارية', async () => {
+  const dom = installMiniDom();
+  const container = dom.doc.createElement('div');
+  dom.doc.body.appendChild(container);
+  const root = createRoot(container as any);
+
+  const fatihahAyahs = getSurahAyahs(1);
+  const fatihahVm = buildPhoneticUnitsRadarViewModel(fatihahAyahs, 1, {
+    riwayah: 'hafs',
+    radarPauseMode: 'verse_endings',
+  });
+
+  const forbiddenTerms = [
+    'effectiveKind',
+    'effectiveIsRealized',
+    'slotIndex',
+    'sourceLetterIndex',
+    'continuous',
+    'long_vowel',
+    'short_vowel',
+    'hamzat_wasl',
+    'unresolved',
+    'excluded',
+    'orthographicBase',
+    'base_consonant',
+    'muqattaat_opening',
+    'utteranceWordRole',
+    'ghunnahSource',
+    'pause:',
+    'start:',
+    'ID:',
+    'CSV',
+  ];
+
+  try {
+    await act(async () => {
+      flushSync(() => {
+        root.render(
+          React.createElement(PhoneticUnitsExplorer, {
+            viewModel: fatihahVm,
+            surah: getSurahMeta(1),
+            ayahs: fatihahAyahs,
+            pauseMode: 'verse_endings',
+            corpus: HAFS_CORPUS,
+          })
+        );
+      });
+    });
+
+    const defaultText = container.textContent;
+    for (const term of forbiddenTerms) {
+      assert.equal(
+        defaultText.includes(term),
+        false,
+        `لا يجوز ظهور المصطلح التقني أو الإنجليزي "${term}" في الواجهة الافتراضية`
+      );
+    }
+
+    // فتح دليل المفاهيم الموجز
+    assert.equal(
+      dom.findAll(container, (el) => el.getAttribute('data-testid') === 'phonetic-units-quick-guide').length,
+      0
+    );
+    const guideBtn = dom.findAll(
+      container,
+      (el) => el.getAttribute('data-testid') === 'phonetic-units-guide-toggle'
+    )[0];
+    assert.ok(guideBtn);
+    await act(async () => {
+      dom.click(guideBtn);
+    });
+    const quickGuide = dom.findAll(
+      container,
+      (el) => el.getAttribute('data-testid') === 'phonetic-units-quick-guide'
+    )[0];
+    assert.ok(quickGuide);
+    assert.ok(quickGuide.textContent.includes('الحرف الأصلي'));
+    assert.ok(quickGuide.textContent.includes('الوحدة الصوتية المستنتجة'));
+    assert.ok(quickGuide.textContent.includes('غير محسوم'));
+    assert.ok(quickGuide.textContent.includes('مستبعد من التحليل'));
+
+    // فتح التفاصيل العلمية والفنية في لوحة الفحص
+    assert.equal(
+      dom.findAll(container, (el) => el.getAttribute('data-testid') === 'phonetic-units-advanced-details').length,
+      0
+    );
+    const advBtn = dom.findAll(
+      container,
+      (el) => el.getAttribute('data-testid') === 'phonetic-units-advanced-details-toggle'
+    )[0];
+    assert.ok(advBtn);
+    await act(async () => {
+      dom.click(advBtn);
+    });
+    const advPanel = dom.findAll(
+      container,
+      (el) => el.getAttribute('data-testid') === 'phonetic-units-advanced-details'
+    )[0];
+    assert.ok(advPanel);
+    assert.ok(advPanel.textContent.includes('موضع الكلمة في الجملة القرائية'));
+    assert.ok(advPanel.textContent.includes('حكم الغنة التفصيلي'));
+    for (const jsField of ['effectiveKind', 'effectiveIsRealized', 'utteranceWordRole', 'ghunnahSource']) {
+      assert.equal(advPanel.textContent.includes(jsField), false);
+    }
   } finally {
     await act(async () => {
       root.unmount();
