@@ -1037,7 +1037,7 @@ test('17.1 ثوابت كامل مصحف حفص في الوقف والوصل: ع�
       expectedPendingGh: 7731,
       expectedGhEvents: 49769,
       expectedTotalUnits: 531539,
-      expectedRealizedUnits: 487798,
+      expectedRealizedUnits: 487776,
       expectedConsonant: 271595,
       expectedShortVowel: 161612
     },
@@ -1048,7 +1048,7 @@ test('17.1 ثوابت كامل مصحف حفص في الوقف والوصل: ع�
       expectedPendingGh: 9071,
       expectedGhEvents: 50223,
       expectedTotalUnits: 534682,
-      expectedRealizedUnits: 493145,
+      expectedRealizedUnits: 493123,
       expectedConsonant: 272225,
       expectedShortVowel: 167448
     }
@@ -2159,7 +2159,7 @@ test('22.3 ثبات تصنيفات اللين في الحالات المرجعي
   }
 });
 
-test('22.4 ثبات إجمالي وحدات اللين وتوزيع الواو والياء في مصحف حفص كاملاً (5,734 = 2,445 و + 3,289 ي) وقفاً ووصلاً', () => {
+test('22.4 ثبات إجمالي وحدات اللين وتوزيع الواو والياء في مصحف حفص كاملاً (5,712 = 2,423 و + 3,289 ي) وقفاً ووصلاً', () => {
   for (const pauseMode of ['waqf', 'wasl'] as const) {
     let totalLeen = 0;
     let totalLeenWaw = 0;
@@ -2191,14 +2191,156 @@ test('22.4 ثبات إجمالي وحدات اللين وتوزيع الواو �
       }
     }
 
-    assert.equal(totalLeen, 5734);
-    assert.equal(totalLeenWaw, 2445);
+    assert.equal(totalLeen, 5712);
+    assert.equal(totalLeenWaw, 2423);
     assert.equal(totalLeenYaa, 3289);
     assert.equal(prevSlotOrderViolations, 0);
   }
 });
 
+test('22.5 المرحلة 2C-5: اتساق المواضع الـ22 المدغمة قبل ألف الصفر المستدير مع 83:3 ومنع العدّ المزدوج للواو', () => {
+  const expected23: Array<{ sn: number; an: number; word1: string; word2: string }> = [
+    { sn: 2, an: 61, word1: 'عَصَوا۟', word2: 'وَّكَانُوا۟' },
+    { sn: 2, an: 137, word1: 'ٱهْتَدَوا۟', word2: 'وَّإِن' },
+    { sn: 3, an: 20, word1: 'ٱهْتَدَوا۟', word2: 'وَّإِن' },
+    { sn: 3, an: 112, word1: 'عَصَوا۟', word2: 'وَّكَانُوا۟' },
+    { sn: 3, an: 188, word1: 'أَتَوا۟', word2: 'وَّيُحِبُّونَ' },
+    { sn: 5, an: 78, word1: 'عَصَوا۟', word2: 'وَّكَانُوا۟' },
+    { sn: 5, an: 93, word1: 'ٱتَّقَوا۟', word2: 'وَّءَامَنُوا۟' },
+    { sn: 5, an: 93, word1: 'ٱتَّقَوا۟', word2: 'وَّءَامَنُوا۟' },
+    { sn: 5, an: 93, word1: 'ٱتَّقَوا۟', word2: 'وَّأَحْسَنُوا۟' },
+    { sn: 7, an: 95, word1: 'عَفَوا۟', word2: 'وَّقَالُوا۟' },
+    { sn: 8, an: 23, word1: 'لَتَوَلَّوا۟', word2: 'وَّهُم' },
+    { sn: 8, an: 72, word1: 'ءَاوَوا۟', word2: 'وَّنَصَرُوٓا۟' },
+    { sn: 8, an: 74, word1: 'ءَاوَوا۟', word2: 'وَّنَصَرُوٓا۟' },
+    { sn: 9, an: 50, word1: 'وَيَتَوَلَّوا۟', word2: 'وَّهُمْ' },
+    { sn: 9, an: 76, word1: 'وَتَوَلَّوا۟', word2: 'وَّهُم' },
+    { sn: 9, an: 92, word1: 'تَوَلَّوا۟', word2: 'وَّأَعْيُنُهُمْ' },
+    { sn: 13, an: 35, word1: 'ٱتَّقَوا۟', word2: 'وَّعُقْبَى' },
+    { sn: 16, an: 128, word1: 'ٱتَّقَوا۟', word2: 'وَّٱلَّذِينَ' },
+    { sn: 19, an: 72, word1: 'ٱتَّقَوا۟', word2: 'وَّنَذَرُ' },
+    { sn: 23, an: 60, word1: 'ءَاتَوا۟', word2: 'وَّقُلُوبُهُمْ' },
+    { sn: 38, an: 3, word1: 'فَنَادَوا۟', word2: 'وَّلَاتَ' },
+    { sn: 64, an: 6, word1: 'وَتَوَلَّوا۟', word2: 'وَّٱسْتَغْنَى' },
+    { sn: 83, an: 3, word1: 'أَو', word2: 'وَّزَنُوهُمْ' }
+  ];
 
+  assert.equal(expected23.length, 23);
 
+  for (const pauseMode of ['wasl', 'waqf'] as const) {
+    let totalWawIdgham = 0;
+    let misclassifiedLeenBeforeWawShaddah = 0;
+    let sukunWawBeforeSifrLeenCount = 0;
+    const observed23: Array<{ sn: number; an: number; word1: string; word2: string }> = [];
 
+    for (const s of HAFS_CORPUS) {
+      const res = analyzeSurahPhoneticUnits(s.ayahs, s.number, {
+        riwayah: 'hafs',
+        pauseMode,
+        startMode: 'ibtida'
+      });
 
+      for (let i = 0; i < res.units.length; i++) {
+        const u = res.units[i];
+        if (u.origin === 'leen_waw') {
+          const hasExplicitSukun = u.originalMarks.includes('\u0652') || u.originalMarks.includes('\u06E1');
+          if (hasExplicitSukun && res.units[i + 1]?.origin === 'sifr_mustadir') {
+            sukunWawBeforeSifrLeenCount++;
+          }
+          const nextSpoken = res.units.slice(i + 1).find(x => x.kind !== 'short_vowel' && x.kind !== 'silent');
+          if (nextSpoken && nextSpoken.orthographicBase === 'و' && nextSpoken.originalMarks.includes('\u0651')) {
+            misclassifiedLeenBeforeWawShaddah++;
+          }
+        }
+
+        if (u.origin === 'total_idgham_into_next_shaddah' && u.orthographicBase === 'و') {
+          totalWawIdgham++;
+          assert.equal(u.kind, 'silent');
+          assert.equal(u.phoneme, null);
+          assert.equal(u.isRealized, false);
+
+          const nextSpoken = res.units.slice(i + 1).find(x => x.kind !== 'short_vowel' && x.kind !== 'silent')!;
+          assert.ok(nextSpoken);
+          assert.equal(nextSpoken.orthographicBase, 'و');
+          assert.equal(nextSpoken.origin, 'geminated_consonant');
+
+          // التحقق من عدم وجود أي واو محققة في الكلمة الأولى بهذا الموضع ومن وجود وحدتي تشديد فقط في بداية الكلمة الثانية
+          const w1WawAtSlot = res.units.filter(
+            x =>
+              x.position.verseNumber === u.position.verseNumber &&
+              x.position.wordIndex === u.position.wordIndex &&
+              x.position.slotIndex === u.position.slotIndex &&
+              x.isRealized
+          );
+          assert.equal(w1WawAtSlot.length, 0);
+
+          const w2GeminatedWaw = res.units.filter(
+            x =>
+              x.position.verseNumber === nextSpoken.position.verseNumber &&
+              x.position.wordIndex === nextSpoken.position.wordIndex &&
+              x.position.slotIndex === nextSpoken.position.slotIndex &&
+              x.kind === 'consonant' &&
+              x.phoneme === 'و' &&
+              x.isRealized
+          );
+          assert.equal(w2GeminatedWaw.length, 2);
+
+          observed23.push({
+            sn: s.number,
+            an: u.position.verseNumber!,
+            word1: u.position.wordText,
+            word2: nextSpoken.position.wordText
+          });
+        }
+      }
+    }
+
+    assert.equal(totalWawIdgham, 23);
+    assert.equal(misclassifiedLeenBeforeWawShaddah, 0);
+    assert.equal(sukunWawBeforeSifrLeenCount, 171);
+    assert.deepEqual(observed23, expected23);
+  }
+});
+
+test('22.6 عدم التخمين على الواو العارية عند غياب سياق الإدغام أو عند وجود وقف فعلي (2C-5)', () => {
+  // 1) كلمة مفردة بواو عارية قبل ألف الصفر المستدير (عَصَوا۟) أو بدونها (أَو) في الوصل والوقف:
+  // لا تُصنّف leen_waw بالتخمين بل تبقى unresolved / bare_letter_unclassified
+  for (const pauseMode of ['wasl', 'waqf'] as const) {
+    for (const word of ['عَصَوا۟', 'أَو']) {
+      const res = analyzeWordPhoneticUnits(word, {
+        riwayah: 'hafs',
+        pauseMode,
+        startMode: 'ibtida'
+      });
+      assert.equal(res.summary.leenCounts['و'], 0, `${word} (${pauseMode}) must not guess leen_waw`);
+      const bareWaw = res.units.find(u => u.orthographicBase === 'و');
+      assert.ok(bareWaw);
+      assert.equal(bareWaw.kind, 'unresolved');
+      assert.equal(bareWaw.origin, 'bare_letter_unclassified');
+      assert.equal(bareWaw.isRealized, false);
+    }
+  }
+
+  // 2) عبر حد وقف فعلي (نهاية آية في وضع waqf حتى لو تلتها آية تبدأ بواو مشددة): لا يطبق الإدغام
+  const pausedBoundary = analyzeSurahPhoneticUnits(
+    [
+      { numberInSurah: 1, textUthmani: 'عَصَوا۟' },
+      { numberInSurah: 2, textUthmani: 'وَّكَانُوا۟' }
+    ],
+    999,
+    { riwayah: 'hafs', pauseMode: 'waqf', startMode: 'ibtida' }
+  );
+  const ayah1Waw = pausedBoundary.units.find(u => u.position.verseNumber === 1 && u.orthographicBase === 'و')!;
+  assert.equal(ayah1Waw.kind, 'unresolved');
+  assert.equal(ayah1Waw.origin, 'bare_letter_unclassified');
+  assert.equal(pausedBoundary.summary.leenCounts['و'], 0);
+
+  // 3) الكلمة ذات السكون الصريح (ـَوْا۟) تبقى leen_waw حتى منفردة
+  const explicitSukun = analyzeWordPhoneticUnits('تَتَوَلَّوْا۟', {
+    riwayah: 'hafs',
+    pauseMode: 'waqf',
+    startMode: 'ibtida'
+  });
+  assert.equal(explicitSukun.summary.leenCounts['و'], 1);
+  assert.equal(explicitSukun.units.find(u => u.origin === 'leen_waw')?.isRealized, true);
+});

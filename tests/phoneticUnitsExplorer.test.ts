@@ -762,8 +762,8 @@ test('5.1 المقارنة الإحصائية على المصحف الكامل (
   });
   assert.equal(comp1.isAvailable, true);
   assert.equal(comp1.totalSurahsAnalyzed, 114);
-  assert.equal(comp1.leen.total, 5734);
-  assert.equal(comp1.leen.waw, 2445);
+  assert.equal(comp1.leen.total, 5712);
+  assert.equal(comp1.leen.waw, 2423);
   assert.equal(comp1.leen.yaa, 3289);
 
   // الاستدعاء الثاني يجب أن يرجع نفس الكائن المخزن بالذاكرة فوراً
@@ -784,7 +784,7 @@ test('5.1 المقارنة الإحصائية على المصحف الكامل (
   assert.equal(rows.length, 9);
   const leenRow = rows.find((r) => r.key === 'leen')!;
   assert.equal(leenRow.surahCount, fatihahVm.leen.total);
-  assert.equal(leenRow.corpusCount, 5734);
+  assert.equal(leenRow.corpusCount, 5712);
   assert.ok(leenRow.contributionPct > 0);
 });
 
@@ -1017,7 +1017,7 @@ test('6.2 الواجهة العربية تخلو من المصطلحات الب�
 // 7. عدم وجود أي تراجع في المحركات القائمة وثوابت اللين في المصحف
 // ============================================================================
 
-test('7.1 لا تراجع في calculatePhoneticStats وanalyzeSurahTajweed وثابت اللين 5734 = 2445 + 3289', () => {
+test('7.1 لا تراجع في calculatePhoneticStats وanalyzeSurahTajweed وثابت اللين 5712 = 2423 + 3289', () => {
   clearTajweedAnalysisCache();
   const fatihahAyahs = getSurahAyahs(1);
   const tajweedBefore = analyzeSurahTajweed(fatihahAyahs, 1, {
@@ -1030,8 +1030,8 @@ test('7.1 لا تراجع في calculatePhoneticStats وanalyzeSurahTajweed وث
     riwayah: 'hafs',
     radarPauseMode: 'verse_endings',
   });
-  assert.equal(comp.leen.total, 5734);
-  assert.equal(comp.leen.waw, 2445);
+  assert.equal(comp.leen.total, 5712);
+  assert.equal(comp.leen.waw, 2423);
   assert.equal(comp.leen.yaa, 3289);
 
   clearTajweedAnalysisCache();

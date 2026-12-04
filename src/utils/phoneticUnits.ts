@@ -1414,24 +1414,16 @@ function analyzeLexicalWordItemsHafs(
           continue;
         }
 
-        // ب) عَصَوا۟ / أَتَوا۟ / ٱتَّقَوا۟ — واو ساكنة بعد فتح قبل ألف الصفر المستدير (لين)
-        if (slot.base === 'و' && prevVowel === 'َ' && nextSameWordSlot && slotHasSifrMustadir(nextSameWordSlot)) {
-          pushUnit({
-            kind: 'leen',
-            phoneme: 'و',
-            orthographicBase: 'و',
-            rawSegment: slot.rawSegment,
-            originalMarks: [...slot.marks],
-            origin: 'leen_waw',
-            isRealized: true,
-            geminationRole: 'none',
-            nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' }
-          });
-          continue;
-        }
-
-        // ب-2) أَو وَّزَنُوهُمْ (83:3) — واو لين مجردة مدغمة إدغاماً تاماً في واو مشددة تالية
-        if (slot.base === 'و' && prevVowel === 'َ' && nextSpoken && nextSpoken.slot.base === 'و' && slotHasShaddah(nextSpoken.slot)) {
+        // ب) الواو اللينة المجردة بعد فتحة المتبوعة في المجرى المنطوق بواو مشددة (سواء تخللتها ألف بصفر مستدير نحو عَصَوا۟ وَّكَانُوا۟ أم لا نحو أَو وَّزَنُوهُمْ 83:3)
+        // تُدغم إدغاماً تاماً بغير غنة في الواو المشددة التالية عند عدم وجود وقف فعلي؛ وإلا فتبقى غير محسومة (bare_letter_unclassified) دون تخمين.
+        if (
+          slot.base === 'و' &&
+          prevVowel === 'َ' &&
+          nextSpoken &&
+          (!isWordPaused || nextSpoken.wordIndex === wi) &&
+          nextSpoken.slot.base === 'و' &&
+          slotHasShaddah(nextSpoken.slot)
+        ) {
           pushUnit({
             kind: 'silent',
             phoneme: null,
@@ -1442,7 +1434,7 @@ function analyzeLexicalWordItemsHafs(
             isRealized: false,
             geminationRole: 'none',
             nasalOverlay: { hasKhayshoomOverlap: false, ghunnahSource: 'none' },
-            reason: 'واو مدغمة إدغاماً تاماً في الواو المشددة التالية (أَو وَّزَنُوهُمْ).'
+            reason: 'واو لينة مجردة مدغمة إدغاماً تاماً في الواو المشددة التالية دون عدّ مزدوج.'
           });
           continue;
         }
