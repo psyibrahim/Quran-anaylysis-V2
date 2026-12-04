@@ -786,15 +786,7 @@ describe('Batch 2 Supplemental Review: Consumers of updateActiveProfileRules', (
         root1.render(mountLab());
       });
 
-      // Open collapsible additional options in Level 1 to access letter assignments
-      const expandOptionsBtn = env.findElements(
-        container,
-        el => el.tagName === 'BUTTON' && el.textContent.includes('خيارات إضافية للتخصيص')
-      )[0];
-      assert.ok(expandOptionsBtn, 'Collapsible additional options button must render');
-      await env.clickElement(expandOptionsBtn);
-
-      // Select one letter tile ('ب') and assign it to 'alif' via batch toolbar
+      // Select one letter tile ('ب') directly in the unified table and assign it to 'alif' via batch toolbar
       const selectBaBtn = env.findElements(
         container,
         el => el.tagName === 'BUTTON' && el.getAttribute('aria-label')?.includes('باء')
@@ -812,8 +804,13 @@ describe('Batch 2 Supplemental Review: Consumers of updateActiveProfileRules', (
       assert.ok(batchSelect, 'Batch assign select must appear when letters are selected');
       await env.triggerReactChange(batchSelect, 'alif');
 
-      // On valid batch assign, selection clears and storage updates
-      assert.equal(selectBaBtn.getAttribute('aria-pressed'), 'false', 'Selection must clear after valid batch assign');
+      // On valid batch assign, selection clears (row moves from 'baa' into 'alif') and storage updates
+      const selectBaBtnAfter = env.findElements(
+        container,
+        el => el.tagName === 'BUTTON' && el.getAttribute('aria-label')?.includes('باء')
+      )[0];
+      assert.ok(selectBaBtnAfter);
+      assert.equal(selectBaBtnAfter.getAttribute('aria-pressed'), 'false', 'Selection must clear after valid batch assign');
       const storedAfterBatch = JSON.parse(env.localStorage.getItem(STORAGE_KEY_STANDARDS)!);
       assert.equal(storedAfterBatch.customProfiles.length, 1);
       assert.equal(storedAfterBatch.customProfiles[0].mappingRules['ب'].targetCategoryId, 'alif');
@@ -821,7 +818,7 @@ describe('Batch 2 Supplemental Review: Consumers of updateActiveProfileRules', (
       // Navigate to Researcher view -> Categories -> Open Add Category Modal
       const researcherEntryBtn = env.findElements(
         container,
-        el => el.tagName === 'BUTTON' && el.textContent.includes('الضبط المعياري للباحثين')
+        el => el.tagName === 'BUTTON' && el.textContent.includes('إعدادات الباحثين المتخصصين')
       )[0];
       assert.ok(researcherEntryBtn);
       await env.clickElement(researcherEntryBtn);
@@ -886,13 +883,6 @@ describe('Batch 2 Supplemental Review: Consumers of updateActiveProfileRules', (
       });
 
       // B1. Rejected Batch Assign MUST show cycleAlert and MUST NOT clear selectedLetters
-      const expandOptionsBtn2 = env.findElements(
-        container,
-        el => el.tagName === 'BUTTON' && el.textContent.includes('خيارات إضافية للتخصيص')
-      )[0];
-      assert.ok(expandOptionsBtn2);
-      await env.clickElement(expandOptionsBtn2);
-
       const selectBaBtn2 = env.findElements(
         container,
         el => el.tagName === 'BUTTON' && el.getAttribute('aria-label')?.includes('باء')
@@ -936,7 +926,7 @@ describe('Batch 2 Supplemental Review: Consumers of updateActiveProfileRules', (
       // B3. Rejected Add Category MUST keep modal open, preserve user inputs, and display engine error
       const researcherBtn2 = env.findElements(
         container,
-        el => el.tagName === 'BUTTON' && el.textContent.includes('الضبط المعياري للباحثين')
+        el => el.tagName === 'BUTTON' && el.textContent.includes('إعدادات الباحثين المتخصصين')
       )[0];
       await env.clickElement(researcherBtn2);
 

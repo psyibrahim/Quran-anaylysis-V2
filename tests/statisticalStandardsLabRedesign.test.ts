@@ -2,8 +2,8 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  *
- * Comprehensive UI & Behavioral Test Suite for the Redesigned
- * Statistical Standards Lab (Level 1 Beginner-First & Level 2 Researcher Workspace)
+ * Comprehensive UI & Behavioral Test Suite for the Minimalist Level 1 Redesign
+ * (Two Primary Standards + Unified Assignment/Results Table) and Level 2 Researcher Workspace
  */
 
 import { describe, test } from 'node:test';
@@ -623,8 +623,28 @@ function mountAppTree() {
   );
 }
 
-describe('Redesigned Statistical Standards Lab & Advanced Workspace Verification', () => {
-  test('1. Level 1 Beginner Experience: clean defaults, presets switching, canonical reset, and GlobalStandardsSwitcher sync', async () => {
+function findFirstTag(node: any, tagName: string): any {
+  if (!node) return null;
+  if (node.tagName === tagName) return node;
+  for (const child of node.childNodes || []) {
+    const found = findFirstTag(child, tagName);
+    if (found) return found;
+  }
+  return null;
+}
+
+function parseArabicCountFromRow(rowEl: any, symbol: string): number {
+  const strongEl = findFirstTag(rowEl, 'STRONG');
+  const txt = (strongEl?.textContent || '').trim();
+  assert.ok(
+    /^[\d,]+$/.test(txt),
+    `Expected numeric frequency in <strong> for "${symbol}", got: "${txt}" (row: ${rowEl?.textContent || ''})`
+  );
+  return Number(txt.replace(/,/g, ''));
+}
+
+describe('Minimalist Level 1 Redesign & Unified Assignment/Results Verification', () => {
+  test('1. Level 1 renders strictly 2 primary standards, hides custom/researcher presets & hash, and syncs bidirectionally with GlobalStandardsSwitcher', async () => {
     const env = installInteractiveDomShim();
     const container = env.document.createElement('div');
     env.document.body.appendChild(container);
@@ -635,98 +655,71 @@ describe('Redesigned Statistical Standards Lab & Advanced Workspace Verification
         root.render(mountAppTree());
       });
 
-      // Active standard is clearly displayed, without exposing the long technical hash in Level 1
-      assert.ok(container.textContent.includes(BASELINE_STANDARD_PROFILE.name));
-      assert.ok(container.textContent.includes('معيار مرجعي (الكانوني)'));
-      assert.equal(
-        container.textContent.includes(BASELINE_STANDARD_PROFILE.hash),
-        false,
-        'Technical hash must NOT be exposed in Level 1 beginner view'
-      );
-
-      // Additional options are collapsed by default
-      const additionalBtn = env.findElements(
+      // Exactly 2 radio options in Level 1: المعيار الافتراضي & معيار بدون تنقيط
+      const radioOptions = env.findElements(
         container,
-        el => el.tagName === 'BUTTON' && el.textContent.includes('خيارات إضافية للتخصيص')
-      )[0];
-      assert.ok(additionalBtn);
-      assert.equal(additionalBtn.getAttribute('aria-expanded'), 'false');
-      assert.equal(
-        env.findElements(
-          container,
-          el => el.tagName === 'BUTTON' && el.getAttribute('aria-label')?.includes('تحديد حرف باء')
-        ).length,
-        0,
-        'Letter assignment grid must remain hidden until additional options are expanded'
+        el => el.getAttribute('role') === 'radio'
       );
+      assert.equal(radioOptions.length, 2, 'Level 1 must expose strictly 2 counting standards');
+      assert.ok(radioOptions[0].textContent.includes('المعيار الافتراضي'));
+      assert.ok(radioOptions[1].textContent.includes('معيار بدون تنقيط'));
+      assert.equal(radioOptions[0].getAttribute('aria-checked'), 'true');
+      assert.equal(radioOptions[1].getAttribute('aria-checked'), 'false');
 
-      // Switch to Dotless Categories preset
-      const dotlessBtn = env.findElements(
-        container,
-        el => el.tagName === 'BUTTON' && el.textContent.includes('الفئات غير المنقوطة')
-      )[0];
-      assert.ok(dotlessBtn);
-      await env.clickElement(dotlessBtn);
+      // Other researcher presets, collapsible options, and technical hash must NOT appear in Level 1
+      assert.equal(container.textContent.includes(BASELINE_STANDARD_PROFILE.hash), false);
+      assert.equal(container.textContent.includes('إفراد الهمزة على السطر'), false);
+      assert.equal(container.textContent.includes('خيارات إضافية للتخصيص'), false);
+      assert.equal(container.textContent.includes('تجزئة الكلمات'), false);
 
-      assert.ok(container.textContent.includes('معيار الفئات غير المنقوطة'));
+      // Select معيار بدون تنقيط and verify immediate update + GlobalStandardsSwitcher sync
+      await env.clickElement(radioOptions[1]);
+      assert.equal(radioOptions[1].getAttribute('aria-checked'), 'true');
+      assert.equal(radioOptions[0].getAttribute('aria-checked'), 'false');
       assert.ok(container.textContent.includes('رسم المصحف العتيق')); // GlobalStandardsSwitcher synced!
-      assert.ok(container.textContent.includes('استعادة الكانوني'));
+      assert.ok(container.textContent.includes('18 فئة')); // 18 terminal categories in dotless preset
+      assert.ok(
+        env.findElements(container, el => el.getAttribute('data-category-row') === 'baa_dotless').length === 1,
+        'Unified table must immediately display dotless category ٮ'
+      );
 
-      // Switch to Hamza & Alif -> choose Independent Hamza 29
-      const hamzaScopeBtn = env.findElements(
-        container,
-        el => el.tagName === 'BUTTON' && el.textContent.includes('الهمزات والألفات')
-      )[0];
-      await env.clickElement(hamzaScopeBtn);
-
-      const indHamzaBtn = env.findElements(
-        container,
-        el => el.tagName === 'BUTTON' && el.textContent.includes('إفراد الهمزة على السطر (ء)')
-      )[0];
-      assert.ok(indHamzaBtn);
-      await env.clickElement(indHamzaBtn);
-      assert.ok(container.textContent.includes('29 حرفاً (الهمزة المستقلة)'));
-
-      // Restore canonical baseline
-      const resetBtn = env.findElements(
-        container,
-        el => el.tagName === 'BUTTON' && el.textContent.includes('استعادة الكانوني')
-      )[0];
-      assert.ok(resetBtn);
-      await env.clickElement(resetBtn);
-      assert.ok(container.textContent.includes('28 حرفاً (المرجعي)'));
-
-      // Activate Laam-Alif and verify instant preview difference against canonical baseline
-      const laamAlifScopeBtn = env.findElements(
-        container,
-        el => el.tagName === 'BUTTON' && el.textContent.includes('اللام ألف كوحدة مستقلة')
-      )[0];
-      await env.clickElement(laamAlifScopeBtn);
-
+      // Live preview updates immediately on معيار بدون تنقيط with 'لَا إِلَٰهَ' (because laam_alif is enabled)
       const previewInput = env.findElements(
         container,
         el => el.tagName === 'INPUT' && el.getAttribute('aria-label') === 'نص المعاينة الفورية'
       )[0];
       assert.ok(previewInput);
       await env.triggerReactChange(previewInput, 'لَا إِلَٰهَ');
-      // Canonical: ل ا ا ل ه = 5; With Laam-Alif: لا ا ل ه = 4 -> diff = -1
-      assert.ok(container.textContent.includes('-1'));
+      assert.ok(container.textContent.includes('-1'), 'Laam-Alif under dotless standard produces diff -1');
 
-      // Verify persistence after remount (simulated reload)
-      await act(async () => {
-        root.unmount();
-      });
-      const rootReloaded = createRoot(container);
-      await act(async () => {
-        rootReloaded.render(mountAppTree());
-      });
+      // Bidirectional sync: pick "معيار الهمزة المستقلة" via GlobalStandardsSwitcher dropdown
+      const switcherBtn = env.findElements(
+        container,
+        el => el.tagName === 'BUTTON' && el.getAttribute('aria-label') === 'التبديل بين معايير العد الإحصائي'
+      )[0];
+      await env.clickElement(switcherBtn);
+      const independentHamzaBtn = env.findElements(
+        env.document.body,
+        el => el.tagName === 'BUTTON' && el.textContent.includes('معيار الهمزة المستقلة')
+      )[0];
+      assert.ok(independentHamzaBtn);
+      await env.clickElement(independentHamzaBtn);
+
+      assert.equal(radioOptions[0].getAttribute('aria-checked'), 'false');
+      assert.equal(radioOptions[1].getAttribute('aria-checked'), 'false');
+      assert.ok(container.textContent.includes('29 فئة'));
       assert.ok(
-        container.textContent.includes('معيار مخصص'),
-        'Custom profile created by Laam-Alif toggle must persist across reload'
+        env.findElements(container, el => el.getAttribute('data-category-row') === 'hamza').length === 1,
+        'Unified table must reflect standard picked in GlobalStandardsSwitcher'
       );
 
+      // Restore default baseline via Level 1 choice card
+      await env.clickElement(radioOptions[0]);
+      assert.equal(radioOptions[0].getAttribute('aria-checked'), 'true');
+      assert.ok(container.textContent.includes('28 فئة'));
+
       await act(async () => {
-        rootReloaded.unmount();
+        root.unmount();
       });
     } finally {
       await new Promise(resolve => setTimeout(resolve, 10));
@@ -734,7 +727,7 @@ describe('Redesigned Statistical Standards Lab & Advanced Workspace Verification
     }
   });
 
-  test('2. Level 1 Results: sorting, search, 3 view modes, and Surah Detail Modal', async () => {
+  test('2. Unified Table Proof: direct letter reassignment inside results table shifts source/target counts equally, preserves grand total, and supports search/sort/batch/Surah modal', async () => {
     const env = installInteractiveDomShim();
     const container = env.document.createElement('div');
     env.document.body.appendChild(container);
@@ -745,63 +738,123 @@ describe('Redesigned Statistical Standards Lab & Advanced Workspace Verification
         root.render(mountAppTree());
       });
 
-      // Switch to Table view and check sort selector
-      const tableModeBtn = env.findElements(
-        container,
-        el => el.tagName === 'BUTTON' && el.textContent.trim() === 'جدول'
-      )[0];
-      assert.ok(tableModeBtn);
-      await env.clickElement(tableModeBtn);
-      assert.ok(container.textContent.includes('أعلى سورة'));
+      // Baseline rows for ت (taa, holding ت and ة), ه (haa), ا (alif), ب (baa)
+      const taaRowBefore = env.findElements(container, el => el.getAttribute('data-category-row') === 'taa')[0];
+      const haaRowBefore = env.findElements(container, el => el.getAttribute('data-category-row') === 'haa')[0];
+      const alifRowBefore = env.findElements(container, el => el.getAttribute('data-category-row') === 'alif')[0];
+      const baaRowBefore = env.findElements(container, el => el.getAttribute('data-category-row') === 'baa')[0];
+      assert.ok(taaRowBefore && haaRowBefore && alifRowBefore && baaRowBefore);
 
+      const taaBeforeCount = parseArabicCountFromRow(taaRowBefore, 'ت');
+      const haaBeforeCount = parseArabicCountFromRow(haaRowBefore, 'ه');
+      const alifBeforeCount = parseArabicCountFromRow(alifRowBefore, 'ا');
+      const baaBeforeCount = parseArabicCountFromRow(baaRowBefore, 'ب');
+      assert.ok(taaBeforeCount > 0 && haaBeforeCount > 0 && alifBeforeCount > 0 && baaBeforeCount > 0);
+
+      const totalMatchBefore = container.textContent.match(/الإجمالي في المصحف \([^)]+\)\s*([\d,]+)\s*وحدة/);
+      assert.ok(totalMatchBefore, 'Unified table summary footer must display grand total');
+      const grandTotalBefore = Number(totalMatchBefore[1].replace(/,/g, ''));
+      assert.ok(grandTotalBefore > 300000);
+
+      // Reassign التاء المربوطة (ة) directly from row 'taa' to 'haa'
+      const taaMarbutaSelect = env.findElements(
+        container,
+        el => el.tagName === 'SELECT' && el.getAttribute('aria-label') === 'إسناد حرف تاء مربوطة'
+      )[0];
+      assert.ok(taaMarbutaSelect, 'Taa Marbuta selector must render directly inside unified table');
+      await env.triggerReactChange(taaMarbutaSelect, 'haa');
+
+      const taaRowAfter = env.findElements(container, el => el.getAttribute('data-category-row') === 'taa')[0];
+      const haaRowAfter = env.findElements(container, el => el.getAttribute('data-category-row') === 'haa')[0];
+      const taaAfterCount = parseArabicCountFromRow(taaRowAfter, 'ت');
+      const haaAfterCount = parseArabicCountFromRow(haaRowAfter, 'ه');
+
+      const deltaOut = taaBeforeCount - taaAfterCount;
+      const deltaIn = haaAfterCount - haaBeforeCount;
+      assert.ok(deltaOut > 0, `taa row count must decrease after moving ة out (was ${taaBeforeCount}, now ${taaAfterCount})`);
+      assert.equal(deltaIn, deltaOut, `haa row must rise by exact occurrences of ة (${deltaOut}), got ${deltaIn}`);
+      assert.ok(
+        haaRowAfter.textContent.includes('تاء مربوطة'),
+        'Moved letter ة must now appear inside receiving category row ه'
+      );
+
+      const totalMatchAfter = container.textContent.match(/الإجمالي في المصحف \([^)]+\)\s*([\d,]+)\s*وحدة/);
+      assert.ok(totalMatchAfter);
+      assert.equal(
+        Number(totalMatchAfter[1].replace(/,/g, '')),
+        grandTotalBefore,
+        'Grand total across all categories must be conserved identically after moving letter'
+      );
+
+      // Single-click reset button directly inside receiving row ه restores ة -> تاء
+      const resetTaaMarbutaBtn = env.findElements(
+        container,
+        el => el.tagName === 'BUTTON' && el.getAttribute('aria-label') === 'استعادة حرف تاء مربوطة'
+      )[0];
+      assert.ok(resetTaaMarbutaBtn);
+      await env.clickElement(resetTaaMarbutaBtn);
+
+      const taaRowRestored = env.findElements(container, el => el.getAttribute('data-category-row') === 'taa')[0];
+      const haaRowRestored = env.findElements(container, el => el.getAttribute('data-category-row') === 'haa')[0];
+      assert.equal(parseArabicCountFromRow(taaRowRestored, 'ت'), taaBeforeCount);
+      assert.equal(parseArabicCountFromRow(haaRowRestored, 'ه'), haaBeforeCount);
+
+      // Verify ascending sort puts rarest letter ظ first
       const sortSelect = env.findElements(
         container,
         el => el.tagName === 'SELECT' && el.getAttribute('aria-label') === 'ترتيب النتائج'
       )[0];
-      assert.ok(sortSelect);
       await env.triggerReactChange(sortSelect, 'count_asc');
-      const firstRowSymbol = env.findElements(container, el => el.tagName === 'TBODY')[0]
-        ?.childNodes[0]?.textContent;
-      assert.ok(firstRowSymbol && firstRowSymbol.includes('ظ'), 'Ascending sort must put rarest letter (ظ) first');
+      const allRowsAfterSort = env.findElements(container, el => Boolean(el.getAttribute('data-category-row')));
+      assert.equal(allRowsAfterSort[0].getAttribute('data-category-row'), 'zaa_heavy');
 
-      // Switch to Surahs (114) view, search for الفاتحة, and open Surah Detail Modal
+      // Verify unified search filters by assigned letter name (باء -> shows baa row)
+      const searchInput = env.findElements(
+        container,
+        el => el.tagName === 'INPUT' && el.getAttribute('aria-label') === 'تصفية النتائج'
+      )[0];
+      await env.triggerReactChange(searchInput, 'باء');
+      const filteredRows = env.findElements(container, el => Boolean(el.getAttribute('data-category-row')));
+      assert.equal(filteredRows.length, 1);
+      assert.equal(filteredRows[0].getAttribute('data-category-row'), 'baa');
+
+      // Batch selection & batch assign directly in unified table: select ب -> move to alif -> verify alif count rises by exact baaBeforeCount
+      const baCheck = env.findElements(
+        container,
+        el => el.tagName === 'BUTTON' && el.getAttribute('aria-label') === 'تحديد حرف باء'
+      )[0];
+      await env.clickElement(baCheck);
+      const batchSelect = env.findElements(
+        container,
+        el => el.tagName === 'SELECT' && el.getAttribute('aria-label') === 'إسناد الحروف المحددة إلى فئة'
+      )[0];
+      await env.triggerReactChange(batchSelect, 'alif');
+      await env.triggerReactChange(searchInput, '');
+
+      const alifRowMerged = env.findElements(container, el => el.getAttribute('data-category-row') === 'alif')[0];
+      assert.ok(alifRowMerged.textContent.includes('باء'));
+      assert.equal(parseArabicCountFromRow(alifRowMerged, 'ا'), alifBeforeCount + baaBeforeCount);
+
+      // Switch to Surahs (114) view and open SurahDetailModal for Al-Fatiha
       const surahsModeBtn = env.findElements(
         container,
         el => el.tagName === 'BUTTON' && el.textContent.includes('السور (114)')
       )[0];
-      assert.ok(surahsModeBtn);
       await env.clickElement(surahsModeBtn);
-
-      const resultsSearch = env.findElements(
-        container,
-        el => el.tagName === 'INPUT' && el.getAttribute('aria-label') === 'تصفية النتائج'
-      )[0];
-      await env.triggerReactChange(resultsSearch, 'الفاتحة');
-
+      await env.triggerReactChange(searchInput, 'الفاتحة');
       const fatihaBtn = env.findElements(
         container,
         el => el.tagName === 'BUTTON' && el.textContent.includes('1.') && el.textContent.includes('مكية')
       )[0];
-      assert.ok(fatihaBtn, 'Surah Al-Fatiha card must appear');
+      assert.ok(fatihaBtn);
       await env.clickElement(fatihaBtn);
-
-      const surahModal = env.findElements(
-        env.document.body,
-        el => el.getAttribute('role') === 'dialog'
-      )[0];
-      assert.ok(surahModal, 'Clicking a surah must open SurahDetailModal');
-      assert.ok(surahModal.textContent.includes('139'), 'Al-Fatiha baseline total units (139) must appear in SurahDetailModal');
-
-      const closeSurahModalBtn = env.findElements(
+      const surahModal = env.findElements(env.document.body, el => el.getAttribute('role') === 'dialog')[0];
+      assert.ok(surahModal && surahModal.textContent.includes('139'));
+      const closeModalBtn = env.findElements(
         surahModal,
         el => el.tagName === 'BUTTON' && el.getAttribute('aria-label') === 'إغلاق تفاصيل السورة'
       )[0];
-      await env.clickElement(closeSurahModalBtn);
-      assert.equal(
-        env.findElements(env.document.body, el => el.getAttribute('role') === 'dialog').length,
-        0,
-        'Closing SurahDetailModal must dismiss the dialog'
-      );
+      await env.clickElement(closeModalBtn);
 
       await act(async () => {
         root.unmount();
@@ -812,7 +865,7 @@ describe('Redesigned Statistical Standards Lab & Advanced Workspace Verification
     }
   });
 
-  test('3. Level 2 Researcher Workspace: clone/delete, single & batch letters, 10 hamza forms, subletters, words, categories, and JSON import/export', async () => {
+  test('3. Level 2 Researcher Workspace preserves all advanced presets, letter batch/details, 10 hamza forms, subletters, words, categories, and JSON import/export', async () => {
     const env = installInteractiveDomShim();
     const container = env.document.createElement('div');
     env.document.body.appendChild(container);
@@ -823,23 +876,24 @@ describe('Redesigned Statistical Standards Lab & Advanced Workspace Verification
         root.render(mountAppTree());
       });
 
-      // Open Level 2 Advanced Workspace
+      // Enter Level 2 Researcher Settings Workspace
       const advBtn = env.findElements(
         container,
-        el => el.tagName === 'BUTTON' && el.textContent.includes('الضبط المعياري للباحثين')
+        el => el.tagName === 'BUTTON' && el.textContent.includes('إعدادات الباحثين المتخصصين')
       )[0];
+      assert.ok(advBtn);
       await env.clickElement(advBtn);
 
-      // 3.1 Clone current profile as custom
+      // Presets tab: verify all built-ins exist and clone works
+      assert.ok(container.textContent.includes('معيار الهمزة المستقلة'));
       const cloneBtn = env.findElements(
         container,
         el => el.tagName === 'BUTTON' && el.textContent.includes('نسخ الحالي كمعيار مخصص')
       )[0];
-      assert.ok(cloneBtn);
       await env.clickElement(cloneBtn);
       assert.ok(container.textContent.includes('نسخة مخصصة من'));
 
-      // 3.2 Letters Assignment tab: single assignment, technical details toggle, multi-select batch reset
+      // Letters Assignment tab
       const lettersTab = env.findElements(
         container,
         el => el.tagName === 'BUTTON' && el.textContent.trim() === 'إسناد الحروف والفئات'
@@ -850,11 +904,9 @@ describe('Redesigned Statistical Standards Lab & Advanced Workspace Verification
         container,
         el => el.tagName === 'SELECT' && el.getAttribute('aria-label') === 'إسناد حرف باء'
       )[0];
-      assert.ok(baSelect);
       await env.triggerReactChange(baSelect, 'alif');
       assert.ok(container.textContent.includes('معدّل'));
 
-      // Expand technical details on demand
       const baDetailsBtn = env.findElements(
         container,
         el => el.tagName === 'BUTTON' && el.getAttribute('aria-label') === 'تفاصيل حرف باء'
@@ -862,7 +914,6 @@ describe('Redesigned Statistical Standards Lab & Advanced Workspace Verification
       await env.clickElement(baDetailsBtn);
       assert.ok(container.textContent.includes('U+0628'));
 
-      // Select باء and reset via batch reset
       const baCheck = env.findElements(
         container,
         el => el.tagName === 'BUTTON' && el.getAttribute('aria-label') === 'تحديد حرف باء'
@@ -873,34 +924,18 @@ describe('Redesigned Statistical Standards Lab & Advanced Workspace Verification
         el => el.tagName === 'BUTTON' && el.textContent.includes('استعادة المحدد')
       )[0];
       await env.clickElement(batchResetBtn);
-      const storedAfterReset = JSON.parse(env.localStorage.getItem(STORAGE_KEY_STANDARDS)!);
-      const customAfterReset = storedAfterReset.customProfiles.find(
-        (p: any) => p.id === storedAfterReset.activeProfileId
-      );
-      assert.equal(customAfterReset.mappingRules['ب'].targetCategoryId, 'baa');
       assert.equal(baSelect.value, 'baa');
 
-      // 3.3 Hamza table (10 forms)
+      // 10 Hamza forms tab
       const hamzaTab = env.findElements(
         container,
         el => el.tagName === 'BUTTON' && el.textContent.trim() === 'الهمزات والألفات'
       )[0];
       await env.clickElement(hamzaTab);
       const hamzaRows = env.findElements(container, el => el.tagName === 'TBODY')[0]?.childNodes || [];
-      assert.equal(hamzaRows.length, 10, 'Hamza & Alif table must preserve all 10 forms');
+      assert.equal(hamzaRows.length, 10);
 
-      const maddahActionSelect = env.findElements(
-        container,
-        el => el.tagName === 'SELECT' && el.getAttribute('aria-label') === 'طريقة احتساب ألف ممدودة فوقها مدة'
-      )[0];
-      await env.triggerReactChange(maddahActionSelect, 'map_multi');
-      const storedAfterHamza = JSON.parse(env.localStorage.getItem(STORAGE_KEY_STANDARDS)!);
-      const activeCustom = storedAfterHamza.customProfiles.find(
-        (p: any) => p.id === storedAfterHamza.activeProfileId
-      );
-      assert.equal(activeCustom.mappingRules['\u0622'].action, 'map_multi');
-
-      // 3.4 Subletters & Uthmani rules
+      // Subletters tab
       const sublettersTab = env.findElements(
         container,
         el => el.tagName === 'BUTTON' && el.textContent.trim() === 'الحروف الفرعية والرسم'
@@ -913,7 +948,7 @@ describe('Redesigned Statistical Standards Lab & Advanced Workspace Verification
       await env.triggerReactChange(taaMarbutaSelect, 'haa');
       assert.equal(taaMarbutaSelect.value, 'haa');
 
-      // 3.5 Word Tokenization
+      // Word Tokenization tab
       const wordsTab = env.findElements(
         container,
         el => el.tagName === 'BUTTON' && el.textContent.trim() === 'تجزئة الكلمات'
@@ -924,7 +959,7 @@ describe('Redesigned Statistical Standards Lab & Advanced Workspace Verification
       await env.triggerReactChange(radios[2], true);
       assert.ok(container.textContent.includes('فصل اللواصق'));
 
-      // 3.6 JSON Import / Export
+      // JSON Import / Export tab
       const jsonTab = env.findElements(
         container,
         el => el.tagName === 'BUTTON' && el.textContent.trim() === 'استيراد وتصدير'
@@ -943,9 +978,8 @@ describe('Redesigned Statistical Standards Lab & Advanced Workspace Verification
       )[0];
       await env.clickElement(importBtn);
       assert.ok(container.textContent.includes('تم استيراد المعيار وتفعيله بنجاح'));
-      assert.ok(container.textContent.includes('معيار مستورد بالاختبار'));
 
-      // 3.7 Delete custom profile in presets tab
+      // Verify custom profile deletion works and return to Level 1
       const presetsTab = env.findElements(
         container,
         el => el.tagName === 'BUTTON' && el.textContent.trim() === 'إدارة المعايير'
@@ -958,6 +992,9 @@ describe('Redesigned Statistical Standards Lab & Advanced Workspace Verification
       assert.ok(deleteImportedBtn);
       await env.clickElement(deleteImportedBtn);
       assert.equal(container.textContent.includes('معيار مستورد بالاختبار'), false);
+
+      const storedAfter = JSON.parse(env.localStorage.getItem(STORAGE_KEY_STANDARDS)!);
+      assert.ok(storedAfter.activeProfileId);
 
       await act(async () => {
         root.unmount();

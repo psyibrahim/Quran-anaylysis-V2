@@ -2,22 +2,20 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  *
- * Statistical Standards Laboratory (غرفة المعايير الإحصائية)
- * Minimalist, two-level architecture:
- * - Level 1 (Default): Beginner-friendly active standard summary, 5 counting methods,
- *   collapsible additional options, live text preview, and readable Quranic results
- *   (cards, table, and 114 surahs with detail modal).
- * - Level 2 (Advanced): Dedicated ResearcherSettingsView workspace.
- * Both levels read/write exclusively through StatisticalStandardsContext.
+ * Statistical Standards Laboratory (مختبر المعايير الإحصائية)
+ * Minimalist Level 1 & Researcher Level 2 Architecture:
+ * - Level 1 (Default): Displays only 2 primary standards (المعيار الافتراضي & معيار بدون تنقيط),
+ *   compact live preview, and a single Unified Category + Letter Assignment + Quran Frequency table.
+ * - Level 2 (Advanced): Full ResearcherSettingsView workspace with all presets, custom profiles,
+ *   10-form Hamza table, subletters, word tokenization, categories registry, and JSON import/export.
+ * Both levels use StatisticalStandardsContext as the single source of truth.
  */
 
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   SlidersHorizontal,
   RotateCcw,
   Search,
-  ChevronDown,
-  ChevronUp,
   ArrowLeft,
   X,
   Check,
@@ -29,18 +27,14 @@ import { useQuranCorpus } from '../context/QuranCorpusContext';
 import {
   StatisticalCategory,
   StatisticalMappingRule,
-  WordStatisticalRules,
 } from '../types/statisticalStandards';
 import {
   BASELINE_STANDARD_PROFILE,
+  DOTLESS_CATEGORIES_PROFILE,
   analyzeTextWithStandard,
   getAvailableTargetCategories,
   getTerminalCategories,
   validateMappingChain,
-  tokenizeStatisticalUnits,
-  tokenizeOriginalQuranWords,
-  isAnalyticalSplitActive,
-  getWordTokenizationLabel,
 } from '../utils/statisticalStandardsEngine';
 import { getEffectiveSurahsAndStats } from '../utils/statisticalStandardsIntegration';
 import { getSharedSearchEngine, parseSearchQuery } from '../search';
@@ -49,84 +43,26 @@ import {
   formatSurahName,
   getCleanSurahName,
 } from '../utils/arabic';
-import { ResearchCard } from './ui/ResearchCard';
 import { ResearchButton } from './ui/ResearchButton';
 import { SegmentedControl } from './ui/SegmentedControl';
 import {
   ResearcherSettingsView,
   ResearcherSectionId,
 } from './standards/ResearcherSettingsView';
-import { LetterAssignmentEditor } from './standards/LetterAssignmentEditor';
+import {
+  UnifiedCategoryTable,
+  UnifiedSortMode,
+} from './standards/UnifiedCategoryTable';
 import { SurahDetailModal } from './standards/SurahDetailModal';
 import {
   ALL_LETTERS_ASSIGNMENT_LIST,
-  CountingScopeType,
   SAMPLE_QURANIC_WORDS,
-  deriveCountingScopeFromProfile,
-  getProfileOriginLabel,
-  getSimpleProfileSummary,
 } from './standards/constants';
 
 type LabViewMode = 'workflow' | 'researcher';
-type CategorySortMode = 'count_desc' | 'count_asc' | 'alphabetical';
+type UnifiedViewMode = 'unified' | 'surahs';
 type SurahSortMode = 'number_asc' | 'units_desc' | 'units_asc';
 type SurahOriginFilter = 'all' | 'meccan' | 'medinan';
-
-const COUNTING_METHODS: {
-  id: CountingScopeType;
-  title: string;
-  shortDesc: string;
-  sampleGlyph: string;
-}[] = [
-  {
-    id: 'alphabet_28',
-    title: 'الحروف الهجائية الـ28',
-    shortDesc: 'العدّ القياسي لحروف العربية دون دمج أو تفكيك.',
-    sampleGlyph: 'ا ب ت',
-  },
-  {
-    id: 'phonetic_categories',
-    title: 'الفئات غير المنقوطة',
-    shortDesc: 'دمج الحروف المتشابهة في الرسم بلا نقاط وتفعيل «لا».',
-    sampleGlyph: 'ٮ ى ڡ',
-  },
-  {
-    id: 'hamza_alif',
-    title: 'الهمزات والألفات',
-    shortDesc: 'ضبط طريقة احتساب الهمزة (ء) وهمزات الألف والواو والياء.',
-    sampleGlyph: 'ء أ إ آ',
-  },
-  {
-    id: 'laam_alif',
-    title: 'اللام ألف كوحدة مستقلة',
-    shortDesc: 'احتساب «لا» داخل الكلمة وحدةً واحدة بدل حرفين.',
-    sampleGlyph: 'لا',
-  },
-  {
-    id: 'custom_standards',
-    title: 'المعايير المخصصة',
-    shortDesc: 'استخدام معيار محفوظ أو تعديل الحروف والقواعد بنفسك.',
-    sampleGlyph: '⚙',
-  },
-];
-
-const HAMZA_PRESET_CHOICES = [
-  {
-    id: 'preset_independent_hamza_29',
-    title: 'إفراد الهمزة على السطر (ء) — 29 فئة',
-    desc: 'تُعدّ الهمزة المفردة (ء) كحرف مستقل، وتبقى (ؤ، ئ، أ، إ) على مقاعدها.',
-  },
-  {
-    id: 'preset_hamza_by_seat',
-    title: 'الهمزة بحسب المقعد — 29 فئة',
-    desc: 'تفصل (ء) وحدها، وتُسند (ؤ ← و) و(ئ ← ي) و(أ، إ ← ا) بحسب الرسم.',
-  },
-  {
-    id: 'preset_unified_alif_family',
-    title: 'توحيد كل الهمزات مع الألف — 28 فئة',
-    desc: 'تُجمع كل صور الهمزة (ء، أ، إ، آ، ؤ، ئ، ٱ) داخل فئة الألف الواحدة.',
-  },
-];
 
 export const StatisticalStandardsLab: React.FC = () => {
   const { theme } = useTheme();
@@ -134,7 +70,6 @@ export const StatisticalStandardsLab: React.FC = () => {
 
   const {
     activeProfile,
-    customProfiles,
     isBaselineActive,
     setActiveProfileId,
     updateActiveProfileRules,
@@ -154,36 +89,18 @@ export const StatisticalStandardsLab: React.FC = () => {
   const [researcherInitialSection, setResearcherInitialSection] =
     useState<ResearcherSectionId>('presets');
 
-  // Counting scope synced with activeProfile
-  const [countingScope, setCountingScope] = useState<CountingScopeType>(() =>
-    deriveCountingScopeFromProfile(activeProfile)
-  );
-  const skipNextScopeSyncRef = useRef(false);
-
-  useEffect(() => {
-    if (skipNextScopeSyncRef.current) {
-      skipNextScopeSyncRef.current = false;
-      return;
-    }
-    setCountingScope(deriveCountingScopeFromProfile(activeProfile));
-  }, [activeProfile]);
-
-  // Collapsible additional options in Level 1 (closed by default for minimalism)
-  const [showAdditionalOptions, setShowAdditionalOptions] = useState(false);
-
   // Instant text preview state
   const [previewInputText, setPreviewInputText] = useState<string>(
     'قُلْ هُوَ ٱللَّهُ أَحَدٌ ٱللَّهُ ٱلصَّمَدُ'
   );
-  const [showPreviewBreakdown, setShowPreviewBreakdown] = useState(false);
 
-  // Results state (Cards, Table, Surahs 114)
-  const [resultsViewMode, setResultsViewMode] = useState<
-    'grid' | 'table' | 'surahs'
-  >('grid');
+  // Unified workspace state
+  const [resultsViewMode, setResultsViewMode] =
+    useState<UnifiedViewMode>('unified');
   const [resultsSearchQuery, setResultsSearchQuery] = useState('');
   const [categorySortMode, setCategorySortMode] =
-    useState<CategorySortMode>('count_desc');
+    useState<UnifiedSortMode>('count_desc');
+  const [filterModifiedOnly, setFilterModifiedOnly] = useState(false);
   const [surahSortMode, setSurahSortMode] =
     useState<SurahSortMode>('number_asc');
   const [surahOriginFilter, setSurahOriginFilter] =
@@ -192,7 +109,7 @@ export const StatisticalStandardsLab: React.FC = () => {
     null
   );
 
-  // New Category Modal State (shared with Level 2)
+  // New Category Modal State (opened from Level 2 ResearcherSettingsView)
   const [showNewCatModal, setShowNewCatModal] = useState(false);
   const [newCatId, setNewCatId] = useState('');
   const [newCatLabel, setNewCatLabel] = useState('');
@@ -202,7 +119,7 @@ export const StatisticalStandardsLab: React.FC = () => {
 
   const [cycleAlert, setCycleAlert] = useState<string | null>(null);
 
-  // Dynamic Quran statistics under active profile
+  // Dynamic Quran statistics under active profile (Single Source of Truth)
   const effectiveResult = useMemo(() => {
     return getEffectiveSurahsAndStats(
       corpus,
@@ -212,14 +129,6 @@ export const StatisticalStandardsLab: React.FC = () => {
       activeMushaf
     );
   }, [corpus, baseSurahs, baseLetterStats, activeProfile, activeMushaf]);
-
-  const isLaamAlifEnabled = useMemo(() => {
-    return (
-      activeProfile.contextualRules.find(
-        (r) => r.id === 'rule_laam_alif' || r.type === 'laam_alif'
-      )?.enabled ?? false
-    );
-  }, [activeProfile.contextualRules]);
 
   const availableCategories = useMemo(
     () => getAvailableTargetCategories(activeProfile),
@@ -231,13 +140,29 @@ export const StatisticalStandardsLab: React.FC = () => {
     [activeProfile]
   );
 
+  const baselineTerminalCount = useMemo(
+    () => getTerminalCategories(BASELINE_STANDARD_PROFILE).length,
+    []
+  );
+
+  const dotlessTerminalCount = useMemo(
+    () => getTerminalCategories(DOTLESS_CATEGORIES_PROFILE).length,
+    []
+  );
+
+  const isDefaultSelected =
+    activeProfile.id === BASELINE_STANDARD_PROFILE.id && isBaselineActive;
+  const isDotlessSelected =
+    activeProfile.id === DOTLESS_CATEGORIES_PROFILE.id;
+
   const modifiedLettersCount = useMemo(() => {
+    if (activeProfile.isBuiltIn) return 0;
     return ALL_LETTERS_ASSIGNMENT_LIST.filter((item) => {
       const currentRule = activeProfile.mappingRules[item.code];
       const currentCatId = currentRule?.targetCategoryId || item.defaultCat;
       return currentCatId !== item.defaultCat;
     }).length;
-  }, [activeProfile.mappingRules]);
+  }, [activeProfile.isBuiltIn, activeProfile.mappingRules]);
 
   const totalQuranUnits = useMemo(() => {
     return Object.values(effectiveResult.letterStats.globalStats).reduce(
@@ -256,29 +181,16 @@ export const StatisticalStandardsLab: React.FC = () => {
     [previewInputText]
   );
 
-  const previewCategoryBreakdown = useMemo(() => {
-    return Object.entries(previewResult.categoryCounts)
-      .filter(([, count]) => Number(count) > 0)
-      .map(([catId, count]) => {
-        const cat = availableCategories.find((c) => c.id === catId);
-        return {
-          id: catId,
-          symbol: cat?.symbol || catId,
-          label: cat?.label || catId,
-          count: Number(count),
-        };
-      })
-      .sort((a, b) => b.count - a.count);
-  }, [previewResult.categoryCounts, availableCategories]);
+  const diffUnits = previewResult.totalUnits - baselineResult.totalUnits;
 
-  // Rule mutation helpers (always go through StatisticalStandardsContext)
+  // Rule mutation helpers (exclusively through StatisticalStandardsContext)
   const handleUpdateRule = (
     sourceGrapheme: string,
     updates: Partial<StatisticalMappingRule>
   ) => {
     if (
       updates.targetCategoryId &&
-      updates.targetCategoryId !== updates.sourceGrapheme
+      updates.targetCategoryId !== sourceGrapheme
     ) {
       const validation = validateMappingChain(
         sourceGrapheme,
@@ -303,104 +215,20 @@ export const StatisticalStandardsLab: React.FC = () => {
         description: '',
       };
 
-      const updatedRule: StatisticalMappingRule = {
-        ...existing,
-        ...updates,
-      };
-
-      const shouldSyncMaddahRule =
-        sourceGrapheme === '\u0622' && updates.action !== undefined;
-      const maddahEnabled = updates.action === 'map_multi';
-      const nextContextualRules = shouldSyncMaddahRule
-        ? prev.contextualRules.some(
-            (r) =>
-              r.id === 'rule_maddah_expansion' || r.type === 'maddah_expansion'
-          )
-          ? prev.contextualRules.map((r) =>
-              r.id === 'rule_maddah_expansion' || r.type === 'maddah_expansion'
-                ? { ...r, enabled: maddahEnabled }
-                : r
-            )
-          : [
-              ...prev.contextualRules,
-              {
-                id: 'rule_maddah_expansion',
-                name: 'فك الألف الممدودة (آ)',
-                description:
-                  'تفكيك رمز المدة فوق الألف إلى وحدتي ألف متتابعتين [ا, ا]',
-                type: 'maddah_expansion' as const,
-                enabled: maddahEnabled,
-                order: 3,
-              },
-            ]
-        : prev.contextualRules;
-
       return {
         ...prev,
         mappingRules: {
           ...prev.mappingRules,
-          [sourceGrapheme]: updatedRule,
+          [sourceGrapheme]: {
+            ...existing,
+            ...updates,
+          },
         },
-        contextualRules: nextContextualRules,
       };
     });
 
     if (!result.success) {
-      setCycleAlert(result.error || 'تعذر حفظ تعديل القاعدة الإحصائية');
-      return;
-    }
-    setCycleAlert(null);
-  };
-
-  const handleToggleLaamAlif = () => {
-    const newEnabled = !isLaamAlifEnabled;
-    const result = updateActiveProfileRules((prev) => {
-      const existingRule = prev.contextualRules.find(
-        (r) => r.id === 'rule_laam_alif' || r.type === 'laam_alif'
-      );
-      const updatedRules = existingRule
-        ? prev.contextualRules.map((r) =>
-            r.id === 'rule_laam_alif' || r.type === 'laam_alif'
-              ? { ...r, enabled: newEnabled }
-              : r
-          )
-        : [
-            ...prev.contextualRules,
-            {
-              id: 'rule_laam_alif',
-              name: 'احتساب اللام ألف (لا) كوحدة مستقلة',
-              description:
-                'معاملة تسلسل اللام متبوعاً بالألف داخل نفس الكلمة كوحدة إحصائية مركبة واحدة (لا) تخصم من اللام والألف الأصليين',
-              type: 'laam_alif' as const,
-              enabled: newEnabled,
-              order: 4,
-            },
-          ];
-
-      return {
-        ...prev,
-        contextualRules: updatedRules,
-      };
-    });
-    if (!result.success) {
-      setCycleAlert(result.error || 'تعذر تحديث قاعدة اللام ألف');
-      return;
-    }
-    setCycleAlert(null);
-  };
-
-  const handleUpdateWordTokenization = (
-    strategy: WordStatisticalRules['tokenizationStrategy']
-  ) => {
-    const result = updateActiveProfileRules((prev) => ({
-      ...prev,
-      wordRules: {
-        ...prev.wordRules,
-        tokenizationStrategy: strategy,
-      },
-    }));
-    if (!result.success) {
-      setCycleAlert(result.error || 'تعذر تحديث استراتيجية تجزئة الكلمات');
+      setCycleAlert(result.error || 'تعذر حفظ تعديل الإسناد الإحصائي');
       return;
     }
     setCycleAlert(null);
@@ -439,6 +267,7 @@ export const StatisticalStandardsLab: React.FC = () => {
         mappingRules: nextRules,
       };
     });
+
     if (!result.success) {
       setCycleAlert(result.error || 'تعذر تنفيذ التعيين الجماعي للحروف');
       return false;
@@ -470,6 +299,7 @@ export const StatisticalStandardsLab: React.FC = () => {
         mappingRules: nextRules,
       };
     });
+
     if (!result.success) {
       setCycleAlert(result.error || 'تعذر استعادة القيم الأصلية للحروف المحددة');
       return false;
@@ -507,6 +337,7 @@ export const StatisticalStandardsLab: React.FC = () => {
       ...prev,
       categories: [...prev.categories, newCat],
     }));
+
     if (!result.success) {
       setNewCatError(result.error || 'تعذر حفظ الفئة الإحصائية الجديدة');
       return;
@@ -519,98 +350,12 @@ export const StatisticalStandardsLab: React.FC = () => {
     setNewCatDesc('');
   };
 
-  // Counting Method handlers (preserving exact engine behavior)
-  const handleSelectCountingScope = (scope: CountingScopeType) => {
-    if (scope === 'alphabet_28') {
-      skipNextScopeSyncRef.current = true;
-      resetToBaseline();
-      setCountingScope('alphabet_28');
-      return;
-    }
-    if (scope === 'phonetic_categories') {
-      skipNextScopeSyncRef.current = true;
-      setActiveProfileId('preset_dotless_categories');
-      setCountingScope('phonetic_categories');
-      return;
-    }
-    if (scope === 'hamza_alif') {
-      setCountingScope('hamza_alif');
-      return;
-    }
-    if (scope === 'laam_alif') {
-      skipNextScopeSyncRef.current = true;
-      setCountingScope('laam_alif');
-      if (!isLaamAlifEnabled) {
-        handleToggleLaamAlif();
-      }
-      return;
-    }
-    setCountingScope('custom_standards');
-  };
-
   const openResearcherView = (section: ResearcherSectionId = 'presets') => {
     setResearcherInitialSection(section);
     setLabView('researcher');
   };
 
-  // Results: filtered & sorted categories
-  const resultsLetterEntries = useMemo(() => {
-    const list = Object.entries(effectiveResult.letterStats.globalStats).map(
-      ([sym, statValue]) => {
-        const stat = statValue as any;
-        const cat = availableCategories.find(
-          (c) => c.symbol === sym || c.id === sym
-        );
-        return {
-          symbol: sym,
-          name: stat?.name || cat?.label || sym,
-          orderIndex: cat?.orderIndex ?? 999,
-          count: Number(stat?.totalOccurrences || 0),
-          percentage: stat?.percentage as number | undefined,
-          maxSurah: stat?.maxSurah,
-          minSurah: stat?.minSurah,
-          surahsWithZeroCount: stat?.surahsWithZeroCount,
-        };
-      }
-    );
-
-    const filtered = resultsSearchQuery.trim()
-      ? (() => {
-          const parsed = parseSearchQuery(resultsSearchQuery);
-          if (parsed.kind === 'invalid') return [];
-          const engine = getSharedSearchEngine();
-          return list.filter(
-            (i) =>
-              engine.isTextMatch(i.symbol, resultsSearchQuery, {
-                mode: 'orthographic',
-              }) ||
-              engine.isTextMatch(i.name, resultsSearchQuery, {
-                mode: 'orthographic',
-              }) ||
-              parsed.terms.some(
-                (term) =>
-                  i.symbol.includes(term) ||
-                  i.name.toLowerCase().includes(term.toLowerCase())
-              )
-          );
-        })()
-      : list;
-
-    return [...filtered].sort((a, b) => {
-      if (categorySortMode === 'count_asc') return a.count - b.count;
-      if (categorySortMode === 'alphabetical') {
-        return a.orderIndex - b.orderIndex;
-      }
-      return b.count - a.count;
-    });
-  }, [
-    effectiveResult.letterStats.globalStats,
-    availableCategories,
-    resultsSearchQuery,
-    categorySortMode,
-  ]);
-
-  // Results: filtered & sorted surahs
+  // Surahs view filtering & sorting (only computed/shown when user selects Surahs view)
   const filteredSortedSurahs = useMemo(() => {
     const query = resultsSearchQuery.trim();
     const engine = query ? getSharedSearchEngine() : null;
@@ -651,13 +396,6 @@ export const StatisticalStandardsLab: React.FC = () => {
     surahSortMode,
   ]);
 
-  const maxCategoryCount = useMemo(() => {
-    return resultsLetterEntries.reduce(
-      (max, item) => (item.count > max ? item.count : max),
-      0
-    );
-  }, [resultsLetterEntries]);
-
   const activeSurahObj = useMemo(() => {
     if (selectedSurahDetail === null) return null;
     return (
@@ -671,13 +409,11 @@ export const StatisticalStandardsLab: React.FC = () => {
     return baseSurahs.find((s) => s.number === selectedSurahDetail) || null;
   }, [baseSurahs, selectedSurahDetail]);
 
-  const invalidResultsSearch = useMemo(() => {
-    if (!resultsSearchQuery.trim()) return null;
-    const p = parseSearchQuery(resultsSearchQuery);
-    return p.kind === 'invalid' ? p.error : null;
-  }, [resultsSearchQuery]);
-
-  const diffUnits = previewResult.totalUnits - baselineResult.totalUnits;
+  const activeLabelForDisplay = isDefaultSelected
+    ? 'المعيار الافتراضي'
+    : isDotlessSelected
+      ? 'معيار بدون تنقيط'
+      : activeProfile.name;
 
   return (
     <>
@@ -690,104 +426,74 @@ export const StatisticalStandardsLab: React.FC = () => {
         />
       ) : (
         <div
-          className="space-y-5 max-w-5xl mx-auto text-right font-sans-arabic"
+          className="space-y-4 max-w-6xl mx-auto text-right font-sans-arabic"
           dir="rtl"
         >
           {/* ================================================================= */}
-          {/* 1. ACTIVE STANDARD SUMMARY (أ. المعيار المستخدم حالياً)          */}
+          {/* 1. COMPACT TOP HEADER BAR                                         */}
           {/* ================================================================= */}
-          <ResearchCard withCorners padding="md" className="space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-              <div className="space-y-1 min-w-0">
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                  <h1 className="text-lg sm:text-xl font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
-                    مختبر المعايير الإحصائية
-                  </h1>
-                  <span className="text-[#B8935F]" aria-hidden="true">
-                    ·
-                  </span>
-                  <span
-                    className={`text-xs font-bold ${
-                      isBaselineActive
-                        ? 'text-[#1A5C5C] dark:text-[#79A9A0]'
-                        : 'text-[#8C6B37] dark:text-[#C5A16A]'
-                    }`}
-                  >
-                    {getProfileOriginLabel(activeProfile, isBaselineActive)}
-                  </span>
-                </div>
-
-                <div className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                  {activeProfile.name}
-                </div>
-
-                <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed max-w-2xl">
-                  {getSimpleProfileSummary(activeProfile)}
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                {!isBaselineActive && (
-                  <ResearchButton
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={resetToBaseline}
-                    icon={<RotateCcw className="w-3.5 h-3.5" />}
-                  >
-                    استعادة الكانوني
-                  </ResearchButton>
+          <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#DED8C9] dark:border-[#33433F]">
+            <div className="space-y-0.5 min-w-0">
+              <h1 className="text-lg sm:text-xl font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                مختبر المعايير الإحصائية
+              </h1>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#53605E] dark:text-[#B7C1BC]">
+                <span>
+                  المعيار النشط:{' '}
+                  <strong className="text-[#0F1419] dark:text-[#F4F0E7]">
+                    {activeLabelForDisplay}
+                  </strong>
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono tabular-nums">
+                  {terminalCategoriesCount} فئة
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono tabular-nums">
+                  {formatStatValue(totalQuranUnits)} وحدة في المصحف
+                </span>
+                {!isDefaultSelected && !isDotlessSelected && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-[#8C6B37] dark:text-[#C5A16A] font-medium">
+                      تعديل نشط عن المعايير الأساسية
+                    </span>
+                  </>
                 )}
+              </div>
+            </div>
 
+            <div className="flex items-center gap-2 flex-wrap shrink-0">
+              {!isDefaultSelected && (
                 <ResearchButton
                   type="button"
-                  variant="primary"
+                  variant="secondary"
                   size="sm"
-                  onClick={() => openResearcherView('presets')}
-                  icon={<SlidersHorizontal className="w-3.5 h-3.5" />}
+                  onClick={() => {
+                    setFilterModifiedOnly(false);
+                    resetToBaseline();
+                  }}
+                  icon={<RotateCcw className="w-3.5 h-3.5" />}
                 >
-                  <span>الضبط المعياري للباحثين</span>
-                  <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                  استعادة الافتراضي
                 </ResearchButton>
-              </div>
-            </div>
+              )}
 
-            {/* Clean Unboxed Status Strip */}
-            <div className="pt-2.5 border-t border-[#E8E2D6] dark:border-[#23302D] flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#53605E] dark:text-[#B7C1BC]">
-              <span>
-                الفئات النشطة:{' '}
-                <strong className="font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
-                  {terminalCategoriesCount}
-                </strong>
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>
-                إجمالي الوحدات في المصحف:{' '}
-                <strong className="font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
-                  {formatStatValue(totalQuranUnits)}
-                </strong>
-              </span>
-              {modifiedLettersCount > 0 && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    حروف معدّلة:{' '}
-                    <strong className="font-mono tabular-nums text-[#1A5C5C] dark:text-[#79A9A0]">
-                      {modifiedLettersCount}
-                    </strong>
-                  </span>
-                </>
-              )}
-              {isLaamAlifEnabled && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-[#1A5C5C] dark:text-[#79A9A0] font-medium">
-                    اللام ألف مستقلة
-                  </span>
-                </>
-              )}
+              <button
+                type="button"
+                onClick={() => openResearcherView('presets')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border text-xs font-medium transition-colors cursor-pointer ${
+                  isDark
+                    ? 'border-[#33433F] text-[#B7C1BC] hover:bg-[#142825] hover:text-[#F4F0E7]'
+                    : 'border-[#DED8C9] bg-[#FBF9F2] text-[#53605E] hover:bg-[#F1ECE0] hover:text-[#0F1419]'
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A]" />
+                <span>إعدادات الباحثين المتخصصين</span>
+                <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+              </button>
             </div>
-          </ResearchCard>
+          </header>
 
           {/* Error Alert Banner */}
           {cycleAlert && (
@@ -807,348 +513,156 @@ export const StatisticalStandardsLab: React.FC = () => {
           )}
 
           {/* ================================================================= */}
-          {/* 2. COUNTING METHOD SELECTOR (ب. اختيار طريقة العدّ)              */}
+          {/* 2. TWO-STANDARD SELECTOR (المعيار الافتراضي / معيار بدون تنقيط)  */}
           {/* ================================================================= */}
-          <ResearchCard padding="md" className="space-y-3">
-            <div>
-              <h2 className="text-base font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                اختر طريقة العدّ
+          <section aria-labelledby="standards-choice-heading" className="space-y-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2
+                id="standards-choice-heading"
+                className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]"
+              >
+                اختر طريقة العدّ الإحصائي
               </h2>
-              <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
-                حدّد القاعدة التي تُحصى بها الحروف، وتنعكس النتائج فوراً في المعاينة والجدول أدناه.
-              </p>
+              <span className="text-[11px] text-[#7B8885] dark:text-[#7D8C87]">
+                يتحدّث الجدول والمعاينة مباشرةً عند الاختيار
+              </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
-              {COUNTING_METHODS.map((method) => {
-                const isSelected = countingScope === method.id;
-                return (
-                  <button
-                    key={method.id}
-                    type="button"
-                    onClick={() => handleSelectCountingScope(method.id)}
-                    aria-pressed={isSelected}
-                    className={`p-3 rounded-[6px] border text-right transition-colors cursor-pointer flex flex-col justify-between gap-2 ${
-                      isSelected
-                        ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/75 dark:bg-[#183130]'
-                        : isDark
-                          ? 'border-[#23302D] bg-[#142825]/60 hover:border-[#33433F]'
-                          : 'border-[#E8E2D6] bg-[#FAF8F2] hover:bg-[#F1ECE0]/70 hover:border-[#DED8C9]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-bold font-heading text-[#1A5C5C] dark:text-[#C5A16A]">
-                        {method.sampleGlyph}
-                      </span>
-                      {isSelected && (
-                        <Check className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A] shrink-0" />
-                      )}
-                    </div>
-                    <div className="space-y-1">
-                      <div className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                        {method.title}
-                      </div>
-                      <p className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] leading-snug">
-                        {method.shortDesc}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Contextual Clarification & Quick Sub-Actions for the Selected Method */}
-            {countingScope === 'phonetic_categories' && (
-              <div className="pt-3 border-t border-[#E8E2D6] dark:border-[#23302D] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                <p className="text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
-                  <strong className="text-[#0F1419] dark:text-[#F4F0E7]">
-                    التغيير المطبق:
-                  </strong>{' '}
-                  تُدمج الحروف المتشابهة في الرسم العتيق: (ب ت ث ← ٮ)، (ف ق ← ڡ)، (ج خ ← ح)، (د ذ ← د)، (ر ز ← ر)، (س ش ← س)، (ص ض ← ص)، (ط ظ ← ط)، (ع غ ← ع)، (ة ← هـ)، مع إبقاء النون وتفعيل «لا».
-                </p>
-                <ResearchButton
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => handleSelectCountingScope('alphabet_28')}
-                  className="shrink-0 self-start sm:self-center"
-                >
-                  العودة للحروف الـ28
-                </ResearchButton>
-              </div>
-            )}
-
-            {countingScope === 'hamza_alif' && (
-              <div className="pt-3 border-t border-[#E8E2D6] dark:border-[#23302D] space-y-2.5 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                    اختر طريقة معاملة الهمزات والألفات:
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => openResearcherView('hamza_table')}
-                    className="text-xs font-medium text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
-                  >
-                    ضبط كل صورة همزة على حدة (10 صور) ←
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                  {HAMZA_PRESET_CHOICES.map((choice) => {
-                    const isActiveChoice = activeProfile.id === choice.id;
-                    return (
-                      <button
-                        key={choice.id}
-                        type="button"
-                        onClick={() => setActiveProfileId(choice.id)}
-                        className={`p-2.5 rounded-[6px] border text-right cursor-pointer transition-colors ${
-                          isActiveChoice
-                            ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/80 dark:bg-[#183130]'
-                            : isDark
-                              ? 'border-[#23302D] bg-[#142825]/60 hover:border-[#33433F]'
-                              : 'border-[#E8E2D6] bg-[#FAF8F2] hover:bg-[#F1ECE0]'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-1.5">
-                          <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                            {choice.title}
-                          </span>
-                          {isActiveChoice && (
-                            <Check className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A] shrink-0" />
-                          )}
-                        </div>
-                        <p className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] mt-1 leading-snug">
-                          {choice.desc}
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {countingScope === 'laam_alif' && (
-              <div className="pt-3 border-t border-[#E8E2D6] dark:border-[#23302D] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                <div className="text-[#53605E] dark:text-[#B7C1BC]">
-                  <strong className="text-[#0F1419] dark:text-[#F4F0E7]">
-                    وحدة اللام ألف (لا):
-                  </strong>{' '}
-                  {isLaamAlifEnabled
-                    ? (() => {
-                        const cnt =
-                          effectiveResult.letterStats.globalStats['لا']
-                            ?.totalOccurrences ?? 0;
-                        return cnt > 0
-                          ? `مفعّلة الآن (${formatStatValue(cnt)} وحدة في المصحف تُخصم من اللام والألف لمنع العدّ المزدوج).`
-                          : 'مفعّلة الآن (تُخصم من اللام والألف لمنع العدّ المزدوج).';
-                      })()
-                    : 'معطّلة الآن (تُحسب اللام والألف منفصلتين).'}
-                </div>
-                <ResearchButton
-                  type="button"
-                  variant={isLaamAlifEnabled ? 'secondary' : 'primary'}
-                  size="sm"
-                  onClick={handleToggleLaamAlif}
-                  className="shrink-0 self-start sm:self-center"
-                >
-                  {isLaamAlifEnabled ? 'تعطيل اللام ألف' : 'تفعيل اللام ألف'}
-                </ResearchButton>
-              </div>
-            )}
-
-            {countingScope === 'custom_standards' && (
-              <div className="pt-3 border-t border-[#E8E2D6] dark:border-[#23302D] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                <div className="space-y-1">
-                  {customProfiles.length > 0 ? (
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[#53605E] dark:text-[#B7C1BC]">
-                        معاييرك المحفوظة:
-                      </span>
-                      {customProfiles.map((cp) => (
-                        <button
-                          key={cp.id}
-                          type="button"
-                          onClick={() => setActiveProfileId(cp.id)}
-                          className={`px-2.5 py-1 rounded-[5px] border text-xs cursor-pointer transition-colors ${
-                            cp.id === activeProfile.id
-                              ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] border-[#1A5C5C]'
-                              : isDark
-                                ? 'border-[#33433F] text-[#B7C1BC] hover:bg-[#142825]'
-                                : 'border-[#DED8C9] bg-[#FAF8F2] text-[#0F1419] hover:bg-[#F1ECE0]'
-                          }`}
-                        >
-                          {cp.name}
-                        </button>
-                      ))}
-                    </div>
-                  ) : (
-                    <span className="text-[#53605E] dark:text-[#B7C1BC]">
-                      يمكنك تعديل أي حرف أو قاعدة من «خيارات إضافية» أدناه، أو إنشاء معيار مخصص من الإعدادات المتقدمة.
-                    </span>
-                  )}
-                </div>
-
-                <ResearchButton
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => openResearcherView('presets')}
-                  className="shrink-0 self-start sm:self-center"
-                >
-                  إدارة وإنشاء المعايير ←
-                </ResearchButton>
-              </div>
-            )}
-          </ResearchCard>
-
-          {/* ================================================================= */}
-          {/* 3. COLLAPSIBLE ADDITIONAL OPTIONS (ج. الخيارات الإضافية)        */}
-          {/* ================================================================= */}
-          <ResearchCard padding="sm" className="space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div
+              role="radiogroup"
+              aria-label="المعايير الإحصائية الأساسية"
+              className="grid grid-cols-1 md:grid-cols-2 gap-3"
+            >
+              {/* Standard 1: المعيار الافتراضي */}
               <button
                 type="button"
-                onClick={() => setShowAdditionalOptions((v) => !v)}
-                aria-expanded={showAdditionalOptions}
-                className="flex items-center gap-2 text-right cursor-pointer py-1 px-1 rounded-[6px] hover:bg-[#F1ECE0]/60 dark:hover:bg-[#142825]/60 transition-colors"
+                role="radio"
+                aria-checked={isDefaultSelected}
+                onClick={() => {
+                  setFilterModifiedOnly(false);
+                  resetToBaseline();
+                }}
+                className={`p-3.5 rounded-[8px] border text-right transition-colors cursor-pointer flex items-start gap-3 ${
+                  isDefaultSelected
+                    ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/75 dark:bg-[#183130]'
+                    : isDark
+                      ? 'border-[#23302D] bg-[#172322] hover:border-[#33433F]'
+                      : 'border-[#DED8C9] bg-[#FBF9F2] hover:bg-[#F7F4EA]'
+                }`}
               >
-                {showAdditionalOptions ? (
-                  <ChevronUp className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A] shrink-0" />
-                ) : (
-                  <ChevronDown className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A] shrink-0" />
-                )}
-                <span className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                  خيارات إضافية للتخصيص
+                <span
+                  aria-hidden="true"
+                  className={`mt-0.5 w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                    isDefaultSelected
+                      ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#1A5C5C] dark:bg-[#C5A16A] text-[#FBF9F2] dark:text-[#101817]'
+                      : 'border-[#7B8885] dark:border-[#7D8C87]'
+                  }`}
+                >
+                  {isDefaultSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
                 </span>
-                <span className="text-xs text-[#7B8885] dark:text-[#7D8C87]">
-                  · تعديل إسناد الحروف وتجزئة الكلمات
-                  {modifiedLettersCount > 0
-                    ? ` (${modifiedLettersCount} تعديل نشط)`
-                    : ''}
-                </span>
+
+                <div className="space-y-1 flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                      المعيار الافتراضي
+                    </span>
+                    <span className="text-[11px] font-mono tabular-nums text-[#1A5C5C] dark:text-[#C5A16A] font-medium">
+                      {isDefaultSelected ? 'مختار الآن · ' : ''}
+                      {baselineTerminalCount} فئة
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+                    يعدّ الحروف الهجائية الـ28 كما في الرسم المعتمد، فتُحسب الهمزات مع مقاعدها (الألف والواو والياء) والتاء المربوطة مع التاء، دون الألف الخنجرية.
+                  </p>
+                  <p className="text-[11px] font-medium text-[#1A5C5C] dark:text-[#79A9A0]">
+                    الفرق: يحفظ كل حرف بنقاطه مستقلاً (ب ≠ ت ≠ ث).
+                  </p>
+                </div>
               </button>
 
+              {/* Standard 2: معيار بدون تنقيط */}
               <button
                 type="button"
-                onClick={() => openResearcherView('letters')}
-                className="text-xs font-medium text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer self-end sm:self-center px-1"
+                role="radio"
+                aria-checked={isDotlessSelected}
+                onClick={() => {
+                  setFilterModifiedOnly(false);
+                  setActiveProfileId(DOTLESS_CATEGORIES_PROFILE.id);
+                }}
+                className={`p-3.5 rounded-[8px] border text-right transition-colors cursor-pointer flex items-start gap-3 ${
+                  isDotlessSelected
+                    ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/75 dark:bg-[#183130]'
+                    : isDark
+                      ? 'border-[#23302D] bg-[#172322] hover:border-[#33433F]'
+                      : 'border-[#DED8C9] bg-[#FBF9F2] hover:bg-[#F7F4EA]'
+                }`}
               >
-                فتح كل الإعدادات المتقدمة ←
+                <span
+                  aria-hidden="true"
+                  className={`mt-0.5 w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                    isDotlessSelected
+                      ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#1A5C5C] dark:bg-[#C5A16A] text-[#FBF9F2] dark:text-[#101817]'
+                      : 'border-[#7B8885] dark:border-[#7D8C87]'
+                  }`}
+                >
+                  {isDotlessSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                </span>
+
+                <div className="space-y-1 flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                      معيار بدون تنقيط
+                    </span>
+                    <span className="text-[11px] font-mono tabular-nums text-[#1A5C5C] dark:text-[#C5A16A] font-medium">
+                      {isDotlessSelected ? 'مختار الآن · ' : ''}
+                      {dotlessTerminalCount} فئة
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+                    يجمع الحروف المتشابهة في رسم المصحف العتيق قبل النقط (ب، ت، ث ← ٮ · ف، ق ← ڡ · ج، خ ← ح) مع إبقاء النون مستقلّة وتفعيل وحدة «لا».
+                  </p>
+                  <p className="text-[11px] font-medium text-[#1A5C5C] dark:text-[#79A9A0]">
+                    الفرق: يدمج الحروف المتماثلة شكلاً في فئات موحدة بلا نقاط.
+                  </p>
+                </div>
               </button>
             </div>
-
-            {showAdditionalOptions && (
-              <div className="pt-3 border-t border-[#E8E2D6] dark:border-[#23302D] space-y-5">
-                {/* Quick Word Tokenization & Common Sub-rules */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                  <div className="space-y-1.5">
-                    <span className="block font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                      تجزئة الكلمات (فصل الحروف المتصلة):
-                    </span>
-                    <SegmentedControl
-                      size="sm"
-                      fullWidth
-                      value={activeProfile.wordRules.tokenizationStrategy}
-                      onChange={handleUpdateWordTokenization}
-                      options={[
-                        { value: 'whitespace', label: 'المسافات' },
-                        { value: 'waw_conjunction', label: 'فصل الواو' },
-                        {
-                          value: 'morphological_clitics',
-                          label: 'فصل اللواصق',
-                        },
-                      ]}
-                    />
-                    <p className="text-[11px] text-[#7B8885] dark:text-[#7D8C87]">
-                      {activeProfile.wordRules.tokenizationStrategy ===
-                      'whitespace'
-                        ? '«وَبِالْحَقِّ» تُحسب كلمة واحدة.'
-                        : activeProfile.wordRules.tokenizationStrategy ===
-                            'waw_conjunction'
-                          ? '«وَبِالْحَقِّ» ← «وَ» + «بِالْحَقِّ» (وحدتان).'
-                          : '«وَبِالْحَقِّ» ← «وَ» + «بِ» + «الْحَقِّ» (3 وحدات).'}
-                    </p>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <span className="block font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                      قواعد سريعة للرسم العثماني:
-                    </span>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={handleToggleLaamAlif}
-                        aria-pressed={isLaamAlifEnabled}
-                        className={`px-2.5 py-1.5 rounded-[6px] border text-xs cursor-pointer transition-colors ${
-                          isLaamAlifEnabled
-                            ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] border-[#1A5C5C]'
-                            : isDark
-                              ? 'border-[#33433F] text-[#B7C1BC] hover:bg-[#142825]'
-                              : 'border-[#DED8C9] bg-[#FAF8F2] text-[#53605E] hover:bg-[#F1ECE0]'
-                        }`}
-                      >
-                        {isLaamAlifEnabled
-                          ? 'اللام ألف (لا): مستقلة'
-                          : 'اللام ألف (لا): مدمجة'}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => openResearcherView('subletters')}
-                        className="px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] text-xs text-[#1A5C5C] dark:text-[#C5A16A] hover:bg-[#F1ECE0] dark:hover:bg-[#142825] cursor-pointer"
-                      >
-                        التاء المربوطة والخنجرية ←
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Letter Assignment Editor */}
-                <div className="pt-3 border-t border-[#E8E2D6] dark:border-[#23302D] space-y-2">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                      تخصيص إسناد الحروف إلى الفئات:
-                    </span>
-                    <span className="text-[11px] text-[#7B8885] dark:text-[#7D8C87]">
-                      اختر الفئة أمام أي حرف، أو حدد عدة حروف لتعديلها معاً.
-                    </span>
-                  </div>
-
-                  <LetterAssignmentEditor
-                    compact
-                    activeProfile={activeProfile}
-                    availableCategories={availableCategories}
-                    globalStats={effectiveResult.letterStats.globalStats}
-                    onUpdateRule={handleUpdateRule}
-                    onBatchAssign={handleBatchAssign}
-                    onBatchReset={handleBatchReset}
-                  />
-                </div>
-              </div>
-            )}
-          </ResearchCard>
+          </section>
 
           {/* ================================================================= */}
-          {/* 4. LIVE INSTANT PREVIEW (د. المعاينة الفورية)                   */}
+          {/* 3. COMPACT HORIZONTAL PREVIEW BAR                                 */}
           {/* ================================================================= */}
-          <ResearchCard padding="md" className="space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h2 className="text-base font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                  المعاينة الفورية على نص
-                </h2>
-                <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
-                  جرّب نصاً جاهزاً أو اكتب نصك لترى أثر المعيار مقارنةً بالمعيار الكانوني.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {SAMPLE_QURANIC_WORDS.map((sample, idx) => (
+          <section
+            aria-label="المعاينة الفورية على نص"
+            className={`p-3 rounded-[8px] border grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-3 items-center ${
+              isDark
+                ? 'bg-[#172322] border-[#23302D]'
+                : 'bg-[#FBF9F2] border-[#DED8C9]'
+            }`}
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
+              <span className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] shrink-0">
+                معاينة سريعة:
+              </span>
+              <input
+                type="text"
+                value={previewInputText}
+                onChange={(e) => setPreviewInputText(e.target.value)}
+                placeholder="اكتب نصاً لتجربة أثر المعيار..."
+                aria-label="نص المعاينة الفورية"
+                className={`flex-1 min-w-0 px-2.5 py-1.5 rounded-[6px] border text-xs font-sans-arabic ${
+                  isDark
+                    ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
+                    : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
+                }`}
+              />
+              <div className="flex items-center gap-1 flex-wrap shrink-0">
+                {SAMPLE_QURANIC_WORDS.slice(0, 3).map((sample, idx) => (
                   <button
                     key={idx}
                     type="button"
                     onClick={() => setPreviewInputText(sample.text)}
-                    className={`px-2.5 py-1 rounded-[5px] text-[11px] border cursor-pointer transition-colors ${
+                    className={`px-2 py-1 rounded-[5px] text-[11px] border cursor-pointer transition-colors ${
                       previewInputText === sample.text
                         ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] border-[#1A5C5C]'
                         : isDark
@@ -1162,153 +676,61 @@ export const StatisticalStandardsLab: React.FC = () => {
               </div>
             </div>
 
-            <input
-              type="text"
-              value={previewInputText}
-              onChange={(e) => setPreviewInputText(e.target.value)}
-              placeholder="اكتب أو الصق نصاً هنا لتجربة العدّ..."
-              aria-label="نص المعاينة الفورية"
-              className={`w-full px-3 py-2 rounded-[6px] border text-sm font-sans-arabic ${
-                isDark
-                  ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
-                  : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
-              }`}
-            />
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
-                <div>
-                  <span className="text-[#7B8885] dark:text-[#7D8C87] block text-[11px]">
-                    حسب المعيار النشط
-                  </span>
-                  <strong className="text-lg font-mono tabular-nums text-[#1A5C5C] dark:text-[#C5A16A]">
-                    {previewResult.totalUnits}{' '}
-                    <span className="text-xs font-sans-arabic font-normal">
-                      وحدة
-                    </span>
-                  </strong>
-                </div>
-
-                <div>
-                  <span className="text-[#7B8885] dark:text-[#7D8C87] block text-[11px]">
-                    حسب المعيار الكانوني
-                  </span>
-                  <strong className="text-lg font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
-                    {baselineResult.totalUnits}{' '}
-                    <span className="text-xs font-sans-arabic font-normal">
-                      وحدة
-                    </span>
-                  </strong>
-                </div>
-
-                <div>
-                  <span className="text-[#7B8885] dark:text-[#7D8C87] block text-[11px]">
-                    الفارق
-                  </span>
-                  <strong
-                    className={`text-lg font-mono tabular-nums ${
-                      diffUnits === 0
-                        ? 'text-[#1A5C5C] dark:text-[#79A9A0]'
-                        : 'text-[#8C6B37] dark:text-[#C5A16A]'
-                    }`}
-                  >
-                    {diffUnits === 0
-                      ? '0 (تطابق)'
-                      : `${diffUnits > 0 ? '+' : ''}${diffUnits}`}
-                  </strong>
-                </div>
-              </div>
-
-              {previewCategoryBreakdown.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setShowPreviewBreakdown((v) => !v)}
-                  className="text-xs text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs shrink-0 pt-1 lg:pt-0 lg:border-r lg:pr-4 border-[#E8E2D6] dark:border-[#23302D]">
+              <span>
+                النشط:{' '}
+                <strong className="font-mono tabular-nums text-sm text-[#1A5C5C] dark:text-[#C5A16A]">
+                  {previewResult.totalUnits}
+                </strong>
+              </span>
+              <span>
+                الافتراضي:{' '}
+                <strong className="font-mono tabular-nums text-sm text-[#0F1419] dark:text-[#F4F0E7]">
+                  {baselineResult.totalUnits}
+                </strong>
+              </span>
+              <span>
+                الفارق:{' '}
+                <strong
+                  className={`font-mono tabular-nums text-sm ${
+                    diffUnits === 0
+                      ? 'text-[#1A5C5C] dark:text-[#79A9A0]'
+                      : 'text-[#8C6B37] dark:text-[#C5A16A]'
+                  }`}
                 >
-                  {showPreviewBreakdown
-                    ? 'إخفاء تفصيل الحروف'
-                    : 'عرض تفصيل الحروف في هذا النص'}
-                </button>
-              )}
+                  {diffUnits === 0
+                    ? '0 (تطابق)'
+                    : `${diffUnits > 0 ? '+' : ''}${diffUnits}`}
+                </strong>
+              </span>
             </div>
-
-            {showPreviewBreakdown && previewCategoryBreakdown.length > 0 && (
-              <div className="pt-2.5 border-t border-[#E8E2D6] dark:border-[#23302D] flex flex-wrap gap-x-4 gap-y-1.5 text-xs">
-                {previewCategoryBreakdown.map((item) => (
-                  <span
-                    key={item.id}
-                    className="inline-flex items-center gap-1 text-[#0F1419] dark:text-[#F4F0E7]"
-                  >
-                    <span className="font-heading font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A]">
-                      {item.symbol}
-                    </span>
-                    <span className="text-[#53605E] dark:text-[#B7C1BC]">
-                      ({item.label}):
-                    </span>
-                    <strong className="font-mono tabular-nums">
-                      {item.count}
-                    </strong>
-                  </span>
-                ))}
-              </div>
-            )}
-
-            {isAnalyticalSplitActive(activeProfile) &&
-              previewInputText.trim().length > 0 &&
-              (() => {
-                const previewWordUnits = tokenizeStatisticalUnits(
-                  previewInputText,
-                  activeProfile
-                );
-                const baseWordCount =
-                  tokenizeOriginalQuranWords(previewInputText).length;
-                return (
-                  <div className="pt-2.5 border-t border-dashed border-[#DED8C9] dark:border-[#33433F] flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
-                        {getWordTokenizationLabel(
-                          activeProfile.wordRules.tokenizationStrategy
-                        )}
-                        :
-                      </span>
-                      <span className="font-mono text-[#0F1419] dark:text-[#F4F0E7]">
-                        {previewWordUnits.join(' + ')}
-                      </span>
-                    </div>
-                    <span className="font-mono tabular-nums text-[#53605E] dark:text-[#B7C1BC] shrink-0">
-                      الكلمات المحسوبة:{' '}
-                      <strong className="text-[#1A5C5C] dark:text-[#C5A16A]">
-                        {previewWordUnits.length}
-                      </strong>{' '}
-                      (بدلاً من {baseWordCount})
-                    </span>
-                  </div>
-                );
-              })()}
-          </ResearchCard>
+          </section>
 
           {/* ================================================================= */}
-          {/* 5. RESULTS (هـ. النتائج في القرآن الكريم)                        */}
+          {/* 4. UNIFIED WORKSPACE: LETTER ASSIGNMENT + QURAN RESULTS           */}
           {/* ================================================================= */}
-          <ResearchCard padding="md" className="space-y-4">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <section
+            aria-labelledby="unified-workspace-heading"
+            className="space-y-3"
+          >
+            {/* Unified Toolbar */}
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
               <div>
-                <h2 className="text-base font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                  النتائج في القرآن الكريم
+                <h2
+                  id="unified-workspace-heading"
+                  className="text-sm sm:text-base font-bold text-[#0F1419] dark:text-[#F4F0E7]"
+                >
+                  الفئات الإحصائية وإسناد الحروف في القرآن الكريم
                 </h2>
-                <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5 font-mono tabular-nums">
-                  {resultsViewMode === 'surahs'
-                    ? `${filteredSortedSurahs.length} سورة`
-                    : `${resultsLetterEntries.length} فئة · ${formatStatValue(
-                        totalQuranUnits
-                      )} وحدة`}
+                <p className="text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
+                  عدّل إسناد أي حرف مباشرةً من صف فئته لمشاهدة تغيّر التكرار والنسبة فوراً.
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {/* Search / Filter */}
-                <div className="relative min-w-[170px] flex-1 sm:flex-initial">
-                  <Search className="w-3.5 h-3.5 absolute right-2.5 top-2.5 text-[#7B8885]" />
+                {/* Unified Search (Category or Letter or Surah) */}
+                <div className="relative min-w-[185px] flex-1 sm:flex-initial">
+                  <Search className="w-3.5 h-3.5 absolute right-2.5 top-2 text-[#7B8885]" />
                   <input
                     type="text"
                     value={resultsSearchQuery}
@@ -1316,7 +738,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                     placeholder={
                       resultsViewMode === 'surahs'
                         ? 'ابحث عن سورة أو رقمها...'
-                        : 'ابحث عن حرف أو فئة...'
+                        : 'ابحث عن فئة أو حرف...'
                     }
                     aria-label="تصفية النتائج"
                     className={`w-full pr-8 pl-3 py-1.5 rounded-[6px] border text-xs ${
@@ -1326,6 +748,25 @@ export const StatisticalStandardsLab: React.FC = () => {
                     }`}
                   />
                 </div>
+
+                {/* Modified-only toggle (shown cleanly when user has edits) */}
+                {resultsViewMode === 'unified' &&
+                  (modifiedLettersCount > 0 || filterModifiedOnly) && (
+                    <button
+                      type="button"
+                      onClick={() => setFilterModifiedOnly((v) => !v)}
+                      aria-pressed={filterModifiedOnly}
+                      className={`px-2.5 py-1.5 rounded-[6px] text-xs font-medium border cursor-pointer transition-colors ${
+                        filterModifiedOnly
+                          ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] border-[#1A5C5C]'
+                          : isDark
+                            ? 'border-[#33433F] text-[#B7C1BC] hover:bg-[#142825]'
+                            : 'border-[#DED8C9] bg-[#FBF9F2] text-[#53605E] hover:bg-[#F1ECE0]'
+                      }`}
+                    >
+                      المعدّلة فقط ({modifiedLettersCount})
+                    </button>
+                  )}
 
                 {/* Sort Selector */}
                 {resultsViewMode === 'surahs' ? (
@@ -1349,7 +790,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                   <select
                     value={categorySortMode}
                     onChange={(e) =>
-                      setCategorySortMode(e.target.value as CategorySortMode)
+                      setCategorySortMode(e.target.value as UnifiedSortMode)
                     }
                     aria-label="ترتيب النتائج"
                     className={`py-1.5 px-2.5 rounded-[6px] border text-xs cursor-pointer ${
@@ -1364,7 +805,6 @@ export const StatisticalStandardsLab: React.FC = () => {
                   </select>
                 )}
 
-                {/* Meccan / Medinan filter in Surahs view */}
                 {resultsViewMode === 'surahs' && (
                   <select
                     value={surahOriginFilter}
@@ -1384,175 +824,36 @@ export const StatisticalStandardsLab: React.FC = () => {
                   </select>
                 )}
 
-                {/* View Mode Switcher */}
+                {/* Unified Table vs Surahs 114 */}
                 <SegmentedControl
                   size="sm"
                   value={resultsViewMode}
                   onChange={setResultsViewMode}
                   options={[
-                    { value: 'grid', label: 'بطاقات' },
-                    { value: 'table', label: 'جدول' },
+                    { value: 'unified', label: 'الجدول الموحد' },
                     { value: 'surahs', label: 'السور (114)' },
                   ]}
                 />
               </div>
             </div>
 
-            {invalidResultsSearch && (
-              <p className="text-xs text-[#8C6B37] dark:text-[#C5A16A]">
-                {invalidResultsSearch}
-              </p>
-            )}
-
-            {/* VIEW 1: Cards */}
-            {resultsViewMode === 'grid' &&
-              (resultsLetterEntries.length === 0 ? (
-                <div className="p-6 text-center text-xs text-[#53605E] dark:text-[#B7C1BC] border border-[#E8E2D6] dark:border-[#23302D] rounded-[6px]">
-                  لا توجد فئات مطابقة لبحثك.
-                </div>
-              ) : (
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5">
-                  {resultsLetterEntries.map((item, idx) => {
-                    const pctValue =
-                      item.percentage !== undefined
-                        ? item.percentage
-                        : totalQuranUnits > 0
-                          ? (item.count / totalQuranUnits) * 100
-                          : 0;
-                    const barWidth =
-                      maxCategoryCount > 0
-                        ? Math.max(4, Math.round((item.count / maxCategoryCount) * 100))
-                        : 0;
-
-                    return (
-                      <div
-                        key={item.symbol}
-                        className={`p-3 rounded-[6px] border flex flex-col justify-between gap-2 ${
-                          isDark
-                            ? 'bg-[#142825]/60 border-[#23302D]'
-                            : 'bg-[#FAF8F2] border-[#E8E2D6]'
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <span className="text-[10px] font-mono tabular-nums text-[#7B8885] dark:text-[#7D8C87]">
-                              #{idx + 1}
-                            </span>
-                            <h3 className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                              {item.name}
-                            </h3>
-                          </div>
-                          <span className="text-2xl font-bold font-heading leading-none text-[#1A5C5C] dark:text-[#C5A16A]">
-                            {item.symbol}
-                          </span>
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <div className="flex items-baseline justify-between gap-2">
-                            <strong className="font-mono tabular-nums text-sm text-[#1A5C5C] dark:text-[#C5A16A]">
-                              {formatStatValue(item.count)}
-                            </strong>
-                            <span className="font-mono tabular-nums text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
-                              {pctValue.toFixed(2)}%
-                            </span>
-                          </div>
-
-                          <div className="h-1 w-full rounded-full bg-[#E8E2D6] dark:bg-[#23302D] overflow-hidden">
-                            <div
-                              className="h-full bg-[#1A5C5C] dark:bg-[#2B7470]"
-                              style={{ width: `${barWidth}%` }}
-                            />
-                          </div>
-
-                          {item.maxSurah && (
-                            <div
-                              className="text-[10px] text-[#7B8885] dark:text-[#7D8C87] truncate"
-                              title={`أعلى سورة: ${getCleanSurahName(
-                                item.maxSurah.name
-                              )}`}
-                            >
-                              الأكثر في: {formatSurahName(item.maxSurah.name)}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ))}
-
-            {/* VIEW 2: Table */}
-            {resultsViewMode === 'table' && (
-              <div className="overflow-x-auto rounded-[8px] border border-[#E8E2D6] dark:border-[#23302D]">
-                <table className="w-full text-right text-xs">
-                  <thead className="bg-[#F1ECE0] dark:bg-[#121C1B] border-b border-[#E8E2D6] dark:border-[#23302D] text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC]">
-                    <tr>
-                      <th className="py-2.5 px-3">الترتيب</th>
-                      <th className="py-2.5 px-3">الرمز</th>
-                      <th className="py-2.5 px-3">الفئة</th>
-                      <th className="py-2.5 px-3">التكرار</th>
-                      <th className="py-2.5 px-3">النسبة</th>
-                      <th className="py-2.5 px-3">أعلى سورة</th>
-                      <th className="py-2.5 px-3">أدنى سورة</th>
-                      <th className="py-2.5 px-3">سور بلا تكرار</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E8E2D6] dark:divide-[#23302D]">
-                    {resultsLetterEntries.map((item, idx) => (
-                      <tr
-                        key={item.symbol}
-                        className="hover:bg-[#1A5C5C]/5 dark:hover:bg-[#2B7470]/10 transition-colors"
-                      >
-                        <td className="py-2 px-3 font-mono tabular-nums text-[#7B8885]">
-                          {idx + 1}
-                        </td>
-                        <td className="py-2 px-3 font-bold text-lg font-heading text-[#1A5C5C] dark:text-[#C5A16A]">
-                          {item.symbol}
-                        </td>
-                        <td className="py-2 px-3 font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                          {item.name}
-                        </td>
-                        <td className="py-2 px-3 font-mono tabular-nums font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
-                          {formatStatValue(item.count)}
-                        </td>
-                        <td className="py-2 px-3 font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
-                          {item.percentage !== undefined
-                            ? `${item.percentage.toFixed(2)}%`
-                            : totalQuranUnits > 0
-                              ? `${((item.count / totalQuranUnits) * 100).toFixed(
-                                  2
-                                )}%`
-                              : '0.00%'}
-                        </td>
-                        <td className="py-2 px-3 text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
-                          {item.maxSurah
-                            ? `${formatSurahName(item.maxSurah.name)} (${formatStatValue(
-                                item.maxSurah.count
-                              )})`
-                            : '—'}
-                        </td>
-                        <td className="py-2 px-3 text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
-                          {item.minSurah
-                            ? `${formatSurahName(item.minSurah.name)} (${formatStatValue(
-                                item.minSurah.count
-                              )})`
-                            : '—'}
-                        </td>
-                        <td className="py-2 px-3 font-mono tabular-nums text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
-                          {item.surahsWithZeroCount ?? 0} سورة
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            {/* VIEW 3: 114 Surahs Breakdown */}
-            {resultsViewMode === 'surahs' && (
-              <>
+            {resultsViewMode === 'unified' ? (
+              <UnifiedCategoryTable
+                activeProfile={activeProfile}
+                availableCategories={availableCategories}
+                globalStats={effectiveResult.letterStats.globalStats}
+                totalQuranUnits={totalQuranUnits}
+                searchQuery={resultsSearchQuery}
+                sortMode={categorySortMode}
+                filterModifiedOnly={filterModifiedOnly}
+                onUpdateRule={handleUpdateRule}
+                onBatchAssign={handleBatchAssign}
+                onBatchReset={handleBatchReset}
+              />
+            ) : (
+              <div className="space-y-2.5">
                 <p className="text-[11px] text-[#7B8885] dark:text-[#7D8C87]">
-                  اختر أي سورة لعرض تفصيل جميع الحروف والفئات فيها مقارنةً بالمعيار الأصلي.
+                  اختر أي سورة لعرض تفصيل الفئات فيها مقارنةً بالمعيار الافتراضي.
                 </p>
 
                 {filteredSortedSurahs.length === 0 ? (
@@ -1561,63 +862,42 @@ export const StatisticalStandardsLab: React.FC = () => {
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
-                    {filteredSortedSurahs.map(({ surah, totalUnits }) => {
-                      const topLetterPairs = Object.entries(
-                        surah.letters.plainCounts
-                      )
-                        .sort((a, b) => Number(b[1] || 0) - Number(a[1] || 0))
-                        .slice(0, 3);
-
-                      return (
-                        <button
-                          key={surah.number}
-                          type="button"
-                          onClick={() => setSelectedSurahDetail(surah.number)}
-                          className={`p-3 rounded-[6px] border text-right cursor-pointer transition-colors ${
-                            selectedSurahDetail === surah.number
-                              ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/80 dark:bg-[#183130]'
-                              : isDark
-                                ? 'bg-[#142825]/60 border-[#23302D] hover:border-[#2B7470]'
-                                : 'bg-[#FAF8F2] border-[#E8E2D6] hover:bg-[#F1ECE0] hover:border-[#DED8C9]'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2 mb-2">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span className="font-mono tabular-nums text-[11px] font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
-                                {surah.number}.
-                              </span>
-                              <span className="font-bold text-xs text-[#0F1419] dark:text-[#F4F0E7] truncate">
-                                {formatSurahName(surah.name)}
-                              </span>
-                            </div>
-                            <span className="text-[10px] text-[#7B8885] dark:text-[#7D8C87] shrink-0">
-                              {surah.isMeccan ? 'مكية' : 'مدنية'}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center justify-between text-xs pt-1.5 border-t border-[#E8E2D6] dark:border-[#23302D]">
-                            <strong className="font-mono tabular-nums text-[#1A5C5C] dark:text-[#C5A16A]">
-                              {formatStatValue(totalUnits)}{' '}
-                              <span className="text-[10px] font-sans-arabic font-normal text-[#7B8885]">
-                                وحدة
-                              </span>
-                            </strong>
-                            <div className="flex items-center gap-1.5 font-mono tabular-nums text-[10px] text-[#53605E] dark:text-[#B7C1BC]">
-                              {topLetterPairs.map(([letSym, cnt]) => (
-                                <span key={letSym}>
-                                  {letSym}:{cnt}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-                        </button>
-                      );
-                    })}
+                    {filteredSortedSurahs.map(({ surah, totalUnits }) => (
+                      <button
+                        key={surah.number}
+                        type="button"
+                        onClick={() => setSelectedSurahDetail(surah.number)}
+                        className={`p-3 rounded-[6px] border text-right cursor-pointer transition-colors flex items-center justify-between gap-2 ${
+                          selectedSurahDetail === surah.number
+                            ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/80 dark:bg-[#183130]'
+                            : isDark
+                              ? 'bg-[#142825]/60 border-[#23302D] hover:border-[#2B7470]'
+                              : 'bg-[#FAF8F2] border-[#E8E2D6] hover:bg-[#F1ECE0] hover:border-[#DED8C9]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-mono tabular-nums text-[11px] font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                            {surah.number}.
+                          </span>
+                          <span className="font-bold text-xs text-[#0F1419] dark:text-[#F4F0E7] truncate">
+                            {formatSurahName(surah.name)}
+                          </span>
+                        </div>
+                        <div className="text-left shrink-0">
+                          <strong className="font-mono tabular-nums text-xs text-[#1A5C5C] dark:text-[#C5A16A] block">
+                            {formatStatValue(totalUnits)}
+                          </strong>
+                          <span className="text-[10px] text-[#7B8885] dark:text-[#7D8C87]">
+                            {surah.isMeccan ? 'مكية' : 'مدنية'}
+                          </span>
+                        </div>
+                      </button>
+                    ))}
                   </div>
                 )}
-              </>
+              </div>
             )}
-          </ResearchCard>
+          </section>
         </div>
       )}
 
@@ -1628,13 +908,13 @@ export const StatisticalStandardsLab: React.FC = () => {
         surah={activeSurahObj}
         baselineSurah={baselineSurahObj}
         availableCategories={availableCategories}
-        activeStandardName={activeProfile.name}
+        activeStandardName={activeLabelForDisplay}
         isBaselineActive={isBaselineActive}
         onClose={() => setSelectedSurahDetail(null)}
       />
 
       {/* =================================================================== */}
-      {/* ADD CATEGORY MODAL (Shared across Level 1 & Level 2)                */}
+      {/* ADD CATEGORY MODAL (Triggered from Level 2 ResearcherSettingsView)  */}
       {/* =================================================================== */}
       <Modal
         isOpen={showNewCatModal}
