@@ -19,6 +19,7 @@ import {
   ArrowLeft,
   X,
   Check,
+  Plus,
 } from 'lucide-react';
 import { Modal } from './overlay/Modal';
 import { useTheme } from '../context/ThemeContext';
@@ -33,6 +34,7 @@ import {
   DOTLESS_CATEGORIES_PROFILE,
   analyzeTextWithStandard,
   getAvailableTargetCategories,
+  getBuiltInProfiles,
   getTerminalCategories,
   validateMappingChain,
 } from '../utils/statisticalStandardsEngine';
@@ -70,9 +72,14 @@ export const StatisticalStandardsLab: React.FC = () => {
 
   const {
     activeProfile,
+    allProfiles,
+    explicitCustomProfiles,
+    hasActiveWorkingDraft,
     isBaselineActive,
     setActiveProfileId,
+    createCustomProfile,
     updateActiveProfileRules,
+    resetWorkingDraft,
     resetToBaseline,
     analyzeText,
   } = useStatisticalStandards();
@@ -117,6 +124,13 @@ export const StatisticalStandardsLab: React.FC = () => {
   const [newCatDesc, setNewCatDesc] = useState('');
   const [newCatError, setNewCatError] = useState('');
 
+  // Create Explicit Custom Standard Modal State (accessible from both Level 1 and Level 2)
+  const [showCreateCustomModal, setShowCreateCustomModal] = useState(false);
+  const [newCustomName, setNewCustomName] = useState('');
+  const [newCustomDesc, setNewCustomDesc] = useState('');
+  const [newCustomSourceId, setNewCustomSourceId] = useState<string>('__active__');
+  const [createCustomError, setCreateCustomError] = useState('');
+
   const [cycleAlert, setCycleAlert] = useState<string | null>(null);
 
   // Dynamic Quran statistics under active profile (Single Source of Truth)
@@ -150,19 +164,25 @@ export const StatisticalStandardsLab: React.FC = () => {
     []
   );
 
-  const isDefaultSelected =
-    activeProfile.id === BASELINE_STANDARD_PROFILE.id && isBaselineActive;
-  const isDotlessSelected =
-    activeProfile.id === DOTLESS_CATEGORIES_PROFILE.id;
+  const isDefaultSelected = activeProfile.id === BASELINE_STANDARD_PROFILE.id;
+  const isDotlessSelected = activeProfile.id === DOTLESS_CATEGORIES_PROFILE.id;
+
+  const builtInOriginForActive = useMemo(() => {
+    if (!activeProfile.isBuiltIn) return null;
+    return getBuiltInProfiles().find((b) => b.id === activeProfile.id) || null;
+  }, [activeProfile.isBuiltIn, activeProfile.id]);
 
   const modifiedLettersCount = useMemo(() => {
-    if (activeProfile.isBuiltIn) return 0;
     return ALL_LETTERS_ASSIGNMENT_LIST.filter((item) => {
       const currentRule = activeProfile.mappingRules[item.code];
       const currentCatId = currentRule?.targetCategoryId || item.defaultCat;
-      return currentCatId !== item.defaultCat;
+      const baseCatId = builtInOriginForActive
+        ? builtInOriginForActive.mappingRules[item.code]?.targetCategoryId ||
+          item.defaultCat
+        : item.defaultCat;
+      return currentCatId !== baseCatId;
     }).length;
-  }, [activeProfile.isBuiltIn, activeProfile.mappingRules]);
+  }, [activeProfile.mappingRules, builtInOriginForActive]);
 
   const totalQuranUnits = useMemo(() => {
     return Object.values(effectiveResult.letterStats.globalStats).reduce(
@@ -350,6 +370,40 @@ export const StatisticalStandardsLab: React.FC = () => {
     setNewCatDesc('');
   };
 
+  const openCreateCustomModal = (sourceProfileId?: string) => {
+    setNewCustomName('');
+    setNewCustomDesc('');
+    setNewCustomSourceId(sourceProfileId || '__active__');
+    setCreateCustomError('');
+    setShowCreateCustomModal(true);
+  };
+
+  const handleCreateCustomSubmit = () => {
+    setCreateCustomError('');
+    const result = createCustomProfile({
+      name: newCustomName,
+      description: newCustomDesc,
+      sourceProfileId:
+        newCustomSourceId === '__active__' ? undefined : newCustomSourceId,
+      sourceProfile:
+        newCustomSourceId === '__active__' ? activeProfile : undefined,
+      activate: true,
+    });
+
+    if (!result.success) {
+      setCreateCustomError(
+        result.error || 'تعذر حفظ المعيار المخصص الجديد.'
+      );
+      return;
+    }
+
+    setShowCreateCustomModal(false);
+    setNewCustomName('');
+    setNewCustomDesc('');
+    setCreateCustomError('');
+    setFilterModifiedOnly(false);
+  };
+
   const openResearcherView = (section: ResearcherSectionId = 'presets') => {
     setResearcherInitialSection(section);
     setLabView('researcher');
@@ -421,6 +475,7 @@ export const StatisticalStandardsLab: React.FC = () => {
         <ResearcherSettingsView
           onBackToWorkflow={() => setLabView('workflow')}
           onOpenNewCategoryModal={() => setShowNewCatModal(true)}
+          onOpenCreateCustomModal={openCreateCustomModal}
           initialSection={researcherInitialSection}
           globalStats={effectiveResult.letterStats.globalStats}
         />
@@ -452,11 +507,19 @@ export const StatisticalStandardsLab: React.FC = () => {
                 <span className="font-mono tabular-nums">
                   {formatStatValue(totalQuranUnits)} وحدة في المصحف
                 </span>
-                {!isDefaultSelected && !isDotlessSelected && (
+                {hasActiveWorkingDraft && (
                   <>
                     <span aria-hidden="true">·</span>
                     <span className="text-[#8C6B37] dark:text-[#C5A16A] font-medium">
-                      تعديل نشط عن المعايير الأساسية
+                      تعديل نشط غير محفوظ كمعيار مستقل
+                    </span>
+                  </>
+                )}
+                {!activeProfile.isBuiltIn && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-[#1A5C5C] dark:text-[#79A9A0] font-medium">
+                      معيار مخصص
                     </span>
                   </>
                 )}
@@ -464,7 +527,32 @@ export const StatisticalStandardsLab: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-2 flex-wrap shrink-0">
-              {!isDefaultSelected && (
+              <ResearchButton
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={() => openCreateCustomModal()}
+                icon={<Plus className="w-3.5 h-3.5" />}
+              >
+                إنشاء معيار مخصص
+              </ResearchButton>
+
+              {isDotlessSelected && hasActiveWorkingDraft && (
+                <ResearchButton
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setFilterModifiedOnly(false);
+                    resetWorkingDraft(DOTLESS_CATEGORIES_PROFILE.id);
+                  }}
+                  icon={<RotateCcw className="w-3.5 h-3.5" />}
+                >
+                  استعادة أصل بدون تنقيط
+                </ResearchButton>
+              )}
+
+              {!isBaselineActive && (
                 <ResearchButton
                   type="button"
                   variant="secondary"
@@ -513,16 +601,27 @@ export const StatisticalStandardsLab: React.FC = () => {
           )}
 
           {/* ================================================================= */}
-          {/* 2. TWO-STANDARD SELECTOR (المعيار الافتراضي / معيار بدون تنقيط)  */}
+          {/* 2. STANDARDS SELECTOR (Baseline + Dotless + Explicit User Custom) */}
           {/* ================================================================= */}
           <section aria-labelledby="standards-choice-heading" className="space-y-2">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2
-                id="standards-choice-heading"
-                className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]"
-              >
-                اختر طريقة العدّ الإحصائي
-              </h2>
+              <div className="flex flex-wrap items-baseline gap-2">
+                <h2
+                  id="standards-choice-heading"
+                  className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]"
+                >
+                  اختر طريقة العدّ الإحصائي
+                </h2>
+                {explicitCustomProfiles.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => openResearcherView('presets')}
+                    className="text-[11px] font-medium text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
+                  >
+                    إدارة المعايير المخصصة ({explicitCustomProfiles.length})
+                  </button>
+                )}
+              </div>
               <span className="text-[11px] text-[#7B8885] dark:text-[#7D8C87]">
                 يتحدّث الجدول والمعاينة مباشرةً عند الاختيار
               </span>
@@ -530,7 +629,7 @@ export const StatisticalStandardsLab: React.FC = () => {
 
             <div
               role="radiogroup"
-              aria-label="المعايير الإحصائية الأساسية"
+              aria-label="المعايير الإحصائية الأساسية والمخصصة"
               className="grid grid-cols-1 md:grid-cols-2 gap-3"
             >
               {/* Standard 1: المعيار الافتراضي */}
@@ -540,7 +639,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                 aria-checked={isDefaultSelected}
                 onClick={() => {
                   setFilterModifiedOnly(false);
-                  resetToBaseline();
+                  setActiveProfileId(BASELINE_STANDARD_PROFILE.id);
                 }}
                 className={`p-3.5 rounded-[8px] border text-right transition-colors cursor-pointer flex items-start gap-3 ${
                   isDefaultSelected
@@ -568,7 +667,8 @@ export const StatisticalStandardsLab: React.FC = () => {
                     </span>
                     <span className="text-[11px] font-mono tabular-nums text-[#1A5C5C] dark:text-[#C5A16A] font-medium">
                       {isDefaultSelected ? 'مختار الآن · ' : ''}
-                      {baselineTerminalCount} فئة
+                      {isDefaultSelected && hasActiveWorkingDraft ? 'معدّل · ' : ''}
+                      {isDefaultSelected ? terminalCategoriesCount : baselineTerminalCount} فئة
                     </span>
                   </div>
                   <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
@@ -615,7 +715,8 @@ export const StatisticalStandardsLab: React.FC = () => {
                     </span>
                     <span className="text-[11px] font-mono tabular-nums text-[#1A5C5C] dark:text-[#C5A16A] font-medium">
                       {isDotlessSelected ? 'مختار الآن · ' : ''}
-                      {dotlessTerminalCount} فئة
+                      {isDotlessSelected && hasActiveWorkingDraft ? 'معدّل · ' : ''}
+                      {isDotlessSelected ? terminalCategoriesCount : dotlessTerminalCount} فئة
                     </span>
                   </div>
                   <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
@@ -626,6 +727,61 @@ export const StatisticalStandardsLab: React.FC = () => {
                   </p>
                 </div>
               </button>
+
+              {/* Standard 3+: Explicit User-Created Custom Profiles Only */}
+              {explicitCustomProfiles.map((profile) => {
+                const isSelected = activeProfile.id === profile.id;
+                const catCount = getTerminalCategories(profile).length;
+                return (
+                  <button
+                    key={profile.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    data-custom-standard-card={profile.id}
+                    onClick={() => {
+                      setFilterModifiedOnly(false);
+                      setActiveProfileId(profile.id);
+                    }}
+                    className={`p-3.5 rounded-[8px] border text-right transition-colors cursor-pointer flex items-start gap-3 ${
+                      isSelected
+                        ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/75 dark:bg-[#183130]'
+                        : isDark
+                          ? 'border-[#23302D] bg-[#172322] hover:border-[#33433F]'
+                          : 'border-[#DED8C9] bg-[#FBF9F2] hover:bg-[#F7F4EA]'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`mt-0.5 w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                        isSelected
+                          ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#1A5C5C] dark:bg-[#C5A16A] text-[#FBF9F2] dark:text-[#101817]'
+                          : 'border-[#7B8885] dark:border-[#7D8C87]'
+                      }`}
+                    >
+                      {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                    </span>
+
+                    <div className="space-y-1 flex-1 min-w-0">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7] truncate">
+                          {profile.name}
+                        </span>
+                        <span className="text-[11px] font-mono tabular-nums text-[#1A5C5C] dark:text-[#C5A16A] font-medium shrink-0">
+                          {isSelected ? 'مختار الآن · ' : ''}
+                          {catCount} فئة
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed line-clamp-2">
+                        {profile.description || 'معيار مخصص محفوظ باسم محدد وإعدادات مستقلة.'}
+                      </p>
+                      <p className="text-[11px] font-medium text-[#8C6B37] dark:text-[#C5A16A]">
+                        معيار مخصص · تعديلاتك فيه تحفظ ضمن هويته نفسه
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </section>
 
@@ -1026,6 +1182,130 @@ export const StatisticalStandardsLab: React.FC = () => {
             onClick={handleAddCategory}
           >
             حفظ الفئة
+          </ResearchButton>
+        </div>
+      </Modal>
+
+      {/* =================================================================== */}
+      {/* EXPLICIT CREATE CUSTOM STANDARD MODAL                               */}
+      {/* =================================================================== */}
+      <Modal
+        isOpen={showCreateCustomModal}
+        onClose={() => setShowCreateCustomModal(false)}
+        maxWidth="md"
+        ariaLabel="إنشاء معيار مخصص"
+      >
+        <div className="px-5 py-3.5 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] flex items-center justify-between gap-3 shrink-0">
+          <h3 className="text-base font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+            إنشاء معيار مخصص جديد
+          </h3>
+          <button
+            type="button"
+            onClick={() => setShowCreateCustomModal(false)}
+            aria-label="إغلاق نافذة إنشاء معيار مخصص"
+            className="p-1.5 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#DED8C9]/50 dark:hover:bg-[#23302D] cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-5 overflow-y-auto text-right space-y-3 text-xs">
+          <p className="text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+            سيُحفظ هذا المعيار كنسخة مستقلة بهوية ثابتة، وستبقى تعديلاتك اللاحقة داخله دون إنشاء نسخ مكررة.
+          </p>
+
+          {createCustomError && (
+            <div
+              role="alert"
+              className="p-2.5 rounded-[6px] bg-[#824436]/10 dark:bg-[#C48475]/15 border border-[#824436]/25 dark:border-[#C48475]/35 text-xs font-bold text-[#824436] dark:text-[#C48475]"
+            >
+              {createCustomError}
+            </div>
+          )}
+
+          <div>
+            <label className="block mb-1 font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+              اسم المعيار المخصص (مطلوب):
+            </label>
+            <input
+              type="text"
+              value={newCustomName}
+              onChange={(e) => {
+                setNewCustomName(e.target.value);
+                setCreateCustomError('');
+              }}
+              placeholder="مثال: معيار همزة القطع المستقلة"
+              aria-label="اسم المعيار المخصص"
+              className={`w-full p-2 rounded-[6px] border text-xs ${
+                isDark
+                  ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
+                  : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
+              }`}
+            />
+          </div>
+
+          <div>
+            <label className="block mb-1 font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+              نقطة البداية (الإعدادات المنسوخة عند الإنشاء):
+            </label>
+            <select
+              value={newCustomSourceId}
+              onChange={(e) => setNewCustomSourceId(e.target.value)}
+              aria-label="مصدر إنشاء المعيار"
+              className={`w-full p-2 rounded-[6px] border text-xs cursor-pointer ${
+                isDark
+                  ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
+                  : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
+              }`}
+            >
+              <option value="__active__">
+                الإعدادات النشطة حالياً ({activeLabelForDisplay})
+              </option>
+              {allProfiles
+                .filter((p) => p.isBuiltIn || p.creationOrigin === 'user_created' || p.creationOrigin === 'imported_json')
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.isBuiltIn ? 'معيار جاهز' : 'معيار مخصص'})
+                  </option>
+                ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block mb-1 font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+              وصف مختصر (اختياري):
+            </label>
+            <input
+              type="text"
+              value={newCustomDesc}
+              onChange={(e) => setNewCustomDesc(e.target.value)}
+              placeholder="مثال: فصل التاء المربوطة وإسناد الألف المقصورة للياء"
+              aria-label="وصف المعيار المخصص"
+              className={`w-full p-2 rounded-[6px] border text-xs ${
+                isDark
+                  ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
+                  : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
+              }`}
+            />
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-2 px-5 py-3 border-t border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] shrink-0">
+          <ResearchButton
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => setShowCreateCustomModal(false)}
+          >
+            إلغاء
+          </ResearchButton>
+          <ResearchButton
+            type="button"
+            variant="primary"
+            size="sm"
+            onClick={handleCreateCustomSubmit}
+          >
+            حفظ المعيار المخصص
           </ResearchButton>
         </div>
       </Modal>

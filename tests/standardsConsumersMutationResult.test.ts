@@ -581,11 +581,13 @@ describe('Batch 2 Supplemental Review: Consumers of updateActiveProfileRules', (
       );
 
       const storedAfterValid = JSON.parse(env.localStorage.getItem(STORAGE_KEY_STANDARDS)!);
-      assert.equal(storedAfterValid.customProfiles.length, 1);
-      assert.equal(storedAfterValid.customProfiles[0].wordRules.tokenizationStrategy, 'waw_conjunction');
+      assert.equal(storedAfterValid.customProfiles.length, 0, 'Editing built-in must not auto-create a custom profile');
+      const savedDraft = storedAfterValid.workingDrafts?.['preset_baseline_28'];
+      assert.ok(savedDraft, 'Baseline rule edit must be persisted in workingDrafts');
+      assert.equal(savedDraft.wordRules.tokenizationStrategy, 'waw_conjunction');
       assert.equal(
-        storedAfterValid.customProfiles[0].hash,
-        computeStatisticalProfileHash(storedAfterValid.customProfiles[0])
+        savedDraft.hash,
+        computeStatisticalProfileHash(savedDraft)
       );
 
       // --- B. Invalid edit rejected by updateActiveProfileRules ---
@@ -674,13 +676,15 @@ describe('Batch 2 Supplemental Review: Consumers of updateActiveProfileRules', (
         'UI must reflect active Laam-Alif rule'
       );
       assert.ok(
-        container.textContent.includes('معيار مخصص'),
-        'Header indicator must switch to custom profile'
+        container.textContent.includes('تعديلات نشطة غير محفوظة كمعيار مستقل'),
+        'Header indicator must show active working draft status'
       );
 
       const storedAfterValid = JSON.parse(env.localStorage.getItem(STORAGE_KEY_STANDARDS)!);
-      assert.equal(storedAfterValid.customProfiles.length, 1);
-      const savedLaam = storedAfterValid.customProfiles[0].contextualRules.find(
+      assert.equal(storedAfterValid.customProfiles.length, 0, 'Toggling Laam-Alif on baseline must not auto-create a custom profile');
+      const savedDraft = storedAfterValid.workingDrafts?.['preset_baseline_28'];
+      assert.ok(savedDraft);
+      const savedLaam = savedDraft.contextualRules.find(
         (r: any) => r.id === 'rule_laam_alif'
       );
       assert.equal(savedLaam?.enabled, true);
@@ -812,8 +816,8 @@ describe('Batch 2 Supplemental Review: Consumers of updateActiveProfileRules', (
       assert.ok(selectBaBtnAfter);
       assert.equal(selectBaBtnAfter.getAttribute('aria-pressed'), 'false', 'Selection must clear after valid batch assign');
       const storedAfterBatch = JSON.parse(env.localStorage.getItem(STORAGE_KEY_STANDARDS)!);
-      assert.equal(storedAfterBatch.customProfiles.length, 1);
-      assert.equal(storedAfterBatch.customProfiles[0].mappingRules['ب'].targetCategoryId, 'alif');
+      assert.equal(storedAfterBatch.customProfiles.length, 0, 'Batch assign on baseline must not auto-create a custom profile');
+      assert.equal(storedAfterBatch.workingDrafts?.['preset_baseline_28']?.mappingRules['ب'].targetCategoryId, 'alif');
 
       // Navigate to Researcher view -> Categories -> Open Add Category Modal
       const researcherEntryBtn = env.findElements(
@@ -865,8 +869,8 @@ describe('Batch 2 Supplemental Review: Consumers of updateActiveProfileRules', (
       );
       const storedAfterCat = JSON.parse(env.localStorage.getItem(STORAGE_KEY_STANDARDS)!);
       assert.ok(
-        storedAfterCat.customProfiles[0].categories.some((c: any) => c.id === 'custom_test_cat'),
-        'New category must be persisted in custom profile'
+        storedAfterCat.workingDrafts?.['preset_baseline_28']?.categories.some((c: any) => c.id === 'custom_test_cat'),
+        'New category must be persisted in active baseline working draft'
       );
 
       await act(async () => {

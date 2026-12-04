@@ -884,14 +884,32 @@ describe('Minimalist Level 1 Redesign & Unified Assignment/Results Verification'
       assert.ok(advBtn);
       await env.clickElement(advBtn);
 
-      // Presets tab: verify all built-ins exist and clone works
+      // Presets tab: verify all built-ins exist and explicit named custom standard creation works
       assert.ok(container.textContent.includes('معيار الهمزة المستقلة'));
-      const cloneBtn = env.findElements(
+      const createBtn = env.findElements(
         container,
-        el => el.tagName === 'BUTTON' && el.textContent.includes('نسخ الحالي كمعيار مخصص')
+        el => el.tagName === 'BUTTON' && el.textContent.includes('إنشاء معيار مخصص')
       )[0];
-      await env.clickElement(cloneBtn);
-      assert.ok(container.textContent.includes('نسخة مخصصة من'));
+      assert.ok(createBtn, 'Explicit create custom standard button must render');
+      await env.clickElement(createBtn);
+
+      const createModal = env.findElements(
+        env.document.body,
+        el => el.getAttribute('role') === 'dialog' && el.getAttribute('aria-label') === 'إنشاء معيار مخصص'
+      )[0];
+      assert.ok(createModal, 'Create custom standard modal must open');
+      const nameInput = env.findElements(
+        createModal,
+        el => el.tagName === 'INPUT' && el.getAttribute('aria-label') === 'اسم المعيار المخصص'
+      )[0];
+      assert.ok(nameInput);
+      await env.triggerReactChange(nameInput, 'معيار اختبار الباحث');
+      const submitCreateBtn = env.findElements(
+        createModal,
+        el => el.tagName === 'BUTTON' && el.textContent.includes('حفظ المعيار المخصص')
+      )[0];
+      await env.clickElement(submitCreateBtn);
+      assert.ok(container.textContent.includes('معيار اختبار الباحث'));
 
       // Letters Assignment tab
       const lettersTab = env.findElements(
@@ -979,7 +997,7 @@ describe('Minimalist Level 1 Redesign & Unified Assignment/Results Verification'
       await env.clickElement(importBtn);
       assert.ok(container.textContent.includes('تم استيراد المعيار وتفعيله بنجاح'));
 
-      // Verify custom profile deletion works and return to Level 1
+      // Verify custom profile deletion requires confirmation and deletes cleanly
       const presetsTab = env.findElements(
         container,
         el => el.tagName === 'BUTTON' && el.textContent.trim() === 'إدارة المعايير'
@@ -991,6 +1009,13 @@ describe('Minimalist Level 1 Redesign & Unified Assignment/Results Verification'
       )[0];
       assert.ok(deleteImportedBtn);
       await env.clickElement(deleteImportedBtn);
+      assert.ok(container.textContent.includes('معيار مستورد بالاختبار'), 'First click must require delete confirmation');
+      const confirmDeleteBtn = env.findElements(
+        container,
+        el => el.tagName === 'BUTTON' && el.textContent.trim() === 'تأكيد الحذف'
+      )[0];
+      assert.ok(confirmDeleteBtn, 'Confirm delete button must appear');
+      await env.clickElement(confirmDeleteBtn);
       assert.equal(container.textContent.includes('معيار مستورد بالاختبار'), false);
 
       const storedAfter = JSON.parse(env.localStorage.getItem(STORAGE_KEY_STANDARDS)!);

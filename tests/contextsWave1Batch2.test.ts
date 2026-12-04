@@ -569,7 +569,7 @@ describe('Wave 1 Batch 2: Shared Contexts State Safety & Lifecycle', () => {
   });
 
   describe('3. StatisticalStandardsContext', () => {
-    test('clones built-in without mutating original, accumulates rapid updates, rejects invalid rules, handles deleteCustomProfile with live activeProfileId, and keeps hash/localStorage consistent', async () => {
+    test('edits built-in rules via workingDrafts without auto-cloning, explicitly creates custom profile with user name, accumulates updates on immutable id, rejects invalid rules, and handles deleteCustomProfile', async () => {
       const env = installMinimalDomShim();
       let latestCtx: ReturnType<typeof useStatisticalStandards> | null = null;
 
@@ -611,7 +611,7 @@ describe('Wave 1 Batch 2: Shared Contexts State Safety & Lifecycle', () => {
         });
         assert.equal(invalidResult!.success, false);
         assert.ok(invalidResult!.error && invalidResult!.error.length > 0);
-        assert.equal(latestCtx!.customProfiles.length, 0, 'Invalid update must not create a cloned custom profile');
+        assert.equal(latestCtx!.customProfiles.length, 0, 'Invalid update must not create a custom profile');
         assert.equal(latestCtx!.activeProfile.id, BASELINE_STANDARD_PROFILE.id);
         assert.equal(JSON.stringify(BASELINE_STANDARD_PROFILE), baselineSnapshot);
 
@@ -626,7 +626,7 @@ describe('Wave 1 Batch 2: Shared Contexts State Safety & Lifecycle', () => {
         assert.equal(emptyCatResult!.success, false);
         assert.equal(latestCtx!.customProfiles.length, 0);
 
-        // 2. Valid consecutive updates starting from built-in -> creates ONE custom profile with both changes
+        // 2. Valid consecutive updates starting from built-in -> updates workingDraft WITHOUT auto-creating custom profile
         let res1: ReturnType<typeof latestCtx.updateActiveProfileRules> | null = null;
         let res2: ReturnType<typeof latestCtx.updateActiveProfileRules> | null = null;
         await act(async () => {
@@ -648,9 +648,11 @@ describe('Wave 1 Batch 2: Shared Contexts State Safety & Lifecycle', () => {
 
         assert.equal(res1!.success, true);
         assert.equal(res2!.success, true);
-        assert.equal(res1!.profileId, res2!.profileId, 'Consecutive updates must target the same custom profile');
-        assert.equal(latestCtx!.customProfiles.length, 1, 'Must create only one custom clone');
-        assert.equal(latestCtx!.activeProfile.isBuiltIn, false);
+        assert.equal(res1!.profileId, BASELINE_STANDARD_PROFILE.id);
+        assert.equal(res2!.profileId, BASELINE_STANDARD_PROFILE.id);
+        assert.equal(latestCtx!.customProfiles.length, 0, 'Editing built-in must NOT auto-create a custom profile');
+        assert.equal(latestCtx!.hasActiveWorkingDraft, true);
+        assert.equal(latestCtx!.isBaselineActive, false);
         assert.equal(latestCtx!.activeProfile.wordRules.tokenizationStrategy, 'waw_conjunction');
         assert.equal(latestCtx!.activeProfile.wordRules.lemmatizationEnabled, false);
         assert.equal(
@@ -659,7 +661,38 @@ describe('Wave 1 Batch 2: Shared Contexts State Safety & Lifecycle', () => {
           'Original built-in baseline profile must remain completely unmodified'
         );
 
-        // 3. Verify hash and localStorage parity
+        // 3. Explicit createCustomProfile creates ONE named user custom profile, keeping immutable id across subsequent edits
+        let createdCustomId = '';
+        await act(async () => {
+          const created = latestCtx!.createCustomProfile({
+            name: 'معيار مخصص لاختبار الدفعة',
+            description: 'نسخة مسماة صراحة'
+          });
+          assert.equal(created.success, true);
+          createdCustomId = created.profileId || '';
+          latestCtx!.setActiveProfileId(createdCustomId);
+        });
+
+        assert.equal(latestCtx!.customProfiles.length, 1);
+        assert.equal(latestCtx!.activeProfile.id, createdCustomId);
+        assert.equal(latestCtx!.activeProfile.name, 'معيار مخصص لاختبار الدفعة');
+        assert.equal(latestCtx!.activeProfile.isBuiltIn, false);
+
+        // Consecutive updates on custom profile preserve immutable id & user-given name
+        await act(async () => {
+          latestCtx!.updateActiveProfileRules((prev) => ({
+            ...prev,
+            wordRules: {
+              ...prev.wordRules,
+              lemmatizationEnabled: true
+            }
+          }));
+        });
+        assert.equal(latestCtx!.customProfiles.length, 1);
+        assert.equal(latestCtx!.activeProfile.id, createdCustomId);
+        assert.equal(latestCtx!.activeProfile.name, 'معيار مخصص لاختبار الدفعة');
+
+        // Verify hash and localStorage parity
         const expectedHash = computeStatisticalProfileHash(latestCtx!.activeProfile);
         assert.equal(latestCtx!.activeProfile.hash, expectedHash);
         const storedRaw = env.localStorage.getItem(STORAGE_KEY_STANDARDS);
@@ -667,6 +700,7 @@ describe('Wave 1 Batch 2: Shared Contexts State Safety & Lifecycle', () => {
         const stored = JSON.parse(storedRaw!);
         assert.equal(stored.activeProfileId, latestCtx!.activeProfile.id);
         assert.equal(stored.customProfiles.length, 1);
+        assert.equal(stored.customProfiles[0].id, createdCustomId);
         assert.equal(stored.customProfiles[0].hash, expectedHash);
 
         // 4. Invalid update on existing custom profile must reject without altering state/localStorage

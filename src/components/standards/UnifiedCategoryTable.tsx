@@ -23,6 +23,7 @@ import {
 import {
   getTerminalCategories,
   resolveTerminalCategory,
+  getBuiltInProfiles,
 } from '../../utils/statisticalStandardsEngine';
 import { getSharedSearchEngine, parseSearchQuery } from '../../search';
 import { formatStatValue } from '../../utils/arabic';
@@ -34,6 +35,7 @@ export type UnifiedSortMode = 'count_desc' | 'count_asc' | 'alphabetical';
 interface AssignedLetterEntry {
   item: LetterAssignmentItem;
   currentCatId: string;
+  resetTargetCatId: string;
   isModified: boolean;
   isChained: boolean;
   terminalSymbol: string;
@@ -88,6 +90,11 @@ export const UnifiedCategoryTable: React.FC<UnifiedCategoryTableProps> = ({
     [activeProfile]
   );
 
+  const builtInOriginProfile = useMemo(() => {
+    if (!activeProfile.isBuiltIn) return null;
+    return getBuiltInProfiles().find((b) => b.id === activeProfile.id) || null;
+  }, [activeProfile.isBuiltIn, activeProfile.id]);
+
   // Map every assignable letter to its resolved terminal category directly from engine
   const lettersByTerminalCat = useMemo(() => {
     const map = new Map<string, AssignedLetterEntry[]>();
@@ -101,12 +108,16 @@ export const UnifiedCategoryTable: React.FC<UnifiedCategoryTableProps> = ({
       if (!terminalCatId) continue;
 
       const currentCatId = rule?.targetCategoryId || item.defaultCat;
-      const isModified =
-        !activeProfile.isBuiltIn && currentCatId !== item.defaultCat;
+      const resetTargetCatId = builtInOriginProfile
+        ? builtInOriginProfile.mappingRules[item.code]?.targetCategoryId ||
+          item.defaultCat
+        : item.defaultCat;
+      const isModified = currentCatId !== resetTargetCatId;
 
       const entry: AssignedLetterEntry = {
         item,
         currentCatId,
+        resetTargetCatId,
         isModified,
         isChained: resolution.isChained,
         terminalSymbol: resolution.terminalCategory?.symbol || terminalCatId,
@@ -122,7 +133,7 @@ export const UnifiedCategoryTable: React.FC<UnifiedCategoryTableProps> = ({
     }
 
     return map;
-  }, [activeProfile]);
+  }, [activeProfile, builtInOriginProfile]);
 
   const invalidSearchMessage = useMemo(() => {
     if (!searchQuery.trim()) return null;
@@ -399,6 +410,7 @@ export const UnifiedCategoryTable: React.FC<UnifiedCategoryTableProps> = ({
                         ({
                           item,
                           currentCatId,
+                          resetTargetCatId,
                           isModified,
                           isChained,
                           terminalSymbol,
@@ -477,7 +489,7 @@ export const UnifiedCategoryTable: React.FC<UnifiedCategoryTableProps> = ({
                                   type="button"
                                   onClick={() =>
                                     onUpdateRule(item.code, {
-                                      targetCategoryId: item.defaultCat,
+                                      targetCategoryId: resetTargetCatId,
                                     })
                                   }
                                   className="p-0.5 rounded-[4px] text-[#7B8885] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] cursor-pointer"

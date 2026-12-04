@@ -19,7 +19,8 @@ export type {
   StandardUnitAnalysisResult,
   StatisticalStandardsStorage,
   TransitiveMappingResolution,
-  TransitiveMappingValidation
+  TransitiveMappingValidation,
+  CustomProfileCreationOrigin
 } from '../types/statisticalStandards';
 
 import {
@@ -2223,6 +2224,22 @@ export function validateStatisticalProfile(profile: unknown): { valid: boolean; 
   };
 }
 
+export function isExplicitUserCustomProfile(
+  profile: StatisticalStandardProfile | null | undefined
+): boolean {
+  if (!profile || profile.isBuiltIn) return false;
+  return (
+    profile.creationOrigin === 'user_created' ||
+    profile.creationOrigin === 'imported_json'
+  );
+}
+
+export function isLegacyOrAutoCustomProfile(
+  profile: StatisticalStandardProfile | null | undefined
+): boolean {
+  return Boolean(profile && !profile.isBuiltIn && !isExplicitUserCustomProfile(profile));
+}
+
 // Storage helpers
 export const STORAGE_KEY_STANDARDS = 'sfl_statistical_standards_v1';
 
@@ -2232,7 +2249,8 @@ export function loadStoredStandards(): StatisticalStandardsStorage {
       return {
         version: 1,
         activeProfileId: BASELINE_STANDARD_PROFILE.id,
-        customProfiles: []
+        customProfiles: [],
+        workingDrafts: {}
       };
     }
     const data = localStorage.getItem(STORAGE_KEY_STANDARDS);
@@ -2240,12 +2258,30 @@ export function loadStoredStandards(): StatisticalStandardsStorage {
       return {
         version: 1,
         activeProfileId: BASELINE_STANDARD_PROFILE.id,
-        customProfiles: []
+        customProfiles: [],
+        workingDrafts: {}
       };
     }
     const parsed = JSON.parse(data) as StatisticalStandardsStorage;
     if (parsed && typeof parsed === 'object' && parsed.version === 1) {
-      return parsed;
+      // Deduplicate strictly colliding profile IDs only (never delete distinct or legacy profiles)
+      const rawCustom = Array.isArray(parsed.customProfiles) ? parsed.customProfiles : [];
+      const seenById = new Map<string, StatisticalStandardProfile>();
+      for (const item of rawCustom) {
+        if (item && typeof item === 'object' && typeof item.id === 'string' && item.id) {
+          seenById.set(item.id, item);
+        }
+      }
+      const rawDrafts =
+        parsed.workingDrafts && typeof parsed.workingDrafts === 'object' && !Array.isArray(parsed.workingDrafts)
+          ? parsed.workingDrafts
+          : {};
+      return {
+        version: 1,
+        activeProfileId: parsed.activeProfileId || BASELINE_STANDARD_PROFILE.id,
+        customProfiles: Array.from(seenById.values()),
+        workingDrafts: rawDrafts
+      };
     }
   } catch (err) {
     console.error('Failed to load statistical standards from localStorage:', err);
@@ -2254,7 +2290,8 @@ export function loadStoredStandards(): StatisticalStandardsStorage {
   return {
     version: 1,
     activeProfileId: BASELINE_STANDARD_PROFILE.id,
-    customProfiles: []
+    customProfiles: [],
+    workingDrafts: {}
   };
 }
 

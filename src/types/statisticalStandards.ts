@@ -85,12 +85,18 @@ export interface WordStatisticalRules {
   lemmatizationEnabled: boolean;
 }
 
+export type CustomProfileCreationOrigin =
+  | 'user_created'
+  | 'imported_json'
+  | 'legacy_unknown';
+
 export interface StatisticalStandardProfile {
   id: string;                                          // Immutable profile ID
   name: string;                                        // Clear Arabic name
   description: string;                                 // Methodological description
   version: number;                                     // Schema version
   isBuiltIn: boolean;                                  // True if bundled immutable preset
+  creationOrigin?: CustomProfileCreationOrigin;        // Tracks explicit user creation vs legacy/unknown stored profiles
   author?: string;
   createdAt: string;                                   // ISO string
   updatedAt: string;
@@ -137,4 +143,5 @@ export interface StatisticalStandardsStorage {
   version: number;
   activeProfileId: string;
   customProfiles: StatisticalStandardProfile[];
+  workingDrafts?: Record<string, StatisticalStandardProfile>;
 }

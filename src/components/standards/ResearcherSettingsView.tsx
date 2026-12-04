@@ -19,6 +19,8 @@ import {
   Trash2,
   Copy,
   CheckCircle2,
+  Pencil,
+  ShieldAlert,
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { useStatisticalStandards } from '../../context/StatisticalStandardsContext';
@@ -27,6 +29,8 @@ import {
   StatisticalMappingRule,
 } from '../../types/statisticalStandards';
 import {
+  BASELINE_STANDARD_PROFILE,
+  DOTLESS_CATEGORIES_PROFILE,
   getAvailableTargetCategories,
   getTerminalCategories,
   validateMappingChain,
@@ -56,6 +60,7 @@ export type ResearcherSectionId =
 interface ResearcherSettingsViewProps {
   onBackToWorkflow: () => void;
   onOpenNewCategoryModal: () => void;
+  onOpenCreateCustomModal?: (sourceProfileId?: string) => void;
   initialSection?: ResearcherSectionId;
   globalStats?: Record<string, { totalOccurrences?: number } | undefined>;
 }
@@ -73,6 +78,7 @@ const TABS: { id: ResearcherSectionId; label: string }[] = [
 export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
   onBackToWorkflow,
   onOpenNewCategoryModal,
+  onOpenCreateCustomModal,
   initialSection = 'presets',
   globalStats = {},
 }) => {
@@ -81,12 +87,18 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
 
   const {
     activeProfile,
-    allProfiles,
+    builtInProfiles,
+    explicitCustomProfiles,
+    legacyCustomProfiles,
+    hasActiveWorkingDraft,
     isBaselineActive,
     setActiveProfileId,
+    createCustomProfile,
+    renameCustomProfile,
+    adoptLegacyProfile,
     deleteCustomProfile,
-    cloneProfileAsCustom,
     updateActiveProfileRules,
+    resetWorkingDraft,
     resetToBaseline,
     exportProfileAsJson,
     importProfileFromJson,
@@ -105,9 +117,35 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
     'all' | 'independent' | 'forwarded'
   >('all');
 
+  // Lifecycle management inline states (Rename / Delete confirmation / Legacy adoption)
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState<string>('');
+  const [renameError, setRenameError] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [adoptingLegacyId, setAdoptingLegacyId] = useState<string | null>(null);
+  const [legacyNameDraft, setLegacyNameDraft] = useState<string>('');
+  const [legacyAdoptError, setLegacyAdoptError] = useState<string | null>(null);
+
+  // Fallback inline create form when ResearcherSettingsView is mounted standalone without onOpenCreateCustomModal
+  const [inlineCreateOpen, setInlineCreateOpen] = useState(false);
+  const [inlineCreateName, setInlineCreateName] = useState('');
+  const [inlineCreateSourceId, setInlineCreateSourceId] = useState<string | undefined>(undefined);
+  const [inlineCreateError, setInlineCreateError] = useState<string | null>(null);
+
   useEffect(() => {
     setActiveSection(initialSection);
   }, [initialSection]);
+
+  const triggerCreateCustomFlow = (sourceId?: string) => {
+    if (onOpenCreateCustomModal) {
+      onOpenCreateCustomModal(sourceId);
+      return;
+    }
+    setInlineCreateSourceId(sourceId || activeProfile.id);
+    setInlineCreateName('');
+    setInlineCreateError(null);
+    setInlineCreateOpen(true);
+  };
 
   const availableCategories = useMemo(
     () => getAvailableTargetCategories(activeProfile),
@@ -379,6 +417,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
             }
           >
             {getProfileOriginLabel(activeProfile, isBaselineActive)}
+            {hasActiveWorkingDraft ? ' (تعديلات نشطة غير محفوظة كمعيار مستقل)' : ''}
           </strong>
           <span aria-hidden="true">·</span>
           <span className="font-mono tabular-nums">
@@ -444,93 +483,553 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
       <ResearchCard padding="md" className="space-y-5">
         {/* 1. PRESETS & PROFILES MANAGEMENT */}
         {activeSection === 'presets' && (
-          <div className="space-y-4">
+          <div className="space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E8E2D6] dark:border-[#23302D]">
               <div>
                 <h2 className="text-base font-bold text-[#0F1419] dark:text-[#F4F0E7]">
                   إدارة المعايير الجاهزة والمخصصة
                 </h2>
                 <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
-                  اختر معياراً جاهزاً للتفعيل الفوري، أو انسخ المعيار الحالي لإنشاء معيار مخصص قابل للتعديل.
+                  تعديل أي معيار يحدّثه وحده دون توليد نسخ تلقائية، ويمكنك إنشاء معيار مخصص باسم تحدده في أي وقت.
                 </p>
               </div>
               <ResearchButton
                 type="button"
                 variant="primary"
                 size="sm"
-                onClick={() => cloneProfileAsCustom(activeProfile.id)}
+                onClick={() => triggerCreateCustomFlow(activeProfile.id)}
                 icon={<Plus className="w-3.5 h-3.5" />}
                 className="shrink-0 self-start sm:self-center"
               >
-                نسخ الحالي كمعيار مخصص
+                إنشاء معيار مخصص
               </ResearchButton>
             </div>
 
-            <div className="divide-y divide-[#E8E2D6] dark:divide-[#23302D] border border-[#E8E2D6] dark:border-[#23302D] rounded-[8px] overflow-hidden">
-              {allProfiles.map((profile) => {
-                const isActive = profile.id === activeProfile.id;
-                const terminalCount = getTerminalCategories(profile).length;
-                return (
-                  <div
-                    key={profile.id}
-                    className={`p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
-                      isActive
-                        ? 'bg-[#E8F1EF]/70 dark:bg-[#183130]'
-                        : isDark
-                          ? 'bg-[#142825]/40 hover:bg-[#142825]'
-                          : 'bg-[#FAF8F2] hover:bg-[#F1ECE0]/60'
+            {inlineCreateOpen && !onOpenCreateCustomModal && (
+              <div className="p-3.5 rounded-[8px] border border-[#1A5C5C]/40 bg-[#E8F1EF]/50 dark:bg-[#183130] space-y-2.5 text-xs">
+                <div className="font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                  تسمية المعيار المخصص الجديد
+                </div>
+                {inlineCreateError && (
+                  <div role="alert" className="text-[#824436] dark:text-[#C48475] font-bold">
+                    {inlineCreateError}
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    value={inlineCreateName}
+                    onChange={(e) => {
+                      setInlineCreateName(e.target.value);
+                      setInlineCreateError(null);
+                    }}
+                    placeholder="أدخل اسم المعيار المخصص..."
+                    aria-label="اسم المعيار المخصص الجديد"
+                    className={`flex-1 min-w-[200px] p-2 rounded-[6px] border text-xs ${
+                      isDark
+                        ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
+                        : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
                     }`}
+                  />
+                  <ResearchButton
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={() => {
+                      const res = createCustomProfile({
+                        name: inlineCreateName,
+                        sourceProfileId: inlineCreateSourceId,
+                      });
+                      if (!res.success) {
+                        setInlineCreateError(res.error || 'تعذر إنشاء المعيار');
+                        return;
+                      }
+                      setInlineCreateOpen(false);
+                      setInlineCreateName('');
+                    }}
                   >
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <h3 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                          {profile.name}
-                        </h3>
-                        <span className="text-[11px] text-[#7B8885] dark:text-[#7D8C87]">
-                          · {profile.isBuiltIn ? 'معيار جاهز' : 'معيار مخصص'}
-                        </span>
-                        <span className="text-[11px] font-mono tabular-nums text-[#7B8885] dark:text-[#7D8C87]">
-                          · {terminalCount} فئة
-                        </span>
+                    حفظ المعيار
+                  </ResearchButton>
+                  <ResearchButton
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setInlineCreateOpen(false)}
+                  >
+                    إلغاء
+                  </ResearchButton>
+                </div>
+              </div>
+            )}
+
+            {/* A. Explicit User-Created Custom Profiles */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                  معاييري المخصصة ({explicitCustomProfiles.length})
+                </h3>
+                <span className="text-[11px] text-[#7B8885] dark:text-[#7D8C87]">
+                  تظهر في قائمة المستوى الأول باسمها وهويتها الثابتة
+                </span>
+              </div>
+
+              {explicitCustomProfiles.length === 0 ? (
+                <div
+                  className={`p-4 rounded-[8px] border text-xs text-center ${
+                    isDark
+                      ? 'border-[#23302D] bg-[#142825]/40 text-[#B7C1BC]'
+                      : 'border-[#E8E2D6] bg-[#FAF8F2] text-[#53605E]'
+                  }`}
+                >
+                  لم تنشئ معايير مخصصة بعد. اضغط «إنشاء معيار مخصص» لتسمية وحفظ معيار مستقل.
+                </div>
+              ) : (
+                <div className="divide-y divide-[#E8E2D6] dark:divide-[#23302D] border border-[#E8E2D6] dark:border-[#23302D] rounded-[8px] overflow-hidden">
+                  {explicitCustomProfiles.map((profile) => {
+                    const isActive = profile.id === activeProfile.id;
+                    const terminalCount = getTerminalCategories(profile).length;
+                    const isRenaming = renamingId === profile.id;
+                    const isConfirmingDelete = confirmDeleteId === profile.id;
+
+                    return (
+                      <div
+                        key={profile.id}
+                        data-custom-profile-row={profile.id}
+                        className={`p-3.5 space-y-2.5 transition-colors ${
+                          isActive
+                            ? 'bg-[#E8F1EF]/70 dark:bg-[#183130]'
+                            : isDark
+                              ? 'bg-[#142825]/40 hover:bg-[#142825]'
+                              : 'bg-[#FAF8F2] hover:bg-[#F1ECE0]/60'
+                        }`}
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                              <h4 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                                {profile.name}
+                              </h4>
+                              <span className="text-[11px] text-[#1A5C5C] dark:text-[#79A9A0] font-medium">
+                                · معيار مخصص
+                              </span>
+                              <span className="text-[11px] font-mono tabular-nums text-[#7B8885] dark:text-[#7D8C87]">
+                                · {terminalCount} فئة
+                              </span>
+                            </div>
+                            <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+                              {getSimpleProfileSummary(profile)}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 flex-wrap shrink-0 self-end sm:self-center">
+                            {isActive ? (
+                              <span className="text-xs font-bold text-[#1A5C5C] dark:text-[#C5A16A] inline-flex items-center gap-1 px-2 py-1">
+                                <Check className="w-3.5 h-3.5" />
+                                <span>نشط حالياً</span>
+                              </span>
+                            ) : (
+                              <ResearchButton
+                                type="button"
+                                variant="primary"
+                                size="sm"
+                                onClick={() => setActiveProfileId(profile.id)}
+                              >
+                                تفعيل
+                              </ResearchButton>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setConfirmDeleteId(null);
+                                setRenamingId(profile.id);
+                                setRenameDraft(profile.name);
+                                setRenameError(null);
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] text-xs text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#F1ECE0] dark:hover:bg-[#1E3533] cursor-pointer"
+                              aria-label={`إعادة تسمية ${profile.name}`}
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                              <span>إعادة تسمية</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => triggerCreateCustomFlow(profile.id)}
+                              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] text-xs text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#F1ECE0] dark:hover:bg-[#1E3533] cursor-pointer"
+                              aria-label={`نسخ ${profile.name} كمعيار مستقل`}
+                              title="إنشاء معيار مستقل انطلاقاً من هذا المعيار"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                              <span>نسخ</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRenamingId(null);
+                                setConfirmDeleteId(profile.id);
+                              }}
+                              className="p-1.5 text-[#824436] dark:text-[#C48475] hover:bg-[#824436]/10 rounded-[6px] cursor-pointer"
+                              title="حذف هذا المعيار المخصص"
+                              aria-label={`حذف ${profile.name}`}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Inline Rename Editor */}
+                        {isRenaming && (
+                          <div className="pt-2 border-t border-[#E8E2D6] dark:border-[#23302D] space-y-2 text-xs">
+                            {renameError && (
+                              <div role="alert" className="text-[#824436] dark:text-[#C48475] font-bold">
+                                {renameError}
+                              </div>
+                            )}
+                            <div className="flex flex-wrap items-center gap-2">
+                              <input
+                                type="text"
+                                value={renameDraft}
+                                onChange={(e) => {
+                                  setRenameDraft(e.target.value);
+                                  setRenameError(null);
+                                }}
+                                aria-label="الاسم الجديد للمعيار"
+                                placeholder="اكتب الاسم الجديد..."
+                                className={`flex-1 min-w-[200px] p-1.5 rounded-[6px] border text-xs ${
+                                  isDark
+                                    ? 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'
+                                    : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
+                                }`}
+                              />
+                              <ResearchButton
+                                type="button"
+                                variant="primary"
+                                size="sm"
+                                onClick={() => {
+                                  const res = renameCustomProfile(profile.id, renameDraft);
+                                  if (!res.success) {
+                                    setRenameError(res.error || 'تعذرت إعادة التسمية');
+                                    return;
+                                  }
+                                  setRenamingId(null);
+                                  setRenameError(null);
+                                }}
+                              >
+                                حفظ الاسم
+                              </ResearchButton>
+                              <ResearchButton
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => {
+                                  setRenamingId(null);
+                                  setRenameError(null);
+                                }}
+                              >
+                                إلغاء
+                              </ResearchButton>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Inline Delete Confirmation */}
+                        {isConfirmingDelete && (
+                          <div
+                            role="region"
+                            aria-label={`تأكيد حذف ${profile.name}`}
+                            className="pt-2 border-t border-[#824436]/25 dark:border-[#C48475]/30 flex flex-wrap items-center justify-between gap-2 text-xs"
+                          >
+                            <span className="font-bold text-[#824436] dark:text-[#C48475]">
+                              هل تريد حذف «{profile.name}» نهائياً؟ لا يمكن التراجع بعد الحذف.
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  deleteCustomProfile(profile.id);
+                                  setConfirmDeleteId(null);
+                                }}
+                                className="px-3 py-1.5 rounded-[6px] bg-[#824436] text-[#FBF9F2] font-bold hover:opacity-90 cursor-pointer"
+                              >
+                                تأكيد الحذف
+                              </button>
+                              <ResearchButton
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => setConfirmDeleteId(null)}
+                              >
+                                إلغاء
+                              </ResearchButton>
+                            </div>
+                          </div>
+                        )}
                       </div>
-                      <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
-                        {getSimpleProfileSummary(profile)}
-                      </p>
-                    </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
 
-                    <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                      {isActive ? (
-                        <span className="text-xs font-bold text-[#1A5C5C] dark:text-[#C5A16A] inline-flex items-center gap-1 px-2 py-1">
-                          <Check className="w-3.5 h-3.5" />
-                          <span>نشط حالياً</span>
-                        </span>
-                      ) : (
-                        <ResearchButton
-                          type="button"
-                          variant="primary"
-                          size="sm"
-                          onClick={() => setActiveProfileId(profile.id)}
-                        >
-                          تفعيل
-                        </ResearchButton>
-                      )}
+            {/* B. Built-In Protected Reference Standards */}
+            <div className="space-y-2">
+              <h3 className="text-xs font-bold text-[#53605E] dark:text-[#B7C1BC]">
+                المعايير المرجعية الجاهزة (محمية من الحذف أو الاستبدال)
+              </h3>
+              <div className="divide-y divide-[#E8E2D6] dark:divide-[#23302D] border border-[#E8E2D6] dark:border-[#23302D] rounded-[8px] overflow-hidden">
+                {builtInProfiles.map((profile) => {
+                  const isActive = profile.id === activeProfile.id;
+                  const effectiveForCount = isActive ? activeProfile : profile;
+                  const terminalCount = getTerminalCategories(effectiveForCount).length;
+                  return (
+                    <div
+                      key={profile.id}
+                      className={`p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
+                        isActive
+                          ? 'bg-[#E8F1EF]/70 dark:bg-[#183130]'
+                          : isDark
+                            ? 'bg-[#142825]/40 hover:bg-[#142825]'
+                            : 'bg-[#FAF8F2] hover:bg-[#F1ECE0]/60'
+                      }`}
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <h4 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                            {profile.name}
+                          </h4>
+                          <span className="text-[11px] text-[#7B8885] dark:text-[#7D8C87]">
+                            · معيار جاهز
+                          </span>
+                          <span className="text-[11px] font-mono tabular-nums text-[#7B8885] dark:text-[#7D8C87]">
+                            · {terminalCount} فئة
+                          </span>
+                          {isActive && hasActiveWorkingDraft && (
+                            <span className="text-[11px] font-bold text-[#8C6B37] dark:text-[#C5A16A]">
+                              · معدّل مؤقتاً
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+                          {getSimpleProfileSummary(profile)}
+                        </p>
+                      </div>
 
-                      {!profile.isBuiltIn && (
+                      <div className="flex items-center gap-2 shrink-0 self-end sm:self-center flex-wrap">
+                        {isActive ? (
+                          <span className="text-xs font-bold text-[#1A5C5C] dark:text-[#C5A16A] inline-flex items-center gap-1 px-2 py-1">
+                            <Check className="w-3.5 h-3.5" />
+                            <span>نشط حالياً</span>
+                          </span>
+                        ) : (
+                          <ResearchButton
+                            type="button"
+                            variant="primary"
+                            size="sm"
+                            onClick={() => setActiveProfileId(profile.id)}
+                          >
+                            تفعيل
+                          </ResearchButton>
+                        )}
+
+                        {isActive && hasActiveWorkingDraft && (
+                          <ResearchButton
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => resetWorkingDraft(profile.id)}
+                            icon={<RotateCcw className="w-3.5 h-3.5" />}
+                          >
+                            تراجع عن التعديلات
+                          </ResearchButton>
+                        )}
+
                         <button
                           type="button"
-                          onClick={() => deleteCustomProfile(profile.id)}
-                          className="p-1.5 text-[#824436] dark:text-[#C48475] hover:bg-[#824436]/10 rounded-[6px] cursor-pointer"
-                          title="حذف هذا المعيار المخصص"
-                          aria-label={`حذف ${profile.name}`}
+                          onClick={() => triggerCreateCustomFlow(profile.id)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] text-xs text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#F1ECE0] dark:hover:bg-[#1E3533] cursor-pointer"
+                          aria-label={`إنشاء معيار مخصص من ${profile.name}`}
                         >
-                          <Trash2 className="w-4 h-4" />
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>نسخ لمعيار جديد</span>
                         </button>
-                      )}
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
+
+            {/* C. Legacy / Unverified Profiles Safe Review Section */}
+            {legacyCustomProfiles.length > 0 && (
+              <div className="space-y-2 pt-2 border-t border-[#E8E2D6] dark:border-[#23302D]">
+                <div className="flex items-start gap-2">
+                  <ShieldAlert className="w-4 h-4 text-[#8C6B37] dark:text-[#C5A16A] mt-0.5 shrink-0" />
+                  <div>
+                    <h3 className="text-xs font-bold text-[#8C6B37] dark:text-[#C5A16A]">
+                      معايير قديمة أو تلقائية سابقة ({legacyCustomProfiles.length}) — محفوظة بأمان للمراجعة
+                    </h3>
+                    <p className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
+                      هذه السجلات محفوظة من جلسات سابقة قبل نظام التسمية الصريحة، لذا لا تظهر تلقائياً في المستوى الأول ولا تُحذف تلقائياً. يمكنك اعتماد أي منها باسم واضح أو معاينتها أو حذفها بعد التأكيد.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="divide-y divide-[#E8E2D6] dark:divide-[#23302D] border border-dashed border-[#B8935F]/50 dark:border-[#C5A16A]/45 rounded-[8px] overflow-hidden">
+                  {legacyCustomProfiles.map((profile) => {
+                    const terminalCount = getTerminalCategories(profile).length;
+                    const matchesBaselineRules = profile.hash === BASELINE_STANDARD_PROFILE.hash;
+                    const matchesDotlessRules = profile.hash === DOTLESS_CATEGORIES_PROFILE.hash;
+                    const isAdopting = adoptingLegacyId === profile.id;
+                    const isConfirmingDelete = confirmDeleteId === profile.id;
+
+                    return (
+                      <div
+                        key={profile.id}
+                        data-legacy-profile-row={profile.id}
+                        className="p-3.5 bg-[#F7F2E8]/60 dark:bg-[#262118]/60 space-y-2.5 text-xs"
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div className="space-y-0.5 min-w-0">
+                            <div className="flex flex-wrap items-center gap-x-2">
+                              <strong className="text-[#0F1419] dark:text-[#F4F0E7]">
+                                {profile.name}
+                              </strong>
+                              <span className="text-[11px] font-mono tabular-nums text-[#7B8885]">
+                                · {terminalCount} فئة
+                              </span>
+                              {(matchesBaselineRules || matchesDotlessRules) && (
+                                <span className="text-[11px] text-[#8C6B37] dark:text-[#C5A16A]">
+                                  · مطابق في قواعده للمعيار{' '}
+                                  {matchesBaselineRules ? 'الافتراضي' : 'بدون تنقيط'}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                            <ResearchButton
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => setActiveProfileId(profile.id)}
+                            >
+                              معاينة
+                            </ResearchButton>
+                            <ResearchButton
+                              type="button"
+                              variant="primary"
+                              size="sm"
+                              onClick={() => {
+                                setConfirmDeleteId(null);
+                                setAdoptingLegacyId(profile.id);
+                                setLegacyNameDraft(profile.name);
+                                setLegacyAdoptError(null);
+                              }}
+                            >
+                              اعتماد وتسمية
+                            </ResearchButton>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAdoptingLegacyId(null);
+                                setConfirmDeleteId(profile.id);
+                              }}
+                              className="p-1.5 text-[#824436] dark:text-[#C48475] hover:bg-[#824436]/10 rounded-[6px] cursor-pointer"
+                              aria-label={`حذف السجل القديم ${profile.name}`}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {isAdopting && (
+                          <div className="pt-2 border-t border-[#E8E2D6] dark:border-[#33433F] space-y-2">
+                            {legacyAdoptError && (
+                              <div role="alert" className="text-[#824436] dark:text-[#C48475] font-bold">
+                                {legacyAdoptError}
+                              </div>
+                            )}
+                            <div className="flex flex-wrap items-center gap-2">
+                              <input
+                                type="text"
+                                value={legacyNameDraft}
+                                onChange={(e) => {
+                                  setLegacyNameDraft(e.target.value);
+                                  setLegacyAdoptError(null);
+                                }}
+                                aria-label="تسمية المعيار المعتمد"
+                                className={`flex-1 min-w-[200px] p-1.5 rounded-[6px] border text-xs ${
+                                  isDark
+                                    ? 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'
+                                    : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
+                                }`}
+                              />
+                              <ResearchButton
+                                type="button"
+                                variant="primary"
+                                size="sm"
+                                onClick={() => {
+                                  const res = adoptLegacyProfile(profile.id, legacyNameDraft);
+                                  if (!res.success) {
+                                    setLegacyAdoptError(res.error || 'تعذر اعتماد المعيار');
+                                    return;
+                                  }
+                                  setAdoptingLegacyId(null);
+                                  setLegacyAdoptError(null);
+                                }}
+                              >
+                                اعتماد في معاييري
+                              </ResearchButton>
+                              <ResearchButton
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => {
+                                  setAdoptingLegacyId(null);
+                                  setLegacyAdoptError(null);
+                                }}
+                              >
+                                إلغاء
+                              </ResearchButton>
+                            </div>
+                          </div>
+                        )}
+
+                        {isConfirmingDelete && (
+                          <div className="pt-2 border-t border-[#824436]/25 flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-bold text-[#824436] dark:text-[#C48475]">
+                              هل تريد حذف «{profile.name}» نهائياً؟
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  deleteCustomProfile(profile.id);
+                                  setConfirmDeleteId(null);
+                                }}
+                                className="px-3 py-1.5 rounded-[6px] bg-[#824436] text-[#FBF9F2] font-bold hover:opacity-90 cursor-pointer"
+                              >
+                                تأكيد الحذف
+                              </button>
+                              <ResearchButton
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => setConfirmDeleteId(null)}
+                              >
+                                إلغاء
+                              </ResearchButton>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         )}
 

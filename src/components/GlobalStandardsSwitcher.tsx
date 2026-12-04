@@ -107,7 +107,8 @@ export const GlobalStandardsSwitcher: React.FC<GlobalStandardsSwitcherProps> = (
   const { 
     activeProfile, 
     allProfiles, 
-    customProfiles,
+    explicitCustomProfiles,
+    hasActiveWorkingDraft,
     setActiveProfileId, 
     isBaselineActive 
   } = useStatisticalStandards();
@@ -175,7 +176,7 @@ export const GlobalStandardsSwitcher: React.FC<GlobalStandardsSwitcherProps> = (
             ? 'bg-[#FAF8F2] border border-[#DED8C9] text-[#53605E] hover:text-[#0F1419] hover:border-[#1A5C5C]/50'
             : 'bg-[#122B2A] border border-[#235251] text-[#A8BCB9] hover:text-[#F4F0E7] hover:border-[#B8935F]/50'
         } ${!isBaselineActive ? (isLight ? 'ring-1 ring-[#1A5C5C] text-[#1A5C5C] font-semibold' : 'ring-1 ring-[#B8935F] text-[#C5A16A] font-semibold') : ''}`}
-        title={`المعيار الإحصائي الحالي: ${activeProfile.name} (${activeTerminalCount} فئة${wordRuleHint}) - انقر لتغيير المعيار`}
+        title={`المعيار الإحصائي الحالي: ${activeProfile.name}${hasActiveWorkingDraft ? ' (تعديل نشط)' : ''} (${activeTerminalCount} فئة${wordRuleHint}) - انقر لتغيير المعيار`}
         aria-label="التبديل بين معايير العد الإحصائي"
         aria-expanded={isOpen}
       >
@@ -332,8 +333,8 @@ export const GlobalStandardsSwitcher: React.FC<GlobalStandardsSwitcherProps> = (
             );
           })}
 
-          {/* Section 4: Custom Profiles (Rendered only if user created custom profiles) */}
-          {customProfiles.length > 0 && (
+          {/* Section 4: Explicit User-Created Custom Profiles (Hidden for legacy/auto-created entries) */}
+          {explicitCustomProfiles.length > 0 && (
             <div className="space-y-1.5 pt-1 border-t border-[#EFECE2] dark:border-[#2E4542]">
               <div className="px-2 pt-1 flex items-center justify-between text-[11px] font-bold font-sans-arabic text-purple-700 dark:text-purple-300">
                 <div className="flex items-center gap-1.5">
@@ -341,12 +342,12 @@ export const GlobalStandardsSwitcher: React.FC<GlobalStandardsSwitcherProps> = (
                   <span>معاييري المخصصة</span>
                 </div>
                 <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-purple-100 dark:bg-purple-900/40">
-                  {customProfiles.length}
+                  {explicitCustomProfiles.length}
                 </span>
               </div>
 
               <div className="space-y-1">
-                {customProfiles.map(profile => {
+                {explicitCustomProfiles.map(profile => {
                   const isSelected = profile.id === activeProfile.id;
                   const terminalCount = getTerminalCategories(profile).length;
 
