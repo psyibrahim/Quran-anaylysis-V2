@@ -2,28 +2,23 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  *
- * Independent Researcher Standards Workspace (الضبط المعياري للباحثين)
- * Uses the central StatisticalStandardsContext (activeProfile) directly
- * without any parallel state or duplicated engine logic.
+ * Advanced Statistical Standards Workspace (الإعدادات المتقدمة للمعايير)
+ * Level 2 of the Statistical Standards Lab:
+ * Clean, single-level tabbed workspace for researchers while keeping
+ * StatisticalStandardsContext as the single source of truth.
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
-  SlidersHorizontal,
   ArrowRight,
   RotateCcw,
   Download,
   Upload,
   Plus,
   Check,
-  FileCode,
-  Layers,
-  Hash,
-  Sparkles,
   Trash2,
   Copy,
   CheckCircle2,
-  BookOpen,
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { useStatisticalStandards } from '../../context/StatisticalStandardsContext';
@@ -41,9 +36,17 @@ import {
 } from '../../utils/statisticalStandardsEngine';
 import { ResearchCard } from '../ui/ResearchCard';
 import { ResearchButton } from '../ui/ResearchButton';
+import { LetterAssignmentEditor } from './LetterAssignmentEditor';
+import {
+  ALL_LETTERS_ASSIGNMENT_LIST,
+  HAMZA_ALIF_KEYS,
+  getProfileOriginLabel,
+  getSimpleProfileSummary,
+} from './constants';
 
 export type ResearcherSectionId =
   | 'presets'
+  | 'letters'
   | 'hamza_table'
   | 'subletters'
   | 'words'
@@ -54,25 +57,24 @@ interface ResearcherSettingsViewProps {
   onBackToWorkflow: () => void;
   onOpenNewCategoryModal: () => void;
   initialSection?: ResearcherSectionId;
+  globalStats?: Record<string, { totalOccurrences?: number } | undefined>;
 }
 
-const HAMZA_ALIF_KEYS = [
-  { code: '\u0621', name: 'همزة مفردة على السطر', hex: 'U+0621' },
-  { code: '\u0623', name: 'ألف مهموزة فوقية', hex: 'U+0623' },
-  { code: '\u0625', name: 'ألف مهموزة تحتية', hex: 'U+0625' },
-  { code: '\u0622', name: 'ألف ممدودة فوقها مدة', hex: 'U+0622' },
-  { code: '\u0671', name: 'ألف وصل', hex: 'U+0671' },
-  { code: '\u0624', name: 'واو مهموزة', hex: 'U+0624' },
-  { code: '\u0626', name: 'ياء مهموزة / نبرة', hex: 'U+0626' },
-  { code: '\u0627', name: 'ألف مجردة', hex: 'U+0627' },
-  { code: '\u0672', name: 'ألف بهمزة موجية', hex: 'U+0672' },
-  { code: '\u0673', name: 'ألف بهمزة سفلية', hex: 'U+0673' },
+const TABS: { id: ResearcherSectionId; label: string }[] = [
+  { id: 'presets', label: 'إدارة المعايير' },
+  { id: 'letters', label: 'إسناد الحروف والفئات' },
+  { id: 'hamza_table', label: 'الهمزات والألفات' },
+  { id: 'subletters', label: 'الحروف الفرعية والرسم' },
+  { id: 'words', label: 'تجزئة الكلمات' },
+  { id: 'categories', label: 'الفئات المخصصة' },
+  { id: 'json', label: 'استيراد وتصدير' },
 ];
 
 export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
   onBackToWorkflow,
   onOpenNewCategoryModal,
   initialSection = 'presets',
+  globalStats = {},
 }) => {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
@@ -90,7 +92,8 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
     importProfileFromJson,
   } = useStatisticalStandards();
 
-  const [activeSection, setActiveSection] = useState<ResearcherSectionId>(initialSection);
+  const [activeSection, setActiveSection] =
+    useState<ResearcherSectionId>(initialSection);
   const [jsonInput, setJsonInput] = useState<string>('');
   const [jsonStatus, setJsonStatus] = useState<{
     type: 'idle' | 'success' | 'error';
@@ -98,6 +101,13 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
   }>({ type: 'idle' });
   const [copiedHash, setCopiedHash] = useState(false);
   const [cycleAlert, setCycleAlert] = useState<string | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState<
+    'all' | 'independent' | 'forwarded'
+  >('all');
+
+  useEffect(() => {
+    setActiveSection(initialSection);
+  }, [initialSection]);
 
   const availableCategories = useMemo(
     () => getAvailableTargetCategories(activeProfile),
@@ -134,14 +144,19 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
     sourceGrapheme: string,
     updates: Partial<StatisticalMappingRule>
   ) => {
-    if (updates.targetCategoryId && updates.targetCategoryId !== updates.sourceGrapheme) {
+    if (
+      updates.targetCategoryId &&
+      updates.targetCategoryId !== updates.sourceGrapheme
+    ) {
       const validation = validateMappingChain(
         sourceGrapheme,
         updates.targetCategoryId,
         activeProfile
       );
       if (!validation.isValid) {
-        setCycleAlert(validation.error || 'تم اكتشاف حلقة إسناد دائرية غير صالحة');
+        setCycleAlert(
+          validation.error || 'تم اكتشاف حلقة إسناد دائرية غير صالحة'
+        );
         return;
       }
     }
@@ -165,7 +180,8 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
       const maddahEnabled = updates.action === 'map_multi';
       const nextContextualRules = shouldSyncMaddahRule
         ? prev.contextualRules.some(
-            (r) => r.id === 'rule_maddah_expansion' || r.type === 'maddah_expansion'
+            (r) =>
+              r.id === 'rule_maddah_expansion' || r.type === 'maddah_expansion'
           )
           ? prev.contextualRules.map((r) =>
               r.id === 'rule_maddah_expansion' || r.type === 'maddah_expansion'
@@ -177,7 +193,8 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
               {
                 id: 'rule_maddah_expansion',
                 name: 'فك الألف الممدودة (آ)',
-                description: 'تفكيك رمز المدة فوق الألف إلى وحدتي ألف متتابعتين [ا, ا]',
+                description:
+                  'تفكيك رمز المدة فوق الألف إلى وحدتي ألف متتابعتين [ا, ا]',
                 type: 'maddah_expansion' as const,
                 enabled: maddahEnabled,
                 order: 3,
@@ -194,6 +211,65 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
         contextualRules: nextContextualRules,
       };
     }, 'تعذر حفظ تعديل القاعدة الإحصائية');
+  };
+
+  const handleBatchAssign = (letters: string[], targetCatId: string): boolean => {
+    if (letters.length === 0) return false;
+    for (const letter of letters) {
+      const validation = validateMappingChain(letter, targetCatId, activeProfile);
+      if (!validation.isValid) {
+        setCycleAlert(
+          validation.error || 'تم اكتشاف حلقة إسناد دائرية غير صالحة'
+        );
+        return false;
+      }
+    }
+
+    return applyRulesUpdate((prev) => {
+      const nextRules = { ...prev.mappingRules };
+      letters.forEach((letter) => {
+        const existing = nextRules[letter] || {
+          sourceGrapheme: letter,
+          sourceName: '',
+          action: 'map_single',
+          targetCategoryId: targetCatId,
+          description: '',
+        };
+        nextRules[letter] = {
+          ...existing,
+          targetCategoryId: targetCatId,
+        };
+      });
+      return {
+        ...prev,
+        mappingRules: nextRules,
+      };
+    }, 'تعذر تنفيذ التعيين الجماعي للحروف');
+  };
+
+  const handleBatchReset = (letters: string[]): boolean => {
+    if (letters.length === 0) return false;
+    return applyRulesUpdate((prev) => {
+      const nextRules = { ...prev.mappingRules };
+      letters.forEach((letter) => {
+        const defaultItem = ALL_LETTERS_ASSIGNMENT_LIST.find(
+          (i) => i.code === letter
+        );
+        if (defaultItem) {
+          nextRules[letter] = {
+            sourceGrapheme: letter,
+            sourceName: defaultItem.name,
+            action: 'map_single',
+            targetCategoryId: defaultItem.defaultCat,
+            description: 'استعادة الفئة الأصلية',
+          };
+        }
+      });
+      return {
+        ...prev,
+        mappingRules: nextRules,
+      };
+    }, 'تعذر استعادة القيم الأصلية للحروف المحددة');
   };
 
   const handleToggleLaamAlif = () => {
@@ -234,71 +310,29 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
     setTimeout(() => setCopiedHash(false), 2000);
   };
 
-  const sectionGroups: {
-    groupTitle: string;
-    items: {
-      id: ResearcherSectionId;
-      label: string;
-      icon: React.ComponentType<{ className?: string }>;
-      meta?: string;
-    }[];
-  }[] = [
-    {
-      groupTitle: 'المعايير والتوثيق',
-      items: [
-        {
-          id: 'presets',
-          label: 'المعايير الجاهزة والمحفوظة',
-          icon: Layers,
-          meta: `${allProfiles.length}`,
-        },
-        {
-          id: 'json',
-          label: 'استيراد وتصدير JSON',
-          icon: Download,
-        },
-      ],
-    },
-    {
-      groupTitle: 'قواعد الرسم والهمزات',
-      items: [
-        {
-          id: 'hamza_table',
-          label: 'جدول الهمزات والألفات المفصل',
-          icon: Hash,
-          meta: '10',
-        },
-        {
-          id: 'subletters',
-          label: 'التاء المربوطة والخنجرية والصلة',
-          icon: Sparkles,
-        },
-      ],
-    },
-    {
-      groupTitle: 'التجزئة والفئات',
-      items: [
-        {
-          id: 'words',
-          label: 'قواعد الكلمات وتجزئة المعجم',
-          icon: FileCode,
-        },
-        {
-          id: 'categories',
-          label: 'سجل الفئات المخصصة',
-          icon: BookOpen,
-          meta: `${activeProfile.categories.length}`,
-        },
-      ],
-    },
-  ];
+  const categorizedList = useMemo(() => {
+    return activeProfile.categories
+      .map((cat) => {
+        const resolution = resolveTerminalCategory(cat.id, activeProfile);
+        const isForwarded = resolution.terminalCategoryId !== cat.id;
+        return { cat, resolution, isForwarded };
+      })
+      .filter((entry) => {
+        if (categoryFilter === 'independent') return !entry.isForwarded;
+        if (categoryFilter === 'forwarded') return entry.isForwarded;
+        return true;
+      });
+  }, [activeProfile, categoryFilter]);
 
   return (
-    <div className="space-y-4 max-w-full text-right font-sans-arabic" dir="rtl">
-      {/* Standalone Researcher Workspace Header */}
-      <ResearchCard withCorners padding="sm" className="space-y-3">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex items-start sm:items-center gap-3 flex-wrap">
+    <div
+      className="space-y-4 max-w-5xl mx-auto text-right font-sans-arabic"
+      dir="rtl"
+    >
+      {/* Top Bar & Active Standard Status */}
+      <ResearchCard padding="md" className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
             <ResearchButton
               type="button"
               variant="secondary"
@@ -306,110 +340,95 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
               onClick={onBackToWorkflow}
               icon={<ArrowRight className="w-3.5 h-3.5" />}
             >
-              العودة إلى الواجهة الأساسية
+              العودة إلى الاستخدام المبسط
             </ResearchButton>
-
-            <div className="space-y-0.5 min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <SlidersHorizontal className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A] shrink-0" />
-                <h1 className="text-lg sm:text-xl font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
-                  الضبط المعياري للباحثين
-                </h1>
-              </div>
-              <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
-                مساحة العمل المتخصصة لإدارة المعايير، قواعد الهمزات والرسم العثماني، تجزئة الكلمات، وسجل الفئات وتوثيق JSON.
-              </p>
+            <div>
+              <h1 className="text-lg font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                الإعدادات المتقدمة للمعايير
+              </h1>
             </div>
           </div>
 
-          {/* Active Profile Synced Strip */}
-          <div className="flex items-center gap-2 flex-wrap shrink-0">
-            <button
+          {!isBaselineActive && (
+            <ResearchButton
               type="button"
-              onClick={handleCopyHash}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] text-xs font-mono tabular-nums border cursor-pointer transition-colors ${
-                isDark
-                  ? 'bg-[#142825] border-[#33433F] text-[#C5A16A] hover:bg-[#1F2E2D]'
-                  : 'bg-[#F1ECE0] border-[#DED8C9] text-[#1A5C5C] hover:bg-[#E8E2D6]'
-              }`}
-              title="نسخ بصمة التكوين الرقمية"
+              variant="secondary"
+              size="sm"
+              onClick={resetToBaseline}
+              icon={<RotateCcw className="w-3.5 h-3.5" />}
             >
-              {copiedHash ? (
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#79A9A0]" />
-              ) : (
-                <Copy className="w-3.5 h-3.5" />
-              )}
-              <span>{activeProfile.hash}</span>
-            </button>
-
-            {!isBaselineActive && (
-              <ResearchButton
-                type="button"
-                variant="primary"
-                size="sm"
-                onClick={resetToBaseline}
-                icon={<RotateCcw className="w-3.5 h-3.5" />}
-                title="استعادة المعيار الكانوني الأصلي"
-              >
-                استعادة الكانوني
-              </ResearchButton>
-            )}
-          </div>
+              استعادة المعيار الكانوني
+            </ResearchButton>
+          )}
         </div>
 
-        {/* Central State Indicator Strip (Zero-pill clean typography) */}
-        <div
-          className={`pt-2.5 border-t flex flex-wrap items-center gap-x-3 gap-y-1 text-xs ${
-            isDark
-              ? 'border-[#33433F] text-[#B7C1BC]'
-              : 'border-[#DED8C9] text-[#53605E]'
-          }`}
-        >
+        {/* Clean Unboxed Active Status Line */}
+        <div className="pt-2.5 border-t border-[#E8E2D6] dark:border-[#23302D] flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#53605E] dark:text-[#B7C1BC]">
           <span>
             المعيار النشط:{' '}
             <strong className="text-[#0F1419] dark:text-[#F4F0E7]">
               {activeProfile.name}
             </strong>
           </span>
-          <span className="text-[#B8935F] dark:text-[#C5A16A]" aria-hidden="true">
-            ·
+          <span aria-hidden="true">·</span>
+          <strong
+            className={
+              isBaselineActive
+                ? 'text-[#1A5C5C] dark:text-[#79A9A0]'
+                : 'text-[#8C6B37] dark:text-[#C5A16A]'
+            }
+          >
+            {getProfileOriginLabel(activeProfile, isBaselineActive)}
+          </strong>
+          <span aria-hidden="true">·</span>
+          <span className="font-mono tabular-nums">
+            {terminalCategoriesCount} فئة نهائية
           </span>
+          <span aria-hidden="true">·</span>
           <span>
-            الحالة:{' '}
-            <strong
-              className={
-                isBaselineActive
-                  ? 'text-[#1A5C5C] dark:text-[#79A9A0]'
-                  : 'text-[#8C6B37] dark:text-[#C5A16A]'
-              }
-            >
-              {isBaselineActive ? 'كانوني مرجعي' : 'معيار مخصص'}
-            </strong>
-          </span>
-          <span className="text-[#B8935F] dark:text-[#C5A16A]" aria-hidden="true">
-            ·
-          </span>
-          <span>
-            الفئات النهائية:{' '}
-            <strong className="font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
-              {terminalCategoriesCount}
-            </strong>
-          </span>
-          <span className="text-[#B8935F] dark:text-[#C5A16A]" aria-hidden="true">
-            ·
-          </span>
-          <span>
-            تجزئة الكلمات:{' '}
+            التجزئة:{' '}
             <strong className="text-[#0F1419] dark:text-[#F4F0E7]">
-              {getWordTokenizationLabel(activeProfile.wordRules.tokenizationStrategy)}
+              {getWordTokenizationLabel(
+                activeProfile.wordRules.tokenizationStrategy
+              )}
             </strong>
           </span>
         </div>
+
+        {/* Clean Horizontal Section Navigation */}
+        <nav
+          aria-label="أقسام الإعدادات المتقدمة"
+          className="pt-2 flex flex-wrap items-center gap-1.5"
+        >
+          {TABS.map((tab) => {
+            const isActive = activeSection === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveSection(tab.id)}
+                aria-current={isActive ? 'page' : undefined}
+                className={`px-3 py-1.5 rounded-[6px] text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  isActive
+                    ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7]'
+                    : isDark
+                      ? 'text-[#B7C1BC] hover:bg-[#142825] hover:text-[#F4F0E7]'
+                      : 'text-[#53605E] hover:bg-[#F1ECE0] hover:text-[#0F1419]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </nav>
       </ResearchCard>
 
-      {/* Cycle Alert Banner */}
+      {/* Error Alert Banner */}
       {cycleAlert && (
-        <div className="p-3 rounded-[8px] bg-[#824436]/10 dark:bg-[#C48475]/15 border border-[#824436]/30 dark:border-[#C48475]/35 text-[#824436] dark:text-[#C48475] flex items-center justify-between gap-2 text-xs font-bold">
+        <div
+          role="alert"
+          className="p-3 rounded-[8px] bg-[#824436]/10 dark:bg-[#C48475]/15 border border-[#824436]/30 dark:border-[#C48475]/35 text-[#824436] dark:text-[#C48475] flex items-center justify-between gap-2 text-xs font-bold"
+        >
           <span>{cycleAlert}</span>
           <button
             type="button"
@@ -421,823 +440,861 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
         </div>
       )}
 
-      {/* Workspace Split: Grouped Functional Navigation + Dedicated Content Panel */}
-      <div className="flex flex-col lg:flex-row gap-4 items-start">
-        {/* Functional Navigation Column */}
-        <aside className="w-full lg:w-64 shrink-0">
-          <ResearchCard padding="sm" className="space-y-3">
-            {sectionGroups.map((group) => (
-              <div key={group.groupTitle} className="space-y-1">
-                <div className="px-2 py-1 text-[11px] font-bold text-[#7B8885] dark:text-[#7D8C87] border-b border-[#E8E2D6] dark:border-[#23302D]">
-                  {group.groupTitle}
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-1 pt-0.5">
-                  {group.items.map((item) => {
-                    const Icon = item.icon;
-                    const isActive = activeSection === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => setActiveSection(item.id)}
-                        className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[6px] text-xs font-medium text-right transition-colors cursor-pointer ${
-                          isActive
-                            ? 'bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470]'
-                            : isDark
-                              ? 'text-[#B7C1BC] hover:bg-[#142825] hover:text-[#F4F0E7]'
-                              : 'text-[#53605E] hover:bg-[#F1ECE0] hover:text-[#0F1419]'
-                        }`}
-                      >
-                        <span className="flex items-center gap-2 min-w-0">
-                          <Icon className="w-3.5 h-3.5 shrink-0" />
-                          <span className="truncate">{item.label}</span>
+      {/* Main Content Surface */}
+      <ResearchCard padding="md" className="space-y-5">
+        {/* 1. PRESETS & PROFILES MANAGEMENT */}
+        {activeSection === 'presets' && (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E8E2D6] dark:border-[#23302D]">
+              <div>
+                <h2 className="text-base font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                  إدارة المعايير الجاهزة والمخصصة
+                </h2>
+                <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
+                  اختر معياراً جاهزاً للتفعيل الفوري، أو انسخ المعيار الحالي لإنشاء معيار مخصص قابل للتعديل.
+                </p>
+              </div>
+              <ResearchButton
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={() => cloneProfileAsCustom(activeProfile.id)}
+                icon={<Plus className="w-3.5 h-3.5" />}
+                className="shrink-0 self-start sm:self-center"
+              >
+                نسخ الحالي كمعيار مخصص
+              </ResearchButton>
+            </div>
+
+            <div className="divide-y divide-[#E8E2D6] dark:divide-[#23302D] border border-[#E8E2D6] dark:border-[#23302D] rounded-[8px] overflow-hidden">
+              {allProfiles.map((profile) => {
+                const isActive = profile.id === activeProfile.id;
+                const terminalCount = getTerminalCategories(profile).length;
+                return (
+                  <div
+                    key={profile.id}
+                    className={`p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
+                      isActive
+                        ? 'bg-[#E8F1EF]/70 dark:bg-[#183130]'
+                        : isDark
+                          ? 'bg-[#142825]/40 hover:bg-[#142825]'
+                          : 'bg-[#FAF8F2] hover:bg-[#F1ECE0]/60'
+                    }`}
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <h3 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                          {profile.name}
+                        </h3>
+                        <span className="text-[11px] text-[#7B8885] dark:text-[#7D8C87]">
+                          · {profile.isBuiltIn ? 'معيار جاهز' : 'معيار مخصص'}
                         </span>
-                        {item.meta && (
-                          <span
-                            className={`text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded-[4px] shrink-0 ${
-                              isActive
-                                ? 'bg-black/20 text-[#F4F0E7]'
-                                : 'bg-[#F1ECE0] dark:bg-[#142825] text-[#53605E] dark:text-[#B7C1BC]'
+                        <span className="text-[11px] font-mono tabular-nums text-[#7B8885] dark:text-[#7D8C87]">
+                          · {terminalCount} فئة
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+                        {getSimpleProfileSummary(profile)}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                      {isActive ? (
+                        <span className="text-xs font-bold text-[#1A5C5C] dark:text-[#C5A16A] inline-flex items-center gap-1 px-2 py-1">
+                          <Check className="w-3.5 h-3.5" />
+                          <span>نشط حالياً</span>
+                        </span>
+                      ) : (
+                        <ResearchButton
+                          type="button"
+                          variant="primary"
+                          size="sm"
+                          onClick={() => setActiveProfileId(profile.id)}
+                        >
+                          تفعيل
+                        </ResearchButton>
+                      )}
+
+                      {!profile.isBuiltIn && (
+                        <button
+                          type="button"
+                          onClick={() => deleteCustomProfile(profile.id)}
+                          className="p-1.5 text-[#824436] dark:text-[#C48475] hover:bg-[#824436]/10 rounded-[6px] cursor-pointer"
+                          title="حذف هذا المعيار المخصص"
+                          aria-label={`حذف ${profile.name}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* 2. LETTERS & CATEGORIES ASSIGNMENT */}
+        {activeSection === 'letters' && (
+          <div className="space-y-4">
+            <div className="pb-3 border-b border-[#E8E2D6] dark:border-[#23302D]">
+              <h2 className="text-base font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                إسناد الحروف والفئات
+              </h2>
+              <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
+                حدّد الفئة التي يُحسب ضمنها كل حرف. يمكنك تعديل حرف واحد أو تحديد عدة حروف لتعديلها دفعة واحدة.
+              </p>
+            </div>
+
+            <LetterAssignmentEditor
+              activeProfile={activeProfile}
+              availableCategories={availableCategories}
+              globalStats={globalStats}
+              onUpdateRule={handleUpdateRule}
+              onBatchAssign={handleBatchAssign}
+              onBatchReset={handleBatchReset}
+            />
+          </div>
+        )}
+
+        {/* 3. HAMZA & ALIFS DETAILED TABLE */}
+        {activeSection === 'hamza_table' && (
+          <div className="space-y-4">
+            <div className="pb-3 border-b border-[#E8E2D6] dark:border-[#23302D]">
+              <h2 className="text-base font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                جدول الهمزات والألفات (10 صور)
+              </h2>
+              <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
+                اختر لكل رسم من رسوم الهمزة والألف: هل يُحسب كوحدة واحدة ضمن فئة، أم يُفكك لوحدتين (حيث تدعم القاعدة)، أم يُستبعد من العدّ.
+              </p>
+            </div>
+
+            <div className="overflow-x-auto rounded-[8px] border border-[#E8E2D6] dark:border-[#23302D]">
+              <table className="w-full text-right text-xs">
+                <thead className="bg-[#F1ECE0] dark:bg-[#121C1B] border-b border-[#E8E2D6] dark:border-[#23302D] text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC]">
+                  <tr>
+                    <th className="py-2.5 px-3">الرمز</th>
+                    <th className="py-2.5 px-3">الاسم والمثال</th>
+                    <th className="py-2.5 px-3">طريقة الاحتساب</th>
+                    <th className="py-2.5 px-3">الفئة المستهدفة</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E8E2D6] dark:divide-[#23302D]">
+                  {HAMZA_ALIF_KEYS.map((item) => {
+                    const defaultTarget =
+                      item.code === '\u0626'
+                        ? 'yaa'
+                        : item.code === '\u0624'
+                          ? 'waw'
+                          : 'alif';
+                    const rule = activeProfile.mappingRules[item.code] || {
+                      sourceGrapheme: item.code,
+                      sourceName: item.name,
+                      action: 'map_single',
+                      targetCategoryId: defaultTarget,
+                      description: '',
+                    };
+                    const resolution = resolveTerminalCategory(
+                      item.code,
+                      activeProfile
+                    );
+                    return (
+                      <tr
+                        key={item.code}
+                        className="hover:bg-[#1A5C5C]/5 dark:hover:bg-[#2B7470]/10"
+                      >
+                        <td className="py-2.5 px-3 font-bold text-xl font-heading text-[#1A5C5C] dark:text-[#C5A16A]">
+                          {item.code}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <div className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                            {item.name}
+                          </div>
+                          <div className="text-[11px] text-[#7B8885] dark:text-[#7D8C87]">
+                            {item.example} ·{' '}
+                            <span className="font-mono">{item.hex}</span>
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <select
+                            value={rule.action}
+                            aria-label={`طريقة احتساب ${item.name}`}
+                            onChange={(e) =>
+                              handleUpdateRule(item.code, {
+                                action: e.target.value as StatisticalActionType,
+                              })
+                            }
+                            className={`p-1.5 rounded-[6px] border text-xs cursor-pointer ${
+                              isDark
+                                ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
+                                : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
                             }`}
                           >
-                            {item.meta}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </ResearchCard>
-        </aside>
-
-        {/* Active Functional Workspace Panel */}
-        <section className="flex-1 min-w-0 w-full">
-          <ResearchCard padding="md" className="space-y-4">
-            {/* SECTION 1: Presets & Profiles Management */}
-            {activeSection === 'presets' && (
-              <div className="space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#DED8C9] dark:border-[#33433F]">
-                  <div>
-                    <h2 className="text-base font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                      المعايير الجاهزة والمحفوظة
-                    </h2>
-                    <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
-                      اختر معياراً تشغيلياً جاهزاً، أو استنسخ أي معيار لتعديل قواعده بحرية مع مزامنة فورية مع المراحل الثلاث.
-                    </p>
-                  </div>
-                  <ResearchButton
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    onClick={() => cloneProfileAsCustom(activeProfile.id)}
-                    icon={<Plus className="w-3.5 h-3.5" />}
-                    className="shrink-0 self-start sm:self-center"
-                  >
-                    إنشاء معيار مخصص جديد
-                  </ResearchButton>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                  {allProfiles.map((profile) => {
-                    const isActive = profile.id === activeProfile.id;
-                    const terminalCount = getTerminalCategories(profile).length;
-                    return (
-                      <div
-                        key={profile.id}
-                        className={`p-3.5 rounded-[8px] border flex flex-col justify-between transition-colors ${
-                          isActive
-                            ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/75 dark:bg-[#183130] ring-1 ring-[#1A5C5C] dark:ring-[#C5A16A]'
-                            : isDark
-                              ? 'border-[#33433F] bg-[#142825]'
-                              : 'border-[#DED8C9] bg-[#F7F4EA] hover:bg-[#EFECE2]/60'
-                        }`}
-                      >
-                        <div className="space-y-1.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <span
-                              className={`text-[11px] font-bold ${
-                                profile.isBuiltIn
-                                  ? 'text-[#1A5C5C] dark:text-[#79A9A0]'
-                                  : 'text-[#8C6B37] dark:text-[#C5A16A]'
-                              }`}
-                            >
-                              {profile.isBuiltIn ? 'معيار جاهز' : 'معيار مخصص'}
-                            </span>
-                            <span className="text-[10px] font-mono tabular-nums text-[#7B8885] dark:text-[#7D8C87]">
-                              {profile.hash}
-                            </span>
-                          </div>
-                          <h3 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                            {profile.name}
-                          </h3>
-                          <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] line-clamp-2 leading-relaxed">
-                            {profile.description}
-                          </p>
-                        </div>
-
-                        <div className="pt-2.5 mt-3 border-t border-[#E8E2D6] dark:border-[#23302D] flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-mono tabular-nums text-[#7B8885] dark:text-[#7D8C87]">
-                            {terminalCount} فئة ({profile.categories.length} مسجلة)
-                          </span>
-                          <div className="flex items-center gap-1.5">
-                            {isActive ? (
-                              <span className="text-xs font-bold text-[#1A5C5C] dark:text-[#C5A16A] flex items-center gap-1">
-                                <Check className="w-3.5 h-3.5" />
-                                <span>نشط</span>
-                              </span>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => setActiveProfileId(profile.id)}
-                                className="px-2.5 py-1 rounded-[6px] text-xs font-bold bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] hover:bg-[#134747] dark:hover:bg-[#358A85] cursor-pointer"
-                              >
-                                تفعيل
-                              </button>
-                            )}
-                            {!profile.isBuiltIn && (
-                              <button
-                                type="button"
-                                onClick={() => deleteCustomProfile(profile.id)}
-                                className="p-1.5 text-[#824436] dark:text-[#C48475] hover:bg-[#824436]/10 rounded-[6px] cursor-pointer"
-                                title="حذف هذا المعيار"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* SECTION 2: Hamza & Alifs Detailed Table */}
-            {activeSection === 'hamza_table' && (
-              <div className="space-y-3">
-                <div className="pb-2 border-b border-[#DED8C9] dark:border-[#33433F]">
-                  <h2 className="text-base font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                    جدول الهمزات والألفات المفصل
-                  </h2>
-                  <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
-                    تخصيص قواعد الهمزات والألفات بدقة برمجية صريحة (10 صور للهمزة والألف).
-                  </p>
-                </div>
-
-                <div
-                  className={`overflow-x-auto rounded-[8px] border ${
-                    isDark
-                      ? 'border-[#33433F] bg-[#142825]'
-                      : 'border-[#DED8C9] bg-[#F7F4EA]'
-                  }`}
-                >
-                  <table className="w-full text-right text-xs">
-                    <thead
-                      className={`border-b text-[11px] font-bold ${
-                        isDark
-                          ? 'bg-[#121C1B] border-[#33433F] text-[#B7C1BC]'
-                          : 'bg-[#EFECE2] border-[#DED8C9] text-[#53605E]'
-                      }`}
-                    >
-                      <tr>
-                        <th className="py-2.5 px-3">الرسم</th>
-                        <th className="py-2.5 px-3">Unicode</th>
-                        <th className="py-2.5 px-3">المسمى</th>
-                        <th className="py-2.5 px-3">طبيعة الإجراء</th>
-                        <th className="py-2.5 px-3">الفئة المسند إليها</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#E8E2D6] dark:divide-[#23302D]">
-                      {HAMZA_ALIF_KEYS.map((item) => {
-                        const defaultTarget =
-                          item.code === '\u0626'
-                            ? 'yaa'
-                            : item.code === '\u0624'
-                              ? 'waw'
-                              : 'alif';
-                        const rule = activeProfile.mappingRules[item.code] || {
-                          sourceGrapheme: item.code,
-                          sourceName: item.name,
-                          action: 'map_single',
-                          targetCategoryId: defaultTarget,
-                          description: '',
-                        };
-                        return (
-                          <tr
-                            key={item.code}
-                            className="hover:bg-[#1A5C5C]/5 dark:hover:bg-[#2B7470]/10"
-                          >
-                            <td className="py-2 px-3 font-bold text-lg font-heading text-[#1A5C5C] dark:text-[#C5A16A]">
-                              {item.code}
-                            </td>
-                            <td className="py-2 px-3 font-mono tabular-nums text-[11px] text-[#7B8885] dark:text-[#7D8C87]">
-                              {item.hex}
-                            </td>
-                            <td className="py-2 px-3 text-[#0F1419] dark:text-[#F4F0E7]">
-                              {item.name}
-                            </td>
-                            <td className="py-2 px-3">
+                            <option value="map_single">
+                              احتساب كوحدة واحدة
+                            </option>
+                            <option value="map_multi">
+                              تفكيك إلى وحدات متعددة
+                            </option>
+                            <option value="exclude">
+                              استبعاد من العدّ (0 وحدات)
+                            </option>
+                          </select>
+                        </td>
+                        <td className="py-2.5 px-3">
+                          {rule.action !== 'exclude' ? (
+                            <div className="space-y-1">
                               <select
-                                value={rule.action}
+                                value={rule.targetCategoryId || defaultTarget}
+                                aria-label={`الفئة المستهدفة لـ ${item.name}`}
                                 onChange={(e) =>
                                   handleUpdateRule(item.code, {
-                                    action: e.target.value as StatisticalActionType,
+                                    targetCategoryId: e.target.value,
                                   })
                                 }
-                                className={`p-1.5 rounded-[6px] border text-xs cursor-pointer ${
+                                className={`p-1.5 rounded-[6px] border text-xs font-medium cursor-pointer ${
                                   isDark
-                                    ? 'bg-[#162C29] border-[#33433F] text-[#F4F0E7]'
-                                    : 'bg-[#FBF9F2] border-[#DED8C9] text-[#0F1419]'
+                                    ? 'bg-[#142825] border-[#33433F] text-[#C5A16A]'
+                                    : 'bg-[#FFFFFF] border-[#DED8C9] text-[#1A5C5C]'
                                 }`}
                               >
-                                <option value="map_single">
-                                  وحدة إحصائية مفردة (1-to-1)
-                                </option>
-                                <option value="map_multi">
-                                  تفكيك لوحدات متعددة (1-to-N)
-                                </option>
-                                <option value="exclude">
-                                  استبعاد بالكامل (0 وحدات)
-                                </option>
+                                {availableCategories.map((cat) => (
+                                  <option key={cat.id} value={cat.id}>
+                                    {cat.label} ({cat.symbol})
+                                  </option>
+                                ))}
                               </select>
-                            </td>
-                            <td className="py-2 px-3">
-                              {rule.action !== 'exclude' ? (
-                                <div>
-                                  <select
-                                    value={rule.targetCategoryId || defaultTarget}
-                                    onChange={(e) =>
-                                      handleUpdateRule(item.code, {
-                                        targetCategoryId: e.target.value,
-                                      })
-                                    }
-                                    className={`p-1.5 rounded-[6px] border text-xs font-bold cursor-pointer ${
-                                      isDark
-                                        ? 'bg-[#162C29] border-[#33433F] text-[#C5A16A]'
-                                        : 'bg-[#FBF9F2] border-[#DED8C9] text-[#1A5C5C]'
-                                    }`}
-                                  >
-                                    {availableCategories.map((cat) => (
-                                      <option key={cat.id} value={cat.id}>
-                                        {cat.label} ({cat.symbol})
-                                      </option>
-                                    ))}
-                                  </select>
-                                  {(() => {
-                                    const resolution = resolveTerminalCategory(
-                                      item.code,
-                                      activeProfile
-                                    );
-                                    if (resolution.isChained) {
-                                      return (
-                                        <div
-                                          className="mt-1 text-[10px] font-bold text-[#8C6B37] dark:text-[#C5A16A] truncate cursor-help"
-                                          title={`سلسلة الإسناد المتسلسل: ${formatMappingChain(
-                                            resolution.chain,
-                                            activeProfile
-                                          )}`}
-                                        >
-                                          المآل: ← {resolution.terminalCategory?.symbol} (
-                                          {resolution.terminalCategory?.label})
-                                        </div>
-                                      );
-                                    }
-                                    return null;
-                                  })()}
+                              {resolution.isChained && (
+                                <div
+                                  className="text-[11px] font-medium text-[#8C6B37] dark:text-[#C5A16A]"
+                                  title={formatMappingChain(
+                                    resolution.chain,
+                                    activeProfile
+                                  )}
+                                >
+                                  المآل النهائي: ← {resolution.terminalCategory?.symbol} (
+                                  {resolution.terminalCategory?.label})
                                 </div>
-                              ) : (
-                                <span className="text-[#7B8885] italic">مستبعد</span>
                               )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-
-            {/* SECTION 3: Subletters & Diacritics Rules */}
-            {activeSection === 'subletters' && (
-              <div className="space-y-4">
-                <div className="pb-2 border-b border-[#DED8C9] dark:border-[#33433F]">
-                  <h2 className="text-base font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                    التاء المربوطة والألف الخنجرية وحروف الصلة
-                  </h2>
-                  <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
-                    ضبط معايير الحروف الفرعية وعلامات المد الصغرى والوحدات السياقية.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                  {/* Taa Marbuta */}
-                  <div
-                    className={`p-3.5 rounded-[8px] border ${
-                      isDark
-                        ? 'bg-[#142825] border-[#33433F]'
-                        : 'bg-[#F7F4EA] border-[#DED8C9]'
-                    }`}
-                  >
-                    <span className="text-sm font-bold text-[#1A5C5C] dark:text-[#C5A16A] block">
-                      التاء المربوطة (ة)
-                    </span>
-                    <p className="text-[11px] text-[#7B8885] dark:text-[#B7C1BC] my-1.5">
-                      تحديد المعيار الصوتي/الرسمي لإسناد التاء المربوطة.
-                    </p>
-                    <select
-                      value={activeProfile.mappingRules['\u0629']?.targetCategoryId || 'taa'}
-                      onChange={(e) =>
-                        handleUpdateRule('\u0629', { targetCategoryId: e.target.value })
-                      }
-                      className={`w-full p-2 rounded-[6px] border text-xs font-bold cursor-pointer ${
-                        isDark
-                          ? 'bg-[#162C29] border-[#33433F] text-[#F4F0E7]'
-                          : 'bg-[#FBF9F2] border-[#DED8C9] text-[#0F1419]'
-                      }`}
-                    >
-                      <option value="taa">
-                        إسناد إلى التاء (ت) — المعيار الكانوني المرجعي وصلاً
-                      </option>
-                      <option value="haa">
-                        إسناد إلى الهاء (ه) — المعيار الوقفي الصوتي
-                      </option>
-                      <option value="taa_marbuta">
-                        فئة مستقلة خاصة بالتاء المربوطة (ة)
-                      </option>
-                    </select>
-                  </div>
-
-                  {/* Dagger Alif */}
-                  <div
-                    className={`p-3.5 rounded-[8px] border ${
-                      isDark
-                        ? 'bg-[#142825] border-[#33433F]'
-                        : 'bg-[#F7F4EA] border-[#DED8C9]'
-                    }`}
-                  >
-                    <span className="text-sm font-bold text-[#1A5C5C] dark:text-[#C5A16A] block">
-                      الألف الخنجرية (ٰ)
-                    </span>
-                    <p className="text-[11px] text-[#7B8885] dark:text-[#B7C1BC] my-1.5">
-                      الرمز الصغير للدلالة على مد الألف (مثل: مَٰلِكِ، ٱلرَّحْمَٰنِ).
-                    </p>
-                    <select
-                      value={
-                        activeProfile.mappingRules['\u0670']?.action === 'exclude'
-                          ? 'exclude'
-                          : activeProfile.mappingRules['\u0670']?.targetCategoryId || 'alif'
-                      }
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        if (val === 'exclude') {
-                          handleUpdateRule('\u0670', {
-                            action: 'exclude',
-                            targetCategoryId: undefined,
-                          });
-                        } else {
-                          handleUpdateRule('\u0670', {
-                            action: 'map_single',
-                            targetCategoryId: val,
-                          });
-                        }
-                      }}
-                      className={`w-full p-2 rounded-[6px] border text-xs font-bold cursor-pointer ${
-                        isDark
-                          ? 'bg-[#162C29] border-[#33433F] text-[#F4F0E7]'
-                          : 'bg-[#FBF9F2] border-[#DED8C9] text-[#0F1419]'
-                      }`}
-                    >
-                      <option value="exclude">
-                        استبعاد تماماً (0 وحدات) — المعيار الكانوني المرجعي
-                      </option>
-                      <option value="alif">
-                        احتساب كوحدة ألف إحصائية كاملة (1 وحدة)
-                      </option>
-                    </select>
-                  </div>
-
-                  {/* Sila Marks */}
-                  <div
-                    className={`p-3.5 rounded-[8px] border ${
-                      isDark
-                        ? 'bg-[#142825] border-[#33433F]'
-                        : 'bg-[#F7F4EA] border-[#DED8C9]'
-                    }`}
-                  >
-                    <span className="text-sm font-bold text-[#1A5C5C] dark:text-[#C5A16A] block">
-                      حروف الصلة والحروف الصغيرة (ۥ، ۦ)
-                    </span>
-                    <p className="text-[11px] text-[#7B8885] dark:text-[#B7C1BC] my-1.5">
-                      الفصل بين صلة الضمير الطرفية والأحرف الصغيرة الأصلية داخل الكلمة.
-                    </p>
-                    <label className="flex items-center gap-2 cursor-pointer pt-1">
-                      <input
-                        type="checkbox"
-                        checked={
-                          activeProfile.contextualRules.find(
-                            (r) => r.id === 'rule_small_waw_ya_sila'
-                          )?.enabled ?? true
-                        }
-                        onChange={(e) => {
-                          const checked = e.target.checked;
-                          applyRulesUpdate((prev) => ({
-                            ...prev,
-                            contextualRules: prev.contextualRules.map((r) =>
-                              r.id === 'rule_small_waw_ya_sila'
-                                ? { ...r, enabled: checked }
-                                : r
-                            ),
-                          }), 'تعذر تحديث قاعدة حروف الصلة');
-                        }}
-                        className="rounded text-[#1A5C5C]"
-                      />
-                      <span>
-                        استبعاد صلة الضمير الطرفية مع حفظ الحروف الداخلية (الكانوني)
-                      </span>
-                    </label>
-                  </div>
-
-                  {/* Alif Maqsura */}
-                  <div
-                    className={`p-3.5 rounded-[8px] border ${
-                      isDark
-                        ? 'bg-[#142825] border-[#33433F]'
-                        : 'bg-[#F7F4EA] border-[#DED8C9]'
-                    }`}
-                  >
-                    <span className="text-sm font-bold text-[#1A5C5C] dark:text-[#C5A16A] block">
-                      الألف المقصورة (ى)
-                    </span>
-                    <p className="text-[11px] text-[#7B8885] dark:text-[#B7C1BC] my-1.5">
-                      تحديد كيفية إسناد الألف المقصورة الخالية من النقط.
-                    </p>
-                    <select
-                      value={activeProfile.mappingRules['\u0649']?.targetCategoryId || 'yaa'}
-                      onChange={(e) =>
-                        handleUpdateRule('\u0649', { targetCategoryId: e.target.value })
-                      }
-                      className={`w-full p-2 rounded-[6px] border text-xs font-bold cursor-pointer ${
-                        isDark
-                          ? 'bg-[#162C29] border-[#33433F] text-[#F4F0E7]'
-                          : 'bg-[#FBF9F2] border-[#DED8C9] text-[#0F1419]'
-                      }`}
-                    >
-                      <option value="yaa">
-                        إسناد إلى الياء (ي) — المعيار الكانوني الكوفي بحسب الرسم
-                      </option>
-                      <option value="alif">
-                        إسناد إلى الألف (ا) — المعيار الصوتي الدلالي
-                      </option>
-                      <option value="alif_maqsura">
-                        فئة مستقلة خاصة بالألف المقصورة (ى)
-                      </option>
-                    </select>
-                  </div>
-
-                  {/* Compound Laam-Alif Contextual Rule */}
-                  <div
-                    className={`p-3.5 rounded-[8px] border md:col-span-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                      isDark
-                        ? 'bg-[#142825] border-[#33433F]'
-                        : 'bg-[#F7F4EA] border-[#DED8C9]'
-                    }`}
-                  >
-                    <div className="space-y-1">
-                      <span className="text-sm font-bold text-[#1A5C5C] dark:text-[#C5A16A] block">
-                        اللام ألف (لا) كوحدة مركبة مستقلة
-                      </span>
-                      <p className="text-[11px] text-[#7B8885] dark:text-[#B7C1BC]">
-                        معاملة تسلسل اللام متبوعاً بالألف داخل الكلمة كوحدة واحدة تخصم من اللام والألف الأصليين.
-                      </p>
-                    </div>
-                    <ResearchButton
-                      type="button"
-                      variant={isLaamAlifEnabled ? 'primary' : 'secondary'}
-                      size="sm"
-                      onClick={handleToggleLaamAlif}
-                    >
-                      {isLaamAlifEnabled ? 'مفعلة مستقلة (تعطيل)' : 'تفعيل وحدة اللام ألف'}
-                    </ResearchButton>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* SECTION 4: Words & Tokenization */}
-            {activeSection === 'words' && (
-              <div className="space-y-4 text-xs">
-                <div className="pb-2 border-b border-[#DED8C9] dark:border-[#33433F]">
-                  <h2 className="text-base font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                    قواعد الكلمات وتجزئة المعجم
-                  </h2>
-                  <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
-                    استراتيجية تجزئة الكلمات (Tokenization) المطبقة على المعيار النشط.
-                  </p>
-                </div>
-
-                <div className="space-y-2.5">
-                  <label
-                    className={`flex items-start gap-3 p-3.5 rounded-[8px] border cursor-pointer transition-colors ${
-                      activeProfile.wordRules.tokenizationStrategy === 'whitespace'
-                        ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/70 dark:bg-[#183130]'
-                        : isDark
-                          ? 'border-[#33433F] bg-[#142825]'
-                          : 'border-[#DED8C9] bg-[#F7F4EA]'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="advTokenStrategy"
-                      checked={activeProfile.wordRules.tokenizationStrategy === 'whitespace'}
-                      onChange={() => {
-                        applyRulesUpdate((prev) => ({
-                          ...prev,
-                          wordRules: {
-                            ...prev.wordRules,
-                            tokenizationStrategy: 'whitespace',
-                          },
-                        }), 'تعذر تحديث استراتيجية تجزئة الكلمات');
-                      }}
-                      className="mt-0.5 text-[#1A5C5C]"
-                    />
-                    <div className="space-y-0.5">
-                      <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7] block">
-                        التجزئة بالفراغ الأبيض فقط (Whitespace) — المعيار الكانوني
-                      </span>
-                      <p className="text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
-                        حروف العطف والجر المتصلة تُحسب مع الكلمة ككتلة رسمية واحدة.
-                      </p>
-                    </div>
-                  </label>
-
-                  <label
-                    className={`flex items-start gap-3 p-3.5 rounded-[8px] border cursor-pointer transition-colors ${
-                      activeProfile.wordRules.tokenizationStrategy ===
-                      'waw_conjunction'
-                        ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/70 dark:bg-[#183130]'
-                        : isDark
-                          ? 'border-[#33433F] bg-[#142825]'
-                          : 'border-[#DED8C9] bg-[#F7F4EA]'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="advTokenStrategy"
-                      checked={
-                        activeProfile.wordRules.tokenizationStrategy ===
-                        'waw_conjunction'
-                      }
-                      onChange={() => {
-                        applyRulesUpdate((prev) => ({
-                          ...prev,
-                          wordRules: {
-                            ...prev.wordRules,
-                            tokenizationStrategy: 'waw_conjunction',
-                          },
-                        }), 'تعذر تحديث استراتيجية تجزئة الكلمات');
-                      }}
-                      className="mt-0.5 text-[#1A5C5C]"
-                    />
-                    <div className="space-y-1">
-                      <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7] block">
-                        فصل واو العطف فقط (Waw Conjunction Tokenization)
-                      </span>
-                      <p className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
-                        يفصل واو العطف المتصلة ببداية الكلمة كوحدة إحصائية مستقلة (مثال: «وَالْأَرْضِ» ← «وَ + الْأَرْضِ»، «وَبِالْحَقِّ» ← «وَ + بِالْحَقِّ»)، مع إبقاء الباء والفاء والكاف واللام متصلة، وصيانة الواو الأصلية بالكامل (مثل: وَلَد، وَجَد، وَزْن، وَعْد).
-                      </p>
-                    </div>
-                  </label>
-
-                  <label
-                    className={`flex items-start gap-3 p-3.5 rounded-[8px] border cursor-pointer transition-colors ${
-                      activeProfile.wordRules.tokenizationStrategy ===
-                      'morphological_clitics'
-                        ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/70 dark:bg-[#183130]'
-                        : isDark
-                          ? 'border-[#33433F] bg-[#142825]'
-                          : 'border-[#DED8C9] bg-[#F7F4EA]'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="advTokenStrategy"
-                      checked={
-                        activeProfile.wordRules.tokenizationStrategy ===
-                        'morphological_clitics'
-                      }
-                      onChange={() => {
-                        applyRulesUpdate((prev) => ({
-                          ...prev,
-                          wordRules: {
-                            ...prev.wordRules,
-                            tokenizationStrategy: 'morphological_clitics',
-                          },
-                        }), 'تعذر تحديث استراتيجية تجزئة الكلمات');
-                      }}
-                      className="mt-0.5 text-[#1A5C5C]"
-                    />
-                    <div className="space-y-0.5">
-                      <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7] block">
-                        فصل الحروف الوظيفية اللصيقة (Clitic Tokenization)
-                      </span>
-                      <p className="text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
-                        فصل واو العطف وباء الجر ولام الجر لتُعد كوحدات لغوية مستقلة.
-                      </p>
-                    </div>
-                  </label>
-                </div>
-              </div>
-            )}
-
-            {/* SECTION 5: Categories Registry */}
-            {activeSection === 'categories' && (
-              <div className="space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#DED8C9] dark:border-[#33433F]">
-                  <div>
-                    <h2 className="text-base font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                      سجل الفئات المخصصة
-                    </h2>
-                    <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
-                      قائمة الفئات التي تُفرز إليها وحدات النص الإحصائية (
-                      <span className="font-mono tabular-nums">
-                        {activeProfile.categories.length}
-                      </span>{' '}
-                      فئة).
-                    </p>
-                  </div>
-                  <ResearchButton
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    onClick={onOpenNewCategoryModal}
-                    icon={<Plus className="w-3.5 h-3.5" />}
-                    className="shrink-0 self-start sm:self-center"
-                  >
-                    إضافة فئة إحصائية جديدة
-                  </ResearchButton>
-                </div>
-
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-2 text-center text-xs">
-                  {activeProfile.categories.map((cat) => {
-                    const resolution = resolveTerminalCategory(cat.id, activeProfile);
-                    const isForwarded = resolution.terminalCategoryId !== cat.id;
-
-                    return (
-                      <div
-                        key={cat.id}
-                        className={`p-2 rounded-[6px] border flex flex-col justify-between ${
-                          isForwarded
-                            ? 'opacity-85 border-dashed border-[#B8935F]/50 dark:border-[#C5A16A]/45 bg-[#F7F2E8]/80 dark:bg-[#262118]'
-                            : isDark
-                              ? 'bg-[#142825] border-[#33433F]'
-                              : 'bg-[#F7F4EA] border-[#DED8C9]'
-                        }`}
-                      >
-                        <div>
-                          <span className="text-lg font-bold font-heading text-[#1A5C5C] dark:text-[#C5A16A] block leading-tight">
-                            {cat.symbol}
-                          </span>
-                          <span className="font-bold text-[11px] block mt-0.5 text-[#0F1419] dark:text-[#F4F0E7] truncate">
-                            {cat.label}
-                          </span>
-                          <span className="text-[9px] font-mono text-[#7B8885] dark:text-[#7D8C87] block truncate">
-                            {cat.id}
-                          </span>
-                        </div>
-
-                        <div className="mt-1.5 pt-1 border-t border-[#E8E2D6] dark:border-[#23302D] text-[9px]">
-                          {isForwarded ? (
-                            <span
-                              className="text-[#8C6B37] dark:text-[#C5A16A] font-bold block truncate"
-                              title={`مُسندة متسلسلاً: ${formatMappingChain(
-                                resolution.chain,
-                                activeProfile
-                              )}`}
-                            >
-                              ← {resolution.terminalCategory?.symbol}
-                            </span>
+                            </div>
                           ) : (
-                            <span className="text-[#1A5C5C] dark:text-[#79A9A0] font-bold block">
-                              ✓ مستقلة
+                            <span className="text-[#7B8885] italic">
+                              مستبعد من العدّ
                             </span>
                           )}
-                        </div>
-                      </div>
+                        </td>
+                      </tr>
                     );
                   })}
-                </div>
-              </div>
-            )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
 
-            {/* SECTION 6: JSON Import / Export */}
-            {activeSection === 'json' && (
-              <div className="space-y-3 text-xs">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[#DED8C9] dark:border-[#33433F]">
-                  <div>
-                    <h2 className="text-base font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-                      استيراد وتصدير JSON
-                    </h2>
-                    <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
-                      تصدير أو استيراد ملف المعيار بصيغة JSON الموحدة للتوثيق البحثي.
-                    </p>
+        {/* 4. SUBLETTERS & UTHMANI RASM RULES */}
+        {activeSection === 'subletters' && (
+          <div className="space-y-4">
+            <div className="pb-3 border-b border-[#E8E2D6] dark:border-[#23302D]">
+              <h2 className="text-base font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                قواعد الحروف الفرعية والرسم العثماني
+              </h2>
+              <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
+                تحكّم في الحروف والعلامات التي تختلف طرق عدّها بين الدراسات الصوتية والرسم المصحفي.
+              </p>
+            </div>
+
+            <div className="divide-y divide-[#E8E2D6] dark:divide-[#23302D] border border-[#E8E2D6] dark:border-[#23302D] rounded-[8px]">
+              {/* 1. Taa Marbuta */}
+              <div className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="space-y-1 max-w-xl">
+                  <div className="flex items-center gap-2">
+                    <span className="text-lg font-heading font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                      ة
+                    </span>
+                    <h3 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                      التاء المربوطة
+                    </h3>
                   </div>
-                  <ResearchButton
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    onClick={() => {
-                      const json = exportProfileAsJson();
-                      const blob = new Blob([json], { type: 'application/json' });
-                      const url = URL.createObjectURL(blob);
-                      const a = document.createElement('a');
-                      a.href = url;
-                      a.download = `${activeProfile.id}.json`;
-                      a.click();
-                      URL.revokeObjectURL(url);
-                    }}
-                    icon={<Download className="w-3.5 h-3.5" />}
-                    className="shrink-0 self-start sm:self-center"
-                  >
-                    تحميل كملف JSON
-                  </ResearchButton>
+                  <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+                    تظهر في أواخر الكلمات (مثل: رَحْمَة). يمكنك عدّها مع التاء (حسب الوصل)، أو مع الهاء (حسب الوقف)، أو فصلها في فئة مستقلة.
+                  </p>
                 </div>
-
-                <textarea
-                  rows={10}
-                  value={jsonInput || exportProfileAsJson()}
-                  onChange={(e) => {
-                    setJsonInput(e.target.value);
-                    setJsonStatus({ type: 'idle' });
-                  }}
-                  dir="ltr"
-                  className={`w-full p-3 rounded-[8px] border font-mono text-xs text-left ${
+                <select
+                  aria-label="قاعدة التاء المربوطة"
+                  value={
+                    activeProfile.mappingRules['\u0629']?.targetCategoryId ||
+                    'taa'
+                  }
+                  onChange={(e) =>
+                    handleUpdateRule('\u0629', {
+                      targetCategoryId: e.target.value,
+                    })
+                  }
+                  className={`p-2 rounded-[6px] border text-xs font-medium cursor-pointer shrink-0 md:w-72 ${
                     isDark
                       ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
-                      : 'bg-[#F7F4EA] border-[#DED8C9] text-[#0F1419]'
+                      : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
                   }`}
-                />
+                >
+                  <option value="taa">تُحسب مع التاء (ت) — الافتراضي</option>
+                  <option value="haa">تُحسب مع الهاء (ه) — عند الوقف</option>
+                  <option value="taa_marbuta">تُحسب كفئة مستقلة (ة)</option>
+                </select>
+              </div>
 
-                {jsonStatus.type === 'error' && (
-                  <div className="p-2.5 rounded-[6px] bg-[#824436]/10 dark:bg-[#C48475]/15 border border-[#824436]/25 dark:border-[#C48475]/35 text-[#824436] dark:text-[#C48475]">
-                    {jsonStatus.message}
+              {/* 2. Dagger Alif */}
+              <div className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="space-y-1 max-w-xl">
+                  <div className="flex items-center gap-2">
+                    <span className="text-lg font-heading font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                      ٰ
+                    </span>
+                    <h3 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                      الألف الخنجرية (الألف الصغيرة)
+                    </h3>
                   </div>
-                )}
-                {jsonStatus.type === 'success' && (
-                  <div className="p-2.5 rounded-[6px] bg-[#E8F1EF] dark:bg-[#183130] border border-[#1A5C5C]/25 dark:border-[#79A9A0]/35 text-[#1A5C5C] dark:text-[#79A9A0]">
-                    {jsonStatus.message}
-                  </div>
-                )}
-
-                <div className="flex items-center gap-2 flex-wrap">
-                  <ResearchButton
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    onClick={() => {
-                      const raw = (jsonInput || exportProfileAsJson()).trim();
-                      if (!raw) return;
-                      const result = importProfileFromJson(raw);
-                      if (result.success) {
-                        setJsonInput('');
-                        setJsonStatus({
-                          type: 'success',
-                          message: '✓ تم استيراد المعيار وتفعيله بنجاح!',
-                        });
-                      } else {
-                        setJsonStatus({
-                          type: 'error',
-                          message: result.error || 'فشل الاستيراد',
-                        });
-                      }
-                    }}
-                    icon={<Upload className="w-3.5 h-3.5" />}
-                  >
-                    التحقق من ملف JSON وتفعيله
-                  </ResearchButton>
-
-                  {jsonInput && (
-                    <ResearchButton
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => {
-                        setJsonInput('');
-                        setJsonStatus({ type: 'idle' });
-                      }}
-                    >
-                      عرض المعيار النشط الحالي
-                    </ResearchButton>
-                  )}
+                  <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+                    الألف الصغيرة فوق الكلمات مثل «مَٰلِكِ» و«ٱلرَّحْمَٰنِ». استبعادها يُبقي العدد مطابقاً لمرسوم الخط، واحتسابها يضيفها لرصيد حرف الألف.
+                  </p>
                 </div>
+                <select
+                  aria-label="قاعدة الألف الخنجرية"
+                  value={
+                    activeProfile.mappingRules['\u0670']?.action === 'exclude'
+                      ? 'exclude'
+                      : activeProfile.mappingRules['\u0670']?.targetCategoryId ||
+                        'alif'
+                  }
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === 'exclude') {
+                      handleUpdateRule('\u0670', {
+                        action: 'exclude',
+                        targetCategoryId: undefined,
+                      });
+                    } else {
+                      handleUpdateRule('\u0670', {
+                        action: 'map_single',
+                        targetCategoryId: val,
+                      });
+                    }
+                  }}
+                  className={`p-2 rounded-[6px] border text-xs font-medium cursor-pointer shrink-0 md:w-72 ${
+                    isDark
+                      ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
+                      : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
+                  }`}
+                >
+                  <option value="exclude">
+                    مستبعدة (0 وحدة) — الافتراضي المرجعي
+                  </option>
+                  <option value="alif">تُحسب كحرف ألف (1 وحدة)</option>
+                </select>
+              </div>
+
+              {/* 3. Sila Marks */}
+              <div className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="space-y-1 max-w-xl">
+                  <div className="flex items-center gap-2">
+                    <span className="text-lg font-heading font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                      ۥ ۦ
+                    </span>
+                    <h3 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                      حروف الصلة والحروف الصغيرة
+                    </h3>
+                  </div>
+                  <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+                    الواو والياء الصغيرتان في الرسم العثماني: عند التفعيل تُستبعد صلة الضمير الطرفية (مثل: لَهُۥ) مع بقاء الحروف الصغيرة الأصلية داخل الكلمة (مثل: دَاوُۥدَ).
+                  </p>
+                </div>
+                <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-[#0F1419] dark:text-[#F4F0E7] shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={
+                      activeProfile.contextualRules.find(
+                        (r) => r.id === 'rule_small_waw_ya_sila'
+                      )?.enabled ?? true
+                    }
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      applyRulesUpdate(
+                        (prev) => ({
+                          ...prev,
+                          contextualRules: prev.contextualRules.map((r) =>
+                            r.id === 'rule_small_waw_ya_sila'
+                              ? { ...r, enabled: checked }
+                              : r
+                          ),
+                        }),
+                        'تعذر تحديث قاعدة حروف الصلة'
+                      );
+                    }}
+                    className="rounded text-[#1A5C5C]"
+                  />
+                  <span>استبعاد صلة الضمير وحفظ الحروف الداخلية</span>
+                </label>
+              </div>
+
+              {/* 4. Alif Maqsura */}
+              <div className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="space-y-1 max-w-xl">
+                  <div className="flex items-center gap-2">
+                    <span className="text-lg font-heading font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                      ى
+                    </span>
+                    <h3 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                      الألف المقصورة
+                    </h3>
+                  </div>
+                  <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+                    الياء غير المنقوطة في نهاية الكلمة (مثل: هَدَىٰ، مُوسَىٰ). تُحسب في الكانوني مع الياء حسب رسمها، ويمكن إسنادها للألف حسب نطقها أو إفرادها.
+                  </p>
+                </div>
+                <select
+                  aria-label="قاعدة الألف المقصورة"
+                  value={
+                    activeProfile.mappingRules['\u0649']?.targetCategoryId ||
+                    'yaa'
+                  }
+                  onChange={(e) =>
+                    handleUpdateRule('\u0649', {
+                      targetCategoryId: e.target.value,
+                    })
+                  }
+                  className={`p-2 rounded-[6px] border text-xs font-medium cursor-pointer shrink-0 md:w-72 ${
+                    isDark
+                      ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
+                      : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
+                  }`}
+                >
+                  <option value="yaa">
+                    تُحسب مع الياء (ي) — الافتراضي حسب الرسم
+                  </option>
+                  <option value="alif">
+                    تُحسب مع الألف (ا) — حسب النطق
+                  </option>
+                  <option value="alif_maqsura">تُحسب كفئة مستقلة (ى)</option>
+                </select>
+              </div>
+
+              {/* 5. Compound Laam-Alif */}
+              <div className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="space-y-1 max-w-xl">
+                  <div className="flex items-center gap-2">
+                    <span className="text-lg font-mono font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                      لا
+                    </span>
+                    <h3 className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                      اللام ألف كوحدة مركبة مستقلة
+                    </h3>
+                  </div>
+                  <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+                    عند تفعيلها، يُحسب كل تتابع (ل + ا) داخل نفس الكلمة كوحدة واحدة «لا» ويُخصم من عدّ اللام والألف لتجنب العدّ المزدوج.
+                  </p>
+                </div>
+                <ResearchButton
+                  type="button"
+                  variant={isLaamAlifEnabled ? 'primary' : 'secondary'}
+                  size="sm"
+                  onClick={handleToggleLaamAlif}
+                  className="shrink-0"
+                >
+                  {isLaamAlifEnabled
+                    ? 'مفعلة مستقلة (تعطيل)'
+                    : 'تفعيل وحدة اللام ألف'}
+                </ResearchButton>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 5. WORD TOKENIZATION STRATEGIES */}
+        {activeSection === 'words' && (
+          <div className="space-y-4 text-xs">
+            <div className="pb-3 border-b border-[#E8E2D6] dark:border-[#23302D]">
+              <h2 className="text-base font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                تجزئة الكلمات
+              </h2>
+              <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
+                حدّد كيف يتعامل النظام مع الحروف المتصلة ببداية الكلمة مثل واو العطف وحروف الجر عند عدّ الكلمات.
+              </p>
+            </div>
+
+            <div className="space-y-2.5">
+              {/* Strategy 1: Whitespace */}
+              <label
+                className={`flex items-start gap-3 p-4 rounded-[8px] border cursor-pointer transition-colors ${
+                  activeProfile.wordRules.tokenizationStrategy === 'whitespace'
+                    ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/70 dark:bg-[#183130]'
+                    : isDark
+                      ? 'border-[#23302D] bg-[#142825]/60'
+                      : 'border-[#E8E2D6] bg-[#FAF8F2]'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="advTokenStrategy"
+                  checked={
+                    activeProfile.wordRules.tokenizationStrategy ===
+                    'whitespace'
+                  }
+                  onChange={() => {
+                    applyRulesUpdate(
+                      (prev) => ({
+                        ...prev,
+                        wordRules: {
+                          ...prev.wordRules,
+                          tokenizationStrategy: 'whitespace',
+                        },
+                      }),
+                      'تعذر تحديث استراتيجية تجزئة الكلمات'
+                    );
+                  }}
+                  className="mt-1 text-[#1A5C5C]"
+                />
+                <div className="space-y-1 flex-1">
+                  <span className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7] block">
+                    التجزئة وفق المسافات (الافتراضي المرجعي)
+                  </span>
+                  <p className="text-xs text-[#53605E] dark:text-[#B7C1BC]">
+                    كل كتلة مكتوبة بين مسافتين تُحسب كلمة واحدة كما هي في المصحف.
+                  </p>
+                  <p className="text-[11px] text-[#7B8885] dark:text-[#7D8C87] pt-0.5">
+                    مثال: «وَبِالْحَقِّ» ← كلمة واحدة (1)
+                  </p>
+                </div>
+              </label>
+
+              {/* Strategy 2: Waw Conjunction */}
+              <label
+                className={`flex items-start gap-3 p-4 rounded-[8px] border cursor-pointer transition-colors ${
+                  activeProfile.wordRules.tokenizationStrategy ===
+                  'waw_conjunction'
+                    ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/70 dark:bg-[#183130]'
+                    : isDark
+                      ? 'border-[#23302D] bg-[#142825]/60'
+                      : 'border-[#E8E2D6] bg-[#FAF8F2]'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="advTokenStrategy"
+                  checked={
+                    activeProfile.wordRules.tokenizationStrategy ===
+                    'waw_conjunction'
+                  }
+                  onChange={() => {
+                    applyRulesUpdate(
+                      (prev) => ({
+                        ...prev,
+                        wordRules: {
+                          ...prev.wordRules,
+                          tokenizationStrategy: 'waw_conjunction',
+                        },
+                      }),
+                      'تعذر تحديث استراتيجية تجزئة الكلمات'
+                    );
+                  }}
+                  className="mt-1 text-[#1A5C5C]"
+                />
+                <div className="space-y-1 flex-1">
+                  <span className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7] block">
+                    فصل واو العطف فقط
+                  </span>
+                  <p className="text-xs text-[#53605E] dark:text-[#B7C1BC]">
+                    تُفصل واو العطف الزائدة في أول الكلمة كوحدة مستقلة، مع إبقاء الواو الأصلية (مثل: وَلَد، وَعْد) دون فصل.
+                  </p>
+                  <p className="text-[11px] text-[#7B8885] dark:text-[#7D8C87] pt-0.5">
+                    مثال: «وَبِالْحَقِّ» ← «وَ» + «بِالْحَقِّ» (وحدتان)
+                  </p>
+                </div>
+              </label>
+
+              {/* Strategy 3: Morphological Clitics */}
+              <label
+                className={`flex items-start gap-3 p-4 rounded-[8px] border cursor-pointer transition-colors ${
+                  activeProfile.wordRules.tokenizationStrategy ===
+                  'morphological_clitics'
+                    ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF]/70 dark:bg-[#183130]'
+                    : isDark
+                      ? 'border-[#23302D] bg-[#142825]/60'
+                      : 'border-[#E8E2D6] bg-[#FAF8F2]'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="advTokenStrategy"
+                  checked={
+                    activeProfile.wordRules.tokenizationStrategy ===
+                    'morphological_clitics'
+                  }
+                  onChange={() => {
+                    applyRulesUpdate(
+                      (prev) => ({
+                        ...prev,
+                        wordRules: {
+                          ...prev.wordRules,
+                          tokenizationStrategy: 'morphological_clitics',
+                        },
+                      }),
+                      'تعذر تحديث استراتيجية تجزئة الكلمات'
+                    );
+                  }}
+                  className="mt-1 text-[#1A5C5C]"
+                />
+                <div className="space-y-1 flex-1">
+                  <span className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7] block">
+                    الفصل الصرفي للحروف الوظيفية
+                  </span>
+                  <p className="text-xs text-[#53605E] dark:text-[#B7C1BC]">
+                    يفصل واو العطف وحروف الجر واللواصق المتصلة (مثل الباء واللام) لتُعدّ كوحدات لغوية مستقلة.
+                  </p>
+                  <p className="text-[11px] text-[#7B8885] dark:text-[#7D8C87] pt-0.5">
+                    مثال: «وَبِالْحَقِّ» ← «وَ» + «بِ» + «الْحَقِّ» (3 وحدات)
+                  </p>
+                </div>
+              </label>
+            </div>
+          </div>
+        )}
+
+        {/* 6. CUSTOM CATEGORIES REGISTRY */}
+        {activeSection === 'categories' && (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E8E2D6] dark:border-[#23302D]">
+              <div>
+                <h2 className="text-base font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                  سجل الفئات المخصصة
+                </h2>
+                <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
+                  الفئات المتاحة للإسناد في المعيار النشط ({activeProfile.categories.length} فئة مسجلة، منها {terminalCategoriesCount} فئة نهائية مستقلة).
+                </p>
+              </div>
+              <ResearchButton
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={onOpenNewCategoryModal}
+                icon={<Plus className="w-3.5 h-3.5" />}
+                className="shrink-0 self-start sm:self-center"
+              >
+                إضافة فئة إحصائية جديدة
+              </ResearchButton>
+            </div>
+
+            {/* Category Status Filter */}
+            <div className="flex items-center gap-1.5 flex-wrap text-xs">
+              {[
+                { id: 'all' as const, label: 'الكل' },
+                { id: 'independent' as const, label: 'فئات مستقلة' },
+                { id: 'forwarded' as const, label: 'فئات محالة إلى غيرها' },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setCategoryFilter(opt.id)}
+                  className={`px-3 py-1 rounded-[6px] border transition-colors cursor-pointer ${
+                    categoryFilter === opt.id
+                      ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] border-[#1A5C5C]'
+                      : isDark
+                        ? 'border-[#33433F] text-[#B7C1BC] hover:bg-[#142825]'
+                        : 'border-[#DED8C9] bg-[#FAF8F2] text-[#53605E] hover:bg-[#F1ECE0]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+              {categorizedList.map(({ cat, resolution, isForwarded }) => (
+                <div
+                  key={cat.id}
+                  className={`p-3 rounded-[6px] border flex items-center justify-between gap-2 ${
+                    isForwarded
+                      ? 'border-dashed border-[#B8935F]/50 dark:border-[#C5A16A]/45 bg-[#F7F2E8]/60 dark:bg-[#262118]/70'
+                      : isDark
+                        ? 'bg-[#142825]/60 border-[#23302D]'
+                        : 'bg-[#FAF8F2] border-[#E8E2D6]'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-8 text-center text-xl font-bold font-heading text-[#1A5C5C] dark:text-[#C5A16A] shrink-0">
+                      {cat.symbol}
+                    </span>
+                    <div className="min-w-0">
+                      <span className="font-bold text-xs text-[#0F1419] dark:text-[#F4F0E7] block truncate">
+                        {cat.label}
+                      </span>
+                      <span className="text-[10px] font-mono text-[#7B8885] dark:text-[#7D8C87] block truncate">
+                        {cat.id}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="text-left shrink-0">
+                    {isForwarded ? (
+                      <div className="text-[11px] font-medium text-[#8C6B37] dark:text-[#C5A16A]">
+                        ← {resolution.terminalCategory?.symbol} (
+                        {resolution.terminalCategory?.label})
+                        <span
+                          className="block text-[10px] text-[#7B8885] dark:text-[#7D8C87] truncate max-w-[140px]"
+                          title={formatMappingChain(
+                            resolution.chain,
+                            activeProfile
+                          )}
+                        >
+                          {formatMappingChain(resolution.chain, activeProfile)}
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="text-[11px] font-medium text-[#1A5C5C] dark:text-[#79A9A0]">
+                        مستقلة
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 7. JSON IMPORT / EXPORT & DIGITAL SIGNATURE */}
+        {activeSection === 'json' && (
+          <div className="space-y-4 text-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E8E2D6] dark:border-[#23302D]">
+              <div>
+                <h2 className="text-base font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                  توثيق المعيار واستيراده (JSON)
+                </h2>
+                <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
+                  صدّر المعيار النشط لحفظه أو مشاركته، أو الصق بيانات JSON لاستيراد معيار وتفعيله.
+                </p>
+              </div>
+              <ResearchButton
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  const json = exportProfileAsJson();
+                  const blob = new Blob([json], { type: 'application/json' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `${activeProfile.id}.json`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                icon={<Download className="w-3.5 h-3.5" />}
+                className="shrink-0 self-start sm:self-center"
+              >
+                تحميل كملف JSON
+              </ResearchButton>
+            </div>
+
+            {/* Technical Fingerprint Moved Here from Basic View */}
+            <div className="p-3 rounded-[6px] border border-[#E8E2D6] dark:border-[#23302D] bg-[#FAF8F2] dark:bg-[#142825]/60 flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <span className="block text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                  البصمة الرقمية للمعيار النشط: {activeProfile.name}
+                </span>
+                <span className="block text-[11px] font-mono tabular-nums text-[#7B8885] dark:text-[#7D8C87]">
+                  {activeProfile.hash}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyHash}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] text-xs border cursor-pointer transition-colors ${
+                  isDark
+                    ? 'bg-[#121C1B] border-[#33433F] text-[#C5A16A] hover:bg-[#1F2E2D]'
+                    : 'bg-[#FFFFFF] border-[#DED8C9] text-[#1A5C5C] hover:bg-[#F1ECE0]'
+                }`}
+              >
+                {copiedHash ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#79A9A0]" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
+                <span>{copiedHash ? 'تم النسخ' : 'نسخ البصمة'}</span>
+              </button>
+            </div>
+
+            <textarea
+              rows={10}
+              value={jsonInput || exportProfileAsJson()}
+              onChange={(e) => {
+                setJsonInput(e.target.value);
+                setJsonStatus({ type: 'idle' });
+              }}
+              aria-label="نص JSON للمعيار الإحصائي"
+              dir="ltr"
+              className={`w-full p-3 rounded-[8px] border font-mono text-xs text-left ${
+                isDark
+                  ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
+                  : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
+              }`}
+            />
+
+            {jsonStatus.type === 'error' && (
+              <div
+                role="alert"
+                className="p-2.5 rounded-[6px] bg-[#824436]/10 dark:bg-[#C48475]/15 border border-[#824436]/25 dark:border-[#C48475]/35 text-[#824436] dark:text-[#C48475]"
+              >
+                {jsonStatus.message}
               </div>
             )}
-          </ResearchCard>
-        </section>
-      </div>
+            {jsonStatus.type === 'success' && (
+              <div className="p-2.5 rounded-[6px] bg-[#E8F1EF] dark:bg-[#183130] border border-[#1A5C5C]/25 dark:border-[#79A9A0]/35 text-[#1A5C5C] dark:text-[#79A9A0]">
+                {jsonStatus.message}
+              </div>
+            )}
+
+            <div className="flex items-center gap-2 flex-wrap">
+              <ResearchButton
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  const raw = (jsonInput || exportProfileAsJson()).trim();
+                  if (!raw) return;
+                  const result = importProfileFromJson(raw);
+                  if (result.success) {
+                    setJsonInput('');
+                    setJsonStatus({
+                      type: 'success',
+                      message: 'تم استيراد المعيار وتفعيله بنجاح.',
+                    });
+                  } else {
+                    setJsonStatus({
+                      type: 'error',
+                      message: result.error || 'فشل استيراد المعيار.',
+                    });
+                  }
+                }}
+                icon={<Upload className="w-3.5 h-3.5" />}
+              >
+                التحقق من ملف JSON وتفعيله
+              </ResearchButton>
+
+              {jsonInput && (
+                <ResearchButton
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setJsonInput('');
+                    setJsonStatus({ type: 'idle' });
+                  }}
+                >
+                  عرض المعيار النشط الحالي
+                </ResearchButton>
+              )}
+            </div>
+          </div>
+        )}
+      </ResearchCard>
     </div>
   );
 };

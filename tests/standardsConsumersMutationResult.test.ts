@@ -719,7 +719,7 @@ describe('Batch 2 Supplemental Review: Consumers of updateActiveProfileRules', (
       // Switch to words section and test radio handler rejection
       const wordsNavBtn = env.findElements(
         container,
-        el => el.tagName === 'BUTTON' && el.textContent.includes('قواعد الكلمات وتجزئة المعجم')
+        el => el.tagName === 'BUTTON' && el.textContent.trim() === 'تجزئة الكلمات'
       )[0];
       assert.ok(wordsNavBtn);
       await env.clickElement(wordsNavBtn);
@@ -786,6 +786,14 @@ describe('Batch 2 Supplemental Review: Consumers of updateActiveProfileRules', (
         root1.render(mountLab());
       });
 
+      // Open collapsible additional options in Level 1 to access letter assignments
+      const expandOptionsBtn = env.findElements(
+        container,
+        el => el.tagName === 'BUTTON' && el.textContent.includes('خيارات إضافية للتخصيص')
+      )[0];
+      assert.ok(expandOptionsBtn, 'Collapsible additional options button must render');
+      await env.clickElement(expandOptionsBtn);
+
       // Select one letter tile ('ب') and assign it to 'alif' via batch toolbar
       const selectBaBtn = env.findElements(
         container,
@@ -820,7 +828,7 @@ describe('Batch 2 Supplemental Review: Consumers of updateActiveProfileRules', (
 
       const categoriesTabBtn = env.findElements(
         container,
-        el => el.tagName === 'BUTTON' && el.textContent.includes('سجل الفئات المخصصة')
+        el => el.tagName === 'BUTTON' && el.textContent.trim() === 'الفئات المخصصة'
       )[0];
       assert.ok(categoriesTabBtn);
       await env.clickElement(categoriesTabBtn);
@@ -878,6 +886,13 @@ describe('Batch 2 Supplemental Review: Consumers of updateActiveProfileRules', (
       });
 
       // B1. Rejected Batch Assign MUST show cycleAlert and MUST NOT clear selectedLetters
+      const expandOptionsBtn2 = env.findElements(
+        container,
+        el => el.tagName === 'BUTTON' && el.textContent.includes('خيارات إضافية للتخصيص')
+      )[0];
+      assert.ok(expandOptionsBtn2);
+      await env.clickElement(expandOptionsBtn2);
+
       const selectBaBtn2 = env.findElements(
         container,
         el => el.tagName === 'BUTTON' && el.getAttribute('aria-label')?.includes('باء')
@@ -927,7 +942,7 @@ describe('Batch 2 Supplemental Review: Consumers of updateActiveProfileRules', (
 
       const catTabBtn2 = env.findElements(
         container,
-        el => el.tagName === 'BUTTON' && el.textContent.includes('سجل الفئات المخصصة')
+        el => el.tagName === 'BUTTON' && el.textContent.trim() === 'الفئات المخصصة'
       )[0];
       await env.clickElement(catTabBtn2);
 
