@@ -36,8 +36,8 @@ function estimateTierRowWidthPx(tier: NavbarDensityTier, fontScalePercent: numbe
   const caps = getNavbarTierCapabilities(tier);
 
   if (caps.showSecondaryInlineButtons) {
-    // Methodology + Appearance + Queries + ToolGuide
-    controlsWidth += (32 + text(86)) + (44 + text(62)) + (32 + text(72)) + (32 + text(72));
+    // Methodology + Appearance + ToolGuide
+    controlsWidth += (32 + text(86)) + (44 + text(62)) + (32 + text(72));
   }
   if (caps.showPrimaryInlineSwitches) {
     // Display Mode Switcher + Mushaf + Standards switcher
@@ -61,7 +61,7 @@ function estimateTierRowWidthPx(tier: NavbarDensityTier, fontScalePercent: numbe
   }
 
   const gapCount =
-    (caps.showSecondaryInlineButtons ? 4 : 0) +
+    (caps.showSecondaryInlineButtons ? 3 : 0) +
     (caps.showPrimaryInlineSwitches ? 3 : 0) +
     1 +
     (caps.showMoreButton ? 1 : 0);
@@ -132,12 +132,13 @@ describe('Single-Row Container-Adaptive Top Bar & Zoom Matrix (100% - 250%)', ()
       'setActiveProfileId',
       'handleMethodologyToggle',
       'openAppearanceSettings',
-      'openQuery(activeTab)',
       'openGuide(activeTab)',
       'handleSelectTab(item.id)',
     ]) {
       assert.ok(moreMenuBlock.includes(essential), `"المزيد" menu must keep ${essential} accessible`);
     }
+    assert.equal(navbarSrc.includes('openQuery'), false, 'Navbar must not contain openQuery');
+    assert.equal(navbarSrc.includes('الاستعلامات'), false, 'Navbar must not expose الاستعلامات');
 
     // Check tier capabilities invariants
     for (const tier of NAVBAR_TIER_ORDER) {

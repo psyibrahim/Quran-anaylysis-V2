@@ -1,6 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
 import {
-  BookOpen,
   Compass,
   Sun,
   Moon,
@@ -20,7 +19,6 @@ import { useTheme } from '../context/ThemeContext';
 import { useAppearance } from '../context/AppearanceContext';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
-import { useQueryDrawer } from '../context/QueryDrawerContext';
 import { useToolGuide } from '../context/ToolGuideContext';
 import { GlobalStandardsSwitcher } from './GlobalStandardsSwitcher';
 import { ToolGuideButton } from './toolGuide/ToolGuideButton';
@@ -87,7 +85,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     isLaamAlifEnabled,
     toggleLaamAlif,
   } = useStatisticalStandards();
-  const { openQuery, isOpen: isQueryOpen } = useQueryDrawer();
   const { openGuide } = useToolGuide();
 
   const [openGroupDropdown, setOpenGroupDropdown] = useState<string | null>(null);
@@ -511,7 +508,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               </>
             )}
 
-            {/* Secondary Inline Tools: Appearance, Queries & Tool Guide */}
+            {/* Secondary Inline Tools: Appearance & Tool Guide */}
             {caps.showSecondaryInlineButtons && (
               <>
                 <button
@@ -525,22 +522,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <span className="text-[10px] font-mono tabular-nums px-1 rounded bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#C5A16A]">
                     {uiScale}٪
                   </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => openQuery(activeTab)}
-                  aria-pressed={isQueryOpen}
-                  aria-label="الاستعلامات"
-                  className={`flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded-[6px] border text-xs font-bold font-sans-arabic transition-colors cursor-pointer shadow-2xs shrink-0 whitespace-nowrap ${
-                    isQueryOpen
-                      ? 'bg-[#E8F1EF] dark:bg-[#183130] border-[#1A5C5C]/50 dark:border-[#C5A16A]/60 text-[#1A5C5C] dark:text-[#C5A16A]'
-                      : 'bg-[#FAF8F2] dark:bg-[#122B2A] border-[#DED8C9] dark:border-[#235251] text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:border-[#1A5C5C]/50'
-                  }`}
-                  title={`الاستعلامات والشرح المعرفي: ${activeToolLabel}`}
-                >
-                  <BookOpen className="w-3.5 h-3.5 text-[#B8935F] shrink-0" />
-                  <span>الاستعلامات</span>
                 </button>
 
                 <ToolGuideButton
@@ -581,7 +562,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 aria-expanded={moreMenuOpen}
                 aria-haspopup="menu"
                 aria-label="المزيد من الأدوات والإعدادات"
-                title="المزيد: المرجع المنهجي، المظهر، الاستعلامات، ودليل الأداة"
+                title="المزيد: المرجع المنهجي، المظهر، ودليل الأداة"
                 className={`flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded-[6px] border text-xs font-bold font-sans-arabic transition-colors cursor-pointer shadow-2xs shrink-0 whitespace-nowrap ${
                   moreMenuOpen
                     ? 'bg-[#1A5C5C] text-[#FAF8F2] border-[#1A5C5C] dark:bg-[#2B7470] dark:border-[#C5A16A]'
@@ -931,20 +912,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </span>
                 <span className="text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#C5A16A]">
                   {uiScale}٪
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setMoreMenuOpen(false);
-                  openQuery(activeTab);
-                }}
-                className="w-full flex items-center justify-between px-2.5 py-2 min-h-[42px] rounded-[6px] bg-[#FAF8F2] dark:bg-[#122B2A] border border-[#DED8C9] dark:border-[#235251] text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] hover:border-[#1A5C5C]/50 transition-colors cursor-pointer"
-              >
-                <span className="flex items-center gap-2">
-                  <BookOpen className="w-4 h-4 text-[#B8935F] shrink-0" />
-                  <span>الاستعلامات</span>
                 </span>
               </button>
 

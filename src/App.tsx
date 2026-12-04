@@ -31,8 +31,6 @@ import { ArrowRight, X } from 'lucide-react';
 import { ToolGuideProvider } from './context/ToolGuideContext';
 import { ToolGuideModal } from './components/toolGuide/ToolGuideModal';
 import { OverlayProvider } from './components/overlay/OverlayContext';
-import { QueryDrawerProvider } from './context/QueryDrawerContext';
-import { QueryDrawer } from './components/QueryDrawer';
 import { MethodologyReferencePage } from './components/methodology/MethodologyReferencePage';
 import { HomeView } from './components/HomeView';
 import {
@@ -754,9 +752,6 @@ const TAB_LABELS: Record<ActiveTab, string> = {
       {/* Interactive Tool Guides & Explanations Modal */}
       <ToolGuideModal />
 
-      {/* Query & Methodology Side Drawer */}
-      <QueryDrawer />
-
     </div>
   );
 }
@@ -769,9 +764,7 @@ export default function App() {
           <StatisticalStandardsProvider>
             <QuranCorpusProvider>
               <ToolGuideProvider>
-                <QueryDrawerProvider>
-                  <AppContent />
-                </QueryDrawerProvider>
+                <AppContent />
               </ToolGuideProvider>
             </QuranCorpusProvider>
           </StatisticalStandardsProvider>

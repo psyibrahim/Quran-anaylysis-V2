@@ -8,15 +8,11 @@ describe('Phase 4 - Group 2: Drawers & Help Overlays Migration Contract', () => 
 
   const drawerPath = path.resolve(rootDir, 'src/components/overlay/Drawer.tsx');
   const overlayIndexPath = path.resolve(rootDir, 'src/components/overlay/index.ts');
-  const queryDrawerPath = path.resolve(rootDir, 'src/components/QueryDrawer.tsx');
-  const sectionHelpModalPath = path.resolve(rootDir, 'src/components/SectionHelpModal.tsx');
   const toolGuideModalPath = path.resolve(rootDir, 'src/components/toolGuide/ToolGuideModal.tsx');
   const appPath = path.resolve(rootDir, 'src/App.tsx');
 
   const drawerContent = fs.readFileSync(drawerPath, 'utf8');
   const overlayIndexContent = fs.readFileSync(overlayIndexPath, 'utf8');
-  const queryDrawerContent = fs.readFileSync(queryDrawerPath, 'utf8');
-  const sectionHelpModalContent = fs.readFileSync(sectionHelpModalPath, 'utf8');
   const toolGuideModalContent = fs.readFileSync(toolGuideModalPath, 'utf8');
   const appContent = fs.readFileSync(appPath, 'utf8');
 
@@ -54,83 +50,7 @@ describe('Phase 4 - Group 2: Drawers & Help Overlays Migration Contract', () => 
     );
   });
 
-  test('2. QueryDrawer is migrated to central Drawer and removes manual portals', () => {
-    assert.ok(
-      queryDrawerContent.includes('<Drawer'),
-      'QueryDrawer must use the central <Drawer> component'
-    );
-    assert.ok(
-      !queryDrawerContent.includes('createPortal('),
-      'QueryDrawer must not call createPortal directly (handled by Drawer)'
-    );
-    assert.ok(
-      !queryDrawerContent.includes('getOverlayRoot()'),
-      'QueryDrawer must not directly call getOverlayRoot() (handled by Drawer)'
-    );
-
-    // Verify side is docked to left
-    assert.ok(
-      queryDrawerContent.includes('side="left"'),
-      'QueryDrawer must explicitly dock to the left side in RTL'
-    );
-
-    // Verify preservation of search, categories, and copy
-    assert.ok(
-      queryDrawerContent.includes('handleCopySummary'),
-      'QueryDrawer must preserve handleCopySummary'
-    );
-    assert.ok(
-      queryDrawerContent.includes('GUIDE_CATEGORIES'),
-      'QueryDrawer must preserve category filters'
-    );
-    assert.ok(
-      queryDrawerContent.includes('filteredGuides'),
-      'QueryDrawer must preserve search filtering'
-    );
-    assert.ok(
-      queryDrawerContent.includes('relatedGuides'),
-      'QueryDrawer must preserve related guides recommendations'
-    );
-  });
-
-  test('3. SectionHelpModal is migrated to central Drawer and preserves inspector behavior', () => {
-    assert.ok(
-      sectionHelpModalContent.includes('<Drawer'),
-      'SectionHelpModal must use central <Drawer> component'
-    );
-    assert.ok(
-      !sectionHelpModalContent.includes('createPortal('),
-      'SectionHelpModal must not call createPortal directly'
-    );
-    assert.ok(
-      !sectionHelpModalContent.includes('getOverlayRoot()'),
-      'SectionHelpModal must not call getOverlayRoot directly'
-    );
-    assert.ok(
-      sectionHelpModalContent.includes('side="left"'),
-      'SectionHelpModal must dock to the left side'
-    );
-
-    // Verify all 4 sections and buttons are preserved
-    assert.ok(
-      sectionHelpModalContent.includes('guide.whatIsIt'),
-      'SectionHelpModal must preserve whatIsIt definition'
-    );
-    assert.ok(
-      sectionHelpModalContent.includes('guide.whyDoINeedIt'),
-      'SectionHelpModal must preserve whyDoINeedIt purpose'
-    );
-    assert.ok(
-      sectionHelpModalContent.includes('guide.howAreResultsCalculated'),
-      'SectionHelpModal must preserve howAreResultsCalculated methodology'
-    );
-    assert.ok(
-      sectionHelpModalContent.includes('SectionHelpButton'),
-      'SectionHelpButton component must remain exported and intact'
-    );
-  });
-
-  test('4. ToolGuideModal is powered by central Modal with multi-tool navigation and search', () => {
+  test('2. ToolGuideModal is powered by central Modal with multi-tool navigation and search', () => {
     assert.ok(
       toolGuideModalContent.includes('<Modal'),
       'ToolGuideModal must use central <Modal> component'
@@ -175,14 +95,20 @@ describe('Phase 4 - Group 2: Drawers & Help Overlays Migration Contract', () => 
     );
   });
 
-  test('5. App.tsx mounts QueryDrawer and wraps with QueryDrawerProvider', () => {
-    assert.ok(
-      appContent.includes('<QueryDrawerProvider>'),
-      'App.tsx must include QueryDrawerProvider in provider hierarchy'
+  test('3. App.tsx mounts ToolGuideModal independently and has no QueryDrawer references', () => {
+    assert.equal(
+      appContent.includes('QueryDrawerProvider'),
+      false,
+      'App.tsx must not include QueryDrawerProvider'
+    );
+    assert.equal(
+      appContent.includes('QueryDrawer'),
+      false,
+      'App.tsx must not render QueryDrawer'
     );
     assert.ok(
-      appContent.includes('<QueryDrawer />'),
-      'App.tsx must render QueryDrawer alongside other app overlays'
+      appContent.includes('<ToolGuideProvider>'),
+      'App.tsx must preserve ToolGuideProvider'
     );
     assert.ok(
       appContent.includes('<ToolGuideModal />'),

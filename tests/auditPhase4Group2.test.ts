@@ -11,8 +11,6 @@ describe('Technical Audit Suite: Phase 4 - Group 2 (Drawers, Modals & Help Overl
   const themeCssPath = path.resolve(rootDir, 'src/design/theme.css');
   const tokensPath = path.resolve(rootDir, 'src/design/tokens.ts');
   const toolGuideModalPath = path.resolve(rootDir, 'src/components/toolGuide/ToolGuideModal.tsx');
-  const queryDrawerPath = path.resolve(rootDir, 'src/components/QueryDrawer.tsx');
-  const sectionHelpModalPath = path.resolve(rootDir, 'src/components/SectionHelpModal.tsx');
   const appPath = path.resolve(rootDir, 'src/App.tsx');
   const overlayContextPath = path.resolve(rootDir, 'src/components/overlay/OverlayContext.tsx');
 
@@ -21,8 +19,6 @@ describe('Technical Audit Suite: Phase 4 - Group 2 (Drawers, Modals & Help Overl
   const themeCssContent = fs.readFileSync(themeCssPath, 'utf8');
   const tokensContent = fs.readFileSync(tokensPath, 'utf8');
   const toolGuideModalContent = fs.readFileSync(toolGuideModalPath, 'utf8');
-  const queryDrawerContent = fs.readFileSync(queryDrawerPath, 'utf8');
-  const sectionHelpModalContent = fs.readFileSync(sectionHelpModalPath, 'utf8');
   const appContent = fs.readFileSync(appPath, 'utf8');
   const overlayContextContent = fs.readFileSync(overlayContextPath, 'utf8');
 
@@ -142,29 +138,30 @@ describe('Technical Audit Suite: Phase 4 - Group 2 (Drawers, Modals & Help Overl
     );
   });
 
-  // Point 5: QueryDrawer single provider and registration integrity
-  test('Audit 5: QueryDrawer provider uniqueness and registration hygiene', () => {
-    // 1. QueryDrawerProvider is rendered only once in App.tsx
-    const providerMatches = appContent.match(/<QueryDrawerProvider>/g);
-    assert.strictEqual(
-      providerMatches ? providerMatches.length : 0,
-      1,
-      'QueryDrawerProvider must be mounted exactly once in App.tsx'
+  // Point 5: QueryDrawer removal and OverlayContext scroll-lock hygiene
+  test('Audit 5: QueryDrawer and SectionHelpModal are removed and scroll-lock hygiene holds', () => {
+    assert.equal(
+      appContent.includes('QueryDrawer'),
+      false,
+      'QueryDrawer and QueryDrawerProvider must be removed from App.tsx'
+    );
+    assert.equal(
+      fs.existsSync(path.resolve(rootDir, 'src/components/QueryDrawer.tsx')),
+      false,
+      'QueryDrawer.tsx must not exist'
+    );
+    assert.equal(
+      fs.existsSync(path.resolve(rootDir, 'src/components/SectionHelpModal.tsx')),
+      false,
+      'SectionHelpModal.tsx must not exist'
+    );
+    assert.equal(
+      fs.existsSync(path.resolve(rootDir, 'src/context/QueryDrawerContext.tsx')),
+      false,
+      'QueryDrawerContext.tsx must not exist'
     );
 
-    // 2. QueryDrawer.tsx does not duplicate useOverlayRegistration
-    assert.ok(
-      !queryDrawerContent.includes('useOverlayRegistration('),
-      'QueryDrawer must not duplicate useOverlayRegistration (handled by Drawer)'
-    );
-
-    // 3. SectionHelpModal.tsx does not duplicate useOverlayRegistration
-    assert.ok(
-      !sectionHelpModalContent.includes('useOverlayRegistration('),
-      'SectionHelpModal must not duplicate useOverlayRegistration'
-    );
-
-    // 4. Body scroll locking reference counting in OverlayContext
+    // Body scroll locking reference counting in OverlayContext
     assert.ok(
       overlayContextContent.includes('scrollLockRefCount'),
       'OverlayContext must use reference-counted scroll locking'

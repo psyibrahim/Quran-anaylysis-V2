@@ -140,7 +140,7 @@ describe('UI Experience Mode Switcher & Classic Quran Reader Mode', () => {
     assert.equal(controlsSection.includes('!isClassicReader &&'), false, 'Top-bar controls/settings must stay available in both modes');
 
     assert.ok(appSrc.includes('<ToolGuideModal />'), 'ToolGuideModal must remain mounted in both modes');
-    assert.ok(appSrc.includes('<QueryDrawer />'), 'QueryDrawer must remain mounted in both modes');
+    assert.equal(appSrc.includes('QueryDrawer'), false, 'QueryDrawer must be completely removed from App.tsx');
     assert.ok(appSrc.includes('{isMethodologyOpen && ('), 'MethodologyReferencePage must be accessible in both modes');
   });
 

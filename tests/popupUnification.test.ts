@@ -108,8 +108,6 @@ describe('App-Wide Popup Visual Unification & Click-Outside Dismissal Contract',
     const globalSwitcherSrc = read('src/components/GlobalStandardsSwitcher.tsx');
     const navbarSrc = read('src/components/Navbar.tsx');
     const surahComparatorSrc = read('src/components/SurahComparator.tsx');
-    const sectionHelpSrc = read('src/components/SectionHelpModal.tsx');
-    const queryDrawerSrc = read('src/components/QueryDrawer.tsx');
     const labShellSrc = read('src/components/ui/ResearchLabShell.tsx');
 
     assert.ok(!globalSwitcherSrc.includes('bg-[#FFFFFF]/98'), 'GlobalStandardsSwitcher must not override with stark white');
@@ -119,8 +117,6 @@ describe('App-Wide Popup Visual Unification & Click-Outside Dismissal Contract',
     );
     assert.ok(!navbarDropdownSlice.includes('dark:bg-[#122B2A]'), 'Navbar DropdownMenu must use unified dark floating surface');
     assert.ok(!surahComparatorSrc.includes('bg-[#FCFAF6]'), 'SurahComparator overlays must use unified manuscript surface');
-    assert.ok(!sectionHelpSrc.includes('bg-[#0E201E]'), 'SectionHelpModal must use unified dark drawer surface');
-    assert.ok(!queryDrawerSrc.includes('bg-[#173F3E]'), 'QueryDrawer header must match unified header tokens');
     assert.ok(labShellSrc.includes('bg-[#FBF9F2] dark:bg-[#172322]'), 'LabDrawer header must use unified header surface');
   });
 });

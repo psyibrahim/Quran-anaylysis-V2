@@ -15,7 +15,7 @@ export interface NavbarTierCapabilities {
   showBrandSubtitle: boolean;
   showHomeTextInBadge: boolean;
   showBreadcrumb: boolean;
-  showSecondaryInlineButtons: boolean; // Methodology, Appearance, Queries, ToolGuide
+  showSecondaryInlineButtons: boolean; // Methodology, Appearance, ToolGuide
   showPrimaryInlineSwitches: boolean;  // Mushaf, Standards
   showMoreButton: boolean;
   standardsLabelMode: 'full' | 'compact' | 'short';

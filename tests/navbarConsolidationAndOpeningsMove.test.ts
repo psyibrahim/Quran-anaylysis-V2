@@ -8,7 +8,6 @@ describe('Openings Lab Organizational Placement & Top Navbar Tool Consolidation'
   const navbarSrc = fs.readFileSync(path.resolve(rootDir, 'src/components/Navbar.tsx'), 'utf8');
   const appSrc = fs.readFileSync(path.resolve(rootDir, 'src/App.tsx'), 'utf8');
   const typesSrc = fs.readFileSync(path.resolve(rootDir, 'src/types.ts'), 'utf8');
-  const queryContextSrc = fs.readFileSync(path.resolve(rootDir, 'src/context/QueryDrawerContext.tsx'), 'utf8');
 
   test('1. openings-families is placed strictly once under اللسانيات والإيقاع (no duplicate in التشابه والتنقيب)', () => {
     const linguisticsStart = navbarSrc.indexOf("id: 'linguistics'");
@@ -71,79 +70,40 @@ describe('Openings Lab Organizational Placement & Top Navbar Tool Consolidation'
 
     const allowedFiles = new Set([
       path.resolve(rootDir, 'src/components/Navbar.tsx'),
-      path.resolve(rootDir, 'src/components/QueryDrawer.tsx'),
-      path.resolve(rootDir, 'src/components/SectionHelpModal.tsx'),
       path.resolve(rootDir, 'src/components/toolGuide/ToolGuideButton.tsx'),
       path.resolve(rootDir, 'src/components/toolGuide/ToolGuideModal.tsx'),
     ]);
 
     const allComponentFiles = walk(componentsDir);
     for (const filePath of allComponentFiles) {
-      if (allowedFiles.has(filePath)) continue;
       const src = fs.readFileSync(filePath, 'utf8');
       const rel = path.relative(rootDir, filePath);
-      assert.equal(src.includes('<ToolGuideButton'), false, `Local <ToolGuideButton found in ${rel}`);
+      assert.equal(src.includes('openQuery('), false, `openQuery() call found in ${rel}`);
+      assert.equal(src.includes('useQueryDrawer'), false, `useQueryDrawer reference found in ${rel}`);
+      assert.equal(src.includes('الاستعلامات'), false, `الاستعلامات button/label found in ${rel}`);
       assert.equal(src.includes('<SectionHelpButton'), false, `Local <SectionHelpButton found in ${rel}`);
+      if (allowedFiles.has(filePath)) continue;
+      assert.equal(src.includes('<ToolGuideButton'), false, `Local <ToolGuideButton found in ${rel}`);
       assert.equal(src.includes('openGuide('), false, `Local openGuide() call found in ${rel}`);
-      assert.equal(src.includes('openQuery('), false, `Local openQuery() call found in ${rel}`);
     }
   });
 
-  test('3. Top Navbar hosts unified Queries and Tool Guide controls beside Appearance (Zoom) and Theme Toggle', () => {
-    // Desktop zone
-    const desktopIdx = navbarSrc.indexOf('DESKTOP & TABLET CONTROLS');
-    const mobileBarIdx = navbarSrc.indexOf('MOBILE TOP BAR CONTROLS');
-    assert.ok(desktopIdx !== -1 && mobileBarIdx !== -1);
-    const desktopSlice = navbarSrc.slice(desktopIdx, mobileBarIdx);
-
-    const appearancePos = desktopSlice.indexOf('openAppearanceSettings');
-    const queriesPos = desktopSlice.indexOf('openQuery(activeTab)');
-    const guidePos = desktopSlice.indexOf('<ToolGuideButton');
-    const themePos = desktopSlice.indexOf('toggleTheme');
-
-    assert.ok(appearancePos !== -1 && queriesPos !== -1 && guidePos !== -1 && themePos !== -1);
-    assert.ok(
-      appearancePos < queriesPos && queriesPos < guidePos && guidePos < themePos,
-      'Desktop controls must place Queries & Tool Guide cleanly beside Appearance/Zoom and Night Mode'
-    );
-    assert.ok(desktopSlice.includes('الاستعلامات'), 'Desktop Navbar must expose الاستعلامات');
-    assert.ok(desktopSlice.includes('دليل الأداة'), 'Desktop Navbar must expose دليل الأداة');
-
-    // Mobile quick toolbar & mobile drawer
-    const mobileToolbarIdx = navbarSrc.indexOf('MOBILE SECONDARY QUICK TOOLBAR');
-    const navTier2Idx = navbarSrc.indexOf('Tier 2: Primary Hierarchical Navigation Bar');
-    const mobileToolbarSlice = navbarSrc.slice(mobileToolbarIdx, navTier2Idx);
-    assert.ok(mobileToolbarSlice.includes('openQuery(activeTab)'), 'Mobile toolbar must expose Queries button');
-    assert.ok(mobileToolbarSlice.includes('<ToolGuideButton'), 'Mobile toolbar must expose ToolGuideButton');
-
-    const mobileDrawerIdx = navbarSrc.indexOf('Mobile Navigation Drawer');
-    const mobileDrawerSlice = navbarSrc.slice(mobileDrawerIdx);
-    assert.ok(mobileDrawerSlice.includes('openQuery(activeTab)'), 'Mobile drawer must open QueryDrawer via openQuery');
-    assert.ok(mobileDrawerSlice.includes('openGuide(activeTab)'), 'Mobile drawer must open ToolGuide via openGuide');
-    assert.equal(
-      mobileDrawerSlice.includes("getElementById('tool-guide-modal-btn')"),
-      false,
-      'Broken getElementById fallback must be removed from Mobile drawer'
-    );
+  test('3. Top Navbar hosts Tool Guide control beside Appearance (Zoom) and Theme Toggle without Queries', () => {
+    assert.ok(navbarSrc.includes('<ToolGuideButton'), 'Navbar must expose ToolGuideButton');
+    assert.ok(navbarSrc.includes('openGuide(activeTab)'), 'Navbar overflow menu must open ToolGuide via openGuide');
+    assert.ok(navbarSrc.includes('دليل الأداة'), 'Navbar must expose دليل الأداة');
+    assert.equal(navbarSrc.includes('openQuery'), false, 'Navbar must not call openQuery');
+    assert.equal(navbarSrc.includes('الاستعلامات'), false, 'Navbar must not expose الاستعلامات');
   });
 
-  test('4. QueryDrawerContext resolves every ActiveTab cleanly and underlying modal/drawer components stay intact', () => {
-    const activeTabMatch = typesSrc.match(/export type ActiveTab =([\s\S]*?);/);
-    assert.ok(activeTabMatch);
-    const tabs = [...activeTabMatch[1].matchAll(/'([a-z0-9-]+)'/g)].map(m => m[1]);
+  test('4. QueryDrawer artifacts are completely deleted and ToolGuide components stay intact and independent', () => {
+    assert.equal(fs.existsSync(path.resolve(rootDir, 'src/components/QueryDrawer.tsx')), false);
+    assert.equal(fs.existsSync(path.resolve(rootDir, 'src/context/QueryDrawerContext.tsx')), false);
+    assert.equal(fs.existsSync(path.resolve(rootDir, 'src/components/SectionHelpModal.tsx')), false);
+    assert.equal(fs.existsSync(path.resolve(rootDir, 'src/data/sectionGuides.ts')), false);
 
-    const sectionGuidesSrc = fs.readFileSync(path.resolve(rootDir, 'src/data/sectionGuides.ts'), 'utf8');
-    for (const tab of tabs) {
-      const hasDirectGuide = sectionGuidesSrc.includes(`'${tab}': {`);
-      const hasAlias = queryContextSrc.includes(`'${tab}':`);
-      assert.ok(
-        hasDirectGuide || hasAlias,
-        `ActiveTab "${tab}" must resolve directly or via GUIDE_ALIASES in QueryDrawerContext.tsx`
-      );
-    }
-
-    assert.ok(fs.existsSync(path.resolve(rootDir, 'src/components/QueryDrawer.tsx')));
-    assert.ok(fs.existsSync(path.resolve(rootDir, 'src/components/SectionHelpModal.tsx')));
+    assert.ok(fs.existsSync(path.resolve(rootDir, 'src/context/ToolGuideContext.tsx')));
+    assert.ok(fs.existsSync(path.resolve(rootDir, 'src/components/toolGuide/ToolGuideButton.tsx')));
     assert.ok(fs.existsSync(path.resolve(rootDir, 'src/components/toolGuide/ToolGuideModal.tsx')));
     assert.ok(fs.existsSync(path.resolve(rootDir, 'src/components/toolGuide/AdvancedGuideView.tsx')));
   });
