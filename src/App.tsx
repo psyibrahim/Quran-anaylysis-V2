@@ -34,9 +34,20 @@ import { OverlayProvider } from './components/overlay/OverlayContext';
 import { QueryDrawerProvider } from './context/QueryDrawerContext';
 import { QueryDrawer } from './components/QueryDrawer';
 import { MethodologyReferencePage } from './components/methodology/MethodologyReferencePage';
+import { HomeView } from './components/HomeView';
+import {
+  UiExperienceMode,
+  loadUiExperienceMode,
+  saveUiExperienceMode,
+} from './utils/uiExperienceMode';
 
 function AppContent() {
+  const [uiExperienceMode, setUiExperienceMode] = useState<UiExperienceMode>(() => loadUiExperienceMode());
+  const isClassicReader = uiExperienceMode === 'classic-reader';
+  const [activeView, setActiveView] = useState<'home' | 'lab'>('home');
   const [activeTab, setActiveTab] = useState<ActiveTab>('quran-reader');
+  const [hasEnteredLab, setHasEnteredLab] = useState<boolean>(false);
+  const [homeResetNonce, setHomeResetNonce] = useState<number>(0);
 
   // Clear any legacy preference keys from localStorage so the application always starts clean
   useEffect(() => {
@@ -104,7 +115,7 @@ function AppContent() {
   }
 
 
-  const [visitedFamilies, setVisitedFamilies] = useState<Set<ToolFamily>>(() => new Set<ToolFamily>(['quran-reader', 'explorer', 'dashboard', 'position-explorer', 'mutashabihat']));
+  const [visitedFamilies, setVisitedFamilies] = useState<Set<ToolFamily>>(() => new Set<ToolFamily>());
 interface QuickReturnState {
   tab: ActiveTab;
   tabLabel: string;
@@ -216,6 +227,8 @@ const TAB_LABELS: Record<ActiveTab, string> = {
     setSelectedSurahNumber(null);
     markFamilyVisited(targetTab);
     setActiveTab(targetTab);
+    setActiveView('lab');
+    setHasEnteredLab(true);
   }, [saveQuickReturn, markFamilyVisited]);
 
   const handleReturnToPrevious = useCallback(() => {
@@ -242,6 +255,8 @@ const TAB_LABELS: Record<ActiveTab, string> = {
     setSelectedSurahNumber(prevSurah ?? null);
     markFamilyVisited(tab);
     setActiveTab(tab);
+    setActiveView('lab');
+    setHasEnteredLab(true);
     setTimeout(() => {
       if (typeof window !== 'undefined') {
         window.scrollTo({ top: scrollY, behavior: 'smooth' });
@@ -258,6 +273,8 @@ const TAB_LABELS: Record<ActiveTab, string> = {
     setSelectedSurahNumber(null);
     markFamilyVisited('quran-reader');
     setActiveTab('quran-reader');
+    setActiveView('lab');
+    setHasEnteredLab(true);
   }, [activeTab, selectedSurahNumber, saveQuickReturn, jumpToReaderVerse, markFamilyVisited]);
 
   const handleOpenMethodology = useCallback(() => {
@@ -278,12 +295,41 @@ const TAB_LABELS: Record<ActiveTab, string> = {
     }, 20);
   }, []);
 
+  const handleChangeUiExperienceMode = useCallback((nextMode: UiExperienceMode) => {
+    setUiExperienceMode(nextMode);
+    saveUiExperienceMode(nextMode);
+    if (nextMode === 'classic-reader') {
+      setIsMethodologyOpen(false);
+      setQuickReturn(null);
+      setSelectedSurahNumber(null);
+    }
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, []);
+
+  const handleGoHome = useCallback(() => {
+    setIsMethodologyOpen(false);
+    setQuickReturn(null);
+    setSelectedSurahNumber(null);
+    setActiveView('home');
+    setHomeResetNonce(prev => prev + 1);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
+
   const handleTabChange = useCallback((tab: ActiveTab) => {
     setIsMethodologyOpen(false);
     setQuickReturn(null);
     setSelectedSurahNumber(null);
     markFamilyVisited(tab);
     setActiveTab(tab);
+    setActiveView('lab');
+    setHasEnteredLab(true);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
   }, [markFamilyVisited]);
 
   // Trigger compare from anywhere
@@ -301,6 +347,8 @@ const TAB_LABELS: Record<ActiveTab, string> = {
     });
     markFamilyVisited('comparator');
     setActiveTab('comparator');
+    setActiveView('lab');
+    setHasEnteredLab(true);
   }, [activeTab, saveQuickReturn, markFamilyVisited]);
 
   const handleCompareDirect = useCallback((surahA: number, surahB: number) => {
@@ -311,6 +359,8 @@ const TAB_LABELS: Record<ActiveTab, string> = {
     setSelectedSurahNumber(null);
     markFamilyVisited('comparator');
     setActiveTab('comparator');
+    setActiveView('lab');
+    setHasEnteredLab(true);
   }, [activeTab, saveQuickReturn, markFamilyVisited]);
 
   const handleSelectSurah = useCallback((s: SurahData) => {
@@ -357,8 +407,18 @@ const TAB_LABELS: Record<ActiveTab, string> = {
 
   const isMushafActive = activeTab.startsWith('mushaf-');
 
+  const isHomeViewportLocked = !isClassicReader && activeView === 'home' && !isMethodologyOpen && !selectedSurah;
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.classList.toggle('home-viewport-locked', isHomeViewportLocked);
+    return () => {
+      document.documentElement.classList.remove('home-viewport-locked');
+    };
+  }, [isHomeViewportLocked]);
+
   return (
-    <div className={`min-h-screen font-sans-arabic antialiased flex flex-col transition-colors duration-150 w-full max-w-full overflow-x-clip ${
+    <div className={`${isHomeViewportLocked ? 'fixed inset-0 z-0 overflow-hidden' : 'min-h-screen overflow-x-clip'} font-sans-arabic antialiased flex flex-col transition-colors duration-150 w-full max-w-full ${
       theme === 'light' 
         ? 'bg-[#F7F4EA] text-[#0F1419] selection:bg-[#1A5C5C]/20 selection:text-[#1A5C5C]' 
         : 'bg-[#101817] text-[#F4F0E7] selection:bg-[#2B7470]/35 selection:text-[#F4F0E7]'
@@ -368,6 +428,8 @@ const TAB_LABELS: Record<ActiveTab, string> = {
       <Navbar 
         activeTab={activeTab} 
         setActiveTab={handleTabChange}
+        isHome={activeView === 'home'}
+        onGoHome={handleGoHome}
         totalSurahs={effectiveMacroStats.totalSurahs}
         totalAyahs={effectiveMacroStats.totalQuranVerses}
         totalWords={effectiveMacroStats.totalQuranWords}
@@ -376,25 +438,44 @@ const TAB_LABELS: Record<ActiveTab, string> = {
         isMethodologyOpen={isMethodologyOpen}
         onOpenMethodology={handleOpenMethodology}
         onCloseMethodology={handleCloseMethodology}
+        uiExperienceMode={uiExperienceMode}
+        onChangeUiExperienceMode={handleChangeUiExperienceMode}
       />
 
       {/* Standalone Full-Page Academic Methodology Reference */}
-      {isMethodologyOpen && (
+      {!isClassicReader && isMethodologyOpen && (
         <MethodologyReferencePage
           onBack={handleCloseMethodology}
           currentAppTab={activeTab}
-          currentAppTabLabel={TAB_LABELS[activeTab]}
+          currentAppTabLabel={activeView === 'home' ? 'الواجهة الرئيسية (Home)' : TAB_LABELS[activeTab]}
         />
       )}
 
       {/* Main App Content Body (kept mounted so user workspace state is preserved) */}
       <main
-        style={{ display: isMethodologyOpen ? 'none' : 'block' }}
-        className="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 lg:px-6 pt-4 pb-16 min-w-0"
+        style={(!isClassicReader && isMethodologyOpen) ? { display: 'none' } : undefined}
+        className={`flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 lg:px-6 min-w-0 ${
+          isHomeViewportLocked
+            ? 'min-h-0 flex flex-col py-1 sm:py-1.5 overflow-hidden'
+            : 'block pt-4 pb-16'
+        }`}
       >
         
+        {/* Home Hub View (initial landing screen & central lab launcher) */}
+        {!isClassicReader && activeView === 'home' && !selectedSurah && (
+          <HomeView
+            macroStats={effectiveMacroStats}
+            activeMushaf={activeMushaf}
+            lastActiveTab={activeTab}
+            hasEnteredLab={hasEnteredLab}
+            homeResetNonce={homeResetNonce}
+            onSelectTool={handleTabChange}
+            onOpenMethodology={handleOpenMethodology}
+          />
+        )}
+
         {/* Quick Return Bar (appears after fast portal jumps - sticky so it remains reachable while scrolled down) */}
-        {!selectedSurah && quickReturn && (activeTab !== quickReturn.tab || quickReturn.selectedSurahNumber != null) && (
+        {!isClassicReader && activeView === 'lab' && !selectedSurah && quickReturn && (activeTab !== quickReturn.tab || quickReturn.selectedSurahNumber != null) && (
           <div className="sticky top-2 z-30 mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 p-2.5 sm:px-4 sm:py-2.5 rounded-[8px] bg-[#EFECE2]/95 dark:bg-[#122B2A]/95 backdrop-blur-xs border border-[#1A5C5C]/30 dark:border-[#B8935F]/40 shadow-sm w-full">
             <div className="flex items-center gap-2 text-sm font-medium text-[#53605E] dark:text-[#A8BCB9] min-w-0">
               <span className="w-2 h-2 rounded-full bg-[#1A5C5C] dark:bg-[#B8935F] shrink-0"></span>
@@ -424,7 +505,7 @@ const TAB_LABELS: Record<ActiveTab, string> = {
         )}
 
         {/* Full-screen Surah Detailed Analysis View (when opened) */}
-        {selectedSurah && (
+        {!isClassicReader && selectedSurah && (
           <SurahDetailModal 
             surah={selectedSurah}
             onClose={() => setSelectedSurahNumber(null)}
@@ -442,10 +523,10 @@ const TAB_LABELS: Record<ActiveTab, string> = {
         )}
 
         {/* Main Labs View: Kept-Alive, Fast-Switching Tab Containers */}
-        <div style={{ display: !selectedSurah ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
+        <div style={{ display: isClassicReader || (activeView === 'lab' && !selectedSurah) ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
           {/* 0. لوحة الإحصاءات العامة (Dashboard) */}
           {visitedFamilies.has('dashboard') && (
-            <div style={{ display: activeTab === 'dashboard' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
+            <div style={{ display: !isClassicReader && activeTab === 'dashboard' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
               <Dashboard 
                 surahs={surahs}
                 letterStats={letterStats}
@@ -458,20 +539,20 @@ const TAB_LABELS: Record<ActiveTab, string> = {
           )}
 
           {/* 1. قراءة المصحف */}
-          {visitedFamilies.has('quran-reader') && (
-            <div style={{ display: activeTab === 'quran-reader' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
+          {(isClassicReader || visitedFamilies.has('quran-reader')) && (
+            <div style={{ display: isClassicReader || activeTab === 'quran-reader' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
               <QuranReader 
                 surahs={surahs}
-                onSelectSurahForAnalysis={handleSelectSurahNumber} 
-                onNavigateTab={handleQuickNavigate}
-                onCompareWith={handleCompareWith}
+                onSelectSurahForAnalysis={isClassicReader ? undefined : handleSelectSurahNumber} 
+                onNavigateTab={isClassicReader ? undefined : handleQuickNavigate}
+                onCompareWith={isClassicReader ? undefined : handleCompareWith}
               />
             </div>
           )}
 
           {/* 2. فهرس السور */}
           {visitedFamilies.has('explorer') && (
-            <div style={{ display: activeTab === 'explorer' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
+            <div style={{ display: !isClassicReader && activeTab === 'explorer' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
               <SurahExplorer 
                 surahs={surahs}
                 onSelectSurah={handleSelectSurah}
@@ -484,7 +565,7 @@ const TAB_LABELS: Record<ActiveTab, string> = {
 
           {/* 2.1 فهرس المواضع القرآنية (جديد) */}
           {visitedFamilies.has('position-explorer') && (
-            <div style={{ display: activeTab === 'position-explorer' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
+            <div style={{ display: !isClassicReader && activeTab === 'position-explorer' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
               <QuranicPositionExplorer 
                 onOpenInReader={handleOpenInReader}
               />
@@ -493,7 +574,7 @@ const TAB_LABELS: Record<ActiveTab, string> = {
 
           {/* 2.2 فهرس المواضع الأولية */}
           {visitedFamilies.has('prime-positions') && (
-            <div style={{ display: activeTab === 'prime-positions' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
+            <div style={{ display: !isClassicReader && activeTab === 'prime-positions' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
               <PrimePositionsLab
                 onOpenInReader={handleOpenInReader}
               />
@@ -502,7 +583,7 @@ const TAB_LABELS: Record<ActiveTab, string> = {
 
           {/* 3. مقارنة السور */}
           {visitedFamilies.has('comparator') && (
-            <div style={{ display: activeTab === 'comparator' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
+            <div style={{ display: !isClassicReader && activeTab === 'comparator' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
               <SurahComparator 
                 surahs={surahs}
                 letterStats={letterStats}
@@ -515,7 +596,7 @@ const TAB_LABELS: Record<ActiveTab, string> = {
 
           {/* 4. أدوات الحروف والتشكيل (حاوية واحدة مشتركة تنتقل فورياً 0ms) */}
           {visitedFamilies.has('letters') && (
-            <div style={{ display: isLettersActive ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
+            <div style={{ display: !isClassicReader && isLettersActive ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
               <LettersLab 
                 view={lettersView}
                 surahs={surahs}
@@ -528,7 +609,7 @@ const TAB_LABELS: Record<ActiveTab, string> = {
 
           {/* 5. مختبر فواصل الآيات والإيقاع الصوتي (جديد) */}
           {visitedFamilies.has('verse-endings') && (
-            <div style={{ display: activeTab === 'verse-endings' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
+            <div style={{ display: !isClassicReader && activeTab === 'verse-endings' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
               <VerseEndingsLab 
                 onSelectSurah={handleSelectSurahNumber}
                 onOpenInReader={handleOpenInReader}
@@ -538,7 +619,7 @@ const TAB_LABELS: Record<ActiveTab, string> = {
 
           {/* 6. مختبر زيف، والتنوع المعجمي */}
           {visitedFamilies.has('lexical-richness') && (
-            <div style={{ display: activeTab === 'lexical-richness' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
+            <div style={{ display: !isClassicReader && activeTab === 'lexical-richness' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
               <LexicalRichnessLab 
                 onSelectSurah={handleSelectSurahNumber}
               />
@@ -547,7 +628,7 @@ const TAB_LABELS: Record<ActiveTab, string> = {
 
           {/* 6.2 أداة مقارنة الكلمات البحثية المحايدة */}
           {visitedFamilies.has('word-comparator') && (
-            <div style={{ display: activeTab === 'word-comparator' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
+            <div style={{ display: !isClassicReader && activeTab === 'word-comparator' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
               <WordComparatorLab 
                 onOpenInReader={handleOpenInReader}
                 onSelectSurah={handleSelectSurahNumber}
@@ -557,7 +638,7 @@ const TAB_LABELS: Record<ActiveTab, string> = {
 
           {/* 7. مختبر عوائل السور وفواتح الحروف المقطعة (جديد وشامل) */}
           {visitedFamilies.has('openings-families') && (
-            <div style={{ display: activeTab === 'openings-families' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
+            <div style={{ display: !isClassicReader && activeTab === 'openings-families' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
               <OpeningsAndFamiliesLab 
                 surahs={surahs}
                 letterStats={letterStats}
@@ -570,7 +651,7 @@ const TAB_LABELS: Record<ActiveTab, string> = {
 
           {/* 8. أدوات التشابه والعناقيد */}
           {visitedFamilies.has('similarity') && (
-            <div style={{ display: isSimilarityActive ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
+            <div style={{ display: !isClassicReader && isSimilarityActive ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
               <SimilarityClusters 
                 view={similarityView}
                 surahs={surahs}
@@ -583,7 +664,7 @@ const TAB_LABELS: Record<ActiveTab, string> = {
 
           {/* 9. مقارنة المكي والمدني */}
           {visitedFamilies.has('meccan-medinan') && (
-            <div style={{ display: activeTab === 'meccan-medinan' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
+            <div style={{ display: !isClassicReader && activeTab === 'meccan-medinan' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
               <MeccanMedinanLab 
                 macroStats={effectiveMacroStats}
                 letterStats={letterStats}
@@ -593,13 +674,13 @@ const TAB_LABELS: Record<ActiveTab, string> = {
 
           {/* 10. أدوات مقارنة المصحفين */}
           {visitedFamilies.has('mushaf') && (
-            <div style={{ display: isMushafActive ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
-              <div style={{ display: activeTab === 'mushaf-direct' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
+            <div style={{ display: !isClassicReader && isMushafActive ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
+              <div style={{ display: !isClassicReader && activeTab === 'mushaf-direct' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
                 <MushafComparisonLab
-                  isActive={!isMethodologyOpen && !selectedSurah && activeTab === 'mushaf-direct'}
+                  isActive={!isClassicReader && !isMethodologyOpen && !selectedSurah && activeTab === 'mushaf-direct'}
                 />
               </div>
-              <div style={{ display: activeTab === 'mushaf-diff-table' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
+              <div style={{ display: !isClassicReader && activeTab === 'mushaf-diff-table' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
                 <MushafDiffTable onOpenSurah={(surahNum) => {
                   setSelectedReaderSurah(surahNum);
                   handleQuickNavigate('mushaf-direct');
@@ -610,21 +691,21 @@ const TAB_LABELS: Record<ActiveTab, string> = {
 
           {/* 11. مختبر المعايير الإحصائية (مركز التحكم المركزي) */}
           {visitedFamilies.has('standards') && (
-            <div style={{ display: activeTab === 'statistical-standards' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
+            <div style={{ display: !isClassicReader && activeTab === 'statistical-standards' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
               <StatisticalStandardsLab />
             </div>
           )}
 
           {/* 12. مختبر المتشابهات القرآنية */}
           {visitedFamilies.has('mutashabihat') && (
-            <div style={{ display: activeTab === 'mutashabihat-lab' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
+            <div style={{ display: !isClassicReader && activeTab === 'mutashabihat-lab' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
               <MutashabihatLab onOpenInReader={handleOpenInReader} />
             </div>
           )}
 
           {/* 13. مختبر الترددات القرآنية */}
           {visitedFamilies.has('word-frequencies') && (
-            <div style={{ display: activeTab === 'word-frequencies' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
+            <div style={{ display: !isClassicReader && activeTab === 'word-frequencies' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
               <WordFrequenciesLab onOpenInReader={handleOpenInReader} />
             </div>
           )}
@@ -633,7 +714,7 @@ const TAB_LABELS: Record<ActiveTab, string> = {
       </main>
 
       {/* Scholarly Research Footer */}
-      <footer className={`min-h-10 py-1.5 px-4 sm:px-6 text-[11px] flex flex-wrap items-center justify-between gap-2 border-t font-sans-arabic transition-colors duration-150 ${
+      <footer className={`shrink-0 ${isHomeViewportLocked ? 'min-h-8 py-1' : 'min-h-10 py-1.5'} px-4 sm:px-6 text-[11px] flex flex-wrap items-center justify-between gap-2 border-t font-sans-arabic transition-colors duration-150 ${
         theme === 'light' 
           ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#53605E]' 
           : 'bg-[#121C1B] border-[#33433F] text-[#B7C1BC]'
@@ -641,7 +722,7 @@ const TAB_LABELS: Record<ActiveTab, string> = {
         <div className="flex items-center gap-3 flex-wrap">
           <span className={`flex items-center gap-1.5 font-bold ${theme === 'light' ? 'text-[#0F1419]' : 'text-[#F4F0E7]'}`}>
             <span className="w-1.5 h-1.5 rounded-full bg-[#1A5C5C] dark:bg-[#2B7470]"></span>
-            بصمة السور · البحث الإحصائي والرياضي
+            {isClassicReader ? 'بصمة السور · قارئ المصحف الشريف' : 'بصمة السور · البحث الإحصائي والرياضي'}
           </span>
           <span className="hidden md:inline text-[#B8935F]">·</span>
           <span className="hidden md:inline text-[11px] font-mono">
@@ -661,10 +742,10 @@ const TAB_LABELS: Record<ActiveTab, string> = {
       <AppearanceModal />
 
       {/* Interactive Tool Guides & Explanations Modal */}
-      <ToolGuideModal />
+      {!isClassicReader && <ToolGuideModal />}
 
       {/* Query & Methodology Side Drawer */}
-      <QueryDrawer />
+      {!isClassicReader && <QueryDrawer />}
 
     </div>
   );

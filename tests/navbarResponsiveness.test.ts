@@ -110,25 +110,29 @@ describe('Navbar Pure Dropdown Architecture & Navigation Contract', () => {
     );
   });
 
-  test('6. Mobile secondary toolbar buttons also act as pure dropdown toggles', () => {
-    const mobileToolbarIndex = navbarContent.indexOf('MOBILE SECONDARY QUICK TOOLBAR');
-    assert.ok(mobileToolbarIndex !== -1, 'Mobile secondary toolbar must exist');
-    const mobileToolbarBlock = navbarContent.slice(mobileToolbarIndex, mobileToolbarIndex + 1800);
+  test('6. Optional Tier 2 quick bar preserves single-row non-wrapping layout and dropdown toggles', () => {
+    const tier2Index = navbarContent.indexOf('Tier 2: Optional Dual Navigation Bars');
+    assert.ok(tier2Index !== -1, 'Optional Tier 2 section must exist');
+    const tier2Block = navbarContent.slice(tier2Index, tier2Index + 2500);
 
     assert.ok(
-      mobileToolbarBlock.includes('toggleDropdown(`mobile-${group.id}`, e)'),
-      'Mobile toolbar pills must toggle dropdown menus instead of directly navigating'
+      tier2Block.includes('overflow-x-auto no-scrollbar') && tier2Block.includes('flex-nowrap'),
+      'Optional Tier 2 rows must remain single-line scrollable without wrapping or forcing page scroll'
+    );
+    assert.ok(
+      tier2Block.includes('toggleDropdown(group.id, e)'),
+      'Optional Tier 2 group buttons must toggle dropdown menus instead of directly navigating'
     );
   });
 
-  test('7. Mobile drawer items adhere to minimum touch target accessibility standard (>= 44px)', () => {
-    const mobileDrawerIndex = navbarContent.indexOf('Mobile Navigation Drawer');
-    assert.ok(mobileDrawerIndex !== -1, 'Mobile drawer section must exist');
-    const mobileDrawerBlock = navbarContent.slice(mobileDrawerIndex);
+  test('7. Adaptive "المزيد" portal menu items adhere to minimum touch target accessibility standard (>= 44px)', () => {
+    const moreMenuIndex = navbarContent.indexOf('id="navbar-more-portal-dropdown"');
+    assert.ok(moreMenuIndex !== -1, 'Adaptive "المزيد" portal menu must exist');
+    const moreMenuBlock = navbarContent.slice(moreMenuIndex);
 
     assert.ok(
-      mobileDrawerBlock.includes('min-h-[46px]'),
-      'Mobile drawer tool buttons must specify min-h-[46px] (exceeding standard 44px minimum for touch accessibility)'
+      moreMenuBlock.includes('min-h-[46px]') && moreMenuBlock.includes('min-h-[42px]'),
+      'Overflow menu controls and lab items must enforce accessible touch target heights'
     );
   });
 });

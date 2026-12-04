@@ -124,6 +124,9 @@ interface AppearanceContextType {
   openAppearanceSettings: () => void;
   closeAppearanceSettings: () => void;
   zoomToast: string | null;
+  showLabNavBars: boolean;
+  setShowLabNavBars: (show: boolean) => void;
+  toggleLabNavBars: () => void;
 }
 
 const AppearanceContext = createContext<AppearanceContextType>({
@@ -143,12 +146,16 @@ const AppearanceContext = createContext<AppearanceContextType>({
   openAppearanceSettings: () => {},
   closeAppearanceSettings: () => {},
   zoomToast: null,
+  showLabNavBars: false,
+  setShowLabNavBars: () => {},
+  toggleLabNavBars: () => {},
 });
 
 const STORAGE_KEY_UI = 'quran_ui_scale';
 const STORAGE_KEY_FONT = 'quran_font_scale';
 const STORAGE_KEY_SMALL_FONT = 'quran_small_font_scale';
 const STORAGE_KEY_PRESET = 'quran_appearance_preset';
+const STORAGE_KEY_LAB_NAV_BARS = 'quran_show_lab_nav_bars';
 
 export const AppearanceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Read saved settings or fallback to defaults (120% UI, 120% Font, 120% Small Font, 'medium' preset)
@@ -210,6 +217,14 @@ export const AppearanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   });
 
   const [isAppearanceModalOpen, setIsAppearanceModalOpen] = useState(false);
+  const [showLabNavBars, setShowLabNavBarsState] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        return localStorage.getItem(STORAGE_KEY_LAB_NAV_BARS) === 'true';
+      } catch {}
+    }
+    return false;
+  });
   const [zoomToast, setZoomToast] = useState<string | null>(null);
   const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scalesRef = useRef({ uiScale, fontScale, smallFontScale });
@@ -277,6 +292,21 @@ export const AppearanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       localStorage.setItem(STORAGE_KEY_PRESET, preset);
     } catch {}
   }, [uiScale, fontScale, smallFontScale, preset]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      localStorage.setItem(STORAGE_KEY_LAB_NAV_BARS, showLabNavBars ? 'true' : 'false');
+    } catch {}
+  }, [showLabNavBars]);
+
+  const setShowLabNavBars = useCallback((show: boolean) => {
+    setShowLabNavBarsState(show);
+  }, []);
+
+  const toggleLabNavBars = useCallback(() => {
+    setShowLabNavBarsState(prev => !prev);
+  }, []);
 
   const setUiScale = useCallback((scale: number, showToast = false) => {
     const clamped = Math.min(MAX_UI_SCALE, Math.max(MIN_UI_SCALE, Math.round(scale / 5) * 5));
@@ -357,6 +387,7 @@ export const AppearanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setFontScaleState(DEFAULT_FONT_SCALE);
     setSmallFontScaleState(DEFAULT_SMALL_FONT_SCALE);
     setPreset('medium');
+    setShowLabNavBarsState(false);
     triggerZoomToast('استعادة الحجم الافتراضي: 120٪ (Ctrl 0)');
   }, [triggerZoomToast]);
 
@@ -412,6 +443,9 @@ export const AppearanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     openAppearanceSettings,
     closeAppearanceSettings,
     zoomToast,
+    showLabNavBars,
+    setShowLabNavBars,
+    toggleLabNavBars,
   }), [
     uiScale,
     fontScale,
@@ -428,6 +462,9 @@ export const AppearanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     openAppearanceSettings,
     closeAppearanceSettings,
     zoomToast,
+    showLabNavBars,
+    setShowLabNavBars,
+    toggleLabNavBars,
   ]);
 
   return (

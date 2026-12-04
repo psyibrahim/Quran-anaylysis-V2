@@ -28,6 +28,7 @@ import { getTerminalCategories } from '../utils/statisticalStandardsEngine';
 
 interface GlobalStandardsSwitcherProps {
   variant?: 'navbar' | 'compact';
+  labelMode?: 'auto' | 'full' | 'compact' | 'short';
   align?: 'left' | 'right';
   onOpenFullLab?: () => void;
 }
@@ -97,6 +98,7 @@ const SECTIONS = [
 
 export const GlobalStandardsSwitcher: React.FC<GlobalStandardsSwitcherProps> = ({
   variant = 'navbar',
+  labelMode = 'auto',
   align = 'left',
   onOpenFullLab
 }) => {
@@ -168,7 +170,7 @@ export const GlobalStandardsSwitcher: React.FC<GlobalStandardsSwitcherProps> = (
         ref={buttonRef}
         type="button"
         onClick={() => setIsOpen(prev => !prev)}
-        className={`flex items-center gap-1 sm:gap-1.5 px-2 py-1.5 sm:px-2.5 sm:py-1.5 rounded-[6px] text-xs font-medium transition-colors cursor-pointer shrink-0 ${
+        className={`flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded-[6px] text-xs font-medium transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
           isLight
             ? 'bg-[#FAF8F2] border border-[#DED8C9] text-[#53605E] hover:text-[#0F1419] hover:border-[#1A5C5C]/50'
             : 'bg-[#122B2A] border border-[#235251] text-[#A8BCB9] hover:text-[#F4F0E7] hover:border-[#B8935F]/50'
@@ -178,23 +180,32 @@ export const GlobalStandardsSwitcher: React.FC<GlobalStandardsSwitcherProps> = (
         aria-expanded={isOpen}
       >
         <SlidersHorizontal className={`w-3.5 h-3.5 shrink-0 ${!isBaselineActive ? (isLight ? 'text-[#1A5C5C]' : 'text-[#C5A16A]') : 'text-[#B8935F]'}`} />
-        
-        {/* On mobile */}
-        <span className="sm:hidden font-sans-arabic text-[11px] font-bold whitespace-nowrap">
-          المعايير
-        </span>
-        {!isBaselineActive && (
-          <span className="w-1.5 h-1.5 rounded-full bg-[#1A5C5C] dark:bg-[#C5A16A] shrink-0 sm:hidden" />
+
+        {labelMode === 'full' ? (
+          <span className="font-sans-arabic text-[11px] font-bold whitespace-nowrap">
+            {variant === 'compact' ? `المعايير (${activeTerminalCount}ف)` : `المعايير: ${getProfileButtonLabel(activeProfile)}`}
+          </span>
+        ) : labelMode === 'compact' ? (
+          <span className="font-sans-arabic text-[11px] font-bold whitespace-nowrap">
+            المعايير ({activeTerminalCount}ف)
+          </span>
+        ) : labelMode === 'short' ? (
+          <span className="font-sans-arabic text-[11px] font-bold whitespace-nowrap">
+            المعايير
+          </span>
+        ) : (
+          <>
+            <span className="sm:hidden font-sans-arabic text-[11px] font-bold whitespace-nowrap">
+              المعايير
+            </span>
+            <span className="hidden sm:inline xl:hidden font-sans-arabic text-[11px] font-bold whitespace-nowrap">
+              المعايير ({activeTerminalCount}ف)
+            </span>
+            <span className="hidden xl:inline font-sans-arabic text-[11px] font-bold whitespace-nowrap">
+              {variant === 'compact' ? `المعايير (${activeTerminalCount}ف)` : `المعايير: ${getProfileButtonLabel(activeProfile)}`}
+            </span>
+          </>
         )}
-        
-        {/* On tablet & compact desktop */}
-        <span className="hidden sm:inline xl:hidden font-sans-arabic text-[11px] font-bold whitespace-nowrap">
-          المعايير ({activeTerminalCount}ف)
-        </span>
-        {/* On wide desktop */}
-        <span className="hidden xl:inline font-sans-arabic text-[11px] font-bold whitespace-nowrap">
-          {variant === 'compact' ? `المعايير (${activeTerminalCount}ف)` : `المعايير: ${getProfileButtonLabel(activeProfile)}`}
-        </span>
 
         <ChevronDown className={`w-3 h-3 shrink-0 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`} />
       </button>

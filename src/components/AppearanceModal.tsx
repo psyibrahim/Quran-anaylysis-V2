@@ -11,7 +11,8 @@ import {
   Monitor,
   Layers,
   Eye,
-  Keyboard
+  Keyboard,
+  PanelTop
 } from 'lucide-react';
 import { 
   useAppearance, 
@@ -43,7 +44,9 @@ export const AppearanceModal: React.FC = () => {
     zoomIn,
     zoomOut,
     isAppearanceModalOpen, 
-    closeAppearanceSettings 
+    closeAppearanceSettings,
+    showLabNavBars,
+    setShowLabNavBars
   } = useAppearance();
 
   const { theme } = useTheme();
@@ -469,7 +472,52 @@ export const AppearanceModal: React.FC = () => {
             </div>
           </div>
 
-          {/* Section 7: Desktop Maximized Notice */}
+          {/* Section 7: Optional Top Lab & Sub-Tools Bars Preference */}
+          <div className={`p-4 rounded-[8px] border space-y-3 ${
+            isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#162322] border-[#33433F]'
+          }`}>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <PanelTop className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A] shrink-0" />
+                  <span className="font-bold text-sm font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+                    4. شريطا المختبرات والأدوات الفرعية أعلى مساحة العمل
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#53605E] dark:text-[#A8BCB9] leading-relaxed">
+                  يُخفى الشريطان افتراضياً لتوسيع مساحة العمل والاكتفاء بزر الرئيسية للتبديل بين المختبرات. يمكنك إظهارهما هنا للتنقل المباشر من الشريط العلوي.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={showLabNavBars}
+                aria-label="تبديل إظهار شريطي المختبرات والأدوات الفرعية"
+                onClick={() => setShowLabNavBars(!showLabNavBars)}
+                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-[6px] border text-xs font-bold font-sans-arabic transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
+                  showLabNavBars
+                    ? 'bg-[#1A5C5C] text-[#F4F0E7] border-[#1A5C5C] dark:bg-[#2B7470] dark:border-[#2B7470]'
+                    : isLight
+                      ? 'bg-[#F7F4EA] text-[#53605E] border-[#DED8C9] hover:border-[#1A5C5C]/50 hover:text-[#0F1419]'
+                      : 'bg-[#121C1B] text-[#A8BCB9] border-[#33433F] hover:border-[#C5A16A]/50 hover:text-[#F4F0E7]'
+                }`}
+              >
+                <span
+                  className={`inline-flex items-center w-8 h-4 rounded-full p-0.5 transition-colors ${
+                    showLabNavBars
+                      ? 'bg-white/25 justify-end'
+                      : 'bg-[#DED8C9] dark:bg-[#2A3B38] justify-start'
+                  }`}
+                >
+                  <span className="w-3 h-3 rounded-full bg-white shadow-2xs" />
+                </span>
+                <span>{showLabNavBars ? 'مُظهر' : 'مخفي (الافتراضي)'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Section 8: Desktop Maximized Notice */}
           <div className="p-3 rounded-[8px] border border-[#1A5C5C]/20 bg-[#1A5C5C]/5 dark:bg-[#1A5C5C]/10 text-xs flex items-start gap-2.5">
             <Maximize2 className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A] shrink-0 mt-0.5" />
             <div className="space-y-0.5">
