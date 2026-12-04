@@ -1,4 +1,5 @@
 import type { QuranAyah, QuranSurahCorpus } from '../types';
+import canonicalHafsCorpusRaw from '../data/quranCorpus.json';
 import {
   getSharedSearchEngine,
   parseSearchQuery,
@@ -1486,6 +1487,9 @@ export interface PhoneticUnitsCorpusComparison {
     geminatedSourceLettersCount: number;
     hamzaStandaloneAndChairCount: number;
   };
+  unresolvedBreakdown: PhoneticReasonBreakdown[];
+  excludedBreakdown: PhoneticReasonBreakdown[];
+  adapterFallbackCount: number;
 }
 
 export interface PhoneticUnitsComparisonRow {
@@ -1498,10 +1502,150 @@ export interface PhoneticUnitsComparisonRow {
   corpusDistributionPct: number;
 }
 
-const hafsCorpusComparisonCache = new Map<string, PhoneticUnitsCorpusComparison>();
+export interface CanonicalHafsCorpusValidation {
+  valid: boolean;
+  reason?: string;
+}
+
+const CANONICAL_HAFS_CORPUS: QuranSurahCorpus[] = Array.isArray(canonicalHafsCorpusRaw)
+  ? (canonicalHafsCorpusRaw as QuranSurahCorpus[])
+  : ((canonicalHafsCorpusRaw as { surahs?: QuranSurahCorpus[] }).surahs ?? []);
+
+const canonicalHafsBySurahNumber = new Map<number, QuranSurahCorpus>(
+  CANONICAL_HAFS_CORPUS.map((s) => [s.number, s])
+);
+
+const canonicalCorpusValidationCache = new WeakMap<
+  QuranSurahCorpus[],
+  CanonicalHafsCorpusValidation
+>();
+
+export const HAFS_CANONICAL_CORPUS_INVALID_MESSAGE =
+  'مصدر المصحف الممرَّر لا يطابق متن حفص العثماني الكوفي المعتمد محلياً؛ يُرفض التحليل منعاً لخلط الروايات أو استخدام متن غير موثّق.';
+
+/**
+ * يتحقق صراحةً وبشكل حتمي من أن المصحف الممرَّر يطابق متن حفص العثماني الكوفي الرسمي المدمج
+ * (رقم كل سورة وآياتها ونصوصها العثمانية)، ولا يكتفي بفحص وسم `mushaf` أو عدد السور/الكلمات.
+ */
+export function validateCanonicalHafsCorpus(
+  corpus: QuranSurahCorpus[] | null | undefined
+): CanonicalHafsCorpusValidation {
+  if (!Array.isArray(corpus) || corpus.length === 0) {
+    return {
+      valid: false,
+      reason: 'تتعذر المقارنة على إجمالي المصحف لعدم توفر بيانات مصحف حفص المحلي.',
+    };
+  }
+
+  if (corpus.some((s) => s?.mushaf && s.mushaf !== 'kufi')) {
+    return {
+      valid: false,
+      reason: HAFS_CANONICAL_CORPUS_INVALID_MESSAGE,
+    };
+  }
+
+  const cached = canonicalCorpusValidationCache.get(corpus);
+  if (cached) return cached;
+
+  let validation: CanonicalHafsCorpusValidation = { valid: true };
+
+  if (corpus !== CANONICAL_HAFS_CORPUS) {
+    if (corpus.length !== CANONICAL_HAFS_CORPUS.length) {
+      validation = {
+        valid: false,
+        reason: HAFS_CANONICAL_CORPUS_INVALID_MESSAGE,
+      };
+    } else {
+      const seenNumbers = new Set<number>();
+      for (let i = 0; i < corpus.length; i++) {
+        const surah = corpus[i];
+        if (
+          !surah ||
+          !Number.isInteger(surah.number) ||
+          seenNumbers.has(surah.number) ||
+          !Array.isArray(surah.ayahs)
+        ) {
+          validation = { valid: false, reason: HAFS_CANONICAL_CORPUS_INVALID_MESSAGE };
+          break;
+        }
+        seenNumbers.add(surah.number);
+
+        const refSurah = canonicalHafsBySurahNumber.get(surah.number);
+        if (!refSurah || surah.ayahs.length !== refSurah.ayahs.length) {
+          validation = { valid: false, reason: HAFS_CANONICAL_CORPUS_INVALID_MESSAGE };
+          break;
+        }
+
+        if (surah.ayahs !== refSurah.ayahs) {
+          let ayahsMatch = true;
+          for (let j = 0; j < refSurah.ayahs.length; j++) {
+            const a = surah.ayahs[j];
+            const refA = refSurah.ayahs[j];
+            if (
+              !a ||
+              a.numberInSurah !== refA.numberInSurah ||
+              a.textUthmani !== refA.textUthmani
+            ) {
+              ayahsMatch = false;
+              break;
+            }
+          }
+          if (!ayahsMatch) {
+            validation = { valid: false, reason: HAFS_CANONICAL_CORPUS_INVALID_MESSAGE };
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  canonicalCorpusValidationCache.set(corpus, validation);
+  return validation;
+}
+
+export function getCanonicalHafsSurahAyahs(surahNumber: number): QuranAyah[] | null {
+  return canonicalHafsBySurahNumber.get(surahNumber)?.ayahs ?? null;
+}
+
+let hafsCorpusComparisonCache = new WeakMap<
+  QuranSurahCorpus[],
+  Map<string, PhoneticUnitsCorpusComparison>
+>();
 
 export function clearHafsCorpusPhoneticComparisonCache(): void {
-  hafsCorpusComparisonCache.clear();
+  hafsCorpusComparisonCache = new WeakMap<
+    QuranSurahCorpus[],
+    Map<string, PhoneticUnitsCorpusComparison>
+  >();
+}
+
+function mergeBreakdownEntries(
+  targetMap: Map<string, PhoneticReasonBreakdown>,
+  entries: PhoneticReasonBreakdown[]
+): void {
+  for (const item of entries) {
+    const key = `${item.origin}::${item.reason}`;
+    let existing = targetMap.get(key);
+    if (!existing) {
+      existing = {
+        origin: item.origin,
+        reason: item.reason,
+        count: item.count,
+        samples: item.samples.slice(0, 5),
+      };
+      targetMap.set(key, existing);
+    } else {
+      existing.count += item.count;
+      if (existing.samples.length < 5) {
+        for (const smp of item.samples) {
+          if (existing.samples.length >= 5) break;
+          if (!existing.samples.includes(smp)) {
+            existing.samples.push(smp);
+          }
+        }
+      }
+    }
+  }
 }
 
 export function getOrComputeHafsCorpusPhoneticSummary(
@@ -1514,98 +1658,73 @@ export function getOrComputeHafsCorpusPhoneticSummary(
   const mappedContext = mapRadarPauseModeToPhoneticContext(options.radarPauseMode);
   const support = checkPhoneticUnitRiwayahSupport(options.riwayah);
 
+  const makeUnavailable = (
+    reason: string,
+    totalSurahsAnalyzed = 0
+  ): PhoneticUnitsCorpusComparison => ({
+    isAvailable: false,
+    unavailableReason: reason,
+    riwayah: 'hafs',
+    pauseMode: mappedContext.pauseMode,
+    startMode: mappedContext.startMode,
+    excludeMuqattaat: true,
+    totalSurahsAnalyzed,
+    totalWordsProcessed: 0,
+    totalUnitsEmitted: 0,
+    realizedUnitsCount: 0,
+    byKind: {
+      consonant: 0,
+      long_vowel: 0,
+      short_vowel: 0,
+      leen: 0,
+      hamzat_wasl_realized: 0,
+      hamzat_wasl_dropped: 0,
+      silent: 0,
+      unresolved: 0,
+      excluded: 0,
+    },
+    consonantCounts: {},
+    longVowels: { total: 0, alif: 0, waw: 0, yaa: 0 },
+    shortVowels: { total: 0, fathah: 0, dammah: 0, kasrah: 0 },
+    leen: { total: 0, waw: 0, yaa: 0 },
+    nasalKhayshoom: {
+      realizedUnitsCount: 0,
+      realizedEventsCount: 0,
+      inherentEventsCount: 0,
+      contextualRealizedEventsCount: 0,
+      pendingContextualCount: 0,
+      silentTotalIdghamWithGhunnahCount: 0,
+    },
+    consonants: {
+      phoneticUnitsCount: 0,
+      sourceLettersCount: 0,
+      geminatedSourceLettersCount: 0,
+      hamzaStandaloneAndChairCount: 0,
+    },
+    unresolvedBreakdown: [],
+    excludedBreakdown: [],
+    adapterFallbackCount: 0,
+  });
+
   if (!support.supported) {
-    return {
-      isAvailable: false,
-      unavailableReason:
-        support.reason || 'المقارنة على إجمالي المصحف متاحة لرواية حفص عن عاصم فقط.',
-      riwayah: 'hafs',
-      pauseMode: mappedContext.pauseMode,
-      startMode: mappedContext.startMode,
-      excludeMuqattaat: true,
-      totalSurahsAnalyzed: 0,
-      totalWordsProcessed: 0,
-      totalUnitsEmitted: 0,
-      realizedUnitsCount: 0,
-      byKind: {
-        consonant: 0,
-        long_vowel: 0,
-        short_vowel: 0,
-        leen: 0,
-        hamzat_wasl_realized: 0,
-        hamzat_wasl_dropped: 0,
-        silent: 0,
-        unresolved: 0,
-        excluded: 0,
-      },
-      consonantCounts: {},
-      longVowels: { total: 0, alif: 0, waw: 0, yaa: 0 },
-      shortVowels: { total: 0, fathah: 0, dammah: 0, kasrah: 0 },
-      leen: { total: 0, waw: 0, yaa: 0 },
-      nasalKhayshoom: {
-        realizedUnitsCount: 0,
-        realizedEventsCount: 0,
-        inherentEventsCount: 0,
-        contextualRealizedEventsCount: 0,
-        pendingContextualCount: 0,
-        silentTotalIdghamWithGhunnahCount: 0,
-      },
-      consonants: {
-        phoneticUnitsCount: 0,
-        sourceLettersCount: 0,
-        geminatedSourceLettersCount: 0,
-        hamzaStandaloneAndChairCount: 0,
-      },
-    };
+    return makeUnavailable(
+      support.reason || 'المقارنة على إجمالي المصحف متاحة لرواية حفص عن عاصم فقط.',
+      0
+    );
   }
 
-  if (!corpus || corpus.length !== 114 || corpus.some((s) => s.mushaf === 'madani')) {
-    return {
-      isAvailable: false,
-      unavailableReason:
+  const corpusValidation = validateCanonicalHafsCorpus(corpus);
+  if (!corpus || !corpusValidation.valid) {
+    return makeUnavailable(
+      corpusValidation.reason ||
         'تتعذر المقارنة على إجمالي المصحف لعدم اكتمال السور الـ 114 لمصحف حفص المحلي.',
-      riwayah: 'hafs',
-      pauseMode: mappedContext.pauseMode,
-      startMode: mappedContext.startMode,
-      excludeMuqattaat: true,
-      totalSurahsAnalyzed: corpus?.length ?? 0,
-      totalWordsProcessed: 0,
-      totalUnitsEmitted: 0,
-      realizedUnitsCount: 0,
-      byKind: {
-        consonant: 0,
-        long_vowel: 0,
-        short_vowel: 0,
-        leen: 0,
-        hamzat_wasl_realized: 0,
-        hamzat_wasl_dropped: 0,
-        silent: 0,
-        unresolved: 0,
-        excluded: 0,
-      },
-      consonantCounts: {},
-      longVowels: { total: 0, alif: 0, waw: 0, yaa: 0 },
-      shortVowels: { total: 0, fathah: 0, dammah: 0, kasrah: 0 },
-      leen: { total: 0, waw: 0, yaa: 0 },
-      nasalKhayshoom: {
-        realizedUnitsCount: 0,
-        realizedEventsCount: 0,
-        inherentEventsCount: 0,
-        contextualRealizedEventsCount: 0,
-        pendingContextualCount: 0,
-        silentTotalIdghamWithGhunnahCount: 0,
-      },
-      consonants: {
-        phoneticUnitsCount: 0,
-        sourceLettersCount: 0,
-        geminatedSourceLettersCount: 0,
-        hamzaStandaloneAndChairCount: 0,
-      },
-    };
+      corpus?.length ?? 0
+    );
   }
 
-  const cacheKey = `${mappedContext.pauseMode}:${mappedContext.startMode}:true`;
-  const cached = hafsCorpusComparisonCache.get(cacheKey);
+  const cacheKey = `${support.riwayah}:${mappedContext.pauseMode}:${mappedContext.startMode}:true`;
+  let corpusCacheMap = hafsCorpusComparisonCache.get(corpus);
+  const cached = corpusCacheMap?.get(cacheKey);
   if (cached) return cached;
 
   const byKind: PhoneticUnitBreakdown['byKind'] = {
@@ -1637,10 +1756,13 @@ export function getOrComputeHafsCorpusPhoneticSummary(
     geminatedSourceLettersCount: 0,
     hamzaStandaloneAndChairCount: 0,
   };
+  const unresolvedMap = new Map<string, PhoneticReasonBreakdown>();
+  const excludedMap = new Map<string, PhoneticReasonBreakdown>();
 
   let totalWordsProcessed = 0;
   let totalUnitsEmitted = 0;
   let realizedUnitsCount = 0;
+  let adapterFallbackCount = 0;
 
   for (const surah of corpus) {
     const raw = analyzeSurahPhoneticUnits(surah.ayahs, surah.number, {
@@ -1653,6 +1775,7 @@ export function getOrComputeHafsCorpusPhoneticSummary(
     totalWordsProcessed += vm.totalWordsProcessed;
     totalUnitsEmitted += vm.totalUnitsEmitted;
     realizedUnitsCount += vm.realizedUnitsCount;
+    adapterFallbackCount += vm.unresolved.adapterFallbackCount;
 
     byKind.consonant += vm.byKind.consonant;
     byKind.long_vowel += vm.byKind.long_vowel;
@@ -1693,7 +1816,13 @@ export function getOrComputeHafsCorpusPhoneticSummary(
     consonants.sourceLettersCount += vm.consonants.sourceLettersCount;
     consonants.geminatedSourceLettersCount += vm.consonants.geminatedSourceLettersCount;
     consonants.hamzaStandaloneAndChairCount += vm.consonants.hamzaStandaloneAndChairCount;
+
+    mergeBreakdownEntries(unresolvedMap, vm.unresolved.breakdown);
+    mergeBreakdownEntries(excludedMap, vm.excluded.breakdown);
   }
+
+  const unresolvedBreakdown = [...unresolvedMap.values()].sort((a, b) => b.count - a.count);
+  const excludedBreakdown = [...excludedMap.values()].sort((a, b) => b.count - a.count);
 
   const result: PhoneticUnitsCorpusComparison = {
     isAvailable: true,
@@ -1712,9 +1841,16 @@ export function getOrComputeHafsCorpusPhoneticSummary(
     leen,
     nasalKhayshoom,
     consonants,
+    unresolvedBreakdown,
+    excludedBreakdown,
+    adapterFallbackCount,
   };
 
-  hafsCorpusComparisonCache.set(cacheKey, result);
+  if (!corpusCacheMap) {
+    corpusCacheMap = new Map<string, PhoneticUnitsCorpusComparison>();
+    hafsCorpusComparisonCache.set(corpus, corpusCacheMap);
+  }
+  corpusCacheMap.set(cacheKey, result);
   return result;
 }
 

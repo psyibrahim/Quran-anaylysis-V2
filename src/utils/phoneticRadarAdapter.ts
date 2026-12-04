@@ -9,15 +9,19 @@ import {
 } from './phoneticUnits';
 import {
   buildPhoneticUnitsRadarViewModel,
+  getCanonicalHafsSurahAyahs,
   getOrComputeHafsCorpusPhoneticSummary,
   mapRadarPauseModeToPhoneticContext,
   PHONETIC_UNITS_METHODOLOGY_NOTICE,
   PHONETIC_UNITS_UNSUPPORTED_HAFS_ONLY_MESSAGE,
+  validateCanonicalHafsCorpus,
   type PhoneticUnitsCorpusComparison,
   type PhoneticUnitsNasalMetrics,
   type PhoneticUnitsRadarViewModel,
   type RadarPauseMode,
 } from './phoneticUnitsAdapter';
+
+export type SurahSourceScope = 'full_surah' | 'explicit_partial_ayahs';
 
 /**
  * الجرد التشغيلي المغلق للصوامت العربية الـ 28 المحققة في محرك الوحدات الصوتية
@@ -274,6 +278,8 @@ export interface PhoneticRadarAndMakharijViewModel {
     excludeMuqattaat: true;
     isolatedFromStatisticalStandards: true;
     hamzatWaslPolicy: 'merged_into_hamza_in_adapter_only';
+    surahSourceScope: SurahSourceScope;
+    surahAyahsAnalyzedCount: number;
   };
   corpusStatus: {
     isAvailable: boolean;
@@ -558,9 +564,19 @@ function fromCorpusComparison(comp: PhoneticUnitsCorpusComparison): RawAggregati
     longVowels: comp.longVowels,
     leen: comp.leen,
     nasalKhayshoom: comp.nasalKhayshoom,
-    unresolvedBreakdown: [],
-    excludedBreakdown: [],
-    adapterFallbackCount: 0,
+    unresolvedBreakdown: comp.unresolvedBreakdown.map((b) => ({
+      origin: b.origin,
+      reason: b.reason,
+      count: b.count,
+      samples: [...b.samples],
+    })),
+    excludedBreakdown: comp.excludedBreakdown.map((b) => ({
+      origin: b.origin,
+      reason: b.reason,
+      count: b.count,
+      samples: [...b.samples],
+    })),
+    adapterFallbackCount: comp.adapterFallbackCount,
   };
 }
 
@@ -714,26 +730,141 @@ function buildMakharijBars(
   });
 }
 
+function areAyahListsIdentical(
+  a: Array<Pick<QuranAyah, 'numberInSurah' | 'textUthmani'>>,
+  b: Array<Pick<QuranAyah, 'numberInSurah' | 'textUthmani'>>
+): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (
+      a[i]?.numberInSurah !== b[i]?.numberInSurah ||
+      a[i]?.textUthmani !== b[i]?.textUthmani
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /**
- * يستخرج آيات السورة مباشرة من متن حفص الأصلي (`hafsCorpus`) متى توفر،
- * ضماناً لعدم الاعتماد على أي نصوص مطبعة أو معايير إحصائية بديلة أو بيانات ورش.
+ * عقد صريح لاختيار مصدر السورة:
+ * - يتحقق من صلاحية رقم السورة (1..114) وموثوقية `hafsCorpus` عند تمريره.
+ * - لتحليل سورة كاملة: يأخذ السورة الكاملة من `hafsCorpus` (أو يتحقق من اكتمالها إن غاب).
+ * - لا يتجاهل `surahAyahs` الجزئية أو المختلفة بصمت عندما يُمرَّر `hafsCorpus` الكامل؛
+ *   بل يشترط التصريح بـ `surahScope: 'explicit_partial_ayahs'` إذا كان المقصود تحليلاً جزئياً.
  */
-function resolveHafsSurahAyahs(
-  surahNumber: number,
-  providedAyahs: Array<Pick<QuranAyah, 'numberInSurah' | 'textUthmani'>>,
-  hafsCorpus: QuranSurahCorpus[] | null | undefined
-): {
-  ayahs: Array<Pick<QuranAyah, 'numberInSurah' | 'textUthmani'>>;
-  hasMadaniContamination: boolean;
-} {
-  if (hafsCorpus && hafsCorpus.some((s) => s.mushaf === 'madani')) {
-    return { ayahs: [], hasMadaniContamination: true };
+function resolveHafsSurahAyahs(params: {
+  surahNumber: number;
+  providedAyahs?: Array<Pick<QuranAyah, 'numberInSurah' | 'textUthmani'>>;
+  hafsCorpus: QuranSurahCorpus[] | null | undefined;
+  surahScope?: SurahSourceScope;
+}):
+  | {
+      status: 'resolved';
+      ayahs: Array<Pick<QuranAyah, 'numberInSurah' | 'textUthmani'>>;
+      resolvedScope: SurahSourceScope;
+    }
+  | {
+      status: 'rejected';
+      reason: string;
+    } {
+  if (
+    !Number.isInteger(params.surahNumber) ||
+    params.surahNumber < 1 ||
+    params.surahNumber > 114
+  ) {
+    return {
+      status: 'rejected',
+      reason: 'رقم السورة غير صالح؛ يجب أن يكون عدداً صحيحاً بين 1 و 114.',
+    };
   }
-  const corpusSurah = hafsCorpus?.find((s) => s.number === surahNumber);
-  if (corpusSurah && corpusSurah.ayahs && corpusSurah.ayahs.length > 0) {
-    return { ayahs: corpusSurah.ayahs, hasMadaniContamination: false };
+
+  let corpusSurahAyahs: QuranAyah[] | null = null;
+  if (params.hafsCorpus !== undefined && params.hafsCorpus !== null) {
+    const corpusValidation = validateCanonicalHafsCorpus(params.hafsCorpus);
+    if (!corpusValidation.valid) {
+      return {
+        status: 'rejected',
+        reason:
+          corpusValidation.reason ||
+          'تم رصد بيانات غير متوافقة مع متن حفص العثماني المعتمد؛ يُحجب التحليل منعاً لخلط الروايات.',
+      };
+    }
+    const foundSurah = params.hafsCorpus.find((s) => s.number === params.surahNumber);
+    if (!foundSurah || !Array.isArray(foundSurah.ayahs) || foundSurah.ayahs.length === 0) {
+      return {
+        status: 'rejected',
+        reason: `السورة رقم ${params.surahNumber} غير موجودة أو فارغة في متن حفص المعتمد.`,
+      };
+    }
+    corpusSurahAyahs = foundSurah.ayahs;
   }
-  return { ayahs: providedAyahs || [], hasMadaniContamination: false };
+
+  const provided = params.providedAyahs;
+  const hasProvided = Array.isArray(provided) && provided.length > 0;
+  const canonicalAyahs = corpusSurahAyahs ?? getCanonicalHafsSurahAyahs(params.surahNumber);
+
+  if (!hasProvided) {
+    if (params.surahScope === 'explicit_partial_ayahs') {
+      return {
+        status: 'rejected',
+        reason: 'نطاق التحليل الجزئي المصرَّح (explicit_partial_ayahs) يتطلب تمرير آيات في surahAyahs.',
+      };
+    }
+    if (!corpusSurahAyahs) {
+      return {
+        status: 'rejected',
+        reason: 'لم تتوفر آيات السورة ولا مصحف حفص المعتمد للتحليل.',
+      };
+    }
+    return {
+      status: 'resolved',
+      ayahs: corpusSurahAyahs,
+      resolvedScope: 'full_surah',
+    };
+  }
+
+  const matchesFullCanonical =
+    canonicalAyahs !== null && areAyahListsIdentical(provided, canonicalAyahs);
+
+  if (matchesFullCanonical) {
+    if (params.surahScope === 'explicit_partial_ayahs') {
+      return {
+        status: 'resolved',
+        ayahs: provided,
+        resolvedScope: 'explicit_partial_ayahs',
+      };
+    }
+    return {
+      status: 'resolved',
+      ayahs: corpusSurahAyahs ?? provided,
+      resolvedScope: 'full_surah',
+    };
+  }
+
+  // الآيات الممررة جزئية أو مختلفة عن السورة الكاملة
+  if (params.surahScope === 'full_surah') {
+    return {
+      status: 'rejected',
+      reason:
+        'تعارض في نطاق التحليل: طُلب تحليل السورة كاملة (full_surah) لكن surahAyahs الممررة جزئية أو لا تطابق السورة الكاملة في متن حفص المعتمد.',
+    };
+  }
+
+  if (corpusSurahAyahs && params.surahScope !== 'explicit_partial_ayahs') {
+    return {
+      status: 'rejected',
+      reason:
+        'تعارض في مصدر السورة: مُرِّرت آيات جزئية أو مختلفة في surahAyahs مع مصحف حفص الكامل (hafsCorpus) دون تصريح مقصود؛ لتحليل السورة كاملة امتنع عن تمرير surahAyahs الجزئية، ولتحليل آيات محددة صراحةً مرّر surahScope: "explicit_partial_ayahs".',
+    };
+  }
+
+  return {
+    status: 'resolved',
+    ayahs: provided,
+    resolvedScope: 'explicit_partial_ayahs',
+  };
 }
 
 export function buildPhoneticRadarAndMakharijAnalysis(params: {
@@ -742,6 +873,7 @@ export function buildPhoneticRadarAndMakharijAnalysis(params: {
   hafsCorpus: QuranSurahCorpus[] | null | undefined;
   riwayah: PhoneticRiwayah;
   radarPauseMode: RadarPauseMode;
+  surahScope?: SurahSourceScope;
 }): PhoneticRadarAndMakharijViewModel {
   const mappedContext = mapRadarPauseModeToPhoneticContext(params.radarPauseMode);
   const support = checkPhoneticUnitRiwayahSupport(params.riwayah);
@@ -760,6 +892,8 @@ export function buildPhoneticRadarAndMakharijAnalysis(params: {
       excludeMuqattaat: true,
       isolatedFromStatisticalStandards: true,
       hamzatWaslPolicy: 'merged_into_hamza_in_adapter_only',
+      surahSourceScope: params.surahScope ?? 'full_surah',
+      surahAyahsAnalyzedCount: 0,
     },
     corpusStatus: {
       isAvailable: false,
@@ -777,16 +911,15 @@ export function buildPhoneticRadarAndMakharijAnalysis(params: {
     return makeUnsupported(support.reason || PHONETIC_UNITS_UNSUPPORTED_HAFS_ONLY_MESSAGE);
   }
 
-  const resolvedAyahs = resolveHafsSurahAyahs(
-    params.surahNumber,
-    params.surahAyahs ?? [],
-    params.hafsCorpus
-  );
+  const resolvedAyahs = resolveHafsSurahAyahs({
+    surahNumber: params.surahNumber,
+    providedAyahs: params.surahAyahs,
+    hafsCorpus: params.hafsCorpus,
+    surahScope: params.surahScope,
+  });
 
-  if (resolvedAyahs.hasMadaniContamination) {
-    return makeUnsupported(
-      'تم رصد بيانات غير متوافقة مع متن حفص العثماني المعتمد؛ يُحجب التحليل منعاً لخلط الروايات.'
-    );
+  if (resolvedAyahs.status === 'rejected') {
+    return makeUnsupported(resolvedAyahs.reason);
   }
 
   const surahVm = buildPhoneticUnitsRadarViewModel(resolvedAyahs.ayahs, params.surahNumber, {
@@ -823,6 +956,8 @@ export function buildPhoneticRadarAndMakharijAnalysis(params: {
       excludeMuqattaat: true,
       isolatedFromStatisticalStandards: true,
       hamzatWaslPolicy: 'merged_into_hamza_in_adapter_only',
+      surahSourceScope: resolvedAyahs.resolvedScope,
+      surahAyahsAnalyzedCount: resolvedAyahs.ayahs.length,
     },
     corpusStatus: {
       isAvailable: corpusSummary.isAvailable,

@@ -41,6 +41,10 @@ const rawCorpus = loadJson<any>('src/data/quranCorpus.json');
 const HAFS_CORPUS: QuranSurahCorpus[] = Array.isArray(rawCorpus)
   ? rawCorpus
   : rawCorpus.surahs;
+const rawMadaniCorpus = loadJson<any>('src/data/madani/quranCorpus_madani.json');
+const RAW_MADANI_CORPUS: QuranSurahCorpus[] = Array.isArray(rawMadaniCorpus)
+  ? rawMadaniCorpus
+  : rawMadaniCorpus.surahs;
 const HAFS_SURAHS = loadJson<SurahData[]>('src/data/surahs_fatihah.json');
 const HAFS_LETTER_STATS = loadJson<{ globalStats: Record<string, LetterGlobalStats> }>(
   'src/data/letterStats_fatihah.json'
@@ -475,3 +479,252 @@ test('7. Zero regression on protected legacy consumers (calculatePhoneticStats, 
   assert.deepEqual(calculatePhoneticSimilarity(s1, s2), simBefore);
   assert.deepEqual(extractSurahFeatures(HAFS_SURAHS), vecBefore);
 });
+
+test('8. Complete Quran coverage breakdown parity in Waqf and Wasl (max 5 samples per bucket)', () => {
+  clearHafsCorpusPhoneticComparisonCache();
+
+  for (const [radarPauseMode, pauseMode] of [
+    ['verse_endings', 'waqf'],
+    ['continuous', 'wasl'],
+  ] as const) {
+    const model = buildPhoneticRadarAndMakharijAnalysis({
+      surahNumber: 2,
+      hafsCorpus: HAFS_CORPUS,
+      riwayah: 'hafs',
+      radarPauseMode,
+    });
+    assert.equal(model.isSupported, true);
+    assert.ok(model.quranAverage);
+
+    const cov = model.quranAverage.coverage;
+    assert.ok(cov.unresolvedBreakdown.length > 0, `${radarPauseMode}: unresolvedBreakdown must not be empty`);
+    assert.ok(cov.excludedBreakdown.length > 0, `${radarPauseMode}: excludedBreakdown must not be empty`);
+
+    const sumUnres = cov.unresolvedBreakdown.reduce((acc, item) => acc + item.count, 0);
+    const sumExcl = cov.excludedBreakdown.reduce((acc, item) => acc + item.count, 0);
+    assert.equal(sumUnres, cov.unresolvedCount);
+    assert.equal(sumExcl, cov.excludedCount);
+
+    for (const item of [...cov.unresolvedBreakdown, ...cov.excludedBreakdown]) {
+      assert.ok(item.samples.length <= 5, 'Samples per bucket must be capped at 5');
+      assert.ok(item.count > 0);
+    }
+
+    // Verify zero loss of any surah-level origin::reason category in the 114-surah corpus aggregation
+    const expectedUnresKeys = new Set<string>();
+    const expectedExclKeys = new Set<string>();
+    for (const s of HAFS_CORPUS) {
+      const r = analyzeSurahPhoneticUnits(s.ayahs, s.number, {
+        riwayah: 'hafs',
+        pauseMode,
+        startMode: 'ibtida',
+        excludeMuqattaat: true,
+      });
+      for (const b of r.summary.unresolvedBreakdown) {
+        expectedUnresKeys.add(`${b.origin}::${b.reason}`);
+      }
+      for (const b of r.summary.excludedBreakdown) {
+        expectedExclKeys.add(`${b.origin}::${b.reason}`);
+      }
+    }
+
+    const actualUnresKeys = new Set(cov.unresolvedBreakdown.map((b) => `${b.origin}::${b.reason}`));
+    const actualExclKeys = new Set(cov.excludedBreakdown.map((b) => `${b.origin}::${b.reason}`));
+    assert.deepEqual(actualUnresKeys, expectedUnresKeys);
+    assert.deepEqual(actualExclKeys, expectedExclKeys);
+    assert.equal(cov.adapterFallbackCount, 0);
+  }
+});
+
+test('9. WeakMap cache isolation across distinct corpus references and strict rejection of untagged raw Madani corpus', () => {
+  clearHafsCorpusPhoneticComparisonCache();
+
+  // 1) Raw untagged Madani corpus passed FIRST with riwayah:'hafs' must be rejected and must NOT pollute cache
+  assert.equal(RAW_MADANI_CORPUS[0].mushaf, undefined);
+  const rawMadaniFirst = buildPhoneticRadarAndMakharijAnalysis({
+    surahNumber: 1,
+    hafsCorpus: RAW_MADANI_CORPUS,
+    riwayah: 'hafs',
+    radarPauseMode: 'verse_endings',
+  });
+  assert.equal(rawMadaniFirst.isSupported, false);
+  assert.equal(rawMadaniFirst.surah, null);
+  assert.equal(rawMadaniFirst.quranAverage, null);
+
+  const rawMadaniSummaryFirst = getOrComputeHafsCorpusPhoneticSummary(RAW_MADANI_CORPUS, {
+    riwayah: 'hafs',
+    radarPauseMode: 'verse_endings',
+  });
+  assert.equal(rawMadaniSummaryFirst.isAvailable, false);
+
+  // 2) Subsequent call with canonical Hafs corpus must return clean Hafs values (77,430 words)
+  const hafsSummaryA = getOrComputeHafsCorpusPhoneticSummary(HAFS_CORPUS, {
+    riwayah: 'hafs',
+    radarPauseMode: 'verse_endings',
+  });
+  assert.equal(hafsSummaryA.isAvailable, true);
+  assert.equal(hafsSummaryA.totalWordsProcessed, 77430);
+
+  // 3) Passing untagged Madani corpus AFTER Hafs is cached must still be rejected (never hits Hafs cache)
+  const rawMadaniAfter = buildPhoneticRadarAndMakharijAnalysis({
+    surahNumber: 1,
+    hafsCorpus: RAW_MADANI_CORPUS,
+    riwayah: 'hafs',
+    radarPauseMode: 'verse_endings',
+  });
+  assert.equal(rawMadaniAfter.isSupported, false);
+  assert.equal(rawMadaniAfter.quranAverage, null);
+
+  // 4) Passing a distinct corpus reference (e.g., Kufi-enriched clone as in QuranCorpusContext) WITHOUT clearing cache
+  // must remain isolated per corpus reference (distinct cached object, equal values)
+  const kufiCloneCorpus: QuranSurahCorpus[] = HAFS_CORPUS.map((s) => ({
+    ...s,
+    mushaf: 'kufi' as const,
+  }));
+  const hafsSummaryB = getOrComputeHafsCorpusPhoneticSummary(kufiCloneCorpus, {
+    riwayah: 'hafs',
+    radarPauseMode: 'verse_endings',
+  });
+  assert.equal(hafsSummaryB.isAvailable, true);
+  assert.notStrictEqual(hafsSummaryB, hafsSummaryA);
+  assert.deepEqual(hafsSummaryB, hafsSummaryA);
+
+  // Same corpus reference reuses its own cached object
+  assert.strictEqual(
+    getOrComputeHafsCorpusPhoneticSummary(HAFS_CORPUS, {
+      riwayah: 'hafs',
+      radarPauseMode: 'verse_endings',
+    }),
+    hafsSummaryA
+  );
+  assert.strictEqual(
+    getOrComputeHafsCorpusPhoneticSummary(kufiCloneCorpus, {
+      riwayah: 'hafs',
+      radarPauseMode: 'verse_endings',
+    }),
+    hafsSummaryB
+  );
+
+  // 5) Tampered 114-surah corpus (even one modified ayah in Surah 114 without mushaf tag) must be rejected
+  const tamperedCorpus: QuranSurahCorpus[] = HAFS_CORPUS.map((s) =>
+    s.number === 114
+      ? {
+          ...s,
+          ayahs: s.ayahs.map((a, idx) =>
+            idx === 0 ? { ...a, textUthmani: 'قُلْ أَعُوذُ بِرَبِّ ٱلْفَلَقِ' } : a
+          ),
+        }
+      : s
+  );
+  const tamperedSummary = getOrComputeHafsCorpusPhoneticSummary(tamperedCorpus, {
+    riwayah: 'hafs',
+    radarPauseMode: 'verse_endings',
+  });
+  assert.equal(tamperedSummary.isAvailable, false);
+});
+
+test('10. Sequential Waqf -> Wasl -> Waqf switching keeps Quran averages strictly isolated per mode', () => {
+  clearHafsCorpusPhoneticComparisonCache();
+
+  const waqf1 = buildPhoneticRadarAndMakharijAnalysis({
+    surahNumber: 1,
+    hafsCorpus: HAFS_CORPUS,
+    riwayah: 'hafs',
+    radarPauseMode: 'verse_endings',
+  });
+  const wasl = buildPhoneticRadarAndMakharijAnalysis({
+    surahNumber: 1,
+    hafsCorpus: HAFS_CORPUS,
+    riwayah: 'hafs',
+    radarPauseMode: 'continuous',
+  });
+  const waqf2 = buildPhoneticRadarAndMakharijAnalysis({
+    surahNumber: 1,
+    hafsCorpus: HAFS_CORPUS,
+    riwayah: 'hafs',
+    radarPauseMode: 'verse_endings',
+  });
+
+  assert.ok(waqf1.quranAverage && wasl.quranAverage && waqf2.quranAverage);
+  assert.notEqual(
+    waqf1.quranAverage.denominators.consonantUnits,
+    wasl.quranAverage.denominators.consonantUnits
+  );
+  assert.notEqual(
+    waqf1.quranAverage.coverage.unresolvedCount,
+    wasl.quranAverage.coverage.unresolvedCount
+  );
+  assert.deepEqual(waqf2.quranAverage, waqf1.quranAverage);
+  assert.equal(waqf1.appliedContext.pauseMode, 'waqf');
+  assert.equal(wasl.appliedContext.pauseMode, 'wasl');
+  assert.equal(waqf2.appliedContext.pauseMode, 'waqf');
+});
+
+test('11. Explicit Surah source contract: invalid surahNumber rejection and partial surahAyahs vs hafsCorpus conflict resolution', () => {
+  // 1) Invalid surah numbers must return unsupported (never zeroed valid metrics)
+  for (const badSurah of [0, -1, 115, 999, 1.5, Number.NaN]) {
+    const res = buildPhoneticRadarAndMakharijAnalysis({
+      surahNumber: badSurah,
+      hafsCorpus: HAFS_CORPUS,
+      riwayah: 'hafs',
+      radarPauseMode: 'verse_endings',
+    });
+    assert.equal(res.isSupported, false, `Surah ${badSurah} must be rejected`);
+    assert.equal(res.surah, null);
+    assert.equal(res.quranAverage, null);
+    assert.ok(res.unsupportedReason && res.unsupportedReason.length > 0);
+  }
+
+  // 2) Partial surahAyahs passed WITH full hafsCorpus without explicit_partial_ayahs must be rejected (no silent override)
+  const sub101 = getSurahAyahs(101).slice(0, 3);
+  const silentConflictDefault = buildPhoneticRadarAndMakharijAnalysis({
+    surahAyahs: sub101,
+    surahNumber: 101,
+    hafsCorpus: HAFS_CORPUS,
+    riwayah: 'hafs',
+    radarPauseMode: 'verse_endings',
+  });
+  assert.equal(silentConflictDefault.isSupported, false);
+  assert.equal(silentConflictDefault.surah, null);
+  assert.ok(silentConflictDefault.unsupportedReason?.includes('explicit_partial_ayahs'));
+
+  // 3) Explicitly requesting full_surah with partial surahAyahs must also be rejected
+  const fullScopeConflict = buildPhoneticRadarAndMakharijAnalysis({
+    surahAyahs: sub101,
+    surahNumber: 101,
+    hafsCorpus: HAFS_CORPUS,
+    riwayah: 'hafs',
+    radarPauseMode: 'verse_endings',
+    surahScope: 'full_surah',
+  });
+  assert.equal(fullScopeConflict.isSupported, false);
+  assert.equal(fullScopeConflict.surah, null);
+
+  // 4) Explicitly declaring surahScope: 'explicit_partial_ayahs' analyzes ONLY the 3 partial ayahs (never full surah)
+  const explicitPartial = buildPhoneticRadarAndMakharijAnalysis({
+    surahAyahs: sub101,
+    surahNumber: 101,
+    hafsCorpus: HAFS_CORPUS,
+    riwayah: 'hafs',
+    radarPauseMode: 'verse_endings',
+    surahScope: 'explicit_partial_ayahs',
+  });
+  assert.equal(explicitPartial.isSupported, true);
+  assert.ok(explicitPartial.surah && explicitPartial.quranAverage);
+  assert.equal(explicitPartial.appliedContext.surahSourceScope, 'explicit_partial_ayahs');
+  assert.equal(explicitPartial.appliedContext.surahAyahsAnalyzedCount, 3);
+  assert.equal(explicitPartial.surah.denominators.totalWordsProcessed, 7);
+  assert.equal(explicitPartial.surah.effectiveConsonantCounts['ه'], 3);
+
+  // 5) Explicit partial scope with missing surahAyahs must be rejected
+  const missingPartialAyahs = buildPhoneticRadarAndMakharijAnalysis({
+    surahNumber: 101,
+    hafsCorpus: HAFS_CORPUS,
+    riwayah: 'hafs',
+    radarPauseMode: 'verse_endings',
+    surahScope: 'explicit_partial_ayahs',
+  });
+  assert.equal(missingPartialAyahs.isSupported, false);
+  assert.equal(missingPartialAyahs.surah, null);
+});
+
