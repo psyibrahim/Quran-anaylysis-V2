@@ -231,7 +231,7 @@ export const SearchModeControl: React.FC<SearchModeControlProps> = ({
         closeOnBackdropClick={true}
         closeOnEscape={true}
         ariaLabel="إعدادات الإملاء"
-        maxWidth="5xl"
+        maxWidth="4xl"
         className="!bg-[var(--ortho-bg-primary)] !border-[var(--color-border)] !text-[var(--ortho-text-primary)]"
       >
         <OrthographicSettingsPanel
