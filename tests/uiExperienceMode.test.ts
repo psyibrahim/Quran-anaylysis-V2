@@ -78,38 +78,70 @@ describe('UI Experience Mode Switcher & Classic Quran Reader Mode', () => {
     );
   });
 
-  test('3. Classic-reader mode restores authentic QuranReader experience without labs or Home lock', () => {
+  test('3. شرائط mode automatically shows the full classic dual toolbar and enables navigation across all labs without HomeView', () => {
     assert.ok(
       appSrc.includes("const isClassicReader = uiExperienceMode === 'classic-reader'"),
       'App must derive isClassicReader'
     );
     assert.ok(
       appSrc.includes('!isClassicReader && activeView === \'home\''),
-      'App must unlock viewport and hide HomeView in classic-reader mode'
+      'App must unlock viewport and hide HomeView in شرائط mode'
     );
     assert.ok(
-      appSrc.includes('(isClassicReader || visitedFamilies.has(\'quran-reader\'))'),
-      'App must render existing QuranReader component in classic-reader mode'
+      navbarSrc.includes('const showDualLabBars = isClassicReader || showLabNavBars;'),
+      'Navbar must automatically enable the dual lab navigation bars in شرائط mode without requiring manual activation'
     );
     assert.ok(
-      appSrc.includes('onSelectSurahForAnalysis={isClassicReader ? undefined : handleSelectSurahNumber}'),
-      'Classic-reader mode omits lab jump callbacks so QuranReader renders cleanly as a pure reader'
+      navbarSrc.includes('{showDualLabBars && ('),
+      'Tier 2 dual navigation bars must render whenever showDualLabBars is true'
+    );
+    assert.ok(
+      navbarSrc.includes('{showDualLabBars && openGroupDropdown && (() => {'),
+      'Group dropdown portal must work automatically in شرائط mode'
+    );
+    assert.ok(
+      appSrc.includes('onSelectSurahForAnalysis={handleSelectSurahNumber}') &&
+        appSrc.includes('onNavigateTab={handleQuickNavigate}') &&
+        appSrc.includes('onCompareWith={handleCompareWith}'),
+      'QuranReader and all labs must preserve full navigation and analysis callbacks in شرائط mode'
     );
     assert.ok(
       readerSrc.includes('{onSelectSurahForAnalysis &&'),
-      'QuranReader must guard lab analysis triggers via optional onSelectSurahForAnalysis prop'
+      'QuranReader supports optional onSelectSurahForAnalysis prop'
     );
   });
 
-  test('4. Navbar exposes clear accessible mode switcher both inline and inside "المزيد" menu', () => {
-    assert.ok(navbarSrc.includes('الواجهة الافتراضية'), 'Navbar must label default mode clearly');
-    assert.ok(navbarSrc.includes('واجهة القارئ القديمة'), 'Navbar must label classic reader mode clearly');
-    assert.ok(navbarSrc.includes('data-ui-mode-option="default"'));
-    assert.ok(navbarSrc.includes('data-ui-mode-option="classic-reader"'));
+  const appearanceSrc = fs.readFileSync(path.resolve(rootDir, 'src/components/AppearanceModal.tsx'), 'utf8');
 
-    const moreMenuBlock = navbarSrc.slice(navbarSrc.indexOf('id="navbar-more-portal-dropdown"'));
-    assert.ok(moreMenuBlock.includes("handleSelectExperienceMode('default')"));
-    assert.ok(moreMenuBlock.includes("handleSelectExperienceMode('classic-reader')"));
+  test('4. Mode switcher lives in AppearanceModal with واجهة / شرائط labels, removed from Navbar, and top-bar settings stay unified', () => {
+    assert.ok(appearanceSrc.includes('واجهة'), 'AppearanceModal must label default mode as واجهة');
+    assert.ok(appearanceSrc.includes('شرائط'), 'AppearanceModal must label classic-reader mode as شرائط');
+    assert.ok(appearanceSrc.includes('data-ui-mode-option="default"'));
+    assert.ok(appearanceSrc.includes('data-ui-mode-option="classic-reader"'));
+    assert.ok(appearanceSrc.includes("onChangeUiExperienceMode('default')"));
+    assert.ok(appearanceSrc.includes("onChangeUiExperienceMode('classic-reader')"));
+
+    const modeIdx = appearanceSrc.indexOf('طريقة العرض');
+    const presetsIdx = appearanceSrc.indexOf('الأحجام الجاهزة');
+    const uiScaleIdx = appearanceSrc.indexOf('حجم الواجهة');
+    const fontsIdx = appearanceSrc.indexOf('الخط الكبير');
+    assert.ok(modeIdx !== -1 && modeIdx < presetsIdx && presetsIdx < uiScaleIdx && uiScaleIdx < fontsIdx, 'طريقة العرض must be first before appearance, UI scale, and font settings');
+
+    assert.equal(navbarSrc.includes('data-ui-mode-option'), false, 'Navbar must not contain view mode switcher');
+    assert.equal(navbarSrc.includes('handleSelectExperienceMode'), false, 'Navbar must not handle mode switching');
+    assert.equal(navbarSrc.includes('الواجهة الافتراضية'), false, 'Navbar must not display old mode label');
+    assert.equal(navbarSrc.includes('واجهة القارئ القديمة'), false, 'Navbar must not display old reader mode label');
+
+    // Important top-bar tools/settings remain available in both modes (not hidden behind !isClassicReader)
+    const controlsSection = navbarSrc.slice(
+      navbarSrc.indexOf('End Zone (RTL Left): Unified Adaptive Single-Row Controls'),
+      navbarSrc.indexOf('Tier 2: Optional Dual Navigation Bars')
+    );
+    assert.equal(controlsSection.includes('!isClassicReader &&'), false, 'Top-bar controls/settings must stay available in both modes');
+
+    assert.ok(appSrc.includes('<ToolGuideModal />'), 'ToolGuideModal must remain mounted in both modes');
+    assert.ok(appSrc.includes('<QueryDrawer />'), 'QueryDrawer must remain mounted in both modes');
+    assert.ok(appSrc.includes('{isMethodologyOpen && ('), 'MethodologyReferencePage must be accessible in both modes');
   });
 
   test('5. No labs or analytical tools were removed from App.tsx', () => {

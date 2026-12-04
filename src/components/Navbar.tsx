@@ -13,8 +13,7 @@ import {
   FileText,
   Check,
   ExternalLink,
-  Layers,
-  LayoutGrid
+  Layers
 } from 'lucide-react';
 import { ActiveTab } from '../types';
 import { useTheme } from '../context/ThemeContext';
@@ -52,7 +51,6 @@ interface NavbarProps {
   onOpenMethodology?: () => void;
   onCloseMethodology?: () => void;
   uiExperienceMode?: UiExperienceMode;
-  onChangeUiExperienceMode?: (mode: UiExperienceMode) => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -64,7 +62,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenMethodology,
   onCloseMethodology,
   uiExperienceMode = 'default',
-  onChangeUiExperienceMode,
 }) => {
   const isClassicReader = uiExperienceMode === 'classic-reader';
   const { theme, toggleTheme } = useTheme();
@@ -231,7 +228,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const caps = useMemo(() => getNavbarTierCapabilities(tier), [tier]);
   const isUltraCompact = tier === 'ultra-compact';
-  const showMoreTrigger = isClassicReader ? isUltraCompact : caps.showMoreButton;
+  const showMoreTrigger = caps.showMoreButton;
 
   // Automatically close the "المزيد" menu if space expands and hides the More button
   useEffect(() => {
@@ -253,18 +250,14 @@ export const Navbar: React.FC<NavbarProps> = ({
     setOpenGroupDropdown(null);
     setMoreMenuOpen(false);
     if (isClassicReader) {
-      if (typeof window !== 'undefined') {
+      if (isMethodologyOpen) {
+        onCloseMethodology?.();
+      } else if (typeof window !== 'undefined') {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
       return;
     }
     onGoHome();
-  };
-
-  const handleSelectExperienceMode = (nextMode: UiExperienceMode) => {
-    setOpenGroupDropdown(null);
-    setMoreMenuOpen(false);
-    onChangeUiExperienceMode?.(nextMode);
   };
 
   const handleMethodologyToggle = () => {
@@ -287,6 +280,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   const isOnHomeView = !isClassicReader && isHome && !isMethodologyOpen;
+  const effectiveIsHome = !isClassicReader && isHome;
+  const showDualLabBars = isClassicReader || showLabNavBars;
   const useShortGroupLabels = containerWidth < 960;
 
   return (
@@ -306,10 +301,10 @@ export const Navbar: React.FC<NavbarProps> = ({
             type="button"
             onClick={handleBrandHomeClick}
             aria-current={isOnHomeView ? 'page' : undefined}
-            aria-label={isClassicReader ? 'بصمة السور — قارئ المصحف' : 'الرئيسية (Home) — بصمة السور'}
+            aria-label={isClassicReader ? 'بصمة السور — وضع الشرائط' : 'الرئيسية (Home) — بصمة السور'}
             title={
               isClassicReader
-                ? 'بصمة السور — واجهة قارئ المصحف الشريف'
+                ? 'بصمة السور — وضع الشرائط والأدوات الكاملة'
                 : isOnHomeView
                   ? 'أنت في واجهة البداية (Home)'
                   : 'العودة إلى الرئيسية (Home) لاختيار وتبديل المختبرات'
@@ -385,7 +380,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div className="text-[10px] text-[#53605E] dark:text-[#A8BCB9] font-sans tracking-tight truncate max-w-[260px]">
                   <span>
                     {isClassicReader
-                      ? 'قارئ المصحف الشريف · وضع القراءة المباشرة'
+                      ? 'البحث الإحصائي والرياضي · شرائط الأدوات'
                       : isOnHomeView
                         ? 'الواجهة الرئيسية · اختر المختبر البحثي'
                         : 'انقر للعودة إلى الرئيسية وتبديل المختبر'}
@@ -449,48 +444,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             ref={controlsRef}
             className="flex flex-nowrap items-center gap-1.5 justify-end shrink-0"
           >
-            {/* Display Mode Switcher: Default Labs UI vs Classic Quran Reader */}
-            {onChangeUiExperienceMode && (isClassicReader ? !isUltraCompact : caps.showPrimaryInlineSwitches) && (
-              <div
-                role="group"
-                aria-label="طريقة العرض"
-                className="inline-flex flex-nowrap items-center p-0.5 rounded-[7px] bg-[#EFECE2] dark:bg-[#122B2A] border border-[#DED8C9] dark:border-[#235251] shadow-2xs shrink-0"
-              >
-                <button
-                  type="button"
-                  data-ui-mode-option="default"
-                  onClick={() => handleSelectExperienceMode('default')}
-                  aria-pressed={!isClassicReader}
-                  title="الواجهة الافتراضية: واجهة التطبيق الحالية التي تضم المختبرات والأدوات"
-                  className={`inline-flex items-center gap-1 px-2 py-1 min-h-[32px] rounded-[5px] text-[11px] font-bold font-sans-arabic transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                    !isClassicReader
-                      ? 'bg-[#1A5C5C] text-[#FAF8F2] dark:bg-[#2B7470] dark:text-[#F4F0E7] shadow-2xs'
-                      : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
-                  }`}
-                >
-                  <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
-                  <span>{tier === 'full' ? 'الواجهة الافتراضية' : 'الافتراضية'}</span>
-                </button>
-                <button
-                  type="button"
-                  data-ui-mode-option="classic-reader"
-                  onClick={() => handleSelectExperienceMode('classic-reader')}
-                  aria-pressed={isClassicReader}
-                  title="واجهة القارئ القديمة: عرض قارئ المصحف العادي دون واجهة المختبرات"
-                  className={`inline-flex items-center gap-1 px-2 py-1 min-h-[32px] rounded-[5px] text-[11px] font-bold font-sans-arabic transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                    isClassicReader
-                      ? 'bg-[#1A5C5C] text-[#FAF8F2] dark:bg-[#2B7470] dark:text-[#F4F0E7] shadow-2xs'
-                      : 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
-                  }`}
-                >
-                  <BookOpen className="w-3.5 h-3.5 shrink-0" />
-                  <span>{tier === 'full' ? 'واجهة القارئ القديمة' : 'القارئ'}</span>
-                </button>
-              </div>
-            )}
-
             {/* Standalone Methodology Reference Button */}
-            {!isClassicReader && caps.showSecondaryInlineButtons && (
+            {caps.showSecondaryInlineButtons && (
               <button
                 type="button"
                 onClick={handleMethodologyToggle}
@@ -508,7 +463,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
 
             {/* Primary Inline Switches: Mushaf & Statistical Standards */}
-            {(isClassicReader ? !isUltraCompact : caps.showPrimaryInlineSwitches) && (
+            {caps.showPrimaryInlineSwitches && (
               <>
                 <button
                   type="button"
@@ -520,19 +475,17 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <span>{activeMushaf === 'kufi' ? 'الكوفي' : 'المدني'}</span>
                 </button>
 
-                {!isClassicReader && (
-                  <GlobalStandardsSwitcher
-                    variant="navbar"
-                    labelMode={caps.standardsLabelMode}
-                    align="left"
-                    onOpenFullLab={() => handleSelectTab('statistical-standards')}
-                  />
-                )}
+                <GlobalStandardsSwitcher
+                  variant="navbar"
+                  labelMode={caps.standardsLabelMode}
+                  align="left"
+                  onOpenFullLab={() => handleSelectTab('statistical-standards')}
+                />
               </>
             )}
 
-            {/* Secondary Inline Tools: Appearance (+ Queries & Tool Guide in default mode) */}
-            {(isClassicReader ? !isUltraCompact : caps.showSecondaryInlineButtons) && (
+            {/* Secondary Inline Tools: Appearance, Queries & Tool Guide */}
+            {caps.showSecondaryInlineButtons && (
               <>
                 <button
                   type="button"
@@ -547,34 +500,30 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </span>
                 </button>
 
-                {!isClassicReader && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => openQuery(activeTab)}
-                      aria-pressed={isQueryOpen}
-                      aria-label="الاستعلامات"
-                      className={`flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded-[6px] border text-xs font-bold font-sans-arabic transition-colors cursor-pointer shadow-2xs shrink-0 whitespace-nowrap ${
-                        isQueryOpen
-                          ? 'bg-[#E8F1EF] dark:bg-[#183130] border-[#1A5C5C]/50 dark:border-[#C5A16A]/60 text-[#1A5C5C] dark:text-[#C5A16A]'
-                          : 'bg-[#FAF8F2] dark:bg-[#122B2A] border-[#DED8C9] dark:border-[#235251] text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:border-[#1A5C5C]/50'
-                      }`}
-                      title={`الاستعلامات والشرح المعرفي: ${activeToolLabel}`}
-                    >
-                      <BookOpen className="w-3.5 h-3.5 text-[#B8935F] shrink-0" />
-                      <span>الاستعلامات</span>
-                    </button>
+                <button
+                  type="button"
+                  onClick={() => openQuery(activeTab)}
+                  aria-pressed={isQueryOpen}
+                  aria-label="الاستعلامات"
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded-[6px] border text-xs font-bold font-sans-arabic transition-colors cursor-pointer shadow-2xs shrink-0 whitespace-nowrap ${
+                    isQueryOpen
+                      ? 'bg-[#E8F1EF] dark:bg-[#183130] border-[#1A5C5C]/50 dark:border-[#C5A16A]/60 text-[#1A5C5C] dark:text-[#C5A16A]'
+                      : 'bg-[#FAF8F2] dark:bg-[#122B2A] border-[#DED8C9] dark:border-[#235251] text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:border-[#1A5C5C]/50'
+                  }`}
+                  title={`الاستعلامات والشرح المعرفي: ${activeToolLabel}`}
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-[#B8935F] shrink-0" />
+                  <span>الاستعلامات</span>
+                </button>
 
-                    <ToolGuideButton
-                      toolId={activeTab}
-                      label="دليل الأداة"
-                      size="md"
-                      variant="outline"
-                      tooltipText={`دليل الأداة والشرح التفاعلي: ${activeToolLabel}`}
-                      className="shadow-2xs whitespace-nowrap min-h-[36px] shrink-0"
-                    />
-                  </>
-                )}
+                <ToolGuideButton
+                  toolId={activeTab}
+                  label="دليل الأداة"
+                  size="md"
+                  variant="outline"
+                  tooltipText={`دليل الأداة والشرح التفاعلي: ${activeToolLabel}`}
+                  className="shadow-2xs whitespace-nowrap min-h-[36px] shrink-0"
+                />
               </>
             )}
 
@@ -605,11 +554,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 aria-expanded={moreMenuOpen}
                 aria-haspopup="menu"
                 aria-label="المزيد من الأدوات والإعدادات"
-                title={
-                  isClassicReader
-                    ? 'المزيد: تبديل طريقة العرض، المصحف، والمظهر'
-                    : 'المزيد: طريقة العرض، المرجع المنهجي، المظهر، الاستعلامات، دليل الأداة والمختبرات'
-                }
+                title="المزيد: المرجع المنهجي، المظهر، الاستعلامات، ودليل الأداة"
                 className={`flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded-[6px] border text-xs font-bold font-sans-arabic transition-colors cursor-pointer shadow-2xs shrink-0 whitespace-nowrap ${
                   moreMenuOpen
                     ? 'bg-[#1A5C5C] text-[#FAF8F2] border-[#1A5C5C] dark:bg-[#2B7470] dark:border-[#C5A16A]'
@@ -628,8 +573,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
 
-        {/* Tier 2: Optional Dual Navigation Bars — hidden by default, enabled via AppearanceModal */}
-        {!isClassicReader && showLabNavBars && (
+        {/* Tier 2: Optional Dual Navigation Bars — auto-shown in شرائط mode, toggled via AppearanceModal in واجهة mode */}
+        {showDualLabBars && (
           <nav
             ref={dropdownRef}
             className="border-t border-[#DED8C9] dark:border-[#1F3835] py-1.5 relative min-w-0"
@@ -639,7 +584,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               {/* Row 1: The 5 Research Groups (single scrollable row so zoom never stacks rows) */}
               <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar py-1 px-0.5 min-w-0">
                 {navGroups.map((group) => {
-                  const isGroupActive = !isHome && activeGroup.id === group.id;
+                  const isGroupActive = !effectiveIsHome && activeGroup.id === group.id;
                   const isDropdownOpen = openGroupDropdown === group.id;
 
                   return (
@@ -681,7 +626,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               {/* Row 2: Sub-tools of currently active group */}
               <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar py-1 px-0.5 border-t border-[#DED8C9]/40 dark:border-[#1F3835]/40 min-w-0">
                 {activeGroup.items.map((item) => {
-                  const isSelected = !isHome && activeTab === item.id;
+                  const isSelected = !effectiveIsHome && activeTab === item.id;
                   return (
                     <button
                       key={item.id}
@@ -705,7 +650,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         )}
 
         {/* Unified Portal Dropdown for Optional Group Tools */}
-        {!isClassicReader && showLabNavBars && openGroupDropdown && (() => {
+        {showDualLabBars && openGroupDropdown && (() => {
           const group = navGroups.find((g) => g.id === openGroupDropdown);
           const anchorEl = groupButtonRefs.current[openGroupDropdown];
           if (!group || !anchorEl) return null;
@@ -732,7 +677,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
               <div className="py-1 space-y-1">
                 {group.items.map((item) => {
-                  const isItemActive = !isHome && activeTab === item.id;
+                  const isItemActive = !effectiveIsHome && activeTab === item.id;
                   return (
                     <button
                       key={item.id}
@@ -793,49 +738,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           className="p-2 flex flex-col gap-2"
           ariaLabel="المزيد من الأدوات والإعدادات"
         >
-          {/* Display Mode Selector inside "المزيد" */}
-          {onChangeUiExperienceMode && (
-            <div className="p-2 rounded-[6px] bg-[#F7F4EA] dark:bg-[#101817] border border-[#DED8C9] dark:border-[#235251] space-y-1.5">
-              <div className="text-[10.5px] font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
-                طريقة العرض
-              </div>
-              <div className="grid grid-cols-1 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => handleSelectExperienceMode('default')}
-                  aria-pressed={!isClassicReader}
-                  className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 min-h-[42px] rounded-[6px] border text-right text-xs font-bold transition-colors cursor-pointer ${
-                    !isClassicReader
-                      ? 'bg-[#1A5C5C] text-[#FAF8F2] border-[#1A5C5C] dark:bg-[#2B7470] dark:border-[#C5A16A]'
-                      : 'bg-[#FAF8F2] dark:bg-[#122B2A] border-[#DED8C9] dark:border-[#235251] text-[#0F1419] dark:text-[#F4F0E7] hover:border-[#1A5C5C]/50'
-                  }`}
-                >
-                  <span className="flex items-center gap-2 min-w-0">
-                    <LayoutGrid className="w-4 h-4 shrink-0" />
-                    <span className="truncate">الواجهة الافتراضية (المختبرات والأدوات)</span>
-                  </span>
-                  {!isClassicReader && <Check className="w-4 h-4 shrink-0" />}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSelectExperienceMode('classic-reader')}
-                  aria-pressed={isClassicReader}
-                  className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 min-h-[42px] rounded-[6px] border text-right text-xs font-bold transition-colors cursor-pointer ${
-                    isClassicReader
-                      ? 'bg-[#1A5C5C] text-[#FAF8F2] border-[#1A5C5C] dark:bg-[#2B7470] dark:border-[#C5A16A]'
-                      : 'bg-[#FAF8F2] dark:bg-[#122B2A] border-[#DED8C9] dark:border-[#235251] text-[#0F1419] dark:text-[#F4F0E7] hover:border-[#1A5C5C]/50'
-                  }`}
-                >
-                  <span className="flex items-center gap-2 min-w-0">
-                    <BookOpen className="w-4 h-4 shrink-0" />
-                    <span className="truncate">واجهة القارئ القديمة (قارئ المصحف العادي)</span>
-                  </span>
-                  {isClassicReader && <Check className="w-4 h-4 shrink-0" />}
-                </button>
-              </div>
-            </div>
-          )}
-
           {/* Active Context + Quick Home (default mode) */}
           {!isClassicReader && (
             <div className="p-2 rounded-[6px] bg-[#EFECE2]/70 dark:bg-[#122B2A]/80 border border-[#DED8C9] dark:border-[#235251] flex items-center justify-between gap-2">
@@ -870,11 +772,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
           )}
 
-          {/* Primary Switches when collapsed in ultra-compact tier */}
-          {(isClassicReader ? isUltraCompact : !caps.showPrimaryInlineSwitches) && (
+          {/* Primary Switches when collapsed */}
+          {!caps.showPrimaryInlineSwitches && (
             <div className="space-y-1.5 pb-1 border-b border-[#DED8C9]/60 dark:border-[#235251]/60">
               <div className="px-1 text-[10.5px] font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
-                {isClassicReader ? 'إعدادات المصحف' : 'إعدادات المصحف والمعيار الإحصائي'}
+                إعدادات المصحف والمعيار الإحصائي
               </div>
 
               {/* Mushaf Switcher */}
@@ -891,63 +793,61 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
 
               {/* Statistical Standards Selector Accordion */}
-              {!isClassicReader && (
-                <div className="rounded-[6px] border border-[#DED8C9] dark:border-[#235251] bg-[#FAF8F2] dark:bg-[#122B2A] overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => setMoreStandardsExpanded((prev) => !prev)}
-                    aria-expanded={moreStandardsExpanded}
-                    className="w-full flex items-center justify-between px-2.5 py-2 min-h-[42px] text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#EFECE2]/60 dark:hover:bg-[#183130] cursor-pointer"
-                  >
-                    <span className="flex items-center gap-2 min-w-0">
-                      <SlidersHorizontal className={`w-4 h-4 shrink-0 ${!isBaselineActive ? 'text-[#1A5C5C] dark:text-[#C5A16A]' : 'text-[#B8935F]'}`} />
-                      <span className="truncate">المعايير: {activeProfile.name} ({activeTerminalCount}ف)</span>
-                    </span>
-                    <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${moreStandardsExpanded ? 'rotate-180' : ''}`} />
-                  </button>
+              <div className="rounded-[6px] border border-[#DED8C9] dark:border-[#235251] bg-[#FAF8F2] dark:bg-[#122B2A] overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setMoreStandardsExpanded((prev) => !prev)}
+                  aria-expanded={moreStandardsExpanded}
+                  className="w-full flex items-center justify-between px-2.5 py-2 min-h-[42px] text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#EFECE2]/60 dark:hover:bg-[#183130] cursor-pointer"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <SlidersHorizontal className={`w-4 h-4 shrink-0 ${!isBaselineActive ? 'text-[#1A5C5C] dark:text-[#C5A16A]' : 'text-[#B8935F]'}`} />
+                    <span className="truncate">المعايير: {activeProfile.name} ({activeTerminalCount}ف)</span>
+                  </span>
+                  <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${moreStandardsExpanded ? 'rotate-180' : ''}`} />
+                </button>
 
-                  {moreStandardsExpanded && (
-                    <div className="border-t border-[#DED8C9]/70 dark:border-[#235251] p-1.5 space-y-1 max-h-[220px] overflow-y-auto">
-                      {allProfiles.map((profile) => {
-                        const isSelected = profile.id === activeProfile.id;
-                        const terminalCount = getTerminalCategories(profile).length;
-                        return (
-                          <button
-                            key={profile.id}
-                            type="button"
-                            onClick={() => {
-                              setActiveProfileId(profile.id);
-                              setMoreMenuOpen(false);
-                            }}
-                            className={`w-full flex items-center justify-between gap-2 px-2 py-2 min-h-[38px] rounded-[5px] text-right text-[11px] font-bold cursor-pointer ${
-                              isSelected
-                                ? 'bg-[#1A5C5C] text-white dark:bg-[#2B7470]'
-                                : 'hover:bg-[#EFECE2] dark:hover:bg-[#1B3634] text-[#0F1419] dark:text-[#E0E7E6]'
-                            }`}
-                          >
-                            <span className="truncate">{profile.name} ({terminalCount}ف)</span>
-                            {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
-                          </button>
-                        );
-                      })}
-                      <button
-                        type="button"
-                        onClick={() => handleSelectTab('statistical-standards')}
-                        className="w-full flex items-center justify-center gap-1.5 px-2 py-2 min-h-[38px] rounded-[5px] bg-[#EFECE2] dark:bg-[#183130] text-[11px] font-bold text-[#1A5C5C] dark:text-[#C5A16A] cursor-pointer"
-                      >
-                        <span>مختبر المعايير المتقدم</span>
-                        <ExternalLink className="w-3 h-3 shrink-0" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
+                {moreStandardsExpanded && (
+                  <div className="border-t border-[#DED8C9]/70 dark:border-[#235251] p-1.5 space-y-1 max-h-[220px] overflow-y-auto">
+                    {allProfiles.map((profile) => {
+                      const isSelected = profile.id === activeProfile.id;
+                      const terminalCount = getTerminalCategories(profile).length;
+                      return (
+                        <button
+                          key={profile.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveProfileId(profile.id);
+                            setMoreMenuOpen(false);
+                          }}
+                          className={`w-full flex items-center justify-between gap-2 px-2 py-2 min-h-[38px] rounded-[5px] text-right text-[11px] font-bold cursor-pointer ${
+                            isSelected
+                              ? 'bg-[#1A5C5C] text-white dark:bg-[#2B7470]'
+                              : 'hover:bg-[#EFECE2] dark:hover:bg-[#1B3634] text-[#0F1419] dark:text-[#E0E7E6]'
+                          }`}
+                        >
+                          <span className="truncate">{profile.name} ({terminalCount}ف)</span>
+                          {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => handleSelectTab('statistical-standards')}
+                      className="w-full flex items-center justify-center gap-1.5 px-2 py-2 min-h-[38px] rounded-[5px] bg-[#EFECE2] dark:bg-[#183130] text-[11px] font-bold text-[#1A5C5C] dark:text-[#C5A16A] cursor-pointer"
+                    >
+                      <span>مختبر المعايير المتقدم</span>
+                      <ExternalLink className="w-3 h-3 shrink-0" />
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
-          {/* Secondary Actions */}
-          <div className="space-y-1">
-            {!isClassicReader && (
+          {/* Secondary Actions (only when collapsed out of inline bar) */}
+          {!caps.showSecondaryInlineButtons && (
+            <div className="space-y-1">
               <button
                 type="button"
                 onClick={handleMethodologyToggle}
@@ -963,105 +863,99 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <span>المرجع المنهجي</span>
                 </span>
               </button>
-            )}
 
-            <button
-              type="button"
-              onClick={() => {
-                setMoreMenuOpen(false);
-                openAppearanceSettings();
-              }}
-              className="w-full flex items-center justify-between px-2.5 py-2 min-h-[42px] rounded-[6px] bg-[#FAF8F2] dark:bg-[#122B2A] border border-[#DED8C9] dark:border-[#235251] text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] hover:border-[#1A5C5C]/50 transition-colors cursor-pointer"
-            >
-              <span className="flex items-center gap-2">
-                <SlidersHorizontal className="w-4 h-4 text-[#B8935F] shrink-0" />
-                <span>المظهر والتكبير</span>
-              </span>
-              <span className="text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#C5A16A]">
-                {uiScale}٪
-              </span>
-            </button>
-
-            {!isClassicReader && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMoreMenuOpen(false);
-                    openQuery(activeTab);
-                  }}
-                  className="w-full flex items-center justify-between px-2.5 py-2 min-h-[42px] rounded-[6px] bg-[#FAF8F2] dark:bg-[#122B2A] border border-[#DED8C9] dark:border-[#235251] text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] hover:border-[#1A5C5C]/50 transition-colors cursor-pointer"
-                >
-                  <span className="flex items-center gap-2">
-                    <BookOpen className="w-4 h-4 text-[#B8935F] shrink-0" />
-                    <span>الاستعلامات</span>
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMoreMenuOpen(false);
-                    openGuide(activeTab);
-                  }}
-                  className="w-full flex items-center justify-between px-2.5 py-2 min-h-[42px] rounded-[6px] bg-[#1A5C5C]/10 dark:bg-[#183130] border border-[#1A5C5C]/30 dark:border-[#C5A16A]/35 text-xs font-bold text-[#1A5C5C] dark:text-[#C5A16A] transition-colors cursor-pointer"
-                >
-                  <span className="flex items-center gap-2 min-w-0">
-                    <Compass className="w-4 h-4 text-[#B8935F] shrink-0" />
-                    <span className="truncate">دليل الأداة: {activeToolLabel}</span>
-                  </span>
-                </button>
-              </>
-            )}
-          </div>
-
-          {/* Quick Labs Accordion */}
-          {!isClassicReader && (
-            <div className="pt-1 border-t border-[#DED8C9]/60 dark:border-[#235251]/60">
               <button
                 type="button"
-                onClick={() => setMoreLabsExpanded((prev) => !prev)}
-                aria-expanded={moreLabsExpanded}
-                className="w-full flex items-center justify-between px-2.5 py-2 min-h-[42px] rounded-[6px] bg-[#EFECE2]/60 dark:bg-[#122B2A]/60 text-xs font-bold text-[#1A5C5C] dark:text-[#C5A16A] cursor-pointer"
+                onClick={() => {
+                  setMoreMenuOpen(false);
+                  openAppearanceSettings();
+                }}
+                className="w-full flex items-center justify-between px-2.5 py-2 min-h-[42px] rounded-[6px] bg-[#FAF8F2] dark:bg-[#122B2A] border border-[#DED8C9] dark:border-[#235251] text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] hover:border-[#1A5C5C]/50 transition-colors cursor-pointer"
               >
                 <span className="flex items-center gap-2">
-                  <Layers className="w-4 h-4 shrink-0" />
-                  <span>الانتقال السريع بين المختبرات</span>
+                  <SlidersHorizontal className="w-4 h-4 text-[#B8935F] shrink-0" />
+                  <span>المظهر والتكبير</span>
                 </span>
-                <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${moreLabsExpanded ? 'rotate-180' : ''}`} />
+                <span className="text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#C5A16A]">
+                  {uiScale}٪
+                </span>
               </button>
 
-              {moreLabsExpanded && (
-                <div className="mt-1.5 space-y-2 max-h-[240px] overflow-y-auto px-0.5">
-                  {navGroups.map((group) => (
-                    <div key={group.id} className="space-y-1">
-                      <div className="text-[10.5px] font-bold text-[#53605E] dark:text-[#A8BCB9] px-1">
-                        {group.label}
-                      </div>
-                      {group.items.map((item) => {
-                        const isSelected = !isHome && activeTab === item.id;
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => handleSelectTab(item.id)}
-                            className={`w-full flex items-center gap-2 px-2.5 py-2 min-h-[46px] rounded-[6px] text-right text-xs font-bold cursor-pointer ${
-                              isSelected
-                                ? 'bg-[#1A5C5C] text-white dark:bg-[#2B7470]'
-                                : 'bg-[#FAF8F2] dark:bg-[#122B2A] text-[#0F1419] dark:text-[#E0E7E6] border border-[#DED8C9]/70 dark:border-[#235251]/70 hover:bg-[#EFECE2]'
-                            }`}
-                          >
-                            <item.icon className="w-4 h-4 text-[#B8935F] shrink-0" />
-                            <span className="truncate">{item.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ))}
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreMenuOpen(false);
+                  openQuery(activeTab);
+                }}
+                className="w-full flex items-center justify-between px-2.5 py-2 min-h-[42px] rounded-[6px] bg-[#FAF8F2] dark:bg-[#122B2A] border border-[#DED8C9] dark:border-[#235251] text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] hover:border-[#1A5C5C]/50 transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-[#B8935F] shrink-0" />
+                  <span>الاستعلامات</span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreMenuOpen(false);
+                  openGuide(activeTab);
+                }}
+                className="w-full flex items-center justify-between px-2.5 py-2 min-h-[42px] rounded-[6px] bg-[#1A5C5C]/10 dark:bg-[#183130] border border-[#1A5C5C]/30 dark:border-[#C5A16A]/35 text-xs font-bold text-[#1A5C5C] dark:text-[#C5A16A] transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <Compass className="w-4 h-4 text-[#B8935F] shrink-0" />
+                  <span className="truncate">دليل الأداة: {activeToolLabel}</span>
+                </span>
+              </button>
             </div>
           )}
+
+          {/* Quick Labs Accordion */}
+          <div className="pt-1 border-t border-[#DED8C9]/60 dark:border-[#235251]/60">
+            <button
+              type="button"
+              onClick={() => setMoreLabsExpanded((prev) => !prev)}
+              aria-expanded={moreLabsExpanded}
+              className="w-full flex items-center justify-between px-2.5 py-2 min-h-[42px] rounded-[6px] bg-[#EFECE2]/60 dark:bg-[#122B2A]/60 text-xs font-bold text-[#1A5C5C] dark:text-[#C5A16A] cursor-pointer"
+            >
+              <span className="flex items-center gap-2">
+                <Layers className="w-4 h-4 shrink-0" />
+                <span>الانتقال السريع بين المختبرات</span>
+              </span>
+              <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${moreLabsExpanded ? 'rotate-180' : ''}`} />
+            </button>
+
+            {moreLabsExpanded && (
+              <div className="mt-1.5 space-y-2 max-h-[240px] overflow-y-auto px-0.5">
+                {navGroups.map((group) => (
+                  <div key={group.id} className="space-y-1">
+                    <div className="text-[10.5px] font-bold text-[#53605E] dark:text-[#A8BCB9] px-1">
+                      {group.label}
+                    </div>
+                    {group.items.map((item) => {
+                      const isSelected = !effectiveIsHome && activeTab === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => handleSelectTab(item.id)}
+                          className={`w-full flex items-center gap-2 px-2.5 py-2 min-h-[46px] rounded-[6px] text-right text-xs font-bold cursor-pointer ${
+                            isSelected
+                              ? 'bg-[#1A5C5C] text-white dark:bg-[#2B7470]'
+                              : 'bg-[#FAF8F2] dark:bg-[#122B2A] text-[#0F1419] dark:text-[#E0E7E6] border border-[#DED8C9]/70 dark:border-[#235251]/70 hover:bg-[#EFECE2]'
+                          }`}
+                        >
+                          <item.icon className="w-4 h-4 text-[#B8935F] shrink-0" />
+                          <span className="truncate">{item.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </DropdownMenu>
 
       </div>
