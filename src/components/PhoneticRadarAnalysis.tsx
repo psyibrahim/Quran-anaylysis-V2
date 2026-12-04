@@ -33,6 +33,7 @@ import {
   Cell 
 } from 'recharts';
 import { useTheme } from '../context/ThemeContext';
+import { useAppearance } from '../context/AppearanceContext';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
 import { SurahData, LetterStatsData } from '../types';
@@ -120,6 +121,8 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
+  const { smallFontScale } = useAppearance();
+  const makharijYAxisWidth = Math.max(130, Math.min(185, Math.round(145 * (smallFontScale / 120))));
 
   // Quran Context for corpus access
   const { corpus, activeMushaf, activeMeta, jumpToReaderVerse } = useQuranCorpus();
@@ -532,6 +535,38 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
     );
   };
 
+  // Custom RTL-safe YAxis tick for Makharij BarChart (prevents SVG RTL text-anchor overlap with bars)
+  const renderMakharijYAxisTick = (props: any) => {
+    const { x, y, payload } = props;
+    const label = String(payload?.value ?? '');
+    const availableRightEdge = Number.isFinite(Number(x)) ? Number(x) : makharijYAxisWidth;
+    const boxWidth = Math.max(80, Math.min(makharijYAxisWidth - 4, availableRightEdge));
+    const boxLeft = Math.max(0, availableRightEdge - boxWidth);
+    const boxHeight = 32;
+
+    return (
+      <g transform={`translate(${boxLeft}, ${(Number(y) || 0) - boxHeight / 2})`}>
+        <foreignObject
+          x={0}
+          y={0}
+          width={boxWidth}
+          height={boxHeight}
+          className="overflow-hidden"
+        >
+          <div
+            dir="rtl"
+            title={label}
+            className={`w-full h-full flex items-center justify-start px-1 text-[11px] font-bold font-sans-arabic leading-none truncate text-right select-none ${
+              isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'
+            }`}
+          >
+            {label}
+          </div>
+        </foreignObject>
+      </g>
+    );
+  };
+
   return (
     <div className="space-y-6">
       {/* 1. Scholarly Manuscript Header Toolbar */}
@@ -836,23 +871,40 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
                   نسبة تكرار الحروف المنبعثة من المخارج الرئيسية الأربعة
                 </p>
 
-                <div className="w-full h-52">
+                <div className="w-full h-56" dir="ltr">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={makharijData} layout="vertical" margin={{ left: 20, right: 20 }}>
-                      <XAxis type="number" unit="%" tick={{ fontSize: 10, fill: isLight ? '#53605E' : '#B7C1BC' }} />
-                      <YAxis type="category" dataKey="name" tick={{ fontSize: 11, fontWeight: 700, fill: isLight ? '#0F1419' : '#F4F0E7' }} width={90} />
-                      <Tooltip 
-                        formatter={(val: number, name, item) => [`${val}% (${item.payload.تكرار} حرفاً)`, 'النسبة']}
+                    <BarChart data={makharijData} layout="vertical" margin={{ top: 8, right: 20, left: 4, bottom: 8 }}>
+                      <XAxis
+                        type="number"
+                        domain={[0, (dataMax: number) => Math.min(100, Math.max(10, Math.ceil((dataMax + 5) / 10) * 10))]}
+                        tickFormatter={(val: number) => `${val}%`}
+                        tick={{ fontSize: 10, fill: isLight ? '#53605E' : '#B7C1BC' }}
+                      />
+                      <YAxis
+                        type="category"
+                        dataKey="name"
+                        width={makharijYAxisWidth}
+                        interval={0}
+                        tickLine={false}
+                        axisLine={false}
+                        tickSize={0}
+                        tickMargin={6}
+                        tick={renderMakharijYAxisTick}
+                      />
+                      <Tooltip
+                        formatter={(val: number, _name, item) => [`${val}% (${item.payload.تكرار} حرفاً)`, 'النسبة']}
+                        wrapperStyle={{ direction: 'rtl' }}
                         contentStyle={{
                           backgroundColor: isLight ? '#FCFAF5' : '#142825',
                           borderColor: isLight ? '#DED8C9' : '#33433F',
                           borderRadius: '6px',
                           fontSize: 'var(--font-small-label)',
                           fontWeight: 'bold',
-                          color: isLight ? '#0F1419' : '#F4F0E7'
+                          color: isLight ? '#0F1419' : '#F4F0E7',
+                          textAlign: 'right'
                         }}
                       />
-                      <Bar dataKey="نسبة" radius={[0, 4, 4, 0]}>
+                      <Bar dataKey="نسبة" radius={[0, 4, 4, 0]} barSize={22}>
                         {makharijData.map((entry, index) => (
                           <Cell key={`cell-${index}`} fill={entry.fill} />
                         ))}
