@@ -39,6 +39,8 @@ const LEVEL1_STORAGE_KEY = 'surah_fingerprint_verse_endings_level1_v1';
 const STORAGE_VERSION = 1;
 
 const HAMZA_CHARS = new Set(['ء', 'أ', 'إ', 'ؤ', 'ئ', 'آ']);
+const COLLAPSED_MADD_SIGN = '\u0653';
+const MADD_COLLAPSED_RULE_BADGE = 'مد مدمج';
 
 const MUQATTAAT_SPOKEN: Record<string, { word: string; rawiy: string; prevWithRawiy: string }> = {
   'الم': { word: 'ميم', rawiy: 'م', prevWithRawiy: 'ـِيم' },
@@ -934,7 +936,7 @@ function classifyOrthographicSlice(
   features: VerseEndingFeatures,
   config: Level1StandardConfig,
   charLimit: number | 'full'
-): { key: string; label: string; parentGroup: string; subKey: string } {
+): { key: string; label: string; ruleBadge?: string; parentGroup: string; subKey: string } {
   const { diacritics, normalization, granularity } = config;
   const rules = resolveEffectiveLevel1Rules(config);
   let units = features.orthographic.units.map(u => ({ ...u }));
@@ -967,8 +969,9 @@ function classifyOrthographicSlice(
   }
 
   // 4. Collapse verified non-consonantal weak Madd/Leen carriers before final consonant
+  //    ONLY for suffix slices (never mutate full written words in full_word_ending, and never inject "[مد]").
   let collapsedPreCodaMadd = false;
-  if (normalization.collapseMaddAndLeen && units.length >= 3) {
+  if (charLimit !== 'full' && normalization.collapseMaddAndLeen && units.length >= 3) {
     const prePen = units[units.length - 3];
     const pen = units[units.length - 2];
     const last = units[units.length - 1];
@@ -982,14 +985,20 @@ function classifyOrthographicSlice(
     }
   }
 
-  const renderSliceString = (sliceUnits: OrthographicLetterUnit[], showCollapse: boolean): string => {
+  const renderSliceString = (
+    sliceUnits: OrthographicLetterUnit[],
+    showCollapse: boolean,
+    hasLeadingPrefix: boolean
+  ): string => {
     const rendered = sliceUnits.map((u, idx) =>
       renderUnitMarks(u, rules, diacritics.preserveMadd, idx === sliceUnits.length - 1)
     );
     return rendered
       .map((token, idx) => {
         if (showCollapse && collapsedPreCodaMadd && idx === sliceUnits.length - 2) {
-          return 'ـ[مد]';
+          return idx === 0 && hasLeadingPrefix
+            ? COLLAPSED_MADD_SIGN
+            : `ـ${COLLAPSED_MADD_SIGN}`;
         }
         return token;
       })
@@ -999,18 +1008,30 @@ function classifyOrthographicSlice(
   const totalLen = units.length;
   const sliceCount = charLimit === 'full' ? totalLen : Math.min(charLimit, totalLen);
   const sliced = units.slice(totalLen - sliceCount);
-  const finalStr = renderSliceString(sliced, true);
   const prefix = charLimit === 'full' ? '' : sliced.length < totalLen ? 'ـ' : '';
+  const finalStr = renderSliceString(sliced, charLimit !== 'full', Boolean(prefix));
   const primaryKey = `${prefix}${finalStr}` || features.rawLastWord;
   const parentGroup = sliced[sliced.length - 1]?.ch || features.phonological.canonicalRawiy;
+  const ruleBadge =
+    charLimit !== 'full' && collapsedPreCodaMadd && sliced.length >= 2
+      ? MADD_COLLAPSED_RULE_BADGE
+      : undefined;
 
   // Detailed subKey keeps the original uncollapsed weak letter in subSegments unless granularity is detailed_no_merge
   const detailedCount =
     charLimit === 'full' ? totalLen : Math.min(charLimit + 1, totalLen);
   const detailedSlice = units.slice(totalLen - detailedCount);
-  const detailedStrForPrimary = renderSliceString(detailedSlice, true);
-  const detailedStrUncollapsed = renderSliceString(detailedSlice, false);
   const detailedPrefix = charLimit === 'full' ? '' : detailedSlice.length < totalLen ? 'ـ' : '';
+  const detailedStrForPrimary = renderSliceString(
+    detailedSlice,
+    charLimit !== 'full',
+    Boolean(detailedPrefix)
+  );
+  const detailedStrUncollapsed = renderSliceString(
+    detailedSlice,
+    false,
+    Boolean(detailedPrefix)
+  );
   const detailedPrimaryKey = `${detailedPrefix}${detailedStrForPrimary}` || primaryKey;
   const detailedUncollapsedSubKey = `${detailedPrefix}${detailedStrUncollapsed}` || primaryKey;
 
@@ -1018,6 +1039,7 @@ function classifyOrthographicSlice(
     return {
       key: detailedPrimaryKey,
       label: detailedPrimaryKey,
+      ruleBadge,
       parentGroup,
       subKey: detailedUncollapsedSubKey
     };
@@ -1026,6 +1048,7 @@ function classifyOrthographicSlice(
   return {
     key: primaryKey,
     label: primaryKey,
+    ruleBadge,
     parentGroup,
     subKey: detailedUncollapsedSubKey
   };
@@ -1035,7 +1058,7 @@ function buildPhonologicalSegment(
   features: VerseEndingFeatures,
   config: Level1StandardConfig,
   mode: 'rawiy' | 'rawiy_with_prev' | 'phonetic_ending' | 'custom_phon'
-): { key: string; label: string; parentGroup: string; subKey: string } {
+): { key: string; label: string; ruleBadge?: string; parentGroup: string; subKey: string } {
   const { normalization, granularity, customParams } = config;
   const rules = resolveEffectiveLevel1Rules(config);
   const ph = features.phonological;
@@ -1157,29 +1180,29 @@ function buildPhonologicalSegment(
     if (kind === 'madd_alif') {
       if (modeQ === 'full_distinct' || modeQ === 'leen_merged_to_madd') return 'ـَا';
       if (modeQ === 'madd_unmarked_leen_distinct') return 'ـا';
-      return 'ـ[مد]';
+      return `ـ${COLLAPSED_MADD_SIGN}`;
     }
     if (kind === 'madd_waw') {
       if (modeQ === 'full_distinct' || modeQ === 'leen_merged_to_madd') return 'ـُو';
       if (modeQ === 'madd_unmarked_leen_distinct') return 'ـو';
-      return 'ـ[مد]';
+      return `ـ${COLLAPSED_MADD_SIGN}`;
     }
     if (kind === 'madd_yaa') {
       if (modeQ === 'full_distinct' || modeQ === 'leen_merged_to_madd') return 'ـِي';
       if (modeQ === 'madd_unmarked_leen_distinct') return 'ـي';
-      return 'ـ[مد]';
+      return `ـ${COLLAPSED_MADD_SIGN}`;
     }
     if (kind === 'leen_waw') {
       if (modeQ === 'full_distinct') return `ـَو${rules.effectiveSukun ? '\u0652' : ''}`;
       if (modeQ === 'leen_merged_to_madd') return 'ـُو'; // Homorganic merge with Madd Waw
       if (modeQ === 'madd_unmarked_leen_distinct') return 'ـو(لين)';
-      return 'ـ[مد]';
+      return `ـ${COLLAPSED_MADD_SIGN}`;
     }
     if (kind === 'leen_yaa') {
       if (modeQ === 'full_distinct') return `ـَي${rules.effectiveSukun ? '\u0652' : ''}`;
       if (modeQ === 'leen_merged_to_madd') return 'ـِي'; // Homorganic merge with Madd Yaa
       if (modeQ === 'madd_unmarked_leen_distinct') return 'ـي(لين)';
-      return 'ـ[مد]';
+      return `ـ${COLLAPSED_MADD_SIGN}`;
     }
     return '';
   };
@@ -1339,7 +1362,9 @@ function buildPhonologicalSegment(
           const maddOnsetShaddah =
             maddOnsetUnit && rules.effectiveShaddah && maddOnsetUnit.shaddah ? '\u0651' : '';
           if (activeMaddMode === 'all_collapsed') {
-            preSeg = `ـ${maddOnsetCh}${maddOnsetShaddah}[مد]`;
+            preSeg = maddOnsetCh
+              ? `ـ${maddOnsetCh}${maddOnsetShaddah}ـ${COLLAPSED_MADD_SIGN}`
+              : `ـ${COLLAPSED_MADD_SIGN}`;
           } else {
             const maddVowel = activeMaddMode === 'madd_unmarked_leen_distinct' ? '' : '\u064E';
             preSeg = `ـ${maddOnsetCh}${maddOnsetShaddah}${maddVowel}ا`;
@@ -1360,7 +1385,9 @@ function buildPhonologicalSegment(
           const maddOnsetShaddah =
             prePreUnit && rules.effectiveShaddah && prePreUnit.shaddah ? '\u0651' : '';
           if (activeMaddMode === 'all_collapsed') {
-            preSeg = `ـ${maddOnsetCh}${maddOnsetShaddah}[مد]`;
+            preSeg = maddOnsetCh
+              ? `ـ${maddOnsetCh}${maddOnsetShaddah}ـ${COLLAPSED_MADD_SIGN}`
+              : `ـ${COLLAPSED_MADD_SIGN}`;
           } else {
             const maddVowel =
               activeMaddMode === 'madd_unmarked_leen_distinct'
@@ -1374,7 +1401,7 @@ function buildPhonologicalSegment(
           const isLeenWaw = preUnit.ch === 'و' && Boolean(prePreUnit?.fatha);
           const isLeenYaa = preUnit.ch === 'ي' && Boolean(prePreUnit?.fatha);
           if ((isLeenWaw || isLeenYaa) && activeMaddMode === 'all_collapsed') {
-            preSeg = 'ـ[مد]';
+            preSeg = `ـ${COLLAPSED_MADD_SIGN}`;
           } else if ((isLeenWaw || isLeenYaa) && activeMaddMode === 'leen_merged_to_madd') {
             preSeg = isLeenWaw ? 'ـ\u064Fو' : 'ـ\u0650ي';
           } else if ((isLeenWaw || isLeenYaa) && activeMaddMode === 'madd_unmarked_leen_distinct') {
@@ -1405,7 +1432,9 @@ function buildPhonologicalSegment(
     ) {
       if (!includePrev) return `${coda}${shaddahMark}`;
       if (activeMaddMode === 'all_collapsed') {
-        return withOnset && onsetLetter ? `ـ${onsetLetter}${onsetShaddahMark}[مد]` : 'ـ[مد]';
+        return withOnset && onsetLetter
+          ? `ـ${onsetLetter}${onsetShaddahMark}ـ${COLLAPSED_MADD_SIGN}`
+          : `ـ${COLLAPSED_MADD_SIGN}`;
       }
       const vowelMark = activeMaddMode === 'madd_unmarked_leen_distinct' ? '' : '\u064E';
       if (withOnset && onsetLetter) {
@@ -1417,7 +1446,9 @@ function buildPhonologicalSegment(
     if (coda === 'و' && prevKind === 'madd_waw') {
       if (!includePrev) return `${coda}${shaddahMark}${finalHarakahMark}`;
       if (activeMaddMode === 'all_collapsed') {
-        return withOnset && onsetLetter ? `ـ${onsetLetter}${onsetShaddahMark}[مد]` : 'ـ[مد]';
+        return withOnset && onsetLetter
+          ? `ـ${onsetLetter}${onsetShaddahMark}ـ${COLLAPSED_MADD_SIGN}`
+          : `ـ${COLLAPSED_MADD_SIGN}`;
       }
       const coreBody = activeMaddMode === 'madd_unmarked_leen_distinct' ? 'و' : '\u064Fو';
       const onsetSeg = withOnset && onsetLetter ? `${onsetLetter}${onsetShaddahMark}` : '';
@@ -1427,7 +1458,9 @@ function buildPhonologicalSegment(
     if (coda === 'ي' && prevKind === 'madd_yaa') {
       if (!includePrev) return `${coda}${shaddahMark}${finalHarakahMark}`;
       if (activeMaddMode === 'all_collapsed') {
-        return withOnset && onsetLetter ? `ـ${onsetLetter}${onsetShaddahMark}[مد]` : 'ـ[مد]';
+        return withOnset && onsetLetter
+          ? `ـ${onsetLetter}${onsetShaddahMark}ـ${COLLAPSED_MADD_SIGN}`
+          : `ـ${COLLAPSED_MADD_SIGN}`;
       }
       const coreBody = activeMaddMode === 'madd_unmarked_leen_distinct' ? 'ي' : '\u0650ي';
       const onsetSeg = withOnset && onsetLetter ? `${onsetLetter}${onsetShaddahMark}` : '';
@@ -1467,8 +1500,21 @@ function buildPhonologicalSegment(
       willHaveOnset && onsetLetter !== prefixBody
         ? `${onsetLetter}${onsetShaddahMark}`
         : '';
-    const prefix = includePrev ? `ـ${onsetPart}${prefixBody}` : '';
+    const collapsedJoiner = onsetPart && prefixBody === COLLAPSED_MADD_SIGN ? 'ـ' : '';
+    const prefix = includePrev ? `ـ${onsetPart}${collapsedJoiner}${prefixBody}` : '';
     return `${prefix}${coda}${shaddahMark}${tanweenSuffix}${finalHarakahMark}`;
+  };
+
+  const isCollapsedWeakSegment = (includePrev: boolean): boolean => {
+    if (!includePrev || rules.maddLeenMode !== 'all_collapsed') return false;
+    return (
+      prevKind === 'madd_alif' ||
+      prevKind === 'madd_waw' ||
+      prevKind === 'madd_yaa' ||
+      prevKind === 'leen_waw' ||
+      prevKind === 'leen_yaa' ||
+      (prevKind === 'none' && (coda === 'ا' || coda === 'ى'))
+    );
   };
 
   if (mode === 'rawiy') {
@@ -1482,6 +1528,7 @@ function buildPhonologicalSegment(
       return {
         key: detailedKey,
         label: detailedKey,
+        ruleBadge: isCollapsedWeakSegment(true) ? MADD_COLLAPSED_RULE_BADGE : undefined,
         parentGroup: coda,
         subKey: detailedSubKey
       };
@@ -1501,12 +1548,14 @@ function buildPhonologicalSegment(
   const assembled = formatSegmentKey(includePrev, baseWithOnset);
   // Always preserve uncollapsed Madd/Leen & onset distinction in subSegments for full recoverability
   const uncollapsedSubKey = formatSegmentKey(true, true, 'full_distinct');
+  const ruleBadge = isCollapsedWeakSegment(includePrev) ? MADD_COLLAPSED_RULE_BADGE : undefined;
 
   if (granularity === 'detailed_no_merge') {
     const detailedKey = formatSegmentKey(includePrev, true);
     return {
       key: detailedKey,
       label: detailedKey,
+      ruleBadge,
       parentGroup: coda,
       subKey: uncollapsedSubKey
     };
@@ -1515,6 +1564,7 @@ function buildPhonologicalSegment(
   return {
     key: assembled,
     label: assembled,
+    ruleBadge,
     parentGroup: coda,
     subKey: uncollapsedSubKey
   };
@@ -1552,7 +1602,7 @@ export function classifyLevel1VerseEnding(
     };
   }
 
-  let res: { key: string; label: string; parentGroup: string; subKey: string };
+  let res: { key: string; label: string; ruleBadge?: string; parentGroup: string; subKey: string };
   let basisType: 'phonological' | 'orthographic' | 'hybrid' = 'phonological';
 
   switch (config.groupingCriterion) {
@@ -1601,6 +1651,7 @@ export function classifyLevel1VerseEnding(
   return {
     key: res.key,
     label: res.label,
+    ruleBadge: res.ruleBadge,
     parentGroup: res.parentGroup,
     subKey: res.subKey,
     basisType,
@@ -1714,6 +1765,7 @@ export function analyzeSurahLevel1WithConfig(
     string,
     {
       label: string;
+      ruleBadge?: string;
       parentGroup: string;
       basisType: 'phonological' | 'orthographic' | 'hybrid';
       count: number;
@@ -1741,6 +1793,7 @@ export function analyzeSurahLevel1WithConfig(
     if (!entry) {
       entry = {
         label: classified.label,
+        ruleBadge: classified.ruleBadge,
         parentGroup: classified.parentGroup,
         basisType: classified.basisType,
         count: 0,
@@ -1749,6 +1802,8 @@ export function analyzeSurahLevel1WithConfig(
         reason: classified.unclassifiedReason
       };
       counts.set(classified.key, entry);
+    } else if (!entry.ruleBadge && classified.ruleBadge) {
+      entry.ruleBadge = classified.ruleBadge;
     }
     entry.count++;
     entry.subCounts.set(classified.subKey, (entry.subCounts.get(classified.subKey) || 0) + 1);
@@ -1772,6 +1827,7 @@ export function analyzeSurahLevel1WithConfig(
       return {
         key,
         label: info.label,
+        ruleBadge: info.ruleBadge,
         parentGroup: info.parentGroup,
         basisType: info.basisType,
         count: info.count,
@@ -1793,7 +1849,7 @@ export function analyzeSurahLevel1WithConfig(
     categories.reduce((acc, c) => acc + c.percentage, 0).toFixed(1)
   );
 
-  const dom = categories[0] || { key: '-', label: '-', count: 0, percentage: 0 };
+  const dom = categories[0] || { key: '-', label: '-', ruleBadge: undefined as string | undefined, count: 0, percentage: 0 };
 
   let sumP2 = 0;
   for (const cat of categories) {
@@ -1837,6 +1893,7 @@ export function analyzeSurahLevel1WithConfig(
     roundedPercentagesSum,
     dominantKey: dom.key,
     dominantLabel: dom.label,
+    dominantRuleBadge: dom.ruleBadge,
     dominantCount: dom.count,
     dominantPercentage: dom.percentage,
     uniformityScore,
@@ -1860,6 +1917,7 @@ export function analyzeCorpusLevel1WithConfig(
     string,
     {
       label: string;
+      ruleBadge?: string;
       parentGroup: string;
       basisType: 'phonological' | 'orthographic' | 'hybrid';
       count: number;
@@ -1901,6 +1959,7 @@ export function analyzeCorpusLevel1WithConfig(
       if (!entry) {
         entry = {
           label: classified.label,
+          ruleBadge: classified.ruleBadge,
           parentGroup: classified.parentGroup,
           basisType: classified.basisType,
           count: 0,
@@ -1911,6 +1970,8 @@ export function analyzeCorpusLevel1WithConfig(
           occurrences: []
         };
         map.set(classified.key, entry);
+      } else if (!entry.ruleBadge && classified.ruleBadge) {
+        entry.ruleBadge = classified.ruleBadge;
       }
       entry.count++;
       entry.surahs.add(surah.number);
@@ -1937,6 +1998,7 @@ export function analyzeCorpusLevel1WithConfig(
       return {
         key,
         label: info.label,
+        ruleBadge: info.ruleBadge,
         parentGroup: info.parentGroup,
         basisType: info.basisType,
         count: info.count,
@@ -1986,6 +2048,7 @@ export function filterAyahsByLevel1Category(
     rhymeLetter: string;
     rhymeLetterName: string;
     harakah: string;
+    ruleBadge?: string;
     subKey: string;
   }[];
   subVariants: { label: string; count: number }[];
@@ -2000,6 +2063,7 @@ export function filterAyahsByLevel1Category(
     rhymeLetter: string;
     rhymeLetterName: string;
     harakah: string;
+    ruleBadge?: string;
     subKey: string;
   }[] = [];
 
@@ -2017,6 +2081,7 @@ export function filterAyahsByLevel1Category(
         rhymeLetter: classified.parentGroup,
         rhymeLetterName: ARABIC_LETTER_NAMES[classified.parentGroup] || classified.parentGroup,
         harakah: classified.harakah,
+        ruleBadge: classified.ruleBadge,
         subKey: classified.subKey
       });
       subCounts.set(classified.subKey, (subCounts.get(classified.subKey) || 0) + 1);

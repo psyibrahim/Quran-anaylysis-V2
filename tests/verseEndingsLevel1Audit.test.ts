@@ -369,19 +369,24 @@ test('5. Four-quadrant Madd/Leen collapse & consonantal Waw/Yaa guard', () => {
   assert.equal(classifyLevel1VerseEnding('خَوْفٍ', q3).key, 'ـو(لين)ف');
   assert.equal(classifyLevel1VerseEnding('قُرَيْشٍ', q3).key, 'ـي(لين)ش');
 
-  // 4) all_collapsed (preserveMadd=false, collapse=true): all 5 weak segments merge to ـ[مد] without merging with short vowels
+  // 4) all_collapsed (preserveMadd=false, collapse=true): all 5 weak segments merge cleanly via Maddah (ـٓ) + separate ruleBadge without injecting "مد" text
   const q4 = mkCfg(false, true);
-  assert.equal(classifyLevel1VerseEnding('عِقَابِ', q4).key, 'ـ[مد]ب');
-  assert.equal(classifyLevel1VerseEnding('مُصِيبٍ', q4).key, 'ـ[مد]ب');
+  const iqab = classifyLevel1VerseEnding('عِقَابِ', q4);
+  const musib = classifyLevel1VerseEnding('مُصِيبٍ', q4);
+  assert.equal(iqab.key, 'ـٓب');
+  assert.equal(musib.key, 'ـٓب');
+  assert.equal(iqab.ruleBadge, 'مد مدمج');
+  assert.ok(!iqab.key.includes('مد') && !iqab.label.includes('مد'));
   assert.notEqual(
-    classifyLevel1VerseEnding('عِقَابِ', q4).key,
+    iqab.key,
     classifyLevel1VerseEnding('كَسَبَ', q4).key
   );
 
-  // Orthographic collapse must NOT collapse consonantal vocalized و (18:56 هُزُوًۭا) into ـ[مد]
+  // Orthographic collapse must NOT collapse consonantal vocalized و (18:56 هُزُوًۭا) and must NEVER inject "مد"
   const orthoCollapse = cloneLevel1Config(BUILT_IN_LEVEL1_PRESETS[2].config);
   orthoCollapse.normalization.collapseMaddAndLeen = true;
-  assert.ok(!classifyLevel1VerseEnding(kufiCorpus[17].ayahs[55].textUthmani, orthoCollapse).key.includes('[مد]'));
+  const huzuw = classifyLevel1VerseEnding(kufiCorpus[17].ayahs[55].textUthmani, orthoCollapse);
+  assert.ok(!huzuw.key.includes('مد') && !huzuw.key.includes('\u0653'));
 });
 
 test('6. Similarity Matrix: zero broad-vs-subdivided drift, zero double counting, symmetry & bounds', () => {
@@ -640,12 +645,14 @@ test('11. Post-Audit Fix 6: subSegments preserve original uncollapsed endings wh
   assert.equal(maghribayn.key, 'ـِين');
   assert.equal(maghribayn.subKey, 'ـبَيْن');
 
-  // All-collapsed (preserveMadd=false, collapse=true): subSegments inside ـ[مد]ن keep ـقُون / ـمِين / ـبَيْن distinct
+  // All-collapsed (preserveMadd=false, collapse=true): subSegments inside ـٓن keep ـقُون / ـمِين / ـبَيْن distinct and carry separate ruleBadge
   const allCollapsed = cloneLevel1Config(leenToMadd);
   allCollapsed.diacritics.preserveMadd = false;
   const surah55 = analyzeCorpusLevel1WithConfig([kufiCorpus[54]], allCollapsed);
-  const collapsedNun = surah55.categories.find(c => c.key === 'ـ[مد]ن');
-  assert.ok(collapsedNun, 'Surah 55 should have ـ[مد]ن category');
-  assert.ok(collapsedNun.subSegments.some(ss => ss.subKey === 'ـبَيْن'), 'subSegments must retain ـبَيْن inside ـ[مد]ن');
+  const collapsedNun = surah55.categories.find(c => c.key === 'ـٓن');
+  assert.ok(collapsedNun, 'Surah 55 should have ـٓن category');
+  assert.equal(collapsedNun.ruleBadge, 'مد مدمج');
+  assert.ok(!collapsedNun.label.includes('مد'));
+  assert.ok(collapsedNun.subSegments.some(ss => ss.subKey === 'ـبَيْن'), 'subSegments must retain ـبَيْن inside ـٓن');
   assert.ok(collapsedNun.subSegments.some(ss => ss.subKey === 'ـقَان' || ss.subKey === 'ـبَان' || ss.subKey === 'ـدَان'), 'subSegments must retain ـَان forms distinct from ـَيْن');
 });

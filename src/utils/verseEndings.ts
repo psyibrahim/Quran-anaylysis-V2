@@ -1003,6 +1003,7 @@ export interface MatchedRhymeAyah {
   rhymeLetter?: string;
   rhymeLetterName?: string;
   harakah?: string;
+  ruleBadge?: string;
   surahNumber?: number;
   surahName?: string;
 }

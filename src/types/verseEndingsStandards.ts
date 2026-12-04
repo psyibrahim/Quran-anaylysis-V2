@@ -209,6 +209,8 @@ export interface Level1ClassifiedItem {
   key: string;
   /** Human-readable category label */
   label: string;
+  /** Independent UI rule annotation badge (never merged into word/ending text) */
+  ruleBadge?: string;
   /** Parent Rawiy or structural root (used for sub-division & metadata) */
   parentGroup: string;
   /** Sub-segment key (e.g. 'ـُون' inside parentGroup 'ن') */
@@ -236,6 +238,7 @@ export interface Level1SubSegmentStat {
 export interface Level1CategoryFrequency {
   key: string;
   label: string;
+  ruleBadge?: string;
   parentGroup: string;
   basisType: 'phonological' | 'orthographic' | 'hybrid';
   count: number;
@@ -263,6 +266,7 @@ export interface Level1SurahAnalysis {
   roundedPercentagesSum: number;
   dominantKey: string;
   dominantLabel: string;
+  dominantRuleBadge?: string;
   dominantCount: number;
   dominantPercentage: number;
   uniformityScore: number;
@@ -290,6 +294,7 @@ export interface Level1CorpusOccurrence {
 export interface Level1CorpusCategory {
   key: string;
   label: string;
+  ruleBadge?: string;
   parentGroup: string;
   basisType: 'phonological' | 'orthographic' | 'hybrid';
   count: number;

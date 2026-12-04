@@ -168,6 +168,19 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
 
   const handleSelectGroupingCriterion = (groupingCriterion: Level1GroupingCriterion) => {
     const next = cloneLevel1Config(level1Config);
+    const wasOrthographic =
+      level1Config.groupingCriterion === 'last_2_chars' ||
+      level1Config.groupingCriterion === 'last_3_chars' ||
+      level1Config.groupingCriterion === 'last_4_chars' ||
+      level1Config.groupingCriterion === 'full_word_ending';
+    const isNowOrthographic =
+      groupingCriterion === 'last_2_chars' ||
+      groupingCriterion === 'last_3_chars' ||
+      groupingCriterion === 'last_4_chars' ||
+      groupingCriterion === 'full_word_ending';
+    if ((!wasOrthographic && isNowOrthographic) || groupingCriterion === 'full_word_ending') {
+      next.normalization.collapseMaddAndLeen = false;
+    }
     next.groupingCriterion = groupingCriterion;
     handleChangeLevel1Config(next, 'custom_unsaved');
   };
@@ -497,6 +510,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
           totalVerses: s.totalVerses,
           dominantLabel: s.dominantLabel,
           dominantKey: s.dominantKey,
+          dominantRuleBadge: s.dominantRuleBadge,
           dominantCount: s.dominantCount,
           dominantPct: s.dominantPercentage,
           categoriesCount: s.categories.length,
@@ -509,6 +523,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
           totalVerses: s.totalVerses,
           dominantLabel: s.dominantEnding,
           dominantKey: s.dominantEnding,
+          dominantRuleBadge: undefined as string | undefined,
           dominantCount: s.exactEndings[0]?.count || 0,
           dominantPct: s.dominantEndingPercentage,
           categoriesCount: s.exactEndings.length,
@@ -637,7 +652,10 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
           count: cat.count,
           percentage: cat.percentage,
           exactPercentage: cat.exactPercentage,
-          subLabel: cat.subSegments.length > 1 ? `${cat.subSegments.length} تفريعات فرعية` : undefined
+          subLabel: [
+            cat.ruleBadge,
+            cat.subSegments.length > 1 ? `${cat.subSegments.length} تفريعات فرعية` : undefined
+          ].filter(Boolean).join(' · ') || undefined
         });
       });
     } else {
@@ -1135,9 +1153,16 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                   <Volume2 className="w-3.5 h-3.5 text-[#C5A16A] shrink-0" />
                 </div>
                 <div className="mt-1.5 flex items-baseline justify-between gap-2">
-                  <span className="text-xl font-bold font-heading text-[#F4F0E7] truncate group-hover:underline">
-                    {activeDominantLabel}
-                  </span>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-xl font-bold font-heading text-[#F4F0E7] truncate group-hover:underline">
+                      {activeDominantLabel}
+                    </span>
+                    {isRawiyLevel && level1SurahAnalysis?.dominantRuleBadge && (
+                      <span className="text-[10px] font-sans-arabic font-bold px-1.5 py-0.5 rounded-[4px] bg-[#C5A16A]/20 border border-[#C5A16A]/50 text-[#F4E3C2] shrink-0">
+                        {level1SurahAnalysis.dominantRuleBadge}
+                      </span>
+                    )}
+                  </div>
                   <span className="text-sm font-mono tabular-nums font-bold text-[#C5A16A] shrink-0">
                     {activeDominantPct}%
                   </span>
@@ -1366,6 +1391,9 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                   {surahCategoriesMeta.items.map(cat => {
                     const stop = getHeatmapColorByPercentage(cat.percentage, isLight);
                     const isFiltered = ribbonCategoryFilter === cat.key;
+                    const catRuleBadge = isRawiyLevel
+                      ? level1SurahAnalysis?.categories.find(c => c.key === cat.key)?.ruleBadge
+                      : undefined;
                     return (
                       <button
                         key={cat.key}
@@ -1383,6 +1411,11 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                         title={`انقر لعرض آيات «${cat.label}» (${cat.count} آية)`}
                       >
                         <span className="font-bold">{cat.label}</span>
+                        {catRuleBadge && (
+                          <span className="text-[9px] font-sans-arabic px-1 py-0.2 rounded bg-[#B8935F]/15 text-[#8C6B37] dark:text-[#C5A16A] border border-[#B8935F]/30">
+                            {catRuleBadge}
+                          </span>
+                        )}
                         <span className="text-[#8C6B37] dark:text-[#C5A16A] font-semibold">{cat.percentage}%</span>
                         <span className="text-[10px] text-[#7B8885] dark:text-[#8B9B96]">({cat.count})</span>
                       </button>
@@ -1470,6 +1503,11 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                                 {isL1 ? (
                                   <>
                                     <span>المعيار: {badgeValue}</span>
+                                    {(item as { ruleBadge?: string }).ruleBadge && (
+                                      <span className="text-[9px] font-sans-arabic px-1.5 py-0.2 rounded-[4px] bg-[#B8935F]/15 border border-[#B8935F]/35 text-[#8C6B37] dark:text-[#C5A16A] font-semibold">
+                                        {(item as { ruleBadge?: string }).ruleBadge}
+                                      </span>
+                                    )}
                                     {level1Config.granularity === 'subdivided' && (item as { subKey?: string }).subKey !== catKey && (
                                       <>
                                         <span>·</span>
@@ -1553,12 +1591,19 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                                 ... {item.lastWord}
                               </td>
                               <td className="py-2 px-3">
-                                <span
-                                  style={{ backgroundColor: stop.bg, color: stop.text, borderColor: stop.border }}
-                                  className="px-2 py-0.5 rounded-[4px] border font-bold inline-block"
-                                >
-                                  {badgeValue}
-                                </span>
+                                <div className="inline-flex items-center gap-1.5 flex-wrap">
+                                  <span
+                                    style={{ backgroundColor: stop.bg, color: stop.text, borderColor: stop.border }}
+                                    className="px-2 py-0.5 rounded-[4px] border font-bold inline-block"
+                                  >
+                                    {badgeValue}
+                                  </span>
+                                  {isL1 && (item as { ruleBadge?: string }).ruleBadge && (
+                                    <span className="text-[10px] font-sans-arabic px-1.5 py-0.5 rounded-[4px] bg-[#B8935F]/15 border border-[#B8935F]/35 text-[#8C6B37] dark:text-[#C5A16A] font-semibold">
+                                      {(item as { ruleBadge?: string }).ruleBadge}
+                                    </span>
+                                  )}
+                                </div>
                               </td>
                               <td className="py-2 px-3 text-[#53605E] dark:text-[#B7C1BC]">
                                 {isL1
@@ -1740,13 +1785,18 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                             title={`انقر لعرض آيات «${cat.label}» (${cat.count} آية)`}
                           >
                             <div className="flex items-center justify-between text-xs gap-2">
-                              <span className="font-mono font-bold flex items-center gap-2 min-w-0">
+                              <span className="font-mono font-bold flex items-center gap-2 min-w-0 flex-wrap">
                                 <span
                                   style={{ backgroundColor: stop.bg, color: stop.text, borderColor: stop.border }}
                                   className="px-2 py-0.5 rounded-[4px] border text-sm shrink-0"
                                 >
                                   {cat.label}
                                 </span>
+                                {cat.ruleBadge && (
+                                  <span className="text-[10px] font-sans-arabic px-1.5 py-0.5 rounded-[4px] bg-[#B8935F]/15 border border-[#B8935F]/35 text-[#8C6B37] dark:text-[#C5A16A] shrink-0">
+                                    {cat.ruleBadge}
+                                  </span>
+                                )}
                                 {cat.subSegments.length > 1 && (
                                   <span className="text-[10px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96] truncate">
                                     {cat.subSegments.length} تفريعات
@@ -2099,8 +2149,13 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                                     {cat.label}
                                   </span>
                                   <div className="min-w-0">
-                                    <div className="text-xs font-mono font-bold tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
-                                      {cat.count.toLocaleString('en-US')} آية
+                                    <div className="text-xs font-mono font-bold tabular-nums text-[#0F1419] dark:text-[#F4F0E7] flex items-center gap-1.5 flex-wrap">
+                                      <span>{cat.count.toLocaleString('en-US')} آية</span>
+                                      {cat.ruleBadge && (
+                                        <span className="text-[10px] font-sans-arabic px-1.5 py-0.2 rounded-[4px] bg-[#B8935F]/15 border border-[#B8935F]/35 text-[#8C6B37] dark:text-[#C5A16A]">
+                                          {cat.ruleBadge}
+                                        </span>
+                                      )}
                                     </div>
                                     <div className="text-[10px] font-mono text-[#53605E] dark:text-[#B7C1BC]">
                                       {cat.basisType === 'orthographic' ? 'حرفي' : 'صوتي'} · {cat.surahsCount} سورة
@@ -2237,12 +2292,19 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                               >
                                 <td className="py-2.5 px-3 text-[#7B8885] dark:text-[#8B9B96] tabular-nums">{idx + 1}</td>
                                 <td className="py-2.5 px-3">
-                                  <span
-                                    style={{ backgroundColor: stop.bg, color: stop.text, borderColor: stop.border }}
-                                    className="inline-flex items-center px-2 py-0.5 rounded-[4px] border font-bold text-sm"
-                                  >
-                                    {cat.label}
-                                  </span>
+                                  <div className="inline-flex items-center gap-1.5 flex-wrap">
+                                    <span
+                                      style={{ backgroundColor: stop.bg, color: stop.text, borderColor: stop.border }}
+                                      className="inline-flex items-center px-2 py-0.5 rounded-[4px] border font-bold text-sm"
+                                    >
+                                      {cat.label}
+                                    </span>
+                                    {cat.ruleBadge && (
+                                      <span className="text-[10px] font-sans-arabic px-1.5 py-0.5 rounded-[4px] bg-[#B8935F]/15 border border-[#B8935F]/35 text-[#8C6B37] dark:text-[#C5A16A] font-semibold">
+                                        {cat.ruleBadge}
+                                      </span>
+                                    )}
+                                  </div>
                                 </td>
                                 <td className="py-2.5 px-3 text-[11px] text-[#7B8885] dark:text-[#8B9B96]">
                                   {cat.basisType === 'orthographic' ? 'حرفي' : 'صوتي'}
@@ -2658,24 +2720,31 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                               </div>
                             </div>
 
-                            <button
-                              type="button"
-                              onClick={() => openRhymeModal(
-                                isRawiyLevel ? `${activeGroupingMeta.title}: ${item.dominantLabel}` : item.dominantLabel,
-                                item.dominantKey,
-                                isRawiyLevel ? 'level1_custom' : 'pattern',
-                                item.surahNumber,
-                                item.surahName,
-                                item.dominantCount,
-                                item.dominantPct,
-                                'surah'
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {item.dominantRuleBadge && (
+                                <span className="text-[10px] font-sans-arabic px-1.5 py-0.5 rounded-[4px] bg-[#B8935F]/15 border border-[#B8935F]/35 text-[#8C6B37] dark:text-[#C5A16A] font-semibold">
+                                  {item.dominantRuleBadge}
+                                </span>
                               )}
-                              style={{ backgroundColor: stop.bg, color: stop.text, borderColor: stop.border }}
-                              className="px-2.5 py-1 rounded-[4px] border text-xs font-mono font-bold cursor-pointer shrink-0"
-                              title={`عرض آيات «${item.dominantLabel}»`}
-                            >
-                              {item.dominantLabel} · {item.dominantPct}%
-                            </button>
+                              <button
+                                type="button"
+                                onClick={() => openRhymeModal(
+                                  isRawiyLevel ? `${activeGroupingMeta.title}: ${item.dominantLabel}` : item.dominantLabel,
+                                  item.dominantKey,
+                                  isRawiyLevel ? 'level1_custom' : 'pattern',
+                                  item.surahNumber,
+                                  item.surahName,
+                                  item.dominantCount,
+                                  item.dominantPct,
+                                  'surah'
+                                )}
+                                style={{ backgroundColor: stop.bg, color: stop.text, borderColor: stop.border }}
+                                className="px-2.5 py-1 rounded-[4px] border text-xs font-mono font-bold cursor-pointer shrink-0"
+                                title={`عرض آيات «${item.dominantLabel}»`}
+                              >
+                                {item.dominantLabel} · {item.dominantPct}%
+                              </button>
+                            </div>
                           </div>
 
                           <div className="space-y-1.5">
@@ -2757,27 +2826,34 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                               </td>
                               <td className="py-2.5 px-3 text-[#7B8885] dark:text-[#8B9B96] tabular-nums">{item.totalVerses}</td>
                               <td className="py-2.5 px-3">
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    openRhymeModal(
-                                      isRawiyLevel ? `${activeGroupingMeta.title}: ${item.dominantLabel}` : item.dominantLabel,
-                                      item.dominantKey,
-                                      isRawiyLevel ? 'level1_custom' : 'pattern',
-                                      item.surahNumber,
-                                      item.surahName,
-                                      item.dominantCount,
-                                      item.dominantPct,
-                                      'surah'
-                                    );
-                                  }}
-                                  style={{ backgroundColor: stop.bg, color: stop.text, borderColor: stop.border }}
-                                  className="px-2 py-0.5 rounded-[4px] border font-bold text-xs font-mono cursor-pointer"
-                                  title={`عرض آيات «${item.dominantLabel}» في ${formatSurahName(item.surahName)}`}
-                                >
-                                  {item.dominantLabel}
-                                </button>
+                                <div className="inline-flex items-center gap-1.5 flex-wrap">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openRhymeModal(
+                                        isRawiyLevel ? `${activeGroupingMeta.title}: ${item.dominantLabel}` : item.dominantLabel,
+                                        item.dominantKey,
+                                        isRawiyLevel ? 'level1_custom' : 'pattern',
+                                        item.surahNumber,
+                                        item.surahName,
+                                        item.dominantCount,
+                                        item.dominantPct,
+                                        'surah'
+                                      );
+                                    }}
+                                    style={{ backgroundColor: stop.bg, color: stop.text, borderColor: stop.border }}
+                                    className="px-2 py-0.5 rounded-[4px] border font-bold text-xs font-mono cursor-pointer"
+                                    title={`عرض آيات «${item.dominantLabel}» في ${formatSurahName(item.surahName)}`}
+                                  >
+                                    {item.dominantLabel}
+                                  </button>
+                                  {item.dominantRuleBadge && (
+                                    <span className="text-[10px] font-sans-arabic px-1.5 py-0.5 rounded-[4px] bg-[#B8935F]/15 border border-[#B8935F]/35 text-[#8C6B37] dark:text-[#C5A16A] font-semibold">
+                                      {item.dominantRuleBadge}
+                                    </span>
+                                  )}
+                                </div>
                               </td>
                               <td className="py-2.5 px-3 text-[#1A5C5C] dark:text-[#79A9A0] font-bold tabular-nums">
                                 {item.dominantPct}%

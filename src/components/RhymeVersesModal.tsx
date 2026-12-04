@@ -372,6 +372,7 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
             rhymeLetter: classified.parentGroup,
             rhymeLetterName: ARABIC_LETTER_NAMES[classified.parentGroup] || classified.parentGroup,
             harakah: classified.harakah,
+            ruleBadge: classified.ruleBadge,
             surahNumber: currentSurah.number,
             surahName: currentSurah.name
           });
@@ -929,6 +930,11 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
                       <span className="font-mono font-bold text-[11px] text-[#8C6B37] dark:text-[#C5A16A]">
                         الفاصلة: {item.rhymeEnding}
                       </span>
+                      {item.ruleBadge && (
+                        <span className="text-[10px] font-sans-arabic font-semibold px-1.5 py-0.5 rounded-[4px] bg-[#B8935F]/15 border border-[#B8935F]/35 text-[#8C6B37] dark:text-[#C5A16A]">
+                          {item.ruleBadge}
+                        </span>
+                      )}
                       {item.harakah && (
                         <>
                           <span aria-hidden="true" className="hidden sm:inline text-[#7B8885] dark:text-[#8B9B96]">·</span>

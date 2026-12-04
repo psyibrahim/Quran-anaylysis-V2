@@ -84,6 +84,19 @@ export const VerseEndingsLevel1Studio: React.FC<VerseEndingsLevel1StudioProps> =
 
   const setGroupingCriterion = (groupingCriterion: Level1GroupingCriterion) => {
     const next = cloneLevel1Config(config);
+    const wasOrthographic =
+      config.groupingCriterion === 'last_2_chars' ||
+      config.groupingCriterion === 'last_3_chars' ||
+      config.groupingCriterion === 'last_4_chars' ||
+      config.groupingCriterion === 'full_word_ending';
+    const isNowOrthographic =
+      groupingCriterion === 'last_2_chars' ||
+      groupingCriterion === 'last_3_chars' ||
+      groupingCriterion === 'last_4_chars' ||
+      groupingCriterion === 'full_word_ending';
+    if ((!wasOrthographic && isNowOrthographic) || groupingCriterion === 'full_word_ending') {
+      next.normalization.collapseMaddAndLeen = false;
+    }
     next.groupingCriterion = groupingCriterion;
     onChangeConfig(next, 'custom_unsaved');
   };
