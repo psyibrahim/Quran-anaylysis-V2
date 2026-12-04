@@ -567,13 +567,7 @@ function installMiniDom() {
   };
 }
 
-test('4.1 الانتقال في الواجهة من حفص إلى ورش ثم العودة لحفص يزيل نتائج حفص القديمة ويبقي الرادار عاملاً', async () => {
-  // التحقق أولاً من استمرار الصفات الذاتية (الرادار) لكلا المصحفين
-  const hafsIntrinsic = calculatePhoneticStats(HAFS_SURAHS.find(s => s.number === 112)!.letters.plainCounts);
-  const warshIntrinsic = calculatePhoneticStats(WARSH_SURAHS.find(s => s.number === 112)!.letters.plainCounts);
-  assert.ok(hafsIntrinsic.totalLetters > 0);
-  assert.ok(warshIntrinsic.totalLetters > 0);
-
+test('4.1 الانتقال في الواجهة من حفص إلى ورش ثم العودة لحفص يزيل نتائج حفص القديمة ويبقي العزل صارماً في التبويبين', async () => {
   const dom = installMiniDom();
   const container = dom.doc.createElement('div');
   dom.doc.body.appendChild(container);
@@ -608,8 +602,9 @@ test('4.1 الانتقال في الواجهة من حفص إلى ورش ثم ا
       });
     });
 
-    // 1) في حفص: التبويب الأول (الصفات الذاتية والرادار) يعمل بشكل طبيعي
+    // 1) في حفص: التبويب الأول (الصفات الذاتية والرادار) يعمل عبر المحول الجديد
     assert.ok(container.textContent.includes('رادار صفات ومخارج الحروف الذاتية'));
+    assert.equal(dom.findAll(container, el => el.getAttribute('data-testid') === 'traits-supported-content').length, 1);
 
     // الضغط على تبويب "مختبر الأحداث التجويدية السياقية"
     const tajweedTabBtn = dom.findAll(container, el => el.tagName === 'BUTTON' && el.textContent.includes('مختبر الأحداث التجويدية السياقية'))[0];
@@ -633,18 +628,27 @@ test('4.1 الانتقال في الواجهة من حفص إلى ورش ثم ا
     assert.equal(container.textContent.includes('مستكشف شواهد وأمثلة الأحداث التجويدية بالسورة'), false, 'يجب عدم بقاء جدول شواهد حفص ظاهراً عند اختيار ورش');
     assert.equal(container.textContent.includes('أحداث القلقلة الفعلية'), false, 'يجب عدم بقاء بطاقات قلقلة حفص ظاهرة عند اختيار ورش');
 
-    // التبويب الأول (الرادار والصفات الذاتية) ما زال يعمل في ورش
+    // التبويب الأول (الصفات والمخارج الذاتية) يجب أن يحجب التحليل أيضاً في ورش ولا يعرض نتائج حفص أو الأرقام القديمة
     const traitsTabBtn = dom.findAll(container, el => el.tagName === 'BUTTON' && el.textContent.includes('الصفات والمخارج الذاتية للحروف'))[0];
     await act(async () => { dom.click(traitsTabBtn); });
-    assert.ok(container.textContent.includes('رادار صفات ومخارج الحروف الذاتية'));
+    const traitsNoticeEls = dom.findAll(container, el => el.getAttribute('data-testid') === 'traits-unsupported-riwayah-notice');
+    assert.equal(traitsNoticeEls.length, 1, 'يجب ظهور رسالة عدم دعم تحليل الصفات والمخارج الذاتية لورش');
+    assert.equal(dom.findAll(container, el => el.getAttribute('data-testid') === 'traits-supported-content').length, 0);
+    assert.equal(container.textContent.includes('رادار صفات ومخارج الحروف الذاتية'), false);
 
-    // 3) العودة من ورش إلى حفص (madani -> kufi): يستأنف التحليل السياقي طبيعياً
-    const tajweedTabBtnAfter = dom.findAll(container, el => el.tagName === 'BUTTON' && el.textContent.includes('مختبر الأحداث التجويدية السياقية'))[0];
+    // 3) العودة من ورش إلى حفص (madani -> kufi): يستأنف التحليل في التبويب الأول والثاني طبيعياً
     await act(async () => {
       corpusApi.setActiveMushaf('kufi');
-      dom.click(tajweedTabBtnAfter);
     });
     assert.equal(corpusApi.activeMushaf, 'kufi');
+    assert.equal(dom.findAll(container, el => el.getAttribute('data-testid') === 'traits-unsupported-riwayah-notice').length, 0);
+    assert.equal(dom.findAll(container, el => el.getAttribute('data-testid') === 'traits-supported-content').length, 1);
+    assert.ok(container.textContent.includes('رادار صفات ومخارج الحروف الذاتية'));
+
+    const tajweedTabBtnAfter = dom.findAll(container, el => el.tagName === 'BUTTON' && el.textContent.includes('مختبر الأحداث التجويدية السياقية'))[0];
+    await act(async () => {
+      dom.click(tajweedTabBtnAfter);
+    });
     assert.equal(dom.findAll(container, el => el.getAttribute('data-testid') === 'tajweed-unsupported-riwayah-notice').length, 0);
     assert.ok(container.textContent.includes('أحداث القلقلة الفعلية'));
     assert.ok(container.textContent.includes('مستكشف شواهد وأمثلة الأحداث التجويدية بالسورة'));
