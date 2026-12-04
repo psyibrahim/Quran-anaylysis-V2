@@ -32,7 +32,12 @@ import {
   getNextCompactNavbarTier,
   getNavbarTierCapabilities
 } from '../utils/navbarLayout';
-import { getTerminalCategories } from '../utils/statisticalStandardsEngine';
+import {
+  BASELINE_STANDARD_PROFILE,
+  DOTLESS_CATEGORIES_PROFILE,
+  getTerminalCategories,
+} from '../utils/statisticalStandardsEngine';
+import { getStandardDisplayMeta } from './standards/constants';
 import { UiExperienceMode } from '../utils/uiExperienceMode';
 
 export type NavGroup = LabGroupDefinition;
@@ -73,7 +78,15 @@ export const Navbar: React.FC<NavbarProps> = ({
     showLabNavBars
   } = useAppearance();
   const { activeMushaf, toggleActiveMushaf } = useQuranCorpus();
-  const { activeProfile, allProfiles, setActiveProfileId, isBaselineActive } = useStatisticalStandards();
+  const {
+    activeProfile,
+    builtInProfiles,
+    explicitCustomProfiles,
+    setActiveProfileId,
+    isBaselineActive,
+    isLaamAlifEnabled,
+    toggleLaamAlif,
+  } = useStatisticalStandards();
   const { openQuery, isOpen: isQueryOpen } = useQueryDrawer();
   const { openGuide } = useToolGuide();
 
@@ -115,6 +128,20 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const activeToolLabel = activeTab === 'statistical-standards' ? 'مختبر المعايير الإحصائية' : activeItem.label;
   const activeTerminalCount = useMemo(() => getTerminalCategories(activeProfile).length, [activeProfile]);
+  const activeStandardMeta = useMemo(() => getStandardDisplayMeta(activeProfile), [activeProfile]);
+  const moreStandardsOptions = useMemo(() => {
+    const baseline = builtInProfiles.find((p) => p.id === BASELINE_STANDARD_PROFILE.id) || BASELINE_STANDARD_PROFILE;
+    const dotless = builtInProfiles.find((p) => p.id === DOTLESS_CATEGORIES_PROFILE.id) || DOTLESS_CATEGORIES_PROFILE;
+    const list = [baseline, dotless, ...explicitCustomProfiles];
+    if (
+      activeProfile.isBuiltIn &&
+      activeProfile.id !== BASELINE_STANDARD_PROFILE.id &&
+      activeProfile.id !== DOTLESS_CATEGORIES_PROFILE.id
+    ) {
+      list.push(activeProfile);
+    }
+    return list;
+  }, [builtInProfiles, explicitCustomProfiles, activeProfile]);
 
   // Track real measured container width across window resize, browser zoom, and visualViewport changes
   useEffect(() => {
@@ -802,15 +829,18 @@ export const Navbar: React.FC<NavbarProps> = ({
                 >
                   <span className="flex items-center gap-2 min-w-0">
                     <SlidersHorizontal className={`w-4 h-4 shrink-0 ${!isBaselineActive ? 'text-[#1A5C5C] dark:text-[#C5A16A]' : 'text-[#B8935F]'}`} />
-                    <span className="truncate">المعايير: {activeProfile.name} ({activeTerminalCount}ف)</span>
+                    <span className="truncate">
+                      {activeStandardMeta.displayName} ({activeStandardMeta.typeLabel}) · {activeTerminalCount}ف
+                    </span>
                   </span>
                   <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${moreStandardsExpanded ? 'rotate-180' : ''}`} />
                 </button>
 
                 {moreStandardsExpanded && (
-                  <div className="border-t border-[#DED8C9]/70 dark:border-[#235251] p-1.5 space-y-1 max-h-[220px] overflow-y-auto">
-                    {allProfiles.map((profile) => {
+                  <div className="border-t border-[#DED8C9]/70 dark:border-[#235251] p-1.5 space-y-1.5 max-h-[260px] overflow-y-auto">
+                    {moreStandardsOptions.map((profile) => {
                       const isSelected = profile.id === activeProfile.id;
+                      const meta = getStandardDisplayMeta(profile);
                       const terminalCount = getTerminalCategories(profile).length;
                       return (
                         <button
@@ -826,17 +856,40 @@ export const Navbar: React.FC<NavbarProps> = ({
                               : 'hover:bg-[#EFECE2] dark:hover:bg-[#1B3634] text-[#0F1419] dark:text-[#E0E7E6]'
                           }`}
                         >
-                          <span className="truncate">{profile.name} ({terminalCount}ف)</span>
+                          <span className="truncate">
+                            {meta.displayName} ({meta.typeLabel}) · {terminalCount}ف
+                          </span>
                           {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
                         </button>
                       );
                     })}
+
+                    <div className="pt-1 border-t border-[#DED8C9]/60 dark:border-[#235251]/60 flex items-center justify-between gap-2 px-1.5 py-1">
+                      <span className="text-[11px] font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                        احتساب اللام ألف (لا) كوحدة إحصائية مستقلة
+                      </span>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={isLaamAlifEnabled}
+                        aria-label="احتساب اللام ألف (لا) كوحدة إحصائية مستقلة"
+                        onClick={() => toggleLaamAlif()}
+                        className={`shrink-0 px-2 py-1 min-h-[32px] rounded-[5px] border text-[11px] font-bold cursor-pointer ${
+                          isLaamAlifEnabled
+                            ? 'bg-[#1A5C5C] border-[#1A5C5C] text-white dark:bg-[#2B7470] dark:border-[#2B7470]'
+                            : 'bg-transparent border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC]'
+                        }`}
+                      >
+                        {isLaamAlifEnabled ? 'مفعّل' : 'معطّل'}
+                      </button>
+                    </div>
+
                     <button
                       type="button"
                       onClick={() => handleSelectTab('statistical-standards')}
                       className="w-full flex items-center justify-center gap-1.5 px-2 py-2 min-h-[38px] rounded-[5px] bg-[#EFECE2] dark:bg-[#183130] text-[11px] font-bold text-[#1A5C5C] dark:text-[#C5A16A] cursor-pointer"
                     >
-                      <span>مختبر المعايير المتقدم</span>
+                      <span>مختبر المعايير الإحصائية</span>
                       <ExternalLink className="w-3 h-3 shrink-0" />
                     </button>
                   </div>

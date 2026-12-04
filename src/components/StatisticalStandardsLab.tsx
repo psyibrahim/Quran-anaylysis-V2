@@ -45,6 +45,10 @@ import {
   formatSurahName,
   getCleanSurahName,
 } from '../utils/arabic';
+import {
+  formatLabQuranDisplayText,
+  getDefaultHideTashkeelForStandard,
+} from '../utils/dotlessDisplay';
 import { ResearchButton } from './ui/ResearchButton';
 import { SegmentedControl } from './ui/SegmentedControl';
 import {
@@ -59,6 +63,7 @@ import { SurahDetailModal } from './standards/SurahDetailModal';
 import {
   ALL_LETTERS_ASSIGNMENT_LIST,
   SAMPLE_QURANIC_WORDS,
+  getStandardDisplayMeta,
 } from './standards/constants';
 
 type LabViewMode = 'workflow' | 'researcher';
@@ -76,7 +81,9 @@ export const StatisticalStandardsLab: React.FC = () => {
     explicitCustomProfiles,
     hasActiveWorkingDraft,
     isBaselineActive,
+    isLaamAlifEnabled,
     setActiveProfileId,
+    toggleLaamAlif,
     createCustomProfile,
     updateActiveProfileRules,
     resetWorkingDraft,
@@ -100,6 +107,11 @@ export const StatisticalStandardsLab: React.FC = () => {
   const [previewInputText, setPreviewInputText] = useState<string>(
     'قُلْ هُوَ ٱللَّهُ أَحَدٌ ٱللَّهُ ٱلصَّمَدُ'
   );
+
+  // Per-standard hide-diacritics display state (isolated per standard ID; Dotless defaults ON, Default defaults OFF)
+  const [hideTashkeelByProfileId, setHideTashkeelByProfileId] = useState<
+    Record<string, boolean>
+  >({});
 
   // Unified workspace state
   const [resultsViewMode, setResultsViewMode] =
@@ -463,11 +475,47 @@ export const StatisticalStandardsLab: React.FC = () => {
     return baseSurahs.find((s) => s.number === selectedSurahDetail) || null;
   }, [baseSurahs, selectedSurahDetail]);
 
-  const activeLabelForDisplay = isDefaultSelected
-    ? 'المعيار الافتراضي'
-    : isDotlessSelected
-      ? 'معيار بدون تنقيط'
-      : activeProfile.name;
+  const activeDisplayMeta = useMemo(
+    () => getStandardDisplayMeta(activeProfile),
+    [activeProfile]
+  );
+
+  const activeLabelForDisplay = activeDisplayMeta.displayName;
+
+  const hideTashkeel =
+    hideTashkeelByProfileId[activeProfile.id] ??
+    getDefaultHideTashkeelForStandard(activeProfile);
+
+  const toggleHideTashkeel = () => {
+    setHideTashkeelByProfileId((prev) => {
+      const current =
+        prev[activeProfile.id] ?? getDefaultHideTashkeelForStandard(activeProfile);
+      return {
+        ...prev,
+        [activeProfile.id]: !current,
+      };
+    });
+  };
+
+  const previewDisplayText = useMemo(
+    () => formatLabQuranDisplayText(previewInputText, hideTashkeel),
+    [previewInputText, hideTashkeel]
+  );
+
+  const laamAlifSampleRaw = 'لَا إِلَٰهَ إِلَّا ٱللَّهُ';
+  const laamAlifSampleDisplay = useMemo(
+    () => formatLabQuranDisplayText(laamAlifSampleRaw, hideTashkeel),
+    [hideTashkeel]
+  );
+
+  const handleToggleLaamAlif = () => {
+    const res = toggleLaamAlif();
+    if (!res.success) {
+      setCycleAlert(res.error || 'تعذر تحديث قاعدة اللام ألف');
+      return;
+    }
+    setCycleAlert(null);
+  };
 
   return (
     <>
@@ -478,18 +526,20 @@ export const StatisticalStandardsLab: React.FC = () => {
           onOpenCreateCustomModal={openCreateCustomModal}
           initialSection={researcherInitialSection}
           globalStats={effectiveResult.letterStats.globalStats}
+          hideTashkeel={hideTashkeel}
+          onToggleHideTashkeel={toggleHideTashkeel}
         />
       ) : (
         <div
-          className="space-y-4 max-w-6xl mx-auto text-right font-sans-arabic"
+          className="space-y-4 max-w-6xl mx-auto text-right font-sans-arabic min-w-0"
           dir="rtl"
         >
           {/* ================================================================= */}
           {/* 1. COMPACT TOP HEADER BAR                                         */}
           {/* ================================================================= */}
-          <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#DED8C9] dark:border-[#33433F]">
-            <div className="space-y-0.5 min-w-0">
-              <h1 className="text-lg sm:text-xl font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+          <header className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#DED8C9] dark:border-[#33433F]">
+            <div className="space-y-0.5 min-w-[240px] flex-1">
+              <h1 className="text-lg sm:text-xl font-bold font-heading text-[#1A5C5C] dark:text-[#C5A16A]">
                 مختبر المعايير الإحصائية
               </h1>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#53605E] dark:text-[#B7C1BC]">
@@ -497,7 +547,10 @@ export const StatisticalStandardsLab: React.FC = () => {
                   المعيار النشط:{' '}
                   <strong className="text-[#0F1419] dark:text-[#F4F0E7]">
                     {activeLabelForDisplay}
-                  </strong>
+                  </strong>{' '}
+                  <span className="text-[#53605E] dark:text-[#8EABA6]">
+                    ({activeDisplayMeta.typeLabel})
+                  </span>
                 </span>
                 <span aria-hidden="true">·</span>
                 <span className="font-mono tabular-nums">
@@ -507,6 +560,13 @@ export const StatisticalStandardsLab: React.FC = () => {
                 <span className="font-mono tabular-nums">
                   {formatStatValue(totalQuranUnits)} وحدة في المصحف
                 </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  اللام ألف:{' '}
+                  <strong className="text-[#1A5C5C] dark:text-[#C5A16A]">
+                    {isLaamAlifEnabled ? 'مفعّل' : 'معطّل'}
+                  </strong>
+                </span>
                 {hasActiveWorkingDraft && (
                   <>
                     <span aria-hidden="true">·</span>
@@ -515,18 +575,10 @@ export const StatisticalStandardsLab: React.FC = () => {
                     </span>
                   </>
                 )}
-                {!activeProfile.isBuiltIn && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span className="text-[#1A5C5C] dark:text-[#79A9A0] font-medium">
-                      معيار مخصص
-                    </span>
-                  </>
-                )}
               </div>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap shrink-0">
+            <div className="flex items-center gap-2 flex-wrap min-w-0">
               <ResearchButton
                 type="button"
                 variant="primary"
@@ -720,7 +772,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                     </span>
                   </div>
                   <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
-                    يجمع الحروف المتشابهة في رسم المصحف العتيق قبل النقط (ب، ت، ث ← ٮ · ف، ق ← ڡ · ج، خ ← ح) مع إبقاء النون مستقلّة وتفعيل وحدة «لا».
+                    يجمع الحروف المتشابهة في رسم المصحف العتيق قبل النقط (ب، ت، ث ← ٮ · ف، ق ← ڡ · ج، خ ← ح) مع إبقاء النون مستقلّة (يفعّل وحدة «لا» افتراضياً).
                   </p>
                   <p className="text-[11px] font-medium text-[#1A5C5C] dark:text-[#79A9A0]">
                     الفرق: يدمج الحروف المتماثلة شكلاً في فئات موحدة بلا نقاط.
@@ -786,80 +838,197 @@ export const StatisticalStandardsLab: React.FC = () => {
           </section>
 
           {/* ================================================================= */}
-          {/* 3. COMPACT HORIZONTAL PREVIEW BAR                                 */}
+          {/* 2B. DIRECT LAAM-ALIF (لا) STATISTICAL UNIT CONTROL                */}
           {/* ================================================================= */}
           <section
-            aria-label="المعاينة الفورية على نص"
-            className={`p-3 rounded-[8px] border grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-3 items-center ${
+            aria-labelledby="lab-laam-alif-heading"
+            className={`p-3.5 rounded-[8px] border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
               isDark
                 ? 'bg-[#172322] border-[#23302D]'
                 : 'bg-[#FBF9F2] border-[#DED8C9]'
             }`}
           >
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
-              <span className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] shrink-0">
-                معاينة سريعة:
-              </span>
-              <input
-                type="text"
-                value={previewInputText}
-                onChange={(e) => setPreviewInputText(e.target.value)}
-                placeholder="اكتب نصاً لتجربة أثر المعيار..."
-                aria-label="نص المعاينة الفورية"
-                className={`flex-1 min-w-0 px-2.5 py-1.5 rounded-[6px] border text-xs font-sans-arabic ${
-                  isDark
-                    ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
-                    : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
-                }`}
-              />
-              <div className="flex items-center gap-1 flex-wrap shrink-0">
-                {SAMPLE_QURANIC_WORDS.slice(0, 3).map((sample, idx) => (
+            <div className="space-y-1 min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="text-base font-heading font-bold text-[#1A5C5C] dark:text-[#C5A16A]"
+                >
+                  لا
+                </span>
+                <h2
+                  id="lab-laam-alif-heading"
+                  className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]"
+                >
+                  احتساب اللام ألف (لا) كوحدة إحصائية مستقلة
+                </h2>
+                <span
+                  className={`text-[11px] font-bold ${
+                    isLaamAlifEnabled
+                      ? 'text-[#1A5C5C] dark:text-[#79A9A0]'
+                      : 'text-[#53605E] dark:text-[#B7C1BC]'
+                  }`}
+                >
+                  ({isLaamAlifEnabled ? 'مفعّل' : 'معطّل'})
+                </span>
+              </div>
+              <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+                {isLaamAlifEnabled
+                  ? 'مفعّل: تُحسب اللام ألف (ل + ا داخل الكلمة) كوحدة إحصائية مستقلة وتُخصم من تكرار اللام والألف.'
+                  : 'معطّل: تُعامل مكونات اللام ألف وفق قواعد العدّ المعتمدة للمعيار النشط دون اعتبارها وحدة مستقلة.'}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isLaamAlifEnabled}
+              aria-label="احتساب اللام ألف (لا) كوحدة إحصائية مستقلة"
+              onClick={handleToggleLaamAlif}
+              className={`shrink-0 self-start sm:self-center inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[38px] rounded-[6px] border text-xs font-bold cursor-pointer transition-colors ${
+                isLaamAlifEnabled
+                  ? isDark
+                    ? 'bg-[#2B7470] border-[#2B7470] text-[#F4F0E7] hover:opacity-95'
+                    : 'bg-[#1A5C5C] border-[#1A5C5C] text-[#FBF9F2] hover:opacity-95'
+                  : isDark
+                    ? 'bg-[#142825] border-[#33433F] text-[#B7C1BC] hover:bg-[#1B3634]'
+                    : 'bg-[#FAF8F2] border-[#DED8C9] text-[#53605E] hover:bg-[#F1ECE0]'
+              }`}
+            >
+              <span>{isLaamAlifEnabled ? 'مفعّل (اضغط للتعطيل)' : 'معطّل (اضغط للتفعيل)'}</span>
+            </button>
+          </section>
+
+          {/* ================================================================= */}
+          {/* 3. COMPACT HORIZONTAL PREVIEW BAR & DISPLAY TASHKEEL CONTROL      */}
+          {/* ================================================================= */}
+          <section
+            aria-label="المعاينة الفورية على نص"
+            className={`p-3 rounded-[8px] border space-y-2.5 min-w-0 ${
+              isDark
+                ? 'bg-[#172322] border-[#23302D]'
+                : 'bg-[#FBF9F2] border-[#DED8C9]'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 min-w-0">
+              <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1 basis-[340px]">
+                <span className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] shrink-0">
+                  معاينة سريعة:
+                </span>
+                <input
+                  type="text"
+                  value={previewInputText}
+                  onChange={(e) => setPreviewInputText(e.target.value)}
+                  placeholder="اكتب نصاً لتجربة أثر المعيار..."
+                  aria-label="نص المعاينة الفورية"
+                  className={`flex-1 min-w-[120px] max-w-full w-full sm:w-auto px-2.5 py-1.5 rounded-[6px] border text-xs font-sans-arabic ${
+                    isDark
+                      ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
+                      : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
+                  }`}
+                />
+                <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                  {SAMPLE_QURANIC_WORDS.slice(0, 2).map((sample, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setPreviewInputText(sample.text)}
+                      className={`px-2 py-1 rounded-[5px] text-[11px] border cursor-pointer transition-colors ${
+                        previewInputText === sample.text
+                          ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] border-[#1A5C5C]'
+                          : isDark
+                            ? 'border-[#33433F] text-[#B7C1BC] hover:bg-[#142825]'
+                            : 'border-[#DED8C9] bg-[#FAF8F2] text-[#53605E] hover:bg-[#F1ECE0]'
+                      }`}
+                    >
+                      {sample.label}
+                    </button>
+                  ))}
                   <button
-                    key={idx}
                     type="button"
-                    onClick={() => setPreviewInputText(sample.text)}
-                    className={`px-2 py-1 rounded-[5px] text-[11px] border cursor-pointer transition-colors ${
-                      previewInputText === sample.text
+                    onClick={() => setPreviewInputText(laamAlifSampleRaw)}
+                    className={`px-2 py-1 rounded-[5px] text-xs font-quran leading-normal border cursor-pointer transition-colors ${
+                      previewInputText === laamAlifSampleRaw
                         ? 'bg-[#1A5C5C] dark:bg-[#2B7470] text-[#F4F0E7] border-[#1A5C5C]'
                         : isDark
                           ? 'border-[#33433F] text-[#B7C1BC] hover:bg-[#142825]'
                           : 'border-[#DED8C9] bg-[#FAF8F2] text-[#53605E] hover:bg-[#F1ECE0]'
                     }`}
                   >
-                    {sample.label}
+                    {laamAlifSampleDisplay}
                   </button>
-                ))}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs min-w-0 max-w-full">
+                <span>
+                  النشط:{' '}
+                  <strong className="font-mono tabular-nums text-sm text-[#1A5C5C] dark:text-[#C5A16A]">
+                    {previewResult.totalUnits}
+                  </strong>
+                </span>
+                {isLaamAlifEnabled && (
+                  <span>
+                    وحدة لا:{' '}
+                    <strong className="font-mono tabular-nums text-sm text-[#1A5C5C] dark:text-[#79A9A0]">
+                      {previewResult.categoryCounts['laam_alif'] || 0}
+                    </strong>
+                  </span>
+                )}
+                <span>
+                  الافتراضي:{' '}
+                  <strong className="font-mono tabular-nums text-sm text-[#0F1419] dark:text-[#F4F0E7]">
+                    {baselineResult.totalUnits}
+                  </strong>
+                </span>
+                <span>
+                  الفارق:{' '}
+                  <strong
+                    className={`font-mono tabular-nums text-sm ${
+                      diffUnits === 0
+                        ? 'text-[#1A5C5C] dark:text-[#79A9A0]'
+                        : 'text-[#8C6B37] dark:text-[#C5A16A]'
+                    }`}
+                  >
+                    {diffUnits === 0
+                      ? '0 (تطابق)'
+                      : `${diffUnits > 0 ? '+' : ''}${diffUnits}`}
+                  </strong>
+                </span>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={hideTashkeel}
+                  aria-label="إخفاء التشكيل في نصوص المختبر"
+                  onClick={toggleHideTashkeel}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border text-[11px] font-medium cursor-pointer transition-colors ${
+                    hideTashkeel
+                      ? isDark
+                        ? 'bg-[#2B7470]/30 border-[#2B7470] text-[#79A9A0] font-bold'
+                        : 'bg-[#E8F1EF] border-[#1A5C5C]/45 text-[#1A5C5C] font-bold'
+                      : isDark
+                        ? 'border-[#33433F] text-[#B7C1BC] hover:bg-[#142825]'
+                        : 'border-[#DED8C9] bg-[#FAF8F2] text-[#53605E] hover:bg-[#F1ECE0]'
+                  }`}
+                >
+                  <span>إخفاء التشكيل: {hideTashkeel ? 'مفعّل' : 'معطّل'}</span>
+                </button>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs shrink-0 pt-1 lg:pt-0 lg:border-r lg:pr-4 border-[#E8E2D6] dark:border-[#23302D]">
-              <span>
-                النشط:{' '}
-                <strong className="font-mono tabular-nums text-sm text-[#1A5C5C] dark:text-[#C5A16A]">
-                  {previewResult.totalUnits}
-                </strong>
-              </span>
-              <span>
-                الافتراضي:{' '}
-                <strong className="font-mono tabular-nums text-sm text-[#0F1419] dark:text-[#F4F0E7]">
-                  {baselineResult.totalUnits}
-                </strong>
-              </span>
-              <span>
-                الفارق:{' '}
-                <strong
-                  className={`font-mono tabular-nums text-sm ${
-                    diffUnits === 0
-                      ? 'text-[#1A5C5C] dark:text-[#79A9A0]'
-                      : 'text-[#8C6B37] dark:text-[#C5A16A]'
-                  }`}
-                >
-                  {diffUnits === 0
-                    ? '0 (تطابق)'
-                    : `${diffUnits > 0 ? '+' : ''}${diffUnits}`}
-                </strong>
-              </span>
-            </div>
+            {previewInputText.trim().length > 0 && (
+              <div
+                data-lab-quran-preview
+                className={`px-3 py-2 rounded-[6px] border text-base sm:text-lg font-quran leading-relaxed select-text break-words ${
+                  isDark
+                    ? 'bg-[#121C1B]/80 border-[#23302D] text-[#F4F0E7]'
+                    : 'bg-[#FFFFFF] border-[#E8E2D6] text-[#0F1419]'
+                }`}
+              >
+                {previewDisplayText}
+              </div>
+            )}
           </section>
 
           {/* ================================================================= */}
@@ -867,11 +1036,11 @@ export const StatisticalStandardsLab: React.FC = () => {
           {/* ================================================================= */}
           <section
             aria-labelledby="unified-workspace-heading"
-            className="space-y-3"
+            className="space-y-3 min-w-0"
           >
             {/* Unified Toolbar */}
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-              <div>
+              <div className="min-w-0">
                 <h2
                   id="unified-workspace-heading"
                   className="text-sm sm:text-base font-bold text-[#0F1419] dark:text-[#F4F0E7]"
@@ -883,9 +1052,9 @@ export const StatisticalStandardsLab: React.FC = () => {
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
                 {/* Unified Search (Category or Letter or Surah) */}
-                <div className="relative min-w-[185px] flex-1 sm:flex-initial">
+                <div className="relative min-w-0 w-full sm:w-auto sm:min-w-[185px] flex-1 sm:flex-initial">
                   <Search className="w-3.5 h-3.5 absolute right-2.5 top-2 text-[#7B8885]" />
                   <input
                     type="text"
@@ -897,7 +1066,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                         : 'ابحث عن فئة أو حرف...'
                     }
                     aria-label="تصفية النتائج"
-                    className={`w-full pr-8 pl-3 py-1.5 rounded-[6px] border text-xs ${
+                    className={`w-full min-w-0 pr-8 pl-3 py-1.5 rounded-[6px] border text-xs ${
                       isDark
                         ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
                         : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
@@ -932,7 +1101,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                       setSurahSortMode(e.target.value as SurahSortMode)
                     }
                     aria-label="ترتيب السور"
-                    className={`py-1.5 px-2.5 rounded-[6px] border text-xs cursor-pointer ${
+                    className={`min-w-0 max-w-full py-1.5 px-2.5 rounded-[6px] border text-xs cursor-pointer ${
                       isDark
                         ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
                         : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
@@ -949,7 +1118,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                       setCategorySortMode(e.target.value as UnifiedSortMode)
                     }
                     aria-label="ترتيب النتائج"
-                    className={`py-1.5 px-2.5 rounded-[6px] border text-xs cursor-pointer ${
+                    className={`min-w-0 max-w-full py-1.5 px-2.5 rounded-[6px] border text-xs cursor-pointer ${
                       isDark
                         ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
                         : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
@@ -968,7 +1137,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                       setSurahOriginFilter(e.target.value as SurahOriginFilter)
                     }
                     aria-label="تصفية حسب المكي والمدني"
-                    className={`py-1.5 px-2.5 rounded-[6px] border text-xs cursor-pointer ${
+                    className={`min-w-0 max-w-full py-1.5 px-2.5 rounded-[6px] border text-xs cursor-pointer ${
                       isDark
                         ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
                         : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
@@ -1032,11 +1201,14 @@ export const StatisticalStandardsLab: React.FC = () => {
                         }`}
                       >
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="font-mono tabular-nums text-[11px] font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                          <span className="font-mono tabular-nums text-[11px] font-bold text-[#1A5C5C] dark:text-[#C5A16A] shrink-0">
                             {surah.number}.
                           </span>
-                          <span className="font-bold text-xs text-[#0F1419] dark:text-[#F4F0E7] truncate">
-                            {formatSurahName(surah.name)}
+                          <span className="font-heading font-bold text-sm text-[#0F1419] dark:text-[#F4F0E7] truncate">
+                            {formatLabQuranDisplayText(
+                              formatSurahName(surah.name),
+                              hideTashkeel
+                            )}
                           </span>
                         </div>
                         <div className="text-left shrink-0">
@@ -1066,6 +1238,7 @@ export const StatisticalStandardsLab: React.FC = () => {
         availableCategories={availableCategories}
         activeStandardName={activeLabelForDisplay}
         isBaselineActive={isBaselineActive}
+        hideTashkeel={hideTashkeel}
         onClose={() => setSelectedSurahDetail(null)}
       />
 

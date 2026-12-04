@@ -134,8 +134,8 @@ export const LetterAssignmentEditor: React.FC<LetterAssignmentEditorProps> = ({
     <div className="space-y-3 text-xs">
       {/* Top Controls Row: Search + Modified Filter + Summary */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="relative min-w-[200px] flex-1 sm:flex-initial">
+        <div className="flex items-center gap-2 flex-wrap min-w-0">
+          <div className="relative min-w-0 w-full sm:w-auto sm:min-w-[200px] flex-1 sm:flex-initial">
             <Search className="w-3.5 h-3.5 absolute right-2.5 top-2.5 text-[#7B8885]" />
             <input
               type="text"
@@ -143,7 +143,7 @@ export const LetterAssignmentEditor: React.FC<LetterAssignmentEditorProps> = ({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="ابحث بالحرف أو اسمه..."
               aria-label="ابحث عن حرف أو اسمه"
-              className={`w-full pr-8 pl-3 py-1.5 rounded-[6px] border text-xs ${
+              className={`w-full min-w-0 pr-8 pl-3 py-1.5 rounded-[6px] border text-xs ${
                 isDark
                   ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
                   : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
@@ -277,7 +277,7 @@ export const LetterAssignmentEditor: React.FC<LetterAssignmentEditorProps> = ({
                         : 'border-[#E8E2D6] bg-[#FAF8F2] hover:border-[#DED8C9]'
                 }`}
               >
-                <div className="px-2.5 py-2 flex items-center justify-between gap-2">
+                <div className="px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 min-w-0">
                   {/* Selection Checkbox + Glyph + Name */}
                   <div className="flex items-center gap-2 min-w-0">
                     <button
@@ -322,7 +322,7 @@ export const LetterAssignmentEditor: React.FC<LetterAssignmentEditorProps> = ({
                   </div>
 
                   {/* Target Select + Reset + Details Toggle */}
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex items-center gap-1 flex-wrap min-w-0 max-w-full">
                     <select
                       value={currentCatId}
                       onChange={(e) =>
@@ -331,7 +331,7 @@ export const LetterAssignmentEditor: React.FC<LetterAssignmentEditorProps> = ({
                         })
                       }
                       aria-label={`إسناد حرف ${item.name}`}
-                      className={`py-1 px-2 rounded-[5px] text-xs font-medium border cursor-pointer max-w-[130px] ${
+                      className={`py-1 px-2 rounded-[5px] text-xs font-medium border cursor-pointer max-w-full min-w-0 sm:max-w-[140px] ${
                         isModified
                           ? 'bg-[#E8F1EF] dark:bg-[#183130] border-[#1A5C5C]/40 dark:border-[#79A9A0]/45 text-[#1A5C5C] dark:text-[#79A9A0]'
                           : isDark

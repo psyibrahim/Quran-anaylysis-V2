@@ -692,30 +692,49 @@ describe('Minimalist Level 1 Redesign & Unified Assignment/Results Verification'
       await env.triggerReactChange(previewInput, 'لَا إِلَٰهَ');
       assert.ok(container.textContent.includes('-1'), 'Laam-Alif under dotless standard produces diff -1');
 
-      // Bidirectional sync: pick "معيار الهمزة المستقلة" via GlobalStandardsSwitcher dropdown
+      // Bidirectional sync: open minimalist GlobalStandardsSwitcher dropdown, switch back to المعيار الافتراضي and toggle Laam-Alif
       const switcherBtn = env.findElements(
         container,
         el => el.tagName === 'BUTTON' && el.getAttribute('aria-label') === 'التبديل بين معايير العد الإحصائي'
       )[0];
       await env.clickElement(switcherBtn);
-      const independentHamzaBtn = env.findElements(
+      const baselineInSwitcherBtn = env.findElements(
         env.document.body,
-        el => el.tagName === 'BUTTON' && el.textContent.includes('معيار الهمزة المستقلة')
+        el => el.tagName === 'BUTTON' && el.getAttribute('role') !== 'switch' && el.textContent.includes('المعيار الافتراضي')
       )[0];
-      assert.ok(independentHamzaBtn);
-      await env.clickElement(independentHamzaBtn);
+      assert.ok(baselineInSwitcherBtn);
+      await env.clickElement(baselineInSwitcherBtn);
 
-      assert.equal(radioOptions[0].getAttribute('aria-checked'), 'false');
+      assert.equal(radioOptions[0].getAttribute('aria-checked'), 'true');
       assert.equal(radioOptions[1].getAttribute('aria-checked'), 'false');
+      assert.ok(container.textContent.includes('28 فئة'));
+
+      // Toggle Laam-Alif ON from GlobalStandardsSwitcher and verify Unified Table + Lab switch sync immediately
+      await env.clickElement(switcherBtn);
+      const switcherLaamSwitch = env.findElements(
+        env.document.body,
+        el => el.tagName === 'BUTTON' && el.getAttribute('role') === 'switch' && el.getAttribute('aria-label')?.includes('اللام ألف')
+      )[0];
+      assert.ok(switcherLaamSwitch);
+      assert.equal(switcherLaamSwitch.getAttribute('aria-checked'), 'false');
+      await env.clickElement(switcherLaamSwitch);
+      assert.equal(switcherLaamSwitch.getAttribute('aria-checked'), 'true');
+
       assert.ok(container.textContent.includes('29 فئة'));
       assert.ok(
-        env.findElements(container, el => el.getAttribute('data-category-row') === 'hamza').length === 1,
-        'Unified table must reflect standard picked in GlobalStandardsSwitcher'
+        env.findElements(container, el => el.getAttribute('data-category-row') === 'laam_alif').length === 1,
+        'Unified table must reflect Laam-Alif toggled in GlobalStandardsSwitcher'
       );
 
-      // Restore default baseline via Level 1 choice card
-      await env.clickElement(radioOptions[0]);
-      assert.equal(radioOptions[0].getAttribute('aria-checked'), 'true');
+      // Toggle Laam-Alif back OFF via the direct switch inside Level 1 Lab
+      const labLaamSwitch = env.findElements(
+        container,
+        el => el.tagName === 'BUTTON' && el.getAttribute('role') === 'switch' && el.getAttribute('aria-label')?.includes('اللام ألف')
+      )[0];
+      assert.ok(labLaamSwitch);
+      assert.equal(labLaamSwitch.getAttribute('aria-checked'), 'true');
+      await env.clickElement(labLaamSwitch);
+      assert.equal(labLaamSwitch.getAttribute('aria-checked'), 'false');
       assert.ok(container.textContent.includes('28 فئة'));
 
       await act(async () => {

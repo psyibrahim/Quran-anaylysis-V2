@@ -163,14 +163,36 @@ const DOTLESS_VISUAL_CHAR_MAP: ReadonlyMap<string, string> = (() => {
   return map;
 })();
 
+export function getDefaultHideTashkeelForStandard(
+  profile?: StatisticalStandardProfile | null
+): boolean {
+  return isDotlessCategoriesStandardActive(profile);
+}
+
+/**
+ * تنسيق عرض النص القرآني داخل مختبر المعايير عبر نفس محرك التحويل البصري الموحّد
+ * دون المساس بالنص الأصلي أو الحسابات الإحصائية.
+ */
+export function formatLabQuranDisplayText(
+  rawText: string,
+  hideTashkeel: boolean
+): string {
+  if (!rawText || !hideTashkeel) return rawText;
+  return transformQuranTextForDisplay(rawText, {
+    removeDots: false,
+    noonMode: 'dotted',
+    stripTashkeel: true,
+  }).text;
+}
+
 /**
  * المحارف الواجب إزالتها عند تفعيل «بدون تشكيل» (النص القرآني المجرّد)،
  * بناءً على الفحص الشامل لمصدري حفص (quranCorpus.json) وورش (quranCorpus_madani.json):
  *
  * 1) الحركات والتنوين والشدة والسكون والمدة وضبط ورش الحركي:
  *    U+064B..U+0653 (ً ٌ ٍ َ ُ ِ ّ ْ ٓ) و U+0656..U+065F (ٖ ٗ ٞ)
- * 2) الصفر المستدير والقائم:
- *    U+06DF (۟ مثل ءَامَنُوا۟) و U+06E0 (۠ مثل أَنَا۠)
+ * 2) الصفر المستدير والقائم والسكون المصحفي (رأس الخاء):
+ *    U+06DF (۟ مثل ءَامَنُوا۟)، U+06E0 (۠ مثل أَنَا۠)، U+06E1 (ۡ مثل المُلۡكِ، آلِ عِمۡرَانَ)
  * 3) علامات الضبط والتجويد الصغيرة فوق/تحت الحروف:
  *    U+06E2 (ۢ الميم الصغيرة العلوية)، U+06E3 (ۣ السين السفلية)،
  *    U+06EA (۪ الإمالة/نقل ورش)، U+06EB (۫ الإشمام)، U+06EC (۬ التسهيل/وصل ورش)،
@@ -190,7 +212,7 @@ const REMOVABLE_DISPLAY_MARKS = new Set<number>([
   0x064b, 0x064c, 0x064d, 0x064e, 0x064f, 0x0650, 0x0651, 0x0652, 0x0653,
   0x0656, 0x0657, 0x0658, 0x0659, 0x065a, 0x065b, 0x065c, 0x065d, 0x065e, 0x065f,
   0x06d6, 0x06d7, 0x06d8, 0x06d9, 0x06da, 0x06db, 0x06dc,
-  0x06de, 0x06df, 0x06e0,
+  0x06de, 0x06df, 0x06e0, 0x06e1,
   0x06e2, 0x06e3,
   0x06e9, 0x06ea, 0x06eb, 0x06ec, 0x06ed,
 ]);

@@ -38,6 +38,10 @@ import {
   formatMappingChain,
   getWordTokenizationLabel,
 } from '../../utils/statisticalStandardsEngine';
+import {
+  formatLabQuranDisplayText,
+  getDefaultHideTashkeelForStandard,
+} from '../../utils/dotlessDisplay';
 import { ResearchCard } from '../ui/ResearchCard';
 import { ResearchButton } from '../ui/ResearchButton';
 import { LetterAssignmentEditor } from './LetterAssignmentEditor';
@@ -63,6 +67,8 @@ interface ResearcherSettingsViewProps {
   onOpenCreateCustomModal?: (sourceProfileId?: string) => void;
   initialSection?: ResearcherSectionId;
   globalStats?: Record<string, { totalOccurrences?: number } | undefined>;
+  hideTashkeel?: boolean;
+  onToggleHideTashkeel?: () => void;
 }
 
 const TABS: { id: ResearcherSectionId; label: string }[] = [
@@ -81,6 +87,8 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
   onOpenCreateCustomModal,
   initialSection = 'presets',
   globalStats = {},
+  hideTashkeel,
+  onToggleHideTashkeel,
 }) => {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
@@ -92,7 +100,9 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
     legacyCustomProfiles,
     hasActiveWorkingDraft,
     isBaselineActive,
+    isLaamAlifEnabled,
     setActiveProfileId,
+    toggleLaamAlif,
     createCustomProfile,
     renameCustomProfile,
     adoptLegacyProfile,
@@ -157,13 +167,8 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
     [activeProfile]
   );
 
-  const isLaamAlifEnabled = useMemo(
-    () =>
-      activeProfile.contextualRules.find(
-        (r) => r.id === 'rule_laam_alif' || r.type === 'laam_alif'
-      )?.enabled ?? false,
-    [activeProfile.contextualRules]
-  );
+  const effectiveHideTashkeel =
+    hideTashkeel ?? getDefaultHideTashkeelForStandard(activeProfile);
 
   const applyRulesUpdate = (
     updater: Parameters<typeof updateActiveProfileRules>[0],
@@ -311,35 +316,12 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
   };
 
   const handleToggleLaamAlif = () => {
-    const newEnabled = !isLaamAlifEnabled;
-    applyRulesUpdate((prev) => {
-      const existingRule = prev.contextualRules.find(
-        (r) => r.id === 'rule_laam_alif' || r.type === 'laam_alif'
-      );
-      const updatedRules = existingRule
-        ? prev.contextualRules.map((r) =>
-            r.id === 'rule_laam_alif' || r.type === 'laam_alif'
-              ? { ...r, enabled: newEnabled }
-              : r
-          )
-        : [
-            ...prev.contextualRules,
-            {
-              id: 'rule_laam_alif',
-              name: 'احتساب اللام ألف (لا) كوحدة مستقلة',
-              description:
-                'معاملة تسلسل اللام متبوعاً بالألف داخل نفس الكلمة كوحدة إحصائية مركبة واحدة (لا) تخصم من اللام والألف الأصليين',
-              type: 'laam_alif' as const,
-              enabled: newEnabled,
-              order: 4,
-            },
-          ];
-
-      return {
-        ...prev,
-        contextualRules: updatedRules,
-      };
-    }, 'تعذر تحديث قاعدة اللام ألف');
+    const result = toggleLaamAlif();
+    if (!result.success) {
+      setCycleAlert(result.error || 'تعذر تحديث قاعدة اللام ألف');
+      return;
+    }
+    setCycleAlert(null);
   };
 
   const handleCopyHash = () => {
@@ -364,13 +346,13 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
 
   return (
     <div
-      className="space-y-4 max-w-5xl mx-auto text-right font-sans-arabic"
+      className="space-y-4 max-w-5xl mx-auto text-right font-sans-arabic min-w-0"
       dir="rtl"
     >
       {/* Top Bar & Active Standard Status */}
       <ResearchCard padding="md" className="space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-3 flex-wrap min-w-0">
             <ResearchButton
               type="button"
               variant="secondary"
@@ -380,24 +362,47 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
             >
               العودة إلى الاستخدام المبسط
             </ResearchButton>
-            <div>
-              <h1 className="text-lg font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+            <div className="min-w-0">
+              <h1 className="text-lg font-bold font-heading text-[#1A5C5C] dark:text-[#C5A16A]">
                 الإعدادات المتقدمة للمعايير
               </h1>
             </div>
           </div>
 
-          {!isBaselineActive && (
-            <ResearchButton
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={resetToBaseline}
-              icon={<RotateCcw className="w-3.5 h-3.5" />}
-            >
-              استعادة المعيار الكانوني
-            </ResearchButton>
-          )}
+          <div className="flex items-center gap-2 flex-wrap min-w-0">
+            {onToggleHideTashkeel && (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={effectiveHideTashkeel}
+                aria-label="إخفاء التشكيل في نصوص المختبر"
+                onClick={onToggleHideTashkeel}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border text-xs font-medium cursor-pointer transition-colors ${
+                  effectiveHideTashkeel
+                    ? isDark
+                      ? 'bg-[#2B7470]/30 border-[#2B7470] text-[#79A9A0] font-bold'
+                      : 'bg-[#E8F1EF] border-[#1A5C5C]/45 text-[#1A5C5C] font-bold'
+                    : isDark
+                      ? 'border-[#33433F] text-[#B7C1BC] hover:bg-[#142825]'
+                      : 'border-[#DED8C9] bg-[#FAF8F2] text-[#53605E] hover:bg-[#F1ECE0]'
+                }`}
+              >
+                <span>إخفاء التشكيل: {effectiveHideTashkeel ? 'مفعّل' : 'معطّل'}</span>
+              </button>
+            )}
+
+            {!isBaselineActive && (
+              <ResearchButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={resetToBaseline}
+                icon={<RotateCcw className="w-3.5 h-3.5" />}
+              >
+                استعادة المعيار الكانوني
+              </ResearchButton>
+            )}
+          </div>
         </div>
 
         {/* Clean Unboxed Active Status Line */}
@@ -525,7 +530,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                     }}
                     placeholder="أدخل اسم المعيار المخصص..."
                     aria-label="اسم المعيار المخصص الجديد"
-                    className={`flex-1 min-w-[200px] p-2 rounded-[6px] border text-xs ${
+                    className={`flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] p-2 rounded-[6px] border text-xs ${
                       isDark
                         ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
                         : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
@@ -697,7 +702,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                                 }}
                                 aria-label="الاسم الجديد للمعيار"
                                 placeholder="اكتب الاسم الجديد..."
-                                className={`flex-1 min-w-[200px] p-1.5 rounded-[6px] border text-xs ${
+                                className={`flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] p-1.5 rounded-[6px] border text-xs ${
                                   isDark
                                     ? 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'
                                     : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
@@ -960,7 +965,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                                   setLegacyAdoptError(null);
                                 }}
                                 aria-label="تسمية المعيار المعتمد"
-                                className={`flex-1 min-w-[200px] p-1.5 rounded-[6px] border text-xs ${
+                                className={`flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] p-1.5 rounded-[6px] border text-xs ${
                                   isDark
                                     ? 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'
                                     : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
@@ -1068,14 +1073,14 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
               </p>
             </div>
 
-            <div className="overflow-x-auto rounded-[8px] border border-[#E8E2D6] dark:border-[#23302D]">
+            <div className="overflow-x-auto rounded-[8px] border border-[#E8E2D6] dark:border-[#23302D] min-w-0">
               <table className="w-full text-right text-xs">
                 <thead className="bg-[#F1ECE0] dark:bg-[#121C1B] border-b border-[#E8E2D6] dark:border-[#23302D] text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC]">
                   <tr>
-                    <th className="py-2.5 px-3">الرمز</th>
-                    <th className="py-2.5 px-3">الاسم والمثال</th>
-                    <th className="py-2.5 px-3">طريقة الاحتساب</th>
-                    <th className="py-2.5 px-3">الفئة المستهدفة</th>
+                    <th className="py-2 px-1.5 sm:px-3">الرمز</th>
+                    <th className="py-2 px-1.5 sm:px-3">الاسم والمثال</th>
+                    <th className="py-2 px-1.5 sm:px-3">طريقة الاحتساب</th>
+                    <th className="py-2 px-1.5 sm:px-3">الفئة المستهدفة</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E8E2D6] dark:divide-[#23302D]">
@@ -1097,24 +1102,30 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                       item.code,
                       activeProfile
                     );
+                    const isQuranicExample = item.example !== 'رسم مصحفي خاص';
+                    const formattedExample = isQuranicExample
+                      ? formatLabQuranDisplayText(item.example, effectiveHideTashkeel)
+                      : item.example;
                     return (
                       <tr
                         key={item.code}
                         className="hover:bg-[#1A5C5C]/5 dark:hover:bg-[#2B7470]/10"
                       >
-                        <td className="py-2.5 px-3 font-bold text-xl font-heading text-[#1A5C5C] dark:text-[#C5A16A]">
+                        <td className="py-2 px-1.5 sm:px-3 font-bold text-xl font-heading text-[#1A5C5C] dark:text-[#C5A16A]">
                           {item.code}
                         </td>
-                        <td className="py-2.5 px-3">
+                        <td className="py-2 px-1.5 sm:px-3 min-w-0">
                           <div className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
                             {item.name}
                           </div>
                           <div className="text-[11px] text-[#7B8885] dark:text-[#7D8C87]">
-                            {item.example} ·{' '}
-                            <span className="font-mono">{item.hex}</span>
+                            <span className={isQuranicExample ? 'font-quran text-xs' : ''}>
+                              {formattedExample}
+                            </span>{' '}
+                            · <span className="font-mono">{item.hex}</span>
                           </div>
                         </td>
-                        <td className="py-2.5 px-3">
+                        <td className="py-2 px-1.5 sm:px-3">
                           <select
                             value={rule.action}
                             aria-label={`طريقة احتساب ${item.name}`}
@@ -1123,7 +1134,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                                 action: e.target.value as StatisticalActionType,
                               })
                             }
-                            className={`p-1.5 rounded-[6px] border text-xs cursor-pointer ${
+                            className={`w-full min-w-0 max-w-[135px] sm:max-w-[200px] p-1 sm:p-1.5 rounded-[6px] border text-[11px] sm:text-xs cursor-pointer ${
                               isDark
                                 ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
                                 : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
@@ -1140,9 +1151,9 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                             </option>
                           </select>
                         </td>
-                        <td className="py-2.5 px-3">
+                        <td className="py-2 px-1.5 sm:px-3">
                           {rule.action !== 'exclude' ? (
-                            <div className="space-y-1">
+                            <div className="space-y-1 min-w-0">
                               <select
                                 value={rule.targetCategoryId || defaultTarget}
                                 aria-label={`الفئة المستهدفة لـ ${item.name}`}
@@ -1151,7 +1162,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                                     targetCategoryId: e.target.value,
                                   })
                                 }
-                                className={`p-1.5 rounded-[6px] border text-xs font-medium cursor-pointer ${
+                                className={`w-full min-w-0 max-w-[125px] sm:max-w-[190px] p-1 sm:p-1.5 rounded-[6px] border text-[11px] sm:text-xs font-medium cursor-pointer ${
                                   isDark
                                     ? 'bg-[#142825] border-[#33433F] text-[#C5A16A]'
                                     : 'bg-[#FFFFFF] border-[#DED8C9] text-[#1A5C5C]'
@@ -1206,7 +1217,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
             <div className="divide-y divide-[#E8E2D6] dark:divide-[#23302D] border border-[#E8E2D6] dark:border-[#23302D] rounded-[8px]">
               {/* 1. Taa Marbuta */}
               <div className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div className="space-y-1 max-w-xl">
+                <div className="space-y-1 max-w-xl min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="text-lg font-heading font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
                       ة
@@ -1216,7 +1227,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                     </h3>
                   </div>
                   <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
-                    تظهر في أواخر الكلمات (مثل: رَحْمَة). يمكنك عدّها مع التاء (حسب الوصل)، أو مع الهاء (حسب الوقف)، أو فصلها في فئة مستقلة.
+                    تظهر في أواخر الكلمات (مثل: <span className="font-quran">{formatLabQuranDisplayText('رَحْمَة', effectiveHideTashkeel)}</span>). يمكنك عدّها مع التاء (حسب الوصل)، أو مع الهاء (حسب الوقف)، أو فصلها في فئة مستقلة.
                   </p>
                 </div>
                 <select
@@ -1230,7 +1241,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                       targetCategoryId: e.target.value,
                     })
                   }
-                  className={`p-2 rounded-[6px] border text-xs font-medium cursor-pointer shrink-0 md:w-72 ${
+                  className={`p-2 rounded-[6px] border text-xs font-medium cursor-pointer w-full max-w-full min-w-0 md:w-72 shrink-0 ${
                     isDark
                       ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
                       : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
@@ -1244,7 +1255,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
 
               {/* 2. Dagger Alif */}
               <div className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div className="space-y-1 max-w-xl">
+                <div className="space-y-1 max-w-xl min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="text-lg font-heading font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
                       ٰ
@@ -1254,7 +1265,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                     </h3>
                   </div>
                   <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
-                    الألف الصغيرة فوق الكلمات مثل «مَٰلِكِ» و«ٱلرَّحْمَٰنِ». استبعادها يُبقي العدد مطابقاً لمرسوم الخط، واحتسابها يضيفها لرصيد حرف الألف.
+                    الألف الصغيرة فوق الكلمات مثل «<span className="font-quran">{formatLabQuranDisplayText('مَٰلِكِ', effectiveHideTashkeel)}</span>» و«<span className="font-quran">{formatLabQuranDisplayText('ٱلرَّحْمَٰنِ', effectiveHideTashkeel)}</span>». استبعادها يُبقي العدد مطابقاً لمرسوم الخط، واحتسابها يضيفها لرصيد حرف الألف.
                   </p>
                 </div>
                 <select
@@ -1279,7 +1290,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                       });
                     }
                   }}
-                  className={`p-2 rounded-[6px] border text-xs font-medium cursor-pointer shrink-0 md:w-72 ${
+                  className={`p-2 rounded-[6px] border text-xs font-medium cursor-pointer w-full max-w-full min-w-0 md:w-72 shrink-0 ${
                     isDark
                       ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
                       : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
@@ -1294,7 +1305,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
 
               {/* 3. Sila Marks */}
               <div className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div className="space-y-1 max-w-xl">
+                <div className="space-y-1 max-w-xl min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="text-lg font-heading font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
                       ۥ ۦ
@@ -1304,10 +1315,10 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                     </h3>
                   </div>
                   <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
-                    الواو والياء الصغيرتان في الرسم العثماني: عند التفعيل تُستبعد صلة الضمير الطرفية (مثل: لَهُۥ) مع بقاء الحروف الصغيرة الأصلية داخل الكلمة (مثل: دَاوُۥدَ).
+                    الواو والياء الصغيرتان في الرسم العثماني: عند التفعيل تُستبعد صلة الضمير الطرفية (مثل: <span className="font-quran">{formatLabQuranDisplayText('لَهُۥ', effectiveHideTashkeel)}</span>) مع بقاء الحروف الصغيرة الأصلية داخل الكلمة (مثل: <span className="font-quran">{formatLabQuranDisplayText('دَاوُۥدَ', effectiveHideTashkeel)}</span>).
                   </p>
                 </div>
-                <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-[#0F1419] dark:text-[#F4F0E7] shrink-0">
+                <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-[#0F1419] dark:text-[#F4F0E7] min-w-0">
                   <input
                     type="checkbox"
                     checked={
@@ -1337,7 +1348,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
 
               {/* 4. Alif Maqsura */}
               <div className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div className="space-y-1 max-w-xl">
+                <div className="space-y-1 max-w-xl min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="text-lg font-heading font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
                       ى
@@ -1347,7 +1358,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                     </h3>
                   </div>
                   <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
-                    الياء غير المنقوطة في نهاية الكلمة (مثل: هَدَىٰ، مُوسَىٰ). تُحسب في الكانوني مع الياء حسب رسمها، ويمكن إسنادها للألف حسب نطقها أو إفرادها.
+                    الياء غير المنقوطة في نهاية الكلمة (مثل: <span className="font-quran">{formatLabQuranDisplayText('هَدَىٰ، مُوسَىٰ', effectiveHideTashkeel)}</span>). تُحسب في الكانوني مع الياء حسب رسمها، ويمكن إسنادها للألف حسب نطقها أو إفرادها.
                   </p>
                 </div>
                 <select
@@ -1361,7 +1372,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                       targetCategoryId: e.target.value,
                     })
                   }
-                  className={`p-2 rounded-[6px] border text-xs font-medium cursor-pointer shrink-0 md:w-72 ${
+                  className={`p-2 rounded-[6px] border text-xs font-medium cursor-pointer w-full max-w-full min-w-0 md:w-72 shrink-0 ${
                     isDark
                       ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
                       : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
@@ -1460,7 +1471,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                     كل كتلة مكتوبة بين مسافتين تُحسب كلمة واحدة كما هي في المصحف.
                   </p>
                   <p className="text-[11px] text-[#7B8885] dark:text-[#7D8C87] pt-0.5">
-                    مثال: «وَبِالْحَقِّ» ← كلمة واحدة (1)
+                    مثال: «<span className="font-quran">{formatLabQuranDisplayText('وَبِالْحَقِّ', effectiveHideTashkeel)}</span>» ← كلمة واحدة (1)
                   </p>
                 </div>
               </label>
@@ -1497,15 +1508,15 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                   }}
                   className="mt-1 text-[#1A5C5C]"
                 />
-                <div className="space-y-1 flex-1">
+                <div className="space-y-1 flex-1 min-w-0">
                   <span className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7] block">
                     فصل واو العطف فقط
                   </span>
                   <p className="text-xs text-[#53605E] dark:text-[#B7C1BC]">
-                    تُفصل واو العطف الزائدة في أول الكلمة كوحدة مستقلة، مع إبقاء الواو الأصلية (مثل: وَلَد، وَعْد) دون فصل.
+                    تُفصل واو العطف الزائدة في أول الكلمة كوحدة مستقلة، مع إبقاء الواو الأصلية (مثل: {formatLabQuranDisplayText('وَلَد، وَعْد', effectiveHideTashkeel)}) دون فصل.
                   </p>
                   <p className="text-[11px] text-[#7B8885] dark:text-[#7D8C87] pt-0.5">
-                    مثال: «وَبِالْحَقِّ» ← «وَ» + «بِالْحَقِّ» (وحدتان)
+                    مثال: «<span className="font-quran">{formatLabQuranDisplayText('وَبِالْحَقِّ', effectiveHideTashkeel)}</span>» ← «<span className="font-quran">{formatLabQuranDisplayText('وَ', effectiveHideTashkeel)}</span>» + «<span className="font-quran">{formatLabQuranDisplayText('بِالْحَقِّ', effectiveHideTashkeel)}</span>» (وحدتان)
                   </p>
                 </div>
               </label>
@@ -1542,7 +1553,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                   }}
                   className="mt-1 text-[#1A5C5C]"
                 />
-                <div className="space-y-1 flex-1">
+                <div className="space-y-1 flex-1 min-w-0">
                   <span className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7] block">
                     الفصل الصرفي للحروف الوظيفية
                   </span>
@@ -1550,7 +1561,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                     يفصل واو العطف وحروف الجر واللواصق المتصلة (مثل الباء واللام) لتُعدّ كوحدات لغوية مستقلة.
                   </p>
                   <p className="text-[11px] text-[#7B8885] dark:text-[#7D8C87] pt-0.5">
-                    مثال: «وَبِالْحَقِّ» ← «وَ» + «بِ» + «الْحَقِّ» (3 وحدات)
+                    مثال: «<span className="font-quran">{formatLabQuranDisplayText('وَبِالْحَقِّ', effectiveHideTashkeel)}</span>» ← «<span className="font-quran">{formatLabQuranDisplayText('وَ', effectiveHideTashkeel)}</span>» + «<span className="font-quran">{formatLabQuranDisplayText('بِ', effectiveHideTashkeel)}</span>» + «<span className="font-quran">{formatLabQuranDisplayText('الْحَقِّ', effectiveHideTashkeel)}</span>» (3 وحدات)
                   </p>
                 </div>
               </label>
@@ -1610,7 +1621,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
               {categorizedList.map(({ cat, resolution, isForwarded }) => (
                 <div
                   key={cat.id}
-                  className={`p-3 rounded-[6px] border flex items-center justify-between gap-2 ${
+                  className={`p-3 rounded-[6px] border flex flex-wrap items-center justify-between gap-2 min-w-0 ${
                     isForwarded
                       ? 'border-dashed border-[#B8935F]/50 dark:border-[#C5A16A]/45 bg-[#F7F2E8]/60 dark:bg-[#262118]/70'
                       : isDark
@@ -1632,7 +1643,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                     </div>
                   </div>
 
-                  <div className="text-left shrink-0">
+                  <div className="text-left min-w-0 max-w-full">
                     {isForwarded ? (
                       <div className="text-[11px] font-medium text-[#8C6B37] dark:text-[#C5A16A]">
                         ← {resolution.terminalCategory?.symbol} (

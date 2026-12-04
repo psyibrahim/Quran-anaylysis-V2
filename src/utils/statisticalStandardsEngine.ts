@@ -566,6 +566,61 @@ export function reconcileProfileCategories(profile: StatisticalStandardProfile):
   return Array.from(map.values()).sort((a, b) => a.orderIndex - b.orderIndex);
 }
 
+/**
+ * Single source of truth check for whether Laam-Alif (لا) is counted
+ * as an independent statistical unit in the given profile.
+ */
+export function isLaamAlifRuleEnabled(
+  profile?: Pick<StatisticalStandardProfile, 'contextualRules'> | null
+): boolean {
+  return Boolean(
+    profile?.contextualRules?.find(
+      (r) => r.id === 'rule_laam_alif' || r.type === 'laam_alif'
+    )?.enabled
+  );
+}
+
+/**
+ * Returns a copy of the profile with rule_laam_alif enabled or disabled,
+ * and reconciles categories so لا is added or pruned cleanly.
+ */
+export function withLaamAlifRuleEnabled(
+  profile: StatisticalStandardProfile,
+  enabled: boolean
+): StatisticalStandardProfile {
+  const existingRule = profile.contextualRules?.find(
+    (r) => r.id === 'rule_laam_alif' || r.type === 'laam_alif'
+  );
+  const nextContextualRules = existingRule
+    ? profile.contextualRules.map((r) =>
+        r.id === 'rule_laam_alif' || r.type === 'laam_alif'
+          ? { ...r, enabled }
+          : r
+      )
+    : [
+        ...(profile.contextualRules || []),
+        {
+          id: 'rule_laam_alif',
+          name: 'احتساب اللام ألف (لا) كوحدة مستقلة',
+          description:
+            'معاملة تسلسل اللام متبوعاً بالألف داخل نفس الكلمة كوحدة إحصائية مركبة واحدة (لا) تخصم من اللام والألف الأصليين',
+          type: 'laam_alif' as const,
+          enabled,
+          order: 4,
+        },
+      ];
+
+  const draft: StatisticalStandardProfile = {
+    ...profile,
+    contextualRules: nextContextualRules,
+  };
+
+  return {
+    ...draft,
+    categories: reconcileProfileCategories(draft),
+  };
+}
+
 // ============================================================================
 // 2. BASELINE MAPPING RULES (Matches legacy scripts/quran_normalization.cjs)
 // ============================================================================

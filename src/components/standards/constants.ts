@@ -133,3 +133,47 @@ export function getProfileOriginLabel(
   if (profile.isBuiltIn) return 'معيار مرجعي جاهز';
   return 'معيار مخصص';
 }
+
+export type StandardKind = 'default' | 'dotless' | 'custom' | 'preset';
+
+export interface StandardDisplayMeta {
+  kind: StandardKind;
+  displayName: string;
+  shortLabel: string;
+  typeLabel: string;
+}
+
+export function getStandardDisplayMeta(
+  profile: StatisticalStandardProfile
+): StandardDisplayMeta {
+  if (profile.id === 'preset_baseline_28') {
+    return {
+      kind: 'default',
+      displayName: 'المعيار الافتراضي',
+      shortLabel: 'الافتراضي',
+      typeLabel: 'افتراضي',
+    };
+  }
+  if (profile.id === 'preset_dotless_categories') {
+    return {
+      kind: 'dotless',
+      displayName: 'معيار بدون تنقيط',
+      shortLabel: 'بدون تنقيط',
+      typeLabel: 'بدون تنقيط',
+    };
+  }
+  if (!profile.isBuiltIn) {
+    return {
+      kind: 'custom',
+      displayName: profile.name,
+      shortLabel: profile.name,
+      typeLabel: 'معيار مخصص',
+    };
+  }
+  return {
+    kind: 'preset',
+    displayName: profile.name,
+    shortLabel: profile.name,
+    typeLabel: 'معيار متقدم',
+  };
+}

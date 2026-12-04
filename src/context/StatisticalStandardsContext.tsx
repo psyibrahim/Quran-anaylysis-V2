@@ -23,7 +23,9 @@ import {
   saveStoredStandards,
   reconcileProfileCategories,
   isExplicitUserCustomProfile,
-  isLegacyOrAutoCustomProfile
+  isLegacyOrAutoCustomProfile,
+  isLaamAlifRuleEnabled,
+  withLaamAlifRuleEnabled
 } from '../utils/statisticalStandardsEngine';
 
 export interface ProfileMutationResult {
@@ -51,7 +53,9 @@ interface StatisticalStandardsContextType {
   workingDrafts: Record<string, StatisticalStandardProfile>;
   hasActiveWorkingDraft: boolean;
   isBaselineActive: boolean;
+  isLaamAlifEnabled: boolean;
   setActiveProfileId: (id: string) => void;
+  toggleLaamAlif: (nextEnabled?: boolean) => ProfileMutationResult;
   createCustomProfile: (input: CreateCustomProfileInput) => ProfileMutationResult;
   renameCustomProfile: (id: string, newName: string, newDescription?: string) => ProfileMutationResult;
   adoptLegacyProfile: (id: string, newName: string) => ProfileMutationResult;
@@ -172,6 +176,11 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
     activeProfile.id === BASELINE_STANDARD_PROFILE.id &&
     activeProfile.hash === BASELINE_STANDARD_PROFILE.hash;
 
+  const isLaamAlifEnabled = useMemo(
+    () => isLaamAlifRuleEnabled(activeProfile),
+    [activeProfile]
+  );
+
   // Persist whenever activeProfileId, customProfiles, or workingDrafts change
   useEffect(() => {
     const hasDrafts = Object.keys(workingDrafts).length > 0;
@@ -206,11 +215,15 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
     const existingIds = new Set(all.map(p => p.id));
 
     let source: StatisticalStandardProfile | undefined = input.sourceProfile;
-    const sourceId = input.sourceProfileId || activeProfileIdRef.current;
+    const sourceId = input.sourceProfile
+      ? input.sourceProfile.id
+      : (input.sourceProfileId || activeProfileIdRef.current);
+    let consumedWorkingDraftId: string | null = null;
 
     if (!source) {
       if (builtInIds.has(sourceId) && workingDraftsRef.current[sourceId]) {
         source = workingDraftsRef.current[sourceId];
+        consumedWorkingDraftId = sourceId;
       } else {
         source = all.find(p => p.id === sourceId) || BASELINE_STANDARD_PROFILE;
       }
@@ -234,9 +247,9 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
 
     // If created from a built-in base currently carrying temporary working edits,
     // clear that temporary working draft so returning to the built-in gives its clean default.
-    if (builtInIds.has(sourceId) && workingDraftsRef.current[sourceId]) {
+    if (consumedWorkingDraftId && workingDraftsRef.current[consumedWorkingDraftId]) {
       const nextDrafts = { ...workingDraftsRef.current };
-      delete nextDrafts[sourceId];
+      delete nextDrafts[consumedWorkingDraftId];
       workingDraftsRef.current = nextDrafts;
       setWorkingDrafts(nextDrafts);
     }
@@ -500,6 +513,14 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
     return { success: true, profileId: finalProfile.id };
   }, [builtIns]);
 
+  const toggleLaamAlif = useCallback((nextEnabled?: boolean): ProfileMutationResult => {
+    return updateActiveProfileRules((prev) => {
+      const targetEnabled =
+        typeof nextEnabled === 'boolean' ? nextEnabled : !isLaamAlifRuleEnabled(prev);
+      return withLaamAlifRuleEnabled(prev, targetEnabled);
+    });
+  }, [updateActiveProfileRules]);
+
   const resetWorkingDraft = useCallback((builtInId?: string) => {
     const targetId = builtInId || activeProfileIdRef.current;
     if (!workingDraftsRef.current[targetId]) return;
@@ -594,7 +615,9 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
     workingDrafts,
     hasActiveWorkingDraft,
     isBaselineActive,
+    isLaamAlifEnabled,
     setActiveProfileId,
+    toggleLaamAlif,
     createCustomProfile,
     renameCustomProfile,
     adoptLegacyProfile,
@@ -618,7 +641,9 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
     workingDrafts,
     hasActiveWorkingDraft,
     isBaselineActive,
+    isLaamAlifEnabled,
     setActiveProfileId,
+    toggleLaamAlif,
     createCustomProfile,
     renameCustomProfile,
     adoptLegacyProfile,

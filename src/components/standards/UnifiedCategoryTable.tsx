@@ -32,12 +32,21 @@ import { ALL_LETTERS_ASSIGNMENT_LIST, LetterAssignmentItem } from './constants';
 
 export type UnifiedSortMode = 'count_desc' | 'count_asc' | 'alphabetical';
 
+interface ChainStepNode {
+  id: string;
+  symbol: string;
+  label: string;
+  role: 'origin' | 'direct' | 'intermediate' | 'terminal';
+}
+
 interface AssignedLetterEntry {
   item: LetterAssignmentItem;
   currentCatId: string;
   resetTargetCatId: string;
   isModified: boolean;
   isChained: boolean;
+  chain: string[];
+  chainNodes: ChainStepNode[];
   terminalSymbol: string;
   terminalLabel: string;
 }
@@ -95,6 +104,19 @@ export const UnifiedCategoryTable: React.FC<UnifiedCategoryTableProps> = ({
     return getBuiltInProfiles().find((b) => b.id === activeProfile.id) || null;
   }, [activeProfile.isBuiltIn, activeProfile.id]);
 
+  const categoryLookup = useMemo(() => {
+    const lookup = new Map<string, StatisticalCategory>();
+    for (const cat of activeProfile.categories || []) {
+      lookup.set(cat.id, cat);
+    }
+    for (const cat of availableCategories) {
+      if (!lookup.has(cat.id)) {
+        lookup.set(cat.id, cat);
+      }
+    }
+    return lookup;
+  }, [activeProfile.categories, availableCategories]);
+
   // Map every assignable letter to its resolved terminal category directly from engine
   const lettersByTerminalCat = useMemo(() => {
     const map = new Map<string, AssignedLetterEntry[]>();
@@ -114,12 +136,45 @@ export const UnifiedCategoryTable: React.FC<UnifiedCategoryTableProps> = ({
         : item.defaultCat;
       const isModified = currentCatId !== resetTargetCatId;
 
+      const rawChain =
+        resolution.chain && resolution.chain.length > 0
+          ? resolution.chain
+          : [item.code, terminalCatId];
+      const lastIdx = rawChain.length - 1;
+      const chainNodes: ChainStepNode[] = rawChain.map((nodeId, idx) => {
+        if (idx === 0) {
+          return {
+            id: nodeId,
+            symbol: item.code,
+            label: item.name,
+            role: 'origin',
+          };
+        }
+        const cat =
+          categoryLookup.get(nodeId) ||
+          (idx === lastIdx ? resolution.terminalCategory : undefined);
+        const role: ChainStepNode['role'] =
+          idx === lastIdx
+            ? 'terminal'
+            : idx === 1
+              ? 'direct'
+              : 'intermediate';
+        return {
+          id: nodeId,
+          symbol: cat?.symbol || nodeId,
+          label: cat?.label || nodeId,
+          role,
+        };
+      });
+
       const entry: AssignedLetterEntry = {
         item,
         currentCatId,
         resetTargetCatId,
         isModified,
         isChained: resolution.isChained,
+        chain: rawChain,
+        chainNodes,
         terminalSymbol: resolution.terminalCategory?.symbol || terminalCatId,
         terminalLabel: resolution.terminalCategory?.label || terminalCatId,
       };
@@ -133,7 +188,7 @@ export const UnifiedCategoryTable: React.FC<UnifiedCategoryTableProps> = ({
     }
 
     return map;
-  }, [activeProfile, builtInOriginProfile]);
+  }, [activeProfile, builtInOriginProfile, categoryLookup]);
 
   const invalidSearchMessage = useMemo(() => {
     if (!searchQuery.trim()) return null;
@@ -323,9 +378,9 @@ export const UnifiedCategoryTable: React.FC<UnifiedCategoryTableProps> = ({
           لا توجد فئات أو حروف مطابقة للبحث الحالي.
         </div>
       ) : (
-        <div className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] overflow-hidden">
+        <div className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] overflow-hidden min-w-0">
           {/* Desktop Column Header */}
-          <div className="hidden md:grid md:grid-cols-[2.75rem_minmax(130px,0.9fr)_minmax(260px,2.3fr)_minmax(145px,0.9fr)] gap-3 px-3.5 py-2.5 bg-[#F1ECE0] dark:bg-[#121C1B] border-b border-[#DED8C9] dark:border-[#33433F] text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC]">
+          <div className="hidden md:grid md:grid-cols-[2.25rem_minmax(92px,0.85fr)_minmax(0,2.2fr)_minmax(118px,0.9fr)] gap-2.5 lg:gap-3 px-3 sm:px-3.5 py-2.5 bg-[#F1ECE0] dark:bg-[#121C1B] border-b border-[#DED8C9] dark:border-[#33433F] text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC]">
             <span>#</span>
             <span>الفئة</span>
             <span>الحروف المسندة وتعديل الإسناد</span>
@@ -344,7 +399,7 @@ export const UnifiedCategoryTable: React.FC<UnifiedCategoryTableProps> = ({
                 <div
                   key={row.category.id}
                   data-category-row={row.category.id}
-                  className={`px-3.5 py-2.5 grid grid-cols-1 md:grid-cols-[2.75rem_minmax(130px,0.9fr)_minmax(260px,2.3fr)_minmax(145px,0.9fr)] gap-2.5 md:gap-3 items-start transition-colors ${
+                  className={`px-3 sm:px-3.5 py-2.5 grid grid-cols-1 md:grid-cols-[2.25rem_minmax(92px,0.85fr)_minmax(0,2.2fr)_minmax(118px,0.9fr)] gap-2.5 lg:gap-3 items-start transition-colors min-w-0 ${
                     hasModified
                       ? 'bg-[#E8F1EF]/35 dark:bg-[#183130]/45'
                       : isDark
@@ -353,17 +408,17 @@ export const UnifiedCategoryTable: React.FC<UnifiedCategoryTableProps> = ({
                   }`}
                 >
                   {/* Rank (Desktop) */}
-                  <div className="hidden md:block pt-1 font-mono tabular-nums text-[11px] text-[#7B8885] dark:text-[#7D8C87]">
+                  <div className="hidden md:block pt-1 font-mono tabular-nums text-[11px] text-[#7B8885] dark:text-[#7D8C87] min-w-0">
                     {idx + 1}
                   </div>
 
                   {/* Category Identity + Compact Mobile Metrics */}
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center justify-between gap-2 min-w-0">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span className="md:hidden font-mono tabular-nums text-[11px] text-[#7B8885] dark:text-[#7D8C87]">
                         {idx + 1}.
                       </span>
-                      <span className="w-8 text-center text-2xl font-bold font-heading leading-none text-[#1A5C5C] dark:text-[#C5A16A] shrink-0">
+                      <span className="min-w-9 px-0.5 text-center text-2xl font-bold font-heading leading-none text-[#1A5C5C] dark:text-[#C5A16A] shrink-0">
                         {row.category.symbol}
                       </span>
                       <div className="min-w-0">
@@ -413,91 +468,159 @@ export const UnifiedCategoryTable: React.FC<UnifiedCategoryTableProps> = ({
                           resetTargetCatId,
                           isModified,
                           isChained,
-                          terminalSymbol,
+                          chainNodes,
+                          terminalLabel,
                         }) => {
                           const isSelected = selectedLetters.includes(item.code);
+                          const showChain = isModified || isChained;
+                          const chainAriaText = chainNodes
+                            .map((n) => `${n.symbol} (${n.label})`)
+                            .join(' ← ');
+
                           return (
                             <div
                               key={item.code}
-                              className={`flex flex-wrap items-center gap-1.5 px-2 py-1 rounded-[6px] border text-xs transition-colors ${
+                              className={`max-w-full flex flex-col gap-1.5 px-2 py-1.5 rounded-[6px] border text-xs transition-colors ${
                                 isSelected
                                   ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#E8F1EF] dark:bg-[#183130]'
-                                  : isModified
-                                    ? 'border-[#1A5C5C]/45 dark:border-[#79A9A0]/45 bg-[#E8F1EF]/70 dark:bg-[#183130]/75'
+                                  : showChain
+                                    ? 'border-[#1A5C5C]/45 dark:border-[#79A9A0]/45 bg-[#E8F1EF]/65 dark:bg-[#183130]/75'
                                     : isDark
                                       ? 'border-[#23302D] bg-[#142825]/70'
                                       : 'border-[#E8E2D6] bg-[#FFFFFF]'
                               }`}
                             >
-                              <button
-                                type="button"
-                                onClick={() => toggleSelectLetter(item.code)}
-                                className="p-0.5 rounded-[4px] text-[#7B8885] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] cursor-pointer shrink-0"
-                                title="تحديد الحرف للإجراء الجماعي"
-                                aria-label={`تحديد حرف ${item.name}`}
-                                aria-pressed={isSelected}
-                              >
-                                {isSelected ? (
-                                  <CheckSquare className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A]" />
-                                ) : (
-                                  <Square className="w-3.5 h-3.5" />
-                                )}
-                              </button>
-
-                              <span className="font-heading font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A]">
-                                {item.code}
-                              </span>
-                              <span className="text-[11px] font-medium text-[#0F1419] dark:text-[#F4F0E7]">
-                                {item.name}
-                              </span>
-
-                              {isModified && (
-                                <span className="text-[10px] font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
-                                  · معدّل
-                                </span>
-                              )}
-
-                              {isChained && (
-                                <span className="text-[10px] text-[#8C6B37] dark:text-[#C5A16A]">
-                                  ← {terminalSymbol}
-                                </span>
-                              )}
-
-                              <select
-                                value={currentCatId}
-                                onChange={(e) =>
-                                  onUpdateRule(item.code, {
-                                    targetCategoryId: e.target.value,
-                                  })
-                                }
-                                aria-label={`إسناد حرف ${item.name}`}
-                                className={`py-0.5 px-1.5 rounded-[5px] text-[11px] font-medium border cursor-pointer ${
-                                  isDark
-                                    ? 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'
-                                    : 'bg-[#FAF8F2] border-[#DED8C9] text-[#0F1419]'
-                                }`}
-                              >
-                                {availableCategories.map((cat) => (
-                                  <option key={cat.id} value={cat.id}>
-                                    {cat.symbol} — {cat.label}
-                                  </option>
-                                ))}
-                              </select>
-
-                              {isModified && (
+                              <div className="flex flex-wrap items-center gap-1.5">
                                 <button
                                   type="button"
-                                  onClick={() =>
+                                  onClick={() => toggleSelectLetter(item.code)}
+                                  className="p-0.5 rounded-[4px] text-[#7B8885] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] cursor-pointer shrink-0"
+                                  title="تحديد الحرف للإجراء الجماعي"
+                                  aria-label={`تحديد حرف ${item.name}`}
+                                  aria-pressed={isSelected}
+                                >
+                                  {isSelected ? (
+                                    <CheckSquare className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A]" />
+                                  ) : (
+                                    <Square className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+
+                                <span className="font-heading font-bold text-sm text-[#1A5C5C] dark:text-[#C5A16A]">
+                                  {item.code}
+                                </span>
+                                <span className="text-[11px] font-medium text-[#0F1419] dark:text-[#F4F0E7]">
+                                  {item.name}
+                                </span>
+
+                                <select
+                                  value={currentCatId}
+                                  onChange={(e) =>
                                     onUpdateRule(item.code, {
-                                      targetCategoryId: resetTargetCatId,
+                                      targetCategoryId: e.target.value,
                                     })
                                   }
-                                  className="p-0.5 rounded-[4px] text-[#7B8885] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] cursor-pointer"
-                                  title="استعادة الإسناد الافتراضي"
-                                  aria-label={`استعادة حرف ${item.name}`}
+                                  aria-label={`إسناد حرف ${item.name}`}
+                                  className={`py-0.5 px-1.5 rounded-[5px] text-[11px] font-medium border cursor-pointer max-w-full min-w-0 ${
+                                    isDark
+                                      ? 'bg-[#121C1B] border-[#33433F] text-[#F4F0E7]'
+                                      : 'bg-[#FAF8F2] border-[#DED8C9] text-[#0F1419]'
+                                  }`}
                                 >
-                                  <RotateCcw className="w-3 h-3" />
-                                </button>
+                                  {availableCategories.map((cat) => (
+                                    <option key={cat.id} value={cat.id}>
+                                      {cat.symbol} — {cat.label}
+                                    </option>
+                                  ))}
+                                </select>
+
+                                {isModified && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onUpdateRule(item.code, {
+                                        targetCategoryId: resetTargetCatId,
+                                      })
+                                    }
+                                    className="p-0.5 rounded-[4px] text-[#7B8885] hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] cursor-pointer"
+                                    title="استعادة الإسناد الافتراضي"
+                                    aria-label={`استعادة حرف ${item.name}`}
+                                  >
+                                    <RotateCcw className="w-3 h-3" />
+                                  </button>
+                                )}
+                              </div>
+
+                              {showChain && (
+                                <div
+                                  data-assignment-chain={item.code}
+                                  aria-label={`سلسلة الإسناد: ${chainAriaText} — الفئة النهائية: ${terminalLabel}`}
+                                  className="flex flex-wrap items-center gap-1 pt-0.5 border-t border-[#DED8C9]/70 dark:border-[#2E4542]/70"
+                                >
+                                  {chainNodes.map((node, nodeIdx) => {
+                                    const roleBadgeClass =
+                                      node.role === 'origin'
+                                        ? isDark
+                                          ? 'border-[#33433F] bg-[#121C1B] text-[#F4F0E7] font-bold'
+                                          : 'border-[#DED8C9] bg-[#FAF8F2] text-[#0F1419] font-bold'
+                                        : node.role === 'terminal'
+                                          ? isDark
+                                            ? 'border-[#C5A16A]/60 bg-[#C5A16A]/15 text-[#C5A16A] font-bold'
+                                            : 'border-[#1A5C5C]/50 bg-[#1A5C5C]/10 text-[#1A5C5C] font-bold'
+                                          : node.role === 'direct'
+                                            ? isDark
+                                              ? 'border-[#33433F] bg-[#142825] text-[#B7C1BC]'
+                                              : 'border-[#DED8C9] bg-[#F1ECE0]/80 text-[#53605E]'
+                                            : isDark
+                                              ? 'border-dashed border-[#C5A16A]/45 bg-transparent text-[#B7C1BC]'
+                                              : 'border-dashed border-[#B8935F]/55 bg-transparent text-[#53605E]';
+
+                                    const roleHint =
+                                      node.role === 'origin'
+                                        ? 'الأصل'
+                                        : node.role === 'direct'
+                                          ? 'مباشر'
+                                          : node.role === 'intermediate'
+                                            ? 'وسيط'
+                                            : 'النهائية';
+
+                                    const nodeTitle =
+                                      node.role === 'origin'
+                                        ? `الحرف الأصلي: ${node.symbol} (${node.label})`
+                                        : node.role === 'direct'
+                                          ? `الإسناد المباشر: ${node.symbol} (${node.label})`
+                                          : node.role === 'intermediate'
+                                            ? `إحالة وسيطة: ${node.symbol} (${node.label})`
+                                            : `الفئة النهائية المستقبِلة للعدّ: ${node.symbol} (${node.label})`;
+
+                                    return (
+                                      <React.Fragment key={`${node.id}-${nodeIdx}`}>
+                                        {nodeIdx > 0 && (
+                                          <span
+                                            aria-hidden="true"
+                                            className="text-[10px] text-[#7B8885] dark:text-[#7D8C87] select-none"
+                                          >
+                                            ←
+                                          </span>
+                                        )}
+                                        <span
+                                          data-chain-role={node.role}
+                                          title={nodeTitle}
+                                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] border text-[11px] leading-tight shrink-0 ${roleBadgeClass}`}
+                                        >
+                                          <span className="font-heading text-xs leading-none">
+                                            {node.symbol}
+                                          </span>
+                                          <span className="text-[9.5px] font-normal opacity-85">
+                                            {node.role === 'terminal'
+                                              ? 'الفئة النهائية'
+                                              : roleHint}
+                                          </span>
+                                        </span>
+                                      </React.Fragment>
+                                    );
+                                  })}
+                                </div>
                               )}
                             </div>
                           );
@@ -507,8 +630,8 @@ export const UnifiedCategoryTable: React.FC<UnifiedCategoryTableProps> = ({
                   </div>
 
                   {/* Desktop Frequency + Percentage */}
-                  <div className="hidden md:block space-y-1 pt-0.5">
-                    <div className="flex items-baseline justify-between gap-2">
+                  <div className="hidden md:block space-y-1 pt-0.5 min-w-0">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                       <strong className="font-mono tabular-nums text-sm text-[#1A5C5C] dark:text-[#C5A16A]">
                         {formatStatValue(row.count)}
                       </strong>

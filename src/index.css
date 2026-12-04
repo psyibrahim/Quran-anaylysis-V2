@@ -21,8 +21,9 @@
   font-display: swap;
 }
 
-/* Tailwind: الأرقام والإحصاءات بخط IBM Plex Mono */
+/* Tailwind: واجهة التطبيق بخط IBM Plex Sans Arabic والأرقام بخط IBM Plex Mono */
 @theme {
+  --font-sans: 'IBM Plex Sans Arabic', 'Noto Sans Arabic', system-ui, -apple-system, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 

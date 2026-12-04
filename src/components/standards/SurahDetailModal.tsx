@@ -13,6 +13,7 @@ import { Modal } from '../overlay/Modal';
 import { SurahData } from '../../types';
 import { StatisticalCategory } from '../../types/statisticalStandards';
 import { formatStatValue, formatSurahName } from '../../utils/arabic';
+import { formatLabQuranDisplayText } from '../../utils/dotlessDisplay';
 
 interface SurahDetailModalProps {
   surah: SurahData | null;
@@ -20,6 +21,7 @@ interface SurahDetailModalProps {
   availableCategories: StatisticalCategory[];
   activeStandardName: string;
   isBaselineActive: boolean;
+  hideTashkeel?: boolean;
   onClose: () => void;
 }
 
@@ -29,6 +31,7 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
   availableCategories,
   activeStandardName,
   isBaselineActive,
+  hideTashkeel = false,
   onClose,
 }) => {
   const categoryBreakdown = useMemo(() => {
@@ -71,18 +74,23 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
     : totalUnits;
   const diff = totalUnits - baselineTotal;
 
+  const displaySurahName = formatLabQuranDisplayText(
+    formatSurahName(surah.name),
+    hideTashkeel
+  );
+
   return (
     <Modal
       isOpen={Boolean(surah)}
       onClose={onClose}
       maxWidth="2xl"
-      ariaLabel={`تفاصيل إحصاء ${formatSurahName(surah.name)}`}
+      ariaLabel={`تفاصيل إحصاء ${displaySurahName}`}
     >
       {/* Header */}
-      <div className="px-5 py-3.5 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] flex items-center justify-between gap-3 shrink-0">
+      <div className="px-4 sm:px-5 py-3.5 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] flex items-center justify-between gap-3 shrink-0">
         <div className="min-w-0">
-          <h3 className="text-base font-bold text-[#1A5C5C] dark:text-[#C5A16A] truncate">
-            {formatSurahName(surah.name)}
+          <h3 className="text-base sm:text-lg font-bold font-heading text-[#1A5C5C] dark:text-[#C5A16A] truncate">
+            {displaySurahName}
           </h3>
           <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
             رقم {surah.number} · {surah.isMeccan ? 'مكية' : 'مدنية'} ·{' '}
@@ -100,9 +108,9 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
       </div>
 
       {/* Body */}
-      <div className="p-5 overflow-y-auto space-y-4 text-right">
+      <div className="p-4 sm:p-5 overflow-y-auto space-y-4 text-right min-w-0">
         {/* Clean Summary Line */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pb-3 border-b border-[#E8E2D6] dark:border-[#23302D]">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pb-3 border-b border-[#E8E2D6] dark:border-[#23302D]">
           <div>
             <span className="block text-[11px] text-[#7B8885] dark:text-[#7D8C87]">
               إجمالي الوحدات (المعيار النشط)
