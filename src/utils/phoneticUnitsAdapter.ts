@@ -144,6 +144,7 @@ export interface PhoneticUnitsRadarViewModel {
   totalUnitsEmitted: number;
   realizedUnitsCount: number;
   byKind: PhoneticUnitBreakdown['byKind'];
+  consonantCounts: Record<string, number>;
   consonants: PhoneticUnitsConsonantMetrics;
   longVowels: {
     total: number;
@@ -306,6 +307,7 @@ function createUnsupportedViewModel(params: {
       unresolved: 0,
       excluded: 0,
     },
+    consonantCounts: {},
     consonants: {
       phoneticUnitsCount: 0,
       sourceLettersCount: 0,
@@ -380,6 +382,7 @@ export function mapPhoneticAnalysisToRadarViewModel(
   let realizedUnitsCount = 0;
   let consonantSourceLettersCount = 0;
   let hamzaStandaloneAndChairCount = 0;
+  const consonantCounts: Record<string, number> = {};
   const geminatedConsonantGroups = new Set<string>();
 
   const longVowels = { total: 0, alif: 0, waw: 0, yaa: 0 };
@@ -555,6 +558,9 @@ export function mapPhoneticAnalysisToRadarViewModel(
         } else if (u.geminationRole !== 'second_mutaharrik') {
           consonantSourceLettersCount++;
         }
+        if (u.phoneme) {
+          consonantCounts[u.phoneme] = (consonantCounts[u.phoneme] || 0) + 1;
+        }
         // القرار 1: hamzaStandaloneAndChairCount يعدّ همزة القطع فقط ولا يدمج hamzat_wasl_realized
         if (u.phoneme === 'ء') {
           hamzaStandaloneAndChairCount++;
@@ -625,6 +631,7 @@ export function mapPhoneticAnalysisToRadarViewModel(
     totalUnitsEmitted: result.units.length,
     realizedUnitsCount,
     byKind,
+    consonantCounts,
     consonants: {
       phoneticUnitsCount: byKind.consonant,
       sourceLettersCount: consonantSourceLettersCount,
@@ -1468,6 +1475,7 @@ export interface PhoneticUnitsCorpusComparison {
   totalUnitsEmitted: number;
   realizedUnitsCount: number;
   byKind: PhoneticUnitBreakdown['byKind'];
+  consonantCounts: Record<string, number>;
   longVowels: { total: number; alif: number; waw: number; yaa: number };
   shortVowels: { total: number; fathah: number; dammah: number; kasrah: number };
   leen: { total: number; waw: number; yaa: number };
@@ -1530,6 +1538,7 @@ export function getOrComputeHafsCorpusPhoneticSummary(
         unresolved: 0,
         excluded: 0,
       },
+      consonantCounts: {},
       longVowels: { total: 0, alif: 0, waw: 0, yaa: 0 },
       shortVowels: { total: 0, fathah: 0, dammah: 0, kasrah: 0 },
       leen: { total: 0, waw: 0, yaa: 0 },
@@ -1574,6 +1583,7 @@ export function getOrComputeHafsCorpusPhoneticSummary(
         unresolved: 0,
         excluded: 0,
       },
+      consonantCounts: {},
       longVowels: { total: 0, alif: 0, waw: 0, yaa: 0 },
       shortVowels: { total: 0, fathah: 0, dammah: 0, kasrah: 0 },
       leen: { total: 0, waw: 0, yaa: 0 },
@@ -1609,6 +1619,7 @@ export function getOrComputeHafsCorpusPhoneticSummary(
     unresolved: 0,
     excluded: 0,
   };
+  const consonantCounts: Record<string, number> = {};
   const longVowels = { total: 0, alif: 0, waw: 0, yaa: 0 };
   const shortVowels = { total: 0, fathah: 0, dammah: 0, kasrah: 0 };
   const leen = { total: 0, waw: 0, yaa: 0 };
@@ -1653,6 +1664,10 @@ export function getOrComputeHafsCorpusPhoneticSummary(
     byKind.unresolved += vm.byKind.unresolved;
     byKind.excluded += vm.byKind.excluded;
 
+    for (const [phoneme, count] of Object.entries(vm.consonantCounts)) {
+      consonantCounts[phoneme] = (consonantCounts[phoneme] || 0) + count;
+    }
+
     longVowels.total += vm.longVowels.total;
     longVowels.alif += vm.longVowels.alif;
     longVowels.waw += vm.longVowels.waw;
@@ -1691,6 +1706,7 @@ export function getOrComputeHafsCorpusPhoneticSummary(
     totalUnitsEmitted,
     realizedUnitsCount,
     byKind,
+    consonantCounts,
     longVowels,
     shortVowels,
     leen,
