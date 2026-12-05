@@ -185,12 +185,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
   const unifiedSearch = useUnifiedSearchState(initialCoreState.searchMode);
   const explorerSearchInputRef = useRef<HTMLInputElement | null>(null);
   const relationSearchInputRef = useRef<HTMLInputElement | null>(null);
-  const resolvedExplorerInput =
-    unifiedSearch.searchMode === 'mushaf_rasm'
-      ? explorerQueryInput.trim()
-        ? explorerQueryInput
-        : ''
-      : explorerQueryInput.trim();
+  const resolvedExplorerInput = explorerQueryInput.trim() ? explorerQueryInput : '';
   const debouncedExplorerQuery = useDebouncedValue(resolvedExplorerInput, 250);
 
   useEffect(() => {
@@ -1929,11 +1924,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
               onSubmit={e => {
                 e.preventDefault();
                 setExplorerSubmittedQuery(
-                  unifiedSearch.searchMode === 'mushaf_rasm'
-                    ? explorerQueryInput.trim()
-                      ? explorerQueryInput
-                      : ''
-                    : explorerQueryInput.trim()
+                  explorerQueryInput.trim() ? explorerQueryInput : ''
                 );
               }}
               className="flex flex-col md:flex-row md:items-center gap-3"
@@ -2612,9 +2603,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                       setRelationCriterion('equal');
                     }
                     const nextSubmitted =
-                      unifiedSearch.searchMode === 'mushaf_rasm' &&
-                      !trimmed.includes('/') &&
-                      /\s$/.test(comprehensiveQueryInput)
+                      !trimmed.includes('/') && /\s$/.test(comprehensiveQueryInput)
                         ? `${trimmed} `
                         : trimmed;
                     setComprehensiveSubmittedQuery(nextSubmitted);
@@ -2850,11 +2839,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                     onSubmit={e => {
                       e.preventDefault();
                       setCompareSubmittedQuery(
-                        unifiedSearch.searchMode === 'mushaf_rasm'
-                          ? compareQueryInput.trim()
-                            ? compareQueryInput
-                            : ''
-                          : compareQueryInput.trim()
+                        compareQueryInput.trim() ? compareQueryInput : ''
                       );
                     }}
                     className="flex flex-wrap items-center gap-2 w-full"

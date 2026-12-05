@@ -562,6 +562,7 @@ export interface CompiledOrthographicQueryMatcher {
   queryText: string;
   querySlots: readonly number[] | undefined;
   wholeWordOnly: boolean;
+  endsAtWordBoundary: boolean;
   checkWrittenDiacritics: boolean;
   hasVariantPos: boolean;
   allowedSets: Array<ReadonlySet<string> | null>;
@@ -573,6 +574,7 @@ export function createOrthographicQueryMatcher(
   rules: OrthographicRulesConfig = DEFAULT_ORTHOGRAPHIC_RULES,
   options?: {
     wholeWordOnly?: boolean;
+    endsAtWordBoundary?: boolean;
     checkWrittenDiacritics?: boolean;
     compiledHamza?: CompiledHamzaEquivalence;
   }
@@ -580,6 +582,7 @@ export function createOrthographicQueryMatcher(
   const resolvedRules = resolveOrthographicRules(rules);
   const wholeWordOnly =
     options?.wholeWordOnly ?? resolvedRules.matchScope === 'whole_word';
+  const endsAtWordBoundary = !wholeWordOnly && Boolean(options?.endsAtWordBoundary);
   const checkWrittenDiacritics =
     options?.checkWrittenDiacritics ??
     (!resolvedRules.ignoreDiacriticsAndMarks &&
@@ -609,6 +612,7 @@ export function createOrthographicQueryMatcher(
     queryText: normQuery.text,
     querySlots: normQuery.slotDiacritics,
     wholeWordOnly,
+    endsAtWordBoundary,
     checkWrittenDiacritics,
     hasVariantPos,
     allowedSets,
@@ -626,8 +630,15 @@ export function findMatchesWithQueryMatcher(
   const tLen = targetText.length;
   if (qLen === 0 || qLen > tLen) return [];
 
-  const { wholeWordOnly, checkWrittenDiacritics, querySlots, hasVariantPos, allowedSets, anchorPos } =
-    matcher;
+  const {
+    wholeWordOnly,
+    endsAtWordBoundary,
+    checkWrittenDiacritics,
+    querySlots,
+    hasVariantPos,
+    allowedSets,
+    anchorPos,
+  } = matcher;
   const ranges: Array<{ start: number; end: number }> = [];
 
   if (!hasVariantPos) {
@@ -641,6 +652,12 @@ export function findMatchesWithQueryMatcher(
         const startOk = idx === 0 || targetText[idx - 1] === ' ';
         const endOk = end === tLen || targetText[end] === ' ';
         if (!startOk || !endOk) {
+          pos = idx + 1;
+          continue;
+        }
+      } else if (endsAtWordBoundary) {
+        const endOk = end === tLen || targetText[end] === ' ';
+        if (!endOk) {
           pos = idx + 1;
           continue;
         }
@@ -683,6 +700,12 @@ export function findMatchesWithQueryMatcher(
       const startOk = idx === 0 || targetText[idx - 1] === ' ';
       const endOk = end === tLen || targetText[end] === ' ';
       if (!startOk || !endOk) {
+        pos = idx + 1;
+        continue;
+      }
+    } else if (endsAtWordBoundary) {
+      const endOk = end === tLen || targetText[end] === ' ';
+      if (!endOk) {
         pos = idx + 1;
         continue;
       }
@@ -730,6 +753,7 @@ export function findNormalizedOrthographicMatches(
   rules: OrthographicRulesConfig = DEFAULT_ORTHOGRAPHIC_RULES,
   options?: {
     wholeWordOnly?: boolean;
+    endsAtWordBoundary?: boolean;
     checkWrittenDiacritics?: boolean;
     compiledHamza?: CompiledHamzaEquivalence;
   }
@@ -744,6 +768,7 @@ export function doNormalizedTextsMatch(
   rules: OrthographicRulesConfig = DEFAULT_ORTHOGRAPHIC_RULES,
   options?: {
     wholeWordOnly?: boolean;
+    endsAtWordBoundary?: boolean;
     checkDiacritics?: boolean;
     requireFullLength?: boolean;
   }
@@ -763,9 +788,11 @@ export function doNormalizedTextsMatch(
   const wholeWordOnly =
     options?.requireFullLength ||
     (options?.wholeWordOnly ?? resolved.matchScope === 'whole_word');
+  const endsAtWordBoundary = !wholeWordOnly && Boolean(options?.endsAtWordBoundary);
   return (
     findNormalizedOrthographicMatches(normTarget, normQuery, resolved, {
       wholeWordOnly,
+      endsAtWordBoundary,
       checkWrittenDiacritics,
     }).length > 0
   );

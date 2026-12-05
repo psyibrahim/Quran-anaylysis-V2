@@ -7,6 +7,7 @@ import {
   PrimeWordItem,
 } from '../../utils/primePositionsEngine';
 import { formatSurahName } from '../../utils/arabic';
+import { getSharedSearchEngine } from '../../search';
 import { VerseNumberMedallion } from '../ui/VerseNumberMedallion';
 
 interface ConnectedSurahPrimeReaderProps {
@@ -123,10 +124,11 @@ export const ConnectedSurahPrimeReader: React.FC<ConnectedSurahPrimeReaderProps>
         item.verse.verseNumberInSurah === n
       );
     }
+    const engine = getSharedSearchEngine();
     return (
-      item.word.token.includes(normalizedFilter) ||
-      item.word.normalizedText.includes(normalizedFilter) ||
-      item.word.canonicalText.includes(normalizedFilter)
+      engine.isTextMatch(item.word.token, activeFilterQuery, { mode: 'orthographic' }) ||
+      engine.isTextMatch(item.word.normalizedText, activeFilterQuery, { mode: 'orthographic' }) ||
+      engine.isTextMatch(item.word.canonicalText, activeFilterQuery, { mode: 'orthographic' })
     );
   };
 
@@ -136,7 +138,9 @@ export const ConnectedSurahPrimeReader: React.FC<ConnectedSurahPrimeReaderProps>
       const n = parseInt(normalizedFilter, 10);
       return item.localPosition === n || item.globalPosition === n;
     }
-    return item.verse.textUthmani.includes(normalizedFilter);
+    return getSharedSearchEngine().isTextMatch(item.verse.textUthmani, activeFilterQuery, {
+      mode: 'orthographic',
+    });
   };
 
   if (!bounds) {

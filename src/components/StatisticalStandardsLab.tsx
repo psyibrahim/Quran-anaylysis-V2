@@ -425,7 +425,7 @@ export const StatisticalStandardsLab: React.FC = () => {
   const filteredSortedSurahs = useMemo(() => {
     const query = resultsSearchQuery.trim();
     const engine = query ? getSharedSearchEngine() : null;
-    const parsedQuery = query ? parseSearchQuery(query) : null;
+    const parsedQuery = query ? parseSearchQuery(resultsSearchQuery) : null;
 
     if (parsedQuery && parsedQuery.kind === 'invalid') return [];
 
@@ -437,9 +437,8 @@ export const StatisticalStandardsLab: React.FC = () => {
         const cleanName = getCleanSurahName(s.name);
         return (
           String(s.number) === query ||
-          engine.isTextMatch(cleanName, query, { mode: 'orthographic' }) ||
-          engine.isTextMatch(s.name, query, { mode: 'orthographic' }) ||
-          cleanName.includes(query)
+          engine.isTextMatch(cleanName, resultsSearchQuery, { mode: 'orthographic' }) ||
+          engine.isTextMatch(s.name, resultsSearchQuery, { mode: 'orthographic' })
         );
       })
       .map((surah) => {

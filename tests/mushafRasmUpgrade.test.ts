@@ -434,11 +434,11 @@ test('11. Three distinct Mushaf Rasm boundary modes: partial vs ends_at_word_bou
 });
 
 test('12. Zero regression in orthographic mode + persistence signature + unified UI parity', () => {
-  // Orthographic parser MUST remain strictly untouched
+  // Orthographic parser slash rejection preserved + trailing-space boundary semantics now unified
   assert.equal(parseSearchQuery('محمد//عيسى').kind, 'invalid');
   assert.equal(parseSearchQuery('/ محمد / عيسى /').kind, 'invalid');
-  assert.equal(parseSearchQuery('علم ').isTrailingSpaceTerminated, undefined);
-  assert.equal(parseSearchQuery('علم ').boundaryMode, undefined);
+  assert.equal(parseSearchQuery('علم ').isTrailingSpaceTerminated, true);
+  assert.equal(parseSearchQuery('علم ').boundaryMode, 'ends_at_word_boundary');
 
   // Signature & localStorage persistence for matchScope in mushaf_rasm
   assert.notEqual(
@@ -774,15 +774,14 @@ test('13. All UI/adapter filters & groupAndClassifyMatches preserve trailing spa
     true
   );
 
-  // H. TopWordsRankingCard preserve trailing space on submit when in mushaf_rasm
+  // H. TopWordsRankingCard preserve trailing space on submit across all modes
   const topWordsSource = fs.readFileSync(
     path.resolve(process.cwd(), 'src/labs/wordFrequencies/components/TopWordsRankingCard.tsx'),
     'utf8'
   );
   assert.ok(
-    topWordsSource.includes("unifiedSearch.searchMode === 'mushaf_rasm'") &&
-      topWordsSource.includes('searchQueryInput\n          :'),
-    'TopWordsRankingCard must preserve trailing space in mushaf_rasm mode on submit'
+    topWordsSource.includes("searchQueryInput.trim() ? searchQueryInput : ''"),
+    'TopWordsRankingCard must preserve trailing space on submit across all search modes'
   );
 });
 

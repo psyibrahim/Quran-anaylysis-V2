@@ -88,7 +88,7 @@ export function filterGlobalDiffItems(
     searchOptions,
   } = filters;
   const q = searchQuery.trim();
-  const effectiveQ = searchOptions.mode === 'mushaf_rasm' ? searchQuery : q;
+  const effectiveQ = searchQuery;
   const activeParsed = q ? parseSearchQuery(effectiveQ, { mode: searchOptions.mode }) : null;
   if (activeParsed && activeParsed.kind === 'invalid') return [];
 

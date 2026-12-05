@@ -100,12 +100,14 @@ export function parseSearchQuery(
       terms: rawParts,
       hasSlashSeparator: true,
       hasEmptySegments: false,
+      isTrailingSpaceTerminated: false,
+      boundaryMode: 'none',
     };
   }
 
   const normalized = trimmed.replace(/\s+/g, ' ').trim();
   const isPhrase = normalized.includes(' ');
-  const isTrailingSpaceTerminated = mode === 'mushaf_rasm' && /\s$/.test(raw);
+  const isTrailingSpaceTerminated = /\s$/.test(raw);
 
   return {
     raw,
@@ -113,11 +115,7 @@ export function parseSearchQuery(
     kind: isPhrase ? 'phrase' : 'single_word',
     terms: [normalized],
     hasSlashSeparator: false,
-    ...(mode === 'mushaf_rasm'
-      ? {
-          isTrailingSpaceTerminated,
-          boundaryMode: isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none',
-        }
-      : {}),
+    isTrailingSpaceTerminated,
+    boundaryMode: isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none',
   };
 }

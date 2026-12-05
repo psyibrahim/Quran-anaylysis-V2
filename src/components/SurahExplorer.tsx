@@ -157,7 +157,7 @@ const SurahExplorerComponent: React.FC<SurahExplorerProps> = ({
   const filteredSurahs = useMemo(() => {
     const rawSearch = activeSearchTerm.trim();
     const normSearch = normalizeArabic(rawSearch);
-    const parsedSearch = rawSearch ? parseSearchQuery(rawSearch) : null;
+    const parsedSearch = rawSearch ? parseSearchQuery(activeSearchTerm) : null;
 
     const isMeccanSearch = normSearch === 'مكي' || normSearch === 'مكيه' || normSearch === 'meccan';
     const isMedinanSearch = normSearch === 'مدني' || normSearch === 'مدنيه' || normSearch === 'medinan';
@@ -179,7 +179,7 @@ const SurahExplorerComponent: React.FC<SurahExplorerProps> = ({
             if (!/^\d+$/.test(cleaned)) return false;
             return s.number === parseInt(cleaned, 10);
           });
-          const matchName = getSharedSearchEngine().isTextMatch(s.name, rawSearch, { mode: 'orthographic' });
+          const matchName = getSharedSearchEngine().isTextMatch(s.name, activeSearchTerm, { mode: 'orthographic' });
           const matchEnglish = terms.some(t => normEnglish.includes(t.toLowerCase()));
 
           matchSearch = matchNumber || matchName || matchEnglish;

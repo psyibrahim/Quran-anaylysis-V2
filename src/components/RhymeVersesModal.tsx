@@ -91,7 +91,7 @@ export function filterRhymeModalAyahs(
     return base.filter(item => String(item.ayah.numberInSurah).includes(qTrimmed));
   }
 
-  const effectiveQ = searchOptions.mode === 'mushaf_rasm' ? searchQuery : qTrimmed;
+  const effectiveQ = searchQuery;
   const parsedInternal = parseSearchQuery(effectiveQ, { mode: searchOptions.mode });
   if (parsedInternal.kind === 'invalid') {
     return [];
@@ -111,7 +111,7 @@ export function computeRhymeModalInternalSpans(
 ): HighlightSpanInput[] {
   const qTrimmed = searchQuery.trim();
   if (!qTrimmed || /^\d+$/.test(qTrimmed)) return [];
-  const effectiveQ = searchOptions.mode === 'mushaf_rasm' ? searchQuery : qTrimmed;
+  const effectiveQ = searchQuery;
   return getSharedSearchEngine().findMatchesInText(textUthmani, effectiveQ, searchOptions);
 }
 
@@ -431,7 +431,7 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
   const internalSearchParsed = useMemo(() => {
     const q = internalSearch.trim();
     if (!q || /^\d+$/.test(q)) return null;
-    const effectiveQ = unifiedSearch.searchMode === 'mushaf_rasm' ? internalSearch : q;
+    const effectiveQ = internalSearch;
     return parseSearchQuery(effectiveQ, { mode: unifiedSearch.searchMode });
   }, [internalSearch, unifiedSearch.searchMode]);
 

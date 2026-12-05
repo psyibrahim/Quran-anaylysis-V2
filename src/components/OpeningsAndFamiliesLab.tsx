@@ -134,8 +134,8 @@ const OpeningsAndFamiliesLabComponent: React.FC<OpeningsAndFamiliesLabProps> = (
     const engine = getSharedSearchEngine();
     const ortho = { mode: 'orthographic' as const };
     return MUQATTAAT_SURAHS.filter(m => {
-      return engine.isTextMatch(m.surahName, search, ortho) ||
-        engine.isTextMatch(m.openingText, search, ortho) ||
+      return engine.isTextMatch(m.surahName, muqattaatSearch, ortho) ||
+        engine.isTextMatch(m.openingText, muqattaatSearch, ortho) ||
         muqattaatSearchParsed.terms.some(t => m.surahNumber.toString() === t);
     });
   }, [muqattaatSearch, muqattaatSearchParsed]);

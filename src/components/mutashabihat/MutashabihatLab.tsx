@@ -56,7 +56,7 @@ export function filterMutashabihatSwitcherGroups(
   const trimmed = filterQuery.trim();
   if (!trimmed) return groups;
 
-  const parsed = parseSearchQuery(trimmed);
+  const parsed = parseSearchQuery(filterQuery);
   if (parsed.kind === 'empty') return groups;
   if (parsed.kind === 'invalid') return [];
 
@@ -65,7 +65,7 @@ export function filterMutashabihatSwitcherGroups(
     matchScope: 'partial',
   };
   const engine = getSharedSearchEngine();
-  const normalizedQuery = trimmed.toLowerCase();
+  const normalizedQuery = filterQuery.toLowerCase();
 
   return groups.filter(
     (g) =>

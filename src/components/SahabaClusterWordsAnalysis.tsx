@@ -692,6 +692,7 @@ export function searchCustomWordInClusters(params: {
 
   const trimmedQuery = query.trim();
   if (!trimmedQuery) return null;
+  const hasTrailingSpace = !trimmedQuery.includes('/') && /\s$/.test(query);
 
   const { processed: queryKey } = normalizeQueryOrTokenWithRules(
     trimmedQuery,
@@ -706,6 +707,8 @@ export function searchCustomWordInClusters(params: {
     const matched = c.allEntries.filter(entry =>
       searchMatchMode === 'exact'
         ? entry.word === queryKey
+        : hasTrailingSpace
+        ? entry.word.endsWith(queryKey)
         : entry.word.includes(queryKey)
     );
 
@@ -868,12 +871,10 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
     [surahs, surahsRawTokens, effectiveLexicalOptions, activeProfile, effectiveNormLevel]
   );
 
-  const trimmedCustomQuery = customWordSearch.trim();
-
   const customWordClusterResults = useMemo(
     () =>
       searchCustomWordInClusters({
-        query: trimmedCustomQuery,
+        query: customWordSearch,
         clustersAnalysisData,
         activeProfile,
         effectiveLexicalOptions,
@@ -881,7 +882,7 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
         searchMatchMode,
       }),
     [
-      trimmedCustomQuery,
+      customWordSearch,
       clustersAnalysisData,
       activeProfile,
       effectiveLexicalOptions,

@@ -20,6 +20,7 @@ import {
   PrimeWordItem,
 } from '../../utils/primePositionsEngine';
 import { formatSurahName } from '../../utils/arabic';
+import { getSharedSearchEngine } from '../../search';
 import { VerseNumberMedallion } from '../ui/VerseNumberMedallion';
 import { PaginationBar } from './PaginationBar';
 import { ConnectedSurahPrimeReader } from './ConnectedSurahPrimeReader';
@@ -194,6 +195,7 @@ export const PrimeWordsSection: React.FC<PrimeWordsSectionProps> = ({
 
   const filteredItems = useMemo(() => {
     const q = filterText.trim();
+    const engine = q && !/^\d+$/.test(q) ? getSharedSearchEngine() : null;
     return rawItems.filter((it) => {
       if (scope === 'quran' && surahFilter > 0 && it.word.surahNumber !== surahFilter) {
         return false;
@@ -207,11 +209,14 @@ export const PrimeWordsSection: React.FC<PrimeWordsSectionProps> = ({
           it.verse.verseNumberInSurah === n
         );
       }
+      if (!engine) return true;
       return (
-        it.word.token.includes(q) ||
-        it.word.normalizedText.includes(q) ||
-        it.word.canonicalText.includes(q) ||
-        formatSurahName(it.verse.surahName).includes(q)
+        engine.isTextMatch(it.word.token, filterText, { mode: 'orthographic' }) ||
+        engine.isTextMatch(it.word.normalizedText, filterText, { mode: 'orthographic' }) ||
+        engine.isTextMatch(it.word.canonicalText, filterText, { mode: 'orthographic' }) ||
+        engine.isTextMatch(formatSurahName(it.verse.surahName), filterText, {
+          mode: 'orthographic',
+        })
       );
     });
   }, [rawItems, filterText, scope, surahFilter]);

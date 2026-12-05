@@ -283,7 +283,7 @@ export const VerseWordBreakdownModal: React.FC<VerseWordBreakdownModalProps> = (
     e.preventDefault();
     const trimmed = draftQuery.trim();
     if (!trimmed) return;
-    setActiveQuery(searchState.searchMode === 'mushaf_rasm' ? draftQuery : trimmed);
+    setActiveQuery(draftQuery);
     setFocusedFormKey(null);
     setPage(1);
   };

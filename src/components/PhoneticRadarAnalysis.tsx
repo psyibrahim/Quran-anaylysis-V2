@@ -99,7 +99,7 @@ export function filterTajweedEvents(
   }
   const q = eventSearchQuery.trim();
   if (q) {
-    const effectiveQ = searchOptions.mode === 'mushaf_rasm' ? eventSearchQuery : q;
+    const effectiveQ = eventSearchQuery;
     const parsed = parseSearchQuery(effectiveQ, { mode: searchOptions.mode });
     if (parsed.kind === 'invalid') return [];
     const engine = getSharedSearchEngine();

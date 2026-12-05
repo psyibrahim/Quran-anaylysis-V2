@@ -17,6 +17,7 @@ import {
   PrimeScope,
 } from '../../utils/primePositionsEngine';
 import { formatSurahName } from '../../utils/arabic';
+import { getSharedSearchEngine } from '../../search';
 import { PaginationBar } from './PaginationBar';
 import { HorizontalScrollRibbon } from './HorizontalScrollRibbon';
 
@@ -93,6 +94,7 @@ export const PrimeLettersSection: React.FC<PrimeLettersSectionProps> = ({
 
   const filteredItems = useMemo(() => {
     const q = filterText.trim();
+    const engine = q && !/^\d+$/.test(q) ? getSharedSearchEngine() : null;
     return rawItems.filter((it) => {
       if (selectedCanonical !== 'all' && it.letter.canonical !== selectedCanonical) {
         return false;
@@ -106,12 +108,15 @@ export const PrimeLettersSection: React.FC<PrimeLettersSectionProps> = ({
           it.verse.verseNumberInSurah === n
         );
       }
+      if (!engine) return true;
       return (
-        it.letter.grapheme.includes(q) ||
-        it.letter.canonical.includes(q) ||
-        it.letter.letterName.includes(q) ||
-        it.word.token.includes(q) ||
-        formatSurahName(it.verse.surahName).includes(q)
+        engine.isTextMatch(it.letter.grapheme, filterText, { mode: 'orthographic' }) ||
+        engine.isTextMatch(it.letter.canonical, filterText, { mode: 'orthographic' }) ||
+        engine.isTextMatch(it.letter.letterName, filterText, { mode: 'orthographic' }) ||
+        engine.isTextMatch(it.word.token, filterText, { mode: 'orthographic' }) ||
+        engine.isTextMatch(formatSurahName(it.verse.surahName), filterText, {
+          mode: 'orthographic',
+        })
       );
     });
   }, [rawItems, selectedCanonical, filterText]);

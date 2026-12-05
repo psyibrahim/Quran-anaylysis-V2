@@ -114,7 +114,7 @@ export function filterComparatorSurahs(
   const trimmed = searchQuery.trim();
   if (!trimmed) return list;
 
-  const parsed = parseSearchQuery(trimmed);
+  const parsed = parseSearchQuery(searchQuery);
   if (parsed.kind === 'empty') return list;
   if (parsed.kind === 'invalid') return [];
 
@@ -126,11 +126,11 @@ export function filterComparatorSurahs(
 
   return list.filter((s) => {
     const matchArabic =
-      engine.isTextMatch(s.name, trimmed, {
+      engine.isTextMatch(s.name, searchQuery, {
         mode: 'orthographic',
         orthographicRules: resolvedRules,
       }) ||
-      engine.isTextMatch(formatSurahName(s.name), trimmed, {
+      engine.isTextMatch(formatSurahName(s.name), searchQuery, {
         mode: 'orthographic',
         orthographicRules: resolvedRules,
       });
@@ -153,7 +153,7 @@ export function filterComparatorLetterRows<T extends { letter: string }>(
   const trimmed = letterSearch.trim();
   if (!trimmed) return rows;
 
-  const parsed = parseSearchQuery(trimmed);
+  const parsed = parseSearchQuery(letterSearch);
   if (parsed.kind === 'empty') return rows;
   if (parsed.kind === 'invalid') return [];
 
@@ -165,7 +165,7 @@ export function filterComparatorLetterRows<T extends { letter: string }>(
 
   return rows.filter(
     (row) =>
-      engine.isTextMatch(row.letter, trimmed, {
+      engine.isTextMatch(row.letter, letterSearch, {
         mode: 'orthographic',
         orthographicRules: resolvedRules,
       }) ||

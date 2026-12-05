@@ -157,7 +157,7 @@ export function filterMethodologyCatalog(
   let base: readonly MethodologyCatalogItem[] = METHODOLOGY_CATALOG;
 
   if (trimmed) {
-    const parsed = parseSearchQuery(trimmed);
+    const parsed = parseSearchQuery(searchQuery);
     if (parsed.kind === 'invalid') {
       base = [];
     } else if (parsed.kind !== 'empty') {
@@ -166,7 +166,7 @@ export function filterMethodologyCatalog(
         matchScope: 'partial',
       };
       const engine = getSharedSearchEngine();
-      const normalizedQuery = trimmed.toLowerCase();
+      const normalizedQuery = searchQuery.toLowerCase();
       base = METHODOLOGY_CATALOG.filter((item) => {
         const haystack = METHODOLOGY_ACADEMIC_HAYSTACKS.get(item.doc.id) ?? '';
         return engine.isTextMatch(haystack, normalizedQuery, {

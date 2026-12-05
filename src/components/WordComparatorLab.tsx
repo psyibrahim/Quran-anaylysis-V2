@@ -659,12 +659,10 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
     if (wordInputs.length !== evaluatedWords.length) return true;
     const normSpace = (s: string) => {
       const base = s.replace(/\s+/g, ' ').trim();
-      return searchMode === 'mushaf_rasm' && !base.includes('/') && /\s$/.test(s)
-        ? `${base} `
-        : base;
+      return !base.includes('/') && /\s$/.test(s) ? `${base} ` : base;
     };
     return wordInputs.some((w, idx) => normSpace(w) !== normSpace(evaluatedWords[idx] || ''));
-  }, [wordInputs, evaluatedWords, searchMode]);
+  }, [wordInputs, evaluatedWords]);
 
   // تطبيق الفحص حصراً عند الضغط الصريح على الزر أو الضغط على مفتاح Enter (مع منع التنفيذ الجزئي عند وجود فاصل غير صالح)
   const hasInvalidWordInput = useMemo(
@@ -1004,11 +1002,10 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
       if (surahSearchParsed.kind === 'invalid') {
         return [];
       }
-      const q = surahSearchQuery.trim();
       const engine = getSharedSearchEngine();
       const numericTerms = surahSearchParsed.terms.filter(t => /^\d+$/.test(t));
       rows = rows.filter(r =>
-        engine.isTextMatch(r.surahName, q, { mode: 'orthographic' }) ||
+        engine.isTextMatch(r.surahName, surahSearchQuery, { mode: 'orthographic' }) ||
         numericTerms.some(numStr => r.surahNumber.toString() === numStr)
       );
     }

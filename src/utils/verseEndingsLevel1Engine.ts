@@ -1701,8 +1701,7 @@ export function matchesVerseEndingText(
   if (!q) return true;
   if (!target) return false;
   const resolved = resolveVerseEndingSearchOptions(searchOptions);
-  const effectiveQuery = resolved.mode === 'mushaf_rasm' ? query : q;
-  return getSharedSearchEngine().isTextMatch(target, effectiveQuery, resolved);
+  return getSharedSearchEngine().isTextMatch(target, query, resolved);
 }
 
 export function matchesRibbonVerseItem(
@@ -1722,7 +1721,7 @@ export function matchesRibbonVerseItem(
   const q = query.trim();
   if (!q) return true;
   const resolved = resolveVerseEndingSearchOptions(searchOptions);
-  const effectiveQuery = resolved.mode === 'mushaf_rasm' ? query : q;
+  const effectiveQuery = query;
   const parsed = parseSearchQuery(effectiveQuery, { mode: resolved.mode });
   if (parsed.kind === 'invalid') return false;
 

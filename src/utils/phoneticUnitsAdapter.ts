@@ -6,6 +6,7 @@ import {
   type MushafRasmRulesConfig,
   type OrthographicRulesConfig,
   type RasmBoundaryMode,
+  type SearchBoundaryMode,
   type SearchMode,
 } from '../search';
 import {
@@ -738,6 +739,7 @@ export interface PhoneticUnitsSearchOptions {
   mode: SearchMode;
   orthographicRules?: Partial<OrthographicRulesConfig>;
   mushafRasmRules?: Partial<MushafRasmRulesConfig>;
+  boundaryMode?: SearchBoundaryMode;
   rasmBoundaryMode?: RasmBoundaryMode;
 }
 
@@ -867,15 +869,20 @@ export function filterPhoneticUnitRecords(
   searchOptions: PhoneticUnitsSearchOptions = { mode: 'orthographic' }
 ): PhoneticUnitExplorerRecord[] {
   const q = filters.searchQuery.trim();
-  const effectiveQ = searchOptions.mode === 'mushaf_rasm' ? filters.searchQuery : q;
-  const parsed = q ? parseSearchQuery(effectiveQ, { mode: searchOptions.mode }) : null;
+  const parsed = q ? parseSearchQuery(filters.searchQuery, { mode: searchOptions.mode }) : null;
   if (parsed && parsed.kind === 'invalid') {
     return [];
   }
-  const effectiveSearchOptions: PhoneticUnitsSearchOptions =
-    searchOptions.mode === 'mushaf_rasm' && parsed?.boundaryMode
-      ? { ...searchOptions, rasmBoundaryMode: searchOptions.rasmBoundaryMode ?? parsed.boundaryMode }
-      : searchOptions;
+  const effectiveBoundaryMode: SearchBoundaryMode =
+    searchOptions.boundaryMode ??
+    searchOptions.rasmBoundaryMode ??
+    parsed?.boundaryMode ??
+    (parsed?.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
+  const effectiveSearchOptions: PhoneticUnitsSearchOptions = {
+    ...searchOptions,
+    boundaryMode: effectiveBoundaryMode,
+    ...(searchOptions.mode === 'mushaf_rasm' ? { rasmBoundaryMode: effectiveBoundaryMode } : {}),
+  };
   const engine = q ? getSharedSearchEngine() : null;
 
   return units.filter((u) => {
@@ -925,7 +932,7 @@ export function filterPhoneticUnitRecords(
         }
         const safePhoneme = u.effectiveIsRealized ? u.phoneme : null;
         if (
-          effectiveSearchOptions.rasmBoundaryMode !== 'ends_at_word_boundary' &&
+          effectiveBoundaryMode !== 'ends_at_word_boundary' &&
           (safePhoneme === term ||
             u.orthographicBase === term ||
             u.orthographicCarrier === term ||

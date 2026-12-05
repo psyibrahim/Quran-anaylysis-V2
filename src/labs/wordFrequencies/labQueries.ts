@@ -49,6 +49,7 @@ export function searchRepositoryRecords(
     return repo.sortedByCountDesc.slice(0, limit);
   }
 
+  const hasTrailingSpace = !trimmed.includes('/') && /\s$/.test(rawQuery);
   const graphicQuery = buildGraphicKey(trimmed);
   const effectiveTargetKey =
     repo.level === 'orthographic' && repo.policy && graphicQuery
@@ -74,23 +75,58 @@ export function searchRepositoryRecords(
       seenKeys.add(rec.key);
       continue;
     }
-    if (qTerms.some(q => rec.key.startsWith(q))) {
-      prefixMatches.push(rec);
-      seenKeys.add(rec.key);
-      continue;
-    }
-    const inKey = qTerms.some(q => rec.key.includes(q));
-    const inVariant =
-      !inKey &&
-      rec.graphicVariants.some(v => qTerms.some(q => v.graphicKey.includes(q)));
-    const inRaw =
-      !inKey &&
-      !inVariant &&
-      rec.rawForms.some(rf => rf.rawText.includes(trimmed));
 
-    if ((inKey || inVariant || inRaw) && !seenKeys.has(rec.key)) {
-      substringMatches.push(rec);
-      seenKeys.add(rec.key);
+    if (hasTrailingSpace) {
+      const endsKey = qTerms.some(q => rec.key.endsWith(q));
+      const endsVariant =
+        !endsKey &&
+        rec.graphicVariants.some(v => {
+          const variantPolicyKey =
+            repo.level === 'orthographic' && repo.policy && v.graphicKey
+              ? applyOrthographicPolicy(v.graphicKey, repo.riwayah, repo.policy).key
+              : v.graphicKey;
+          return qTerms.some(
+            q => v.graphicKey.endsWith(q) || variantPolicyKey.endsWith(q)
+          );
+        });
+      const endsRaw =
+        !endsKey &&
+        !endsVariant &&
+        rec.rawForms.some(rf => {
+          const rawGraphic = buildGraphicKey(rf.rawText);
+          const rawPolicyKey =
+            repo.level === 'orthographic' && repo.policy && rawGraphic
+              ? applyOrthographicPolicy(rawGraphic, repo.riwayah, repo.policy).key
+              : rawGraphic;
+          return (
+            rf.rawText.endsWith(trimmed) ||
+            qTerms.some(q => rawGraphic.endsWith(q) || rawPolicyKey.endsWith(q))
+          );
+        });
+
+      if ((endsKey || endsVariant || endsRaw) && !seenKeys.has(rec.key)) {
+        substringMatches.push(rec);
+        seenKeys.add(rec.key);
+      }
+    } else {
+      if (qTerms.some(q => rec.key.startsWith(q))) {
+        prefixMatches.push(rec);
+        seenKeys.add(rec.key);
+        continue;
+      }
+      const inKey = qTerms.some(q => rec.key.includes(q));
+      const inVariant =
+        !inKey &&
+        rec.graphicVariants.some(v => qTerms.some(q => v.graphicKey.includes(q)));
+      const inRaw =
+        !inKey &&
+        !inVariant &&
+        rec.rawForms.some(rf => rf.rawText.includes(trimmed));
+
+      if ((inKey || inVariant || inRaw) && !seenKeys.has(rec.key)) {
+        substringMatches.push(rec);
+        seenKeys.add(rec.key);
+      }
     }
 
     if (

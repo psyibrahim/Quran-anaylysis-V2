@@ -507,7 +507,12 @@ export function matchesSurfaceFormFilter(
     options.orthographicRules ?? DEFAULT_ORTHOGRAPHIC_RULES
   );
   const normTarget = normalizeOrthographicText(surfaceForm, rules);
+  const boundaryMode =
+    parsed.boundaryMode ??
+    (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
   const wholeWordOnly = rules.matchScope === 'whole_word';
+  const endsAtWordBoundary =
+    !wholeWordOnly && boundaryMode === 'ends_at_word_boundary';
 
   return parsed.terms.some(term => {
     const normQuery = normalizeOrthographicText(term, rules);
@@ -517,6 +522,7 @@ export function matchesSurfaceFormFilter(
       hasExplicitWrittenDiacritics(normQuery.slotDiacritics);
     const matcher = createOrthographicQueryMatcher(normQuery, rules, {
       wholeWordOnly,
+      endsAtWordBoundary,
       checkWrittenDiacritics,
     });
     return findMatchesWithQueryMatcher(normTarget, matcher).length > 0;
@@ -684,10 +690,9 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
 
   // Optional internal filter inside the results list (aligned with active mode & rules)
   const trimmedFilter = filterText.trim();
-  const effectiveFilter = mode === 'mushaf_rasm' ? filterText : trimmedFilter;
   const visibleForms = trimmedFilter
     ? allGroups.filter(group =>
-        matchesSurfaceFormFilter(group.surfaceForm, effectiveFilter, {
+        matchesSurfaceFormFilter(group.surfaceForm, filterText, {
           mode,
           orthographicRules,
           mushafRasmRules,

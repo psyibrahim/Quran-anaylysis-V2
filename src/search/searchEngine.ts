@@ -13,6 +13,7 @@ import {
   QuranToken,
   RasmBoundaryMode,
   RawSurahData,
+  SearchBoundaryMode,
   SearchMode,
   SearchOptions,
   SearchResultSet,
@@ -171,18 +172,21 @@ export class UnifiedQuranSearchEngine {
       mode: SearchOptions['mode'];
       orthographicRules?: Partial<OrthographicRulesConfig>;
       mushafRasmRules?: Partial<MushafRasmRulesConfig>;
+      boundaryMode?: SearchBoundaryMode;
       rasmBoundaryMode?: RasmBoundaryMode;
     }
   ): Array<{ rawStart: number; rawEnd: number; matchedSlice: string }> {
     const trimmed = term.trim();
     if (!trimmed || !targetText) return [];
 
+    const effectiveBoundary = options.boundaryMode ?? options.rasmBoundaryMode ?? 'none';
+
     if (options.mode === 'mushaf_rasm') {
       const qClusters = decomposeRasmClusters(trimmed);
       if (qClusters.length === 0) return [];
       const tClusters = decomposeRasmClusters(targetText);
       return matchRasmClusters(tClusters, qClusters, options.mushafRasmRules, {
-        boundaryMode: options.rasmBoundaryMode,
+        boundaryMode: effectiveBoundary,
       }).map(sp => ({
         rawStart: sp.rawStart,
         rawEnd: sp.rawEnd,
@@ -195,10 +199,15 @@ export class UnifiedQuranSearchEngine {
     if (!normQuery.text) return [];
     const normTarget = normalizeOrthographicText(targetText, rules);
 
+    const wholeWordOnly =
+      rules.matchScope === 'whole_word' || effectiveBoundary === 'whole_word';
+    const endsAtWordBoundary =
+      !wholeWordOnly && effectiveBoundary === 'ends_at_word_boundary';
     const checkWrittenDiacritics =
       !rules.ignoreDiacriticsAndMarks && hasExplicitWrittenDiacritics(normQuery.slotDiacritics);
     const matcher = createOrthographicQueryMatcher(normQuery, rules, {
-      wholeWordOnly: rules.matchScope === 'whole_word',
+      wholeWordOnly,
+      endsAtWordBoundary,
       checkWrittenDiacritics,
     });
     const ranges = findMatchesWithQueryMatcher(normTarget, matcher);
@@ -225,6 +234,7 @@ export class UnifiedQuranSearchEngine {
       mode: SearchOptions['mode'];
       orthographicRules?: Partial<OrthographicRulesConfig>;
       mushafRasmRules?: Partial<MushafRasmRulesConfig>;
+      boundaryMode?: SearchBoundaryMode;
       rasmBoundaryMode?: RasmBoundaryMode;
     }
   ): Array<{ rawStart: number; rawEnd: number; matchedSlice: string; term: string; termIndex: number }> {
@@ -232,16 +242,16 @@ export class UnifiedQuranSearchEngine {
     const parsed = parseSearchQuery(query, { mode: options.mode });
     if (parsed.kind === 'empty' || parsed.kind === 'invalid') return [];
 
-    const effectiveRasmBoundaryMode: RasmBoundaryMode | undefined =
-      options.mode === 'mushaf_rasm'
-        ? options.rasmBoundaryMode ??
-          parsed.boundaryMode ??
-          (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none')
-        : undefined;
-    const effectiveOptions =
-      options.mode === 'mushaf_rasm'
-        ? { ...options, rasmBoundaryMode: effectiveRasmBoundaryMode }
-        : options;
+    const effectiveBoundaryMode: SearchBoundaryMode =
+      options.boundaryMode ??
+      options.rasmBoundaryMode ??
+      parsed.boundaryMode ??
+      (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
+    const effectiveOptions = {
+      ...options,
+      boundaryMode: effectiveBoundaryMode,
+      ...(options.mode === 'mushaf_rasm' ? { rasmBoundaryMode: effectiveBoundaryMode } : {}),
+    };
 
     const spans: Array<{ rawStart: number; rawEnd: number; matchedSlice: string; term: string; termIndex: number }> = [];
     parsed.terms.forEach((term, termIndex) => {
@@ -264,6 +274,7 @@ export class UnifiedQuranSearchEngine {
       mode: SearchOptions['mode'];
       orthographicRules?: Partial<OrthographicRulesConfig>;
       mushafRasmRules?: Partial<MushafRasmRulesConfig>;
+      boundaryMode?: SearchBoundaryMode;
       rasmBoundaryMode?: RasmBoundaryMode;
     }
   ): boolean {
@@ -271,16 +282,16 @@ export class UnifiedQuranSearchEngine {
     if (parsed.kind === 'empty') return true;
     if (parsed.kind === 'invalid') return false;
     if (!targetText) return false;
-    const effectiveRasmBoundaryMode: RasmBoundaryMode | undefined =
-      options.mode === 'mushaf_rasm'
-        ? options.rasmBoundaryMode ??
-          parsed.boundaryMode ??
-          (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none')
-        : undefined;
-    const effectiveOptions =
-      options.mode === 'mushaf_rasm'
-        ? { ...options, rasmBoundaryMode: effectiveRasmBoundaryMode }
-        : options;
+    const effectiveBoundaryMode: SearchBoundaryMode =
+      options.boundaryMode ??
+      options.rasmBoundaryMode ??
+      parsed.boundaryMode ??
+      (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
+    const effectiveOptions = {
+      ...options,
+      boundaryMode: effectiveBoundaryMode,
+      ...(options.mode === 'mushaf_rasm' ? { rasmBoundaryMode: effectiveBoundaryMode } : {}),
+    };
     return parsed.terms.some(
       term => this.findSingleTermMatchesInText(targetText, term, effectiveOptions).length > 0
     );
@@ -307,6 +318,8 @@ export class UnifiedQuranSearchEngine {
       variantCounts.set(surface, (variantCounts.get(surface) || 0) + 1);
     };
 
+    const effectiveBoundary = options.boundaryMode ?? options.rasmBoundaryMode ?? 'none';
+
     if (mode === 'mushaf_rasm') {
       const qClusters = decomposeRasmClusters(term);
       if (qClusters.length > 0) {
@@ -314,7 +327,7 @@ export class UnifiedQuranSearchEngine {
         for (const entry of entries) {
           if (surahFilterSet && !surahFilterSet.has(entry.surahNumber)) continue;
           const spans = matchRasmClusters(entry.clusters, qClusters, options.mushafRasmRules, {
-            boundaryMode: options.rasmBoundaryMode,
+            boundaryMode: effectiveBoundary,
           });
           if (spans.length === 0) continue;
 
@@ -345,11 +358,15 @@ export class UnifiedQuranSearchEngine {
       const rules = resolveOrthographicRules(options.orthographicRules ?? DEFAULT_ORTHOGRAPHIC_RULES);
       const normQuery = normalizeOrthographicText(term, rules);
       if (normQuery.text) {
-        const wholeWordOnly = rules.matchScope === 'whole_word';
+        const wholeWordOnly =
+          rules.matchScope === 'whole_word' || effectiveBoundary === 'whole_word';
+        const endsAtWordBoundary =
+          !wholeWordOnly && effectiveBoundary === 'ends_at_word_boundary';
         const checkWrittenDiacritics =
           !rules.ignoreDiacriticsAndMarks && hasExplicitWrittenDiacritics(normQuery.slotDiacritics);
         const matcher = createOrthographicQueryMatcher(normQuery, rules, {
           wholeWordOnly,
+          endsAtWordBoundary,
           checkWrittenDiacritics,
         });
         const entries = this.getOrthoEntries(reading, rules);
@@ -440,20 +457,17 @@ export class UnifiedQuranSearchEngine {
       };
     }
 
-    const effectiveRasmBoundaryMode: RasmBoundaryMode | undefined =
-      mode === 'mushaf_rasm'
-        ? options.rasmBoundaryMode ??
-          parsedQuery.boundaryMode ??
-          (parsedQuery.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none')
-        : undefined;
+    const effectiveBoundaryMode: SearchBoundaryMode =
+      options.boundaryMode ??
+      options.rasmBoundaryMode ??
+      parsedQuery.boundaryMode ??
+      (parsedQuery.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
 
-    const effectiveOptions: SearchOptions =
-      mode === 'mushaf_rasm'
-        ? {
-            ...options,
-            rasmBoundaryMode: effectiveRasmBoundaryMode,
-          }
-        : options;
+    const effectiveOptions: SearchOptions = {
+      ...options,
+      boundaryMode: effectiveBoundaryMode,
+      ...(mode === 'mushaf_rasm' ? { rasmBoundaryMode: effectiveBoundaryMode } : {}),
+    };
 
     const termResults: TermSearchResult[] = [];
     const allMatches: MatchProvenance[] = [];

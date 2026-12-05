@@ -83,7 +83,7 @@ export function filterMuqattaatVerseList(
 ): AyahLetterDistribution[] {
   const q = listSearch.trim();
   if (!q) return versesData;
-  const effectiveQ = searchOptions.mode === 'mushaf_rasm' ? listSearch : q;
+  const effectiveQ = listSearch;
   const parsed = parseSearchQuery(effectiveQ, { mode: searchOptions.mode });
   if (parsed.kind === 'invalid') return [];
   const engine = getSharedSearchEngine();

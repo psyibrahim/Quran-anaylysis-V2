@@ -62,22 +62,28 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   const searchMatches = useMemo(() => {
     if (!normalizedQuery) return [];
+    const hasTrailingSpace = !normalizedQuery.includes('/') && /\s$/.test(searchQuery);
+    const matchesText = (rawText: string): boolean => {
+      const normText = normalizeSearchText(rawText);
+      if (!hasTrailingSpace) return normText.includes(normalizedQuery);
+      return normText
+        .split(/\s+/)
+        .some(token => token.replace(/[()«».,:;،؛\-—]/g, '').endsWith(normalizedQuery));
+    };
     const results: Array<{ groupLabel: string; item: LabToolItem }> = [];
     for (const group of ALL_HOME_GROUPS) {
-      const groupMatched = normalizeSearchText(
+      const groupMatched = matchesText(
         `${group.label} ${group.shortSummary} ${group.scopeSummary}`
-      ).includes(normalizedQuery);
+      );
       for (const item of group.items) {
-        const itemText = normalizeSearchText(
-          `${item.label} ${item.desc} ${item.researchBrief} ${item.keywords.join(' ')}`
-        );
-        if (groupMatched || itemText.includes(normalizedQuery)) {
+        const itemText = `${item.label} ${item.desc} ${item.researchBrief} ${item.keywords.join(' ')}`;
+        if (groupMatched || matchesText(itemText)) {
           results.push({ groupLabel: group.label, item });
         }
       }
     }
     return results;
-  }, [normalizedQuery]);
+  }, [normalizedQuery, searchQuery]);
 
   // Dynamically guarantee Level 1 & Level 2 fit completely inside the available screen height
   // without vertical scrolling across window dimensions and zoom levels.

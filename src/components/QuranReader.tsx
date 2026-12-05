@@ -467,7 +467,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
   // Unified Two-Mode Search spans, grouped surface forms, and exclusion-aware verse filtering
   const readerSearchData = useMemo(() => {
     const map = new Map<number, Array<{ rawStart: number; rawEnd: number; term: string; termIndex: number }>>();
-    const rawQ = unifiedSearch.searchMode === 'mushaf_rasm' ? activeSearchQuery : activeSearchQuery.trim();
+    const rawQ = activeSearchQuery;
     const rawTrimmed = rawQ.trim();
     const emptySummary = groupAndClassifyMatches({
       matches: [],

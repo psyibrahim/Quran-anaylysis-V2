@@ -131,7 +131,7 @@ export const VerseCollectorPanel: React.FC<VerseCollectorPanelProps> = ({
     if (!q || parsedQuery.kind === 'empty' || parsedQuery.kind === 'invalid') {
       return { items: [] as GroupedAyahMatch[], totalVerses: 0 };
     }
-    const effectiveQuery = unifiedSearch.searchMode === 'mushaf_rasm' ? debouncedQuery : q;
+    const effectiveQuery = debouncedQuery;
 
     const res = searchEngine.search(effectiveQuery, {
       mode: unifiedSearch.searchMode,

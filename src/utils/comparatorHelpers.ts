@@ -373,8 +373,12 @@ export function buildLettersComparisonData(params: {
   });
 
   let filtered = raw;
-  if (letterSearch.trim()) {
-    filtered = filtered.filter(r => r.letter.includes(letterSearch.trim()));
+  const trimmedLetterSearch = letterSearch.trim();
+  if (trimmedLetterSearch) {
+    const hasTrailingSpace = !trimmedLetterSearch.includes('/') && /\s$/.test(letterSearch);
+    filtered = filtered.filter(r =>
+      hasTrailingSpace ? r.letter.endsWith(trimmedLetterSearch) : r.letter.includes(trimmedLetterSearch)
+    );
   }
 
   if (sortOption === 'variance') {

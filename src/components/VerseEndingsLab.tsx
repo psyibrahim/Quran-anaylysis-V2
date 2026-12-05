@@ -392,7 +392,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
   const filteredPhoneticCategories = useMemo(() => {
     const q = corpusSearch.trim();
     if (q && corpusSearchParsed.kind === 'invalid') return [];
-    const effectiveQ = activeSearchOptions.mode === 'mushaf_rasm' ? corpusSearch : q;
+    const effectiveQ = corpusSearch;
     const list = corpusAnalysis.categories.filter(cat => {
       if (corpusTierFilter !== null) {
         const stop = getHeatmapColorByPercentage(cat.percentage, isLight);
@@ -419,7 +419,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
   const filteredLevel1CorpusCategories = useMemo(() => {
     const q = corpusSearch.trim();
     if (q && corpusSearchParsed.kind === 'invalid') return [];
-    const effectiveQ = activeSearchOptions.mode === 'mushaf_rasm' ? corpusSearch : q;
+    const effectiveQ = corpusSearch;
     const list = level1CorpusAnalysis.categories.filter(cat => {
       if (corpusTierFilter !== null) {
         const stop = getHeatmapColorByPercentage(cat.percentage, isLight);
@@ -545,7 +545,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
   const filteredAtlas = useMemo(() => {
     const q = atlasSearch.trim();
     if (q && atlasSearchParsed.kind === 'invalid') return [];
-    const effectiveQ = activeSearchOptions.mode === 'mushaf_rasm' ? atlasSearch : q;
+    const effectiveQ = atlasSearch;
     const filtered = atlasBaseRows.filter(item => {
       if (atlasTierFilter !== null) {
         const stop = getHeatmapColorByRatio(item.dominantPct / 100, isLight, item.dominantPct <= 0);
@@ -728,7 +728,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
     const base = isRawiyLevel && level1SurahAnalysis ? level1SurahAnalysis.items : analysis.verseEndings;
     const q = ribbonVerseSearch.trim();
     if (q && ribbonSearchParsed.kind === 'invalid') return [];
-    const effectiveQ = activeSearchOptions.mode === 'mushaf_rasm' ? ribbonVerseSearch : q;
+    const effectiveQ = ribbonVerseSearch;
     return base.filter(item => {
       const key = isRawiyLevel ? (item as { key: string }).key : (item as { pattern: string }).pattern;
       const pct = surahCategoriesMeta.categoryPctMap.get(key) ?? 0;

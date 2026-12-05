@@ -403,7 +403,7 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
       const num = parseInt(rawTrimmed, 10);
       return list.filter(item => item?.ayah?.numberInSurah === num);
     }
-    const rawQ = unifiedSearch.searchMode === 'mushaf_rasm' ? activeInternalSearch : rawTrimmed;
+    const rawQ = activeInternalSearch;
     const parsedInternal = parseSearchQuery(rawQ, { mode: unifiedSearch.searchMode });
     if (parsedInternal.kind === 'invalid') {
       return [];
@@ -433,7 +433,7 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
   const internalSearchParsed = useMemo(() => {
     const rawTrimmed = internalSearch.trim();
     if (!rawTrimmed || /^\d+$/.test(rawTrimmed)) return null;
-    const rawQ = unifiedSearch.searchMode === 'mushaf_rasm' ? internalSearch : rawTrimmed;
+    const rawQ = internalSearch;
     return parseSearchQuery(rawQ, { mode: unifiedSearch.searchMode });
   }, [internalSearch, unifiedSearch.searchMode]);
 

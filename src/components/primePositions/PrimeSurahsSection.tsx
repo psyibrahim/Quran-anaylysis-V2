@@ -14,6 +14,7 @@ import { getHeatmapColorByRatio } from '../../design/heatmapPalette';
 import { QuranicPositionIndex } from '../../utils/quranicPositionIndex';
 import { extractPrimeSurahs } from '../../utils/primePositionsEngine';
 import { formatSurahName } from '../../utils/arabic';
+import { getSharedSearchEngine } from '../../search';
 import { HorizontalScrollRibbon } from './HorizontalScrollRibbon';
 
 export type SurahSortKey = 'number' | 'verses' | 'words' | 'chars';
@@ -88,18 +89,22 @@ export const PrimeSurahsSection: React.FC<PrimeSurahsSectionProps> = ({
 
   const filteredAndSorted = useMemo(() => {
     const q = searchText.trim();
+    const engine = q && !/^\d+$/.test(q) ? getSharedSearchEngine() : null;
     const filtered = primeSurahs.filter((item) => {
       if (quickSurahNumber !== null && item.surahNumber !== quickSurahNumber) return false;
       if (revelationFilter === 'meccan' && !item.bounds.isMeccan) return false;
       if (revelationFilter === 'medinan' && item.bounds.isMeccan) return false;
       if (q) {
-        const cleanName = formatSurahName(item.bounds.surahName);
-        if (
-          !cleanName.includes(q) &&
-          !item.bounds.surahName.includes(q) &&
-          String(item.surahNumber) !== q
-        ) {
-          return false;
+        if (/^\d+$/.test(q)) {
+          if (String(item.surahNumber) !== q) return false;
+        } else if (engine) {
+          const cleanName = formatSurahName(item.bounds.surahName);
+          if (
+            !engine.isTextMatch(cleanName, searchText, { mode: 'orthographic' }) &&
+            !engine.isTextMatch(item.bounds.surahName, searchText, { mode: 'orthographic' })
+          ) {
+            return false;
+          }
         }
       }
       return true;

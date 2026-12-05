@@ -1637,8 +1637,8 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
                   const name = letterStats.letterNames[l] || l;
                   const trimmedSearch = alphabetSearch.trim();
                   const matchesSearch = !trimmedSearch || (
-                    parseSearchQuery(trimmedSearch).kind !== 'invalid' &&
-                    (getSharedSearchEngine().isTextMatch(l, trimmedSearch, { mode: 'orthographic' }) || getSharedSearchEngine().isTextMatch(name, trimmedSearch, { mode: 'orthographic' }))
+                    parseSearchQuery(alphabetSearch).kind !== 'invalid' &&
+                    (getSharedSearchEngine().isTextMatch(l, alphabetSearch, { mode: 'orthographic' }) || getSharedSearchEngine().isTextMatch(name, alphabetSearch, { mode: 'orthographic' }))
                   );
                   if (!matchesSearch) return false;
                   if (alphabetQuickLetter && l !== alphabetQuickLetter) return false;
@@ -1927,8 +1927,8 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
                         const name = letterStats.letterNames[l] || l;
                         const trimmedSearch = alphabetSearch.trim();
                         const matchesSearch = !trimmedSearch || (
-                          parseSearchQuery(trimmedSearch).kind !== 'invalid' &&
-                          (getSharedSearchEngine().isTextMatch(l, trimmedSearch, { mode: 'orthographic' }) || getSharedSearchEngine().isTextMatch(name, trimmedSearch, { mode: 'orthographic' }))
+                          parseSearchQuery(alphabetSearch).kind !== 'invalid' &&
+                          (getSharedSearchEngine().isTextMatch(l, alphabetSearch, { mode: 'orthographic' }) || getSharedSearchEngine().isTextMatch(name, alphabetSearch, { mode: 'orthographic' }))
                         );
                         if (!matchesSearch) return false;
                         if (alphabetQuickLetter && l !== alphabetQuickLetter) return false;

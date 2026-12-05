@@ -10,7 +10,8 @@ export type SearchMode = 'orthographic' | 'mushaf_rasm';
 export type OrthographicMatchScope = 'partial' | 'whole_word';
 
 export type MushafRasmMatchScope = 'partial' | 'whole_word';
-export type RasmBoundaryMode = 'none' | 'ends_at_word_boundary' | 'whole_word';
+export type SearchBoundaryMode = 'none' | 'ends_at_word_boundary' | 'whole_word';
+export type RasmBoundaryMode = SearchBoundaryMode;
 
 export type HamzaFormSymbol =
   | '\u0621' // ء
@@ -126,7 +127,9 @@ export interface SearchOptions {
   surahFilter?: number[];
   orthographicRules?: Partial<OrthographicRulesConfig>;
   mushafRasmRules?: Partial<MushafRasmRulesConfig>;
-  /** دلالة حدود مستقلة لوضع الرسم (مثل ends_at_word_boundary عند انتهاء الكلمة بمسافة) */
+  /** دلالة حدود عامة لجميع أنماط البحث (مثل ends_at_word_boundary عند انتهاء الكلمة بمسافة) */
+  boundaryMode?: SearchBoundaryMode;
+  /** دلالة حدود مستقلة لوضع الرسم (للتوافق المرجعي مع boundaryMode) */
   rasmBoundaryMode?: RasmBoundaryMode;
   /** Optional pagination limit on returned matches array (totalMatches/uniqueAyahsCount remain exact) */
   maxReturnedMatches?: number;
@@ -142,7 +145,7 @@ export interface ParsedSearchQuery {
   hasSlashSeparator: boolean;
   hasEmptySegments?: boolean;
   isTrailingSpaceTerminated?: boolean;
-  boundaryMode?: Exclude<RasmBoundaryMode, 'whole_word'>;
+  boundaryMode?: Exclude<SearchBoundaryMode, 'whole_word'>;
   error?: string;
 }
 

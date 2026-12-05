@@ -105,6 +105,7 @@ export function searchRepositoryRecords(
     return repo.sortedByCountDesc.slice(0, limit);
   }
 
+  const hasTrailingSpace = !trimmed.includes('/') && /\s$/.test(rawQuery);
   const strippedQuery = buildGraphicKey(trimmed);
   const plainFallback = strippedQuery
     .replace(/[أإآٱ]/g, 'ا')
@@ -128,6 +129,14 @@ export function searchRepositoryRecords(
       rec.rawForms.some(rf => rf.rawText === trimmed)
     ) {
       exactMatches.push(rec);
+    } else if (hasTrailingSpace) {
+      if (
+        (strippedQuery && key.endsWith(strippedQuery)) ||
+        (plainFallback && keyPlain.endsWith(plainFallback)) ||
+        rec.graphicVariants.some(v => strippedQuery && v.graphicKey.endsWith(strippedQuery))
+      ) {
+        substringMatches.push(rec);
+      }
     } else if (
       (strippedQuery && key.startsWith(strippedQuery)) ||
       (plainFallback && keyPlain.startsWith(plainFallback))

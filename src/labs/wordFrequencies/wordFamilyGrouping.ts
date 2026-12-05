@@ -729,12 +729,13 @@ export function executeGroupedComprehensiveSearch(
     orthographicRules: effectiveOrthoRules,
   });
 
+  const isTrailingBoundary =
+    baseResult.parsedQuery.boundaryMode === 'ends_at_word_boundary' ||
+    Boolean(baseResult.parsedQuery.isTrailingSpaceTerminated);
   const isWholeWordScope =
     searchInput.searchMode === 'orthographic'
       ? resolvedOrtho.matchScope === 'whole_word'
-      : resolvedRasm.matchScope === 'whole_word' ||
-        baseResult.parsedQuery.boundaryMode === 'ends_at_word_boundary' ||
-        Boolean(baseResult.parsedQuery.isTrailingSpaceTerminated);
+      : resolvedRasm.matchScope === 'whole_word';
 
   if (
     baseResult.parsedQuery.kind === 'empty' ||
@@ -748,7 +749,8 @@ export function executeGroupedComprehensiveSearch(
     };
   }
 
-  const shouldExpandWordAffixes = !isWholeWordScope && groupingMode !== 'partial';
+  const shouldApplyGroupingFilter = !isWholeWordScope && groupingMode !== 'partial';
+  const shouldExpandWordAffixes = shouldApplyGroupingFilter && !isTrailingBoundary;
   const scopedQueryItems: ScopedQueryItemResult[] = [];
   const scopedPhraseEntries: ComprehensiveSearchPhraseEntry[] = [];
   let combinedEntries: ComprehensiveSearchWordEntry[] = [];
@@ -868,7 +870,7 @@ export function executeGroupedComprehensiveSearch(
       }
     }
 
-    const filteredItemEntries = shouldExpandWordAffixes
+    const filteredItemEntries = shouldApplyGroupingFilter
       ? filterComprehensiveEntriesByGroupingMode(
           itemEntries,
           item.term,

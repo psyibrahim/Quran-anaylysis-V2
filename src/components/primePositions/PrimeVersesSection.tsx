@@ -18,6 +18,7 @@ import {
   PrimeScope,
 } from '../../utils/primePositionsEngine';
 import { formatSurahName } from '../../utils/arabic';
+import { getSharedSearchEngine } from '../../search';
 import { VerseNumberMedallion } from '../ui/VerseNumberMedallion';
 import { PaginationBar } from './PaginationBar';
 import { ConnectedSurahPrimeReader } from './ConnectedSurahPrimeReader';
@@ -95,10 +96,13 @@ export const PrimeVersesSection: React.FC<PrimeVersesSectionProps> = ({
           it.verse.surahNumber === n
       );
     }
+    const engine = getSharedSearchEngine();
     return rawItems.filter(
       (it) =>
-        it.verse.textUthmani.includes(q) ||
-        formatSurahName(it.verse.surahName).includes(q)
+        engine.isTextMatch(it.verse.textUthmani, filterText, { mode: 'orthographic' }) ||
+        engine.isTextMatch(formatSurahName(it.verse.surahName), filterText, {
+          mode: 'orthographic',
+        })
     );
   }, [rawItems, filterText]);
 

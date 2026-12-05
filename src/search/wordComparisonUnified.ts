@@ -31,6 +31,7 @@ import {
   OrthographicRulesConfig,
   QuranReading,
   RasmBoundaryMode,
+  SearchBoundaryMode,
   SearchMode,
 } from './types';
 import { getSharedSearchEngine } from './searchEngine';
@@ -478,15 +479,13 @@ export function computeUnifiedWordComparison(
   // Run every QueryGroup -> QueryItem strictly through the central UnifiedQuranSearchEngine
   for (const group of queryGroups) {
     const parsedGroup = parseSearchQuery(group.rawInput, { mode: searchMode });
-    const groupRasmBoundaryMode: RasmBoundaryMode | undefined =
-      searchMode === 'mushaf_rasm'
-        ? parsedGroup.boundaryMode ??
-          (parsedGroup.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none')
-        : undefined;
+    const groupBoundaryMode: SearchBoundaryMode =
+      parsedGroup.boundaryMode ??
+      (parsedGroup.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
 
     for (const item of group.items) {
       const cacheKey =
-        groupRasmBoundaryMode === 'ends_at_word_boundary'
+        groupBoundaryMode === 'ends_at_word_boundary'
           ? `${item.rawQuery}::END`
           : item.rawQuery;
       let res = searchResultCache.get(cacheKey);
@@ -497,7 +496,8 @@ export function computeUnifiedWordComparison(
           surahFilter,
           orthographicRules,
           mushafRasmRules,
-          ...(groupRasmBoundaryMode ? { rasmBoundaryMode: groupRasmBoundaryMode } : {}),
+          boundaryMode: groupBoundaryMode,
+          ...(searchMode === 'mushaf_rasm' ? { rasmBoundaryMode: groupBoundaryMode as RasmBoundaryMode } : {}),
         });
         searchResultCache.set(cacheKey, res);
       }

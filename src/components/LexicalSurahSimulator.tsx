@@ -102,7 +102,7 @@ export function filterLexicalSurahModalAyahs(
 
   const q = modalSearchQuery.trim();
   if (q) {
-    const effectiveQ = searchOptions.mode === 'mushaf_rasm' ? modalSearchQuery : q;
+    const effectiveQ = modalSearchQuery;
     const parsed = parseSearchQuery(effectiveQ, { mode: searchOptions.mode });
     if (parsed.kind === 'invalid') {
       return [];
@@ -175,8 +175,7 @@ export function buildLexicalSurahHighlightSpans(
 
   const q = modalSearchQuery?.trim();
   if (q && searchOptions) {
-    const effectiveQ =
-      searchOptions.mode === 'mushaf_rasm' && modalSearchQuery ? modalSearchQuery : q;
+    const effectiveQ = modalSearchQuery || q;
     const parsed = parseSearchQuery(effectiveQ, { mode: searchOptions.mode });
     if (parsed.kind !== 'invalid') {
       const numericTerms = parsed.terms.filter(t => /^\d+$/.test(t));
