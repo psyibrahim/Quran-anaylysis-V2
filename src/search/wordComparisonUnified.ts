@@ -26,7 +26,13 @@ import {
   WordPairCooccurrence,
   WordSingleStats,
 } from '../types';
-import { MushafRasmRulesConfig, OrthographicRulesConfig, QuranReading, SearchMode } from './types';
+import {
+  MushafRasmRulesConfig,
+  OrthographicRulesConfig,
+  QuranReading,
+  RasmBoundaryMode,
+  SearchMode,
+} from './types';
 import { getSharedSearchEngine } from './searchEngine';
 import { normalizeOrthographicText } from './orthographicNormalizer';
 import { DEFAULT_ORTHOGRAPHIC_RULES } from './presetsStorage';
@@ -209,7 +215,7 @@ export function buildComparisonQueryGroups(
   let globalIndex = 0;
 
   for (const rawQ of queries) {
-    const parsed = parseSearchQuery(rawQ);
+    const parsed = parseSearchQuery(rawQ, { mode: searchMode });
     if (parsed.kind === 'empty') continue;
 
     if (parsed.kind === 'invalid') {
@@ -471,8 +477,19 @@ export function computeUnifiedWordComparison(
 
   // Run every QueryGroup -> QueryItem strictly through the central UnifiedQuranSearchEngine
   for (const group of queryGroups) {
+    const parsedGroup = parseSearchQuery(group.rawInput, { mode: searchMode });
+    const groupRasmBoundaryMode: RasmBoundaryMode | undefined =
+      searchMode === 'mushaf_rasm'
+        ? parsedGroup.boundaryMode ??
+          (parsedGroup.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none')
+        : undefined;
+
     for (const item of group.items) {
-      let res = searchResultCache.get(item.rawQuery);
+      const cacheKey =
+        groupRasmBoundaryMode === 'ends_at_word_boundary'
+          ? `${item.rawQuery}::END`
+          : item.rawQuery;
+      let res = searchResultCache.get(cacheKey);
       if (!res) {
         res = engine.search(item.rawQuery, {
           mode: searchMode,
@@ -480,8 +497,9 @@ export function computeUnifiedWordComparison(
           surahFilter,
           orthographicRules,
           mushafRasmRules,
+          ...(groupRasmBoundaryMode ? { rasmBoundaryMode: groupRasmBoundaryMode } : {}),
         });
-        searchResultCache.set(item.rawQuery, res);
+        searchResultCache.set(cacheKey, res);
       }
 
       const seenItemSpans = new Set<string>();

@@ -316,7 +316,7 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
 
     // Filter by text search
     if (verseSearch.trim()) {
-      const parsed = parseSearchQuery(verseSearch);
+      const parsed = parseSearchQuery(verseSearch, { mode: unifiedSearch.searchMode });
       if (parsed.kind === 'invalid') {
         list = [];
       } else {
@@ -353,7 +353,10 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
     return list;
   }, [verseAnalysisData, verseSearch, selectedDiacriticFilter, verseSortBy, verseSortDirection, searchEngine, unifiedSearch.searchMode, unifiedSearch.orthographicRules, unifiedSearch.mushafRasmRules]);
 
-  const verseSearchParsed = useMemo(() => parseSearchQuery(verseSearch), [verseSearch]);
+  const verseSearchParsed = useMemo(
+    () => parseSearchQuery(verseSearch, { mode: unifiedSearch.searchMode }),
+    [verseSearch, unifiedSearch.searchMode]
+  );
 
   // Max values across all 114 surahs for heatmap normalization in Section 3
   const maxDiacriticValues = useMemo(() => {

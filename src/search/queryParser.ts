@@ -7,11 +7,19 @@
  * - Empty segments around '/'       -> strictly rejected ('invalid') with clear Arabic error; zero partial search
  */
 
-import { ParsedSearchQuery } from './types';
+import { ParsedSearchQuery, SearchMode } from './types';
 
-export function parseSearchQuery(rawInput: string): ParsedSearchQuery {
+export interface ParseSearchQueryOptions {
+  mode?: SearchMode;
+}
+
+export function parseSearchQuery(
+  rawInput: string,
+  options?: ParseSearchQueryOptions
+): ParsedSearchQuery {
   const raw = rawInput ?? '';
   const trimmed = raw.trim();
+  const mode: SearchMode = options?.mode ?? 'orthographic';
 
   if (!trimmed) {
     return {
@@ -20,11 +28,50 @@ export function parseSearchQuery(rawInput: string): ParsedSearchQuery {
       kind: 'empty',
       terms: [],
       hasSlashSeparator: false,
+      isTrailingSpaceTerminated: false,
+      boundaryMode: 'none',
     };
   }
 
   if (trimmed.includes('/')) {
     const rawParts = trimmed.split('/').map(part => part.replace(/\s+/g, ' ').trim());
+
+    if (mode === 'mushaf_rasm') {
+      const nonEmptyParts = rawParts.filter(part => part.length > 0);
+      if (nonEmptyParts.length === 0) {
+        return {
+          raw,
+          trimmed,
+          kind: 'invalid',
+          terms: [],
+          hasSlashSeparator: true,
+          hasEmptySegments: true,
+          isTrailingSpaceTerminated: false,
+          boundaryMode: 'none',
+          error:
+            'صيغة البحث غير صالحة: أدخل كلمة أو عبارة واحدة على الأقل مع الفاصل ( / ).',
+        };
+      }
+
+      const kind =
+        nonEmptyParts.length >= 2
+          ? 'multi_word'
+          : nonEmptyParts[0].includes(' ')
+          ? 'phrase'
+          : 'single_word';
+
+      return {
+        raw,
+        trimmed,
+        kind,
+        terms: nonEmptyParts,
+        hasSlashSeparator: true,
+        hasEmptySegments: false,
+        isTrailingSpaceTerminated: false,
+        boundaryMode: 'none',
+      };
+    }
+
     const hasEmptySegments = rawParts.some(part => part.length === 0);
 
     if (hasEmptySegments) {
@@ -58,6 +105,7 @@ export function parseSearchQuery(rawInput: string): ParsedSearchQuery {
 
   const normalized = trimmed.replace(/\s+/g, ' ').trim();
   const isPhrase = normalized.includes(' ');
+  const isTrailingSpaceTerminated = mode === 'mushaf_rasm' && /\s$/.test(raw);
 
   return {
     raw,
@@ -65,5 +113,11 @@ export function parseSearchQuery(rawInput: string): ParsedSearchQuery {
     kind: isPhrase ? 'phrase' : 'single_word',
     terms: [normalized],
     hasSlashSeparator: false,
+    ...(mode === 'mushaf_rasm'
+      ? {
+          isTrailingSpaceTerminated,
+          boundaryMode: isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none',
+        }
+      : {}),
   };
 }

@@ -155,7 +155,13 @@ export const TopWordsRankingCard: React.FC<TopWordsRankingCardProps> = ({
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmittedSearchQuery(searchQueryInput.trim());
+    const nextSubmitted =
+      unifiedSearch.searchMode === 'mushaf_rasm'
+        ? searchQueryInput.trim()
+          ? searchQueryInput
+          : ''
+        : searchQueryInput.trim();
+    setSubmittedSearchQuery(nextSubmitted);
   };
 
   const toggleDraftKey = (key: string) => {

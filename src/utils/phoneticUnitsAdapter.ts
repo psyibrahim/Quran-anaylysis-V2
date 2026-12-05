@@ -5,6 +5,7 @@ import {
   parseSearchQuery,
   type MushafRasmRulesConfig,
   type OrthographicRulesConfig,
+  type RasmBoundaryMode,
   type SearchMode,
 } from '../search';
 import {
@@ -737,6 +738,7 @@ export interface PhoneticUnitsSearchOptions {
   mode: SearchMode;
   orthographicRules?: Partial<OrthographicRulesConfig>;
   mushafRasmRules?: Partial<MushafRasmRulesConfig>;
+  rasmBoundaryMode?: RasmBoundaryMode;
 }
 
 export interface PhoneticUnitsFilterState {
@@ -865,10 +867,15 @@ export function filterPhoneticUnitRecords(
   searchOptions: PhoneticUnitsSearchOptions = { mode: 'orthographic' }
 ): PhoneticUnitExplorerRecord[] {
   const q = filters.searchQuery.trim();
-  const parsed = q ? parseSearchQuery(q) : null;
+  const effectiveQ = searchOptions.mode === 'mushaf_rasm' ? filters.searchQuery : q;
+  const parsed = q ? parseSearchQuery(effectiveQ, { mode: searchOptions.mode }) : null;
   if (parsed && parsed.kind === 'invalid') {
     return [];
   }
+  const effectiveSearchOptions: PhoneticUnitsSearchOptions =
+    searchOptions.mode === 'mushaf_rasm' && parsed?.boundaryMode
+      ? { ...searchOptions, rasmBoundaryMode: searchOptions.rasmBoundaryMode ?? parsed.boundaryMode }
+      : searchOptions;
   const engine = q ? getSharedSearchEngine() : null;
 
   return units.filter((u) => {
@@ -918,19 +925,20 @@ export function filterPhoneticUnitRecords(
         }
         const safePhoneme = u.effectiveIsRealized ? u.phoneme : null;
         if (
-          safePhoneme === term ||
-          u.orthographicBase === term ||
-          u.orthographicCarrier === term ||
-          u.rawSegment === term ||
-          u.origin === term
+          effectiveSearchOptions.rasmBoundaryMode !== 'ends_at_word_boundary' &&
+          (safePhoneme === term ||
+            u.orthographicBase === term ||
+            u.orthographicCarrier === term ||
+            u.rawSegment === term ||
+            u.origin === term)
         ) {
           return true;
         }
         return (
-          engine.isTextMatch(u.position.wordText, term, searchOptions) ||
-          engine.isTextMatch(u.rawSegment, term, searchOptions) ||
-          engine.isTextMatch(u.orthographicBase, term, searchOptions) ||
-          (safePhoneme ? engine.isTextMatch(safePhoneme, term, searchOptions) : false)
+          engine.isTextMatch(u.position.wordText, term, effectiveSearchOptions) ||
+          engine.isTextMatch(u.rawSegment, term, effectiveSearchOptions) ||
+          engine.isTextMatch(u.orthographicBase, term, effectiveSearchOptions) ||
+          (safePhoneme ? engine.isTextMatch(safePhoneme, term, effectiveSearchOptions) : false)
         );
       });
       if (!matchesAnyTerm) return false;

@@ -383,12 +383,16 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
     return counts;
   }, [analysisLevel, level1CorpusAnalysis.categories, corpusAnalysis.categories, isLight]);
 
-  const corpusSearchParsed = useMemo(() => parseSearchQuery(corpusSearch), [corpusSearch]);
+  const corpusSearchParsed = useMemo(
+    () => parseSearchQuery(corpusSearch, { mode: unifiedSearch.searchMode }),
+    [corpusSearch, unifiedSearch.searchMode]
+  );
 
   // Active level filtered corpus categories (Level 1 Dynamic OR Level 2 Phonetic)
   const filteredPhoneticCategories = useMemo(() => {
     const q = corpusSearch.trim();
     if (q && corpusSearchParsed.kind === 'invalid') return [];
+    const effectiveQ = activeSearchOptions.mode === 'mushaf_rasm' ? corpusSearch : q;
     const list = corpusAnalysis.categories.filter(cat => {
       if (corpusTierFilter !== null) {
         const stop = getHeatmapColorByPercentage(cat.percentage, isLight);
@@ -396,8 +400,8 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
       }
       if (!q) return true;
       return (
-        matchesVerseEndingText(cat.pattern, q, activeSearchOptions) ||
-        matchesVerseEndingText(cat.rawiy, q, activeSearchOptions)
+        matchesVerseEndingText(cat.pattern, effectiveQ, activeSearchOptions) ||
+        matchesVerseEndingText(cat.rawiy, effectiveQ, activeSearchOptions)
       );
     });
 
@@ -415,6 +419,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
   const filteredLevel1CorpusCategories = useMemo(() => {
     const q = corpusSearch.trim();
     if (q && corpusSearchParsed.kind === 'invalid') return [];
+    const effectiveQ = activeSearchOptions.mode === 'mushaf_rasm' ? corpusSearch : q;
     const list = level1CorpusAnalysis.categories.filter(cat => {
       if (corpusTierFilter !== null) {
         const stop = getHeatmapColorByPercentage(cat.percentage, isLight);
@@ -422,10 +427,10 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
       }
       if (!q) return true;
       return (
-        matchesVerseEndingText(cat.key, q, activeSearchOptions) ||
-        matchesVerseEndingText(cat.label, q, activeSearchOptions) ||
-        matchesVerseEndingText(cat.parentGroup, q, activeSearchOptions) ||
-        cat.subSegments.some(s => matchesVerseEndingText(s.subKey, q, activeSearchOptions))
+        matchesVerseEndingText(cat.key, effectiveQ, activeSearchOptions) ||
+        matchesVerseEndingText(cat.label, effectiveQ, activeSearchOptions) ||
+        matchesVerseEndingText(cat.parentGroup, effectiveQ, activeSearchOptions) ||
+        cat.subSegments.some(s => matchesVerseEndingText(s.subKey, effectiveQ, activeSearchOptions))
       );
     });
 
@@ -532,11 +537,15 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
         }));
   }, [analysisLevel, level1GlobalAtlas, globalAtlas]);
 
-  const atlasSearchParsed = useMemo(() => parseSearchQuery(atlasSearch), [atlasSearch]);
+  const atlasSearchParsed = useMemo(
+    () => parseSearchQuery(atlasSearch, { mode: unifiedSearch.searchMode }),
+    [atlasSearch, unifiedSearch.searchMode]
+  );
 
   const filteredAtlas = useMemo(() => {
     const q = atlasSearch.trim();
     if (q && atlasSearchParsed.kind === 'invalid') return [];
+    const effectiveQ = activeSearchOptions.mode === 'mushaf_rasm' ? atlasSearch : q;
     const filtered = atlasBaseRows.filter(item => {
       if (atlasTierFilter !== null) {
         const stop = getHeatmapColorByRatio(item.dominantPct / 100, isLight, item.dominantPct <= 0);
@@ -544,9 +553,9 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
       }
       const matchSearch =
         q === '' ||
-        matchesVerseEndingText(item.surahName, q, activeSearchOptions) ||
-        matchesVerseEndingText(item.dominantLabel, q, activeSearchOptions) ||
-        matchesVerseEndingText(item.dominantKey, q, activeSearchOptions) ||
+        matchesVerseEndingText(item.surahName, effectiveQ, activeSearchOptions) ||
+        matchesVerseEndingText(item.dominantLabel, effectiveQ, activeSearchOptions) ||
+        matchesVerseEndingText(item.dominantKey, effectiveQ, activeSearchOptions) ||
         atlasSearchParsed.terms.some(t => item.surahNumber.toString() === t);
       const matchFilter = atlasFilter === 'all' || item.rhymeType === atlasFilter;
       return matchSearch && matchFilter;
@@ -710,12 +719,16 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
     }));
   }, [isRawiyLevel, level1SurahAnalysis, analysis.verseEndings, surahCategoriesMeta.categoryPctMap, shiftVerseSet]);
 
-  const ribbonSearchParsed = useMemo(() => parseSearchQuery(ribbonVerseSearch), [ribbonVerseSearch]);
+  const ribbonSearchParsed = useMemo(
+    () => parseSearchQuery(ribbonVerseSearch, { mode: unifiedSearch.searchMode }),
+    [ribbonVerseSearch, unifiedSearch.searchMode]
+  );
 
   const filteredSurahVerses = useMemo(() => {
     const base = isRawiyLevel && level1SurahAnalysis ? level1SurahAnalysis.items : analysis.verseEndings;
     const q = ribbonVerseSearch.trim();
     if (q && ribbonSearchParsed.kind === 'invalid') return [];
+    const effectiveQ = activeSearchOptions.mode === 'mushaf_rasm' ? ribbonVerseSearch : q;
     return base.filter(item => {
       const key = isRawiyLevel ? (item as { key: string }).key : (item as { pattern: string }).pattern;
       const pct = surahCategoriesMeta.categoryPctMap.get(key) ?? 0;
@@ -727,7 +740,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
       if (ribbonCategoryFilter && key !== ribbonCategoryFilter) {
         return false;
       }
-      if (q && !matchesRibbonVerseItem(item, q, activeSearchOptions)) {
+      if (q && !matchesRibbonVerseItem(item, effectiveQ, activeSearchOptions)) {
         return false;
       }
       return true;

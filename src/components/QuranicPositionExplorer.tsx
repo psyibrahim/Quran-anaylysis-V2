@@ -60,12 +60,17 @@ export function buildPositionExplorerFilterVerseSpans(
   if (!trimmed || /^\d+$/.test(trimmed) || !verseText) {
     return [];
   }
-  const parsed = parseSearchQuery(trimmed);
+  const effectiveQ = options.mode === 'mushaf_rasm' ? filterQuery : trimmed;
+  const parsed = parseSearchQuery(effectiveQ, { mode: options.mode });
   if (parsed.kind === 'empty' || parsed.kind === 'invalid') {
     return [];
   }
   return getSharedSearchEngine()
-    .findMatchesInText(verseText, trimmed, options)
+    .findMatchesInText(
+      verseText,
+      effectiveQ,
+      options
+    )
     .map(m => ({
       rawStart: m.rawStart,
       rawEnd: m.rawEnd,
@@ -440,7 +445,10 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
     return index.getVersesInSurah(selectedSurahNumber);
   }, [index, selectedSurahNumber]);
 
-  const surahVerseFilterParsed = useMemo(() => parseSearchQuery(surahVerseFilter), [surahVerseFilter]);
+  const surahVerseFilterParsed = useMemo(
+    () => parseSearchQuery(surahVerseFilter, { mode: unifiedSearch.searchMode }),
+    [surahVerseFilter, unifiedSearch.searchMode]
+  );
 
   const filteredSurahVerses = useMemo(() => {
     if (!surahVerseFilter.trim()) return surahVersesList;
@@ -452,8 +460,9 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
     if (surahVerseFilterParsed.kind === 'invalid') {
       return [];
     }
+    const effectiveQ = unifiedSearch.searchMode === 'mushaf_rasm' ? surahVerseFilter : q;
     return surahVersesList.filter(v => {
-      return searchEngine.isTextMatch(v.textUthmani, q, {
+      return searchEngine.isTextMatch(v.textUthmani, effectiveQ, {
         mode: unifiedSearch.searchMode,
         orthographicRules: unifiedSearch.orthographicRules,
         mushafRasmRules: unifiedSearch.mushafRasmRules,
@@ -657,7 +666,8 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
       return;
     }
 
-    const parsed = parseSearchQuery(cleanQ);
+    const effectiveQuery = unifiedSearch.searchMode === 'mushaf_rasm' ? rawVal : cleanQ;
+    const parsed = parseSearchQuery(effectiveQuery, { mode: unifiedSearch.searchMode });
     if (parsed.kind === 'invalid') {
       setValidationError(parsed.error || 'صيغة البحث غير صالحة');
       setCommittedWordTextQuery(null);
@@ -667,12 +677,12 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
     setValidationError(null);
     setExcludedPositionTermIndices([]);
     setFocusedPositionTermIndex(null);
-    setCommittedWordTextQuery(cleanQ);
-    setWordTextInput(cleanQ);
+    setCommittedWordTextQuery(effectiveQuery);
+    setWordTextInput(effectiveQuery);
     setWordTextPage(1);
     setDirectPageInput('');
     setSelectedOccurrenceIndex(0);
-  }, [wordTextInput]);
+  }, [wordTextInput, unifiedSearch.searchMode]);
 
   const handleSelectOccurrence = useCallback((indexInList: number) => {
     setSelectedOccurrenceIndex(indexInList);

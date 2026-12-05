@@ -120,7 +120,10 @@ export const VerseCollectorPanel: React.FC<VerseCollectorPanelProps> = ({
     return map;
   }, [corpus]);
 
-  const parsedQuery = useMemo(() => parseSearchQuery(debouncedQuery), [debouncedQuery]);
+  const parsedQuery = useMemo(
+    () => parseSearchQuery(debouncedQuery, { mode: unifiedSearch.searchMode }),
+    [debouncedQuery, unifiedSearch.searchMode]
+  );
 
   // Execute unified Quran search & deduplicate by verse
   const searchResults = useMemo(() => {
@@ -128,8 +131,9 @@ export const VerseCollectorPanel: React.FC<VerseCollectorPanelProps> = ({
     if (!q || parsedQuery.kind === 'empty' || parsedQuery.kind === 'invalid') {
       return { items: [] as GroupedAyahMatch[], totalVerses: 0 };
     }
+    const effectiveQuery = unifiedSearch.searchMode === 'mushaf_rasm' ? debouncedQuery : q;
 
-    const res = searchEngine.search(q, {
+    const res = searchEngine.search(effectiveQuery, {
       mode: unifiedSearch.searchMode,
       reading,
       orthographicRules: unifiedSearch.orthographicRules,

@@ -99,14 +99,15 @@ export function filterTajweedEvents(
   }
   const q = eventSearchQuery.trim();
   if (q) {
-    const parsed = parseSearchQuery(q);
+    const effectiveQ = searchOptions.mode === 'mushaf_rasm' ? eventSearchQuery : q;
+    const parsed = parseSearchQuery(effectiveQ, { mode: searchOptions.mode });
     if (parsed.kind === 'invalid') return [];
     const engine = getSharedSearchEngine();
     list = list.filter(
       e =>
-        engine.isTextMatch(e.word, q, searchOptions) ||
-        engine.isTextMatch(e.nameArabic, q, searchOptions) ||
-        engine.isTextMatch(e.description, q, searchOptions) ||
+        engine.isTextMatch(e.word, effectiveQ, searchOptions) ||
+        engine.isTextMatch(e.nameArabic, effectiveQ, searchOptions) ||
+        engine.isTextMatch(e.description, effectiveQ, searchOptions) ||
         parsed.terms.some(t => String(e.verseNumber) === t)
     );
   }
@@ -283,7 +284,10 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
     ]
   );
 
-  const eventSearchParsed = useMemo(() => parseSearchQuery(eventSearchQuery), [eventSearchQuery]);
+  const eventSearchParsed = useMemo(
+    () => parseSearchQuery(eventSearchQuery, { mode: unifiedSearch.searchMode }),
+    [eventSearchQuery, unifiedSearch.searchMode]
+  );
 
   // Filtered Tajweed Events for interactive explorer
   const filteredEvents = useMemo(() => {

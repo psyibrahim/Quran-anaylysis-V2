@@ -190,7 +190,7 @@ const REASON_LABELS: Record<MatchReasonId, string> = {
 };
 
 const RASM_ABLATABLE_RULES: Array<{
-  key: keyof MushafRasmRulesConfig;
+  key: Exclude<keyof MushafRasmRulesConfig, 'matchScope'>;
   reasonId: MatchReasonId;
 }> = [
   { key: 'unifyAlef', reasonId: 'rasm_unify_alef' },
@@ -227,14 +227,15 @@ export function classifyMatchWithEngine(
   if (mode === 'mushaf_rasm') {
     const fullClusters = decomposeRasmClusters(surfaceSpan.surfaceForm);
     const matchedClusters = decomposeRasmClusters(cleanMatched);
+    const resolvedRasm = resolveMushafRasmRules(mushafRasmRules);
     const isWholeWord =
-      fullClusters.length > 0 && matchedClusters.length === fullClusters.length;
+      resolvedRasm.matchScope === 'whole_word' ||
+      (fullClusters.length > 0 && matchedClusters.length === fullClusters.length);
 
     const reasonIds: MatchReasonId[] = [];
     const queryClusters = decomposeRasmClusters(cleanQuery);
     const queryHasDagger = queryClusters.some(c => c.hasDaggerAlif);
     const matchedHasDagger = matchedClusters.some(c => c.hasDaggerAlif);
-    const resolvedRasm = resolveMushafRasmRules(mushafRasmRules);
 
     if (matchedHasDagger && !queryHasDagger) {
       reasonIds.push('rasm_dagger_alif');
@@ -481,17 +482,24 @@ export function matchesSurfaceFormFilter(
   filterText: string,
   options: SurfaceFormFilterOptions
 ): boolean {
-  const parsed = parseSearchQuery(filterText);
+  const parsed = parseSearchQuery(filterText, { mode: options.mode });
   if (parsed.kind === 'empty') return true;
   if (parsed.kind === 'invalid') return false;
   if (!surfaceForm) return false;
 
   if (options.mode === 'mushaf_rasm') {
+    const boundaryMode =
+      parsed.boundaryMode ??
+      (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
     const targetClusters = decomposeRasmClusters(surfaceForm);
     return parsed.terms.some(term => {
       const queryClusters = decomposeRasmClusters(term);
       if (queryClusters.length === 0) return false;
-      return matchRasmClusters(targetClusters, queryClusters, options.mushafRasmRules).length > 0;
+      return (
+        matchRasmClusters(targetClusters, queryClusters, options.mushafRasmRules, {
+          boundaryMode,
+        }).length > 0
+      );
     });
   }
 
@@ -676,9 +684,10 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
 
   // Optional internal filter inside the results list (aligned with active mode & rules)
   const trimmedFilter = filterText.trim();
+  const effectiveFilter = mode === 'mushaf_rasm' ? filterText : trimmedFilter;
   const visibleForms = trimmedFilter
     ? allGroups.filter(group =>
-        matchesSurfaceFormFilter(group.surfaceForm, trimmedFilter, {
+        matchesSurfaceFormFilter(group.surfaceForm, effectiveFilter, {
           mode,
           orthographicRules,
           mushafRasmRules,

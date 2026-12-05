@@ -1701,7 +1701,8 @@ export function matchesVerseEndingText(
   if (!q) return true;
   if (!target) return false;
   const resolved = resolveVerseEndingSearchOptions(searchOptions);
-  return getSharedSearchEngine().isTextMatch(target, q, resolved);
+  const effectiveQuery = resolved.mode === 'mushaf_rasm' ? query : q;
+  return getSharedSearchEngine().isTextMatch(target, effectiveQuery, resolved);
 }
 
 export function matchesRibbonVerseItem(
@@ -1720,10 +1721,11 @@ export function matchesRibbonVerseItem(
 ): boolean {
   const q = query.trim();
   if (!q) return true;
-  const parsed = parseSearchQuery(q);
+  const resolved = resolveVerseEndingSearchOptions(searchOptions);
+  const effectiveQuery = resolved.mode === 'mushaf_rasm' ? query : q;
+  const parsed = parseSearchQuery(effectiveQuery, { mode: resolved.mode });
   if (parsed.kind === 'invalid') return false;
 
-  const resolved = resolveVerseEndingSearchOptions(searchOptions);
   const engine = getSharedSearchEngine();
 
   const numericTerms = parsed.terms.filter(t => /^\d+$/.test(t));
@@ -1740,9 +1742,10 @@ export function matchesRibbonVerseItem(
     Boolean(item.lastWord);
 
   return (
-    Boolean(wordTarget && engine.isTextMatch(wordTarget, q, resolved)) ||
-    (!skipOrthographicLabel && Boolean(labelText && engine.isTextMatch(labelText, q, resolved))) ||
-    Boolean(rawiyText && engine.isTextMatch(rawiyText, q, resolved))
+    Boolean(wordTarget && engine.isTextMatch(wordTarget, effectiveQuery, resolved)) ||
+    (!skipOrthographicLabel &&
+      Boolean(labelText && engine.isTextMatch(labelText, effectiveQuery, resolved))) ||
+    Boolean(rawiyText && engine.isTextMatch(rawiyText, effectiveQuery, resolved))
   );
 }
 

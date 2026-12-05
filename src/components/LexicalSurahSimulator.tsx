@@ -102,14 +102,15 @@ export function filterLexicalSurahModalAyahs(
 
   const q = modalSearchQuery.trim();
   if (q) {
-    const parsed = parseSearchQuery(q);
+    const effectiveQ = searchOptions.mode === 'mushaf_rasm' ? modalSearchQuery : q;
+    const parsed = parseSearchQuery(effectiveQ, { mode: searchOptions.mode });
     if (parsed.kind === 'invalid') {
       return [];
     }
     const engine = getSharedSearchEngine();
     const numericTerms = parsed.terms.filter(t => /^\d+$/.test(t));
     list = list.filter(ay =>
-      engine.isTextMatch(ay.textUthmani, q, searchOptions) ||
+      engine.isTextMatch(ay.textUthmani, effectiveQ, searchOptions) ||
       numericTerms.some(numStr => ay.verseNumber.toString() === numStr)
     );
   }
@@ -174,11 +175,13 @@ export function buildLexicalSurahHighlightSpans(
 
   const q = modalSearchQuery?.trim();
   if (q && searchOptions) {
-    const parsed = parseSearchQuery(q);
+    const effectiveQ =
+      searchOptions.mode === 'mushaf_rasm' && modalSearchQuery ? modalSearchQuery : q;
+    const parsed = parseSearchQuery(effectiveQ, { mode: searchOptions.mode });
     if (parsed.kind !== 'invalid') {
       const numericTerms = parsed.terms.filter(t => /^\d+$/.test(t));
       const textTerms = parsed.terms.filter(t => !/^\d+$/.test(t));
-      const textQuery = numericTerms.length === 0 ? q : textTerms.join(' ');
+      const textQuery = numericTerms.length === 0 ? effectiveQ : textTerms.join(' ');
       if (textTerms.length > 0 && textQuery) {
         const searchSpans = getSharedSearchEngine().findMatchesInText(
           ayah.textUthmani,

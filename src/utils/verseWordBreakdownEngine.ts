@@ -16,6 +16,7 @@ import {
   RASM_ALEF_CHARS,
   RASM_HAMZA_SEAT_CHARS,
   RASM_TAA_CHARS,
+  RasmBoundaryMode,
   RasmCluster,
   resolveMushafRasmRules,
   resolveOrthographicRules,
@@ -470,9 +471,10 @@ export function deriveDefaultQueryForWord(
 
 export function buildBreakdownGroupId(
   groupingMode: WordBreakdownGroupingMode,
-  query: string
+  query: string,
+  searchMode: SearchMode = 'orthographic'
 ): string {
-  const parsed = parseSearchQuery(query);
+  const parsed = parseSearchQuery(query, { mode: searchMode });
   const canonicalTerms =
     parsed.terms.length > 0
       ? Array.from(new Set(parsed.terms.map(t => t.trim()).filter(Boolean))).sort()
@@ -620,7 +622,8 @@ function doesOccurrenceMatchTerm(
   pt: PreparedBreakdownTerm,
   groupingMode: WordBreakdownGroupingMode,
   index: SurahBreakdownIndex,
-  engine: UnifiedQuranSearchEngine
+  engine: UnifiedQuranSearchEngine,
+  rasmBoundaryMode: RasmBoundaryMode = 'none'
 ): boolean {
   const term = pt.raw;
   const normTerm = pt.norm;
@@ -671,6 +674,21 @@ function doesOccurrenceMatchTerm(
   }
 
   // رسم المصحف الحقيقي
+  if (index.mushafRasmRules.matchScope === 'whole_word') {
+    return isExactWordMatchInRasm(occ.rawText, term, index.mushafRasmRules);
+  }
+
+  if (rasmBoundaryMode === 'ends_at_word_boundary') {
+    const wClusters = decomposeRasmClusters(occ.rawText);
+    const qClusters = decomposeRasmClusters(term);
+    return (
+      qClusters.length > 0 &&
+      matchRasmClusters(wClusters, qClusters, index.mushafRasmRules, {
+        boundaryMode: 'ends_at_word_boundary',
+      }).length > 0
+    );
+  }
+
   if (groupingMode === 'exact') {
     return isExactWordMatchInRasm(occ.rawText, term, index.mushafRasmRules);
   }
@@ -692,7 +710,13 @@ export function evaluateWordBreakdownQuery(
   groupingMode: WordBreakdownGroupingMode,
   exclusions?: Partial<WordBreakdownExclusionState>
 ): WordBreakdownQueryResult {
-  const parsed = parseSearchQuery(query);
+  const parsed = parseSearchQuery(query, { mode: index.searchMode });
+  const rasmBoundaryMode: RasmBoundaryMode =
+    index.searchMode === 'mushaf_rasm'
+      ? parsed.boundaryMode ??
+        (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none')
+      : 'none';
+  const effectiveIndex = index;
   if (parsed.kind === 'empty') {
     return {
       query,
@@ -733,21 +757,21 @@ export function evaluateWordBreakdownQuery(
     .map(term => {
       const cleanTerm = stripEdgePunctuation(term);
       const normRes =
-        index.searchMode === 'orthographic'
-          ? normalizeOrthographicText(cleanTerm, index.orthographicRules)
+        effectiveIndex.searchMode === 'orthographic'
+          ? normalizeOrthographicText(cleanTerm, effectiveIndex.orthographicRules)
           : null;
       const norm =
-        index.searchMode === 'orthographic'
+        effectiveIndex.searchMode === 'orthographic'
           ? (normRes?.text.trim() ?? '')
           : normalizeTokenForBreakdown(
               term,
-              index.searchMode,
-              index.orthographicRules,
-              index.mushafRasmRules
+              effectiveIndex.searchMode,
+              effectiveIndex.orthographicRules,
+              effectiveIndex.mushafRasmRules
             );
       const hasWrittenDiacritics =
-        index.searchMode === 'orthographic' &&
-        !index.orthographicRules.ignoreDiacriticsAndMarks &&
+        effectiveIndex.searchMode === 'orthographic' &&
+        !effectiveIndex.orthographicRules.ignoreDiacriticsAndMarks &&
         hasExplicitWrittenDiacritics(normRes?.slotDiacritics);
       return {
         raw: term,
@@ -800,10 +824,10 @@ export function evaluateWordBreakdownQuery(
   };
 
   if (singleTerms.length > 0) {
-    for (const occ of index.occurrences) {
+    for (const occ of effectiveIndex.occurrences) {
       let matched = false;
       for (const pt of singleTerms) {
-        if (doesOccurrenceMatchTerm(occ, pt, groupingMode, index, engine)) {
+        if (doesOccurrenceMatchTerm(occ, pt, groupingMode, effectiveIndex, engine, rasmBoundaryMode)) {
           matched = true;
           break;
         }
@@ -831,9 +855,10 @@ export function evaluateWordBreakdownQuery(
 
       for (const pt of phraseTerms) {
         const spans = engine.findMatchesInText(ayahText, pt.raw, {
-          mode: index.searchMode,
-          orthographicRules: index.orthographicRules,
-          mushafRasmRules: index.mushafRasmRules,
+          mode: effectiveIndex.searchMode,
+          orthographicRules: effectiveIndex.orthographicRules,
+          mushafRasmRules: effectiveIndex.mushafRasmRules,
+          ...(effectiveIndex.searchMode === 'mushaf_rasm' ? { rasmBoundaryMode } : {}),
         });
         for (const sp of spans) {
           const id = `phrase:${ayahNumber}:${sp.rawStart}:${sp.rawEnd}`;

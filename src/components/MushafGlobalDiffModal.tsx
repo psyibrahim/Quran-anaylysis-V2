@@ -88,7 +88,8 @@ export function filterGlobalDiffItems(
     searchOptions,
   } = filters;
   const q = searchQuery.trim();
-  const activeParsed = q ? parseSearchQuery(q) : null;
+  const effectiveQ = searchOptions.mode === 'mushaf_rasm' ? searchQuery : q;
+  const activeParsed = q ? parseSearchQuery(effectiveQ, { mode: searchOptions.mode }) : null;
   if (activeParsed && activeParsed.kind === 'invalid') return [];
 
   const engine = q ? getSharedSearchEngine() : null;
@@ -108,15 +109,15 @@ export function filterGlobalDiffItems(
     }
     if (q && activeParsed && engine) {
       const inKufi =
-        engine.isTextMatch(item.kufiFullText, q, searchOptions) ||
-        engine.isTextMatch(item.kufiSnippet, q, searchOptions);
+        engine.isTextMatch(item.kufiFullText, effectiveQ, searchOptions) ||
+        engine.isTextMatch(item.kufiSnippet, effectiveQ, searchOptions);
       const inMadani =
-        engine.isTextMatch(item.madaniFullText, q, searchOptions) ||
-        engine.isTextMatch(item.madaniSnippet, q, searchOptions);
+        engine.isTextMatch(item.madaniFullText, effectiveQ, searchOptions) ||
+        engine.isTextMatch(item.madaniSnippet, effectiveQ, searchOptions);
       const inSurah =
-        engine.isTextMatch(item.surahName, q, searchOptions) ||
+        engine.isTextMatch(item.surahName, effectiveQ, searchOptions) ||
         activeParsed.terms.some(t => item.surahNumber.toString() === t);
-      const inExp = engine.isTextMatch(item.explanation, q, searchOptions);
+      const inExp = engine.isTextMatch(item.explanation, effectiveQ, searchOptions);
       return inKufi || inMadani || inSurah || inExp;
     }
     return true;
@@ -370,7 +371,10 @@ export const MushafGlobalDiffModal: React.FC<MushafGlobalDiffModalProps> = ({
     setVisibleCount(50);
   }, [isOpen, activeSearchQuery, selectedType, selectedVerificationFilter, selectedSurahFilter]);
 
-  const searchParsed = useMemo(() => parseSearchQuery(searchQuery), [searchQuery]);
+  const searchParsed = useMemo(
+    () => parseSearchQuery(searchQuery, { mode: unifiedSearch.searchMode }),
+    [searchQuery, unifiedSearch.searchMode]
+  );
 
   const activeSearchOptions = useMemo<GlobalDiffSearchOptions>(
     () => ({

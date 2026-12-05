@@ -253,7 +253,7 @@ export function executeComprehensiveQuranSearch(
     );
   }
 
-  const parsedQuery = parseSearchQuery(query);
+  const parsedQuery = parseSearchQuery(query, { mode: searchMode });
   if (parsedQuery.kind === 'empty' || parsedQuery.kind === 'invalid') {
     const end = typeof performance !== 'undefined' ? performance.now() : Date.now();
     return {

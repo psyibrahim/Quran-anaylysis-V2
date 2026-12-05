@@ -177,8 +177,11 @@ export const PhoneticUnitsExplorer: React.FC<PhoneticUnitsExplorerProps> = ({
   );
 
   const parsedSearch = useMemo(
-    () => (filters.searchQuery.trim() ? parseSearchQuery(filters.searchQuery) : null),
-    [filters.searchQuery]
+    () =>
+      filters.searchQuery.trim()
+        ? parseSearchQuery(filters.searchQuery, { mode: searchOptions.mode })
+        : null,
+    [filters.searchQuery, searchOptions.mode]
   );
 
   const facets = useMemo(

@@ -61,8 +61,9 @@ function summarizeActiveRasmRules(rules: MushafRasmRulesConfig): string {
   if (rules.unifyHamzaSeats) active.push('كراسي الهمزة');
   if (rules.unifyAlifMaqsuraWithAlef) active.push('الألف المقصورة');
   if (rules.unifyTaaMaftuhaAndMarbuta) active.push('التاء');
-  if (active.length === 0) return 'الوضع المحافظ (دون تطبيع)';
-  return `مفعّل: ${active.join(' · ')}`;
+  const normSummary = active.length === 0 ? 'الوضع المحافظ (دون تطبيع)' : `مفعّل: ${active.join(' · ')}`;
+  const scopeLabel = rules.matchScope === 'whole_word' ? 'كلمة كاملة' : 'جزئي داخل الكلمات';
+  return `${normSummary} · ${scopeLabel}`;
 }
 
 export const SearchModeControl: React.FC<SearchModeControlProps> = ({
@@ -93,16 +94,24 @@ export const SearchModeControl: React.FC<SearchModeControlProps> = ({
   const handleToggleRasm = onToggleRasmSettings ?? (() => setLocalRasmOpen(v => !v));
 
   const settingsModalId = useId();
+  const rasmSettingsModalId = useId();
   const { activeOverlays } = useOverlayContext();
   const hasUnderlyingOverlay = activeOverlays.some(
     entry =>
       entry.id !== settingsModalId &&
+      entry.id !== rasmSettingsModalId &&
       (entry.type === 'modal' || entry.type === 'drawer')
   );
   const isOrthographicModalOpen = mode === 'orthographic' && isSettingsOpen;
+  const isRasmModalOpen = mode === 'mushaf_rasm' && resolvedRasmOpen && Boolean(onUpdateMushafRasmRule);
   const handleCloseOrthographicSettings = () => {
     if (isSettingsOpen) {
       onToggleSettings();
+    }
+  };
+  const handleCloseRasmSettings = () => {
+    if (resolvedRasmOpen) {
+      handleToggleRasm();
     }
   };
 
@@ -181,23 +190,28 @@ export const SearchModeControl: React.FC<SearchModeControlProps> = ({
             </button>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center gap-2 text-[11px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96] min-w-0">
-            {!resolvedRasmOpen && (
-              <span className="hidden sm:inline">{rasmSummary}</span>
-            )}
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span
+              data-testid="search-mode-rasm-summary"
+              className="text-[11px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96] leading-snug"
+            >
+              {rasmSummary}
+            </span>
             {onUpdateMushafRasmRule && (
               <button
                 type="button"
-                aria-expanded={resolvedRasmOpen}
+                data-testid="open-rasm-settings-btn"
+                aria-haspopup="dialog"
+                aria-expanded={isRasmModalOpen}
                 onClick={handleToggleRasm}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border text-[11px] font-bold font-sans-arabic transition-colors cursor-pointer ${
-                  resolvedRasmOpen
+                  isRasmModalOpen
                     ? 'bg-[#B8935F]/20 border-[#B8935F] text-[#8C6B37] dark:text-[#C5A16A]'
                     : 'bg-[#FBF9F2] dark:bg-[#172322] border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] hover:border-[#1A5C5C]/50'
                 }`}
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span>{resolvedRasmOpen ? 'إخفاء الإعدادات' : 'إعدادات رسم المصحف'}</span>
+                <span>إعدادات رسم المصحف</span>
                 {isRasmCustomModified && (
                   <span className="w-1.5 h-1.5 rounded-full bg-[#B8935F] dark:bg-[#C5A16A]" />
                 )}
@@ -247,14 +261,27 @@ export const SearchModeControl: React.FC<SearchModeControlProps> = ({
         />
       </Modal>
 
-      {/* Collapsible Independent True Mushaf Rasm Settings Panel */}
-      {mode === 'mushaf_rasm' && resolvedRasmOpen && onUpdateMushafRasmRule && (
-        <MushafRasmSettingsPanel
-          rules={mushafRasmRules}
-          onUpdateRule={onUpdateMushafRasmRule}
-          onResetDefaults={onResetMushafRasmDefaults ?? (() => {})}
-        />
-      )}
+      {/* Standalone Popup Modal for True Mushaf Rasm Settings (Visual Parity with Orthographic Settings) */}
+      <Modal
+        id={rasmSettingsModalId}
+        isOpen={isRasmModalOpen}
+        onClose={handleCloseRasmSettings}
+        isNested={hasUnderlyingOverlay}
+        closeOnBackdropClick={true}
+        closeOnEscape={true}
+        ariaLabel="إعدادات رسم المصحف"
+        maxWidth="4xl"
+        className="!bg-[var(--ortho-bg-primary)] !border-[var(--color-border)] !text-[var(--ortho-text-primary)]"
+      >
+        {onUpdateMushafRasmRule && (
+          <MushafRasmSettingsPanel
+            rules={mushafRasmRules}
+            onUpdateRule={onUpdateMushafRasmRule}
+            onResetDefaults={onResetMushafRasmDefaults ?? (() => {})}
+            onClose={handleCloseRasmSettings}
+          />
+        )}
+      </Modal>
     </div>
   );
 };

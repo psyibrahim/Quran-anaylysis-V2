@@ -185,13 +185,19 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
   const unifiedSearch = useUnifiedSearchState(initialCoreState.searchMode);
   const explorerSearchInputRef = useRef<HTMLInputElement | null>(null);
   const relationSearchInputRef = useRef<HTMLInputElement | null>(null);
-  const debouncedExplorerQuery = useDebouncedValue(explorerQueryInput.trim(), 250);
+  const resolvedExplorerInput =
+    unifiedSearch.searchMode === 'mushaf_rasm'
+      ? explorerQueryInput.trim()
+        ? explorerQueryInput
+        : ''
+      : explorerQueryInput.trim();
+  const debouncedExplorerQuery = useDebouncedValue(resolvedExplorerInput, 250);
 
   useEffect(() => {
-    if (debouncedExplorerQuery === explorerQueryInput.trim()) {
+    if (debouncedExplorerQuery === resolvedExplorerInput) {
       setExplorerSubmittedQuery(debouncedExplorerQuery);
     }
-  }, [debouncedExplorerQuery, explorerQueryInput]);
+  }, [debouncedExplorerQuery, resolvedExplorerInput]);
 
   // المستودع الرسومي الثابت للرواية المختارة
   const graphicRepository = useMemo(
@@ -1922,7 +1928,13 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
             <form
               onSubmit={e => {
                 e.preventDefault();
-                setExplorerSubmittedQuery(explorerQueryInput.trim());
+                setExplorerSubmittedQuery(
+                  unifiedSearch.searchMode === 'mushaf_rasm'
+                    ? explorerQueryInput.trim()
+                      ? explorerQueryInput
+                      : ''
+                    : explorerQueryInput.trim()
+                );
               }}
               className="flex flex-col md:flex-row md:items-center gap-3"
             >
@@ -2599,7 +2611,13 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                     ) {
                       setRelationCriterion('equal');
                     }
-                    setComprehensiveSubmittedQuery(trimmed);
+                    const nextSubmitted =
+                      unifiedSearch.searchMode === 'mushaf_rasm' &&
+                      !trimmed.includes('/') &&
+                      /\s$/.test(comprehensiveQueryInput)
+                        ? `${trimmed} `
+                        : trimmed;
+                    setComprehensiveSubmittedQuery(nextSubmitted);
                   }}
                   className="flex-1 flex items-center gap-2 min-w-0"
                 >
@@ -2831,7 +2849,13 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                   <form
                     onSubmit={e => {
                       e.preventDefault();
-                      setCompareSubmittedQuery(compareQueryInput.trim());
+                      setCompareSubmittedQuery(
+                        unifiedSearch.searchMode === 'mushaf_rasm'
+                          ? compareQueryInput.trim()
+                            ? compareQueryInput
+                            : ''
+                          : compareQueryInput.trim()
+                      );
                     }}
                     className="flex flex-wrap items-center gap-2 w-full"
                   >

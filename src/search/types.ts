@@ -9,6 +9,9 @@ export type SearchMode = 'orthographic' | 'mushaf_rasm';
 
 export type OrthographicMatchScope = 'partial' | 'whole_word';
 
+export type MushafRasmMatchScope = 'partial' | 'whole_word';
+export type RasmBoundaryMode = 'none' | 'ends_at_word_boundary' | 'whole_word';
+
 export type HamzaFormSymbol =
   | '\u0621' // ء
   | '\u0623' // أ
@@ -69,6 +72,8 @@ export interface MushafRasmRulesConfig {
   unifyAlifMaqsuraWithAlef: boolean;
   /** د. توحيد التاء المفتوحة والتاء المربوطة (ت ↔ ة) دون المساس بالهاء */
   unifyTaaMaftuhaAndMarbuta: boolean;
+  /** نطاق المطابقة في الرسم العثماني: جزئي داخل الكلمات أو كلمة كاملة فقط */
+  matchScope: MushafRasmMatchScope;
 }
 
 export interface OrthographicPreset {
@@ -121,6 +126,8 @@ export interface SearchOptions {
   surahFilter?: number[];
   orthographicRules?: Partial<OrthographicRulesConfig>;
   mushafRasmRules?: Partial<MushafRasmRulesConfig>;
+  /** دلالة حدود مستقلة لوضع الرسم (مثل ends_at_word_boundary عند انتهاء الكلمة بمسافة) */
+  rasmBoundaryMode?: RasmBoundaryMode;
   /** Optional pagination limit on returned matches array (totalMatches/uniqueAyahsCount remain exact) */
   maxReturnedMatches?: number;
 }
@@ -134,6 +141,8 @@ export interface ParsedSearchQuery {
   terms: string[];
   hasSlashSeparator: boolean;
   hasEmptySegments?: boolean;
+  isTrailingSpaceTerminated?: boolean;
+  boundaryMode?: Exclude<RasmBoundaryMode, 'whole_word'>;
   error?: string;
 }
 

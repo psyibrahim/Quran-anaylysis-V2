@@ -258,12 +258,12 @@ export const VerseWordBreakdownModal: React.FC<VerseWordBreakdownModalProps> = (
   ]);
 
   const activeTermsSet = useMemo(() => {
-    const parsed = parseSearchQuery(activeQuery);
+    const parsed = parseSearchQuery(activeQuery, { mode: searchState.searchMode });
     return new Set(parsed.terms.map(t => t.trim()).filter(Boolean));
-  }, [activeQuery]);
+  }, [activeQuery, searchState.searchMode]);
 
   const handleToggleVerseWordInMerge = (term: string) => {
-    const parsed = parseSearchQuery(activeQuery);
+    const parsed = parseSearchQuery(activeQuery, { mode: searchState.searchMode });
     const current = parsed.terms.map(t => t.trim()).filter(Boolean);
     let nextTerms: string[];
     if (current.includes(term)) {
@@ -283,7 +283,7 @@ export const VerseWordBreakdownModal: React.FC<VerseWordBreakdownModalProps> = (
     e.preventDefault();
     const trimmed = draftQuery.trim();
     if (!trimmed) return;
-    setActiveQuery(trimmed);
+    setActiveQuery(searchState.searchMode === 'mushaf_rasm' ? draftQuery : trimmed);
     setFocusedFormKey(null);
     setPage(1);
   };

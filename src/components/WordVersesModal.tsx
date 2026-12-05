@@ -398,12 +398,13 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
     if (!activeInternalSearch.trim()) {
       return list;
     }
-    const rawQ = activeInternalSearch.trim();
-    if (/^\d+$/.test(rawQ)) {
-      const num = parseInt(rawQ, 10);
+    const rawTrimmed = activeInternalSearch.trim();
+    if (/^\d+$/.test(rawTrimmed)) {
+      const num = parseInt(rawTrimmed, 10);
       return list.filter(item => item?.ayah?.numberInSurah === num);
     }
-    const parsedInternal = parseSearchQuery(rawQ);
+    const rawQ = unifiedSearch.searchMode === 'mushaf_rasm' ? activeInternalSearch : rawTrimmed;
+    const parsedInternal = parseSearchQuery(rawQ, { mode: unifiedSearch.searchMode });
     if (parsedInternal.kind === 'invalid') {
       return [];
     }
@@ -430,10 +431,11 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
   ]);
 
   const internalSearchParsed = useMemo(() => {
-    const rawQ = internalSearch.trim();
-    if (!rawQ || /^\d+$/.test(rawQ)) return null;
-    return parseSearchQuery(rawQ);
-  }, [internalSearch]);
+    const rawTrimmed = internalSearch.trim();
+    if (!rawTrimmed || /^\d+$/.test(rawTrimmed)) return null;
+    const rawQ = unifiedSearch.searchMode === 'mushaf_rasm' ? internalSearch : rawTrimmed;
+    return parseSearchQuery(rawQ, { mode: unifiedSearch.searchMode });
+  }, [internalSearch, unifiedSearch.searchMode]);
 
   useEffect(() => {
     setCurrentPage(1);

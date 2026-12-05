@@ -5,7 +5,7 @@
  * - Unconditionally ignores harakat and pronunciation diacritics while preserving all authentic Rasm graphemes
  */
 
-import { MushafRasmRulesConfig, QuranToken } from './types';
+import { MushafRasmRulesConfig, QuranToken, RasmBoundaryMode } from './types';
 import { CONTROL_CHARS, tokenizeAyah } from './tokenizer';
 import { resolveMushafRasmRules } from './presetsStorage';
 
@@ -220,10 +220,15 @@ export interface RasmMatchSpan {
   wordIndices: number[];
 }
 
+export interface MatchRasmClustersOptions {
+  boundaryMode?: RasmBoundaryMode;
+}
+
 export function matchRasmClusters(
   targetClusters: RasmCluster[],
   queryClusters: RasmCluster[],
-  rules?: Partial<MushafRasmRulesConfig>
+  rules?: Partial<MushafRasmRulesConfig>,
+  options?: MatchRasmClustersOptions
 ): RasmMatchSpan[] {
   const qLen = queryClusters.length;
   const tLen = targetClusters.length;
@@ -234,6 +239,14 @@ export function matchRasmClusters(
   if (!hasAnyRasmBase) return [];
 
   const resolvedRules = resolveMushafRasmRules(rules);
+  const effectiveBoundaryMode: RasmBoundaryMode =
+    resolvedRules.matchScope === 'whole_word'
+      ? 'whole_word'
+      : options?.boundaryMode ?? 'none';
+  const requireStartBoundary = effectiveBoundaryMode === 'whole_word';
+  const requireEndBoundary =
+    effectiveBoundaryMode === 'whole_word' ||
+    effectiveBoundaryMode === 'ends_at_word_boundary';
   const hasAnyEquivalenceRule =
     resolvedRules.unifyAlef ||
     resolvedRules.unifyHamzaSeats ||
@@ -244,6 +257,21 @@ export function matchRasmClusters(
   let i = 0;
 
   while (i <= tLen - qLen) {
+    if (requireStartBoundary) {
+      const startBoundaryOk = i === 0 || targetClusters[i - 1].isSpace;
+      if (!startBoundaryOk) {
+        i++;
+        continue;
+      }
+    }
+    if (requireEndBoundary) {
+      const endBoundaryOk = i + qLen === tLen || targetClusters[i + qLen].isSpace;
+      if (!endBoundaryOk) {
+        i++;
+        continue;
+      }
+    }
+
     let matched = true;
 
     for (let k = 0; k < qLen; k++) {

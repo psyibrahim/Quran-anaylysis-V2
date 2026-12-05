@@ -657,17 +657,22 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
   // التحقق من وجود تعديلات مدخلة لم يتم تطبيقها بعد
   const hasPendingChanges = useMemo(() => {
     if (wordInputs.length !== evaluatedWords.length) return true;
-    const normSpace = (s: string) => s.replace(/\s+/g, ' ').trim();
+    const normSpace = (s: string) => {
+      const base = s.replace(/\s+/g, ' ').trim();
+      return searchMode === 'mushaf_rasm' && !base.includes('/') && /\s$/.test(s)
+        ? `${base} `
+        : base;
+    };
     return wordInputs.some((w, idx) => normSpace(w) !== normSpace(evaluatedWords[idx] || ''));
-  }, [wordInputs, evaluatedWords]);
+  }, [wordInputs, evaluatedWords, searchMode]);
 
   // تطبيق الفحص حصراً عند الضغط الصريح على الزر أو الضغط على مفتاح Enter (مع منع التنفيذ الجزئي عند وجود فاصل غير صالح)
   const hasInvalidWordInput = useMemo(
     () =>
       wordInputs.some(
-        w => w.trim().length > 0 && parseSearchQuery(w).kind === 'invalid'
+        w => w.trim().length > 0 && parseSearchQuery(w, { mode: searchMode }).kind === 'invalid'
       ),
-    [wordInputs]
+    [wordInputs, searchMode]
   );
 
   const handleImmediateApply = useCallback(() => {
@@ -716,7 +721,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
       const next = wordInputs.filter((_, i) => i !== index);
       setWordInputs(next);
       const nextHasInvalid = next.some(
-        w => w.trim().length > 0 && parseSearchQuery(w).kind === 'invalid'
+        w => w.trim().length > 0 && parseSearchQuery(w, { mode: searchMode }).kind === 'invalid'
       );
       if (!nextHasInvalid) {
         setEvaluatedWords(next);
@@ -1606,7 +1611,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
         <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
           {wordInputs.map((val, idx) => {
             const colorTheme = WORD_COLOR_THEMES[idx % WORD_COLOR_THEMES.length];
-            const parsedInput = parseSearchQuery(val);
+            const parsedInput = parseSearchQuery(val, { mode: searchMode });
             const isInvalidInput = val.trim().length > 0 && parsedInput.kind === 'invalid';
             const isExpandedQuery = val.includes('/') || val.trim().includes(' ') || wordInputs.length === 1;
             return (
@@ -1710,7 +1715,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
         }> = [];
         let hasSlashOrPhrase = false;
         wordInputs.forEach((rawInput, rawIdx) => {
-          const p = parseSearchQuery(rawInput);
+          const p = parseSearchQuery(rawInput, { mode: searchMode });
           if (p.kind === 'empty' || p.kind === 'invalid') return;
           if (p.hasSlashSeparator || p.kind === 'phrase') hasSlashOrPhrase = true;
           parsedGroups.push({
@@ -1755,7 +1760,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
 
       {(() => {
         const invalidInputs = wordInputs
-          .map(w => ({ raw: w, parsed: parseSearchQuery(w) }))
+          .map(w => ({ raw: w, parsed: parseSearchQuery(w, { mode: searchMode }) }))
           .filter(item => item.raw.trim().length > 0 && item.parsed.kind === 'invalid');
         if (invalidInputs.length === 0) return null;
         return (

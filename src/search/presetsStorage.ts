@@ -34,6 +34,7 @@ export const DEFAULT_MUSHAF_RASM_RULES: MushafRasmRulesConfig = {
   unifyHamzaSeats: false,
   unifyAlifMaqsuraWithAlef: false,
   unifyTaaMaftuhaAndMarbuta: false,
+  matchScope: 'partial',
 };
 
 export const BUILTIN_ORTHOGRAPHIC_PRESETS: OrthographicPreset[] = [
@@ -155,6 +156,8 @@ export function resolveMushafRasmRules(
     unifyTaaMaftuhaAndMarbuta: Boolean(
       partial?.unifyTaaMaftuhaAndMarbuta ?? DEFAULT_MUSHAF_RASM_RULES.unifyTaaMaftuhaAndMarbuta
     ),
+    matchScope:
+      partial?.matchScope === 'whole_word' ? 'whole_word' : DEFAULT_MUSHAF_RASM_RULES.matchScope,
   };
 }
 
@@ -172,11 +175,13 @@ export function serializeRulesSignature(rules: OrthographicRulesConfig): string 
 }
 
 export function serializeMushafRasmRulesSignature(rules: MushafRasmRulesConfig): string {
+  const resolved = resolveMushafRasmRules(rules);
   return [
-    rules.unifyAlef ? 'RA1' : 'RA0',
-    rules.unifyHamzaSeats ? 'RH1' : 'RH0',
-    rules.unifyAlifMaqsuraWithAlef ? 'RM1' : 'RM0',
-    rules.unifyTaaMaftuhaAndMarbuta ? 'RT1' : 'RT0',
+    resolved.unifyAlef ? 'RA1' : 'RA0',
+    resolved.unifyHamzaSeats ? 'RH1' : 'RH0',
+    resolved.unifyAlifMaqsuraWithAlef ? 'RM1' : 'RM0',
+    resolved.unifyTaaMaftuhaAndMarbuta ? 'RT1' : 'RT0',
+    resolved.matchScope === 'whole_word' ? 'RW' : 'RP',
   ].join('|');
 }
 

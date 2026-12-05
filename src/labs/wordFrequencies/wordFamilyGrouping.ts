@@ -596,7 +596,7 @@ export function filterComprehensiveEntriesByGroupingMode(
     return entries;
   }
 
-  const parsed = parseSearchQuery(query);
+  const parsed = parseSearchQuery(query, { mode: searchMode });
   if (parsed.kind === 'empty' || parsed.kind === 'invalid' || parsed.kind === 'phrase') {
     return entries;
   }
@@ -722,13 +722,19 @@ export function executeGroupedComprehensiveSearch(
   const { groupingMode, ...searchInput } = input;
   const effectiveOrthoRules = searchInput.orthographicRules;
   const resolvedOrtho = resolveOrthographicRules(effectiveOrthoRules);
-  const isWholeWordScope =
-    searchInput.searchMode === 'orthographic' && resolvedOrtho.matchScope === 'whole_word';
+  const resolvedRasm = resolveMushafRasmRules(searchInput.mushafRasmRules);
 
   const baseResult = executeComprehensiveQuranSearch({
     ...searchInput,
     orthographicRules: effectiveOrthoRules,
   });
+
+  const isWholeWordScope =
+    searchInput.searchMode === 'orthographic'
+      ? resolvedOrtho.matchScope === 'whole_word'
+      : resolvedRasm.matchScope === 'whole_word' ||
+        baseResult.parsedQuery.boundaryMode === 'ends_at_word_boundary' ||
+        Boolean(baseResult.parsedQuery.isTrailingSpaceTerminated);
 
   if (
     baseResult.parsedQuery.kind === 'empty' ||

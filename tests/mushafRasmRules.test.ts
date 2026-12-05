@@ -32,6 +32,7 @@ test('1. Conservative default (all 4 mushaf_rasm rules false): preserves every R
     unifyHamzaSeats: false,
     unifyAlifMaqsuraWithAlef: false,
     unifyTaaMaftuhaAndMarbuta: false,
+    matchScope: 'partial',
   });
 
   // ٱ vs ا vs أ vs إ remain strictly distinct
@@ -405,6 +406,7 @@ test('9. localStorage persistence & complete separation between orthographic and
       unifyHamzaSeats: true,
       unifyAlifMaqsuraWithAlef: false,
       unifyTaaMaftuhaAndMarbuta: true,
+      matchScope: 'partial',
     });
 
     assert.notEqual(

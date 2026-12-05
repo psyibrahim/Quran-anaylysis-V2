@@ -11,7 +11,9 @@ import {
   ParsedSearchQuery,
   QuranReading,
   QuranToken,
+  RasmBoundaryMode,
   RawSurahData,
+  SearchMode,
   SearchOptions,
   SearchResultSet,
   TermSearchResult,
@@ -80,8 +82,8 @@ export class UnifiedQuranSearchEngine {
     return reading === 'warsh' ? this.warshCorpus : this.hafsCorpus;
   }
 
-  public parseQuery(rawQuery: string): ParsedSearchQuery {
-    return parseSearchQuery(rawQuery);
+  public parseQuery(rawQuery: string, mode: SearchMode = 'orthographic'): ParsedSearchQuery {
+    return parseSearchQuery(rawQuery, { mode });
   }
 
   public getVerseTokens(
@@ -169,6 +171,7 @@ export class UnifiedQuranSearchEngine {
       mode: SearchOptions['mode'];
       orthographicRules?: Partial<OrthographicRulesConfig>;
       mushafRasmRules?: Partial<MushafRasmRulesConfig>;
+      rasmBoundaryMode?: RasmBoundaryMode;
     }
   ): Array<{ rawStart: number; rawEnd: number; matchedSlice: string }> {
     const trimmed = term.trim();
@@ -178,7 +181,9 @@ export class UnifiedQuranSearchEngine {
       const qClusters = decomposeRasmClusters(trimmed);
       if (qClusters.length === 0) return [];
       const tClusters = decomposeRasmClusters(targetText);
-      return matchRasmClusters(tClusters, qClusters, options.mushafRasmRules).map(sp => ({
+      return matchRasmClusters(tClusters, qClusters, options.mushafRasmRules, {
+        boundaryMode: options.rasmBoundaryMode,
+      }).map(sp => ({
         rawStart: sp.rawStart,
         rawEnd: sp.rawEnd,
         matchedSlice: targetText.slice(sp.rawStart, sp.rawEnd),
@@ -220,15 +225,27 @@ export class UnifiedQuranSearchEngine {
       mode: SearchOptions['mode'];
       orthographicRules?: Partial<OrthographicRulesConfig>;
       mushafRasmRules?: Partial<MushafRasmRulesConfig>;
+      rasmBoundaryMode?: RasmBoundaryMode;
     }
   ): Array<{ rawStart: number; rawEnd: number; matchedSlice: string; term: string; termIndex: number }> {
     if (!targetText) return [];
-    const parsed = parseSearchQuery(query);
+    const parsed = parseSearchQuery(query, { mode: options.mode });
     if (parsed.kind === 'empty' || parsed.kind === 'invalid') return [];
+
+    const effectiveRasmBoundaryMode: RasmBoundaryMode | undefined =
+      options.mode === 'mushaf_rasm'
+        ? options.rasmBoundaryMode ??
+          parsed.boundaryMode ??
+          (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none')
+        : undefined;
+    const effectiveOptions =
+      options.mode === 'mushaf_rasm'
+        ? { ...options, rasmBoundaryMode: effectiveRasmBoundaryMode }
+        : options;
 
     const spans: Array<{ rawStart: number; rawEnd: number; matchedSlice: string; term: string; termIndex: number }> = [];
     parsed.terms.forEach((term, termIndex) => {
-      const termSpans = this.findSingleTermMatchesInText(targetText, term, options);
+      const termSpans = this.findSingleTermMatchesInText(targetText, term, effectiveOptions);
       for (const sp of termSpans) {
         spans.push({ ...sp, term, termIndex });
       }
@@ -247,14 +264,25 @@ export class UnifiedQuranSearchEngine {
       mode: SearchOptions['mode'];
       orthographicRules?: Partial<OrthographicRulesConfig>;
       mushafRasmRules?: Partial<MushafRasmRulesConfig>;
+      rasmBoundaryMode?: RasmBoundaryMode;
     }
   ): boolean {
-    const parsed = parseSearchQuery(query);
+    const parsed = parseSearchQuery(query, { mode: options.mode });
     if (parsed.kind === 'empty') return true;
     if (parsed.kind === 'invalid') return false;
     if (!targetText) return false;
+    const effectiveRasmBoundaryMode: RasmBoundaryMode | undefined =
+      options.mode === 'mushaf_rasm'
+        ? options.rasmBoundaryMode ??
+          parsed.boundaryMode ??
+          (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none')
+        : undefined;
+    const effectiveOptions =
+      options.mode === 'mushaf_rasm'
+        ? { ...options, rasmBoundaryMode: effectiveRasmBoundaryMode }
+        : options;
     return parsed.terms.some(
-      term => this.findSingleTermMatchesInText(targetText, term, options).length > 0
+      term => this.findSingleTermMatchesInText(targetText, term, effectiveOptions).length > 0
     );
   }
 
@@ -285,7 +313,9 @@ export class UnifiedQuranSearchEngine {
         const entries = this.getRasmEntries(reading);
         for (const entry of entries) {
           if (surahFilterSet && !surahFilterSet.has(entry.surahNumber)) continue;
-          const spans = matchRasmClusters(entry.clusters, qClusters, options.mushafRasmRules);
+          const spans = matchRasmClusters(entry.clusters, qClusters, options.mushafRasmRules, {
+            boundaryMode: options.rasmBoundaryMode,
+          });
           if (spans.length === 0) continue;
 
           const ayahKey = `${entry.surahNumber}:${entry.ayahNumber}`;
@@ -392,7 +422,7 @@ export class UnifiedQuranSearchEngine {
     const t0 = performance.now();
     const reading: QuranReading = options.reading || 'hafs';
     const mode = options.mode;
-    const parsedQuery = parseSearchQuery(query);
+    const parsedQuery = parseSearchQuery(query, { mode });
     const surahFilterSet = options.surahFilter ? new Set(options.surahFilter) : null;
     const maxReturned = options.maxReturnedMatches;
 
@@ -410,13 +440,33 @@ export class UnifiedQuranSearchEngine {
       };
     }
 
+    const effectiveRasmBoundaryMode: RasmBoundaryMode | undefined =
+      mode === 'mushaf_rasm'
+        ? options.rasmBoundaryMode ??
+          parsedQuery.boundaryMode ??
+          (parsedQuery.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none')
+        : undefined;
+
+    const effectiveOptions: SearchOptions =
+      mode === 'mushaf_rasm'
+        ? {
+            ...options,
+            rasmBoundaryMode: effectiveRasmBoundaryMode,
+          }
+        : options;
+
     const termResults: TermSearchResult[] = [];
     const allMatches: MatchProvenance[] = [];
     const unionAyahs = new Set<string>();
     let totalMatches = 0;
 
     parsedQuery.terms.forEach((term, termIndex) => {
-      const { result, ayahKeys } = this.searchSingleTerm(term, termIndex, options, surahFilterSet);
+      const { result, ayahKeys } = this.searchSingleTerm(
+        term,
+        termIndex,
+        effectiveOptions,
+        surahFilterSet
+      );
       termResults.push(result);
       totalMatches += result.totalMatches;
       ayahKeys.forEach(k => unionAyahs.add(k));

@@ -84,14 +84,15 @@ export function filterRhymeModalAyahs(
     base = base.filter(item => item.surahNumber === selectedSurahFilter);
   }
 
-  const q = searchQuery.trim();
-  if (!q) return base;
+  const qTrimmed = searchQuery.trim();
+  if (!qTrimmed) return base;
 
-  if (/^\d+$/.test(q)) {
-    return base.filter(item => String(item.ayah.numberInSurah).includes(q));
+  if (/^\d+$/.test(qTrimmed)) {
+    return base.filter(item => String(item.ayah.numberInSurah).includes(qTrimmed));
   }
 
-  const parsedInternal = parseSearchQuery(q);
+  const effectiveQ = searchOptions.mode === 'mushaf_rasm' ? searchQuery : qTrimmed;
+  const parsedInternal = parseSearchQuery(effectiveQ, { mode: searchOptions.mode });
   if (parsedInternal.kind === 'invalid') {
     return [];
   }
@@ -99,7 +100,7 @@ export function filterRhymeModalAyahs(
   const engine = getSharedSearchEngine();
   return base.filter(item => {
     const text = item.ayah.textUthmani || item.ayah.textSimple || '';
-    return engine.isTextMatch(text, q, searchOptions);
+    return engine.isTextMatch(text, effectiveQ, searchOptions);
   });
 }
 
@@ -108,9 +109,10 @@ export function computeRhymeModalInternalSpans(
   searchQuery: string,
   searchOptions: RhymeModalSearchOptions
 ): HighlightSpanInput[] {
-  const q = searchQuery.trim();
-  if (!q || /^\d+$/.test(q)) return [];
-  return getSharedSearchEngine().findMatchesInText(textUthmani, q, searchOptions);
+  const qTrimmed = searchQuery.trim();
+  if (!qTrimmed || /^\d+$/.test(qTrimmed)) return [];
+  const effectiveQ = searchOptions.mode === 'mushaf_rasm' ? searchQuery : qTrimmed;
+  return getSharedSearchEngine().findMatchesInText(textUthmani, effectiveQ, searchOptions);
 }
 
 const PAGE_SIZE = 30;
@@ -429,8 +431,9 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
   const internalSearchParsed = useMemo(() => {
     const q = internalSearch.trim();
     if (!q || /^\d+$/.test(q)) return null;
-    return parseSearchQuery(q);
-  }, [internalSearch]);
+    const effectiveQ = unifiedSearch.searchMode === 'mushaf_rasm' ? internalSearch : q;
+    return parseSearchQuery(effectiveQ, { mode: unifiedSearch.searchMode });
+  }, [internalSearch, unifiedSearch.searchMode]);
 
   const matchCount = matchedAyahs.length;
   const matchPercentage = totalScopeVerses > 0

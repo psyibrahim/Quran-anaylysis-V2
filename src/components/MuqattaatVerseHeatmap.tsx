@@ -83,13 +83,14 @@ export function filterMuqattaatVerseList(
 ): AyahLetterDistribution[] {
   const q = listSearch.trim();
   if (!q) return versesData;
-  const parsed = parseSearchQuery(q);
+  const effectiveQ = searchOptions.mode === 'mushaf_rasm' ? listSearch : q;
+  const parsed = parseSearchQuery(effectiveQ, { mode: searchOptions.mode });
   if (parsed.kind === 'invalid') return [];
   const engine = getSharedSearchEngine();
   return versesData.filter(
     v =>
       parsed.terms.some(t => v.ayahNumber.toString() === t) ||
-      engine.isTextMatch(v.textUthmani || v.textSimple, q, searchOptions)
+      engine.isTextMatch(v.textUthmani || v.textSimple, effectiveQ, searchOptions)
   );
 }
 
@@ -336,7 +337,10 @@ export const MuqattaatVerseHeatmap: React.FC<MuqattaatVerseHeatmapProps> = ({
     ]
   );
 
-  const listSearchParsed = useMemo(() => parseSearchQuery(listSearch), [listSearch]);
+  const listSearchParsed = useMemo(
+    () => parseSearchQuery(listSearch, { mode: unifiedSearch.searchMode }),
+    [listSearch, unifiedSearch.searchMode]
+  );
 
   // Filtered & sorted verse list
   const filteredVerseList = useMemo(() => {

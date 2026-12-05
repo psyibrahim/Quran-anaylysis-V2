@@ -244,7 +244,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     setSelectedFingerprintCategoryId(null);
     resetPanelSelectionsAndExclusions();
     setSidebarCollapsed(false);
-    setActiveSearchQuery(searchInput.trim());
+    setActiveSearchQuery(searchInput);
   }, [searchInput, resetPanelSelectionsAndExclusions]);
 
   const handleClearSearch = useCallback(() => {
@@ -467,7 +467,8 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
   // Unified Two-Mode Search spans, grouped surface forms, and exclusion-aware verse filtering
   const readerSearchData = useMemo(() => {
     const map = new Map<number, Array<{ rawStart: number; rawEnd: number; term: string; termIndex: number }>>();
-    const rawQ = activeSearchQuery.trim();
+    const rawQ = unifiedSearch.searchMode === 'mushaf_rasm' ? activeSearchQuery : activeSearchQuery.trim();
+    const rawTrimmed = rawQ.trim();
     const emptySummary = groupAndClassifyMatches({
       matches: [],
       mode: unifiedSearch.searchMode,
@@ -481,7 +482,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       filterText: resultsFilterText,
     });
 
-    if (!rawQ || /^\d+$/.test(rawQ)) {
+    if (!rawTrimmed || /^\d+$/.test(rawTrimmed)) {
       return {
         parsedQuery: null as ParsedSearchQuery | null,
         termResults: [] as TermSearchResult[],
@@ -492,7 +493,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       };
     }
 
-    const parsed = parseSearchQuery(rawQ);
+    const parsed = parseSearchQuery(rawQ, { mode: unifiedSearch.searchMode });
     if (parsed.kind === 'empty' || parsed.kind === 'invalid') {
       return {
         parsedQuery: parsed,
