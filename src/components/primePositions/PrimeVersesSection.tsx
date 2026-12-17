@@ -18,7 +18,8 @@ import {
   PrimeScope,
 } from '../../utils/primePositionsEngine';
 import { formatSurahName } from '../../utils/arabic';
-import { getSharedSearchEngine } from '../../search';
+import { getSharedSearchEngine, SearchOptions } from '../../search';
+import { useUnifiedSearchState } from '../../hooks/useUnifiedSearchState';
 import { VerseNumberMedallion } from '../ui/VerseNumberMedallion';
 import { PaginationBar } from './PaginationBar';
 import { ConnectedSurahPrimeReader } from './ConnectedSurahPrimeReader';
@@ -72,6 +73,25 @@ export const PrimeVersesSection: React.FC<PrimeVersesSectionProps> = ({
   const filterText = controlledFilterText ?? internalFilterText;
   const setFilterText = onFilterTextChange ?? setInternalFilterText;
 
+  const unifiedSearch = useUnifiedSearchState();
+  const activeTextSearchOptions = useMemo<SearchOptions>(
+    () =>
+      unifiedSearch.searchMode === 'mushaf_rasm'
+        ? {
+            mode: 'mushaf_rasm',
+            mushafRasmRules: unifiedSearch.mushafRasmRules,
+          }
+        : {
+            mode: 'orthographic',
+            orthographicRules: unifiedSearch.orthographicRules,
+          },
+    [
+      unifiedSearch.searchMode,
+      unifiedSearch.orthographicRules,
+      unifiedSearch.mushafRasmRules,
+    ]
+  );
+
   const rawItems = useMemo(
     () => extractPrimeVerses(index, scope, coordinateMode, surahNumber),
     [index, scope, coordinateMode, surahNumber]
@@ -99,12 +119,12 @@ export const PrimeVersesSection: React.FC<PrimeVersesSectionProps> = ({
     const engine = getSharedSearchEngine();
     return rawItems.filter(
       (it) =>
-        engine.isTextMatch(it.verse.textUthmani, filterText, { mode: 'orthographic' }) ||
+        engine.isTextMatch(it.verse.textUthmani, filterText, activeTextSearchOptions) ||
         engine.isTextMatch(formatSurahName(it.verse.surahName), filterText, {
           mode: 'orthographic',
         })
     );
-  }, [rawItems, filterText]);
+  }, [rawItems, filterText, activeTextSearchOptions]);
 
   useEffect(() => {
     setPage(1);

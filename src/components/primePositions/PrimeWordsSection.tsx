@@ -20,7 +20,8 @@ import {
   PrimeWordItem,
 } from '../../utils/primePositionsEngine';
 import { formatSurahName } from '../../utils/arabic';
-import { getSharedSearchEngine, parseSearchQuery } from '../../search';
+import { getSharedSearchEngine, parseSearchQuery, SearchOptions } from '../../search';
+import { useUnifiedSearchState } from '../../hooks/useUnifiedSearchState';
 import { VerseNumberMedallion } from '../ui/VerseNumberMedallion';
 import { PaginationBar } from './PaginationBar';
 import { ConnectedSurahPrimeReader } from './ConnectedSurahPrimeReader';
@@ -67,7 +68,8 @@ export interface SurahWordGroupingSummary {
 
 export function filterPrimeDetailForms(
   forms: readonly GroupedSurahLexicalForm[],
-  groupedFormFilter: string
+  groupedFormFilter: string,
+  searchOptions: SearchOptions = { mode: 'orthographic' }
 ): GroupedSurahLexicalForm[] {
   const q = groupedFormFilter.trim();
   if (!q) return [...forms];
@@ -81,15 +83,15 @@ export function filterPrimeDetailForms(
         f.surfaceVariants.some((v) => v.token.includes(q) || v.count === n)
     );
   }
-  const parsed = parseSearchQuery(groupedFormFilter, { mode: 'orthographic' });
+  const parsed = parseSearchQuery(groupedFormFilter, { mode: searchOptions.mode });
   if (parsed.kind === 'invalid') return [];
   const engine = getSharedSearchEngine();
   return forms.filter(
     (f) =>
-      engine.isTextMatch(f.key, groupedFormFilter, { mode: 'orthographic' }) ||
-      engine.isTextMatch(f.sampleToken, groupedFormFilter, { mode: 'orthographic' }) ||
+      engine.isTextMatch(f.key, groupedFormFilter, searchOptions) ||
+      engine.isTextMatch(f.sampleToken, groupedFormFilter, searchOptions) ||
       f.surfaceVariants.some((v) =>
-        engine.isTextMatch(v.token, groupedFormFilter, { mode: 'orthographic' })
+        engine.isTextMatch(v.token, groupedFormFilter, searchOptions)
       )
   );
 }
@@ -205,6 +207,25 @@ export const PrimeWordsSection: React.FC<PrimeWordsSectionProps> = ({
     setSelectedGroupedSurah(null);
   }, [scope, surahNumber]);
 
+  const unifiedSearch = useUnifiedSearchState();
+  const activeTextSearchOptions = useMemo<SearchOptions>(
+    () =>
+      unifiedSearch.searchMode === 'mushaf_rasm'
+        ? {
+            mode: 'mushaf_rasm',
+            mushafRasmRules: unifiedSearch.mushafRasmRules,
+          }
+        : {
+            mode: 'orthographic',
+            orthographicRules: unifiedSearch.orthographicRules,
+          },
+    [
+      unifiedSearch.searchMode,
+      unifiedSearch.orthographicRules,
+      unifiedSearch.mushafRasmRules,
+    ]
+  );
+
   const rawItems = useMemo(
     () => extractPrimeWords(index, scope, coordinateMode, surahNumber),
     [index, scope, coordinateMode, surahNumber]
@@ -240,15 +261,15 @@ export const PrimeWordsSection: React.FC<PrimeWordsSectionProps> = ({
       }
       if (!engine) return true;
       return (
-        engine.isTextMatch(it.word.token, filterText, { mode: 'orthographic' }) ||
-        engine.isTextMatch(it.word.normalizedText, filterText, { mode: 'orthographic' }) ||
-        engine.isTextMatch(it.word.canonicalText, filterText, { mode: 'orthographic' }) ||
+        engine.isTextMatch(it.word.token, filterText, activeTextSearchOptions) ||
+        engine.isTextMatch(it.word.normalizedText, filterText, activeTextSearchOptions) ||
+        engine.isTextMatch(it.word.canonicalText, filterText, activeTextSearchOptions) ||
         engine.isTextMatch(formatSurahName(it.verse.surahName), filterText, {
           mode: 'orthographic',
         })
       );
     });
-  }, [rawItems, filterText, scope, surahFilter]);
+  }, [rawItems, filterText, scope, surahFilter, activeTextSearchOptions]);
 
   const quickTopForms = useMemo(() => groupSurahWordsByLexicalForm(rawItems).slice(0, 18), [rawItems]);
   const maxQuickFormCount = quickTopForms[0]?.count ?? 1;
@@ -315,7 +336,8 @@ export const PrimeWordsSection: React.FC<PrimeWordsSectionProps> = ({
     if (!activeSurahGroupingDetail) return [];
     const forms = filterPrimeDetailForms(
       activeSurahGroupingDetail.groupedForms,
-      groupedFormFilter
+      groupedFormFilter,
+      activeTextSearchOptions
     );
     if (groupedDetailSort === 'order_asc') {
       return [...forms].sort((a, b) => a.firstLocalPosition - b.firstLocalPosition);
@@ -324,7 +346,7 @@ export const PrimeWordsSection: React.FC<PrimeWordsSectionProps> = ({
       return [...forms].sort((a, b) => a.key.localeCompare(b.key, 'ar'));
     }
     return forms;
-  }, [activeSurahGroupingDetail, groupedFormFilter, groupedDetailSort]);
+  }, [activeSurahGroupingDetail, groupedFormFilter, groupedDetailSort, activeTextSearchOptions]);
 
   // Grouping 2: By Word across active scope
   const groupedByWord = useMemo(() => {

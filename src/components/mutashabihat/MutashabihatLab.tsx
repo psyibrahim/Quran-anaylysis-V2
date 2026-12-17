@@ -13,9 +13,12 @@ import {
 import { useUnifiedSearchState } from '../../hooks/useUnifiedSearchState';
 import {
   getSharedSearchEngine,
+  MushafRasmRulesConfig,
   OrthographicRulesConfig,
   parseSearchQuery,
+  resolveMushafRasmRules,
   resolveOrthographicRules,
+  SearchMode,
 } from '../../search';
 import {
   loadUserGroups,
@@ -51,37 +54,60 @@ import {
 export function filterMutashabihatSwitcherGroups(
   groups: MutashabihatGroup[],
   filterQuery: string,
-  orthographicRules?: Partial<OrthographicRulesConfig>
+  orthographicRules?: Partial<OrthographicRulesConfig>,
+  activeOptions?: {
+    mode?: SearchMode;
+    mushafRasmRules?: Partial<MushafRasmRulesConfig>;
+  }
 ): MutashabihatGroup[] {
   const trimmed = filterQuery.trim();
   if (!trimmed) return groups;
 
-  const parsed = parseSearchQuery(filterQuery);
+  const activeMode: SearchMode =
+    activeOptions?.mode === 'mushaf_rasm' ? 'mushaf_rasm' : 'orthographic';
+
+  const parsed = parseSearchQuery(filterQuery, { mode: activeMode });
   if (parsed.kind === 'empty') return groups;
   if (parsed.kind === 'invalid') return [];
 
-  const resolvedRules: OrthographicRulesConfig = {
+  const resolvedOrthoRules: OrthographicRulesConfig = {
     ...resolveOrthographicRules(orthographicRules),
     matchScope: 'partial',
   };
+
+  const resolvedRasmRules: MushafRasmRulesConfig | undefined =
+    activeMode === 'mushaf_rasm'
+      ? {
+          ...resolveMushafRasmRules(activeOptions?.mushafRasmRules),
+          matchScope: 'partial',
+        }
+      : undefined;
+
+  const textSearchOptions =
+    activeMode === 'mushaf_rasm'
+      ? ({
+          mode: 'mushaf_rasm',
+          mushafRasmRules: resolvedRasmRules,
+        } as const)
+      : ({
+          mode: 'orthographic',
+          orthographicRules: resolvedOrthoRules,
+        } as const);
+
+  const surahNameSearchOptions = {
+    mode: 'orthographic' as const,
+    orthographicRules: resolvedOrthoRules,
+  };
+
   const engine = getSharedSearchEngine();
   const normalizedQuery = filterQuery.toLowerCase();
 
   return groups.filter(
     (g) =>
-      engine.isTextMatch(g.title.toLowerCase(), normalizedQuery, {
-        mode: 'orthographic',
-        orthographicRules: resolvedRules,
-      }) ||
-      engine.isTextMatch(g.commonPhrase.toLowerCase(), normalizedQuery, {
-        mode: 'orthographic',
-        orthographicRules: resolvedRules,
-      }) ||
+      engine.isTextMatch(g.title.toLowerCase(), normalizedQuery, textSearchOptions) ||
+      engine.isTextMatch(g.commonPhrase.toLowerCase(), normalizedQuery, textSearchOptions) ||
       g.occurrences.some((o) =>
-        engine.isTextMatch(o.surahName.toLowerCase(), normalizedQuery, {
-          mode: 'orthographic',
-          orthographicRules: resolvedRules,
-        })
+        engine.isTextMatch(o.surahName.toLowerCase(), normalizedQuery, surahNameSearchOptions)
       )
   );
 }
@@ -424,9 +450,19 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
     return filterMutashabihatSwitcherGroups(
       allGroups,
       groupFilterQuery,
-      unifiedSearch.orthographicRules
+      unifiedSearch.orthographicRules,
+      {
+        mode: unifiedSearch.searchMode,
+        mushafRasmRules: activeRasmRules,
+      }
     );
-  }, [allGroups, groupFilterQuery, unifiedSearch.orthographicRules]);
+  }, [
+    allGroups,
+    groupFilterQuery,
+    unifiedSearch.orthographicRules,
+    unifiedSearch.searchMode,
+    activeRasmRules,
+  ]);
 
   const userList = useMemo(
     () => filteredSwitcherGroups.filter((g) => g.source === 'user'),

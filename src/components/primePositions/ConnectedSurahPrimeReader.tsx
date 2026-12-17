@@ -7,7 +7,8 @@ import {
   PrimeWordItem,
 } from '../../utils/primePositionsEngine';
 import { formatSurahName } from '../../utils/arabic';
-import { getSharedSearchEngine } from '../../search';
+import { getSharedSearchEngine, SearchOptions } from '../../search';
+import { useUnifiedSearchState } from '../../hooks/useUnifiedSearchState';
 import { VerseNumberMedallion } from '../ui/VerseNumberMedallion';
 
 interface ConnectedSurahPrimeReaderProps {
@@ -92,6 +93,25 @@ export const ConnectedSurahPrimeReader: React.FC<ConnectedSurahPrimeReaderProps>
     return map;
   }, [primeVerses, surahNumber]);
 
+  const unifiedSearch = useUnifiedSearchState();
+  const activeTextSearchOptions = useMemo<SearchOptions>(
+    () =>
+      unifiedSearch.searchMode === 'mushaf_rasm'
+        ? {
+            mode: 'mushaf_rasm',
+            mushafRasmRules: unifiedSearch.mushafRasmRules,
+          }
+        : {
+            mode: 'orthographic',
+            orthographicRules: unifiedSearch.orthographicRules,
+          },
+    [
+      unifiedSearch.searchMode,
+      unifiedSearch.orthographicRules,
+      unifiedSearch.mushafRasmRules,
+    ]
+  );
+
   const normalizedFilter = activeFilterQuery.trim();
 
   // Clear selected item when surah / coordinateMode / mode changes (keep showAllCoordinates independent)
@@ -126,9 +146,9 @@ export const ConnectedSurahPrimeReader: React.FC<ConnectedSurahPrimeReaderProps>
     }
     const engine = getSharedSearchEngine();
     return (
-      engine.isTextMatch(item.word.token, activeFilterQuery, { mode: 'orthographic' }) ||
-      engine.isTextMatch(item.word.normalizedText, activeFilterQuery, { mode: 'orthographic' }) ||
-      engine.isTextMatch(item.word.canonicalText, activeFilterQuery, { mode: 'orthographic' })
+      engine.isTextMatch(item.word.token, activeFilterQuery, activeTextSearchOptions) ||
+      engine.isTextMatch(item.word.normalizedText, activeFilterQuery, activeTextSearchOptions) ||
+      engine.isTextMatch(item.word.canonicalText, activeFilterQuery, activeTextSearchOptions)
     );
   };
 
@@ -138,9 +158,11 @@ export const ConnectedSurahPrimeReader: React.FC<ConnectedSurahPrimeReaderProps>
       const n = parseInt(normalizedFilter, 10);
       return item.localPosition === n || item.globalPosition === n;
     }
-    return getSharedSearchEngine().isTextMatch(item.verse.textUthmani, activeFilterQuery, {
-      mode: 'orthographic',
-    });
+    return getSharedSearchEngine().isTextMatch(
+      item.verse.textUthmani,
+      activeFilterQuery,
+      activeTextSearchOptions
+    );
   };
 
   if (!bounds) {

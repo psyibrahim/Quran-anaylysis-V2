@@ -17,7 +17,8 @@ import {
   PrimeScope,
 } from '../../utils/primePositionsEngine';
 import { formatSurahName } from '../../utils/arabic';
-import { getSharedSearchEngine } from '../../search';
+import { getSharedSearchEngine, SearchOptions } from '../../search';
+import { useUnifiedSearchState } from '../../hooks/useUnifiedSearchState';
 import { PaginationBar } from './PaginationBar';
 import { HorizontalScrollRibbon } from './HorizontalScrollRibbon';
 
@@ -70,6 +71,25 @@ export const PrimeLettersSection: React.FC<PrimeLettersSectionProps> = ({
   const filterText = controlledFilterText ?? internalFilterText;
   const setFilterText = onFilterTextChange ?? setInternalFilterText;
 
+  const unifiedSearch = useUnifiedSearchState();
+  const activeTextSearchOptions = useMemo<SearchOptions>(
+    () =>
+      unifiedSearch.searchMode === 'mushaf_rasm'
+        ? {
+            mode: 'mushaf_rasm',
+            mushafRasmRules: unifiedSearch.mushafRasmRules,
+          }
+        : {
+            mode: 'orthographic',
+            orthographicRules: unifiedSearch.orthographicRules,
+          },
+    [
+      unifiedSearch.searchMode,
+      unifiedSearch.orthographicRules,
+      unifiedSearch.mushafRasmRules,
+    ]
+  );
+
   const rawItems = useMemo(
     () => extractPrimeLetters(index, scope, coordinateMode, surahNumber),
     [index, scope, coordinateMode, surahNumber]
@@ -113,13 +133,13 @@ export const PrimeLettersSection: React.FC<PrimeLettersSectionProps> = ({
         engine.isTextMatch(it.letter.grapheme, filterText, { mode: 'orthographic' }) ||
         engine.isTextMatch(it.letter.canonical, filterText, { mode: 'orthographic' }) ||
         engine.isTextMatch(it.letter.letterName, filterText, { mode: 'orthographic' }) ||
-        engine.isTextMatch(it.word.token, filterText, { mode: 'orthographic' }) ||
+        engine.isTextMatch(it.word.token, filterText, activeTextSearchOptions) ||
         engine.isTextMatch(formatSurahName(it.verse.surahName), filterText, {
           mode: 'orthographic',
         })
       );
     });
-  }, [rawItems, selectedCanonical, filterText]);
+  }, [rawItems, selectedCanonical, filterText, activeTextSearchOptions]);
 
   useEffect(() => {
     setPage(1);
