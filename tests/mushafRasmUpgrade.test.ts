@@ -150,25 +150,19 @@ test('4, 5, 6, 7, 8, 9. Mushaf Rasm slash (/) multi-term parsing: spacing, repea
     ['محمد', 'عيسى', 'الله', 'قال']
   );
 
-  // 7. Leading & trailing slashes and spaces: / محمد / عيسى /
-  const pWrapped = parseSearchQuery('/ محمد / عيسى /', { mode: 'mushaf_rasm' });
-  assert.equal(pWrapped.kind, 'multi_word');
-  assert.deepEqual(pWrapped.terms, ['محمد', 'عيسى']);
-
-  // 8. Repeated slashes: محمد//عيسى and محمد / / عيسى -> zero empty queries
-  const pDoubleSlash1 = parseSearchQuery('محمد//عيسى', { mode: 'mushaf_rasm' });
-  const pDoubleSlash2 = parseSearchQuery('محمد / / عيسى', { mode: 'mushaf_rasm' });
-  assert.equal(pDoubleSlash1.kind, 'multi_word');
-  assert.equal(pDoubleSlash2.kind, 'multi_word');
-  assert.deepEqual(pDoubleSlash1.terms, ['محمد', 'عيسى']);
-  assert.deepEqual(pDoubleSlash2.terms, ['محمد', 'عيسى']);
-
-  // Pure slashes with zero terms -> invalid with 0 matches
-  const pOnlySlashes = parseSearchQuery('///', { mode: 'mushaf_rasm' });
-  assert.equal(pOnlySlashes.kind, 'invalid');
-  assert.equal(pOnlySlashes.terms.length, 0);
-  const resOnlySlashes = engine.search(' / / ', { mode: 'mushaf_rasm', reading: 'hafs' });
-  assert.equal(resOnlySlashes.totalMatches, 0);
+  // 7 & 8. Leading, trailing, or repeated slashes with empty segments are strictly rejected identically to orthographic mode
+  for (const invalidSlash of ['/ محمد / عيسى /', 'محمد//عيسى', 'محمد / / عيسى', '///', ' / / ']) {
+    const parsedInvalid = parseSearchQuery(invalidSlash, { mode: 'mushaf_rasm' });
+    assert.equal(parsedInvalid.kind, 'invalid', `${invalidSlash} must be invalid in mushaf_rasm`);
+    assert.equal(parsedInvalid.hasEmptySegments, true);
+    assert.equal(parsedInvalid.isTrailingSpaceTerminated, false);
+    assert.equal(parsedInvalid.boundaryMode, 'none');
+    assert.equal(parsedInvalid.terms.length, 0);
+    assert.ok(parsedInvalid.error && parsedInvalid.error.length > 0);
+    const resInvalid = engine.search(invalidSlash, { mode: 'mushaf_rasm', reading: 'hafs' });
+    assert.equal(resInvalid.parsedQuery.kind, 'invalid');
+    assert.equal(resInvalid.totalMatches, 0);
+  }
 
   // 9. Exact term order preservation: قال / محمد vs محمد / قال
   const resOrderA = engine.search('قال / محمد', {
@@ -370,10 +364,21 @@ test('11. Three distinct Mushaf Rasm boundary modes: partial vs ends_at_word_bou
   assert.equal(cmp.singleStats[1].totalMatches, trailingSpaceEnd.totalMatches);
   assert.ok(cmp.singleStats[1].totalMatches > explicitWhole.totalMatches);
 
-  // Comprehensive search & grouped comprehensive search respect all 3 modes
+  // Comprehensive search & grouped comprehensive search respect all 3 modes & reject empty '/' segments
   const repo = getSharedGraphicRepository('hafs');
-  const compSlash = executeComprehensiveQuranSearch({
+  const compInvalidSlash = executeComprehensiveQuranSearch({
     query: 'محمد//عيسى',
+    riwayah: 'hafs',
+    repository: repo,
+    searchMode: 'mushaf_rasm',
+    mushafRasmRules: { ...DEFAULT_MUSHAF_RASM_RULES, unifyAlef: true, matchScope: 'whole_word' },
+  });
+  assert.equal(compInvalidSlash.parsedQuery.kind, 'invalid');
+  assert.equal(compInvalidSlash.parsedQuery.hasEmptySegments, true);
+  assert.equal(compInvalidSlash.queryItems.length, 0);
+
+  const compSlash = executeComprehensiveQuranSearch({
+    query: 'محمد / عيسى',
     riwayah: 'hafs',
     repository: repo,
     searchMode: 'mushaf_rasm',

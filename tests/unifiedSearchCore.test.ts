@@ -705,25 +705,76 @@ test('Query Parser & Case 1-4: single word, multi-word with /, without spaces, e
   assert.equal(duplicateParsed.kind, 'multi_word');
   assert.deepEqual(duplicateParsed.terms, ['محمد', 'عيسى', 'محمد']);
 
-  for (const bad of [
-    '/محمد',
-    'محمد/',
-    'محمد//عيسى',
-    'محمد///موسى',
-    '/  محمد //  عيسى  /',
-    '/',
-    '///',
-    ' / / ',
-  ]) {
-    const invalidParsed = parseSearchQuery(bad);
-    assert.equal(invalidParsed.kind, 'invalid', `Query "${bad}" MUST be strictly rejected as invalid`);
-    assert.ok(invalidParsed.error && invalidParsed.error.length > 0, `Query "${bad}" must expose a clear Arabic error`);
-    const badRes = engine.search(bad, { reading: 'hafs', mode: 'orthographic' });
-    assert.equal(badRes.parsedQuery.kind, 'invalid');
-    assert.equal(badRes.totalMatches, 0);
-    assert.equal(badRes.termResults.length, 0);
-    assert.equal(engine.isTextMatch('الحمد لله رب العالمين', bad, { mode: 'orthographic' }), false);
-    assert.equal(engine.findMatchesInText('محمد وعيسى', bad, { mode: 'orthographic' }).length, 0);
+  for (const mode of ['orthographic', 'mushaf_rasm'] as const) {
+    for (const bad of [
+      '/',
+      '/foo',
+      'foo/',
+      'foo // bar',
+      'foo / ',
+      '/محمد',
+      'محمد/',
+      'محمد//عيسى',
+      'محمد///موسى',
+      '/  محمد //  عيسى  /',
+      '///',
+      ' / / ',
+    ]) {
+      const invalidParsed = parseSearchQuery(bad, { mode });
+      assert.equal(
+        invalidParsed.kind,
+        'invalid',
+        `Query "${bad}" in mode "${mode}" MUST be strictly rejected as invalid`
+      );
+      assert.equal(invalidParsed.hasSlashSeparator, true);
+      assert.equal(invalidParsed.hasEmptySegments, true);
+      assert.equal(invalidParsed.isTrailingSpaceTerminated, false);
+      assert.equal(invalidParsed.boundaryMode, 'none');
+      assert.deepEqual(invalidParsed.terms, []);
+      assert.equal(
+        invalidParsed.error,
+        'صيغة البحث غير صالحة: لا يُسمح بوجود أجزاء فارغة في بداية الاستعلام أو نهايته أو بين الفواصل ( / ).',
+        `Query "${bad}" in mode "${mode}" must expose the unified Arabic error`
+      );
+
+      const badRes = engine.search(bad, { reading: 'hafs', mode });
+      assert.equal(badRes.parsedQuery.kind, 'invalid');
+      assert.equal(badRes.parsedQuery.hasEmptySegments, true);
+      assert.equal(badRes.totalMatches, 0);
+      assert.equal(badRes.uniqueAyahsCount, 0);
+      assert.equal(badRes.matches.length, 0);
+      assert.equal(badRes.termResults.length, 0);
+      assert.equal(engine.isTextMatch('الحمد لله رب العالمين', bad, { mode }), false);
+      assert.equal(engine.findMatchesInText('محمد وعيسى', bad, { mode }).length, 0);
+    }
+
+    // Valid slash queries in BOTH modes
+    for (const validSlash of ['foo / bar', 'foo/bar']) {
+      const parsedValid = parseSearchQuery(validSlash, { mode });
+      assert.equal(parsedValid.kind, 'multi_word');
+      assert.deepEqual(parsedValid.terms, ['foo', 'bar']);
+      assert.equal(parsedValid.hasSlashSeparator, true);
+      assert.equal(parsedValid.hasEmptySegments, false);
+      assert.equal(parsedValid.boundaryMode, 'none');
+      assert.equal(parsedValid.isTrailingSpaceTerminated, false);
+    }
+
+    // Single query with trailing space activates ends_at_word_boundary
+    const singleTrailing = parseSearchQuery('foo ', { mode });
+    assert.equal(singleTrailing.kind, 'single_word');
+    assert.deepEqual(singleTrailing.terms, ['foo']);
+    assert.equal(singleTrailing.hasSlashSeparator, false);
+    assert.equal(singleTrailing.isTrailingSpaceTerminated, true);
+    assert.equal(singleTrailing.boundaryMode, 'ends_at_word_boundary');
+
+    // Multi-term slash query ending with space keeps top-level boundaryMode='none' & isTrailingSpaceTerminated=false
+    const slashTrailing = parseSearchQuery('foo / bar ', { mode });
+    assert.equal(slashTrailing.kind, 'multi_word');
+    assert.deepEqual(slashTrailing.terms, ['foo', 'bar']);
+    assert.equal(slashTrailing.hasSlashSeparator, true);
+    assert.equal(slashTrailing.hasEmptySegments, false);
+    assert.equal(slashTrailing.boundaryMode, 'none');
+    assert.equal(slashTrailing.isTrailingSpaceTerminated, false);
   }
 });
 

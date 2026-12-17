@@ -130,8 +130,8 @@ test('1. Query Parser preserves trailing-space boundary across ALL search modes 
       'ends_at_word_boundary',
       'ends_at_word_boundary',
     ]);
-    assert.equal(slashTrailingAll.isTrailingSpaceTerminated, true);
-    assert.equal(slashTrailingAll.boundaryMode, 'ends_at_word_boundary');
+    assert.equal(slashTrailingAll.isTrailingSpaceTerminated, false);
+    assert.equal(slashTrailingAll.boundaryMode, 'none');
   }
 });
 

@@ -1,10 +1,13 @@
 /**
  * Central Quranic Search Query Parser
- * Fixed deterministic rules:
+ * Fixed deterministic rules (unified identically across 'orthographic' & 'mushaf_rasm'):
  * - Single token without '/'        -> 'single_word'
  * - Multiple words without '/'      -> 'phrase' (consecutive word sequence)
  * - Separated by '/'                -> 'multi_word' (independent queries; order & duplicates preserved)
- * - Empty segments around '/'       -> strictly rejected ('invalid') with clear Arabic error; zero partial search
+ * - Empty segments around '/'       -> strictly rejected ('invalid', hasEmptySegments: true) with unified Arabic error in both modes
+ * - Trailing-space boundary rule    -> trailing space activates 'ends_at_word_boundary' (isTrailingSpaceTerminated: true)
+ *                                      ONLY for single-word / phrase queries without '/'; queries containing '/'
+ *                                      always return top-level boundaryMode: 'none' & isTrailingSpaceTerminated: false in both modes
  */
 
 import { ParsedSearchQuery, ParsedSearchTerm, SearchBoundaryMode, SearchMode } from './types';
@@ -15,11 +18,10 @@ export interface ParseSearchQueryOptions {
 
 export function parseSearchQuery(
   rawInput: string,
-  options?: ParseSearchQueryOptions
+  _options?: ParseSearchQueryOptions
 ): ParsedSearchQuery {
   const raw = rawInput ?? '';
   const trimmed = raw.trim();
-  const mode: SearchMode = options?.mode ?? 'orthographic';
 
   if (!trimmed) {
     return {
@@ -51,47 +53,6 @@ export function parseSearchQuery(
       };
     });
 
-    if (mode === 'mushaf_rasm') {
-      const nonEmptyEntries = parsedSegments.filter(entry => entry.term.length > 0);
-      if (nonEmptyEntries.length === 0) {
-        return {
-          raw,
-          trimmed,
-          kind: 'invalid',
-          terms: [],
-          parsedTerms: [],
-          termBoundaryModes: [],
-          hasSlashSeparator: true,
-          hasEmptySegments: true,
-          isTrailingSpaceTerminated: false,
-          boundaryMode: 'none',
-          error:
-            'صيغة البحث غير صالحة: أدخل كلمة أو عبارة واحدة على الأقل مع الفاصل ( / ).',
-        };
-      }
-
-      const kind =
-        nonEmptyEntries.length >= 2
-          ? 'multi_word'
-          : nonEmptyEntries[0].term.includes(' ')
-          ? 'phrase'
-          : 'single_word';
-      const allTrailing = nonEmptyEntries.every(e => e.isTrailingSpaceTerminated);
-
-      return {
-        raw,
-        trimmed,
-        kind,
-        terms: nonEmptyEntries.map(e => e.term),
-        parsedTerms: nonEmptyEntries,
-        termBoundaryModes: nonEmptyEntries.map(e => e.boundaryMode),
-        hasSlashSeparator: true,
-        hasEmptySegments: false,
-        isTrailingSpaceTerminated: allTrailing,
-        boundaryMode: allTrailing ? 'ends_at_word_boundary' : 'none',
-      };
-    }
-
     const hasEmptySegments = parsedSegments.some(entry => entry.term.length === 0);
 
     if (hasEmptySegments) {
@@ -106,7 +67,8 @@ export function parseSearchQuery(
         hasEmptySegments: true,
         isTrailingSpaceTerminated: false,
         boundaryMode: 'none',
-        error: 'صيغة البحث غير صالحة: لا يُسمح بوجود أجزاء فارغة في بداية الاستعلام أو نهايته أو بين الفواصل ( / ).',
+        error:
+          'صيغة البحث غير صالحة: لا يُسمح بوجود أجزاء فارغة في بداية الاستعلام أو نهايته أو بين الفواصل ( / ).',
       };
     }
 
@@ -116,7 +78,6 @@ export function parseSearchQuery(
         : parsedSegments[0].term.includes(' ')
         ? 'phrase'
         : 'single_word';
-    const allTrailing = parsedSegments.every(e => e.isTrailingSpaceTerminated);
 
     return {
       raw,
@@ -127,8 +88,8 @@ export function parseSearchQuery(
       termBoundaryModes: parsedSegments.map(e => e.boundaryMode),
       hasSlashSeparator: true,
       hasEmptySegments: false,
-      isTrailingSpaceTerminated: allTrailing,
-      boundaryMode: allTrailing ? 'ends_at_word_boundary' : 'none',
+      isTrailingSpaceTerminated: false,
+      boundaryMode: 'none',
     };
   }
 
