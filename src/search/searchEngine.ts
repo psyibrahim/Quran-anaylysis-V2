@@ -227,6 +227,21 @@ export class UnifiedQuranSearchEngine {
     });
   }
 
+  private resolveTermBoundaryMode(
+    parsed: ParsedSearchQuery,
+    termIndex: number,
+    options: { boundaryMode?: SearchBoundaryMode; rasmBoundaryMode?: RasmBoundaryMode }
+  ): SearchBoundaryMode {
+    return (
+      options.boundaryMode ??
+      options.rasmBoundaryMode ??
+      parsed.parsedTerms?.[termIndex]?.boundaryMode ??
+      parsed.termBoundaryModes?.[termIndex] ??
+      parsed.boundaryMode ??
+      (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none')
+    );
+  }
+
   public findMatchesInText(
     targetText: string,
     query: string,
@@ -242,20 +257,15 @@ export class UnifiedQuranSearchEngine {
     const parsed = parseSearchQuery(query, { mode: options.mode });
     if (parsed.kind === 'empty' || parsed.kind === 'invalid') return [];
 
-    const effectiveBoundaryMode: SearchBoundaryMode =
-      options.boundaryMode ??
-      options.rasmBoundaryMode ??
-      parsed.boundaryMode ??
-      (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
-    const effectiveOptions = {
-      ...options,
-      boundaryMode: effectiveBoundaryMode,
-      ...(options.mode === 'mushaf_rasm' ? { rasmBoundaryMode: effectiveBoundaryMode } : {}),
-    };
-
     const spans: Array<{ rawStart: number; rawEnd: number; matchedSlice: string; term: string; termIndex: number }> = [];
     parsed.terms.forEach((term, termIndex) => {
-      const termSpans = this.findSingleTermMatchesInText(targetText, term, effectiveOptions);
+      const termBoundary = this.resolveTermBoundaryMode(parsed, termIndex, options);
+      const termOptions = {
+        ...options,
+        boundaryMode: termBoundary,
+        ...(options.mode === 'mushaf_rasm' ? { rasmBoundaryMode: termBoundary } : {}),
+      };
+      const termSpans = this.findSingleTermMatchesInText(targetText, term, termOptions);
       for (const sp of termSpans) {
         spans.push({ ...sp, term, termIndex });
       }
@@ -282,19 +292,15 @@ export class UnifiedQuranSearchEngine {
     if (parsed.kind === 'empty') return true;
     if (parsed.kind === 'invalid') return false;
     if (!targetText) return false;
-    const effectiveBoundaryMode: SearchBoundaryMode =
-      options.boundaryMode ??
-      options.rasmBoundaryMode ??
-      parsed.boundaryMode ??
-      (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
-    const effectiveOptions = {
-      ...options,
-      boundaryMode: effectiveBoundaryMode,
-      ...(options.mode === 'mushaf_rasm' ? { rasmBoundaryMode: effectiveBoundaryMode } : {}),
-    };
-    return parsed.terms.some(
-      term => this.findSingleTermMatchesInText(targetText, term, effectiveOptions).length > 0
-    );
+    return parsed.terms.some((term, termIndex) => {
+      const termBoundary = this.resolveTermBoundaryMode(parsed, termIndex, options);
+      const termOptions = {
+        ...options,
+        boundaryMode: termBoundary,
+        ...(options.mode === 'mushaf_rasm' ? { rasmBoundaryMode: termBoundary } : {}),
+      };
+      return this.findSingleTermMatchesInText(targetText, term, termOptions).length > 0;
+    });
   }
 
   private searchSingleTerm(
@@ -426,6 +432,7 @@ export class UnifiedQuranSearchEngine {
         term,
         termIndex,
         kind: termKind,
+        boundaryMode: effectiveBoundary,
         totalMatches,
         uniqueAyahsCount: uniqueAyahs.size,
         matches,
@@ -457,28 +464,22 @@ export class UnifiedQuranSearchEngine {
       };
     }
 
-    const effectiveBoundaryMode: SearchBoundaryMode =
-      options.boundaryMode ??
-      options.rasmBoundaryMode ??
-      parsedQuery.boundaryMode ??
-      (parsedQuery.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
-
-    const effectiveOptions: SearchOptions = {
-      ...options,
-      boundaryMode: effectiveBoundaryMode,
-      ...(mode === 'mushaf_rasm' ? { rasmBoundaryMode: effectiveBoundaryMode } : {}),
-    };
-
     const termResults: TermSearchResult[] = [];
     const allMatches: MatchProvenance[] = [];
     const unionAyahs = new Set<string>();
     let totalMatches = 0;
 
     parsedQuery.terms.forEach((term, termIndex) => {
+      const termBoundary = this.resolveTermBoundaryMode(parsedQuery, termIndex, options);
+      const termOptions: SearchOptions = {
+        ...options,
+        boundaryMode: termBoundary,
+        ...(mode === 'mushaf_rasm' ? { rasmBoundaryMode: termBoundary } : {}),
+      };
       const { result, ayahKeys } = this.searchSingleTerm(
         term,
         termIndex,
-        effectiveOptions,
+        termOptions,
         surahFilterSet
       );
       termResults.push(result);

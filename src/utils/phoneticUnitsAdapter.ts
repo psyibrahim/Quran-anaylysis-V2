@@ -873,16 +873,8 @@ export function filterPhoneticUnitRecords(
   if (parsed && parsed.kind === 'invalid') {
     return [];
   }
-  const effectiveBoundaryMode: SearchBoundaryMode =
-    searchOptions.boundaryMode ??
-    searchOptions.rasmBoundaryMode ??
-    parsed?.boundaryMode ??
-    (parsed?.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
-  const effectiveSearchOptions: PhoneticUnitsSearchOptions = {
-    ...searchOptions,
-    boundaryMode: effectiveBoundaryMode,
-    ...(searchOptions.mode === 'mushaf_rasm' ? { rasmBoundaryMode: effectiveBoundaryMode } : {}),
-  };
+  const explicitBoundaryMode: SearchBoundaryMode | undefined =
+    searchOptions.boundaryMode ?? searchOptions.rasmBoundaryMode;
   const engine = q ? getSharedSearchEngine() : null;
 
   return units.filter((u) => {
@@ -924,15 +916,26 @@ export function filterPhoneticUnitRecords(
     }
 
     if (q && parsed && engine) {
-      const normalizedTerms = parsed.terms.map((t) => normalizeArabicIndicDigits(t.trim()));
-      const matchesAnyTerm = normalizedTerms.some((term) => {
+      const matchesAnyTerm = parsed.terms.some((rawTerm, termIndex) => {
+        const term = normalizeArabicIndicDigits(rawTerm.trim());
         if (!term) return false;
         if (/^\d+$/.test(term)) {
           return String(u.position.verseNumber ?? '') === term;
         }
+        const termBoundaryMode: SearchBoundaryMode =
+          explicitBoundaryMode ??
+          parsed.parsedTerms?.[termIndex]?.boundaryMode ??
+          parsed.termBoundaryModes?.[termIndex] ??
+          parsed.boundaryMode ??
+          (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
+        const termSearchOptions: PhoneticUnitsSearchOptions = {
+          ...searchOptions,
+          boundaryMode: termBoundaryMode,
+          ...(searchOptions.mode === 'mushaf_rasm' ? { rasmBoundaryMode: termBoundaryMode } : {}),
+        };
         const safePhoneme = u.effectiveIsRealized ? u.phoneme : null;
         if (
-          effectiveBoundaryMode !== 'ends_at_word_boundary' &&
+          termBoundaryMode !== 'ends_at_word_boundary' &&
           (safePhoneme === term ||
             u.orthographicBase === term ||
             u.orthographicCarrier === term ||
@@ -942,10 +945,10 @@ export function filterPhoneticUnitRecords(
           return true;
         }
         return (
-          engine.isTextMatch(u.position.wordText, term, effectiveSearchOptions) ||
-          engine.isTextMatch(u.rawSegment, term, effectiveSearchOptions) ||
-          engine.isTextMatch(u.orthographicBase, term, effectiveSearchOptions) ||
-          (safePhoneme ? engine.isTextMatch(safePhoneme, term, effectiveSearchOptions) : false)
+          engine.isTextMatch(u.position.wordText, term, termSearchOptions) ||
+          engine.isTextMatch(u.rawSegment, term, termSearchOptions) ||
+          engine.isTextMatch(u.orthographicBase, term, termSearchOptions) ||
+          (safePhoneme ? engine.isTextMatch(safePhoneme, term, termSearchOptions) : false)
         );
       });
       if (!matchesAnyTerm) return false;

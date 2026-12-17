@@ -264,15 +264,32 @@ export const VerseWordBreakdownModal: React.FC<VerseWordBreakdownModalProps> = (
 
   const handleToggleVerseWordInMerge = (term: string) => {
     const parsed = parseSearchQuery(activeQuery, { mode: searchState.searchMode });
-    const current = parsed.terms.map(t => t.trim()).filter(Boolean);
-    let nextTerms: string[];
-    if (current.includes(term)) {
-      if (current.length <= 1) return; // احتفظ بكلمة واحدة على الأقل
-      nextTerms = current.filter(t => t !== term);
+    const currentEntries = (
+      parsed.parsedTerms && parsed.parsedTerms.length > 0
+        ? parsed.parsedTerms
+        : parsed.terms.map(t => ({
+            raw: t,
+            term: t.trim(),
+            isTrailingSpaceTerminated: false,
+            boundaryMode: 'none' as const,
+          }))
+    ).filter(e => e.term.length > 0);
+    const exists = currentEntries.some(e => e.term === term);
+    let nextSegments: string[];
+    if (exists) {
+      if (currentEntries.length <= 1) return; // احتفظ بكلمة واحدة على الأقل
+      nextSegments = currentEntries
+        .filter(e => e.term !== term)
+        .map(e => (e.boundaryMode === 'ends_at_word_boundary' ? `${e.term} ` : e.term));
     } else {
-      nextTerms = [...current, term];
+      nextSegments = [
+        ...currentEntries.map(e =>
+          e.boundaryMode === 'ends_at_word_boundary' ? `${e.term} ` : e.term
+        ),
+        term,
+      ];
     }
-    const joined = nextTerms.join(' / ');
+    const joined = nextSegments.join('/');
     setActiveQuery(joined);
     setDraftQuery(joined);
     setFocusedFormKey(null);

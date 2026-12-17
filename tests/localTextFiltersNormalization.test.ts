@@ -247,7 +247,7 @@ describe('Local Text Filters Normalization & Orthographic Rules Contract', () =>
     });
 
     test('preserves statusFilter and OR slash operator', () => {
-      const orRes = filterMethodologyCatalog('جينسن / الشرطة المائلة', 'all');
+      const orRes = filterMethodologyCatalog('جينسن/الشرطة المائلة', 'all');
       assert.ok(orRes.some((i) => i.doc.id === 'room-similarity'));
       assert.ok(orRes.some((i) => i.doc.id === 'unified-search-methodology'));
 

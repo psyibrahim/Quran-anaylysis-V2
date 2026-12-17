@@ -1043,7 +1043,7 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
                   {isMergeSelectMode && selectedMergeTerms.length > 0 && (
                     <button
                       type="button"
-                      onClick={() => setBreakdownModalQuery(selectedMergeTerms.join(' / '))}
+                      onClick={() => setBreakdownModalQuery(selectedMergeTerms.join('/'))}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] bg-[#B8935F] hover:bg-[#9E7B4A] text-[#FFFFFF] text-[11px] font-bold cursor-pointer whitespace-nowrap"
                     >
                       <span>فحص المدمج ({selectedMergeTerms.length})</span>

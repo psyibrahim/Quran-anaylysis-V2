@@ -323,6 +323,7 @@ export interface QueryItem {
   normalizedQuery: string;
   kind: 'single_word' | 'phrase';
   wordCount: number;
+  boundaryMode?: 'none' | 'ends_at_word_boundary' | 'whole_word';
 }
 
 export interface QueryGroup {

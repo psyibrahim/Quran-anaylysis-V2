@@ -7,7 +7,7 @@
  * - Empty segments around '/'       -> strictly rejected ('invalid') with clear Arabic error; zero partial search
  */
 
-import { ParsedSearchQuery, SearchMode } from './types';
+import { ParsedSearchQuery, ParsedSearchTerm, SearchBoundaryMode, SearchMode } from './types';
 
 export interface ParseSearchQueryOptions {
   mode?: SearchMode;
@@ -27,6 +27,8 @@ export function parseSearchQuery(
       trimmed: '',
       kind: 'empty',
       terms: [],
+      parsedTerms: [],
+      termBoundaryModes: [],
       hasSlashSeparator: false,
       isTrailingSpaceTerminated: false,
       boundaryMode: 'none',
@@ -34,16 +36,31 @@ export function parseSearchQuery(
   }
 
   if (trimmed.includes('/')) {
-    const rawParts = trimmed.split('/').map(part => part.replace(/\s+/g, ' ').trim());
+    const rawSegments = raw.split('/');
+    const parsedSegments: ParsedSearchTerm[] = rawSegments.map(seg => {
+      const term = seg.replace(/\s+/g, ' ').trim();
+      const isTrailingSpaceTerminated = term.length > 0 && /\s$/.test(seg);
+      const boundaryMode: Exclude<SearchBoundaryMode, 'whole_word'> = isTrailingSpaceTerminated
+        ? 'ends_at_word_boundary'
+        : 'none';
+      return {
+        raw: seg,
+        term,
+        isTrailingSpaceTerminated,
+        boundaryMode,
+      };
+    });
 
     if (mode === 'mushaf_rasm') {
-      const nonEmptyParts = rawParts.filter(part => part.length > 0);
-      if (nonEmptyParts.length === 0) {
+      const nonEmptyEntries = parsedSegments.filter(entry => entry.term.length > 0);
+      if (nonEmptyEntries.length === 0) {
         return {
           raw,
           trimmed,
           kind: 'invalid',
           terms: [],
+          parsedTerms: [],
+          termBoundaryModes: [],
           hasSlashSeparator: true,
           hasEmptySegments: true,
           isTrailingSpaceTerminated: false,
@@ -54,25 +71,28 @@ export function parseSearchQuery(
       }
 
       const kind =
-        nonEmptyParts.length >= 2
+        nonEmptyEntries.length >= 2
           ? 'multi_word'
-          : nonEmptyParts[0].includes(' ')
+          : nonEmptyEntries[0].term.includes(' ')
           ? 'phrase'
           : 'single_word';
+      const allTrailing = nonEmptyEntries.every(e => e.isTrailingSpaceTerminated);
 
       return {
         raw,
         trimmed,
         kind,
-        terms: nonEmptyParts,
+        terms: nonEmptyEntries.map(e => e.term),
+        parsedTerms: nonEmptyEntries,
+        termBoundaryModes: nonEmptyEntries.map(e => e.boundaryMode),
         hasSlashSeparator: true,
         hasEmptySegments: false,
-        isTrailingSpaceTerminated: false,
-        boundaryMode: 'none',
+        isTrailingSpaceTerminated: allTrailing,
+        boundaryMode: allTrailing ? 'ends_at_word_boundary' : 'none',
       };
     }
 
-    const hasEmptySegments = rawParts.some(part => part.length === 0);
+    const hasEmptySegments = parsedSegments.some(entry => entry.term.length === 0);
 
     if (hasEmptySegments) {
       return {
@@ -80,42 +100,76 @@ export function parseSearchQuery(
         trimmed,
         kind: 'invalid',
         terms: [],
+        parsedTerms: [],
+        termBoundaryModes: [],
         hasSlashSeparator: true,
         hasEmptySegments: true,
+        isTrailingSpaceTerminated: false,
+        boundaryMode: 'none',
         error: 'صيغة البحث غير صالحة: لا يُسمح بوجود أجزاء فارغة في بداية الاستعلام أو نهايته أو بين الفواصل ( / ).',
       };
     }
 
     const kind =
-      rawParts.length >= 2
+      parsedSegments.length >= 2
         ? 'multi_word'
-        : rawParts[0].includes(' ')
+        : parsedSegments[0].term.includes(' ')
         ? 'phrase'
         : 'single_word';
+    const allTrailing = parsedSegments.every(e => e.isTrailingSpaceTerminated);
 
     return {
       raw,
       trimmed,
       kind,
-      terms: rawParts,
+      terms: parsedSegments.map(e => e.term),
+      parsedTerms: parsedSegments,
+      termBoundaryModes: parsedSegments.map(e => e.boundaryMode),
       hasSlashSeparator: true,
       hasEmptySegments: false,
-      isTrailingSpaceTerminated: false,
-      boundaryMode: 'none',
+      isTrailingSpaceTerminated: allTrailing,
+      boundaryMode: allTrailing ? 'ends_at_word_boundary' : 'none',
     };
   }
 
   const normalized = trimmed.replace(/\s+/g, ' ').trim();
   const isPhrase = normalized.includes(' ');
   const isTrailingSpaceTerminated = /\s$/.test(raw);
+  const boundaryMode: Exclude<SearchBoundaryMode, 'whole_word'> = isTrailingSpaceTerminated
+    ? 'ends_at_word_boundary'
+    : 'none';
 
   return {
     raw,
     trimmed: normalized,
     kind: isPhrase ? 'phrase' : 'single_word',
     terms: [normalized],
+    parsedTerms: [
+      {
+        raw,
+        term: normalized,
+        isTrailingSpaceTerminated,
+        boundaryMode,
+      },
+    ],
+    termBoundaryModes: [boundaryMode],
     hasSlashSeparator: false,
     isTrailingSpaceTerminated,
-    boundaryMode: isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none',
+    boundaryMode,
   };
+}
+
+export function normalizeQueryWhitespacePreservingBoundaries(input: string): string {
+  const s = input ?? '';
+  if (s.includes('/')) {
+    return s
+      .split('/')
+      .map(seg => {
+        const base = seg.replace(/\s+/g, ' ').trim();
+        return base.length > 0 && /\s$/.test(seg) ? `${base} ` : base;
+      })
+      .join('/');
+  }
+  const base = s.replace(/\s+/g, ' ').trim();
+  return base.length > 0 && /\s$/.test(s) ? `${base} ` : base;
 }

@@ -344,7 +344,7 @@ test('9. buildLayeredHighlightSpans preserves overlapping "/" term colors and ex
   );
 
   // Reverse term order must still preserve inner narrower span color
-  const spansB = engine.findMatchesInText(rahmanWord, 'رحم / الرحمن', {
+  const spansB = engine.findMatchesInText(rahmanWord, 'رحم/الرحمن', {
     mode: 'orthographic',
     reading: 'hafs',
     orthographicRules: DEFAULT_ORTHOGRAPHIC_RULES,

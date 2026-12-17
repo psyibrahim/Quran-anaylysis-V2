@@ -234,6 +234,11 @@ export function buildComparisonQueryGroups(
         searchMode === 'mushaf_rasm'
           ? stripWaqfAndControlMarks(term) || term
           : normalizeOrthographicText(term, orthographicRules).text || term;
+      const itemBoundaryMode: SearchBoundaryMode =
+        parsed.parsedTerms?.[itemIndex]?.boundaryMode ??
+        parsed.termBoundaryModes?.[itemIndex] ??
+        parsed.boundaryMode ??
+        (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
       return {
         id: `g${groupIndex}:i${itemIndex}`,
         groupId,
@@ -244,6 +249,7 @@ export function buildComparisonQueryGroups(
         normalizedQuery,
         kind: term.includes(' ') ? 'phrase' : 'single_word',
         wordCount: term.split(/\s+/).filter(Boolean).length,
+        boundaryMode: itemBoundaryMode,
       };
     });
 
@@ -490,8 +496,13 @@ export function computeUnifiedWordComparison(
       (parsedGroup.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
 
     for (const item of group.items) {
+      const itemBoundaryMode: SearchBoundaryMode =
+        item.boundaryMode ??
+        parsedGroup.parsedTerms?.[item.itemIndex]?.boundaryMode ??
+        parsedGroup.termBoundaryModes?.[item.itemIndex] ??
+        groupBoundaryMode;
       const cacheKey =
-        groupBoundaryMode === 'ends_at_word_boundary'
+        itemBoundaryMode === 'ends_at_word_boundary'
           ? `${item.rawQuery}::END`
           : item.rawQuery;
       let res = searchResultCache.get(cacheKey);
@@ -502,8 +513,8 @@ export function computeUnifiedWordComparison(
           surahFilter,
           orthographicRules,
           mushafRasmRules,
-          boundaryMode: groupBoundaryMode,
-          ...(searchMode === 'mushaf_rasm' ? { rasmBoundaryMode: groupBoundaryMode as RasmBoundaryMode } : {}),
+          boundaryMode: itemBoundaryMode,
+          ...(searchMode === 'mushaf_rasm' ? { rasmBoundaryMode: itemBoundaryMode as RasmBoundaryMode } : {}),
         });
         searchResultCache.set(cacheKey, res);
       }
@@ -1169,7 +1180,13 @@ export function computeUnifiedWordComparison(
 
   const session: ComparisonSession = {
     sessionId: `${reading}:${searchMode}:${scope}:${queryGroups
-      .map(g => `${g.displayLabel}${g.boundaryMode === 'ends_at_word_boundary' ? '::end' : ''}`)
+      .map(g =>
+        g.items.length > 1
+          ? g.items
+              .map(it => `${it.rawQuery}${it.boundaryMode === 'ends_at_word_boundary' ? '::end' : ''}`)
+              .join('/')
+          : `${g.displayLabel}${g.boundaryMode === 'ends_at_word_boundary' ? '::end' : ''}`
+      )
       .join('|')}`,
     reading,
     mode: searchMode,

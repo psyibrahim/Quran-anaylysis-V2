@@ -211,7 +211,14 @@ test('5. Scenario 5: partial vs whole_word on "كتاب / كتب" and consecutiv
   );
   const partialGroup = computeUnifiedWordComparison(
     hafsCorpus,
-    ['كتاب / كتب'],
+    ['كتاب/كتب'],
+    'orthographic',
+    { ...DEFAULT_ORTHOGRAPHIC_RULES, matchScope: 'partial' },
+    'hafs'
+  );
+  const partialFirstTrailingGroup = computeUnifiedWordComparison(
+    hafsCorpus,
+    ['كتاب /كتب'],
     'orthographic',
     { ...DEFAULT_ORTHOGRAPHIC_RULES, matchScope: 'partial' },
     'hafs'
@@ -221,6 +228,9 @@ test('5. Scenario 5: partial vs whole_word on "كتاب / كتب" and consecutiv
   assert.equal(wholeGroup.singleStats[0].ayahCount, 67);
   assert.equal(partialGroup.singleStats[0].uniquePositionsCount, 310);
   assert.equal(partialGroup.singleStats[0].ayahCount, 274);
+  assert.equal(partialFirstTrailingGroup.singleStats[0].items![0].totalMatches, 230);
+  assert.equal(partialFirstTrailingGroup.singleStats[0].items![1].totalMatches, 55);
+  assert.equal(partialFirstTrailingGroup.singleStats[0].uniquePositionsCount, 285);
 
   const hamdWhole = computeUnifiedWordComparison(
     hafsCorpus,
@@ -294,7 +304,7 @@ test('6. Scenarios 6, 7 & 8: Written harakat constraints, waqf-crossing phrase (
   // Warsh vs Hafs differences
   const warshGroup = computeUnifiedWordComparison(
     warshCorpus,
-    ['كتاب / كتب'],
+    ['كتاب/كتب'],
     'orthographic',
     { ...DEFAULT_ORTHOGRAPHIC_RULES, matchScope: 'partial' },
     'warsh'

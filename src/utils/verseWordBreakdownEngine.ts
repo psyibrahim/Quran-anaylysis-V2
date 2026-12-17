@@ -476,14 +476,38 @@ export function buildBreakdownGroupId(
   searchMode: SearchMode = 'orthographic'
 ): string {
   const parsed = parseSearchQuery(query, { mode: searchMode });
-  const canonicalTerms =
-    parsed.terms.length > 0
-      ? Array.from(new Set(parsed.terms.map(t => t.trim()).filter(Boolean))).sort()
-      : [query.trim()];
-  const boundarySuffix =
-    parsed.boundaryMode === 'ends_at_word_boundary' ? '::ends_at_word_boundary' : '';
   const modeSuffix = searchMode !== 'orthographic' ? `::${searchMode}` : '';
-  return `${groupingMode}::${canonicalTerms.join(' / ')}${boundarySuffix}${modeSuffix}`;
+
+  if (parsed.terms.length <= 1) {
+    const singleTerm = parsed.terms[0]?.trim() || query.trim();
+    const singleBoundary =
+      parsed.parsedTerms?.[0]?.boundaryMode ??
+      parsed.termBoundaryModes?.[0] ??
+      parsed.boundaryMode ??
+      'none';
+    const boundarySuffix =
+      singleBoundary === 'ends_at_word_boundary' ? '::ends_at_word_boundary' : '';
+    return `${groupingMode}::${singleTerm}${boundarySuffix}${modeSuffix}`;
+  }
+
+  const canonicalTerms = Array.from(
+    new Set(
+      parsed.terms
+        .map((t, idx) => {
+          const clean = t.trim();
+          if (!clean) return '';
+          const bm =
+            parsed.parsedTerms?.[idx]?.boundaryMode ??
+            parsed.termBoundaryModes?.[idx] ??
+            parsed.boundaryMode ??
+            'none';
+          return bm === 'ends_at_word_boundary' ? `${clean}::end` : clean;
+        })
+        .filter(Boolean)
+    )
+  ).sort();
+
+  return `${groupingMode}::${canonicalTerms.join('/')}${modeSuffix}`;
 }
 
 /**
@@ -619,6 +643,7 @@ interface PreparedBreakdownTerm {
   readonly raw: string;
   readonly norm: string;
   readonly hasWrittenDiacritics: boolean;
+  readonly boundaryMode: SearchBoundaryMode;
 }
 
 function doesOccurrenceMatchTerm(
@@ -731,9 +756,6 @@ export function evaluateWordBreakdownQuery(
   exclusions?: Partial<WordBreakdownExclusionState>
 ): WordBreakdownQueryResult {
   const parsed = parseSearchQuery(query, { mode: index.searchMode });
-  const boundaryMode: SearchBoundaryMode =
-    parsed.boundaryMode ??
-    (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
   const effectiveIndex = index;
   if (parsed.kind === 'empty') {
     return {
@@ -771,8 +793,10 @@ export function evaluateWordBreakdownQuery(
 
   const engine = getSharedSearchEngine();
   const terms = parsed.terms.map(t => t.trim()).filter(Boolean);
-  const preparedTerms: PreparedBreakdownTerm[] = terms
-    .map(term => {
+  const preparedTerms: PreparedBreakdownTerm[] = parsed.terms
+    .map((rawTerm, termIndex) => {
+      const term = rawTerm.trim();
+      if (!term) return null;
       const cleanTerm = stripEdgePunctuation(term);
       const normRes =
         effectiveIndex.searchMode === 'orthographic'
@@ -787,17 +811,24 @@ export function evaluateWordBreakdownQuery(
               effectiveIndex.orthographicRules,
               effectiveIndex.mushafRasmRules
             );
+      if (!norm) return null;
       const hasWrittenDiacritics =
         effectiveIndex.searchMode === 'orthographic' &&
         !effectiveIndex.orthographicRules.ignoreDiacriticsAndMarks &&
         hasExplicitWrittenDiacritics(normRes?.slotDiacritics);
+      const termBoundaryMode: SearchBoundaryMode =
+        parsed.parsedTerms?.[termIndex]?.boundaryMode ??
+        parsed.termBoundaryModes?.[termIndex] ??
+        parsed.boundaryMode ??
+        (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
       return {
         raw: term,
         norm,
         hasWrittenDiacritics,
+        boundaryMode: termBoundaryMode,
       };
     })
-    .filter(t => t.norm.length > 0);
+    .filter((t): t is PreparedBreakdownTerm => t !== null);
 
   if (preparedTerms.length === 0) {
     return {
@@ -845,7 +876,7 @@ export function evaluateWordBreakdownQuery(
     for (const occ of effectiveIndex.occurrences) {
       let matched = false;
       for (const pt of singleTerms) {
-        if (doesOccurrenceMatchTerm(occ, pt, groupingMode, effectiveIndex, engine, boundaryMode)) {
+        if (doesOccurrenceMatchTerm(occ, pt, groupingMode, effectiveIndex, engine, pt.boundaryMode)) {
           matched = true;
           break;
         }
@@ -876,9 +907,9 @@ export function evaluateWordBreakdownQuery(
           mode: effectiveIndex.searchMode,
           orthographicRules: effectiveIndex.orthographicRules,
           mushafRasmRules: effectiveIndex.mushafRasmRules,
-          boundaryMode,
+          boundaryMode: pt.boundaryMode,
           ...(effectiveIndex.searchMode === 'mushaf_rasm'
-            ? { rasmBoundaryMode: boundaryMode as RasmBoundaryMode }
+            ? { rasmBoundaryMode: pt.boundaryMode as RasmBoundaryMode }
             : {}),
         });
         for (const sp of spans) {

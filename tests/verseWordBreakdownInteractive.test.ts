@@ -139,6 +139,10 @@ test('3. Multi-word merge queries with "/" union occurrences without double-coun
   assert.equal(dupMerged.totalCount, 1);
 
   assert.equal(
+    buildBreakdownGroupId('exact', 'الرحيم/الرحمن'),
+    buildBreakdownGroupId('exact', 'الرحمن/الرحيم')
+  );
+  assert.notEqual(
     buildBreakdownGroupId('exact', 'الرحيم / الرحمن'),
     buildBreakdownGroupId('exact', 'الرحمن / الرحيم')
   );

@@ -729,9 +729,6 @@ export function executeGroupedComprehensiveSearch(
     orthographicRules: effectiveOrthoRules,
   });
 
-  const isTrailingBoundary =
-    baseResult.parsedQuery.boundaryMode === 'ends_at_word_boundary' ||
-    Boolean(baseResult.parsedQuery.isTrailingSpaceTerminated);
   const isWholeWordScope =
     searchInput.searchMode === 'orthographic'
       ? resolvedOrtho.matchScope === 'whole_word'
@@ -750,7 +747,6 @@ export function executeGroupedComprehensiveSearch(
   }
 
   const shouldApplyGroupingFilter = !isWholeWordScope && groupingMode !== 'partial';
-  const shouldExpandWordAffixes = shouldApplyGroupingFilter && !isTrailingBoundary;
   const scopedQueryItems: ScopedQueryItemResult[] = [];
   const scopedPhraseEntries: ComprehensiveSearchPhraseEntry[] = [];
   let combinedEntries: ComprehensiveSearchWordEntry[] = [];
@@ -775,8 +771,15 @@ export function executeGroupedComprehensiveSearch(
 
     let itemEntries: ComprehensiveSearchWordEntry[] = [...item.wordEntries];
     const trimmedTerm = item.term.trim();
+    const itemBoundaryMode =
+      baseResult.parsedQuery.parsedTerms?.[item.termIndex]?.boundaryMode ??
+      baseResult.parsedQuery.termBoundaryModes?.[item.termIndex] ??
+      baseResult.parsedQuery.boundaryMode ??
+      (baseResult.parsedQuery.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
+    const shouldExpandItemAffixes =
+      shouldApplyGroupingFilter && itemBoundaryMode !== 'ends_at_word_boundary';
 
-    if (shouldExpandWordAffixes && trimmedTerm.length >= MIN_CANDIDATE_STEM_LENGTH) {
+    if (shouldExpandItemAffixes && trimmedTerm.length >= MIN_CANDIDATE_STEM_LENGTH) {
       const termNorm = normalizeWordForSearchMode(
         trimmedTerm,
         searchInput.searchMode,
@@ -839,7 +842,7 @@ export function executeGroupedComprehensiveSearch(
             if (extraQueries.length > 0) {
               const extraRes = executeComprehensiveQuranSearch({
                 ...searchInput,
-                query: extraQueries.join(' / '),
+                query: extraQueries.join('/'),
                 orthographicRules: effectiveOrthoRules,
               });
               itemEntries = mergeComprehensiveSearchEntries(itemEntries, extraRes.entries);

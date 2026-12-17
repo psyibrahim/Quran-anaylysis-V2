@@ -178,13 +178,25 @@ export function buildLexicalSurahHighlightSpans(
     const effectiveQ = modalSearchQuery || q;
     const parsed = parseSearchQuery(effectiveQ, { mode: searchOptions.mode });
     if (parsed.kind !== 'invalid') {
-      const numericTerms = parsed.terms.filter(t => /^\d+$/.test(t));
-      const textTerms = parsed.terms.filter(t => !/^\d+$/.test(t));
+      const parsedEntries =
+        parsed.parsedTerms && parsed.parsedTerms.length > 0
+          ? parsed.parsedTerms
+          : parsed.terms.map(t => ({
+              raw: t,
+              term: t.trim(),
+              isTrailingSpaceTerminated: false,
+              boundaryMode: 'none' as const,
+            }));
+      const numericTerms = parsedEntries.filter(e => /^\d+$/.test(e.term)).map(e => e.term);
+      const textEntries = parsedEntries.filter(e => e.term.length > 0 && !/^\d+$/.test(e.term));
+      const textTerms = textEntries.map(e => e.term);
       const textQuery =
         numericTerms.length === 0
           ? effectiveQ
           : parsed.hasSlashSeparator
-            ? textTerms.join(' / ')
+            ? textEntries
+                .map(e => (e.boundaryMode === 'ends_at_word_boundary' ? `${e.term} ` : e.term))
+                .join('/')
             : /\s$/.test(effectiveQ)
               ? `${textTerms.join(' ')} `
               : textTerms.join(' ');
@@ -519,7 +531,12 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
               const colorTheme = wordColorMap[`slot:${idx}`] || wordColorMap[prof.word];
               const isDup = summary.wordProfiles.filter(p => p.word === prof.word).length > 1;
               const label = isDup ? `${prof.word} (ك${idx + 1})` : prof.word;
-              const groupBoundary = report.session?.queryGroups?.[idx]?.boundaryMode ?? 'none';
+              const groupBoundary =
+                report.session?.queryGroups?.[idx]?.items
+                  ?.map(it => it.boundaryMode ?? 'none')
+                  .join(',') ??
+                report.session?.queryGroups?.[idx]?.boundaryMode ??
+                'none';
               return (
                 <button
                   key={`${idx}-${prof.word}-${groupBoundary}`}
@@ -768,7 +785,12 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
           const half1Sum = half1Points.reduce((acc, pt) => acc + pt.totalCount, 0);
           const half2Sum = half2Points.reduce((acc, pt) => acc + pt.totalCount, 0);
 
-          const groupBoundary = report.session?.queryGroups?.[idx]?.boundaryMode ?? 'none';
+          const groupBoundary =
+            report.session?.queryGroups?.[idx]?.items
+              ?.map(it => it.boundaryMode ?? 'none')
+              .join(',') ??
+            report.session?.queryGroups?.[idx]?.boundaryMode ??
+            'none';
           return (
             <div
               key={`${idx}-${prof.word}-${groupBoundary}`}
@@ -860,7 +882,12 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
           const isDup = summary.wordProfiles.filter(p => p.word === prof.word).length > 1;
           const label = isDup ? `${prof.word} (ك${idx + 1})` : prof.word;
 
-          const groupBoundary = report.session?.queryGroups?.[idx]?.boundaryMode ?? 'none';
+          const groupBoundary =
+            report.session?.queryGroups?.[idx]?.items
+              ?.map(it => it.boundaryMode ?? 'none')
+              .join(',') ??
+            report.session?.queryGroups?.[idx]?.boundaryMode ??
+            'none';
           return (
             <div
               key={`${idx}-${prof.word}-${groupBoundary}`}

@@ -137,11 +137,20 @@ export interface SearchOptions {
 
 export type SearchQueryKind = 'empty' | 'invalid' | 'single_word' | 'phrase' | 'multi_word';
 
+export interface ParsedSearchTerm {
+  raw: string;
+  term: string;
+  isTrailingSpaceTerminated: boolean;
+  boundaryMode: Exclude<SearchBoundaryMode, 'whole_word'>;
+}
+
 export interface ParsedSearchQuery {
   raw: string;
   trimmed: string;
   kind: SearchQueryKind;
   terms: string[];
+  parsedTerms?: ParsedSearchTerm[];
+  termBoundaryModes?: Array<Exclude<SearchBoundaryMode, 'whole_word'>>;
   hasSlashSeparator: boolean;
   hasEmptySegments?: boolean;
   isTrailingSpaceTerminated?: boolean;
@@ -153,6 +162,7 @@ export interface TermSearchResult {
   term: string;
   termIndex?: number;
   kind: 'single_word' | 'phrase';
+  boundaryMode?: SearchBoundaryMode;
   totalMatches: number;
   uniqueAyahsCount: number;
   matches: MatchProvenance[];

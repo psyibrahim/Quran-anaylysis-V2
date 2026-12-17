@@ -10,6 +10,7 @@ import {
   MushafRasmRulesConfig,
   OrthographicRulesConfig,
   QuranReading,
+  SearchBoundaryMode,
   SearchMode,
 } from './types';
 import { mapWhitespaceTokens } from './tokenizer';
@@ -488,11 +489,13 @@ export function matchesSurfaceFormFilter(
   if (!surfaceForm) return false;
 
   if (options.mode === 'mushaf_rasm') {
-    const boundaryMode =
-      parsed.boundaryMode ??
-      (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
     const targetClusters = decomposeRasmClusters(surfaceForm);
-    return parsed.terms.some(term => {
+    return parsed.terms.some((term, termIndex) => {
+      const boundaryMode: SearchBoundaryMode =
+        parsed.parsedTerms?.[termIndex]?.boundaryMode ??
+        parsed.termBoundaryModes?.[termIndex] ??
+        parsed.boundaryMode ??
+        (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
       const queryClusters = decomposeRasmClusters(term);
       if (queryClusters.length === 0) return false;
       return (
@@ -507,14 +510,16 @@ export function matchesSurfaceFormFilter(
     options.orthographicRules ?? DEFAULT_ORTHOGRAPHIC_RULES
   );
   const normTarget = normalizeOrthographicText(surfaceForm, rules);
-  const boundaryMode =
-    parsed.boundaryMode ??
-    (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
   const wholeWordOnly = rules.matchScope === 'whole_word';
-  const endsAtWordBoundary =
-    !wholeWordOnly && boundaryMode === 'ends_at_word_boundary';
 
-  return parsed.terms.some(term => {
+  return parsed.terms.some((term, termIndex) => {
+    const boundaryMode: SearchBoundaryMode =
+      parsed.parsedTerms?.[termIndex]?.boundaryMode ??
+      parsed.termBoundaryModes?.[termIndex] ??
+      parsed.boundaryMode ??
+      (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
+    const endsAtWordBoundary =
+      !wholeWordOnly && boundaryMode === 'ends_at_word_boundary';
     const normQuery = normalizeOrthographicText(term, rules);
     if (!normQuery.text) return false;
     const checkWrittenDiacritics =
