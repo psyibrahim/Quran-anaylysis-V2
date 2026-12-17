@@ -480,7 +480,10 @@ export function buildBreakdownGroupId(
     parsed.terms.length > 0
       ? Array.from(new Set(parsed.terms.map(t => t.trim()).filter(Boolean))).sort()
       : [query.trim()];
-  return `${groupingMode}::${canonicalTerms.join(' / ')}`;
+  const boundarySuffix =
+    parsed.boundaryMode === 'ends_at_word_boundary' ? '::ends_at_word_boundary' : '';
+  const modeSuffix = searchMode !== 'orthographic' ? `::${searchMode}` : '';
+  return `${groupingMode}::${canonicalTerms.join(' / ')}${boundarySuffix}${modeSuffix}`;
 }
 
 /**

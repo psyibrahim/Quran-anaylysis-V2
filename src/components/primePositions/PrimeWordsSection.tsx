@@ -20,7 +20,7 @@ import {
   PrimeWordItem,
 } from '../../utils/primePositionsEngine';
 import { formatSurahName } from '../../utils/arabic';
-import { getSharedSearchEngine } from '../../search';
+import { getSharedSearchEngine, parseSearchQuery } from '../../search';
 import { VerseNumberMedallion } from '../ui/VerseNumberMedallion';
 import { PaginationBar } from './PaginationBar';
 import { ConnectedSurahPrimeReader } from './ConnectedSurahPrimeReader';
@@ -63,6 +63,35 @@ export interface SurahWordGroupingSummary {
   totalPrimeOccurrences: number;
   uniqueFormsCount: number;
   groupedForms: GroupedSurahLexicalForm[];
+}
+
+export function filterPrimeDetailForms(
+  forms: readonly GroupedSurahLexicalForm[],
+  groupedFormFilter: string
+): GroupedSurahLexicalForm[] {
+  const q = groupedFormFilter.trim();
+  if (!q) return [...forms];
+  if (/^\d+$/.test(q)) {
+    const n = parseInt(q, 10);
+    return forms.filter(
+      (f) =>
+        f.count === n ||
+        f.firstLocalPosition === n ||
+        f.key.includes(q) ||
+        f.surfaceVariants.some((v) => v.token.includes(q) || v.count === n)
+    );
+  }
+  const parsed = parseSearchQuery(groupedFormFilter, { mode: 'orthographic' });
+  if (parsed.kind === 'invalid') return [];
+  const engine = getSharedSearchEngine();
+  return forms.filter(
+    (f) =>
+      engine.isTextMatch(f.key, groupedFormFilter, { mode: 'orthographic' }) ||
+      engine.isTextMatch(f.sampleToken, groupedFormFilter, { mode: 'orthographic' }) ||
+      f.surfaceVariants.some((v) =>
+        engine.isTextMatch(v.token, groupedFormFilter, { mode: 'orthographic' })
+      )
+  );
 }
 
 /**
@@ -284,16 +313,10 @@ export const PrimeWordsSection: React.FC<PrimeWordsSectionProps> = ({
 
   const filteredAndSortedDetailForms = useMemo(() => {
     if (!activeSurahGroupingDetail) return [];
-    const q = groupedFormFilter.trim();
-    let forms = activeSurahGroupingDetail.groupedForms;
-    if (q) {
-      forms = forms.filter(
-        (f) =>
-          f.key.includes(q) ||
-          f.sampleToken.includes(q) ||
-          f.surfaceVariants.some((v) => v.token.includes(q))
-      );
-    }
+    const forms = filterPrimeDetailForms(
+      activeSurahGroupingDetail.groupedForms,
+      groupedFormFilter
+    );
     if (groupedDetailSort === 'order_asc') {
       return [...forms].sort((a, b) => a.firstLocalPosition - b.firstLocalPosition);
     }

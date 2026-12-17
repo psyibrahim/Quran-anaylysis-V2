@@ -1896,7 +1896,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                       const groupMedinan = st.uniqueMedinanPositionsCount ?? st.medinanCount;
 
                       return (
-                        <React.Fragment key={`${idx}-${st.query}`}>
+                        <React.Fragment key={`${idx}-${st.query}-${st.boundaryMode ?? 'none'}`}>
                           <tr className="hover:bg-[#F7F4EA] dark:hover:bg-[#0E201E] transition-colors">
                             <td className="py-3 px-3">
                               <div className="flex items-center gap-2 flex-wrap">
@@ -2174,7 +2174,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
 
                   return (
                     <div
-                      key={`${idx}-${st.query}`}
+                      key={`${idx}-${st.query}-${st.boundaryMode ?? 'none'}`}
                       className={`p-3.5 rounded-[6px] border ${
                         isLight ? 'bg-[#F7F4EA] border-[#DED8C9]' : 'bg-[#0E201E] border-[#33433F]'
                       } space-y-3`}
@@ -2761,7 +2761,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                       {report.words.map((w, idx) => {
                         const colorTheme = WORD_COLOR_THEMES[idx % WORD_COLOR_THEMES.length];
                         return (
-                          <th key={`${idx}-${w}`} className={`py-2 px-3 font-bold text-center font-mono ${colorTheme.text}`}>
+                          <th key={`${idx}-${w}-${report.singleStats[idx]?.boundaryMode ?? 'none'}`} className={`py-2 px-3 font-bold text-center font-mono ${colorTheme.text}`}>
                             {formatSlotWordLabel(w, idx)}
                           </th>
                         );
@@ -2794,7 +2794,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                           const count = row.slotCounts?.[idx] ?? row.counts[w] ?? 0;
                           return (
                             <td
-                              key={`${idx}-${w}`}
+                              key={`${idx}-${w}-${report.singleStats[idx]?.boundaryMode ?? 'none'}`}
                               className={`py-2 px-3 text-center font-mono tabular-nums ${
                                 count > 0
                                   ? 'font-bold text-[#0F1419] dark:text-[#F4F0E7]'
@@ -2892,7 +2892,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                     ay.matchedSlots ? Boolean(ay.matchedSlots[idx]?.length) : Boolean(ay.matchedWords[w])
                   ).length;
                   return (
-                    <React.Fragment key={`${idx}-${w}`}>
+                    <React.Fragment key={`${idx}-${w}-${report.singleStats[idx]?.boundaryMode ?? 'none'}`}>
                       <button
                         type="button"
                         onClick={() => setVerseFilterWord(slotKey)}
@@ -3126,7 +3126,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                               );
                               return (
                                 <span
-                                  key={`${slotIdx}-${mq}`}
+                                  key={`${slotIdx}-${mq}-${report.singleStats[slotIdx]?.boundaryMode ?? 'none'}`}
                                   title={
                                     matchedItemLabels.length > 0
                                       ? `العناصر المطابقة في هذه الآية: ${matchedItemLabels.join(' ، ')}`

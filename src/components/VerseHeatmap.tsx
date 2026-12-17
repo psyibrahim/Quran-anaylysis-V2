@@ -316,7 +316,11 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
         return { term: w.clean, activeCount: w.countInSurah, totalCount: w.countInSurah, formsCount: 1 };
       }
 
-      const groupId = buildBreakdownGroupId(breakdownGroupingMode, term);
+      const groupId = buildBreakdownGroupId(
+        breakdownGroupingMode,
+        term,
+        unifiedSearch.searchMode
+      );
       let cached = evalCache.get(groupId);
       if (!cached) {
         const res = evaluateWordBreakdownQuery(

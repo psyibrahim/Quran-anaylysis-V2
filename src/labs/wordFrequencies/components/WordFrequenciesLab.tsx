@@ -2417,7 +2417,9 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
 
                     {explorerActiveFormsCount === 0 ? (
                       <div className="py-4 text-center text-xs text-[#53605E] dark:text-[#B7C1BC] border border-dashed border-[#DED8C9] dark:border-[#33433F] rounded-[6px]">
-                        اختر صيغةً على الأقل لعرض الصيغ والمواضع.
+                        {explorerSubmittedQuery.trim() && explorerTotalFormsCount === 0
+                          ? `لا توجد صيغ مطابقة لاستعلام «${explorerSubmittedQuery.trim()}» في ${riwayah === 'hafs' ? 'حفص' : 'ورش'}.`
+                          : 'اختر صيغةً على الأقل لعرض الصيغ والمواضع.'}
                       </div>
                     ) : (
                       <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">

@@ -247,12 +247,17 @@ export function buildComparisonQueryGroups(
       };
     });
 
+    const groupBoundaryMode: SearchBoundaryMode =
+      parsed.boundaryMode ??
+      (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
+
     queryGroups.push({
       id: groupId,
       groupIndex,
       label: `ك${groupIndex + 1}`,
       rawInput: rawQ,
       displayLabel: parsed.terms.join(' / '),
+      boundaryMode: groupBoundaryMode,
       items,
       isValid: true,
     });
@@ -480,6 +485,7 @@ export function computeUnifiedWordComparison(
   for (const group of queryGroups) {
     const parsedGroup = parseSearchQuery(group.rawInput, { mode: searchMode });
     const groupBoundaryMode: SearchBoundaryMode =
+      group.boundaryMode ??
       parsedGroup.boundaryMode ??
       (parsedGroup.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
 
@@ -979,6 +985,7 @@ export function computeUnifiedWordComparison(
     groupId: gStat.groupId,
     groupIndex: gStat.groupIndex,
     label: gStat.label,
+    boundaryMode: queryGroups[gStat.groupIndex]?.boundaryMode,
     totalOccurrences: gStat.uniquePositionsCount,
     totalMatches: gStat.totalMatches,
     uniquePositionsCount: gStat.uniquePositionsCount,
@@ -1161,7 +1168,9 @@ export function computeUnifiedWordComparison(
   };
 
   const session: ComparisonSession = {
-    sessionId: `${reading}:${searchMode}:${scope}:${queryGroups.map(g => g.displayLabel).join('|')}`,
+    sessionId: `${reading}:${searchMode}:${scope}:${queryGroups
+      .map(g => `${g.displayLabel}${g.boundaryMode === 'ends_at_word_boundary' ? '::end' : ''}`)
+      .join('|')}`,
     reading,
     mode: searchMode,
     scope,

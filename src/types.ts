@@ -331,6 +331,7 @@ export interface QueryGroup {
   label: string;
   rawInput: string;
   displayLabel: string;
+  boundaryMode?: 'none' | 'ends_at_word_boundary' | 'whole_word';
   items: QueryItem[];
   isValid: boolean;
   error?: string;
@@ -407,6 +408,7 @@ export interface WordSingleStats {
   groupId?: string;
   groupIndex?: number;
   label?: string;
+  boundaryMode?: 'none' | 'ends_at_word_boundary' | 'whole_word';
   totalOccurrences: number; // equals uniquePositionsCount for group-level reporting
   totalMatches?: number;
   uniquePositionsCount?: number;

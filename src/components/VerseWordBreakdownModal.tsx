@@ -212,8 +212,8 @@ export const VerseWordBreakdownModal: React.FC<VerseWordBreakdownModalProps> = (
   }, [isOpen, initialQuery, surahNumber]);
 
   const groupId = useMemo(
-    () => buildBreakdownGroupId(groupingMode, activeQuery),
-    [groupingMode, activeQuery]
+    () => buildBreakdownGroupId(groupingMode, activeQuery, searchState.searchMode),
+    [groupingMode, activeQuery, searchState.searchMode]
   );
 
   const exclusions = useMemo(

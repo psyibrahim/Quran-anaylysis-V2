@@ -180,7 +180,14 @@ export function buildLexicalSurahHighlightSpans(
     if (parsed.kind !== 'invalid') {
       const numericTerms = parsed.terms.filter(t => /^\d+$/.test(t));
       const textTerms = parsed.terms.filter(t => !/^\d+$/.test(t));
-      const textQuery = numericTerms.length === 0 ? effectiveQ : textTerms.join(' ');
+      const textQuery =
+        numericTerms.length === 0
+          ? effectiveQ
+          : parsed.hasSlashSeparator
+            ? textTerms.join(' / ')
+            : /\s$/.test(effectiveQ)
+              ? `${textTerms.join(' ')} `
+              : textTerms.join(' ');
       if (textTerms.length > 0 && textQuery) {
         const searchSpans = getSharedSearchEngine().findMatchesInText(
           ayah.textUthmani,
@@ -512,9 +519,10 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
               const colorTheme = wordColorMap[`slot:${idx}`] || wordColorMap[prof.word];
               const isDup = summary.wordProfiles.filter(p => p.word === prof.word).length > 1;
               const label = isDup ? `${prof.word} (ك${idx + 1})` : prof.word;
+              const groupBoundary = report.session?.queryGroups?.[idx]?.boundaryMode ?? 'none';
               return (
                 <button
-                  key={`${idx}-${prof.word}`}
+                  key={`${idx}-${prof.word}-${groupBoundary}`}
                   type="button"
                   onClick={() => toggleWordVisibility(idx)}
                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] border font-bold font-heading text-xs transition-all cursor-pointer ${
@@ -760,9 +768,10 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
           const half1Sum = half1Points.reduce((acc, pt) => acc + pt.totalCount, 0);
           const half2Sum = half2Points.reduce((acc, pt) => acc + pt.totalCount, 0);
 
+          const groupBoundary = report.session?.queryGroups?.[idx]?.boundaryMode ?? 'none';
           return (
             <div
-              key={`${idx}-${prof.word}`}
+              key={`${idx}-${prof.word}-${groupBoundary}`}
               className={`p-3.5 sm:p-4 rounded-[10px] border shadow-xs transition-colors ${
                 isLight ? 'bg-[#FBF9F2] border-[#DED8C9]' : 'bg-[#172322] border-[#33433F]'
               }`}
@@ -851,9 +860,10 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
           const isDup = summary.wordProfiles.filter(p => p.word === prof.word).length > 1;
           const label = isDup ? `${prof.word} (ك${idx + 1})` : prof.word;
 
+          const groupBoundary = report.session?.queryGroups?.[idx]?.boundaryMode ?? 'none';
           return (
             <div
-              key={`${idx}-${prof.word}`}
+              key={`${idx}-${prof.word}-${groupBoundary}`}
               className={`p-3.5 sm:p-4 rounded-[8px] border shadow-xs transition-all ${
                 isLight
                   ? 'bg-gradient-to-br from-[#FAF8F2] to-[#F5EFE4] border-[#DED8C9]'
