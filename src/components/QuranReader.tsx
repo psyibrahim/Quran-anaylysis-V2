@@ -522,11 +522,16 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       return !excludedSet.has(slotIdx) && (focusedReaderTermIndex === null || focusedReaderTermIndex === slotIdx);
     });
 
+    const parsedBoundaryMode =
+      parsed.boundaryMode ??
+      (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
+
     const groupedSummary = groupAndClassifyMatches({
       matches: termVisibleMatches,
       mode: unifiedSearch.searchMode,
       orthographicRules: unifiedSearch.orthographicRules,
       mushafRasmRules: unifiedSearch.mushafRasmRules,
+      boundaryMode: parsedBoundaryMode,
       reading: activeReading,
       ayahMetaMap,
       excludedForms,
@@ -571,6 +576,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
         mode: unifiedSearch.searchMode,
         orthographicRules: unifiedSearch.orthographicRules,
         mushafRasmRules: unifiedSearch.mushafRasmRules,
+        boundaryMode: parsedBoundaryMode,
         reading: activeReading,
         ayahMetaMap,
         excludedForms,

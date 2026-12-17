@@ -220,10 +220,12 @@ export function classifyMatchWithEngine(
   surfaceSpan: LexicalSurfaceSpan,
   mode: SearchMode,
   orthographicRules?: Partial<OrthographicRulesConfig>,
-  mushafRasmRules?: Partial<MushafRasmRulesConfig>
+  mushafRasmRules?: Partial<MushafRasmRulesConfig>,
+  boundaryMode?: SearchBoundaryMode
 ): MatchClassification {
   const cleanMatched = stripWaqfAndControlMarks(match.matchedSlice);
   const cleanQuery = stripWaqfAndControlMarks(match.query);
+  const effectiveBoundaryMode: SearchBoundaryMode = boundaryMode ?? 'none';
 
   if (mode === 'mushaf_rasm') {
     const fullClusters = decomposeRasmClusters(surfaceSpan.surfaceForm);
@@ -251,12 +253,16 @@ export function classifyMatchWithEngine(
           ...resolvedRasm,
           [ruleEntry.key]: false,
         };
-        if (matchRasmClusters(matchedClusters, queryClusters, ablatedRasm).length === 0) {
+        if (
+          matchRasmClusters(matchedClusters, queryClusters, ablatedRasm, {
+            boundaryMode: effectiveBoundaryMode,
+          }).length === 0
+        ) {
           reasonIds.push(ruleEntry.reasonId);
         }
       }
 
-      if (reasonIds.length === 0 || (!reasonIds.includes('rasm_dagger_alif') && reasonIds.length === 0)) {
+      if (reasonIds.length === 0) {
         reasonIds.push('rasm_harakat_ignored');
       }
     }
@@ -283,7 +289,23 @@ export function classifyMatchWithEngine(
     reasonIds.push('literal_exact');
   } else {
     for (const ruleEntry of ORTHO_ABLATABLE_RULES) {
-      if (ruleEntry.key === 'ignoreDiacriticsAndMarks') continue;
+      if (ruleEntry.key === 'ignoreDiacriticsAndMarks') {
+        if (!rules.ignoreDiacriticsAndMarks) continue;
+        const ablatedRules: OrthographicRulesConfig = {
+          ...rules,
+          ignoreDiacriticsAndMarks: false,
+        };
+        if (
+          !doNormalizedTextsMatch(cleanMatched, cleanQuery, ablatedRules, {
+            checkDiacritics: true,
+            requireFullLength: true,
+          })
+        ) {
+          reasonIds.push(ruleEntry.reasonId);
+        }
+        continue;
+      }
+
       if (ruleEntry.key === 'unifyHamzaSeats') {
         const hasHamzaCustomization = rules.hamzaConfig
           ? !isStrictHamzaConfig(rules.hamzaConfig)
@@ -320,24 +342,25 @@ export function classifyMatchWithEngine(
       }
     }
 
-    const normQueryRes = normalizeOrthographicText(cleanQuery, rules);
-    const mSlots = normMatchedRes.slotDiacritics || [];
-    const qSlots = normQueryRes.slotDiacritics || [];
-    let hasDiacriticDiff = mSlots.length !== qSlots.length;
-    if (!hasDiacriticDiff) {
-      for (let i = 0; i < mSlots.length; i++) {
-        if (mSlots[i] !== qSlots[i]) {
-          hasDiacriticDiff = true;
-          break;
+    if (reasonIds.length === 0) {
+      const normQueryRes = normalizeOrthographicText(cleanQuery, rules);
+      const mSlots = normMatchedRes.slotDiacritics || [];
+      const qSlots = normQueryRes.slotDiacritics || [];
+      let hasDiacriticDiff = mSlots.length !== qSlots.length;
+      if (!hasDiacriticDiff) {
+        for (let i = 0; i < mSlots.length; i++) {
+          if (mSlots[i] !== qSlots[i]) {
+            hasDiacriticDiff = true;
+            break;
+          }
         }
       }
-    }
-    if (hasDiacriticDiff || rules.ignoreDiacriticsAndMarks) {
-      reasonIds.push('ignore_diacritics_and_marks');
-    }
-
-    if (reasonIds.length === 0) {
-      reasonIds.push('literal_exact');
+      if (hasDiacriticDiff) {
+        reasonIds.push('ignore_diacritics_and_marks');
+      } else {
+        // Fallback for non-identical surface/query difference not attributable to any active ruleId
+        reasonIds.push('literal_exact');
+      }
     }
   }
 
@@ -458,6 +481,7 @@ export interface GroupAndClassifyInput {
   mode: SearchMode;
   orthographicRules?: Partial<OrthographicRulesConfig>;
   mushafRasmRules?: Partial<MushafRasmRulesConfig>;
+  boundaryMode?: SearchBoundaryMode;
   reading?: QuranReading;
   ayahMetaMap?: Map<string, AyahMetaLookupEntry>;
   excludedForms?: Set<string>;
@@ -544,6 +568,7 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
     mode,
     orthographicRules,
     mushafRasmRules,
+    boundaryMode,
     ayahMetaMap,
     excludedForms = new Set<string>(),
     excludedOccurrenceIds = new Set<string>(),
@@ -551,6 +576,7 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
     filterText = '',
   } = input;
 
+  const effectiveBoundaryMode: SearchBoundaryMode = boundaryMode ?? 'none';
   const classificationCache = new Map<string, MatchClassification>();
   const formBuckets = new Map<string, ClassifiedOccurrence[]>();
 
@@ -565,7 +591,7 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
       match.rawMatchStart,
       match.rawMatchEnd
     );
-    const cacheKey = `${surfaceSpan.surfaceForm}|${match.matchedSlice}|${match.query}`;
+    const cacheKey = `${surfaceSpan.surfaceForm}|${match.matchedSlice}|${match.query}|${effectiveBoundaryMode}`;
     let classification = classificationCache.get(cacheKey);
     if (!classification) {
       classification = classifyMatchWithEngine(
@@ -573,7 +599,8 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
         surfaceSpan,
         mode,
         orthographicRules,
-        mushafRasmRules
+        mushafRasmRules,
+        effectiveBoundaryMode
       );
       classificationCache.set(cacheKey, classification);
     }
