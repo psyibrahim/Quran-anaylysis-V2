@@ -413,6 +413,8 @@ test('Zero silent 10,000 truncation & exact pagination counts', () => {
   });
   assert.ok(full.totalMatches > 40000, `Expected > 40000 matches for 'ا', got ${full.totalMatches}`);
   assert.equal(full.matches.length, full.totalMatches);
+  assert.equal(full.termResults.length, 1);
+  assert.equal(full.termResults[0].matches.length, full.termResults[0].totalMatches);
 
   const paged = engine.search('ا', {
     mode: 'orthographic',
@@ -422,6 +424,90 @@ test('Zero silent 10,000 truncation & exact pagination counts', () => {
   assert.equal(paged.totalMatches, full.totalMatches, 'totalMatches must remain exact even when matches array is capped');
   assert.equal(paged.uniqueAyahsCount, full.uniqueAyahsCount);
   assert.equal(paged.matches.length, 50);
+  assert.equal(paged.termResults.length, 1);
+  assert.equal(paged.termResults[0].matches.length, 50);
+  assert.deepEqual(paged.termResults[0].matches, paged.matches);
+  assert.equal(paged.termResults[0].totalMatches, full.termResults[0].totalMatches);
+  assert.equal(paged.termResults[0].uniqueAyahsCount, full.termResults[0].uniqueAyahsCount);
+
+  for (const nonFinite of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+    const uncapped = engine.search('محمد', {
+      mode: 'orthographic',
+      reading: 'hafs',
+      maxReturnedMatches: nonFinite,
+    });
+    assert.equal(uncapped.matches.length, uncapped.totalMatches);
+    assert.equal(uncapped.termResults[0].matches.length, uncapped.termResults[0].totalMatches);
+  }
+});
+
+test('Multi-term pagination contract (maxReturnedMatches): termResults[].matches subset invariant, 0/negative, and uncapped parity', () => {
+  const full = engine.search('محمد / عيسى', {
+    mode: 'orthographic',
+    reading: 'hafs',
+  });
+  assert.equal(full.termResults.length, 2);
+  assert.ok(full.totalMatches > 10);
+  assert.equal(full.matches.length, full.totalMatches);
+  assert.equal(
+    full.termResults.reduce((sum, tr) => sum + tr.matches.length, 0),
+    full.matches.length
+  );
+
+  // Capped multi-term query: maxReturnedMatches: 5
+  const capped = engine.search('محمد / عيسى', {
+    mode: 'orthographic',
+    reading: 'hafs',
+    maxReturnedMatches: 5,
+  });
+  assert.equal(capped.matches.length, 5);
+  assert.equal(capped.totalMatches, full.totalMatches);
+  assert.equal(capped.uniqueAyahsCount, full.uniqueAyahsCount);
+  assert.equal(capped.termResults.length, 2);
+  assert.equal(
+    capped.termResults.reduce((sum, tr) => sum + tr.matches.length, 0),
+    capped.matches.length
+  );
+
+  // Every returned match must appear once in its corresponding termResults[termIndex].matches
+  for (const m of capped.matches) {
+    const tr = capped.termResults[m.termIndex!];
+    assert.ok(tr, `Missing termResult for termIndex=${m.termIndex}`);
+    const hits = tr.matches.filter(
+      tm =>
+        tm.surahNumber === m.surahNumber &&
+        tm.ayahNumber === m.ayahNumber &&
+        tm.rawMatchStart === m.rawMatchStart &&
+        tm.rawMatchEnd === m.rawMatchEnd &&
+        tm.termIndex === m.termIndex
+    );
+    assert.equal(hits.length, 1);
+  }
+
+  for (let i = 0; i < capped.termResults.length; i++) {
+    assert.equal(capped.termResults[i].totalMatches, full.termResults[i].totalMatches);
+    assert.equal(capped.termResults[i].uniqueAyahsCount, full.termResults[i].uniqueAyahsCount);
+    assert.deepEqual(capped.termResults[i].variants, full.termResults[i].variants);
+  }
+
+  // Edge caps: 0 and negative (-3) -> empty matches arrays with exact statistics preserved
+  for (const zeroOrNeg of [0, -3]) {
+    const zeroRes = engine.search('محمد / عيسى', {
+      mode: 'orthographic',
+      reading: 'hafs',
+      maxReturnedMatches: zeroOrNeg,
+    });
+    assert.deepEqual(zeroRes.matches, []);
+    assert.equal(zeroRes.totalMatches, full.totalMatches);
+    assert.equal(zeroRes.uniqueAyahsCount, full.uniqueAyahsCount);
+    assert.equal(zeroRes.termResults.length, 2);
+    for (let i = 0; i < zeroRes.termResults.length; i++) {
+      assert.deepEqual(zeroRes.termResults[i].matches, []);
+      assert.equal(zeroRes.termResults[i].totalMatches, full.termResults[i].totalMatches);
+      assert.equal(zeroRes.termResults[i].uniqueAyahsCount, full.termResults[i].uniqueAyahsCount);
+      assert.deepEqual(zeroRes.termResults[i].variants, full.termResults[i].variants);
+    }
+  }
 });
 
 test('Full-corpus UTF-16 offset invariant across ALL 6236 Hafs & 6214 Warsh ayahs', () => {

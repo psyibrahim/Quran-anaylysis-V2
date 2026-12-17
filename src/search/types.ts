@@ -131,7 +131,11 @@ export interface SearchOptions {
   boundaryMode?: SearchBoundaryMode;
   /** دلالة حدود مستقلة لوضع الرسم (للتوافق المرجعي مع boundaryMode) */
   rasmBoundaryMode?: RasmBoundaryMode;
-  /** Optional pagination limit on returned matches array (totalMatches/uniqueAyahsCount remain exact) */
+  /**
+   * Optional pagination limit on the total returned items in `matches`.
+   * When provided, `termResults[].matches` are capped to the matching subset of `matches`,
+   * while `totalMatches` and `uniqueAyahsCount` remain exact at both overall and per-term levels.
+   */
   maxReturnedMatches?: number;
 }
 
@@ -165,6 +169,7 @@ export interface TermSearchResult {
   boundaryMode?: SearchBoundaryMode;
   totalMatches: number;
   uniqueAyahsCount: number;
+  /** Returned occurrences for this term (capped to its subset of `SearchResultSet.matches` only when `maxReturnedMatches` is passed) */
   matches: MatchProvenance[];
   variants: Array<{ surface: string; count: number }>;
 }

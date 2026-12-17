@@ -182,6 +182,7 @@ export function aggregateSearchResultSet(
   options?: SpanDeduplicationOptions
 ): CentralAggregatedQueryResult {
   const align = options?.alignToTokenBounds ?? false;
+  // uniquePositionsCount (both per-item and overall) is derived from the returned matches arrays
   const items: CentralQueryElementSummary[] = resultSet.termResults.map((tr, idx) => ({
     termIndex: tr.termIndex ?? idx,
     term: tr.term,

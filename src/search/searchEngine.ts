@@ -448,7 +448,11 @@ export class UnifiedQuranSearchEngine {
     const mode = options.mode;
     const parsedQuery = parseSearchQuery(query, { mode });
     const surahFilterSet = options.surahFilter ? new Set(options.surahFilter) : null;
-    const maxReturned = options.maxReturnedMatches;
+    const rawMaxReturned = options.maxReturnedMatches;
+    const maxReturned =
+      typeof rawMaxReturned === 'number' && Number.isFinite(rawMaxReturned)
+        ? Math.max(0, Math.floor(rawMaxReturned))
+        : undefined;
 
     if (parsedQuery.kind === 'empty' || parsedQuery.kind === 'invalid') {
       return {
@@ -502,6 +506,24 @@ export class UnifiedQuranSearchEngine {
     const returnedMatches =
       maxReturned !== undefined ? allMatches.slice(0, maxReturned) : allMatches;
 
+    let returnedTermResults = termResults;
+    if (maxReturned !== undefined) {
+      const matchesByTermIndex = new Map<number, MatchProvenance[]>();
+      for (const m of returnedMatches) {
+        const idx = m.termIndex ?? 0;
+        let bucket = matchesByTermIndex.get(idx);
+        if (!bucket) {
+          bucket = [];
+          matchesByTermIndex.set(idx, bucket);
+        }
+        bucket.push(m);
+      }
+      returnedTermResults = termResults.map((tr, idx) => ({
+        ...tr,
+        matches: matchesByTermIndex.get(tr.termIndex ?? idx) ?? [],
+      }));
+    }
+
     return {
       query,
       parsedQuery,
@@ -510,7 +532,7 @@ export class UnifiedQuranSearchEngine {
       totalMatches,
       uniqueAyahsCount: unionAyahs.size,
       matches: returnedMatches,
-      termResults,
+      termResults: returnedTermResults,
       executionTimeMs: performance.now() - t0,
     };
   }
