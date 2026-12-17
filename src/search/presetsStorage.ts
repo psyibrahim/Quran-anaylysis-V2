@@ -17,6 +17,7 @@ import {
   MushafRasmRulesConfig,
   OrthographicPreset,
   OrthographicRulesConfig,
+  SearchMode,
 } from './types';
 
 export const DEFAULT_ORTHOGRAPHIC_RULES: OrthographicRulesConfig = {
@@ -75,6 +76,7 @@ export const BUILTIN_ORTHOGRAPHIC_PRESETS: OrthographicPreset[] = [
 const STORAGE_KEY_PRESETS = 'surah_lab_orthographic_presets_v1';
 const STORAGE_KEY_ACTIVE_RULES = 'surah_lab_active_orthographic_rules_v1';
 const STORAGE_KEY_ACTIVE_MUSHAF_RASM_RULES = 'surah_lab_active_mushaf_rasm_rules_v1';
+export const STORAGE_KEY_ACTIVE_SEARCH_MODE = 'surah_lab_active_search_mode_v1';
 
 export interface ResolvedOrthographicRulesDiagnostics {
   rules: OrthographicRulesConfig;
@@ -354,6 +356,31 @@ export function saveActiveMushafRasmRules(rules: MushafRasmRulesConfig): void {
       STORAGE_KEY_ACTIVE_MUSHAF_RASM_RULES,
       JSON.stringify(resolveMushafRasmRules(rules))
     );
+  } catch {
+    // ignore
+  }
+}
+
+export function loadActiveSearchMode(): SearchMode | null {
+  const storage = getSafeStorage();
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(STORAGE_KEY_ACTIVE_SEARCH_MODE);
+    if (raw === 'orthographic' || raw === 'mushaf_rasm') {
+      return raw;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveActiveSearchMode(mode: SearchMode): void {
+  if (mode !== 'orthographic' && mode !== 'mushaf_rasm') return;
+  const storage = getSafeStorage();
+  if (!storage) return;
+  try {
+    storage.setItem(STORAGE_KEY_ACTIVE_SEARCH_MODE, mode);
   } catch {
     // ignore
   }
