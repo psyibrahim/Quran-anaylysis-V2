@@ -11,6 +11,7 @@ import {
   decomposeRasmClusters,
   DEFAULT_MUSHAF_RASM_RULES,
   DEFAULT_ORTHOGRAPHIC_RULES,
+  getSharedSearchEngine,
   matchRasmClusters,
   MushafRasmRulesConfig,
   normalizeOrthographicText,
@@ -349,7 +350,8 @@ function getNormalizedRepositoryNormSet(
 function isValidAffixPairForOrthographicStem(
   wordNorm: string,
   stemNorm: string,
-  allowVerifiedTaaToMarbuta = false
+  allowVerifiedTaaToMarbuta = false,
+  endsAtWordBoundary = false
 ): boolean {
   if (!wordNorm || !stemNorm) return false;
   if (wordNorm === stemNorm) return true;
@@ -390,13 +392,15 @@ function isValidAffixPairForOrthographicStem(
       const suffix = wordNorm.slice(idx + sForm.length);
 
       const prefixOk = prefix === '' || ALL_PROCLITIC_SET.has(prefix);
-      const suffixOk = isMarbutaFromOpenTaa
-        ? suffix === ''
-        : isKnownOpenTaaTransform
-          ? suffix === '' || (suffix !== 'ني' && ENCLITIC_SET.has(suffix))
-          : isEncliticOnlyTransform
-            ? suffix.length > 0 && suffix !== 'ني' && ENCLITIC_SET.has(suffix)
-            : suffix === '' || ENCLITIC_SET.has(suffix);
+      const suffixOk = endsAtWordBoundary
+        ? suffix === '' && !isEncliticOnlyTransform
+        : isMarbutaFromOpenTaa
+          ? suffix === ''
+          : isKnownOpenTaaTransform
+            ? suffix === '' || (suffix !== 'ني' && ENCLITIC_SET.has(suffix))
+            : isEncliticOnlyTransform
+              ? suffix.length > 0 && suffix !== 'ني' && ENCLITIC_SET.has(suffix)
+              : suffix === '' || ENCLITIC_SET.has(suffix);
 
       if (prefixOk && suffixOk) {
         return true;
@@ -412,7 +416,8 @@ function isValidAffixForMushafRasmEntry(
   rawSurface: string,
   term: string,
   mushafRasmRules?: Partial<MushafRasmRulesConfig>,
-  allowVerifiedTaaToMarbuta = false
+  allowVerifiedTaaToMarbuta = false,
+  endsAtWordBoundary = false
 ): boolean {
   const tClusters = decomposeRasmClusters(rawSurface);
   const qClusters = decomposeRasmClusters(term);
@@ -448,7 +453,9 @@ function isValidAffixForMushafRasmEntry(
       ((term === 'الله' || term === 'ٱلله') &&
         (prefixBase === 'ت' || prefixBase === 'وت' || prefixBase === 'فت'));
 
-    const suffixOk = suffixBase === '' || ENCLITIC_SET.has(suffixBase);
+    const suffixOk = endsAtWordBoundary
+      ? suffixBase === ''
+      : suffixBase === '' || ENCLITIC_SET.has(suffixBase);
     return prefixOk && suffixOk;
   };
 
@@ -511,9 +518,11 @@ function isValidAffixForMushafRasmEntry(
             .map(c => c.rasmBase)
             .join('');
           const prefixOk = prefixBase === '' || ALL_PROCLITIC_SET.has(prefixBase);
-          const suffixOk = allowStandaloneOpenTaa
-            ? suffixBase === '' || (suffixBase !== 'ني' && ENCLITIC_SET.has(suffixBase))
-            : suffixBase.length > 0 && suffixBase !== 'ني' && ENCLITIC_SET.has(suffixBase);
+          const suffixOk = endsAtWordBoundary
+            ? allowStandaloneOpenTaa && suffixBase === ''
+            : allowStandaloneOpenTaa
+              ? suffixBase === '' || (suffixBase !== 'ني' && ENCLITIC_SET.has(suffixBase))
+              : suffixBase.length > 0 && suffixBase !== 'ني' && ENCLITIC_SET.has(suffixBase);
           if (prefixOk && suffixOk) {
             return true;
           }
@@ -601,30 +610,72 @@ export function filterComprehensiveEntriesByGroupingMode(
     return entries;
   }
 
-  const singleTerms = parsed.terms.filter(t => !t.includes(' '));
-  if (singleTerms.length === 0) {
+  const rawTermSpecs =
+    parsed.parsedTerms && parsed.parsedTerms.length > 0
+      ? parsed.parsedTerms
+      : parsed.terms.map(term => ({
+          raw: term,
+          term,
+          isTrailingSpaceTerminated: false,
+          boundaryMode: 'none' as const,
+        }));
+
+  const singleTermSpecs = rawTermSpecs.filter(spec => !spec.term.includes(' '));
+  if (singleTermSpecs.length === 0) {
     return entries;
   }
 
+  const hasAnyTrailingBoundary = singleTermSpecs.some(
+    spec => spec.boundaryMode === 'ends_at_word_boundary'
+  );
+
   if (searchMode === 'mushaf_rasm') {
-    if (groupingMode === 'partial') return entries;
-    const normSet = repository
-      ? getNormalizedRepositoryNormSet(repository, 'mushaf_rasm', undefined, mushafRasmRules)
-      : buildEntryNormSetFallback(entries, 'mushaf_rasm', undefined, mushafRasmRules);
-    const termVerification = singleTerms.map(term => {
-      const tNorm = normalizeWordForSearchMode(term, 'mushaf_rasm', undefined, mushafRasmRules);
-      return {
-        term,
-        allowTaaToMarbuta: tNorm.endsWith('ت') && isVerifiedOpenTaaCounterpart(tNorm, normSet),
-      };
-    });
-    return entries.filter(entry =>
-      termVerification.some(({ term, allowTaaToMarbuta }) => {
+    const resolvedRasm = resolveMushafRasmRules(mushafRasmRules);
+    if (groupingMode === 'partial' && resolvedRasm.matchScope !== 'whole_word') {
+      if (!hasAnyTrailingBoundary) return entries;
+      const engine = getSharedSearchEngine();
+      return entries.filter(entry => {
         const samples = entry.matchedRawForms.length
           ? entry.matchedRawForms.map(rf => rf.rawText)
           : [entry.primaryOriginalForm];
         return samples.some(sample =>
-          isValidAffixForMushafRasmEntry(sample, term, mushafRasmRules, allowTaaToMarbuta)
+          singleTermSpecs.some(spec =>
+            engine.isTextMatch(
+              sample,
+              spec.boundaryMode === 'ends_at_word_boundary' ? `${spec.term} ` : spec.term,
+              {
+                mode: 'mushaf_rasm',
+                mushafRasmRules: resolvedRasm,
+              }
+            )
+          )
+        );
+      });
+    }
+    const normSet = repository
+      ? getNormalizedRepositoryNormSet(repository, 'mushaf_rasm', undefined, mushafRasmRules)
+      : buildEntryNormSetFallback(entries, 'mushaf_rasm', undefined, mushafRasmRules);
+    const termVerification = singleTermSpecs.map(spec => {
+      const tNorm = normalizeWordForSearchMode(spec.term, 'mushaf_rasm', undefined, mushafRasmRules);
+      return {
+        term: spec.term,
+        endsAtWordBoundary: spec.boundaryMode === 'ends_at_word_boundary',
+        allowTaaToMarbuta: tNorm.endsWith('ت') && isVerifiedOpenTaaCounterpart(tNorm, normSet),
+      };
+    });
+    return entries.filter(entry =>
+      termVerification.some(({ term, endsAtWordBoundary, allowTaaToMarbuta }) => {
+        const samples = entry.matchedRawForms.length
+          ? entry.matchedRawForms.map(rf => rf.rawText)
+          : [entry.primaryOriginalForm];
+        return samples.some(sample =>
+          isValidAffixForMushafRasmEntry(
+            sample,
+            term,
+            mushafRasmRules,
+            allowTaaToMarbuta,
+            endsAtWordBoundary
+          )
         );
       })
     );
@@ -632,12 +683,33 @@ export function filterComprehensiveEntriesByGroupingMode(
 
   const resolvedOrtho = resolveOrthographicRules(orthographicRules);
   if (groupingMode === 'partial' && resolvedOrtho.matchScope !== 'whole_word') {
-    return entries;
+    if (!hasAnyTrailingBoundary) return entries;
+    const engine = getSharedSearchEngine();
+    return entries.filter(entry => {
+      const samples = entry.matchedRawForms.length
+        ? entry.matchedRawForms.map(rf => rf.rawText)
+        : [entry.primaryOriginalForm];
+      return samples.some(sample =>
+        singleTermSpecs.some(spec =>
+          engine.isTextMatch(
+            sample,
+            spec.boundaryMode === 'ends_at_word_boundary' ? `${spec.term} ` : spec.term,
+            {
+              mode: 'orthographic',
+              orthographicRules: resolvedOrtho,
+            }
+          )
+        )
+      );
+    });
   }
 
-  const normTerms = singleTerms
-    .map(term => normalizeOrthographicText(term, resolvedOrtho).text)
-    .filter(Boolean);
+  const normTerms = singleTermSpecs
+    .map(spec => ({
+      termNorm: normalizeOrthographicText(spec.term, resolvedOrtho).text,
+      endsAtWordBoundary: spec.boundaryMode === 'ends_at_word_boundary',
+    }))
+    .filter(spec => Boolean(spec.termNorm));
 
   if (normTerms.length === 0) return entries;
 
@@ -648,7 +720,7 @@ export function filterComprehensiveEntriesByGroupingMode(
         : [entry.primaryOriginalForm];
       return samples.some(sample => {
         const sampleNorm = normalizeOrthographicText(sample, resolvedOrtho).text;
-        return normTerms.some(termNorm => sampleNorm === termNorm);
+        return normTerms.some(({ termNorm }) => sampleNorm === termNorm);
       });
     });
   }
@@ -656,8 +728,9 @@ export function filterComprehensiveEntriesByGroupingMode(
   const normSet = repository
     ? getNormalizedRepositoryNormSet(repository, 'orthographic', resolvedOrtho)
     : buildEntryNormSetFallback(entries, 'orthographic', resolvedOrtho);
-  const verifiedTerms = normTerms.map(termNorm => ({
+  const verifiedTerms = normTerms.map(({ termNorm, endsAtWordBoundary }) => ({
     termNorm,
+    endsAtWordBoundary,
     allowTaaToMarbuta: termNorm.endsWith('ت') && isVerifiedOpenTaaCounterpart(termNorm, normSet),
   }));
 
@@ -667,8 +740,13 @@ export function filterComprehensiveEntriesByGroupingMode(
       : [entry.primaryOriginalForm];
     return samples.some(sample => {
       const sampleNorm = normalizeOrthographicText(sample, resolvedOrtho).text;
-      return verifiedTerms.some(({ termNorm, allowTaaToMarbuta }) =>
-        isValidAffixPairForOrthographicStem(sampleNorm, termNorm, allowTaaToMarbuta)
+      return verifiedTerms.some(({ termNorm, endsAtWordBoundary, allowTaaToMarbuta }) =>
+        isValidAffixPairForOrthographicStem(
+          sampleNorm,
+          termNorm,
+          allowTaaToMarbuta,
+          endsAtWordBoundary
+        )
       );
     });
   });
@@ -876,7 +954,7 @@ export function executeGroupedComprehensiveSearch(
     const filteredItemEntries = shouldApplyGroupingFilter
       ? filterComprehensiveEntriesByGroupingMode(
           itemEntries,
-          item.term,
+          itemBoundaryMode === 'ends_at_word_boundary' ? `${item.term} ` : item.term,
           groupingMode,
           searchInput.searchMode,
           effectiveOrthoRules,

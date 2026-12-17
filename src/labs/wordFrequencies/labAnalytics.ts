@@ -5,6 +5,7 @@ import {
 } from './types';
 import { buildGraphicKey } from './unicodePolicy';
 import { WordFamilyGroup } from './wordFamilyGrouping';
+import { parseSearchQuery } from '../../search';
 
 export interface FrequencyBucketSummary {
   readonly id: string;
@@ -100,17 +101,44 @@ export function searchRepositoryRecords(
   rawQuery: string,
   limit = 60
 ): readonly WordFrequencyRecord[] {
-  const trimmed = rawQuery.trim();
-  if (!trimmed) {
+  const parsed = parseSearchQuery(rawQuery);
+  if (parsed.kind === 'empty') {
     return repo.sortedByCountDesc.slice(0, limit);
   }
+  if (parsed.kind === 'invalid') {
+    return [];
+  }
 
-  const hasTrailingSpace = !trimmed.includes('/') && /\s$/.test(rawQuery);
-  const strippedQuery = buildGraphicKey(trimmed);
-  const plainFallback = strippedQuery
-    .replace(/[أإآٱ]/g, 'ا')
-    .replace(/\u0670/g, '')
-    .replace(/[\u06E5\u06E6\u06E7\u06E8]/g, '');
+  const rawSpecs =
+    parsed.parsedTerms && parsed.parsedTerms.length > 0
+      ? parsed.parsedTerms
+      : parsed.terms.map(t => ({
+          raw: t,
+          term: t,
+          isTrailingSpaceTerminated: false,
+          boundaryMode: 'none' as const,
+        }));
+
+  const termSpecs = rawSpecs
+    .map(spec => {
+      const termTrimmed = spec.term.trim();
+      const strippedQuery = buildGraphicKey(termTrimmed);
+      const plainFallback = strippedQuery
+        .replace(/[أإآٱ]/g, 'ا')
+        .replace(/\u0670/g, '')
+        .replace(/[\u06E5\u06E6\u06E7\u06E8]/g, '');
+      return {
+        trimmed: termTrimmed,
+        strippedQuery,
+        plainFallback,
+        endsAtWordBoundary: spec.boundaryMode === 'ends_at_word_boundary',
+      };
+    })
+    .filter(spec => spec.trimmed.length > 0);
+
+  if (termSpecs.length === 0) {
+    return repo.sortedByCountDesc.slice(0, limit);
+  }
 
   const exactMatches: WordFrequencyRecord[] = [];
   const prefixMatches: WordFrequencyRecord[] = [];
@@ -124,28 +152,42 @@ export function searchRepositoryRecords(
       .replace(/[\u06E5\u06E6\u06E7\u06E8]/g, '');
 
     if (
-      key === trimmed ||
-      key === strippedQuery ||
-      rec.rawForms.some(rf => rf.rawText === trimmed)
+      termSpecs.some(
+        spec =>
+          key === spec.trimmed ||
+          (spec.strippedQuery && key === spec.strippedQuery) ||
+          rec.rawForms.some(rf => rf.rawText === spec.trimmed)
+      )
     ) {
       exactMatches.push(rec);
-    } else if (hasTrailingSpace) {
-      if (
-        (strippedQuery && key.endsWith(strippedQuery)) ||
-        (plainFallback && keyPlain.endsWith(plainFallback)) ||
-        rec.graphicVariants.some(v => strippedQuery && v.graphicKey.endsWith(strippedQuery))
-      ) {
-        substringMatches.push(rec);
-      }
     } else if (
-      (strippedQuery && key.startsWith(strippedQuery)) ||
-      (plainFallback && keyPlain.startsWith(plainFallback))
+      termSpecs.some(
+        spec =>
+          !spec.endsAtWordBoundary &&
+          ((spec.strippedQuery && key.startsWith(spec.strippedQuery)) ||
+            (spec.plainFallback && keyPlain.startsWith(spec.plainFallback)))
+      )
     ) {
       prefixMatches.push(rec);
     } else if (
-      (strippedQuery && key.includes(strippedQuery)) ||
-      (plainFallback && keyPlain.includes(plainFallback)) ||
-      rec.graphicVariants.some(v => strippedQuery && v.graphicKey.includes(strippedQuery))
+      termSpecs.some(spec => {
+        if (spec.endsAtWordBoundary) {
+          return (
+            Boolean(spec.strippedQuery && key.endsWith(spec.strippedQuery)) ||
+            Boolean(spec.plainFallback && keyPlain.endsWith(spec.plainFallback)) ||
+            rec.graphicVariants.some(
+              v => Boolean(spec.strippedQuery && v.graphicKey.endsWith(spec.strippedQuery))
+            )
+          );
+        }
+        return (
+          Boolean(spec.strippedQuery && key.includes(spec.strippedQuery)) ||
+          Boolean(spec.plainFallback && keyPlain.includes(spec.plainFallback)) ||
+          rec.graphicVariants.some(
+            v => Boolean(spec.strippedQuery && v.graphicKey.includes(spec.strippedQuery))
+          )
+        );
+      })
     ) {
       substringMatches.push(rec);
     }

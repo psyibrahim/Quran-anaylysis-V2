@@ -8,6 +8,7 @@ import {
   applyOrthographicPolicy,
   DEFAULT_CONSERVATIVE_POLICY,
 } from './orthographicPolicy';
+import { parseSearchQuery } from '../../search';
 
 export interface FrequencyDistributionBucket {
   readonly id: 'hapax' | 'low' | 'medium' | 'high' | 'very_high';
@@ -44,23 +45,44 @@ export function searchRepositoryRecords(
   rawQuery: string,
   limit = 60
 ): readonly WordFrequencyRecord[] {
-  const trimmed = rawQuery.trim();
-  if (!trimmed) {
+  const parsed = parseSearchQuery(rawQuery);
+  if (parsed.kind === 'empty') {
     return repo.sortedByCountDesc.slice(0, limit);
   }
+  if (parsed.kind === 'invalid') {
+    return [];
+  }
 
-  const hasTrailingSpace = !trimmed.includes('/') && /\s$/.test(rawQuery);
-  const graphicQuery = buildGraphicKey(trimmed);
-  const effectiveTargetKey =
-    repo.level === 'orthographic' && repo.policy && graphicQuery
-      ? applyOrthographicPolicy(graphicQuery, repo.riwayah, repo.policy).key
-      : graphicQuery;
+  const rawSpecs =
+    parsed.parsedTerms && parsed.parsedTerms.length > 0
+      ? parsed.parsedTerms
+      : parsed.terms.map(t => ({
+          raw: t,
+          term: t,
+          isTrailingSpaceTerminated: false,
+          boundaryMode: 'none' as const,
+        }));
 
-  const qTerms = Array.from(
-    new Set([trimmed, graphicQuery, effectiveTargetKey].filter(Boolean))
-  );
+  const termSpecs = rawSpecs
+    .map(spec => {
+      const termTrimmed = spec.term.trim();
+      const graphicQuery = buildGraphicKey(termTrimmed);
+      const effectiveTargetKey =
+        repo.level === 'orthographic' && repo.policy && graphicQuery
+          ? applyOrthographicPolicy(graphicQuery, repo.riwayah, repo.policy).key
+          : graphicQuery;
+      const qTerms = Array.from(
+        new Set([termTrimmed, graphicQuery, effectiveTargetKey].filter(Boolean))
+      );
+      return {
+        trimmed: termTrimmed,
+        qTerms,
+        endsAtWordBoundary: spec.boundaryMode === 'ends_at_word_boundary',
+      };
+    })
+    .filter(spec => spec.qTerms.length > 0);
 
-  if (qTerms.length === 0) {
+  if (termSpecs.length === 0) {
     return repo.sortedByCountDesc.slice(0, limit);
   }
 
@@ -70,60 +92,73 @@ export function searchRepositoryRecords(
   const seenKeys = new Set<string>();
 
   for (const rec of repo.sortedByCountDesc) {
-    if (qTerms.some(q => rec.key === q)) {
+    if (termSpecs.some(spec => spec.qTerms.some(q => rec.key === q))) {
       exactMatches.push(rec);
       seenKeys.add(rec.key);
       continue;
     }
 
-    if (hasTrailingSpace) {
-      const endsKey = qTerms.some(q => rec.key.endsWith(q));
-      const endsVariant =
-        !endsKey &&
-        rec.graphicVariants.some(v => {
-          const variantPolicyKey =
-            repo.level === 'orthographic' && repo.policy && v.graphicKey
-              ? applyOrthographicPolicy(v.graphicKey, repo.riwayah, repo.policy).key
-              : v.graphicKey;
-          return qTerms.some(
-            q => v.graphicKey.endsWith(q) || variantPolicyKey.endsWith(q)
-          );
-        });
-      const endsRaw =
-        !endsKey &&
-        !endsVariant &&
-        rec.rawForms.some(rf => {
-          const rawGraphic = buildGraphicKey(rf.rawText);
-          const rawPolicyKey =
-            repo.level === 'orthographic' && repo.policy && rawGraphic
-              ? applyOrthographicPolicy(rawGraphic, repo.riwayah, repo.policy).key
-              : rawGraphic;
-          return (
-            rf.rawText.endsWith(trimmed) ||
-            qTerms.some(q => rawGraphic.endsWith(q) || rawPolicyKey.endsWith(q))
-          );
-        });
+    let matchedPrefix = false;
+    let matchedSubstring = false;
 
-      if ((endsKey || endsVariant || endsRaw) && !seenKeys.has(rec.key)) {
-        substringMatches.push(rec);
-        seenKeys.add(rec.key);
+    for (const spec of termSpecs) {
+      if (spec.endsAtWordBoundary) {
+        const endsKey = spec.qTerms.some(q => rec.key.endsWith(q));
+        const endsVariant =
+          !endsKey &&
+          rec.graphicVariants.some(v => {
+            const variantPolicyKey =
+              repo.level === 'orthographic' && repo.policy && v.graphicKey
+                ? applyOrthographicPolicy(v.graphicKey, repo.riwayah, repo.policy).key
+                : v.graphicKey;
+            return spec.qTerms.some(
+              q => v.graphicKey.endsWith(q) || variantPolicyKey.endsWith(q)
+            );
+          });
+        const endsRaw =
+          !endsKey &&
+          !endsVariant &&
+          rec.rawForms.some(rf => {
+            const rawGraphic = buildGraphicKey(rf.rawText);
+            const rawPolicyKey =
+              repo.level === 'orthographic' && repo.policy && rawGraphic
+                ? applyOrthographicPolicy(rawGraphic, repo.riwayah, repo.policy).key
+                : rawGraphic;
+            return (
+              rf.rawText.endsWith(spec.trimmed) ||
+              spec.qTerms.some(q => rawGraphic.endsWith(q) || rawPolicyKey.endsWith(q))
+            );
+          });
+
+        if (endsKey || endsVariant || endsRaw) {
+          matchedSubstring = true;
+          break;
+        }
+      } else {
+        if (spec.qTerms.some(q => rec.key.startsWith(q))) {
+          matchedPrefix = true;
+          break;
+        }
+        const inKey = spec.qTerms.some(q => rec.key.includes(q));
+        const inVariant =
+          !inKey &&
+          rec.graphicVariants.some(v => spec.qTerms.some(q => v.graphicKey.includes(q)));
+        const inRaw =
+          !inKey &&
+          !inVariant &&
+          rec.rawForms.some(rf => rf.rawText.includes(spec.trimmed));
+
+        if (inKey || inVariant || inRaw) {
+          matchedSubstring = true;
+        }
       }
-    } else {
-      if (qTerms.some(q => rec.key.startsWith(q))) {
+    }
+
+    if (!seenKeys.has(rec.key)) {
+      if (matchedPrefix) {
         prefixMatches.push(rec);
         seenKeys.add(rec.key);
-        continue;
-      }
-      const inKey = qTerms.some(q => rec.key.includes(q));
-      const inVariant =
-        !inKey &&
-        rec.graphicVariants.some(v => qTerms.some(q => v.graphicKey.includes(q)));
-      const inRaw =
-        !inKey &&
-        !inVariant &&
-        rec.rawForms.some(rf => rf.rawText.includes(trimmed));
-
-      if ((inKey || inVariant || inRaw) && !seenKeys.has(rec.key)) {
+      } else if (matchedSubstring) {
         substringMatches.push(rec);
         seenKeys.add(rec.key);
       }

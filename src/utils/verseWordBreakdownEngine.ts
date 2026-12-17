@@ -794,7 +794,7 @@ export function evaluateWordBreakdownQuery(
   const engine = getSharedSearchEngine();
   const terms = parsed.terms.map(t => t.trim()).filter(Boolean);
   const preparedTerms: PreparedBreakdownTerm[] = parsed.terms
-    .map((rawTerm, termIndex) => {
+    .map((rawTerm, termIndex): PreparedBreakdownTerm | null => {
       const term = rawTerm.trim();
       if (!term) return null;
       const cleanTerm = stripEdgePunctuation(term);

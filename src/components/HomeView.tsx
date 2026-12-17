@@ -62,13 +62,29 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   const searchMatches = useMemo(() => {
     if (!normalizedQuery) return [];
-    const hasTrailingSpace = !normalizedQuery.includes('/') && /\s$/.test(searchQuery);
+    const termSpecs = searchQuery.includes('/')
+      ? searchQuery
+          .split('/')
+          .map(seg => ({
+            term: normalizeSearchText(seg),
+            endsAtWordBoundary: /\s$/.test(seg),
+          }))
+          .filter(s => s.term.length > 0)
+      : [
+          {
+            term: normalizedQuery,
+            endsAtWordBoundary: /\s$/.test(searchQuery),
+          },
+        ];
+    if (termSpecs.length === 0) return [];
     const matchesText = (rawText: string): boolean => {
       const normText = normalizeSearchText(rawText);
-      if (!hasTrailingSpace) return normText.includes(normalizedQuery);
-      return normText
-        .split(/\s+/)
-        .some(token => token.replace(/[()«».,:;،؛\-—]/g, '').endsWith(normalizedQuery));
+      const tokens = normText.split(/\s+/).map(token => token.replace(/[()«».,:;،؛\-—]/g, ''));
+      return termSpecs.some(spec =>
+        spec.endsAtWordBoundary
+          ? tokens.some(token => token.endsWith(spec.term))
+          : normText.includes(spec.term)
+      );
     };
     const results: Array<{ groupLabel: string; item: LabToolItem }> = [];
     for (const group of ALL_HOME_GROUPS) {

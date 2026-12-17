@@ -375,9 +375,16 @@ export function buildLettersComparisonData(params: {
   let filtered = raw;
   const trimmedLetterSearch = letterSearch.trim();
   if (trimmedLetterSearch) {
-    const hasTrailingSpace = !trimmedLetterSearch.includes('/') && /\s$/.test(letterSearch);
+    const segments = letterSearch.includes('/')
+      ? letterSearch
+          .split('/')
+          .map(seg => ({ term: seg.trim(), endsAtBoundary: /\s$/.test(seg) }))
+          .filter(s => s.term.length > 0)
+      : [{ term: trimmedLetterSearch, endsAtBoundary: /\s$/.test(letterSearch) }];
     filtered = filtered.filter(r =>
-      hasTrailingSpace ? r.letter.endsWith(trimmedLetterSearch) : r.letter.includes(trimmedLetterSearch)
+      segments.some(seg =>
+        seg.endsAtBoundary ? r.letter.endsWith(seg.term) : r.letter.includes(seg.term)
+      )
     );
   }
 

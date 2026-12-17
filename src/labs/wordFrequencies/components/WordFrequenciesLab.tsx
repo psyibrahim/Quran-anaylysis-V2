@@ -1173,8 +1173,9 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
   };
 
   const openCurrentExplorerInRelations = () => {
-    const targetQuery =
-      explorerSubmittedQuery.trim() || selectedFamilyGroup?.displayKey || '';
+    const targetQuery = explorerSubmittedQuery.trim()
+      ? explorerSubmittedQuery
+      : selectedFamilyGroup?.displayKey || '';
     if (!targetQuery) return;
     setComprehensiveQueryInput(targetQuery);
     setComprehensiveSubmittedQuery(targetQuery);
@@ -2604,10 +2605,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
                     ) {
                       setRelationCriterion('equal');
                     }
-                    const nextSubmitted =
-                      !trimmed.includes('/') && /\s$/.test(comprehensiveQueryInput)
-                        ? `${trimmed} `
-                        : trimmed;
+                    const nextSubmitted = trimmed ? comprehensiveQueryInput : '';
                     setComprehensiveSubmittedQuery(nextSubmitted);
                   }}
                   className="flex-1 flex items-center gap-2 min-w-0"

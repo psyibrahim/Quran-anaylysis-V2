@@ -53,6 +53,7 @@ import {
   getLexicalNormalizationLabel,
   LEXICAL_NORMALIZATION_LEVELS,
 } from '../utils/lexicalNormalizationMeta';
+import { parseSearchQuery } from '../search';
 import { LexicalFilterControlPanel } from './LexicalFilterControlPanel';
 import { LexicalNormalizationExplainer } from './LexicalNormalizationExplainer';
 import { WordVersesModal } from './WordVersesModal';
@@ -691,25 +692,47 @@ export function searchCustomWordInClusters(params: {
   } = params;
 
   const trimmedQuery = query.trim();
-  if (!trimmedQuery) return null;
-  const hasTrailingSpace = !trimmedQuery.includes('/') && /\s$/.test(query);
+  const parsed = parseSearchQuery(query);
+  if (parsed.kind === 'empty' || parsed.kind === 'invalid') return null;
 
-  const { processed: queryKey } = normalizeQueryOrTokenWithRules(
-    trimmedQuery,
-    activeProfile,
-    effectiveLexicalOptions,
-    effectiveNormLevel,
-    'query'
-  );
-  if (!queryKey) return null;
+  const rawTermSpecs =
+    parsed.parsedTerms && parsed.parsedTerms.length > 0
+      ? parsed.parsedTerms
+      : parsed.terms.map(term => ({
+          raw: term,
+          term,
+          isTrailingSpaceTerminated: false,
+          boundaryMode: 'none' as const,
+        }));
+
+  const normalizedSpecs = rawTermSpecs
+    .map(spec => {
+      const { processed } = normalizeQueryOrTokenWithRules(
+        spec.term,
+        activeProfile,
+        effectiveLexicalOptions,
+        effectiveNormLevel,
+        'query'
+      );
+      return {
+        queryKey: processed,
+        endsAtWordBoundary: spec.boundaryMode === 'ends_at_word_boundary',
+      };
+    })
+    .filter(spec => Boolean(spec.queryKey));
+
+  if (normalizedSpecs.length === 0) return null;
+  const queryKey = normalizedSpecs.map(s => s.queryKey).join(' / ');
 
   const perCluster = clustersAnalysisData.map(c => {
     const matched = c.allEntries.filter(entry =>
-      searchMatchMode === 'exact'
-        ? entry.word === queryKey
-        : hasTrailingSpace
-        ? entry.word.endsWith(queryKey)
-        : entry.word.includes(queryKey)
+      normalizedSpecs.some(spec =>
+        searchMatchMode === 'exact'
+          ? entry.word === spec.queryKey
+          : spec.endsAtWordBoundary
+          ? entry.word.endsWith(spec.queryKey)
+          : entry.word.includes(spec.queryKey)
+      )
     );
 
     const count = matched.reduce((sum, item) => sum + item.count, 0);
