@@ -99,12 +99,29 @@ describe('Unified Two-Category Typography Architecture Suite', () => {
     );
   });
 
-  it('3. Defines the 5 central responsive large-font classes and forbids unapproved ad-hoc responsive font classes in active src files', () => {
+  it('3. Defines the 5 central responsive large-font classes once each (mobile + @media 40rem) and forbids unapproved responsive font classes in active src files', () => {
     const css = fs.readFileSync(path.join(rootDir, 'src/index.css'), 'utf8');
-    const mediaStart = css.indexOf('@media (min-width: 40rem)');
+    const mediaHeader = '@media (min-width: 40rem)';
+    const mediaStart = css.indexOf(mediaHeader);
     assert.ok(mediaStart !== -1, 'index.css must declare @media (min-width: 40rem) for central responsive typography classes');
-    const baseBlock = css.slice(0, mediaStart);
-    const desktopBlock = css.slice(mediaStart, css.indexOf('}', css.indexOf('.font-cat-large-body-lg-resp', mediaStart) + 1) + 40);
+
+    // Balanced-brace extraction of the @media (min-width: 40rem) block
+    const openBrace = css.indexOf('{', mediaStart);
+    let depth = 0;
+    let mediaEnd = -1;
+    for (let i = openBrace; i < css.length; i++) {
+      if (css[i] === '{') depth++;
+      else if (css[i] === '}') {
+        depth--;
+        if (depth === 0) {
+          mediaEnd = i;
+          break;
+        }
+      }
+    }
+    assert.ok(mediaEnd > openBrace, 'Malformed @media (min-width: 40rem) block in index.css');
+    const desktopBlock = css.slice(openBrace + 1, mediaEnd);
+    const baseBlock = css.slice(0, mediaStart) + css.slice(mediaEnd + 1);
 
     const expectedRespTokens: Array<{
       cls: string;
@@ -122,17 +139,24 @@ describe('Unified Two-Category Typography Architecture Suite', () => {
       { cls: '.font-cat-large-body-lg-resp', mobileVar: '--font-large-body', desktopVar: '--font-large-body-lg', mobileLh: '--text-sm--line-height', desktopLh: '--text-base--line-height', mobileBasePx: 14, desktopBasePx: 16 },
     ];
 
-    // Parse base multipliers from --font-large-* definitions and verify exact scaling at 1.0, 1.2, 1.5
     for (const spec of expectedRespTokens) {
+      const exactSel = new RegExp(`(?<![a-z0-9-])${spec.cls.replace('.', '\\.')}(?![a-z0-9-])`, 'g');
+      assert.equal((baseBlock.match(exactSel) || []).length, 1, `${spec.cls} must be defined exactly once outside @media`);
+      assert.equal((desktopBlock.match(exactSel) || []).length, 1, `${spec.cls} must be defined exactly once inside @media (min-width: 40rem)`);
+
       const mobileRule = baseBlock.match(new RegExp(`${spec.cls.replace('.', '\\.')}\\s*\\{([^}]+)\\}`));
       const desktopRule = desktopBlock.match(new RegExp(`${spec.cls.replace('.', '\\.')}\\s*\\{([^}]+)\\}`));
-      assert.ok(mobileRule, `Missing mobile base rule for ${spec.cls}`);
-      assert.ok(desktopRule, `Missing @media (min-width: 40rem) rule for ${spec.cls}`);
+      assert.ok(mobileRule && desktopRule, `Missing mobile/desktop declaration block for ${spec.cls}`);
 
       assert.ok(mobileRule![1].includes(`font-size: var(${spec.mobileVar}) !important;`), `${spec.cls} mobile font-size must bind to ${spec.mobileVar}`);
       assert.ok(mobileRule![1].includes(`line-height: var(--tw-leading, var(${spec.mobileLh}));`), `${spec.cls} mobile line-height must preserve ${spec.mobileLh} without !important`);
+      assert.ok(!mobileRule![1].includes('line-height: !important') && !/line-height:[^;]*!important/.test(mobileRule![1]), `${spec.cls} mobile line-height must stay overridable by explicit leading-* utilities`);
+      assert.ok(!mobileRule![1].includes('--app-small-font-scale'), `${spec.cls} mobile rule must not depend on small font scale`);
+
       assert.ok(desktopRule![1].includes(`font-size: var(${spec.desktopVar}) !important;`), `${spec.cls} desktop font-size must bind to ${spec.desktopVar}`);
       assert.ok(desktopRule![1].includes(`line-height: var(--tw-leading, var(${spec.desktopLh}));`), `${spec.cls} desktop line-height must preserve ${spec.desktopLh} without !important`);
+      assert.ok(!/line-height:[^;]*!important/.test(desktopRule![1]), `${spec.cls} desktop line-height must stay overridable by explicit leading-* utilities`);
+      assert.ok(!desktopRule![1].includes('--app-small-font-scale'), `${spec.cls} desktop rule must not depend on small font scale`);
 
       const mobileDef = css.match(new RegExp(`${spec.mobileVar}:\\s*calc\\(([0-9.]+)px \\* var\\(--app-font-scale, 1\\.2\\)\\);`));
       const desktopDef = css.match(new RegExp(`${spec.desktopVar}:\\s*calc\\(([0-9.]+)px \\* var\\(--app-font-scale, 1\\.2\\)\\);`));
@@ -148,37 +172,70 @@ describe('Unified Two-Category Typography Architecture Suite', () => {
       }
     }
 
-    // Active vs dormant separation and documented exceptions
-    const dormantFile = path.normalize('src/labs/wordFrequencies/WordFrequenciesLab.tsx');
-    const approvedActiveExceptions = new Set([
-      `${path.normalize('src/components/StatisticalStandardsLab.tsx')}:1022:sm:text-lg`,
-      `${path.normalize('src/components/methodology/MethodologyReferencePage.tsx')}:343:sm:text-lg`,
-      `${path.normalize('src/components/primePositions/ConnectedSurahPrimeReader.tsx')}:363:sm:text-2xl`,
-      `${path.normalize('src/components/SahabaLetterHeatmap.tsx')}:868:sm:text-sm`,
-    ]);
+    // Active vs dormant separation + semantic validation (no fragile line-number keys)
+    const dormantRel = path.normalize('src/labs/wordFrequencies/WordFrequenciesLab.tsx');
+    const appSource = fs.readFileSync(path.join(rootDir, 'src/App.tsx'), 'utf8');
+    assert.ok(
+      appSource.includes('./labs/wordFrequencies/components/WordFrequenciesLab'),
+      'App.tsx must mount the active components/WordFrequenciesLab'
+    );
+    assert.ok(
+      !appSource.includes('./labs/wordFrequencies/WordFrequenciesLab'),
+      'Dormant src/labs/wordFrequencies/WordFrequenciesLab.tsx must stay unmounted'
+    );
+
+    const exceptionRules: Array<{
+      file: string;
+      token: string;
+      mustMatchLine: RegExp;
+      reason: string;
+    }> = [
+      {
+        file: path.normalize('src/components/StatisticalStandardsLab.tsx'),
+        token: 'sm:text-lg',
+        mustMatchLine: /\bfont-quran\b/,
+        reason: 'Quranic verse specimen uses independent Quranic typography',
+      },
+      {
+        file: path.normalize('src/components/methodology/MethodologyReferencePage.tsx'),
+        token: 'sm:text-lg',
+        mustMatchLine: /\bfont-quran-hafs\b/,
+        reason: 'Quranic verse specimen uses independent Quranic typography',
+      },
+      {
+        file: path.normalize('src/components/primePositions/ConnectedSurahPrimeReader.tsx'),
+        token: 'sm:text-2xl',
+        mustMatchLine: /\bquranFontClass\b/,
+        reason: 'Opening Basmalah uses independent Quranic typography',
+      },
+      {
+        file: path.normalize('src/components/SahabaLetterHeatmap.tsx'),
+        token: 'sm:text-sm',
+        mustMatchLine: /\btext-xs\b/,
+        reason: 'Deferred Category 2 small-font header shadowed by @layer base .text-xs !important',
+      },
+    ];
 
     const files = walkFiles(path.join(rootDir, 'src'), /\.(ts|tsx)$/);
     const responsiveFontRegex = /(?:sm|md|lg|xl|2xl):text-(?:xs|sm|base|lg|xl|2xl|3xl|4xl|5xl|6xl|\[[0-9.]+(?:px|rem|em)\])/g;
     const unexpectedActiveViolations: string[] = [];
-    const seenExceptions = new Set<string>();
-    let dormantCount = 0;
+    const matchedExceptionIndexes = new Set<number>();
 
     for (const file of files) {
       const rel = path.normalize(path.relative(rootDir, file));
+      if (rel === dormantRel) continue;
       const lines = fs.readFileSync(file, 'utf8').split('\n');
       lines.forEach((line, idx) => {
         const matches = line.match(responsiveFontRegex);
         if (!matches) return;
         for (const token of matches) {
-          if (rel === dormantFile) {
-            dormantCount++;
-            continue;
-          }
-          const key = `${rel}:${idx + 1}:${token}`;
-          if (approvedActiveExceptions.has(key)) {
-            seenExceptions.add(key);
+          const ruleIdx = exceptionRules.findIndex(
+            (r) => r.file === rel && r.token === token && r.mustMatchLine.test(line)
+          );
+          if (ruleIdx !== -1 && !matchedExceptionIndexes.has(ruleIdx)) {
+            matchedExceptionIndexes.add(ruleIdx);
           } else {
-            unexpectedActiveViolations.push(key);
+            unexpectedActiveViolations.push(`${rel}:${idx + 1}:${token}`);
           }
         }
       });
@@ -189,19 +246,24 @@ describe('Unified Two-Category Typography Architecture Suite', () => {
       [],
       `Active components must use the 5 central .font-cat-large-*-resp classes instead of ad-hoc responsive font classes: ${unexpectedActiveViolations.join(', ')}`
     );
-    assert.deepEqual(
-      [...seenExceptions].sort(),
-      [...approvedActiveExceptions].sort(),
-      'Every documented exception must match its active line (remove stale entries if resolved)'
+    assert.equal(
+      matchedExceptionIndexes.size,
+      exceptionRules.length,
+      'Every documented exception must still match an active line with its semantic guard'
     );
-    assert.equal(dormantCount, 8, 'Dormant WordFrequenciesLab.tsx remains intentionally untouched with 8 deferred usages');
   });
 
-  it('4. Zero unscaled inline HTML fontSize styles remain across React UI components', () => {
-    const componentFiles = walkFiles(path.join(rootDir, 'src/components'), /\.tsx$/);
+  it('4. Zero unscaled inline HTML fontSize styles remain across active React UI components and labs', () => {
+    const dormantRel = path.normalize('src/labs/wordFrequencies/WordFrequenciesLab.tsx');
+    const componentFiles = [
+      ...walkFiles(path.join(rootDir, 'src/components'), /\.tsx$/),
+      ...walkFiles(path.join(rootDir, 'src/labs'), /\.tsx$/),
+    ];
     const violations: string[] = [];
 
     for (const file of componentFiles) {
+      const rel = path.normalize(path.relative(rootDir, file));
+      if (rel === dormantRel) continue;
       const lines = fs.readFileSync(file, 'utf8').split('\n');
       lines.forEach((line, idx) => {
         // Ignore raw SVG/Recharts numeric axis props (covered globally in index.css) and print-export HTML template strings
@@ -210,7 +272,7 @@ describe('Unified Two-Category Typography Architecture Suite', () => {
           (/fontSize\s*:\s*['"][0-9.]+px['"]/.test(line) && !line.includes('var(--'))
         ) {
           if (!line.includes('var(--')) {
-            violations.push(`${path.relative(rootDir, file)}:${idx + 1}: ${line.trim()}`);
+            violations.push(`${rel}:${idx + 1}: ${line.trim()}`);
           }
         }
       });

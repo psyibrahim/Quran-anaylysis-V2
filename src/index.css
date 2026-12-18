@@ -274,9 +274,9 @@
 .font-quran-hafs  { font-family: var(--font-quran-hafs); }
 .font-quran-warsh { font-family: var(--font-quran-warsh); }
 
-/* خط العرض البصري غير المنقوط (يُفعَّل حصرياً مع معيار الفئات غير المنقوطة لضمان اتصال ڡ وٮ في حفص وورش) */
+/* خط العرض البصري غير المنقوط (يُفعَّل حصرياً مع معيار الفئات غير المنقوطة لضمان اتصال ڡ وٮ في حفص وورش ومنع دمج ربط rlig في Amiri Quran لتسلسل ل+ء+ا مثل لِءَادَمَ وٱلْءَاخِرَةِ) */
 .font-quran-dotless {
-  --font-quran: 'Amiri Quran', 'Scheherazade New', 'Amiri', serif;
+  --font-quran: 'Scheherazade New', 'Amiri Quran', 'Amiri', serif;
   font-family: var(--font-quran);
 }
 
