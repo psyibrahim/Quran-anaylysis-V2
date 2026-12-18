@@ -91,10 +91,14 @@ export const AdvancedGuideView: React.FC<AdvancedGuideViewProps> = ({
     if (glossaryParsed.kind === 'invalid') return [];
     const engine = getSharedSearchEngine();
     const ortho = { mode: 'orthographic' as const };
+    const prosePunctRe = /[\u2010-\u2015()[\]{}«»"':;،؛,.!?؟/]+/g;
+    const matchField = (field: string) =>
+      engine.isTextMatch(field, glossaryQuery, ortho) ||
+      engine.isTextMatch(field.replace(prosePunctRe, ' '), glossaryQuery, ortho);
     return guide.glossary.terms.filter(t =>
-      engine.isTextMatch(t.termArabic, glossaryQuery, ortho) ||
+      matchField(t.termArabic) ||
       (t.termEnglish && glossaryParsed.terms.some(term => t.termEnglish!.toLowerCase().includes(term.toLowerCase()))) ||
-      engine.isTextMatch(t.simpleDefinition, glossaryQuery, ortho)
+      matchField(t.simpleDefinition)
     );
   }, [guide.glossary.terms, glossaryQuery, glossaryParsed]);
 

@@ -1,42 +1,47 @@
 # الإخفاقات المعروفة — Known Issues
 
-**آخر تحديث:** 2026-11-13  
+**آخر تحديث:** 2026-12-18  
 **النسخة المعتمدة:** جذر المشروع بعد حذف `surah-clean`  
-**الغرض:** توثيق الإخفاقات الحالية بدقة، وفصلها عن محرك البحث المركزي الجديد.
+**الغرض:** توثيق الإخفاقات الحالية بدقة، وفصلها عن محرك البحث المركزي الموحّد.
 
 ## 1. حالة الاختبارات
 
-> **تنبيه لقطة تاريخية (2026-11-13):** الأرقام الإجمالية في هذا الجدول (`63` ملفًا / `530` اختبارًا / `26` إخفاقًا) تمثل لقطة تاريخية موثقة بتاريخ `2026-11-13` ولم يُعد تشغيل كامل ملفات الاختبار في المشروع لتحديثها بعد إغلاق موجة إصلاحات `2026-12-18` (راجع القسم 8 للاختبارات المُشغَّلة فعليًا).
-
 | البند | النتيجة |
 |---|---:|
-| ملفات الاختبار | 63 |
-| إجمالي الاختبارات | 530 |
-| ناجح | 504 |
-| فاشل | 26 |
-| اختبارات محرك البحث `tests/unifiedSearchCore.test.ts` | **12/12 ناجح** |
-| `npm run lint` (`tsc --noEmit`) | **ناجح** |
-| `npm run build` | **ناجح** مع تحذير حجم الحزمة |
+| ملفات الاختبار في `tests/` | **176** |
+| الملفات المجتازة بالكامل | **158 / 176** |
+| الملفات التي تحوي إخفاقات قائمة | **18 / 176** |
+| إجمالي الاختبارات المقاسة (بعد الإضافات الأخيرة) | **1,304** (1,276 ناجح / 28 فاشل / 0 متخطى / 0 ملغى) |
+| حزمة التحقق المركزية المستهدفة (12 ملفاً) | **88 / 88 ناجح (0 فاشل)** |
+| `npx tsc --noEmit` | **ناجح (0 أخطاء)** |
+| `npx vite build` | **ناجح** مع تحذير حجم الحزمة |
 
-الإخفاقات الـ26 الحالية كلها في توقعات واجهات أو أوضاع عرض قديمة، ولا يوجد أي فشل في محرك البحث المركزي أو قواعد التطبيع أو بيانات المصحف.
+الإخفاقات الـ28 الحالية محصورة في 18 ملف اختبار لتوقعات واجهات/تخطيط قديمة أو اختبارات DOM/React (`getClientRects` / `window` async) أو عقود معايير تاريخية، ولا يوجد أي فشل في محرك البحث المركزي أو قواعد التطبيع أو بيانات المصحف.
 
-## 2. الإخفاقات الحالية
+## 2. الإخفاقات الحالية (18 ملفاً من أصل 176)
 
-| الملف | العدد | السبب المختصر | الحالة |
-|---|---:|---|---|
-| `tests/independentVerseEndings.test.ts` | 4 | يتوقع `analysis.exactEndings` غير المتوفر في المحرك الحالي | مفتوح |
-| `tests/letterClassificationAndLaamAlif.test.ts` | 1 | يستورد `BAA_DOTLESS_CATEGORY` غير الموجود في `statisticalStandardsEngine` | مفتوح |
-| `tests/lexicalHizbSimulator114Surahs.test.ts` | 1 | واجهة محاكي قديمة؛ `undefined.length` | مفتوح |
-| `tests/lexicalSurahSimulatorPopupCompact.test.ts` | 1 | واجهة منبثقة قديمة؛ `undefined.find` | مفتوح |
-| `tests/overlayPhase4Group3.test.ts` | 1 | يتوقع تخطيطًا قديمًا (`p-3 sm:p-4 space-y-2.5`) | مفتوح |
-| `tests/overlaySystemE2E.test.ts` | 2 | يتوقع تسجيل `MathTooltip` عبر `useOverlayRegistration` | مفتوح |
-| `tests/quranReaderAndComparatorResponsiveFixes.test.ts` | 1 | يتوقع تخطيط مبدّل النمط القديم بدل `SearchModeControl` الجديد | مفتوح |
-| `tests/similarityClustersDynamicPresets.test.ts` | 1 | توقع عدد بروفايلات قديم (18 مقابل 17) | مفتوح |
-| `tests/similarityMatrixColorAndTooltip.test.ts` | 1 | توقعات عرض/تلميح قديمة | مفتوح |
-| `tests/similarityMatrixVerseEndingsAlignment.test.ts` | 4 | توقعات محاذاة نهايات آيات قديمة | مفتوح |
-| `tests/standardsLibraryReorganization.test.ts` | 1 | يتوقع 17 فئة طرفية بدل 18 | مفتوح |
-| `tests/verseEndingsLabRedesign.test.ts` | 3 | يتوقع أوضاع عرض Atlas/Ribbon قديمة | مفتوح |
-| `tests/verseOpenings.test.ts` | 1 | يتوقع معيار `verse_openings` في `SIMILARITY_CRITERIA` | مفتوح |
+| الملف | السبب المختصر الموثق من التشغيل الكامل | الحالة |
+|---|---|---|
+| `tests/goldenRatioStandardsIntegration.test.ts` | إخفاق فرعي واحد في تكامل معايير النسبة الذهبية | مفتوح |
+| `tests/labsNavigationVerification.test.ts` | إخفاقان في توقعات شريط التنقل والمختبرات بعد التنظيم الحديث | مفتوح |
+| `tests/lexicalSurahSimulatorPopupCompact.test.ts` | توقع تخطيط منبثق قديم في محاكي السورة | مفتوح |
+| `tests/navbarConsolidationAndOpeningsMove.test.ts` | يتوقع تعريف `LAB_GROUPS` بالموضع القديم بدل `labCatalog.ts` | مفتوح |
+| `tests/overlayPhase4Group3.test.ts` | يتوقع تخطيطًا قديمًا (`p-3 sm:p-4 space-y-2.5`) | مفتوح |
+| `tests/overlaySystemE2E.test.ts` | إخفاق واحد في توقعات نظام النوافذ المنبثقة | مفتوح |
+| `tests/phase2a2AuditFixes.test.ts` | `TypeError: element.getClientRects is not a function` في بيئة DOM بدون متصفح | مفتوح |
+| `tests/quranReaderAndComparatorResponsiveFixes.test.ts` | يتوقع تخطيطاً قديماً للقارئ والمقارن | مفتوح |
+| `tests/responsiveLayoutArchitecture.test.ts` | 3 إخفاقات في توقعات تخطيط العرض المتجاوب | مفتوح |
+| `tests/similarityClustersDynamicPresets.test.ts` | توقع عدد بروفايلات قديم (18 مقابل 17) | مفتوح |
+| `tests/standardsLibraryReorganization.test.ts` | يتوقع 17 فئة طرفية بدل 18 | مفتوح |
+| `tests/surahDetailModalHooksOrder.test.ts` | `ReferenceError: window is not defined` غير متزامن بعد انتهاء الاختبار | مفتوح |
+| `tests/unifiedTwoCategoryTypography.test.ts` | إخفاقان في توقعات عقد الخطوط الموحّد | مفتوح |
+| `tests/verseOpenings.test.ts` | يتوقع معيار `verse_openings` في `SIMILARITY_CRITERIA` | مفتوح |
+| `tests/wave1Batch3Lifecycle.test.ts` | إخفاقان في اختبارات دورة الحياة للدفعة القديمة | مفتوح |
+| `tests/wave2Batch2CountingUnification.test.ts` | إخفاق واحد (`SahabaClustersCharts` في محاذاة التسميات/العد) | مفتوح |
+| `tests/wordAndUnitConsistency.test.ts` | اختلاف توقع `deepStrictEqual` بعد الحقل `splitKind` (انظر القسم 6) | مفتوح |
+| `tests/wordFrequenciesUI.test.ts` | يتوقع تسجيل `word-frequencies` في مجموعة التشابه بشريط التنقل | مفتوح |
+
+*(ملاحظة تحديث: اختبارات `independentVerseEndings.test.ts` و`letterClassificationAndLaamAlif.test.ts` و`lexicalHizbSimulator114Surahs.test.ts` و`similarityMatrixColorAndTooltip.test.ts` و`similarityMatrixVerseEndingsAlignment.test.ts` و`verseEndingsLabRedesign.test.ts` التي كانت مسجلة في لقطة `2026-11-13` أصبحت **ناجحة بالكامل** في التشغيل الشامل الحالي.)*
 
 ## 3. ملاحظات على اختبارات لم تعد موجودة
 
@@ -77,7 +82,7 @@
 |---|---|---|---|
 | `tests/searchExactHighlight.test.ts` — الاختبار #7 (سطر `248`) | تم التحقق من اجتياز الاختبار (`10/10`) وإصدار عنصر `WordOccurItem` واحد يحوي موضعَي `matchSpans` منفصلين لحرف «م» في «مُحَمَّد» (`48:29`) | يُدمج التطابق المتعدد داخل الكلمة عبر `mergeSpanIntoOccurItem` و`matchedItemByKey` في `src/search/wordComparisonUnified.ts` دون تعديل الكود في جولة الإغلاق | مغلقة (2026-12-18) |
 | `tests/wordAndUnitConsistency.test.ts` — الاختبار #3 (سطر `125`) | اختلاف توقع `deepStrictEqual` في مخرجات `tokenizeStatisticalUnitsDetailed` (`7/8` ناجح) | عدم تحديث توقع الاختبار القديم بعد إضافة الحقل الاختياري `splitKind` (`'morphological_clitic' \| undefined`)؛ سلوك `morphological_clitics` نفسه مجتاز في `morphologicalCliticsTokenization.test.ts` (`6/6`) | مفتوح (مؤجل) |
-| `tests/letterClassificationAndLaamAlif.test.ts` — (سطر `11`) | فشل الاستيراد لطلبه الاسم القديم `BAA_DOTLESS_CATEGORY` من `statisticalStandardsEngine` بدلاً من الاسم الحالي `DOTLESS_BAA_CATEGORY` | مسجّل مسبقاً في البند رقم 2 من الجدول الرئيسي أعلاه؛ البديل المحدَّث مجتاز في `statisticalCategoriesNew.test.ts` | مفتوح (مؤجل) |
+| `tests/letterClassificationAndLaamAlif.test.ts` — (سطر `11`) | كان يفشل تاريخياً لاستيراده `BAA_DOTLESS_CATEGORY`؛ **تم التحقق من اجتيازه في التشغيل الشامل الحالي** إلى جانب `statisticalCategoriesNew.test.ts` | مغلقة (مُتحقَّق منها 2026-12-18) |
 
 ---
 
@@ -119,23 +124,23 @@
 
 | # | المحور | ملخص الإغلاق الموثق | الحالة |
 |---:|---|---|---|
-| 1 | محلل الاستعلام (`queryParser`) | توحيد مسار الفاصل `/` ورفض الأجزاء الفارغة وفق عقد الدلالات الموحّد | مغلق |
+| 1 | محلل الاستعلام (`queryParser`) ومستهلكوه | توحيد مسار الفاصل `/` ورفض الأجزاء الفارغة وحفظ `termBoundaryModes` لكل مقطع، وتحديث `MethodologyReferencePage` (ومرشحات النصوص الأكاديمية) لمعالجة الفواصل والشرطات مثل `جينسن / الشرطة المائلة` وتمرير `termBoundaryModes` من `QuranReader` | مغلق |
 | 2 | مصدر حالة البحث الموحّد (`unifiedSearchStore`) | مخزن خارجي مشترك عبر `useSyncExternalStore` وحفظ `searchMode` بمفتاح `surah_lab_active_search_mode_v1` | مغلق |
-| 3 | دقة أسباب التصنيف (`classifyMatchWithEngine`) | إبطال فعلي لقاعدة `ignoreDiacriticsAndMarks`، وتمرير `boundaryMode`، وتبسيط شرط `rasm_harakat_ignored` | مغلق |
+| 3 | دقة أسباب التصنيف (`classifyMatchWithEngine` و`groupAndClassifyMatches`) | إبطال فعلي لقاعدة `ignoreDiacriticsAndMarks`، وتمرير `boundaryMode` و`termBoundaryModes` لكل مقطع، وتبسيط شرط `rasm_harakat_ignored` وتشديد اختبارات `matchClassificationReasons` | مغلق |
 | 4 | عقد `maxReturnedMatches` مع `termResults[].matches` | قصّ المجموعات الجزئية بدقة مع الحفاظ على دقة الإحصاءات وتطبيع القيم غير المنتهية والسالبة والصفرية | مغلق |
 | 5 | فلاتر النص القرآني النشطة | توحيد فلاتر النص القرآني النشطة في المكونات الخمسة (`PrimeVersesSection`، `PrimeWordsSection`، `PrimeLettersSection`، `ConnectedSurahPrimeReader`، `MutashabihatLab`) | مغلق |
-| 6 | منطق المطابقة في `verseWordBreakdownEngine` | توحيد قرار المطابقة الإملائي وخنجرية رسم المصحف مع المحرك المركزي عبر `buildBreakdownSearchOptions` | مغلق |
+| 6 | منطق المطابقة في `verseWordBreakdownEngine` | توحيد قرار المطابقة الإملائي وخنجرية رسم المصحف مع المحرك المركزي عبر `buildBreakdownSearchOptions`، والتحقق من تكافؤ حفص وورش ومتعدد الفواصل `/` | مغلق |
 | 7 | حوكمة الاستثناءات العثمانية وكاش `orthoCache` | توثيق وتجميع الاستثناءات العثمانية في `orthographicNormalizer.ts`، وإضافة `serializeNormalizationRulesSignature` في `presetsStorage.ts`، وحراسة مشاركة الكاش وحدّ LRU في `searchEngine.ts` | مغلق |
 | 8 | إغلاق `tests/searchExactHighlight.test.ts` #7 | التحقق الفعلي يثبت اجتياز الاختبار (`10/10`) ودمج `matchSpans` في `WordOccurItem` عبر `mergeSpanIntoOccurItem` و`matchedItemByKey` في `src/search/wordComparisonUnified.ts` | مغلق |
 
 ### 8.2 ملاحظات متابعة غير معطِّلة مؤجلة للمرحلة التالية
 - تكرار مفاتيح التخزين في `STORAGE_KEYS_TO_SYNC` (`src/hooks/unifiedSearchStore.ts`).
-- تهيئة المخزن داخل جسم الخطاف.
-- حدّ `boundaryMode` العلوي في `QuranReader`.
+- تهيئة المخزن داخل جسم الخطاف (`useUnifiedSearchState.ts`).
 - الفروع الخاصة في `affixes` بمنطق تفصيل الكلمات (`src/utils/verseWordBreakdownEngine.ts`).
 - كون `ReadonlySet` حماية وقت تصريف TypeScript فقط.
 
-### 8.3 خلاصة التحقق عند الإغلاق (دون اختلاق أرقام إجمالية)
-- **التحقق الفعلي في جولة الإغلاق الحالية:** اجتاز `tests/searchExactHighlight.test.ts` (**10/10**)، واجتازت حزمة `searchExactHighlight` و`wordComparatorMultiQueryAndPhrases` و`frequencyComparison` و`wordFrequencies` و`unifiedSearchCore`، واجتاز فحص الأنواع `npx tsc --noEmit` دون أخطاء.
-- **تحقق البنود 1–7:** موثق **بحسب سجلات كل إصلاح** على حدة دون تشغيل كامل ملفات المشروع دفعةً واحدة؛ ولذلك تبقى اللقطة الإجمالية في القسم 1 موثقة بوصفها لقطة تاريخية (`2026-11-13`).
+### 8.3 خلاصة التحقق عند الإغلاق (بمخرجات التشغيل الفعلي الكامل)
+- **التحقق الشامل لجميع ملفات `tests/` (176 ملفاً):** اجتاز **158/176** ملفاً بالكامل (**1,276** ناجح / **28** فاشل مسبقاً في 18 ملفاً مبينة في القسم 2 / **0** متخطى / **0** ملغى، مع **0 تراجعات**).
+- **حزمة الاختبارات المركزية للبنود الثمانية (12 ملفاً):** `searchExactHighlight`، `matchClassificationReasons`، `orthographicExceptionsAndCacheGovernance`، `activeModeQuranTextFilters`، `unifiedSearchStateStore`، `localTextFiltersNormalization`، `multiTermTrailingSpaceBoundary`، `trailingSpaceUniversalAcceptance`، `unifiedQuerySemanticsContract`، `unifiedSearchCore`، `verseWordBreakdownInteractive`، و`verseWordBreakdownParity` — **88/88 ناجح (0 فاشل)**.
+- **التصريف والبناء:** اجتاز `npx tsc --noEmit` (**0 أخطاء**) و`npx vite build` بنجاح.
 - **الحالة التالية:** مرحلة **«إعادة التصميم» لم تبدأ**.

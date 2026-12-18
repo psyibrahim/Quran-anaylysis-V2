@@ -138,14 +138,21 @@ function collectToolAcademicSearchText(doc: ToolMethodologySpec): string {
   return parts.join(' ');
 }
 
-const METHODOLOGY_ACADEMIC_HAYSTACKS = new Map<string, string>(
-  METHODOLOGY_CATALOG.map((item) => [
-    item.doc.id,
-    (item.kind === 'concept'
-      ? collectConceptAcademicSearchText(item.doc)
-      : collectToolAcademicSearchText(item.doc)
-    ).toLowerCase(),
-  ])
+const METHODOLOGY_PROSE_SEPARATOR_REGEX = /[\u2010-\u2015()[\]{}«»"':;،؛,.!?؟/]+/g;
+
+const METHODOLOGY_ACADEMIC_HAYSTACKS = new Map<
+  string,
+  { raw: string; spaced: string }
+>(
+  METHODOLOGY_CATALOG.map((item) => {
+    const raw = (
+      item.kind === 'concept'
+        ? collectConceptAcademicSearchText(item.doc)
+        : collectToolAcademicSearchText(item.doc)
+    ).toLowerCase();
+    const spaced = raw.replace(METHODOLOGY_PROSE_SEPARATOR_REGEX, ' ').replace(/\s+/g, ' ');
+    return [item.doc.id, { raw, spaced }];
+  })
 );
 
 export function filterMethodologyCatalog(
@@ -168,11 +175,18 @@ export function filterMethodologyCatalog(
       const engine = getSharedSearchEngine();
       const normalizedQuery = searchQuery.toLowerCase();
       base = METHODOLOGY_CATALOG.filter((item) => {
-        const haystack = METHODOLOGY_ACADEMIC_HAYSTACKS.get(item.doc.id) ?? '';
-        return engine.isTextMatch(haystack, normalizedQuery, {
-          mode: 'orthographic',
-          orthographicRules: resolvedRules,
-        });
+        const entry = METHODOLOGY_ACADEMIC_HAYSTACKS.get(item.doc.id);
+        if (!entry) return false;
+        return (
+          engine.isTextMatch(entry.raw, normalizedQuery, {
+            mode: 'orthographic',
+            orthographicRules: resolvedRules,
+          }) ||
+          engine.isTextMatch(entry.spaced, normalizedQuery, {
+            mode: 'orthographic',
+            orthographicRules: resolvedRules,
+          })
+        );
       });
     }
   }

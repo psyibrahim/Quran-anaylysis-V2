@@ -482,6 +482,7 @@ export interface GroupAndClassifyInput {
   orthographicRules?: Partial<OrthographicRulesConfig>;
   mushafRasmRules?: Partial<MushafRasmRulesConfig>;
   boundaryMode?: SearchBoundaryMode;
+  termBoundaryModes?: SearchBoundaryMode[];
   reading?: QuranReading;
   ayahMetaMap?: Map<string, AyahMetaLookupEntry>;
   excludedForms?: Set<string>;
@@ -569,6 +570,7 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
     orthographicRules,
     mushafRasmRules,
     boundaryMode,
+    termBoundaryModes,
     ayahMetaMap,
     excludedForms = new Set<string>(),
     excludedOccurrenceIds = new Set<string>(),
@@ -591,7 +593,10 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
       match.rawMatchStart,
       match.rawMatchEnd
     );
-    const cacheKey = `${surfaceSpan.surfaceForm}|${match.matchedSlice}|${match.query}|${effectiveBoundaryMode}`;
+    const termIndex = typeof match.termIndex === 'number' ? match.termIndex : 0;
+    const matchBoundaryMode: SearchBoundaryMode =
+      termBoundaryModes?.[termIndex] ?? effectiveBoundaryMode;
+    const cacheKey = `${surfaceSpan.surfaceForm}|${match.matchedSlice}|${match.query}|${matchBoundaryMode}`;
     let classification = classificationCache.get(cacheKey);
     if (!classification) {
       classification = classifyMatchWithEngine(
@@ -600,14 +605,13 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
         mode,
         orthographicRules,
         mushafRasmRules,
-        effectiveBoundaryMode
+        matchBoundaryMode
       );
       classificationCache.set(cacheKey, classification);
     }
 
     const metaKey = `${match.surahNumber}:${match.ayahNumber}`;
     const meta = ayahMetaMap?.get(metaKey);
-    const termIndex = typeof match.termIndex === 'number' ? match.termIndex : 0;
 
     const classified: ClassifiedOccurrence = {
       id: buildOccurrenceId(match),

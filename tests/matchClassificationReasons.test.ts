@@ -180,8 +180,8 @@ test('5. mushaf_rasm accepts boundaryMode="ends_at_word_boundary" and remains ba
     rasmRules,
     'ends_at_word_boundary'
   );
-  assert.ok(classifiedDefault.reasonIds.length > 0);
-  assert.ok(classifiedBoundary.reasonIds.length > 0);
+  assert.deepEqual(classifiedDefault.reasonIds, ['rasm_harakat_ignored']);
+  assert.deepEqual(classifiedBoundary.reasonIds, ['rasm_harakat_ignored']);
 
   const groupedDefault = groupAndClassifyMatches({
     matches: res.matches,
@@ -196,6 +196,9 @@ test('5. mushaf_rasm accepts boundaryMode="ends_at_word_boundary" and remains ba
   });
   assert.equal(groupedDefault.stats.totalMatchesBefore, res.matches.length);
   assert.equal(groupedBoundary.stats.totalMatchesBefore, res.matches.length);
+  assert.deepEqual(groupedBoundary.forms[0].occurrences[0].classification.reasonIds, [
+    'rasm_harakat_ignored',
+  ]);
 });
 
 test('6. Simplified rasm_harakat_ignored fallback condition emits rasm_harakat_ignored without rasm_dagger_alif on harakat-only diff', () => {
@@ -224,4 +227,35 @@ test('6. Simplified rasm_harakat_ignored fallback condition emits rasm_harakat_i
   );
   assert.deepEqual(classified.reasonIds, ['rasm_harakat_ignored']);
   assert.equal(classified.reasonIds.includes('rasm_dagger_alif'), false);
+});
+
+test('7. groupAndClassifyMatches supports per-term termBoundaryModes for multi-term "/" queries with exact reasonIds', () => {
+  const rasmRules = {
+    ...DEFAULT_MUSHAF_RASM_RULES,
+    unifyAlef: true,
+    matchScope: 'partial' as const,
+  };
+  const multiRes = engine.search('الرحمن / حمد', {
+    mode: 'mushaf_rasm',
+    reading: 'hafs',
+    surahFilter: [1],
+    mushafRasmRules: rasmRules,
+  });
+  assert.ok(multiRes.matches.length >= 2);
+
+  const grouped = groupAndClassifyMatches({
+    matches: multiRes.matches,
+    mode: 'mushaf_rasm',
+    mushafRasmRules: rasmRules,
+    boundaryMode: 'none',
+    termBoundaryModes: multiRes.parsedQuery.termBoundaryModes,
+  });
+
+  const allOccs = grouped.forms.flatMap(f => f.occurrences);
+  const rahmanOcc = allOccs.find(o => o.termIndex === 0);
+  const hamdOcc = allOccs.find(o => o.termIndex === 1);
+  assert.ok(rahmanOcc, 'Expected termIndex 0 occurrence (الرحمن)');
+  assert.ok(hamdOcc, 'Expected termIndex 1 occurrence (حمد)');
+  assert.deepEqual(rahmanOcc.classification.reasonIds, ['rasm_dagger_alif', 'rasm_unify_alef']);
+  assert.deepEqual(hamdOcc.classification.reasonIds, ['rasm_harakat_ignored']);
 });

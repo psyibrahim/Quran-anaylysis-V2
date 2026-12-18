@@ -476,12 +476,12 @@ npm.cmd run build
   - `wave2MatchedLemmasProvenance`: **4/4 ناجح**.
   - `l5CanonicalLemmaCollisionsAndIdempotency`: **13/13 ناجح**.
   - `unifiedSearchCore`: **18/18 ناجح**.
-- **الاستثناءات المؤجلة المستقلة عن الموجة الثانية:** مسجّلة ومفصولة بوضوح في `KNOWN_ISSUES.md` (القسم 6: `searchExactHighlight.test.ts` #7 [أُغلق 2026-12-18]، و`wordAndUnitConsistency.test.ts` #3، و`letterClassificationAndLaamAlif.test.ts`).
+- **الاستثناءات المؤجلة المستقلة عن الموجة الثانية:** مسجّلة ومفصولة بوضوح في `KNOWN_ISSUES.md` (القسم 6: `searchExactHighlight.test.ts` #7 [أُغلق 2026-12-18]، و`letterClassificationAndLaamAlif.test.ts` [تم التحقق من اجتيازه 2026-12-18]، و`wordAndUnitConsistency.test.ts` #3 المفتوح).
 
 ### 14.3 إغلاق إصلاحات موجة محرك البحث الموحّد وفلاتر النص (2026-12-18)
 - **الحالة:** أُغلقت **البنود الثمانية** لموجة إصلاحات محرك البحث الموحّد وفلاتر النص القرآني بتاريخ **2026-12-18** (التفاصيل الكاملة في `KNOWN_ISSUES.md`، القسم 8)، وتبقى مرحلة **«إعادة التصميم» لم تبدأ** بعد.
-- **نطاق الإصلاحات الثمانية:** توحيد محلل الاستعلام `/` (`queryParser`)، ومصدر حالة البحث الموحد (`unifiedSearchStore` و`surah_lab_active_search_mode_v1`)، ودقة أسباب التصنيف (`classifyMatchWithEngine`)، وعقد `maxReturnedMatches` مع `termResults[].matches`، وفلاتر النص القرآني النشطة في المكونات الخمسة، وتوحيد منطق المطابقة في `verseWordBreakdownEngine`، وحوكمة الاستثناءات العثمانية وكاش `orthoCache` عبر `serializeNormalizationRulesSignature`، وإغلاق حالة `tests/searchExactHighlight.test.ts` #7.
-- **التحقق في جولة الإغلاق:** اجتاز `tests/searchExactHighlight.test.ts` (**10/10** مع تحقق `matchSpans` داخل `src/search/wordComparisonUnified.ts`)، واجتازت حزمة اختبارات البحث والمقارنة (`searchExactHighlight`، `wordComparatorMultiQueryAndPhrases`، `frequencyComparison`، `wordFrequencies`، `unifiedSearchCore`)، واجتاز `npx tsc --noEmit` دون أخطاء، بينما بقيت نتائج البنود السابقة موثقة بحسب سجلات كل إصلاح.
+- **نطاق الإصلاحات الثمانية:** توحيد محلل الاستعلام `/` (`queryParser`) وحفظ `termBoundaryModes` لكل مقطع ومعالجة فواصل النصوص الأكاديمية مثل `جينسن / الشرطة المائلة` وتمرير `termBoundaryModes` في `QuranReader` ← `groupAndClassifyMatches`، ومصدر حالة البحث الموحد (`unifiedSearchStore` و`surah_lab_active_search_mode_v1`)، ودقة أسباب التصنيف (`classifyMatchWithEngine`)، وعقد `maxReturnedMatches` مع `termResults[].matches`، وفلاتر النص القرآني النشطة في المكونات الخمسة، وتوحيد منطق المطابقة في `verseWordBreakdownEngine` (حفص وورش)، وحوكمة الاستثناءات العثمانية وكاش `orthoCache` عبر `serializeNormalizationRulesSignature`، وإغلاق حالة `tests/searchExactHighlight.test.ts` #7.
+- **التحقق في جولة المراجعة الشاملة:** اجتازت حزمة الاختبارات المركزية للبنود الثمانية (**12 ملفاً / 88 اختباراً، 0 فاشل**)، واجتاز `npx tsc --noEmit` (**0 أخطاء**) و`npx vite build`، وشُغّلت كافة ملفات الاختبار في المشروع (**176 ملفاً: 158 ملفاً مجتازاً بالكامل، و18 ملفاً بإخفاقات قديمة/خارج نطاق البحث موثقة في `KNOWN_ISSUES.md`، بـ 1,276 ناجحاً من أصل 1,304 و0 تراجعات**).
 
 ---
 

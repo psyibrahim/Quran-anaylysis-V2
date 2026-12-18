@@ -170,12 +170,16 @@ export const LettersLabInfoModal: React.FC<LettersLabInfoModalProps> = ({ isOpen
     const parsed = parseSearchQuery(searchQuery);
     if (parsed.kind === 'invalid') return [];
     const engine = getSharedSearchEngine();
+    const prosePunctRe = /[\u2010-\u2015()[\]{}«»"':;،؛,.!?؟/]+/g;
+    const matchField = (field: string) =>
+      engine.isTextMatch(field, searchQuery, { mode: 'orthographic' }) ||
+      engine.isTextMatch(field.replace(prosePunctRe, ' '), searchQuery, { mode: 'orthographic' });
     return glossaryItems.filter(item => {
       const matchCentral =
-        engine.isTextMatch(item.term, searchQuery, { mode: 'orthographic' }) ||
-        engine.isTextMatch(item.category, searchQuery, { mode: 'orthographic' }) ||
-        engine.isTextMatch(item.definition, searchQuery, { mode: 'orthographic' }) ||
-        engine.isTextMatch(item.example, searchQuery, { mode: 'orthographic' });
+        matchField(item.term) ||
+        matchField(item.category) ||
+        matchField(item.definition) ||
+        matchField(item.example);
       if (matchCentral) return true;
       // Preserve Latin/technical code matching across `/` terms
       return parsed.terms.some(term => {

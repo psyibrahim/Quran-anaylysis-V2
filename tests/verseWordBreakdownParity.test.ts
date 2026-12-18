@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import kufiCorpusData from '../src/data/quranCorpus.json';
+import warshCorpusData from '../src/data/madani/quranCorpus_madani.json';
 import { QuranAyah } from '../src/types';
 import {
   DEFAULT_MUSHAF_RASM_RULES,
@@ -26,11 +27,13 @@ interface RawCorpusSurah {
 }
 
 const kufiCorpus = kufiCorpusData as RawCorpusSurah[];
+const warshCorpus = warshCorpusData as RawCorpusSurah[];
 const engine = getSharedSearchEngine();
 
-function getSurahAyahs(surahNumber: number): QuranAyah[] {
-  const surah = kufiCorpus.find(s => s.number === surahNumber);
-  assert.ok(surah, `Surah ${surahNumber} must exist in corpus`);
+function getSurahAyahs(surahNumber: number, reading: 'hafs' | 'warsh' = 'hafs'): QuranAyah[] {
+  const corpus = reading === 'warsh' ? warshCorpus : kufiCorpus;
+  const surah = corpus.find(s => s.number === surahNumber);
+  assert.ok(surah, `Surah ${surahNumber} must exist in ${reading} corpus`);
   return surah.ayahs.map(a => ({
     number: a.numberInSurah,
     numberInSurah: a.numberInSurah,
@@ -333,5 +336,48 @@ test('3. Mushaf Rasm single-term parity with engine.search across partial and un
         `${cfg.label} parity failed for query "${query}"`
       );
     }
+  }
+});
+
+test('4. Warsh corpus & multi-term "/" trailing-space parity with engine.search across orthographic and mushaf_rasm', () => {
+  const warshAlImran = getSurahAyahs(3, 'warsh');
+  const orthoPartial = { ...DEFAULT_ORTHOGRAPHIC_RULES, matchScope: 'partial' as const };
+  const rasmPartial = { ...DEFAULT_MUSHAF_RASM_RULES, unifyAlef: true, matchScope: 'partial' as const };
+
+  const orthoIdx = indexSurahForWordBreakdown(warshAlImran, {
+    searchMode: 'orthographic',
+    orthographicRules: orthoPartial,
+  });
+  const rasmIdx = indexSurahForWordBreakdown(warshAlImran, {
+    searchMode: 'mushaf_rasm',
+    mushafRasmRules: rasmPartial,
+  });
+
+  for (const query of ['الله', 'ٱلله', 'الله/قال ', 'الله /قال', 'الله /قال ']) {
+    const engineOrtho = engine.search(query, {
+      mode: 'orthographic',
+      reading: 'warsh',
+      surahFilter: [3],
+      orthographicRules: orthoPartial,
+    });
+    const breakdownOrtho = evaluateWordBreakdownQuery(orthoIdx, query, 'partial');
+    assert.deepEqual(
+      collectBreakdownWordSet(breakdownOrtho),
+      collectEngineWordSet(engineOrtho),
+      `warsh orthographic parity failed for "${query}"`
+    );
+
+    const engineRasm = engine.search(query, {
+      mode: 'mushaf_rasm',
+      reading: 'warsh',
+      surahFilter: [3],
+      mushafRasmRules: rasmPartial,
+    });
+    const breakdownRasm = evaluateWordBreakdownQuery(rasmIdx, query, 'partial');
+    assert.deepEqual(
+      collectBreakdownWordSet(breakdownRasm),
+      collectEngineWordSet(engineRasm),
+      `warsh mushaf_rasm parity failed for "${query}"`
+    );
   }
 });

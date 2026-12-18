@@ -246,10 +246,24 @@ describe('Local Text Filters Normalization & Orthographic Rules Contract', () =>
       );
     });
 
-    test('preserves statusFilter and OR slash operator', () => {
+    test('preserves statusFilter and OR slash operator (compact and spaced)', () => {
       const orRes = filterMethodologyCatalog('جينسن/الشرطة المائلة', 'all');
       assert.ok(orRes.some((i) => i.doc.id === 'room-similarity'));
+      assert.ok(orRes.some((i) => i.doc.id === 'room-sahaba-clusters'));
       assert.ok(orRes.some((i) => i.doc.id === 'unified-search-methodology'));
+
+      const spacedOrRes = filterMethodologyCatalog('جينسن / الشرطة المائلة', 'all');
+      assert.ok(spacedOrRes.some((i) => i.doc.id === 'room-similarity'));
+      assert.ok(spacedOrRes.some((i) => i.doc.id === 'room-sahaba-clusters'));
+      assert.ok(spacedOrRes.some((i) => i.doc.id === 'unified-search-methodology'));
+
+      const mixedOrRes = filterMethodologyCatalog('guiraud / جينسن ', 'all');
+      assert.ok(mixedOrRes.some((i) => i.doc.id === 'room-lexical-richness'));
+      assert.ok(mixedOrRes.some((i) => i.doc.id === 'room-similarity'));
+
+      assert.deepEqual(filterMethodologyCatalog('/', 'all'), []);
+      assert.deepEqual(filterMethodologyCatalog('جينسن/', 'all'), []);
+      assert.deepEqual(filterMethodologyCatalog('/جينسن', 'all'), []);
 
       const statusRes = filterMethodologyCatalog('', 'partial');
       assert.ok(statusRes.every((i) => i.doc.status === 'partial'));

@@ -140,11 +140,15 @@ export const ToolGuideModal: React.FC = () => {
     if (toolSearchParsed.kind === 'invalid') return [];
     const engine = getSharedSearchEngine();
     const ortho = { mode: 'orthographic' as const };
+    const prosePunctRe = /[\u2010-\u2015()[\]{}«»"':;،؛,.!?؟/]+/g;
+    const matchField = (field: string) =>
+      engine.isTextMatch(field, toolSearchQuery, ortho) ||
+      engine.isTextMatch(field.replace(prosePunctRe, ' '), toolSearchQuery, ortho);
     return allAvailableTools.filter(t =>
-      engine.isTextMatch(t.title, toolSearchQuery, ortho) ||
-      engine.isTextMatch(t.category, toolSearchQuery, ortho) ||
-      engine.isTextMatch(t.subtitle, toolSearchQuery, ortho) ||
-      (t.badgeText && engine.isTextMatch(t.badgeText, toolSearchQuery, ortho))
+      matchField(t.title) ||
+      matchField(t.category) ||
+      matchField(t.subtitle) ||
+      (t.badgeText && matchField(t.badgeText))
     );
   }, [allAvailableTools, toolSearchQuery, toolSearchParsed]);
 
