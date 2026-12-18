@@ -123,8 +123,8 @@ test('3. اختيار الصنف الصحيح في QuranReader.tsx لجميع ت
 
 test('4. عدم تغيير النص المعروض أو خرائط UTF-16 في dotlessDisplay.ts مع خلو حالة الدمج من الشدة وZWJ', () => {
   const samples: Array<{ raw: string; targetWord: string; expectedMapped: string }> = [
-    { raw: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ', targetWord: 'ٱللَّهِ', expectedMapped: 'ٱلله' },
-    { raw: 'وَٱللَّهُ عَلِيمٌ حَكِيمٌ', targetWord: 'وَٱللَّهُ', expectedMapped: 'وٱلله' },
+    { raw: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ', targetWord: 'ٱللَّهِ', expectedMapped: 'الله' },
+    { raw: 'وَٱللَّهُ عَلِيمٌ حَكِيمٌ', targetWord: 'وَٱللَّهُ', expectedMapped: 'والله' },
     { raw: 'وَلِلَّهِ مُلْكُ ٱلسَّمَٰوَٰتِ', targetWord: 'وَلِلَّهِ', expectedMapped: 'ولله' },
     { raw: 'لِءَادَمَ ٱسْجُدُوا۟', targetWord: 'لِءَادَمَ', expectedMapped: 'لءادم' },
   ];

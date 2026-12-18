@@ -645,8 +645,8 @@ describe('Statistical Standards Lab Polish: Hide Tashkeel, Fonts, Zoom & Corpus 
 
     // Specific verification of structural Rasm preservation + U+06E1 removal
     assert.equal(formatLabQuranDisplayText('آلِ عِمۡرَانَ', true), 'آل عمران');
-    assert.equal(formatLabQuranDisplayText('سُورَةُ ٱلفَاتِحَةِ', true), 'سورة ٱلفاتحة');
-    assert.equal(formatLabQuranDisplayText('لَا إِلَٰهَ إِلَّا ٱللَّهُ', true), 'لا إله إلا ٱلله');
+    assert.equal(formatLabQuranDisplayText('سُورَةُ ٱلفَاتِحَةِ', true), 'سورة الفاتحة');
+    assert.equal(formatLabQuranDisplayText('لَا إِلَٰهَ إِلَّا ٱللَّهُ', true), 'لا إله إلا الله');
     assert.equal(formatLabQuranDisplayText('سُورَةُ المَائـِدَةِ', true), 'سورة المائـدة');
 
     // Non-destructiveness: toggling off returns exact raw text untouched
@@ -703,10 +703,10 @@ describe('Statistical Standards Lab Polish: Hide Tashkeel, Fonts, Zoom & Corpus 
       assert.equal(getHideTashkeelSwitch().getAttribute('aria-checked'), 'true');
 
       // Live preview block & Laam-Alif sample button drop diacritics, raw input remains untouched
-      assert.equal(getPreviewBox().textContent.trim(), 'قل هو ٱلله أحد ٱلله ٱلصمد');
+      assert.equal(getPreviewBox().textContent.trim(), 'قل هو الله أحد الله الصمد');
       assert.equal(FORBIDDEN_RESIDUAL_DIACRITIC_REGEX.test(getPreviewBox().textContent), false);
       assert.equal(getPreviewInput().value, 'قُلْ هُوَ ٱللَّهُ أَحَدٌ ٱللَّهُ ٱلصَّمَدُ');
-      assert.ok(container.textContent.includes('لا إله إلا ٱلله'));
+      assert.ok(container.textContent.includes('لا إله إلا الله'));
 
       // Check statistical counts remain invariant under Dotless when toggling hideTashkeel
       const dotlessTotalHidden = getTotalMatch();

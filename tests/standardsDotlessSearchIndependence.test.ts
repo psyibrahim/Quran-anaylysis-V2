@@ -1039,7 +1039,7 @@ test('7. Regression fixes: waqf/space boundary, shaddah gemination start offset,
   });
   assert.equal(
     disp2_45.text.slice(mapped2_45.rawStart, mapped2_45.rawEnd),
-    'ٱلصلوة',
+    'الصلوة',
     'Stripped highlight slice must have zero trailing space'
   );
 

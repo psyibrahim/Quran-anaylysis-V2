@@ -150,12 +150,12 @@ test('3. إزالة التشكيل والضبط وعلامات الوقف وال
   assert.equal(canonicalStrip.removeDots, false);
   assert.equal(canonicalStrip.stripTashkeel, true);
 
-  // البقرة 2:2 — إزالة علامتي الوقف المتعانقتين (ۛ) والميم السفلية (ۭ) والألف الخنجرية (ٰ) مع حفظ ٱ ومنع الفراغات المزدوجة
+  // البقرة 2:2 — إزالة علامتي الوقف المتعانقتين (ۛ) والميم السفلية (ۭ) والألف الخنجرية (ٰ) وتحويل ٱ إلى ا ومنع الفراغات المزدوجة
   const ayah2 = baqarahHafs[1].textUthmani;
   const strippedAyah2 = transformQuranTextForDisplay(ayah2, canonicalStrip).text;
-  assert.equal(strippedAyah2, 'ذلك ٱلكتب لا ريب فيه هدى للمتقين');
+  assert.equal(strippedAyah2, 'ذلك الكتب لا ريب فيه هدى للمتقين');
 
-  // البقرة 2:9 و 2:5 — إزالة الصفر المستدير (۟) من ءَامَنُوا۟ وأُو۟لَٰٓئِكَ والمدة (ٓ)
+  // البقرة 2:9 و 2:5 — إزالة الصفر المستدير (۟) من ءَامَنُوا۟ وأُو۟لَٰٓئِكَ والمدة (ٓ) وتحويل ٱ إلى ا
   const ayah9 = baqarahHafs[8].textUthmani;
   const strippedAyah9 = transformQuranTextForDisplay(ayah9, canonicalStrip).text;
   assert.ok(strippedAyah9.includes('ءامنوا'), 'حذف الصفر المستدير ۟ فوق الألف الأخيرة في ءَامَنُوا۟');
@@ -163,7 +163,7 @@ test('3. إزالة التشكيل والضبط وعلامات الوقف وال
 
   const ayah5 = baqarahHafs[4].textUthmani;
   const strippedAyah5 = transformQuranTextForDisplay(ayah5, canonicalStrip).text;
-  assert.equal(strippedAyah5, 'أولئك على هدى من ربهم وأولئك هم ٱلمفلحون', 'حذف ۟ و ۭ و ۖ و ٓ و ٰ دون فراغ مزدوج مع حفظ ٱ');
+  assert.equal(strippedAyah5, 'أولئك على هدى من ربهم وأولئك هم المفلحون', 'حذف ۟ و ۭ و ۖ و ٓ و ٰ وتحويل ٱ إلى ا دون فراغ مزدوج');
 
   // البقرة 2:258 — إزالة الصفر المستطيل القائم (۠) من أَنَا۠
   const ayah258 = baqarahHafs[257].textUthmani;
@@ -192,7 +192,7 @@ test('3. إزالة التشكيل والضبط وعلامات الوقف وال
   const ayah245 = baqarahHafs[244].textUthmani;
   assert.ok(transformQuranTextForDisplay(ayah245, canonicalStrip).text.includes('ويبصط'));
   const ayah37Tur = turHafs[36].textUthmani;
-  assert.ok(transformQuranTextForDisplay(ayah37Tur, canonicalStrip).text.includes('ٱلمصيطرون'));
+  assert.ok(transformQuranTextForDisplay(ayah37Tur, canonicalStrip).text.includes('المصيطرون'));
 
   // هود 11:41 و يوسف 12:11 و فصلت 41:44 — إزالة الإمالة ۪ والإشمام ۫ والتسهيل ۬
   assert.ok(transformQuranTextForDisplay(hudHafs[40].textUthmani, canonicalStrip).text.includes('مجرىها'));
@@ -236,7 +236,7 @@ test('4 & 5. مصفوفة الحالات المجمعة: غير منقوط (مع
     removeDots: true,
     stripTashkeel: true,
   }).text;
-  assert.equal(dotlessNoTashkeel, 'ٮسم ٱلله ٱلرحمں ٱلرحىم');
+  assert.equal(dotlessNoTashkeel, 'ٮسم الله الرحمں الرحىم');
 
   // الحالة ب: معيار غير الفئات غير المنقوطة يجبر removeDots=false حتى مع وجود تفضيل سابق
   const hamzaNoTashkeel = resolveEffectiveDisplayOptions(INDEPENDENT_HAMZA_PROFILE, {
@@ -245,7 +245,7 @@ test('4 & 5. مصفوفة الحالات المجمعة: غير منقوط (مع
   });
   assert.equal(
     transformQuranTextForDisplay(rawBasmalah, hamzaNoTashkeel).text,
-    'بسم ٱلله ٱلرحمن ٱلرحيم'
+    'بسم الله الرحمن الرحيم'
   );
 });
 
@@ -372,8 +372,8 @@ test('9. دقة إحداثيات UTF-16 لتظليل البحث عند اجتم�
 
   assert.equal(
     transformed.text.slice(mapped.rawStart, mapped.rawEnd),
-    'ٱلمڡلحوں',
-    'تظل حدود تظليل نتائج البحث متطابقة بعد إزالة التشكيل وتحويل النون و ئ -> ىٔ'
+    'المڡلحوں',
+    'تظل حدود تظليل نتائج البحث متطابقة بعد إزالة التشكيل وتحويل ٱ إلى ا وتحويل النون و ئ -> ىٔ'
   );
 
   // التحقق من بقاء الوحدات الإحصائية وعدد الكلمات مستقلة تماماً عن خيارات العرض
@@ -456,7 +456,7 @@ test('11. فحص شامل لجميع آيات القرآن الكريم في ح�
     'src/data/madani/quranCorpus_madani.json',
   ];
 
-  const preservedStructuralChars = ['\u0671', '\u0621', '\u0622', '\u0623', '\u0624', '\u0625', '\u0626'];
+  const preservedStructuralChars = ['\u0621', '\u0622', '\u0623', '\u0624', '\u0625', '\u0626'];
   const expectedNonAttachedKashida: Record<string, number> = {
     'src/data/quranCorpus.json': 0,
     'src/data/madani/quranCorpus_madani.json': 3,
@@ -469,6 +469,8 @@ test('11. فحص شامل لجميع آيات القرآن الكريم في ح�
 
     let rawStructuralCount = 0;
     let outStructuralCount = 0;
+    let rawAlifPlusWaslaCount = 0;
+    let outPlainAlifCount = 0;
     let rawNonHamzaKashidaCount = 0;
     let outKashidaCount = 0;
 
@@ -520,6 +522,14 @@ test('11. فحص شامل لجميع آيات القرآن الكريم في ح�
           `ظهرت مسافة طرفية شاذة في ${relPath} (${s.number}:${a.numberInSurah})`
         );
 
+        assert.equal(
+          result.includes('\u0671'),
+          false,
+          `بقيت ألف وصل U+0671 في ${relPath} (${s.number}:${a.numberInSurah})`
+        );
+        rawAlifPlusWaslaCount += (rawText.split('\u0627').length - 1) + (rawText.split('\u0671').length - 1);
+        outPlainAlifCount += result.split('\u0627').length - 1;
+
         for (const mark of preservedStructuralChars) {
           rawStructuralCount += rawText.split(mark).length - 1;
           outStructuralCount += result.split(mark).length - 1;
@@ -540,6 +550,11 @@ test('11. فحص شامل لجميع آيات القرآن الكريم في ح�
       }
     }
 
+    assert.equal(
+      outPlainAlifCount,
+      rawAlifPlusWaslaCount,
+      `تحويل 100% من ألف الوصل U+0671 إلى ألف مجردة U+0627 دون فقد أو زيادة في ${relPath}`
+    );
     assert.equal(
       outStructuralCount,
       rawStructuralCount,
@@ -589,23 +604,23 @@ test('12. إزالة الألف الخنجرية (U+0670) وعلامات الم�
 
   assert.equal(
     transformQuranTextForDisplay(fatihahHafs[0].textUthmani.replace(/^\uFEFF/, ''), stripOnly).text,
-    'بسم ٱلله ٱلرحمن ٱلرحيم'
+    'بسم الله الرحمن الرحيم'
   );
   assert.equal(
     transformQuranTextForDisplay(fatihahHafs[3].textUthmani, stripOnly).text,
-    'ملك يوم ٱلدين'
+    'ملك يوم الدين'
   );
   assert.equal(
     transformQuranTextForDisplay(fatihahHafs[5].textUthmani, stripOnly).text,
-    'ٱهدنا ٱلصرط ٱلمستقيم'
+    'اهدنا الصرط المستقيم'
   );
   assert.equal(
     transformQuranTextForDisplay(fatihahHafs[6].textUthmani, stripOnly).text,
-    'صرط ٱلذين أنعمت عليهم غير ٱلمغضوب عليهم ولا ٱلضالين'
+    'صرط الذين أنعمت عليهم غير المغضوب عليهم ولا الضالين'
   );
   assert.ok(
-    transformQuranTextForDisplay(baqarahHafs[71].textUthmani, stripOnly).text.includes('فٱدرتم'),
-    'حذف الخنجرية U+0670 والهمزة الضبطية U+0654 في 2:72'
+    transformQuranTextForDisplay(baqarahHafs[71].textUthmani, stripOnly).text.includes('فادرتم'),
+    'حذف الخنجرية U+0670 والهمزة الضبطية U+0654 وتحويل ٱ إلى ا في 2:72'
   );
   assert.ok(
     transformQuranTextForDisplay(qalamHafs[0].textUthmani, stripOnly).text.startsWith('ن '),
@@ -646,10 +661,10 @@ test('12. إزالة الألف الخنجرية (U+0670) وعلامات الم�
     'ورش 7:122: إزالة ۬ و ٰ من ءَاٰ۬مَنتُم'
   );
 
-  // اختبار المدة العلوية الصغيرة U+06E4 وخريطة الإزاحة UTF-16
+  // اختبار المدة العلوية الصغيرة U+06E4 وتحويل ٱ إلى ا وخريطة الإزاحة UTF-16
   const synthetic = 'قَ\u06E4الَ ذَ\u0670لِكَ ٱل\u0653كِتَ\u0670بُ';
   const trSynthetic = transformQuranTextForDisplay(synthetic, stripOnly);
-  assert.equal(trSynthetic.text, 'قال ذلك ٱلكتب');
+  assert.equal(trSynthetic.text, 'قال ذلك الكتب');
   const wordStart = synthetic.indexOf('ذَ\u0670لِكَ');
   const wordEnd = wordStart + 'ذَ\u0670لِكَ'.length;
   const mappedSynthetic = trSynthetic.mapSpan({ rawStart: wordStart, rawEnd: wordEnd });
@@ -664,7 +679,7 @@ test('12. إزالة الألف الخنجرية (U+0670) وعلامات الم�
   assert.equal(rawSample, rawSnapshot);
   assert.deepEqual(analyzeTextWithStandard(rawSample, BASELINE_STANDARD_PROFILE), statsBefore);
   assert.deepEqual(tokenizeOriginalQuranWords(rawSample), wordsBefore);
-  assert.equal(strippedSample.text, 'ذلك ٱلكتب لا ريب فيه هدى للمتقين');
+  assert.equal(strippedSample.text, 'ذلك الكتب لا ريب فيه هدى للمتقين');
   assert.equal(tokenizeOriginalQuranWords(strippedSample.text).length, wordsBefore.length);
 });
 
@@ -685,10 +700,10 @@ test('13. حذف علامتي الهمزة الضبطيتين (U+0654 و U+0655)
   assert.ok(getWord('src/data/quranCorpus.json', 2, 33).text.includes('يادم'), 'حفص 2:33: يَٰٓـَٔادَمُ ← يادم');
   assert.ok(getWord('src/data/quranCorpus.json', 2, 39).text.includes('بايتنا'), 'حفص 2:39: بِـَٔايَٰتِنَآ ← بايتنا');
   assert.ok(getWord('src/data/quranCorpus.json', 2, 65).text.includes('خسين'), 'حفص 2:65: خَٰسِـِٔينَ ← خسين');
-  assert.ok(getWord('src/data/quranCorpus.json', 2, 71).text.includes('ٱلن'), 'حفص 2:71: ٱلْـَٰٔنَ ← ٱلن');
+  assert.ok(getWord('src/data/quranCorpus.json', 2, 71).text.includes('الن'), 'حفص 2:71: ٱلْـَٰٔنَ ← الن');
   assert.ok(getWord('src/data/quranCorpus.json', 10, 51).text.includes('ءالن'), 'حفص 10:51: ءَآلْـَٰٔنَ ← ءالن');
   assert.ok(getWord('src/data/quranCorpus.json', 2, 189).text.includes('يسلونك'), 'حفص 2:189: يَسْـَٔلُونَكَ ← يسلونك');
-  assert.ok(getWord('src/data/quranCorpus.json', 2, 72).text.includes('فٱدرتم'), 'حفص 2:72: فَٱدَّٰرَْٰٔتُمْ ← فٱدرتم');
+  assert.ok(getWord('src/data/quranCorpus.json', 2, 72).text.includes('فادرتم'), 'حفص 2:72: فَٱدَّٰرَْٰٔتُمْ ← فادرتم');
 
   // 2) ورش: U+0654 بعد كشيدة مزدوجة ومفردة (بعد U+064A وبعد U+06D2)
   assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 2, 30).text.includes('أنبونے'), 'ورش 2:30: أَنۢبِــُٔونِے ← أنبونے');
@@ -717,7 +732,7 @@ test('13. حذف علامتي الهمزة الضبطيتين (U+0654 و U+0655)
   assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 62, 2).text.includes('الامين'), 'ورش 62:2: حذف الكشيدة مع ۧ');
   assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 75, 39).text.includes('يحي'), 'ورش 75:39: حذف الكشيدة مع ۧ');
 
-  // 5) حفظ الهمزة المستقلة (ء) والحوامل المهموزة (أ إ ؤ ئ آ) وألف الوصل (ٱ) دون تحويل
+  // 5) حفظ الهمزة المستقلة (ء) والحوامل المهموزة (أ إ ؤ ئ آ) وتحويل ألف الوصل (ٱ) إلى ألف مجردة (ا)
   assert.ok(getWord('src/data/quranCorpus.json', 2, 34).text.includes('لءادم'), 'حفص 2:34: حفظ ء في لِءَادَمَ');
   assert.ok(getWord('src/data/quranCorpus.json', 2, 6).text.includes('سواء'), 'حفص 2:6: حفظ ء في سَوَآءٌ');
   assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 2, 71).text.includes('فادرءتم'), 'ورش 2:71: حفظ ء في فَادَّٰرَٰءْتُمْ');
@@ -726,7 +741,8 @@ test('13. حذف علامتي الهمزة الضبطيتين (U+0654 و U+0655)
   assert.ok(getWord('src/data/quranCorpus.json', 2, 5).text.includes('أولئك'), 'حفص 2:5: حفظ ئ دون تحويل');
   assert.ok(getWord('src/data/quranCorpus.json', 2, 3).text.includes('يؤمنون'), 'حفص 2:3: حفظ ؤ دون تحويل');
   assert.ok(getWord('src/data/quranCorpus.json', 1, 5).text.includes('إياك'), 'حفص 1:5: حفظ إ دون تحويل');
-  assert.ok(getWord('src/data/quranCorpus.json', 1, 1).text.includes('ٱلله'), 'حفص 1:1: حفظ ألف الوصل ٱ');
+  assert.ok(getWord('src/data/quranCorpus.json', 1, 1).text.includes('الله'), 'حفص 1:1: تحويل ألف الوصل ٱ إلى ا');
+  assert.equal(getWord('src/data/quranCorpus.json', 1, 1).text.includes('\u0671'), false, 'خلو حفص 1:1 من ٱ عند تعطيل التشكيل');
 
   // 6) دقة خريطة الإزاحة UTF-16 لتظليل كلمات تحوي كشيدة مفردة أو مزدوجة مع U+0654/U+0655
   const samples: Array<{ raw: string; token: string; expected: string }> = [
@@ -897,15 +913,15 @@ test('15. تجريد الشدة U+0651 الكامل في حفص وورش (بما
 
   // أمثلة مواضع لفظ الجلالة في حفص وورش (ألف منفصلة، ألف متصلة، بدون ألف، اللهم، وءالله)
   const samples: Array<[string, string]> = [
-    ['ٱللَّهُ', 'ٱلله'],
-    ['وَٱللَّهُ', 'وٱلله'],
-    ['بِٱللَّهِ', 'بٱلله'],
-    ['تَٱللَّهِ', 'تٱلله'],
-    ['فَٱللَّهُ', 'فٱلله'],
+    ['ٱللَّهُ', 'الله'],
+    ['وَٱللَّهُ', 'والله'],
+    ['بِٱللَّهِ', 'بالله'],
+    ['تَٱللَّهِ', 'تالله'],
+    ['فَٱللَّهُ', 'فالله'],
     ['لِلَّهِ', 'لله'],
     ['وَلِلَّهِ', 'ولله'],
     ['فَلِلَّهِ', 'فلله'],
-    ['ٱللَّهُمَّ', 'ٱللهم'],
+    ['ٱللَّهُمَّ', 'اللهم'],
     ['ءَآللَّهُ', 'ءالله'],
     ['اللَّهُ', 'الله'],
     ['وَاللَّهُ', 'والله'],
