@@ -81,23 +81,42 @@ describe('Phase 3: Responsive Layout Architecture & Screen Accommodation Suite',
     );
   });
 
-  it('3. QuranReader reserves 100% reading space on screens < 1280px and bounds resizable sidebar', () => {
-    // Persistent resizable sidebar only on xl (>= 1280px) and bounded to max-w-[46vw]
+  it('3. QuranReader sizes and toggles sidebar from measured container space without fixed 1280px lock', () => {
+    // Two-column layout observes actual container width via ResizeObserver (zoom-agnostic)
     assert.ok(
-      quranReaderContent.includes('hidden xl:block shrink-0 self-start relative min-w-0 max-w-[46vw]'),
-      'Sidebar must only be persistent on xl (>= 1280px) and bounded with min-w-0'
+      quranReaderContent.includes('new ResizeObserver(') &&
+      quranReaderContent.includes('ref={readingLayoutRef}') &&
+      quranReaderContent.includes('computeReaderSidebarLayout('),
+      'QuranReader must compute inline sidebar visibility and width from actual measured container width'
     );
 
-    // Reading canvas occupies 100% on < 1280px
+    // Persistent resizable sidebar is bounded safely with min-w-0 max-w-full and computed effectiveSidebarWidth
+    assert.ok(
+      quranReaderContent.includes('data-testid="reader-sidebar"') &&
+      quranReaderContent.includes('block shrink-0 self-start relative min-w-0 max-w-full [overflow-anchor:none]') &&
+      quranReaderContent.includes('width: `${effectiveSidebarWidth}px`'),
+      'Inline sidebar must be bounded with min-w-0 max-w-full and space-clamped effectiveSidebarWidth'
+    );
+
+    // Sidebar visibility must NOT rely on hardcoded hidden xl:block or 1280px matchMedia
+    assert.ok(
+      !quranReaderContent.includes('hidden xl:block') &&
+      !quranReaderContent.includes("matchMedia('(min-width: 1280px)')"),
+      'Right sidebar must not be gated by a fixed xl/1280px breakpoint'
+    );
+
+    // Reading canvas occupies 100% in fallback mode and flexible remaining width when inline
     assert.ok(
       quranReaderContent.includes('<main className="flex-1 w-full max-w-full min-w-0 space-y-4">'),
       'Reading canvas main column must have w-full max-w-full min-w-0'
     );
 
-    // Surah card top info header only renders when sidebar is hidden (< 1280px)
+    // Surah fallback card only renders when inline sidebar cannot fit, with direct drawer trigger
     assert.ok(
-      quranReaderContent.includes('<div className="xl:hidden bg-[#FBF9F2]'),
-      'Surah Information Card must show at top on screens < xl'
+      quranReaderContent.includes('{!hasActiveTextSearch && !canShowInlineSidebar && (') &&
+      quranReaderContent.includes('data-testid="reader-surah-fallback-card"') &&
+      quranReaderContent.includes('data-testid="fallback-open-analysis-btn"'),
+      'Surah Information Card must show in fallback mode with direct access to letters & stats drawer'
     );
 
     // Floating analysis launcher button was permanently removed per user requirement
@@ -105,10 +124,12 @@ describe('Phase 3: Responsive Layout Architecture & Screen Accommodation Suite',
       !quranReaderContent.includes('<div className="xl:hidden fixed bottom-6 left-5 z-30">'),
       'Floating analysis launcher button must be permanently removed per user request'
     );
+
+    // Analysis and search results drawers must open whenever inline sidebar cannot fit (even if xl: matches under CSS zoom)
     assert.ok(
-      quranReaderContent.includes('mobileDrawerOpen && (\n        <div className="fixed inset-0 z-50 xl:hidden">') ||
-      quranReaderContent.includes('className="fixed inset-0 z-50 xl:hidden">'),
-      'Analysis drawer sheet must be active on < xl screens'
+      quranReaderContent.includes('mobileDrawerOpen && !canShowInlineSidebar && (') &&
+      quranReaderContent.includes('resultsDrawerOpen && hasActiveTextSearch && !canShowInlineSidebar && ('),
+      'Drawer sheets must be gated on !canShowInlineSidebar rather than xl:hidden'
     );
   });
 

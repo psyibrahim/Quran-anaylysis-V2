@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import {
   ChevronRight,
   ChevronLeft,
@@ -18,6 +18,15 @@ import {
 } from 'lucide-react';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useTheme } from '../context/ThemeContext';
+import {
+  READER_SIDEBAR_DEFAULT_WIDTH,
+  READER_SIDEBAR_INLINE_MIN_CONTAINER_WIDTH,
+  READER_SIDEBAR_MAX_WIDTH,
+  READER_SIDEBAR_MIN_WIDTH,
+  READER_SIDEBAR_SEARCH_DEFAULT_WIDTH,
+  computeReaderSidebarLayout,
+  estimateInitialReaderContainerWidth,
+} from '../utils/readerSidebarLayout';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
 import { getEffectiveSurahsAndStats } from '../utils/statisticalStandardsIntegration';
 import { analyzeTextWithStandard, tokenizeOriginalQuranWords, tokenizeStatisticalUnits, isAnalyticalSplitActive, getTerminalCategories } from '../utils/statisticalStandardsEngine';
@@ -188,34 +197,62 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [customSidebarWidth, setCustomSidebarWidth] = useState<number | null>(null);
   const [resultsDrawerOpen, setResultsDrawerOpen] = useState(false);
-  const [isDesktopXl, setIsDesktopXl] = useState(() =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      ? window.matchMedia('(min-width: 1280px)').matches
-      : false
+  const readingLayoutRef = useRef<HTMLDivElement>(null);
+  const [layoutContainerWidth, setLayoutContainerWidth] = useState<number>(() =>
+    estimateInitialReaderContainerWidth()
   );
+  const canShowInlineSidebar =
+    layoutContainerWidth >= READER_SIDEBAR_INLINE_MIN_CONTAINER_WIDTH;
   const [panelJumpTarget, setPanelJumpTarget] = useState<{
     surahNumber: number;
     ayahNumber: number;
     nonce: number;
   } | null>(null);
 
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const mq = window.matchMedia('(min-width: 1280px)');
-    const syncDesktop = (matches: boolean) => {
-      setIsDesktopXl(matches);
-      if (matches) {
-        setResultsDrawerOpen(false);
-      }
-    };
-    syncDesktop(mq.matches);
-    const handler = (e: MediaQueryListEvent) => {
+  useLayoutEffect(() => {
+    const el = readingLayoutRef.current;
+    if (!el) return;
+
+    const updateWidth = (nextWidth?: number) => {
       if (!isMountedRef.current) return;
-      syncDesktop(e.matches);
+      const raw =
+        typeof nextWidth === 'number' && Number.isFinite(nextWidth)
+          ? nextWidth
+          : el.clientWidth || el.getBoundingClientRect().width;
+      // Ignore 0 widths emitted while the QuranReader tab is hidden via display:none
+      if (!Number.isFinite(raw) || raw <= 0) return;
+      const rounded = Math.round(raw);
+      setLayoutContainerWidth(prev => (prev === rounded ? prev : rounded));
     };
-    mq.addEventListener('change', handler);
-    return () => mq.removeEventListener('change', handler);
+
+    updateWidth();
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(entries => {
+        const entry = entries[0];
+        updateWidth(entry?.contentRect?.width);
+      });
+      ro.observe(el);
+    }
+
+    const onWindowResize = () => updateWidth();
+    window.addEventListener('resize', onWindowResize);
+    window.visualViewport?.addEventListener('resize', onWindowResize);
+
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', onWindowResize);
+      window.visualViewport?.removeEventListener('resize', onWindowResize);
+    };
   }, []);
+
+  useEffect(() => {
+    if (canShowInlineSidebar) {
+      setResultsDrawerOpen(false);
+      setMobileDrawerOpen(false);
+    }
+  }, [canShowInlineSidebar]);
 
   useEffect(() => {
     if (!resultsDrawerOpen) return;
@@ -230,12 +267,12 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
   }, [resultsDrawerOpen]);
 
   const handleToggleOrOpenResultsPanel = useCallback(() => {
-    if (isDesktopXl) {
+    if (canShowInlineSidebar) {
       setSidebarCollapsed(prev => !prev);
     } else {
       setResultsDrawerOpen(prev => !prev);
     }
-  }, [isDesktopXl]);
+  }, [canShowInlineSidebar]);
 
   const resetPanelSelectionsAndExclusions = useCallback(() => {
     setExcludedForms(new Set());
@@ -908,7 +945,19 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     [selectedReaderSurah, setSelectedReaderSurah]
   );
 
-  const activeSidebarWidth = customSidebarWidth ?? (hasActiveTextSearch ? 360 : 300);
+  const preferredSidebarWidth =
+    customSidebarWidth ??
+    (hasActiveTextSearch
+      ? READER_SIDEBAR_SEARCH_DEFAULT_WIDTH
+      : READER_SIDEBAR_DEFAULT_WIDTH);
+  const { effectiveSidebarWidth, maxInlineSidebarWidth } = useMemo(
+    () =>
+      computeReaderSidebarLayout({
+        containerWidth: layoutContainerWidth,
+        preferredSidebarWidth,
+      }),
+    [layoutContainerWidth, preferredSidebarWidth]
+  );
 
   const handleStartSidebarResize = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
@@ -918,12 +967,19 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
         resizeCleanupRef.current = null;
       }
       const startX = e.clientX;
-      const startWidth = activeSidebarWidth;
+      const startWidth = effectiveSidebarWidth;
+      const maxWidth =
+        maxInlineSidebarWidth > 0
+          ? maxInlineSidebarWidth
+          : READER_SIDEBAR_MAX_WIDTH;
 
       const onPointerMove = (moveEvent: PointerEvent) => {
         if (!isMountedRef.current) return;
         const delta = startX - moveEvent.clientX;
-        const clamped = Math.min(560, Math.max(280, startWidth + delta));
+        const clamped = Math.min(
+          maxWidth,
+          Math.max(READER_SIDEBAR_MIN_WIDTH, startWidth + delta)
+        );
         setCustomSidebarWidth(clamped);
       };
 
@@ -945,7 +1001,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       window.addEventListener('pointerup', onPointerUp);
       window.addEventListener('pointercancel', onPointerUp);
     },
-    [activeSidebarWidth]
+    [effectiveSidebarWidth, maxInlineSidebarWidth]
   );
 
   // Navigate to prev/next surah
@@ -1828,12 +1884,12 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                         type="button"
                         data-testid="results-panel-toggle-btn"
                         onClick={handleToggleOrOpenResultsPanel}
-                        aria-expanded={isDesktopXl ? !sidebarCollapsed : resultsDrawerOpen}
+                        aria-expanded={canShowInlineSidebar ? !sidebarCollapsed : resultsDrawerOpen}
                         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[5px] bg-[#1A5C5C] dark:bg-[#2B7470] hover:bg-[#144848] dark:hover:bg-[#235F5B] text-white text-[11px] font-bold cursor-pointer transition-colors"
                       >
                         <ListFilter className="w-3.5 h-3.5 shrink-0" />
                         <span>
-                          {isDesktopXl && !sidebarCollapsed
+                          {canShowInlineSidebar && !sidebarCollapsed
                             ? `إخفاء لوحة النتائج (${readerSearchData.groupedSummary.stats.totalFormsAfter})`
                             : `فتح لوحة النتائج (${readerSearchData.groupedSummary.stats.totalFormsAfter})`}
                         </span>
@@ -1910,13 +1966,23 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
         )}
       </div>
 
-      {/* 2. Main Two-Column Reading Layout: Right Sidebar (Desktop xl+) + Left Reading Canvas */}
-      <div className="flex flex-col xl:flex-row items-start gap-4 sm:gap-5 w-full max-w-full min-w-0">
+      {/* 2. Main Two-Column Reading Layout: Space-Aware Right Sidebar + Left Reading Canvas */}
+      <div
+        ref={readingLayoutRef}
+        data-testid="reader-layout-container"
+        data-sidebar-mode={canShowInlineSidebar ? 'inline' : 'fallback'}
+        className={`flex items-start gap-4 sm:gap-5 w-full max-w-full min-w-0 ${
+          canShowInlineSidebar ? 'flex-row' : 'flex-col'
+        }`}
+      >
         
-        {/* Right Sidebar (Desktop xl+): Collapsible & Resizable — Surah Info before search, Search Results Management Panel during search */}
-        {sidebarCollapsed ? (
+        {/* Right Sidebar (shown automatically whenever actual container space fits) */}
+        {canShowInlineSidebar && (sidebarCollapsed ? (
           !hasActiveTextSearch ? (
-            <aside className="hidden xl:flex flex-col items-center w-11 shrink-0 sticky top-20 self-start bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] py-2.5 gap-2.5">
+            <aside
+              data-testid="reader-sidebar-rail"
+              className="flex flex-col items-center w-11 shrink-0 sticky top-20 self-start bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] py-2.5 gap-2.5"
+            >
               <button
                 type="button"
                 onClick={() => setSidebarCollapsed(false)}
@@ -1930,10 +1996,11 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
           ) : null
         ) : (
           <aside
-            className={`hidden xl:block shrink-0 self-start relative min-w-0 max-w-[46vw] [overflow-anchor:none] ${
+            data-testid="reader-sidebar"
+            className={`block shrink-0 self-start relative min-w-0 max-w-full [overflow-anchor:none] ${
               hasActiveTextSearch ? '' : 'sticky top-20'
             }`}
-            style={{ width: `${activeSidebarWidth}px` }}
+            style={{ width: `${effectiveSidebarWidth}px` }}
           >
             {/* RTL Left-edge Drag Handle for Resizing Panel Width */}
             <div
@@ -1984,15 +2051,18 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
               renderSidebarContent(true)
             )}
           </aside>
-        )}
+        ))}
 
-        {/* Left Column: Quran Reading Canvas (Occupies full width on screens < 1280px and flexible remaining width on xl+) */}
+        {/* Left Column: Quran Reading Canvas (Occupies full width in fallback mode and flexible remaining width when inline sidebar fits) */}
         <main className="flex-1 w-full max-w-full min-w-0 space-y-4">
           
-          {/* On screens < 1280px: show Surah Information Card ONLY before search */}
-          {!hasActiveTextSearch && (
-            <div className="xl:hidden bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] p-3.5 sm:p-4 space-y-3.5 shadow-xs w-full max-w-full min-w-0">
-              {/* 1. Header Row: Surah Name, Classification, Index & English Translation */}
+          {/* In space-constrained fallback mode: show Surah Information Card ONLY before search */}
+          {!hasActiveTextSearch && !canShowInlineSidebar && (
+            <div
+              data-testid="reader-surah-fallback-card"
+              className="bg-[#FBF9F2] dark:bg-[#172322] border border-[#DED8C9] dark:border-[#33433F] rounded-[8px] p-3.5 sm:p-4 space-y-3.5 shadow-xs w-full max-w-full min-w-0"
+            >
+              {/* 1. Header Row: Surah Name, Classification, Index, English Translation & Letters Drawer Trigger */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#DED8C9]/70 dark:border-[#33433F]/70 pb-2.5">
                 <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap min-w-0">
                   <h2 className="font-heading text-2xl font-bold text-[#0F1419] dark:text-[#F4F0E7] leading-tight">
@@ -2006,10 +2076,22 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                   </span>
                 </div>
 
-                <div className="text-xs text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic flex items-center gap-1.5 shrink-0">
-                  <span>{currentCorpusSurah.englishName}</span>
-                  <span className="opacity-50">·</span>
-                  <span>{currentCorpusSurah.englishNameTranslation}</span>
+                <div className="flex items-center justify-between sm:justify-end gap-2.5 flex-wrap min-w-0">
+                  <div className="text-xs text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic flex items-center gap-1.5 min-w-0">
+                    <span>{currentCorpusSurah.englishName}</span>
+                    <span className="opacity-50">·</span>
+                    <span>{currentCorpusSurah.englishNameTranslation}</span>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="fallback-open-analysis-btn"
+                    onClick={() => setMobileDrawerOpen(true)}
+                    className="inline-flex items-center gap-1.5 py-1.5 px-2.5 rounded-[6px] border border-[#B8935F]/50 bg-[#F7F2E8] dark:bg-[#1D2B29] text-[#1A5C5C] dark:text-[#C5A16A] text-xs font-bold font-sans-arabic transition-colors shadow-xs cursor-pointer hover:bg-[#EFE8D8] dark:hover:bg-[#233431] shrink-0"
+                    title="عرض معلومات وتحليلات السورة والحروف وإحصاءاتها"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-[#B8935F] shrink-0" />
+                    <span>الحروف والإحصاءات</span>
+                  </button>
                 </div>
               </div>
 
@@ -2377,9 +2459,9 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
         </button>
       </div>
 
-      {/* Accessible Analysis Drawer / Sheet */}
-      {mobileDrawerOpen && (
-        <div className="fixed inset-0 z-50 xl:hidden">
+      {/* Accessible Analysis Drawer / Sheet (shown when inline sidebar cannot fit) */}
+      {mobileDrawerOpen && !canShowInlineSidebar && (
+        <div className="fixed inset-0 z-50">
           {/* Backdrop */}
           <div 
             className="fixed inset-0 bg-black/65 backdrop-blur-xs transition-opacity cursor-pointer"
@@ -2428,9 +2510,9 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
         </div>
       )}
 
-      {/* Adaptive Search Results Management Sheet for Screens < 1280px */}
-      {resultsDrawerOpen && hasActiveTextSearch && (
-        <div className="fixed inset-0 z-50 xl:hidden">
+      {/* Adaptive Search Results Management Sheet (shown when inline sidebar cannot fit) */}
+      {resultsDrawerOpen && hasActiveTextSearch && !canShowInlineSidebar && (
+        <div className="fixed inset-0 z-50">
           <div
             className="fixed inset-0 bg-black/65 backdrop-blur-xs transition-opacity cursor-pointer"
             onClick={() => setResultsDrawerOpen(false)}
