@@ -171,7 +171,7 @@ test('3. إزالة التشكيل والضبط وعلامات الوقف وال
   assert.ok(strippedAyah258.includes('أنا '), 'حذف الصفر القائم ۠ من أَنَا۠');
   assert.ok(!strippedAyah258.includes('\u06E0'));
 
-  // البقرة 2:31 و 2:10 و 2:22 — حذف الميم الصغيرة العلوية (ۢ) وعلامة الهمزة المركبة مع كشيدتها (ـٔ) وحفظ الياء الصغيرة (ۦ) والواو الصغيرة (ۥ)
+  // البقرة 2:31 و 2:22 و 2:17 — حذف الميم الصغيرة العلوية (ۢ) والهمزة المركبة مع كشيدتها (ـٔ) والياء الصغيرة (ۦ) والواو الصغيرة (ۥ)
   const ayah31 = baqarahHafs[30].textUthmani;
   const strippedAyah31 = transformQuranTextForDisplay(ayah31, canonicalStrip).text;
   assert.ok(strippedAyah31.includes('أنبونى'), 'حذف ميم الإقلاب ۢ والهمزة الضبطية مع كشيدتها ـٔ');
@@ -180,11 +180,13 @@ test('3. إزالة التشكيل والضبط وعلامات الوقف وال
 
   const ayah22 = baqarahHafs[21].textUthmani;
   const strippedAyah22 = transformQuranTextForDisplay(ayah22, canonicalStrip).text;
-  assert.ok(strippedAyah22.includes('بهۦ'), 'حفظ الياء الصغيرة ۦ في بهۦ');
+  assert.ok(strippedAyah22.includes('به '), 'حذف الياء الصغيرة ۦ في بهۦ عند تعطيل التشكيل');
+  assert.ok(!strippedAyah22.includes('\u06E6'));
 
   const ayah17 = baqarahHafs[16].textUthmani;
   const strippedAyah17 = transformQuranTextForDisplay(ayah17, canonicalStrip).text;
-  assert.ok(strippedAyah17.includes('حولهۥ'), 'حفظ الواو الصغيرة ۥ في حولهۥ');
+  assert.ok(strippedAyah17.includes('حوله '), 'حذف الواو الصغيرة ۥ في حولهۥ عند تعطيل التشكيل');
+  assert.ok(!strippedAyah17.includes('\u06E5'));
 
   // البقرة 2:245 و الطور 52:37 — علامات صغيرة ملتصقة داخل الكلمة (ۜ في يبصۜط و ۣ في المصۣيطرون)
   const ayah245 = baqarahHafs[244].textUthmani;
@@ -197,8 +199,9 @@ test('3. إزالة التشكيل والضبط وعلامات الوقف وال
   assert.ok(transformQuranTextForDisplay(yusufHafs[10].textUthmani, canonicalStrip).text.includes('تأمنا'));
   assert.ok(transformQuranTextForDisplay(fussilatHafs[43].textUthmani, canonicalStrip).text.includes('ءاعجمى'));
 
-  // الأنبياء 21:88 — حفظ النون الصغيرة (ۨ) في نُۨجِى
-  assert.ok(transformQuranTextForDisplay(anbiyaHafs[87].textUthmani, canonicalStrip).text.includes('نۨجى'));
+  // الأنبياء 21:88 — حذف النون الصغيرة (ۨ) في نُۨجِى عند تعطيل التشكيل وبقاؤها عند تفعيله
+  assert.ok(transformQuranTextForDisplay(anbiyaHafs[87].textUthmani, canonicalStrip).text.includes('نجى'));
+  assert.ok(transformQuranTextForDisplay(anbiyaHafs[87].textUthmani, { removeDots: false, stripTashkeel: false }).text.includes('نُۨجِى'));
 
   // إزالة جميع رموز الوقف والمواضع المستقلة والصغيرة: ۖ ۗ ۘ ۙ ۚ ۛ ۜ ۞ ۩
   const araf206 = arafHafs[205].textUthmani; // ينتهي بعلامة السجدة ۩
@@ -279,7 +282,7 @@ test('6 & 7. الانتقال بين المعايير الإحصائية وال�
   assert.equal(surah112[0].textUthmani, snapshot);
 });
 
-test('8. دعم رواية ورش (المصحف المدني) مع الخيارات الثلاثة وإزالة علامات الوصل/النقل/الوقف الملتصقة وحفظ ۧ و ۨ و ٕ', () => {
+test('8. دعم رواية ورش (المصحف المدني) مع الخيارات الثلاثة وإزالة علامات الوصل/النقل/الوقف/الضبط الصغير (ۥ ۦ ۧ ۨ) و ٕ', () => {
   const baqarahWarsh = loadSurahAyahs('src/data/madani/quranCorpus_madani.json', 2);
   const fatihahWarsh = loadSurahAyahs('src/data/madani/quranCorpus_madani.json', 1);
   const arafWarsh = loadSurahAyahs('src/data/madani/quranCorpus_madani.json', 7);
@@ -309,23 +312,36 @@ test('8. دعم رواية ورش (المصحف المدني) مع الخيار�
   assert.ok(!dotlessNoTashkeel.includes('\u0646'), 'إزالة نقط النون في ورش');
   assert.ok(dotlessNoTashkeel.includes('ى'));
 
-  // البقرة 2:60 في ورش — حفظ الياء الصغيرة ۧ وإزالة الهمزة التحتية الضبطية ٕ مع كشيدتها
+  // البقرة 2:60 في ورش — حذف الياء الصغيرة العلوية ۧ والهمزة التحتية الضبطية ٕ مع كشيدتها عند تعطيل التشكيل
   const ayah60Warsh = baqarahWarsh[59].textUthmani;
   assert.ok(ayah60Warsh.includes('\u06E7') && ayah60Warsh.includes('\u0655'));
-  const warshPreserved = transformQuranTextForDisplay(ayah60Warsh, {
+  const warshStripped = transformQuranTextForDisplay(ayah60Warsh, {
     removeDots: true,
     stripTashkeel: true,
   }).text;
-  assert.ok(warshPreserved.includes('\u06E7'), 'حفظ علامة ۧ في ورش حتى مع إزالة النقاط والتشكيل');
-  assert.equal(warshPreserved.includes('\u0655'), false, 'إزالة الهمزة التحتية الضبطية ٕ في ورش');
+  assert.equal(warshStripped.includes('\u06E7'), false, 'إزالة علامة ۧ في ورش عند تعطيل التشكيل');
+  assert.equal(warshStripped.includes('\u0655'), false, 'إزالة الهمزة التحتية الضبطية ٕ في ورش');
+  assert.ok(
+    transformQuranTextForDisplay(ayah60Warsh, {
+      removeDots: true,
+      stripTashkeel: false,
+    }).text.includes('\u06E7'),
+    'بقاء علامة ۧ في ورش عند تفعيل التشكيل حتى مع إزالة النقاط'
+  );
 
-  // يوسف 12:110 في ورش — حفظ النون الصغيرة ۨ في فَنُۨجِے
+  // يوسف 12:110 في ورش — حذف النون الصغيرة ۨ في فَنُۨجِے عند تعطيل التشكيل وبقاؤها عند تفعيله
   const yusuf110Warsh = yusufWarsh[109].textUthmani;
   assert.ok(
     transformQuranTextForDisplay(yusuf110Warsh, {
       removeDots: false,
       stripTashkeel: true,
-    }).text.includes('فنۨجے')
+    }).text.includes('فنجے')
+  );
+  assert.ok(
+    transformQuranTextForDisplay(yusuf110Warsh, {
+      removeDots: false,
+      stripTashkeel: false,
+    }).text.includes('فَنُۨجِے')
   );
 
   // الأعراف 7:206 في ورش — إزالة ۖ۩ الملتصقتين بنهاية الكلمة
@@ -440,10 +456,10 @@ test('11. فحص شامل لجميع آيات القرآن الكريم في ح�
     'src/data/madani/quranCorpus_madani.json',
   ];
 
-  const preservedStructuralChars = ['\u0671', '\u06E5', '\u06E6', '\u06E7', '\u06E8', '\u0621', '\u0622', '\u0623', '\u0624', '\u0625', '\u0626'];
-  const expectedNonHamzaKashida: Record<string, number> = {
+  const preservedStructuralChars = ['\u0671', '\u0621', '\u0622', '\u0623', '\u0624', '\u0625', '\u0626'];
+  const expectedNonAttachedKashida: Record<string, number> = {
     'src/data/quranCorpus.json': 0,
-    'src/data/madani/quranCorpus_madani.json': 8,
+    'src/data/madani/quranCorpus_madani.json': 3,
   };
 
   for (const relPath of corpora) {
@@ -479,6 +495,11 @@ test('11. فحص شامل لجميع آيات القرآن الكريم في ح�
           false,
           `بقيت علامة همزة ضبطية U+0654/U+0655 في ${relPath} (${s.number}:${a.numberInSurah})`
         );
+        assert.equal(
+          /[\u06E5-\u06E8]/.test(result),
+          false,
+          `بقيت علامة ضبط صغيرة U+06E5..U+06E8 في ${relPath} (${s.number}:${a.numberInSurah})`
+        );
 
         for (const ch of result) {
           assert.equal(
@@ -504,13 +525,13 @@ test('11. فحص شامل لجميع آيات القرآن الكريم في ح�
           outStructuralCount += result.split(mark).length - 1;
         }
 
-        // حساب الكشيدات غير المرتبطة بعلامة همزة ضبطية (U+0654 أو U+0655)
+        // حساب الكشيدات غير المرتبطة بعلامة ضبط محذوفة (U+0654 أو U+0655 أو U+06E7)
         for (let i = 0; i < rawText.length; i++) {
           if (rawText.charCodeAt(i) === 0x0640) {
             let j = i + 1;
             while (j < rawText.length && rawText.charCodeAt(j) === 0x0640) j++;
             const next = j < rawText.length ? rawText.charCodeAt(j) : -1;
-            if (next !== 0x0654 && next !== 0x0655) {
+            if (next !== 0x0654 && next !== 0x0655 && next !== 0x06e7) {
               rawNonHamzaKashidaCount++;
             }
           }
@@ -526,13 +547,13 @@ test('11. فحص شامل لجميع آيات القرآن الكريم في ح�
     );
     assert.equal(
       rawNonHamzaKashidaCount,
-      expectedNonHamzaKashida[relPath],
-      `عدد الكشيدات غير الهمزية الأصلي في ${relPath}`
+      expectedNonAttachedKashida[relPath],
+      `عدد الكشيدات غير المرتبطة بعلامة ضبط محذوفة في ${relPath}`
     );
     assert.equal(
       outKashidaCount,
       rawNonHamzaKashidaCount,
-      `حفظ 100% من الكشيدات غير المرتبطة بعلامات الهمزة الضبطية في ${relPath}`
+      `حفظ 100% من الكشيدات غير المرتبطة بعلامات الضبط المحذوفة في ${relPath}`
     );
   }
 });
@@ -551,8 +572,13 @@ test('12. إزالة الألف الخنجرية (U+0670) وعلامات الم�
   assert.equal(isRemovableTashkeelChar('\u0654'), true, 'علامة الهمزة الفوقية U+0654 يجب تصنيفها كعلامة ضبط قابلة للإزالة');
   assert.equal(isRemovableTashkeelChar('\u0655'), true, 'علامة الهمزة التحتية U+0655 يجب تصنيفها كعلامة ضبط قابلة للإزالة');
 
+  // التأكد من تصنيف علامات الضبط الصغيرة U+06E5..U+06E8 كعلامات قابلة للإزالة مع التشكيل
+  for (const ch of ['\u06E5', '\u06E6', '\u06E7', '\u06E8']) {
+    assert.equal(isRemovableTashkeelChar(ch), true, `علامة الضبط الصغيرة U+${ch.charCodeAt(0).toString(16)} يجب تصنيفها كعلامة قابلة للإزالة`);
+  }
+
   // التأكد من عدم المساس بالحروف والهمزات الحرفية والكشيدة المستقلة
-  for (const ch of ['\u0671', '\u06D2', '\u0640', '\u06E5', '\u06E6', '\u06E7', '\u06E8', '\u0621', '\u0622', '\u0623', '\u0624', '\u0625', '\u0626']) {
+  for (const ch of ['\u0671', '\u06D2', '\u0640', '\u0621', '\u0622', '\u0623', '\u0624', '\u0625', '\u0626']) {
     assert.equal(isRemovableTashkeelChar(ch), false, `المحرف البنيوي U+${ch.charCodeAt(0).toString(16)} يجب ألا يُحذف`);
   }
 
@@ -673,23 +699,23 @@ test('13. حذف علامتي الهمزة الضبطيتين (U+0654 و U+0655)
   assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 2, 14).text.includes('يستهزے'), 'ورش 2:14: يَسْتَهْزِےـُٔ ← يستهزے');
   assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 35, 43).text.includes('السيے'), 'ورش 35:43: اُ۬لسَّيِّےـُٔ ← السيے');
 
-  // 3) ورش: U+0655 بعد كشيدة وبعد U+06D2 وبعد U+0648
-  assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 2, 60).text.includes('النبيۧن'), 'ورش 2:60: اَ۬لنَّبِيٓـِٕۧنَ ← النبيۧن');
+  // 3) ورش: U+0655 و U+06E7 بعد كشيدة وبعد U+06D2 وبعد U+0648
+  assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 2, 60).text.includes('النبين'), 'ورش 2:60: اَ۬لنَّبِيٓـِٕۧنَ ← النبين');
   assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 2, 64).text.includes('خسين'), 'ورش 2:64: خَٰسِـِٕينَۖ ← خسين');
   assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 24, 11).text.includes('امرے'), 'ورش 24:11: اِ۪مْرِےٕٖ ← امرے');
   assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 28, 30).text.includes('شطے'), 'ورش 28:30: شَٰطِےِٕ ← شطے');
   assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 35, 43).text.includes('السيے'), 'ورش 35:43: اَ۬لسَّيِّےِٕۖ ← السيے');
   assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 56, 25).text.includes('اللؤلو'), 'ورش 56:25: اِ۬للُّؤْلُوِٕ ← اللؤلو');
 
-  // 4) حفظ الكشيدات غير المرتبطة بعلامتي الهمزة الضبطيتين في ورش (8 مواضع)
-  assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 2, 96).text.includes('لـجبريل'), 'ورش 2:96: حفظ الكشيدة غير الهمزية');
-  assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 2, 123).text.includes('إبرهـيم'), 'ورش 2:123: حفظ الكشيدة غير الهمزية');
-  assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 4, 18).text.includes('الـن'), 'ورش 4:18: حفظ الكشيدة غير الهمزية');
-  assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 25, 49).text.includes('لنحـۧي'), 'ورش 25:49: حفظ الكشيدة قبل ۧ');
-  assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 46, 32).text.includes('يحـۧي'), 'ورش 46:32: حفظ الكشيدة قبل ۧ');
-  assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 61, 14).text.includes('للحواريـۧن'), 'ورش 61:14: حفظ الكشيدة قبل ۧ');
-  assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 62, 2).text.includes('الاميـۧن'), 'ورش 62:2: حفظ الكشيدة قبل ۧ');
-  assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 75, 39).text.includes('يحـۧي'), 'ورش 75:39: حفظ الكشيدة قبل ۧ');
+  // 4) حفظ الكشيدات غير المرتبطة بعلامة ضبط محذوفة في ورش (3 مواضع)، وحذف الكشيدة المرتبطة بـ ۧ (5 مواضع)
+  assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 2, 96).text.includes('لـجبريل'), 'ورش 2:96: حفظ الكشيدة المستقلة');
+  assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 2, 123).text.includes('إبرهـيم'), 'ورش 2:123: حفظ الكشيدة المستقلة');
+  assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 4, 18).text.includes('الـن'), 'ورش 4:18: حفظ الكشيدة المستقلة');
+  assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 25, 49).text.includes('لنحي'), 'ورش 25:49: حذف الكشيدة مع ۧ');
+  assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 46, 32).text.includes('يحي'), 'ورش 46:32: حذف الكشيدة مع ۧ');
+  assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 61, 14).text.includes('للحوارين'), 'ورش 61:14: حذف الكشيدة مع ۧ');
+  assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 62, 2).text.includes('الامين'), 'ورش 62:2: حذف الكشيدة مع ۧ');
+  assert.ok(getWord('src/data/madani/quranCorpus_madani.json', 75, 39).text.includes('يحي'), 'ورش 75:39: حذف الكشيدة مع ۧ');
 
   // 5) حفظ الهمزة المستقلة (ء) والحوامل المهموزة (أ إ ؤ ئ آ) وألف الوصل (ٱ) دون تحويل
   assert.ok(getWord('src/data/quranCorpus.json', 2, 34).text.includes('لءادم'), 'حفص 2:34: حفظ ء في لِءَادَمَ');
@@ -706,7 +732,7 @@ test('13. حذف علامتي الهمزة الضبطيتين (U+0654 و U+0655)
   const samples: Array<{ raw: string; token: string; expected: string }> = [
     { raw: 'وَقَالَ أَنۢبِــُٔونِے بِأَسْمَآءِ', token: 'أَنۢبِــُٔونِے', expected: 'أنبونے' },
     { raw: 'كَدَأْبِ بِـَٔايَٰتِنَآ كَذَّبُوا', token: 'بِـَٔايَٰتِنَآ', expected: 'بايتنا' },
-    { raw: 'يَقْتُلُونَ اَ۬لنَّبِيٓـِٕۧنَ بِغَيْرِ', token: 'اَ۬لنَّبِيٓـِٕۧنَ', expected: 'النبيۧن' },
+    { raw: 'يَقْتُلُونَ اَ۬لنَّبِيٓـِٕۧنَ بِغَيْرِ', token: 'اَ۬لنَّبِيٓـِٕۧنَ', expected: 'النبين' },
     { raw: 'مِنْ اِ۪للُّؤْلُوِٕ كَذَلِكَ', token: 'اِ۪للُّؤْلُوِٕ', expected: 'اللؤلو' },
   ];
   for (const s of samples) {
@@ -762,12 +788,15 @@ test('14. منع انزلاق تظليل البحث عن U+0655 منفردة ف�
     );
   }
 
-  // بقاء التظليل المباشر للحرف الصغير U+06E7 سليماً عندما يبدأ النطاق به نفسه (وليس بعلامة محذوفة)
+  // اختفاء التظليل المباشر لعلامة الضبط الصغيرة U+06E7 عند تعطيل التشكيل، وبقاؤه عند تفعيل التشكيل
   const w260Raw = match260.rawAyahText;
   const idx06E7 = w260Raw.indexOf('\u06E7');
   const tr260 = transformQuranTextForDisplay(w260Raw, stripOnly);
-  const direct06E7 = tr260.mapSpan({ rawStart: idx06E7, rawEnd: idx06E7 + 1 });
-  assert.equal(tr260.text.slice(direct06E7.rawStart, direct06E7.rawEnd), '\u06E7');
+  const direct06E7Stripped = tr260.mapSpan({ rawStart: idx06E7, rawEnd: idx06E7 + 1 });
+  assert.equal(tr260.text.slice(direct06E7Stripped.rawStart, direct06E7Stripped.rawEnd), '');
+  const tr260Keep = transformQuranTextForDisplay(w260Raw, { removeDots: false, stripTashkeel: false });
+  const direct06E7Keep = tr260Keep.mapSpan({ rawStart: idx06E7, rawEnd: idx06E7 + 1 });
+  assert.equal(tr260Keep.text.slice(direct06E7Keep.rawStart, direct06E7Keep.rawEnd), '\u06E7');
 
   // سلامة تظليل البحث العادي عن الكلمات والحروف بعد التصحيح (بما في ذلك دمج الألف بعد ٔ)
   const normalChecks: Array<{ query: string; surah: number; ayah: number; expected: string }> = [
