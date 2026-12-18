@@ -470,10 +470,10 @@ test('4. Visual highlight spans & rendered DOM rects work across display modes (
   ];
 
   const displayModes = [
-    { name: 'normal', opts: { removeDots: false, noonMode: 'dotted' as const, stripTashkeel: false } },
-    { name: 'stripTashkeel', opts: { removeDots: false, noonMode: 'dotted' as const, stripTashkeel: true } },
-    { name: 'dotless', opts: { removeDots: true, noonMode: 'dotless' as const, stripTashkeel: false } },
-    { name: 'dotless_stripTashkeel', opts: { removeDots: true, noonMode: 'dotless' as const, stripTashkeel: true } },
+    { name: 'normal', opts: { removeDots: false, stripTashkeel: false } },
+    { name: 'stripTashkeel', opts: { removeDots: false, stripTashkeel: true } },
+    { name: 'dotless', opts: { removeDots: true, stripTashkeel: false } },
+    { name: 'dotless_stripTashkeel', opts: { removeDots: true, stripTashkeel: true } },
   ];
 
   const dom = installMinimalDomShim();

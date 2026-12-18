@@ -31,7 +31,6 @@ import { useStatisticalStandards } from '../context/StatisticalStandardsContext'
 import { getEffectiveSurahsAndStats } from '../utils/statisticalStandardsIntegration';
 import { analyzeTextWithStandard, tokenizeOriginalQuranWords, tokenizeStatisticalUnits, isAnalyticalSplitActive, getTerminalCategories } from '../utils/statisticalStandardsEngine';
 import {
-  DotlessNoonMode,
   isDotlessCategoriesStandardActive,
   loadQuranDisplayPreferences,
   resolveEffectiveDisplayOptions,
@@ -109,9 +108,6 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     if (!isDotlessCategoriesStandardActive(activeProfile)) return false;
     return loadQuranDisplayPreferences().dotlessEnabled;
   });
-  const [dotlessNoonMode, setDotlessNoonMode] = useState<DotlessNoonMode>(
-    () => loadQuranDisplayPreferences().dotlessNoonMode
-  );
   const [stripTashkeel, setStripTashkeel] = useState<boolean>(
     () => loadQuranDisplayPreferences().stripTashkeel
   );
@@ -131,19 +127,17 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
   useEffect(() => {
     saveQuranDisplayPreferences({
       dotlessEnabled,
-      dotlessNoonMode,
       stripTashkeel,
     });
-  }, [dotlessEnabled, dotlessNoonMode, stripTashkeel]);
+  }, [dotlessEnabled, stripTashkeel]);
 
   const effectiveDisplayOptions = useMemo(
     () =>
       resolveEffectiveDisplayOptions(activeProfile, {
         dotlessEnabled,
-        dotlessNoonMode,
         stripTashkeel,
       }),
-    [activeProfile, dotlessEnabled, dotlessNoonMode, stripTashkeel]
+    [activeProfile, dotlessEnabled, stripTashkeel]
   );
 
   const isDotlessDisplayActive = effectiveDisplayOptions.removeDots;
@@ -2174,38 +2168,20 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
           >
             <div className="flex flex-wrap items-center gap-3">
               {isDotlessStandardActive && (
-                <>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC] whitespace-nowrap">
-                      النقط:
-                    </span>
-                    <SegmentedControl<'dotted' | 'dotless'>
-                      size="sm"
-                      value={dotlessEnabled ? 'dotless' : 'dotted'}
-                      onChange={(val) => setDotlessEnabled(val === 'dotless')}
-                      options={[
-                        { value: 'dotted', label: 'منقوط' },
-                        { value: 'dotless', label: 'غير منقوط' },
-                      ]}
-                    />
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC] whitespace-nowrap">
-                      النون:
-                    </span>
-                    <SegmentedControl<DotlessNoonMode>
-                      size="sm"
-                      disabled={!dotlessEnabled}
-                      value={dotlessEnabled ? dotlessNoonMode : 'dotted'}
-                      onChange={(val) => setDotlessNoonMode(val)}
-                      options={[
-                        { value: 'dotted', label: 'منقوطة' },
-                        { value: 'dotless', label: 'غير منقوطة' },
-                      ]}
-                    />
-                  </div>
-                </>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC] whitespace-nowrap">
+                    النقط:
+                  </span>
+                  <SegmentedControl<'dotted' | 'dotless'>
+                    size="sm"
+                    value={dotlessEnabled ? 'dotless' : 'dotted'}
+                    onChange={(val) => setDotlessEnabled(val === 'dotless')}
+                    options={[
+                      { value: 'dotted', label: 'منقوط' },
+                      { value: 'dotless', label: 'غير منقوط' },
+                    ]}
+                  />
+                </div>
               )}
             </div>
 

@@ -71,11 +71,9 @@ test('1. Al-Baqarah 2:34 (Hafs): raw text integrity, exact لِءَادَمَ co
 
   // Check every display transformation preserves standalone hamza U+0621 and raw source text
   const modes = [
-    { removeDots: false, noonMode: 'dotted' as const, stripTashkeel: false },
-    { removeDots: true, noonMode: 'dotted' as const, stripTashkeel: false },
-    { removeDots: true, noonMode: 'dotless' as const, stripTashkeel: false },
-    { removeDots: true, noonMode: 'dotted' as const, stripTashkeel: true },
-    { removeDots: true, noonMode: 'dotless' as const, stripTashkeel: true },
+    { removeDots: false, stripTashkeel: false },
+    { removeDots: true, stripTashkeel: false },
+    { removeDots: true, stripTashkeel: true },
   ];
 
   for (const opts of modes) {
@@ -126,7 +124,6 @@ test('2. Warsh 2:33 (corresponding verse to Hafs 2:34): لِأٓدَمَ preserv
   // With tashkeel kept (default dotless display), both أ (U+0623) and maddah ٓ (U+0653) stay inside the highlighted span
   const trKeep = transformQuranTextForDisplay(ayah.textUthmani, {
     removeDots: true,
-    noonMode: 'dotted',
     stripTashkeel: false,
   });
   const segsKeep = buildHighlightSegments(trKeep.text, spans.map(trKeep.mapSpan));
@@ -166,7 +163,6 @@ test('3. Full-corpus scan: all Hafs ل+[marks]+ء+[marks]+ا words preserve hamz
         );
         const dotlessWord = transformQuranTextForDisplay(word, {
           removeDots: true,
-          noonMode: 'dotted',
           stripTashkeel: false,
         }).text;
         assert.ok(

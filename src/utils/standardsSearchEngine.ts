@@ -1,0 +1,838 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Independent Statistical Standards Search Engine
+ * -----------------------------------------------
+ * Completely isolated from Central Search (`src/search/searchEngine.ts`) and
+ * completely independent of QuranReader display preferences (`dotlessDisplay.ts`).
+ *
+ * Sole source of truth: the active `StatisticalStandardProfile`.
+ * Reuses canonical mapping resolution (`resolveTerminalCategory`,
+ * `findCategoryByIdOrSymbol`, `isLaamAlifRuleEnabled`, etc.) directly from
+ * `src/utils/statisticalStandardsEngine.ts` — never maintains a parallel
+ * dot-removal table.
+ */
+
+import { QuranSurahCorpus } from '../types';
+import { StatisticalStandardProfile } from '../types/statisticalStandards';
+import {
+  findCategoryByIdOrSymbol,
+  resolveTerminalCategory,
+} from './statisticalStandardsEngine';
+import { parseSearchQuery } from '../search/queryParser';
+import type { ParsedSearchQuery, SearchBoundaryMode } from '../search/types';
+
+export interface StandardsNormalizedText {
+  /** Normalized string produced strictly under the active statistical standard */
+  text: string;
+  /** UTF-16 start offset in rawText for each normalized character */
+  offsetMap: number[];
+  /** UTF-16 exclusive end offset in rawText for each normalized character */
+  rawSpanEnds: number[];
+}
+
+export interface StandardsMatchOptions {
+  /** Optional explicit boundary mode overriding query parser inference */
+  boundaryMode?: SearchBoundaryMode;
+}
+
+export interface StandardsTextMatchSpan {
+  rawStart: number;
+  rawEnd: number;
+  matchedSlice: string;
+  term: string;
+  termIndex: number;
+}
+
+export interface StandardsSearchOptions extends StandardsMatchOptions {
+  /** Restrict search to specific surah numbers (1..114) */
+  surahFilter?: number[];
+  /** Optional cap on returned match items (totalMatches remains exact) */
+  maxReturnedMatches?: number;
+}
+
+export interface StandardsMatchProvenance {
+  surahNumber: number;
+  surahName: string;
+  ayahNumber: number;
+  rawAyahText: string;
+  rawMatchStart: number;
+  rawMatchEnd: number;
+  matchedSlice: string;
+  term: string;
+  transformedTerm: string;
+  termIndex: number;
+}
+
+export interface StandardsTermSearchResult {
+  term: string;
+  transformedTerm: string;
+  termIndex: number;
+  kind: 'single_word' | 'phrase';
+  boundaryMode: SearchBoundaryMode;
+  totalMatches: number;
+  uniqueAyahsCount: number;
+  matches: StandardsMatchProvenance[];
+}
+
+export interface StandardsSearchResultSet {
+  query: string;
+  parsedQuery: ParsedSearchQuery;
+  profileId: string;
+  profileName: string;
+  profileHash: string;
+  transformedQueryTerms: string[];
+  totalMatches: number;
+  uniqueAyahsCount: number;
+  matches: StandardsMatchProvenance[];
+  termResults: StandardsTermSearchResult[];
+  executionTimeMs: number;
+}
+
+interface CachedAyahEntry {
+  surahNumber: number;
+  surahName: string;
+  ayahNumber: number;
+  rawText: string;
+  normalized: StandardsNormalizedText;
+}
+
+const MAX_PROFILE_CACHE_PER_CORPUS = 6;
+const corpusProfileCache = new WeakMap<
+  QuranSurahCorpus[],
+  Map<string, CachedAyahEntry[]>
+>();
+
+/**
+ * Matches the contextual sila rule in `analyzeTextWithStandard`
+ * (`src/utils/statisticalStandardsEngine.ts`).
+ */
+const SILA_WORD_END_REGEX =
+  /([مهـ][\u064B-\u065F]*)([\u06E5\u06E6])[\u0653]*(?=\s|[\u06D6-\u06ED\u06DF-\u06E4\u0610-\u061A]|$)/g;
+
+function isTashkeelMarkCode(code: number): boolean {
+  return (
+    (code >= 0x064b && code <= 0x0652) ||
+    (code >= 0x0653 && code <= 0x065f) ||
+    (code >= 0x0610 && code <= 0x061a)
+  );
+}
+
+function isWaqfSignCode(code: number): boolean {
+  return (
+    (code >= 0x06d6 && code <= 0x06dc) ||
+    (code >= 0x06df && code <= 0x06e1) ||
+    code === 0x06e4 ||
+    code === 0x06e8 ||
+    code === 0x06e9
+  );
+}
+
+function isAnnotationMarkCode(code: number): boolean {
+  return code === 0x06e2 || code === 0x06e3 || (code >= 0x06ea && code <= 0x06ed);
+}
+
+function isInvisibleControlCode(code: number): boolean {
+  return code === 0xfeff || code === 0x200b || code === 0x200c || code === 0x200d || code === 0x200e || code === 0x200f;
+}
+
+/**
+ * Returns true if the character is a combining diacritic or tatweel that
+ * visually belongs to the preceding base letter when slicing the raw text
+ * for exact highlighting.
+ */
+function isTrailingAttachedMark(ch: string): boolean {
+  if (!ch) return false;
+  const code = ch.charCodeAt(0);
+  if (
+    code === 0x0654 ||
+    code === 0x0655 ||
+    code === 0x0670 ||
+    code === 0x06e5 ||
+    code === 0x06e6 ||
+    code === 0x06e7
+  ) {
+    return false;
+  }
+  return (
+    (code >= 0x064b && code <= 0x0653) ||
+    (code >= 0x0656 && code <= 0x065f) ||
+    code === 0x06e2 ||
+    code === 0x06e3 ||
+    code === 0x06e8 ||
+    (code >= 0x06ea && code <= 0x06ed)
+  );
+}
+
+function getProfileCacheKey(profile: StatisticalStandardProfile): string {
+  return `${profile.id}:${profile.hash || ''}`;
+}
+
+function isRuleEnabled(
+  profile: StatisticalStandardProfile,
+  id: string,
+  type: string,
+  fallback: boolean
+): boolean {
+  const found = profile.contextualRules?.find((r) => r.id === id || r.type === type);
+  return found ? Boolean(found.enabled) : fallback;
+}
+
+/**
+ * Collects UTF-16 indices of contextual sila marks excluded by the active
+ * standard (reusing the exact same regex rule as `analyzeTextWithStandard`).
+ */
+function findContextuallyExcludedSilaUtf16Indices(
+  rawText: string,
+  enabled: boolean
+): Set<number> | null {
+  if (!enabled || (!rawText.includes('\u06E5') && !rawText.includes('\u06E6'))) {
+    return null;
+  }
+  const indices = new Set<number>();
+  SILA_WORD_END_REGEX.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = SILA_WORD_END_REGEX.exec(rawText)) !== null) {
+    indices.add(match.index + match[1].length);
+  }
+  return indices.size > 0 ? indices : null;
+}
+
+/**
+ * Resolves the normalized output symbol(s) for a single character strictly
+ * from the active `StatisticalStandardProfile` using the standards engine's
+ * canonical transitive resolver (`resolveTerminalCategory`).
+ *
+ * Returns:
+ * - `string` (possibly empty if excluded by the rule) when mapped/known
+ * - `null` when the character is not registered in the profile
+ */
+function resolveMappedOutputForChar(
+  ch: string,
+  profile: StatisticalStandardProfile,
+  maddahExpansionActive: boolean
+): string | null {
+  const rule = profile.mappingRules ? profile.mappingRules[ch] : undefined;
+
+  if (ch === '\u0622') {
+    if (rule?.action === 'exclude') return '';
+    const resolution = resolveTerminalCategory(ch, profile);
+    const glyph = resolution.terminalCategory?.symbol || 'ا';
+    if (maddahExpansionActive) {
+      if (rule?.producedUnits && rule.producedUnits.length > 0) {
+        return rule.producedUnits.join('');
+      }
+      return `${glyph}${glyph}`;
+    }
+    return glyph;
+  }
+
+  if (rule) {
+    if (rule.action === 'exclude') return '';
+    const resolution = resolveTerminalCategory(ch, profile);
+    const glyph = resolution.terminalCategory?.symbol || ch;
+    if (rule.action === 'map_multi') {
+      return rule.producedUnits && rule.producedUnits.length > 0
+        ? rule.producedUnits.join('')
+        : `${glyph}${glyph}`;
+    }
+    return glyph;
+  }
+
+  // If the character itself is a registered category ID/symbol (e.g. 'ٮ' or 'ڡ'
+  // typed directly by the user), resolve it transitively through the profile
+  // instead of allowing resolveTerminalCategory's fallback to 'alif'.
+  const directCat = findCategoryByIdOrSymbol(ch, profile);
+  if (directCat) {
+    const resolution = resolveTerminalCategory(ch, profile);
+    return resolution.terminalCategory?.symbol || directCat.symbol || ch;
+  }
+
+  return null;
+}
+
+/**
+ * Normalizes any Quranic text or user search query strictly according to the
+ * active `StatisticalStandardProfile`, preserving exact UTF-16 [start, end)
+ * provenance back to `rawText`.
+ *
+ * Key properties:
+ * - Never mutates `rawText`.
+ * - Reuses `resolveTerminalCategory` from `statisticalStandardsEngine.ts`
+ *   (no parallel dotless mapping table).
+ * - Preserves single-space word boundaries for phrase and trailing-space matching.
+ * - Ignores reader display preferences completely.
+ */
+export function normalizeTextForStatisticalStandard(
+  rawText: string,
+  profile: StatisticalStandardProfile
+): StandardsNormalizedText {
+  if (!rawText) {
+    return { text: '', offsetMap: [], rawSpanEnds: [] };
+  }
+
+  const silaRuleActive = isRuleEnabled(
+    profile,
+    'rule_small_waw_ya_sila',
+    'small_waw_ya_sila',
+    true
+  );
+  const shaddahGeminationActive = isRuleEnabled(
+    profile,
+    'rule_shaddah_gemination',
+    'shaddah_gemination',
+    false
+  );
+  const maddahExpansionActive = isRuleEnabled(
+    profile,
+    'rule_maddah_expansion',
+    'maddah_expansion',
+    false
+  );
+
+  const silaExcluded = findContextuallyExcludedSilaUtf16Indices(rawText, silaRuleActive);
+
+  const stripTashkeel = profile.excludedPolicy?.stripTashkeel ?? true;
+  const stripTatweel = profile.excludedPolicy?.stripTatweel ?? true;
+  const stripWaqfSigns = profile.excludedPolicy?.stripWaqfSigns ?? true;
+  const stripAnnotationMarks =
+    profile.excludedPolicy?.stripQuranicAnnotationMarks ?? true;
+
+  const outChars: string[] = [];
+  const offsetMap: number[] = [];
+  const rawSpanEnds: number[] = [];
+
+  let pendingSpaceStart = -1;
+  let lastNonSpaceChar = '';
+
+  const extendLastEnd = (endPos: number) => {
+    if (outChars.length > 0 && lastNonSpaceChar !== '' && pendingSpaceStart === -1) {
+      // Do not extend a space placeholder into trailing diacritics
+      let idx = outChars.length - 1;
+      if (outChars[idx] === ' ') return;
+      if (rawSpanEnds[idx] < endPos) {
+        rawSpanEnds[idx] = endPos;
+      }
+      // If a multi-char expansion produced multiple chars from the same base, keep them aligned
+      const baseStart = offsetMap[idx];
+      while (idx > 0 && offsetMap[idx - 1] === baseStart && outChars[idx - 1] !== ' ') {
+        idx--;
+        if (rawSpanEnds[idx] < endPos) {
+          rawSpanEnds[idx] = endPos;
+        }
+      }
+    }
+  };
+
+  const emitUnit = (glyphs: string, rawStart: number, rawEnd: number) => {
+    if (!glyphs) return;
+    if (pendingSpaceStart !== -1 && outChars.length > 0) {
+      outChars.push(' ');
+      offsetMap.push(pendingSpaceStart);
+      rawSpanEnds.push(rawStart);
+    }
+    pendingSpaceStart = -1;
+
+    for (let k = 0; k < glyphs.length; k++) {
+      outChars.push(glyphs[k]);
+      offsetMap.push(rawStart);
+      rawSpanEnds.push(rawEnd);
+    }
+    lastNonSpaceChar = glyphs[glyphs.length - 1];
+  };
+
+  for (let i = 0; i < rawText.length; ) {
+    const codePoint = rawText.codePointAt(i) ?? rawText.charCodeAt(i);
+    const charLen = codePoint > 0xffff ? 2 : 1;
+    const ch = rawText.slice(i, i + charLen);
+    const nextIdx = i + charLen;
+
+    // 1. Invisible directional/BOM control marks
+    if (charLen === 1 && isInvisibleControlCode(codePoint)) {
+      extendLastEnd(nextIdx);
+      i = nextIdx;
+      continue;
+    }
+
+    // 2. Whitespace acts as a single word delimiter
+    if (/\s/.test(ch)) {
+      if (outChars.length > 0 && pendingSpaceStart === -1) {
+        pendingSpaceStart = i;
+      }
+      i = nextIdx;
+      continue;
+    }
+
+    // 3. Tatweel / Kashida
+    if (ch === '\u0640' && stripTatweel) {
+      extendLastEnd(nextIdx);
+      i = nextIdx;
+      continue;
+    }
+
+    // 4. Shaddah handling (matches statistical standard contextual rule)
+    if (ch === '\u0651') {
+      if (
+        shaddahGeminationActive &&
+        outChars.length > 0 &&
+        lastNonSpaceChar !== '' &&
+        pendingSpaceStart === -1
+      ) {
+        const baseRawStart = offsetMap[outChars.length - 1];
+        emitUnit(lastNonSpaceChar, baseRawStart, nextIdx);
+        extendLastEnd(nextIdx);
+      } else {
+        extendLastEnd(nextIdx);
+      }
+      i = nextIdx;
+      continue;
+    }
+
+    // 5. Tashkeel / Harakat (excluding Dagger Alif U+0670, handled by mapping rules)
+    if (charLen === 1 && isTashkeelMarkCode(codePoint) && codePoint !== 0x0670) {
+      if (stripTashkeel) {
+        extendLastEnd(nextIdx);
+        i = nextIdx;
+        continue;
+      }
+    }
+
+    // 6. Quranic Waqf & structural signs
+    if (charLen === 1 && isWaqfSignCode(codePoint)) {
+      if (stripWaqfSigns) {
+        // Standalone waqf marks separate adjacent words cleanly when no space surrounds them
+        if (outChars.length > 0 && pendingSpaceStart === -1 && (codePoint >= 0x06d6 && codePoint <= 0x06dc || codePoint === 0x06e9)) {
+          pendingSpaceStart = i;
+        } else {
+          extendLastEnd(nextIdx);
+        }
+        i = nextIdx;
+        continue;
+      }
+    }
+
+    // 7. Intra-word Quranic annotation / tajweed combining marks
+    if (charLen === 1 && isAnnotationMarkCode(codePoint)) {
+      if (stripAnnotationMarks) {
+        extendLastEnd(nextIdx);
+        i = nextIdx;
+        continue;
+      }
+    }
+
+    // 8. Contextual small waw / yaa sila at word boundaries
+    if (silaExcluded && silaExcluded.has(i)) {
+      extendLastEnd(nextIdx);
+      i = nextIdx;
+      continue;
+    }
+
+    // 9. Canonical statistical standard mapping rule (handles dotless, hamza, dagger alif, etc.)
+    const mapped = resolveMappedOutputForChar(ch, profile, maddahExpansionActive);
+    if (mapped !== null) {
+      if (mapped === '') {
+        extendLastEnd(nextIdx);
+      } else {
+        emitUnit(mapped, i, nextIdx);
+      }
+      i = nextIdx;
+      continue;
+    }
+
+    // 10. Unmapped character (e.g. 'ں' U+06BA, punctuation, digits)
+    // Preserve verbatim inside word/query instead of silently collapsing to 'alif'.
+    emitUnit(ch, i, nextIdx);
+    i = nextIdx;
+  }
+
+  return {
+    text: outChars.join(''),
+    offsetMap,
+    rawSpanEnds,
+  };
+}
+
+/**
+ * Maps a normalized [normStart, normEnd) interval back to exact UTF-16
+ * [rawStart, rawEnd) indices inside the original `rawText`, keeping trailing
+ * combining harakat attached to the matched letters.
+ */
+function mapNormalizedRangeToRaw(
+  normStart: number,
+  normEnd: number,
+  normalized: StandardsNormalizedText,
+  rawText: string
+): { rawStart: number; rawEnd: number } {
+  if (normStart >= normEnd || normalized.offsetMap.length === 0) {
+    return { rawStart: 0, rawEnd: 0 };
+  }
+
+  const clampedStart = Math.max(0, Math.min(normStart, normalized.offsetMap.length - 1));
+  const lastNormIdx = Math.max(0, Math.min(normEnd - 1, normalized.offsetMap.length - 1));
+
+  const rawStart = normalized.offsetMap[clampedStart];
+  let rawEnd = normalized.rawSpanEnds[lastNormIdx];
+
+  const nextNormRawStart =
+    lastNormIdx + 1 < normalized.offsetMap.length &&
+    normalized.offsetMap[lastNormIdx + 1] >= rawEnd
+      ? normalized.offsetMap[lastNormIdx + 1]
+      : rawText.length;
+
+  while (rawEnd < nextNormRawStart && isTrailingAttachedMark(rawText[rawEnd])) {
+    rawEnd++;
+  }
+
+  return {
+    rawStart: Math.max(0, Math.min(rawStart, rawText.length)),
+    rawEnd: Math.max(rawStart, Math.min(rawEnd, rawText.length)),
+  };
+}
+
+function findNormalizedRanges(
+  targetText: string,
+  queryText: string,
+  boundaryMode: SearchBoundaryMode
+): Array<{ start: number; end: number }> {
+  const qLen = queryText.length;
+  const tLen = targetText.length;
+  if (qLen === 0 || qLen > tLen) return [];
+
+  const wholeWordOnly = boundaryMode === 'whole_word';
+  const endsAtWordBoundary = !wholeWordOnly && boundaryMode === 'ends_at_word_boundary';
+
+  const ranges: Array<{ start: number; end: number }> = [];
+  let pos = 0;
+
+  while (pos <= tLen - qLen) {
+    const idx = targetText.indexOf(queryText, pos);
+    if (idx === -1) break;
+
+    const end = idx + qLen;
+    if (wholeWordOnly) {
+      const startOk = idx === 0 || targetText[idx - 1] === ' ';
+      const endOk = end === tLen || targetText[end] === ' ';
+      if (!startOk || !endOk) {
+        pos = idx + 1;
+        continue;
+      }
+    } else if (endsAtWordBoundary) {
+      const endOk = end === tLen || targetText[end] === ' ';
+      if (!endOk) {
+        pos = idx + 1;
+        continue;
+      }
+    }
+
+    ranges.push({ start: idx, end });
+    pos = end;
+  }
+
+  return ranges;
+}
+
+function resolveTermBoundaryMode(
+  parsed: ParsedSearchQuery,
+  termIndex: number,
+  options?: StandardsMatchOptions
+): SearchBoundaryMode {
+  return (
+    options?.boundaryMode ??
+    parsed.parsedTerms?.[termIndex]?.boundaryMode ??
+    parsed.termBoundaryModes?.[termIndex] ??
+    parsed.boundaryMode ??
+    (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none')
+  );
+}
+
+/**
+ * Finds all matches of `query` inside `targetText` strictly under the rules of
+ * the given `StatisticalStandardProfile`, returning UTF-16 spans in the
+ * original `targetText`.
+ */
+export function findStandardsMatchesInText(
+  targetText: string,
+  query: string,
+  profile: StatisticalStandardProfile,
+  options?: StandardsMatchOptions
+): StandardsTextMatchSpan[] {
+  if (!targetText) return [];
+  const parsed = parseSearchQuery(query);
+  if (parsed.kind === 'empty' || parsed.kind === 'invalid') return [];
+
+  const normTarget = normalizeTextForStatisticalStandard(targetText, profile);
+  if (!normTarget.text) return [];
+
+  const spans: StandardsTextMatchSpan[] = [];
+
+  parsed.terms.forEach((term, termIndex) => {
+    const normQuery = normalizeTextForStatisticalStandard(term, profile);
+    if (!normQuery.text) return;
+
+    const boundaryMode = resolveTermBoundaryMode(parsed, termIndex, options);
+    const ranges = findNormalizedRanges(normTarget.text, normQuery.text, boundaryMode);
+    const seenSpanKeys = new Set<string>();
+
+    for (const r of ranges) {
+      const { rawStart, rawEnd } = mapNormalizedRangeToRaw(
+        r.start,
+        r.end,
+        normTarget,
+        targetText
+      );
+      const spanKey = `${rawStart}:${rawEnd}`;
+      if (seenSpanKeys.has(spanKey)) continue;
+      seenSpanKeys.add(spanKey);
+
+      spans.push({
+        rawStart,
+        rawEnd,
+        matchedSlice: targetText.slice(rawStart, rawEnd),
+        term,
+        termIndex,
+      });
+    }
+  });
+
+  if (parsed.terms.length > 1 && spans.length > 1) {
+    spans.sort((a, b) => a.rawStart - b.rawStart || b.rawEnd - a.rawEnd);
+  }
+
+  return spans;
+}
+
+/**
+ * Boolean helper matching `targetText` against `query` under `profile`.
+ * Preserves empty-query => true and invalid-query => false contract used by
+ * Statistical Standards Lab tables and filters.
+ */
+export function isStandardsTextMatch(
+  targetText: string,
+  query: string,
+  profile: StatisticalStandardProfile,
+  options?: StandardsMatchOptions
+): boolean {
+  const parsed = parseSearchQuery(query);
+  if (parsed.kind === 'empty') return true;
+  if (parsed.kind === 'invalid') return false;
+  if (!targetText) return false;
+
+  const normTarget = normalizeTextForStatisticalStandard(targetText, profile);
+  if (!normTarget.text) return false;
+
+  return parsed.terms.some((term, termIndex) => {
+    const normQuery = normalizeTextForStatisticalStandard(term, profile);
+    if (!normQuery.text) return false;
+    const boundaryMode = resolveTermBoundaryMode(parsed, termIndex, options);
+    return findNormalizedRanges(normTarget.text, normQuery.text, boundaryMode).length > 0;
+  });
+}
+
+function getCachedCorpusEntries(
+  corpus: QuranSurahCorpus[],
+  profile: StatisticalStandardProfile
+): CachedAyahEntry[] {
+  let profileMap = corpusProfileCache.get(corpus);
+  if (!profileMap) {
+    profileMap = new Map<string, CachedAyahEntry[]>();
+    corpusProfileCache.set(corpus, profileMap);
+  }
+
+  const key = getProfileCacheKey(profile);
+  const existing = profileMap.get(key);
+  if (existing) {
+    // Refresh LRU order
+    profileMap.delete(key);
+    profileMap.set(key, existing);
+    return existing;
+  }
+
+  const entries: CachedAyahEntry[] = [];
+  for (const surah of corpus) {
+    for (const ayah of surah.ayahs) {
+      const rawText = ayah.textUthmani || ayah.textSimple || '';
+      entries.push({
+        surahNumber: surah.number,
+        surahName: surah.name,
+        ayahNumber: ayah.numberInSurah,
+        rawText,
+        normalized: normalizeTextForStatisticalStandard(rawText, profile),
+      });
+    }
+  }
+
+  if (profileMap.size >= MAX_PROFILE_CACHE_PER_CORPUS) {
+    const oldestKey = profileMap.keys().next().value;
+    if (oldestKey !== undefined) {
+      profileMap.delete(oldestKey);
+    }
+  }
+  profileMap.set(key, entries);
+  return entries;
+}
+
+/**
+ * Searches an entire Quran corpus (Hafs or Warsh) strictly under the active
+ * `StatisticalStandardProfile`.
+ *
+ * Completely independent of Central Search (`getSharedSearchEngine()`) and
+ * completely independent of QuranReader display settings.
+ */
+export function searchCorpusWithStandard(
+  corpus: QuranSurahCorpus[],
+  query: string,
+  profile: StatisticalStandardProfile,
+  options?: StandardsSearchOptions
+): StandardsSearchResultSet {
+  const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const parsedQuery = parseSearchQuery(query);
+  const surahFilterSet =
+    options?.surahFilter && options.surahFilter.length > 0
+      ? new Set(options.surahFilter)
+      : null;
+  const maxReturned =
+    typeof options?.maxReturnedMatches === 'number' && Number.isFinite(options.maxReturnedMatches)
+      ? Math.max(0, Math.floor(options.maxReturnedMatches))
+      : undefined;
+
+  if (parsedQuery.kind === 'empty' || parsedQuery.kind === 'invalid') {
+    const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    return {
+      query,
+      parsedQuery,
+      profileId: profile.id,
+      profileName: profile.name,
+      profileHash: profile.hash,
+      transformedQueryTerms: [],
+      totalMatches: 0,
+      uniqueAyahsCount: 0,
+      matches: [],
+      termResults: [],
+      executionTimeMs: Number((t1 - t0).toFixed(2)),
+    };
+  }
+
+  const entries = getCachedCorpusEntries(corpus, profile);
+  const transformedQueryTerms: string[] = [];
+  const termResults: StandardsTermSearchResult[] = [];
+  const allMatches: StandardsMatchProvenance[] = [];
+  const unionAyahs = new Set<string>();
+  let totalMatches = 0;
+
+  parsedQuery.terms.forEach((term, termIndex) => {
+    const normQuery = normalizeTextForStatisticalStandard(term, profile);
+    const transformedTerm = normQuery.text;
+    transformedQueryTerms.push(transformedTerm);
+
+    const boundaryMode = resolveTermBoundaryMode(parsedQuery, termIndex, options);
+    const termMatches: StandardsMatchProvenance[] = [];
+    const termAyahs = new Set<string>();
+
+    if (transformedTerm.length > 0) {
+      for (const entry of entries) {
+        if (surahFilterSet && !surahFilterSet.has(entry.surahNumber)) continue;
+
+        const ranges = findNormalizedRanges(
+          entry.normalized.text,
+          transformedTerm,
+          boundaryMode
+        );
+        if (ranges.length === 0) continue;
+
+        const ayahKey = `${entry.surahNumber}:${entry.ayahNumber}`;
+        const seenSpanKeys = new Set<string>();
+        let ayahAdded = false;
+
+        for (const r of ranges) {
+          const { rawStart, rawEnd } = mapNormalizedRangeToRaw(
+            r.start,
+            r.end,
+            entry.normalized,
+            entry.rawText
+          );
+          const spanKey = `${rawStart}:${rawEnd}`;
+          if (seenSpanKeys.has(spanKey)) continue;
+          seenSpanKeys.add(spanKey);
+
+          if (!ayahAdded) {
+            termAyahs.add(ayahKey);
+            unionAyahs.add(ayahKey);
+            ayahAdded = true;
+          }
+
+          const matchItem: StandardsMatchProvenance = {
+            surahNumber: entry.surahNumber,
+            surahName: entry.surahName,
+            ayahNumber: entry.ayahNumber,
+            rawAyahText: entry.rawText,
+            rawMatchStart: rawStart,
+            rawMatchEnd: rawEnd,
+            matchedSlice: entry.rawText.slice(rawStart, rawEnd),
+            term,
+            transformedTerm,
+            termIndex,
+          };
+          termMatches.push(matchItem);
+          allMatches.push(matchItem);
+          totalMatches++;
+        }
+      }
+    }
+
+    termResults.push({
+      term,
+      transformedTerm,
+      termIndex,
+      kind: term.includes(' ') ? 'phrase' : 'single_word',
+      boundaryMode,
+      totalMatches: termMatches.length,
+      uniqueAyahsCount: termAyahs.size,
+      matches: termMatches,
+    });
+  });
+
+  if (parsedQuery.terms.length > 1 && allMatches.length > 1) {
+    allMatches.sort(
+      (a, b) =>
+        a.surahNumber - b.surahNumber ||
+        a.ayahNumber - b.ayahNumber ||
+        a.rawMatchStart - b.rawMatchStart
+    );
+  }
+
+  const returnedMatches =
+    maxReturned !== undefined ? allMatches.slice(0, maxReturned) : allMatches;
+
+  let returnedTermResults = termResults;
+  if (maxReturned !== undefined) {
+    const byTerm = new Map<number, StandardsMatchProvenance[]>();
+    for (const m of returnedMatches) {
+      let bucket = byTerm.get(m.termIndex);
+      if (!bucket) {
+        bucket = [];
+        byTerm.set(m.termIndex, bucket);
+      }
+      bucket.push(m);
+    }
+    returnedTermResults = termResults.map((tr) => ({
+      ...tr,
+      matches: byTerm.get(tr.termIndex) ?? [],
+    }));
+  }
+
+  const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  return {
+    query,
+    parsedQuery,
+    profileId: profile.id,
+    profileName: profile.name,
+    profileHash: profile.hash,
+    transformedQueryTerms,
+    totalMatches,
+    uniqueAyahsCount: unionAyahs.size,
+    matches: returnedMatches,
+    termResults: returnedTermResults,
+    executionTimeMs: Number((t1 - t0).toFixed(2)),
+  };
+}

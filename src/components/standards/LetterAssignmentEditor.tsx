@@ -26,7 +26,8 @@ import {
   resolveTerminalCategory,
   formatMappingChain,
 } from '../../utils/statisticalStandardsEngine';
-import { getSharedSearchEngine, parseSearchQuery } from '../../search';
+import { parseSearchQuery } from '../../search/queryParser';
+import { isStandardsTextMatch } from '../../utils/standardsSearchEngine';
 import { formatStatValue } from '../../utils/arabic';
 import { ResearchButton } from '../ui/ResearchButton';
 import { ALL_LETTERS_ASSIGNMENT_LIST } from './constants';
@@ -80,14 +81,9 @@ export const LetterAssignmentEditor: React.FC<LetterAssignmentEditorProps> = ({
       if (searchQuery.trim()) {
         const parsed = parseSearchQuery(searchQuery);
         if (parsed.kind === 'invalid') return false;
-        const engine = getSharedSearchEngine();
         const matchArabic =
-          engine.isTextMatch(item.code, searchQuery, {
-            mode: 'orthographic',
-          }) ||
-          engine.isTextMatch(item.name, searchQuery, {
-            mode: 'orthographic',
-          });
+          isStandardsTextMatch(item.code, searchQuery, activeProfile) ||
+          isStandardsTextMatch(item.name, searchQuery, activeProfile);
         if (matchArabic) return true;
         return parsed.terms.some((term) => {
           const t = term.toLowerCase();
@@ -100,7 +96,7 @@ export const LetterAssignmentEditor: React.FC<LetterAssignmentEditorProps> = ({
       }
       return true;
     });
-  }, [activeProfile.mappingRules, filterModifiedOnly, searchQuery]);
+  }, [activeProfile, filterModifiedOnly, searchQuery]);
 
   const invalidSearchMessage = useMemo(() => {
     if (!searchQuery.trim()) return null;

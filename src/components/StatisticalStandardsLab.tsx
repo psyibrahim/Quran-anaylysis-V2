@@ -39,7 +39,8 @@ import {
   validateMappingChain,
 } from '../utils/statisticalStandardsEngine';
 import { getEffectiveSurahsAndStats } from '../utils/statisticalStandardsIntegration';
-import { getSharedSearchEngine, parseSearchQuery } from '../search';
+import { parseSearchQuery } from '../search/queryParser';
+import { isStandardsTextMatch } from '../utils/standardsSearchEngine';
 import {
   formatStatValue,
   formatSurahName,
@@ -60,6 +61,7 @@ import {
   UnifiedSortMode,
 } from './standards/UnifiedCategoryTable';
 import { SurahDetailModal } from './standards/SurahDetailModal';
+import { StandardsQuranSearchPanel } from './standards/StandardsQuranSearchPanel';
 import {
   ALL_LETTERS_ASSIGNMENT_LIST,
   SAMPLE_QURANIC_WORDS,
@@ -67,7 +69,7 @@ import {
 } from './standards/constants';
 
 type LabViewMode = 'workflow' | 'researcher';
-type UnifiedViewMode = 'unified' | 'surahs';
+type UnifiedViewMode = 'unified' | 'surahs' | 'search';
 type SurahSortMode = 'number_asc' | 'units_desc' | 'units_asc';
 type SurahOriginFilter = 'all' | 'meccan' | 'medinan';
 
@@ -424,7 +426,6 @@ export const StatisticalStandardsLab: React.FC = () => {
   // Surahs view filtering & sorting (only computed/shown when user selects Surahs view)
   const filteredSortedSurahs = useMemo(() => {
     const query = resultsSearchQuery.trim();
-    const engine = query ? getSharedSearchEngine() : null;
     const parsedQuery = query ? parseSearchQuery(resultsSearchQuery) : null;
 
     if (parsedQuery && parsedQuery.kind === 'invalid') return [];
@@ -433,12 +434,12 @@ export const StatisticalStandardsLab: React.FC = () => {
       .filter((s) => {
         if (surahOriginFilter === 'meccan' && !s.isMeccan) return false;
         if (surahOriginFilter === 'medinan' && s.isMeccan) return false;
-        if (!query || !engine) return true;
+        if (!query) return true;
         const cleanName = getCleanSurahName(s.name);
         return (
           String(s.number) === query ||
-          engine.isTextMatch(cleanName, resultsSearchQuery, { mode: 'orthographic' }) ||
-          engine.isTextMatch(s.name, resultsSearchQuery, { mode: 'orthographic' })
+          isStandardsTextMatch(cleanName, resultsSearchQuery, activeProfile) ||
+          isStandardsTextMatch(s.name, resultsSearchQuery, activeProfile)
         );
       })
       .map((surah) => {
@@ -456,6 +457,7 @@ export const StatisticalStandardsLab: React.FC = () => {
     });
   }, [
     effectiveResult.surahs,
+    activeProfile,
     resultsSearchQuery,
     surahOriginFilter,
     surahSortMode,
@@ -1062,7 +1064,9 @@ export const StatisticalStandardsLab: React.FC = () => {
                     placeholder={
                       resultsViewMode === 'surahs'
                         ? 'ابحث عن سورة أو رقمها...'
-                        : 'ابحث عن فئة أو حرف...'
+                        : resultsViewMode === 'search'
+                          ? 'ابحث في المصحف وفق المعيار النشط...'
+                          : 'ابحث عن فئة أو حرف...'
                     }
                     aria-label="تصفية النتائج"
                     className={`w-full min-w-0 pr-8 pl-3 py-1.5 rounded-[6px] border text-xs ${
@@ -1110,7 +1114,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                     <option value="units_desc">الأكثر وحدات</option>
                     <option value="units_asc">الأقل وحدات</option>
                   </select>
-                ) : (
+                ) : resultsViewMode === 'unified' ? (
                   <select
                     value={categorySortMode}
                     onChange={(e) =>
@@ -1127,7 +1131,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                     <option value="count_asc">الأقل تكراراً</option>
                     <option value="alphabetical">الترتيب المعجمي</option>
                   </select>
-                )}
+                ) : null}
 
                 {resultsViewMode === 'surahs' && (
                   <select
@@ -1148,7 +1152,7 @@ export const StatisticalStandardsLab: React.FC = () => {
                   </select>
                 )}
 
-                {/* Unified Table vs Surahs 114 */}
+                {/* Unified Table vs Surahs 114 vs Standards Quran Search */}
                 <SegmentedControl
                   size="sm"
                   value={resultsViewMode}
@@ -1156,12 +1160,22 @@ export const StatisticalStandardsLab: React.FC = () => {
                   options={[
                     { value: 'unified', label: 'الجدول الموحد' },
                     { value: 'surahs', label: 'السور (114)' },
+                    { value: 'search', label: 'البحث في المصحف' },
                   ]}
                 />
               </div>
             </div>
 
-            {resultsViewMode === 'unified' ? (
+            {resultsViewMode === 'search' ? (
+              <StandardsQuranSearchPanel
+                corpus={corpus}
+                query={resultsSearchQuery}
+                activeProfile={activeProfile}
+                activeStandardLabel={activeLabelForDisplay}
+                activeMushaf={activeMushaf}
+                hideTashkeel={hideTashkeel}
+              />
+            ) : resultsViewMode === 'unified' ? (
               <UnifiedCategoryTable
                 activeProfile={activeProfile}
                 availableCategories={availableCategories}

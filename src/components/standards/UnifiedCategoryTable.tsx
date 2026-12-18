@@ -25,7 +25,8 @@ import {
   resolveTerminalCategory,
   getBuiltInProfiles,
 } from '../../utils/statisticalStandardsEngine';
-import { getSharedSearchEngine, parseSearchQuery } from '../../search';
+import { parseSearchQuery } from '../../search/queryParser';
+import { isStandardsTextMatch } from '../../utils/standardsSearchEngine';
 import { formatStatValue } from '../../utils/arabic';
 import { ResearchButton } from '../ui/ResearchButton';
 import { ALL_LETTERS_ASSIGNMENT_LIST, LetterAssignmentItem } from './constants';
@@ -226,15 +227,9 @@ export const UnifiedCategoryTable: React.FC<UnifiedCategoryTableProps> = ({
       if (searchQuery.trim()) {
         const parsed = parseSearchQuery(searchQuery);
         if (parsed.kind === 'invalid') return false;
-        const engine = getSharedSearchEngine();
-
         const matchesCategory =
-          engine.isTextMatch(row.category.symbol, searchQuery, {
-            mode: 'orthographic',
-          }) ||
-          engine.isTextMatch(row.category.label, searchQuery, {
-            mode: 'orthographic',
-          }) ||
+          isStandardsTextMatch(row.category.symbol, searchQuery, activeProfile) ||
+          isStandardsTextMatch(row.category.label, searchQuery, activeProfile) ||
           parsed.terms.some(
             (t) =>
               row.category.symbol.includes(t) ||
@@ -246,12 +241,8 @@ export const UnifiedCategoryTable: React.FC<UnifiedCategoryTableProps> = ({
 
         return row.assignedLetters.some(
           ({ item }) =>
-            engine.isTextMatch(item.code, searchQuery, {
-              mode: 'orthographic',
-            }) ||
-            engine.isTextMatch(item.name, searchQuery, {
-              mode: 'orthographic',
-            }) ||
+            isStandardsTextMatch(item.code, searchQuery, activeProfile) ||
+            isStandardsTextMatch(item.name, searchQuery, activeProfile) ||
             parsed.terms.some(
               (t) => item.code.includes(t) || item.name.includes(t)
             )
@@ -269,6 +260,7 @@ export const UnifiedCategoryTable: React.FC<UnifiedCategoryTableProps> = ({
       return b.count - a.count;
     });
   }, [
+    activeProfile,
     terminalCategories,
     globalStats,
     totalQuranUnits,

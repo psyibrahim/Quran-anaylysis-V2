@@ -62,59 +62,74 @@ test('1. اختيارية إزالة النقاط مع معيار الفئات �
   // الوضع الافتراضي عند اختيار المعيار يكون منقوطاً (dotlessEnabled = false)
   const defaultEffective = resolveEffectiveDisplayOptions(DOTLESS_CATEGORIES_PROFILE, {
     dotlessEnabled: false,
-    dotlessNoonMode: 'dotted',
     stripTashkeel: false,
   });
   assert.deepEqual(defaultEffective, {
     removeDots: false,
-    noonMode: 'dotted',
     stripTashkeel: false,
   });
   assert.equal(transformQuranTextForDisplay(rawAyah1, defaultEffective).text, rawAyah1);
 
-  // عند تفعيل المستخدم لخيار «غير منقوط» يعمل التحويل البصري دون مساس بالبسملة الأصلية
+  // عند تفعيل المستخدم لخيار «غير منقوط» يعمل التحويل البصري (مع النون غير منقوطة دائماً) دون مساس بالبسملة الأصلية
   const enabledEffective = resolveEffectiveDisplayOptions(DOTLESS_CATEGORIES_PROFILE, {
     dotlessEnabled: true,
-    dotlessNoonMode: 'dotted',
     stripTashkeel: false,
   });
   assert.equal(enabledEffective.removeDots, true);
   assert.equal(
     transformQuranTextForDisplay(rawAyah1, enabledEffective).text.replace(/^\uFEFF/, ''),
-    'ٮِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِىمِ'
+    'ٮِسْمِ ٱللَّهِ ٱلرَّحْمَٰںِ ٱلرَّحِىمِ'
   );
 });
 
-test('2. التحكم المستقل في تنقيط النون (منقوطة ← ن vs غير منقوطة ← ٮ/ں حسب موضع الاتصال)', () => {
+test('2. إزالة تنقيط النون دائماً وسياقياً (ٮ في الأول والوسط المتصل / ں في النهاية والمنفرد) في حفص وورش', () => {
   const fatihahHafs = loadSurahAyahs('src/data/quranCorpus.json', 1);
   const baqarahHafs = loadSurahAyahs('src/data/quranCorpus.json', 2);
   const qalamHafs = loadSurahAyahs('src/data/quranCorpus.json', 68);
+  const baqarahWarsh = loadSurahAyahs('src/data/madani/quranCorpus_madani.json', 2);
+  const qalamWarsh = loadSurahAyahs('src/data/madani/quranCorpus_madani.json', 68);
 
   const ayah5Fatihah = fatihahHafs[4].textUthmani; // إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ
-  const dottedNoon = toDotlessQuranText(ayah5Fatihah, 'dotted');
-  const dotlessNoon = toDotlessQuranText(ayah5Fatihah, 'dotless');
+  const dotlessNoon = toDotlessQuranText(ayah5Fatihah);
 
-  // نون منقوطة تبقي النون منقوطة
-  assert.ok(dottedNoon.includes('نَعْٮُدُ'));
-  assert.ok(dottedNoon.includes('نَسْٮَعِىنُ'));
-
-  // نون غير منقوطة تحول النون الابتدائية/الوسطية إلى ٮ (U+066E) والنهائية إلى ں (U+06BA)
-  assert.ok(!dotlessNoon.includes('\u0646'), 'لا تبقى أي نون منقوطة عند تفعيل النون غير المنقوطة');
+  // النون غير منقوطة دائماً: الابتدائية/الوسطية ← ٮ (U+066E) والنهائية/المنفردة ← ں (U+06BA)
+  assert.ok(!dotlessNoon.includes('\u0646'), 'لا تبقى أي نون منقوطة في العرض غير المنقوط');
   assert.ok(dotlessNoon.includes('ٮَعْٮُدُ'), 'النون الابتدائية المتصلة تتحول إلى ٮ متصلة');
   assert.ok(dotlessNoon.includes('ٮَسْٮَعِىںُ'), 'النون النهائية المتصلة تتحول إلى ں مع بقاء ضمتها');
 
-  // نون متطرفة بعد حرف غير متصل (مِن، يُؤْمِنُونَ، نٓ)
-  const ayah3Baqarah = baqarahHafs[2].textUthmani; // ...وَمِمَّا رَزَقْنَٰهُمْ يُنفِقُونَ
-  const dotlessBaqarah3 = toDotlessQuranText(ayah3Baqarah, 'dotless');
+  // نون وسطية ونهائية بعد حروف متصلة وغير متصلة في حفص 2:3 و 2:4
+  const ayah3Baqarah = baqarahHafs[2].textUthmani;
+  const dotlessBaqarah3 = toDotlessQuranText(ayah3Baqarah);
   assert.ok(!dotlessBaqarah3.includes('\u0646'));
-  assert.ok(dotlessBaqarah3.includes('رَرَڡْٮَٰهُمْ'), 'النون الوسطية المتصلة (رزقناهم) تأخذ ٮ وتبقي باقي الحروف متسقة');
-  assert.ok(dotlessBaqarah3.includes('ىُٮڡِڡُوںَ'), 'النون الوسطية ٮ والنون ما قبل الأخيرة المتصلة ں');
+  assert.ok(dotlessBaqarah3.includes('رَرَڡْٮَٰهُمْ'), 'النون الوسطية المتصلة (رزقناهم) تأخذ ٮ');
+  assert.ok(dotlessBaqarah3.includes('ىُٮڡِڡُوںَ'), 'النون الوسطية ٮ والنون النهائية بعد حرف غير متصل ں');
 
-  // سورة القلم الآية 1: نٓ ۚ وَٱلْقَلَمِ وَمَا يَسْطُرُونَ
-  const ayah1Qalam = qalamHafs[0].textUthmani;
-  const dotlessQalam1 = toDotlessQuranText(ayah1Qalam, 'dotless');
-  assert.ok(dotlessQalam1.includes('\u06BA\u0653'), 'النون المنفردة نٓ تتحول إلى ںٓ مع بقاء المدة');
-  // خريطة DOTLESS_CATEGORIES_PROFILE الأصلية في المحرك لم تتعدل
+  const ayah4Baqarah = baqarahHafs[3].textUthmani;
+  const dotlessBaqarah4 = toDotlessQuranText(ayah4Baqarah);
+  assert.ok(!dotlessBaqarah4.includes('\u0646'));
+  assert.ok(dotlessBaqarah4.includes('ىُوڡِٮُوںَ'), 'يُوقِنُونَ تتحول إلى ىُوڡِٮُوںَ');
+  assert.ok(dotlessBaqarah4.includes('مِں'), 'النون النهائية المتصلة بما قبلها (مِن) تتحول إلى ں');
+
+  // سورة القلم الآية 1: نٓ منفردة (حفص وورش)
+  const dotlessQalam1 = toDotlessQuranText(qalamHafs[0].textUthmani);
+  assert.ok(dotlessQalam1.includes('\u06BA\u0653'), 'النون المنفردة نٓ في حفص تتحول إلى ںٓ مع بقاء المدة');
+  const dotlessQalamWarsh1 = toDotlessQuranText(qalamWarsh[0].textUthmani);
+  assert.ok(!dotlessQalamWarsh1.includes('\u0646'), 'لا تبقى أي نون منقوطة في ورش القلم 1');
+  assert.ok(dotlessQalamWarsh1.includes('\u06BA'), 'النون المنفردة في ورش القلم 1 تتحول إلى ں');
+
+  // التحقق من ورش البقرة 2:2-2:3 (ابتدائية/وسطية/نهائية)
+  const dotlessWarshSample = toDotlessQuranText(baqarahWarsh[2].textUthmani);
+  assert.ok(!dotlessWarshSample.includes('\u0646'), 'لا تبقى أي نون منقوطة في ورش البقرة 2:3');
+
+  // نون ابتدائية ووسطية ونهائية ومنفردة بحسب اتصالها بما بعدها
+  assert.equal(toDotlessQuranText('نَبَإٍ'), 'ٮَٮَإٍ');
+  assert.equal(toDotlessQuranText('مِنْ'), 'مِںْ');
+  assert.equal(toDotlessQuranText('أَنَا'), 'أَٮَا');
+  assert.equal(toDotlessQuranText('أَنَ'), 'أَںَ');
+  assert.equal(toDotlessQuranText('وَأَنْ'), 'وَأَںْ');
+  assert.equal(toDotlessQuranText('ن'), 'ں');
+
+  // خريطة DOTLESS_CATEGORIES_PROFILE الأصلية في المحرك الإحصائي لم تتعدل
   assert.equal(DOTLESS_CATEGORIES_PROFILE.mappingRules['\u0646'].targetCategoryId, 'noon');
 });
 
@@ -130,7 +145,6 @@ test('3. إزالة التشكيل والضبط وعلامات الوقف وال
 
   const canonicalStrip = resolveEffectiveDisplayOptions(BASELINE_STANDARD_PROFILE, {
     dotlessEnabled: true, // يجب تجاهله لأن المعيار ليس preset_dotless_categories
-    dotlessNoonMode: 'dotless',
     stripTashkeel: true,
   });
   assert.equal(canonicalStrip.removeDots, false);
@@ -205,36 +219,25 @@ test('3. إزالة التشكيل والضبط وعلامات الوقف وال
   // عند تعطيل stripTashkeel يعود النص القرآني بتشكيله وضبطه وعلاماته كاملة دون فقدان
   const restored = transformQuranTextForDisplay(ayah2, {
     removeDots: false,
-    noonMode: 'dotted',
     stripTashkeel: false,
   }).text;
   assert.equal(restored, ayah2);
 });
 
-test('4 & 5. مصفوفة الحالات المجمعة: غير منقوط + نون (منقوطة/غير منقوطة) + بدون تشكيل في مسار واحد', () => {
+test('4 & 5. مصفوفة الحالات المجمعة: غير منقوط (مع نون غير منقوطة دائماً) + بدون تشكيل في مسار واحد', () => {
   const fatihahHafs = loadSurahAyahs('src/data/quranCorpus.json', 1);
   const rawBasmalah = fatihahHafs[0].textUthmani.replace(/^\uFEFF/, '');
 
-  // الحالة أ: غير منقوط + نون منقوطة + بدون تشكيل
-  const dotlessDottedNoonNoTashkeel = transformQuranTextForDisplay(rawBasmalah, {
+  // الحالة أ: غير منقوط + بدون تشكيل ← النون غير منقوطة دائماً (ں)
+  const dotlessNoTashkeel = transformQuranTextForDisplay(rawBasmalah, {
     removeDots: true,
-    noonMode: 'dotted',
     stripTashkeel: true,
   }).text;
-  assert.equal(dotlessDottedNoonNoTashkeel, 'ٮسم ٱلله ٱلرحمن ٱلرحىم');
+  assert.equal(dotlessNoTashkeel, 'ٮسم ٱلله ٱلرحمں ٱلرحىم');
 
-  // الحالة ب: غير منقوط + نون غير منقوطة + بدون تشكيل
-  const dotlessDotlessNoonNoTashkeel = transformQuranTextForDisplay(rawBasmalah, {
-    removeDots: true,
-    noonMode: 'dotless',
-    stripTashkeel: true,
-  }).text;
-  assert.equal(dotlessDotlessNoonNoTashkeel, 'ٮسم ٱلله ٱلرحمں ٱلرحىم');
-
-  // الحالة ج: معيار غير الفئات غير المنقوطة يجبر removeDots=false و noonMode=dotted حتى مع وجود تفضيل سابق
+  // الحالة ب: معيار غير الفئات غير المنقوطة يجبر removeDots=false حتى مع وجود تفضيل سابق
   const hamzaNoTashkeel = resolveEffectiveDisplayOptions(INDEPENDENT_HAMZA_PROFILE, {
     dotlessEnabled: true,
-    dotlessNoonMode: 'dotless',
     stripTashkeel: true,
   });
   assert.equal(
@@ -262,7 +265,6 @@ test('6 & 7. الانتقال بين المعايير الإحصائية وال�
     assert.equal(isDotlessCategoriesStandardActive(profile), false);
     const eff = resolveEffectiveDisplayOptions(profile, {
       dotlessEnabled: true,
-      dotlessNoonMode: 'dotless',
       stripTashkeel: false,
     });
     assert.equal(eff.removeDots, false);
@@ -270,7 +272,7 @@ test('6 & 7. الانتقال بين المعايير الإحصائية وال�
   }
 
   // تكرار التحويل على النص الأصلي ينتج ذات النتيجة دائماً
-  const opts = { removeDots: true, noonMode: 'dotless' as const, stripTashkeel: true };
+  const opts = { removeDots: true, stripTashkeel: true };
   const pass1 = transformQuranTextForDisplay(ayah1Raw, opts).text;
   const pass2 = transformQuranTextForDisplay(ayah1Raw, opts).text;
   assert.equal(pass1, pass2);
@@ -286,14 +288,12 @@ test('8. دعم رواية ورش (المصحف المدني) مع الخيار�
   // الفاتحة في ورش تحتوي على علامات الوصل ۬ و ۪ وعلامات الوقف الملتصقة ۖ
   const fatihah3Stripped = transformQuranTextForDisplay(fatihahWarsh[2].textUthmani, {
     removeDots: false,
-    noonMode: 'dotted',
     stripTashkeel: true,
   }).text;
   assert.equal(fatihah3Stripped, 'ملك يوم الدين', 'إزالة اِ۬ و ۖ الملتصقة دون فراغات أو إسقاط حروف');
 
   const fatihah5Stripped = transformQuranTextForDisplay(fatihahWarsh[4].textUthmani, {
     removeDots: false,
-    noonMode: 'dotted',
     stripTashkeel: true,
   }).text;
   assert.equal(fatihah5Stripped, 'اهدنا الصرط المستقيم', 'إزالة ۪ من اُ۪هْدِنَا والألف الخنجرية ٰ');
@@ -303,7 +303,6 @@ test('8. دعم رواية ورش (المصحف المدني) مع الخيار�
 
   const dotlessNoTashkeel = transformQuranTextForDisplay(ayahWithYehBarree!.textUthmani, {
     removeDots: true,
-    noonMode: 'dotless',
     stripTashkeel: true,
   }).text;
   assert.ok(!dotlessNoTashkeel.includes('\u06D2'), 'تحويل ے إلى ى');
@@ -315,7 +314,6 @@ test('8. دعم رواية ورش (المصحف المدني) مع الخيار�
   assert.ok(ayah60Warsh.includes('\u06E7') && ayah60Warsh.includes('\u0655'));
   const warshPreserved = transformQuranTextForDisplay(ayah60Warsh, {
     removeDots: true,
-    noonMode: 'dotless',
     stripTashkeel: true,
   }).text;
   assert.ok(warshPreserved.includes('\u06E7'), 'حفظ علامة ۧ في ورش حتى مع إزالة النقاط والتشكيل');
@@ -326,7 +324,6 @@ test('8. دعم رواية ورش (المصحف المدني) مع الخيار�
   assert.ok(
     transformQuranTextForDisplay(yusuf110Warsh, {
       removeDots: false,
-      noonMode: 'dotted',
       stripTashkeel: true,
     }).text.includes('فنۨجے')
   );
@@ -335,7 +332,6 @@ test('8. دعم رواية ورش (المصحف المدني) مع الخيار�
   const araf206Warsh = arafWarsh[205].textUthmani;
   const araf206WarshStripped = transformQuranTextForDisplay(araf206Warsh, {
     removeDots: false,
-    noonMode: 'dotted',
     stripTashkeel: true,
   }).text;
   assert.ok(!araf206WarshStripped.includes('\u06D6') && !araf206WarshStripped.includes('\u06E9'));
@@ -350,7 +346,6 @@ test('9. دقة إحداثيات UTF-16 لتظليل البحث عند اجتم�
 
   const transformed = transformQuranTextForDisplay(ayah5, {
     removeDots: true,
-    noonMode: 'dotless',
     stripTashkeel: true,
   });
 
@@ -374,35 +369,48 @@ test('9. دقة إحداثيات UTF-16 لتظليل البحث عند اجتم�
   assert.ok(stats.totalUnits > 0);
 });
 
-test('10. حفظ تفضيلات العرض في التخزين المحلي وإلزامية الحدود البصرية في QuranReader.tsx', () => {
+test('10. حفظ تفضيلات العرض في التخزين المحلي وإلغاء خيار تنقيط النون نهائياً في QuranReader.tsx', () => {
   const mockStorage = createMockStorage();
 
   // القيم الافتراضية قبل وجود أي بيانات محفوظة
   assert.deepEqual(loadQuranDisplayPreferences(mockStorage), DEFAULT_QURAN_DISPLAY_PREFS);
 
+  // تجاهل أي قيمة قديمة لمفتاح quran_reader_dotless_noon_mode وحذفها عند الحفظ
+  mockStorage.setItem('quran_reader_dotless_noon_mode', 'dotted');
+  mockStorage.setItem(QURAN_DISPLAY_STORAGE_KEYS.dotlessEnabled, 'true');
+  assert.deepEqual(loadQuranDisplayPreferences(mockStorage), {
+    dotlessEnabled: true,
+    stripTashkeel: false,
+  });
+
   // حفظ وتفقد الاسترجاع
+  const removableStore = new Map<string, string>();
+  const removableStorage = {
+    getItem: (k: string) => removableStore.get(k) ?? null,
+    setItem: (k: string, v: string) => { removableStore.set(k, String(v)); },
+    removeItem: (k: string) => { removableStore.delete(k); },
+    keys: () => Array.from(removableStore.keys()),
+  };
+  removableStorage.setItem('quran_reader_dotless_noon_mode', 'dotted');
   saveQuranDisplayPreferences(
     {
       dotlessEnabled: true,
-      dotlessNoonMode: 'dotless',
       stripTashkeel: true,
     },
-    mockStorage
+    removableStorage
   );
 
-  assert.deepEqual(loadQuranDisplayPreferences(mockStorage), {
+  assert.deepEqual(loadQuranDisplayPreferences(removableStorage), {
     dotlessEnabled: true,
-    dotlessNoonMode: 'dotless',
     stripTashkeel: true,
   });
-  // التأكد من حفظ الأعلام فقط دون أي نص قرآني محوّل
-  assert.deepEqual(mockStorage.keys().sort(), [
+  // التأكد من حفظ الأعلام فقط وحذف المفتاح القديم دون أي نص قرآني محوّل
+  assert.deepEqual(removableStorage.keys().sort(), [
     QURAN_DISPLAY_STORAGE_KEYS.dotlessEnabled,
-    QURAN_DISPLAY_STORAGE_KEYS.dotlessNoonMode,
     QURAN_DISPLAY_STORAGE_KEYS.stripTashkeel,
   ].sort());
 
-  // فحص شيفرة QuranReader.tsx للتحقق من شروط الظهور والخطوط والانتقال بين المعايير
+  // فحص شيفرة QuranReader.tsx للتحقق من حذف زر تنقيط النون نهائياً وبقاء خيارات النقط والتشكيل
   const readerSource = fs.readFileSync(
     path.resolve(process.cwd(), 'src/components/QuranReader.tsx'),
     'utf8'
@@ -410,14 +418,12 @@ test('10. حفظ تفضيلات العرض في التخزين المحلي وإ
   assert.ok(readerSource.includes('isDotlessStandardActive'));
   assert.ok(readerSource.includes('resolveEffectiveDisplayOptions'));
   assert.ok(readerSource.includes("label: 'منقوط'") && readerSource.includes("label: 'غير منقوط'"));
-  assert.ok(readerSource.includes("label: 'منقوطة'") && readerSource.includes("label: 'غير منقوطة'"));
+  assert.ok(!readerSource.includes('dotlessNoonMode'), 'يجب حذف حالة dotlessNoonMode نهائياً');
+  assert.ok(!readerSource.includes('DotlessNoonMode'), 'يجب حذف نوع DotlessNoonMode نهائياً');
+  assert.ok(!readerSource.includes("label: 'منقوطة'") && !readerSource.includes("label: 'غير منقوطة'"), 'يجب حذف زر تنقيط النون نهائياً');
   assert.ok(readerSource.includes("label: 'بالتشكيل'") && readerSource.includes("label: 'بدون تشكيل'"));
-  // خيارا النقط والنون داخل كتلة {isDotlessStandardActive && (...)}، بينما خيار التشكيل خارجها دائماً
+  // خيار النقط داخل كتلة {isDotlessStandardActive && (...)}، بينما خيار التشكيل خارجها دائماً
   assert.ok(readerSource.includes('{isDotlessStandardActive && ('));
-  // اختيار خط العرض:
-  // - font-quran-dotless-plain حصرياً عند اجتماع بدون نقط + بدون تشكيل
-  // - font-quran-dotless عند تفعيل بدون نقط منفرداً (دون تغيير)
-  // - الخط الافتراضي في بقية الحالات (شاملة بدون تشكيل منفرداً)
   assert.ok(readerSource.includes('const isDotlessDisplayActive = effectiveDisplayOptions.removeDots;'));
   assert.ok(
     readerSource.includes('effectiveDisplayOptions.removeDots && effectiveDisplayOptions.stripTashkeel')
@@ -455,7 +461,6 @@ test('11. فحص شامل لجميع آيات القرآن الكريم في ح�
         const rawText: string = a.textUthmani;
         const result = transformQuranTextForDisplay(rawText, {
           removeDots: false,
-          noonMode: 'dotted',
           stripTashkeel: true,
         }).text;
 
@@ -535,7 +540,6 @@ test('11. فحص شامل لجميع آيات القرآن الكريم في ح�
 test('12. إزالة الألف الخنجرية (U+0670) وعلامات المد (U+0653 و U+06E4) مع حفظ الهيكل العثماني والهمزات ودقة التظليل في حفص وورش', () => {
   const stripOnly = {
     removeDots: false,
-    noonMode: 'dotted' as const,
     stripTashkeel: true,
   };
 
@@ -641,7 +645,6 @@ test('12. إزالة الألف الخنجرية (U+0670) وعلامات الم�
 test('13. حذف علامتي الهمزة الضبطيتين (U+0654 و U+0655) والكشيدات المرتبطة بهما فقط مع حفظ الحروف والهمزات الحرفية والفروق بين حفص وورش', () => {
   const stripOnly = {
     removeDots: false,
-    noonMode: 'dotted' as const,
     stripTashkeel: true,
   };
 
@@ -724,12 +727,10 @@ test('14. منع انزلاق تظليل البحث عن U+0655 منفردة ف�
 
   const stripOnly = {
     removeDots: false,
-    noonMode: 'dotted' as const,
     stripTashkeel: true,
   };
   const dotlessStrip = {
     removeDots: true,
-    noonMode: 'dotless' as const,
     stripTashkeel: true,
   };
 
@@ -807,9 +808,9 @@ test('15. تجريد الشدة U+0651 الكامل في حفص وورش (بما
     return n;
   };
 
-  const keepOpts = { removeDots: false, stripTashkeel: false, noonMode: 'contextual' as const };
-  const stripOnly = { removeDots: false, stripTashkeel: true, noonMode: 'contextual' as const };
-  const dotlessStrip = { removeDots: true, stripTashkeel: true, noonMode: 'contextual' as const };
+  const keepOpts = { removeDots: false, stripTashkeel: false };
+  const stripOnly = { removeDots: false, stripTashkeel: true };
+  const dotlessStrip = { removeDots: true, stripTashkeel: true };
 
   const corpora: Array<{ label: string; file: string; expectedRawAyahShadda: number; expectedRawNameShadda: number }> = [
     { label: 'hafs', file: 'src/data/quranCorpus.json', expectedRawAyahShadda: 22678, expectedRawNameShadda: 48 },

@@ -133,7 +133,6 @@ test('4. عدم تغيير النص المعروض أو خرائط UTF-16 في d
     // النص الخام وخريطة الإزاحة دون تغيير عند تعطيل الخيارين
     const unchanged = transformQuranTextForDisplay(raw, {
       removeDots: false,
-      noonMode: 'dotted',
       stripTashkeel: false,
     });
     assert.equal(unchanged.text, raw);
@@ -145,7 +144,6 @@ test('4. عدم تغيير النص المعروض أو خرائط UTF-16 في d
     // حالة الاجتماع: خلو من الشدة U+0651 ومن ZWJ U+200D ودقة mapSpan
     const combined = transformQuranTextForDisplay(raw, {
       removeDots: true,
-      noonMode: 'dotless',
       stripTashkeel: true,
     });
     assert.ok(!combined.text.includes('\u0651'), `Shadda leaked into "${combined.text}"`);

@@ -11,32 +11,27 @@ import { HighlightSpanInput } from '../search/highlightSpans';
  */
 export const DOTLESS_STANDARD_PROFILE_ID = DOTLESS_CATEGORIES_PROFILE.id;
 
-export type DotlessNoonMode = 'dotted' | 'dotless';
-
 export interface QuranReaderDisplayPreferences {
   dotlessEnabled: boolean;
-  dotlessNoonMode: DotlessNoonMode;
   stripTashkeel: boolean;
 }
 
 export interface QuranDisplayTransformOptions {
-  /** إزالة النقاط (مرتبطة حصرياً بتفعيل معيار الفئات غير المنقوطة واختيار المستخدم) */
+  /** إزالة النقاط (مرتبطة حصرياً بتفعيل معيار الفئات غير المنقوطة واختيار المستخدم) — وتُعرض النون فيها غير منقوطة دائماً حسب موقعها واتصالها */
   removeDots: boolean;
-  /** طريقة عرض النون أثناء إزالة النقاط: منقوطة (افتراضي) أو غير منقوطة */
-  noonMode: DotlessNoonMode;
   /** إزالة التشكيل (خيار مستقل يعمل مع جميع المعايير الإحصائية) */
   stripTashkeel: boolean;
 }
 
 export const QURAN_DISPLAY_STORAGE_KEYS = {
   dotlessEnabled: 'quran_reader_dotless_enabled',
-  dotlessNoonMode: 'quran_reader_dotless_noon_mode',
   stripTashkeel: 'quran_reader_strip_tashkeel',
 } as const;
 
+const LEGACY_DOTLESS_NOON_STORAGE_KEY = 'quran_reader_dotless_noon_mode';
+
 export const DEFAULT_QURAN_DISPLAY_PREFS: QuranReaderDisplayPreferences = {
   dotlessEnabled: false,
-  dotlessNoonMode: 'dotted',
   stripTashkeel: false,
 };
 
@@ -54,12 +49,10 @@ export function loadQuranDisplayPreferences(
 
   try {
     const rawDotless = target.getItem(QURAN_DISPLAY_STORAGE_KEYS.dotlessEnabled);
-    const rawNoon = target.getItem(QURAN_DISPLAY_STORAGE_KEYS.dotlessNoonMode);
     const rawTashkeel = target.getItem(QURAN_DISPLAY_STORAGE_KEYS.stripTashkeel);
 
     return {
       dotlessEnabled: rawDotless === 'true',
-      dotlessNoonMode: rawNoon === 'dotless' ? 'dotless' : 'dotted',
       stripTashkeel: rawTashkeel === 'true',
     };
   } catch {
@@ -69,6 +62,7 @@ export function loadQuranDisplayPreferences(
 
 /**
  * حفظ تفضيلات العرض البصري فقط (أعلام منطقية/اختيارات) في التخزين المحلي.
+ * يزيل أيضاً المفتاح القديم لخيار تنقيط النون إن وُجد.
  */
 export function saveQuranDisplayPreferences(
   prefs: QuranReaderDisplayPreferences,
@@ -84,13 +78,12 @@ export function saveQuranDisplayPreferences(
       prefs.dotlessEnabled ? 'true' : 'false'
     );
     target.setItem(
-      QURAN_DISPLAY_STORAGE_KEYS.dotlessNoonMode,
-      prefs.dotlessNoonMode === 'dotless' ? 'dotless' : 'dotted'
-    );
-    target.setItem(
       QURAN_DISPLAY_STORAGE_KEYS.stripTashkeel,
       prefs.stripTashkeel ? 'true' : 'false'
     );
+    if ('removeItem' in target && typeof (target as Storage).removeItem === 'function') {
+      (target as Storage).removeItem(LEGACY_DOTLESS_NOON_STORAGE_KEY);
+    }
   } catch {
     // تجاهل أخطاء التخزين المقيد بأمان
   }
@@ -122,7 +115,6 @@ export function resolveEffectiveDisplayOptions(
   const removeDots = dotlessStandardActive && prefs.dotlessEnabled;
   return {
     removeDots,
-    noonMode: removeDots ? prefs.dotlessNoonMode : 'dotted',
     stripTashkeel: prefs.stripTashkeel,
   };
 }
@@ -180,7 +172,6 @@ export function formatLabQuranDisplayText(
   if (!rawText || !hideTashkeel) return rawText;
   return transformQuranTextForDisplay(rawText, {
     removeDots: false,
-    noonMode: 'dotted',
     stripTashkeel: true,
   }).text;
 }
@@ -364,12 +355,8 @@ export function transformQuranTextForDisplay(
 
     if (options.removeDots) {
       if (ch === '\u0646') {
-        if (options.noonMode === 'dotless') {
-          output += resolveDotlessNoonGlyph(rawText, i);
-          hasChanged = true;
-        } else {
-          output += ch;
-        }
+        output += resolveDotlessNoonGlyph(rawText, i);
+        hasChanged = true;
         hasEmittedContent = true;
         removedSinceLastEmit = false;
         continue;
@@ -459,15 +446,13 @@ export function transformQuranTextForDisplay(
 }
 
 /**
- * تحويل بصري مؤقت من النص القرآني الأصلي إلى نص غير منقوط (للتوافق الخلفي والاختبارات).
+ * تحويل بصري مؤقت من النص القرآني الأصلي إلى نص غير منقوط مع إزالة نقاط النون سياقياً دائماً.
  */
 export function transformQuranTextToDotlessDisplay(
-  rawText: string,
-  noonMode: DotlessNoonMode = 'dotted'
+  rawText: string
 ): DotlessDisplayTransformResult {
   return transformQuranTextForDisplay(rawText, {
     removeDots: true,
-    noonMode,
     stripTashkeel: false,
   });
 }
@@ -475,9 +460,6 @@ export function transformQuranTextToDotlessDisplay(
 /**
  * إرجاع النص القرآني المحوّل بصرياً إلى الرسم غير المنقوط دون تعديل المصدر الأصلي.
  */
-export function toDotlessQuranText(
-  rawText: string,
-  noonMode: DotlessNoonMode = 'dotted'
-): string {
-  return transformQuranTextToDotlessDisplay(rawText, noonMode).text;
+export function toDotlessQuranText(rawText: string): string {
+  return transformQuranTextToDotlessDisplay(rawText).text;
 }

@@ -248,11 +248,11 @@ test('4. التعامل الصحيح مع التشكيل وعلامات الوق
   assert.equal(meemSlices[0].includes('\u0670'), false, 'الألف الخنجرية لا تُدمج في تظليل الميم');
   assert.ok(meemSlices[0].includes('\u064E'), 'الفتحة تبقى ملتصقة بحرف الميم');
 
-  // التحقق من سلامة mapSpan عند تفعيل خيارات العرض (بدون تشكيل / غير منقوط / نون غير منقوطة)
+  // التحقق من سلامة mapSpan عند تفعيل خيارات العرض (بدون تشكيل / غير منقوط مع نون غير منقوطة دائماً)
   const displayModes = [
-    { removeDots: false, noonMode: 'dotted' as const, stripTashkeel: true },
-    { removeDots: true, noonMode: 'dotted' as const, stripTashkeel: false },
-    { removeDots: true, noonMode: 'dotless' as const, stripTashkeel: true },
+    { removeDots: false, stripTashkeel: true },
+    { removeDots: true, stripTashkeel: false },
+    { removeDots: true, stripTashkeel: true },
   ];
 
   const rawMatched = lamSegments.filter(s => s.isMatch);
@@ -1449,9 +1449,9 @@ test('12. مطابقة تظليل اللام والألف و laam_alif في آي
   const warshAyahs = pickLaamAlifAyahs(baqarahWarsh.ayahs);
 
   const displayCombos = [
-    { removeDots: false, noonMode: 'dotted' as const, stripTashkeel: false },
-    { removeDots: false, noonMode: 'dotted' as const, stripTashkeel: true },
-    { removeDots: true, noonMode: 'dotless' as const, stripTashkeel: true },
+    { removeDots: false, stripTashkeel: false },
+    { removeDots: false, stripTashkeel: true },
+    { removeDots: true, stripTashkeel: true },
   ];
 
   for (const ayahs of [hafsAyahs, warshAyahs]) {
@@ -1662,10 +1662,10 @@ test('14. تغطية الحالات القرآنية الدقيقة للّام �
   ];
 
   const displayCombos = [
-    { removeDots: false, noonMode: 'dotted' as const, stripTashkeel: false },
-    { removeDots: false, noonMode: 'dotted' as const, stripTashkeel: true },
-    { removeDots: true, noonMode: 'dotless' as const, stripTashkeel: false },
-    { removeDots: true, noonMode: 'dotless' as const, stripTashkeel: true },
+    { removeDots: false, stripTashkeel: false },
+    { removeDots: false, stripTashkeel: true },
+    { removeDots: true, stripTashkeel: false },
+    { removeDots: true, stripTashkeel: true },
   ];
 
   for (const item of edgeCases) {
