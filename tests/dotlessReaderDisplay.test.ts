@@ -14,6 +14,8 @@ import {
   analyzeTextWithStandard,
   tokenizeOriginalQuranWords,
 } from '../src/utils/statisticalStandardsEngine';
+import { getSharedSearchEngine } from '../src/search/searchEngine';
+import { buildLayeredHighlightSpans } from '../src/search/highlightSpans';
 import {
   DEFAULT_QURAN_DISPLAY_PREFS,
   QURAN_DISPLAY_STORAGE_KEYS,
@@ -702,3 +704,183 @@ test('13. حذف علامتي الهمزة الضبطيتين (U+0654 و U+0655)
     assert.equal(tr.text.slice(mapped.rawStart, mapped.rawEnd), s.expected);
   }
 });
+
+test('14. منع انزلاق تظليل البحث عن U+0655 منفردة في ورش 2:60 (وسائر المواضع الـ 13) إلى U+06E7 وحده مع سلامة تظليل الكلمات والحروف', () => {
+  const warshRaw = JSON.parse(
+    fs.readFileSync(path.resolve(process.cwd(), 'src/data/madani/quranCorpus_madani.json'), 'utf8')
+  );
+  const warshSurahs = Array.isArray(warshRaw) ? warshRaw : warshRaw.surahs;
+  const warshEngine = getSharedSearchEngine(warshSurahs, 'warsh');
+
+  const stripOnly = {
+    removeDots: false,
+    noonMode: 'dotted' as const,
+    stripTashkeel: true,
+  };
+  const dotlessStrip = {
+    removeDots: true,
+    noonMode: 'dotless' as const,
+    stripTashkeel: true,
+  };
+
+  // البحث عن U+0655 منفردة: تبقى نتائج البحث (37) دون تغيير، لكن التظليل في 2:60 وكل المواضع الـ 13
+  // لا ينزلق إلى U+06E7 (ۧ) وحده بعد تجريد U+0655 و U+0650.
+  const hamzaBelowRes = warshEngine.search('\u0655', { reading: 'warsh' });
+  assert.equal(hamzaBelowRes.matches.length, 37, 'بقاء نتائج البحث عن U+0655 في ورش كما هي (37)');
+
+  const match260 = hamzaBelowRes.matches.find(
+    (m: any) => m.surahNumber === 2 && m.ayahNumber === 60
+  );
+  assert.ok(match260, 'وجود تطابق U+0655 في ورش 2:60');
+  assert.equal(match260.matchedSlice, '\u0655\u0650\u06E7', 'النطاق الخام يشمل U+06E7 الملحق');
+
+  for (const opts of [stripOnly, dotlessStrip]) {
+    const tr260 = transformQuranTextForDisplay(match260.rawAyahText, opts);
+    const dsp260 = tr260.mapSpan({ rawStart: match260.rawMatchStart, rawEnd: match260.rawMatchEnd });
+    assert.equal(dsp260.rawEnd - dsp260.rawStart, 0, 'عدم انزلاق التظليل في ورش 2:60 إلى U+06E7 وحده');
+    assert.equal(buildLayeredHighlightSpans(tr260.text, [dsp260]).length, 0, 'عدم توليد طبقة تظليل فارغة أو خاطئة');
+  }
+
+  for (const m of hamzaBelowRes.matches) {
+    const tr = transformQuranTextForDisplay(m.rawAyahText, stripOnly);
+    const dsp = tr.mapSpan({ rawStart: m.rawMatchStart, rawEnd: m.rawMatchEnd });
+    assert.equal(
+      tr.text.slice(dsp.rawStart, dsp.rawEnd),
+      '',
+      `عدم انزلاق تظليل U+0655 في ورش ${m.surahNumber}:${m.ayahNumber}`
+    );
+  }
+
+  // بقاء التظليل المباشر للحرف الصغير U+06E7 سليماً عندما يبدأ النطاق به نفسه (وليس بعلامة محذوفة)
+  const w260Raw = match260.rawAyahText;
+  const idx06E7 = w260Raw.indexOf('\u06E7');
+  const tr260 = transformQuranTextForDisplay(w260Raw, stripOnly);
+  const direct06E7 = tr260.mapSpan({ rawStart: idx06E7, rawEnd: idx06E7 + 1 });
+  assert.equal(tr260.text.slice(direct06E7.rawStart, direct06E7.rawEnd), '\u06E7');
+
+  // سلامة تظليل البحث العادي عن الكلمات والحروف بعد التصحيح (بما في ذلك دمج الألف بعد ٔ)
+  const normalChecks: Array<{ query: string; surah: number; ayah: number; expected: string }> = [
+    { query: 'امرئ', surah: 24, ayah: 11, expected: 'امرے' },
+    { query: 'شاطئ', surah: 28, ayah: 30, expected: 'شطے' },
+    { query: 'اللؤلؤ', surah: 56, ayah: 25, expected: 'اللؤلو' },
+    { query: 'لجبريل', surah: 2, ayah: 96, expected: 'لـجبريل' },
+    { query: 'إبراهيم', surah: 2, ayah: 123, expected: 'إبرهـيم' },
+    { query: 'جاءنا', surah: 67, ayah: 9, expected: 'جآءنا' },
+  ];
+  for (const c of normalChecks) {
+    const hit = warshEngine
+      .search(c.query, { reading: 'warsh' })
+      .matches.find((m: any) => m.surahNumber === c.surah && m.ayahNumber === c.ayah);
+    assert.ok(hit, `وجود تطابق "${c.query}" في ورش ${c.surah}:${c.ayah}`);
+    const tr = transformQuranTextForDisplay(hit.rawAyahText, stripOnly);
+    const dsp = tr.mapSpan({ rawStart: hit.rawMatchStart, rawEnd: hit.rawMatchEnd });
+    assert.equal(tr.text.slice(dsp.rawStart, dsp.rawEnd), c.expected);
+    assert.equal(buildLayeredHighlightSpans(tr.text, [dsp]).length, 1);
+  }
+
+  // بقاء تظليل الألف في تسلسل َٔا (raw = U+0654 U+064E U+0627) عند البحث عن الألف/ألف الوصل
+  const alifHit = warshEngine
+    .search('ٱ', { reading: 'warsh' })
+    .matches.find((m: any) => m.surahNumber === 2 && m.ayahNumber === 32 && m.matchedSlice === '\u0654\u064E\u0627');
+  assert.ok(alifHit, 'وجود تطابق َٔا في ورش 2:32 عند البحث عن الألف');
+  const tr232 = transformQuranTextForDisplay(alifHit.rawAyahText, stripOnly);
+  const dsp232 = tr232.mapSpan({ rawStart: alifHit.rawMatchStart, rawEnd: alifHit.rawMatchEnd });
+  assert.equal(tr232.text.slice(dsp232.rawStart, dsp232.rawEnd), 'ا');
+});
+
+test('15. تجريد الشدة U+0651 الكامل في حفص وورش (بما في ذلك مواضع لفظ الجلالة والترتيب المعكوس في ورش 67:10) دون حقن ZWJ ودون تغيير النص عند التعطيل', () => {
+  const countChar = (str: string, ch: string) => {
+    let n = 0;
+    for (let i = 0; i < str.length; i++) {
+      if (str[i] === ch) n++;
+    }
+    return n;
+  };
+
+  const keepOpts = { removeDots: false, stripTashkeel: false, noonMode: 'contextual' as const };
+  const stripOnly = { removeDots: false, stripTashkeel: true, noonMode: 'contextual' as const };
+  const dotlessStrip = { removeDots: true, stripTashkeel: true, noonMode: 'contextual' as const };
+
+  const corpora: Array<{ label: string; file: string; expectedRawAyahShadda: number; expectedRawNameShadda: number }> = [
+    { label: 'hafs', file: 'src/data/quranCorpus.json', expectedRawAyahShadda: 22678, expectedRawNameShadda: 48 },
+    { label: 'warsh', file: 'src/data/madani/quranCorpus_madani.json', expectedRawAyahShadda: 21723, expectedRawNameShadda: 0 },
+  ];
+
+  for (const c of corpora) {
+    const surahs = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), c.file), 'utf8'));
+    let rawAyahShadda = 0;
+    let rawNameShadda = 0;
+    let keptAyahShadda = 0;
+    let keptNameShadda = 0;
+
+    for (const s of surahs) {
+      const sname: string = s.name || '';
+      rawNameShadda += countChar(sname, '\u0651');
+      const keptName = transformQuranTextForDisplay(sname, keepOpts).text;
+      assert.equal(keptName, sname, `بقاء اسم السورة ${s.number} (${c.label}) مطابقاً عند تعطيل بدون تشكيل`);
+      keptNameShadda += countChar(keptName, '\u0651');
+
+      for (const opts of [stripOnly, dotlessStrip]) {
+        const strippedName = transformQuranTextForDisplay(sname, opts).text;
+        assert.equal(countChar(strippedName, '\u0651'), 0, `خلو اسم السورة ${s.number} (${c.label}) من الشدة`);
+        assert.equal(countChar(strippedName, '\u200D'), 0, `عدم حقن ZWJ في اسم السورة ${s.number} (${c.label})`);
+      }
+
+      for (const a of s.ayahs) {
+        const raw: string = a.textUthmani || a.textSimple || '';
+        rawAyahShadda += countChar(raw, '\u0651');
+        const kept = transformQuranTextForDisplay(raw, keepOpts).text;
+        assert.equal(kept, raw, `بقاء نص الآية ${s.number}:${a.numberInSurah} (${c.label}) مطابقاً عند تعطيل بدون تشكيل`);
+        keptAyahShadda += countChar(kept, '\u0651');
+
+        for (const opts of [stripOnly, dotlessStrip]) {
+          const stripped = transformQuranTextForDisplay(raw, opts).text;
+          assert.equal(
+            countChar(stripped, '\u0651'),
+            0,
+            `خلو الآية ${s.number}:${a.numberInSurah} (${c.label}, removeDots=${opts.removeDots}) من الشدة`
+          );
+          assert.equal(
+            countChar(stripped, '\u200D'),
+            0,
+            `عدم حقن ZWJ في الآية ${s.number}:${a.numberInSurah} (${c.label}, removeDots=${opts.removeDots})`
+          );
+        }
+      }
+    }
+
+    assert.equal(rawAyahShadda, c.expectedRawAyahShadda, `إجمالي U+0651 الخام في آيات ${c.label}`);
+    assert.equal(rawNameShadda, c.expectedRawNameShadda, `إجمالي U+0651 الخام في أسماء سور ${c.label}`);
+    assert.equal(keptAyahShadda, rawAyahShadda, `حفظ جميع شدّات آيات ${c.label} عند التعطيل`);
+    assert.equal(keptNameShadda, rawNameShadda, `حفظ جميع شدّات أسماء سور ${c.label} عند التعطيل`);
+  }
+
+  // أمثلة مواضع لفظ الجلالة في حفص وورش (ألف منفصلة، ألف متصلة، بدون ألف، اللهم، وءالله)
+  const samples: Array<[string, string]> = [
+    ['ٱللَّهُ', 'ٱلله'],
+    ['وَٱللَّهُ', 'وٱلله'],
+    ['بِٱللَّهِ', 'بٱلله'],
+    ['تَٱللَّهِ', 'تٱلله'],
+    ['فَٱللَّهُ', 'فٱلله'],
+    ['لِلَّهِ', 'لله'],
+    ['وَلِلَّهِ', 'ولله'],
+    ['فَلِلَّهِ', 'فلله'],
+    ['ٱللَّهُمَّ', 'ٱللهم'],
+    ['ءَآللَّهُ', 'ءالله'],
+    ['اللَّهُ', 'الله'],
+    ['وَاللَّهُ', 'والله'],
+    ['بِاللَّهِ', 'بالله'],
+    ['اللَّهُمَّ', 'اللهم'],
+    // ترتيب معكوس (فتحة قبل شدة) كما في ورش 67:10
+    ['كَذَٰبَ', 'كذب'],
+    ['لَلََّهُ', 'لله'],
+  ];
+  for (const [input, expected] of samples) {
+    assert.equal(transformQuranTextForDisplay(input, keepOpts).text, input);
+    const stripped = transformQuranTextForDisplay(input, stripOnly).text;
+    assert.equal(stripped, expected, `تجريد "${input}" => "${expected}"`);
+    assert.equal(countChar(stripped, '\u0651'), 0);
+    assert.equal(countChar(stripped, '\u200D'), 0);
+  }
+});
+

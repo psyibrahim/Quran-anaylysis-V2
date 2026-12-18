@@ -412,6 +412,40 @@ export function transformQuranTextForDisplay(
       );
       const mappedStart = sourceToDisplayOffset[clampedStart];
       const mappedEnd = sourceToDisplayOffset[clampedEnd];
+
+      // عند تجريد علامات الضبط (مثل U+0655 في ورش 2:60)، قد يمتد النطاق الخام إلى محرف
+      // لاحق غير مشارك في التطابق (مثل U+06E7 عبر extendLastSpanEnd). نمنع انزلاق التظليل
+      // إلى المحارف الصغيرة الملحقة وحدها إذا بدأ النطاق بعلامة محذوفة ولم يبقَ أي حرف أساسي.
+      if (
+        options.stripTashkeel &&
+        mappedEnd > mappedStart &&
+        clampedStart < clampedEnd &&
+        (isRemovableTashkeelChar(rawText[clampedStart]) ||
+          isKashidaAttachedToRemovableHamza(rawText, clampedStart))
+      ) {
+        let hasNonAnnotationSurvivor = false;
+        for (let i = clampedStart; i < clampedEnd; i++) {
+          const ch = rawText[i];
+          if (ch === ' ') continue;
+          if (isRemovableTashkeelChar(ch) || isKashidaAttachedToRemovableHamza(rawText, i)) {
+            continue;
+          }
+          const code = ch.charCodeAt(0);
+          if (code >= 0x06e5 && code <= 0x06e8) {
+            continue;
+          }
+          hasNonAnnotationSurvivor = true;
+          break;
+        }
+        if (!hasNonAnnotationSurvivor) {
+          return {
+            ...span,
+            rawStart: mappedStart,
+            rawEnd: mappedStart,
+          };
+        }
+      }
+
       if (mappedStart === span.rawStart && mappedEnd === span.rawEnd) {
         return span;
       }
