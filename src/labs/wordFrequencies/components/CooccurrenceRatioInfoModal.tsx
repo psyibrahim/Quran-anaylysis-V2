@@ -45,7 +45,7 @@ export const CooccurrenceRatioInfoModal: React.FC<CooccurrenceRatioInfoModalProp
 
       {/* محتوى الشرح */}
       <div
-        className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4 text-xs sm:text-sm leading-relaxed"
+        className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4 text-xs leading-relaxed"
         data-testid="cooccurrence-ratio-info-modal-body"
       >
         <p className="text-[#53605E] dark:text-[#B7C1BC]">

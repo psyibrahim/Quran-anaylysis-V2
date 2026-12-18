@@ -1499,7 +1499,7 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
             data-testid="hypothesis-draft-preview"
             className="px-3.5 py-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B] space-y-1.5"
           >
-            <p className="text-xs sm:text-sm font-bold text-[#122B2A] dark:text-[#F4F0E7] leading-relaxed">
+            <p className="text-xs font-bold text-[#122B2A] dark:text-[#F4F0E7] leading-relaxed">
               {draftNaturalPreview.fullPreviewSentence}
             </p>
             <div className="text-[11px] text-[#53605E] dark:text-[#8B9B96] flex flex-wrap items-center justify-between gap-2">

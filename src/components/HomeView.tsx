@@ -308,7 +308,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               {selectedGroup.label}
             </h1>
 
-            <p className="text-xs sm:text-sm text-[#53605E] dark:text-[#A8BCB9] leading-relaxed">
+            <p className="text-xs text-[#53605E] dark:text-[#A8BCB9] leading-relaxed">
               {selectedGroup.scopeSummary}
             </p>
           </div>

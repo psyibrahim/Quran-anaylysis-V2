@@ -247,7 +247,7 @@ const FormulaBlock: React.FC<{ formula: MethodologyFormula }> = ({ formula }) =>
     </div>
     <div
       dir="ltr"
-      className="font-mono text-xs sm:text-[13px] text-[#0F1419] dark:text-[#F4F0E7] bg-[#FBF9F2] dark:bg-[#172322] border border-[#E8E2D6] dark:border-[#23302D] rounded-[4px] px-3 py-2.5 overflow-x-auto tabular-nums leading-relaxed text-left"
+      className="font-mono text-xs text-[#0F1419] dark:text-[#F4F0E7] bg-[#FBF9F2] dark:bg-[#172322] border border-[#E8E2D6] dark:border-[#23302D] rounded-[4px] px-3 py-2.5 overflow-x-auto tabular-nums leading-relaxed text-left"
     >
       {formula.expression}
     </div>
@@ -1389,7 +1389,7 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
         <h2 className="font-heading text-xl sm:text-2xl font-bold text-[#0F1419] dark:text-[#F4F0E7]">
           الملحق التقني للمطورين (خريطة الشيفرة والمحركات ومصادر البيانات والاختبارات)
         </h2>
-        <p className="text-xs sm:text-sm text-[#53605E] dark:text-[#B7C1BC] leading-[1.85] max-w-[78ch]">
+        <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-[1.85] max-w-[78ch]">
           يضم هذا الملحق المعزول الفهرس الهندسي لملفات التطبيق، ومكوّنات الواجهة، ومحركات المعالجة، ومصفوفات البيانات الخام، ومجموعات الاختبار الآلي المرتبطة بكل فصل وأداة. تم فصله عن الواجهة الأكاديمية التزاماً بمعيار الكتابة البحثية الصافية.
         </p>
       </section>

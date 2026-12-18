@@ -733,7 +733,7 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
               <h4 className="text-base font-bold font-sans-arabic">
                 التحليل الصوتي المحدّث للصفات والمخارج غير متاح حالياً للرواية النشطة ({radarAnalysis?.riwayahLabelArabic || riwayahCompatibility.labelArabic})
               </h4>
-              <p className="text-xs sm:text-sm leading-relaxed text-[#53605E] dark:text-[#D1CBC0] font-sans-arabic">
+              <p className="text-xs leading-relaxed text-[#53605E] dark:text-[#D1CBC0] font-sans-arabic">
                 {radarAnalysis?.unsupportedReason || PHONETIC_UNITS_UNSUPPORTED_HAFS_ONLY_MESSAGE}
               </p>
               <p className="text-xs leading-relaxed text-[#53605E] dark:text-[#B7C1BC] font-sans-arabic">
@@ -1281,7 +1281,7 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
               <h4 className="text-base font-bold font-sans-arabic">
                 التحليل التجويدي السياقي غير مدعوم حالياً للرواية النشطة ({riwayahCompatibility.labelArabic})
               </h4>
-              <p className="text-xs sm:text-sm leading-relaxed text-[#53605E] dark:text-[#D1CBC0] font-sans-arabic">
+              <p className="text-xs leading-relaxed text-[#53605E] dark:text-[#D1CBC0] font-sans-arabic">
                 {tajweedAnalysis.unsupportedReason}
               </p>
               <p className="text-xs leading-relaxed text-[#53605E] dark:text-[#B7C1BC] font-sans-arabic">

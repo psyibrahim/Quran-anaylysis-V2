@@ -979,7 +979,7 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
               data-testid="relation-draft-formulation"
               className="px-3 py-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FAF8F2] dark:bg-[#121C1B] flex-1 min-w-0"
             >
-              <p className="text-xs sm:text-sm font-bold text-[#122B2A] dark:text-[#F4F0E7] leading-relaxed">
+              <p className="text-xs font-bold text-[#122B2A] dark:text-[#F4F0E7] leading-relaxed">
                 {draftFormulation.fullSentence}
               </p>
             </div>

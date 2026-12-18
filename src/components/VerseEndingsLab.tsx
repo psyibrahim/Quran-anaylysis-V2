@@ -1687,7 +1687,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
                           backgroundColor: isDark ? '#172322' : '#FBF9F2',
                           borderColor: isDark ? '#33433F' : '#DED8C9',
                           borderRadius: '8px',
-                          fontSize: '12px',
+                          fontSize: 'var(--font-small-base)',
                           direction: 'rtl',
                           color: isDark ? '#F4F0E7' : '#0F1419'
                         }}
