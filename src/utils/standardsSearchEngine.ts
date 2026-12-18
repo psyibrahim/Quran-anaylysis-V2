@@ -20,8 +20,14 @@ import {
   findCategoryByIdOrSymbol,
   resolveTerminalCategory,
 } from './statisticalStandardsEngine';
+import {
+  isDotlessCategoriesStandardActive,
+  resolveDotlessNoonGlyph,
+} from './dotlessDisplay';
 import { parseSearchQuery } from '../search/queryParser';
 import type { ParsedSearchQuery, SearchBoundaryMode } from '../search/types';
+
+export type StandardsDotlessMatchMode = 'category' | 'reader_dotless';
 
 export interface StandardsNormalizedText {
   /** Normalized string produced strictly under the active statistical standard */
@@ -35,6 +41,12 @@ export interface StandardsNormalizedText {
 export interface StandardsMatchOptions {
   /** Optional explicit boundary mode overriding query parser inference */
   boundaryMode?: SearchBoundaryMode;
+  /**
+   * Matching mode when the active standard is `DOTLESS_CATEGORIES_PROFILE`:
+   * - `'category'` (default): strict statistical categories (`ن` stays distinct from `ٮ`).
+   * - `'reader_dotless'`: aligns with the Reader's contextual dotless noon (`ٮ` medial/initial, `ں` final/isolated).
+   */
+  dotlessMatchMode?: StandardsDotlessMatchMode;
 }
 
 export interface StandardsTextMatchSpan {
@@ -165,8 +177,20 @@ function isTrailingAttachedMark(ch: string): boolean {
   );
 }
 
-function getProfileCacheKey(profile: StatisticalStandardProfile): string {
-  return `${profile.id}:${profile.hash || ''}`;
+export function resolveEffectiveDotlessMatchMode(
+  profile: StatisticalStandardProfile,
+  requestedMode?: StandardsDotlessMatchMode
+): StandardsDotlessMatchMode {
+  return requestedMode === 'reader_dotless' && isDotlessCategoriesStandardActive(profile)
+    ? 'reader_dotless'
+    : 'category';
+}
+
+function getProfileCacheKey(
+  profile: StatisticalStandardProfile,
+  dotlessMatchMode: StandardsDotlessMatchMode
+): string {
+  return `${profile.id}:${profile.hash || ''}:${dotlessMatchMode}`;
 }
 
 function isRuleEnabled(
@@ -266,11 +290,15 @@ function resolveMappedOutputForChar(
  */
 export function normalizeTextForStatisticalStandard(
   rawText: string,
-  profile: StatisticalStandardProfile
+  profile: StatisticalStandardProfile,
+  dotlessMatchMode: StandardsDotlessMatchMode = 'category'
 ): StandardsNormalizedText {
   if (!rawText) {
     return { text: '', offsetMap: [], rawSpanEnds: [] };
   }
+
+  const useReaderDotlessNoon =
+    resolveEffectiveDotlessMatchMode(profile, dotlessMatchMode) === 'reader_dotless';
 
   const silaRuleActive = isRuleEnabled(
     profile,
@@ -428,6 +456,13 @@ export function normalizeTextForStatisticalStandard(
       continue;
     }
 
+    // 8.5. Reader-aligned contextual dotless noon (only when active in reader_dotless mode)
+    if (useReaderDotlessNoon && ch === '\u0646') {
+      emitUnit(resolveDotlessNoonGlyph(rawText, i), i, nextIdx);
+      i = nextIdx;
+      continue;
+    }
+
     // 9. Canonical statistical standard mapping rule (handles dotless, hamza, dagger alif, etc.)
     const mapped = resolveMappedOutputForChar(ch, profile, maddahExpansionActive);
     if (mapped !== null) {
@@ -546,6 +581,39 @@ function resolveTermBoundaryMode(
   );
 }
 
+function buildNormalizedQueryCandidates(
+  term: string,
+  profile: StatisticalStandardProfile,
+  dotlessMatchMode: StandardsDotlessMatchMode,
+  boundaryMode: SearchBoundaryMode
+): { primary: string; candidates: string[] } {
+  const normQuery = normalizeTextForStatisticalStandard(term, profile, dotlessMatchMode);
+  const primary = normQuery.text;
+  if (!primary) return { primary: '', candidates: [] };
+
+  const candidates = [primary];
+  // In partial reader-dotless search, a trailing raw Arabic noon ('ن' U+0646)
+  // can match either a final/isolated dotless noon ('ں' U+06BA) or a medial
+  // dotless noon ('ٮ' U+066E) inside a longer word (e.g. "يوقن" / "ىوڡن" -> "يُوقِنُونَ").
+  // Explicit 'ں' (U+06BA) typed by the user remains strictly final/isolated.
+  if (
+    dotlessMatchMode === 'reader_dotless' &&
+    boundaryMode === 'none' &&
+    primary.endsWith('\u06BA') &&
+    normQuery.offsetMap.length > 0
+  ) {
+    const lastRawStart = normQuery.offsetMap[normQuery.offsetMap.length - 1];
+    if (term[lastRawStart] === '\u0646') {
+      const medialVariant = primary.slice(0, -1) + '\u066E';
+      if (medialVariant !== primary) {
+        candidates.push(medialVariant);
+      }
+    }
+  }
+
+  return { primary, candidates };
+}
+
 /**
  * Finds all matches of `query` inside `targetText` strictly under the rules of
  * the given `StatisticalStandardProfile`, returning UTF-16 spans in the
@@ -561,38 +629,59 @@ export function findStandardsMatchesInText(
   const parsed = parseSearchQuery(query);
   if (parsed.kind === 'empty' || parsed.kind === 'invalid') return [];
 
-  const normTarget = normalizeTextForStatisticalStandard(targetText, profile);
+  const effectiveDotlessMode = resolveEffectiveDotlessMatchMode(
+    profile,
+    options?.dotlessMatchMode
+  );
+  const normTarget = normalizeTextForStatisticalStandard(
+    targetText,
+    profile,
+    effectiveDotlessMode
+  );
   if (!normTarget.text) return [];
 
   const spans: StandardsTextMatchSpan[] = [];
 
   parsed.terms.forEach((term, termIndex) => {
-    const normQuery = normalizeTextForStatisticalStandard(term, profile);
-    if (!normQuery.text) return;
-
     const boundaryMode = resolveTermBoundaryMode(parsed, termIndex, options);
-    const ranges = findNormalizedRanges(normTarget.text, normQuery.text, boundaryMode);
+    const { candidates } = buildNormalizedQueryCandidates(
+      term,
+      profile,
+      effectiveDotlessMode,
+      boundaryMode
+    );
+    if (candidates.length === 0) return;
+
     const seenSpanKeys = new Set<string>();
+    const termSpans: StandardsTextMatchSpan[] = [];
 
-    for (const r of ranges) {
-      const { rawStart, rawEnd } = mapNormalizedRangeToRaw(
-        r.start,
-        r.end,
-        normTarget,
-        targetText
-      );
-      const spanKey = `${rawStart}:${rawEnd}`;
-      if (seenSpanKeys.has(spanKey)) continue;
-      seenSpanKeys.add(spanKey);
+    for (const candidate of candidates) {
+      const ranges = findNormalizedRanges(normTarget.text, candidate, boundaryMode);
+      for (const r of ranges) {
+        const { rawStart, rawEnd } = mapNormalizedRangeToRaw(
+          r.start,
+          r.end,
+          normTarget,
+          targetText
+        );
+        const spanKey = `${rawStart}:${rawEnd}`;
+        if (seenSpanKeys.has(spanKey)) continue;
+        seenSpanKeys.add(spanKey);
 
-      spans.push({
-        rawStart,
-        rawEnd,
-        matchedSlice: targetText.slice(rawStart, rawEnd),
-        term,
-        termIndex,
-      });
+        termSpans.push({
+          rawStart,
+          rawEnd,
+          matchedSlice: targetText.slice(rawStart, rawEnd),
+          term,
+          termIndex,
+        });
+      }
     }
+
+    if (candidates.length > 1 && termSpans.length > 1) {
+      termSpans.sort((a, b) => a.rawStart - b.rawStart || b.rawEnd - a.rawEnd);
+    }
+    spans.push(...termSpans);
   });
 
   if (parsed.terms.length > 1 && spans.length > 1) {
@@ -618,20 +707,36 @@ export function isStandardsTextMatch(
   if (parsed.kind === 'invalid') return false;
   if (!targetText) return false;
 
-  const normTarget = normalizeTextForStatisticalStandard(targetText, profile);
+  const effectiveDotlessMode = resolveEffectiveDotlessMatchMode(
+    profile,
+    options?.dotlessMatchMode
+  );
+  const normTarget = normalizeTextForStatisticalStandard(
+    targetText,
+    profile,
+    effectiveDotlessMode
+  );
   if (!normTarget.text) return false;
 
   return parsed.terms.some((term, termIndex) => {
-    const normQuery = normalizeTextForStatisticalStandard(term, profile);
-    if (!normQuery.text) return false;
     const boundaryMode = resolveTermBoundaryMode(parsed, termIndex, options);
-    return findNormalizedRanges(normTarget.text, normQuery.text, boundaryMode).length > 0;
+    const { candidates } = buildNormalizedQueryCandidates(
+      term,
+      profile,
+      effectiveDotlessMode,
+      boundaryMode
+    );
+    return candidates.some(
+      (candidate) =>
+        findNormalizedRanges(normTarget.text, candidate, boundaryMode).length > 0
+    );
   });
 }
 
 function getCachedCorpusEntries(
   corpus: QuranSurahCorpus[],
-  profile: StatisticalStandardProfile
+  profile: StatisticalStandardProfile,
+  dotlessMatchMode: StandardsDotlessMatchMode
 ): CachedAyahEntry[] {
   let profileMap = corpusProfileCache.get(corpus);
   if (!profileMap) {
@@ -639,7 +744,7 @@ function getCachedCorpusEntries(
     corpusProfileCache.set(corpus, profileMap);
   }
 
-  const key = getProfileCacheKey(profile);
+  const key = getProfileCacheKey(profile, dotlessMatchMode);
   const existing = profileMap.get(key);
   if (existing) {
     // Refresh LRU order
@@ -657,7 +762,11 @@ function getCachedCorpusEntries(
         surahName: surah.name,
         ayahNumber: ayah.numberInSurah,
         rawText,
-        normalized: normalizeTextForStatisticalStandard(rawText, profile),
+        normalized: normalizeTextForStatisticalStandard(
+          rawText,
+          profile,
+          dotlessMatchMode
+        ),
       });
     }
   }
@@ -713,7 +822,11 @@ export function searchCorpusWithStandard(
     };
   }
 
-  const entries = getCachedCorpusEntries(corpus, profile);
+  const effectiveDotlessMode = resolveEffectiveDotlessMatchMode(
+    profile,
+    options?.dotlessMatchMode
+  );
+  const entries = getCachedCorpusEntries(corpus, profile, effectiveDotlessMode);
   const transformedQueryTerms: string[] = [];
   const termResults: StandardsTermSearchResult[] = [];
   const allMatches: StandardsMatchProvenance[] = [];
@@ -721,58 +834,70 @@ export function searchCorpusWithStandard(
   let totalMatches = 0;
 
   parsedQuery.terms.forEach((term, termIndex) => {
-    const normQuery = normalizeTextForStatisticalStandard(term, profile);
-    const transformedTerm = normQuery.text;
+    const boundaryMode = resolveTermBoundaryMode(parsedQuery, termIndex, options);
+    const { primary: transformedTerm, candidates } = buildNormalizedQueryCandidates(
+      term,
+      profile,
+      effectiveDotlessMode,
+      boundaryMode
+    );
     transformedQueryTerms.push(transformedTerm);
 
-    const boundaryMode = resolveTermBoundaryMode(parsedQuery, termIndex, options);
     const termMatches: StandardsMatchProvenance[] = [];
     const termAyahs = new Set<string>();
 
-    if (transformedTerm.length > 0) {
+    if (candidates.length > 0) {
       for (const entry of entries) {
         if (surahFilterSet && !surahFilterSet.has(entry.surahNumber)) continue;
 
-        const ranges = findNormalizedRanges(
-          entry.normalized.text,
-          transformedTerm,
-          boundaryMode
-        );
-        if (ranges.length === 0) continue;
-
         const ayahKey = `${entry.surahNumber}:${entry.ayahNumber}`;
         const seenSpanKeys = new Set<string>();
-        let ayahAdded = false;
+        const ayahMatches: StandardsMatchProvenance[] = [];
 
-        for (const r of ranges) {
-          const { rawStart, rawEnd } = mapNormalizedRangeToRaw(
-            r.start,
-            r.end,
-            entry.normalized,
-            entry.rawText
+        for (const candidate of candidates) {
+          const ranges = findNormalizedRanges(
+            entry.normalized.text,
+            candidate,
+            boundaryMode
           );
-          const spanKey = `${rawStart}:${rawEnd}`;
-          if (seenSpanKeys.has(spanKey)) continue;
-          seenSpanKeys.add(spanKey);
+          if (ranges.length === 0) continue;
 
-          if (!ayahAdded) {
-            termAyahs.add(ayahKey);
-            unionAyahs.add(ayahKey);
-            ayahAdded = true;
+          for (const r of ranges) {
+            const { rawStart, rawEnd } = mapNormalizedRangeToRaw(
+              r.start,
+              r.end,
+              entry.normalized,
+              entry.rawText
+            );
+            const spanKey = `${rawStart}:${rawEnd}`;
+            if (seenSpanKeys.has(spanKey)) continue;
+            seenSpanKeys.add(spanKey);
+
+            ayahMatches.push({
+              surahNumber: entry.surahNumber,
+              surahName: entry.surahName,
+              ayahNumber: entry.ayahNumber,
+              rawAyahText: entry.rawText,
+              rawMatchStart: rawStart,
+              rawMatchEnd: rawEnd,
+              matchedSlice: entry.rawText.slice(rawStart, rawEnd),
+              term,
+              transformedTerm,
+              termIndex,
+            });
           }
+        }
 
-          const matchItem: StandardsMatchProvenance = {
-            surahNumber: entry.surahNumber,
-            surahName: entry.surahName,
-            ayahNumber: entry.ayahNumber,
-            rawAyahText: entry.rawText,
-            rawMatchStart: rawStart,
-            rawMatchEnd: rawEnd,
-            matchedSlice: entry.rawText.slice(rawStart, rawEnd),
-            term,
-            transformedTerm,
-            termIndex,
-          };
+        if (ayahMatches.length === 0) continue;
+        if (candidates.length > 1 && ayahMatches.length > 1) {
+          ayahMatches.sort(
+            (a, b) => a.rawMatchStart - b.rawMatchStart || b.rawMatchEnd - a.rawMatchEnd
+          );
+        }
+
+        termAyahs.add(ayahKey);
+        unionAyahs.add(ayahKey);
+        for (const matchItem of ayahMatches) {
           termMatches.push(matchItem);
           allMatches.push(matchItem);
           totalMatches++;

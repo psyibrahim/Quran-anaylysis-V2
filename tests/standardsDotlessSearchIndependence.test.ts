@@ -24,6 +24,7 @@ import {
   INDEPENDENT_HAMZA_PROFILE,
   INDEPENDENT_SPECIAL_CATEGORIES_PROFILE,
   ADVANCED_PHONETIC_PROFILE,
+  analyzeTextWithStandard,
   computeStatisticalProfileHash,
 } from '../src/utils/statisticalStandardsEngine';
 import type { StatisticalStandardProfile } from '../src/types/statisticalStandards';
@@ -43,6 +44,7 @@ import {
 import { ThemeProvider } from '../src/context/ThemeContext';
 import { QuranCorpusProvider } from '../src/context/QuranCorpusContext';
 import { StatisticalStandardsProvider } from '../src/context/StatisticalStandardsContext';
+import { StandardsQuranSearchPanel } from '../src/components/standards/StandardsQuranSearchPanel';
 import { StatisticalStandardsLab } from '../src/components/StatisticalStandardsLab';
 
 const hafsCorpus = hafsCorpusRaw as unknown as QuranSurahCorpus[];
@@ -630,19 +632,19 @@ test('2. Switching across all built-in and custom standards changes search resul
   assert.equal(isStandardsTextMatch('رَبِّ', 'رت', customProfile), false);
 });
 
-test('3. Architectural Independence: Central Search is untouched and independent of both Statistical Standards and Reader display mode', () => {
-  // Static architecture guard: Central Search engine files must NOT depend on statistical standards or dotlessDisplay
+test('3. Architectural Alignment: Central Search supports explicit dotless queries while keeping dotted queries independent of Reader display and standards', () => {
+  // Static guard: Central Search must still never depend on reader display preferences storage keys
   const searchFiles = fs
     .readdirSync(path.resolve('src/search'))
     .filter((f) => f.endsWith('.ts'));
   for (const file of searchFiles) {
     const content = fs.readFileSync(path.resolve('src/search', file), 'utf8');
     assert.equal(
-      /statisticalStandards|StatisticalStandards|dotlessDisplay|DOTLESS_CATEGORIES_PROFILE/i.test(
+      /QURAN_DISPLAY_STORAGE_KEYS|loadQuranDisplayPreferences|saveQuranDisplayPreferences/i.test(
         content
       ),
       false,
-      `Central search file src/search/${file} must remain completely decoupled from statistical standards & dotless display`
+      `Central search file src/search/${file} must not couple to reader localStorage display preferences`
     );
   }
 
@@ -705,14 +707,41 @@ test('3. Architectural Independence: Central Search is untouched and independent
       { boundaryMode: 'whole_word' }
     );
 
-    // Central search results are completely unchanged
+    // Standard dotted queries in Central search remain completely unchanged
     assert.equal(centralAfter.totalMatches, centralBefore.totalMatches);
     assert.equal(centralAfter.uniqueAyahsCount, centralBefore.uniqueAyahsCount);
     assert.equal(centralDotlessQueryAfter.totalMatches, centralDotlessQueryBefore.totalMatches);
+
+    // Explicit dotless queries (containing ٮ/ڡ/ں/ٯ) now work across Central Search (Reader + all Labs)
+    assert.equal(
+      centralEngine.search('ىوڡٮوں', { mode: 'orthographic', reading: 'hafs' }).totalMatches,
+      11,
+      'Central Search must find all 11 Hafs يُوقِنُونَ occurrences for ىوڡٮوں'
+    );
+    assert.equal(
+      centralEngine.search('ىوڡٮوں', { mode: 'mushaf_rasm', reading: 'warsh' }).totalMatches,
+      11,
+      'Central Search mushaf_rasm mode must find all 11 Warsh يُوقِنُونَ occurrences for ىوڡٮوں'
+    );
     assert.equal(
       centralEngine.search('رٮ', { mode: 'orthographic', reading: 'hafs' }).totalMatches,
-      0,
-      'Central Search must NOT perform dotless matching even when reader dotless display is enabled'
+      searchCorpusWithStandard(hafsCorpus, 'رٮ', DOTLESS_CATEGORIES_PROFILE, {
+        dotlessMatchMode: 'reader_dotless',
+      }).totalMatches,
+      'Central Search must match dotless رٮ identically to reader_dotless mode across QuranReader and all labs'
+    );
+    assert.equal(
+      centralEngine.isTextMatch('يُوقِنُونَ', 'ىوڡٮوں', { mode: 'orthographic' }),
+      true
+    );
+    assert.equal(
+      centralEngine.findMatchesInText('قَالُوا يُوقِنُونَ', 'ىوڡٮوں', { mode: 'orthographic' })[0]?.matchedSlice,
+      'يُوقِنُونَ'
+    );
+    assert.equal(
+      centralEngine.search('ىوڡٮوں / الله', { mode: 'orthographic', reading: 'hafs' }).termResults[0]?.totalMatches,
+      11,
+      'Mixed multi-term slash query must resolve dotless and dotted terms independently'
     );
 
     // Statistical standards search depends SOLELY on activeProfile, NOT reader display preferences
@@ -948,12 +977,24 @@ test('6. Interactive StatisticalStandardsLab UI: dynamic switching between Basel
     )[0];
     assert.ok(summaryDotless, 'Dotless query رت العلمىن must produce results under DOTLESS');
     assert.ok(
-      container.textContent.includes('رٮ العلمىن'),
-      'Transformed query preview must display رٮ العلمىن'
+      container.textContent.includes('رٮ العلمىں'),
+      'Default reader_dotless preview must display رٮ العلمىں'
     );
     assert.ok(
       container.textContent.includes('(1:2)'),
       'Must match Al-Fatiha 1:2 (رَبِّ ٱلْعَٰلَمِينَ)'
+    );
+
+    // 3b. Switch to فئات العد mode -> preview switches to category form رٮ العلمىن
+    const categoryModeBtn = env.findElements(
+      container,
+      (el) => el.tagName === 'BUTTON' && el.textContent.trim() === 'فئات العد'
+    )[0];
+    assert.ok(categoryModeBtn, 'Must expose فئات العد toggle button');
+    await env.clickElement(categoryModeBtn);
+    assert.ok(
+      container.textContent.includes('رٮ العلمىن'),
+      'Category mode transformed query preview must display رٮ العلمىن'
     );
 
     // 4. Switch back to BASELINE WITHOUT reload -> results immediately vanish
@@ -1161,4 +1202,222 @@ test('7. Regression fixes: waqf/space boundary, shaddah gemination start offset,
     assert.ok(aaman.totalMatches > 300, `${label} expected >300 matches for اامن, got ${aaman.totalMatches}`);
   }
 });
+
+test('8. Reader-dotless alignment (ىوڡٮوں), mode toggle, dotless results display toggle, and zero duplicates (Hafs & Warsh)', async () => {
+  // === 8a. Engine-level verification across Hafs & Warsh ===
+  for (const [label, corpus] of [
+    ['Hafs', hafsCorpus],
+    ['Warsh', warshCorpus],
+  ] as const) {
+    const resReader = searchCorpusWithStandard(corpus, 'ىوڡٮوں', DOTLESS_CATEGORIES_PROFILE, {
+      dotlessMatchMode: 'reader_dotless',
+    });
+    const resCategory = searchCorpusWithStandard(corpus, 'ىوڡنون', DOTLESS_CATEGORIES_PROFILE, {
+      dotlessMatchMode: 'reader_dotless',
+    });
+    const resDotted = searchCorpusWithStandard(corpus, 'يوقنون', DOTLESS_CATEGORIES_PROFILE, {
+      dotlessMatchMode: 'reader_dotless',
+    });
+    const resStrictCatReaderQuery = searchCorpusWithStandard(
+      corpus,
+      'ىوڡٮوں',
+      DOTLESS_CATEGORIES_PROFILE,
+      { dotlessMatchMode: 'category' }
+    );
+    const resStrictCatStandardQuery = searchCorpusWithStandard(
+      corpus,
+      'ىوڡنون',
+      DOTLESS_CATEGORIES_PROFILE,
+      { dotlessMatchMode: 'category' }
+    );
+
+    // All three forms yield identical 11/11 hits in reader_dotless mode with zero duplicates
+    assert.equal(resReader.totalMatches, 11, `${label} ىوڡٮوں in reader_dotless must return 11`);
+    assert.equal(resReader.uniqueAyahsCount, 11);
+    assert.equal(resCategory.totalMatches, 11, `${label} ىوڡنون in reader_dotless must return 11`);
+    assert.equal(resDotted.totalMatches, 11, `${label} يوقنون in reader_dotless must return 11`);
+
+    const spanSet = (res: typeof resReader) =>
+      res.matches.map((m) => `${m.surahNumber}:${m.ayahNumber}:${m.rawMatchStart}:${m.rawMatchEnd}`);
+    assert.deepEqual(spanSet(resCategory), spanSet(resReader));
+    assert.deepEqual(spanSet(resDotted), spanSet(resReader));
+    assert.equal(new Set(spanSet(resReader)).size, resReader.totalMatches);
+
+    // Strict category mode keeps noon independent
+    assert.equal(resStrictCatReaderQuery.totalMatches, 0, `${label} ىوڡٮوں in category mode must return 0`);
+    assert.equal(resStrictCatStandardQuery.totalMatches, 11);
+
+    // Partial queries ending with raw Arabic ن find medial ن in يُوقِنُونَ with zero duplicates
+    for (const partialQ of ['يوقن', 'ىوڡن']) {
+      const partialRes = searchCorpusWithStandard(corpus, partialQ, DOTLESS_CATEGORIES_PROFILE, {
+        dotlessMatchMode: 'reader_dotless',
+      });
+      assert.ok(partialRes.totalMatches >= 11, `${label} partial "${partialQ}" must include all 11 يُوقِنُونَ`);
+      const keys = spanSet(partialRes);
+      assert.equal(new Set(keys).size, partialRes.totalMatches, `${label} zero duplicates for "${partialQ}"`);
+      for (const m of resReader.matches) {
+        assert.ok(
+          partialRes.matches.some(
+            (pm) => pm.surahNumber === m.surahNumber && pm.ayahNumber === m.ayahNumber && pm.rawMatchStart === m.rawMatchStart
+          ),
+          `${label} partial "${partialQ}" missing ${m.surahNumber}:${m.ayahNumber}`
+        );
+      }
+    }
+
+    // Highlight offset accuracy when displayed as dotless WITH stripTashkeel
+    for (const m of resReader.matches) {
+      const disp = transformQuranTextForDisplay(m.rawAyahText, {
+        removeDots: true,
+        stripTashkeel: true,
+      });
+      const mapped = disp.mapSpan({
+        rawStart: m.rawMatchStart,
+        rawEnd: m.rawMatchEnd,
+        term: m.term,
+        termIndex: 0,
+      });
+      assert.equal(
+        disp.text.slice(mapped.rawStart, mapped.rawEnd),
+        'ىوڡٮوں',
+        `${label} dotless display highlight in ${m.surahNumber}:${m.ayahNumber} must slice to ىوڡٮوں`
+      );
+    }
+  }
+
+  // Final-position non-collision: explicit ں only matches final/isolated ن, not final ب/ت/ث
+  assert.equal(
+    isStandardsTextMatch('رَنّ', 'رٮ', DOTLESS_CATEGORIES_PROFILE, { dotlessMatchMode: 'reader_dotless' }),
+    false
+  );
+  assert.equal(
+    isStandardsTextMatch('رَبِّ', 'رں', DOTLESS_CATEGORIES_PROFILE, { dotlessMatchMode: 'reader_dotless' }),
+    false
+  );
+  assert.equal(
+    isStandardsTextMatch('رَبِّ', 'رٮ', DOTLESS_CATEGORIES_PROFILE, { dotlessMatchMode: 'reader_dotless' }),
+    true
+  );
+  assert.equal(
+    isStandardsTextMatch('رَنّ', 'رں', DOTLESS_CATEGORIES_PROFILE, { dotlessMatchMode: 'reader_dotless' }),
+    true
+  );
+
+  // Statistical counting remains untouched; Central Search now supports explicit dotless queries
+  const countsCheck = analyzeTextWithStandard('يُوقِنُونَ رَبِّ', DOTLESS_CATEGORIES_PROFILE);
+  assert.equal(countsCheck.categoryCounts['noon'], 2, 'DOTLESS counting must still keep ن distinct');
+  assert.equal(countsCheck.categoryCounts['baa_dotless'], 1, 'DOTLESS counting must still count ب separately');
+  assert.equal(
+    getSharedSearchEngine().search('ىوڡٮوں', { mode: 'orthographic', reading: 'hafs' }).totalMatches,
+    11,
+    'Central Search must also return 11 matches for explicit dotless query ىوڡٮوں'
+  );
+
+  // === 8b. Interactive StandardsQuranSearchPanel UI verification ===
+  const env = installDomShim();
+  const container = env.document.createElement('div');
+  env.document.body.appendChild(container);
+  const root = createRoot(container);
+
+  const renderPanel = async (
+    corpus: QuranSurahCorpus[],
+    mushaf: 'kufi' | 'madani',
+    query: string,
+    profile: StatisticalStandardProfile,
+    hideTashkeel: boolean
+  ) => {
+    await act(async () => {
+      root.render(
+        React.createElement(
+          ThemeProvider,
+          null,
+          React.createElement(StandardsQuranSearchPanel, {
+            corpus,
+            query,
+            activeProfile: profile,
+            activeStandardLabel: profile.name,
+            activeMushaf: mushaf,
+            hideTashkeel,
+          })
+        )
+      );
+    });
+  };
+
+  try {
+    // 1. Default state under DOTLESS: reader_dotless ON, dotless results display OFF
+    await renderPanel(hafsCorpus, 'kufi', 'ىوڡٮوں', DOTLESS_CATEGORIES_PROFILE, true);
+    const panel = () =>
+      env.findElements(container, (el) => el.getAttribute('data-testid') === 'standards-quran-search-panel')[0];
+    assert.equal(panel().getAttribute('data-dotless-match-mode'), 'reader_dotless');
+    assert.equal(panel().getAttribute('data-dotless-results'), 'false');
+    assert.ok(container.textContent.includes('التطابقات: 11'));
+    assert.ok(
+      env.findElements(container, (el) => el.getAttribute('data-testid') === 'standards-matched-slice')[0]?.textContent === 'يوقنون',
+      'Default results display must stay dotted (يوقنون)'
+    );
+
+    // 2. Toggle dotless results button ON -> renders ىوڡٮوں in matched slices and ayahs
+    const dotlessResultsBtn = env.findElements(
+      container,
+      (el) => el.getAttribute('data-testid') === 'standards-toggle-dotless-results'
+    )[0];
+    assert.ok(dotlessResultsBtn);
+    assert.equal(dotlessResultsBtn.getAttribute('aria-pressed'), 'false');
+    await env.clickElement(dotlessResultsBtn);
+    assert.equal(panel().getAttribute('data-dotless-results'), 'true');
+    assert.equal(dotlessResultsBtn.getAttribute('aria-pressed'), 'true');
+    assert.equal(
+      env.findElements(container, (el) => el.getAttribute('data-testid') === 'standards-matched-slice')[0]?.textContent,
+      'ىوڡٮوں',
+      'With dotless results enabled, matched slice must render as ىوڡٮوں'
+    );
+
+    // 3. Same UI flow in Warsh
+    await renderPanel(warshCorpus, 'madani', 'ىوڡٮوں', DOTLESS_CATEGORIES_PROFILE, true);
+    assert.ok(container.textContent.includes('التطابقات: 11'));
+    assert.ok(container.textContent.includes('(2:3)'));
+    assert.equal(
+      env.findElements(container, (el) => el.getAttribute('data-testid') === 'standards-matched-slice')[0]?.textContent,
+      'ىوڡٮوں'
+    );
+
+    // 4. Switch matching mode to فئات العد -> ىوڡٮوں drops to 0, then back to رسم القارئ -> restores 11
+    const categoryBtn = env.findElements(
+      container,
+      (el) => el.tagName === 'BUTTON' && el.textContent.trim() === 'فئات العد'
+    )[0];
+    const readerBtn = env.findElements(
+      container,
+      (el) => el.tagName === 'BUTTON' && el.textContent.trim() === 'رسم القارئ'
+    )[0];
+    await env.clickElement(categoryBtn);
+    assert.equal(panel().getAttribute('data-dotless-match-mode'), 'category');
+    assert.ok(container.textContent.includes('التطابقات: 0'));
+
+    await env.clickElement(readerBtn);
+    assert.equal(panel().getAttribute('data-dotless-match-mode'), 'reader_dotless');
+    assert.ok(container.textContent.includes('التطابقات: 11'));
+
+    // 5. Switch to BASELINE -> both dotless controls vanish
+    await renderPanel(hafsCorpus, 'kufi', 'يوقنون', BASELINE_STANDARD_PROFILE, false);
+    assert.equal(panel().getAttribute('data-dotless-match-mode'), 'none');
+    assert.equal(panel().getAttribute('data-dotless-results'), 'false');
+    assert.equal(
+      env.findElements(container, (el) => el.getAttribute('data-testid') === 'standards-dotless-match-mode-control').length,
+      0
+    );
+    assert.equal(
+      env.findElements(container, (el) => el.getAttribute('data-testid') === 'standards-toggle-dotless-results').length,
+      0
+    );
+    assert.ok(container.textContent.includes('التطابقات: 11'));
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    env.restore();
+  }
+});
+
 

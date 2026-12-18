@@ -11,12 +11,13 @@
  */
 
 import React, { useMemo, useState, useEffect } from 'react';
-import { ChevronDown, Info } from 'lucide-react';
+import { ChevronDown, Eye, EyeOff, Info } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { QuranSurahCorpus } from '../../types';
 import { StatisticalStandardProfile } from '../../types/statisticalStandards';
 import {
   searchCorpusWithStandard,
+  StandardsDotlessMatchMode,
   StandardsMatchProvenance,
 } from '../../utils/standardsSearchEngine';
 import {
@@ -63,18 +64,35 @@ export const StandardsQuranSearchPanel: React.FC<StandardsQuranSearchPanelProps>
   const isDark = theme === 'dark';
 
   const [scope, setScope] = useState<LabSearchScope>('none');
+  const [dotlessMatchMode, setDotlessMatchMode] =
+    useState<StandardsDotlessMatchMode>('reader_dotless');
+  const [showDotlessResults, setShowDotlessResults] = useState<boolean>(false);
   const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
 
-  // Reset pagination whenever query, standard, mushaf, or scope changes
+  const isDotlessActive = isDotlessCategoriesStandardActive(activeProfile);
+  const effectiveDotlessMatchMode: StandardsDotlessMatchMode = isDotlessActive
+    ? dotlessMatchMode
+    : 'category';
+  const effectiveRemoveDots = isDotlessActive && showDotlessResults;
+
+  // Reset pagination whenever query, standard, mushaf, scope, or dotless match mode changes
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [query, activeProfile.id, activeProfile.hash, activeMushaf, scope]);
+  }, [
+    query,
+    activeProfile.id,
+    activeProfile.hash,
+    activeMushaf,
+    scope,
+    effectiveDotlessMatchMode,
+  ]);
 
   const searchResult = useMemo(() => {
     return searchCorpusWithStandard(corpus, query, activeProfile, {
       boundaryMode: scope === 'whole_word' ? 'whole_word' : undefined,
+      dotlessMatchMode: effectiveDotlessMatchMode,
     });
-  }, [corpus, query, activeProfile, scope]);
+  }, [corpus, query, activeProfile, scope, effectiveDotlessMatchMode]);
 
   const groupedAyahs = useMemo<GroupedAyahResult[]>(() => {
     if (searchResult.matches.length === 0) return [];
@@ -103,7 +121,6 @@ export const StandardsQuranSearchPanel: React.FC<StandardsQuranSearchPanelProps>
     [groupedAyahs, visibleCount]
   );
 
-  const isDotlessActive = isDotlessCategoriesStandardActive(activeProfile);
   const mushafLabel = activeMushaf === 'madani' ? 'مصحف ورش (المدني)' : 'مصحف حفص (الكوفي)';
   const hasQuery = searchResult.parsedQuery.kind !== 'empty';
   const isInvalid = searchResult.parsedQuery.kind === 'invalid';
@@ -116,6 +133,8 @@ export const StandardsQuranSearchPanel: React.FC<StandardsQuranSearchPanelProps>
       data-testid="standards-quran-search-panel"
       data-active-profile-id={activeProfile.id}
       data-active-mushaf={activeMushaf}
+      data-dotless-match-mode={isDotlessActive ? effectiveDotlessMatchMode : 'none'}
+      data-dotless-results={effectiveRemoveDots ? 'true' : 'false'}
       className="space-y-3 text-xs min-w-0"
     >
       {/* Controls & Active Standard Provenance Bar */}
@@ -127,19 +146,67 @@ export const StandardsQuranSearchPanel: React.FC<StandardsQuranSearchPanelProps>
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
-              نطاق المطابقة:
-            </span>
-            <SegmentedControl
-              size="sm"
-              value={scope}
-              onChange={(val) => setScope(val as LabSearchScope)}
-              options={[
-                { value: 'none', label: 'بحث جزئي' },
-                { value: 'whole_word', label: 'كلمة كاملة' },
-              ]}
-            />
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 min-w-0">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7] whitespace-nowrap">
+                نطاق المطابقة:
+              </span>
+              <SegmentedControl
+                size="sm"
+                value={scope}
+                onChange={(val) => setScope(val as LabSearchScope)}
+                options={[
+                  { value: 'none', label: 'بحث جزئي' },
+                  { value: 'whole_word', label: 'كلمة كاملة' },
+                ]}
+              />
+            </div>
+
+            {isDotlessActive && (
+              <>
+                <div
+                  data-testid="standards-dotless-match-mode-control"
+                  className="flex flex-wrap items-center gap-2 min-w-0"
+                >
+                  <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7] whitespace-nowrap">
+                    نمط المطابقة:
+                  </span>
+                  <SegmentedControl
+                    size="sm"
+                    value={dotlessMatchMode}
+                    onChange={(val) =>
+                      setDotlessMatchMode(val as StandardsDotlessMatchMode)
+                    }
+                    options={[
+                      { value: 'reader_dotless', label: 'رسم القارئ' },
+                      { value: 'category', label: 'فئات العد' },
+                    ]}
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  data-testid="standards-toggle-dotless-results"
+                  aria-pressed={showDotlessResults}
+                  onClick={() => setShowDotlessResults((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 min-h-[32px] rounded-[6px] border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A5C5C] dark:focus-visible:ring-[#C5A16A] ${
+                    showDotlessResults
+                      ? 'bg-[#1A5C5C] text-[#F4F0E7] border-[#1A5C5C] dark:bg-[#2B7470] dark:border-[#2B7470]'
+                      : isDark
+                        ? 'bg-[#142825] border-[#33433F] text-[#B7C1BC] hover:text-[#F4F0E7] hover:bg-[#1B3430]'
+                        : 'bg-[#FFFFFF] border-[#DED8C9] text-[#53605E] hover:text-[#0F1419] hover:bg-[#F1ECE0]'
+                  }`}
+                >
+                  {showDotlessResults ? (
+                    <Eye className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <EyeOff className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  <span>عرض النتائج بلا تنقيط</span>
+                </button>
+              </>
+            )}
+
             {hasTrailingSpaceBoundary && (
               <span className="text-[11px] font-medium text-[#1A5C5C] dark:text-[#79A9A0]">
                 (المسافة النهائية مفعّلة: ينتهي بحدّ الكلمة)
@@ -162,9 +229,11 @@ export const StandardsQuranSearchPanel: React.FC<StandardsQuranSearchPanelProps>
         <div className="flex flex-wrap items-start gap-2 text-[11px] text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
           <Info className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A] shrink-0 mt-0.5" />
           <span>
-            يعمل هذا البحث وفق قواعد معيار العدّ الإحصائي النشط وحده، مستقلاً تماماً عن البحث المركزي ووضع العرض في القارئ.
+            يعمل هذا البحث وفق قواعد معيار العدّ الإحصائي النشط وحده، مستقلاً تماماً عن البحث المركزي.
             {isDotlessActive
-              ? ' يُطبَّق تحويل «بلا تنقيط» المعتمد في هذا المعيار على النص القرآني والاستعلام معاً قبل المطابقة (مع إبقاء النون مستقلة وفق قاعدة المعيار)، وتُربط النتائج بمواضعها في النص الأصلي.'
+              ? effectiveDotlessMatchMode === 'reader_dotless'
+                ? ' في وضع «رسم القارئ» تُطابَق الصيغ الثلاث معاً (المنقوطة وفئات العد ورسم القارئ غير المنقوط، بما فيها النون السياقية ٮ/ں) دون تكرار نتائج ودون تغيير حسابات العد الإحصائي.'
+                : ' في وضع «فئات العد» يُطبَّق تحويل «بلا تنقيط» المعتمد في المعيار على النص القرآني والاستعلام معاً قبل المطابقة مع إبقاء النون مستقلة وفق قاعدة المعيار، وتُربط النتائج بمواضعها في النص الأصلي.'
               : ' يدعم البحث الجزئي والعبارات المتتابعة (مسافة)، وتحديد نهاية الكلمة (مسافة في آخر الاستعلام)، وفصل عدة استعلامات بعلامة ( / ).'}
           </span>
         </div>
@@ -237,7 +306,9 @@ export const StandardsQuranSearchPanel: React.FC<StandardsQuranSearchPanelProps>
           </p>
           <p className="text-[11px] text-[#7B8885] dark:text-[#7D8C87]">
             {isDotlessActive
-              ? 'مثال تحت معيار بدون تنقيط: البحث عن «رٮ» أو «رت» يطابق «رَبِّ»، والبحث عن «فل» يطابق «قُلْ».'
+              ? effectiveDotlessMatchMode === 'reader_dotless'
+                ? 'مثال تحت وضع «رسم القارئ»: البحث عن «ىوڡٮوں» أو «ىوڡنون» أو «يوقنون» يطابق «يُوقِنُونَ» في حفص وورش.'
+                : 'مثال تحت وضع «فئات العد»: البحث عن «رٮ» أو «رت» يطابق «رَبِّ»، والبحث عن «ىوڡنون» يطابق «يُوقِنُونَ».'
               : 'مثال: جرّب «رب العلمين» أو «قل / بسم»، ثم بدّل المعيار إلى «معيار بدون تنقيط» لملاحظة تغيّر النتائج فوراً.'}
           </p>
         </div>
@@ -261,7 +332,7 @@ export const StandardsQuranSearchPanel: React.FC<StandardsQuranSearchPanelProps>
         <div className="space-y-2.5">
           {visibleAyahs.map((ayah) => {
             const displayTransform = transformQuranTextForDisplay(ayah.rawAyahText, {
-              removeDots: false,
+              removeDots: effectiveRemoveDots,
               stripTashkeel: hideTashkeel,
             });
             const rawSpans = ayah.matches.map((m) => ({
@@ -276,7 +347,11 @@ export const StandardsQuranSearchPanel: React.FC<StandardsQuranSearchPanelProps>
               hideTashkeel
             );
             const uniqueSlices: string[] = Array.from(
-              new Set<string>(ayah.matches.map((m) => m.matchedSlice).filter(Boolean))
+              new Set<string>(
+                displaySpans
+                  .map((sp) => displayTransform.text.slice(sp.rawStart, sp.rawEnd))
+                  .filter(Boolean)
+              )
             );
 
             return (
@@ -315,7 +390,7 @@ export const StandardsQuranSearchPanel: React.FC<StandardsQuranSearchPanelProps>
                             : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
                         }`}
                       >
-                        {formatLabQuranDisplayText(slice, hideTashkeel)}
+                        {slice}
                       </span>
                     ))}
                   </div>

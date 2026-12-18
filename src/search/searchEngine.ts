@@ -29,6 +29,7 @@ import {
 } from './orthographicNormalizer';
 import {
   DEFAULT_ORTHOGRAPHIC_RULES,
+  resolveMushafRasmRules,
   resolveOrthographicRules,
   serializeNormalizationRulesSignature,
 } from './presetsStorage';
@@ -38,8 +39,22 @@ import {
   RasmCluster,
 } from './mushafRasmMatcher';
 import { parseSearchQuery } from './queryParser';
+import { DOTLESS_CATEGORIES_PROFILE } from '../utils/statisticalStandardsEngine';
+import {
+  findStandardsMatchesInText,
+  searchCorpusWithStandard,
+} from '../utils/standardsSearchEngine';
+import type { QuranSurahCorpus } from '../types';
 import hafsCorpusRaw from '../data/quranCorpus.json';
 import warshCorpusRaw from '../data/madani/quranCorpus_madani.json';
+
+/**
+ * Unicode glyphs exclusive to dotless Arabic/Quranic script (never present in raw Hafs/Warsh).
+ * When a search term contains any of these glyphs, match using the shared reader-aligned
+ * dotless rules so dotless queries work identically in QuranReader and every lab search box
+ * without altering standard dotted searches.
+ */
+const DOTLESS_QUERY_GLYPH_REGEX = /[\u066E\u066F\u06A1\u06BA]/;
 
 interface AyahOrthoEntry {
   surahNumber: number;
@@ -181,6 +196,29 @@ export class UnifiedQuranSearchEngine {
     if (!trimmed || !targetText) return [];
 
     const effectiveBoundary = options.boundaryMode ?? options.rasmBoundaryMode ?? 'none';
+
+    if (DOTLESS_QUERY_GLYPH_REGEX.test(trimmed)) {
+      const wholeWordScoped =
+        options.mode === 'mushaf_rasm'
+          ? resolveMushafRasmRules(options.mushafRasmRules).matchScope === 'whole_word'
+          : resolveOrthographicRules(options.orthographicRules).matchScope === 'whole_word';
+      const dotlessBoundary: SearchBoundaryMode = wholeWordScoped
+        ? 'whole_word'
+        : effectiveBoundary;
+      return findStandardsMatchesInText(
+        targetText,
+        trimmed,
+        DOTLESS_CATEGORIES_PROFILE,
+        {
+          boundaryMode: dotlessBoundary,
+          dotlessMatchMode: 'reader_dotless',
+        }
+      ).map(sp => ({
+        rawStart: sp.rawStart,
+        rawEnd: sp.rawEnd,
+        matchedSlice: sp.matchedSlice,
+      }));
+    }
 
     if (options.mode === 'mushaf_rasm') {
       const qClusters = decomposeRasmClusters(trimmed);
@@ -327,7 +365,57 @@ export class UnifiedQuranSearchEngine {
 
     const effectiveBoundary = options.boundaryMode ?? options.rasmBoundaryMode ?? 'none';
 
-    if (mode === 'mushaf_rasm') {
+    if (DOTLESS_QUERY_GLYPH_REGEX.test(term)) {
+      const wholeWordScoped =
+        mode === 'mushaf_rasm'
+          ? resolveMushafRasmRules(options.mushafRasmRules).matchScope === 'whole_word'
+          : resolveOrthographicRules(options.orthographicRules ?? DEFAULT_ORTHOGRAPHIC_RULES)
+              .matchScope === 'whole_word';
+      const dotlessBoundary: SearchBoundaryMode = wholeWordScoped
+        ? 'whole_word'
+        : effectiveBoundary;
+      const dotlessResult = searchCorpusWithStandard(
+        this.getCorpus(reading) as QuranSurahCorpus[],
+        term,
+        DOTLESS_CATEGORIES_PROFILE,
+        {
+          boundaryMode: dotlessBoundary,
+          dotlessMatchMode: 'reader_dotless',
+          surahFilter: options.surahFilter,
+        }
+      );
+
+      for (const m of dotlessResult.matches) {
+        totalMatches++;
+        const ayahKey = `${m.surahNumber}:${m.ayahNumber}`;
+        uniqueAyahs.add(ayahKey);
+        const tokens = this.getVerseTokens(m.surahNumber, m.ayahNumber, reading);
+        const intersecting = tokens.filter(
+          tok =>
+            tok.type !== 'control' &&
+            tok.type !== 'standalone_mark' &&
+            tok.startOffset < m.rawMatchEnd &&
+            tok.endOffset > m.rawMatchStart
+        );
+        recordVariant(m.matchedSlice);
+        matches.push({
+          reading,
+          surahNumber: m.surahNumber,
+          ayahNumber: m.ayahNumber,
+          rawAyahText: m.rawAyahText,
+          rawMatchStart: m.rawMatchStart,
+          rawMatchEnd: m.rawMatchEnd,
+          matchedSlice: m.matchedSlice,
+          matchedWordIndices: intersecting
+            .map(tok => tok.wordIndex)
+            .filter((idx): idx is number => idx !== null),
+          tokenIndices: intersecting.map(tok => tok.rawTokenIndex),
+          mode,
+          query: term,
+          termIndex,
+        });
+      }
+    } else if (mode === 'mushaf_rasm') {
       const qClusters = decomposeRasmClusters(term);
       if (qClusters.length > 0) {
         const entries = this.getRasmEntries(reading);

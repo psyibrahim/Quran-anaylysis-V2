@@ -281,7 +281,7 @@ function isRightJoiningArabicLetter(char: string): boolean {
  * - في المواضع النهائية والمنفردة: نستخدم النون غير المنقوطة ں (U+06BA) للحفاظ على صورة النون
  *   العميقة المتصلة بما قبلها أو المنفردة في آخر الكلمة.
  */
-function resolveDotlessNoonGlyph(rawText: string, index: number): string {
+export function resolveDotlessNoonGlyph(rawText: string, index: number): string {
   for (let j = index + 1; j < rawText.length; j++) {
     const nextChar = rawText[j];
     if (isSkippedMarkForJoining(nextChar)) continue;
