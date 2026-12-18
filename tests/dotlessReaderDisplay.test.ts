@@ -414,8 +414,18 @@ test('10. حفظ تفضيلات العرض في التخزين المحلي وإ
   assert.ok(readerSource.includes("label: 'بالتشكيل'") && readerSource.includes("label: 'بدون تشكيل'"));
   // خيارا النقط والنون داخل كتلة {isDotlessStandardActive && (...)}، بينما خيار التشكيل خارجها دائماً
   assert.ok(readerSource.includes('{isDotlessStandardActive && ('));
-  // خط العرض غير المنقوط مرتبط فقط بتفعيل removeDots (isDotlessDisplayActive)
-  assert.ok(readerSource.includes("isDotlessDisplayActive ? 'font-quran-dotless' : ''"));
+  // اختيار خط العرض:
+  // - font-quran-dotless-plain حصرياً عند اجتماع بدون نقط + بدون تشكيل
+  // - font-quran-dotless عند تفعيل بدون نقط منفرداً (دون تغيير)
+  // - الخط الافتراضي في بقية الحالات (شاملة بدون تشكيل منفرداً)
+  assert.ok(readerSource.includes('const isDotlessDisplayActive = effectiveDisplayOptions.removeDots;'));
+  assert.ok(
+    readerSource.includes('effectiveDisplayOptions.removeDots && effectiveDisplayOptions.stripTashkeel')
+  );
+  assert.ok(readerSource.includes("? 'font-quran-dotless-plain'"));
+  assert.ok(readerSource.includes("? 'font-quran-dotless'"));
+  assert.equal((readerSource.match(/\$\{quranFontModeClass\}/g) || []).length, 6);
+  assert.ok(!readerSource.includes("isDotlessDisplayActive ? 'font-quran-dotless' : ''"));
 });
 
 test('11. فحص شامل لجميع آيات القرآن الكريم في حفص وورش: إزالة 100% من العلامات المصنفة وحفظ 100% من العناصر البنيوية دون فراغات شاذة', () => {

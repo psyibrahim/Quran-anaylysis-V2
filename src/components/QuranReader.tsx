@@ -138,6 +138,13 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
   );
 
   const isDotlessDisplayActive = effectiveDisplayOptions.removeDots;
+  const isDotlessPlainDisplayActive =
+    effectiveDisplayOptions.removeDots && effectiveDisplayOptions.stripTashkeel;
+  const quranFontModeClass = isDotlessPlainDisplayActive
+    ? 'font-quran-dotless-plain'
+    : isDotlessDisplayActive
+      ? 'font-quran-dotless'
+      : '';
   const basmalahDisplayText = useMemo(
     () =>
       transformQuranTextForDisplay(
@@ -1027,7 +1034,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
             </div>
           ) : (
             <div className="py-1 px-2 rounded-[5px] border border-[#B8935F]/40 bg-[#F7F2E8] dark:bg-[#1D2B29] text-center space-y-0.5">
-              <p className={`font-quran ${isDotlessDisplayActive ? 'font-quran-dotless' : ''} text-lg text-[#1A5C5C] dark:text-[#C5A16A] leading-relaxed`}>
+              <p className={`font-quran ${quranFontModeClass} text-lg text-[#1A5C5C] dark:text-[#C5A16A] leading-relaxed`}>
                 {basmalahDisplayText}
               </p>
               <p className="text-[10px] text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic">
@@ -1043,7 +1050,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
           </div>
         ) : (
           <div className="py-1 px-2 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-center">
-            <p className={`font-quran ${isDotlessDisplayActive ? 'font-quran-dotless' : ''} text-lg text-[#0F1419] dark:text-[#F4F0E7] leading-relaxed`}>
+            <p className={`font-quran ${quranFontModeClass} text-lg text-[#0F1419] dark:text-[#F4F0E7] leading-relaxed`}>
               {basmalahDisplayText}
             </p>
           </div>
@@ -2060,7 +2067,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                   </div>
                 ) : (
                   <div className="pt-2.5 sm:pt-3 text-center border-t border-[#DED8C9]/60 dark:border-[#33433F]/60 space-y-1">
-                    <p className={`font-quran ${isDotlessDisplayActive ? 'font-quran-dotless' : ''} text-xl text-[#1A5C5C] dark:text-[#C5A16A] leading-relaxed select-text`}>
+                    <p className={`font-quran ${quranFontModeClass} text-xl text-[#1A5C5C] dark:text-[#C5A16A] leading-relaxed select-text`}>
                       {basmalahDisplayText}
                     </p>
                     <p className="text-[11px] text-[#7B8885] dark:text-[#8B9B96] font-sans-arabic">
@@ -2070,7 +2077,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                 )
               ) : (
                 <div className="pt-2.5 sm:pt-3 text-center border-t border-[#DED8C9]/60 dark:border-[#33433F]/60">
-                  <p className={`font-quran ${isDotlessDisplayActive ? 'font-quran-dotless' : ''} text-xl text-[#1A5C5C] dark:text-[#C5A16A] leading-relaxed select-text`}>
+                  <p className={`font-quran ${quranFontModeClass} text-xl text-[#1A5C5C] dark:text-[#C5A16A] leading-relaxed select-text`}>
                     {basmalahDisplayText}
                   </p>
                 </div>
@@ -2261,7 +2268,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
 
                       {/* Quranic Text Display */}
                       <div
-                        className={`font-quran ${isDotlessDisplayActive ? 'font-quran-dotless' : ''} text-right leading-[2.4] sm:leading-[2.6]`}
+                        className={`font-quran ${quranFontModeClass} text-right leading-[2.4] sm:leading-[2.6]`}
                         style={{ fontSize: `calc(${fontSize}px * var(--app-font-scale, 1.2) / 1.2)` }}
                       >
                         <span className="text-[#0F1419] dark:text-[#F4F0E7]">
@@ -2284,7 +2291,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
             {readingMode === 'mushaf' && (
               <div className="p-5 sm:p-8 md:p-10">
                 <div
-                  className={`font-quran ${isDotlessDisplayActive ? 'font-quran-dotless' : ''} leading-[2.5] sm:leading-[2.8] text-justify text-right text-[#0F1419] dark:text-[#F4F0E7]`}
+                  className={`font-quran ${quranFontModeClass} leading-[2.5] sm:leading-[2.8] text-justify text-right text-[#0F1419] dark:text-[#F4F0E7]`}
                   style={{ fontSize: `calc(${fontSize}px * var(--app-font-scale, 1.2) / 1.2)` }}
                 >
                   {filteredAyahs.map((ayah) => {

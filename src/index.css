@@ -21,6 +21,17 @@
   font-display: swap;
 }
 
+/* خط العرض البصري التجريبي المخصص لحالة اجتماع «بدون نقط» + «بدون تشكيل» فقط (مشتق مرخص وفق SIL OFL 1.1 دون تعديل Scheherazade New) */
+@font-face {
+  font-family: 'Dotless Quran Naskh';
+  src:
+    url('/fonts/DotlessQuranNaskh-Regular.woff2') format('woff2'),
+    url('/fonts/DotlessQuranNaskh-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* Tailwind: واجهة التطبيق بخط IBM Plex Sans Arabic والأرقام بخط IBM Plex Mono */
 @theme {
   --font-sans: 'IBM Plex Sans Arabic', 'Noto Sans Arabic', system-ui, -apple-system, sans-serif;
@@ -277,6 +288,13 @@
 /* خط العرض البصري غير المنقوط (يُفعَّل حصرياً مع معيار الفئات غير المنقوطة لضمان اتصال ڡ وٮ في حفص وورش ومنع دمج ربط rlig في Amiri Quran لتسلسل ل+ء+ا مثل لِءَادَمَ وٱلْءَاخِرَةِ) */
 .font-quran-dotless {
   --font-quran: 'Scheherazade New', 'Amiri Quran', 'Amiri', serif;
+  font-family: var(--font-quran);
+}
+
+/* يُفعَّل حصرياً عند اجتماع «بدون نقط» + «بدون تشكيل» فقط لمنع توليد شدة/ألف خنجرية لفظ الجلالة عبر قاعدة rlig في Scheherazade New.
+   سلسلة fallback تستبعد عمداً Scheherazade New وAmiri Quran وAmiri وخطوط KFGQPC لمنع السقوط الصامت نحو خط يعيد توليد الشدة. */
+.font-quran-dotless-plain {
+  --font-quran: 'Dotless Quran Naskh', 'IBM Plex Sans Arabic', 'Noto Sans Arabic', sans-serif;
   font-family: var(--font-quran);
 }
 
