@@ -1065,7 +1065,7 @@ export const SahabaLetterHeatmap: React.FC<SahabaLetterHeatmapProps> = ({
                                   >
                                     <div
                                       className={`font-mono font-bold leading-none whitespace-nowrap ${
-                                        metricMode === 'rawCount' ? 'text-[9.5px] lg:text-[10px]' : 'text-[11px]'
+                                        metricMode === 'rawCount' ? 'text-[9.5px]' : 'text-[11px]'
                                       }`}
                                       style={{ color: stop.text }}
                                     >

@@ -404,7 +404,7 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
                   <div className="text-[10px] font-bold text-[#53605E] dark:text-[#B7C1BC] mb-0.5">
                     التنظيم العام
                   </div>
-                  <div className="text-sm sm:text-[15px] font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] whitespace-nowrap">
+                  <div className="text-sm sm:text-base font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] whitespace-nowrap">
                     7 عناقيد + الفاتحة
                   </div>
                   <div className="text-[10px] font-mono text-[#53605E] dark:text-[#A8BCB9] mt-0.5">

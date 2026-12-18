@@ -551,7 +551,7 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
           </div>
         </div>
 
-        <h2 className="font-heading text-2xl sm:text-[26px] font-bold text-[#0F1419] dark:text-[#F4F0E7] leading-snug">
+        <h2 className="font-heading text-2xl font-bold text-[#0F1419] dark:text-[#F4F0E7] leading-snug">
           {doc.chapterCode}. {doc.title}
         </h2>
         <p className="text-xs sm:leading-[var(--text-sm--line-height)] text-[#1A5C5C] dark:text-[#C5A16A] font-medium">
@@ -964,7 +964,7 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
           </div>
         </div>
 
-        <h2 className="font-heading text-2xl sm:text-[26px] font-bold text-[#0F1419] dark:text-[#F4F0E7] leading-snug">
+        <h2 className="font-heading text-2xl font-bold text-[#0F1419] dark:text-[#F4F0E7] leading-snug">
           {spec.title}
         </h2>
         <p className="text-sm text-[#53605E] dark:text-[#B7C1BC] leading-[1.85] max-w-[78ch]">
@@ -1055,7 +1055,7 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
           </span>
         </div>
 
-        <h2 className="font-heading text-2xl sm:text-[28px] font-bold text-[#0F1419] dark:text-[#F4F0E7] leading-snug">
+        <h2 className="font-heading text-2xl font-bold text-[#0F1419] dark:text-[#F4F0E7] leading-snug">
           خارطة المنهجية العلمية والحسابية لتطبيق «بصمة السور»
         </h2>
 

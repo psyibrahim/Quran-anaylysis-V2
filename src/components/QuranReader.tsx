@@ -1115,7 +1115,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
               <span style={{ fontSize: 'var(--font-small-label)' }}>الحروف الموجودة</span>
               <span 
                 className="font-mono font-bold"
-                data-text-scale="fingerprint-metric"
+                data-text-scale="fingerprint-badge"
                 style={{ fontSize: 'calc(10px * var(--app-small-font-scale, 1.2))' }}
               >
                 ({surahFingerprint.present.length})
@@ -1206,7 +1206,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
               <span style={{ fontSize: 'var(--font-small-label)' }}>الحروف الغائبة</span>
               <span 
                 className="font-mono font-bold"
-                data-text-scale="fingerprint-metric"
+                data-text-scale="fingerprint-badge"
                 style={{ fontSize: 'calc(10px * var(--app-small-font-scale, 1.2))' }}
               >
                 ({surahFingerprint.absent.length})

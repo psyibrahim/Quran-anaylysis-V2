@@ -372,7 +372,7 @@ export const ConnectedSurahPrimeReader: React.FC<ConnectedSurahPrimeReaderProps>
         <div
           dir="rtl"
           className={`${quranFontClass} text-justify text-right leading-[2.95] sm:leading-[3.2] text-[#122B2A] dark:text-[#F4F0E7]`}
-          style={{ fontSize: `${fontSize}px` }}
+          style={{ fontSize: `calc(${fontSize}px * var(--app-font-scale, 1.2) / 1.2)` }}
         >
           {surahVerses.map((verse, vIdx) => {
             if (mode === 'verses') {

@@ -105,7 +105,7 @@
   .text-\[9px\], [data-text-scale="micro"], .font-cat-small-micro {
     font-size: calc(9px * var(--app-small-font-scale, 1.2)) !important;
   }
-  .text-\[9\.5px\], .text-\[9.5px\], [data-text-scale="micro-num"], [data-text-scale="fingerprint-metric"], .text-fingerprint-metric {
+  .text-\[9\.5px\], [data-text-scale="micro-num"], [data-text-scale="fingerprint-metric"], .text-fingerprint-metric {
     font-size: calc(9.5px * var(--app-small-font-scale, 1.2)) !important;
   }
   .text-\[10px\], .text-\[10\.5px\], [data-text-scale="2xs"], [data-text-scale="fingerprint-badge"], .font-cat-small-meta {
