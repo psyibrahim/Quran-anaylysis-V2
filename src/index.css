@@ -98,6 +98,50 @@
     font-size: var(--font-large-quran) !important;
   }
 
+  /* الفئة الأولى: رموز متجاوبة مركزية تحافظ على التدرج بين الهاتف وسطح المكتب مع احترام --app-font-scale */
+  .font-cat-large-display-resp {
+    font-size: var(--font-large-h1) !important;
+    line-height: var(--tw-leading, var(--text-2xl--line-height));
+  }
+  .font-cat-large-h1-resp {
+    font-size: var(--font-large-h2) !important;
+    line-height: var(--tw-leading, var(--text-xl--line-height));
+  }
+  .font-cat-large-h2-resp {
+    font-size: var(--font-large-h3) !important;
+    line-height: var(--tw-leading, var(--text-lg--line-height));
+  }
+  .font-cat-large-h3-resp {
+    font-size: var(--font-large-body-lg) !important;
+    line-height: var(--tw-leading, var(--text-base--line-height));
+  }
+  .font-cat-large-body-lg-resp {
+    font-size: var(--font-large-body) !important;
+    line-height: var(--tw-leading, var(--text-sm--line-height));
+  }
+  @media (min-width: 40rem) {
+    .font-cat-large-display-resp {
+      font-size: var(--font-large-display) !important;
+      line-height: var(--tw-leading, var(--text-3xl--line-height));
+    }
+    .font-cat-large-h1-resp {
+      font-size: var(--font-large-h1) !important;
+      line-height: var(--tw-leading, var(--text-2xl--line-height));
+    }
+    .font-cat-large-h2-resp {
+      font-size: var(--font-large-h2) !important;
+      line-height: var(--tw-leading, var(--text-xl--line-height));
+    }
+    .font-cat-large-h3-resp {
+      font-size: var(--font-large-h3) !important;
+      line-height: var(--tw-leading, var(--text-lg--line-height));
+    }
+    .font-cat-large-body-lg-resp {
+      font-size: var(--font-large-body-lg) !important;
+      line-height: var(--tw-leading, var(--text-base--line-height));
+    }
+  }
+
   /* ربط النصوص الصغيرة والإحصاءات والملاحظات الثانوية بمقياس الخطوط الصغيرة المستقل --app-small-font-scale دون مضاعفة مقياس الخط العام */
   .text-\[8px\], .text-\[8\.5px\], [data-text-scale="micro"] {
     font-size: calc(8px * var(--app-small-font-scale, 1.2)) !important;

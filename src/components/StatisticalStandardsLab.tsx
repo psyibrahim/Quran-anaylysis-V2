@@ -538,7 +538,7 @@ export const StatisticalStandardsLab: React.FC = () => {
           {/* ================================================================= */}
           <header className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#DED8C9] dark:border-[#33433F]">
             <div className="space-y-0.5 min-w-[240px] flex-1">
-              <h1 className="text-lg sm:text-xl font-bold font-heading text-[#1A5C5C] dark:text-[#C5A16A]">
+              <h1 className="font-cat-large-h2-resp font-bold font-heading text-[#1A5C5C] dark:text-[#C5A16A]">
                 مختبر المعايير الإحصائية
               </h1>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#53605E] dark:text-[#B7C1BC]">
@@ -1042,7 +1042,7 @@ export const StatisticalStandardsLab: React.FC = () => {
               <div className="min-w-0">
                 <h2
                   id="unified-workspace-heading"
-                  className="text-sm sm:text-base font-bold text-[#0F1419] dark:text-[#F4F0E7]"
+                  className="font-cat-large-body-lg-resp font-bold text-[#0F1419] dark:text-[#F4F0E7]"
                 >
                   الفئات الإحصائية وإسناد الحروف في القرآن الكريم
                 </h2>

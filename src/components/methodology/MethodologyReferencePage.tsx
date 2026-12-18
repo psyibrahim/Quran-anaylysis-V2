@@ -1015,7 +1015,7 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
                   <span className="font-mono text-xs font-bold text-[#B8935F] dark:text-[#C5A16A] tabular-nums shrink-0">
                     {String(sec.num).padStart(2, '0')}
                   </span>
-                  <h3 className="text-sm sm:text-base font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] leading-snug">
+                  <h3 className="font-cat-large-body-lg-resp font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] leading-snug">
                     {sec.label}
                   </h3>
                 </div>
@@ -1199,7 +1199,7 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
             >
               <div className="px-4 sm:px-5 py-3.5 border-b border-[#E8E2D6] dark:border-[#23302D] bg-[#F1ECE0]/50 dark:bg-[#142825]/60 flex flex-wrap items-baseline justify-between gap-2">
                 <div>
-                  <h4 className="text-sm sm:text-base font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                  <h4 className="font-cat-large-body-lg-resp font-bold text-[#0F1419] dark:text-[#F4F0E7]">
                     {group.label}
                   </h4>
                   <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">
@@ -1386,7 +1386,7 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
           <Code2 className="w-4 h-4 shrink-0" />
           <span>قسم تقني مستقل للمطورين — معزول تماماً عن الواجهة الأكاديمية للباحثين</span>
         </div>
-        <h2 className="font-heading text-xl sm:text-2xl font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+        <h2 className="font-heading font-cat-large-h1-resp font-bold text-[#0F1419] dark:text-[#F4F0E7]">
           الملحق التقني للمطورين (خريطة الشيفرة والمحركات ومصادر البيانات والاختبارات)
         </h2>
         <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-[1.85] max-w-[78ch]">
@@ -1544,7 +1544,7 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
                 <span className="text-[#B8935F]">·</span>
                 <span className="font-sans-arabic">توثيق علمي مراجَع يدوياً</span>
               </div>
-              <h1 className="font-heading text-2xl sm:text-3xl font-bold text-[#0F1419] dark:text-[#F4F0E7] leading-tight">
+              <h1 className="font-heading font-cat-large-display-resp font-bold text-[#0F1419] dark:text-[#F4F0E7] leading-tight">
                 المرجع المنهجي — بصمة السور
               </h1>
               <p className="text-xs sm:leading-[var(--text-sm--line-height)] text-[#53605E] dark:text-[#B7C1BC]">

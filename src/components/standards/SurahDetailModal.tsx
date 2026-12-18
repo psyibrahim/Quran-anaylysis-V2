@@ -89,7 +89,7 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
       {/* Header */}
       <div className="px-4 sm:px-5 py-3.5 border-b border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] flex items-center justify-between gap-3 shrink-0">
         <div className="min-w-0">
-          <h3 className="text-base sm:text-lg font-bold font-heading text-[#1A5C5C] dark:text-[#C5A16A] truncate">
+          <h3 className="font-cat-large-h3-resp font-bold font-heading text-[#1A5C5C] dark:text-[#C5A16A] truncate">
             {displaySurahName}
           </h3>
           <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] mt-0.5">

@@ -351,7 +351,7 @@ export const SurahGoldenRatioSection: React.FC<SurahGoldenRatioSectionProps> = (
       <ResearchCard padding="md" className="space-y-4">
         {/* Toolbar & Context Bar */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-[#DED8C9] dark:border-[#33433F] pb-3">
-          <h5 className="text-sm sm:text-base font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
+          <h5 className="font-cat-large-body-lg-resp font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7]">
             {focalLevel === 'ayah' && (
               <span>الآية الحاضنة للقطع الذهبي كاملة (الآية #{goldenMetrics.goldenAyahNumber})</span>
             )}

@@ -1097,7 +1097,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
             <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-lg sm:text-xl font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
+                  <h2 className="font-cat-large-h2-resp font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
                     {formatSurahName(analysis.surahName)} — {activeLevelMeta.badge}
                   </h2>
                   <span className="text-[11px] font-mono text-[#8C6B37] dark:text-[#C5A16A]">

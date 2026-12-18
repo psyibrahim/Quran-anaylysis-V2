@@ -1547,7 +1547,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
       <header className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] p-4 sm:p-5 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="flex flex-wrap items-center gap-4 min-w-0">
-            <h1 className="text-xl sm:text-2xl font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] whitespace-nowrap shrink-0">
+            <h1 className="font-cat-large-h1-resp font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] whitespace-nowrap shrink-0">
               مختبر الترددات القرآنية
             </h1>
 

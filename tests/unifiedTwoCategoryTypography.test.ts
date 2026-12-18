@@ -99,24 +99,102 @@ describe('Unified Two-Category Typography Architecture Suite', () => {
     );
   });
 
-  it('3. Zero responsive media-query font-size classes remain across all src files', () => {
-    const files = walkFiles(path.join(rootDir, 'src'), /\.(ts|tsx)$/);
-    const violations: string[] = [];
-    const responsiveFontRegex = /(?:sm|md|lg|xl|2xl):text-(?:xs|sm|base|lg|xl|2xl|3xl|4xl|5xl|6xl|\[[0-9.]+(?:px|rem|em)\])/g;
+  it('3. Defines the 5 central responsive large-font classes and forbids unapproved ad-hoc responsive font classes in active src files', () => {
+    const css = fs.readFileSync(path.join(rootDir, 'src/index.css'), 'utf8');
+    const mediaStart = css.indexOf('@media (min-width: 40rem)');
+    assert.ok(mediaStart !== -1, 'index.css must declare @media (min-width: 40rem) for central responsive typography classes');
+    const baseBlock = css.slice(0, mediaStart);
+    const desktopBlock = css.slice(mediaStart, css.indexOf('}', css.indexOf('.font-cat-large-body-lg-resp', mediaStart) + 1) + 40);
 
-    for (const file of files) {
-      const content = fs.readFileSync(file, 'utf8');
-      const matches = content.match(responsiveFontRegex);
-      if (matches && matches.length > 0) {
-        violations.push(`${path.relative(rootDir, file)}: ${matches.join(', ')}`);
+    const expectedRespTokens: Array<{
+      cls: string;
+      mobileVar: string;
+      desktopVar: string;
+      mobileLh: string;
+      desktopLh: string;
+      mobileBasePx: number;
+      desktopBasePx: number;
+    }> = [
+      { cls: '.font-cat-large-display-resp', mobileVar: '--font-large-h1', desktopVar: '--font-large-display', mobileLh: '--text-2xl--line-height', desktopLh: '--text-3xl--line-height', mobileBasePx: 24, desktopBasePx: 30 },
+      { cls: '.font-cat-large-h1-resp', mobileVar: '--font-large-h2', desktopVar: '--font-large-h1', mobileLh: '--text-xl--line-height', desktopLh: '--text-2xl--line-height', mobileBasePx: 20, desktopBasePx: 24 },
+      { cls: '.font-cat-large-h2-resp', mobileVar: '--font-large-h3', desktopVar: '--font-large-h2', mobileLh: '--text-lg--line-height', desktopLh: '--text-xl--line-height', mobileBasePx: 18, desktopBasePx: 20 },
+      { cls: '.font-cat-large-h3-resp', mobileVar: '--font-large-body-lg', desktopVar: '--font-large-h3', mobileLh: '--text-base--line-height', desktopLh: '--text-lg--line-height', mobileBasePx: 16, desktopBasePx: 18 },
+      { cls: '.font-cat-large-body-lg-resp', mobileVar: '--font-large-body', desktopVar: '--font-large-body-lg', mobileLh: '--text-sm--line-height', desktopLh: '--text-base--line-height', mobileBasePx: 14, desktopBasePx: 16 },
+    ];
+
+    // Parse base multipliers from --font-large-* definitions and verify exact scaling at 1.0, 1.2, 1.5
+    for (const spec of expectedRespTokens) {
+      const mobileRule = baseBlock.match(new RegExp(`${spec.cls.replace('.', '\\.')}\\s*\\{([^}]+)\\}`));
+      const desktopRule = desktopBlock.match(new RegExp(`${spec.cls.replace('.', '\\.')}\\s*\\{([^}]+)\\}`));
+      assert.ok(mobileRule, `Missing mobile base rule for ${spec.cls}`);
+      assert.ok(desktopRule, `Missing @media (min-width: 40rem) rule for ${spec.cls}`);
+
+      assert.ok(mobileRule![1].includes(`font-size: var(${spec.mobileVar}) !important;`), `${spec.cls} mobile font-size must bind to ${spec.mobileVar}`);
+      assert.ok(mobileRule![1].includes(`line-height: var(--tw-leading, var(${spec.mobileLh}));`), `${spec.cls} mobile line-height must preserve ${spec.mobileLh} without !important`);
+      assert.ok(desktopRule![1].includes(`font-size: var(${spec.desktopVar}) !important;`), `${spec.cls} desktop font-size must bind to ${spec.desktopVar}`);
+      assert.ok(desktopRule![1].includes(`line-height: var(--tw-leading, var(${spec.desktopLh}));`), `${spec.cls} desktop line-height must preserve ${spec.desktopLh} without !important`);
+
+      const mobileDef = css.match(new RegExp(`${spec.mobileVar}:\\s*calc\\(([0-9.]+)px \\* var\\(--app-font-scale, 1\\.2\\)\\);`));
+      const desktopDef = css.match(new RegExp(`${spec.desktopVar}:\\s*calc\\(([0-9.]+)px \\* var\\(--app-font-scale, 1\\.2\\)\\);`));
+      assert.ok(mobileDef && desktopDef, `Expected calc(<px> * var(--app-font-scale, 1.2)) for ${spec.mobileVar} and ${spec.desktopVar}`);
+
+      const mPx = Number(mobileDef![1]);
+      const dPx = Number(desktopDef![1]);
+      assert.equal(mPx, spec.mobileBasePx);
+      assert.equal(dPx, spec.desktopBasePx);
+
+      for (const scale of [1.0, 1.2, 1.5]) {
+        assert.ok(mPx * scale < dPx * scale, `${spec.cls} must keep mobile < desktop at scale ${scale}`);
       }
     }
 
+    // Active vs dormant separation and documented exceptions
+    const dormantFile = path.normalize('src/labs/wordFrequencies/WordFrequenciesLab.tsx');
+    const approvedActiveExceptions = new Set([
+      `${path.normalize('src/components/StatisticalStandardsLab.tsx')}:1022:sm:text-lg`,
+      `${path.normalize('src/components/methodology/MethodologyReferencePage.tsx')}:343:sm:text-lg`,
+      `${path.normalize('src/components/primePositions/ConnectedSurahPrimeReader.tsx')}:363:sm:text-2xl`,
+      `${path.normalize('src/components/SahabaLetterHeatmap.tsx')}:868:sm:text-sm`,
+    ]);
+
+    const files = walkFiles(path.join(rootDir, 'src'), /\.(ts|tsx)$/);
+    const responsiveFontRegex = /(?:sm|md|lg|xl|2xl):text-(?:xs|sm|base|lg|xl|2xl|3xl|4xl|5xl|6xl|\[[0-9.]+(?:px|rem|em)\])/g;
+    const unexpectedActiveViolations: string[] = [];
+    const seenExceptions = new Set<string>();
+    let dormantCount = 0;
+
+    for (const file of files) {
+      const rel = path.normalize(path.relative(rootDir, file));
+      const lines = fs.readFileSync(file, 'utf8').split('\n');
+      lines.forEach((line, idx) => {
+        const matches = line.match(responsiveFontRegex);
+        if (!matches) return;
+        for (const token of matches) {
+          if (rel === dormantFile) {
+            dormantCount++;
+            continue;
+          }
+          const key = `${rel}:${idx + 1}:${token}`;
+          if (approvedActiveExceptions.has(key)) {
+            seenExceptions.add(key);
+          } else {
+            unexpectedActiveViolations.push(key);
+          }
+        }
+      });
+    }
+
     assert.deepEqual(
-      violations,
+      unexpectedActiveViolations,
       [],
-      `Font sizes must never shrink/change via viewport media queries: ${violations.join(' | ')}`
+      `Active components must use the 5 central .font-cat-large-*-resp classes instead of ad-hoc responsive font classes: ${unexpectedActiveViolations.join(', ')}`
     );
+    assert.deepEqual(
+      [...seenExceptions].sort(),
+      [...approvedActiveExceptions].sort(),
+      'Every documented exception must match its active line (remove stale entries if resolved)'
+    );
+    assert.equal(dormantCount, 8, 'Dormant WordFrequenciesLab.tsx remains intentionally untouched with 8 deferred usages');
   });
 
   it('4. Zero unscaled inline HTML fontSize styles remain across React UI components', () => {

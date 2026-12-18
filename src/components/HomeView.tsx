@@ -304,7 +304,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </span>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] tracking-tight text-balance">
+            <h1 className="font-cat-large-display-resp font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] tracking-tight text-balance">
               {selectedGroup.label}
             </h1>
 
@@ -378,7 +378,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         >
           {/* Editorial Masthead & Corpus Metadata Line */}
           <div className="text-center space-y-1.5 shrink-0">
-            <h1 className="text-2xl sm:text-3xl font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] tracking-tight text-balance">
+            <h1 className="font-cat-large-display-resp font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] tracking-tight text-balance">
               مختبرات بصمة السور
             </h1>
             <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs text-[#53605E] dark:text-[#A8BCB9]">

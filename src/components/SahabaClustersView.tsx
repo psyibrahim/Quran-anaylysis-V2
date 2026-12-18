@@ -222,7 +222,7 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
             <div className="flex items-center gap-2 min-w-0">
               <span className="w-1 h-4 bg-[#1A5C5C] dark:bg-[#2B7470] rounded-[1px] shrink-0" />
               <h1
-                className={`text-base sm:text-lg font-bold font-heading tracking-tight truncate ${
+                className={`font-cat-large-h3-resp font-bold font-heading tracking-tight truncate ${
                   isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'
                 }`}
               >
@@ -404,7 +404,7 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
                   <div className="text-[10px] font-bold text-[#53605E] dark:text-[#B7C1BC] mb-0.5">
                     التنظيم العام
                   </div>
-                  <div className="text-sm sm:text-base font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] whitespace-nowrap">
+                  <div className="font-cat-large-body-lg-resp font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] whitespace-nowrap">
                     7 عناقيد + الفاتحة
                   </div>
                   <div className="text-[10px] font-mono text-[#53605E] dark:text-[#A8BCB9] mt-0.5">
@@ -481,7 +481,7 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
                     <span className="font-mono text-xs font-bold text-[#8C6B37] dark:text-[#C5A16A] shrink-0">
                       #1
                     </span>
-                    <h2 className="font-bold text-sm sm:text-base font-heading text-[#0F1419] dark:text-[#F4F0E7]">
+                    <h2 className="font-bold font-cat-large-body-lg-resp font-heading text-[#0F1419] dark:text-[#F4F0E7]">
                       {formatSurahName(fatihahSurah.name)} · أم القرآن (مستقلة عن الأحزاب السبعة)
                     </h2>
                     <span className="hidden md:inline text-[#B8935F]" aria-hidden="true">·</span>

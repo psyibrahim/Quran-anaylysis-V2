@@ -3358,7 +3358,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
             >
               <div className="min-w-0 flex items-center gap-2.5 flex-wrap">
                 <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${slotTheme.dot}`} />
-                <h2 className="font-mushaf text-xl sm:text-2xl font-bold text-[#0F1419] dark:text-[#F4F0E7] truncate">
+                <h2 className="font-mushaf font-cat-large-h1-resp font-bold text-[#0F1419] dark:text-[#F4F0E7] truncate">
                   {targetLabel}
                 </h2>
                 <span className="px-2 py-0.5 rounded-[4px] border border-[#DED8C9] dark:border-[#33433F] bg-[#EFECE2] dark:bg-[#122B2A] text-[10px] font-bold text-[#53605E] dark:text-[#B7C1BC]">

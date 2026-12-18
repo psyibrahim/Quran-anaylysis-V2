@@ -371,7 +371,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             {/* Clean Single-Line Wordmark + Quiet Home Cue */}
             <div className="flex items-baseline gap-2 flex-nowrap min-w-0">
-              <span className={`text-lg sm:text-xl font-bold font-heading tracking-tight text-[#0F1419] dark:text-[#F4F0E7] whitespace-nowrap ${
+              <span className={`font-cat-large-h2-resp font-bold font-heading tracking-tight text-[#0F1419] dark:text-[#F4F0E7] whitespace-nowrap ${
                 isUltraCompact ? 'truncate' : ''
               }`}>
                 بصمة السور

@@ -86,7 +86,7 @@ export const ResearchLabShell: React.FC<ResearchLabShellProps> = ({
               <h1
                 className={
                   headerTitleClassName ||
-                  `text-lg sm:text-xl font-bold font-heading tracking-tight whitespace-normal ${
+                  `font-cat-large-h2-resp font-bold font-heading tracking-tight whitespace-normal ${
                     isLight ? 'text-[#0F1419]' : 'text-[#F4F0E7]'
                   }`
                 }
@@ -337,7 +337,7 @@ export const LabDrawer: React.FC<LabDrawerProps> = ({
                 {icon}
               </span>
             )}
-            <h2 className="text-sm sm:text-base font-bold font-heading truncate">
+            <h2 className="font-cat-large-body-lg-resp font-bold font-heading truncate">
               {title}
             </h2>
           </div>

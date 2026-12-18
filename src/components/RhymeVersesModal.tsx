@@ -576,7 +576,7 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
           </div>
 
           <div className="min-w-0 flex-1">
-            <h3 className="font-heading font-bold text-base sm:text-lg leading-tight text-[#0F1419] dark:text-[#F4F0E7] truncate">
+            <h3 className="font-heading font-bold font-cat-large-h3-resp leading-tight text-[#0F1419] dark:text-[#F4F0E7] truncate">
               {rhymeTitle || rhymeValue}
             </h3>
             <div className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#B7C1BC] leading-tight truncate mt-0.5">
@@ -652,7 +652,7 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
           <div className="p-3 sm:p-3.5 rounded-[8px] border border-[#1A5C5C] bg-[#1A5C5C] text-[#F4F0E7] flex flex-col justify-between">
             <div className="text-[11px] font-bold text-[#F4F0E7]/85">الآيات المطابقة</div>
             <div className="mt-1 flex items-baseline justify-between gap-2">
-              <span className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-white">
+              <span className="font-cat-large-h1-resp font-bold font-mono tabular-nums text-white">
                 {matchCount.toLocaleString('en-US')} آية
               </span>
               <span className="text-[11px] font-mono tabular-nums text-[#E0CFAE]">
@@ -665,7 +665,7 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
           <div className="p-3 sm:p-3.5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] flex flex-col justify-between">
             <div className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC]">نسبة الحضور</div>
             <div className="mt-1 flex items-baseline justify-between gap-2">
-              <span className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-[#8C6B37] dark:text-[#C5A16A]">
+              <span className="font-cat-large-h1-resp font-bold font-mono tabular-nums text-[#8C6B37] dark:text-[#C5A16A]">
                 {matchPercentage}%
               </span>
               <span className="text-[11px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96] truncate">
@@ -680,7 +680,7 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
           <div className="p-3 sm:p-3.5 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] flex flex-col justify-between">
             <div className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC]">المعروض حالياً</div>
             <div className="mt-1 flex items-baseline justify-between gap-2">
-              <span className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
+              <span className="font-cat-large-h1-resp font-bold font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
                 {filteredAyahs.length.toLocaleString('en-US')} آية
               </span>
               <span className="text-[11px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96] truncate">

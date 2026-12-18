@@ -27,7 +27,7 @@ export const CooccurrenceRatioInfoModal: React.FC<CooccurrenceRatioInfoModalProp
             <div className="text-[11px] font-semibold text-[#1A5C5C] dark:text-[#C5A16A]">
               توضيح مقياس نسبة التلازم
             </div>
-            <h2 className="text-base sm:text-lg font-bold text-[#0F1419] dark:text-[#F4F0E7] leading-snug">
+            <h2 className="font-cat-large-h3-resp font-bold text-[#0F1419] dark:text-[#F4F0E7] leading-snug">
               ما معنى أن نسبة التلازم هناك نسبتين؟ ولماذا ليس هناك نسبة واحدة؟
             </h2>
           </div>

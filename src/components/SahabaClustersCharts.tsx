@@ -1014,7 +1014,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
               aria-hidden="true"
             />
             <div className="min-w-0">
-              <h4 className="text-sm sm:text-base font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] truncate">
+              <h4 className="font-cat-large-body-lg-resp font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] truncate">
                 منحنى سور {selectedClusterStats.clusterDef.name} (
                 {selectedClusterStats.clusterDef.traditionalLabel.includes('ثَلَاثَ عَشْرَةَ')
                   ? 'ثلاث عشرة + ق'

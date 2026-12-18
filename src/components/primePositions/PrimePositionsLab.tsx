@@ -249,7 +249,7 @@ export const PrimePositionsLab: React.FC<PrimePositionsLabProps> = ({
           <div className="flex flex-wrap items-center gap-2.5 min-w-0">
             <span className="w-1.5 h-5 bg-[#1A5C5C] dark:bg-[#2B7470] rounded-[2px] shrink-0" />
             <h1
-              className="text-base sm:text-lg font-heading font-bold text-[#0F1419] dark:text-[#F4F0E7] whitespace-nowrap"
+              className="font-cat-large-h3-resp font-heading font-bold text-[#0F1419] dark:text-[#F4F0E7] whitespace-nowrap"
               title="استكشاف السور والآيات والكلمات والحروف الواقعة في مواضع أولية ودراسة علاقاتها العددية"
             >
               فهرس المواضع الأولية

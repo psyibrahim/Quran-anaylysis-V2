@@ -661,7 +661,7 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
             </div>
 
             <div className="min-w-0 space-y-1">
-              <h1 className="text-2xl sm:text-3xl font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] leading-tight">
+              <h1 className="font-cat-large-display-resp font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] leading-tight">
                 {formatSurahName(surah.name)}
               </h1>
 
