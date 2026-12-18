@@ -84,7 +84,19 @@ export function matchSlotDiacritics(
   return true;
 }
 
-const HARAKAT_AND_MARKS = new Set<string>([
+// ============================================================================
+// Uthmani Orthographic Exceptions Governance Block (Read-Only Contracts)
+// ============================================================================
+
+/**
+ * Arabic harakat, tanween, Quranic waqf/annotation marks, tatweel, and directional controls
+ * stripped from the base normalized `.text` stream while recording diacritic bitmasks in
+ * `slotDiacritics`.
+ * - Reason: Pronunciation/pause marks never alter consonantal orthographic identity.
+ * - Affected rules: None during normalization (`ignoreDiacriticsAndMarks` is evaluated at match time).
+ * - Example: `"رَبِّ ٱلْعَٰلَمِينَ"` -> base `"رب العلمين"` + `slotDiacritics` bitmasks.
+ */
+const HARAKAT_AND_MARKS: ReadonlySet<string> = new Set<string>([
   '\u064B', '\u064C', '\u064D', '\u064E', '\u064F', '\u0650', '\u0651', '\u0652',
   '\u0653', '\u0656', '\u0657', '\u0658', '\u065E',
   '\u06D6', '\u06D7', '\u06D8', '\u06D9', '\u06DA', '\u06DB', '\u06DC',
@@ -93,12 +105,39 @@ const HARAKAT_AND_MARKS = new Set<string>([
   '\uFEFF', '\u200E', '\u200F',
 ]);
 
-const OPEN_TAA_UTHMANI_BASES = new Set<string>([
+/**
+ * Uthmani open-taa (تاء مبسوطة) noun stems written with `ت` instead of `ة` when standalone
+ * or preceded only by valid proclitics (never converted when followed by an enclitic suffix).
+ * - Reason: Uthmani Rasm preserves historical open `ت` in specific construct-state nouns.
+ * - Affected rules: `unifyTaaMarbutaAndHaa` (`'ة'` when false, `'ه'` when true); initial `ٱ`/`أ`
+ *   in `امرأت`/`امرات` follows `unifyAlef`/`hamzaConfig`. Unaffected by `unifyAlifMaqsuraAndYaa`.
+ * - Example: `"رَحْمَتَ"` -> `"رحمة"` (`"رحمه"` if unified), whereas `"رَحْمَتَهُ"` -> `"رحمته"`.
+ */
+const OPEN_TAA_UTHMANI_BASES: ReadonlySet<string> = new Set<string>([
   'رحمت', 'نعمت', 'امرأت', 'امرات', 'سنت', 'لعنت', 'فطرت',
   'شجرت', 'قرت', 'جنت', 'معصيت', 'كلمت', 'ابنت', 'بقيت',
 ]);
 
-const DEFECTIVE_DAGGER_WORDS = new Set<string>([
+/**
+ * Single proclitics and definite-article proclitic combinations allowed before
+ * `OPEN_TAA_UTHMANI_BASES` (includes `ك`, `كال`, `ولل`, `فلل`, `بلل`, `كلل`).
+ */
+const OPEN_TAA_ALLOWED_PREFIXES: readonly string[] = Object.freeze([
+  'و', 'ف', 'ب', 'ل', 'ك',
+  'ال', 'وال', 'فال', 'بال', 'كال',
+  'لل', 'ولل', 'فلل', 'بلل', 'كلل',
+]);
+
+/**
+ * Uthmani words with defective (scriptio defectiva) medial Alef written solely via
+ * superscript Dagger Alif (`\u0670`) rather than a full orthographic Alif.
+ * - Reason: Preserves standard modern spelling (`ذلك`, `هذا`, `الرحمن`, `لكن`, `الله`, `إله`)
+ *   by recording `\u0670` in `slotDiacritics` (`DIACRITIC_DAGGER_ALIF`) instead of emitting `'ا'`.
+ * - Affected rules: Leading `ٱ`/`إ` follows `unifyAlef`/`hamzaConfig`. Unaffected by
+ *   `unifyTaaMarbutaAndHaa` and `unifyAlifMaqsuraAndYaa`.
+ * - Example: `"ذَٰلِكَ"` -> `"ذلك"`, `"ٱلرَّحْمَٰنِ"` -> `"الرحمن"`, `"سُلَيْمَٰنَ"` (non-member) -> `"سليمان"`.
+ */
+const DEFECTIVE_DAGGER_WORDS: ReadonlySet<string> = new Set<string>([
   'ذلك', 'كذلك', 'ذلكم', 'ذلكما', 'ذلكن',
   'هذا', 'هذه', 'هذان', 'هذين', 'هؤلاء', 'هاؤلاء', 'ههنا',
   'الرحمن', 'رحمن', 'بالرحمن', 'للرحمن', 'والرحمن',
@@ -108,22 +147,68 @@ const DEFECTIVE_DAGGER_WORDS = new Set<string>([
   'طه', 'يس',
 ]);
 
+/**
+ * Single-letter proclitics stripped when checking `DEFECTIVE_DAGGER_WORDS`.
+ */
+const DEFECTIVE_DAGGER_SINGLE_PREFIXES: readonly string[] = Object.freeze([
+  'و', 'ف', 'ب', 'ل', 'ك',
+]);
+
+/**
+ * Modern double-waw user spelling `"داوود"` folded to `"داود"` to match Uthmani `"دَاوُۥدَ"`.
+ * - Reason: Uthmani writes single `و` + small high waw (`\u06E5`); modern Arabic often writes `داوود`.
+ * - Affected rules: None (`unifyAlef`/`hamzaConfig`/`unifyTaaMarbutaAndHaa`/`unifyAlifMaqsuraAndYaa` do not apply).
+ * - Example: `"داوود"` -> `"داود"`, `"دَاوُۥدَ"` -> `"داود"`.
+ */
+const DAWUD_DOUBLE_WAW_PATTERN = /(^|[وفبل])داوود$/;
+
+/**
+ * Uthmani Waw+Dagger-Alif / bare-Waw nouns written with `و` instead of `ا` before `ة`/`ه`.
+ * - Reason: Classical Hijazi/Uthmani orthography (`الصلوة`, `الزكوة`, `الحيوة`, `مشكوة`, `نجوة`, `غدوة`, `منوة`).
+ * - Affected rules: Final `ة` follows `unifyTaaMarbutaAndHaa`; leading `ٱ` follows `unifyAlef`/`hamzaConfig`.
+ * - Example: `"ٱلصَّلَوٰةَ"` / `"الصلوة"` -> `"الصلاة"` (`"الصلاه"` if unified).
+ */
+const UTHMANI_WAW_ALIF_TAA_PATTERN = /^(?:[وفبلك]?(?:ال)?)?(?:صلو|زكو|حيو|مشكو|نجو|غدو|منو)[ةه]$/;
+
+/**
+ * Uthmani `"ٱلرِّبَوٰا۟"` / `"الربوا"` normalized to `"الربا"`.
+ * - Reason: Uthmani writes `و` + Dagger Alif + silent zero-circle `ا۟` (`\u06DF`).
+ * - Affected rules: Leading `ٱ` follows `unifyAlef`/`hamzaConfig`.
+ * - Example: `"ٱلرِّبَوٰا۟"` / `"الربوا"` -> `"الربا"`.
+ */
+const UTHMANI_RIBA_PATTERN = /^(?:[وفبلك]?ال)?ربوا$/;
+
+/**
+ * Uthmani single-lam definite `"الليل"` (`ٱلَّيْلِ` in Hafs, `اِ۬ليْلِ` in Warsh) expanded to `"الليل"`.
+ * - Reason: Uthmani elides the second `ل` in definite `اليل`.
+ * - Affected rules: Leading `ٱ` follows `unifyAlef`/`hamzaConfig`.
+ * - Example: `"ٱلَّيْلِ"` / `"اِ۬ليْلِ"` -> `"الليل"`.
+ */
+const UTHMANI_SINGLE_LAM_LAYL_PATTERN = /^(?:[وفب]?(?:[بلك])?)?اليل$/;
+
+const BARE_ARABIC_LETTER_REGEX = /[\u0621-\u064A\u0671]/;
+const ALEF_HAMZA_OR_MADDA_REGEX = /[أإآ]/g;
+const NON_MARK_SKIP_REGEX = /[\u0640\u064B-\u0653\u0656-\u065F\u06D6-\u06ED]/;
+const HARAKAT_RANGE_REGEX = /[\u064B-\u065F]/;
+const RIBA_TRAILING_MARKS_REGEX = /[\u06DF\u064B-\u065F]/;
+const MADDA_CARRIER_MARKS_REGEX = /[\u064E-\u0653\u06EA]/;
+
 function extractBareLetters(token: string): string {
   let out = '';
   for (let i = 0; i < token.length; i++) {
     const ch = token[i];
-    if (/[\u0621-\u064A\u0671]/.test(ch)) {
+    if (BARE_ARABIC_LETTER_REGEX.test(ch)) {
       out += ch === '\u0671' ? 'ا' : ch;
     } else if (ch === '\u06D2') {
       out += 'ي';
     }
   }
-  return out.replace(/[أإآ]/g, 'ا');
+  return out.replace(ALEF_HAMZA_OR_MADDA_REGEX, 'ا');
 }
 
 function isOpenTaaWord(bareWord: string): boolean {
   if (OPEN_TAA_UTHMANI_BASES.has(bareWord)) return true;
-  for (const prefix of ['و', 'ف', 'ب', 'ل', 'ال', 'وال', 'فال', 'بال', 'لل']) {
+  for (const prefix of OPEN_TAA_ALLOWED_PREFIXES) {
     if (bareWord.startsWith(prefix) && OPEN_TAA_UTHMANI_BASES.has(bareWord.slice(prefix.length))) {
       return true;
     }
@@ -133,12 +218,12 @@ function isOpenTaaWord(bareWord: string): boolean {
 
 function shouldDropDaggerAlif(bareToken: string, beforePlain: string, afterPlain: string): boolean {
   if (DEFECTIVE_DAGGER_WORDS.has(bareToken)) return true;
-  for (const prefix of ['و', 'ف', 'ب', 'ل', 'ك']) {
+  for (const prefix of DEFECTIVE_DAGGER_SINGLE_PREFIXES) {
     if (bareToken.startsWith(prefix) && DEFECTIVE_DAGGER_WORDS.has(bareToken.slice(1))) {
       return true;
     }
   }
-  // Specific common inflections (ذلكم/هؤلاء/الرحمن/إله...)
+  // Specific common inflections (ذلكم/هؤلاء/الرحمن/لكن/الله/إله...)
   if (beforePlain.endsWith('ذ') && afterPlain.startsWith('لك')) return true;
   if (beforePlain.endsWith('ه') && (afterPlain.startsWith('ذا') || afterPlain.startsWith('ذه') || afterPlain.startsWith('ؤلا') || afterPlain.startsWith('ولا'))) return true;
   if (beforePlain.endsWith('رحم') && afterPlain.startsWith('ن')) return true;
@@ -158,14 +243,11 @@ function normalizeTokenIntoBuilder(
   const tokenSlice = rawText.slice(tokStart, tokEnd);
   const bareToken = extractBareLetters(tokenSlice);
   const convertOpenTaa = isOpenTaaWord(bareToken);
-  const isDawudQueryDoubleWaw = /(^|[وفبل])داوود$/.test(bareToken);
+  const isDawudQueryDoubleWaw = DAWUD_DOUBLE_WAW_PATTERN.test(bareToken);
 
-  const isBareUthmaniWawAlifTaa =
-    /^(?:[وفبلك]?(?:ال)?)?(?:صلو|زكو|حيو|مشكو|نجو|غدو|منو)[ةه]$/.test(bareToken);
-  const isUthmaniRibaWord =
-    /^(?:[وفبلك]?ال)?ربوا$/.test(bareToken);
-  const isUthmaniSingleLamLayl =
-    /^(?:[وفب]?(?:[بلك])?)?اليل$/.test(bareToken);
+  const isBareUthmaniWawAlifTaa = UTHMANI_WAW_ALIF_TAA_PATTERN.test(bareToken);
+  const isUthmaniRibaWord = UTHMANI_RIBA_PATTERN.test(bareToken);
+  const isUthmaniSingleLamLayl = UTHMANI_SINGLE_LAM_LAYL_PATTERN.test(bareToken);
 
   let seenLetters = '';
   let lastEmittedLetter = '';
@@ -175,16 +257,32 @@ function normalizeTokenIntoBuilder(
 
   const peekNonMarkIndex = (from: number): number => {
     let k = from;
-    while (k < tokEnd && /[\u0640\u064B-\u0653\u0656-\u065F\u06D6-\u06ED]/.test(rawText[k])) {
+    while (k < tokEnd && NON_MARK_SKIP_REGEX.test(rawText[k])) {
       k++;
     }
     return k;
   };
 
+  /*
+   * Branch Priority Order (strictly preserved per character scan):
+   *  0. Control characters (\uFEFF, \u200E, \u200F, CONTROL_CHARS) -> dropped, span extended
+   *  1. Waw ('و'): داوود double-waw collapse | و+\u0670 (صلوة/زكوة/ربوا) | bare و-ألف | composite و+\u0654/\u0655 -> ؤ
+   *  2. Dagger Alif (\u0670): after ى/ے or defective words -> slot bitmask only; otherwise -> 'ا'
+   *  3. Small high Yeh/Waw (\u06E6/\u06E5): trailing after ه or داوود -> span extended; otherwise -> ي/و
+   *  4. Combining Hamza Above/Below (\u0654/\u0655): madda carrier + \u0670/'ا' -> آ/ا; otherwise preserved
+   *  5. Harakat & Annotation Marks (HARAKAT_AND_MARKS) -> slot bitmask + span extended
+   *  6. Alif variants (أ/إ/آ/ٱ) -> governed by compiledHamza/unifyAlef
+   *  7. Standalone Hamza (ء) before madda carrier + \u0670/'ا' -> آ/ا; otherwise -> 'ء'
+   *  8. Hamza seats (ؤ/ئ) -> preserved as-is for non-transitive hamza matcher
+   *  9. Taa Marbuta (ة) & Uthmani word-final Open Taa (ت in OPEN_TAA_UTHMANI_BASES) -> ة/ه
+   * 10. Warsh Yeh Barree (\u06D2), Plain Yaa (ي) (+ composite \u0654/\u0655 -> ئ), & Alif Maqsura (ى -> ى/ي)
+   * 11. Uthmani single-lam definite "الليل" (ٱلَّيْلِ / اِ۬ليْلِ -> الليل)
+   * 12. Remaining consonant / character -> emitted verbatim
+   */
   while (i < tokEnd) {
     const ch = rawText[i];
 
-    // Control characters always dropped safely
+    // 0. Control characters always dropped safely
     if (CONTROL_CHARS.has(ch) || ch === '\uFEFF' || ch === '\u200E' || ch === '\u200F') {
       builder.extendLastSpanEnd(i + 1);
       i++;
@@ -202,10 +300,10 @@ function normalizeTokenIntoBuilder(
       }
 
       let k = i + 1;
-      while (k < tokEnd && /[\u064B-\u065F]/.test(rawText[k])) k++;
+      while (k < tokEnd && HARAKAT_RANGE_REGEX.test(rawText[k])) k++;
       if (k < tokEnd && rawText[k] === '\u0670') {
         let m = k + 1;
-        while (m < tokEnd && /[\u064B-\u065F]/.test(rawText[m])) m++;
+        while (m < tokEnd && HARAKAT_RANGE_REGEX.test(rawText[m])) m++;
         if (m < tokEnd && (rawText[m] === 'ة' || rawText[m] === 'ه')) {
           builder.append('ا', i, k + 1);
           seenLetters += 'ا';
@@ -216,7 +314,7 @@ function normalizeTokenIntoBuilder(
         if (m < tokEnd && rawText[m] === 'ا' && isUthmaniRibaWord) {
           let n = m + 1;
           let extraMask = 0;
-          while (n < tokEnd && /[\u06DF\u064B-\u065F]/.test(rawText[n])) {
+          while (n < tokEnd && RIBA_TRAILING_MARKS_REGEX.test(rawText[n])) {
             extraMask |= getDiacriticBitMask(rawText[n]);
             n++;
           }
@@ -239,7 +337,7 @@ function normalizeTokenIntoBuilder(
       if (isUthmaniRibaWord && k < tokEnd && rawText[k] === 'ا') {
         let n = k + 1;
         let extraMask = 0;
-        while (n < tokEnd && /[\u06DF\u064B-\u065F]/.test(rawText[n])) {
+        while (n < tokEnd && RIBA_TRAILING_MARKS_REGEX.test(rawText[n])) {
           extraMask |= getDiacriticBitMask(rawText[n]);
           n++;
         }
@@ -312,7 +410,7 @@ function normalizeTokenIntoBuilder(
         let nextIdx = i + 1;
         let mergedMask = 0;
         let hasMaddaCarrierMark = false;
-        while (nextIdx < tokEnd && /[\u064E-\u0653\u06EA]/.test(rawText[nextIdx])) {
+        while (nextIdx < tokEnd && MADDA_CARRIER_MARKS_REGEX.test(rawText[nextIdx])) {
           const mCh = rawText[nextIdx];
           if (mCh === '\u064E' || mCh === '\u0653' || mCh === '\u06EA') {
             hasMaddaCarrierMark = true;
@@ -365,7 +463,7 @@ function normalizeTokenIntoBuilder(
       let nextIdx = i + 1;
       let mergedMask = 0;
       let hasMaddaCarrierMark = false;
-      while (nextIdx < tokEnd && /[\u064E-\u0653\u06EA]/.test(rawText[nextIdx])) {
+      while (nextIdx < tokEnd && MADDA_CARRIER_MARKS_REGEX.test(rawText[nextIdx])) {
         const mCh = rawText[nextIdx];
         if (mCh === '\u064E' || mCh === '\u0653' || mCh === '\u06EA') {
           hasMaddaCarrierMark = true;

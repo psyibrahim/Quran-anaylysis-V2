@@ -176,6 +176,25 @@ export function serializeRulesSignature(rules: OrthographicRulesConfig): string 
   ].join('|');
 }
 
+/**
+ * Canonical cache key signature for orthographic text normalization (`normalizeOrthographicText`).
+ *
+ * Intentionally excludes `ignoreDiacriticsAndMarks` and `matchScope` (pinning them to
+ * `false` and `'partial'` respectively) because `normalizeTokenIntoBuilder` never reads
+ * either field: diacritic bitmasks are always recorded in `slotDiacritics`, and matching
+ * scope (`partial` vs `whole_word`) is enforced at query-matching time.
+ */
+export function serializeNormalizationRulesSignature(
+  rules: Partial<OrthographicRulesConfig>
+): string {
+  const resolved = resolveOrthographicRules(rules);
+  return serializeRulesSignature({
+    ...resolved,
+    ignoreDiacriticsAndMarks: false,
+    matchScope: 'partial',
+  });
+}
+
 export function serializeMushafRasmRulesSignature(rules: MushafRasmRulesConfig): string {
   const resolved = resolveMushafRasmRules(rules);
   return [

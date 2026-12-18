@@ -416,6 +416,7 @@ npm.cmd run build
 | 2026-11-29 | اعتماد إغلاق **المرحلة 2C — الموجة الثانية** رسمياً (الدفعات 1–4D، وإصلاح العيوب الثلاثة، وإصلاح `MatchedLemmasProvenance` وإزالة `isMultiProcessedKeys`). |
 | 2026-12-03 | اعتماد الإغلاق الرسمي للمرحلة **2B** في محرك الوحدات الصوتية (`src/utils/phoneticUnits.ts`) بعد اكتمال الدفعات `2B-1` و`2B-2` و`2B-3` و`2B-4`. |
 | 2026-12-03 | توثيق **عقد التكامل الرسمي لمحرك الوحدات الصوتية (المرحلة 2C-1)** في القسم 16 استناداً إلى نتائج تدقيق الجاهزية 2C والقرارات الستة المعتمدة. |
+| 2026-12-18 | اعتماد إغلاق موجة إصلاحات **محرك البحث الموحّد وفلاتر النص القرآني (8 بنود)**، وإغلاق حالة `tests/searchExactHighlight.test.ts` #7 بعد التحقق (`10/10`)، دون بدء مرحلة «إعادة التصميم». |
 
 ---
 
@@ -475,7 +476,12 @@ npm.cmd run build
   - `wave2MatchedLemmasProvenance`: **4/4 ناجح**.
   - `l5CanonicalLemmaCollisionsAndIdempotency`: **13/13 ناجح**.
   - `unifiedSearchCore`: **18/18 ناجح**.
-- **الاستثناءات المؤجلة المستقلة عن الموجة الثانية:** مسجّلة ومفصولة بوضوح في `KNOWN_ISSUES.md` (القسم 6: `searchExactHighlight.test.ts` #7، و`wordAndUnitConsistency.test.ts` #3، و`letterClassificationAndLaamAlif.test.ts`).
+- **الاستثناءات المؤجلة المستقلة عن الموجة الثانية:** مسجّلة ومفصولة بوضوح في `KNOWN_ISSUES.md` (القسم 6: `searchExactHighlight.test.ts` #7 [أُغلق 2026-12-18]، و`wordAndUnitConsistency.test.ts` #3، و`letterClassificationAndLaamAlif.test.ts`).
+
+### 14.3 إغلاق إصلاحات موجة محرك البحث الموحّد وفلاتر النص (2026-12-18)
+- **الحالة:** أُغلقت **البنود الثمانية** لموجة إصلاحات محرك البحث الموحّد وفلاتر النص القرآني بتاريخ **2026-12-18** (التفاصيل الكاملة في `KNOWN_ISSUES.md`، القسم 8)، وتبقى مرحلة **«إعادة التصميم» لم تبدأ** بعد.
+- **نطاق الإصلاحات الثمانية:** توحيد محلل الاستعلام `/` (`queryParser`)، ومصدر حالة البحث الموحد (`unifiedSearchStore` و`surah_lab_active_search_mode_v1`)، ودقة أسباب التصنيف (`classifyMatchWithEngine`)، وعقد `maxReturnedMatches` مع `termResults[].matches`، وفلاتر النص القرآني النشطة في المكونات الخمسة، وتوحيد منطق المطابقة في `verseWordBreakdownEngine`، وحوكمة الاستثناءات العثمانية وكاش `orthoCache` عبر `serializeNormalizationRulesSignature`، وإغلاق حالة `tests/searchExactHighlight.test.ts` #7.
+- **التحقق في جولة الإغلاق:** اجتاز `tests/searchExactHighlight.test.ts` (**10/10** مع تحقق `matchSpans` داخل `src/search/wordComparisonUnified.ts`)، واجتازت حزمة اختبارات البحث والمقارنة (`searchExactHighlight`، `wordComparatorMultiQueryAndPhrases`، `frequencyComparison`، `wordFrequencies`، `unifiedSearchCore`)، واجتاز `npx tsc --noEmit` دون أخطاء، بينما بقيت نتائج البنود السابقة موثقة بحسب سجلات كل إصلاح.
 
 ---
 

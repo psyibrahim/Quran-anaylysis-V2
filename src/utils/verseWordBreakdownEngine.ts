@@ -232,14 +232,12 @@ function isExactWordMatchInRasm(
   if (wClusters.length !== qClusters.length) return false;
 
   const resolved = resolveMushafRasmRules(mushafRasmRules);
-  for (let i = 0; i < qClusters.length; i++) {
-    const wc = wClusters[i];
-    const qc = qClusters[i];
-    if (wc.isSpace !== qc.isSpace) return false;
-    if (!areRasmBasesEquivalent(wc.rasmBase, qc.rasmBase, resolved)) return false;
-    if (qc.hasDaggerAlif !== wc.hasDaggerAlif) return false;
-  }
-  return true;
+  return (
+    matchRasmClusters(wClusters, qClusters, {
+      ...resolved,
+      matchScope: 'whole_word',
+    }).length > 0
+  );
 }
 
 function isValidAffixPairForOrthographicStem(
@@ -646,6 +644,45 @@ interface PreparedBreakdownTerm {
   readonly boundaryMode: SearchBoundaryMode;
 }
 
+function buildBreakdownSearchOptions(
+  index: SurahBreakdownIndex,
+  overrides?: {
+    matchScope?: 'partial' | 'whole_word';
+    boundaryMode?: SearchBoundaryMode;
+  }
+): {
+  mode: SearchMode;
+  orthographicRules?: OrthographicRulesConfig;
+  mushafRasmRules?: MushafRasmRulesConfig;
+  boundaryMode?: SearchBoundaryMode;
+  rasmBoundaryMode?: RasmBoundaryMode;
+} {
+  const boundaryMode = overrides?.boundaryMode;
+  if (index.searchMode === 'orthographic') {
+    const orthographicRules: OrthographicRulesConfig = {
+      ...index.orthographicRules,
+      ...(overrides?.matchScope ? { matchScope: overrides.matchScope } : {}),
+    };
+    return {
+      mode: 'orthographic',
+      orthographicRules,
+      ...(boundaryMode !== undefined ? { boundaryMode } : {}),
+    };
+  }
+
+  const mushafRasmRules: MushafRasmRulesConfig = {
+    ...index.mushafRasmRules,
+    ...(overrides?.matchScope ? { matchScope: overrides.matchScope } : {}),
+  };
+  return {
+    mode: 'mushaf_rasm',
+    mushafRasmRules,
+    ...(boundaryMode !== undefined
+      ? { boundaryMode, rasmBoundaryMode: boundaryMode as RasmBoundaryMode }
+      : {}),
+  };
+}
+
 function doesOccurrenceMatchTerm(
   occ: WordBreakdownOccurrence,
   pt: PreparedBreakdownTerm,
@@ -659,63 +696,94 @@ function doesOccurrenceMatchTerm(
   if (!term.trim() || !normTerm) return false;
 
   if (index.searchMode === 'orthographic') {
+    const cleanOcc = stripEdgePunctuation(occ.rawText);
+
     if (index.orthographicRules.matchScope === 'whole_word') {
-      if (occ.normalizedKey !== normTerm) return false;
-      if (!pt.hasWrittenDiacritics) return true;
-      return engine.isTextMatch(stripEdgePunctuation(occ.rawText), term, {
-        mode: 'orthographic',
-        orthographicRules: { ...index.orthographicRules, matchScope: 'whole_word' },
-      });
+      return engine.isTextMatch(
+        cleanOcc,
+        term,
+        buildBreakdownSearchOptions(index, { matchScope: 'whole_word' })
+      );
     }
 
     if (boundaryMode === 'ends_at_word_boundary') {
-      return engine.isTextMatch(stripEdgePunctuation(occ.rawText), term, {
-        mode: 'orthographic',
-        orthographicRules: { ...index.orthographicRules, matchScope: 'partial' },
-        boundaryMode: 'ends_at_word_boundary',
-      });
+      return engine.isTextMatch(
+        cleanOcc,
+        term,
+        buildBreakdownSearchOptions(index, {
+          matchScope: 'partial',
+          boundaryMode: 'ends_at_word_boundary',
+        })
+      );
     }
 
     const effectiveMode: WordBreakdownGroupingMode = groupingMode;
 
     if (effectiveMode === 'exact') {
-      if (occ.normalizedKey !== normTerm) return false;
-      if (!pt.hasWrittenDiacritics) return true;
-      return engine.isTextMatch(stripEdgePunctuation(occ.rawText), term, {
-        mode: 'orthographic',
-        orthographicRules: { ...index.orthographicRules, matchScope: 'whole_word' },
-      });
+      return engine.isTextMatch(
+        cleanOcc,
+        term,
+        buildBreakdownSearchOptions(index, { matchScope: 'whole_word' })
+      );
     }
 
     if (effectiveMode === 'affixes') {
       if (!isValidAffixPairForOrthographicStem(occ.normalizedKey, normTerm)) return false;
-      if (!pt.hasWrittenDiacritics) return true;
-      const cleanOcc = stripEdgePunctuation(occ.rawText);
-      if (
-        engine.isTextMatch(cleanOcc, term, {
-          mode: 'orthographic',
-          orthographicRules: { ...index.orthographicRules, matchScope: 'partial' },
-        })
-      ) {
+      const partialOptions = buildBreakdownSearchOptions(index, { matchScope: 'partial' });
+      if (engine.isTextMatch(cleanOcc, term, partialOptions)) {
         return true;
       }
       const trimmedTerm = term.trim();
       if (trimmedTerm.endsWith('ة') && trimmedTerm.length >= 2) {
         const tVariant = `${trimmedTerm.slice(0, -1)}ت`;
-        return engine.isTextMatch(cleanOcc, tVariant, {
-          mode: 'orthographic',
-          orthographicRules: { ...index.orthographicRules, matchScope: 'partial' },
-        });
+        if (engine.isTextMatch(cleanOcc, tVariant, partialOptions)) {
+          return true;
+        }
+        if (normTerm.endsWith('ة')) {
+          const tStemNorm = `${normTerm.slice(0, -1)}ت`;
+          let searchIdx = 0;
+          while (searchIdx <= occ.normalizedKey.length - tStemNorm.length) {
+            const idx = occ.normalizedKey.indexOf(tStemNorm, searchIdx);
+            if (idx === -1) break;
+            const prefix = occ.normalizedKey.slice(0, idx);
+            const suffix = occ.normalizedKey.slice(idx + tStemNorm.length);
+            if (
+              (prefix === '' || ALL_PROCLITIC_SET.has(prefix)) &&
+              suffix.length > 0 &&
+              suffix !== 'ني' &&
+              ENCLITIC_SET.has(suffix) &&
+              engine.isTextMatch(cleanOcc, `${tVariant}${suffix}`, partialOptions)
+            ) {
+              return true;
+            }
+            searchIdx = idx + 1;
+          }
+        }
+      }
+      if (trimmedTerm.endsWith('ى') && trimmedTerm.length >= 2) {
+        const alifVariant = `${trimmedTerm.slice(0, -1)}ا`;
+        if (engine.isTextMatch(cleanOcc, alifVariant, partialOptions)) {
+          return true;
+        }
+      }
+      if (
+        !pt.hasWrittenDiacritics &&
+        ALLAH_ORTHO_FORMS.has(normTerm) &&
+        ALLAH_ORTHO_FORMS.has(occ.normalizedKey)
+      ) {
+        return (
+          engine.isTextMatch(cleanOcc, 'الله', partialOptions) ||
+          engine.isTextMatch(cleanOcc, 'لله', partialOptions)
+        );
       }
       return false;
     }
 
-    if (!occ.normalizedKey.includes(normTerm)) return false;
-    if (!pt.hasWrittenDiacritics) return true;
-    return engine.isTextMatch(stripEdgePunctuation(occ.rawText), term, {
-      mode: 'orthographic',
-      orthographicRules: { ...index.orthographicRules, matchScope: 'partial' },
-    });
+    return engine.isTextMatch(
+      cleanOcc,
+      term,
+      buildBreakdownSearchOptions(index, { matchScope: 'partial' })
+    );
   }
 
   // رسم المصحف الحقيقي
@@ -724,13 +792,13 @@ function doesOccurrenceMatchTerm(
   }
 
   if (boundaryMode === 'ends_at_word_boundary') {
-    const wClusters = decomposeRasmClusters(occ.rawText);
-    const qClusters = decomposeRasmClusters(term);
-    return (
-      qClusters.length > 0 &&
-      matchRasmClusters(wClusters, qClusters, index.mushafRasmRules, {
+    return engine.isTextMatch(
+      occ.rawText,
+      term,
+      buildBreakdownSearchOptions(index, {
+        matchScope: 'partial',
         boundaryMode: 'ends_at_word_boundary',
-      }).length > 0
+      })
     );
   }
 
@@ -741,9 +809,11 @@ function doesOccurrenceMatchTerm(
     return isValidAffixForMushafRasmEntry(occ.rawText, term, index.mushafRasmRules);
   }
 
-  const wClusters = decomposeRasmClusters(occ.rawText);
-  const qClusters = decomposeRasmClusters(term);
-  return qClusters.length > 0 && matchRasmClusters(wClusters, qClusters, index.mushafRasmRules).length > 0;
+  return engine.isTextMatch(
+    occ.rawText,
+    term,
+    buildBreakdownSearchOptions(index, { matchScope: 'partial' })
+  );
 }
 
 /**
@@ -903,15 +973,11 @@ export function evaluateWordBreakdownQuery(
       const ayahTokens = getAyahTokens(ayahNumber, ayahText);
 
       for (const pt of phraseTerms) {
-        const spans = engine.findMatchesInText(ayahText, pt.raw, {
-          mode: effectiveIndex.searchMode,
-          orthographicRules: effectiveIndex.orthographicRules,
-          mushafRasmRules: effectiveIndex.mushafRasmRules,
-          boundaryMode: pt.boundaryMode,
-          ...(effectiveIndex.searchMode === 'mushaf_rasm'
-            ? { rasmBoundaryMode: pt.boundaryMode as RasmBoundaryMode }
-            : {}),
-        });
+        const spans = engine.findMatchesInText(
+          ayahText,
+          pt.raw,
+          buildBreakdownSearchOptions(effectiveIndex, { boundaryMode: pt.boundaryMode })
+        );
         for (const sp of spans) {
           const id = `phrase:${ayahNumber}:${sp.rawStart}:${sp.rawEnd}`;
           const wordIndices: number[] = [];

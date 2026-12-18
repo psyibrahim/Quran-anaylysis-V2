@@ -246,6 +246,14 @@ test('7. Multi-term "/" queries merge overlaps, preserve separate term colors, a
   const muhammadItem = ayah29.matchedSlots[0].find(it => it.tokenRaw.includes('مُّحَمَّد'));
   assert.ok(muhammadItem, 'Expected مُحَمَّد item in 48:29');
   assert.ok(muhammadItem.matchSpans && muhammadItem.matchSpans.length === 2, 'Expected both م spans in مُحَمَّد');
+  const [span0, span1] = muhammadItem.matchSpans;
+  assert.notEqual(span0.rawStart, span1.rawStart, 'Expected distinct rawStart for both م spans');
+  assert.notEqual(span0.rawEnd, span1.rawEnd, 'Expected distinct rawEnd for both م spans');
+  assert.ok(span0.rawEnd <= span1.rawStart, 'Expected ordered non-overlapping م spans in مُحَمَّد');
+  const slice0 = ayah29.textUthmani.slice(span0.rawStart, span0.rawEnd);
+  const slice1 = ayah29.textUthmani.slice(span1.rawStart, span1.rawEnd);
+  assert.ok(slice0.length > 0 && muhammadItem.tokenRaw.includes(slice0), 'Expected first م span within tokenRaw');
+  assert.ok(slice1.length > 0 && muhammadItem.tokenRaw.includes(slice1), 'Expected second م span within tokenRaw');
 });
 
 test('8. Shared HighlightedQuranText component and all search UI views enforce unbroken TextNode + separated Range.getClientRects() background layer without CSS.highlights', () => {

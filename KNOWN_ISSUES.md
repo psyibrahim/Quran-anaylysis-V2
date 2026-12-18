@@ -6,6 +6,8 @@
 
 ## 1. حالة الاختبارات
 
+> **تنبيه لقطة تاريخية (2026-11-13):** الأرقام الإجمالية في هذا الجدول (`63` ملفًا / `530` اختبارًا / `26` إخفاقًا) تمثل لقطة تاريخية موثقة بتاريخ `2026-11-13` ولم يُعد تشغيل كامل ملفات الاختبار في المشروع لتحديثها بعد إغلاق موجة إصلاحات `2026-12-18` (راجع القسم 8 للاختبارات المُشغَّلة فعليًا).
+
 | البند | النتيجة |
 |---|---:|
 | ملفات الاختبار | 63 |
@@ -73,7 +75,7 @@
 
 | الملف والموضع | التوصيف المستقل | النطاق والسبب | الحالة |
 |---|---|---|---|
-| `tests/searchExactHighlight.test.ts` — الاختبار #7 (سطر `248`) | إخفاق مطابقة مواضع الحرفين «م» في «مُحَمَّد» (`Expected both م spans in مُحَمَّد`، تشغيل: `9/10` ناجح) | **خارج نطاق الموجة الثانية ومستقل تماماً عنها**؛ ينشأ من إصدار عنصرَي `WordOccurItem` منفصلين في `src/search/wordComparisonUnified.ts` (`src/search/` لا يعتمد على `lexicalFilters` أو `MatchedLemmasProvenance`) | مفتوح (مؤجل) |
+| `tests/searchExactHighlight.test.ts` — الاختبار #7 (سطر `248`) | تم التحقق من اجتياز الاختبار (`10/10`) وإصدار عنصر `WordOccurItem` واحد يحوي موضعَي `matchSpans` منفصلين لحرف «م» في «مُحَمَّد» (`48:29`) | يُدمج التطابق المتعدد داخل الكلمة عبر `mergeSpanIntoOccurItem` و`matchedItemByKey` في `src/search/wordComparisonUnified.ts` دون تعديل الكود في جولة الإغلاق | مغلقة (2026-12-18) |
 | `tests/wordAndUnitConsistency.test.ts` — الاختبار #3 (سطر `125`) | اختلاف توقع `deepStrictEqual` في مخرجات `tokenizeStatisticalUnitsDetailed` (`7/8` ناجح) | عدم تحديث توقع الاختبار القديم بعد إضافة الحقل الاختياري `splitKind` (`'morphological_clitic' \| undefined`)؛ سلوك `morphological_clitics` نفسه مجتاز في `morphologicalCliticsTokenization.test.ts` (`6/6`) | مفتوح (مؤجل) |
 | `tests/letterClassificationAndLaamAlif.test.ts` — (سطر `11`) | فشل الاستيراد لطلبه الاسم القديم `BAA_DOTLESS_CATEGORY` من `statisticalStandardsEngine` بدلاً من الاسم الحالي `DOTLESS_BAA_CATEGORY` | مسجّل مسبقاً في البند رقم 2 من الجدول الرئيسي أعلاه؛ البديل المحدَّث مجتاز في `statisticalCategoriesNew.test.ts` | مفتوح (مؤجل) |
 
@@ -106,3 +108,34 @@
 - عدم إثبات الغنة أو التداخل الخيشومي دون دليل.
 - عدم الخلط بين التمثيل النصي الصوتي وقياس الأداء الصوتي الفعلي.
 - عدم اعتبار إغلاق المرحلة `2B` اكتمالاً نهائياً لكل مسائل التحليل الصوتي.
+
+---
+
+## 8. سجل إغلاق إصلاحات محرك البحث الموحّد وفلاتر النص القرآني (2026-12-18)
+
+اعتُمد إغلاق موجة إصلاحات **محرك البحث الموحّد وفلاتر النص القرآني** (8 بنود) بتاريخ **2026-12-18**، مع التأكيد أن مرحلة **«إعادة التصميم» لم تبدأ** بعد.
+
+### 8.1 ملخص البنود الثمانية المغلقة
+
+| # | المحور | ملخص الإغلاق الموثق | الحالة |
+|---:|---|---|---|
+| 1 | محلل الاستعلام (`queryParser`) | توحيد مسار الفاصل `/` ورفض الأجزاء الفارغة وفق عقد الدلالات الموحّد | مغلق |
+| 2 | مصدر حالة البحث الموحّد (`unifiedSearchStore`) | مخزن خارجي مشترك عبر `useSyncExternalStore` وحفظ `searchMode` بمفتاح `surah_lab_active_search_mode_v1` | مغلق |
+| 3 | دقة أسباب التصنيف (`classifyMatchWithEngine`) | إبطال فعلي لقاعدة `ignoreDiacriticsAndMarks`، وتمرير `boundaryMode`، وتبسيط شرط `rasm_harakat_ignored` | مغلق |
+| 4 | عقد `maxReturnedMatches` مع `termResults[].matches` | قصّ المجموعات الجزئية بدقة مع الحفاظ على دقة الإحصاءات وتطبيع القيم غير المنتهية والسالبة والصفرية | مغلق |
+| 5 | فلاتر النص القرآني النشطة | توحيد فلاتر النص القرآني النشطة في المكونات الخمسة (`PrimeVersesSection`، `PrimeWordsSection`، `PrimeLettersSection`، `ConnectedSurahPrimeReader`، `MutashabihatLab`) | مغلق |
+| 6 | منطق المطابقة في `verseWordBreakdownEngine` | توحيد قرار المطابقة الإملائي وخنجرية رسم المصحف مع المحرك المركزي عبر `buildBreakdownSearchOptions` | مغلق |
+| 7 | حوكمة الاستثناءات العثمانية وكاش `orthoCache` | توثيق وتجميع الاستثناءات العثمانية في `orthographicNormalizer.ts`، وإضافة `serializeNormalizationRulesSignature` في `presetsStorage.ts`، وحراسة مشاركة الكاش وحدّ LRU في `searchEngine.ts` | مغلق |
+| 8 | إغلاق `tests/searchExactHighlight.test.ts` #7 | التحقق الفعلي يثبت اجتياز الاختبار (`10/10`) ودمج `matchSpans` في `WordOccurItem` عبر `mergeSpanIntoOccurItem` و`matchedItemByKey` في `src/search/wordComparisonUnified.ts` | مغلق |
+
+### 8.2 ملاحظات متابعة غير معطِّلة مؤجلة للمرحلة التالية
+- تكرار مفاتيح التخزين في `STORAGE_KEYS_TO_SYNC` (`src/hooks/unifiedSearchStore.ts`).
+- تهيئة المخزن داخل جسم الخطاف.
+- حدّ `boundaryMode` العلوي في `QuranReader`.
+- الفروع الخاصة في `affixes` بمنطق تفصيل الكلمات (`src/utils/verseWordBreakdownEngine.ts`).
+- كون `ReadonlySet` حماية وقت تصريف TypeScript فقط.
+
+### 8.3 خلاصة التحقق عند الإغلاق (دون اختلاق أرقام إجمالية)
+- **التحقق الفعلي في جولة الإغلاق الحالية:** اجتاز `tests/searchExactHighlight.test.ts` (**10/10**)، واجتازت حزمة `searchExactHighlight` و`wordComparatorMultiQueryAndPhrases` و`frequencyComparison` و`wordFrequencies` و`unifiedSearchCore`، واجتاز فحص الأنواع `npx tsc --noEmit` دون أخطاء.
+- **تحقق البنود 1–7:** موثق **بحسب سجلات كل إصلاح** على حدة دون تشغيل كامل ملفات المشروع دفعةً واحدة؛ ولذلك تبقى اللقطة الإجمالية في القسم 1 موثقة بوصفها لقطة تاريخية (`2026-11-13`).
+- **الحالة التالية:** مرحلة **«إعادة التصميم» لم تبدأ**.

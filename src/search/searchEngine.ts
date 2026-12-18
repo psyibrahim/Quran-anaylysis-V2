@@ -30,7 +30,7 @@ import {
 import {
   DEFAULT_ORTHOGRAPHIC_RULES,
   resolveOrthographicRules,
-  serializeRulesSignature,
+  serializeNormalizationRulesSignature,
 } from './presetsStorage';
 import {
   decomposeRasmClusters,
@@ -71,6 +71,12 @@ export class UnifiedQuranSearchEngine {
     hafs: null,
     warsh: null,
   };
+  /**
+   * Bounded LRU cache (capacity: MAX_ORTHO_CACHE_ENTRIES = 8) keyed by
+   * `${reading}:${serializeNormalizationRulesSignature(rules)}`.
+   * Stored AyahOrthoEntry arrays and their NormalizedResult payloads are internal read-only
+   * snapshots shared across queries and must not be mutated externally.
+   */
   private orthoCache = new Map<string, AyahOrthoEntry[]>();
   private static readonly MAX_ORTHO_CACHE_ENTRIES = 8;
 
@@ -131,12 +137,7 @@ export class UnifiedQuranSearchEngine {
     reading: QuranReading,
     rules: OrthographicRulesConfig
   ): AyahOrthoEntry[] {
-    // Both matchScope and ignoreDiacriticsAndMarks are applied over the same clean base text + slotDiacritics
-    const normSig = serializeRulesSignature({
-      ...rules,
-      ignoreDiacriticsAndMarks: false,
-      matchScope: 'partial',
-    });
+    const normSig = serializeNormalizationRulesSignature(rules);
     const cacheKey = `${reading}:${normSig}`;
     const cached = this.orthoCache.get(cacheKey);
     if (cached) {
