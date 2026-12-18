@@ -889,6 +889,7 @@ function installReaderDomShim() {
     SVGElement: MockElement,
     Element: MockElement,
     Node: MockNode,
+    innerWidth: 1280,
     scrollY: 0,
     scrollTo() {},
     matchMedia: (q: string) => ({
