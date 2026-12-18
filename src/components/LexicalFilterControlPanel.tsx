@@ -767,7 +767,7 @@ export const LexicalFilterControlPanel: React.FC<LexicalFilterControlPanelProps>
         <div className="min-w-0 space-y-0.5">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <SlidersHorizontal className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#79A9A0] shrink-0" />
-            <h4 className="text-xs sm:text-sm font-bold font-heading">
+            <h4 className="text-xs sm:leading-[var(--text-sm--line-height)] font-bold font-heading">
               ضوابط الفلترة والمحرك المركزي للمفردات
             </h4>
             <span className={`text-[11px] font-mono tabular-nums ${mutedText}`}>

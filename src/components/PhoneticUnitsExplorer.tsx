@@ -392,7 +392,7 @@ export const PhoneticUnitsExplorer: React.FC<PhoneticUnitsExplorerProps> = ({
         {!viewModel.isSupported && (
           <div
             data-testid="phonetic-units-unsupported-notice"
-            className="p-4 rounded-[6px] border border-amber-500/40 bg-amber-500/10 text-xs sm:text-sm font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] space-y-1.5"
+            className="p-4 rounded-[6px] border border-amber-500/40 bg-amber-500/10 text-xs sm:leading-[var(--text-sm--line-height)] font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] space-y-1.5"
           >
             <div className="font-bold">
               مختبر الوحدات الصوتية النصية غير متاح للرواية النشطة ({viewModel.riwayahLabelArabic})

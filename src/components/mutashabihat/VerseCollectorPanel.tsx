@@ -233,7 +233,7 @@ export const VerseCollectorPanel: React.FC<VerseCollectorPanelProps> = ({
             value={searchQuery}
             onChange={(e) => onSearchQueryChange(e.target.value)}
             placeholder="ابحث بلفظ أو عبارة قرآنية لجمع الآيات..."
-            className="w-full pr-9 pl-8 py-2 text-xs sm:text-sm rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] dark:placeholder:text-[#7D8C87] focus:outline-none focus:ring-1 focus:ring-[#1A5C5C] dark:focus:ring-[#2B7470]"
+            className="w-full pr-9 pl-8 py-2 text-xs sm:leading-[var(--text-sm--line-height)] rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] dark:placeholder:text-[#7D8C87] focus:outline-none focus:ring-1 focus:ring-[#1A5C5C] dark:focus:ring-[#2B7470]"
           />
           {searchQuery && (
             <button

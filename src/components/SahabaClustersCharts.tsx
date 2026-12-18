@@ -425,7 +425,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
         {/* Full-Width 5D Homogeneity Bar Chart */}
         <div className={`w-full rounded-[8px] p-3.5 border ${cardClass}`}>
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-            <span className="text-xs sm:text-sm font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
+            <span className="text-xs sm:leading-[var(--text-sm--line-height)] font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
               توزيع متوسط {activeDimMeta.label} عبر العناقيد السبعة
             </span>
             <span className="text-[11px] font-mono text-[#53605E] dark:text-[#A8BCB9]">
@@ -513,7 +513,7 @@ export const SahabaClustersCharts: React.FC<SahabaClustersChartsProps> = ({
               isLight ? 'border-[#E8E2D6]' : 'border-[#23302D]'
             }`}
           >
-            <h4 className="text-xs sm:text-sm font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
+            <h4 className="text-xs sm:leading-[var(--text-sm--line-height)] font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
               مقاييس التشتت وفضاء CLR (M_i &gt; 3.5) — {activeDimMeta.label}
             </h4>
             <span className="text-[11px] font-mono text-[#53605E] dark:text-[#A8BCB9] tabular-nums">

@@ -1190,7 +1190,7 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
                           style={{ backgroundColor: def.color }}
                           aria-hidden="true"
                         />
-                        <h4 className="font-bold text-xs sm:text-sm font-heading text-[#0F1419] dark:text-[#F4F0E7] truncate">
+                        <h4 className="font-bold text-xs sm:leading-[var(--text-sm--line-height)] font-heading text-[#0F1419] dark:text-[#F4F0E7] truncate">
                           C{def.id} · {c.shortTraditional}
                         </h4>
                       </div>

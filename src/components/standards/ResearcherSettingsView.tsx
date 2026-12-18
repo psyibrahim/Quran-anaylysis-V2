@@ -1134,7 +1134,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                                 action: e.target.value as StatisticalActionType,
                               })
                             }
-                            className={`w-full min-w-0 max-w-[135px] sm:max-w-[200px] p-1 sm:p-1.5 rounded-[6px] border text-[11px] sm:text-xs cursor-pointer ${
+                            className={`w-full min-w-0 max-w-[135px] sm:max-w-[200px] p-1 sm:p-1.5 rounded-[6px] border text-[11px] cursor-pointer ${
                               isDark
                                 ? 'bg-[#142825] border-[#33433F] text-[#F4F0E7]'
                                 : 'bg-[#FFFFFF] border-[#DED8C9] text-[#0F1419]'
@@ -1162,7 +1162,7 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                                     targetCategoryId: e.target.value,
                                   })
                                 }
-                                className={`w-full min-w-0 max-w-[125px] sm:max-w-[190px] p-1 sm:p-1.5 rounded-[6px] border text-[11px] sm:text-xs font-medium cursor-pointer ${
+                                className={`w-full min-w-0 max-w-[125px] sm:max-w-[190px] p-1 sm:p-1.5 rounded-[6px] border text-[11px] font-medium cursor-pointer ${
                                   isDark
                                     ? 'bg-[#142825] border-[#33433F] text-[#C5A16A]'
                                     : 'bg-[#FFFFFF] border-[#DED8C9] text-[#1A5C5C]'

@@ -554,7 +554,7 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
         <h2 className="font-heading text-2xl sm:text-[26px] font-bold text-[#0F1419] dark:text-[#F4F0E7] leading-snug">
           {doc.chapterCode}. {doc.title}
         </h2>
-        <p className="text-xs sm:text-sm text-[#1A5C5C] dark:text-[#C5A16A] font-medium">
+        <p className="text-xs sm:leading-[var(--text-sm--line-height)] text-[#1A5C5C] dark:text-[#C5A16A] font-medium">
           {doc.subtitle}
         </p>
         <p className="text-sm text-[#53605E] dark:text-[#B7C1BC] leading-[1.85] max-w-[78ch]">
@@ -850,7 +850,7 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
         return <ExampleBlock example={spec.recalculableExample} />;
       case 's12':
         return (
-          <div className="space-y-3 text-xs sm:text-sm">
+          <div className="space-y-3 text-xs">
             <p className="text-[#0F1419] dark:text-[#F4F0E7] leading-[1.85] max-w-[78ch]">
               {spec.verificationAndTests.summary}
             </p>
@@ -1547,7 +1547,7 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
               <h1 className="font-heading text-2xl sm:text-3xl font-bold text-[#0F1419] dark:text-[#F4F0E7] leading-tight">
                 المرجع المنهجي — بصمة السور
               </h1>
-              <p className="text-xs sm:text-sm text-[#53605E] dark:text-[#B7C1BC]">
+              <p className="text-xs sm:leading-[var(--text-sm--line-height)] text-[#53605E] dark:text-[#B7C1BC]">
                 التوثيق العلمي والرياضي والإحصائي واللغوي الشامل لمناهج التحليل والعدّ في التطبيق
               </p>
             </div>
@@ -1639,7 +1639,7 @@ export const MethodologyReferencePage: React.FC<MethodologyReferencePageProps> =
                     }
                   }}
                   placeholder="ابحث داخل المرجع: اسم الأداة، قاعدة عدّ، معادلة رياضية، مثال قرآني، قيد علمي..."
-                  className="w-full pr-9 pl-8 py-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#101817] text-xs sm:text-sm text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470]"
+                  className="w-full pr-9 pl-8 py-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#101817] text-xs sm:leading-[var(--text-sm--line-height)] text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470]"
                 />
                 {searchQuery && (
                   <button

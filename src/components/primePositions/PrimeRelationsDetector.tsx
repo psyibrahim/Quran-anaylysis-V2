@@ -1091,7 +1091,7 @@ export const PrimeRelationsDetector: React.FC<PrimeRelationsDetectorProps> = ({
           className="px-4 py-3 border-b border-[#DED8C9] dark:border-[#33433F] flex flex-wrap items-center justify-between gap-2 bg-[#FAF8F2]/60 dark:bg-[#121C1B]/50"
         >
           <div className="space-y-0.5 min-w-0">
-            <p className="text-xs sm:text-sm font-bold text-[#122B2A] dark:text-[#F4F0E7]">
+            <p className="text-xs sm:leading-[var(--text-sm--line-height)] font-bold text-[#122B2A] dark:text-[#F4F0E7]">
               {committedFormulation.fullSentence}
             </p>
             <div className="text-[11px] text-[#53605E] dark:text-[#8B9B96] flex flex-wrap items-center gap-2">

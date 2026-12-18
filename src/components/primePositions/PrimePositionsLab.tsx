@@ -257,7 +257,7 @@ export const PrimePositionsLab: React.FC<PrimePositionsLabProps> = ({
             <span className="text-[#B8935F]">·</span>
             <strong
               data-testid="prime-active-breadcrumb"
-              className="text-xs sm:text-sm font-bold text-[#1A5C5C] dark:text-[#79A9A0]"
+              className="text-xs sm:leading-[var(--text-sm--line-height)] font-bold text-[#1A5C5C] dark:text-[#79A9A0]"
             >
               {activeSectionMeta.label}
             </strong>

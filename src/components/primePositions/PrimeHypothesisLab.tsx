@@ -1657,7 +1657,7 @@ export const PrimeHypothesisLab: React.FC<PrimeHypothesisLabProps> = ({
                 {committed.title.trim()}
               </div>
             )}
-            <p className="text-xs sm:text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+            <p className="text-xs sm:leading-[var(--text-sm--line-height)] font-bold text-[#0F1419] dark:text-[#F4F0E7]">
               {committedNaturalPreview.fullPreviewSentence}
             </p>
             <div className="text-[11px] text-[#53605E] dark:text-[#8B9B96]">
