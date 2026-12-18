@@ -136,10 +136,10 @@ html.light {
   --color-warning: #B45309;
   --color-danger: #BE123C;
 
-  /* Shadows */
-  --color-shadow: rgba(15, 20, 25, 0.05);
-  --color-shadow-card: 0 1px 4px rgba(15, 20, 25, 0.06);
-  --color-shadow-elevated: 0 6px 18px rgba(15, 20, 25, 0.09);
+  /* Shadows (restrained flat scholarly elevation) */
+  --color-shadow: rgba(15, 20, 25, 0.03);
+  --color-shadow-card: 0 1px 2px rgba(15, 20, 25, 0.04);
+  --color-shadow-elevated: 0 4px 14px rgba(15, 20, 25, 0.07);
 
   /* Data Visualizations & Charts */
   --chart-primary: #1A5C5C;
@@ -244,10 +244,10 @@ html.dark {
   --color-warning: #F59E0B;
   --color-danger: #F43F5E;
 
-  /* Shadows */
-  --color-shadow: rgba(0, 0, 0, 0.4);
-  --color-shadow-card: 0 2px 8px rgba(0, 0, 0, 0.4);
-  --color-shadow-elevated: 0 8px 24px rgba(0, 0, 0, 0.55);
+  /* Shadows (restrained flat scholarly elevation) */
+  --color-shadow: rgba(0, 0, 0, 0.28);
+  --color-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.28);
+  --color-shadow-elevated: 0 6px 18px rgba(0, 0, 0, 0.45);
 
   /* Data Visualizations & Charts */
   --chart-primary: #2B7470;

@@ -1,28 +1,11 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { AppearanceProvider } from './context/AppearanceContext';
 import { AppearanceModal } from './components/AppearanceModal';
 import { QuranCorpusProvider, useQuranCorpus } from './context/QuranCorpusContext';
 import { Navbar } from './components/Navbar';
-import { QuranReader } from './components/QuranReader';
-import { SurahExplorer } from './components/SurahExplorer';
-import { LettersLab } from './components/LettersLab';
-import { SurahComparator } from './components/SurahComparator';
-import { SimilarityClusters } from './components/SimilarityClusters';
-import { MeccanMedinanLab } from './components/MeccanMedinanLab';
-import { MushafComparisonLab } from './components/MushafComparisonLab';
-import { MushafDiffTable } from './components/MushafDiffTable';
-import { VerseEndingsLab } from './components/VerseEndingsLab';
-import { LexicalRichnessLab } from './components/LexicalRichnessLab';
-import { WordComparatorLab } from './components/WordComparatorLab';
-import { OpeningsAndFamiliesLab } from './components/OpeningsAndFamiliesLab';
-import { QuranicPositionExplorer } from './components/QuranicPositionExplorer';
-import { PrimePositionsLab } from './components/primePositions/PrimePositionsLab';
-import { StatisticalStandardsLab } from './components/StatisticalStandardsLab';
-import { SurahDetailModal, SurahDetailTabId } from './components/SurahDetailModal';
-import { Dashboard } from './components/Dashboard';
-import { MutashabihatLab } from './components/mutashabihat/MutashabihatLab';
-import { WordFrequenciesLab, WORD_FREQUENCIES_LEGACY_STORAGE_KEYS } from './labs/wordFrequencies';
+import type { SurahDetailTabId } from './components/SurahDetailModal';
+import { WORD_FREQUENCIES_LEGACY_STORAGE_KEYS } from './labs/wordFrequencies/labState';
 import { StatisticalStandardsProvider, useStatisticalStandards } from './context/StatisticalStandardsContext';
 import { getEffectiveSurahsAndStats, getEffectiveSimilarityMatrix } from './utils/statisticalStandardsIntegration';
 import { ActiveTab, SurahData } from './types';
@@ -31,8 +14,40 @@ import { ArrowRight, X } from 'lucide-react';
 import { ToolGuideProvider } from './context/ToolGuideContext';
 import { ToolGuideModal } from './components/toolGuide/ToolGuideModal';
 import { OverlayProvider } from './components/overlay/OverlayContext';
-import { MethodologyReferencePage } from './components/methodology/MethodologyReferencePage';
 import { HomeView } from './components/HomeView';
+
+const QuranReader = lazy(() => import('./components/QuranReader').then(m => ({ default: m.QuranReader })));
+const SurahExplorer = lazy(() => import('./components/SurahExplorer').then(m => ({ default: m.SurahExplorer })));
+const LettersLab = lazy(() => import('./components/LettersLab').then(m => ({ default: m.LettersLab })));
+const SurahComparator = lazy(() => import('./components/SurahComparator').then(m => ({ default: m.SurahComparator })));
+const SimilarityClusters = lazy(() => import('./components/SimilarityClusters').then(m => ({ default: m.SimilarityClusters })));
+const MeccanMedinanLab = lazy(() => import('./components/MeccanMedinanLab').then(m => ({ default: m.MeccanMedinanLab })));
+const MushafComparisonLab = lazy(() => import('./components/MushafComparisonLab').then(m => ({ default: m.MushafComparisonLab })));
+const MushafDiffTable = lazy(() => import('./components/MushafDiffTable').then(m => ({ default: m.MushafDiffTable })));
+const VerseEndingsLab = lazy(() => import('./components/VerseEndingsLab').then(m => ({ default: m.VerseEndingsLab })));
+const LexicalRichnessLab = lazy(() => import('./components/LexicalRichnessLab').then(m => ({ default: m.LexicalRichnessLab })));
+const WordComparatorLab = lazy(() => import('./components/WordComparatorLab').then(m => ({ default: m.WordComparatorLab })));
+const OpeningsAndFamiliesLab = lazy(() => import('./components/OpeningsAndFamiliesLab').then(m => ({ default: m.OpeningsAndFamiliesLab })));
+const QuranicPositionExplorer = lazy(() => import('./components/QuranicPositionExplorer').then(m => ({ default: m.QuranicPositionExplorer })));
+const PrimePositionsLab = lazy(() => import('./components/primePositions/PrimePositionsLab').then(m => ({ default: m.PrimePositionsLab })));
+const StatisticalStandardsLab = lazy(() => import('./components/StatisticalStandardsLab').then(m => ({ default: m.StatisticalStandardsLab })));
+const SurahDetailModal = lazy(() => import('./components/SurahDetailModal').then(m => ({ default: m.SurahDetailModal })));
+const Dashboard = lazy(() => import('./components/Dashboard').then(m => ({ default: m.Dashboard })));
+const MutashabihatLab = lazy(() => import('./components/mutashabihat/MutashabihatLab').then(m => ({ default: m.MutashabihatLab })));
+const WordFrequenciesLab = lazy(() => import('./labs/wordFrequencies/components/WordFrequenciesLab').then(m => ({ default: m.WordFrequenciesLab })));
+const MethodologyReferencePage = lazy(() => import('./components/methodology/MethodologyReferencePage').then(m => ({ default: m.MethodologyReferencePage })));
+
+const LabLoadingFallback: React.FC = () => (
+  <div
+    role="status"
+    aria-live="polite"
+    className="w-full min-h-[280px] flex flex-col items-center justify-center rounded-[8px] border border-[#DED8C9]/80 dark:border-[#243633] bg-[#FBF9F2]/70 dark:bg-[#14201F]/70 p-8 text-center"
+  >
+    <p className="text-sm font-medium text-[#53605E] dark:text-[#A8BCB9]">
+      جاري تهيئة بيئة المختبر...
+    </p>
+  </div>
+);
 import {
   UiExperienceMode,
   loadUiExperienceMode,
@@ -445,15 +460,17 @@ const TAB_LABELS: Record<ActiveTab, string> = {
 
       {/* Standalone Full-Page Academic Methodology Reference */}
       {isMethodologyOpen && (
-        <MethodologyReferencePage
-          onBack={handleCloseMethodology}
-          currentAppTab={activeTab}
-          currentAppTabLabel={
-            !isClassicReader && activeView === 'home'
-              ? 'الواجهة الرئيسية (Home)'
-              : TAB_LABELS[activeTab]
-          }
-        />
+        <Suspense fallback={<div className="max-w-[1600px] w-full mx-auto px-3 sm:px-5 lg:px-6 pt-4"><LabLoadingFallback /></div>}>
+          <MethodologyReferencePage
+            onBack={handleCloseMethodology}
+            currentAppTab={activeTab}
+            currentAppTabLabel={
+              !isClassicReader && activeView === 'home'
+                ? 'الواجهة الرئيسية'
+                : TAB_LABELS[activeTab]
+            }
+          />
+        </Suspense>
       )}
 
       {/* Main App Content Body (kept mounted so user workspace state is preserved) */}
@@ -481,25 +498,24 @@ const TAB_LABELS: Record<ActiveTab, string> = {
 
         {/* Quick Return Bar (appears after fast portal jumps - sticky so it remains reachable while scrolled down) */}
         {(isClassicReader || activeView === 'lab') && !selectedSurah && quickReturn && (activeTab !== quickReturn.tab || quickReturn.selectedSurahNumber != null) && (
-          <div className="sticky top-2 z-30 mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 p-2.5 sm:px-4 sm:py-2.5 rounded-[8px] bg-[#EFECE2]/95 dark:bg-[#122B2A]/95 backdrop-blur-xs border border-[#1A5C5C]/30 dark:border-[#B8935F]/40 shadow-sm w-full">
+          <div className="sticky top-2 z-30 mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 px-3.5 py-2.5 rounded-[8px] bg-[#FBF9F2]/95 dark:bg-[#14201F]/95 border border-[#DED8C9] dark:border-[#243633] w-full">
             <div className="flex items-center gap-2 text-sm font-medium text-[#53605E] dark:text-[#A8BCB9] min-w-0">
-              <span className="w-2 h-2 rounded-full bg-[#1A5C5C] dark:bg-[#B8935F] shrink-0"></span>
-              <span className="truncate">انتقلت سريعاً من: <strong className="text-[#0F1419] dark:text-[#F4F0E7]">{quickReturn.tabLabel}</strong></span>
+              <span className="truncate">انتقلت من: <strong className="text-[#0F1419] dark:text-[#F4F0E7]">{quickReturn.tabLabel}</strong></span>
             </div>
             <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
               <button
                 type="button"
                 onClick={handleReturnToPrevious}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-bold bg-[#1A5C5C] text-white dark:bg-[#2B7470] dark:text-[#F4F0E7] hover:bg-[#134646] dark:hover:bg-[#348884] shadow-xs cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-bold bg-[#1A5C5C] text-white dark:bg-[#2B7470] dark:text-[#F4F0E7] hover:bg-[#134646] dark:hover:bg-[#348884] cursor-pointer transition-colors whitespace-nowrap"
                 title={`العودة إلى ${quickReturn.tabLabel}`}
               >
-                <ArrowRight className="w-3.5 h-3.5 rtl:rotate-0" />
+                <ArrowRight className="w-3.5 h-3.5 rtl:rotate-0 shrink-0" />
                 <span>العودة إلى {quickReturn.tabLabel}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setQuickReturn(null)}
-                className="p-1 rounded text-xs text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#DED8C9]/50 dark:hover:bg-[#1C3331] cursor-pointer"
+                className="p-1.5 rounded-[6px] text-xs text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#EFECE2] dark:hover:bg-[#1C2D2B] cursor-pointer transition-colors"
                 title="إغلاق التنبيه والبقاء هنا"
                 aria-label="إغلاق شريط العودة"
               >
@@ -511,24 +527,27 @@ const TAB_LABELS: Record<ActiveTab, string> = {
 
         {/* Full-screen Surah Detailed Analysis View (when opened) */}
         {selectedSurah && (
-          <SurahDetailModal 
-            surah={selectedSurah}
-            onClose={() => setSelectedSurahNumber(null)}
-            onBack={() => setSelectedSurahNumber(null)}
-            onCompareWith={handleCompareWith}
-            onOpenInReader={handleOpenInReader}
-            allSurahs={surahs}
-            similarityMatrix={effectiveSimilarityMatrix}
-            onSelectSurah={(s) => setSelectedSurahNumber(s.number)}
-            initialTab={surahDetailInitialTab}
-            onTabChange={(tab) => {
-              surahDetailSubTabRef.current = tab;
-            }}
-          />
+          <Suspense fallback={<LabLoadingFallback />}>
+            <SurahDetailModal 
+              surah={selectedSurah}
+              onClose={() => setSelectedSurahNumber(null)}
+              onBack={() => setSelectedSurahNumber(null)}
+              onCompareWith={handleCompareWith}
+              onOpenInReader={handleOpenInReader}
+              allSurahs={surahs}
+              similarityMatrix={effectiveSimilarityMatrix}
+              onSelectSurah={(s) => setSelectedSurahNumber(s.number)}
+              initialTab={surahDetailInitialTab}
+              onTabChange={(tab) => {
+                surahDetailSubTabRef.current = tab;
+              }}
+            />
+          </Suspense>
         )}
 
-        {/* Main Labs View: Kept-Alive, Fast-Switching Tab Containers */}
+        {/* Main Labs View: Kept-Alive, Fast-Switching Lazy Tab Containers */}
         <div style={{ display: (isClassicReader || activeView === 'lab') && !selectedSurah ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
+          <Suspense fallback={<LabLoadingFallback />}>
           {/* 0. لوحة الإحصاءات العامة (Dashboard) */}
           {visitedFamilies.has('dashboard') && (
             <div style={{ display: activeTab === 'dashboard' ? 'block' : 'none' }} className="w-full max-w-full min-w-0">
@@ -714,6 +733,7 @@ const TAB_LABELS: Record<ActiveTab, string> = {
               <WordFrequenciesLab onOpenInReader={handleOpenInReader} />
             </div>
           )}
+          </Suspense>
         </div>
 
       </main>
@@ -721,25 +741,26 @@ const TAB_LABELS: Record<ActiveTab, string> = {
       {/* Scholarly Research Footer */}
       <footer className={`shrink-0 ${isHomeViewportLocked ? 'min-h-8 py-1' : 'min-h-10 py-1.5'} px-4 sm:px-6 text-[11px] flex flex-wrap items-center justify-between gap-2 border-t font-sans-arabic transition-colors duration-150 ${
         theme === 'light' 
-          ? 'bg-[#F7F4EA] border-[#DED8C9] text-[#53605E]' 
-          : 'bg-[#121C1B] border-[#33433F] text-[#B7C1BC]'
+          ? 'bg-[#F7F4EA] border-[#DED8C9]/80 text-[#53605E]' 
+          : 'bg-[#101817] border-[#1E2E2C] text-[#97A8A3]'
       }`}>
-        <div className="flex items-center gap-3 flex-wrap">
-          <span className={`flex items-center gap-1.5 font-bold ${theme === 'light' ? 'text-[#0F1419]' : 'text-[#F4F0E7]'}`}>
-            <span className="w-1.5 h-1.5 rounded-full bg-[#1A5C5C] dark:bg-[#2B7470]"></span>
-            بصمة السور · البحث الإحصائي والرياضي
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <span className={`font-semibold ${theme === 'light' ? 'text-[#0F1419]' : 'text-[#F4F0E7]'}`}>
+            بصمة السور
           </span>
-          <span className="hidden md:inline text-[#B8935F]">·</span>
-          <span className="hidden md:inline text-[11px] font-mono">
+          <span aria-hidden="true" className="text-[#B8935F]">·</span>
+          <span>البحث الإحصائي واللساني</span>
+          <span aria-hidden="true" className="hidden md:inline text-[#B8935F]">·</span>
+          <span className="hidden md:inline text-[11px] font-mono tabular-nums">
             {activeMeta?.canonicalName || 'المصحف العثماني'} ({(activeMeta?.totalVerses ?? baseSurahs.reduce((sum, s) => sum + (s.totalAyahs || 0), 0)).toLocaleString()} آية)
           </span>
         </div>
-        <div className="flex items-center gap-3 font-mono">
-          <span className="flex items-center gap-1 font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#B8935F]"></span>
+        <div className="flex items-center gap-2 font-mono tabular-nums">
+          <span className="font-semibold text-[#1A5C5C] dark:text-[#C5A16A]">
             {activeMushaf === 'madani' ? 'المصحف المدني (ورش)' : 'المصحف الكوفي (حفص)'}
           </span>
-          <span className="hidden sm:inline text-[#7B8885]">· 114 سورة</span>
+          <span aria-hidden="true" className="hidden sm:inline text-[#7B8885]">·</span>
+          <span className="hidden sm:inline text-[#7B8885]">114 سورة</span>
         </div>
       </footer>
 

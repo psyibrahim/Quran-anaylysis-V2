@@ -133,13 +133,13 @@ export const GlobalStandardsSwitcher: React.FC<GlobalStandardsSwitcherProps> = (
         }}
         className={`flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded-[6px] text-xs font-medium transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
           isLight
-            ? 'bg-[#FAF8F2] border border-[#DED8C9] text-[#53605E] hover:text-[#0F1419] hover:border-[#1A5C5C]/50'
-            : 'bg-[#122B2A] border border-[#235251] text-[#A8BCB9] hover:text-[#F4F0E7] hover:border-[#B8935F]/50'
+            ? 'bg-transparent border border-[#DED8C9] text-[#53605E] hover:text-[#0F1419] hover:bg-[#EFECE2]/65 hover:border-[#1A5C5C]/45'
+            : 'bg-transparent border border-[#243633] text-[#A8BCB9] hover:text-[#F4F0E7] hover:bg-[#162726] hover:border-[#C5A16A]/45'
         } ${
           !isBaselineActive
             ? isLight
-              ? 'ring-1 ring-[#1A5C5C] text-[#1A5C5C] font-semibold'
-              : 'ring-1 ring-[#B8935F] text-[#C5A16A] font-semibold'
+              ? 'border-[#1A5C5C]/60 text-[#1A5C5C] font-semibold'
+              : 'border-[#C5A16A]/60 text-[#C5A16A] font-semibold'
             : ''
         }`}
         title={`المعيار النشط: ${activeMeta.displayName} (${activeMeta.typeLabel}) · ${activeTerminalCount} فئة${isLaamAlifEnabled ? ' · اللام ألف مفعّل' : ''}`}

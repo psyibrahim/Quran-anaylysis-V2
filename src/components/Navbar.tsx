@@ -309,55 +309,47 @@ export const Navbar: React.FC<NavbarProps> = ({
   const useShortGroupLabels = containerWidth < 960;
 
   return (
-    <header className="relative z-40 shrink-0 w-full bg-[#FAF8F2] dark:bg-[#0E201E] text-[#0F1419] dark:text-[#F4F0E7] border-b border-[#DED8C9] dark:border-[#1F3835] shadow-xs select-none transition-colors duration-150 overflow-x-clip">
-      <div ref={containerRef} className="max-w-[1600px] w-full mx-auto px-2 sm:px-3.5 lg:px-5">
+    <header className="relative z-40 shrink-0 w-full bg-[#F7F4EA]/95 dark:bg-[#0D1615]/95 backdrop-blur-xs text-[#0F1419] dark:text-[#F4F0E7] border-b border-[#DED8C9]/80 dark:border-[#1E2E2C] select-none transition-colors duration-150 overflow-x-clip">
+      <div ref={containerRef} className="max-w-[1600px] w-full mx-auto px-3 sm:px-5 lg:px-6">
 
         {/* Tier 1: Single-Row Container-Adaptive Top Bar (Strictly Flex-Nowrap) */}
         <div
           ref={rowRef}
           data-navbar-tier={tier}
-          className="flex flex-nowrap items-center justify-between min-h-[52px] py-1.5 gap-2 min-w-0"
+          className="flex flex-nowrap items-center justify-between min-h-[54px] py-1.5 gap-3 min-w-0"
         >
 
-          {/* Start Zone (RTL Right): Brand Identity = Home Button */}
+          {/* Start Zone (RTL Right): Clean Editorial Brand Mark = Home Button */}
           <button
             ref={brandRef}
             type="button"
             onClick={handleBrandHomeClick}
             aria-current={isOnHomeView ? 'page' : undefined}
-            aria-label={isClassicReader ? 'بصمة السور — وضع الشرائط' : 'الرئيسية (Home) — بصمة السور'}
+            aria-label={isClassicReader ? 'بصمة السور — وضع الشرائط' : 'الرئيسية — بصمة السور'}
             title={
               isClassicReader
                 ? 'بصمة السور — وضع الشرائط والأدوات الكاملة'
                 : isOnHomeView
-                  ? 'أنت في واجهة البداية (Home)'
-                  : 'العودة إلى الرئيسية (Home) لاختيار وتبديل المختبرات'
+                  ? 'أنت في واجهة البداية الرئيسية'
+                  : 'العودة إلى الرئيسية لاختيار وتبديل المختبرات'
             }
-            className={`group flex flex-nowrap items-center gap-2 min-h-[38px] text-right rounded-[6px] px-2 py-1 transition-colors cursor-pointer ${
+            className={`group flex flex-nowrap items-center gap-2.5 min-h-[38px] text-right rounded-[6px] px-2 py-1 transition-colors cursor-pointer ${
               isUltraCompact ? 'min-w-0 shrink' : 'shrink-0'
-            } ${
-              isOnHomeView
-                ? 'bg-[#E8F1EF] dark:bg-[#183130] ring-1 ring-[#1A5C5C]/45 dark:ring-[#C5A16A]/50'
-                : 'hover:bg-[#EFECE2]/90 dark:hover:bg-[#122B2A]/90'
-            }`}
+            } hover:bg-[#EFECE2]/70 dark:hover:bg-[#172826]`}
           >
-            {/* Islamic Geometric Rosette Brand Mark */}
-            <div className={`${isUltraCompact ? 'w-7 h-7' : 'w-8 h-8'} rounded-[7px] flex items-center justify-center shrink-0 shadow-2xs border transition-colors ${
+            {/* Subtle Geometric Rosette Mark */}
+            <div className={`${isUltraCompact ? 'w-7 h-7' : 'w-8 h-8'} rounded-[6px] flex items-center justify-center shrink-0 transition-colors ${
               isOnHomeView
-                ? 'bg-[#1A5C5C] border-[#1A5C5C] dark:bg-[#2B7470] dark:border-[#C5A16A]'
-                : 'bg-[#EFECE2] dark:bg-[#162E2B] border-[#DED8C9] dark:border-[#B8935F]/40 group-hover:border-[#1A5C5C]/50 dark:group-hover:border-[#C5A16A]/60'
+                ? 'bg-[#1A5C5C] text-[#FAF8F2] dark:bg-[#2B7470] dark:text-[#F4F0E7]'
+                : 'bg-[#EFECE2]/80 dark:bg-[#162725] text-[#1A5C5C] dark:text-[#C5A16A] group-hover:bg-[#E7E2D2] dark:group-hover:bg-[#1C322F]'
             }`}>
               <svg
-                className={`${isUltraCompact ? 'w-4 h-4' : 'w-5 h-5'} transition-colors ${
-                  isOnHomeView
-                    ? 'text-[#FAF8F2] dark:text-[#F4F0E7]'
-                    : 'text-[#1A5C5C] dark:text-[#B8935F]'
-                }`}
+                className={`${isUltraCompact ? 'w-4 h-4' : 'w-5 h-5'} transition-colors`}
                 viewBox="0 0 36 36"
                 fill="none"
                 xmlns="http://www.w3.org/2000/svg"
               >
-                <circle cx="18" cy="18" r="4" fill="currentColor" fillOpacity="0.8" />
+                <circle cx="18" cy="18" r="3.5" fill="currentColor" fillOpacity="0.85" />
                 <path
                   d="M18 2L20.5 8L26.5 6L24.5 12L30.5 14L26.5 18L30.5 22L24.5 24L26.5 30L20.5 28L18 34L15.5 28L9.5 30L11.5 24L5.5 22L9.5 18L5.5 14L11.5 12L9.5 6L15.5 8L18 2Z"
                   stroke="currentColor"
@@ -372,101 +364,71 @@ export const Navbar: React.FC<NavbarProps> = ({
                   strokeWidth="0.8"
                   strokeDasharray="1.5 2"
                   fill="none"
-                  strokeOpacity="0.6"
+                  strokeOpacity="0.55"
                 />
               </svg>
             </div>
 
-            {/* Brand Title + Explicit Home Affordance */}
-            <div className="flex flex-col justify-center min-w-0">
-              <div className="flex items-center gap-1.5 flex-nowrap min-w-0">
-                <span className={`text-base sm:text-lg font-bold font-sans-arabic tracking-tight text-[#0F1419] dark:text-[#F4F0E7] whitespace-nowrap ${
-                  isUltraCompact ? 'truncate' : ''
+            {/* Clean Single-Line Wordmark + Quiet Home Cue */}
+            <div className="flex items-baseline gap-2 flex-nowrap min-w-0">
+              <span className={`text-lg sm:text-xl font-bold font-heading tracking-tight text-[#0F1419] dark:text-[#F4F0E7] whitespace-nowrap ${
+                isUltraCompact ? 'truncate' : ''
+              }`}>
+                بصمة السور
+              </span>
+              {!isClassicReader && caps.showHomeTextInBadge && (
+                <span className={`text-[11px] font-sans-arabic whitespace-nowrap shrink-0 transition-colors ${
+                  isOnHomeView
+                    ? 'font-semibold text-[#1A5C5C] dark:text-[#C5A16A]'
+                    : 'text-[#7B8885] dark:text-[#8B9B96] group-hover:text-[#1A5C5C] dark:group-hover:text-[#C5A16A]'
                 }`}>
-                  بصمة السور
+                  {isOnHomeView ? '· الرئيسية' : '· العودة للرئيسية'}
                 </span>
-                {!isClassicReader && (
-                  <span
-                    className={`inline-flex items-center gap-1 text-[11px] font-bold font-sans-arabic ${
-                      caps.showHomeTextInBadge ? 'px-2 py-0.5' : 'px-1.5 py-0.5'
-                    } rounded-[4px] border whitespace-nowrap shrink-0 transition-colors ${
-                      isOnHomeView
-                        ? 'bg-[#1A5C5C] text-[#FAF8F2] border-[#1A5C5C] dark:bg-[#2B7470] dark:text-[#F4F0E7] dark:border-[#C5A16A]/60'
-                        : 'bg-[#EFECE2] dark:bg-[#122B2A] text-[#1A5C5C] dark:text-[#C5A16A] border-[#DED8C9] dark:border-[#235251] group-hover:border-[#1A5C5C]/50'
-                    }`}
-                  >
-                    <Home className="w-3 h-3 shrink-0" />
-                    {caps.showHomeTextInBadge && <span>Home</span>}
-                  </span>
-                )}
-              </div>
-              {caps.showBrandSubtitle && (
-                <div className="text-[10px] text-[#53605E] dark:text-[#A8BCB9] font-sans tracking-tight truncate max-w-[260px]">
-                  <span>
-                    {isClassicReader
-                      ? 'البحث الإحصائي والرياضي · شرائط الأدوات'
-                      : isOnHomeView
-                        ? 'الواجهة الرئيسية · اختر المختبر البحثي'
-                        : 'انقر للعودة إلى الرئيسية وتبديل المختبر'}
-                  </span>
-                </div>
               )}
             </div>
           </button>
 
-          {/* Center Zone: Active Context Breadcrumb (shown only in 'full' tier for default mode) */}
+          {/* Center Zone: Quiet Unboxed Typographic Breadcrumb (shown only in 'full' tier for default mode) */}
           {!isClassicReader && caps.showBreadcrumb && (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-[6px] bg-[#EFECE2]/70 dark:bg-[#122B2A]/70 border border-[#DED8C9] dark:border-[#235251] min-w-0 shrink overflow-hidden max-w-[320px]">
+            <div className="flex items-center gap-2 px-2 py-1 min-w-0 shrink overflow-hidden max-w-[360px]">
               {isMethodologyOpen ? (
                 <>
-                  <span className="text-xs text-[#53605E] dark:text-[#A8BCB9] whitespace-nowrap shrink-0">
+                  <span className="text-xs text-[#7B8885] dark:text-[#8B9B96] whitespace-nowrap shrink-0">
                     التوثيق الأكاديمي
                   </span>
-                  <span className="text-[#B8935F] text-xs shrink-0">/</span>
-                  <span className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] flex items-center gap-1.5 min-w-0">
-                    <FileText className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#B8935F] shrink-0" />
-                    <span className="truncate">المرجع المنهجي — بصمة السور</span>
+                  <span aria-hidden="true" className="text-[#B8935F] text-xs shrink-0">/</span>
+                  <span className="text-xs font-semibold text-[#0F1419] dark:text-[#F4F0E7] truncate">
+                    المرجع المنهجي
                   </span>
                 </>
               ) : isHome ? (
                 <>
-                  <span className="text-xs text-[#53605E] dark:text-[#A8BCB9] whitespace-nowrap shrink-0">
-                    الرئيسية
+                  <span className="text-xs text-[#7B8885] dark:text-[#8B9B96] whitespace-nowrap shrink-0">
+                    فهرس المختبرات
                   </span>
-                  <span className="text-[#B8935F] text-xs shrink-0">/</span>
-                  <span className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] flex items-center gap-1.5 min-w-0">
-                    <Home className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#B8935F] shrink-0" />
-                    <span className="truncate">دليل المختبرات البحثية</span>
+                  <span aria-hidden="true" className="text-[#B8935F] text-xs shrink-0">/</span>
+                  <span className="text-xs font-semibold text-[#0F1419] dark:text-[#F4F0E7] truncate">
+                    المختبرات البحثية الستة
                   </span>
                 </>
               ) : (
                 <>
-                  <span className="text-xs text-[#53605E] dark:text-[#A8BCB9] whitespace-nowrap shrink-0">
+                  <span className="text-xs text-[#7B8885] dark:text-[#8B9B96] whitespace-nowrap shrink-0">
                     {activeTab === 'statistical-standards' ? 'الضبط المنهجي' : activeGroup.label}
                   </span>
-                  <span className="text-[#B8935F] text-xs shrink-0">/</span>
-                  <span className="text-xs font-bold text-[#0F1419] dark:text-[#F4F0E7] flex items-center gap-1.5 min-w-0">
-                    {activeTab === 'statistical-standards' ? (
-                      <>
-                        <SlidersHorizontal className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#B8935F] shrink-0" />
-                        <span className="truncate">مختبر المعايير الإحصائية</span>
-                      </>
-                    ) : (
-                      <>
-                        <activeItem.icon className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#B8935F] shrink-0" />
-                        <span className="truncate">{activeItem.label}</span>
-                      </>
-                    )}
+                  <span aria-hidden="true" className="text-[#B8935F] text-xs shrink-0">/</span>
+                  <span className="text-xs font-semibold text-[#0F1419] dark:text-[#F4F0E7] truncate">
+                    {activeTab === 'statistical-standards' ? 'مختبر المعايير الإحصائية' : activeItem.label}
                   </span>
                 </>
               )}
             </div>
           )}
 
-          {/* End Zone (RTL Left): Unified Adaptive Single-Row Controls */}
+          {/* End Zone (RTL Left): Quiet Unified Single-Row Controls */}
           <div
             ref={controlsRef}
-            className="flex flex-nowrap items-center gap-1.5 justify-end shrink-0"
+            className="flex flex-nowrap items-center gap-1 justify-end shrink-0"
           >
             {/* Standalone Methodology Reference Button */}
             {caps.showSecondaryInlineButtons && (
@@ -474,10 +436,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                 type="button"
                 onClick={handleMethodologyToggle}
                 aria-pressed={isMethodologyOpen}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded-[6px] border text-xs font-bold font-sans-arabic transition-colors cursor-pointer shadow-2xs shrink-0 whitespace-nowrap ${
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded-[6px] border text-xs font-medium font-sans-arabic transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
                   isMethodologyOpen
-                    ? 'bg-[#1A5C5C] text-[#FAF8F2] border-[#1A5C5C] dark:bg-[#2B7470] dark:border-[#C5A16A]'
-                    : 'bg-[#FAF8F2] dark:bg-[#122B2A] border-[#DED8C9] dark:border-[#235251] text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:border-[#1A5C5C]/50'
+                    ? 'bg-[#1A5C5C] text-[#FAF8F2] border-[#1A5C5C] dark:bg-[#2B7470] dark:border-[#C5A16A] font-semibold'
+                    : 'bg-transparent border-transparent text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#EFECE2]/70 dark:hover:bg-[#172826] hover:border-[#DED8C9] dark:hover:border-[#253A37]'
                 }`}
                 title={isMethodologyOpen ? 'إغلاق المرجع المنهجي والعودة' : 'فتح المرجع المنهجي الشامل — بصمة السور'}
               >
@@ -492,7 +454,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <button
                   type="button"
                   onClick={toggleActiveMushaf}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded-[6px] bg-[#FAF8F2] dark:bg-[#122B2A] border border-[#DED8C9] dark:border-[#235251] text-xs font-bold font-sans-arabic text-[#1A5C5C] dark:text-[#C5A16A] shadow-2xs cursor-pointer hover:border-[#1A5C5C]/50 transition-colors shrink-0 whitespace-nowrap"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded-[6px] bg-transparent border border-[#DED8C9]/90 dark:border-[#253A37] hover:bg-[#EFECE2]/70 dark:hover:bg-[#172826] text-xs font-semibold font-sans-arabic text-[#1A5C5C] dark:text-[#C5A16A] cursor-pointer hover:border-[#1A5C5C]/50 transition-colors shrink-0 whitespace-nowrap"
                   title={activeMushaf === 'kufi' ? 'المصحف الحالي: الكوفي (حفص) - انقر للتحويل للمدني' : 'المصحف الحالي: المدني (ورش) - انقر للتحويل للكوفي'}
                 >
                   <ArrowRightLeft className="w-3.5 h-3.5 text-[#B8935F] shrink-0" />
@@ -514,12 +476,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <button
                   type="button"
                   onClick={openAppearanceSettings}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded-[6px] bg-[#FAF8F2] dark:bg-[#122B2A] border border-[#DED8C9] dark:border-[#235251] text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] text-xs font-bold transition-colors cursor-pointer shadow-2xs shrink-0 whitespace-nowrap"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded-[6px] bg-transparent border border-transparent hover:border-[#DED8C9] dark:hover:border-[#253A37] hover:bg-[#EFECE2]/70 dark:hover:bg-[#172826] text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] text-xs font-medium transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                   title={`إعدادات المظهر والتكبير (${uiScale}٪)`}
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5 text-[#B8935F] shrink-0" />
                   <span className="font-sans-arabic">المظهر</span>
-                  <span className="text-[10px] font-mono tabular-nums px-1 rounded bg-[#1A5C5C]/10 text-[#1A5C5C] dark:text-[#C5A16A]">
+                  <span className="text-[11px] font-mono tabular-nums text-[#7B8885] dark:text-[#8B9B96]">
                     {uiScale}٪
                   </span>
                 </button>
@@ -530,7 +492,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   size="md"
                   variant="outline"
                   tooltipText={`دليل الأداة والشرح التفاعلي: ${activeToolLabel}`}
-                  className="shadow-2xs whitespace-nowrap min-h-[36px] shrink-0"
+                  className="whitespace-nowrap min-h-[36px] shrink-0"
                 />
               </>
             )}
@@ -539,7 +501,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={toggleTheme}
-              className="flex items-center justify-center min-h-[36px] min-w-[36px] p-1.5 rounded-[6px] bg-[#FAF8F2] dark:bg-[#122B2A] border border-[#DED8C9] dark:border-[#235251] text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] transition-colors cursor-pointer shadow-2xs shrink-0"
+              className="flex items-center justify-center min-h-[36px] min-w-[36px] p-1.5 rounded-[6px] bg-transparent border border-transparent hover:border-[#DED8C9] dark:hover:border-[#253A37] hover:bg-[#EFECE2]/70 dark:hover:bg-[#172826] text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] transition-colors cursor-pointer shrink-0"
               title={theme === 'light' ? 'التحويل للوضع الليلي' : 'التحويل للوضع النهاري'}
               aria-label={theme === 'light' ? 'التحويل للوضع الليلي' : 'التحويل للوضع النهاري'}
             >
@@ -563,10 +525,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                 aria-haspopup="menu"
                 aria-label="المزيد من الأدوات والإعدادات"
                 title="المزيد: المرجع المنهجي، المظهر، ودليل الأداة"
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded-[6px] border text-xs font-bold font-sans-arabic transition-colors cursor-pointer shadow-2xs shrink-0 whitespace-nowrap ${
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded-[6px] border text-xs font-semibold font-sans-arabic transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
                   moreMenuOpen
                     ? 'bg-[#1A5C5C] text-[#FAF8F2] border-[#1A5C5C] dark:bg-[#2B7470] dark:border-[#C5A16A]'
-                    : 'bg-[#FAF8F2] dark:bg-[#122B2A] border-[#DED8C9] dark:border-[#235251] text-[#0F1419] dark:text-[#F4F0E7] hover:border-[#1A5C5C]/50'
+                    : 'bg-transparent border-[#DED8C9]/90 dark:border-[#253A37] text-[#0F1419] dark:text-[#F4F0E7] hover:bg-[#EFECE2]/70 dark:hover:bg-[#172826]'
                 }`}
               >
                 {moreMenuOpen ? (
@@ -585,12 +547,12 @@ export const Navbar: React.FC<NavbarProps> = ({
         {showDualLabBars && (
           <nav
             ref={dropdownRef}
-            className="border-t border-[#DED8C9] dark:border-[#1F3835] py-1.5 relative min-w-0"
+            className="border-t border-[#DED8C9]/70 dark:border-[#1E2E2C] py-1 relative min-w-0"
           >
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-1">
 
               {/* Row 1: The 5 Research Groups (single scrollable row so zoom never stacks rows) */}
-              <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar py-1 px-0.5 min-w-0">
+              <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 px-0.5 min-w-0">
                 {navGroups.map((group) => {
                   const isGroupActive = !effectiveIsHome && activeGroup.id === group.id;
                   const isDropdownOpen = openGroupDropdown === group.id;
@@ -605,12 +567,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                         type="button"
                         data-group-dropdown-trigger="true"
                         onClick={(e) => toggleDropdown(group.id, e)}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] text-xs font-medium transition-all duration-150 cursor-pointer whitespace-nowrap min-h-[36px] ${
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] text-xs transition-colors duration-150 cursor-pointer whitespace-nowrap min-h-[36px] ${
                           isDropdownOpen
-                            ? 'bg-[#E5DFCE] text-[#0F1419] border border-[#1A5C5C] dark:bg-[#1B3634] dark:text-[#F4F0E7] dark:border-[#B8935F] font-bold shadow-xs ring-1 ring-[#1A5C5C]/30 dark:ring-[#B8935F]/30'
+                            ? 'bg-[#EFECE2] text-[#0F1419] border border-[#1A5C5C]/60 dark:bg-[#192B29] dark:text-[#F4F0E7] dark:border-[#C5A16A]/60 font-semibold'
                             : isGroupActive
-                              ? 'bg-[#EFECE2] text-[#0F1419] border border-[#1A5C5C]/40 dark:bg-[#122B2A] dark:text-[#F4F0E7] dark:border-[#B8935F]/40 font-bold shadow-2xs'
-                              : 'text-[#53605E] hover:text-[#0F1419] hover:bg-[#EFECE2]/60 dark:text-[#A8BCB9] dark:hover:text-[#F4F0E7] dark:hover:bg-[#122B2A]/50 border border-transparent'
+                              ? 'bg-[#EFECE2]/80 text-[#0F1419] border border-[#DED8C9] dark:bg-[#162725] dark:text-[#F4F0E7] dark:border-[#263C38] font-semibold'
+                              : 'text-[#53605E] hover:text-[#0F1419] hover:bg-[#EFECE2]/60 dark:text-[#A8BCB9] dark:hover:text-[#F4F0E7] dark:hover:bg-[#162725]/60 border border-transparent font-medium'
                         }`}
                         title={`عرض أدوات قسم ${group.label} (${group.items.length} أدوات)`}
                         aria-expanded={isDropdownOpen}
@@ -618,10 +580,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                       >
                         <span>{useShortGroupLabels ? group.shortLabel : group.label}</span>
                         <span className="text-[10px] font-mono tabular-nums opacity-60">
-                          ({group.items.length})
+                          {group.items.length}
                         </span>
                         <ChevronDown
-                          className={`w-3.5 h-3.5 text-[#B8935F] transition-transform duration-200 ${
+                          className={`w-3.5 h-3.5 text-[#B8935F] transition-transform duration-150 ${
                             isDropdownOpen ? 'rotate-180 text-[#1A5C5C] dark:text-[#C5A16A]' : ''
                           }`}
                         />
@@ -632,7 +594,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
 
               {/* Row 2: Sub-tools of currently active group */}
-              <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar py-1 px-0.5 border-t border-[#DED8C9]/40 dark:border-[#1F3835]/40 min-w-0">
+              <div className="flex flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar py-0.5 px-0.5 border-t border-[#DED8C9]/45 dark:border-[#1E2E2C]/60 min-w-0">
                 {activeGroup.items.map((item) => {
                   const isSelected = !effectiveIsHome && activeTab === item.id;
                   return (
@@ -640,13 +602,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                       key={item.id}
                       type="button"
                       onClick={() => handleSelectTab(item.id)}
-                      className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-[5px] text-xs transition-colors cursor-pointer shrink-0 whitespace-nowrap min-h-[34px] ${
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[5px] text-xs transition-colors cursor-pointer shrink-0 whitespace-nowrap min-h-[34px] ${
                         isSelected
-                          ? 'bg-[#1A5C5C] text-white font-bold dark:bg-[#2B7470] dark:text-[#F4F0E7] shadow-2xs'
-                          : 'text-[#53605E] hover:text-[#0F1419] hover:bg-[#EFECE2] dark:text-[#A8BCB9] dark:hover:text-[#F4F0E7] dark:hover:bg-[#122B2A]/40'
+                          ? 'bg-[#1A5C5C] text-[#FAF8F2] font-semibold dark:bg-[#2B7470] dark:text-[#F4F0E7]'
+                          : 'text-[#53605E] hover:text-[#0F1419] hover:bg-[#EFECE2]/70 dark:text-[#A8BCB9] dark:hover:text-[#F4F0E7] dark:hover:bg-[#162725]/60'
                       }`}
                     >
-                      <item.icon className={`w-3.5 h-3.5 ${isSelected ? 'text-[#C5A16A]' : 'text-[#B8935F]'}`} />
+                      <item.icon className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-[#E0CFAE]' : 'text-[#B8935F]'}`} />
                       <span>{item.label}</span>
                     </button>
                   );

@@ -14,6 +14,23 @@ function normalizeSearchText(input: string): string {
     .replace(/ة/g, 'ه');
 }
 
+function formatEditorialIndex(index: number): string {
+  return String(index + 1).padStart(2, '0');
+}
+
+function formatToolCountLabel(count: number): string {
+  if (count === 1) return 'أداة واحدة';
+  if (count === 2) return 'أداتان';
+  return `${count} أدوات`;
+}
+
+const DIRECT_ACCESS_TABS: Array<{ id: ActiveTab; label: string }> = [
+  { id: 'quran-reader', label: 'قراءة المصحف' },
+  { id: 'word-comparator', label: 'مقارنة الكلمات' },
+  { id: 'mutashabihat-lab', label: 'مختبر المتشابهات' },
+  { id: 'word-frequencies', label: 'مختبر الترددات القرآنية' },
+];
+
 interface HomeViewProps {
   macroStats: MacroStatsData;
   activeMushaf: MushafType;
@@ -187,7 +204,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 placeholder="ابحث عن مختبر أو أداة..."
                 aria-label="ابحث في مختبرات وأدوات التطبيق"
                 autoFocus
-                className="w-full pr-10 pl-9 py-2.5 rounded-[6px] border border-[#1A5C5C]/60 dark:border-[#C5A16A]/60 bg-[#FFFFFF] dark:bg-[#121C1B] text-sm text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] dark:placeholder:text-[#7D8C87] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#C5A16A] transition-colors"
+                className="w-full pr-10 pl-9 py-2.5 rounded-[6px] border border-[#1A5C5C]/55 dark:border-[#C5A16A]/55 bg-[#FBF9F2] dark:bg-[#121C1B] text-sm text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] dark:placeholder:text-[#7D8C87] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#C5A16A] transition-colors"
               />
               <button
                 type="button"
@@ -205,7 +222,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
+                className="font-medium text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer"
               >
                 العودة للمختبرات الأساسية
               </button>
@@ -213,14 +230,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
 
           {searchMatches.length === 0 ? (
-            <div className="rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] p-8 text-center space-y-3 max-w-lg mx-auto w-full">
+            <div className="rounded-[8px] border border-[#DED8C9] dark:border-[#243633] bg-[#FBF9F2] dark:bg-[#14201F] p-8 text-center space-y-3 max-w-lg mx-auto w-full">
               <p className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7]">
                 لا توجد أدوات مطابقة لعبارة «{searchQuery}»
               </p>
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[6px] bg-[#1A5C5C] hover:bg-[#134747] dark:bg-[#2B7470] text-[#F4F0E7] text-xs font-bold cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[6px] border border-[#1A5C5C]/40 dark:border-[#C5A16A]/40 bg-[#1A5C5C] hover:bg-[#134747] dark:bg-[#2B7470] text-[#F4F0E7] text-xs font-bold cursor-pointer transition-colors"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>عرض المختبرات الأساسية</span>
@@ -228,32 +245,35 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 overflow-y-auto no-scrollbar pr-0.5 min-h-0">
-              {searchMatches.map(({ groupLabel, item }) => {
+              {searchMatches.map(({ groupLabel, item }, idx) => {
                 const Icon = item.icon;
                 return (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => handleOpenItem(item)}
-                    className="group text-right rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] hover:border-[#1A5C5C] dark:hover:border-[#C5A16A] bg-[#FBF9F2] dark:bg-[#172322] p-4 transition-colors cursor-pointer flex flex-col justify-between gap-2.5"
+                    className="group text-right rounded-[8px] border border-[#DED8C9] dark:border-[#243633] hover:border-[#1A5C5C]/60 dark:hover:border-[#C5A16A]/60 bg-[#FBF9F2] dark:bg-[#14201F] p-4 transition-colors cursor-pointer flex flex-col justify-between gap-2.5"
                   >
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-mono tabular-nums text-[11px] text-[#7B8885] dark:text-[#8B9B96] shrink-0">
+                            {formatEditorialIndex(idx)}
+                          </span>
                           <Icon className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A] shrink-0" />
                           <span className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7] truncate group-hover:text-[#1A5C5C] dark:group-hover:text-[#C5A16A]">
                             {item.label}
                           </span>
                         </div>
-                        <ArrowLeft className="w-3.5 h-3.5 text-[#7B8885] group-hover:text-[#1A5C5C] dark:group-hover:text-[#C5A16A] shrink-0" />
+                        <ArrowLeft className="w-3.5 h-3.5 text-[#7B8885] group-hover:text-[#1A5C5C] dark:group-hover:text-[#C5A16A] shrink-0 transition-transform group-hover:-translate-x-0.5" />
                       </div>
                       <p className="text-xs text-[#53605E] dark:text-[#B7C1BC] leading-relaxed line-clamp-2">
                         {item.researchBrief}
                       </p>
                     </div>
-                    <span className="text-[11px] text-[#7B8885] dark:text-[#8B9B96]">
+                    <div className="pt-2 border-t border-[#EAE4D6] dark:border-[#1E2E2C] text-[11px] text-[#7B8885] dark:text-[#8B9B96] truncate">
                       {groupLabel}
-                    </span>
+                    </div>
                   </button>
                 );
               })}
@@ -261,24 +281,30 @@ export const HomeView: React.FC<HomeViewProps> = ({
           )}
         </div>
       ) : selectedGroup ? (
-        /* Level 2: Minimalist Centered Sub-Labs Matching Primary Home Design */
+        /* Level 2: Calm Scholarly Tool Index Inside Selected Primary Lab */
         <div
           ref={contentRef}
           style={fitScale < 0.995 ? { zoom: fitScale } : undefined}
-          className="w-full max-w-4xl mx-auto flex flex-col items-center justify-center gap-3 sm:gap-4"
+          className="w-full max-w-5xl mx-auto flex flex-col items-center justify-center gap-4 sm:gap-5"
         >
-          {/* Centered Header: Back Button + Primary Lab Title + Scope Summary */}
-          <div className="text-center space-y-1 max-w-2xl mx-auto shrink-0">
-            <button
-              type="button"
-              onClick={() => setSelectedGroupId(null)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 min-h-[32px] text-xs font-bold text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer whitespace-nowrap"
-            >
-              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-              <span>العودة للمختبرات الأساسية</span>
-            </button>
+          {/* Editorial Header: Back Link + Primary Lab Title + Scope Summary */}
+          <div className="w-full text-center space-y-1.5 max-w-2xl mx-auto shrink-0">
+            <div className="flex items-center justify-center gap-2 text-xs text-[#53605E] dark:text-[#A8BCB9]">
+              <button
+                type="button"
+                onClick={() => setSelectedGroupId(null)}
+                className="inline-flex items-center gap-1.5 px-2 py-1 min-h-[30px] font-medium text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer whitespace-nowrap"
+              >
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                <span>العودة للمختبرات الأساسية</span>
+              </button>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono tabular-nums text-[11px]">
+                {formatToolCountLabel(selectedGroup.items.length)}
+              </span>
+            </div>
 
-            <h1 className="text-xl sm:text-2xl font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] tracking-tight text-balance">
               {selectedGroup.label}
             </h1>
 
@@ -287,15 +313,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </p>
           </div>
 
-          {/* Borderless Minimalist Grid of Sub-Labs */}
+          {/* Architectural Grid of Sub-Labs */}
           <div
-            className={`w-full grid gap-2 sm:gap-3 ${
+            className={`w-full grid gap-3 ${
               selectedGroup.items.length <= 2
-                ? 'grid-cols-1 sm:grid-cols-2 max-w-2xl mx-auto'
+                ? 'grid-cols-1 sm:grid-cols-2 max-w-3xl mx-auto'
                 : 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3'
             }`}
           >
-            {selectedGroup.items.map((item) => {
+            {selectedGroup.items.map((item, idx) => {
               const Icon = item.icon;
               const isCurrent = hasEnteredLab && !item.isMethodology && lastActiveTab === item.id;
               return (
@@ -303,25 +329,40 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => handleOpenItem(item)}
-                  className={`group flex flex-col items-center text-center gap-1.5 p-2.5 sm:p-3 rounded-[8px] border transition-colors duration-150 cursor-pointer ${
+                  className={`group flex flex-col justify-between text-right gap-3 p-4 rounded-[8px] border transition-colors duration-150 cursor-pointer ${
                     isCurrent
-                      ? 'border-[#1A5C5C]/45 dark:border-[#C5A16A]/50 bg-[#FBF9F2]/80 dark:bg-[#172322]/80'
-                      : 'border-transparent hover:border-[#DED8C9] dark:hover:border-[#33433F] hover:bg-[#FBF9F2] dark:hover:bg-[#172322]'
+                      ? 'border-[#1A5C5C]/55 dark:border-[#C5A16A]/60 bg-[#FBF9F2] dark:bg-[#14201F]'
+                      : 'border-[#DED8C9] dark:border-[#243633] hover:border-[#1A5C5C]/60 dark:hover:border-[#C5A16A]/60 bg-[#FBF9F2] dark:bg-[#14201F]'
                   }`}
                 >
-                  <Icon className="w-7 h-7 text-[#1A5C5C] dark:text-[#C5A16A] transition-transform duration-150 group-hover:scale-105 shrink-0" />
-                  <div className="space-y-1">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-[#7B8885] dark:text-[#8B9B96]">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono tabular-nums text-[11px]">
+                          {formatEditorialIndex(idx)}
+                        </span>
+                        <Icon className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A] shrink-0" />
+                      </div>
+                      {isCurrent ? (
+                        <span className="text-[11px] font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
+                          المختبر المفتوح حالياً
+                        </span>
+                      ) : (
+                        <ArrowLeft className="w-3.5 h-3.5 text-[#7B8885] dark:text-[#8B9B96] opacity-70 group-hover:opacity-100 group-hover:text-[#1A5C5C] dark:group-hover:text-[#C5A16A] transition-all group-hover:-translate-x-0.5 shrink-0" />
+                      )}
+                    </div>
+
                     <h2 className="text-base font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] group-hover:text-[#1A5C5C] dark:group-hover:text-[#C5A16A] transition-colors">
                       {item.label}
                     </h2>
-                    <p className="text-xs text-[#7B8885] dark:text-[#8B9B96] leading-snug max-w-[270px] mx-auto">
+
+                    <p className="text-xs text-[#53605E] dark:text-[#A8BCB9] leading-relaxed">
                       {item.researchBrief}
                     </p>
-                    {isCurrent && (
-                      <span className="block pt-0.5 text-[11px] font-bold text-[#1A5C5C] dark:text-[#C5A16A]">
-                        المختبر المفتوح حالياً
-                      </span>
-                    )}
+                  </div>
+
+                  <div className="pt-2 border-t border-[#EAE4D6] dark:border-[#1E2E2C] text-[11px] text-[#7B8885] dark:text-[#8B9B96] truncate">
+                    {item.desc}
                   </div>
                 </button>
               );
@@ -329,15 +370,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
         </div>
       ) : (
-        /* Level 1: Minimalist Centered Home showing ONLY the 6 Primary Labs */
+        /* Level 1: Calm Scholarly Workspace Overview for the 6 Primary Labs */
         <div
           ref={contentRef}
           style={fitScale < 0.995 ? { zoom: fitScale } : undefined}
-          className="w-full max-w-4xl mx-auto flex flex-col items-center justify-center gap-3 sm:gap-4"
+          className="w-full max-w-5xl mx-auto flex flex-col items-center justify-center gap-3.5 sm:gap-4"
         >
-          {/* Minimalist Centered Title & Subtle Corpus Summary */}
-          <div className="text-center space-y-1 shrink-0">
-            <h1 className="text-xl sm:text-2xl font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] tracking-tight">
+          {/* Editorial Masthead & Corpus Metadata Line */}
+          <div className="text-center space-y-1.5 shrink-0">
+            <h1 className="text-2xl sm:text-3xl font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7] tracking-tight text-balance">
               مختبرات بصمة السور
             </h1>
             <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs text-[#53605E] dark:text-[#A8BCB9]">
@@ -362,7 +403,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </div>
           </div>
 
-          {/* Single Centered Search Input */}
+          {/* Clean Architectural Search Input */}
           <div className="w-full max-w-lg mx-auto shrink-0">
             <div className="relative">
               <Search className="w-4 h-4 text-[#7B8885] dark:text-[#8B9B96] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -372,34 +413,72 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="ابحث عن مختبر أو أداة..."
                 aria-label="ابحث في مختبرات وأدوات التطبيق"
-                className="w-full pr-10 pl-4 py-2 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FFFFFF] dark:bg-[#121C1B] text-sm text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] dark:placeholder:text-[#7D8C87] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#C5A16A] transition-colors"
+                className="w-full pr-10 pl-4 py-2 rounded-[6px] border border-[#DED8C9] dark:border-[#243633] bg-[#FBF9F2] dark:bg-[#14201F] text-sm text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] dark:placeholder:text-[#7D8C87] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#C5A16A] transition-colors"
               />
             </div>
           </div>
 
-          {/* Minimalist 3x2 Grid of ONLY the 6 Primary Labs */}
-          <div className="w-full grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 sm:gap-3">
-            {ALL_HOME_GROUPS.map((group) => {
+          {/* Structured 3x2 Architectural Index Cards for the 6 Primary Labs */}
+          <div className="w-full grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+            {ALL_HOME_GROUPS.map((group, idx) => {
               const Icon = group.icon;
+              const previewTools = group.items.slice(0, 3).map((item) => item.label).join(' · ');
               return (
                 <button
                   key={group.id}
                   type="button"
                   onClick={() => handleSelectPrimaryGroup(group.id)}
-                  className="group flex flex-col items-center text-center gap-1.5 p-2.5 sm:p-3 rounded-[8px] border border-transparent hover:border-[#DED8C9] dark:hover:border-[#33433F] hover:bg-[#FBF9F2] dark:hover:bg-[#172322] transition-colors duration-150 cursor-pointer"
+                  className="group flex flex-col justify-between text-right gap-2.5 p-4 rounded-[8px] border border-[#DED8C9] dark:border-[#243633] hover:border-[#1A5C5C]/60 dark:hover:border-[#C5A16A]/60 bg-[#FBF9F2] dark:bg-[#14201F] transition-colors duration-150 cursor-pointer"
                 >
-                  <Icon className="w-7 h-7 text-[#1A5C5C] dark:text-[#C5A16A] transition-transform duration-150 group-hover:scale-105 shrink-0" />
-                  <div className="space-y-0.5">
-                    <h2 className="text-base font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] group-hover:text-[#1A5C5C] dark:group-hover:text-[#C5A16A] transition-colors">
-                      {group.label}
-                    </h2>
-                    <p className="text-xs text-[#7B8885] dark:text-[#8B9B96] leading-snug max-w-[235px] mx-auto">
-                      {group.shortSummary}
-                    </p>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-[#7B8885] dark:text-[#8B9B96]">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono tabular-nums text-[11px]">
+                          {formatEditorialIndex(idx)}
+                        </span>
+                        <Icon className="w-4 h-4 text-[#1A5C5C] dark:text-[#C5A16A] shrink-0" />
+                      </div>
+                      <span className="font-mono tabular-nums text-[11px]">
+                        {formatToolCountLabel(group.items.length)}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-base font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] group-hover:text-[#1A5C5C] dark:group-hover:text-[#C5A16A] transition-colors">
+                          {group.label}
+                        </h2>
+                        <ArrowLeft className="w-3.5 h-3.5 text-[#7B8885] dark:text-[#8B9B96] opacity-60 group-hover:opacity-100 group-hover:text-[#1A5C5C] dark:group-hover:text-[#C5A16A] transition-all group-hover:-translate-x-0.5 shrink-0" />
+                      </div>
+                      <p className="text-xs text-[#53605E] dark:text-[#A8BCB9] leading-relaxed">
+                        {group.shortSummary}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-[#EAE4D6] dark:border-[#1E2E2C] text-[11px] text-[#7B8885] dark:text-[#8B9B96] truncate">
+                    {previewTools}
                   </div>
                 </button>
               );
             })}
+          </div>
+
+          {/* Quiet 1-Line Direct Access Rail */}
+          <div className="w-full flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 pt-1 text-xs text-[#53605E] dark:text-[#A8BCB9]">
+            <span className="text-[#7B8885] dark:text-[#8B9B96]">دخول مباشر:</span>
+            {DIRECT_ACCESS_TABS.map((room, idx) => (
+              <React.Fragment key={room.id}>
+                {idx > 0 && <span aria-hidden="true" className="text-[#C7C0B0] dark:text-[#334643]">·</span>}
+                <button
+                  type="button"
+                  onClick={() => onSelectTool(room.id)}
+                  className="font-medium text-[#1A5C5C] dark:text-[#C5A16A] hover:underline cursor-pointer whitespace-nowrap"
+                >
+                  {room.label}
+                </button>
+              </React.Fragment>
+            ))}
           </div>
         </div>
       )}

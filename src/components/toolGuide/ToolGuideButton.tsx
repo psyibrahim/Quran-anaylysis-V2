@@ -29,7 +29,7 @@ export const ToolGuideButton: React.FC<ToolGuideButtonProps> = ({
   }[size];
 
   const variantClasses = {
-    outline: 'bg-[#FAF8F2] dark:bg-[#122B2A] border border-[#DED8C9] dark:border-[#235251] text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:border-[#1A5C5C]/50',
+    outline: 'bg-transparent border border-transparent hover:border-[#DED8C9] dark:hover:border-[#253A37] hover:bg-[#EFECE2]/70 dark:hover:bg-[#172826] text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]',
     ghost: 'text-[#53605E] dark:text-[#A8BCB9] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-black/5 dark:hover:bg-white/5',
     solid: 'bg-[#1A5C5C] text-white hover:bg-[#236868]'
   }[variant];
