@@ -34,7 +34,7 @@ import {
 import { formatSurahName } from '../src/utils/arabic';
 
 const FORBIDDEN_RESIDUAL_DIACRITIC_REGEX =
-  /[\u064B-\u0653\u0656-\u065F\u06D6-\u06DC\u06DE-\u06E3\u06E9-\u06ED]/;
+  /[\u064B-\u065F\u0670\u06D6-\u06DC\u06DE-\u06E4\u06E9-\u06ED]/;
 
 function installDomShim() {
   const saved = {
@@ -646,7 +646,7 @@ describe('Statistical Standards Lab Polish: Hide Tashkeel, Fonts, Zoom & Corpus 
     // Specific verification of structural Rasm preservation + U+06E1 removal
     assert.equal(formatLabQuranDisplayText('آلِ عِمۡرَانَ', true), 'آل عمران');
     assert.equal(formatLabQuranDisplayText('سُورَةُ ٱلفَاتِحَةِ', true), 'سورة ٱلفاتحة');
-    assert.equal(formatLabQuranDisplayText('لَا إِلَٰهَ إِلَّا ٱللَّهُ', true), 'لا إلٰه إلا ٱلله');
+    assert.equal(formatLabQuranDisplayText('لَا إِلَٰهَ إِلَّا ٱللَّهُ', true), 'لا إله إلا ٱلله');
     assert.equal(formatLabQuranDisplayText('سُورَةُ المَائـِدَةِ', true), 'سورة المائـدة');
 
     // Non-destructiveness: toggling off returns exact raw text untouched
@@ -706,7 +706,7 @@ describe('Statistical Standards Lab Polish: Hide Tashkeel, Fonts, Zoom & Corpus 
       assert.equal(getPreviewBox().textContent.trim(), 'قل هو ٱلله أحد ٱلله ٱلصمد');
       assert.equal(FORBIDDEN_RESIDUAL_DIACRITIC_REGEX.test(getPreviewBox().textContent), false);
       assert.equal(getPreviewInput().value, 'قُلْ هُوَ ٱللَّهُ أَحَدٌ ٱللَّهُ ٱلصَّمَدُ');
-      assert.ok(container.textContent.includes('لا إلٰه إلا ٱلله'));
+      assert.ok(container.textContent.includes('لا إله إلا ٱلله'));
 
       // Check statistical counts remain invariant under Dotless when toggling hideTashkeel
       const dotlessTotalHidden = getTotalMatch();
