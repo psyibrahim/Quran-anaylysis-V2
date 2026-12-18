@@ -6,10 +6,12 @@ import path from 'node:path';
 describe('Comprehensive Labs & Tools Navigation Audit', () => {
   const rootDir = process.cwd();
   const navbarPath = path.resolve(rootDir, 'src/components/Navbar.tsx');
+  const catalogPath = path.resolve(rootDir, 'src/data/labCatalog.ts');
   const appPath = path.resolve(rootDir, 'src/App.tsx');
   const dropdownPath = path.resolve(rootDir, 'src/components/overlay/DropdownMenu.tsx');
 
   const navbarContent = fs.readFileSync(navbarPath, 'utf8');
+  const catalogContent = fs.readFileSync(catalogPath, 'utf8');
   const appContent = fs.readFileSync(appPath, 'utf8');
   const dropdownContent = fs.readFileSync(dropdownPath, 'utf8');
 
@@ -41,20 +43,21 @@ describe('Comprehensive Labs & Tools Navigation Audit', () => {
     }
   ];
 
-  test('1. Every lab and tool in the taxonomy is registered and matched in Navbar', () => {
+  test('1. Every lab and tool in the taxonomy is registered and matched in Navbar via LAB_GROUPS', () => {
+    assert.ok(navbarContent.includes('const navGroups = LAB_GROUPS;'), 'Navbar must consume centralized LAB_GROUPS');
     for (const lab of EXPECTED_LABS) {
       assert.ok(
-        navbarContent.includes(`id: '${lab.id}'`),
-        `Navbar must include lab definition for ${lab.id}`
+        catalogContent.includes(`id: '${lab.id}'`),
+        `labCatalog.ts must include lab definition for ${lab.id}`
       );
       assert.ok(
-        navbarContent.includes(`label: '${lab.label}'`),
-        `Navbar must include correct Arabic label for ${lab.label}`
+        catalogContent.includes(`label: '${lab.label}'`),
+        `labCatalog.ts must include correct Arabic label for ${lab.label}`
       );
       for (const toolId of lab.tools) {
         assert.ok(
-          navbarContent.includes(`id: '${toolId}'`),
-          `Lab ${lab.id} must include tool ${toolId}`
+          catalogContent.includes(`id: '${toolId}'`),
+          `Lab ${lab.id} in labCatalog.ts must include tool ${toolId}`
         );
       }
     }
@@ -77,16 +80,18 @@ describe('Comprehensive Labs & Tools Navigation Audit', () => {
     }
   });
 
-  test('3. Lab button click handlers trigger dropdown toggle without blocking navigation', () => {
-    // Desktop Row 1 button
+  test('3. Lab button click handlers trigger dropdown toggle and overflow labs menu works without blocking navigation', () => {
+    // Row 1 group dropdown buttons
     assert.ok(
       navbarContent.includes('onClick={(e) => toggleDropdown(group.id, e)}'),
-      'Desktop Row 1 lab buttons must trigger toggleDropdown with group.id'
+      'Row 1 lab buttons must trigger toggleDropdown with group.id'
     );
-    // Mobile secondary toolbar
+    // Adaptive "المزيد" overflow menu replaces the legacy mobile- prefixed secondary toolbar
     assert.ok(
-      navbarContent.includes('onClick={(e) => toggleDropdown(`mobile-${group.id}`, e)}'),
-      'Mobile toolbar pills must trigger toggleDropdown with mobile- prefixed group.id'
+      navbarContent.includes('id="navbar-more-portal-dropdown"') &&
+      navbarContent.includes('moreLabsExpanded') &&
+      navbarContent.includes('onClick={() => handleSelectTab(item.id)}'),
+      'Adaptive overflow menu must provide quick lab navigation calling handleSelectTab(item.id)'
     );
   });
 

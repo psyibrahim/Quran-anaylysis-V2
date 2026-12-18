@@ -102,15 +102,18 @@ test('Quran Reader and Word Comparator Layout & Responsiveness Verification Suit
     );
   });
 
-  await t.test('6. WordComparatorLab match mode control prevents vertical button squeezing', () => {
-    // Must NOT cram 5 buttons into half-width at tablet screen
+  await t.test('6. WordComparatorLab uses unified SearchModeControl instead of legacy cramped 5-button grid', () => {
     assert.ok(
-      wordComparatorCode.includes('grid-cols-1 xl:grid-cols-2'),
-      'Match mode must take full width on tablets instead of being squashed into half-width'
+      wordComparatorCode.includes("import { SearchModeControl } from './search/SearchModeControl'"),
+      'WordComparatorLab must use unified SearchModeControl'
     );
     assert.ok(
-      wordComparatorCode.includes('grid-cols-2 sm:grid-cols-3 md:grid-cols-5'),
-      'Match mode buttons must adapt responsively across breakpoints'
+      wordComparatorCode.includes('<SearchModeControl'),
+      'WordComparatorLab must render SearchModeControl for orthographic/rasm search modes'
+    );
+    assert.ok(
+      wordComparatorCode.includes('grid-cols-1 md:grid-cols-2'),
+      'WordComparatorLab input/comparison cards must adapt responsively across breakpoints'
     );
   });
 

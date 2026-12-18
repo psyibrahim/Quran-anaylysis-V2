@@ -24,7 +24,7 @@ describe('Phase 3: Responsive Layout Architecture & Screen Accommodation Suite',
 
   it('1. App.tsx enforces min-w-0 and max-w-full across all main tab containers', () => {
     assert.ok(
-      appContent.includes('<main className="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 lg:px-6 pt-4 pb-16 min-w-0">'),
+      appContent.includes('flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 lg:px-6 min-w-0'),
       'Main container must have min-w-0 and max-w-[1600px] w-full'
     );
 
@@ -51,25 +51,21 @@ describe('Phase 3: Responsive Layout Architecture & Screen Accommodation Suite',
     });
   });
 
-  it('2. Navbar Row 1 uses flex-wrap and responsive short labels to prevent overflow clipping', () => {
-    // Assert Row 1 has flex-wrap instead of rigid flex-nowrap
+  it('2. Navbar Row 1 uses single scrollable row with responsive short labels to prevent overflow stacking under zoom', () => {
+    // Row 1 intentionally switched from flex-wrap to single scrollable row so zoom never stacks rows (see navbarZoomSingleRow.test.ts)
     assert.ok(
-      navbarContent.includes('Row 1: The 5 Research Groups in a clean, unified horizontal strip with flexible wrapping'),
-      'Navbar Row 1 comment must indicate flexible wrapping'
-    );
-    assert.ok(
-      navbarContent.includes('py-1 px-0.5 flex-wrap min-w-0'),
-      'Navbar Row 1 must have flex-wrap and min-w-0'
+      navbarContent.includes('flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 px-0.5 min-w-0'),
+      'Navbar Row 1 must use single-row horizontal scroll with min-w-0'
     );
 
-    // Assert adaptive shortLabel usage
+    // Adaptive shortLabel usage driven by measured containerWidth
     assert.ok(
-      navbarContent.includes('<span className="hidden lg:inline">{group.label}</span>'),
-      'Navbar Row 1 must display full label on large screens'
+      navbarContent.includes('const useShortGroupLabels = containerWidth < 960;'),
+      'Navbar Row 1 must switch to short labels when containerWidth < 960'
     );
     assert.ok(
-      navbarContent.includes('<span className="lg:hidden">{group.shortLabel}</span>'),
-      'Navbar Row 1 must display compact shortLabel on smaller screens to save width'
+      navbarContent.includes('{useShortGroupLabels ? group.shortLabel : group.label}'),
+      'Navbar Row 1 must display compact shortLabel on narrow containers and full label otherwise'
     );
 
     // Assert dropdown width protection against viewport overflow via DropdownMenu portal
@@ -78,19 +74,18 @@ describe('Phase 3: Responsive Layout Architecture & Screen Accommodation Suite',
       'Navbar dropdowns must use portal DropdownMenu to prevent container bleeding and clipping'
     );
 
-    // Assert Row 2 subtools row has flex-wrap and min-w-0
+    // Assert Row 2 subtools row uses horizontal scroll and min-w-0
     assert.ok(
-      navbarContent.includes('border-t border-[#DED8C9]/40 dark:border-[#1F3835]/40 flex-wrap min-w-0') ||
-      navbarContent.includes('flex-wrap min-w-0'),
-      'Navbar Row 2 must have flex-wrap and min-w-0'
+      navbarContent.includes('flex flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar py-0.5 px-0.5 border-t border-[#DED8C9]/45 dark:border-[#1E2E2C]/60 min-w-0'),
+      'Navbar Row 2 must have overflow-x-auto and min-w-0'
     );
   });
 
-  it('3. QuranReader reserves 100% reading space on screens < 1280px and bounds sidebar to max 26%', () => {
-    // Persistent sidebar moved from lg to xl and bounded to max 26% without vertical overflow
+  it('3. QuranReader reserves 100% reading space on screens < 1280px and bounds resizable sidebar', () => {
+    // Persistent resizable sidebar only on xl (>= 1280px) and bounded to max-w-[46vw]
     assert.ok(
-      quranReaderContent.includes('<aside className="hidden xl:block w-[280px] 2xl:w-[320px] max-w-[26%] shrink-0 sticky top-20 self-start space-y-2.5 pr-0.5 min-w-0">'),
-      'Sidebar must only be persistent on xl (>= 1280px) and bounded to max-w-[26%]'
+      quranReaderContent.includes('hidden xl:block shrink-0 self-start relative min-w-0 max-w-[46vw]'),
+      'Sidebar must only be persistent on xl (>= 1280px) and bounded with min-w-0'
     );
 
     // Reading canvas occupies 100% on < 1280px

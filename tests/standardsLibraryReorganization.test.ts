@@ -43,7 +43,7 @@ describe('Statistical Standards Library Reorganization', () => {
 
     // 2. Dotless archaic rasm
     const dotlessTerminals = getTerminalCategories(DOTLESS_CATEGORIES_PROFILE);
-    assert.strictEqual(dotlessTerminals.length, 17, 'Dotless rasm must have exactly 17 terminal categories');
+    assert.strictEqual(dotlessTerminals.length, 18, 'Dotless rasm with Laam-Alif must have exactly 18 terminal categories');
 
     // 3. Independent Hamza
     const hamzaTerminals = getTerminalCategories(INDEPENDENT_HAMZA_PROFILE);

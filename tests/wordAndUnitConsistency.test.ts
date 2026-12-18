@@ -123,10 +123,10 @@ test('2. Attached waqf marks in Warsh are preserved and never counted as extra u
 test('3. Detailed provenance separates وَبِٱلْوَٰلِدَيْنِ into 3 units, 2 prefixes, 1 lexical item', () => {
   const tokens = tokenizeStatisticalUnitsDetailed('وَبِٱلْوَٰلِدَيْنِ إِحْسَٰنًا ۚ', CLITIC_PROFILE);
   assert.deepEqual(tokens, [
-    { text: 'وَ', isDetachedPrefix: true },
-    { text: 'بِ', isDetachedPrefix: true },
-    { text: 'ٱلْوَٰلِدَيْنِ', isDetachedPrefix: false },
-    { text: 'إِحْسَٰنًا', isDetachedPrefix: false }
+    { text: 'وَ', isDetachedPrefix: true, splitKind: 'morphological_clitic' },
+    { text: 'بِ', isDetachedPrefix: true, splitKind: 'morphological_clitic' },
+    { text: 'ٱلْوَٰلِدَيْنِ', isDetachedPrefix: false, splitKind: undefined },
+    { text: 'إِحْسَٰنًا', isDetachedPrefix: false, splitKind: undefined }
   ]);
 });
 

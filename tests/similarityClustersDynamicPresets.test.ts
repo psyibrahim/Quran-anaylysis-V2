@@ -31,7 +31,7 @@ test('Similarity Clusters & Matrix Dynamic Preset Verification Suite', async (t)
     const specialCats = BUILT_IN_PROFILES.find(p => p.id === 'preset_independent_special_categories')!;
 
     assert.equal(getTerminalCategories(baseline).length, 28);
-    assert.equal(getTerminalCategories(dotless).length, 17);
+    assert.equal(getTerminalCategories(dotless).length, 18);
     assert.equal(getTerminalCategories(hamzaSeat).length, 29);
     assert.equal(getTerminalCategories(specialCats).length, 31);
   });

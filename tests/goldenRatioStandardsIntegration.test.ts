@@ -105,10 +105,11 @@ test('Golden Ratio & Harmony Standards Integration Suite', async (t) => {
     const lamAlifBaqarah = calculateSurahGoldenRatio(baqarah, baqarahCorpus.ayahs, lamAlifProfile);
 
     assert.strictEqual(baselineBaqarah.totalChars, 25887);
-    assert.strictEqual(lamAlifBaqarah.totalChars, 25580);
+    // 323 laam_alif units in Al-Baqarah (including 16 لًۭا forms with U+06ED per laamAlifHighlightingFix.test.ts)
+    assert.strictEqual(lamAlifBaqarah.totalChars, 25564);
     // Golden unit shifted accordingly!
     assert.strictEqual(baselineBaqarah.goldenCharIndex, Math.round(25887 * PHI_INV)); // 15999
-    assert.strictEqual(lamAlifBaqarah.goldenCharIndex, Math.round(25580 * PHI_INV)); // 15810
+    assert.strictEqual(lamAlifBaqarah.goldenCharIndex, Math.round(25564 * PHI_INV)); // 15799
     assert.notStrictEqual(baselineBaqarah.goldenCharIndex, lamAlifBaqarah.goldenCharIndex);
   });
 

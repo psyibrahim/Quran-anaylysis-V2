@@ -30,6 +30,7 @@ describe('Phase 4: Comprehensive Overlay Architecture Verification Suite', () =>
       const dropdownSrc = fs.readFileSync(path.resolve(rootDir, 'src/components/overlay/DropdownMenu.tsx'), 'utf8');
       const tooltipSrc = fs.readFileSync(path.resolve(rootDir, 'src/components/overlay/Tooltip.tsx'), 'utf8');
       const mathTooltipSrc = fs.readFileSync(path.resolve(rootDir, 'src/components/MathTooltip.tsx'), 'utf8');
+      const termExplainerSrc = fs.readFileSync(path.resolve(rootDir, 'src/components/ui/TermExplainerModal.tsx'), 'utf8');
 
       // Check registration
       assert.ok(modalSrc.includes('useOverlayRegistration'), 'Modal must register');
@@ -37,7 +38,10 @@ describe('Phase 4: Comprehensive Overlay Architecture Verification Suite', () =>
       assert.ok(popoverSrc.includes('useOverlayRegistration'), 'Popover must register');
       assert.ok(dropdownSrc.includes('useOverlayRegistration'), 'DropdownMenu must register');
       assert.ok(tooltipSrc.includes('useOverlayRegistration'), 'Tooltip must register');
-      assert.ok(mathTooltipSrc.includes('useOverlayRegistration'), 'MathTooltip must register');
+      assert.ok(
+        mathTooltipSrc.includes('<TermExplainerModal') && termExplainerSrc.includes('<Modal'),
+        'MathTooltip must delegate to centralized TermExplainerModal -> Modal'
+      );
 
       // Check portal container
       assert.ok(modalSrc.includes('getOverlayRoot'), 'Modal must mount to getOverlayRoot()');
@@ -45,19 +49,16 @@ describe('Phase 4: Comprehensive Overlay Architecture Verification Suite', () =>
       assert.ok(popoverSrc.includes('getOverlayRoot'), 'Popover must mount to getOverlayRoot()');
       assert.ok(dropdownSrc.includes('getOverlayRoot'), 'DropdownMenu must mount to getOverlayRoot()');
       assert.ok(tooltipSrc.includes('getOverlayRoot'), 'Tooltip must mount to getOverlayRoot()');
-      assert.ok(mathTooltipSrc.includes('getOverlayRoot'), 'MathTooltip must mount to getOverlayRoot()');
     });
 
     test('All floating components handle coords.bottom on top placement inversion', () => {
       const popoverSrc = fs.readFileSync(path.resolve(rootDir, 'src/components/overlay/Popover.tsx'), 'utf8');
       const dropdownSrc = fs.readFileSync(path.resolve(rootDir, 'src/components/overlay/DropdownMenu.tsx'), 'utf8');
       const tooltipSrc = fs.readFileSync(path.resolve(rootDir, 'src/components/overlay/Tooltip.tsx'), 'utf8');
-      const mathTooltipSrc = fs.readFileSync(path.resolve(rootDir, 'src/components/MathTooltip.tsx'), 'utf8');
 
       assert.ok(popoverSrc.includes('coords.bottom'), 'Popover must consume coords.bottom');
       assert.ok(dropdownSrc.includes('coords.bottom'), 'DropdownMenu must consume coords.bottom');
       assert.ok(tooltipSrc.includes('coords.bottom'), 'Tooltip must consume coords.bottom');
-      assert.ok(mathTooltipSrc.includes('coords.bottom'), 'MathTooltip must consume coords.bottom');
     });
   });
 

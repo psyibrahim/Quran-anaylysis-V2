@@ -262,6 +262,7 @@ function installMinimalDom() {
       return true;
     }
     getBoundingClientRect() { return { top: 0, left: 0, bottom: 100, right: 200, width: 200, height: 100, x: 0, y: 0, toJSON: () => ({}) }; }
+    getClientRects() { return [this.getBoundingClientRect()]; }
     scrollBy() {}
     scrollTo() {}
     scrollIntoView() {}
@@ -360,7 +361,22 @@ function installMinimalDom() {
     addEventListener() {},
     removeEventListener() {},
     matchMedia: () => ({ matches: true, media: '', addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }),
-    getComputedStyle: () => ({ direction: 'rtl', display: '', getPropertyValue: () => '' }),
+    getComputedStyle: () => ({
+      direction: 'rtl',
+      display: '',
+      width: '200px',
+      height: '100px',
+      boxSizing: 'border-box',
+      paddingLeft: '0px',
+      paddingRight: '0px',
+      paddingTop: '0px',
+      paddingBottom: '0px',
+      borderLeftWidth: '0px',
+      borderRightWidth: '0px',
+      borderTopWidth: '0px',
+      borderBottomWidth: '0px',
+      getPropertyValue: () => ''
+    }),
     HTMLIFrameElement: MockHTMLIFrameElement,
     HTMLInputElement: MockHTMLInputElement,
     HTMLSelectElement: MockHTMLSelectElement,

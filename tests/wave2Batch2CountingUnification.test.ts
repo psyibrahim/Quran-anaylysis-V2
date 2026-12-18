@@ -235,6 +235,9 @@ function installMinimalDom() {
         toJSON() {},
       };
     }
+    getClientRects() {
+      return [this.getBoundingClientRect()];
+    }
     setAttribute(name: string, val: string) {
       this.attributes.set(name, String(val));
       if (name === 'class') this.className = String(val);
@@ -423,6 +426,17 @@ function installMinimalDom() {
     getComputedStyle: () => ({
       direction: 'rtl',
       display: '',
+      width: '800px',
+      height: '400px',
+      boxSizing: 'border-box',
+      paddingLeft: '0px',
+      paddingRight: '0px',
+      paddingTop: '0px',
+      paddingBottom: '0px',
+      borderLeftWidth: '0px',
+      borderRightWidth: '0px',
+      borderTopWidth: '0px',
+      borderBottomWidth: '0px',
       getPropertyValue: () => '',
     }),
     HTMLIFrameElement: MockHTMLIFrameElement,

@@ -386,6 +386,10 @@ function installBehavioralTestEnv() {
       return { top: 0, left: 0, bottom: 100, right: 200, width: 200, height: 100, x: 0, y: 0, toJSON: () => ({}) };
     }
 
+    getClientRects() {
+      return [this.getBoundingClientRect()];
+    }
+
     scrollBy() {}
     scrollTo() {}
     scrollIntoView() {}
@@ -561,10 +565,10 @@ function installBehavioralTestEnv() {
         setStart() {},
         setEnd() {},
         getClientRects() {
-          return [];
+          return [{ top: 0, left: 0, bottom: 20, right: 100, width: 100, height: 20, x: 0, y: 0, toJSON: () => ({}) }];
         },
         getBoundingClientRect() {
-          return { top: 0, left: 0, bottom: 0, right: 0, width: 0, height: 0 };
+          return { top: 0, left: 0, bottom: 20, right: 100, width: 100, height: 20, x: 0, y: 0, toJSON: () => ({}) };
         },
       };
     },
@@ -666,6 +670,17 @@ function installBehavioralTestEnv() {
     getComputedStyle: (el?: any) => ({
       direction: 'rtl',
       display: el?.style?.display || '',
+      width: '200px',
+      height: '100px',
+      boxSizing: 'border-box',
+      paddingLeft: '0px',
+      paddingRight: '0px',
+      paddingTop: '0px',
+      paddingBottom: '0px',
+      borderLeftWidth: '0px',
+      borderRightWidth: '0px',
+      borderTopWidth: '0px',
+      borderBottomWidth: '0px',
       getPropertyValue: (prop: string) => (prop === 'display' ? el?.style?.display || '' : ''),
     }),
   };
@@ -1031,13 +1046,15 @@ describe('Phase 2C Wave 1 Batch 3 — Component Lifecycle, Listeners, Timers & S
       assert.ok(versesTabBtn, 'Expected جدول السور والشواهد nav button');
       await clickElement(versesTabBtn);
 
-      // Click on a highlighted token trigger span to open activeTokenPopover
+      // Click on a highlighted token host (HighlightedQuranText uses Range.getClientRects() hit-testing on a single unbroken TextNode)
       const tokenSpans = walkElements(
         container,
-        el => el.tagName === 'SPAN' && typeof el.getAttribute('title') === 'string' && el.getAttribute('title')!.includes('انقر للخيارات')
+        el => el.tagName === 'SPAN' && el.getAttribute('data-testid') === 'exact-search-highlight' && typeof getReactProps(el)?.onClick === 'function'
       );
-      assert.ok(tokenSpans.length > 0, 'Expected at least one interactive matched token span');
-      await clickElement(tokenSpans[0]);
+      assert.ok(tokenSpans.length > 0, 'Expected at least one interactive matched token host');
+      await act(async () => {
+        tokenSpans[0].dispatchEvent({ type: 'click', bubbles: true, clientX: 10, clientY: 10 });
+      });
 
       assert.equal(
         env.getWindowListenerCount('click'),
@@ -1047,7 +1064,9 @@ describe('Phase 2C Wave 1 Batch 3 — Component Lifecycle, Listeners, Timers & S
 
       // Trigger another state update while popover is already open (e.g. clicking another token directly) -> still at most 1 click listener!
       if (tokenSpans.length > 1) {
-        await clickElement(tokenSpans[1]);
+        await act(async () => {
+          tokenSpans[1].dispatchEvent({ type: 'click', bubbles: true, clientX: 10, clientY: 10 });
+        });
         assert.equal(
           env.getWindowListenerCount('click'),
           1,
@@ -1100,9 +1119,12 @@ describe('Phase 2C Wave 1 Batch 3 — Component Lifecycle, Listeners, Timers & S
       // Re-open token popover and start an immediate apply timer, then unmount immediately
       const tokenForUnmount = walkElements(
         container,
-        el => el.tagName === 'SPAN' && typeof el.getAttribute('title') === 'string' && el.getAttribute('title')!.includes('انقر للخيارات')
+        el => el.tagName === 'SPAN' && el.getAttribute('data-testid') === 'exact-search-highlight' && typeof getReactProps(el)?.onClick === 'function'
       )[0];
-      await clickElement(tokenForUnmount);
+      assert.ok(tokenForUnmount, 'Expected matched token host before unmount');
+      await act(async () => {
+        tokenForUnmount.dispatchEvent({ type: 'click', bubbles: true, clientX: 10, clientY: 10 });
+      });
       assert.equal(env.getWindowListenerCount('click'), 1);
       await clickElement(applyBtn);
 

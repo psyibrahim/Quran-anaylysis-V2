@@ -25,43 +25,45 @@ describe('Phase 4 - Group 3: MathTooltip & SurahComparator Menus Migration Contr
     );
   });
 
-  test('2. MathTooltip is migrated to centralized Overlay Architecture', () => {
-    // Central registration
-    assert.ok(
-      mathTooltipContent.includes('useOverlayRegistration'),
-      'MathTooltip must use useOverlayRegistration'
+  test('2. MathTooltip is migrated to centralized Overlay Architecture via TermExplainerModal -> Modal', () => {
+    const termExplainerSrc = fs.readFileSync(
+      path.resolve(rootDir, 'src/components/ui/TermExplainerModal.tsx'),
+      'utf8'
     );
-    assert.ok(
-      mathTooltipContent.includes("type: 'popover'"),
-      'MathTooltip must register with type: "popover"'
-    );
-    assert.ok(
-      mathTooltipContent.includes('lockScroll: false'),
-      'MathTooltip must not lock body scroll'
+    const modalSrc = fs.readFileSync(
+      path.resolve(rootDir, 'src/components/overlay/Modal.tsx'),
+      'utf8'
     );
 
-    // Central floating position
+    // MathTooltip delegates presentation to TermExplainerModal (centralized Modal)
     assert.ok(
-      mathTooltipContent.includes('useFloatingPosition'),
-      'MathTooltip must use useFloatingPosition engine'
+      mathTooltipContent.includes('<TermExplainerModal'),
+      'MathTooltip must render centralized TermExplainerModal'
     );
     assert.ok(
-      mathTooltipContent.includes('getOverlayRoot'),
-      'MathTooltip must render into central getOverlayRoot container'
+      termExplainerSrc.includes("import { Modal } from '../overlay/Modal'") &&
+      termExplainerSrc.includes('<Modal'),
+      'TermExplainerModal must use centralized overlay Modal'
     );
 
-    // Arrow positioning and mathematical fidelity
+    // Underlying Modal enforces central registration and portal root
     assert.ok(
-      mathTooltipContent.includes('arrowLeft'),
-      'MathTooltip must dynamically position pointer arrow using coords.arrowLeft'
+      modalSrc.includes('useOverlayRegistration'),
+      'Overlay Modal must use useOverlayRegistration'
     );
+    assert.ok(
+      modalSrc.includes('getOverlayRoot'),
+      'Overlay Modal must render into central getOverlayRoot container'
+    );
+
+    // Mathematical fidelity preserved
     assert.ok(
       mathTooltipContent.includes('metric.formula') || mathTooltipContent.includes('formula'),
       'MathTooltip must preserve mathematical formulas'
     );
     assert.ok(
-      mathTooltipContent.includes('metric.variables') || mathTooltipContent.includes('variables'),
-      'MathTooltip must preserve variable breakdown definitions'
+      mathTooltipContent.includes('metric.meaning') && mathTooltipContent.includes('metric.howCalculated'),
+      'MathTooltip must preserve meaning and calculation breakdown'
     );
   });
 
