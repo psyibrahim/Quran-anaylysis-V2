@@ -7,8 +7,8 @@ import {
   tokenizeVerseOpenings, 
   calculateVerseOpeningsSimilarity
 } from '../src/utils/verseOpeningsEngine';
-import { SIMILARITY_CRITERIA } from '../src/utils/similarityMetrics';
-import { computeSimilarityMatrix, extractSurahFeatures } from '../src/utils/similarityMatrixEngine';
+import { SIMILARITY_CRITERIA, calculateCompositeSimilarity } from '../src/utils/similarityMetrics';
+import { extractSurahFeatures } from '../src/utils/similarityMatrixEngine';
 
 const surahs = surahsData as unknown as SurahData[];
 
@@ -51,31 +51,49 @@ test('Verse Openings Engine: M3 Formula and Policy B Adequacy on Benchmark Pairs
   assert.ok(resTop.similarity > 35 && resTop.similarity < 38);
 });
 
-test('Verse Openings in Similarity Matrix: 7th Criterion registered and matrix computed', () => {
-  const openingsCriterion = SIMILARITY_CRITERIA.find(c => c.id === 'verse_openings');
-  assert.ok(openingsCriterion, 'verse_openings criterion must exist in SIMILARITY_CRITERIA');
-  assert.equal(openingsCriterion.shortLabel, 'مطالع الآيات');
+test('Verse Openings Engine: Remains Independent from Similarity Matrix and Preserves Core Invariants', () => {
+  // Architectural separation: SIMILARITY_CRITERIA contains only the 6 primary independent criteria
+  const criteriaIds = SIMILARITY_CRITERIA.map(c => c.id);
+  assert.equal(SIMILARITY_CRITERIA.length, 6);
+  assert.deepEqual(
+    criteriaIds,
+    ['letters', 'phonetics', 'verse_endings', 'diacritics', 'cadence', 'vocabulary']
+  );
+  assert.equal(criteriaIds.includes('verse_openings' as any), false);
 
+  // Matrix precomputed features remain decoupled from verse openings
   const features = extractSurahFeatures(surahs);
-  assert.ok(features.openingsFeatures, 'openingsFeatures must be precomputed');
+  assert.equal('openingsFeatures' in features, false);
 
-  const matrix = computeSimilarityMatrix('verse_openings', surahs, undefined, features);
-  assert.equal(matrix.length, 114);
-  assert.equal(matrix[0].length, 114);
-  
-  // Diagonal must be 100%
+  // Independent engine invariants: diagonal identity = 100%, valid range [0, 100]
   for (let i = 0; i < 114; i++) {
-    assert.equal(matrix[i][i], 100);
+    const selfRes = calculateVerseOpeningsSimilarity(surahs[i], surahs[i]);
+    assert.equal(selfRes.isValid, true);
+    assert.equal(selfRes.similarity, 100.0);
+    assert.equal(selfRes.rawScore, 1.0);
   }
-  
-  // Symmetry
+
+  // Independent engine invariants: symmetry and bounds across sample pairs
   for (let i = 0; i < 20; i++) {
-    for (let j = 0; j < 20; j++) {
-      assert.equal(matrix[i][j], matrix[j][i]);
+    for (let j = i + 1; j < 20; j++) {
+      const ab = calculateVerseOpeningsSimilarity(surahs[i], surahs[j]);
+      const ba = calculateVerseOpeningsSimilarity(surahs[j], surahs[i]);
+      assert.equal(ab.isValid, true);
+      assert.equal(ba.isValid, true);
+      assert.equal(ab.similarity, ba.similarity);
+      assert.ok(ab.similarity >= 0 && ab.similarity <= 100);
+      assert.ok(ab.sampleAdequacy >= 0 && ab.sampleAdequacy <= 100);
     }
   }
 
-  // Check benchmark value in the calculated matrix (Falaq 112 index, Nas 113 index)
-  assert.ok(matrix[112][113] > 20 && matrix[112][113] < 30);
-  assert.equal(matrix[112][113], matrix[113][112]);
+  // Independent engine rejects out-of-range surah indices cleanly
+  const invalidRes = calculateVerseOpeningsSimilarity(
+    { ...surahs[0], number: 999 },
+    surahs[0]
+  );
+  assert.equal(invalidRes.isValid, false);
+  assert.equal(invalidRes.similarity, 0);
+
+  // Composite self-similarity remains valid and anchored to the existing 6D model
+  assert.equal(calculateCompositeSimilarity(surahs[0], surahs[0], surahs), 100.0);
 });

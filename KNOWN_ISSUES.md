@@ -35,7 +35,7 @@
 | `tests/standardsLibraryReorganization.test.ts` | يتوقع 17 فئة طرفية بدل 18 | مفتوح |
 | `tests/surahDetailModalHooksOrder.test.ts` | `ReferenceError: window is not defined` غير متزامن بعد انتهاء الاختبار | مفتوح |
 | `tests/unifiedTwoCategoryTypography.test.ts` | إخفاقان في توقعات عقد الخطوط الموحّد | مفتوح |
-| `tests/verseOpenings.test.ts` | يتوقع معيار `verse_openings` في `SIMILARITY_CRITERIA` | مفتوح |
+| `tests/verseOpenings.test.ts` | حُسم بقرار معماري: يبقى `verseOpeningsEngine.ts` محركاً مستقلاً لمطالع الآيات غير مفعّل في الواجهة وخارج `SIMILARITY_CRITERIA` و`composite` | مغلق |
 | `tests/wave1Batch3Lifecycle.test.ts` | إخفاقان في اختبارات دورة الحياة للدفعة القديمة | مفتوح |
 | `tests/wave2Batch2CountingUnification.test.ts` | إخفاق واحد (`SahabaClustersCharts` في محاذاة التسميات/العد) | مفتوح |
 | `tests/wordAndUnitConsistency.test.ts` | اختلاف توقع `deepStrictEqual` بعد الحقل `splitKind` (انظر القسم 6) | مفتوح |

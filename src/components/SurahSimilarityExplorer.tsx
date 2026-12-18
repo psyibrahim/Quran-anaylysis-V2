@@ -161,8 +161,8 @@ export const SurahSimilarityExplorer: React.FC<SurahSimilarityExplorerProps> = (
           }
         />
 
-        {/* 7 Criteria Selection Buttons Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+        {/* 6 Independent Criteria Selection Buttons Grid */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
           {SIMILARITY_CRITERIA.map(criterion => {
             const Icon = criterion.icon;
             const isSelected = selectedCriterion === criterion.id;
