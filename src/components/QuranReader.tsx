@@ -1004,14 +1004,27 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
 
   const handleScopeToSurah = useCallback(
     (surahNumber: number) => {
+      const wasScrolledPastResults =
+        (readingLayoutRef.current?.getBoundingClientRect().top ?? 0) < 0;
       setSearchScope('surah');
       if (surahNumber !== selectedReaderSurah) {
         setSelectedReaderSurah(surahNumber);
       }
       setWholeQuranVisibleLimit(WHOLE_QURAN_RESULTS_PAGE_SIZE);
-      scrollToTop();
+      if (containerRef.current && containerRef.current.scrollTop > 0) {
+        containerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      if (wasScrolledPastResults) {
+        requestAnimationFrame(() => {
+          if (!isMountedRef.current) return;
+          readingLayoutRef.current?.scrollIntoView({
+            behavior: 'smooth',
+            block: 'start',
+          });
+        });
+      }
     },
-    [selectedReaderSurah, setSelectedReaderSurah, scrollToTop]
+    [selectedReaderSurah, setSelectedReaderSurah]
   );
 
   const handleJumpFromResultsPanel = useCallback(
@@ -2071,7 +2084,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
         ref={readingLayoutRef}
         data-testid="reader-layout-container"
         data-sidebar-mode={canShowInlineSidebar ? 'inline' : 'fallback'}
-        className={`flex items-start gap-4 sm:gap-5 w-full max-w-full min-w-0 ${
+        className={`flex items-start gap-4 sm:gap-5 w-full max-w-full min-w-0 scroll-mt-4 ${
           canShowInlineSidebar ? 'flex-row' : 'flex-col'
         }`}
       >

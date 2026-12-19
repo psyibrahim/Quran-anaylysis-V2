@@ -110,5 +110,15 @@ test('4. QuranReader preserves active search when navigating between surahs', ()
     /onChange=\{\(e\) => handleSelectSurah\(Number\(e\.target\.value\)\)\}/g
   );
   assert.equal(dropdownHandlers?.length, 3, 'All three responsive surah dropdowns must delegate to handleSelectSurah');
+
+  const scopeToSurahMatch = readerSrc.match(
+    /const handleScopeToSurah = useCallback\([\s\S]*?\n  \);/
+  );
+  assert.ok(scopeToSurahMatch, 'Expected handleScopeToSurah definition');
+  assert.doesNotMatch(
+    scopeToSurahMatch[0],
+    /scrollToTop\(/,
+    'Clicking scope-to-surah must not scroll to the top of the page'
+  );
 });
 
