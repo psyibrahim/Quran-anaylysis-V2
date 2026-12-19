@@ -38,6 +38,13 @@ import {
   transformQuranTextForDisplay,
 } from '../utils/dotlessDisplay';
 import {
+  buildWawVisualChunks,
+  computeRawWawPrefixRanges,
+  loadWawVisualSplitPreference,
+  mapWawPrefixRangesToDisplay,
+  saveWawVisualSplitPreference,
+} from '../utils/wawVisualSplit';
+import {
   buildSurahCategoryHighlightSpansMap,
   toggleSelectedFingerprintCategory,
 } from '../utils/fingerprintLetterHighlight';
@@ -143,6 +150,9 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
   const [stripTashkeel, setStripTashkeel] = useState<boolean>(
     () => loadQuranDisplayPreferences().stripTashkeel
   );
+  const [visualSplitWaw, setVisualSplitWaw] = useState<boolean>(
+    () => loadWawVisualSplitPreference()
+  );
 
   // عند الانتقال إلى أي معيار إحصائي آخر يُعاد خيار إزالة النقاط إلى وضعه الافتراضي (منقوط)
   const prevProfileIdRef = useRef<string>(activeProfile.id);
@@ -162,6 +172,10 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       stripTashkeel,
     });
   }, [dotlessEnabled, stripTashkeel]);
+
+  useEffect(() => {
+    saveWawVisualSplitPreference(visualSplitWaw);
+  }, [visualSplitWaw]);
 
   const effectiveDisplayOptions = useMemo(
     () =>
@@ -828,6 +842,14 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     const transformed = transformQuranTextForDisplay(rawAyahText, effectiveDisplayOptions);
     const displayText = transformed.text;
 
+    const wawPrefixRanges = visualSplitWaw
+      ? mapWawPrefixRangesToDisplay(
+          computeRawWawPrefixRanges(rawAyahText),
+          displayText.length,
+          transformed.mapSpan
+        )
+      : undefined;
+
     const spans = hasActiveTextSearch
       ? (surahNumber !== undefined
           ? readerSearchData.allSpansMap.get(makeAyahKey(surahNumber, ayahNumber))
@@ -835,7 +857,24 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       : fingerprintLetterSpansMap.get(ayahNumber);
 
     if (!spans || spans.length === 0) {
-      return displayText;
+      if (!wawPrefixRanges || wawPrefixRanges.length === 0) {
+        return displayText;
+      }
+      return buildWawVisualChunks(displayText, wawPrefixRanges).map((chunk) =>
+        chunk.isWawPrefix ? (
+          <span
+            key={`${chunk.start}-${chunk.end}`}
+            data-waw-prefix="true"
+            className="me-[0.18em] text-[#1A5C5C] dark:text-[#C5A16A]"
+          >
+            {chunk.text}
+          </span>
+        ) : (
+          <React.Fragment key={`${chunk.start}-${chunk.end}`}>
+            {chunk.text}
+          </React.Fragment>
+        )
+      );
     }
 
     const displaySpans = spans.map(transformed.mapSpan);
@@ -844,9 +883,10 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
         text={displayText}
         spans={displaySpans}
         markClassName={!hasActiveTextSearch ? FINGERPRINT_HIGHLIGHT_CLASS : undefined}
+        wawPrefixRanges={wawPrefixRanges}
       />
     );
-  }, [hasActiveTextSearch, ayahMatchSpansMap, readerSearchData.allSpansMap, fingerprintLetterSpansMap, effectiveDisplayOptions]);
+  }, [hasActiveTextSearch, ayahMatchSpansMap, readerSearchData.allSpansMap, fingerprintLetterSpansMap, effectiveDisplayOptions, visualSplitWaw]);
 
   // التمرير التلقائي السلس والتمييز البصري المؤقت للآية المستهدفة
   useEffect(() => {
@@ -2396,19 +2436,44 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
               )}
             </div>
 
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC] whitespace-nowrap">
-                التشكيل:
-              </span>
-              <SegmentedControl<'keep' | 'strip'>
-                size="sm"
-                value={stripTashkeel ? 'strip' : 'keep'}
-                onChange={(val) => setStripTashkeel(val === 'strip')}
-                options={[
-                  { value: 'keep', label: 'بالتشكيل' },
-                  { value: 'strip', label: 'بدون تشكيل' },
-                ]}
-              />
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                data-testid="reader-waw-split-toggle"
+                aria-pressed={visualSplitWaw}
+                onClick={() => setVisualSplitWaw((prev) => !prev)}
+                title="فصل الواو البادئة المستقلة بصريًا عن جسم الكلمة دون تغيير النص القرآني أو البحث أو النسخ"
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[5px] border text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                  visualSplitWaw
+                    ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#1A5C5C] dark:bg-[#C5A16A] text-[#F4F0E7] dark:text-[#0F1419] shadow-xs'
+                    : 'border-[#DED8C9] dark:border-[#33433F] bg-white/80 dark:bg-[#121C1B] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`w-1.5 h-1.5 rounded-full transition-colors ${
+                    visualSplitWaw
+                      ? 'bg-[#E5C997] dark:bg-[#1A5C5C]'
+                      : 'bg-[#B8B0A0] dark:bg-[#4A5B56]'
+                  }`}
+                />
+                <span>فصل الواو المتصلة</span>
+              </button>
+
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC] whitespace-nowrap">
+                  التشكيل:
+                </span>
+                <SegmentedControl<'keep' | 'strip'>
+                  size="sm"
+                  value={stripTashkeel ? 'strip' : 'keep'}
+                  onChange={(val) => setStripTashkeel(val === 'strip')}
+                  options={[
+                    { value: 'keep', label: 'بالتشكيل' },
+                    { value: 'strip', label: 'بدون تشكيل' },
+                  ]}
+                />
+              </div>
             </div>
           </div>
 

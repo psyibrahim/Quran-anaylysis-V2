@@ -13,6 +13,10 @@ import {
   TextHighlightSegment,
 } from '../../search/highlightSpans';
 import {
+  buildWawVisualChunks,
+  WawVisualSplitRange,
+} from '../../utils/wawVisualSplit';
+import {
   areHighlightRectsEqual,
   computeFallbackClientRects,
   createRangeFromUtf16Offsets,
@@ -37,6 +41,8 @@ interface HighlightedQuranTextProps {
   onMarkClick?: (e: React.MouseEvent<HTMLElement>, segment: TextHighlightSegment) => void;
   /** Deprecated optional override kept for backwards prop compatibility. */
   forceFallback?: boolean;
+  /** Optional UTF-16 ranges of structurally detached initial Waw prefixes for CSS-only visual separation. */
+  wawPrefixRanges?: WawVisualSplitRange[];
 }
 
 /**
@@ -54,6 +60,7 @@ export const HighlightedQuranText: React.FC<HighlightedQuranTextProps> = ({
   getMarkClassName,
   getMarkTitle,
   onMarkClick,
+  wawPrefixRanges,
 }) => {
   const hostRef = useRef<HTMLSpanElement | null>(null);
   const textHostRef = useRef<HTMLSpanElement | null>(null);
@@ -115,6 +122,16 @@ export const HighlightedQuranText: React.FC<HighlightedQuranTextProps> = ({
     setHighlightRects(prev => (areHighlightRectsEqual(prev, nextRects) ? prev : nextRects));
   }, [hasMatches, layeredSegments, resolveSegmentClass]);
 
+  const wawRangesKey = useMemo(() => {
+    if (!wawPrefixRanges || wawPrefixRanges.length === 0) return '';
+    return wawPrefixRanges.map(r => `${r.start}-${r.end}`).join(',');
+  }, [wawPrefixRanges]);
+
+  const visualChunks = useMemo(() => {
+    if (!wawPrefixRanges || wawPrefixRanges.length === 0) return null;
+    return buildWawVisualChunks(text, wawPrefixRanges);
+  }, [text, wawPrefixRanges]);
+
   // Synchronously measure & update background rects before browser paint
   useLayoutEffect(() => {
     if (!hasMatches) {
@@ -122,7 +139,7 @@ export const HighlightedQuranText: React.FC<HighlightedQuranTextProps> = ({
       return;
     }
     recomputeHighlightRects();
-  }, [hasMatches, text, recomputeHighlightRects]);
+  }, [hasMatches, text, wawRangesKey, recomputeHighlightRects]);
 
   // Subscribe to shared multiplexed resize, font-scale, theme, riwaya & wrap observer hub
   useEffect(() => {
@@ -248,7 +265,25 @@ export const HighlightedQuranText: React.FC<HighlightedQuranTextProps> = ({
           </span>
         </>
       )}
-      <span ref={textHostRef}>{text}</span>
+      <span ref={textHostRef}>
+        {visualChunks
+          ? visualChunks.map((chunk) =>
+              chunk.isWawPrefix ? (
+                <span
+                  key={`${chunk.start}-${chunk.end}`}
+                  data-waw-prefix="true"
+                  className="me-[0.18em] text-[#1A5C5C] dark:text-[#C5A16A]"
+                >
+                  {chunk.text}
+                </span>
+              ) : (
+                <React.Fragment key={`${chunk.start}-${chunk.end}`}>
+                  {chunk.text}
+                </React.Fragment>
+              )
+            )
+          : text}
+      </span>
     </span>
   );
 };
