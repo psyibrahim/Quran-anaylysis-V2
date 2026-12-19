@@ -13,7 +13,7 @@ import {
   SearchOptions,
   SearchResultSet,
 } from './types';
-import { getSharedSearchEngine } from './searchEngine';
+import { getFullUniquePositionCounts, getSharedSearchEngine } from './searchEngine';
 import { extractLexicalSurfaceSpan } from './searchResultGrouping';
 
 export interface PhysicalSpanLike {
@@ -182,21 +182,35 @@ export function aggregateSearchResultSet(
   options?: SpanDeduplicationOptions
 ): CentralAggregatedQueryResult {
   const align = options?.alignToTokenBounds ?? false;
-  // uniquePositionsCount (both per-item and overall) is derived from the returned matches arrays
-  const items: CentralQueryElementSummary[] = resultSet.termResults.map((tr, idx) => ({
-    termIndex: tr.termIndex ?? idx,
-    term: tr.term,
-    kind: tr.kind,
-    totalMatches: tr.totalMatches,
-    uniquePositionsCount: countUniquePhysicalSpans(tr.matches, { alignToTokenBounds: align }),
-    uniqueAyahsCount: tr.uniqueAyahsCount,
-    matches: tr.matches,
-    variants: tr.variants,
-  }));
+  const fullCounts = getFullUniquePositionCounts(resultSet);
 
-  const uniquePositionsCount = countUniquePhysicalSpans(resultSet.matches, {
-    alignToTokenBounds: align,
+  const items: CentralQueryElementSummary[] = resultSet.termResults.map((tr, idx) => {
+    const termIndex = tr.termIndex ?? idx;
+    const precomputed = fullCounts
+      ? (align
+          ? fullCounts.byTermTokenAligned.get(termIndex)
+          : fullCounts.byTermRaw.get(termIndex))
+      : undefined;
+    return {
+      termIndex,
+      term: tr.term,
+      kind: tr.kind,
+      totalMatches: tr.totalMatches,
+      uniquePositionsCount:
+        precomputed ?? countUniquePhysicalSpans(tr.matches, { alignToTokenBounds: align }),
+      uniqueAyahsCount: tr.uniqueAyahsCount,
+      matches: tr.matches,
+      variants: tr.variants,
+    };
   });
+
+  const uniquePositionsCount =
+    (fullCounts
+      ? (align ? fullCounts.overallTokenAligned : fullCounts.overallRaw)
+      : undefined) ??
+    countUniquePhysicalSpans(resultSet.matches, {
+      alignToTokenBounds: align,
+    });
 
   return {
     query: resultSet.query,

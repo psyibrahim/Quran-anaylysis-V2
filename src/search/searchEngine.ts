@@ -20,7 +20,7 @@ import {
   SearchResultSet,
   TermSearchResult,
 } from './types';
-import { tokenizeAyah } from './tokenizer';
+import { mapWhitespaceTokens, tokenizeAyah } from './tokenizer';
 import { OffsetProvenanceBuilder } from './offsetMapping';
 import {
   createOrthographicQueryMatcher,
@@ -694,7 +694,7 @@ export class UnifiedQuranSearchEngine {
       }));
     }
 
-    return {
+    const resultSet: SearchResultSet = {
       query,
       parsedQuery,
       mode,
@@ -705,7 +705,110 @@ export class UnifiedQuranSearchEngine {
       termResults: returnedTermResults,
       executionTimeMs: performance.now() - t0,
     };
+
+    if (maxReturned !== undefined && maxReturned < allMatches.length) {
+      const wsTokensCache = new Map<string, ReturnType<typeof mapWhitespaceTokens>>();
+      const byTermRaw = new Map<number, number>();
+      const byTermTokenAligned = new Map<number, number>();
+      for (let i = 0; i < termResults.length; i++) {
+        const tr = termResults[i];
+        const termIdx = tr.termIndex ?? i;
+        byTermRaw.set(termIdx, countUniquePhysicalIntervals(tr.matches, false, wsTokensCache));
+        byTermTokenAligned.set(
+          termIdx,
+          countUniquePhysicalIntervals(tr.matches, true, wsTokensCache)
+        );
+      }
+      fullUniquePositionCountsMap.set(resultSet, {
+        overallRaw: countUniquePhysicalIntervals(allMatches, false, wsTokensCache),
+        overallTokenAligned: countUniquePhysicalIntervals(allMatches, true, wsTokensCache),
+        byTermRaw,
+        byTermTokenAligned,
+      });
+    }
+
+    return resultSet;
   }
+}
+
+export interface FullUniquePositionCounts {
+  readonly overallRaw: number;
+  readonly overallTokenAligned: number;
+  readonly byTermRaw: ReadonlyMap<number, number>;
+  readonly byTermTokenAligned: ReadonlyMap<number, number>;
+}
+
+const fullUniquePositionCountsMap = new WeakMap<SearchResultSet, FullUniquePositionCounts>();
+
+const FULL_SPAN_WAQF_CONTROL_REGEX = /[\u06D6-\u06DC\u06DE-\u06E0\u06E9\uFEFF\u200E\u200F]/g;
+
+function hasNonControlContent(text: string): boolean {
+  return text.replace(FULL_SPAN_WAQF_CONTROL_REGEX, '').trim().length > 0;
+}
+
+function countUniquePhysicalIntervals(
+  spans: readonly MatchProvenance[],
+  alignToTokenBounds: boolean,
+  wsTokensCache: Map<string, ReturnType<typeof mapWhitespaceTokens>>
+): number {
+  if (spans.length === 0) return 0;
+
+  const byAyah = new Map<string, Array<{ start: number; end: number }>>();
+  for (const span of spans) {
+    const key = `${span.surahNumber}:${span.ayahNumber}`;
+    let start = span.rawMatchStart;
+    let end = span.rawMatchEnd;
+
+    if (alignToTokenBounds && span.rawAyahText) {
+      let wsTokens = wsTokensCache.get(key);
+      if (!wsTokens) {
+        wsTokens = mapWhitespaceTokens(span.rawAyahText);
+        wsTokensCache.set(key, wsTokens);
+      }
+      let firstStart = -1;
+      let lastEnd = -1;
+      for (const tok of wsTokens) {
+        if (tok.startOffset < span.rawMatchEnd && tok.endOffset > span.rawMatchStart) {
+          if (hasNonControlContent(tok.text)) {
+            if (firstStart === -1) firstStart = tok.startOffset;
+            lastEnd = tok.endOffset;
+          }
+        }
+      }
+      if (firstStart !== -1) {
+        start = firstStart;
+        end = lastEnd;
+      }
+    }
+
+    let list = byAyah.get(key);
+    if (!list) {
+      list = [];
+      byAyah.set(key, list);
+    }
+    list.push({ start, end });
+  }
+
+  let uniqueCount = 0;
+  for (const intervals of byAyah.values()) {
+    intervals.sort((a, b) => a.start - b.start || b.end - a.end);
+    let currentEnd = -1;
+    for (const iv of intervals) {
+      if (currentEnd === -1 || iv.start >= currentEnd) {
+        uniqueCount++;
+        currentEnd = iv.end;
+      } else if (iv.end > currentEnd) {
+        currentEnd = iv.end;
+      }
+    }
+  }
+  return uniqueCount;
+}
+
+export function getFullUniquePositionCounts(
+  resultSet: SearchResultSet
+): FullUniquePositionCounts | undefined {
+  return fullUniquePositionCountsMap.get(resultSet);
 }
 
 let sharedEngine: UnifiedQuranSearchEngine | null = null;
