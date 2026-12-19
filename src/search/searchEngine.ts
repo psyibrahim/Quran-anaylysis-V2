@@ -96,13 +96,13 @@ export function resetGlobalDotlessSearchConfig(): void {
   globalDotlessSearchConfig = { ...DEFAULT_GLOBAL_DOTLESS_SEARCH_CONFIG };
 }
 
-interface ResolvedDotlessMatchConfig {
+export interface ResolvedDotlessMatchConfig {
   dotlessMatchMode: StandardsDotlessMatchMode;
   standaloneHamzaMode: StandardsStandaloneHamzaMode;
   profile: StatisticalStandardProfile;
 }
 
-function resolveEffectiveDotlessSearch(
+export function resolveEffectiveDotlessSearch(
   dotlessSearch?: boolean | CentralDotlessSearchOptions
 ): ResolvedDotlessMatchConfig | null {
   const activeProfile =

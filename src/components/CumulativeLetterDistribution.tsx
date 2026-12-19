@@ -472,7 +472,7 @@ export const CumulativeLetterDistribution: React.FC<CumulativeLetterDistribution
     const engine = getSharedSearchEngine();
     return mushafAccumulationData.filter(item => {
       if (surahSearchQuery.trim()) {
-        const matchName = engine.isTextMatch(item.rawName, surahSearchQuery, { mode: 'orthographic' });
+        const matchName = engine.isTextMatch(item.rawName, surahSearchQuery, { mode: 'orthographic', dotlessSearch: false });
         const matchNum = surahSearchParsed.terms.some(t => String(item.number) === t);
         if (!matchName && !matchNum) return false;
       }

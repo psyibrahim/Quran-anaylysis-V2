@@ -216,7 +216,7 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
       if (filterType !== 'all' && s.revelationType !== filterType) return false;
       if (search.trim()) {
         const query = search.trim().toLowerCase();
-        const matchesName = searchEngine.isTextMatch(s.name, search, { mode: 'orthographic' }) || (s.englishName && matrixSearchParsed.terms.some(t => s.englishName!.toLowerCase().includes(t.toLowerCase())));
+        const matchesName = searchEngine.isTextMatch(s.name, search, { mode: 'orthographic', dotlessSearch: false }) || (s.englishName && matrixSearchParsed.terms.some(t => s.englishName!.toLowerCase().includes(t.toLowerCase())));
         const matchesNum = matrixSearchParsed.terms.some(t => s.number.toString() === t.trim());
         if (!matchesName && !matchesNum) return false;
       }

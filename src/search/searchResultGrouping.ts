@@ -6,6 +6,7 @@
  */
 
 import {
+  CentralDotlessSearchOptions,
   MatchProvenance,
   MushafRasmRulesConfig,
   OrthographicRulesConfig,
@@ -13,6 +14,8 @@ import {
   SearchBoundaryMode,
   SearchMode,
 } from './types';
+import { resolveEffectiveDotlessSearch } from './searchEngine';
+import { findStandardsMatchesInText } from '../utils/standardsSearchEngine';
 import { mapWhitespaceTokens } from './tokenizer';
 import {
   createOrthographicQueryMatcher,
@@ -46,7 +49,13 @@ export type MatchReasonId =
   | 'rasm_unify_alef'
   | 'rasm_unify_hamza_seats'
   | 'rasm_unify_alif_maqsura'
-  | 'rasm_unify_taa';
+  | 'rasm_unify_taa'
+  | 'dotless_exact'
+  | 'dotless_dots_folded'
+  | 'dotless_noon_folded'
+  | 'dotless_dagger_alif_ignored'
+  | 'dotless_hamza_or_alef_folded'
+  | 'dotless_diacritics_ignored';
 
 export interface MatchClassification {
   scope: 'whole_word' | 'partial_word';
@@ -188,7 +197,73 @@ const REASON_LABELS: Record<MatchReasonId, string> = {
   rasm_unify_hamza_seats: 'رسم المصحف: توحيد كراسي الهمزة',
   rasm_unify_alif_maqsura: 'رسم المصحف: توحيد الألف المقصورة مع الألف (ى ↔ ا)',
   rasm_unify_taa: 'رسم المصحف: توحيد التاء المفتوحة والمربوطة (ت ↔ ة)',
+  dotless_exact: 'تطابق بلا تنقيط مباشر',
+  dotless_dots_folded: 'تجريد النقاط وتوحيد الرسم',
+  dotless_noon_folded: 'توحيد النون في الرسم بلا تنقيط',
+  dotless_dagger_alif_ignored: 'تجاهل الألف الخنجرية (ـٰ)',
+  dotless_hamza_or_alef_folded: 'توحيد الألف والهمزة في الرسم بلا تنقيط',
+  dotless_diacritics_ignored: 'تجاهل التشكيل والضبط',
 };
+
+const DOTLESS_MARKS_REGEX = /[\u0610-\u061A\u0640\u064B-\u065F\u0670\u06D6-\u06ED]/g;
+const DOTLESS_DAGGER_ALIF_REGEX = /\u0670/;
+const DOTLESS_NOON_REGEX = /[نں]/;
+const DOTLESS_ALEF_HAMZA_REGEX = /[اأإآٱءؤئ]/;
+
+function stripMarksForDotlessDiff(text: string): string {
+  return text.replace(DOTLESS_MARKS_REGEX, '');
+}
+
+function classifyDotlessMatchReasons(cleanMatched: string, cleanQuery: string): MatchReasonId[] {
+  const reasonIds: MatchReasonId[] = [];
+  if (cleanMatched === cleanQuery) {
+    return ['dotless_exact'];
+  }
+
+  const matchedHasDagger = DOTLESS_DAGGER_ALIF_REGEX.test(cleanMatched);
+  const queryHasDagger = DOTLESS_DAGGER_ALIF_REGEX.test(cleanQuery);
+  if (matchedHasDagger && !queryHasDagger) {
+    reasonIds.push('dotless_dagger_alif_ignored');
+  }
+
+  const bareMatched = stripMarksForDotlessDiff(cleanMatched);
+  const bareQuery = stripMarksForDotlessDiff(cleanQuery);
+
+  if (bareMatched !== bareQuery) {
+    const matchedHasAlefHamza = DOTLESS_ALEF_HAMZA_REGEX.test(bareMatched);
+    const queryHasAlefHamza = DOTLESS_ALEF_HAMZA_REGEX.test(bareQuery);
+    const sameNoonSkeleton =
+      DOTLESS_NOON_REGEX.test(bareMatched) !== DOTLESS_NOON_REGEX.test(bareQuery) ||
+      (DOTLESS_NOON_REGEX.test(bareMatched) && bareMatched.includes('ن') !== bareQuery.includes('ن')) ||
+      (DOTLESS_NOON_REGEX.test(bareQuery) && bareMatched.includes('ں') !== bareQuery.includes('ں'));
+
+    if (sameNoonSkeleton) {
+      reasonIds.push('dotless_noon_folded');
+    }
+    if (matchedHasAlefHamza || queryHasAlefHamza) {
+      const stripAlefHamza = (s: string) => s.replace(/[اأإآٱءؤئ]/g, 'ا');
+      const stripAlefHamzaAndNoon = (s: string) =>
+        stripAlefHamza(s).replace(/[نں]/g, 'ن');
+      if (stripAlefHamza(bareMatched) === stripAlefHamza(bareQuery)) {
+        reasonIds.push('dotless_hamza_or_alef_folded');
+      } else if (stripAlefHamzaAndNoon(bareMatched) !== stripAlefHamzaAndNoon(bareQuery)) {
+        reasonIds.push('dotless_dots_folded');
+      }
+    } else if (
+      bareMatched.replace(/[نں]/g, 'ن') !== bareQuery.replace(/[نں]/g, 'ن')
+    ) {
+      reasonIds.push('dotless_dots_folded');
+    }
+  } else if (cleanMatched !== cleanQuery && !matchedHasDagger) {
+    reasonIds.push('dotless_diacritics_ignored');
+  }
+
+  if (reasonIds.length === 0) {
+    reasonIds.push('dotless_diacritics_ignored');
+  }
+
+  return reasonIds;
+}
 
 const RASM_ABLATABLE_RULES: Array<{
   key: Exclude<keyof MushafRasmRulesConfig, 'matchScope'>;
@@ -221,11 +296,28 @@ export function classifyMatchWithEngine(
   mode: SearchMode,
   orthographicRules?: Partial<OrthographicRulesConfig>,
   mushafRasmRules?: Partial<MushafRasmRulesConfig>,
-  boundaryMode?: SearchBoundaryMode
+  boundaryMode?: SearchBoundaryMode,
+  dotlessSearch?: boolean | CentralDotlessSearchOptions
 ): MatchClassification {
   const cleanMatched = stripWaqfAndControlMarks(match.matchedSlice);
   const cleanQuery = stripWaqfAndControlMarks(match.query);
   const effectiveBoundaryMode: SearchBoundaryMode = boundaryMode ?? 'none';
+
+  const effectiveDotless = resolveEffectiveDotlessSearch(dotlessSearch);
+  if (effectiveDotless) {
+    const bareFull = stripMarksForDotlessDiff(surfaceSpan.surfaceForm).replace(/\s+/g, '');
+    const bareMatched = stripMarksForDotlessDiff(cleanMatched).replace(/\s+/g, '');
+    const isWholeWord =
+      (effectiveBoundaryMode === 'whole_word') ||
+      (bareFull.length > 0 && bareFull === bareMatched);
+    const reasonIds = classifyDotlessMatchReasons(cleanMatched, cleanQuery);
+    return {
+      scope: isWholeWord ? 'whole_word' : 'partial_word',
+      scopeLabel: isWholeWord ? 'بلا تنقيط · كلمة كاملة' : 'بلا تنقيط · جزء من كلمة',
+      reasonIds,
+      reasonLabels: reasonIds.map(id => REASON_LABELS[id]),
+    };
+  }
 
   if (mode === 'mushaf_rasm') {
     const fullClusters = decomposeRasmClusters(surfaceSpan.surfaceForm);
@@ -489,6 +581,7 @@ export interface GroupAndClassifyInput {
   excludedOccurrenceIds?: Set<string>;
   sortBy?: ResultsSortBy;
   filterText?: string;
+  dotlessSearch?: boolean | CentralDotlessSearchOptions;
 }
 
 const ARABIC_COLLATOR = new Intl.Collator('ar', { sensitivity: 'base' });
@@ -497,6 +590,7 @@ export interface SurfaceFormFilterOptions {
   mode: SearchMode;
   orthographicRules?: Partial<OrthographicRulesConfig>;
   mushafRasmRules?: Partial<MushafRasmRulesConfig>;
+  dotlessSearch?: boolean | CentralDotlessSearchOptions;
 }
 
 /**
@@ -512,6 +606,32 @@ export function matchesSurfaceFormFilter(
   if (parsed.kind === 'empty') return true;
   if (parsed.kind === 'invalid') return false;
   if (!surfaceForm) return false;
+
+  const effectiveDotless = resolveEffectiveDotlessSearch(options.dotlessSearch);
+  if (effectiveDotless) {
+    const scopeWholeWord =
+      options.mode === 'mushaf_rasm'
+        ? options.mushafRasmRules?.matchScope === 'whole_word'
+        : options.orthographicRules?.matchScope === 'whole_word';
+    return parsed.terms.some((term, termIndex) => {
+      const parsedBoundary: SearchBoundaryMode =
+        parsed.parsedTerms?.[termIndex]?.boundaryMode ??
+        parsed.termBoundaryModes?.[termIndex] ??
+        parsed.boundaryMode ??
+        (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
+      const boundaryMode: SearchBoundaryMode = scopeWholeWord
+        ? 'whole_word'
+        : parsedBoundary;
+      return (
+        findStandardsMatchesInText(surfaceForm, term, effectiveDotless.profile, {
+          boundaryMode,
+          forceDotless: true,
+          dotlessMatchMode: effectiveDotless.dotlessMatchMode,
+          standaloneHamzaMode: effectiveDotless.standaloneHamzaMode,
+        }).length > 0
+      );
+    });
+  }
 
   if (options.mode === 'mushaf_rasm') {
     const targetClusters = decomposeRasmClusters(surfaceForm);
@@ -576,8 +696,13 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
     excludedOccurrenceIds = new Set<string>(),
     sortBy = 'frequency_desc',
     filterText = '',
+    dotlessSearch,
   } = input;
 
+  const effectiveDotless = resolveEffectiveDotlessSearch(dotlessSearch);
+  const dotlessKey = effectiveDotless
+    ? `dotless:${effectiveDotless.dotlessMatchMode}:${effectiveDotless.standaloneHamzaMode}`
+    : 'dotted';
   const effectiveBoundaryMode: SearchBoundaryMode = boundaryMode ?? 'none';
   const classificationCache = new Map<string, MatchClassification>();
   const formBuckets = new Map<string, ClassifiedOccurrence[]>();
@@ -596,7 +721,7 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
     const termIndex = typeof match.termIndex === 'number' ? match.termIndex : 0;
     const matchBoundaryMode: SearchBoundaryMode =
       termBoundaryModes?.[termIndex] ?? effectiveBoundaryMode;
-    const cacheKey = `${surfaceSpan.surfaceForm}|${match.matchedSlice}|${match.query}|${matchBoundaryMode}`;
+    const cacheKey = `${dotlessKey}|${surfaceSpan.surfaceForm}|${match.matchedSlice}|${match.query}|${matchBoundaryMode}`;
     let classification = classificationCache.get(cacheKey);
     if (!classification) {
       classification = classifyMatchWithEngine(
@@ -605,7 +730,8 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
         mode,
         orthographicRules,
         mushafRasmRules,
-        matchBoundaryMode
+        matchBoundaryMode,
+        dotlessSearch
       );
       classificationCache.set(cacheKey, classification);
     }
@@ -682,8 +808,11 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
     let scopeSummaryLabel = occurrences[0].classification.scopeLabel;
     if (wholeCount > 0 && partialCount > 0) {
       primaryScope = 'mixed';
-      scopeSummaryLabel =
-        mode === 'mushaf_rasm' ? 'رسم المصحف · كامل وجزئي' : 'تطابق كامل وجزئي';
+      scopeSummaryLabel = effectiveDotless
+        ? 'بلا تنقيط · كامل وجزئي'
+        : mode === 'mushaf_rasm'
+          ? 'رسم المصحف · كامل وجزئي'
+          : 'تطابق كامل وجزئي';
     } else if (partialCount > 0) {
       primaryScope = 'partial_word';
     }
@@ -732,6 +861,7 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
           mode,
           orthographicRules,
           mushafRasmRules,
+          dotlessSearch,
         })
       )
     : allGroups;

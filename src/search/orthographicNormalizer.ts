@@ -471,10 +471,14 @@ function normalizeTokenIntoBuilder(
         mergedMask |= getDiacriticBitMask(mCh);
         nextIdx++;
       }
+      const isBareInternalAlif =
+        nextIdx < tokEnd &&
+        rawText[nextIdx] === 'ا' &&
+        /[\u0621-\u064A\u0671\u06D2]/.test(rawText.slice(nextIdx + 1, tokEnd));
       if (
         nextIdx < tokEnd &&
         (rawText[nextIdx] === '\u0670' ||
-          (rawText[nextIdx] === 'ا' && hasMaddaCarrierMark))
+          (rawText[nextIdx] === 'ا' && (hasMaddaCarrierMark || isBareInternalAlif)))
       ) {
         const emitted = rules.unifyAlef ? 'ا' : 'آ';
         builder.append(emitted, i, nextIdx + 1, mergedMask);

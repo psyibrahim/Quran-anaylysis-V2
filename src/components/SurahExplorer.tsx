@@ -179,7 +179,7 @@ const SurahExplorerComponent: React.FC<SurahExplorerProps> = ({
             if (!/^\d+$/.test(cleaned)) return false;
             return s.number === parseInt(cleaned, 10);
           });
-          const matchName = getSharedSearchEngine().isTextMatch(s.name, activeSearchTerm, { mode: 'orthographic' });
+          const matchName = getSharedSearchEngine().isTextMatch(s.name, activeSearchTerm, { mode: 'orthographic', dotlessSearch: false });
           const matchEnglish = terms.some(t => normEnglish.includes(t.toLowerCase()));
 
           matchSearch = matchNumber || matchName || matchEnglish;

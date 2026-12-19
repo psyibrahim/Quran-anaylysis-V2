@@ -1017,7 +1017,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
       const engine = getSharedSearchEngine();
       const numericTerms = surahSearchParsed.terms.filter(t => /^\d+$/.test(t));
       rows = rows.filter(r =>
-        engine.isTextMatch(r.surahName, surahSearchQuery, { mode: 'orthographic' }) ||
+        engine.isTextMatch(r.surahName, surahSearchQuery, { mode: 'orthographic', dotlessSearch: false }) ||
         numericTerms.some(numStr => r.surahNumber.toString() === numStr)
       );
     }

@@ -107,9 +107,31 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     setReadingMode
   } = useQuranCorpus();
 
-  const { activeProfile, dotlessSearchPrefs, setSearchDotsMode } = useStatisticalStandards();
+  const { activeProfile, dotlessSearchPrefs, setSearchDotsMode, setDotlessMatchMode } = useStatisticalStandards();
   const isDotlessStandardActive = isDotlessCategoriesStandardActive(activeProfile);
   const isDotlessSearchEnabled = dotlessSearchPrefs.searchDotsMode === 'dotless';
+
+  const readerDotlessSearchOption = useMemo(
+    () =>
+      isDotlessSearchEnabled
+        ? {
+            enabled: true as const,
+            dotlessMatchMode: isDotlessStandardActive
+              ? dotlessSearchPrefs.dotlessMatchMode
+              : ('reader_dotless' as const),
+            standaloneHamzaMode: 'distinct' as const,
+          }
+        : false,
+    [isDotlessSearchEnabled, isDotlessStandardActive, dotlessSearchPrefs.dotlessMatchMode]
+  );
+
+  const readerDotlessNoonLabel = useMemo(() => {
+    if (!isDotlessSearchEnabled) return '';
+    if (!isDotlessStandardActive) return 'رسم القارئ';
+    if (dotlessSearchPrefs.dotlessMatchMode === 'merged_noon') return 'دمج شامل';
+    if (dotlessSearchPrefs.dotlessMatchMode === 'category') return 'فئات العد';
+    return 'رسم القارئ';
+  }, [isDotlessSearchEnabled, isDotlessStandardActive, dotlessSearchPrefs.dotlessMatchMode]);
 
   const [dotlessEnabled, setDotlessEnabled] = useState<boolean>(() => {
     if (!isDotlessCategoriesStandardActive(activeProfile)) return false;
@@ -545,6 +567,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       excludedOccurrenceIds,
       sortBy: resultsSortBy,
       filterText: resultsFilterText,
+      dotlessSearch: readerDotlessSearchOption,
     });
 
     if (!rawTrimmed || /^\d+$/.test(rawTrimmed)) {
@@ -583,15 +606,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       surahFilter: searchScope === 'surah' ? [selectedReaderSurah] : undefined,
       orthographicRules: unifiedSearch.orthographicRules,
       mushafRasmRules: unifiedSearch.mushafRasmRules,
-      dotlessSearch: isDotlessSearchEnabled
-        ? {
-            enabled: true,
-            dotlessMatchMode: isDotlessStandardActive
-              ? dotlessSearchPrefs.dotlessMatchMode
-              : 'reader_dotless',
-            standaloneHamzaMode: 'distinct',
-          }
-        : false,
+      dotlessSearch: readerDotlessSearchOption,
     });
     const termResults = res.termResults;
     const rawMatches = res.matches;
@@ -619,6 +634,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       excludedOccurrenceIds,
       sortBy: resultsSortBy,
       filterText: resultsFilterText,
+      dotlessSearch: readerDotlessSearchOption,
     });
 
     // Build active verse highlight spans strictly for the currently displayed surah,
@@ -646,6 +662,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
           excludedOccurrenceIds,
           sortBy: resultsSortBy,
           filterText: '',
+          dotlessSearch: readerDotlessSearchOption,
         })
       : groupedSummary;
 
@@ -702,10 +719,8 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     excludedOccurrenceIds,
     resultsSortBy,
     resultsFilterText,
-    isDotlessSearchEnabled,
-    isDotlessStandardActive,
+    readerDotlessSearchOption,
     isDotlessSearchEnabled ? activeProfile.hash : '',
-    dotlessSearchPrefs.dotlessMatchMode,
   ]);
 
   const ayahMatchSpansMap = readerSearchData.spansMap;
@@ -1891,7 +1906,11 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                   handleExecuteSearch();
                 }
               }}
-              placeholder="بحث في ألفاظ السورة (مثال: محمد / عيسى / ذلك الكتاب)"
+              placeholder={
+                searchScope === 'quran'
+                  ? 'بحث في كامل القرآن الكريم (مثال: محمد / عيسى / ذلك الكتاب)'
+                  : 'بحث في ألفاظ السورة (مثال: محمد / عيسى / ذلك الكتاب)'
+              }
               title="بحث بكلمة مفردة، عبارة متتابعة، أو كلمات مستقلة مفصولة بـ /"
               className="flex-1 min-w-0 bg-transparent py-2 px-2 text-xs text-[#0F1419] dark:text-[#F4F0E7] placeholder:text-[#7B8885] focus:outline-none"
               dir="rtl"
@@ -1943,6 +1962,28 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
           compact={true}
         />
 
+        {isDotlessSearchEnabled && isDotlessStandardActive && (
+          <div
+            data-testid="reader-dotless-match-mode-control"
+            className="flex flex-wrap items-center gap-2 pt-1"
+            dir="rtl"
+          >
+            <span className="text-[11px] font-bold text-[#53605E] dark:text-[#B7C1BC] whitespace-nowrap font-sans-arabic">
+              نمط النون:
+            </span>
+            <SegmentedControl<'reader_dotless' | 'merged_noon' | 'category'>
+              size="sm"
+              value={dotlessSearchPrefs.dotlessMatchMode}
+              onChange={(val) => setDotlessMatchMode(val)}
+              options={[
+                { value: 'reader_dotless', label: 'رسم القارئ' },
+                { value: 'merged_noon', label: 'دمج شامل' },
+                { value: 'category', label: 'فئات العد' },
+              ]}
+            />
+          </div>
+        )}
+
         {activeSearchQuery.trim() && (
           <div className="pt-2 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 space-y-2 text-xs text-[#0F1419] dark:text-[#F4F0E7]">
             {readerSearchData.parsedQuery?.kind === 'invalid' ? (
@@ -1961,6 +2002,14 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#B8935F]" />
+                    {isDotlessSearchEnabled && (
+                      <span
+                        data-testid="reader-dotless-status-badge"
+                        className="px-2 py-0.5 rounded-[4px] bg-[#1A5C5C]/12 dark:bg-[#2B7470]/25 text-[#1A5C5C] dark:text-[#C5A16A] border border-[#1A5C5C]/25 text-[10px] font-bold"
+                      >
+                        بلا تنقيط · {readerDotlessNoonLabel}
+                      </span>
+                    )}
                     {readerSearchData.parsedQuery?.kind === 'phrase' && (
                       <span className="px-2 py-0.5 rounded-[4px] bg-[#1A5C5C]/12 dark:bg-[#2B7470]/25 text-[#1A5C5C] dark:text-[#C5A16A] border border-[#1A5C5C]/25 text-[10px] font-bold">
                         عبارة متتابعة
@@ -2134,6 +2183,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                 parsedQuery={readerSearchData.parsedQuery}
                 unifiedSearch={unifiedSearch}
                 searchMode={unifiedSearch.searchMode}
+                dotlessSearch={readerDotlessSearchOption}
                 reading={activeReading}
                 searchScope={searchScope}
                 onSearchScopeChange={setSearchScope}
@@ -2858,6 +2908,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
               parsedQuery={readerSearchData.parsedQuery}
               unifiedSearch={unifiedSearch}
               searchMode={unifiedSearch.searchMode}
+              dotlessSearch={readerDotlessSearchOption}
               reading={activeReading}
               searchScope={searchScope}
               onSearchScopeChange={setSearchScope}

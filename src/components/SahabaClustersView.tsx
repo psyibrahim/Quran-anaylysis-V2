@@ -175,7 +175,7 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
     if (drawerSearchParsed.kind === 'invalid') return [];
     const engine = getSharedSearchEngine();
     return baseList.filter(s =>
-      engine.isTextMatch(s.name, drawerSurahQuery, { mode: 'orthographic' }) ||
+      engine.isTextMatch(s.name, drawerSurahQuery, { mode: 'orthographic', dotlessSearch: false }) ||
       drawerSearchParsed.terms.some(t => s.englishName.toLowerCase().includes(t.toLowerCase()) || s.number.toString() === t)
     );
   }, [inspectedCluster, surahs, drawerSurahQuery, drawerSearchParsed]);

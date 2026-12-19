@@ -110,7 +110,7 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
     const engine = getSharedSearchEngine();
     return globalLexicon.surahRankings.filter(item => {
       return atlasSearch.trim() === '' ||
-        engine.isTextMatch(item.surahName, atlasSearch, { mode: 'orthographic' }) ||
+        engine.isTextMatch(item.surahName, atlasSearch, { mode: 'orthographic', dotlessSearch: false }) ||
         atlasSearchParsed.terms.some(t => item.surahNumber.toString() === t);
     });
   }, [globalLexicon, atlasSearch, atlasSearchParsed]);

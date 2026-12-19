@@ -1558,7 +1558,7 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
                     const name = letterStats.letterNames[l] || l;
                     if (alphabetSearch.trim()) {
                       if (parseSearchQuery(alphabetSearch).kind === 'invalid') return false;
-                      if (!getSharedSearchEngine().isTextMatch(l, alphabetSearch, { mode: 'orthographic' }) && !getSharedSearchEngine().isTextMatch(name, alphabetSearch, { mode: 'orthographic' })) return false;
+                      if (!getSharedSearchEngine().isTextMatch(l, alphabetSearch, { mode: 'orthographic', dotlessSearch: false }) && !getSharedSearchEngine().isTextMatch(name, alphabetSearch, { mode: 'orthographic', dotlessSearch: false })) return false;
                     }
                     if (alphabetQuickLetter && l !== alphabetQuickLetter) return false;
                     const stat = dynamicLetterStats[l];
@@ -1638,7 +1638,7 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
                   const trimmedSearch = alphabetSearch.trim();
                   const matchesSearch = !trimmedSearch || (
                     parseSearchQuery(alphabetSearch).kind !== 'invalid' &&
-                    (getSharedSearchEngine().isTextMatch(l, alphabetSearch, { mode: 'orthographic' }) || getSharedSearchEngine().isTextMatch(name, alphabetSearch, { mode: 'orthographic' }))
+                    (getSharedSearchEngine().isTextMatch(l, alphabetSearch, { mode: 'orthographic', dotlessSearch: false }) || getSharedSearchEngine().isTextMatch(name, alphabetSearch, { mode: 'orthographic', dotlessSearch: false }))
                   );
                   if (!matchesSearch) return false;
                   if (alphabetQuickLetter && l !== alphabetQuickLetter) return false;
@@ -1928,7 +1928,7 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
                         const trimmedSearch = alphabetSearch.trim();
                         const matchesSearch = !trimmedSearch || (
                           parseSearchQuery(alphabetSearch).kind !== 'invalid' &&
-                          (getSharedSearchEngine().isTextMatch(l, alphabetSearch, { mode: 'orthographic' }) || getSharedSearchEngine().isTextMatch(name, alphabetSearch, { mode: 'orthographic' }))
+                          (getSharedSearchEngine().isTextMatch(l, alphabetSearch, { mode: 'orthographic', dotlessSearch: false }) || getSharedSearchEngine().isTextMatch(name, alphabetSearch, { mode: 'orthographic', dotlessSearch: false }))
                         );
                         if (!matchesSearch) return false;
                         if (alphabetQuickLetter && l !== alphabetQuickLetter) return false;

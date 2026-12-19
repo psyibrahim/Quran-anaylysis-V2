@@ -23,10 +23,12 @@ import {
   ResultsSortBy,
 } from '../../search/searchResultGrouping';
 import {
+  CentralDotlessSearchOptions,
   MushafRasmRulesConfig,
   OrthographicRulesConfig,
   ParsedSearchQuery,
   QuranReading,
+  resolveEffectiveDotlessSearch,
   resolveMushafRasmRules,
   resolveOrthographicRules,
   SearchMode,
@@ -34,6 +36,8 @@ import {
   serializeRulesSignature,
 } from '../../search';
 import { useUnifiedSearchState } from '../../hooks/useUnifiedSearchState';
+import { useSafeStatisticalStandards } from '../../context/StatisticalStandardsContext';
+import { isDotlessCategoriesStandardActive } from '../../utils/dotlessDisplay';
 import { formatSurahName } from '../../utils/arabic';
 import { HighlightedQuranText } from './HighlightedQuranText';
 
@@ -125,6 +129,7 @@ interface SearchResultsSidebarPanelProps {
   searchMode?: SearchMode;
   orthographicRules?: Partial<OrthographicRulesConfig>;
   mushafRasmRules?: Partial<MushafRasmRulesConfig>;
+  dotlessSearch?: boolean | CentralDotlessSearchOptions;
   reading: QuranReading;
   searchScope: SearchScopeMode;
   onSearchScopeChange: (scope: SearchScopeMode) => void;
@@ -162,6 +167,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
   searchMode,
   orthographicRules,
   mushafRasmRules,
+  dotlessSearch,
   reading,
   searchScope,
   onSearchScopeChange,
@@ -203,6 +209,29 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
     externalUnifiedSearch?.mushafRasmRules ??
     mushafRasmRules ??
     resolvedUnifiedSearch.mushafRasmRules;
+  const standards = useSafeStatisticalStandards();
+  const activeDotlessSearch = useMemo<boolean | CentralDotlessSearchOptions | undefined>(() => {
+    if (dotlessSearch !== undefined) return dotlessSearch;
+    if (!standards) return undefined;
+    if (standards.dotlessSearchPrefs.searchDotsMode === 'dotless') {
+      const isDotlessStandard = isDotlessCategoriesStandardActive(standards.activeProfile);
+      return {
+        enabled: true,
+        dotlessMatchMode: isDotlessStandard
+          ? standards.dotlessSearchPrefs.dotlessMatchMode
+          : 'reader_dotless',
+        standaloneHamzaMode: 'distinct',
+      };
+    }
+    return false;
+  }, [dotlessSearch, standards]);
+  const resolvedDotless = useMemo(
+    () => resolveEffectiveDotlessSearch(activeDotlessSearch),
+    [activeDotlessSearch]
+  );
+  const dotlessSignature = resolvedDotless
+    ? `dotless:${resolvedDotless.dotlessMatchMode}:${resolvedDotless.standaloneHamzaMode}`
+    : 'dotted';
 
   const panelVariant: 'sidebar' | 'drawer' = variant === 'drawer' ? 'drawer' : 'sidebar';
   const isDrawer = panelVariant === 'drawer';
@@ -269,6 +298,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
         mode: activeSearchMode,
         orthographicRules: activeOrthographicRules,
         mushafRasmRules: activeMushafRasmRules,
+        dotlessSearch: activeDotlessSearch,
       })
     );
   }, [
@@ -277,6 +307,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
     activeSearchMode,
     activeOrthographicRules,
     activeMushafRasmRules,
+    activeDotlessSearch,
   ]);
 
   const orthoRulesSignature = useMemo(
@@ -319,7 +350,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
   useEffect(() => {
     setPageByForm({});
     setInfoOpenByForm({});
-  }, [query, activeSearchMode, orthoRulesSignature, rasmRulesSignature, reading, searchScope]);
+  }, [query, activeSearchMode, orthoRulesSignature, rasmRulesSignature, dotlessSignature, reading, searchScope]);
 
   const visibleSurfaceKeys = useMemo(
     () => displayedForms.map(f => f.surfaceForm),
@@ -339,8 +370,17 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
     summary.excludedFormsList.length > 0 ||
     summary.excludedIndividualOccurrences.length > 0;
 
-  const modeLabel =
-    activeSearchMode === 'mushaf_rasm' ? 'رسم المصحف الحقيقي' : 'البحث الإملائي';
+  const dotlessNoonLabel =
+    resolvedDotless?.dotlessMatchMode === 'merged_noon'
+      ? 'دمج شامل'
+      : resolvedDotless?.dotlessMatchMode === 'category'
+        ? 'فئات العد'
+        : 'رسم القارئ';
+  const modeLabel = resolvedDotless
+    ? `بلا تنقيط · ${dotlessNoonLabel}`
+    : activeSearchMode === 'mushaf_rasm'
+      ? 'رسم المصحف الحقيقي'
+      : 'البحث الإملائي';
   const readingLabel = reading === 'warsh' ? 'رواية ورش' : 'رواية حفص';
   const formattedSurahTitle = formatSurahName(currentSurahName);
 

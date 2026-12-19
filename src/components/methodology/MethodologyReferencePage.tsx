@@ -181,10 +181,12 @@ export function filterMethodologyCatalog(
           engine.isTextMatch(entry.raw, normalizedQuery, {
             mode: 'orthographic',
             orthographicRules: resolvedRules,
+            dotlessSearch: false,
           }) ||
           engine.isTextMatch(entry.spaced, normalizedQuery, {
             mode: 'orthographic',
             orthographicRules: resolvedRules,
+            dotlessSearch: false,
           })
         );
       });

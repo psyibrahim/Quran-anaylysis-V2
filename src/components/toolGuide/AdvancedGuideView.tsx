@@ -90,7 +90,7 @@ export const AdvancedGuideView: React.FC<AdvancedGuideViewProps> = ({
     if (!glossaryQuery.trim()) return guide.glossary.terms;
     if (glossaryParsed.kind === 'invalid') return [];
     const engine = getSharedSearchEngine();
-    const ortho = { mode: 'orthographic' as const };
+    const ortho = { mode: 'orthographic' as const, dotlessSearch: false };
     const prosePunctRe = /[\u2010-\u2015()[\]{}«»"':;،؛,.!?؟/]+/g;
     const matchField = (field: string) =>
       engine.isTextMatch(field, glossaryQuery, ortho) ||

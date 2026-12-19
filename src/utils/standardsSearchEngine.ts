@@ -611,7 +611,7 @@ export function normalizeTextForStatisticalStandard(
       continue;
     }
 
-    // 5. Tashkeel / Harakat (excluding Dagger Alif U+0670, handled by mapping rules)
+    // 5. Tashkeel / Harakat (excluding Dagger Alif U+0670: always ignored in dotless mode, governed by mapping rules in dotted mode)
     if (charLen === 1 && isTashkeelMarkCode(codePoint) && codePoint !== 0x0670) {
       if (stripTashkeel) {
         extendLastEnd(nextIdx);

@@ -172,8 +172,8 @@ export const LettersLabInfoModal: React.FC<LettersLabInfoModalProps> = ({ isOpen
     const engine = getSharedSearchEngine();
     const prosePunctRe = /[\u2010-\u2015()[\]{}«»"':;،؛,.!?؟/]+/g;
     const matchField = (field: string) =>
-      engine.isTextMatch(field, searchQuery, { mode: 'orthographic' }) ||
-      engine.isTextMatch(field.replace(prosePunctRe, ' '), searchQuery, { mode: 'orthographic' });
+      engine.isTextMatch(field, searchQuery, { mode: 'orthographic', dotlessSearch: false }) ||
+      engine.isTextMatch(field.replace(prosePunctRe, ' '), searchQuery, { mode: 'orthographic', dotlessSearch: false });
     return glossaryItems.filter(item => {
       const matchCentral =
         matchField(item.term) ||

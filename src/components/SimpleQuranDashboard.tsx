@@ -91,8 +91,8 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
       const matchesFilter = filterType === 'all' || s.revelationType === filterType;
       const cleanName = formatSurahName(s.name);
       const matchesSearch = !searchQuery.trim() || 
-        engine.isTextMatch(s.name, searchQuery, { mode: 'orthographic' }) ||
-        engine.isTextMatch(cleanName, searchQuery, { mode: 'orthographic' }) ||
+        engine.isTextMatch(s.name, searchQuery, { mode: 'orthographic', dotlessSearch: false }) ||
+        engine.isTextMatch(cleanName, searchQuery, { mode: 'orthographic', dotlessSearch: false }) ||
         parsed.terms.some(term => s.number.toString() === term);
       return matchesFilter && matchesSearch;
     });

@@ -100,8 +100,8 @@ export const PrimeSurahsSection: React.FC<PrimeSurahsSectionProps> = ({
         } else if (engine) {
           const cleanName = formatSurahName(item.bounds.surahName);
           if (
-            !engine.isTextMatch(cleanName, searchText, { mode: 'orthographic' }) &&
-            !engine.isTextMatch(item.bounds.surahName, searchText, { mode: 'orthographic' })
+            !engine.isTextMatch(cleanName, searchText, { mode: 'orthographic', dotlessSearch: false }) &&
+            !engine.isTextMatch(item.bounds.surahName, searchText, { mode: 'orthographic', dotlessSearch: false })
           ) {
             return false;
           }

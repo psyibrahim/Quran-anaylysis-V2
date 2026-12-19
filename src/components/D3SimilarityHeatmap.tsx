@@ -339,7 +339,7 @@ export const D3SimilarityHeatmap: React.FC<D3SimilarityHeatmapProps> = ({
     const engine = getSharedSearchEngine();
     return surahs.filter(s => {
       if (surahSearchParsed.terms.some(t => /^\d+$/.test(t) && s.number === Number(t))) return true;
-      return engine.isTextMatch(s.name, surahSearchText, { mode: 'orthographic' }) ||
+      return engine.isTextMatch(s.name, surahSearchText, { mode: 'orthographic', dotlessSearch: false }) ||
         surahSearchParsed.terms.some(t => s.englishName.toLowerCase().includes(t.toLowerCase()));
     }).slice(0, 6);
   }, [surahs, surahSearchText, surahSearchParsed]);

@@ -197,7 +197,7 @@ export const SurahGoldenRatioScatterPlot: React.FC<SurahGoldenRatioScatterPlotPr
         if (Math.abs(ratio - PHI_INV) / PHI_INV > 0.25) return false;
       }
       if (searchQuery.trim() !== '') {
-        const matchName = getSharedSearchEngine().isTextMatch(pt.surahName, searchQuery, { mode: 'orthographic' });
+        const matchName = getSharedSearchEngine().isTextMatch(pt.surahName, searchQuery, { mode: 'orthographic', dotlessSearch: false });
         const matchEng = searchParsed.terms.some(t => pt.englishName.toLowerCase().includes(t.toLowerCase()));
         const matchNum = searchParsed.terms.some(t => pt.surahNumber.toString() === t);
         if (!matchName && !matchEng && !matchNum) return false;

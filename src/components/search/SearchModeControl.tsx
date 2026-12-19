@@ -102,6 +102,7 @@ export const SearchModeControl: React.FC<SearchModeControlProps> = ({
   const rasmSettingsModalId = useId();
   const standards = useSafeStatisticalStandards();
   const showSearchDotsToggle = !hideDotlessToggle && Boolean(standards);
+  const isDotlessSearchActive = standards?.dotlessSearchPrefs.searchDotsMode === 'dotless';
   const { activeOverlays } = useOverlayContext();
   const hasUnderlyingOverlay = activeOverlays.some(
     entry =>
@@ -127,6 +128,17 @@ export const SearchModeControl: React.FC<SearchModeControlProps> = ({
     compact: true,
   });
   const rasmSummary = summarizeActiveRasmRules(mushafRasmRules);
+  const effectiveRasmQuickChars = isDotlessSearchActive
+    ? RASM_QUICK_CHARS.filter((item) => item.char !== '\u0670' && item.char !== '\u0654')
+    : RASM_QUICK_CHARS;
+  const activeScopeLabel =
+    mode === 'orthographic'
+      ? rules.matchScope === 'whole_word'
+        ? 'كلمة كاملة'
+        : 'جزئي داخل الكلمات'
+      : mushafRasmRules.matchScope === 'whole_word'
+        ? 'كلمة كاملة'
+        : 'جزئي داخل الكلمات';
 
   return (
     <div dir="rtl" className="space-y-2 w-full">
@@ -185,11 +197,17 @@ export const SearchModeControl: React.FC<SearchModeControlProps> = ({
               data-testid="search-mode-ortho-summary"
               className="text-[11px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96] leading-snug"
             >
-              {activePresetName ? `المعيار: ${activePresetName}` : 'معيار مخصص'}
-              {' · '}
-              {activeHamzaSummary.shortLabel}
-              {' · '}
-              {rules.matchScope === 'whole_word' ? 'كلمة كاملة' : 'جزئي داخل الكلمات'}
+              {isDotlessSearchActive
+                ? `بحث بلا تنقيط مفعّل · ${activeScopeLabel} (تُتجاوز قواعد الإملاء والتشكيل)`
+                : (
+                  <>
+                    {activePresetName ? `المعيار: ${activePresetName}` : 'معيار مخصص'}
+                    {' · '}
+                    {activeHamzaSummary.shortLabel}
+                    {' · '}
+                    {rules.matchScope === 'whole_word' ? 'كلمة كاملة' : 'جزئي داخل الكلمات'}
+                  </>
+                )}
             </span>
             <button
               type="button"
@@ -197,15 +215,22 @@ export const SearchModeControl: React.FC<SearchModeControlProps> = ({
               aria-haspopup="dialog"
               aria-expanded={isOrthographicModalOpen}
               onClick={onToggleSettings}
+              title={
+                isDotlessSearchActive
+                  ? 'تُتجاوز قواعد الإملاء حاليًا أثناء تفعيل البحث بلا تنقيط (يُحتفظ بها عند العودة للبحث المنقوط)'
+                  : 'تعديل إعدادات الإملاء'
+              }
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border text-[11px] font-bold font-sans-arabic transition-colors cursor-pointer ${
                 isOrthographicModalOpen
                   ? 'bg-[#B8935F]/20 border-[#B8935F] text-[#8C6B37] dark:text-[#C5A16A]'
-                  : 'bg-[#FBF9F2] dark:bg-[#172322] border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] hover:border-[#1A5C5C]/50'
+                  : isDotlessSearchActive
+                    ? 'bg-[#FBF9F2]/60 dark:bg-[#172322]/60 border-[#DED8C9]/70 dark:border-[#33433F]/70 text-[#7B8885] dark:text-[#7F8E8A] opacity-75 hover:opacity-100'
+                    : 'bg-[#FBF9F2] dark:bg-[#172322] border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] hover:border-[#1A5C5C]/50'
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span>إعدادات الإملاء</span>
-              {isCustomModified && (
+              {isCustomModified && !isDotlessSearchActive && (
                 <span className="w-1.5 h-1.5 rounded-full bg-[#B8935F] dark:bg-[#C5A16A]" />
               )}
             </button>
@@ -216,7 +241,9 @@ export const SearchModeControl: React.FC<SearchModeControlProps> = ({
               data-testid="search-mode-rasm-summary"
               className="text-[11px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96] leading-snug"
             >
-              {rasmSummary}
+              {isDotlessSearchActive
+                ? `بحث بلا تنقيط مفعّل · ${activeScopeLabel} (تُتجاوز قواعد رسم المصحف)`
+                : rasmSummary}
             </span>
             {onUpdateMushafRasmRule && (
               <button
@@ -225,22 +252,29 @@ export const SearchModeControl: React.FC<SearchModeControlProps> = ({
                 aria-haspopup="dialog"
                 aria-expanded={isRasmModalOpen}
                 onClick={handleToggleRasm}
+                title={
+                  isDotlessSearchActive
+                    ? 'تُتجاوز قواعد رسم المصحف حاليًا أثناء تفعيل البحث بلا تنقيط (يُحتفظ بها عند العودة للبحث المنقوط)'
+                    : 'تعديل إعدادات رسم المصحف'
+                }
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border text-[11px] font-bold font-sans-arabic transition-colors cursor-pointer ${
                   isRasmModalOpen
                     ? 'bg-[#B8935F]/20 border-[#B8935F] text-[#8C6B37] dark:text-[#C5A16A]'
-                    : 'bg-[#FBF9F2] dark:bg-[#172322] border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] hover:border-[#1A5C5C]/50'
+                    : isDotlessSearchActive
+                      ? 'bg-[#FBF9F2]/60 dark:bg-[#172322]/60 border-[#DED8C9]/70 dark:border-[#33433F]/70 text-[#7B8885] dark:text-[#7F8E8A] opacity-75 hover:opacity-100'
+                      : 'bg-[#FBF9F2] dark:bg-[#172322] border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#B7C1BC] hover:border-[#1A5C5C]/50'
                 }`}
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
                 <span>إعدادات رسم المصحف</span>
-                {isRasmCustomModified && (
+                {isRasmCustomModified && !isDotlessSearchActive && (
                   <span className="w-1.5 h-1.5 rounded-full bg-[#B8935F] dark:bg-[#C5A16A]" />
                 )}
               </button>
             )}
             {onInsertRasmChar && (
               <div className="inline-flex items-center gap-1">
-                {RASM_QUICK_CHARS.map((item) => (
+                {effectiveRasmQuickChars.map((item) => (
                   <button
                     key={item.char}
                     type="button"

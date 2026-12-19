@@ -245,7 +245,7 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
         if (parsed.kind === 'invalid') return false;
         const engine = getSharedSearchEngine();
         const numMatch = parsed.terms.some(t => item.number.toString() === t);
-        const nameMatch = engine.isTextMatch(item.name, activeSearchQuery, { mode: 'orthographic' });
+        const nameMatch = engine.isTextMatch(item.name, activeSearchQuery, { mode: 'orthographic', dotlessSearch: false });
         const enMatch = parsed.terms.some(t => item.englishName.toLowerCase().includes(t.toLowerCase()));
         return numMatch || nameMatch || enMatch;
       }

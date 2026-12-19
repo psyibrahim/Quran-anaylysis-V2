@@ -84,7 +84,7 @@ export const MushafDiffTable: React.FC<MushafDiffTableProps> = ({ onOpenSurah })
     if (parsed.kind === 'invalid') return [];
     const engine = getSharedSearchEngine();
     return differingSurahs.filter(c =>
-      engine.isTextMatch(c.name, activeTableSearch, { mode: 'orthographic' }) ||
+      engine.isTextMatch(c.name, activeTableSearch, { mode: 'orthographic', dotlessSearch: false }) ||
       parsed.terms.some(t => c.number.toString() === t || c.englishName.toLowerCase().includes(t.toLowerCase()))
     );
   }, [differingSurahs, activeTableSearch]);

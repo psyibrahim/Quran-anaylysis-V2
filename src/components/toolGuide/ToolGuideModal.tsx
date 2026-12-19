@@ -139,7 +139,7 @@ export const ToolGuideModal: React.FC = () => {
     if (!toolSearchQuery.trim()) return allAvailableTools;
     if (toolSearchParsed.kind === 'invalid') return [];
     const engine = getSharedSearchEngine();
-    const ortho = { mode: 'orthographic' as const };
+    const ortho = { mode: 'orthographic' as const, dotlessSearch: false };
     const prosePunctRe = /[\u2010-\u2015()[\]{}«»"':;،؛,.!?؟/]+/g;
     const matchField = (field: string) =>
       engine.isTextMatch(field, toolSearchQuery, ortho) ||

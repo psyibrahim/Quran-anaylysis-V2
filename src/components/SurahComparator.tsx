@@ -129,10 +129,12 @@ export function filterComparatorSurahs(
       engine.isTextMatch(s.name, searchQuery, {
         mode: 'orthographic',
         orthographicRules: resolvedRules,
+        dotlessSearch: false,
       }) ||
       engine.isTextMatch(formatSurahName(s.name), searchQuery, {
         mode: 'orthographic',
         orthographicRules: resolvedRules,
+        dotlessSearch: false,
       });
     const matchNumOrEng = parsed.terms.some((term) => {
       const t = term.toLowerCase();
@@ -168,6 +170,7 @@ export function filterComparatorLetterRows<T extends { letter: string }>(
       engine.isTextMatch(row.letter, letterSearch, {
         mode: 'orthographic',
         orthographicRules: resolvedRules,
+        dotlessSearch: false,
       }) ||
       (row.letter === '\u0670' && parsed.terms.some((t) => t === '\u0670'))
   );

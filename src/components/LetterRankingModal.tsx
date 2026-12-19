@@ -244,7 +244,7 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
       if (parsed.kind === 'invalid') return [];
       const engine = getSharedSearchEngine();
       list = list.filter(item =>
-        engine.isTextMatch(item.surah.name, searchQuery, { mode: 'orthographic' }) ||
+        engine.isTextMatch(item.surah.name, searchQuery, { mode: 'orthographic', dotlessSearch: false }) ||
         parsed.terms.some(t => item.surah.number.toString() === t) ||
         (item.surah.englishName && parsed.terms.some(t => item.surah.englishName.toLowerCase().includes(t.toLowerCase())))
       );
