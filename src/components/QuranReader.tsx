@@ -54,6 +54,7 @@ import {
   getSharedSearchEngine,
   groupAndClassifyMatches,
   HighlightSpanInput,
+  matchesSurfaceFormFilter,
   MatchProvenance,
   parseSearchQuery,
   ParsedSearchQuery,
@@ -627,7 +628,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       parsed.boundaryMode ??
       (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
 
-    const groupedSummary = groupAndClassifyMatches({
+    const canvasSummary = groupAndClassifyMatches({
       matches: termVisibleMatches,
       mode: unifiedSearch.searchMode,
       orthographicRules: unifiedSearch.orthographicRules,
@@ -639,7 +640,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       excludedForms,
       excludedOccurrenceIds,
       sortBy: resultsSortBy,
-      filterText: resultsFilterText,
+      filterText: '',
       dotlessSearch: readerDotlessSearchOption,
     });
 
@@ -651,26 +652,6 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
         currentSurahRawMatchesCount++;
       }
     }
-
-    // Notice: if resultsFilterText narrows the sidebar list, the main reading canvas should still show
-    // all non-excluded matches across the active scope unless actually excluded.
-    const canvasSummary = resultsFilterText.trim()
-      ? groupAndClassifyMatches({
-          matches: termVisibleMatches,
-          mode: unifiedSearch.searchMode,
-          orthographicRules: unifiedSearch.orthographicRules,
-          mushafRasmRules: unifiedSearch.mushafRasmRules,
-          boundaryMode: parsedBoundaryMode,
-          termBoundaryModes: parsed.termBoundaryModes,
-          reading: activeReading,
-          ayahMetaMap,
-          excludedForms,
-          excludedOccurrenceIds,
-          sortBy: resultsSortBy,
-          filterText: '',
-          dotlessSearch: readerDotlessSearchOption,
-        })
-      : groupedSummary;
 
     map.clear();
     let currentSurahActiveMatchesCount = 0;
@@ -710,7 +691,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       termResults,
       spansMap: map,
       allSpansMap,
-      groupedSummary,
+      groupedSummary: canvasSummary,
       currentSurahRawMatchesCount,
       currentSurahActiveMatchesCount,
       currentSurahActiveUniquePositionsCount,
@@ -733,9 +714,31 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     excludedForms,
     excludedOccurrenceIds,
     resultsSortBy,
-    resultsFilterText,
     readerDotlessSearchOption,
     isDotlessSearchEnabled ? activeProfile.hash : '',
+  ]);
+
+  const filteredGroupedSummary = useMemo(() => {
+    const trimmedFilter = resultsFilterText.trim();
+    if (!trimmedFilter) return readerSearchData.groupedSummary;
+    return {
+      ...readerSearchData.groupedSummary,
+      forms: readerSearchData.groupedSummary.forms.filter(group =>
+        matchesSurfaceFormFilter(group.surfaceForm, resultsFilterText, {
+          mode: unifiedSearch.searchMode,
+          orthographicRules: unifiedSearch.orthographicRules,
+          mushafRasmRules: unifiedSearch.mushafRasmRules,
+          dotlessSearch: readerDotlessSearchOption,
+        })
+      ),
+    };
+  }, [
+    readerSearchData.groupedSummary,
+    resultsFilterText,
+    unifiedSearch.searchMode,
+    unifiedSearch.orthographicRules,
+    unifiedSearch.mushafRasmRules,
+    readerDotlessSearchOption,
   ]);
 
   const ayahMatchSpansMap = readerSearchData.spansMap;
@@ -2218,7 +2221,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                 onSearchScopeChange={setSearchScope}
                 currentSurahNumber={currentCorpusSurah.number}
                 currentSurahName={currentCorpusSurah.name}
-                summary={readerSearchData.groupedSummary}
+                summary={filteredGroupedSummary}
                 sortBy={resultsSortBy}
                 onSortByChange={setResultsSortBy}
                 filterText={resultsFilterText}
@@ -2946,7 +2949,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
               onSearchScopeChange={setSearchScope}
               currentSurahNumber={currentCorpusSurah.number}
               currentSurahName={currentCorpusSurah.name}
-              summary={readerSearchData.groupedSummary}
+              summary={filteredGroupedSummary}
               sortBy={resultsSortBy}
               onSortByChange={setResultsSortBy}
               filterText={resultsFilterText}

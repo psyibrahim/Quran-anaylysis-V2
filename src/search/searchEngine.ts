@@ -741,9 +741,15 @@ export class UnifiedQuranSearchEngine {
           countUniquePhysicalIntervals(tr.matches, true, wsTokensCache)
         );
       }
+      const isSingleTerm = termResults.length === 1;
+      const onlyTermIdx = isSingleTerm ? (termResults[0].termIndex ?? 0) : 0;
       fullUniquePositionCountsMap.set(resultSet, {
-        overallRaw: countUniquePhysicalIntervals(allMatches, false, wsTokensCache),
-        overallTokenAligned: countUniquePhysicalIntervals(allMatches, true, wsTokensCache),
+        overallRaw: isSingleTerm
+          ? (byTermRaw.get(onlyTermIdx) ?? 0)
+          : countUniquePhysicalIntervals(allMatches, false, wsTokensCache),
+        overallTokenAligned: isSingleTerm
+          ? (byTermTokenAligned.get(onlyTermIdx) ?? 0)
+          : countUniquePhysicalIntervals(allMatches, true, wsTokensCache),
         byTermRaw,
         byTermTokenAligned,
       });
@@ -784,17 +790,18 @@ function countUniquePhysicalIntervals(
     if (alignToTokenBounds && span.rawAyahText) {
       let wsTokens = wsTokensCache.get(key);
       if (!wsTokens) {
-        wsTokens = mapWhitespaceTokens(span.rawAyahText);
+        wsTokens = mapWhitespaceTokens(span.rawAyahText).filter(tok =>
+          hasNonControlContent(tok.text)
+        );
         wsTokensCache.set(key, wsTokens);
       }
       let firstStart = -1;
       let lastEnd = -1;
       for (const tok of wsTokens) {
-        if (tok.startOffset < span.rawMatchEnd && tok.endOffset > span.rawMatchStart) {
-          if (hasNonControlContent(tok.text)) {
-            if (firstStart === -1) firstStart = tok.startOffset;
-            lastEnd = tok.endOffset;
-          }
+        if (tok.startOffset >= span.rawMatchEnd) break;
+        if (tok.endOffset > span.rawMatchStart) {
+          if (firstStart === -1) firstStart = tok.startOffset;
+          lastEnd = tok.endOffset;
         }
       }
       if (firstStart !== -1) {
