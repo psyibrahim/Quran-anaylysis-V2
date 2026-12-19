@@ -124,7 +124,6 @@ export interface MatchProvenance {
 export interface CentralDotlessSearchOptions {
   enabled?: boolean;
   dotlessMatchMode?: 'category' | 'reader_dotless' | 'merged_noon';
-  daggerAlifMode?: 'ignore' | 'as_alif';
   standaloneHamzaMode?: 'profile' | 'distinct';
 }
 

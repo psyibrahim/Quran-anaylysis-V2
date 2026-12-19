@@ -36,7 +36,7 @@ export function useUnifiedSearchState(initialMode: SearchMode = 'orthographic') 
   const { searchMode, orthographicRules, mushafRasmRules, presets } = snapshot;
 
   const dotlessSyncKey = standards
-    ? `${standards.dotlessSearchPrefs.searchDotsMode}:${standards.dotlessSearchPrefs.searchDotsMode === 'dotless' ? standards.activeProfile.hash : ''}:${standards.dotlessSearchPrefs.dotlessMatchMode}:${standards.dotlessSearchPrefs.daggerAlifMode}`
+    ? `${standards.dotlessSearchPrefs.searchDotsMode}:${standards.dotlessSearchPrefs.searchDotsMode === 'dotless' ? standards.activeProfile.hash : ''}:${standards.dotlessSearchPrefs.dotlessMatchMode}`
     : 'none';
 
   // Refresh object identity only when the active dotless search mode/options change so

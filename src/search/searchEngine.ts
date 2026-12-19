@@ -49,7 +49,6 @@ import {
   DEFAULT_STANDARDS_LAB_SEARCH_PREFS,
   findStandardsMatchesInText,
   searchCorpusWithStandard,
-  StandardsDaggerAlifMode,
   StandardsDotlessMatchMode,
   StandardsStandaloneHamzaMode,
 } from '../utils/standardsSearchEngine';
@@ -60,7 +59,6 @@ import warshCorpusRaw from '../data/madani/quranCorpus_madani.json';
 export interface GlobalDotlessSearchConfig {
   enabled: boolean;
   dotlessMatchMode: StandardsDotlessMatchMode;
-  daggerAlifMode: StandardsDaggerAlifMode;
   standaloneHamzaMode: StandardsStandaloneHamzaMode;
   activeProfile?: StatisticalStandardProfile | null;
 }
@@ -68,7 +66,6 @@ export interface GlobalDotlessSearchConfig {
 const DEFAULT_GLOBAL_DOTLESS_SEARCH_CONFIG: GlobalDotlessSearchConfig = {
   enabled: false,
   dotlessMatchMode: DEFAULT_STANDARDS_LAB_SEARCH_PREFS.dotlessMatchMode,
-  daggerAlifMode: DEFAULT_STANDARDS_LAB_SEARCH_PREFS.daggerAlifMode,
   standaloneHamzaMode: 'distinct',
   activeProfile: null,
 };
@@ -83,7 +80,6 @@ export function setGlobalDotlessSearchConfig(
   globalDotlessSearchConfig = {
     enabled: next.enabled ?? globalDotlessSearchConfig.enabled,
     dotlessMatchMode: next.dotlessMatchMode ?? globalDotlessSearchConfig.dotlessMatchMode,
-    daggerAlifMode: next.daggerAlifMode ?? globalDotlessSearchConfig.daggerAlifMode,
     standaloneHamzaMode:
       next.standaloneHamzaMode ?? globalDotlessSearchConfig.standaloneHamzaMode,
     activeProfile:
@@ -102,7 +98,6 @@ export function resetGlobalDotlessSearchConfig(): void {
 
 interface ResolvedDotlessMatchConfig {
   dotlessMatchMode: StandardsDotlessMatchMode;
-  daggerAlifMode: StandardsDaggerAlifMode;
   standaloneHamzaMode: StandardsStandaloneHamzaMode;
   profile: StatisticalStandardProfile;
 }
@@ -116,7 +111,6 @@ function resolveEffectiveDotlessSearch(
   if (dotlessSearch === true) {
     return {
       dotlessMatchMode: globalDotlessSearchConfig.dotlessMatchMode,
-      daggerAlifMode: globalDotlessSearchConfig.daggerAlifMode,
       standaloneHamzaMode: globalDotlessSearchConfig.standaloneHamzaMode,
       profile: activeProfile,
     };
@@ -126,8 +120,6 @@ function resolveEffectiveDotlessSearch(
       return {
         dotlessMatchMode:
           dotlessSearch.dotlessMatchMode ?? globalDotlessSearchConfig.dotlessMatchMode,
-        daggerAlifMode:
-          dotlessSearch.daggerAlifMode ?? globalDotlessSearchConfig.daggerAlifMode,
         standaloneHamzaMode:
           dotlessSearch.standaloneHamzaMode ?? globalDotlessSearchConfig.standaloneHamzaMode,
         profile: activeProfile,
@@ -143,7 +135,6 @@ function resolveEffectiveDotlessSearch(
   if (globalDotlessSearchConfig.enabled) {
     return {
       dotlessMatchMode: globalDotlessSearchConfig.dotlessMatchMode,
-      daggerAlifMode: globalDotlessSearchConfig.daggerAlifMode,
       standaloneHamzaMode: globalDotlessSearchConfig.standaloneHamzaMode,
       profile: activeProfile,
     };
@@ -309,7 +300,6 @@ export class UnifiedQuranSearchEngine {
         {
           boundaryMode: dotlessBoundary,
           dotlessMatchMode: dotlessConfig.dotlessMatchMode,
-          daggerAlifMode: dotlessConfig.daggerAlifMode,
           standaloneHamzaMode: dotlessConfig.standaloneHamzaMode,
           forceDotless: true,
         }
@@ -484,7 +474,6 @@ export class UnifiedQuranSearchEngine {
         {
           boundaryMode: dotlessBoundary,
           dotlessMatchMode: dotlessConfig.dotlessMatchMode,
-          daggerAlifMode: dotlessConfig.daggerAlifMode,
           standaloneHamzaMode: dotlessConfig.standaloneHamzaMode,
           forceDotless: true,
           surahFilter: options.surahFilter,

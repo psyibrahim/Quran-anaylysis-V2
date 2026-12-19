@@ -31,7 +31,6 @@ import { isDotlessCategoriesStandardActive } from '../utils/dotlessDisplay';
 import {
   loadStandardsLabSearchPreferences,
   saveStandardsLabSearchPreferences,
-  StandardsDaggerAlifMode,
   StandardsDotlessMatchMode,
   StandardsLabSearchPreferences,
   StandardsSearchDotsMode,
@@ -69,7 +68,6 @@ interface StatisticalStandardsContextType {
   setActiveProfileId: (id: string) => void;
   setSearchDotsMode: (mode: StandardsSearchDotsMode) => void;
   setDotlessMatchMode: (mode: StandardsDotlessMatchMode) => void;
-  setDaggerAlifMode: (mode: StandardsDaggerAlifMode) => void;
   toggleLaamAlif: (nextEnabled?: boolean) => ProfileMutationResult;
   createCustomProfile: (input: CreateCustomProfileInput) => ProfileMutationResult;
   renameCustomProfile: (id: string, newName: string, newDescription?: string) => ProfileMutationResult;
@@ -216,7 +214,6 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
       setGlobalDotlessSearchConfig({
         enabled: prefs.searchDotsMode === 'dotless',
         dotlessMatchMode: targetIsDotless ? prefs.dotlessMatchMode : 'reader_dotless',
-        daggerAlifMode: targetIsDotless ? prefs.daggerAlifMode : 'as_alif',
         standaloneHamzaMode: 'distinct',
         activeProfile: targetProfile,
       });
@@ -231,9 +228,6 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
       dotlessMatchMode: isDotlessSearchActive
         ? dotlessSearchPrefs.dotlessMatchMode
         : 'reader_dotless',
-      daggerAlifMode: isDotlessSearchActive
-        ? dotlessSearchPrefs.daggerAlifMode
-        : 'as_alif',
       standaloneHamzaMode: 'distinct',
       activeProfile,
     });
@@ -242,7 +236,6 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
     isDotlessSearchActive,
     dotlessSearchPrefs.searchDotsMode,
     dotlessSearchPrefs.dotlessMatchMode,
-    dotlessSearchPrefs.daggerAlifMode,
   ]);
 
   // Persist whenever activeProfileId, customProfiles, or workingDrafts change
@@ -282,17 +275,6 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
     const next: StandardsLabSearchPreferences = {
       ...dotlessSearchPrefsRef.current,
       dotlessMatchMode: mode,
-    };
-    dotlessSearchPrefsRef.current = next;
-    saveStandardsLabSearchPreferences(next);
-    syncGlobalDotlessForProfile(activeProfileIdRef.current, next);
-    setDotlessSearchPrefs(next);
-  }, [syncGlobalDotlessForProfile]);
-
-  const setDaggerAlifMode = useCallback((mode: StandardsDaggerAlifMode) => {
-    const next: StandardsLabSearchPreferences = {
-      ...dotlessSearchPrefsRef.current,
-      daggerAlifMode: mode,
     };
     dotlessSearchPrefsRef.current = next;
     saveStandardsLabSearchPreferences(next);
@@ -724,7 +706,6 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
     setActiveProfileId,
     setSearchDotsMode,
     setDotlessMatchMode,
-    setDaggerAlifMode,
     toggleLaamAlif,
     createCustomProfile,
     renameCustomProfile,
@@ -755,7 +736,6 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
     setActiveProfileId,
     setSearchDotsMode,
     setDotlessMatchMode,
-    setDaggerAlifMode,
     toggleLaamAlif,
     createCustomProfile,
     renameCustomProfile,

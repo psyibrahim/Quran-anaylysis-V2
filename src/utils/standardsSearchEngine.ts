@@ -29,8 +29,6 @@ import type { ParsedSearchQuery, SearchBoundaryMode } from '../search/types';
 
 export type StandardsDotlessMatchMode = 'category' | 'reader_dotless' | 'merged_noon';
 
-export type StandardsDaggerAlifMode = 'ignore' | 'as_alif';
-
 export type StandardsStandaloneHamzaMode = 'profile' | 'distinct';
 
 export type StandardsSearchDotsMode = 'dotless' | 'dotted';
@@ -38,29 +36,26 @@ export type StandardsSearchDotsMode = 'dotless' | 'dotted';
 export interface StandardsLabSearchPreferences {
   searchDotsMode: StandardsSearchDotsMode;
   dotlessMatchMode: StandardsDotlessMatchMode;
-  daggerAlifMode: StandardsDaggerAlifMode;
 }
 
 export const STANDARDS_LAB_SEARCH_PREFS_STORAGE_KEYS = {
   searchDotsMode: 'quran_standards_lab_search_dots_mode',
   dotlessMatchMode: 'quran_standards_lab_dotless_noon_mode',
-  daggerAlifMode: 'quran_standards_lab_dagger_alif_mode',
 } as const;
 
 export const DEFAULT_STANDARDS_LAB_SEARCH_PREFS: StandardsLabSearchPreferences = {
   searchDotsMode: 'dotted',
   dotlessMatchMode: 'reader_dotless',
-  daggerAlifMode: 'as_alif',
 };
 
 /**
  * Single canonical dotless-stripping map covering all 13 Arabic dotted letter groups.
- * Used exclusively by dotless search (`DOTLESS_CATEGORIES_PROFILE`) so that no
- * working draft edit or rule tweak can silently drop dot equivalence (e.g. ش <-> س).
+ * Used exclusively by dotless search so that no working draft edit or rule tweak can
+ * silently drop dot equivalence (e.g. ش <-> س).
  *
  * Excluded from this map by design because they are policy-governed separately:
  * - `ن` / `ں` (controlled by `dotlessMatchMode`: reader_dotless | merged_noon | category)
- * - `ٰ` (dagger alif U+0670, controlled by `daggerAlifMode`: as_alif | ignore)
+ * - `ٰ` (dagger alif U+0670, always ignored as a diacritic mark in dotless search)
  * - `ء` (standalone hamza U+0621, controlled by `standaloneHamzaMode`: distinct | profile)
  */
 export const CANONICAL_DOTLESS_CHAR_MAP: Readonly<Record<string, string>> = Object.freeze({
@@ -130,9 +125,6 @@ export function loadStandardsLabSearchPreferences(
     const rawNoon = target.getItem(
       STANDARDS_LAB_SEARCH_PREFS_STORAGE_KEYS.dotlessMatchMode
     );
-    const rawDagger = target.getItem(
-      STANDARDS_LAB_SEARCH_PREFS_STORAGE_KEYS.daggerAlifMode
-    );
     const searchDotsMode: StandardsSearchDotsMode =
       rawDots === 'dotted' || rawDots === 'dotless'
         ? rawDots
@@ -141,11 +133,7 @@ export function loadStandardsLabSearchPreferences(
       rawNoon === 'category' || rawNoon === 'reader_dotless' || rawNoon === 'merged_noon'
         ? rawNoon
         : DEFAULT_STANDARDS_LAB_SEARCH_PREFS.dotlessMatchMode;
-    const daggerAlifMode: StandardsDaggerAlifMode =
-      rawDagger === 'ignore' || rawDagger === 'as_alif'
-        ? rawDagger
-        : DEFAULT_STANDARDS_LAB_SEARCH_PREFS.daggerAlifMode;
-    return { searchDotsMode, dotlessMatchMode, daggerAlifMode };
+    return { searchDotsMode, dotlessMatchMode };
   } catch {
     return { ...DEFAULT_STANDARDS_LAB_SEARCH_PREFS };
   }
@@ -166,10 +154,6 @@ export function saveStandardsLabSearchPreferences(
     target.setItem(
       STANDARDS_LAB_SEARCH_PREFS_STORAGE_KEYS.dotlessMatchMode,
       prefs.dotlessMatchMode
-    );
-    target.setItem(
-      STANDARDS_LAB_SEARCH_PREFS_STORAGE_KEYS.daggerAlifMode,
-      prefs.daggerAlifMode
     );
   } catch {
     // Safely ignore restricted storage errors
@@ -196,20 +180,15 @@ export interface StandardsMatchOptions {
    */
   dotlessMatchMode?: StandardsDotlessMatchMode;
   /**
-   * Dagger alif (`ٰ` U+0670) handling when the active standard is `DOTLESS_CATEGORIES_PROFILE`:
-   * - `'ignore'` (default for backwards compatibility): ignores dagger alif as a combining mark.
-   * - `'as_alif'`: treats dagger alif as a real alif (`ا`) letter to preserve sequence length.
-   */
-  daggerAlifMode?: StandardsDaggerAlifMode;
-  /**
-   * Standalone hamza (`ء` U+0621) handling when the active standard is `DOTLESS_CATEGORIES_PROFILE`:
+   * Standalone hamza (`ء` U+0621) handling when dotless search is active:
    * - `'profile'` (default for backwards compatibility): follows the statistical profile mapping (`ء` -> `ا`).
    * - `'distinct'`: keeps standalone hamza (`ء`) independent from alif (`ا`).
    */
   standaloneHamzaMode?: StandardsStandaloneHamzaMode;
   /**
    * When true, overlays canonical dot stripping on top of ANY active statistical
-   * standard's mapping and contextual rules for search only (never altering counting).
+   * standard's mapping and contextual rules for search only (never altering counting),
+   * and always ignores dagger alif (`ٰ` U+0670) as a diacritic mark.
    */
   forceDotless?: boolean;
 }
@@ -371,16 +350,6 @@ export function resolveEffectiveDotlessMatchMode(
   return 'category';
 }
 
-export function resolveEffectiveDaggerAlifMode(
-  profile: StatisticalStandardProfile,
-  requestedMode?: StandardsDaggerAlifMode,
-  forceDotless = false
-): StandardsDaggerAlifMode {
-  return requestedMode === 'as_alif' && (forceDotless || isDotlessCategoriesStandardActive(profile))
-    ? 'as_alif'
-    : 'ignore';
-}
-
 export function resolveEffectiveStandaloneHamzaMode(
   profile: StatisticalStandardProfile,
   requestedMode?: StandardsStandaloneHamzaMode,
@@ -394,11 +363,10 @@ export function resolveEffectiveStandaloneHamzaMode(
 function getProfileCacheKey(
   profile: StatisticalStandardProfile,
   dotlessMatchMode: StandardsDotlessMatchMode,
-  daggerAlifMode: StandardsDaggerAlifMode = 'ignore',
   standaloneHamzaMode: StandardsStandaloneHamzaMode = 'profile',
   forceDotless = false
 ): string {
-  return `${profile.id}:${profile.hash || ''}:${dotlessMatchMode}:${daggerAlifMode}:${standaloneHamzaMode}:${forceDotless ? 'overlay' : 'base'}`;
+  return `${profile.id}:${profile.hash || ''}:${dotlessMatchMode}:${standaloneHamzaMode}:${forceDotless ? 'overlay' : 'base'}`;
 }
 
 function isRuleEnabled(
@@ -500,7 +468,6 @@ export function normalizeTextForStatisticalStandard(
   rawText: string,
   profile: StatisticalStandardProfile,
   dotlessMatchMode: StandardsDotlessMatchMode = 'category',
-  daggerAlifMode: StandardsDaggerAlifMode = 'ignore',
   standaloneHamzaMode: StandardsStandaloneHamzaMode = 'profile',
   forceDotless = false
 ): StandardsNormalizedText {
@@ -511,11 +478,6 @@ export function normalizeTextForStatisticalStandard(
   const effectiveDotlessMode = resolveEffectiveDotlessMatchMode(
     profile,
     dotlessMatchMode,
-    forceDotless
-  );
-  const effectiveDaggerAlifMode = resolveEffectiveDaggerAlifMode(
-    profile,
-    daggerAlifMode,
     forceDotless
   );
   const effectiveStandaloneHamzaMode = resolveEffectiveStandaloneHamzaMode(
@@ -704,9 +666,10 @@ export function normalizeTextForStatisticalStandard(
       continue;
     }
 
-    // 8.6. Dagger alif (U+0670) preserved as alif when requested to protect sequence length
-    if (effectiveDaggerAlifMode === 'as_alif' && ch === '\u0670') {
-      emitUnit('ا', i, nextIdx);
+    // 8.6. When dotless search is active under any standard, always ignore dagger alif (U+0670)
+    // as a diacritic mark. In dotted mode, dagger alif remains governed by the active standard.
+    if (applyDotlessOverlay && ch === '\u0670') {
+      extendLastEnd(nextIdx);
       i = nextIdx;
       continue;
     }
@@ -875,7 +838,6 @@ function buildNormalizedQueryCandidates(
   profile: StatisticalStandardProfile,
   dotlessMatchMode: StandardsDotlessMatchMode,
   boundaryMode: SearchBoundaryMode,
-  daggerAlifMode: StandardsDaggerAlifMode = 'ignore',
   standaloneHamzaMode: StandardsStandaloneHamzaMode = 'profile',
   forceDotless = false
 ): { primary: string; candidates: string[] } {
@@ -883,7 +845,6 @@ function buildNormalizedQueryCandidates(
     term,
     profile,
     dotlessMatchMode,
-    daggerAlifMode,
     standaloneHamzaMode,
     forceDotless
   );
@@ -934,11 +895,6 @@ export function findStandardsMatchesInText(
     options?.dotlessMatchMode,
     forceDotless
   );
-  const effectiveDaggerAlifMode = resolveEffectiveDaggerAlifMode(
-    profile,
-    options?.daggerAlifMode,
-    forceDotless
-  );
   const effectiveStandaloneHamzaMode = resolveEffectiveStandaloneHamzaMode(
     profile,
     options?.standaloneHamzaMode,
@@ -948,7 +904,6 @@ export function findStandardsMatchesInText(
     targetText,
     profile,
     effectiveDotlessMode,
-    effectiveDaggerAlifMode,
     effectiveStandaloneHamzaMode,
     forceDotless
   );
@@ -963,7 +918,6 @@ export function findStandardsMatchesInText(
       profile,
       effectiveDotlessMode,
       boundaryMode,
-      effectiveDaggerAlifMode,
       effectiveStandaloneHamzaMode,
       forceDotless
     );
@@ -1030,11 +984,6 @@ export function isStandardsTextMatch(
     options?.dotlessMatchMode,
     forceDotless
   );
-  const effectiveDaggerAlifMode = resolveEffectiveDaggerAlifMode(
-    profile,
-    options?.daggerAlifMode,
-    forceDotless
-  );
   const effectiveStandaloneHamzaMode = resolveEffectiveStandaloneHamzaMode(
     profile,
     options?.standaloneHamzaMode,
@@ -1044,7 +993,6 @@ export function isStandardsTextMatch(
     targetText,
     profile,
     effectiveDotlessMode,
-    effectiveDaggerAlifMode,
     effectiveStandaloneHamzaMode,
     forceDotless
   );
@@ -1057,7 +1005,6 @@ export function isStandardsTextMatch(
       profile,
       effectiveDotlessMode,
       boundaryMode,
-      effectiveDaggerAlifMode,
       effectiveStandaloneHamzaMode,
       forceDotless
     );
@@ -1072,7 +1019,6 @@ function getCachedCorpusEntries(
   corpus: QuranSurahCorpus[],
   profile: StatisticalStandardProfile,
   dotlessMatchMode: StandardsDotlessMatchMode,
-  daggerAlifMode: StandardsDaggerAlifMode = 'ignore',
   standaloneHamzaMode: StandardsStandaloneHamzaMode = 'profile',
   forceDotless = false
 ): CachedAyahEntry[] {
@@ -1085,7 +1031,6 @@ function getCachedCorpusEntries(
   const key = getProfileCacheKey(
     profile,
     dotlessMatchMode,
-    daggerAlifMode,
     standaloneHamzaMode,
     forceDotless
   );
@@ -1110,7 +1055,6 @@ function getCachedCorpusEntries(
           rawText,
           profile,
           dotlessMatchMode,
-          daggerAlifMode,
           standaloneHamzaMode,
           forceDotless
         ),
@@ -1175,11 +1119,6 @@ export function searchCorpusWithStandard(
     options?.dotlessMatchMode,
     forceDotless
   );
-  const effectiveDaggerAlifMode = resolveEffectiveDaggerAlifMode(
-    profile,
-    options?.daggerAlifMode,
-    forceDotless
-  );
   const effectiveStandaloneHamzaMode = resolveEffectiveStandaloneHamzaMode(
     profile,
     options?.standaloneHamzaMode,
@@ -1189,7 +1128,6 @@ export function searchCorpusWithStandard(
     corpus,
     profile,
     effectiveDotlessMode,
-    effectiveDaggerAlifMode,
     effectiveStandaloneHamzaMode,
     forceDotless
   );
@@ -1206,7 +1144,6 @@ export function searchCorpusWithStandard(
       profile,
       effectiveDotlessMode,
       boundaryMode,
-      effectiveDaggerAlifMode,
       effectiveStandaloneHamzaMode,
       forceDotless
     );

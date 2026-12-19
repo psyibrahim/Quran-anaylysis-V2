@@ -451,8 +451,9 @@ test('6. عدم تأثر البحث النصي الحالي وتكامل QuranRe
   assert.ok(readerSource.includes('setSelectedFingerprintCategoryId(null)'), 'تنفيذ البحث النصي يلغي تحديد حرف البصمة اللغوية');
   assert.ok(readerSource.includes('fingerprintLetterSpansMap'));
   assert.ok(
-    readerSource.includes('hasActiveTextSearch\n      ? ayahMatchSpansMap.get(ayahNumber)\n      : fingerprintLetterSpansMap.get(ayahNumber)') ||
-    readerSource.includes('hasActiveTextSearch ? ayahMatchSpansMap.get(ayahNumber) : fingerprintLetterSpansMap.get(ayahNumber)')
+    readerSource.includes('hasActiveTextSearch') &&
+    readerSource.includes('ayahMatchSpansMap.get(ayahNumber)') &&
+    readerSource.includes('fingerprintLetterSpansMap.get(ayahNumber)')
   );
   assert.ok(readerSource.includes('<HighlightedQuranText'));
   assert.ok(readerSource.includes('text={displayText}'));

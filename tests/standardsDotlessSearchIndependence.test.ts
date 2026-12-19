@@ -739,7 +739,6 @@ test('3. Architectural Alignment: Central Search supports explicit dotless queri
       centralEngine.search('رٮ', { mode: 'orthographic', reading: 'hafs', dotlessSearch: true }).totalMatches,
       searchCorpusWithStandard(hafsCorpus, 'رٮ', DOTLESS_CATEGORIES_PROFILE, {
         dotlessMatchMode: 'reader_dotless',
-        daggerAlifMode: 'as_alif',
       }).totalMatches,
       'Central Search must match dotless رٮ identically to reader_dotless mode across QuranReader and all labs'
     );
@@ -1035,18 +1034,13 @@ test('6. Interactive StatisticalStandardsLab UI: dynamic switching between Basel
       'Default reader_dotless preview must display رٮ العلمىں'
     );
     assert.ok(
-      !container.textContent.includes('(1:2)'),
-      'With default dagger alif=as_alif, رت العلمىن must NOT falsely match رَبِّ ٱلْعَٰلَمِينَ'
-    );
-    const ignoreDaggerBtn = env.findElements(
-      container,
-      (el) => el.tagName === 'BUTTON' && el.textContent.trim() === 'تجاهلها'
-    )[0];
-    assert.ok(ignoreDaggerBtn, 'Must expose dagger alif ignore toggle button');
-    await env.clickElement(ignoreDaggerBtn);
-    assert.ok(
       container.textContent.includes('(1:2)'),
-      'After toggling dagger alif to تجاهلها, must match Al-Fatiha 1:2 (رَبِّ ٱلْعَٰلَمِينَ)'
+      'With dagger alif always ignored in dotless search, رت العلمىن must directly match Al-Fatiha 1:2 (رَبِّ ٱلْعَٰلَمِينَ)'
+    );
+    assert.equal(
+      env.findElements(container, (el) => el.getAttribute('data-testid') === 'standards-dagger-alif-control').length,
+      0,
+      'Dagger alif control must be completely removed from the search panel'
     );
 
     // 3b. Switch to فئات العد mode -> preview switches to category form رٮ العلمىن
@@ -1061,8 +1055,7 @@ test('6. Interactive StatisticalStandardsLab UI: dynamic switching between Basel
       'Category mode transformed query preview must display رٮ العلمىن'
     );
 
-    // 4. Switch back to BASELINE while dotless checkbox stays checked -> dotless overlay keeps matching (noon/dagger controls hidden)
-    await env.changeInput(searchInput, 'رت العالمىن');
+    // 4. Switch back to BASELINE while dotless checkbox stays checked -> dotless overlay keeps matching (noon controls hidden)
     await env.clickElement(baselineRadio);
     assert.equal(getLabCheckbox().lbl.getAttribute('data-checked'), 'true');
     assert.equal(
@@ -1072,24 +1065,23 @@ test('6. Interactive StatisticalStandardsLab UI: dynamic switching between Basel
     );
     assert.equal(
       env.findElements(container, (el) => el.getAttribute('data-testid') === 'standards-dagger-alif-control').length,
-      0,
-      'Dagger alif control must stay hidden under BASELINE even when dotless checkbox is checked'
+      0
     );
     assert.ok(
-      !container.textContent.includes('لا توجد مواضع مطابقة'),
-      'Overlay dotless search must keep matching رت العالمىن under BASELINE while checkbox is checked'
+      container.textContent.includes('(1:2)'),
+      'Overlay dotless search must keep matching رت العلمىن (1:2) under BASELINE while checkbox is checked'
     );
 
     // Unchecking dotless checkbox immediately clears dotless matches
     await toggleLabCheckbox(false);
     assert.ok(
       container.textContent.includes('لا توجد مواضع مطابقة'),
-      'Unchecking dotless search under BASELINE must immediately clear dotless matches for رت العالمىن'
+      'Unchecking dotless search under BASELINE must immediately clear dotless matches for رت العلمىن'
     );
 
     // 5. Central search remains completely unaffected (off)
     assert.equal(
-      getSharedSearchEngine().search('رت العالمىن', { mode: 'orthographic', reading: 'hafs' })
+      getSharedSearchEngine().search('رت العلمىن', { mode: 'orthographic', reading: 'hafs' })
         .totalMatches,
       0
     );
@@ -1603,24 +1595,19 @@ test('9. StandardsQuranSearchPanel UI: 3 noon options + dagger alif toggle on Wa
     assert.equal(panel().getAttribute('data-search-dots-mode'), 'dotted');
     assert.equal(dotsLabel().getAttribute('data-checked'), 'false');
     assert.equal(panel().getAttribute('data-dotless-match-mode'), 'none');
-    assert.equal(panel().getAttribute('data-dagger-alif-mode'), 'none');
+    assert.equal(panel().getAttribute('data-dagger-alif-mode'), null);
     assert.ok(container.textContent.includes('التطابقات: 11'));
 
-    // Check [✓] بلا تنقيط under DOTLESS standard -> Warsh سورة = 12 (dagger as_alif)
+    // Check [✓] بلا تنقيط under DOTLESS standard -> Warsh سورة = 13 directly (dagger alif always ignored)
     await toggleCheckbox(dotsCheckbox(), true);
     assert.equal(panel().getAttribute('data-dotless-match-mode'), 'reader_dotless');
-    assert.equal(panel().getAttribute('data-dagger-alif-mode'), 'as_alif');
     assert.equal(panel().getAttribute('data-standalone-hamza-mode'), 'distinct');
     assert.equal(panel().getAttribute('data-dotless-results'), 'false');
-    assert.ok(container.textContent.includes('التطابقات: 12'));
-
-    const ignoreBtn = env.findElements(
-      container,
-      (el) => el.tagName === 'BUTTON' && el.textContent.trim() === 'تجاهلها'
-    )[0];
-    assert.ok(ignoreBtn, 'Dagger alif ignore toggle must exist in search bar');
-    await env.clickElement(ignoreBtn);
-    assert.equal(panel().getAttribute('data-dagger-alif-mode'), 'ignore');
+    assert.equal(
+      env.findElements(container, (el) => el.getAttribute('data-testid') === 'standards-dagger-alif-control').length,
+      0,
+      'Dagger alif toggle control must be removed'
+    );
     assert.ok(container.textContent.includes('التطابقات: 13'));
 
     const mergedBtn = env.findElements(
@@ -1635,7 +1622,6 @@ test('9. StandardsQuranSearchPanel UI: 3 noon options + dagger alif toggle on Wa
     await toggleCheckbox(dotsCheckbox(), false);
     assert.equal(panel().getAttribute('data-search-dots-mode'), 'dotted');
     assert.equal(panel().getAttribute('data-dotless-match-mode'), 'none');
-    assert.equal(panel().getAttribute('data-dagger-alif-mode'), 'none');
     assert.ok(container.textContent.includes('التطابقات: 11'));
 
     // Toggle back to dotless -> 13
@@ -1644,12 +1630,11 @@ test('9. StandardsQuranSearchPanel UI: 3 noon options + dagger alif toggle on Wa
     assert.equal(panel().getAttribute('data-dotless-match-mode'), 'merged_noon');
     assert.ok(container.textContent.includes('التطابقات: 13'));
 
-    // Under BASELINE standard, checkbox MUST stay visible while noon/dagger-alif controls stay hidden
+    // Under BASELINE standard, checkbox MUST stay visible while noon controls stay hidden
     await renderPanel(hafsCorpus, 'kufi', 'سورة', BASELINE_STANDARD_PROFILE);
     assert.ok(dotsLabel(), 'Dotless checkbox must stay visible under BASELINE');
     assert.equal(panel().getAttribute('data-search-dots-mode'), 'dotless');
     assert.equal(panel().getAttribute('data-dotless-match-mode'), 'reader_dotless');
-    assert.equal(panel().getAttribute('data-dagger-alif-mode'), 'as_alif');
     assert.equal(
       env.findElements(container, (el) => el.getAttribute('data-testid') === 'standards-dotless-match-mode-control').length,
       0

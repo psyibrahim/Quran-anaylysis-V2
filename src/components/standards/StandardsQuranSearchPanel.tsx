@@ -17,7 +17,6 @@ import { QuranSurahCorpus } from '../../types';
 import { StatisticalStandardProfile } from '../../types/statisticalStandards';
 import {
   searchCorpusWithStandard,
-  StandardsDaggerAlifMode,
   StandardsDotlessMatchMode,
   StandardsMatchProvenance,
   StandardsSearchDotsMode,
@@ -57,8 +56,6 @@ interface StandardsQuranSearchPanelProps {
   onSearchDotsModeChange?: (mode: StandardsSearchDotsMode) => void;
   dotlessMatchMode?: StandardsDotlessMatchMode;
   onDotlessMatchModeChange?: (mode: StandardsDotlessMatchMode) => void;
-  daggerAlifMode?: StandardsDaggerAlifMode;
-  onDaggerAlifModeChange?: (mode: StandardsDaggerAlifMode) => void;
   hideDotsToggle?: boolean;
 }
 
@@ -75,8 +72,6 @@ export const StandardsQuranSearchPanel: React.FC<StandardsQuranSearchPanelProps>
   onSearchDotsModeChange,
   dotlessMatchMode: controlledDotlessMatchMode,
   onDotlessMatchModeChange,
-  daggerAlifMode: controlledDaggerAlifMode,
-  onDaggerAlifModeChange,
   hideDotsToggle = false,
 }) => {
   const { theme } = useTheme();
@@ -87,8 +82,6 @@ export const StandardsQuranSearchPanel: React.FC<StandardsQuranSearchPanelProps>
     useState<StandardsSearchDotsMode>('dotted');
   const [internalDotlessMatchMode, setInternalDotlessMatchMode] =
     useState<StandardsDotlessMatchMode>('reader_dotless');
-  const [internalDaggerAlifMode, setInternalDaggerAlifMode] =
-    useState<StandardsDaggerAlifMode>('as_alif');
   const [showDotlessResults, setShowDotlessResults] = useState<boolean>(false);
   const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
 
@@ -110,15 +103,6 @@ export const StandardsQuranSearchPanel: React.FC<StandardsQuranSearchPanelProps>
     }
   };
 
-  const daggerAlifMode = controlledDaggerAlifMode ?? internalDaggerAlifMode;
-  const setDaggerAlifMode = (nextMode: StandardsDaggerAlifMode) => {
-    if (onDaggerAlifModeChange) {
-      onDaggerAlifModeChange(nextMode);
-    } else {
-      setInternalDaggerAlifMode(nextMode);
-    }
-  };
-
   const isDotlessActive = isDotlessCategoriesStandardActive(activeProfile);
   const isDotlessSearchChecked = searchDotsMode === 'dotless';
   const showDotlessAdvancedControls = isDotlessActive && isDotlessSearchChecked;
@@ -131,11 +115,6 @@ export const StandardsQuranSearchPanel: React.FC<StandardsQuranSearchPanelProps>
       ? dotlessMatchMode
       : 'reader_dotless'
     : 'category';
-  const effectiveDaggerAlifMode: StandardsDaggerAlifMode = isDotlessSearchChecked
-    ? isDotlessActive
-      ? daggerAlifMode
-      : 'as_alif'
-    : 'ignore';
   const effectiveStandaloneHamzaMode: StandardsStandaloneHamzaMode = isDotlessSearchChecked
     ? 'distinct'
     : 'profile';
@@ -152,7 +131,6 @@ export const StandardsQuranSearchPanel: React.FC<StandardsQuranSearchPanelProps>
     scope,
     isDotlessSearchChecked,
     effectiveDotlessMatchMode,
-    effectiveDaggerAlifMode,
     effectiveStandaloneHamzaMode,
   ]);
 
@@ -160,7 +138,6 @@ export const StandardsQuranSearchPanel: React.FC<StandardsQuranSearchPanelProps>
     return searchCorpusWithStandard(corpus, query, effectiveSearchProfile, {
       boundaryMode: scope === 'whole_word' ? 'whole_word' : undefined,
       dotlessMatchMode: effectiveDotlessMatchMode,
-      daggerAlifMode: effectiveDaggerAlifMode,
       standaloneHamzaMode: effectiveStandaloneHamzaMode,
       forceDotless: isDotlessSearchChecked,
     });
@@ -170,7 +147,6 @@ export const StandardsQuranSearchPanel: React.FC<StandardsQuranSearchPanelProps>
     effectiveSearchProfile,
     scope,
     effectiveDotlessMatchMode,
-    effectiveDaggerAlifMode,
     effectiveStandaloneHamzaMode,
     isDotlessSearchChecked,
   ]);
@@ -216,7 +192,6 @@ export const StandardsQuranSearchPanel: React.FC<StandardsQuranSearchPanelProps>
       data-active-mushaf={activeMushaf}
       data-search-dots-mode={searchDotsMode}
       data-dotless-match-mode={isDotlessSearchChecked ? effectiveDotlessMatchMode : 'none'}
-      data-dagger-alif-mode={isDotlessSearchChecked ? effectiveDaggerAlifMode : 'none'}
       data-standalone-hamza-mode={isDotlessSearchChecked ? effectiveStandaloneHamzaMode : 'none'}
       data-dotless-results={effectiveRemoveDots ? 'true' : 'false'}
       className="space-y-3 text-xs min-w-0"
@@ -256,48 +231,26 @@ export const StandardsQuranSearchPanel: React.FC<StandardsQuranSearchPanelProps>
             )}
 
             {showDotlessAdvancedControls && (
-              <>
-                <div
-                  data-testid="standards-dotless-match-mode-control"
-                  className="flex flex-wrap items-center gap-2 min-w-0"
-                >
-                  <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7] whitespace-nowrap">
-                    نمط النون:
-                  </span>
-                  <SegmentedControl
-                    size="sm"
-                    value={dotlessMatchMode}
-                    onChange={(val) =>
-                      setDotlessMatchMode(val as StandardsDotlessMatchMode)
-                    }
-                    options={[
-                      { value: 'reader_dotless', label: 'رسم القارئ' },
-                      { value: 'merged_noon', label: 'دمج شامل' },
-                      { value: 'category', label: 'فئات العد' },
-                    ]}
-                  />
-                </div>
-
-                <div
-                  data-testid="standards-dagger-alif-control"
-                  className="flex flex-wrap items-center gap-2 min-w-0"
-                >
-                  <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7] whitespace-nowrap">
-                    الألف الخنجرية:
-                  </span>
-                  <SegmentedControl
-                    size="sm"
-                    value={daggerAlifMode}
-                    onChange={(val) =>
-                      setDaggerAlifMode(val as StandardsDaggerAlifMode)
-                    }
-                    options={[
-                      { value: 'as_alif', label: 'حرف ألف' },
-                      { value: 'ignore', label: 'تجاهلها' },
-                    ]}
-                  />
-                </div>
-              </>
+              <div
+                data-testid="standards-dotless-match-mode-control"
+                className="flex flex-wrap items-center gap-2 min-w-0"
+              >
+                <span className="font-bold text-[#0F1419] dark:text-[#F4F0E7] whitespace-nowrap">
+                  نمط النون:
+                </span>
+                <SegmentedControl
+                  size="sm"
+                  value={dotlessMatchMode}
+                  onChange={(val) =>
+                    setDotlessMatchMode(val as StandardsDotlessMatchMode)
+                  }
+                  options={[
+                    { value: 'reader_dotless', label: 'رسم القارئ' },
+                    { value: 'merged_noon', label: 'دمج شامل' },
+                    { value: 'category', label: 'فئات العد' },
+                  ]}
+                />
+              </div>
             )}
 
             {isDotlessActive && (
@@ -359,10 +312,6 @@ export const StandardsQuranSearchPanel: React.FC<StandardsQuranSearchPanelProps>
               : isDotlessActive
                 ? ' يمكنك تفعيل خيار «بلا تنقيط» في أي وقت لمطابقة الرسم غير المنقوط.'
                 : ' يدعم البحث الجزئي والعبارات المتتابعة (مسافة)، وتحديد نهاية الكلمة (مسافة في آخر الاستعلام)، وفصل عدة استعلامات بعلامة ( / ).'}
-            {isDotlessSearchChecked &&
-              (effectiveDaggerAlifMode === 'as_alif'
-                ? ' الألف الخنجرية (ٰ) مُحتسَبة كحرف ألف لمنع التطابقات الزائفة مثل «أَسَٰوِرَةٞ» في ورش عند البحث عن «سورة».'
-                : ' الألف الخنجرية (ٰ) مُتجاهَلة كعلامة ضبط.')}
           </span>
         </div>
 

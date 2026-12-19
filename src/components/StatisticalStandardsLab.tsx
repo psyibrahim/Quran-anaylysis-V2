@@ -90,7 +90,6 @@ export const StatisticalStandardsLab: React.FC = () => {
     setActiveProfileId,
     setSearchDotsMode,
     setDotlessMatchMode,
-    setDaggerAlifMode,
     toggleLaamAlif,
     createCustomProfile,
     updateActiveProfileRules,
@@ -448,11 +447,6 @@ export const StatisticalStandardsLab: React.FC = () => {
           ? dotlessSearchPrefs.dotlessMatchMode
           : ('reader_dotless' as const)
         : ('category' as const),
-      daggerAlifMode: isDotlessSearchChecked
-        ? isDotlessActive
-          ? dotlessSearchPrefs.daggerAlifMode
-          : ('as_alif' as const)
-        : ('ignore' as const),
       standaloneHamzaMode: isDotlessSearchChecked
         ? ('distinct' as const)
         : ('profile' as const),
@@ -492,7 +486,6 @@ export const StatisticalStandardsLab: React.FC = () => {
     surahSortMode,
     dotlessSearchPrefs.searchDotsMode,
     dotlessSearchPrefs.dotlessMatchMode,
-    dotlessSearchPrefs.daggerAlifMode,
   ]);
 
   const activeSurahObj = useMemo(() => {
@@ -1221,8 +1214,6 @@ export const StatisticalStandardsLab: React.FC = () => {
                 onSearchDotsModeChange={setSearchDotsMode}
                 dotlessMatchMode={dotlessSearchPrefs.dotlessMatchMode}
                 onDotlessMatchModeChange={setDotlessMatchMode}
-                daggerAlifMode={dotlessSearchPrefs.daggerAlifMode}
-                onDaggerAlifModeChange={setDaggerAlifMode}
                 hideDotsToggle={true}
               />
             ) : resultsViewMode === 'unified' ? (
