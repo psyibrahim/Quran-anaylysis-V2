@@ -10,6 +10,10 @@ import {
   tokenizeOriginalQuranWords,
   tokenizeStatisticalUnitsDetailed,
 } from '../src/utils/statisticalStandardsEngine';
+import {
+  buildPlainNonWawSet,
+  classifyAllInitialWawOccurrences,
+} from './wawAuditClassification';
 
 const hafsCorpus = quranCorpusData as QuranSurahCorpus[];
 const warshCorpus = madaniCorpusData as QuranSurahCorpus[];
@@ -390,114 +394,74 @@ test('Phase 1 Waw Audit: Mandatory prompt examples (vocalized & unvocalized, Haf
   assert.deepEqual(splitWawConjunction('وُۥرِيَ'), ['وُۥرِيَ']);
 });
 
-test('Phase 1 Waw Audit: Conservative 6-category reference partition sums exactly to total initial-Waw tokens', () => {
-  const plainNonWaw = new Set<string>();
-  for (const corpus of [hafsCorpus, warshCorpus]) {
-    for (const s of corpus) {
-      for (const a of s.ayahs) {
-        for (const w of tokenizeOriginalQuranWords(a.textUthmani)) {
-          const p = normPlain(w);
-          if (!p.startsWith('و') && p.length > 0) plainNonWaw.add(p);
-        }
-      }
-    }
-  }
+test('Phase 1 Waw Audit: Unified mutually-exclusive reference partition sums exactly to total initial-Waw tokens', () => {
+  const plainNonWaw = buildPlainNonWawSet([hafsCorpus, warshCorpus]);
 
   for (const [label, corpus, expected] of [
     [
       'Hafs',
       hafsCorpus,
-      { totalInitial: 10074, engineSplitNonOath: 8452, primaryOath: 31, unsplitPlainStemCandidates: 142, rootWaw: 509, unresolvedOther: 940 },
+      {
+        totalInitial: 10074,
+        splitNonOath: 8452,
+        splitPrimaryOath: 31,
+        confirmedRootWaw: 280,
+        rootWawLexiconCandidate: 217,
+        possibleUnsplitPrefixCandidate: 152,
+        otherUnresolved: 942,
+      },
     ],
     [
       'Warsh',
       warshCorpus,
-      { totalInitial: 10070, engineSplitNonOath: 8426, primaryOath: 31, unsplitPlainStemCandidates: 145, rootWaw: 509, unresolvedOther: 959 },
+      {
+        totalInitial: 10070,
+        splitNonOath: 8426,
+        splitPrimaryOath: 31,
+        confirmedRootWaw: 279,
+        rootWawLexiconCandidate: 217,
+        possibleUnsplitPrefixCandidate: 156,
+        otherUnresolved: 961,
+      },
     ],
   ] as const) {
-    let engineSplitNonOath = 0;         // Cat 1a: Actually split by engine (excluding 31 primary oaths)
-    let primaryOath = 0;                  // Cat 2: Actually split by engine & in 31 primary oath sites
-    let unsplitPlainStemCandidates = 0;   // Cat 6a: NOT split by engine; stripped stem matches a non-waw plain word (previously merged into Cat 1 in Phase 1!)
-    let rootWaw = 0;                      // Cat 3: Verified root-initial waw (not split by engine)
-    const initialMorph = 0;               // Cat 4: واو الجماعة impossible word-initially
-    const initialMaddSila = 0;            // Cat 5: Standalone madd/sila impossible word-initially
-    let unresolvedOther = 0;              // Cat 6b: Remaining unverified/ambiguous words (not split by engine)
-
-    for (const s of corpus) {
-      for (const a of s.ayahs) {
-        const isPrimaryOathAyah = PRIMARY_OATH_SITES_HAFS.filter(([sn, ha]) => {
-          if (sn !== s.number) return false;
-          if (label === 'Hafs') return ha === a.numberInSurah;
-          const nh = (a as { numberInHafs?: number[] }).numberInHafs;
-          return Array.isArray(nh) && nh.includes(ha);
-        });
-
-        for (const w of tokenizeOriginalQuranWords(a.textUthmani)) {
-          const clean = w.replace(LEADING_CONTROL_RE, '');
-          if (!clean.startsWith('و')) continue;
-          const p = normPlain(clean);
-          const isSplitByEngine = splitWawConjunction(w).length > 1;
-
-          if (isPrimaryOathAyah.some(([, , expectedPlain]) => p === expectedPlain)) {
-            assert.equal(isSplitByEngine, true, `${label} primary oath must be split by engine: ${s.number}:${a.numberInSurah} ${w}`);
-            primaryOath++;
-            continue;
-          }
-
-          if (isSplitByEngine) {
-            engineSplitNonOath++;
-            continue;
-          }
-
-          const m1 = getLeadingMarks(clean);
-          const m2 = getSecondLetterMarks(clean);
-          const isDefRootMark = m1.includes('\u0650') || m1.includes('\u064F') || m1.includes('\u0670');
-          const isSecondShaddah = m2.includes('\u0651');
-          const isSecondSukun = m2.includes('\u0652') || m2.includes('\u06E1');
-
-          if (isDefRootMark || isSecondShaddah || isSecondSukun || ROOT_WAW_STEMS.has(p)) {
-            rootWaw++;
-            continue;
-          }
-
-          if (
-            /^وبال/.test(p) ||
-            /^ولكن/.test(p) ||
-            /^وامر/.test(p) ||
-            /^وانظر/.test(p) ||
-            (p.slice(1).length >= 3 && plainNonWaw.has(p.slice(1)) && !/^و[لجعدصضطظقكهمنى]/.test(p.slice(0, 2)))
-          ) {
-            unsplitPlainStemCandidates++;
-            continue;
-          }
-
-          unresolvedOther++;
-        }
-      }
+    const classified = classifyAllInitialWawOccurrences(label, corpus, plainNonWaw);
+    const counts = {
+      split_non_oath: 0,
+      split_primary_oath: 0,
+      confirmed_root_waw: 0,
+      root_waw_lexicon_candidate: 0,
+      possible_unsplit_prefix_candidate: 0,
+      other_unresolved: 0,
+    };
+    const seen = new Set<string>();
+    for (const item of classified) {
+      assert.equal(seen.has(item.occurrenceId), false, `Duplicate ${item.occurrenceId}`);
+      seen.add(item.occurrenceId);
+      counts[item.category]++;
     }
 
-    assert.equal(engineSplitNonOath, expected.engineSplitNonOath, `${label} engineSplitNonOath`);
-    assert.equal(primaryOath, expected.primaryOath, `${label} primaryOath`);
-    assert.equal(unsplitPlainStemCandidates, expected.unsplitPlainStemCandidates, `${label} unsplitPlainStemCandidates`);
-    assert.equal(rootWaw, expected.rootWaw, `${label} rootWaw`);
-    assert.equal(unresolvedOther, expected.unresolvedOther, `${label} unresolvedOther`);
-    assert.equal(
-      engineSplitNonOath + primaryOath + unsplitPlainStemCandidates + rootWaw + initialMorph + initialMaddSila + unresolvedOther,
-      expected.totalInitial,
-      `${label} partition must sum to total initial-Waw tokens`
-    );
+    assert.equal(classified.length, expected.totalInitial, `${label} totalInitial`);
+    assert.equal(counts.split_non_oath, expected.splitNonOath, `${label} split_non_oath`);
+    assert.equal(counts.split_primary_oath, expected.splitPrimaryOath, `${label} split_primary_oath`);
+    assert.equal(counts.confirmed_root_waw, expected.confirmedRootWaw, `${label} confirmed_root_waw`);
+    assert.equal(counts.root_waw_lexicon_candidate, expected.rootWawLexiconCandidate, `${label} root_waw_lexicon_candidate`);
+    assert.equal(counts.possible_unsplit_prefix_candidate, expected.possibleUnsplitPrefixCandidate, `${label} possible_unsplit_prefix_candidate`);
+    assert.equal(counts.other_unresolved, expected.otherUnresolved, `${label} other_unresolved`);
 
-    console.log(`[Phase 1 Audit ${label}]`, {
+    const engineSplitTotal = counts.split_non_oath + counts.split_primary_oath;
+    const engineUnsplitTotal =
+      counts.confirmed_root_waw +
+      counts.root_waw_lexicon_candidate +
+      counts.possible_unsplit_prefix_candidate +
+      counts.other_unresolved;
+    assert.equal(engineSplitTotal + engineUnsplitTotal, expected.totalInitial, `${label} sum == totalInitial`);
+
+    console.log(`[Unified Waw Partition ${label}]`, {
       totalInitial: expected.totalInitial,
-      engineSplitTotal: engineSplitNonOath + primaryOath,
-      cat1_engineSplitNonOath: engineSplitNonOath,
-      cat2_primaryOath: primaryOath,
-      cat3_rootWaw: rootWaw,
-      cat4_initialMorphological: initialMorph,
-      cat5_initialMaddSila: initialMaddSila,
-      cat6a_unsplitPlainStemCandidates: unsplitPlainStemCandidates,
-      cat6b_unresolvedOther: unresolvedOther,
-      engineUnsplitTotal: unsplitPlainStemCandidates + rootWaw + unresolvedOther,
+      engineSplitTotal,
+      ...counts,
+      engineUnsplitTotal,
     });
   }
 });

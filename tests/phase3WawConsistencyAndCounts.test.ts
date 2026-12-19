@@ -12,6 +12,12 @@ import {
   tokenizeStatisticalUnitsDetailed,
 } from '../src/utils/statisticalStandardsEngine';
 import { analyzeSurahVerseHeatmap } from '../src/utils/verseHeatmapAnalysis';
+import {
+  LEADING_CONTROL_RE,
+  buildPlainNonWawSet,
+  classifyAllInitialWawOccurrences,
+  normPlain,
+} from './wawAuditClassification';
 
 const hafsCorpus = quranCorpusData as QuranSurahCorpus[];
 const warshCorpus = madaniCorpusData as QuranSurahCorpus[];
@@ -25,77 +31,15 @@ const WAW_PROFILE: StatisticalStandardProfile = {
   },
 };
 
-const LEADING_CONTROL_RE = /^[\u200F\uFEFF]+/;
-const COMBINING_RE = /[\u0610-\u061A\u0640\u064B-\u065F\u0670\u06D6-\u06ED\u200F\uFEFF]/;
-const STRIP_ALL_RE = /[\u0610-\u061A\u0640\u064B-\u065F\u0670\u06D6-\u06ED\u200F\uFEFF]/g;
-
-function normPlain(s: string): string {
-  return s.replace(STRIP_ALL_RE, '').replace(/ٱ/g, 'ا').replace(/[ےى]/g, 'ي');
-}
-
-function getLeadingMarks(word: string): string {
-  let m = '';
-  for (const ch of word.slice(1)) {
-    if (COMBINING_RE.test(ch)) m += ch;
-    else break;
-  }
-  return m;
-}
-
-function getSecondLetterMarks(word: string): string {
-  let i = 1;
-  while (i < word.length && COMBINING_RE.test(word[i])) i++;
-  if (i >= word.length) return '';
-  i++;
-  let m = '';
-  while (i < word.length && COMBINING_RE.test(word[i])) {
-    m += word[i];
-    i++;
-  }
-  return m;
-}
-
-const PRIMARY_OATH_SITES_HAFS: Array<[number, number, string]> = [
-  [4, 65, 'وربك'],
-  [6, 23, 'والله'],
-  [6, 30, 'وربنا'],
-  [10, 53, 'وربي'],
-  [34, 3, 'وربي'],
-  [36, 2, 'والقرءان'],
-  [37, 1, 'والصفت'],
-  [38, 1, 'والقرءان'],
-  [43, 2, 'والكتب'],
-  [44, 2, 'والكتب'],
-  [46, 34, 'وربنا'],
-  [50, 1, 'والقرءان'],
-  [51, 1, 'والذريت'],
-  [51, 7, 'والسماء'],
-  [52, 1, 'والطور'],
-  [53, 1, 'والنجم'],
-  [64, 7, 'وربي'],
-  [68, 1, 'والقلم'],
-  [74, 32, 'والقمر'],
-  [77, 1, 'والمرسلت'],
-  [79, 1, 'والنزعت'],
-  [85, 1, 'والسماء'],
-  [86, 1, 'والسماء'],
-  [86, 11, 'والسماء'],
-  [89, 1, 'والفجر'],
-  [91, 1, 'والشمس'],
-  [92, 1, 'واليل'],
-  [93, 1, 'والضحي'],
-  [95, 1, 'والتين'],
-  [100, 1, 'والعديت'],
-  [103, 1, 'والعصر'],
-];
-
 test('Phase 3 Waw Consistency: Label renamed to فصل الواو المتصلة while internal strategy key remains waw_conjunction', () => {
   assert.equal(WAW_PROFILE.wordRules.tokenizationStrategy, 'waw_conjunction');
   assert.equal(getWordTokenizationLabel('waw_conjunction'), 'فصل الواو المتصلة');
   assert.notEqual(getWordTokenizationLabel('waw_conjunction'), 'فصل واو العطف فقط');
 });
 
-test('Phase 3 Waw Consistency: Every initial-Waw occurrence enters exactly one category, reconstructs verbatim, and reconciles engine counts independently for Hafs & Warsh', () => {
+test('Phase 3 Waw Consistency: Every initial-Waw occurrence enters exactly one unified category, reconstructs verbatim, and reconciles engine counts independently for Hafs & Warsh', () => {
+  const plainNonWaw = buildPlainNonWawSet([hafsCorpus, warshCorpus]);
+
   for (const [label, corpus, expected] of [
     [
       'Hafs',
@@ -107,8 +51,11 @@ test('Phase 3 Waw Consistency: Every initial-Waw occurrence enters exactly one c
         engineSplitNonOath: 8452,
         engineSplitPrimaryOath: 31,
         engineUnsplitTotal: 1591,
+        confirmedRootWaw: 280,
+        rootWawLexiconCandidate: 217,
+        possibleUnsplitPrefixCandidate: 152,
+        otherUnresolved: 942,
         totalAnalyticalUnits: 77430 + 8483,
-        uniqueInitialWawVocMin: 1,
       },
     ],
     [
@@ -121,25 +68,17 @@ test('Phase 3 Waw Consistency: Every initial-Waw occurrence enters exactly one c
         engineSplitNonOath: 8426,
         engineSplitPrimaryOath: 31,
         engineUnsplitTotal: 1613,
+        confirmedRootWaw: 279,
+        rootWawLexiconCandidate: 217,
+        possibleUnsplitPrefixCandidate: 156,
+        otherUnresolved: 961,
         totalAnalyticalUnits: 77425 + 8457,
-        uniqueInitialWawVocMin: 1,
       },
     ],
   ] as const) {
     let totalWords = 0;
     let totalAnalyticalUnits = 0;
-    let totalInitialWaw = 0;
     let wawPrefixUnitsEmitted = 0;
-
-    // Mutually exclusive buckets keyed by exact occurrence id (surah:ayah:wordIndex)
-    const seenOccurrences = new Set<string>();
-    const categoryBuckets: Record<string, string[]> = {
-      split_non_oath: [],
-      split_primary_oath: [],
-      unsplit_root_marked: [],
-      unsplit_missing_fatha: [],
-      unsplit_ambiguous_or_other: [],
-    };
 
     // Strict separation between unique word forms (types) and total occurrences (tokens)
     const uniqueInitialVoc = new Set<string>();
@@ -175,109 +114,84 @@ test('Phase 3 Waw Consistency: Every initial-Waw occurrence enters exactly one c
           `${label} ${s.number}:${a.numberInSurah} detailed units must reconstruct original words verbatim`
         );
 
-        const primaryOathsInAyah = PRIMARY_OATH_SITES_HAFS.filter(([sn, ha]) => {
-          if (sn !== s.number) return false;
-          if (label === 'Hafs') return ha === a.numberInSurah;
-          const nh = (a as { numberInHafs?: number[] }).numberInHafs;
-          return Array.isArray(nh) && nh.includes(ha);
-        });
-
-        for (let wi = 0; wi < words.length; wi++) {
-          const w = words[wi];
+        for (const w of words) {
           const clean = w.replace(LEADING_CONTROL_RE, '');
           if (!clean.startsWith('و')) continue;
-
-          totalInitialWaw++;
-          const occId = `${label}:${s.number}:${a.numberInSurah}:${wi}`;
-          assert.equal(seenOccurrences.has(occId), false, `Duplicate occurrence ${occId}`);
-          seenOccurrences.add(occId);
-
           const p = normPlain(clean);
           uniqueInitialVoc.add(clean);
           uniqueInitialPlain.add(p);
-
           const res = analyzeWawToken(w);
-          assert.equal(res.segments.join(''), w, `Lossless invariant failed for ${occId} "${w}"`);
-
-          const isPrimaryOath = primaryOathsInAyah.some(([, , ep]) => p === ep);
+          assert.equal(res.segments.join(''), w, `Lossless invariant failed for ${label} ${s.number}:${a.numberInSurah} "${w}"`);
           if (res.wawPrefix) {
-            assert.equal(res.segments.length, 2, `Split Waw must produce exactly 2 segments for ${occId}`);
+            assert.equal(res.segments.length, 2);
             assert.equal(res.grammaticalFunction, 'unresolved');
             uniqueSplitVoc.add(clean);
             uniqueSplitPlain.add(p);
-            if (isPrimaryOath) categoryBuckets.split_primary_oath.push(occId);
-            else categoryBuckets.split_non_oath.push(occId);
           } else {
-            assert.equal(res.segments.length, 1, `Unsplit Waw must produce 1 segment for ${occId}`);
+            assert.equal(res.segments.length, 1);
             uniqueUnsplitVoc.add(clean);
             uniqueUnsplitPlain.add(p);
-            const m1 = getLeadingMarks(clean);
-            const m2 = getSecondLetterMarks(clean);
-            const hasRootVowel = m1.includes('\u0650') || m1.includes('\u064F') || m1.includes('\u0670');
-            if (hasRootVowel || m2.includes('\u0651') || m2.includes('\u0652') || m2.includes('\u06E1')) {
-              categoryBuckets.unsplit_root_marked.push(occId);
-            } else if (!m1.includes('\u064E')) {
-              categoryBuckets.unsplit_missing_fatha.push(occId);
-            } else {
-              categoryBuckets.unsplit_ambiguous_or_other.push(occId);
-            }
           }
         }
       }
     }
 
-    // Mutually exclusive check across ALL buckets
-    const allAssigned = new Set<string>();
-    let bucketSum = 0;
-    for (const [bucketName, items] of Object.entries(categoryBuckets)) {
-      bucketSum += items.length;
-      for (const id of items) {
-        assert.equal(allAssigned.has(id), false, `${label} duplicate across buckets: ${bucketName} / ${id}`);
-        allAssigned.add(id);
-      }
+    const classified = classifyAllInitialWawOccurrences(label, corpus, plainNonWaw);
+    const seenOccurrences = new Set<string>();
+    const counts = {
+      split_non_oath: 0,
+      split_primary_oath: 0,
+      confirmed_root_waw: 0,
+      root_waw_lexicon_candidate: 0,
+      possible_unsplit_prefix_candidate: 0,
+      other_unresolved: 0,
+    };
+
+    for (const item of classified) {
+      assert.equal(seenOccurrences.has(item.occurrenceId), false, `Duplicate occurrence ${item.occurrenceId}`);
+      seenOccurrences.add(item.occurrenceId);
+      counts[item.category]++;
     }
+
+    const splitTotal = counts.split_non_oath + counts.split_primary_oath;
+    const unsplitTotal =
+      counts.confirmed_root_waw +
+      counts.root_waw_lexicon_candidate +
+      counts.possible_unsplit_prefix_candidate +
+      counts.other_unresolved;
 
     assert.equal(totalWords, expected.totalWords, `${label} totalWords`);
     assert.equal(totalAnalyticalUnits, expected.totalAnalyticalUnits, `${label} totalAnalyticalUnits`);
-    assert.equal(totalInitialWaw, expected.totalInitialWaw, `${label} totalInitialWaw`);
-    assert.equal(bucketSum, expected.totalInitialWaw, `${label} bucketSum == totalInitialWaw`);
-    assert.equal(allAssigned.size, expected.totalInitialWaw, `${label} zero overlap across buckets`);
+    assert.equal(classified.length, expected.totalInitialWaw, `${label} totalInitialWaw`);
+    assert.equal(seenOccurrences.size, expected.totalInitialWaw, `${label} zero overlap across buckets`);
     assert.equal(wawPrefixUnitsEmitted, expected.engineSplitTotal, `${label} wawPrefixUnitsEmitted`);
 
-    const splitNonOath = categoryBuckets.split_non_oath.length;
-    const splitPrimaryOath = categoryBuckets.split_primary_oath.length;
-    const splitTotal = splitNonOath + splitPrimaryOath;
-    const unsplitTotal =
-      categoryBuckets.unsplit_root_marked.length +
-      categoryBuckets.unsplit_missing_fatha.length +
-      categoryBuckets.unsplit_ambiguous_or_other.length;
-
-    assert.equal(splitNonOath, expected.engineSplitNonOath, `${label} splitNonOath`);
-    assert.equal(splitPrimaryOath, expected.engineSplitPrimaryOath, `${label} splitPrimaryOath`);
+    assert.equal(counts.split_non_oath, expected.engineSplitNonOath, `${label} split_non_oath`);
+    assert.equal(counts.split_primary_oath, expected.engineSplitPrimaryOath, `${label} split_primary_oath`);
     assert.equal(splitTotal, expected.engineSplitTotal, `${label} splitTotal`);
-    assert.equal(unsplitTotal, expected.engineUnsplitTotal, `${label} unsplitTotal`);
-    assert.equal(splitTotal + unsplitTotal, totalInitialWaw, `${label} split + unsplit == total`);
 
-    // Unique word forms are strictly fewer than total occurrences
-    assert.ok(uniqueInitialVoc.size < totalInitialWaw);
+    assert.equal(counts.confirmed_root_waw, expected.confirmedRootWaw, `${label} confirmed_root_waw`);
+    assert.equal(counts.root_waw_lexicon_candidate, expected.rootWawLexiconCandidate, `${label} root_waw_lexicon_candidate`);
+    assert.equal(counts.possible_unsplit_prefix_candidate, expected.possibleUnsplitPrefixCandidate, `${label} possible_unsplit_prefix_candidate`);
+    assert.equal(counts.other_unresolved, expected.otherUnresolved, `${label} other_unresolved`);
+    assert.equal(unsplitTotal, expected.engineUnsplitTotal, `${label} unsplitTotal`);
+    assert.equal(splitTotal + unsplitTotal, expected.totalInitialWaw, `${label} split + unsplit == total`);
+
+    assert.ok(uniqueInitialVoc.size < classified.length);
     assert.ok(uniqueInitialPlain.size < uniqueInitialVoc.size);
     assert.equal(uniqueSplitVoc.size + uniqueUnsplitVoc.size, uniqueInitialVoc.size, `${label} vocalized unique split + unsplit == total unique`);
 
-    console.log(`[Phase 3 Consistency ${label}]`, {
+    console.log(`[Phase 3 Unified ${label}]`, {
       totalWords,
       totalAnalyticalUnits,
-      totalInitialWawOccurrences: totalInitialWaw,
+      totalInitialWawOccurrences: classified.length,
       uniqueInitialWawVocalized: uniqueInitialVoc.size,
       uniqueInitialWawPlain: uniqueInitialPlain.size,
       engineSplitTotal: splitTotal,
-      engineSplitNonOath: splitNonOath,
-      engineSplitPrimaryOath: splitPrimaryOath,
+      ...counts,
+      engineUnsplitTotal: unsplitTotal,
       uniqueSplitVocalized: uniqueSplitVoc.size,
       uniqueSplitPlain: uniqueSplitPlain.size,
-      engineUnsplitTotal: unsplitTotal,
-      unsplitRootMarked: categoryBuckets.unsplit_root_marked.length,
-      unsplitMissingFatha: categoryBuckets.unsplit_missing_fatha.length,
-      unsplitAmbiguousOrOther: categoryBuckets.unsplit_ambiguous_or_other.length,
       uniqueUnsplitVocalized: uniqueUnsplitVoc.size,
       uniqueUnsplitPlain: uniqueUnsplitPlain.size,
       wawPrefixUnitsEmitted,
