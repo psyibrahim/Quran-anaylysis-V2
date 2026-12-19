@@ -238,14 +238,29 @@ function extractBareLetters(token: string): string {
   return out.replace(ALEF_HAMZA_OR_MADDA_REGEX, 'ا');
 }
 
-function isOpenTaaWord(bareWord: string): boolean {
-  if (OPEN_TAA_UTHMANI_BASES.has(bareWord)) return true;
-  for (const prefix of OPEN_TAA_ALLOWED_PREFIXES) {
-    if (bareWord.startsWith(prefix) && OPEN_TAA_UTHMANI_BASES.has(bareWord.slice(prefix.length))) {
-      return true;
+function isOpenTaaWord(bareWord: string, rawToken?: string): boolean {
+  let matched = OPEN_TAA_UTHMANI_BASES.has(bareWord);
+  if (!matched) {
+    for (const prefix of OPEN_TAA_ALLOWED_PREFIXES) {
+      if (bareWord.startsWith(prefix) && OPEN_TAA_UTHMANI_BASES.has(bareWord.slice(prefix.length))) {
+        matched = true;
+        break;
+      }
     }
   }
-  return false;
+  if (!matched) return false;
+  if (rawToken) {
+    // Reject plural nouns written with dagger alif (\u0670) before final ت
+    // (e.g. جَنَّٰت، كَلِمَٰت، بَقَرَٰت، وَٱلْبَٰقِيَٰت) which collide with open-taa stems after stripping \u0670.
+    if (/\u0670[\u064B-\u065F\u06D6-\u06ED]*ت[\u064B-\u065F\u06D6-\u06ED]*$/.test(rawToken)) {
+      return false;
+    }
+    // Reject past-tense verb لَّعَنَتْ (Hafs 7:38) / لَّعَنَتُ (Warsh 7:36) vs construct noun لَعْنَتَ (with sukun on ع).
+    if (bareWord.endsWith('لعنت') && /ع\u064E[\u0640\u064B-\u065F]*ن\u064E[\u0640\u064B-\u065F]*ت/.test(rawToken)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function shouldDropDaggerAlif(bareToken: string, beforePlain: string, afterPlain: string): boolean {
@@ -274,7 +289,7 @@ function normalizeTokenIntoBuilder(
 ): void {
   const tokenSlice = rawText.slice(tokStart, tokEnd);
   const bareToken = extractBareLetters(tokenSlice);
-  const convertOpenTaa = isOpenTaaWord(bareToken);
+  const convertOpenTaa = isOpenTaaWord(bareToken, tokenSlice);
   const isDawudQueryDoubleWaw = DAWUD_DOUBLE_WAW_PATTERN.test(bareToken);
 
   const isBareUthmaniWawAlifTaa = UTHMANI_WAW_ALIF_TAA_PATTERN.test(bareToken);
@@ -419,7 +434,10 @@ function normalizeTokenIntoBuilder(
     // 3. Small high Yeh (\u06E6) and Small high Waw (\u06E5)
     if (ch === '\u06E6' || ch === '\u06E5') {
       const afterPlain = extractBareLetters(rawText.slice(i + 1, tokEnd));
-      if (seenLetters.endsWith('ه') && afterPlain.length === 0) {
+      if (
+        (seenLetters.endsWith('ه') || (ch === '\u06E5' && seenLetters.endsWith('م'))) &&
+        afterPlain.length === 0
+      ) {
         builder.extendLastSpanEnd(i + 1);
       } else if (ch === '\u06E5' && seenLetters.endsWith('داو')) {
         builder.extendLastSpanEnd(i + 1);
@@ -474,7 +492,16 @@ function normalizeTokenIntoBuilder(
 
     // 5. Harakat & Annotation Marks (always record bitmask on slot while keeping base .text clean)
     if (HARAKAT_AND_MARKS.has(ch)) {
-      builder.addLastSlotDiacritic(getDiacriticBitMask(ch));
+      let mask = getDiacriticBitMask(ch);
+      // KFGQPC Warsh encodes iqlab tanween as single haraka + small high meem (\u06E2)
+      // (e.g. عَلِيمُۢ، أَبَداَۢ، ءَايَٰتِۢ) rather than explicit double tanween + \u06E2.
+      if (ch === '\u06E2' && i > tokStart) {
+        const prev = rawText[i - 1];
+        if (prev === '\u064F') mask |= DIACRITIC_TANWEEN_DAMM;
+        else if (prev === '\u064E') mask |= DIACRITIC_TANWEEN_FATH;
+        else if (prev === '\u0650') mask |= DIACRITIC_TANWEEN_KASR;
+      }
+      builder.addLastSlotDiacritic(mask);
       builder.extendLastSpanEnd(i + 1);
       i++;
       continue;
