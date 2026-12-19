@@ -71,15 +71,47 @@ export function hasExplicitWrittenDiacritics(slotDiacritics?: readonly number[])
 export function matchSlotDiacritics(
   targetSlots: readonly number[] | undefined,
   querySlots: readonly number[] | undefined,
-  targetStart: number
+  targetStart: number,
+  targetText?: string
 ): boolean {
   if (!querySlots || querySlots.length === 0) return true;
   if (!targetSlots || targetStart + querySlots.length > targetSlots.length) return false;
   for (let k = 0; k < querySlots.length; k++) {
     const qMask = querySlots[k];
-    if (qMask !== 0 && (targetSlots[targetStart + k] & qMask) !== qMask) {
-      return false;
+    if (qMask === 0) continue;
+
+    const tIdx = targetStart + k;
+    const tMask = targetSlots[tIdx];
+    if ((tMask & qMask) === qMask) continue;
+
+    // Cross-reading tanween-fath order equivalence (Hafs: ً+ا / ً+ى vs Warsh: ا+ً / ى+ً).
+    // Strictly requires DIACRITIC_TANWEEN_FATH on either the consonant or its adjacent silent carrier;
+    // all other diacritic bits must still match on the exact slot.
+    if ((qMask & DIACRITIC_TANWEEN_FATH) !== 0 && targetText !== undefined) {
+      const otherMask = qMask & ~DIACRITIC_TANWEEN_FATH;
+      if ((tMask & otherMask) === otherMask) {
+        const ch = targetText[tIdx];
+        const nextCh = targetText[tIdx + 1];
+        const prevCh = tIdx > 0 ? targetText[tIdx - 1] : '';
+        const isCarrier = (c: string) => c === 'ا' || c === 'ى';
+        const isWordFinalYaaCarrier = (idx: number, c: string) =>
+          c === 'ي' && (idx + 1 >= targetText.length || targetText[idx + 1] === ' ');
+        const nextHasTanweenCarrier =
+          tIdx + 1 < targetSlots.length &&
+          (isCarrier(nextCh) || isWordFinalYaaCarrier(tIdx + 1, nextCh)) &&
+          (targetSlots[tIdx + 1] & DIACRITIC_TANWEEN_FATH) !== 0;
+        const prevHasTanweenBase =
+          (isCarrier(ch) || isWordFinalYaaCarrier(tIdx, ch)) &&
+          tIdx > 0 &&
+          prevCh !== ' ' &&
+          (targetSlots[tIdx - 1] & DIACRITIC_TANWEEN_FATH) !== 0;
+        if (nextHasTanweenCarrier || prevHasTanweenBase) {
+          continue;
+        }
+      }
     }
+
+    return false;
   }
   return true;
 }
@@ -767,7 +799,7 @@ export function findMatchesWithQueryMatcher(
 
       if (
         checkWrittenDiacritics &&
-        !matchSlotDiacritics(normTarget.slotDiacritics, querySlots, idx)
+        !matchSlotDiacritics(normTarget.slotDiacritics, querySlots, idx, targetText)
       ) {
         pos = idx + 1;
         continue;
@@ -836,7 +868,7 @@ export function findMatchesWithQueryMatcher(
 
     if (
       checkWrittenDiacritics &&
-      !matchSlotDiacritics(normTarget.slotDiacritics, querySlots, idx)
+      !matchSlotDiacritics(normTarget.slotDiacritics, querySlots, idx, targetText)
     ) {
       pos = idx + 1;
       continue;

@@ -100,7 +100,13 @@ export const VerseCollectorPanel: React.FC<VerseCollectorPanelProps> = ({
 
   useEffect(() => {
     setVisibleLimit(PAGE_SIZE);
-  }, [debouncedQuery, unifiedSearch.searchMode, reading]);
+  }, [
+    debouncedQuery,
+    unifiedSearch.searchMode,
+    unifiedSearch.orthographicRules,
+    unifiedSearch.mushafRasmRules,
+    reading,
+  ]);
 
   // Active group verse keys for O(1) lookup
   const activeVerseKeys = useMemo(() => {

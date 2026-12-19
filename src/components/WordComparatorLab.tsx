@@ -2076,8 +2076,13 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
                                   title="عرض آيات هذا العنصر مباشرة في نافذة منبثقة"
                                   className="hover:text-[#1A5C5C] dark:hover:text-[#C5A16A] hover:underline cursor-pointer"
                                 >
-                                  {item.totalMatches.toLocaleString('en-US')}
+                                  {item.uniquePositionsCount.toLocaleString('en-US')}
                                 </button>
+                                {item.totalMatches > item.uniquePositionsCount && (
+                                  <span className="block text-[10px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96] font-normal">
+                                    من {item.totalMatches.toLocaleString('en-US')} تطابق
+                                  </span>
+                                )}
                               </td>
                               <td className="py-2 px-3 text-center font-mono tabular-nums text-[#7B8885] dark:text-[#8B9B96]">
                                 {item.surahCount.toLocaleString('en-US')}

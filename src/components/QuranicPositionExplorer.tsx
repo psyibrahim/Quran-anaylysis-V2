@@ -39,6 +39,7 @@ import {
   SearchMode,
   TermSearchResult,
 } from '../search';
+import { countUniquePhysicalSpans } from '../search/queryMatchAggregation';
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
 import { HighlightedQuranText } from './search/HighlightedQuranText';
 import { SearchModeControl } from './search/SearchModeControl';
@@ -209,7 +210,16 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
   useEffect(() => {
     setWordTextPage(1);
     setSelectedOccurrenceIndex(0);
-  }, [unifiedSearch.searchMode, unifiedSearch.orthographicRules, unifiedSearch.mushafRasmRules, activeMushaf, excludedPositionTermIndices, focusedPositionTermIndex]);
+  }, [
+    unifiedSearch.searchMode,
+    unifiedSearch.orthographicRules,
+    unifiedSearch.mushafRasmRules,
+    activeMushaf,
+    searchScope,
+    selectedSurahNumber,
+    excludedPositionTermIndices,
+    focusedPositionTermIndex,
+  ]);
 
   // Reset occurrences list scroll position when navigating pages
   useEffect(() => {
@@ -274,6 +284,8 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
     pagedItems: ExplorerWordItem[];
     allScopeItems: ExplorerWordItem[];
     parsedQuery: ParsedSearchQuery;
+    uniquePositionsCount: number;
+    uniqueAyahsCount: number;
     termResults: Array<{ term: string; termIndex: number; kind: 'single_word' | 'phrase'; count: number }>;
   };
 
@@ -374,6 +386,17 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
     });
 
     const total = visibleItems.length;
+    const uniquePositionsCount = countUniquePhysicalSpans(
+      visibleItems.map(item => ({
+        surahNumber: item.word.surahNumber,
+        ayahNumber: item.verse.verseNumberInSurah,
+        rawMatchStart: item.rawMatchStart,
+        rawMatchEnd: item.rawMatchEnd,
+      }))
+    );
+    const uniqueAyahsCount = new Set(
+      visibleItems.map(item => `${item.word.surahNumber}:${item.verse.verseNumberInSurah}`)
+    ).size;
     const totalPages = Math.ceil(total / wordTextPageSize) || 1;
     const safePage = Math.max(1, Math.min(wordTextPage, totalPages));
     const start = (safePage - 1) * wordTextPageSize;
@@ -383,6 +406,8 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
       normalizedQuery: committedWordTextQuery,
       matchType: unifiedSearch.searchMode === 'mushaf_rasm' ? 'mushaf_rasm' : 'orthographic',
       totalOccurrences: total,
+      uniquePositionsCount,
+      uniqueAyahsCount,
       items: visibleItems,
       allScopeItems: scopedItems,
       parsedQuery: rawWordSearchResult.parsedQuery,
@@ -2206,9 +2231,31 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     <div className="text-xs font-mono tabular-nums text-[#0F1419] dark:text-[#F4F0E7]">
-                      عدد مرات الورود: <strong className="text-sm font-bold text-[#1A5C5C] dark:text-[#79A9A0]">{wordSearchResult.totalOccurrences.toLocaleString()}</strong> موضعاً
+                      {wordSearchResult.uniquePositionsCount < wordSearchResult.totalOccurrences ? (
+                        <>
+                          المواضع الفريدة:{' '}
+                          <strong className="text-sm font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
+                            {wordSearchResult.uniquePositionsCount.toLocaleString()}
+                          </strong>{' '}
+                          <span className="text-[11px] font-sans-arabic text-[#53605E] dark:text-[#A8BCB9]">
+                            (من {wordSearchResult.totalOccurrences.toLocaleString()} تطابق)
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          عدد مرات الورود:{' '}
+                          <strong className="text-sm font-bold text-[#1A5C5C] dark:text-[#79A9A0]">
+                            {wordSearchResult.totalOccurrences.toLocaleString()}
+                          </strong>{' '}
+                          موضعاً
+                        </>
+                      )}
+                    </div>
+                    <span className="text-[#8C6B37] dark:text-[#C5A16A]">·</span>
+                    <div className="text-xs font-mono tabular-nums text-[#53605E] dark:text-[#A8BCB9]">
+                      الآيات: <strong className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">{wordSearchResult.uniqueAyahsCount.toLocaleString()}</strong>
                     </div>
                     <span className="text-[#8C6B37] dark:text-[#C5A16A]">·</span>
                     <div className="text-xs font-mono tabular-nums text-[#8C6B37] dark:text-[#C5A16A]">

@@ -123,6 +123,8 @@ export interface GroupedResultsSummary {
     totalFormsAfter: number;
     totalMatchesBefore: number;
     totalMatchesAfter: number;
+    uniquePositionsBefore?: number;
+    uniquePositionsAfter?: number;
     totalAyahsBefore: number;
     totalAyahsAfter: number;
     totalSurahsBefore: number;
@@ -141,6 +143,36 @@ export function stripWaqfAndControlMarks(text: string): string {
 export function buildOccurrenceId(match: MatchProvenance): string {
   const termIdx = typeof match.termIndex === 'number' ? match.termIndex : 0;
   return `${match.surahNumber}:${match.ayahNumber}:${match.rawMatchStart}:${match.rawMatchEnd}:${termIdx}`;
+}
+
+function countUniqueRawIntervals(
+  spans: ReadonlyArray<{ surahNumber: number; ayahNumber: number; rawMatchStart: number; rawMatchEnd: number }>
+): number {
+  if (spans.length === 0) return 0;
+  const byAyah = new Map<string, Array<{ start: number; end: number }>>();
+  for (const span of spans) {
+    const key = `${span.surahNumber}:${span.ayahNumber}`;
+    let list = byAyah.get(key);
+    if (!list) {
+      list = [];
+      byAyah.set(key, list);
+    }
+    list.push({ start: span.rawMatchStart, end: span.rawMatchEnd });
+  }
+  let uniqueCount = 0;
+  for (const intervals of byAyah.values()) {
+    intervals.sort((a, b) => a.start - b.start || b.end - a.end);
+    let currentEnd = -1;
+    for (const iv of intervals) {
+      if (currentEnd === -1 || iv.start >= currentEnd) {
+        uniqueCount++;
+        currentEnd = iv.end;
+      } else if (iv.end > currentEnd) {
+        currentEnd = iv.end;
+      }
+    }
+  }
+  return uniqueCount;
 }
 
 export interface LexicalSurfaceSpan {
@@ -771,6 +803,7 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
   let totalFormsAfter = 0;
   let excludedFormsCount = 0;
   let excludedOccurrencesCount = 0;
+  const allActiveProvenance: MatchProvenance[] = [];
 
   for (const [surfaceForm, rawOccurrences] of formBuckets.entries()) {
     const occurrences = [...rawOccurrences].sort(
@@ -793,6 +826,7 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
         }
       } else {
         activeOccurrences.push(occ);
+        allActiveProvenance.push(occ.provenance);
         totalMatchesAfter++;
         totalAyahsAfterSet.add(`${occ.surahNumber}:${occ.ayahNumber}`);
         totalSurahsAfterSet.add(occ.surahNumber);
@@ -909,6 +943,8 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
       totalFormsAfter,
       totalMatchesBefore: matches.length,
       totalMatchesAfter,
+      uniquePositionsBefore: countUniqueRawIntervals(matches),
+      uniquePositionsAfter: countUniqueRawIntervals(allActiveProvenance),
       totalAyahsBefore: totalAyahsBeforeSet.size,
       totalAyahsAfter: totalAyahsAfterSet.size,
       totalSurahsBefore: totalSurahsBeforeSet.size,

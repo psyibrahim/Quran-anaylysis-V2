@@ -37,6 +37,7 @@ import {
 } from '../../search';
 import { useUnifiedSearchState } from '../../hooks/useUnifiedSearchState';
 import { formatSurahName } from '../../utils/arabic';
+import { countUniquePhysicalSpans } from '../../search/queryMatchAggregation';
 import { HighlightedQuranText } from './HighlightedQuranText';
 
 export type SearchScopeMode = 'surah' | 'quran';
@@ -353,6 +354,39 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
     summary.excludedFormsList.length > 0 ||
     summary.excludedIndividualOccurrences.length > 0;
 
+  const isFilterActive = Boolean(filterText.trim());
+  const filteredSummaryStats = useMemo(() => {
+    if (!isFilterActive) return null;
+    let rawMatches = 0;
+    const ayahKeys = new Set<string>();
+    const activeProvs: Array<{
+      surahNumber: number;
+      ayahNumber: number;
+      rawMatchStart: number;
+      rawMatchEnd: number;
+    }> = [];
+    for (const grp of displayedForms) {
+      rawMatches += grp.activeCount;
+      for (const occ of grp.activeOccurrences) {
+        ayahKeys.add(`${occ.surahNumber}:${occ.ayahNumber}`);
+        activeProvs.push(occ.provenance);
+      }
+    }
+    return {
+      forms: displayedForms.length,
+      rawMatches,
+      uniquePositions: countUniquePhysicalSpans(activeProvs),
+      ayahs: ayahKeys.size,
+    };
+  }, [isFilterActive, displayedForms]);
+
+  const uniquePositionsAfter =
+    summary.stats.uniquePositionsAfter ?? summary.stats.totalMatchesAfter;
+  const uniquePositionsBefore =
+    summary.stats.uniquePositionsBefore ?? summary.stats.totalMatchesBefore;
+  const hasOverlappingPositions =
+    uniquePositionsAfter < summary.stats.totalMatchesAfter;
+
   const dotlessNoonLabel =
     resolvedDotless?.dotlessMatchMode === 'merged_noon'
       ? 'دمج شامل'
@@ -371,6 +405,10 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
     const isExpanded = expandedForms.has(group.surfaceForm);
     const isSelected = selectedForms.has(group.surfaceForm);
     const isInfoOpen = Boolean(infoOpenByForm[group.surfaceForm]);
+    const groupUniquePos = countUniquePhysicalSpans(
+      group.activeOccurrences.map(o => o.provenance)
+    );
+    const groupHasOverlap = groupUniquePos < group.activeCount;
 
     return (
       <div
@@ -412,9 +450,24 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
               </span>
 
               <div className="flex items-center gap-1.5 shrink-0 font-mono tabular-nums">
-                <span className="text-sm font-bold text-[#1A5C5C] dark:text-[#4FB7B2]">
-                  {group.activeCount}
+                <span
+                  className="text-sm font-bold text-[#1A5C5C] dark:text-[#4FB7B2]"
+                  title={
+                    groupHasOverlap
+                      ? `${groupUniquePos} موضع فريد من أصل ${group.activeCount} تطابق عبر البدائل`
+                      : undefined
+                  }
+                >
+                  {groupUniquePos}
                 </span>
+                {groupHasOverlap && (
+                  <span
+                    className="text-[10px] text-[#7B8885] dark:text-[#8B9B96]"
+                    title={`إجمالي التطابقات عبر البدائل: ${group.activeCount}`}
+                  >
+                    ({group.activeCount} تطابق)
+                  </span>
+                )}
                 {group.excludedOccurrenceCount > 0 && (
                   <span
                     className="text-[11px] text-[#7B8885] dark:text-[#8B9B96]"
@@ -424,7 +477,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
                   </span>
                 )}
                 <span className="text-[11px] font-sans-arabic text-[#7B8885] dark:text-[#8B9B96]">
-                  موضع
+                  {groupHasOverlap ? 'فريد' : 'موضع'}
                 </span>
                 {isExpanded ? (
                   <ChevronDown className="w-3.5 h-3.5 text-[#7B8885] shrink-0" />
@@ -542,7 +595,11 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
                   <strong className="font-mono text-[#1A5C5C] dark:text-[#4FB7B2]">
                     {pagination.totalItems}
                   </strong>{' '}
-                  {pagination.totalItems >= 3 && pagination.totalItems <= 10 ? 'مواضع' : 'موضعًا'}
+                  {groupHasOverlap
+                    ? 'تطابق'
+                    : pagination.totalItems >= 3 && pagination.totalItems <= 10
+                      ? 'مواضع'
+                      : 'موضعًا'}
                 </span>
 
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -844,16 +901,25 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
             </div>
 
             <div className="py-1 px-1 flex items-baseline justify-center gap-1 flex-wrap leading-tight">
-              <span className="text-xs font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#4FB7B2]">
-                {summary.stats.totalMatchesAfter}
-                {summary.stats.totalMatchesAfter !== summary.stats.totalMatchesBefore && (
+              <span
+                className="text-xs font-bold font-mono tabular-nums text-[#1A5C5C] dark:text-[#4FB7B2]"
+                title={
+                  hasOverlappingPositions
+                    ? `${uniquePositionsAfter} موضع فريد من أصل ${summary.stats.totalMatchesAfter} تطابق عبر البدائل`
+                    : undefined
+                }
+              >
+                {uniquePositionsAfter}
+                {uniquePositionsAfter !== uniquePositionsBefore && (
                   <span className="text-[10px] font-normal text-[#7B8885] dark:text-[#8B9B96]">
-                    /{summary.stats.totalMatchesBefore}
+                    /{uniquePositionsBefore}
                   </span>
                 )}
               </span>
               <span className="text-[10px] font-sans-arabic text-[#53605E] dark:text-[#A8BCB9]">
-                موضع
+                {hasOverlappingPositions
+                  ? `موضع فريد · ${summary.stats.totalMatchesAfter} تطابق`
+                  : 'موضع'}
               </span>
             </div>
 
@@ -922,6 +988,26 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
               </select>
             </div>
           </div>
+
+          {/* Filtered vs Total indicator when internal filterText is active */}
+          {filteredSummaryStats && (
+            <div
+              data-testid="search-results-filter-summary"
+              className="px-2 py-1 rounded-[4px] border border-[#1A5C5C]/25 dark:border-[#4FB7B2]/25 bg-[#1A5C5C]/6 dark:bg-[#1A5C5C]/15 text-[10px] font-sans-arabic text-[#1A5C5C] dark:text-[#79A9A0] flex flex-wrap items-center justify-between gap-1 tabular-nums"
+            >
+              <span>
+                المعروض بعد التصفية:{' '}
+                <strong className="font-mono">{filteredSummaryStats.forms}</strong> من أصل{' '}
+                <strong className="font-mono">{summary.stats.totalFormsAfter}</strong> صيغة
+              </span>
+              <span className="font-mono">
+                {filteredSummaryStats.uniquePositions < filteredSummaryStats.rawMatches
+                  ? `${filteredSummaryStats.uniquePositions} موضع فريد (${filteredSummaryStats.rawMatches} تطابق)`
+                  : `${filteredSummaryStats.uniquePositions} موضع`}{' '}
+                · {filteredSummaryStats.ayahs} آية
+              </span>
+            </div>
+          )}
 
           {/* Selection & Batch Exclude Row */}
           {displayedForms.length > 0 && (

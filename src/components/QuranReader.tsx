@@ -61,6 +61,7 @@ import {
   ResultsSortBy,
   TermSearchResult,
 } from '../search';
+import { countUniquePhysicalSpans } from '../search/queryMatchAggregation';
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
 import { HighlightedQuranText } from './search/HighlightedQuranText';
 import { SearchModeControl } from './search/SearchModeControl';
@@ -580,8 +581,10 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
         groupedSummary: emptySummary,
         currentSurahRawMatchesCount: 0,
         currentSurahActiveMatchesCount: 0,
+        currentSurahActiveUniquePositionsCount: 0,
         scopeRawMatchesCount: 0,
         scopeActiveMatchesCount: 0,
+        scopeActiveUniquePositionsCount: 0,
       };
     }
 
@@ -595,8 +598,10 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
         groupedSummary: emptySummary,
         currentSurahRawMatchesCount: 0,
         currentSurahActiveMatchesCount: 0,
+        currentSurahActiveUniquePositionsCount: 0,
         scopeRawMatchesCount: 0,
         scopeActiveMatchesCount: 0,
+        scopeActiveUniquePositionsCount: 0,
       };
     }
 
@@ -670,9 +675,12 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     map.clear();
     let currentSurahActiveMatchesCount = 0;
     let scopeActiveMatchesCount = 0;
+    const scopeActiveProvs: MatchProvenance[] = [];
+    const currentSurahActiveProvs: MatchProvenance[] = [];
     for (const group of canvasSummary.forms) {
       for (const occ of group.activeOccurrences) {
         scopeActiveMatchesCount++;
+        scopeActiveProvs.push(occ.provenance);
         const spanEntry = {
           rawStart: occ.provenance.rawMatchStart,
           rawEnd: occ.provenance.rawMatchEnd,
@@ -686,12 +694,16 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
 
         if (occ.surahNumber === selectedReaderSurah) {
           currentSurahActiveMatchesCount++;
+          currentSurahActiveProvs.push(occ.provenance);
           const existing = map.get(occ.ayahNumber) || [];
           existing.push(spanEntry);
           map.set(occ.ayahNumber, existing);
         }
       }
     }
+
+    const scopeActiveUniquePositionsCount = countUniquePhysicalSpans(scopeActiveProvs);
+    const currentSurahActiveUniquePositionsCount = countUniquePhysicalSpans(currentSurahActiveProvs);
 
     return {
       parsedQuery: parsed,
@@ -701,8 +713,10 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       groupedSummary,
       currentSurahRawMatchesCount,
       currentSurahActiveMatchesCount,
+      currentSurahActiveUniquePositionsCount,
       scopeRawMatchesCount: termVisibleMatches.length,
       scopeActiveMatchesCount,
+      scopeActiveUniquePositionsCount,
     };
   }, [
     searchEngine,
@@ -2025,15 +2039,29 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                       {isWholeQuranSearchActive ? (
                         <>
                           عرض <strong className="font-bold tabular-nums text-[#1A5C5C] dark:text-[#C5A16A]">{wholeQuranResults.shownAyahs.toLocaleString()}</strong> من أصل <strong className="font-bold tabular-nums text-[#1A5C5C] dark:text-[#C5A16A]">{wholeQuranResults.totalAyahs.toLocaleString()}</strong> آية في <strong className="font-bold tabular-nums">{wholeQuranResults.totalSurahs}</strong> سورة
-                          {' '}(<strong className="font-bold tabular-nums text-[#1A5C5C] dark:text-[#C5A16A]">{wholeQuranResults.totalOccurrences.toLocaleString()}</strong> موضع نشط)
+                          {readerSearchData.scopeActiveUniquePositionsCount < wholeQuranResults.totalOccurrences ? (
+                            <>
+                              {' '}(<strong className="font-bold tabular-nums text-[#1A5C5C] dark:text-[#C5A16A]">{readerSearchData.scopeActiveUniquePositionsCount.toLocaleString()}</strong> موضع فريد · {wholeQuranResults.totalOccurrences.toLocaleString()} تطابق)
+                            </>
+                          ) : (
+                            <>
+                              {' '}(<strong className="font-bold tabular-nums text-[#1A5C5C] dark:text-[#C5A16A]">{wholeQuranResults.totalOccurrences.toLocaleString()}</strong> موضع نشط)
+                            </>
+                          )}
                         </>
                       ) : (
                         <>
                           عرض <strong className="font-bold tabular-nums text-[#1A5C5C] dark:text-[#C5A16A]">{filteredAyahs.length}</strong> آية في {formatSurahName(currentCorpusSurah.name)}
                           {readerSearchData.currentSurahActiveMatchesCount > 0 && (
-                            <>
-                              {' '}(<strong className="font-bold tabular-nums text-[#1A5C5C] dark:text-[#C5A16A]">{readerSearchData.currentSurahActiveMatchesCount}</strong> موضع نشط)
-                            </>
+                            readerSearchData.currentSurahActiveUniquePositionsCount < readerSearchData.currentSurahActiveMatchesCount ? (
+                              <>
+                                {' '}(<strong className="font-bold tabular-nums text-[#1A5C5C] dark:text-[#C5A16A]">{readerSearchData.currentSurahActiveUniquePositionsCount.toLocaleString()}</strong> موضع فريد · {readerSearchData.currentSurahActiveMatchesCount.toLocaleString()} تطابق)
+                              </>
+                            ) : (
+                              <>
+                                {' '}(<strong className="font-bold tabular-nums text-[#1A5C5C] dark:text-[#C5A16A]">{readerSearchData.currentSurahActiveMatchesCount}</strong> موضع نشط)
+                              </>
+                            )
                           )}
                         </>
                       )}
@@ -2394,7 +2422,10 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                 <span className="tabular-nums text-[#53605E] dark:text-[#B7C1BC]">
                   <strong className="font-mono text-[#1A5C5C] dark:text-[#4FB7B2]">{wholeQuranResults.totalAyahs.toLocaleString()}</strong> آية في{' '}
                   <strong className="font-mono text-[#1A5C5C] dark:text-[#4FB7B2]">{wholeQuranResults.totalSurahs}</strong> سورة
-                  {' '}({wholeQuranResults.totalOccurrences.toLocaleString()} موضع)
+                  {' '}
+                  {readerSearchData.scopeActiveUniquePositionsCount < wholeQuranResults.totalOccurrences
+                    ? `(${readerSearchData.scopeActiveUniquePositionsCount.toLocaleString()} موضع فريد · ${wholeQuranResults.totalOccurrences.toLocaleString()} تطابق)`
+                    : `(${wholeQuranResults.totalOccurrences.toLocaleString()} موضع)`}
                 </span>
               </div>
               <button
