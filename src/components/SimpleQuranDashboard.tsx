@@ -177,7 +177,7 @@ export const SimpleQuranDashboard: React.FC<SimpleQuranDashboardProps> = ({
           if (isMorphClitics && u.isDetachedPrefix) return;
           const clean = cleanQuranicWord(u.text);
           if (!clean) return;
-          if (clean.length < 2 && !(isWawConjunction && u.splitKind === 'waw_conjunction')) return;
+          if (clean.length < 2 && !(isWawConjunction && (u.wawPrefix === true || u.splitKind === 'waw_prefix'))) return;
           wordFreqMap.set(clean, (wordFreqMap.get(clean) || 0) + 1);
         });
       } else {

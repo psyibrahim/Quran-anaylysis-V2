@@ -830,10 +830,10 @@ describe('Phase 2C Batch 4D — Unified WordVersesModal & findMatchingAyahsForWo
     const resClitics = findMatchingAyahsForWord(ayahs, 'الكتاب', DEFAULT_LEXICAL_OPTIONS, undefined, 'L3', undefined, cliticsProfile);
     assert.deepStrictEqual(resClitics.matchingAyahs.map(m => m.ayah.numberInSurah), [1, 2, 3]);
 
-    // Detached prefix 'و' is counted in waw_conjunction (وَقَالَ + وَٱلْكِتَابِ = 2), skipped in morphological_clitics
+    // Detached prefix 'و' is counted in waw_conjunction (وَبِٱلْكِتَابِ + وَقَالَ + وَٱلْكِتَابِ = 3), skipped in morphological_clitics
     const wawDetached = findMatchingAyahsForWord(ayahs, 'و', DEFAULT_LEXICAL_OPTIONS, undefined, 'L3', undefined, wawProfile);
     const cliticsDetached = findMatchingAyahsForWord(ayahs, 'و', DEFAULT_LEXICAL_OPTIONS, undefined, 'L3', undefined, cliticsProfile);
-    assert.strictEqual(wawDetached.totalOccurrences, 2);
+    assert.strictEqual(wawDetached.totalOccurrences, 3);
     assert.strictEqual(cliticsDetached.totalOccurrences, 0);
   });
 

@@ -597,7 +597,7 @@ export function indexSurahForWordBreakdown(
         matchedIdx < ayahTokens.length &&
         !(
           ayahTokens[matchedIdx].rawText.includes(unit.text) ||
-          (unit.splitKind === 'waw_conjunction' && ayahTokens[matchedIdx].rawText.startsWith('و'))
+          ((unit.wawPrefix === true || unit.splitKind === 'waw_prefix') && ayahTokens[matchedIdx].rawText.startsWith('و'))
         )
       ) {
         matchedIdx++;

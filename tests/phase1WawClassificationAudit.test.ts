@@ -231,35 +231,38 @@ test('Phase 1 Waw Audit: Full-corpus Waw glyph inventory in Hafs and Warsh', () 
   assert.equal(warsh.wawJamaaVerbProxy, 2696);
 });
 
-test('Phase 1 Waw Audit: splitWawConjunction baseline stats, vocalized vs unvocalized gap, and documented defects', () => {
+test('Phase 1 Waw Audit: splitWawConjunction post-Phase-2 stats (Phase 1 pre-fix baseline documented in comments)', () => {
+  // Phase 1 pre-fix baseline:
+  //   Hafs:  vocSplit=8343, vocUnsplit=1731, plainSplit=6244, plainUnsplit=3830, shaddahMutated=18, doubleWawSplit=0/46, lamAmrMissed=26, wasalMissed=5
+  //   Warsh: vocSplit=8255, vocUnsplit=1815, plainSplit=5830, plainUnsplit=4240, shaddahMutated=19, doubleWawSplit=0/45, lamAmrMissed=26, wasalMissed=0
   for (const [label, corpus, expected] of [
     [
       'Hafs',
       hafsCorpus,
       {
-        vocSplit: 8343,
-        vocUnsplit: 1731,
-        plainSplit: 6244,
-        plainUnsplit: 3830,
-        shaddahMutated: 18,
+        vocSplit: 8483,
+        vocUnsplit: 1591,
+        plainSplit: 6314,
+        plainUnsplit: 3760,
+        shaddahMutated: 0,
         doubleWawTotal: 46,
-        doubleWawSplit: 0,
-        lamAmrMissed: 26,
-        wasalMissed: 5,
+        doubleWawSplit: 46,
+        lamAmrMissed: 0,
+        wasalMissed: 0,
       },
     ],
     [
       'Warsh',
       warshCorpus,
       {
-        vocSplit: 8255,
-        vocUnsplit: 1815,
-        plainSplit: 5830,
-        plainUnsplit: 4240,
-        shaddahMutated: 19,
+        vocSplit: 8457,
+        vocUnsplit: 1613,
+        plainSplit: 5930,
+        plainUnsplit: 4140,
+        shaddahMutated: 0,
         doubleWawTotal: 45,
-        doubleWawSplit: 0,
-        lamAmrMissed: 26,
+        doubleWawSplit: 45,
+        lamAmrMissed: 0,
         wasalMissed: 0,
       },
     ],
@@ -311,7 +314,7 @@ test('Phase 1 Waw Audit: splitWawConjunction baseline stats, vocalized vs unvoca
   }
 });
 
-test('Phase 1 Waw Audit: All 31 primary oath sites are mislabeled as waw_conjunction by current engine', () => {
+test('Phase 1 Waw Audit: All 31 primary oath sites are split structurally as waw_prefix with grammaticalFunction=unresolved', () => {
   for (const [surahNum, hafsAyahNum, expectedPlain] of PRIMARY_OATH_SITES_HAFS) {
     const hafsAyah = hafsCorpus[surahNum - 1].ayahs[hafsAyahNum - 1];
     assert.ok(hafsAyah, `Missing Hafs ${surahNum}:${hafsAyahNum}`);
@@ -320,7 +323,9 @@ test('Phase 1 Waw Audit: All 31 primary oath sites are mislabeled as waw_conjunc
     );
     assert.ok(hafsToken, `Missing oath token ${expectedPlain} in Hafs ${surahNum}:${hafsAyahNum}`);
     const units = tokenizeStatisticalUnitsDetailed(hafsToken, WAW_PROFILE);
-    assert.equal(units[0].splitKind, 'waw_conjunction', `Hafs ${surahNum}:${hafsAyahNum} ${hafsToken}`);
+    assert.equal(units[0].splitKind, 'waw_prefix', `Hafs ${surahNum}:${hafsAyahNum} ${hafsToken}`);
+    assert.equal(units[0].wawPrefix, true);
+    assert.equal(units[0].grammaticalFunction, 'unresolved');
 
     // Verify corresponding Warsh ayah via numberInHafs mapping
     const warshAyah = warshCorpus[surahNum - 1].ayahs.find(
@@ -333,7 +338,9 @@ test('Phase 1 Waw Audit: All 31 primary oath sites are mislabeled as waw_conjunc
     );
     assert.ok(warshToken, `Missing oath token ${expectedPlain} in Warsh ${surahNum}:${warshAyah.numberInSurah}`);
     const warshUnits = tokenizeStatisticalUnitsDetailed(warshToken, WAW_PROFILE);
-    assert.equal(warshUnits[0].splitKind, 'waw_conjunction', `Warsh ${surahNum}:${warshAyah.numberInSurah} ${warshToken}`);
+    assert.equal(warshUnits[0].splitKind, 'waw_prefix', `Warsh ${surahNum}:${warshAyah.numberInSurah} ${warshToken}`);
+    assert.equal(warshUnits[0].wawPrefix, true);
+    assert.equal(warshUnits[0].grammaticalFunction, 'unresolved');
   }
 });
 
@@ -343,40 +350,40 @@ test('Phase 1 Waw Audit: Mandatory prompt examples (vocalized & unvocalized, Haf
     assert.deepEqual(splitWawConjunction(w), [w], `Root-waw "${w}" must stay intact`);
   }
 
-  // وَمَا وَلَدَ (90:3) in Hafs & Warsh — note وَوَالِدٍۢ is missed!
-  assert.deepEqual(splitWawConjunction('وَوَالِدٍۢ'), ['وَوَالِدٍۢ']);
+  // وَمَا وَلَدَ (90:3) in Hafs & Warsh — Phase 2 splits وَوَالِدٍۢ losslessly
+  assert.deepEqual(splitWawConjunction('وَوَالِدٍۢ'), ['وَ', 'وَالِدٍۢ']);
   assert.deepEqual(splitWawConjunction('وَمَا'), ['وَ', 'مَا']);
   assert.deepEqual(splitWawConjunction('وَلَدَ'), ['وَلَدَ']);
 
-  // وَوَلَد (18:39, 19:77, 71:21) — missed by current engine
-  assert.deepEqual(splitWawConjunction('وَوَلَدًۭا'), ['وَوَلَدًۭا']);
-  assert.deepEqual(splitWawConjunction('وَوَلَدًا'), ['وَوَلَدًا']);
-  assert.deepEqual(splitWawConjunction('وَوَلَدُهُۥٓ'), ['وَوَلَدُهُۥٓ']);
+  // وَوَلَد (18:39, 19:77, 71:21) — fixed in Phase 2
+  assert.deepEqual(splitWawConjunction('وَوَلَدًۭا'), ['وَ', 'وَلَدًۭا']);
+  assert.deepEqual(splitWawConjunction('وَوَلَدًا'), ['وَ', 'وَلَدًا']);
+  assert.deepEqual(splitWawConjunction('وَوَلَدُهُۥٓ'), ['وَ', 'وَلَدُهُۥٓ']);
 
   // وَالْوَالِدَاتُ (2:233 Hafs / 2:231 Warsh) — correctly splits وَ only
   assert.deepEqual(splitWawConjunction('وَٱلْوَٰلِدَٰتُ'), ['وَ', 'ٱلْوَٰلِدَٰتُ']);
   assert.deepEqual(splitWawConjunction('وَالْوَٰلِدَٰتُ'), ['وَ', 'الْوَٰلِدَٰتُ']);
 
-  // وَبِٱلْحَقِّ (17:105) — vocalized splits, stripped Hafs fails due to ٱ!
+  // وَبِٱلْحَقِّ (17:105) — vocalized & unvocalized Hafs/Warsh all split losslessly
   assert.deepEqual(splitWawConjunction('وَبِٱلْحَقِّ'), ['وَ', 'بِٱلْحَقِّ']);
-  assert.deepEqual(splitWawConjunction(stripTashkeel('وَبِٱلْحَقِّ')), ['وبٱلحق']);
+  assert.deepEqual(splitWawConjunction(stripTashkeel('وَبِٱلْحَقِّ')), ['و', 'بٱلحق']);
   assert.deepEqual(splitWawConjunction('وبالحق'), ['و', 'بالحق']);
 
-  // وَبِٱلْوَٰلِدَيْنِ (4 Hafs / 4 Warsh) — missed by splitWawConjunction
-  assert.deepEqual(splitWawConjunction('وَبِٱلْوَٰلِدَيْنِ'), ['وَبِٱلْوَٰلِدَيْنِ']);
-  assert.deepEqual(splitWawConjunction('وَبِالْوَٰلِدَيْنِ'), ['وَبِالْوَٰلِدَيْنِ']);
+  // وَبِٱلْوَٰلِدَيْنِ (4 Hafs / 4 Warsh) — fixed in Phase 2
+  assert.deepEqual(splitWawConjunction('وَبِٱلْوَٰلِدَيْنِ'), ['وَ', 'بِٱلْوَٰلِدَيْنِ']);
+  assert.deepEqual(splitWawConjunction('وَبِالْوَٰلِدَيْنِ'), ['وَ', 'بِالْوَٰلِدَيْنِ']);
 
-  // Warsh-specific misses vs Hafs splits
+  // Warsh-specific cases — fixed in Phase 2
   assert.deepEqual(splitWawConjunction('وَقُولُوا۟'), ['وَ', 'قُولُوا۟']);
-  assert.deepEqual(splitWawConjunction('وَقُولُواْ'), ['وَقُولُواْ']);
-  assert.deepEqual(splitWawConjunction('وَامُرْ'), ['وَامُرْ']);
-  assert.deepEqual(splitWawConjunction('وَانظُرِ'), ['وَانظُرِ']);
-  assert.deepEqual(splitWawConjunction('وَلَٰكِنِّى'), ['وَلَٰكِنِّى']);
+  assert.deepEqual(splitWawConjunction('وَقُولُواْ'), ['وَ', 'قُولُواْ']);
+  assert.deepEqual(splitWawConjunction('وَامُرْ'), ['وَ', 'امُرْ']);
+  assert.deepEqual(splitWawConjunction('وَانظُرِ'), ['وَ', 'انظُرِ']);
+  assert.deepEqual(splitWawConjunction('وَلَٰكِنِّى'), ['وَ', 'لَٰكِنِّى']);
 
-  // Shadda-initial waw: root-waw preserved, conjunction-waw mutated (drops shaddah)
+  // Shadda-initial waw: root-waw preserved, conjunction-waw preserves shaddah verbatim
   assert.deepEqual(splitWawConjunction('وَّلِيّٖ'), ['وَّلِيّٖ']);
-  assert.deepEqual(splitWawConjunction('وَّكَانُوا۟'), ['وَ', 'كَانُوا۟']); // drops ّ
-  assert.deepEqual(splitWawConjunction('وَّنَصَرُوٓا۟'), ['وَّنَصَرُوٓا۟']); // missed conjunction
+  assert.deepEqual(splitWawConjunction('وَّكَانُوا۟'), ['وَّ', 'كَانُوا۟']);
+  assert.deepEqual(splitWawConjunction('وَّنَصَرُوٓا۟'), ['وَّ', 'نَصَرُوٓا۟']);
 
   // Word-initial damma + small high waw U+06E5 (7:20 Hafs / 7:19 Warsh)
   assert.deepEqual(splitWawConjunction('وُۥرِىَ'), ['وُۥرِىَ']);

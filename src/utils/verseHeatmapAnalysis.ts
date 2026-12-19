@@ -207,7 +207,7 @@ export function analyzeSurahVerseHeatmap(
         isTopKeyword,
         isHapax: freq === 1,
         isDetachedPrefix: false,
-        isDetachedConjunctionWaw: unit.splitKind === 'waw_conjunction'
+        isDetachedConjunctionWaw: unit.wawPrefix === true || unit.splitKind === 'waw_prefix'
       });
     });
 
