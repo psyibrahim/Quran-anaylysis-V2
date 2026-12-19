@@ -41,6 +41,15 @@ import {
 } from './mushafRasmMatcher';
 import { parseSearchQuery } from './queryParser';
 import {
+  filterWawPrefixRanges,
+  findDetachedWawPrefixMatchesInText,
+  parseDetachedWawBoundaryQuery,
+} from './wawPrefixSearch';
+import {
+  computeRawWawPrefixRanges,
+  WawVisualSplitRange,
+} from '../utils/wawVisualSplit';
+import {
   BASELINE_STANDARD_PROFILE,
   DOTLESS_CATEGORIES_PROFILE,
 } from '../utils/statisticalStandardsEngine';
@@ -145,6 +154,13 @@ interface AyahRasmEntry {
   clusters: RasmCluster[];
 }
 
+interface AyahWawPrefixEntry {
+  surahNumber: number;
+  ayahNumber: number;
+  rawText: string;
+  ranges: WawVisualSplitRange[];
+}
+
 function cleanVariantSurface(slice: string): string {
   return slice
     .replace(/[\u06D6-\u06DC\u06DE\u06DF\u06E0\u06E9\uFEFF\u200E\u200F]/g, '')
@@ -158,6 +174,10 @@ export class UnifiedQuranSearchEngine {
 
   private tokenCache = new Map<string, QuranToken[]>();
   private rasmCache: Record<QuranReading, AyahRasmEntry[] | null> = {
+    hafs: null,
+    warsh: null,
+  };
+  private wawPrefixIndexCache: Record<QuranReading, AyahWawPrefixEntry[] | null> = {
     hafs: null,
     warsh: null,
   };
@@ -223,6 +243,28 @@ export class UnifiedQuranSearchEngine {
     return entries;
   }
 
+  private getWawPrefixEntries(reading: QuranReading): AyahWawPrefixEntry[] {
+    const existing = this.wawPrefixIndexCache[reading];
+    if (existing) return existing;
+
+    const entries: AyahWawPrefixEntry[] = [];
+    for (const surah of this.getCorpus(reading)) {
+      for (const ayah of surah.ayahs) {
+        const ranges = computeRawWawPrefixRanges(ayah.textUthmani);
+        if (ranges.length === 0) continue;
+        entries.push({
+          surahNumber: surah.number,
+          ayahNumber: ayah.numberInSurah,
+          rawText: ayah.textUthmani,
+          ranges,
+        });
+      }
+    }
+
+    this.wawPrefixIndexCache[reading] = entries;
+    return entries;
+  }
+
   private getOrthoEntries(
     reading: QuranReading,
     rules: OrthographicRulesConfig
@@ -277,6 +319,21 @@ export class UnifiedQuranSearchEngine {
       preResolvedDotless !== undefined
         ? preResolvedDotless
         : resolveEffectiveDotlessSearch(options.dotlessSearch);
+
+    // Logical detached-waw unit search (`و ` with trailing space -> ends_at_word_boundary)
+    // Reuses `analyzeWawToken` via `computeRawWawPrefixRanges` with exact raw UTF-16 spans.
+    const wawBoundaryQuery = parseDetachedWawBoundaryQuery(trimmed, effectiveBoundary);
+    if (wawBoundaryQuery) {
+      const checkWrittenDiacritics =
+        !dotlessConfig &&
+        options.mode === 'orthographic' &&
+        !resolveOrthographicRules(options.orthographicRules).ignoreDiacriticsAndMarks;
+      return findDetachedWawPrefixMatchesInText(
+        targetText,
+        wawBoundaryQuery,
+        checkWrittenDiacritics
+      );
+    }
 
     if (dotlessConfig) {
       const wholeWordScoped =
@@ -464,7 +521,57 @@ export class UnifiedQuranSearchEngine {
         ? preResolvedDotless
         : resolveEffectiveDotlessSearch(options.dotlessSearch);
 
-    if (dotlessConfig) {
+    const wawBoundaryQuery = parseDetachedWawBoundaryQuery(term, effectiveBoundary);
+    if (wawBoundaryQuery) {
+      const checkWrittenDiacritics =
+        !dotlessConfig &&
+        mode === 'orthographic' &&
+        !resolveOrthographicRules(options.orthographicRules ?? DEFAULT_ORTHOGRAPHIC_RULES)
+          .ignoreDiacriticsAndMarks;
+      const entries = this.getWawPrefixEntries(reading);
+      for (const entry of entries) {
+        if (surahFilterSet && !surahFilterSet.has(entry.surahNumber)) continue;
+        const matchedRanges = filterWawPrefixRanges(
+          entry.rawText,
+          entry.ranges,
+          wawBoundaryQuery,
+          checkWrittenDiacritics
+        );
+        if (matchedRanges.length === 0) continue;
+
+        const ayahKey = `${entry.surahNumber}:${entry.ayahNumber}`;
+        uniqueAyahs.add(ayahKey);
+        const tokens = this.getVerseTokens(entry.surahNumber, entry.ayahNumber, reading);
+        for (const r of matchedRanges) {
+          totalMatches++;
+          const intersecting = tokens.filter(
+            tok =>
+              tok.type !== 'control' &&
+              tok.type !== 'standalone_mark' &&
+              tok.startOffset < r.end &&
+              tok.endOffset > r.start
+          );
+          const slice = entry.rawText.slice(r.start, r.end);
+          recordVariant(slice);
+          matches.push({
+            reading,
+            surahNumber: entry.surahNumber,
+            ayahNumber: entry.ayahNumber,
+            rawAyahText: entry.rawText,
+            rawMatchStart: r.start,
+            rawMatchEnd: r.end,
+            matchedSlice: slice,
+            matchedWordIndices: intersecting
+              .map(tok => tok.wordIndex)
+              .filter((idx): idx is number => idx !== null),
+            tokenIndices: intersecting.map(tok => tok.rawTokenIndex),
+            mode,
+            query: term,
+            termIndex,
+          });
+        }
+      }
+    } else if (dotlessConfig) {
       const wholeWordScoped =
         mode === 'mushaf_rasm'
           ? resolveMushafRasmRules(options.mushafRasmRules).matchScope === 'whole_word'

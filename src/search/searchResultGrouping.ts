@@ -35,6 +35,10 @@ import {
 } from './presetsStorage';
 import { decomposeRasmClusters, matchRasmClusters } from './mushafRasmMatcher';
 import { parseSearchQuery } from './queryParser';
+import {
+  findDetachedWawPrefixMatchesInText,
+  parseDetachedWawBoundaryQuery,
+} from './wawPrefixSearch';
 
 export type MatchReasonId =
   | 'literal_exact'
@@ -640,17 +644,86 @@ export function matchesSurfaceFormFilter(
   if (!surfaceForm) return false;
 
   const effectiveDotless = resolveEffectiveDotlessSearch(options.dotlessSearch);
+  const orthoRules = resolveOrthographicRules(
+    options.orthographicRules ?? DEFAULT_ORTHOGRAPHIC_RULES
+  );
+
+  // Check logical detached-waw boundary queries ('و ') identically to UnifiedQuranSearchEngine
+  const resolveBoundary = (termIndex: number): SearchBoundaryMode =>
+    parsed.parsedTerms?.[termIndex]?.boundaryMode ??
+    parsed.termBoundaryModes?.[termIndex] ??
+    parsed.boundaryMode ??
+    (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
+
+  if (
+    parsed.terms.some((term, termIndex) =>
+      parseDetachedWawBoundaryQuery(term, resolveBoundary(termIndex)) !== null
+    )
+  ) {
+    return parsed.terms.some((term, termIndex) => {
+      const boundaryMode = resolveBoundary(termIndex);
+      const wawQuery = parseDetachedWawBoundaryQuery(term, boundaryMode);
+      if (wawQuery) {
+        const checkWrittenDiacritics =
+          !effectiveDotless &&
+          options.mode === 'orthographic' &&
+          !orthoRules.ignoreDiacriticsAndMarks;
+        return (
+          findDetachedWawPrefixMatchesInText(surfaceForm, wawQuery, checkWrittenDiacritics)
+            .length > 0
+        );
+      }
+      if (effectiveDotless) {
+        const scopeWholeWord =
+          options.mode === 'mushaf_rasm'
+            ? options.mushafRasmRules?.matchScope === 'whole_word'
+            : options.orthographicRules?.matchScope === 'whole_word';
+        return (
+          findStandardsMatchesInText(surfaceForm, term, effectiveDotless.profile, {
+            boundaryMode: scopeWholeWord ? 'whole_word' : boundaryMode,
+            forceDotless: true,
+            dotlessMatchMode: effectiveDotless.dotlessMatchMode,
+            standaloneHamzaMode: effectiveDotless.standaloneHamzaMode,
+          }).length > 0
+        );
+      }
+      if (options.mode === 'mushaf_rasm') {
+        const queryClusters = decomposeRasmClusters(term);
+        if (queryClusters.length === 0) return false;
+        return (
+          matchRasmClusters(
+            decomposeRasmClusters(surfaceForm),
+            queryClusters,
+            options.mushafRasmRules,
+            { boundaryMode }
+          ).length > 0
+        );
+      }
+      const normTarget = normalizeOrthographicText(surfaceForm, orthoRules);
+      const wholeWordOnly = orthoRules.matchScope === 'whole_word';
+      const endsAtWordBoundary =
+        !wholeWordOnly && boundaryMode === 'ends_at_word_boundary';
+      const normQuery = normalizeOrthographicText(term, orthoRules);
+      if (!normQuery.text) return false;
+      const checkWrittenDiacritics =
+        !orthoRules.ignoreDiacriticsAndMarks &&
+        hasExplicitWrittenDiacritics(normQuery.slotDiacritics);
+      const matcher = createOrthographicQueryMatcher(normQuery, orthoRules, {
+        wholeWordOnly,
+        endsAtWordBoundary,
+        checkWrittenDiacritics,
+      });
+      return findMatchesWithQueryMatcher(normTarget, matcher).length > 0;
+    });
+  }
+
   if (effectiveDotless) {
     const scopeWholeWord =
       options.mode === 'mushaf_rasm'
         ? options.mushafRasmRules?.matchScope === 'whole_word'
         : options.orthographicRules?.matchScope === 'whole_word';
     return parsed.terms.some((term, termIndex) => {
-      const parsedBoundary: SearchBoundaryMode =
-        parsed.parsedTerms?.[termIndex]?.boundaryMode ??
-        parsed.termBoundaryModes?.[termIndex] ??
-        parsed.boundaryMode ??
-        (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
+      const parsedBoundary: SearchBoundaryMode = resolveBoundary(termIndex);
       const boundaryMode: SearchBoundaryMode = scopeWholeWord
         ? 'whole_word'
         : parsedBoundary;
@@ -668,11 +741,7 @@ export function matchesSurfaceFormFilter(
   if (options.mode === 'mushaf_rasm') {
     const targetClusters = decomposeRasmClusters(surfaceForm);
     return parsed.terms.some((term, termIndex) => {
-      const boundaryMode: SearchBoundaryMode =
-        parsed.parsedTerms?.[termIndex]?.boundaryMode ??
-        parsed.termBoundaryModes?.[termIndex] ??
-        parsed.boundaryMode ??
-        (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
+      const boundaryMode: SearchBoundaryMode = resolveBoundary(termIndex);
       const queryClusters = decomposeRasmClusters(term);
       if (queryClusters.length === 0) return false;
       return (
@@ -683,26 +752,19 @@ export function matchesSurfaceFormFilter(
     });
   }
 
-  const rules = resolveOrthographicRules(
-    options.orthographicRules ?? DEFAULT_ORTHOGRAPHIC_RULES
-  );
-  const normTarget = normalizeOrthographicText(surfaceForm, rules);
-  const wholeWordOnly = rules.matchScope === 'whole_word';
+  const normTarget = normalizeOrthographicText(surfaceForm, orthoRules);
+  const wholeWordOnly = orthoRules.matchScope === 'whole_word';
 
   return parsed.terms.some((term, termIndex) => {
-    const boundaryMode: SearchBoundaryMode =
-      parsed.parsedTerms?.[termIndex]?.boundaryMode ??
-      parsed.termBoundaryModes?.[termIndex] ??
-      parsed.boundaryMode ??
-      (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
+    const boundaryMode: SearchBoundaryMode = resolveBoundary(termIndex);
     const endsAtWordBoundary =
       !wholeWordOnly && boundaryMode === 'ends_at_word_boundary';
-    const normQuery = normalizeOrthographicText(term, rules);
+    const normQuery = normalizeOrthographicText(term, orthoRules);
     if (!normQuery.text) return false;
     const checkWrittenDiacritics =
-      !rules.ignoreDiacriticsAndMarks &&
+      !orthoRules.ignoreDiacriticsAndMarks &&
       hasExplicitWrittenDiacritics(normQuery.slotDiacritics);
-    const matcher = createOrthographicQueryMatcher(normQuery, rules, {
+    const matcher = createOrthographicQueryMatcher(normQuery, orthoRules, {
       wholeWordOnly,
       endsAtWordBoundary,
       checkWrittenDiacritics,

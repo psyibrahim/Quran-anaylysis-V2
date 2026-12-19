@@ -16,3 +16,4 @@ export * from './searchResultGrouping';
 export * from './highlightSpans';
 export * from './cssHighlightRegistry';
 export * from './queryMatchAggregation';
+export * from './wawPrefixSearch';
