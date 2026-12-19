@@ -1092,24 +1092,34 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     [effectiveSidebarWidth, maxInlineSidebarWidth]
   );
 
-  // Navigate to prev/next surah
-  const handlePrevSurah = () => {
-    if (selectedReaderSurah > 1) {
+  // Navigate to a specific or prev/next surah while preserving the active search
+  const handleSelectSurah = useCallback(
+    (surahNumber: number) => {
+      if (surahNumber < 1 || surahNumber > 114) return;
       clearHighlightTimer();
       setHighlightedAyah(null);
-      setSelectedReaderSurah(selectedReaderSurah - 1);
-      handleClearSearch();
+      setActiveAyahHover(null);
+      setTargetAyahInput('');
+      setPanelJumpTarget(null);
+      if (searchScope === 'quran') {
+        setSearchScope('surah');
+      }
+      setSelectedReaderSurah(surahNumber);
+      setWholeQuranVisibleLimit(WHOLE_QURAN_RESULTS_PAGE_SIZE);
       window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [clearHighlightTimer, searchScope, setSelectedReaderSurah]
+  );
+
+  const handlePrevSurah = () => {
+    if (selectedReaderSurah > 1) {
+      handleSelectSurah(selectedReaderSurah - 1);
     }
   };
 
   const handleNextSurah = () => {
     if (selectedReaderSurah < 114) {
-      clearHighlightTimer();
-      setHighlightedAyah(null);
-      setSelectedReaderSurah(selectedReaderSurah + 1);
-      handleClearSearch();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      handleSelectSurah(selectedReaderSurah + 1);
     }
   };
 
@@ -1451,10 +1461,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
 
               <select
                 value={selectedReaderSurah}
-                onChange={(e) => {
-                  setSelectedReaderSurah(Number(e.target.value));
-                  handleClearSearch();
-                }}
+                onChange={(e) => handleSelectSurah(Number(e.target.value))}
                 className="flex-1 min-w-0 py-2 px-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470] cursor-pointer truncate"
               >
                 {corpus.map((s) => (
@@ -1608,10 +1615,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
 
                 <select
                   value={selectedReaderSurah}
-                  onChange={(e) => {
-                    setSelectedReaderSurah(Number(e.target.value));
-                    handleClearSearch();
-                  }}
+                  onChange={(e) => handleSelectSurah(Number(e.target.value))}
                   className="py-2 px-2.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-xs font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470] min-w-0 max-w-[260px] truncate"
                 >
                   {corpus.map((s) => (
@@ -1746,10 +1750,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
 
               <select
                 value={selectedReaderSurah}
-                onChange={(e) => {
-                  setSelectedReaderSurah(Number(e.target.value));
-                  handleClearSearch();
-                }}
+                onChange={(e) => handleSelectSurah(Number(e.target.value))}
                 className="py-1.5 px-3 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-sm font-bold font-sans-arabic text-[#0F1419] dark:text-[#F4F0E7] cursor-pointer focus:outline-none focus:border-[#1A5C5C] dark:focus:border-[#2B7470] min-w-0"
               >
                 {corpus.map((s) => (

@@ -89,3 +89,26 @@ test('3. QuranReader wires whole-Quran grouped views, progressive loading, and c
   assert.match(readerSrc, /if \(searchScope === 'quran'\)\s*\{\s*setSearchScope\('surah'\);/, 'Clicking a sidebar occurrence in whole-Quran mode must scope back to that surah');
   assert.match(readerSrc, /حصر في هذه السورة/, 'Surah group header must include action to scope to that surah');
 });
+
+test('4. QuranReader preserves active search when navigating between surahs', () => {
+  const readerSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/QuranReader.tsx'),
+    'utf8'
+  );
+
+  const selectSurahBlockMatch = readerSrc.match(
+    /const handleSelectSurah = useCallback\([\s\S]*?const handleNextSurah = \(\) => \{[\s\S]*?\};/
+  );
+  assert.ok(selectSurahBlockMatch, 'Expected handleSelectSurah / handlePrevSurah / handleNextSurah block');
+  assert.doesNotMatch(
+    selectSurahBlockMatch[0],
+    /handleClearSearch/,
+    'Surah navigation handlers must not clear the active search'
+  );
+
+  const dropdownHandlers = readerSrc.match(
+    /onChange=\{\(e\) => handleSelectSurah\(Number\(e\.target\.value\)\)\}/g
+  );
+  assert.equal(dropdownHandlers?.length, 3, 'All three responsive surah dropdowns must delegate to handleSelectSurah');
+});
+
