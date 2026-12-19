@@ -268,7 +268,7 @@ export const VerseLengthHistogram: React.FC<VerseLengthHistogramProps> = ({
   const metricOptions: Array<{ value: 'words' | 'analyticalUnits' | 'chars'; label: string }> = [
     { value: 'words', label: 'الكلمات القرآنية' },
     ...(isCliticsActive
-      ? [{ value: 'analyticalUnits' as const, label: isWawConjunction ? 'وحدات (فصل الواو)' : 'الوحدات التحليلية' }]
+      ? [{ value: 'analyticalUnits' as const, label: isWawConjunction ? 'وحدات (فصل الواو المتصلة)' : 'الوحدات التحليلية' }]
       : []),
     { value: 'chars', label: 'الحروف' },
   ];

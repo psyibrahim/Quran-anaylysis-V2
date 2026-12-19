@@ -110,7 +110,7 @@ export const GlobalStandardsSwitcher: React.FC<GlobalStandardsSwitcherProps> = (
   const wordStrategy = activeProfile.wordRules?.tokenizationStrategy;
   const wordRuleShortHint =
     wordStrategy === 'waw_conjunction'
-      ? ' · فصل الواو'
+      ? ' · فصل الواو المتصلة'
       : wordStrategy === 'morphological_clitics'
         ? ' · فصل اللواصق'
         : '';

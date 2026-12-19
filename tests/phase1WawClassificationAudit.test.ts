@@ -403,16 +403,25 @@ test('Phase 1 Waw Audit: Conservative 6-category reference partition sums exactl
     }
   }
 
-  for (const [label, corpus, totalInitial] of [
-    ['Hafs', hafsCorpus, 10074],
-    ['Warsh', warshCorpus, 10070],
+  for (const [label, corpus, expected] of [
+    [
+      'Hafs',
+      hafsCorpus,
+      { totalInitial: 10074, engineSplitNonOath: 8452, primaryOath: 31, unsplitPlainStemCandidates: 142, rootWaw: 509, unresolvedOther: 940 },
+    ],
+    [
+      'Warsh',
+      warshCorpus,
+      { totalInitial: 10070, engineSplitNonOath: 8426, primaryOath: 31, unsplitPlainStemCandidates: 145, rootWaw: 509, unresolvedOther: 959 },
+    ],
   ] as const) {
-    let detachedNonOathConfirmed = 0; // Cat 1 (incl. engine-split minus primary oaths + proven missed non-oath)
-    let primaryOath = 0;              // Cat 2 (strict primary oath waw)
-    let rootWaw = 0;                  // Cat 3 (verified root-initial waw)
-    const initialMorph = 0;           // Cat 4 (واو الجماعة impossible word-initially)
-    const initialMaddSila = 0;        // Cat 5 (standalone madd/sila impossible word-initially; note وُۥرِىَ is root+U+06E5)
-    let unresolved = 0;               // Cat 6 (unverified/ambiguous retained for scholarly review)
+    let engineSplitNonOath = 0;         // Cat 1a: Actually split by engine (excluding 31 primary oaths)
+    let primaryOath = 0;                  // Cat 2: Actually split by engine & in 31 primary oath sites
+    let unsplitPlainStemCandidates = 0;   // Cat 6a: NOT split by engine; stripped stem matches a non-waw plain word (previously merged into Cat 1 in Phase 1!)
+    let rootWaw = 0;                      // Cat 3: Verified root-initial waw (not split by engine)
+    const initialMorph = 0;               // Cat 4: واو الجماعة impossible word-initially
+    const initialMaddSila = 0;            // Cat 5: Standalone madd/sila impossible word-initially
+    let unresolvedOther = 0;              // Cat 6b: Remaining unverified/ambiguous words (not split by engine)
 
     for (const s of corpus) {
       for (const a of s.ayahs) {
@@ -427,14 +436,16 @@ test('Phase 1 Waw Audit: Conservative 6-category reference partition sums exactl
           const clean = w.replace(LEADING_CONTROL_RE, '');
           if (!clean.startsWith('و')) continue;
           const p = normPlain(clean);
+          const isSplitByEngine = splitWawConjunction(w).length > 1;
 
           if (isPrimaryOathAyah.some(([, , expectedPlain]) => p === expectedPlain)) {
+            assert.equal(isSplitByEngine, true, `${label} primary oath must be split by engine: ${s.number}:${a.numberInSurah} ${w}`);
             primaryOath++;
             continue;
           }
 
-          if (splitWawConjunction(w).length > 1) {
-            detachedNonOathConfirmed++;
+          if (isSplitByEngine) {
+            engineSplitNonOath++;
             continue;
           }
 
@@ -443,21 +454,12 @@ test('Phase 1 Waw Audit: Conservative 6-category reference partition sums exactl
           const isDefRootMark = m1.includes('\u0650') || m1.includes('\u064F') || m1.includes('\u0670');
           const isSecondShaddah = m2.includes('\u0651');
           const isSecondSukun = m2.includes('\u0652') || m2.includes('\u06E1');
-          const isLamAmr = /^وَلْ[يتن]/.test(clean);
-          const isWasalImperative = /^وَسْـَٔل/.test(clean);
-          const isDoubleWaw = p.startsWith('وو');
-
-          if (isDoubleWaw || isLamAmr || isWasalImperative) {
-            detachedNonOathConfirmed++;
-            continue;
-          }
 
           if (isDefRootMark || isSecondShaddah || isSecondSukun || ROOT_WAW_STEMS.has(p)) {
             rootWaw++;
             continue;
           }
 
-          // Proven non-root structural prefixes missed by splitWawConjunction
           if (
             /^وبال/.test(p) ||
             /^ولكن/.test(p) ||
@@ -465,30 +467,37 @@ test('Phase 1 Waw Audit: Conservative 6-category reference partition sums exactl
             /^وانظر/.test(p) ||
             (p.slice(1).length >= 3 && plainNonWaw.has(p.slice(1)) && !/^و[لجعدصضطظقكهمنى]/.test(p.slice(0, 2)))
           ) {
-            detachedNonOathConfirmed++;
+            unsplitPlainStemCandidates++;
             continue;
           }
 
-          unresolved++;
+          unresolvedOther++;
         }
       }
     }
 
-    assert.equal(primaryOath, 31, `${label} primary oath sites`);
+    assert.equal(engineSplitNonOath, expected.engineSplitNonOath, `${label} engineSplitNonOath`);
+    assert.equal(primaryOath, expected.primaryOath, `${label} primaryOath`);
+    assert.equal(unsplitPlainStemCandidates, expected.unsplitPlainStemCandidates, `${label} unsplitPlainStemCandidates`);
+    assert.equal(rootWaw, expected.rootWaw, `${label} rootWaw`);
+    assert.equal(unresolvedOther, expected.unresolvedOther, `${label} unresolvedOther`);
     assert.equal(
-      detachedNonOathConfirmed + primaryOath + rootWaw + initialMorph + initialMaddSila + unresolved,
-      totalInitial,
-      `${label} 6-category partition must sum to total initial-Waw tokens`
+      engineSplitNonOath + primaryOath + unsplitPlainStemCandidates + rootWaw + initialMorph + initialMaddSila + unresolvedOther,
+      expected.totalInitial,
+      `${label} partition must sum to total initial-Waw tokens`
     );
 
     console.log(`[Phase 1 Audit ${label}]`, {
-      totalInitial,
-      cat1_detachedNonOathConfirmed: detachedNonOathConfirmed,
+      totalInitial: expected.totalInitial,
+      engineSplitTotal: engineSplitNonOath + primaryOath,
+      cat1_engineSplitNonOath: engineSplitNonOath,
       cat2_primaryOath: primaryOath,
       cat3_rootWaw: rootWaw,
       cat4_initialMorphological: initialMorph,
       cat5_initialMaddSila: initialMaddSila,
-      cat6_unresolved: unresolved,
+      cat6a_unsplitPlainStemCandidates: unsplitPlainStemCandidates,
+      cat6b_unresolvedOther: unresolvedOther,
+      engineUnsplitTotal: unsplitPlainStemCandidates + rootWaw + unresolvedOther,
     });
   }
 });

@@ -379,20 +379,20 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
 
   const isSplitActive = isAnalyticalSplitActive(activeProfile);
   const isWawConjunction = isWawConjunctionActive(activeProfile);
-  const unitSingularLabel = isWawConjunction ? 'وحدة (فصل الواو)' : 'وحدة تحليلية';
+  const unitSingularLabel = isWawConjunction ? 'وحدة (فصل الواو المتصلة)' : 'وحدة تحليلية';
 
   // Metric Labels and Definitions
   const METRIC_OPTIONS: Array<{ key: HeatmapMetricKey; label: string; unit: string; description: string }> = [
     {
       key: 'wordCount',
       label: isWawConjunction
-        ? 'كثافة الوحدات (فصل واو العطف)'
+        ? 'كثافة الوحدات (فصل الواو المتصلة)'
         : isSplitActive
         ? 'كثافة الوحدات التحليلية'
         : 'كثافة الكلمات القرآنية',
       unit: isSplitActive ? unitSingularLabel : 'كلمة قرآنية',
       description: isWawConjunction
-        ? 'كثافة حجم الآية بعدد الوحدات الإحصائية (تُحسب واو العطف المفصولة وحدةً مستقلة مع بقاء سائر السوابق متصلة)'
+        ? 'كثافة حجم الآية بعدد الوحدات الإحصائية (تُحسب الواو المتصلة المفصولة بنيوياً وحدةً مستقلة دون حسم وظيفتها النحوية، مع بقاء سائر السوابق متصلة)'
         : isSplitActive
         ? 'كثافة حجم الآية بعدد الوحدات التحليلية (شاملةً السوابق الوظيفية المفصولة ومستبعدةً علامات الوقف)'
         : 'كثافة حجم الآية بعدد كلماتها القرآنية الأصلية لفرز المقاطع المطولة مقابل الآيات الإيقاعية الموجزة'
@@ -402,7 +402,7 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
       label: 'ثقل التكرار المعجمي',
       unit: 'نقطة',
       description: isWawConjunction
-        ? 'مجموع تكرار كافة الوحدات المعجمية للآية في عموم السورة (بما فيها واو العطف المفصولة)'
+        ? 'مجموع تكرار كافة الوحدات المعجمية للآية في عموم السورة (بما فيها الواو المتصلة المفصولة)'
         : 'مجموع تكرار كافة المفردات المعجمية المستقلة للآية في عموم السورة (دون السوابق المفصولة)'
     },
     {

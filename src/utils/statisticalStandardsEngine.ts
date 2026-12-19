@@ -2318,7 +2318,7 @@ export function isAnalyticalSplitActive(profile?: StatisticalStandardProfile | n
 }
 
 export function getWordTokenizationLabel(strategy?: WordStatisticalRules['tokenizationStrategy']): string {
-  if (strategy === 'waw_conjunction') return 'فصل واو العطف فقط';
+  if (strategy === 'waw_conjunction') return 'فصل الواو المتصلة';
   if (strategy === 'morphological_clitics') return 'تجزئة السوابق الصرفي (الكل)';
   return 'تجزئة الفراغ الأبيض (القياسي)';
 }

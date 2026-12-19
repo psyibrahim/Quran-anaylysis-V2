@@ -829,10 +829,10 @@ describe('Phase 2C Batch 4C — Unified Lexical Contract in SurahDetailModal & S
         'In raw TTR mode, displayed N must equal N_raw (not N_filtered)'
       );
 
-      // Mutate wordRules via LexicalFilterControlPanel inside SurahDetailModal ('فصل واو العطف فقط')
+      // Mutate wordRules via LexicalFilterControlPanel inside SurahDetailModal ('فصل الواو المتصلة')
       const wawBtn = env.findElements(
         container,
-        el => el.tagName === 'BUTTON' && el.textContent.includes('فصل واو العطف فقط')
+        el => el.tagName === 'BUTTON' && el.textContent.includes('فصل الواو المتصلة')
       )[0];
       assert.ok(wawBtn);
       await env.clickElement(wawBtn);

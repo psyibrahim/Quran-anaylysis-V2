@@ -564,7 +564,7 @@ describe('Batch 2 Supplemental Review: Consumers of updateActiveProfileRules', (
 
       const wawBtn = env.findElements(
         container,
-        el => el.tagName === 'BUTTON' && el.textContent.includes('فصل واو العطف فقط')
+        el => el.tagName === 'BUTTON' && el.textContent.includes('فصل الواو المتصلة')
       )[0];
       assert.ok(wawBtn, 'Tokenization button must render');
 

@@ -1592,10 +1592,10 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                 />
                 <div className="space-y-1 flex-1 min-w-0">
                   <span className="text-sm font-bold text-[#0F1419] dark:text-[#F4F0E7] block">
-                    فصل واو العطف فقط
+                    فصل الواو المتصلة
                   </span>
                   <p className="text-xs text-[#53605E] dark:text-[#B7C1BC]">
-                    تُفصل واو العطف الزائدة في أول الكلمة كوحدة مستقلة، مع إبقاء الواو الأصلية (مثل: {formatLabQuranDisplayText('وَلَد، وَعْد', effectiveHideTashkeel)}) دون فصل.
+                    تُفصل الواو المتصلة في أول الكلمة بنيوياً كوحدة مستقلة دون حسم وظيفتها النحوية (عطف، قسم، استئناف، حال)، مع إبقاء الواو الأصلية (مثل: {formatLabQuranDisplayText('وَلَد، وَعْد', effectiveHideTashkeel)}) دون فصل.
                   </p>
                   <p className="text-[11px] text-[#7B8885] dark:text-[#7D8C87] pt-0.5">
                     مثال: «<span className="font-quran">{formatLabQuranDisplayText('وَبِالْحَقِّ', effectiveHideTashkeel)}</span>» ← «<span className="font-quran">{formatLabQuranDisplayText('وَ', effectiveHideTashkeel)}</span>» + «<span className="font-quran">{formatLabQuranDisplayText('بِالْحَقِّ', effectiveHideTashkeel)}</span>» (وحدتان)

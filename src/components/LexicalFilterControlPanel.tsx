@@ -984,7 +984,7 @@ export const LexicalFilterControlPanel: React.FC<LexicalFilterControlPanelProps>
                         : `${mutedText} hover:text-[#0F1419] dark:hover:text-[#F4F0E7]`
                     }`}
                   >
-                    فصل واو العطف فقط
+                    فصل الواو المتصلة
                   </button>
                   <button
                     type="button"
@@ -1173,7 +1173,7 @@ export const LexicalFilterControlPanel: React.FC<LexicalFilterControlPanelProps>
                 >
                   {isWawConjunctionActive ? (
                     <>
-                      تنبيه التوافق المركزي: خيار <strong>فصل واو العطف فقط</strong> مفعّل في المحرك المركزي، لذا تُفصل واو العطف تلقائياً كوحدة مستقلة قبل تطبيق هذه الفلاتر، بينما تبقى الباء والفاء والكاف واللام متصلة.
+                      تنبيه التوافق المركزي: خيار <strong>فصل الواو المتصلة</strong> مفعّل في المحرك المركزي، لذا تُفصل الواو المتصلة في بداية الكلمة بنيوياً كوحدة مستقلة دون حسم وظيفتها النحوية قبل تطبيق هذه الفلاتر، بينما تبقى الباء والفاء والكاف واللام متصلة.
                     </>
                   ) : (
                     <>

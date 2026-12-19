@@ -1586,7 +1586,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
             تنبيه منهجي: محرك مقارنة الكلمات والمحاكيات يعتمد التقطيع الإملائي الرسمي بالفراغات
           </div>
           <div className="text-[11px] leading-relaxed opacity-90">
-            المعيار الإحصائي المعتمد حالياً هو ({activeProfile.name} — {getWordTokenizationLabel(activeProfile.wordRules.tokenizationStrategy)}). يعمل مختبر مقارنة الكلمات ومحاكي السور ومحاكي الأحزاب والأرباع وفق محرك البحث القرآني الموحّد على التوكنات الإملائية المفصولة بالفراغات في رسم المصحف، ولا يطبّق فصل واو العطف أو فصل اللواصق الصرفي أو إعادة تصنيف الحروف الفردية.
+            المعيار الإحصائي المعتمد حالياً هو ({activeProfile.name} — {getWordTokenizationLabel(activeProfile.wordRules.tokenizationStrategy)}). يعمل مختبر مقارنة الكلمات ومحاكي السور ومحاكي الأحزاب والأرباع وفق محرك البحث القرآني الموحّد على التوكنات الإملائية المفصولة بالفراغات في رسم المصحف، ولا يطبّق فصل الواو المتصلة أو فصل اللواصق الصرفي أو إعادة تصنيف الحروف الفردية.
           </div>
         </div>
       </div>
