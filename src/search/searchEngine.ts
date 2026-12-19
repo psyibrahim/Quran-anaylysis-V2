@@ -4,6 +4,7 @@
  */
 
 import {
+  CentralDotlessSearchOptions,
   MatchProvenance,
   MushafRasmRulesConfig,
   NormalizedResult,
@@ -39,22 +40,116 @@ import {
   RasmCluster,
 } from './mushafRasmMatcher';
 import { parseSearchQuery } from './queryParser';
-import { DOTLESS_CATEGORIES_PROFILE } from '../utils/statisticalStandardsEngine';
 import {
+  BASELINE_STANDARD_PROFILE,
+  DOTLESS_CATEGORIES_PROFILE,
+} from '../utils/statisticalStandardsEngine';
+import type { StatisticalStandardProfile } from '../types/statisticalStandards';
+import {
+  DEFAULT_STANDARDS_LAB_SEARCH_PREFS,
   findStandardsMatchesInText,
   searchCorpusWithStandard,
+  StandardsDaggerAlifMode,
+  StandardsDotlessMatchMode,
+  StandardsStandaloneHamzaMode,
 } from '../utils/standardsSearchEngine';
 import type { QuranSurahCorpus } from '../types';
 import hafsCorpusRaw from '../data/quranCorpus.json';
 import warshCorpusRaw from '../data/madani/quranCorpus_madani.json';
 
-/**
- * Unicode glyphs exclusive to dotless Arabic/Quranic script (never present in raw Hafs/Warsh).
- * When a search term contains any of these glyphs, match using the shared reader-aligned
- * dotless rules so dotless queries work identically in QuranReader and every lab search box
- * without altering standard dotted searches.
- */
-const DOTLESS_QUERY_GLYPH_REGEX = /[\u066E\u066F\u06A1\u06BA]/;
+export interface GlobalDotlessSearchConfig {
+  enabled: boolean;
+  dotlessMatchMode: StandardsDotlessMatchMode;
+  daggerAlifMode: StandardsDaggerAlifMode;
+  standaloneHamzaMode: StandardsStandaloneHamzaMode;
+  activeProfile?: StatisticalStandardProfile | null;
+}
+
+const DEFAULT_GLOBAL_DOTLESS_SEARCH_CONFIG: GlobalDotlessSearchConfig = {
+  enabled: false,
+  dotlessMatchMode: DEFAULT_STANDARDS_LAB_SEARCH_PREFS.dotlessMatchMode,
+  daggerAlifMode: DEFAULT_STANDARDS_LAB_SEARCH_PREFS.daggerAlifMode,
+  standaloneHamzaMode: 'distinct',
+  activeProfile: null,
+};
+
+let globalDotlessSearchConfig: GlobalDotlessSearchConfig = {
+  ...DEFAULT_GLOBAL_DOTLESS_SEARCH_CONFIG,
+};
+
+export function setGlobalDotlessSearchConfig(
+  next: Partial<GlobalDotlessSearchConfig>
+): GlobalDotlessSearchConfig {
+  globalDotlessSearchConfig = {
+    enabled: next.enabled ?? globalDotlessSearchConfig.enabled,
+    dotlessMatchMode: next.dotlessMatchMode ?? globalDotlessSearchConfig.dotlessMatchMode,
+    daggerAlifMode: next.daggerAlifMode ?? globalDotlessSearchConfig.daggerAlifMode,
+    standaloneHamzaMode:
+      next.standaloneHamzaMode ?? globalDotlessSearchConfig.standaloneHamzaMode,
+    activeProfile:
+      next.activeProfile !== undefined ? next.activeProfile : globalDotlessSearchConfig.activeProfile,
+  };
+  return { ...globalDotlessSearchConfig };
+}
+
+export function getGlobalDotlessSearchConfig(): GlobalDotlessSearchConfig {
+  return { ...globalDotlessSearchConfig };
+}
+
+export function resetGlobalDotlessSearchConfig(): void {
+  globalDotlessSearchConfig = { ...DEFAULT_GLOBAL_DOTLESS_SEARCH_CONFIG };
+}
+
+interface ResolvedDotlessMatchConfig {
+  dotlessMatchMode: StandardsDotlessMatchMode;
+  daggerAlifMode: StandardsDaggerAlifMode;
+  standaloneHamzaMode: StandardsStandaloneHamzaMode;
+  profile: StatisticalStandardProfile;
+}
+
+function resolveEffectiveDotlessSearch(
+  dotlessSearch?: boolean | CentralDotlessSearchOptions
+): ResolvedDotlessMatchConfig | null {
+  const activeProfile =
+    globalDotlessSearchConfig.activeProfile ?? DOTLESS_CATEGORIES_PROFILE ?? BASELINE_STANDARD_PROFILE;
+
+  if (dotlessSearch === true) {
+    return {
+      dotlessMatchMode: globalDotlessSearchConfig.dotlessMatchMode,
+      daggerAlifMode: globalDotlessSearchConfig.daggerAlifMode,
+      standaloneHamzaMode: globalDotlessSearchConfig.standaloneHamzaMode,
+      profile: activeProfile,
+    };
+  }
+  if (dotlessSearch && typeof dotlessSearch === 'object') {
+    if (dotlessSearch.enabled === true) {
+      return {
+        dotlessMatchMode:
+          dotlessSearch.dotlessMatchMode ?? globalDotlessSearchConfig.dotlessMatchMode,
+        daggerAlifMode:
+          dotlessSearch.daggerAlifMode ?? globalDotlessSearchConfig.daggerAlifMode,
+        standaloneHamzaMode:
+          dotlessSearch.standaloneHamzaMode ?? globalDotlessSearchConfig.standaloneHamzaMode,
+        profile: activeProfile,
+      };
+    }
+    if (dotlessSearch.enabled === false) {
+      return null;
+    }
+  }
+  if (dotlessSearch === false) {
+    return null;
+  }
+  if (globalDotlessSearchConfig.enabled) {
+    return {
+      dotlessMatchMode: globalDotlessSearchConfig.dotlessMatchMode,
+      daggerAlifMode: globalDotlessSearchConfig.daggerAlifMode,
+      standaloneHamzaMode: globalDotlessSearchConfig.standaloneHamzaMode,
+      profile: activeProfile,
+    };
+  }
+  return null;
+}
 
 interface AyahOrthoEntry {
   surahNumber: number;
@@ -190,14 +285,16 @@ export class UnifiedQuranSearchEngine {
       mushafRasmRules?: Partial<MushafRasmRulesConfig>;
       boundaryMode?: SearchBoundaryMode;
       rasmBoundaryMode?: RasmBoundaryMode;
+      dotlessSearch?: boolean | CentralDotlessSearchOptions;
     }
   ): Array<{ rawStart: number; rawEnd: number; matchedSlice: string }> {
     const trimmed = term.trim();
     if (!trimmed || !targetText) return [];
 
     const effectiveBoundary = options.boundaryMode ?? options.rasmBoundaryMode ?? 'none';
+    const dotlessConfig = resolveEffectiveDotlessSearch(options.dotlessSearch);
 
-    if (DOTLESS_QUERY_GLYPH_REGEX.test(trimmed)) {
+    if (dotlessConfig) {
       const wholeWordScoped =
         options.mode === 'mushaf_rasm'
           ? resolveMushafRasmRules(options.mushafRasmRules).matchScope === 'whole_word'
@@ -208,10 +305,13 @@ export class UnifiedQuranSearchEngine {
       return findStandardsMatchesInText(
         targetText,
         trimmed,
-        DOTLESS_CATEGORIES_PROFILE,
+        dotlessConfig.profile,
         {
           boundaryMode: dotlessBoundary,
-          dotlessMatchMode: 'reader_dotless',
+          dotlessMatchMode: dotlessConfig.dotlessMatchMode,
+          daggerAlifMode: dotlessConfig.daggerAlifMode,
+          standaloneHamzaMode: dotlessConfig.standaloneHamzaMode,
+          forceDotless: true,
         }
       ).map(sp => ({
         rawStart: sp.rawStart,
@@ -290,6 +390,7 @@ export class UnifiedQuranSearchEngine {
       mushafRasmRules?: Partial<MushafRasmRulesConfig>;
       boundaryMode?: SearchBoundaryMode;
       rasmBoundaryMode?: RasmBoundaryMode;
+      dotlessSearch?: boolean | CentralDotlessSearchOptions;
     }
   ): Array<{ rawStart: number; rawEnd: number; matchedSlice: string; term: string; termIndex: number }> {
     if (!targetText) return [];
@@ -325,6 +426,7 @@ export class UnifiedQuranSearchEngine {
       mushafRasmRules?: Partial<MushafRasmRulesConfig>;
       boundaryMode?: SearchBoundaryMode;
       rasmBoundaryMode?: RasmBoundaryMode;
+      dotlessSearch?: boolean | CentralDotlessSearchOptions;
     }
   ): boolean {
     const parsed = parseSearchQuery(query, { mode: options.mode });
@@ -364,8 +466,9 @@ export class UnifiedQuranSearchEngine {
     };
 
     const effectiveBoundary = options.boundaryMode ?? options.rasmBoundaryMode ?? 'none';
+    const dotlessConfig = resolveEffectiveDotlessSearch(options.dotlessSearch);
 
-    if (DOTLESS_QUERY_GLYPH_REGEX.test(term)) {
+    if (dotlessConfig) {
       const wholeWordScoped =
         mode === 'mushaf_rasm'
           ? resolveMushafRasmRules(options.mushafRasmRules).matchScope === 'whole_word'
@@ -377,10 +480,13 @@ export class UnifiedQuranSearchEngine {
       const dotlessResult = searchCorpusWithStandard(
         this.getCorpus(reading) as QuranSurahCorpus[],
         term,
-        DOTLESS_CATEGORIES_PROFILE,
+        dotlessConfig.profile,
         {
           boundaryMode: dotlessBoundary,
-          dotlessMatchMode: 'reader_dotless',
+          dotlessMatchMode: dotlessConfig.dotlessMatchMode,
+          daggerAlifMode: dotlessConfig.daggerAlifMode,
+          standaloneHamzaMode: dotlessConfig.standaloneHamzaMode,
+          forceDotless: true,
           surahFilter: options.surahFilter,
         }
       );

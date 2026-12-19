@@ -121,6 +121,13 @@ export interface MatchProvenance {
   termIndex?: number;
 }
 
+export interface CentralDotlessSearchOptions {
+  enabled?: boolean;
+  dotlessMatchMode?: 'category' | 'reader_dotless' | 'merged_noon';
+  daggerAlifMode?: 'ignore' | 'as_alif';
+  standaloneHamzaMode?: 'profile' | 'distinct';
+}
+
 export interface SearchOptions {
   mode: SearchMode;
   reading?: QuranReading;
@@ -131,6 +138,8 @@ export interface SearchOptions {
   boundaryMode?: SearchBoundaryMode;
   /** دلالة حدود مستقلة لوضع الرسم (للتوافق المرجعي مع boundaryMode) */
   rasmBoundaryMode?: RasmBoundaryMode;
+  /** تفعيل أو ضبط مطابقة الرسم غير المنقوط عبر البحث المركزي */
+  dotlessSearch?: boolean | CentralDotlessSearchOptions;
   /**
    * Optional pagination limit on the total returned items in `matches`.
    * When provided, `termResults[].matches` are capped to the matching subset of `matches`,

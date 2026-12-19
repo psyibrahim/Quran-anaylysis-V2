@@ -27,6 +27,16 @@ import {
   isLaamAlifRuleEnabled,
   withLaamAlifRuleEnabled
 } from '../utils/statisticalStandardsEngine';
+import { isDotlessCategoriesStandardActive } from '../utils/dotlessDisplay';
+import {
+  loadStandardsLabSearchPreferences,
+  saveStandardsLabSearchPreferences,
+  StandardsDaggerAlifMode,
+  StandardsDotlessMatchMode,
+  StandardsLabSearchPreferences,
+  StandardsSearchDotsMode,
+} from '../utils/standardsSearchEngine';
+import { setGlobalDotlessSearchConfig } from '../search/searchEngine';
 
 export interface ProfileMutationResult {
   success: boolean;
@@ -54,7 +64,12 @@ interface StatisticalStandardsContextType {
   hasActiveWorkingDraft: boolean;
   isBaselineActive: boolean;
   isLaamAlifEnabled: boolean;
+  isDotlessSearchActive: boolean;
+  dotlessSearchPrefs: StandardsLabSearchPreferences;
   setActiveProfileId: (id: string) => void;
+  setSearchDotsMode: (mode: StandardsSearchDotsMode) => void;
+  setDotlessMatchMode: (mode: StandardsDotlessMatchMode) => void;
+  setDaggerAlifMode: (mode: StandardsDaggerAlifMode) => void;
   toggleLaamAlif: (nextEnabled?: boolean) => ProfileMutationResult;
   createCustomProfile: (input: CreateCustomProfileInput) => ProfileMutationResult;
   renameCustomProfile: (id: string, newName: string, newDescription?: string) => ProfileMutationResult;
@@ -134,11 +149,15 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
   const [activeProfileId, setActiveProfileIdState] = useState<string>(
     () => initialStorage.activeProfileId || BASELINE_STANDARD_PROFILE.id
   );
+  const [dotlessSearchPrefs, setDotlessSearchPrefs] = useState<StandardsLabSearchPreferences>(
+    () => loadStandardsLabSearchPreferences()
+  );
 
   // Live synchronous refs prevent stale closures on rapid consecutive updates
   const customProfilesRef = useRef<StatisticalStandardProfile[]>(customProfiles);
   const workingDraftsRef = useRef<Record<string, StatisticalStandardProfile>>(workingDrafts);
   const activeProfileIdRef = useRef<string>(activeProfileId);
+  const dotlessSearchPrefsRef = useRef<StandardsLabSearchPreferences>(dotlessSearchPrefs);
 
   const explicitCustomProfiles = useMemo(
     () => customProfiles.filter(isExplicitUserCustomProfile),
@@ -181,6 +200,51 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
     [activeProfile]
   );
 
+  const isDotlessSearchActive = useMemo(
+    () => isDotlessCategoriesStandardActive(activeProfile),
+    [activeProfile]
+  );
+
+  const syncGlobalDotlessForProfile = useCallback(
+    (profileId: string, prefs: StandardsLabSearchPreferences = dotlessSearchPrefsRef.current) => {
+      const targetProfile =
+        (builtInIds.has(profileId) && workingDraftsRef.current[profileId]) ||
+        builtIns.find(b => b.id === profileId) ||
+        customProfilesRef.current.find(p => p.id === profileId) ||
+        BASELINE_STANDARD_PROFILE;
+      const targetIsDotless = isDotlessCategoriesStandardActive(targetProfile);
+      setGlobalDotlessSearchConfig({
+        enabled: prefs.searchDotsMode === 'dotless',
+        dotlessMatchMode: targetIsDotless ? prefs.dotlessMatchMode : 'reader_dotless',
+        daggerAlifMode: targetIsDotless ? prefs.daggerAlifMode : 'as_alif',
+        standaloneHamzaMode: 'distinct',
+        activeProfile: targetProfile,
+      });
+    },
+    [builtIns, builtInIds]
+  );
+
+  // Keep Central Search synced with the active statistical standard & dotless prefs app-wide
+  useEffect(() => {
+    setGlobalDotlessSearchConfig({
+      enabled: dotlessSearchPrefs.searchDotsMode === 'dotless',
+      dotlessMatchMode: isDotlessSearchActive
+        ? dotlessSearchPrefs.dotlessMatchMode
+        : 'reader_dotless',
+      daggerAlifMode: isDotlessSearchActive
+        ? dotlessSearchPrefs.daggerAlifMode
+        : 'as_alif',
+      standaloneHamzaMode: 'distinct',
+      activeProfile,
+    });
+  }, [
+    activeProfile,
+    isDotlessSearchActive,
+    dotlessSearchPrefs.searchDotsMode,
+    dotlessSearchPrefs.dotlessMatchMode,
+    dotlessSearchPrefs.daggerAlifMode,
+  ]);
+
   // Persist whenever activeProfileId, customProfiles, or workingDrafts change
   useEffect(() => {
     const hasDrafts = Object.keys(workingDrafts).length > 0;
@@ -198,9 +262,43 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
     const exists = all.some(p => p.id === id);
     if (exists) {
       activeProfileIdRef.current = id;
+      syncGlobalDotlessForProfile(id);
       setActiveProfileIdState(id);
     }
-  }, [builtIns]);
+  }, [builtIns, syncGlobalDotlessForProfile]);
+
+  const setSearchDotsMode = useCallback((mode: StandardsSearchDotsMode) => {
+    const next: StandardsLabSearchPreferences = {
+      ...dotlessSearchPrefsRef.current,
+      searchDotsMode: mode,
+    };
+    dotlessSearchPrefsRef.current = next;
+    saveStandardsLabSearchPreferences(next);
+    syncGlobalDotlessForProfile(activeProfileIdRef.current, next);
+    setDotlessSearchPrefs(next);
+  }, [syncGlobalDotlessForProfile]);
+
+  const setDotlessMatchMode = useCallback((mode: StandardsDotlessMatchMode) => {
+    const next: StandardsLabSearchPreferences = {
+      ...dotlessSearchPrefsRef.current,
+      dotlessMatchMode: mode,
+    };
+    dotlessSearchPrefsRef.current = next;
+    saveStandardsLabSearchPreferences(next);
+    syncGlobalDotlessForProfile(activeProfileIdRef.current, next);
+    setDotlessSearchPrefs(next);
+  }, [syncGlobalDotlessForProfile]);
+
+  const setDaggerAlifMode = useCallback((mode: StandardsDaggerAlifMode) => {
+    const next: StandardsLabSearchPreferences = {
+      ...dotlessSearchPrefsRef.current,
+      daggerAlifMode: mode,
+    };
+    dotlessSearchPrefsRef.current = next;
+    saveStandardsLabSearchPreferences(next);
+    syncGlobalDotlessForProfile(activeProfileIdRef.current, next);
+    setDotlessSearchPrefs(next);
+  }, [syncGlobalDotlessForProfile]);
 
   const createCustomProfile = useCallback((input: CreateCustomProfileInput): ProfileMutationResult => {
     const trimmedName = (input.name || '').trim();
@@ -256,11 +354,12 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
 
     if (input.activate !== false) {
       activeProfileIdRef.current = newProfile.id;
+      syncGlobalDotlessForProfile(newProfile.id);
       setActiveProfileIdState(newProfile.id);
     }
 
     return { success: true, profileId: newProfile.id };
-  }, [builtIns, builtInIds]);
+  }, [builtIns, builtInIds, syncGlobalDotlessForProfile]);
 
   const renameCustomProfile = useCallback((
     id: string,
@@ -359,10 +458,11 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
 
     customProfilesRef.current = nextCustom;
     activeProfileIdRef.current = updatedProfile.id;
+    syncGlobalDotlessForProfile(updatedProfile.id);
     setCustomProfiles(nextCustom);
     setActiveProfileIdState(updatedProfile.id);
     return { success: true, profileId: updatedProfile.id };
-  }, [builtInIds]);
+  }, [builtInIds, syncGlobalDotlessForProfile]);
 
   const deleteCustomProfile = useCallback((id: string): ProfileMutationResult => {
     if (builtInIds.has(id)) {
@@ -377,10 +477,11 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
     setCustomProfiles(nextCustom);
     if (activeProfileIdRef.current === id) {
       activeProfileIdRef.current = BASELINE_STANDARD_PROFILE.id;
+      syncGlobalDotlessForProfile(BASELINE_STANDARD_PROFILE.id);
       setActiveProfileIdState(BASELINE_STANDARD_PROFILE.id);
     }
     return { success: true, profileId: id };
-  }, [builtInIds]);
+  }, [builtInIds, syncGlobalDotlessForProfile]);
 
   const cloneProfileAsCustom = useCallback((sourceProfileId: string, newName?: string) => {
     const trimmedName = (newName || '').trim();
@@ -538,8 +639,9 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
       setWorkingDrafts(nextDrafts);
     }
     activeProfileIdRef.current = BASELINE_STANDARD_PROFILE.id;
+    syncGlobalDotlessForProfile(BASELINE_STANDARD_PROFILE.id);
     setActiveProfileIdState(BASELINE_STANDARD_PROFILE.id);
-  }, []);
+  }, [syncGlobalDotlessForProfile]);
 
   const exportProfileAsJson = useCallback((profileId?: string): string => {
     const all = [...builtIns, ...customProfilesRef.current];
@@ -591,6 +693,7 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
       const nextCustom = [...customProfilesRef.current, importedProfile];
       customProfilesRef.current = nextCustom;
       activeProfileIdRef.current = importedProfile.id;
+      syncGlobalDotlessForProfile(importedProfile.id);
       setCustomProfiles(nextCustom);
       setActiveProfileIdState(importedProfile.id);
       return { success: true, profileId: importedProfile.id };
@@ -598,7 +701,7 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
       const msg = err instanceof Error ? err.message : 'خطأ غير معروف في قراءة JSON';
       return { success: false, error: `فشل قراءة بنية JSON: ${msg}` };
     }
-  }, [builtIns]);
+  }, [builtIns, syncGlobalDotlessForProfile]);
 
   const analyzeText = useCallback((text: string): StandardUnitAnalysisResult => {
     return analyzeTextWithStandard(text, activeProfile);
@@ -616,7 +719,12 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
     hasActiveWorkingDraft,
     isBaselineActive,
     isLaamAlifEnabled,
+    isDotlessSearchActive,
+    dotlessSearchPrefs,
     setActiveProfileId,
+    setSearchDotsMode,
+    setDotlessMatchMode,
+    setDaggerAlifMode,
     toggleLaamAlif,
     createCustomProfile,
     renameCustomProfile,
@@ -642,7 +750,12 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
     hasActiveWorkingDraft,
     isBaselineActive,
     isLaamAlifEnabled,
+    isDotlessSearchActive,
+    dotlessSearchPrefs,
     setActiveProfileId,
+    setSearchDotsMode,
+    setDotlessMatchMode,
+    setDaggerAlifMode,
     toggleLaamAlif,
     createCustomProfile,
     renameCustomProfile,

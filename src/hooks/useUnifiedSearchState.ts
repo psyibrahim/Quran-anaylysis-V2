@@ -18,6 +18,7 @@ import {
   updateMushafRasmRule,
   updateRule,
 } from './unifiedSearchStore';
+import { useSafeStatisticalStandards } from '../context/StatisticalStandardsContext';
 
 export function useUnifiedSearchState(initialMode: SearchMode = 'orthographic') {
   initializeUnifiedSearchStore(initialMode);
@@ -27,11 +28,28 @@ export function useUnifiedSearchState(initialMode: SearchMode = 'orthographic') 
     unifiedSearchStore.getSnapshot,
     unifiedSearchStore.getSnapshot
   );
+  const standards = useSafeStatisticalStandards();
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isRasmSettingsOpen, setIsRasmSettingsOpen] = useState(false);
 
   const { searchMode, orthographicRules, mushafRasmRules, presets } = snapshot;
+
+  const dotlessSyncKey = standards
+    ? `${standards.dotlessSearchPrefs.searchDotsMode}:${standards.dotlessSearchPrefs.searchDotsMode === 'dotless' ? standards.activeProfile.hash : ''}:${standards.dotlessSearchPrefs.dotlessMatchMode}:${standards.dotlessSearchPrefs.daggerAlifMode}`
+    : 'none';
+
+  // Refresh object identity only when the active dotless search mode/options change so
+  // every lab/modal memoizing on orthographicRules or mushafRasmRules updates immediately.
+  const effectiveOrthographicRules = useMemo(
+    () => (dotlessSyncKey === 'none' ? orthographicRules : { ...orthographicRules }),
+    [orthographicRules, dotlessSyncKey]
+  );
+
+  const effectiveMushafRasmRules = useMemo(
+    () => (dotlessSyncKey === 'none' ? mushafRasmRules : { ...mushafRasmRules }),
+    [mushafRasmRules, dotlessSyncKey]
+  );
 
   const activeSignature = useMemo(
     () => serializeRulesSignature(orthographicRules),
@@ -60,8 +78,8 @@ export function useUnifiedSearchState(initialMode: SearchMode = 'orthographic') 
   return {
     searchMode,
     setSearchMode,
-    orthographicRules,
-    mushafRasmRules,
+    orthographicRules: effectiveOrthographicRules,
+    mushafRasmRules: effectiveMushafRasmRules,
     presets,
     activePresetId,
     isCustomModified,

@@ -49,6 +49,7 @@ import {
 import {
   formatLabQuranDisplayText,
   getDefaultHideTashkeelForStandard,
+  isDotlessCategoriesStandardActive,
 } from '../utils/dotlessDisplay';
 import { ResearchButton } from './ui/ResearchButton';
 import { SegmentedControl } from './ui/SegmentedControl';
@@ -62,6 +63,7 @@ import {
 } from './standards/UnifiedCategoryTable';
 import { SurahDetailModal } from './standards/SurahDetailModal';
 import { StandardsQuranSearchPanel } from './standards/StandardsQuranSearchPanel';
+import { DotlessSearchCheckbox } from './search/DotlessSearchCheckbox';
 import {
   ALL_LETTERS_ASSIGNMENT_LIST,
   SAMPLE_QURANIC_WORDS,
@@ -84,7 +86,11 @@ export const StatisticalStandardsLab: React.FC = () => {
     hasActiveWorkingDraft,
     isBaselineActive,
     isLaamAlifEnabled,
+    dotlessSearchPrefs,
     setActiveProfileId,
+    setSearchDotsMode,
+    setDotlessMatchMode,
+    setDaggerAlifMode,
     toggleLaamAlif,
     createCustomProfile,
     updateActiveProfileRules,
@@ -430,6 +436,29 @@ export const StatisticalStandardsLab: React.FC = () => {
 
     if (parsedQuery && parsedQuery.kind === 'invalid') return [];
 
+    const isDotlessActive = isDotlessCategoriesStandardActive(activeProfile);
+    const isDotlessSearchChecked = dotlessSearchPrefs.searchDotsMode === 'dotless';
+    const surahSearchProfile =
+      isDotlessActive && !isDotlessSearchChecked
+        ? BASELINE_STANDARD_PROFILE
+        : activeProfile;
+    const surahDotlessOptions = {
+      dotlessMatchMode: isDotlessSearchChecked
+        ? isDotlessActive
+          ? dotlessSearchPrefs.dotlessMatchMode
+          : ('reader_dotless' as const)
+        : ('category' as const),
+      daggerAlifMode: isDotlessSearchChecked
+        ? isDotlessActive
+          ? dotlessSearchPrefs.daggerAlifMode
+          : ('as_alif' as const)
+        : ('ignore' as const),
+      standaloneHamzaMode: isDotlessSearchChecked
+        ? ('distinct' as const)
+        : ('profile' as const),
+      forceDotless: isDotlessSearchChecked,
+    };
+
     const enriched = effectiveResult.surahs
       .filter((s) => {
         if (surahOriginFilter === 'meccan' && !s.isMeccan) return false;
@@ -438,8 +467,8 @@ export const StatisticalStandardsLab: React.FC = () => {
         const cleanName = getCleanSurahName(s.name);
         return (
           String(s.number) === query ||
-          isStandardsTextMatch(cleanName, resultsSearchQuery, activeProfile) ||
-          isStandardsTextMatch(s.name, resultsSearchQuery, activeProfile)
+          isStandardsTextMatch(cleanName, resultsSearchQuery, surahSearchProfile, surahDotlessOptions) ||
+          isStandardsTextMatch(s.name, resultsSearchQuery, surahSearchProfile, surahDotlessOptions)
         );
       })
       .map((surah) => {
@@ -461,6 +490,9 @@ export const StatisticalStandardsLab: React.FC = () => {
     resultsSearchQuery,
     surahOriginFilter,
     surahSortMode,
+    dotlessSearchPrefs.searchDotsMode,
+    dotlessSearchPrefs.dotlessMatchMode,
+    dotlessSearchPrefs.daggerAlifMode,
   ]);
 
   const activeSurahObj = useMemo(() => {
@@ -529,6 +561,8 @@ export const StatisticalStandardsLab: React.FC = () => {
           globalStats={effectiveResult.letterStats.globalStats}
           hideTashkeel={hideTashkeel}
           onToggleHideTashkeel={toggleHideTashkeel}
+          dotlessMatchMode={dotlessSearchPrefs.dotlessMatchMode}
+          onDotlessMatchModeChange={setDotlessMatchMode}
         />
       ) : (
         <div
@@ -1054,6 +1088,15 @@ export const StatisticalStandardsLab: React.FC = () => {
               </div>
 
               <div className="flex flex-wrap items-center gap-2 min-w-0">
+                {/* Dotless Search Checkbox on the right side of the search box */}
+                <DotlessSearchCheckbox
+                  testId="lab-dotless-search-checkbox"
+                  checked={dotlessSearchPrefs.searchDotsMode === 'dotless'}
+                  onChange={(checked) =>
+                    setSearchDotsMode(checked ? 'dotless' : 'dotted')
+                  }
+                />
+
                 {/* Unified Search (Category or Letter or Surah) */}
                 <div className="relative min-w-0 w-full sm:w-auto sm:min-w-[185px] flex-1 sm:flex-initial">
                   <Search className="w-3.5 h-3.5 absolute right-2.5 top-2 text-[#7B8885]" />
@@ -1174,6 +1217,13 @@ export const StatisticalStandardsLab: React.FC = () => {
                 activeStandardLabel={activeLabelForDisplay}
                 activeMushaf={activeMushaf}
                 hideTashkeel={hideTashkeel}
+                searchDotsMode={dotlessSearchPrefs.searchDotsMode}
+                onSearchDotsModeChange={setSearchDotsMode}
+                dotlessMatchMode={dotlessSearchPrefs.dotlessMatchMode}
+                onDotlessMatchModeChange={setDotlessMatchMode}
+                daggerAlifMode={dotlessSearchPrefs.daggerAlifMode}
+                onDaggerAlifModeChange={setDaggerAlifMode}
+                hideDotsToggle={true}
               />
             ) : resultsViewMode === 'unified' ? (
               <UnifiedCategoryTable

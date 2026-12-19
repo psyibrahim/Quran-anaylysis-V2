@@ -59,6 +59,7 @@ import {
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
 import { HighlightedQuranText } from './search/HighlightedQuranText';
 import { SearchModeControl } from './search/SearchModeControl';
+import { DotlessSearchCheckbox } from './search/DotlessSearchCheckbox';
 import { SearchResultsSidebarPanel, SearchScopeMode } from './search/SearchResultsSidebarPanel';
 import { VerseNumberMedallion } from './ui/VerseNumberMedallion';
 import { ManuscriptCorner } from './ui/ManuscriptCorner';
@@ -101,8 +102,9 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     setReadingMode
   } = useQuranCorpus();
 
-  const { activeProfile } = useStatisticalStandards();
+  const { activeProfile, dotlessSearchPrefs, setSearchDotsMode } = useStatisticalStandards();
   const isDotlessStandardActive = isDotlessCategoriesStandardActive(activeProfile);
+  const isDotlessSearchEnabled = dotlessSearchPrefs.searchDotsMode === 'dotless';
 
   const [dotlessEnabled, setDotlessEnabled] = useState<boolean>(() => {
     if (!isDotlessCategoriesStandardActive(activeProfile)) return false;
@@ -550,6 +552,18 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       surahFilter: searchScope === 'surah' ? [selectedReaderSurah] : undefined,
       orthographicRules: unifiedSearch.orthographicRules,
       mushafRasmRules: unifiedSearch.mushafRasmRules,
+      dotlessSearch: isDotlessSearchEnabled
+        ? {
+            enabled: true,
+            dotlessMatchMode: isDotlessStandardActive
+              ? dotlessSearchPrefs.dotlessMatchMode
+              : 'reader_dotless',
+            daggerAlifMode: isDotlessStandardActive
+              ? dotlessSearchPrefs.daggerAlifMode
+              : 'as_alif',
+            standaloneHamzaMode: 'distinct',
+          }
+        : false,
     });
     const termResults = res.termResults;
     const rawMatches = res.matches;
@@ -665,6 +679,11 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     excludedOccurrenceIds,
     resultsSortBy,
     resultsFilterText,
+    isDotlessSearchEnabled,
+    isDotlessStandardActive,
+    isDotlessSearchEnabled ? activeProfile.hash : '',
+    dotlessSearchPrefs.dotlessMatchMode,
+    dotlessSearchPrefs.daggerAlifMode,
   ]);
 
   const ayahMatchSpansMap = readerSearchData.spansMap;
@@ -1760,11 +1779,17 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
             e.preventDefault();
             handleExecuteSearch();
           }}
-          className="w-full"
+          dir="rtl"
+          className="flex items-center gap-2 w-full min-w-0"
         >
+          <DotlessSearchCheckbox
+            testId="reader-dotless-search-checkbox"
+            checked={dotlessSearchPrefs.searchDotsMode === 'dotless'}
+            onChange={(checked) => setSearchDotsMode(checked ? 'dotless' : 'dotted')}
+          />
           <div
             dir="rtl"
-            className="flex items-center w-full min-w-0 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] focus-within:border-[#1A5C5C] dark:focus-within:border-[#2B7470] transition-colors overflow-hidden"
+            className="flex items-center flex-1 min-w-0 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] focus-within:border-[#1A5C5C] dark:focus-within:border-[#2B7470] transition-colors overflow-hidden"
           >
             <Search className="w-3.5 h-3.5 text-[#7B8885] mr-3 shrink-0 pointer-events-none" />
             <input
@@ -1825,6 +1850,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
           onUpdateMushafRasmRule={unifiedSearch.updateMushafRasmRule}
           onResetMushafRasmDefaults={unifiedSearch.resetDefaultMushafRasmRules}
           onInsertRasmChar={(ch) => setSearchInput(prev => prev + ch)}
+          hideDotlessToggle={true}
           compact={true}
         />
 
@@ -2182,6 +2208,16 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                     ]}
                   />
                 </div>
+              )}
+              {(isDotlessSearchEnabled || isDotlessStandardActive) && (
+                <span
+                  className="text-[11px] font-medium text-[#1A5C5C] dark:text-[#C5A16A] whitespace-nowrap"
+                  data-testid="reader-dotless-search-indicator"
+                >
+                  {isDotlessSearchEnabled
+                    ? 'البحث يطابق الرسم غير المنقوط'
+                    : 'البحث يطابق الحروف المنقوطة'}
+                </span>
               )}
             </div>
 

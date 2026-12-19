@@ -42,6 +42,7 @@ import {
   formatLabQuranDisplayText,
   getDefaultHideTashkeelForStandard,
 } from '../../utils/dotlessDisplay';
+import type { StandardsDotlessMatchMode } from '../../utils/standardsSearchEngine';
 import { ResearchCard } from '../ui/ResearchCard';
 import { ResearchButton } from '../ui/ResearchButton';
 import { LetterAssignmentEditor } from './LetterAssignmentEditor';
@@ -69,6 +70,8 @@ interface ResearcherSettingsViewProps {
   globalStats?: Record<string, { totalOccurrences?: number } | undefined>;
   hideTashkeel?: boolean;
   onToggleHideTashkeel?: () => void;
+  dotlessMatchMode?: StandardsDotlessMatchMode;
+  onDotlessMatchModeChange?: (mode: StandardsDotlessMatchMode) => void;
 }
 
 const TABS: { id: ResearcherSectionId; label: string }[] = [
@@ -89,6 +92,8 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
   globalStats = {},
   hideTashkeel,
   onToggleHideTashkeel,
+  dotlessMatchMode = 'reader_dotless',
+  onDotlessMatchModeChange,
 }) => {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
@@ -509,6 +514,83 @@ export const ResearcherSettingsView: React.FC<ResearcherSettingsViewProps> = ({
                 إنشاء معيار مخصص
               </ResearchButton>
             </div>
+
+            {onDotlessMatchModeChange && (
+              <div
+                data-testid="lab-settings-dotless-noon-section"
+                className={`p-3.5 rounded-[8px] border space-y-2.5 text-xs ${
+                  isDark
+                    ? 'bg-[#172322] border-[#23302D]'
+                    : 'bg-[#FBF9F2] border-[#DED8C9]'
+                }`}
+              >
+                <div className="space-y-0.5">
+                  <h3 className="font-bold text-[#0F1419] dark:text-[#F4F0E7]">
+                    سلوك حرف النون في بحث «بلا تنقيط»
+                  </h3>
+                  <p className="text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
+                    يؤثر هذا الخيار على نتائج البحث داخل مختبر المعايير الإحصائية فقط، دون تغيير حسابات العد الإحصائي أو البحث المركزي. وتبقى الهمزة المفردة (ء) مستقلة عن الألف أثناء البحث.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {(
+                    [
+                      {
+                        value: 'reader_dotless' as StandardsDotlessMatchMode,
+                        label: 'رسم القارئ',
+                        desc: 'تطابق النون الباء والتاء والثاء أولاً ووسطاً (ٮ) وتنفصل طرفاً ومنفردةً (ں).',
+                      },
+                      {
+                        value: 'merged_noon' as StandardsDotlessMatchMode,
+                        label: 'دمج شامل',
+                        desc: 'تطابق النون الباء والتاء والثاء في جميع المواضع (ٮ) بطول تسلسل ثابت.',
+                      },
+                      {
+                        value: 'category' as StandardsDotlessMatchMode,
+                        label: 'فئات العد',
+                        desc: 'تبقى النون مستقلة تماماً عن الباء والتاء والثاء في جميع المواضع.',
+                      },
+                    ]
+                  ).map((opt) => {
+                    const selected = dotlessMatchMode === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        data-testid={`lab-settings-noon-mode-${opt.value}`}
+                        aria-pressed={selected}
+                        onClick={() => onDotlessMatchModeChange(opt.value)}
+                        className={`text-right p-2.5 rounded-[6px] border transition-colors cursor-pointer space-y-1 ${
+                          selected
+                            ? 'bg-[#1A5C5C]/10 dark:bg-[#2B7470]/25 border-[#1A5C5C] dark:border-[#C5A16A]'
+                            : isDark
+                              ? 'bg-[#142825] border-[#33433F] hover:border-[#4F6863]'
+                              : 'bg-[#FFFFFF] border-[#DED8C9] hover:border-[#1A5C5C]/50'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`font-bold ${
+                              selected
+                                ? 'text-[#1A5C5C] dark:text-[#C5A16A]'
+                                : 'text-[#0F1419] dark:text-[#F4F0E7]'
+                            }`}
+                          >
+                            {opt.label}
+                          </span>
+                          {selected && (
+                            <Check className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A] shrink-0" />
+                          )}
+                        </div>
+                        <p className="text-[11px] text-[#53605E] dark:text-[#B7C1BC] leading-relaxed">
+                          {opt.desc}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {inlineCreateOpen && !onOpenCreateCustomModal && (
               <div className="p-3.5 rounded-[8px] border border-[#1A5C5C]/40 bg-[#E8F1EF]/50 dark:bg-[#183130] space-y-2.5 text-xs">

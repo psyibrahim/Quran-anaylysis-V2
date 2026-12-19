@@ -15,6 +15,8 @@ import {
   getEffectiveHamzaConfig,
   summarizeHamzaConfig,
 } from './hamzaPanelHelpers';
+import { useSafeStatisticalStandards } from '../../context/StatisticalStandardsContext';
+import { DotlessSearchCheckbox } from './DotlessSearchCheckbox';
 
 interface SearchModeControlProps {
   mode: SearchMode;
@@ -45,6 +47,8 @@ interface SearchModeControlProps {
   onResetMushafRasmDefaults?: () => void;
   /** Optional helper to insert authentic Mushaf Rasm glyphs (e.g. ٱ, \u0670, ے) into active search input */
   onInsertRasmChar?: (ch: string) => void;
+  /** Hide the dotless search checkbox when the host renders it directly beside its own search input */
+  hideDotlessToggle?: boolean;
   compact?: boolean;
 }
 
@@ -87,6 +91,7 @@ export const SearchModeControl: React.FC<SearchModeControlProps> = ({
   onUpdateMushafRasmRule,
   onResetMushafRasmDefaults,
   onInsertRasmChar,
+  hideDotlessToggle = false,
   compact = false,
 }) => {
   const [localRasmOpen, setLocalRasmOpen] = useState(false);
@@ -95,6 +100,8 @@ export const SearchModeControl: React.FC<SearchModeControlProps> = ({
 
   const settingsModalId = useId();
   const rasmSettingsModalId = useId();
+  const standards = useSafeStatisticalStandards();
+  const showSearchDotsToggle = !hideDotlessToggle && Boolean(standards);
   const { activeOverlays } = useOverlayContext();
   const hasUnderlyingOverlay = activeOverlays.some(
     entry =>
@@ -124,37 +131,51 @@ export const SearchModeControl: React.FC<SearchModeControlProps> = ({
   return (
     <div dir="rtl" className="space-y-2 w-full">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        {/* Strict Two-Mode Segmented Switcher */}
-        <div className="inline-flex p-0.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0] dark:bg-[#121C1B]">
-          <button
-            type="button"
-            onClick={() => onModeChange('orthographic')}
-            className={`inline-flex items-center gap-1.5 rounded-[4px] font-sans-arabic font-bold transition-colors cursor-pointer ${
-              compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'
-            } ${
-              mode === 'orthographic'
-                ? 'bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] shadow-2xs'
-                : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>البحث الإملائي</span>
-          </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* User-controlled Dotless Search Checkbox on the right edge (visible under all standards) */}
+          {showSearchDotsToggle && standards && (
+            <DotlessSearchCheckbox
+              testId="search-dots-mode-control"
+              checked={standards.dotlessSearchPrefs.searchDotsMode === 'dotless'}
+              onChange={(checked) =>
+                standards.setSearchDotsMode(checked ? 'dotless' : 'dotted')
+              }
+              compact={compact}
+            />
+          )}
 
-          <button
-            type="button"
-            onClick={() => onModeChange('mushaf_rasm')}
-            className={`inline-flex items-center gap-1.5 rounded-[4px] font-sans-arabic font-bold transition-colors cursor-pointer ${
-              compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'
-            } ${
-              mode === 'mushaf_rasm'
-                ? 'bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] shadow-2xs'
-                : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
-            }`}
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>رسم المصحف الحقيقي</span>
-          </button>
+          {/* Strict Two-Mode Segmented Switcher */}
+          <div className="inline-flex p-0.5 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F1ECE0] dark:bg-[#121C1B]">
+            <button
+              type="button"
+              onClick={() => onModeChange('orthographic')}
+              className={`inline-flex items-center gap-1.5 rounded-[4px] font-sans-arabic font-bold transition-colors cursor-pointer ${
+                compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'
+              } ${
+                mode === 'orthographic'
+                  ? 'bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] shadow-2xs'
+                  : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>البحث الإملائي</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onModeChange('mushaf_rasm')}
+              className={`inline-flex items-center gap-1.5 rounded-[4px] font-sans-arabic font-bold transition-colors cursor-pointer ${
+                compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'
+              } ${
+                mode === 'mushaf_rasm'
+                  ? 'bg-[#1A5C5C] text-[#F4F0E7] dark:bg-[#2B7470] shadow-2xs'
+                  : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>رسم المصحف الحقيقي</span>
+            </button>
+          </div>
         </div>
 
         {/* Mode-specific Contextual Controls */}
