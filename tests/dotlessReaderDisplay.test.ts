@@ -15,6 +15,10 @@ import {
   tokenizeOriginalQuranWords,
 } from '../src/utils/statisticalStandardsEngine';
 import { getSharedSearchEngine } from '../src/search/searchEngine';
+import {
+  findStandardsMatchesInText,
+  normalizeTextForStatisticalStandard,
+} from '../src/utils/standardsSearchEngine';
 import { buildLayeredHighlightSpans } from '../src/search/highlightSpans';
 import {
   DEFAULT_QURAN_DISPLAY_PREFS,
@@ -78,7 +82,7 @@ test('1. اختيارية إزالة النقاط مع معيار الفئات �
   assert.equal(enabledEffective.removeDots, true);
   assert.equal(
     transformQuranTextForDisplay(rawAyah1, enabledEffective).text.replace(/^\uFEFF/, ''),
-    'ٮِسْمِ ٱللَّهِ ٱلرَّحْمَٰںِ ٱلرَّحِىمِ'
+    'ٮِسْمِ اللَّهِ الرَّحْمَٰںِ الرَّحِىمِ'
   );
 });
 
@@ -122,11 +126,11 @@ test('2. إزالة تنقيط النون دائماً وسياقياً (ٮ في
   assert.ok(!dotlessWarshSample.includes('\u0646'), 'لا تبقى أي نون منقوطة في ورش البقرة 2:3');
 
   // نون ابتدائية ووسطية ونهائية ومنفردة بحسب اتصالها بما بعدها
-  assert.equal(toDotlessQuranText('نَبَإٍ'), 'ٮَٮَإٍ');
+  assert.equal(toDotlessQuranText('نَبَإٍ'), 'ٮَٮَاٍ');
   assert.equal(toDotlessQuranText('مِنْ'), 'مِںْ');
-  assert.equal(toDotlessQuranText('أَنَا'), 'أَٮَا');
-  assert.equal(toDotlessQuranText('أَنَ'), 'أَںَ');
-  assert.equal(toDotlessQuranText('وَأَنْ'), 'وَأَںْ');
+  assert.equal(toDotlessQuranText('أَنَا'), 'اَٮَا');
+  assert.equal(toDotlessQuranText('أَنَ'), 'اَںَ');
+  assert.equal(toDotlessQuranText('وَأَنْ'), 'وَاَںْ');
   assert.equal(toDotlessQuranText('ن'), 'ں');
 
   // خريطة DOTLESS_CATEGORIES_PROFILE الأصلية في المحرك الإحصائي لم تتعدل
@@ -937,6 +941,112 @@ test('15. تجريد الشدة U+0651 الكامل في حفص وورش (بما
     assert.equal(stripped, expected, `تجريد "${input}" => "${expected}"`);
     assert.equal(countChar(stripped, '\u0651'), 0);
     assert.equal(countChar(stripped, '\u200D'), 0);
+  }
+});
+
+test('16. توحيد إزالة جميع أشكال الهمزة التسعة في العرض غير المنقوط (removeDots: true) مع حفظ الحروف الأساسية وعزل «بلا تشكيل» ودقة التظليل', () => {
+  const keepOpts = { removeDots: true, stripTashkeel: false };
+  const stripOpts = { removeDots: true, stripTashkeel: true };
+  const plainOnlyOpts = { removeDots: false, stripTashkeel: true };
+
+  // 1) الرموز التسعة تحت وضعي removeDots: true
+  const symbolRules: Array<[string, string]> = [
+    ['\u0621', ''], // ء
+    ['\u0623', '\u0627'], // أ -> ا
+    ['\u0625', '\u0627'], // إ -> ا
+    ['\u0622', '\u0627'], // آ -> ا
+    ['\u0671', '\u0627'], // ٱ -> ا
+    ['\u0624', '\u0648'], // ؤ -> و
+    ['\u0626', '\u0649'], // ئ -> ى (دون حقن U+0654)
+    ['\u0654', ''],
+    ['\u0655', ''],
+  ];
+  for (const [src, expected] of symbolRules) {
+    assert.equal(transformQuranTextForDisplay(src, keepOpts).text, expected);
+    assert.equal(transformQuranTextForDisplay(src, stripOpts).text, expected);
+  }
+  // التأكد من عدم حقن U+0654 عند تحويل ئ وحذف الكشيدة المرتبطة بـ U+0654/U+0655 فقط
+  assert.equal(transformQuranTextForDisplay('سَيِّئًا', stripOpts).text, 'سىىا');
+  assert.equal(transformQuranTextForDisplay('شَيْـًٔا', keepOpts).text, 'سَىًْا');
+  assert.equal(transformQuranTextForDisplay('شَيْـًٔا', stripOpts).text, 'سىا');
+  assert.equal(transformQuranTextForDisplay('اَ۬لنَّبِيٓـِٕۧنَ', keepOpts).text, 'اَ۬لٮَّٮِىِٓۧںَ');
+  // إبقاء U+06E7 خارج النطاق (مع بقاء كشيدة مستقلة غير مرتبطة بـ 0654/0655)
+  assert.ok(transformQuranTextForDisplay('اَ۬لنَّبِيٓـِٕۧنَ', keepOpts).text.includes('\u06E7'));
+  assert.ok(transformQuranTextForDisplay('لِّـجِبْرِيلَ', keepOpts).text.includes('\u0640'));
+
+  // 2) الأمثلة الإلزامية ومطابقة التمثيل مع محرك البحث غير المنقوط (باستثناء U+06E7 المؤجلة)
+  const exactPairs = [
+    ['شَيْـًٔا', 'سىا'],
+    ['سَيِّئًا', 'سىىا'],
+    ['نَسْيًۭا', 'ٮسىا'],
+    ['أَنۢبِـُٔونِى', 'اٮٮوٮى'],
+    ['فَٱدَّٰرَْٰٔتُمْ', 'ڡادرٮم'],
+    ['قُرْءَٰنًا', 'ڡرٮا'],
+    ['أَفْـِٔدَتَهُمْ', 'اڡدٮهم'],
+    ['اِ۬للُّؤْلُوِٕ', 'اللولو'],
+    ['ءَامَنُوا', 'امٮوا'],
+    ['يُؤْمِنُونَ', 'ىومٮوں'],
+  ];
+  for (const [word, expected] of exactPairs) {
+    assert.equal(transformQuranTextForDisplay(word, stripOpts).text, expected, `display ${word}`);
+    assert.equal(
+      normalizeTextForStatisticalStandard(word, DOTLESS_CATEGORIES_PROFILE, 'reader_dotless', 'distinct', true).text,
+      expected,
+      `search ${word}`
+    );
+  }
+  assert.equal(transformQuranTextForDisplay('اَ۬لنَّبِيٓـِٕۧنَ', stripOpts).text, 'الٮٮىں');
+
+  // 3) عزل تام لوضع «بلا تشكيل» وحده (removeDots: false)
+  const plainSample = transformQuranTextForDisplay('ءَامَنُوا شَيْـًٔا سَيِّئًا قُرْءَٰنًا أَفْـِٔدَتَهُمْ اِ۬للُّؤْلُوِٕ', plainOnlyOpts).text;
+  for (const kept of ['\u0621', '\u0623', '\u0624', '\u0626']) {
+    assert.ok(plainSample.includes(kept), `يجب أن يحتفظ وضع «بلا تشكيل» وحده بالحرف ${kept}`);
+  }
+
+  // 4) مسح شامل للمصحفين (حفص 6236 آية وورش 6214 آية)
+  const hamzaLeakRe = /[\u0621\u0622\u0623\u0624\u0625\u0626\u0654\u0655\u0671]/;
+  const danglingKashidaRe = /\u0640+[\u0654\u0655]/;
+  for (const relPath of ['src/data/quranCorpus.json', 'src/data/madani/quranCorpus_madani.json']) {
+    const raw = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), relPath), 'utf8'));
+    const surahs = Array.isArray(raw) ? raw : raw.surahs;
+    for (const s of surahs) {
+      for (const a of s.ayahs) {
+        for (const opts of [keepOpts, stripOpts]) {
+          const out = transformQuranTextForDisplay(a.textUthmani, opts).text;
+          assert.equal(hamzaLeakRe.test(out), false, `تسرب همزة في ${relPath} ${s.number}:${a.numberInSurah}`);
+          assert.equal(danglingKashidaRe.test(out), false, `كشيدة معلقة في ${relPath} ${s.number}:${a.numberInSurah}`);
+        }
+      }
+    }
+  }
+
+  // 5) دقة mapSpan للتظليل في المواضع المحددة بالتقرير
+  const loadAyah = (relPath: string, surahNum: number, ayahNum: number): string => {
+    const ayahs = loadSurahAyahs(relPath, surahNum);
+    return ayahs.find((a) => a.numberInSurah === ayahNum)!.textUthmani;
+  };
+  const highlightCases: Array<[string, number, number, string, string, string]> = [
+    ['src/data/quranCorpus.json', 2, 48, 'شيا', 'سَىًْۭا', 'سىا'],
+    ['src/data/quranCorpus.json', 2, 31, 'انبوني', 'اَٮۢٮُِوٮِى', 'اٮٮوٮى'],
+    ['src/data/quranCorpus.json', 2, 72, 'فادرتم', 'ڡَادَّٰرَْٰٮُمْ', 'ڡادرٮم'],
+    ['src/data/madani/quranCorpus_madani.json', 2, 60, 'النبيين', 'اَ۬لٮَّٮِىِٓۧںَ', 'الٮٮىں'],
+    ['src/data/madani/quranCorpus_madani.json', 24, 11, 'امرئ', 'اِ۪مْرِىٖ', 'امرى'],
+    ['src/data/madani/quranCorpus_madani.json', 56, 25, 'اللؤلؤ', 'اِ۬للُّوْلُوِ', 'اللولو'],
+    ['src/data/quranCorpus.json', 12, 2, 'رٮ', 'رَْٰٮً', 'رٮ'],
+  ];
+  for (const [relPath, s, a, q, expectedKeep, expectedStrip] of highlightCases) {
+    const ayahText = loadAyah(relPath, s, a);
+    const sp = findStandardsMatchesInText(ayahText, q, DOTLESS_CATEGORIES_PROFILE, {
+      forceDotless: true,
+      dotlessMatchMode: 'reader_dotless',
+    })[0];
+    assert.ok(sp, `يجب إيجاد تطابق لـ ${q} في ${s}:${a}`);
+    const kt = transformQuranTextForDisplay(ayahText, keepOpts);
+    const st = transformQuranTextForDisplay(ayahText, stripOpts);
+    const mk = kt.mapSpan(sp);
+    const ms = st.mapSpan(sp);
+    assert.equal(kt.text.slice(mk.rawStart, mk.rawEnd), expectedKeep, `keep highlight ${s}:${a}`);
+    assert.equal(st.text.slice(ms.rawStart, ms.rawEnd), expectedStrip, `strip highlight ${s}:${a}`);
   }
 });
 

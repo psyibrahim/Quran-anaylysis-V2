@@ -142,15 +142,23 @@ const DOTLESS_VISUAL_CHAR_MAP: ReadonlyMap<string, string> = (() => {
     if (!targetSymbol || targetSymbol === grapheme) continue;
 
     if (grapheme === '\u0626') {
-      // الياء المهموزة: إزالة نقطتي كرسي الياء مع الحفاظ على الهمزة الفوقية
-      map.set(grapheme, `${targetSymbol}\u0654`);
+      // الياء المهموزة: إزالة النقط والهمزة مع الإبقاء على كرسي الياء غير المنقوط (ى) دون حقن U+0654
+      map.set(grapheme, '\u0649');
     } else if (grapheme === '\u0624') {
-      // الواو المهموزة: الواو غير منقوطة أصلاً فتبقى الهمزة عليها دون مساس
-      continue;
+      // الواو المهموزة: إزالة الهمزة مع الإبقاء على الواو الأساسية (و)
+      map.set(grapheme, '\u0648');
     } else {
       map.set(grapheme, targetSymbol);
     }
   }
+
+  // توحيد جميع حوامل الألف المهموزة وألف الوصل إلى الألف الأساسية (ا) في العرض غير المنقوط فقط
+  map.set('\u0623', '\u0627');
+  map.set('\u0625', '\u0627');
+  map.set('\u0622', '\u0627');
+  map.set('\u0671', '\u0627');
+  map.set('\u0624', '\u0648');
+  map.set('\u0626', '\u0649');
 
   return map;
 })();
@@ -241,6 +249,21 @@ function isKashidaAttachedToRemovableHamza(rawText: string, index: number): bool
   if (j >= rawText.length) return false;
   const nextCode = rawText.charCodeAt(j);
   return nextCode === 0x0654 || nextCode === 0x0655 || nextCode === 0x06e7;
+}
+
+/**
+ * يتحقق مما إذا كانت الكشيدة (U+0640) مرتبطة مباشرةً بعلامتي الهمزة المركبتين فقط (U+0654 أو U+0655)
+ * لإزالتها معهما عند تفعيل العرض غير المنقوط دون المساس بعلامة U+06E7.
+ */
+function isKashidaAttachedToCombiningHamzaOnly(rawText: string, index: number): boolean {
+  if (rawText.charCodeAt(index) !== 0x0640) return false;
+  let j = index + 1;
+  while (j < rawText.length && rawText.charCodeAt(j) === 0x0640) {
+    j++;
+  }
+  if (j >= rawText.length) return false;
+  const nextCode = rawText.charCodeAt(j);
+  return nextCode === 0x0654 || nextCode === 0x0655;
 }
 
 /**
@@ -370,6 +393,19 @@ export function transformQuranTextForDisplay(
     }
 
     if (options.removeDots) {
+      // في العرض غير المنقوط فقط: حذف الهمزة المفردة وعلامتي الهمزة المركبتين والكشيدات المرتبطة بهما
+      // مع بقاء الحروف الأساسية (و / ى / ا) دون تغيير وضع «بلا تشكيل» وحده أو U+06E7.
+      if (
+        ch === '\u0621' ||
+        ch === '\u0654' ||
+        ch === '\u0655' ||
+        isKashidaAttachedToCombiningHamzaOnly(rawText, i)
+      ) {
+        hasChanged = true;
+        removedSinceLastEmit = true;
+        continue;
+      }
+
       if (ch === '\u0646') {
         output += resolveDotlessNoonGlyph(rawText, i);
         hasChanged = true;
