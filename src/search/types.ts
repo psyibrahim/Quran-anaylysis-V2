@@ -3,6 +3,8 @@
  * Modes strictly limited to: 'orthographic' | 'mushaf_rasm'
  */
 
+import type { StatisticalStandardProfile } from '../types/statisticalStandards';
+
 export type QuranReading = 'hafs' | 'warsh';
 
 export type SearchMode = 'orthographic' | 'mushaf_rasm';
@@ -125,6 +127,8 @@ export interface CentralDotlessSearchOptions {
   enabled?: boolean;
   dotlessMatchMode?: 'category' | 'reader_dotless' | 'merged_noon';
   standaloneHamzaMode?: 'profile' | 'distinct';
+  /** Optional explicit standard profile snapshot; avoids reading mutable global config */
+  activeProfile?: StatisticalStandardProfile | null;
 }
 
 export interface SearchOptions {

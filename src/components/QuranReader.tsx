@@ -120,9 +120,10 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
               ? dotlessSearchPrefs.dotlessMatchMode
               : ('reader_dotless' as const),
             standaloneHamzaMode: 'distinct' as const,
+            activeProfile,
           }
         : false,
-    [isDotlessSearchEnabled, isDotlessStandardActive, dotlessSearchPrefs.dotlessMatchMode]
+    [isDotlessSearchEnabled, isDotlessStandardActive, dotlessSearchPrefs.dotlessMatchMode, activeProfile]
   );
 
   const readerDotlessNoonLabel = useMemo(() => {

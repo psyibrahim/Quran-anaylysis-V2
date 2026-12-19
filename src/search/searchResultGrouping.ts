@@ -701,7 +701,7 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
 
   const effectiveDotless = resolveEffectiveDotlessSearch(dotlessSearch);
   const dotlessKey = effectiveDotless
-    ? `dotless:${effectiveDotless.dotlessMatchMode}:${effectiveDotless.standaloneHamzaMode}`
+    ? `dotless:${effectiveDotless.dotlessMatchMode}:${effectiveDotless.standaloneHamzaMode}:${effectiveDotless.profile.id}:${effectiveDotless.profile.hash || ''}`
     : 'dotted';
   const effectiveBoundaryMode: SearchBoundaryMode = boundaryMode ?? 'none';
   const classificationCache = new Map<string, MatchClassification>();

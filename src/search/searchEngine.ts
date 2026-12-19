@@ -116,7 +116,10 @@ export function resolveEffectiveDotlessSearch(
   }
   if (dotlessSearch && typeof dotlessSearch === 'object' && dotlessSearch.enabled === true) {
     const activeProfile =
-      globalDotlessSearchConfig.activeProfile ?? DOTLESS_CATEGORIES_PROFILE ?? BASELINE_STANDARD_PROFILE;
+      dotlessSearch.activeProfile ??
+      globalDotlessSearchConfig.activeProfile ??
+      DOTLESS_CATEGORIES_PROFILE ??
+      BASELINE_STANDARD_PROFILE;
     return {
       dotlessMatchMode:
         dotlessSearch.dotlessMatchMode ?? globalDotlessSearchConfig.dotlessMatchMode,
@@ -263,13 +266,17 @@ export class UnifiedQuranSearchEngine {
       boundaryMode?: SearchBoundaryMode;
       rasmBoundaryMode?: RasmBoundaryMode;
       dotlessSearch?: boolean | CentralDotlessSearchOptions;
-    }
+    },
+    preResolvedDotless?: ResolvedDotlessMatchConfig | null
   ): Array<{ rawStart: number; rawEnd: number; matchedSlice: string }> {
     const trimmed = term.trim();
     if (!trimmed || !targetText) return [];
 
     const effectiveBoundary = options.boundaryMode ?? options.rasmBoundaryMode ?? 'none';
-    const dotlessConfig = resolveEffectiveDotlessSearch(options.dotlessSearch);
+    const dotlessConfig =
+      preResolvedDotless !== undefined
+        ? preResolvedDotless
+        : resolveEffectiveDotlessSearch(options.dotlessSearch);
 
     if (dotlessConfig) {
       const wholeWordScoped =
@@ -373,6 +380,7 @@ export class UnifiedQuranSearchEngine {
     const parsed = parseSearchQuery(query, { mode: options.mode });
     if (parsed.kind === 'empty' || parsed.kind === 'invalid') return [];
 
+    const dotlessSnapshot = resolveEffectiveDotlessSearch(options.dotlessSearch);
     const spans: Array<{ rawStart: number; rawEnd: number; matchedSlice: string; term: string; termIndex: number }> = [];
     parsed.terms.forEach((term, termIndex) => {
       const termBoundary = this.resolveTermBoundaryMode(parsed, termIndex, options);
@@ -381,7 +389,12 @@ export class UnifiedQuranSearchEngine {
         boundaryMode: termBoundary,
         ...(options.mode === 'mushaf_rasm' ? { rasmBoundaryMode: termBoundary } : {}),
       };
-      const termSpans = this.findSingleTermMatchesInText(targetText, term, termOptions);
+      const termSpans = this.findSingleTermMatchesInText(
+        targetText,
+        term,
+        termOptions,
+        dotlessSnapshot
+      );
       for (const sp of termSpans) {
         spans.push({ ...sp, term, termIndex });
       }
@@ -409,6 +422,7 @@ export class UnifiedQuranSearchEngine {
     if (parsed.kind === 'empty') return true;
     if (parsed.kind === 'invalid') return false;
     if (!targetText) return false;
+    const dotlessSnapshot = resolveEffectiveDotlessSearch(options.dotlessSearch);
     return parsed.terms.some((term, termIndex) => {
       const termBoundary = this.resolveTermBoundaryMode(parsed, termIndex, options);
       const termOptions = {
@@ -416,7 +430,9 @@ export class UnifiedQuranSearchEngine {
         boundaryMode: termBoundary,
         ...(options.mode === 'mushaf_rasm' ? { rasmBoundaryMode: termBoundary } : {}),
       };
-      return this.findSingleTermMatchesInText(targetText, term, termOptions).length > 0;
+      return (
+        this.findSingleTermMatchesInText(targetText, term, termOptions, dotlessSnapshot).length > 0
+      );
     });
   }
 
@@ -424,7 +440,8 @@ export class UnifiedQuranSearchEngine {
     term: string,
     termIndex: number,
     options: SearchOptions,
-    surahFilterSet: Set<number> | null
+    surahFilterSet: Set<number> | null,
+    preResolvedDotless?: ResolvedDotlessMatchConfig | null
   ): { result: TermSearchResult; ayahKeys: Set<string> } {
     const reading: QuranReading = options.reading || 'hafs';
     const mode = options.mode;
@@ -442,7 +459,10 @@ export class UnifiedQuranSearchEngine {
     };
 
     const effectiveBoundary = options.boundaryMode ?? options.rasmBoundaryMode ?? 'none';
-    const dotlessConfig = resolveEffectiveDotlessSearch(options.dotlessSearch);
+    const dotlessConfig =
+      preResolvedDotless !== undefined
+        ? preResolvedDotless
+        : resolveEffectiveDotlessSearch(options.dotlessSearch);
 
     if (dotlessConfig) {
       const wholeWordScoped =
@@ -638,6 +658,7 @@ export class UnifiedQuranSearchEngine {
       };
     }
 
+    const dotlessSnapshot = resolveEffectiveDotlessSearch(options.dotlessSearch);
     const termResults: TermSearchResult[] = [];
     const allMatches: MatchProvenance[] = [];
     const unionAyahs = new Set<string>();
@@ -654,7 +675,8 @@ export class UnifiedQuranSearchEngine {
         term,
         termIndex,
         termOptions,
-        surahFilterSet
+        surahFilterSet,
+        dotlessSnapshot
       );
       termResults.push(result);
       totalMatches += result.totalMatches;

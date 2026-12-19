@@ -213,7 +213,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
     [activeDotlessSearch]
   );
   const dotlessSignature = resolvedDotless
-    ? `dotless:${resolvedDotless.dotlessMatchMode}:${resolvedDotless.standaloneHamzaMode}`
+    ? `dotless:${resolvedDotless.dotlessMatchMode}:${resolvedDotless.standaloneHamzaMode}:${resolvedDotless.profile.id}:${resolvedDotless.profile.hash || ''}`
     : 'dotted';
 
   const panelVariant: 'sidebar' | 'drawer' = variant === 'drawer' ? 'drawer' : 'sidebar';

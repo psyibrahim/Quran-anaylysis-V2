@@ -540,6 +540,7 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
       }
 
       workingDraftsRef.current = nextDrafts;
+      syncGlobalDotlessForProfile(builtInMatch.id);
       setWorkingDrafts(nextDrafts);
       return { success: true, profileId: builtInMatch.id };
     }
@@ -591,10 +592,11 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
       p.id === existingCustom.id ? finalProfile : p
     );
     customProfilesRef.current = nextCustom;
+    syncGlobalDotlessForProfile(finalProfile.id);
     setCustomProfiles(nextCustom);
 
     return { success: true, profileId: finalProfile.id };
-  }, [builtIns]);
+  }, [builtIns, syncGlobalDotlessForProfile]);
 
   const toggleLaamAlif = useCallback((nextEnabled?: boolean): ProfileMutationResult => {
     return updateActiveProfileRules((prev) => {
@@ -610,8 +612,11 @@ export const StatisticalStandardsProvider: React.FC<{ children: React.ReactNode 
     const nextDrafts = { ...workingDraftsRef.current };
     delete nextDrafts[targetId];
     workingDraftsRef.current = nextDrafts;
+    if (targetId === activeProfileIdRef.current) {
+      syncGlobalDotlessForProfile(targetId);
+    }
     setWorkingDrafts(nextDrafts);
-  }, []);
+  }, [syncGlobalDotlessForProfile]);
 
   const resetToBaseline = useCallback(() => {
     if (workingDraftsRef.current[BASELINE_STANDARD_PROFILE.id]) {
