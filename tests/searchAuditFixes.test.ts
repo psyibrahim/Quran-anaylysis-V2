@@ -18,8 +18,8 @@ test('1. Explicit dotlessSearch: false isolates metadata/label filters even when
       standaloneHamzaMode: 'distinct',
     });
 
-    // Without dotlessSearch: false, dotless glyph query 'ٮڡر' matches 'سورة البقرة'
-    assert.equal(engine.isTextMatch('سورة البقرة', 'ٮڡر', { mode: 'orthographic' }), true);
+    // With explicit dotlessSearch: true, dotless glyph query 'ٮڡر' matches 'سورة البقرة'
+    assert.equal(engine.isTextMatch('سورة البقرة', 'ٮڡر', { mode: 'orthographic', dotlessSearch: true }), true);
     // With explicit dotlessSearch: false, dotless glyph filter must NOT leak
     assert.equal(
       engine.isTextMatch('سورة البقرة', 'ٮڡر', {

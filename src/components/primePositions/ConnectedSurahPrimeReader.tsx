@@ -100,10 +100,12 @@ export const ConnectedSurahPrimeReader: React.FC<ConnectedSurahPrimeReaderProps>
         ? {
             mode: 'mushaf_rasm',
             mushafRasmRules: unifiedSearch.mushafRasmRules,
+            dotlessSearch: false,
           }
         : {
             mode: 'orthographic',
             orthographicRules: unifiedSearch.orthographicRules,
+            dotlessSearch: false,
           },
     [
       unifiedSearch.searchMode,

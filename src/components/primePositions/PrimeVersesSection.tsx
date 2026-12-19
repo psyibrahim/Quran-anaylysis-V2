@@ -80,10 +80,12 @@ export const PrimeVersesSection: React.FC<PrimeVersesSectionProps> = ({
         ? {
             mode: 'mushaf_rasm',
             mushafRasmRules: unifiedSearch.mushafRasmRules,
+            dotlessSearch: false,
           }
         : {
             mode: 'orthographic',
             orthographicRules: unifiedSearch.orthographicRules,
+            dotlessSearch: false,
           },
     [
       unifiedSearch.searchMode,
@@ -122,6 +124,7 @@ export const PrimeVersesSection: React.FC<PrimeVersesSectionProps> = ({
         engine.isTextMatch(it.verse.textUthmani, filterText, activeTextSearchOptions) ||
         engine.isTextMatch(formatSurahName(it.verse.surahName), filterText, {
           mode: 'orthographic',
+          dotlessSearch: false,
         })
     );
   }, [rawItems, filterText, activeTextSearchOptions]);

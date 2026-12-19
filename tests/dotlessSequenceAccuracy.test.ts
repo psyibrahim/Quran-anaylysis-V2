@@ -58,12 +58,11 @@ function refSkeleton(
       if (options.daggerAsAlif) out.push('ا');
       continue;
     }
-    if (ch === '\u0621') {
-      out.push(options.distinctHamza ? 'ء' : 'ا');
+    if (ch === '\u0621' || ch === '\u0654' || ch === '\u0655') {
       continue;
     }
     if (
-      (code >= 0x064b && code <= 0x065f) ||
+      (code >= 0x064b && code <= 0x065f && code !== 0x0654 && code !== 0x0655) ||
       (code >= 0x0610 && code <= 0x061a) ||
       ch === '\u0640' ||
       (code >= 0x06d6 && code <= 0x06e4) ||
@@ -234,14 +233,14 @@ test('3. All three noon modes (reader_dotless, merged_noon, category) behave str
   }
 });
 
-test('4. Standalone hamza (ء) stays distinct from alif (ا), and sequence length/order false positives are zero', () => {
+test('4. All hamza forms are omitted in dotless search while preserving base carriers and sequence order', () => {
   assert.equal(
     normalizeTextForStatisticalStandard('سماء', DOTLESS_CATEGORIES_PROFILE, 'reader_dotless', 'distinct').text,
-    'سماء'
+    'سما'
   );
   assert.equal(
     normalizeTextForStatisticalStandard('سماء', DOTLESS_CATEGORIES_PROFILE, 'reader_dotless', 'profile').text,
-    'سماا'
+    'سما'
   );
   assert.equal(
     isStandardsTextMatch('سَمَاء', 'سماا', DOTLESS_CATEGORIES_PROFILE, {
@@ -252,6 +251,13 @@ test('4. Standalone hamza (ء) stays distinct from alif (ا), and sequence lengt
   );
   assert.equal(
     isStandardsTextMatch('سَمَاء', 'سماء', DOTLESS_CATEGORIES_PROFILE, {
+      dotlessMatchMode: 'reader_dotless',
+      standaloneHamzaMode: 'distinct',
+    }),
+    true
+  );
+  assert.equal(
+    isStandardsTextMatch('سَمَاء', 'سما', DOTLESS_CATEGORIES_PROFILE, {
       dotlessMatchMode: 'reader_dotless',
       standaloneHamzaMode: 'distinct',
     }),
@@ -394,7 +400,7 @@ test('8. All 13 Arabic dotted letter groups match identically in both standardsS
           }).totalMatches
         );
         const centralCounts = g.letters.map((ch) =>
-          central.search(ch, { mode: 'orthographic', reading }).totalMatches
+          central.search(ch, { mode: 'orthographic', reading, dotlessSearch: true }).totalMatches
         );
 
         assert.equal(
@@ -416,40 +422,40 @@ test('8. All 13 Arabic dotted letter groups match identically in both standardsS
 
       // Specific seen/sheen regression assertions (with dagger alif always ignored in dotless mode)
       assert.equal(
-        central.search('س', { mode: 'orthographic', reading }).totalMatches,
+        central.search('س', { mode: 'orthographic', reading, dotlessSearch: true }).totalMatches,
         reading === 'hafs' ? 8134 : 8133
       );
       assert.equal(
-        central.search('ش', { mode: 'orthographic', reading }).totalMatches,
+        central.search('ش', { mode: 'orthographic', reading, dotlessSearch: true }).totalMatches,
         reading === 'hafs' ? 8134 : 8133
       );
       assert.equal(
-        central.search('سورة', { mode: 'orthographic', reading }).totalMatches,
+        central.search('سورة', { mode: 'orthographic', reading, dotlessSearch: true }).totalMatches,
         13
       );
       assert.equal(
-        central.search('شورة', { mode: 'orthographic', reading }).totalMatches,
+        central.search('شورة', { mode: 'orthographic', reading, dotlessSearch: true }).totalMatches,
         13
       );
       assert.equal(
-        central.search('الرحمن', { mode: 'orthographic', reading }).totalMatches,
+        central.search('الرحمن', { mode: 'orthographic', reading, dotlessSearch: true }).totalMatches,
         reading === 'hafs' ? 48 : 47
       );
       assert.equal(
-        central.search('الرحمں', { mode: 'orthographic', reading }).totalMatches,
+        central.search('الرحمں', { mode: 'orthographic', reading, dotlessSearch: true }).totalMatches,
         reading === 'hafs' ? 48 : 47
       );
       assert.equal(
-        central.search('الشمس', { mode: 'orthographic', reading }).totalMatches,
-        central.search('السمس', { mode: 'orthographic', reading }).totalMatches
+        central.search('الشمس', { mode: 'orthographic', reading, dotlessSearch: true }).totalMatches,
+        central.search('السمس', { mode: 'orthographic', reading, dotlessSearch: true }).totalMatches
       );
       assert.equal(
-        central.search('بشر', { mode: 'orthographic', reading }).totalMatches,
-        central.search('بسر', { mode: 'orthographic', reading }).totalMatches
+        central.search('بشر', { mode: 'orthographic', reading, dotlessSearch: true }).totalMatches,
+        central.search('بسر', { mode: 'orthographic', reading, dotlessSearch: true }).totalMatches
       );
       assert.equal(
-        central.search('تشهد', { mode: 'orthographic', reading }).totalMatches,
-        central.search('تسهد', { mode: 'orthographic', reading }).totalMatches
+        central.search('تشهد', { mode: 'orthographic', reading, dotlessSearch: true }).totalMatches,
+        central.search('تسهد', { mode: 'orthographic', reading, dotlessSearch: true }).totalMatches
       );
     }
 
@@ -580,7 +586,7 @@ test('10. forceDotless overlay ignores dagger alif and merges canonical dot stri
     true
   );
 
-  // Across BASELINE & ADVANCED_PHONETIC: dotless overlay ignores dagger alif (الرحمن = 48, سورة = 13, رٮ = 1746)
+  // Across BASELINE & ADVANCED_PHONETIC: dotless overlay ignores dagger alif and omits hamza (الرحمن = 48, سورة = 13, رٮ = 1748 incl. 2:72, 12:2, 43:3)
   for (const profile of [BASELINE_STANDARD_PROFILE, ADVANCED_PHONETIC_PROFILE]) {
     assert.equal(
       searchCorpusWithStandard(hafsCorpus, 'الرحمن', profile, {
@@ -622,7 +628,7 @@ test('10. forceDotless overlay ignores dagger alif and merges canonical dot stri
         standaloneHamzaMode: 'distinct',
         forceDotless: true,
       }).totalMatches,
-      1746
+      1748
     );
   }
 

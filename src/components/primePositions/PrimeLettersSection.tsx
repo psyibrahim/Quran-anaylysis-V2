@@ -78,10 +78,12 @@ export const PrimeLettersSection: React.FC<PrimeLettersSectionProps> = ({
         ? {
             mode: 'mushaf_rasm',
             mushafRasmRules: unifiedSearch.mushafRasmRules,
+            dotlessSearch: false,
           }
         : {
             mode: 'orthographic',
             orthographicRules: unifiedSearch.orthographicRules,
+            dotlessSearch: false,
           },
     [
       unifiedSearch.searchMode,
@@ -130,12 +132,13 @@ export const PrimeLettersSection: React.FC<PrimeLettersSectionProps> = ({
       }
       if (!engine) return true;
       return (
-        engine.isTextMatch(it.letter.grapheme, filterText, { mode: 'orthographic' }) ||
-        engine.isTextMatch(it.letter.canonical, filterText, { mode: 'orthographic' }) ||
-        engine.isTextMatch(it.letter.letterName, filterText, { mode: 'orthographic' }) ||
+        engine.isTextMatch(it.letter.grapheme, filterText, { mode: 'orthographic', dotlessSearch: false }) ||
+        engine.isTextMatch(it.letter.canonical, filterText, { mode: 'orthographic', dotlessSearch: false }) ||
+        engine.isTextMatch(it.letter.letterName, filterText, { mode: 'orthographic', dotlessSearch: false }) ||
         engine.isTextMatch(it.word.token, filterText, activeTextSearchOptions) ||
         engine.isTextMatch(formatSurahName(it.verse.surahName), filterText, {
           mode: 'orthographic',
+          dotlessSearch: false,
         })
       );
     });

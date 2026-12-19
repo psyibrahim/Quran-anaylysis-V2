@@ -88,15 +88,18 @@ export function filterMutashabihatSwitcherGroups(
       ? ({
           mode: 'mushaf_rasm',
           mushafRasmRules: resolvedRasmRules,
+          dotlessSearch: false,
         } as const)
       : ({
           mode: 'orthographic',
           orthographicRules: resolvedOrthoRules,
+          dotlessSearch: false,
         } as const);
 
   const surahNameSearchOptions = {
     mode: 'orthographic' as const,
     orthographicRules: resolvedOrthoRules,
+    dotlessSearch: false,
   };
 
   const engine = getSharedSearchEngine();

@@ -214,10 +214,12 @@ export const PrimeWordsSection: React.FC<PrimeWordsSectionProps> = ({
         ? {
             mode: 'mushaf_rasm',
             mushafRasmRules: unifiedSearch.mushafRasmRules,
+            dotlessSearch: false,
           }
         : {
             mode: 'orthographic',
             orthographicRules: unifiedSearch.orthographicRules,
+            dotlessSearch: false,
           },
     [
       unifiedSearch.searchMode,
@@ -266,6 +268,7 @@ export const PrimeWordsSection: React.FC<PrimeWordsSectionProps> = ({
         engine.isTextMatch(it.word.canonicalText, filterText, activeTextSearchOptions) ||
         engine.isTextMatch(formatSurahName(it.verse.surahName), filterText, {
           mode: 'orthographic',
+          dotlessSearch: false,
         })
       );
     });

@@ -646,6 +646,7 @@ export function filterComprehensiveEntriesByGroupingMode(
               {
                 mode: 'mushaf_rasm',
                 mushafRasmRules: resolvedRasm,
+                dotlessSearch: false,
               }
             )
           )
@@ -697,6 +698,7 @@ export function filterComprehensiveEntriesByGroupingMode(
             {
               mode: 'orthographic',
               orthographicRules: resolvedOrtho,
+              dotlessSearch: false,
             }
           )
         )

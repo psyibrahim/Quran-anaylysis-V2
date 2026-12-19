@@ -56,7 +56,7 @@ export const DEFAULT_STANDARDS_LAB_SEARCH_PREFS: StandardsLabSearchPreferences =
  * Excluded from this map by design because they are policy-governed separately:
  * - `ن` / `ں` (controlled by `dotlessMatchMode`: reader_dotless | merged_noon | category)
  * - `ٰ` (dagger alif U+0670, always ignored as a diacritic mark in dotless search)
- * - `ء` (standalone hamza U+0621, controlled by `standaloneHamzaMode`: distinct | profile)
+ * - `ء` (standalone hamza U+0621) and combining hamza marks (U+0654 / U+0655), which are omitted in dotless search while base carrier letters (ؤ->و, ئ->ى, أ/إ/آ/ٱ->ا) are preserved.
  */
 export const CANONICAL_DOTLESS_CHAR_MAP: Readonly<Record<string, string>> = Object.freeze({
   // 1. ب / ت / ث -> ٮ
@@ -611,6 +611,19 @@ export function normalizeTextForStatisticalStandard(
       continue;
     }
 
+    // 4.5. In dotless search mode, omit combining hamza marks (U+0654 / U+0655) completely
+    // while keeping any preceding base carrier letter (و / ي / ے -> و / ى) intact and
+    // extending its raw UTF-16 span so highlights cover the full source word.
+    if (
+      applyDotlessOverlay &&
+      charLen === 1 &&
+      (codePoint === 0x0654 || codePoint === 0x0655)
+    ) {
+      extendLastEnd(nextIdx);
+      i = nextIdx;
+      continue;
+    }
+
     // 5. Tashkeel / Harakat (excluding Dagger Alif U+0670: always ignored in dotless mode, governed by mapping rules in dotted mode)
     if (charLen === 1 && isTashkeelMarkCode(codePoint) && codePoint !== 0x0670) {
       if (stripTashkeel) {
@@ -674,11 +687,30 @@ export function normalizeTextForStatisticalStandard(
       continue;
     }
 
-    // 8.7. Standalone hamza (U+0621) kept distinct from alif when requested
-    if (effectiveStandaloneHamzaMode === 'distinct' && ch === '\u0621') {
-      emitUnit('\u0621', i, nextIdx);
-      i = nextIdx;
-      continue;
+    // 8.7. In dotless search mode, omit standalone hamza (U+0621) completely and map
+    // hamza carrier letters (أ/إ/آ/ٱ -> ا, ؤ -> و, ئ -> ى) to their base dotless glyphs
+    // regardless of the active standard's hamza rule or standaloneHamzaMode.
+    if (applyDotlessOverlay) {
+      if (ch === '\u0621') {
+        extendLastEnd(nextIdx);
+        i = nextIdx;
+        continue;
+      }
+      if (ch === '\u0623' || ch === '\u0625' || ch === '\u0622' || ch === '\u0671') {
+        emitUnit('\u0627', i, nextIdx);
+        i = nextIdx;
+        continue;
+      }
+      if (ch === '\u0624') {
+        emitUnit('\u0648', i, nextIdx);
+        i = nextIdx;
+        continue;
+      }
+      if (ch === '\u0626') {
+        emitUnit('\u0649', i, nextIdx);
+        i = nextIdx;
+        continue;
+      }
     }
 
     // 8.8. Canonical dotless stripping map for all 13 Arabic dotted letter groups

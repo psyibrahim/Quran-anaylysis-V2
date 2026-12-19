@@ -105,37 +105,23 @@ export interface ResolvedDotlessMatchConfig {
 export function resolveEffectiveDotlessSearch(
   dotlessSearch?: boolean | CentralDotlessSearchOptions
 ): ResolvedDotlessMatchConfig | null {
-  const activeProfile =
-    globalDotlessSearchConfig.activeProfile ?? DOTLESS_CATEGORIES_PROFILE ?? BASELINE_STANDARD_PROFILE;
-
   if (dotlessSearch === true) {
+    const activeProfile =
+      globalDotlessSearchConfig.activeProfile ?? DOTLESS_CATEGORIES_PROFILE ?? BASELINE_STANDARD_PROFILE;
     return {
       dotlessMatchMode: globalDotlessSearchConfig.dotlessMatchMode,
       standaloneHamzaMode: globalDotlessSearchConfig.standaloneHamzaMode,
       profile: activeProfile,
     };
   }
-  if (dotlessSearch && typeof dotlessSearch === 'object') {
-    if (dotlessSearch.enabled === true) {
-      return {
-        dotlessMatchMode:
-          dotlessSearch.dotlessMatchMode ?? globalDotlessSearchConfig.dotlessMatchMode,
-        standaloneHamzaMode:
-          dotlessSearch.standaloneHamzaMode ?? globalDotlessSearchConfig.standaloneHamzaMode,
-        profile: activeProfile,
-      };
-    }
-    if (dotlessSearch.enabled === false) {
-      return null;
-    }
-  }
-  if (dotlessSearch === false) {
-    return null;
-  }
-  if (globalDotlessSearchConfig.enabled) {
+  if (dotlessSearch && typeof dotlessSearch === 'object' && dotlessSearch.enabled === true) {
+    const activeProfile =
+      globalDotlessSearchConfig.activeProfile ?? DOTLESS_CATEGORIES_PROFILE ?? BASELINE_STANDARD_PROFILE;
     return {
-      dotlessMatchMode: globalDotlessSearchConfig.dotlessMatchMode,
-      standaloneHamzaMode: globalDotlessSearchConfig.standaloneHamzaMode,
+      dotlessMatchMode:
+        dotlessSearch.dotlessMatchMode ?? globalDotlessSearchConfig.dotlessMatchMode,
+      standaloneHamzaMode:
+        dotlessSearch.standaloneHamzaMode ?? globalDotlessSearchConfig.standaloneHamzaMode,
       profile: activeProfile,
     };
   }

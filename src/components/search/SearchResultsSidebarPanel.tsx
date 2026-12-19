@@ -36,8 +36,6 @@ import {
   serializeRulesSignature,
 } from '../../search';
 import { useUnifiedSearchState } from '../../hooks/useUnifiedSearchState';
-import { useSafeStatisticalStandards } from '../../context/StatisticalStandardsContext';
-import { isDotlessCategoriesStandardActive } from '../../utils/dotlessDisplay';
 import { formatSurahName } from '../../utils/arabic';
 import { HighlightedQuranText } from './HighlightedQuranText';
 
@@ -209,22 +207,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
     externalUnifiedSearch?.mushafRasmRules ??
     mushafRasmRules ??
     resolvedUnifiedSearch.mushafRasmRules;
-  const standards = useSafeStatisticalStandards();
-  const activeDotlessSearch = useMemo<boolean | CentralDotlessSearchOptions | undefined>(() => {
-    if (dotlessSearch !== undefined) return dotlessSearch;
-    if (!standards) return undefined;
-    if (standards.dotlessSearchPrefs.searchDotsMode === 'dotless') {
-      const isDotlessStandard = isDotlessCategoriesStandardActive(standards.activeProfile);
-      return {
-        enabled: true,
-        dotlessMatchMode: isDotlessStandard
-          ? standards.dotlessSearchPrefs.dotlessMatchMode
-          : 'reader_dotless',
-        standaloneHamzaMode: 'distinct',
-      };
-    }
-    return false;
-  }, [dotlessSearch, standards]);
+  const activeDotlessSearch: boolean | CentralDotlessSearchOptions = dotlessSearch ?? false;
   const resolvedDotless = useMemo(
     () => resolveEffectiveDotlessSearch(activeDotlessSearch),
     [activeDotlessSearch]

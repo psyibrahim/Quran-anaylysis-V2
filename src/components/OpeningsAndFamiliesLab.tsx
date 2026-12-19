@@ -132,7 +132,7 @@ const OpeningsAndFamiliesLabComponent: React.FC<OpeningsAndFamiliesLabProps> = (
     if (!search) return MUQATTAAT_SURAHS;
     if (muqattaatSearchParsed.kind === 'invalid') return [];
     const engine = getSharedSearchEngine();
-    const ortho = { mode: 'orthographic' as const };
+    const ortho = { mode: 'orthographic' as const, dotlessSearch: false };
     return MUQATTAAT_SURAHS.filter(m => {
       return engine.isTextMatch(m.surahName, muqattaatSearch, ortho) ||
         engine.isTextMatch(m.openingText, muqattaatSearch, ortho) ||
