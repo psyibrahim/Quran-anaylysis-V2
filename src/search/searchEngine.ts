@@ -308,6 +308,7 @@ export class UnifiedQuranSearchEngine {
       boundaryMode?: SearchBoundaryMode;
       rasmBoundaryMode?: RasmBoundaryMode;
       dotlessSearch?: boolean | CentralDotlessSearchOptions;
+      includeDetachedWaw?: boolean;
     },
     preResolvedDotless?: ResolvedDotlessMatchConfig | null
   ): Array<{ rawStart: number; rawEnd: number; matchedSlice: string }> {
@@ -321,9 +322,13 @@ export class UnifiedQuranSearchEngine {
         : resolveEffectiveDotlessSearch(options.dotlessSearch);
 
     // Logical detached-waw unit search (`و ` with trailing space -> ends_at_word_boundary):
+    // Activated ONLY when caller explicitly passes `includeDetachedWaw: true`.
     // Union of structurally detached initial Waw prefixes AND traditional word-final Waw matches,
     // deduplicated by raw UTF-16 span [rawStart, rawEnd).
-    const wawBoundaryQuery = parseDetachedWawBoundaryQuery(trimmed, effectiveBoundary);
+    const wawBoundaryQuery =
+      options.includeDetachedWaw === true
+        ? parseDetachedWawBoundaryQuery(trimmed, effectiveBoundary)
+        : null;
     let detachedWawMatches: Array<{ rawStart: number; rawEnd: number; matchedSlice: string }> = [];
     if (wawBoundaryQuery) {
       const checkWrittenDiacritics =
@@ -464,6 +469,7 @@ export class UnifiedQuranSearchEngine {
       boundaryMode?: SearchBoundaryMode;
       rasmBoundaryMode?: RasmBoundaryMode;
       dotlessSearch?: boolean | CentralDotlessSearchOptions;
+      includeDetachedWaw?: boolean;
     }
   ): Array<{ rawStart: number; rawEnd: number; matchedSlice: string; term: string; termIndex: number }> {
     if (!targetText) return [];
@@ -506,6 +512,7 @@ export class UnifiedQuranSearchEngine {
       boundaryMode?: SearchBoundaryMode;
       rasmBoundaryMode?: RasmBoundaryMode;
       dotlessSearch?: boolean | CentralDotlessSearchOptions;
+      includeDetachedWaw?: boolean;
     }
   ): boolean {
     const parsed = parseSearchQuery(query, { mode: options.mode });
@@ -554,7 +561,10 @@ export class UnifiedQuranSearchEngine {
         ? preResolvedDotless
         : resolveEffectiveDotlessSearch(options.dotlessSearch);
 
-    const wawBoundaryQuery = parseDetachedWawBoundaryQuery(term, effectiveBoundary);
+    const wawBoundaryQuery =
+      options.includeDetachedWaw === true
+        ? parseDetachedWawBoundaryQuery(term, effectiveBoundary)
+        : null;
     const seenPositionKeys = wawBoundaryQuery ? new Set<string>() : null;
     const pushMatch = (m: MatchProvenance) => {
       if (seenPositionKeys) {

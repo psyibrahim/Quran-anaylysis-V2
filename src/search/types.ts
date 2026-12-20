@@ -146,6 +146,12 @@ export interface SearchOptions {
   /** تفعيل أو ضبط مطابقة الرسم غير المنقوط عبر البحث المركزي */
   dotlessSearch?: boolean | CentralDotlessSearchOptions;
   /**
+   * عند التفعيل، تشمل استعلامات الواو المفردة المنتهية بمسافة (مثل «و »)
+   * الواوات البادئة المفصولة بنيوياً (analyzeWawToken) مدمجةً مع الواو التقليدية في نهاية الكلمة.
+   * الافتراضي: false (البحث التقليدي فقط دون قراءة localStorage أو حالة الواجهة).
+   */
+  includeDetachedWaw?: boolean;
+  /**
    * Optional pagination limit on the total returned items in `matches`.
    * When provided, `termResults[].matches` are capped to the matching subset of `matches`,
    * while `totalMatches` and `uniqueAyahsCount` remain exact at both overall and per-term levels.

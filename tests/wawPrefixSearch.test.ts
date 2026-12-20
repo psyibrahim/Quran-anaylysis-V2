@@ -166,7 +166,7 @@ test('Waw Prefix Search: exact union parity of analyzeWawToken + traditional wor
       const expectedUnionKeys = new Set([...expectedPrefix.keys, ...expectedTrad.keys]);
       const expectedUnionAyahs = new Set([...expectedPrefix.ayahKeys, ...expectedTrad.ayahKeys]);
 
-      const res = engine.search('و ', opts);
+      const res = engine.search('و ', { ...opts, includeDetachedWaw: true });
       assert.equal(
         res.totalMatches,
         expectedUnionKeys.size,
@@ -224,7 +224,7 @@ test('Waw Prefix Search: mandatory positive & negative examples and exact prefix
 
   for (const mode of ['orthographic', 'mushaf_rasm'] as const) {
     for (const c of positiveCases) {
-      const spans = engine.findMatchesInText(c.text, 'و ', { mode });
+      const spans = engine.findMatchesInText(c.text, 'و ', { mode, includeDetachedWaw: true });
       assert.deepEqual(
         spans.map(s => s.matchedSlice),
         c.expected,
@@ -241,18 +241,30 @@ test('Waw Prefix Search: mandatory positive & negative examples and exact prefix
       assert.equal(matchedSegs.length, 1);
       assert.equal(matchedSegs[0].text, c.expected[0]);
       assert.equal(segs.map(s => s.text).join(''), c.text);
+
+      // When includeDetachedWaw is false/omitted, detached prefixes MUST NOT match
+      assert.equal(
+        engine.findMatchesInText(c.text, 'و ', { mode, includeDetachedWaw: false }).length,
+        0,
+        `${mode} with includeDetachedWaw:false must NOT match ${c.text}`
+      );
+      assert.equal(
+        engine.findMatchesInText(c.text, 'و ', { mode }).length,
+        0,
+        `${mode} with omitted includeDetachedWaw must NOT match ${c.text}`
+      );
     }
 
     const negativeCases = ['وَلَدَ', 'وَالِد', 'وَجْهُ', 'وَعْدَهُۥٓ', 'وُجُوهٌۭ'];
     for (const word of negativeCases) {
-      const spans = engine.findMatchesInText(word, 'و ', { mode });
+      const spans = engine.findMatchesInText(word, 'و ', { mode, includeDetachedWaw: true });
       assert.equal(spans.length, 0, `${mode} must NOT match root-waw word ${word}`);
     }
 
     // Verify وَوُجُوهٌۭ strictly follows analyzeWawToken decision without hardcoded overrides
     const doubleWujuh = 'وَوُجُوهٌۭ';
     const analysis = analyzeWawToken(doubleWujuh);
-    const doubleWujuhSpans = engine.findMatchesInText(doubleWujuh, 'و ', { mode });
+    const doubleWujuhSpans = engine.findMatchesInText(doubleWujuh, 'و ', { mode, includeDetachedWaw: true });
     assert.equal(doubleWujuhSpans.length, analysis.wawPrefix ? 1 : 0);
     if (analysis.wawPrefix) {
       assert.equal(doubleWujuhSpans[0].matchedSlice, analysis.segments[0]);
@@ -260,7 +272,7 @@ test('Waw Prefix Search: mandatory positive & negative examples and exact prefix
   }
 
   // Contextual snippet highlight on Surah 90:3 (وَوَالِدٍۢ وَمَا وَلَدَ)
-  const s90a3 = engine.search('و ', { mode: 'orthographic', reading: 'hafs', surahFilter: [90] });
+  const s90a3 = engine.search('و ', { mode: 'orthographic', reading: 'hafs', surahFilter: [90], includeDetachedWaw: true });
   const ayah3Matches = s90a3.matches.filter(m => m.ayahNumber === 3);
   assert.deepEqual(
     ayah3Matches.map(m => m.matchedSlice),
@@ -287,31 +299,31 @@ test('Waw Prefix Search: diacritic-sensitive queries in orthographic mode (union
   const warshExpected = collectExpectedWawPositions(warshCorpus as RawSurahData[]);
 
   // 'وَ ' -> 8,483 detached + 487 word-final (e.g. هُوَ, وَهُوَ) = 8,970
-  const hafsFatha = engine.search('وَ ', { mode: 'orthographic', reading: 'hafs', orthographicRules: strictDiacritics });
+  const hafsFatha = engine.search('وَ ', { mode: 'orthographic', reading: 'hafs', orthographicRules: strictDiacritics, includeDetachedWaw: true });
   assert.equal(hafsFatha.matches.filter(m => m.wawPrefix).length, hafsExpected.list.length);
   assert.equal(hafsFatha.matches.filter(m => !m.wawPrefix).length, 487);
   assert.equal(hafsFatha.totalMatches, hafsExpected.list.length + 487);
 
   // 'وَّ ' -> 23 detached + 1 word-final = 24 (Hafs)
-  const hafsShaddah = engine.search('وَّ ', { mode: 'orthographic', reading: 'hafs', orthographicRules: strictDiacritics });
+  const hafsShaddah = engine.search('وَّ ', { mode: 'orthographic', reading: 'hafs', orthographicRules: strictDiacritics, includeDetachedWaw: true });
   assert.equal(hafsShaddah.matches.filter(m => m.wawPrefix).length, hafsExpected.shaddahCount);
   assert.equal(hafsShaddah.matches.filter(m => !m.wawPrefix).length, 1);
   assert.equal(hafsShaddah.totalMatches, hafsExpected.shaddahCount + 1);
 
-  const warshShaddah = engine.search('وَّ ', { mode: 'orthographic', reading: 'warsh', orthographicRules: strictDiacritics });
+  const warshShaddah = engine.search('وَّ ', { mode: 'orthographic', reading: 'warsh', orthographicRules: strictDiacritics, includeDetachedWaw: true });
   assert.equal(warshShaddah.matches.filter(m => m.wawPrefix).length, warshExpected.shaddahCount);
 
   // Word-final only diacritics (zero detached prefixes, all traditional word-final preserved)
   assert.equal(
-    engine.search('وْ ', { mode: 'orthographic', reading: 'hafs', orthographicRules: strictDiacritics }).totalMatches,
+    engine.search('وْ ', { mode: 'orthographic', reading: 'hafs', orthographicRules: strictDiacritics, includeDetachedWaw: true }).totalMatches,
     460
   );
   assert.equal(
-    engine.search('وُ ', { mode: 'orthographic', reading: 'hafs', orthographicRules: strictDiacritics }).totalMatches,
+    engine.search('وُ ', { mode: 'orthographic', reading: 'hafs', orthographicRules: strictDiacritics, includeDetachedWaw: true }).totalMatches,
     1
   );
   assert.equal(
-    engine.search('وِ ', { mode: 'orthographic', reading: 'hafs', orthographicRules: strictDiacritics }).totalMatches,
+    engine.search('وِ ', { mode: 'orthographic', reading: 'hafs', orthographicRules: strictDiacritics, includeDetachedWaw: true }).totalMatches,
     32
   );
 });
@@ -343,9 +355,9 @@ test('Waw Prefix Search: preserves bare "و", other trailing-space queries, phra
   );
 
   // Multi-word '/' query mixing detached waw and normal word
-  const multi = engine.search('و / الله', { mode: 'orthographic', reading: 'hafs', surahFilter: [90] });
+  const multi = engine.search('و / الله', { mode: 'orthographic', reading: 'hafs', surahFilter: [90], includeDetachedWaw: true });
   assert.equal(multi.termResults.length, 2);
-  const s90Waw = engine.search('و ', { mode: 'orthographic', reading: 'hafs', surahFilter: [90] });
+  const s90Waw = engine.search('و ', { mode: 'orthographic', reading: 'hafs', surahFilter: [90], includeDetachedWaw: true });
   assert.equal(multi.termResults[0].totalMatches, s90Waw.totalMatches);
   assert.equal(
     multi.termResults[1].totalMatches,
@@ -358,7 +370,7 @@ test('Waw Prefix Search: preserves bare "و", other trailing-space queries, phra
   assert.equal(phrase.totalMatches, 0);
 
   // Grouping, aggregation, pagination, and surface filter (union: 8,483 + 1,061 = 9,544)
-  const paged = engine.search('و ', { mode: 'orthographic', reading: 'hafs', maxReturnedMatches: 50 });
+  const paged = engine.search('و ', { mode: 'orthographic', reading: 'hafs', maxReturnedMatches: 50, includeDetachedWaw: true });
   const agg = aggregateSearchResultSet(paged);
   assert.equal(paged.matches.length, 50);
   assert.equal(paged.termResults[0].matches.length, 50);
@@ -372,23 +384,32 @@ test('Waw Prefix Search: preserves bare "و", other trailing-space queries, phra
     mode: 'orthographic',
     boundaryMode: 'ends_at_word_boundary',
     reading: 'hafs',
+    includeDetachedWaw: true,
   });
   assert.equal(grouped.stats.totalMatchesAfter, s90Waw.totalMatches);
   assert.equal(grouped.stats.uniquePositionsAfter, s90Waw.totalMatches);
   assert.equal(grouped.stats.totalAyahsAfter, s90Waw.uniqueAyahsCount);
 
-  // Detached waw prefixes AND traditional word-final waw words both pass filter
-  assert.equal(matchesSurfaceFormFilter('وَمَا', 'و ', { mode: 'orthographic' }), true);
-  assert.equal(matchesSurfaceFormFilter('وَوَلَدًا', 'و ', { mode: 'orthographic' }), true);
-  assert.equal(matchesSurfaceFormFilter('وَّكَانُوا۟', 'و ', { mode: 'orthographic' }), true);
-  assert.equal(matchesSurfaceFormFilter('أَوْ', 'و ', { mode: 'orthographic' }), true);
-  assert.equal(matchesSurfaceFormFilter('هُوَ', 'و ', { mode: 'orthographic' }), true);
-  assert.equal(matchesSurfaceFormFilter('لَوْ', 'و ', { mode: 'orthographic' }), true);
+  // Detached waw prefixes AND traditional word-final waw words both pass filter when includeDetachedWaw: true
+  assert.equal(matchesSurfaceFormFilter('وَمَا', 'و ', { mode: 'orthographic', includeDetachedWaw: true }), true);
+  assert.equal(matchesSurfaceFormFilter('وَوَلَدًا', 'و ', { mode: 'orthographic', includeDetachedWaw: true }), true);
+  assert.equal(matchesSurfaceFormFilter('وَّكَانُوا۟', 'و ', { mode: 'orthographic', includeDetachedWaw: true }), true);
+  assert.equal(matchesSurfaceFormFilter('أَوْ', 'و ', { mode: 'orthographic', includeDetachedWaw: true }), true);
+  assert.equal(matchesSurfaceFormFilter('هُوَ', 'و ', { mode: 'orthographic', includeDetachedWaw: true }), true);
+  assert.equal(matchesSurfaceFormFilter('لَوْ', 'و ', { mode: 'orthographic', includeDetachedWaw: true }), true);
+  // When includeDetachedWaw is false/omitted, ONLY traditional word-final waw words pass filter
+  assert.equal(matchesSurfaceFormFilter('وَمَا', 'و ', { mode: 'orthographic', includeDetachedWaw: false }), false);
+  assert.equal(matchesSurfaceFormFilter('وَمَا', 'و ', { mode: 'orthographic' }), false);
+  assert.equal(matchesSurfaceFormFilter('وَّكَانُوا۟', 'و ', { mode: 'orthographic', includeDetachedWaw: false }), false);
+  assert.equal(matchesSurfaceFormFilter('الواو المفصولة', 'و ', { mode: 'orthographic', includeDetachedWaw: false, isDetachedWawGroup: true }), false);
+  assert.equal(matchesSurfaceFormFilter('أَوْ', 'و ', { mode: 'orthographic', includeDetachedWaw: false }), true);
+  assert.equal(matchesSurfaceFormFilter('هُوَ', 'و ', { mode: 'orthographic', includeDetachedWaw: false }), true);
+  assert.equal(matchesSurfaceFormFilter('لَوْ', 'و ', { mode: 'orthographic', includeDetachedWaw: false }), true);
   // Root-waw words NOT at word end still fail filter
-  assert.equal(matchesSurfaceFormFilter('وَلَدَ', 'و ', { mode: 'orthographic' }), false);
-  assert.equal(matchesSurfaceFormFilter('وَالِد', 'و ', { mode: 'orthographic' }), false);
-  assert.equal(matchesSurfaceFormFilter('وَجْهُ', 'و ', { mode: 'orthographic' }), false);
-  assert.equal(matchesSurfaceFormFilter('وَعْدَهُۥٓ', 'و ', { mode: 'orthographic' }), false);
+  assert.equal(matchesSurfaceFormFilter('وَلَدَ', 'و ', { mode: 'orthographic', includeDetachedWaw: true }), false);
+  assert.equal(matchesSurfaceFormFilter('وَالِد', 'و ', { mode: 'orthographic', includeDetachedWaw: true }), false);
+  assert.equal(matchesSurfaceFormFilter('وَجْهُ', 'و ', { mode: 'orthographic', includeDetachedWaw: true }), false);
+  assert.equal(matchesSurfaceFormFilter('وَعْدَهُۥٓ', 'و ', { mode: 'orthographic', includeDetachedWaw: true }), false);
 });
 
 test('Waw Prefix Grouping: merges all detached waws into ONE «الواو المفصولة» form while keeping أَوْ / هُوَ independent across Hafs & Warsh', () => {
@@ -401,7 +422,7 @@ test('Waw Prefix Grouping: merges all detached waws into ONE «الواو الم
 
   for (const reading of ['hafs', 'warsh'] as const) {
     const exp = expectedByReading[reading];
-    const res = engine.search('و ', { mode: 'orthographic', reading });
+    const res = engine.search('و ', { mode: 'orthographic', reading, includeDetachedWaw: true });
     assert.equal(res.totalMatches, exp.union);
     assert.equal(res.matches.filter(m => m.wawPrefix === true).length, exp.prefix);
     assert.equal(res.matches.filter(m => !m.wawPrefix).length, exp.trad);
@@ -413,6 +434,7 @@ test('Waw Prefix Grouping: merges all detached waws into ONE «الواو الم
         mode: 'orthographic',
         boundaryMode,
         reading,
+        includeDetachedWaw: true,
       });
 
       const wawGroups = grouped.forms.filter(f => f.isDetachedWawGroup);
@@ -474,24 +496,26 @@ test('Waw Prefix Grouping: merges all detached waws into ONE «الواو الم
     }
 
     // Same unified + independent contract in mushaf_rasm and dotless modes
-    const rasmRes = engine.search('و ', { mode: 'mushaf_rasm', reading });
+    const rasmRes = engine.search('و ', { mode: 'mushaf_rasm', reading, includeDetachedWaw: true });
     const rasmGrouped = groupAndClassifyMatches({
       matches: rasmRes.matches,
       mode: 'mushaf_rasm',
       boundaryMode: 'ends_at_word_boundary',
       reading,
+      includeDetachedWaw: true,
     });
     assert.equal(rasmGrouped.forms.filter(f => f.isDetachedWawGroup).length, 1);
     assert.equal(rasmGrouped.forms.find(f => f.isDetachedWawGroup)!.totalCount, exp.prefix);
     assert.equal(rasmGrouped.stats.totalMatchesAfter, exp.union);
 
-    const dotlessRes = engine.search('و ', { mode: 'orthographic', dotlessSearch: true, reading });
+    const dotlessRes = engine.search('و ', { mode: 'orthographic', dotlessSearch: true, reading, includeDetachedWaw: true });
     const dotlessGrouped = groupAndClassifyMatches({
       matches: dotlessRes.matches,
       mode: 'orthographic',
       boundaryMode: 'ends_at_word_boundary',
       dotlessSearch: true,
       reading,
+      includeDetachedWaw: true,
     });
     assert.equal(dotlessGrouped.forms.filter(f => f.isDetachedWawGroup).length, 1);
     assert.equal(dotlessGrouped.forms.find(f => f.isDetachedWawGroup)!.totalCount, exp.prefix);
@@ -501,8 +525,8 @@ test('Waw Prefix Grouping: merges all detached waws into ONE «الواو الم
 
 test('Waw Prefix Grouping: exclude whole form, exclude single occurrence, filter, pagination, highlighting, and sidebar render', () => {
   const engine = getSharedSearchEngine();
-  const hafsRes = engine.search('و ', { mode: 'orthographic', reading: 'hafs' });
-  const warshRes = engine.search('و ', { mode: 'orthographic', reading: 'warsh' });
+  const hafsRes = engine.search('و ', { mode: 'orthographic', reading: 'hafs', includeDetachedWaw: true });
+  const warshRes = engine.search('و ', { mode: 'orthographic', reading: 'warsh', includeDetachedWaw: true });
 
   // 1. Excluding the unified form excludes ALL detached-waw occurrences while keeping traditional word-final waw forms intact!
   for (const [reading, res, expectedPrefix, expectedTrad, expectedNonWawForms] of [
@@ -556,6 +580,7 @@ test('Waw Prefix Grouping: exclude whole form, exclude single occurrence, filter
   assert.equal(
     matchesSurfaceFormFilter('الواو المفصولة', 'و ', {
       mode: 'orthographic',
+      includeDetachedWaw: true,
       isDetachedWawGroup: true,
       detachedWawSlices: groupSlices,
     }),
@@ -565,6 +590,7 @@ test('Waw Prefix Grouping: exclude whole form, exclude single occurrence, filter
     matchesSurfaceFormFilter('الواو المفصولة', 'وَ ', {
       mode: 'orthographic',
       orthographicRules: strictOrtho,
+      includeDetachedWaw: true,
       isDetachedWawGroup: true,
       detachedWawSlices: groupSlices,
     }),
@@ -574,6 +600,7 @@ test('Waw Prefix Grouping: exclude whole form, exclude single occurrence, filter
     matchesSurfaceFormFilter('الواو المفصولة', 'وَّ ', {
       mode: 'orthographic',
       orthographicRules: strictOrtho,
+      includeDetachedWaw: true,
       isDetachedWawGroup: true,
       detachedWawSlices: groupSlices,
     }),
@@ -583,6 +610,7 @@ test('Waw Prefix Grouping: exclude whole form, exclude single occurrence, filter
     matchesSurfaceFormFilter('الواو المفصولة', 'وُ ', {
       mode: 'orthographic',
       orthographicRules: strictOrtho,
+      includeDetachedWaw: true,
       isDetachedWawGroup: true,
       detachedWawSlices: groupSlices,
     }),
@@ -592,27 +620,29 @@ test('Waw Prefix Grouping: exclude whole form, exclude single occurrence, filter
     matchesSurfaceFormFilter('الواو المفصولة', 'وَّ ', {
       mode: 'orthographic',
       orthographicRules: strictOrtho,
+      includeDetachedWaw: true,
       isDetachedWawGroup: true,
       detachedWawSlices: ['وَ'],
     }),
     false
   );
   assert.equal(
-    matchesSurfaceFormFilter('الواو المفصولة', 'الواو', { mode: 'orthographic', isDetachedWawGroup: true }),
+    matchesSurfaceFormFilter('الواو المفصولة', 'الواو', { mode: 'orthographic', includeDetachedWaw: true, isDetachedWawGroup: true }),
     true
   );
   assert.equal(
-    matchesSurfaceFormFilter('الواو المفصولة', 'وَلَد', { mode: 'orthographic', isDetachedWawGroup: true }),
+    matchesSurfaceFormFilter('الواو المفصولة', 'وَلَد', { mode: 'orthographic', includeDetachedWaw: true, isDetachedWawGroup: true }),
     false
   );
 
-  // Internal filterText 'و ' preserves BOTH «الواو المفصولة» AND word-final waw forms ('هُوَ', 'أَوْ')
+  // Internal filterText 'و ' preserves BOTH «الواو المفصولة» AND word-final waw forms ('هُوَ', 'أَوْ') when includeDetachedWaw: true
   const filteredGrouped = groupAndClassifyMatches({
     matches: hafsRes.matches,
     mode: 'orthographic',
     boundaryMode: 'ends_at_word_boundary',
     reading: 'hafs',
     filterText: 'و ',
+    includeDetachedWaw: true,
   });
   assert.equal(filteredGrouped.forms.length, 51);
   assert.equal(filteredGrouped.forms.filter(f => f.isDetachedWawGroup).length, 1);
@@ -635,6 +665,7 @@ test('Waw Prefix Grouping: exclude whole form, exclude single occurrence, filter
       query: 'و ',
       parsedQuery: parseSearchQuery('و ', { mode: 'orthographic' }),
       searchMode: 'orthographic',
+      includeDetachedWaw: true,
       reading: 'hafs',
       searchScope: 'quran',
       onSearchScopeChange: () => {},
@@ -729,13 +760,14 @@ test('Waw Prefix Grouping: does NOT affect bare "و", normal queries, or non-waw
   // Mixed multi-term query 'و / الله': detached waws merge into ONE form, while 'الله' forms remain separate
   const mixedQuery = 'و / الله';
   const parsedMixed = parseSearchQuery(mixedQuery, { mode: 'orthographic' });
-  const mixedRes = engine.search(mixedQuery, { mode: 'orthographic', reading: 'hafs', surahFilter: [2] });
+  const mixedRes = engine.search(mixedQuery, { mode: 'orthographic', reading: 'hafs', surahFilter: [2], includeDetachedWaw: true });
   const mixedGrouped = groupAndClassifyMatches({
     matches: mixedRes.matches,
     mode: 'orthographic',
     boundaryMode: parsedMixed.boundaryMode,
     termBoundaryModes: parsedMixed.termBoundaryModes,
     reading: 'hafs',
+    includeDetachedWaw: true,
   });
   const wawForms = mixedGrouped.forms.filter(f => f.isDetachedWawGroup);
   const nonWawForms = mixedGrouped.forms.filter(f => !f.isDetachedWawGroup);
@@ -743,7 +775,7 @@ test('Waw Prefix Grouping: does NOT affect bare "و", normal queries, or non-waw
   assert.equal(wawForms[0].surfaceForm, 'الواو المفصولة');
   assert.equal(
     wawForms[0].totalCount,
-    engine.search('و ', { mode: 'orthographic', reading: 'hafs', surahFilter: [2] }).matches.filter(m => m.wawPrefix).length
+    engine.search('و ', { mode: 'orthographic', reading: 'hafs', surahFilter: [2], includeDetachedWaw: true }).matches.filter(m => m.wawPrefix).length
   );
   assert.ok(nonWawForms.length > 1, 'Non-waw term forms in mixed "/" query must stay independent');
   assert.ok(nonWawForms.some(f => f.surfaceForm.includes('ٱللَّه')));
@@ -751,23 +783,28 @@ test('Waw Prefix Grouping: does NOT affect bare "و", normal queries, or non-waw
   assert.ok(nonWawForms.some(f => f.surfaceForm === 'أَوْ'));
 
   // Regression: 'أو ' and 'هو ' keep exact word-end matching behavior & standalone forms
-  const awRes = engine.search('أو ', { mode: 'orthographic', reading: 'hafs' });
-  const huRes = engine.search('هو ', { mode: 'orthographic', reading: 'hafs' });
+  const awRes = engine.search('أو ', { mode: 'orthographic', reading: 'hafs', includeDetachedWaw: true });
+  const huRes = engine.search('هو ', { mode: 'orthographic', reading: 'hafs', includeDetachedWaw: true });
   assert.ok(awRes.totalMatches > 250);
   assert.ok(huRes.totalMatches > 400);
   assert.equal(awRes.matches.some(m => m.wawPrefix), false);
   assert.equal(huRes.matches.some(m => m.wawPrefix), false);
 
-  // Dual-waw word 'وَهُوَ' produces TWO distinct spans: prefix 'وَ' (wawPrefix: true) + ending 'وَ' (traditional)
-  const wahuwa = engine.findMatchesInText('وَهُوَ ٱلَّذِى', 'و ', { mode: 'orthographic' });
-  assert.equal(wahuwa.length, 2);
-  assert.equal(wahuwa[0].rawStart, 0);
-  assert.equal(wahuwa[0].matchedSlice, 'وَ');
-  assert.ok(wahuwa[1].rawStart > wahuwa[0].rawEnd);
-  assert.equal(wahuwa[1].matchedSlice, 'وَ');
+  // Dual-waw word 'وَهُوَ' produces TWO distinct spans when ON, ONE word-final span when OFF
+  const wahuwaOn = engine.findMatchesInText('وَهُوَ ٱلَّذِى', 'و ', { mode: 'orthographic', includeDetachedWaw: true });
+  assert.equal(wahuwaOn.length, 2);
+  assert.equal(wahuwaOn[0].rawStart, 0);
+  assert.equal(wahuwaOn[0].matchedSlice, 'وَ');
+  assert.ok(wahuwaOn[1].rawStart > wahuwaOn[0].rawEnd);
+  assert.equal(wahuwaOn[1].matchedSlice, 'وَ');
+
+  const wahuwaOff = engine.findMatchesInText('وَهُوَ ٱلَّذِى', 'و ', { mode: 'orthographic', includeDetachedWaw: false });
+  assert.equal(wahuwaOff.length, 1);
+  assert.ok(wahuwaOff[0].rawStart > 0);
+  assert.equal(wahuwaOff[0].matchedSlice, 'وَ');
 
   // Waqf marks after word-final waw ('عَدُوٌّۭ ۖ') keep exact raw UTF-16 slice alignment
-  const waqfFinal = engine.findMatchesInText('بَعْضُكُمْ لِبَعْضٍ عَدُوٌّۭ ۖ وَلَكُمْ', 'و ', { mode: 'orthographic' });
+  const waqfFinal = engine.findMatchesInText('بَعْضُكُمْ لِبَعْضٍ عَدُوٌّۭ ۖ وَلَكُمْ', 'و ', { mode: 'orthographic', includeDetachedWaw: true });
   assert.equal(waqfFinal.length, 2);
   assert.ok(waqfFinal[0].matchedSlice.startsWith('و'));
   assert.ok(waqfFinal[0].rawEnd <= 'بَعْضُكُمْ لِبَعْضٍ عَدُوٌّۭ ۖ وَلَكُمْ'.length);
@@ -782,4 +819,111 @@ test('Waw Prefix Grouping: does NOT affect bare "و", normal queries, or non-waw
   });
   assert.ok(waladGrouped.forms.length > 5);
   assert.equal(waladGrouped.forms.some(f => f.surfaceForm === 'الواو المفصولة'), false);
+});
+
+test('Waw Visual Split Toggle: includeDetachedWaw OFF vs ON vs omitted on Hafs & Warsh with zero stale cache leakage', () => {
+  const engine = getSharedSearchEngine();
+
+  const expected = {
+    hafs: { trad: 1061, prefix: 8483, union: 9544, tradForms: 50, dotlessTrad: 1118, dotlessUnion: 9601 },
+    warsh: { trad: 1058, prefix: 8457, union: 9515, tradForms: 65, dotlessTrad: 1114, dotlessUnion: 9571 },
+  } as const;
+
+  for (const reading of ['hafs', 'warsh'] as const) {
+    const exp = expected[reading];
+
+    // Toggle OFF -> ON -> OFF on the exact same engine instance
+    const off1 = engine.search('و ', { mode: 'orthographic', reading, includeDetachedWaw: false });
+    const omitted = engine.search('و ', { mode: 'orthographic', reading });
+    const on = engine.search('و ', { mode: 'orthographic', reading, includeDetachedWaw: true });
+    const off2 = engine.search('و ', { mode: 'orthographic', reading, includeDetachedWaw: false });
+
+    for (const r of [off1, omitted, off2]) {
+      assert.equal(r.totalMatches, exp.trad, `${reading} OFF totalMatches must be traditional only`);
+      assert.equal(r.matches.filter(m => m.wawPrefix === true).length, 0);
+      const grouped = groupAndClassifyMatches({
+        matches: r.matches,
+        mode: 'orthographic',
+        boundaryMode: 'ends_at_word_boundary',
+        reading,
+        includeDetachedWaw: false,
+      });
+      assert.equal(grouped.forms.some(f => f.isDetachedWawGroup || f.surfaceForm === DETACHED_WAW_GROUP_LABEL), false);
+      assert.equal(grouped.forms.length, exp.tradForms);
+      assert.ok(grouped.forms.some(f => f.surfaceForm === 'هُوَ'));
+      assert.ok(grouped.forms.some(f => f.surfaceForm === 'أَوْ'));
+      assert.ok(grouped.forms.some(f => f.surfaceForm === 'وَهُوَ'));
+    }
+
+    assert.equal(on.totalMatches, exp.union);
+    assert.equal(on.matches.filter(m => m.wawPrefix === true).length, exp.prefix);
+    assert.equal(on.matches.filter(m => !m.wawPrefix).length, exp.trad);
+    const groupedOn = groupAndClassifyMatches({
+      matches: on.matches,
+      mode: 'orthographic',
+      boundaryMode: 'ends_at_word_boundary',
+      reading,
+      includeDetachedWaw: true,
+    });
+    assert.equal(groupedOn.forms.filter(f => f.isDetachedWawGroup).length, 1);
+    assert.equal(groupedOn.forms.length, exp.tradForms + 1);
+    assert.ok(groupedOn.forms.some(f => f.surfaceForm === 'هُوَ'));
+    assert.ok(groupedOn.forms.some(f => f.surfaceForm === 'أَوْ'));
+
+    // mushaf_rasm and dotless parity
+    const rasmOff = engine.search('و ', { mode: 'mushaf_rasm', reading, includeDetachedWaw: false });
+    assert.equal(rasmOff.totalMatches, exp.trad);
+    assert.equal(rasmOff.matches.some(m => m.wawPrefix), false);
+
+    const dotlessOff = engine.search('و ', { mode: 'orthographic', dotlessSearch: true, reading, includeDetachedWaw: false });
+    const dotlessOn = engine.search('و ', { mode: 'orthographic', dotlessSearch: true, reading, includeDetachedWaw: true });
+    assert.equal(dotlessOff.totalMatches, exp.dotlessTrad);
+    assert.equal(dotlessOff.matches.some(m => m.wawPrefix), false);
+    assert.equal(dotlessOn.totalMatches, exp.dotlessUnion);
+    assert.equal(dotlessOn.matches.filter(m => m.wawPrefix === true).length, exp.prefix);
+
+    // Sidebar SSR renders cleanly without «الواو المفصولة» when OFF
+    const groupedOff = groupAndClassifyMatches({
+      matches: off1.matches,
+      mode: 'orthographic',
+      boundaryMode: 'ends_at_word_boundary',
+      reading,
+      includeDetachedWaw: false,
+    });
+    const htmlOff = renderToStaticMarkup(
+      React.createElement(SearchResultsSidebarPanel, {
+        query: 'و ',
+        parsedQuery: parseSearchQuery('و ', { mode: 'orthographic' }),
+        searchMode: 'orthographic',
+        includeDetachedWaw: false,
+        reading,
+        searchScope: 'quran',
+        onSearchScopeChange: () => {},
+        currentSurahNumber: 1,
+        currentSurahName: 'الفاتحة',
+        summary: groupedOff,
+        sortBy: 'frequency_desc',
+        onSortByChange: () => {},
+        filterText: '',
+        onFilterTextChange: () => {},
+        expandedForms: new Set(),
+        onToggleExpandForm: () => {},
+        selectedForms: new Set(),
+        onToggleSelectForm: () => {},
+        onSelectAllVisibleForms: () => {},
+        onClearSelectedForms: () => {},
+        onExcludeForm: () => {},
+        onExcludeSelectedForms: () => {},
+        onExcludeOccurrence: () => {},
+        onRestoreForm: () => {},
+        onRestoreOccurrence: () => {},
+        onRestoreAllExclusions: () => {},
+        onJumpToOccurrence: () => {},
+        onClearSearch: () => {},
+      })
+    );
+    assert.equal(htmlOff.includes('الواو المفصولة'), false, `${reading} sidebar OFF must hide الواو المفصولة`);
+    assert.ok(htmlOff.includes('هُوَ'));
+    assert.ok(htmlOff.includes('أَوْ'));
+  }
 });

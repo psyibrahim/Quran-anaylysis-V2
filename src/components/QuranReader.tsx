@@ -385,6 +385,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     isDotlessStandardActive,
     activeProfile.hash,
     dotlessSearchPrefs.dotlessMatchMode,
+    visualSplitWaw,
   ]);
 
   const topTargetRef = useRef<HTMLDivElement>(null);
@@ -586,6 +587,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       sortBy: resultsSortBy,
       filterText: resultsFilterText,
       dotlessSearch: readerDotlessSearchOption,
+      includeDetachedWaw: visualSplitWaw,
     });
 
     if (!rawTrimmed || /^\d+$/.test(rawTrimmed)) {
@@ -629,6 +631,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       orthographicRules: unifiedSearch.orthographicRules,
       mushafRasmRules: unifiedSearch.mushafRasmRules,
       dotlessSearch: readerDotlessSearchOption,
+      includeDetachedWaw: visualSplitWaw,
     });
     const termResults = res.termResults;
     const rawMatches = res.matches;
@@ -657,6 +660,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
       sortBy: resultsSortBy,
       filterText: '',
       dotlessSearch: readerDotlessSearchOption,
+      includeDetachedWaw: visualSplitWaw,
     });
 
     // Build active verse highlight spans strictly for the currently displayed surah,
@@ -731,6 +735,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     resultsSortBy,
     readerDotlessSearchOption,
     isDotlessSearchEnabled ? activeProfile.hash : '',
+    visualSplitWaw,
   ]);
 
   const filteredGroupedSummary = useMemo(() => {
@@ -744,6 +749,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
           orthographicRules: unifiedSearch.orthographicRules,
           mushafRasmRules: unifiedSearch.mushafRasmRules,
           dotlessSearch: readerDotlessSearchOption,
+          includeDetachedWaw: visualSplitWaw,
           isDetachedWawGroup: group.isDetachedWawGroup,
           detachedWawSlices: getDetachedWawGroupSlices(group),
         })
@@ -756,6 +762,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
     unifiedSearch.orthographicRules,
     unifiedSearch.mushafRasmRules,
     readerDotlessSearchOption,
+    visualSplitWaw,
   ]);
 
   const ayahMatchSpansMap = readerSearchData.spansMap;
@@ -2259,6 +2266,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                 unifiedSearch={unifiedSearch}
                 searchMode={unifiedSearch.searchMode}
                 dotlessSearch={readerDotlessSearchOption}
+                includeDetachedWaw={visualSplitWaw}
                 reading={activeReading}
                 searchScope={searchScope}
                 onSearchScopeChange={setSearchScope}
@@ -2445,7 +2453,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
                 data-testid="reader-waw-split-toggle"
                 aria-pressed={visualSplitWaw}
                 onClick={() => setVisualSplitWaw((prev) => !prev)}
-                title="فصل الواو البادئة المستقلة بصريًا عن جسم الكلمة دون تغيير النص القرآني أو البحث أو النسخ"
+                title="فصل الواو البادئة المستقلة بصريًا وتضمينها في نتائج البحث عن «و » دون تغيير النص القرآني أو النسخ"
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[5px] border text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
                   visualSplitWaw
                     ? 'border-[#1A5C5C] dark:border-[#C5A16A] bg-[#1A5C5C] dark:bg-[#C5A16A] text-[#F4F0E7] dark:text-[#0F1419] shadow-xs'
@@ -3012,6 +3020,7 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
               unifiedSearch={unifiedSearch}
               searchMode={unifiedSearch.searchMode}
               dotlessSearch={readerDotlessSearchOption}
+              includeDetachedWaw={visualSplitWaw}
               reading={activeReading}
               searchScope={searchScope}
               onSearchScopeChange={setSearchScope}

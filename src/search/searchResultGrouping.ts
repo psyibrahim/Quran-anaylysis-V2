@@ -622,6 +622,8 @@ export interface GroupAndClassifyInput {
   sortBy?: ResultsSortBy;
   filterText?: string;
   dotlessSearch?: boolean | CentralDotlessSearchOptions;
+  /** Whether detached initial waw prefix matches are included for 'و ' queries */
+  includeDetachedWaw?: boolean;
 }
 
 const ARABIC_COLLATOR = new Intl.Collator('ar', { sensitivity: 'base' });
@@ -631,6 +633,8 @@ export interface SurfaceFormFilterOptions {
   orthographicRules?: Partial<OrthographicRulesConfig>;
   mushafRasmRules?: Partial<MushafRasmRulesConfig>;
   dotlessSearch?: boolean | CentralDotlessSearchOptions;
+  /** Whether detached initial waw prefix matches are included for 'و ' queries */
+  includeDetachedWaw?: boolean;
   /** Optional explicit flag when evaluating the unified detached-waw group ('الواو المفصولة') */
   isDetachedWawGroup?: boolean;
   /** Optional raw matched slices present in the unified detached-waw group (e.g. ['وَ', 'وَّ']) */
@@ -674,10 +678,22 @@ export function matchesSurfaceFormFilter(
     parsed.boundaryMode ??
     (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
 
+  const includeDetachedWaw = options.includeDetachedWaw === true;
   const isUnifiedDetachedWaw =
     options.isDetachedWawGroup === true || surfaceForm === DETACHED_WAW_GROUP_LABEL;
 
   if (
+    !includeDetachedWaw &&
+    isUnifiedDetachedWaw &&
+    parsed.terms.every((term, termIndex) =>
+      parseDetachedWawBoundaryQuery(term, resolveBoundary(termIndex)) !== null
+    )
+  ) {
+    return false;
+  }
+
+  if (
+    includeDetachedWaw &&
     parsed.terms.some((term, termIndex) =>
       parseDetachedWawBoundaryQuery(term, resolveBoundary(termIndex)) !== null
     )
@@ -826,12 +842,14 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
     sortBy = 'frequency_desc',
     filterText = '',
     dotlessSearch,
+    includeDetachedWaw = false,
   } = input;
 
   const effectiveDotless = resolveEffectiveDotlessSearch(dotlessSearch);
   const dotlessKey = effectiveDotless
     ? `dotless:${effectiveDotless.dotlessMatchMode}:${effectiveDotless.standaloneHamzaMode}:${effectiveDotless.profile.id}:${effectiveDotless.profile.hash || ''}`
     : 'dotted';
+  const detachedWawKey = includeDetachedWaw ? 'dw:1' : 'dw:0';
   const effectiveBoundaryMode: SearchBoundaryMode = boundaryMode ?? 'none';
   const classificationCache = new Map<string, MatchClassification>();
   const formBuckets = new Map<string, ClassifiedOccurrence[]>();
@@ -851,7 +869,7 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
     const termIndex = typeof match.termIndex === 'number' ? match.termIndex : 0;
     const matchBoundaryMode: SearchBoundaryMode =
       termBoundaryModes?.[termIndex] ?? effectiveBoundaryMode;
-    const cacheKey = `${dotlessKey}|${surfaceSpan.surfaceForm}|${match.matchedSlice}|${match.query}|${matchBoundaryMode}`;
+    const cacheKey = `${dotlessKey}|${detachedWawKey}|${surfaceSpan.surfaceForm}|${match.matchedSlice}|${match.query}|${matchBoundaryMode}`;
     let classification = classificationCache.get(cacheKey);
     if (!classification) {
       classification = classifyMatchWithEngine(
@@ -1007,6 +1025,7 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
           orthographicRules,
           mushafRasmRules,
           dotlessSearch,
+          includeDetachedWaw,
           isDetachedWawGroup: group.isDetachedWawGroup,
           detachedWawSlices: getDetachedWawGroupSlices(group),
         })

@@ -130,6 +130,7 @@ interface SearchResultsSidebarPanelProps {
   orthographicRules?: Partial<OrthographicRulesConfig>;
   mushafRasmRules?: Partial<MushafRasmRulesConfig>;
   dotlessSearch?: boolean | CentralDotlessSearchOptions;
+  includeDetachedWaw?: boolean;
   reading: QuranReading;
   searchScope: SearchScopeMode;
   onSearchScopeChange: (scope: SearchScopeMode) => void;
@@ -168,6 +169,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
   orthographicRules,
   mushafRasmRules,
   dotlessSearch,
+  includeDetachedWaw = false,
   reading,
   searchScope,
   onSearchScopeChange,
@@ -284,6 +286,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
         orthographicRules: activeOrthographicRules,
         mushafRasmRules: activeMushafRasmRules,
         dotlessSearch: activeDotlessSearch,
+        includeDetachedWaw,
         isDetachedWawGroup: group.isDetachedWawGroup,
         detachedWawSlices: getDetachedWawGroupSlices(group),
       })
@@ -295,6 +298,7 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
     activeOrthographicRules,
     activeMushafRasmRules,
     activeDotlessSearch,
+    includeDetachedWaw,
   ]);
 
   const orthoRulesSignature = useMemo(
