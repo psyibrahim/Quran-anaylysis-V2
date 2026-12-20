@@ -24,6 +24,13 @@ import {
   WordBreakdownGroupingMode,
   WordBreakdownOccurrence,
 } from '../utils/verseWordBreakdownEngine';
+import { useSafeQuranCorpus } from '../context/QuranCorpusContext';
+import { useSafeStatisticalStandards } from '../context/StatisticalStandardsContext';
+import { ExportMenu } from './export/ExportMenu';
+import {
+  buildVerseWordBreakdownExportPayload,
+  type ExportScopeOption,
+} from '../export';
 
 export interface ActiveVerseMergeCandidate {
   readonly raw: string;
@@ -193,6 +200,8 @@ export const VerseWordBreakdownModal: React.FC<VerseWordBreakdownModalProps> = (
   onUpdateExclusions,
   onOpenInReader,
 }) => {
+  const corpusCtx = useSafeQuranCorpus();
+  const standardsCtx = useSafeStatisticalStandards();
   const [activeQuery, setActiveQuery] = useState(initialQuery);
   const [draftQuery, setDraftQuery] = useState(initialQuery);
   const [focusedFormKey, setFocusedFormKey] = useState<string | null>(null);
@@ -413,6 +422,143 @@ export const VerseWordBreakdownModal: React.FC<VerseWordBreakdownModalProps> = (
   const hasAnyExclusion =
     excludedForms.size > 0 || excludedOccs.size > 0 || excludedRaws.size > 0;
 
+  const exportScopes = useMemo<ExportScopeOption[]>(() => {
+    const mushafMeta = corpusCtx?.activeMushaf
+      ? {
+          id: corpusCtx.activeMushaf,
+          name:
+            corpusCtx.activeMeta?.canonicalName ||
+            (corpusCtx.activeMushaf === 'madani' ? 'مصحف ورش' : 'مصحف حفص'),
+          riwayah: (corpusCtx.activeMushaf === 'madani' ? 'warsh' : 'hafs') as 'warsh' | 'hafs',
+        }
+      : undefined;
+    const standardMeta = standardsCtx?.activeProfile
+      ? { id: standardsCtx.activeProfile.id, name: standardsCtx.activeProfile.name }
+      : undefined;
+
+    const groupOccurrences = (occs: readonly WordBreakdownOccurrence[]) => {
+      const map = new Map<number, WordBreakdownOccurrence[]>();
+      for (const occ of occs) {
+        const list = map.get(occ.ayahNumber);
+        if (list) list.push(occ);
+        else map.set(occ.ayahNumber, [occ]);
+      }
+      return Array.from(map.entries()).map(([ayahNumber, list]) => {
+        let excludedCount = 0;
+        const matchedRaws: string[] = [];
+        for (const o of list) {
+          const isExcl =
+            excludedOccs.has(o.id) ||
+            excludedForms.has(o.normalizedKey) ||
+            excludedRaws.has(o.rawText);
+          if (isExcl) excludedCount++;
+          if (o.rawText && !matchedRaws.includes(o.rawText)) matchedRaws.push(o.rawText);
+        }
+        const activeCount = list.length - excludedCount;
+        const status =
+          activeCount === 0
+            ? 'مُقصى بالكامل'
+            : excludedCount > 0
+            ? 'مُقصى جزئياً'
+            : 'نشط';
+        return {
+          ayahNumber,
+          totalOccs: list.length,
+          activeOccs: activeCount,
+          excludedOccs: excludedCount,
+          status,
+          matchedRawForms: matchedRaws.join('، '),
+          ayahText: surahIndex.ayahTexts.get(ayahNumber) ?? '',
+        };
+      });
+    };
+
+    const allAyahRows = groupOccurrences(evaluation.allMatchedOccurrences);
+    const filteredAyahRows = focusedFormKey ? groupOccurrences(visibleOccurrences) : allAyahRows;
+
+    const formsRows = evaluation.forms.map((f) => {
+      const ayahSet = new Set(f.occurrences.map((o) => o.ayahNumber));
+      return {
+        key: f.key,
+        activeCount: f.count,
+        totalCount: f.totalCount,
+        ayahsCount: ayahSet.size,
+        isExcluded: excludedForms.has(f.key),
+        isFocused: focusedFormKey === f.key,
+      };
+    });
+
+    const rawFormsRows = evaluation.activeRawForms.map((rf) => ({
+      rawText: rf.rawText,
+      activeCount: rf.count,
+      totalCount: rf.totalCount,
+      isExcluded: excludedRaws.has(rf.rawText),
+    }));
+
+    const buildFor = (scope: 'filtered' | 'all') =>
+      buildVerseWordBreakdownExportPayload({
+        surahNumber,
+        surahName,
+        activeQuery,
+        groupingMode,
+        searchMode: searchState.searchMode,
+        focusedFormKey: scope === 'all' ? null : focusedFormKey,
+        activeCount: evaluation.activeCount,
+        totalCount: evaluation.totalCount,
+        activeFormsCount: evaluation.activeFormsCount,
+        totalFormsCount: evaluation.totalFormsCount,
+        activeAyahsCount,
+        forms: formsRows,
+        rawForms: rawFormsRows,
+        groupedAyahs: scope === 'all' ? allAyahRows : filteredAyahRows,
+        excludedFormKeys: Array.from(excludedForms),
+        excludedRawForms: Array.from(excludedRaws),
+        excludedOccurrenceIds: Array.from(excludedOccs),
+        totalAvailableAyahs: allAyahRows.length,
+        scope,
+        mushaf: mushafMeta,
+        statisticalStandard: standardMeta,
+      });
+
+    const options: ExportScopeOption[] = [];
+    if (focusedFormKey && filteredAyahRows.length < allAyahRows.length) {
+      options.push({
+        scope: 'filtered',
+        label: `الصيغة المركّز عليها (${filteredAyahRows.length} آية)`,
+        count: filteredAyahRows.length,
+        totalAvailableCount: allAyahRows.length,
+        description: `تصدير مواضع الصيغة «${focusedFormKey}» كاملة دون اقتطاع الصفحات`,
+        buildPayload: () => buildFor('filtered'),
+      });
+    }
+    options.push({
+      scope: 'all',
+      label: `جميع المواضع (${allAyahRows.length} آية)`,
+      count: allAyahRows.length,
+      totalAvailableCount: allAyahRows.length,
+      description: 'تصدير جميع الصيغ والرسوم القرآنية والمواضع مع سجل الإقصاءات النشطة',
+      buildPayload: () => buildFor('all'),
+    });
+    return options;
+  }, [
+    corpusCtx?.activeMushaf,
+    corpusCtx?.activeMeta?.canonicalName,
+    standardsCtx?.activeProfile,
+    surahNumber,
+    surahName,
+    surahIndex.ayahTexts,
+    activeQuery,
+    groupingMode,
+    searchState.searchMode,
+    focusedFormKey,
+    evaluation,
+    visibleOccurrences,
+    activeAyahsCount,
+    excludedForms,
+    excludedRaws,
+    excludedOccs,
+  ]);
+
   return (
     <Modal
       isOpen={isOpen}
@@ -447,14 +593,23 @@ export const VerseWordBreakdownModal: React.FC<VerseWordBreakdownModalProps> = (
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="إغلاق نافذة تفصيل الكلمة"
-          className="p-1.5 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#DED8C9]/50 dark:hover:bg-[#23302D] cursor-pointer shrink-0"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <ExportMenu
+            scopes={exportScopes}
+            buttonLabel="تصدير"
+            size="sm"
+            variant="secondary"
+            fileName={`تفصيل-${activeQuery}-سورة-${surahNumber}`}
+          />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="إغلاق نافذة تفصيل الكلمة"
+            className="p-1.5 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#DED8C9]/50 dark:hover:bg-[#23302D] cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       {/* محتوى النافذة */}

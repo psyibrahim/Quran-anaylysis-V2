@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { 
   BarChart, 
   Bar, 
@@ -21,10 +21,12 @@ import { ChartMidpointMarker } from './ChartMidpointMarker';
 import { ResearchCard } from './ui/ResearchCard';
 import { SectionHeader } from './ui/SectionHeader';
 import { SegmentedControl } from './ui/SegmentedControl';
+import type { SurahVerseLengthsExportSnapshot } from '../export';
 
 interface VerseLengthHistogramProps {
   surah: SurahData;
   ayahs?: QuranAyah[];
+  onExportStateChange?: (snapshot: SurahVerseLengthsExportSnapshot) => void;
 }
 
 interface LengthBin {
@@ -123,7 +125,8 @@ export function buildVerseLengthFallbackBins(
 
 export const VerseLengthHistogram: React.FC<VerseLengthHistogramProps> = ({
   surah,
-  ayahs = []
+  ayahs = [],
+  onExportStateChange
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
@@ -264,6 +267,23 @@ export const VerseLengthHistogram: React.FC<VerseLengthHistogramProps> = ({
 
     return bins;
   }, [verseLengths, effectiveMetricType, surah]);
+
+  useEffect(() => {
+    if (!onExportStateChange) return;
+    onExportStateChange({
+      metricType: effectiveMetricType,
+      viewMode,
+      unitLabel,
+      mean: stats.mean,
+      median: stats.median,
+      stdDev: stats.stdDev,
+      cv: stats.cv,
+      min: stats.min,
+      max: stats.max,
+      bins: binsData,
+      verseLengths,
+    });
+  }, [onExportStateChange, effectiveMetricType, viewMode, unitLabel, stats, binsData, verseLengths]);
 
   const metricOptions: Array<{ value: 'words' | 'analyticalUnits' | 'chars'; label: string }> = [
     { value: 'words', label: 'الكلمات القرآنية' },

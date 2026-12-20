@@ -46,6 +46,11 @@ import {
 } from '../utils/verseEndingsLevel1Engine';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { Modal } from './overlay/Modal';
+import { ExportMenu } from './export/ExportMenu';
+import {
+  buildRhymeVersesExportPayload,
+  type ExportScopeOption,
+} from '../export';
 
 export interface RhymeVersesModalProps {
   isOpen: boolean;
@@ -472,6 +477,96 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
     return raw.slice(0, 5);
   }, [rhymeValue, rhymeTitle]);
 
+  const exportScopes = useMemo<ExportScopeOption[]>(() => {
+    const makePayload = (scope: 'filtered' | 'all') => () => {
+      const source = scope === 'all' ? matchedAyahs : filteredAyahs;
+      return buildRhymeVersesExportPayload({
+        rhymeTitle,
+        rhymeValue,
+        rhymeType,
+        levelLabel,
+        effectiveScope,
+        scopeLabel,
+        surahNumber,
+        totalScopeVerses,
+        matchCount,
+        matchPercentage,
+        activeSubFilter: scope === 'all' ? 'الكل' : activeSubFilter,
+        selectedSurahFilter: scope === 'all' ? 'all' : selectedSurahFilter,
+        internalSearch: scope === 'all' ? '' : activeInternalSearch,
+        searchMode: unifiedSearch.searchMode,
+        subVariants,
+        corpusSurahCounts,
+        rows: source.map((item) => ({
+          surahNumber: item.surahNumber || surahNumber,
+          surahName: item.surahName || surahDisplayName,
+          ayahNumber: item.ayah.numberInSurah,
+          juz: item.ayah.juz,
+          page: item.ayah.page,
+          lastWord: item.lastWord,
+          rawLastWord: item.rawLastWord,
+          rhymeEnding: item.rhymeEnding,
+          rhymeLetter: item.rhymeLetter,
+          rhymeLetterName: item.rhymeLetterName,
+          harakah: item.harakah,
+          ruleBadge: item.ruleBadge,
+          textUthmani: item.ayah.textUthmani || item.ayah.textSimple || '',
+        })),
+        totalAvailableCount: matchedAyahs.length,
+        scope,
+        mushaf: {
+          id: activeMushaf,
+          name: mushafLabel,
+          riwayah: activeMushaf === 'madani' ? 'warsh' : 'hafs',
+        },
+      });
+    };
+
+    const isFiltered = filteredAyahs.length < matchedAyahs.length;
+    const opts: ExportScopeOption[] = [];
+    if (isFiltered) {
+      opts.push({
+        scope: 'filtered',
+        label: `الشواهد المصفّاة (${filteredAyahs.length})`,
+        count: filteredAyahs.length,
+        totalAvailableCount: matchedAyahs.length,
+        description: 'يصدّر جميع الآيات المطابقة للبحث والتفريع الحالي (دون اقتطاع الصفحات).',
+        buildPayload: makePayload('filtered'),
+      });
+    }
+    opts.push({
+      scope: 'all',
+      label: `جميع شواهد الفاصلة (${matchedAyahs.length})`,
+      count: matchedAyahs.length,
+      totalAvailableCount: matchedAyahs.length,
+      description: 'يصدّر كامل الآيات المطابقة للفاصلة في النطاق النشط مع جدول التفريعات وتوزيع السور.',
+      buildPayload: makePayload('all'),
+    });
+    return opts;
+  }, [
+    matchedAyahs,
+    filteredAyahs,
+    rhymeTitle,
+    rhymeValue,
+    rhymeType,
+    levelLabel,
+    effectiveScope,
+    scopeLabel,
+    surahNumber,
+    surahDisplayName,
+    totalScopeVerses,
+    matchCount,
+    matchPercentage,
+    activeSubFilter,
+    selectedSurahFilter,
+    activeInternalSearch,
+    unifiedSearch.searchMode,
+    subVariants,
+    corpusSurahCounts,
+    activeMushaf,
+    mushafLabel,
+  ]);
+
   const handleCopyAyah = (item: MatchedRhymeAyah) => {
     const ayah = item.ayah;
     const sName = item.surahName || surahDisplayName;
@@ -589,8 +684,16 @@ export const RhymeVersesModal: React.FC<RhymeVersesModalProps> = ({
           </div>
         </div>
 
-        {/* Utility Controls: Text Size Stepper + Close */}
+        {/* Utility Controls: Export + Text Size Stepper + Close */}
         <div className="flex items-center gap-1.5 shrink-0">
+          <ExportMenu
+            scopes={exportScopes}
+            defaultScope={filteredAyahs.length < matchedAyahs.length ? 'filtered' : 'all'}
+            buttonLabel="تصدير"
+            fileName={`شواهد_فاصلة_${rhymeValue || rhymeTitle}`}
+            variant="secondary"
+            size="sm"
+          />
           <div
             className={`flex items-center px-1 py-0.5 rounded-[6px] border ${
               isLight

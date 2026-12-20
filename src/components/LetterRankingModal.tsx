@@ -25,6 +25,11 @@ import { useSafeQuranCorpus } from '../context/QuranCorpusContext';
 import { useSafeStatisticalStandards } from '../context/StatisticalStandardsContext';
 import { isAnalyticalSplitActive } from '../utils/statisticalStandardsEngine';
 import { Modal } from './overlay/Modal';
+import { ExportMenu } from './export/ExportMenu';
+import {
+  buildLetterRankingExportPayload,
+  type ExportScopeOption,
+} from '../export';
 
 
 interface LetterRankingModalProps {
@@ -266,6 +271,145 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
     return list;
   }, [letter, surahs, metric, sortOrder, excludeZeroCount, typeFilter, searchQuery]);
 
+  const exportScopes = useMemo<ExportScopeOption[]>(() => {
+    if (!letter) return [];
+    const buildPayloadForScope = (scope: 'filtered' | 'all') => () => {
+      const sourceList =
+        scope === 'all'
+          ? [...surahs]
+              .map((s) => {
+                const count = s.letters?.plainCounts?.[letter] || 0;
+                const denom = s.letters?.totalLettersPlain || s.totalChars || 0;
+                const percentage =
+                  s.letters?.plainPercentages?.[letter] ??
+                  (denom > 0 ? Number(((count / denom) * 100).toFixed(2)) : 0);
+                return { surah: s, count, percentage };
+              })
+              .sort((a, b) => {
+                const diff =
+                  metric === 'count'
+                    ? sortOrder === 'desc'
+                      ? b.count - a.count
+                      : a.count - b.count
+                    : sortOrder === 'desc'
+                    ? b.percentage - a.percentage
+                    : a.percentage - b.percentage;
+                return diff !== 0 ? diff : a.surah.number - b.surah.number;
+              })
+          : rankedSurahs;
+
+      return buildLetterRankingExportPayload({
+        letter,
+        letterName,
+        metric,
+        sortOrder,
+        typeFilter: scope === 'all' ? 'all' : typeFilter,
+        excludeZeroCount: scope === 'all' ? false : excludeZeroCount,
+        searchQuery: scope === 'all' ? '' : searchQuery,
+        categoriesCount: letters.length,
+        isSplitActive,
+        totalOccurrences: letterStatsSummary.totalOccurrences,
+        presentCount: letterStatsSummary.presentCount,
+        zeroCount: letterStatsSummary.zeroCount,
+        maxCount: letterStatsSummary.maxCountItem.surah
+          ? {
+              surahName: letterStatsSummary.maxCountItem.surah.name,
+              count: letterStatsSummary.maxCountItem.count,
+              pct: letterStatsSummary.maxCountItem.pct,
+            }
+          : null,
+        minCount: letterStatsSummary.minCountItem.surah
+          ? {
+              surahName: letterStatsSummary.minCountItem.surah.name,
+              count: letterStatsSummary.minCountItem.count,
+              pct: letterStatsSummary.minCountItem.pct,
+              tiedCount: letterStatsSummary.minCountItem.tiedCount,
+            }
+          : null,
+        maxPct: letterStatsSummary.maxPctItem.surah
+          ? {
+              surahName: letterStatsSummary.maxPctItem.surah.name,
+              count: letterStatsSummary.maxPctItem.count,
+              pct: letterStatsSummary.maxPctItem.pct,
+            }
+          : null,
+        minPct: letterStatsSummary.minPctItem.surah
+          ? {
+              surahName: letterStatsSummary.minPctItem.surah.name,
+              count: letterStatsSummary.minPctItem.count,
+              pct: letterStatsSummary.minPctItem.pct,
+              tiedCount: letterStatsSummary.minPctItem.tiedCount,
+            }
+          : null,
+        zeroSurahs: letterStatsSummary.zeroSurahs.map((s) => ({
+          number: s.number,
+          name: s.name,
+          revelationType: s.isMeccan ? 'مكية' : 'مدنية',
+        })),
+        rankedSurahs: sourceList.map((item) => ({
+          surahNumber: item.surah.number,
+          surahName: item.surah.name,
+          revelationType: item.surah.isMeccan ? 'مكية' : 'مدنية',
+          count: item.count,
+          percentage: item.percentage,
+          totalLettersDenom: item.surah.letters?.totalLettersPlain || item.surah.totalChars || 0,
+          totalWords: item.surah.totalWords || 0,
+          totalAnalyticalUnits: item.surah.totalAnalyticalUnits ?? item.surah.totalWords ?? 0,
+        })),
+        totalAvailableCount: surahs.length,
+        scope,
+        mushaf: corpusCtx?.activeMushaf
+          ? {
+              id: corpusCtx.activeMushaf,
+              name: mushafLabel,
+              riwayah: corpusCtx.activeMushaf === 'madani' ? 'warsh' : 'hafs',
+            }
+          : undefined,
+        statisticalStandard: activeProfile
+          ? { id: activeProfile.id, name: activeProfile.name }
+          : undefined,
+      });
+    };
+
+    const isFiltered = rankedSurahs.length < surahs.length;
+    const options: ExportScopeOption[] = [];
+    if (isFiltered) {
+      options.push({
+        scope: 'filtered',
+        label: `النتائج المصفّاة (${rankedSurahs.length})`,
+        count: rankedSurahs.length,
+        totalAvailableCount: surahs.length,
+        description: 'يصدّر السور المطابقة للفلاتر والبحث والترتيب الحالي.',
+        buildPayload: buildPayloadForScope('filtered'),
+      });
+    }
+    options.push({
+      scope: 'all',
+      label: `جميع السور (${surahs.length})`,
+      count: surahs.length,
+      totalAvailableCount: surahs.length,
+      description: 'يصدّر جميع السور مرتبة بنفس المعيار واتجاه الفرز النشطين.',
+      buildPayload: buildPayloadForScope('all'),
+    });
+    return options;
+  }, [
+    letter,
+    letterName,
+    metric,
+    sortOrder,
+    typeFilter,
+    excludeZeroCount,
+    searchQuery,
+    letters.length,
+    isSplitActive,
+    letterStatsSummary,
+    rankedSurahs,
+    surahs,
+    corpusCtx?.activeMushaf,
+    mushafLabel,
+    activeProfile,
+  ]);
+
   return (
     <Modal
       isOpen={Boolean(letter)}
@@ -309,6 +453,14 @@ export const LetterRankingModal: React.FC<LetterRankingModalProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <ExportMenu
+              scopes={exportScopes}
+              defaultScope={rankedSurahs.length < surahs.length ? 'filtered' : 'all'}
+              buttonLabel="تصدير"
+              fileName={`ترتيب_السور_حرف_${letterName || letter || 'حرف'}`}
+              variant="secondary"
+              size="sm"
+            />
             {/* Quick jump to bottom button */}
             <button
               onClick={scrollToBottom}

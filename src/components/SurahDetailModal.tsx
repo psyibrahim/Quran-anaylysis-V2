@@ -55,6 +55,19 @@ import { SegmentedControl } from './ui/SegmentedControl';
 import { ResearchButton } from './ui/ResearchButton';
 import { LabDrawer } from './ui/ResearchLabShell';
 import { VerseNumberMedallion } from './ui/VerseNumberMedallion';
+import { ExportMenu } from './export/ExportMenu';
+import {
+  buildSurahDetailLettersExportPayload,
+  buildSurahVerseLettersExportPayload,
+  buildSurahVerseHeatmapExportPayload,
+  buildSurahDetailWordsExportPayload,
+  buildSurahDetailAyahsExportPayload,
+  buildSurahDetailGoldenExportPayload,
+  type ExportScopeOption,
+  type SurahVerseLettersExportSnapshot,
+  type SurahVerseHeatmapExportSnapshot,
+  type SurahVerseLengthsExportSnapshot,
+} from '../export';
 import {
   BarChart,
   Bar,
@@ -366,10 +379,18 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
   const [showMetricsStrip, setShowMetricsStrip] = useState<boolean>(false);
   const [showMetricConfig, setShowMetricConfig] = useState<boolean>(false);
 
-  // Always reset metrics strip to folded when navigating to or opening a surah
+  // Live snapshots emitted by child analysis views for exact export parity
+  const [verseLettersSnap, setVerseLettersSnap] = useState<SurahVerseLettersExportSnapshot | null>(null);
+  const [verseHeatmapSnap, setVerseHeatmapSnap] = useState<SurahVerseHeatmapExportSnapshot | null>(null);
+  const [verseLengthsSnap, setVerseLengthsSnap] = useState<SurahVerseLengthsExportSnapshot | null>(null);
+
+  // Always reset metrics strip to folded and clear stale snapshots when switching surahs
   useEffect(() => {
     setShowMetricsStrip(false);
     setShowMetricConfig(false);
+    setVerseLettersSnap(null);
+    setVerseHeatmapSnap(null);
+    setVerseLengthsSnap(null);
   }, [surah?.number]);
 
   // State for opening exclusively matching verses when clicking a word in top words
@@ -479,6 +500,218 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
     }
     return list;
   }, [surah, letterSortBy, activeLetters]);
+
+  const exportScopes = useMemo<ExportScopeOption[]>(() => {
+    if (!surah) return [];
+    const mushafMeta = {
+      id: activeMushaf,
+      name: activeMeta?.canonicalName || (activeMushaf === 'madani' ? 'مصحف ورش' : 'مصحف حفص'),
+      riwayah: (activeMushaf === 'madani' ? 'warsh' : 'hafs') as 'warsh' | 'hafs',
+    };
+    const standardMeta = activeProfile
+      ? { id: activeProfile.id, name: activeProfile.name }
+      : undefined;
+
+    if (activeTab === 'letters') {
+      const diacriticsRows = [
+        { label: 'فتحة ( َ )', count: surah.diacritics.fatha },
+        { label: 'ضمة ( ُ )', count: surah.diacritics.damma },
+        { label: 'كسرة ( ِ )', count: surah.diacritics.kasra },
+        { label: 'سكون ( ْ )', count: surah.diacritics.sukun },
+        { label: 'تنوين فتح ( ً )', count: surah.diacritics.tanweenFath },
+        { label: 'تنوين ضم ( ٌ )', count: surah.diacritics.tanweenDamm },
+        { label: 'تنوين كسر ( ٍ )', count: surah.diacritics.tanweenKasr },
+        { label: 'شدة ( ّ )', count: surah.diacritics.shaddah },
+        { label: 'مد / ألف خنجرية', count: surah.diacritics.maddah },
+      ];
+      return [
+        {
+          scope: 'all',
+          label: `بصمة الحروف والتشكيل (${lettersData.length} فئة)`,
+          count: lettersData.length,
+          totalAvailableCount: lettersData.length,
+          description: 'تصدير مقارنة الرسم المجرد والمشكّل وطبقة التشكيل والحروف الغائبة',
+          buildPayload: () =>
+            buildSurahDetailLettersExportPayload({
+              surahNumber: surah.number,
+              surahName: surah.name,
+              revelationType: surah.isMeccan ? 'مكية' : 'مدنية',
+              letterSortBy,
+              totalLettersPlain: surah.letters.totalLettersPlain,
+              totalLettersVocalized: surah.letters.totalLettersVocalized,
+              absentLetters: surah.letters?.absentLetters || [],
+              lettersRows: lettersData,
+              diacriticsTotal: surah.diacritics.total,
+              diacriticsRows,
+              mushaf: mushafMeta,
+              statisticalStandard: standardMeta,
+            }),
+        },
+      ];
+    }
+
+    if (activeTab === 'verse-letters') {
+      if (!verseLettersSnap) return [];
+      return [
+        {
+          scope: 'all',
+          label: `جميع الآيات (${verseLettersSnap.items.length})`,
+          count: verseLettersSnap.items.length,
+          totalAvailableCount: verseLettersSnap.totalAyahs,
+          description: 'تصدير توزيع الحرف عبر كامل آيات السورة دون اقتطاع المقاطع',
+          buildPayload: () =>
+            buildSurahVerseLettersExportPayload({
+              surahNumber: surah.number,
+              surahName: surah.name,
+              snapshot: verseLettersSnap,
+              mushaf: mushafMeta,
+              statisticalStandard: standardMeta,
+            }),
+        },
+      ];
+    }
+
+    if (activeTab === 'verse-heatmap') {
+      if (!verseHeatmapSnap) return [];
+      const isFiltered = verseHeatmapSnap.displayedItems.length < verseHeatmapSnap.allItems.length;
+      const opts: ExportScopeOption[] = [];
+      if (isFiltered) {
+        opts.push({
+          scope: 'filtered',
+          label: `الآيات المصفّاة (${verseHeatmapSnap.displayedItems.length})`,
+          count: verseHeatmapSnap.displayedItems.length,
+          totalAvailableCount: verseHeatmapSnap.totalVerses,
+          description: 'تصدير الآيات المطابقة لمستوى الكثافة الحالي والألفاظ المحورية',
+          buildPayload: () =>
+            buildSurahVerseHeatmapExportPayload({
+              surahNumber: surah.number,
+              surahName: surah.name,
+              snapshot: verseHeatmapSnap,
+              scope: 'filtered',
+              mushaf: mushafMeta,
+              statisticalStandard: standardMeta,
+            }),
+        });
+      }
+      opts.push({
+        scope: 'all',
+        label: `جميع الآيات (${verseHeatmapSnap.allItems.length})`,
+        count: verseHeatmapSnap.allItems.length,
+        totalAvailableCount: verseHeatmapSnap.totalVerses,
+        description: 'تصدير كامل آيات السورة ومقاييس الكثافة والألفاظ المحورية',
+        buildPayload: () =>
+          buildSurahVerseHeatmapExportPayload({
+            surahNumber: surah.number,
+            surahName: surah.name,
+            snapshot: verseHeatmapSnap,
+            scope: 'all',
+            mushaf: mushafMeta,
+            statisticalStandard: standardMeta,
+          }),
+      });
+      return opts;
+    }
+
+    if (activeTab === 'words') {
+      if (!surahLexicalResult) return [];
+      return [
+        {
+          scope: 'filtered',
+          label: `المعجم المعروض (${surahLexicalResult.topWords.length} كلمة)`,
+          count: surahLexicalResult.topWords.length,
+          totalAvailableCount: surahLexicalResult.uniqueFilteredWords,
+          description: 'تصدير الكلمات المعروضة ومؤشرات التنوع المعجمي والصيغ المدمجة',
+          buildPayload: () =>
+            buildSurahDetailWordsExportPayload({
+              surahNumber: surah.number,
+              surahName: surah.name,
+              normalizationLevel: effectiveNormLevel,
+              ttrCalculationMode: effectiveLexicalOptions.ttrCalculationMode,
+              splitUnitLabel,
+              displayTotalTokens: surahLexicalResult.displayTotalTokens,
+              displayUniqueWords: surahLexicalResult.displayUniqueWords,
+              activeTTR: surahLexicalResult.activeTTR,
+              guiraudIndex: surahLexicalResult.guiraudIndex,
+              herdanC: surahLexicalResult.herdanC,
+              avgWordLength: surah.avgWordLength,
+              totalOriginalTokens: surahLexicalResult.totalOriginalTokens,
+              totalFilteredTokens: surahLexicalResult.totalFilteredTokens,
+              uniqueFilteredWords: surahLexicalResult.uniqueFilteredWords,
+              excludedTokensCount: surahLexicalResult.excludedTokensCount,
+              topWordsLimit: effectiveLexicalOptions.topWordsCount,
+              topWords: surahLexicalResult.topWords,
+              mushaf: mushafMeta,
+              statisticalStandard: standardMeta,
+            }),
+        },
+      ];
+    }
+
+    if (activeTab === 'ayahs') {
+      const ayahCount = verseLengthsSnap?.verseLengths.length || surah.totalAyahs;
+      return [
+        {
+          scope: 'all',
+          label: `بصمة الآيات والقوافي (${ayahCount} آية)`,
+          count: ayahCount,
+          totalAvailableCount: surah.totalAyahs,
+          description: 'تصدير أقصر وأطول آية والمدرج التكراري وأطوال الآيات والفواصل',
+          buildPayload: () =>
+            buildSurahDetailAyahsExportPayload({
+              surahNumber: surah.number,
+              surahName: surah.name,
+              totalAyahs: surah.totalAyahs,
+              shortestAyah: surah.ayahs.shortestAyah,
+              longestAyah: surah.ayahs.longestAyah,
+              verseEndings: surah.ayahs?.verseEndings || [],
+              histogramSnapshot: verseLengthsSnap,
+              mushaf: mushafMeta,
+              statisticalStandard: standardMeta,
+            }),
+        },
+      ];
+    }
+
+    if (activeTab === 'golden') {
+      if (!goldenMetrics) return [];
+      return [
+        {
+          scope: 'all',
+          label: 'مؤشرات النسبة الذهبية (3 مستويات)',
+          count: 3,
+          totalAvailableCount: 3,
+          description: 'تصدير مواضع الاتزان الذهبي للآيات والكلمات والحروف والشواهد المحورية',
+          buildPayload: () =>
+            buildSurahDetailGoldenExportPayload({
+              surahNumber: surah.number,
+              surahName: surah.name,
+              goldenMetrics,
+              mushaf: mushafMeta,
+              statisticalStandard: standardMeta,
+            }),
+        },
+      ];
+    }
+
+    return [];
+  }, [
+    surah,
+    activeTab,
+    activeMushaf,
+    activeMeta?.canonicalName,
+    activeProfile,
+    letterSortBy,
+    lettersData,
+    verseLettersSnap,
+    verseHeatmapSnap,
+    surahLexicalResult,
+    effectiveNormLevel,
+    effectiveLexicalOptions.ttrCalculationMode,
+    effectiveLexicalOptions.topWordsCount,
+    splitUnitLabel,
+    verseLengthsSnap,
+    goldenMetrics,
+  ]);
 
   if (!surah) return null;
 
@@ -619,6 +852,15 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
 
         {/* Action Controls */}
         <div className="flex items-center gap-2 shrink-0">
+          {activeTab !== 'similarity' && exportScopes.length > 0 && (
+            <ExportMenu
+              scopes={exportScopes}
+              buttonLabel="تصدير التبويب"
+              size="sm"
+              variant="secondary"
+              fileName={`سورة-${surah.number}-${activeTab}`}
+            />
+          )}
           {onOpenInReader && (
             <ResearchButton
               id="read-surah-in-quran-btn"
@@ -1418,7 +1660,11 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
               </div>
 
               {/* Verse Length Distribution Histogram & Statistical Analysis Component */}
-              <VerseLengthHistogram surah={surah} ayahs={currentAyahs} />
+              <VerseLengthHistogram
+                surah={surah}
+                ayahs={currentAyahs}
+                onExportStateChange={setVerseLengthsSnap}
+              />
 
               {/* Verse Endings & Rhymes */}
               <ResearchCard padding="md" className="space-y-3">
@@ -1469,7 +1715,8 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
               <SurahVerseLetterDistribution 
                 ayahs={currentAyahs} 
                 surahName={surah.name} 
-                surahNumber={surah.number} 
+                surahNumber={surah.number}
+                onExportStateChange={setVerseLettersSnap}
               />
             </div>
           )}
@@ -1484,6 +1731,7 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
                 allSurahs={allSurahs}
                 onSelectSurah={onSelectSurah}
                 hideSurahSelector={true}
+                onExportStateChange={setVerseHeatmapSnap}
               />
             </div>
           )}

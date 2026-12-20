@@ -50,6 +50,11 @@ import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useSafeStatisticalStandards } from '../context/StatisticalStandardsContext';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { Modal } from './overlay/Modal';
+import { ExportMenu } from './export/ExportMenu';
+import {
+  buildWordVersesExportPayload,
+  type ExportScopeOption,
+} from '../export';
 
 const CLUSTER_MODAL_PAGE_SIZE = 30;
 
@@ -245,7 +250,7 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
-  const { activeMushaf } = useQuranCorpus();
+  const { activeMushaf, activeMeta } = useQuranCorpus();
   const safeStandards = useSafeStatisticalStandards();
 
   const effectiveProfile = activeProfile ?? safeStandards?.activeProfile ?? BASELINE_STANDARD_PROFILE;
@@ -454,6 +459,111 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
     }, 2000);
   };
 
+  const exportScopes = useMemo<ExportScopeOption[]>(() => {
+    const coveragePct =
+      totalSurahAyahs > 0
+        ? Number(((matchingAyahs.length / totalSurahAyahs) * 100).toFixed(1))
+        : 0;
+    const excludedNonMatching = Math.max(0, totalSurahAyahs - matchingAyahs.length);
+    const mushafMeta = {
+      id: activeMushaf,
+      name: activeMeta?.canonicalName || (activeMushaf === 'madani' ? 'مصحف ورش' : 'مصحف حفص'),
+      riwayah: (activeMushaf === 'madani' ? 'warsh' : 'hafs') as 'warsh' | 'hafs',
+    };
+    const standardMeta = effectiveProfile
+      ? { id: effectiveProfile.id, name: effectiveProfile.name }
+      : undefined;
+
+    const mapItems = (list: MatchedAyahResult[]) =>
+      list.map((item) => {
+        const ayah = item.ayah;
+        const matchedForms =
+          item.matchedUnits && item.matchedUnits.length > 0
+            ? Array.from(new Set(item.matchedUnits.map((u) => u.surface || u.clean).filter(Boolean))).join('، ')
+            : (() => {
+                const tokens = (ayah.textUthmani || ayah.textSimple || '').trim().split(/\s+/);
+                const forms = (item.matchedTokenIndices || [])
+                  .map((idx) => tokens[idx])
+                  .filter(Boolean);
+                return Array.from(new Set(forms)).join('، ');
+              })();
+        return {
+          surahNumber: ayah.surahNumber || surahNumber,
+          surahName: ayah.surahName || surahName,
+          ayahNumber: ayah.numberInSurah,
+          juz: ayah.juz || 0,
+          page: ayah.page || 0,
+          occurrencesCount: item.occurrencesCount,
+          matchedForms,
+          textUthmani: ayah.textUthmani,
+        };
+      });
+
+    const isFiltered =
+      displayedAyahs.length < matchingAyahs.length ||
+      Boolean(selectedVariantFilter) ||
+      Boolean(activeInternalSearch.trim());
+
+    const buildFor = (scope: 'filtered' | 'all') =>
+      buildWordVersesExportPayload({
+        word,
+        surahName,
+        surahNumber,
+        totalSurahAyahs,
+        totalOccurrences,
+        matchingAyahsCount: matchingAyahs.length,
+        coveragePercentage: coveragePct,
+        excludedNonMatchingCount: excludedNonMatching,
+        normalizationLevel: effectiveNormLevel,
+        searchMode: unifiedSearch.searchMode,
+        internalSearch: scope === 'all' ? '' : activeInternalSearch,
+        selectedVariantFilter: scope === 'all' ? null : selectedVariantFilter,
+        mergedVariants: actualMergedVariants,
+        rows: mapItems(scope === 'all' ? matchingAyahs : displayedAyahs),
+        totalAvailableCount: matchingAyahs.length,
+        scope,
+        mushaf: mushafMeta,
+        statisticalStandard: standardMeta,
+      });
+
+    const options: ExportScopeOption[] = [];
+    if (isFiltered) {
+      options.push({
+        scope: 'filtered',
+        label: `النتائج المصفّاة (${displayedAyahs.length})`,
+        count: displayedAyahs.length,
+        totalAvailableCount: matchingAyahs.length,
+        description: 'تصدير جميع الآيات المطابقة للفلاتر الحالية دون اقتطاع الصفحات',
+        buildPayload: () => buildFor('filtered'),
+      });
+    }
+    options.push({
+      scope: 'all',
+      label: `جميع الشواهد (${matchingAyahs.length})`,
+      count: matchingAyahs.length,
+      totalAvailableCount: matchingAyahs.length,
+      description: 'تصدير كامل الآيات الحاوية للفظ في هذا النطاق',
+      buildPayload: () => buildFor('all'),
+    });
+    return options;
+  }, [
+    word,
+    surahName,
+    surahNumber,
+    totalSurahAyahs,
+    totalOccurrences,
+    matchingAyahs,
+    displayedAyahs,
+    effectiveNormLevel,
+    unifiedSearch.searchMode,
+    activeInternalSearch,
+    selectedVariantFilter,
+    actualMergedVariants,
+    activeMushaf,
+    activeMeta?.canonicalName,
+    effectiveProfile,
+  ]);
+
   if (!isOpen) return null;
 
   const coveragePercentage = totalSurahAyahs > 0 
@@ -621,6 +731,14 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
                 <ZoomIn className="w-3.5 h-3.5" />
               </button>
             </div>
+
+            <ExportMenu
+              scopes={exportScopes}
+              buttonLabel="تصدير"
+              size="sm"
+              variant="secondary"
+              fileName={`شواهد-${word}-سورة-${surahNumber}`}
+            />
 
             <button
               type="button"
@@ -1155,6 +1273,14 @@ export const WordVersesModal: React.FC<WordVersesModalProps> = ({
                     </>
                   )}
                 </button>
+
+                <ExportMenu
+                  scopes={exportScopes}
+                  buttonLabel="تصدير"
+                  size="sm"
+                  variant="secondary"
+                  fileName={`شواهد-${word}-سورة-${surahNumber}`}
+                />
 
                 {/* Close Button */}
                 <button

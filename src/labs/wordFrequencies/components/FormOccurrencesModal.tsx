@@ -13,6 +13,11 @@ import {
 } from '../sessionExclusions';
 import { Riwayah, WordFrequencyRepository, WordOccurrence } from '../types';
 import { computeMergedSearchSpansCount, SearchSpanItem } from '../wordFamilyGrouping';
+import { ExportMenu } from '../../../components/export/ExportMenu';
+import {
+  buildFormOccurrencesExportPayload,
+  type ExportScopeOption,
+} from '../../../export';
 
 export interface FormOccurrencesModalProps {
   isOpen: boolean;
@@ -442,6 +447,120 @@ export const FormOccurrencesModal: React.FC<FormOccurrencesModalProps> = ({
     onClearExcludedSpanIds || onClearExcludedOccurrences || onRestoreAllInScope
   );
 
+  const exportScopes = useMemo<ExportScopeOption[]>(() => {
+    const buildPayload = () => {
+      const breakdownRows: Array<{
+        rowType: 'صيغة' | 'لفظ قرآني';
+        parentKey: string;
+        label: string;
+        activeCount: number;
+        totalCount: number;
+        ayahsCount: number | null;
+        sharePercent: number;
+        status: string;
+      }> = [];
+
+      if (breakdown && breakdown.forms.length > 0) {
+        for (const form of breakdown.forms) {
+          const partial = !form.isKeyExcluded && form.activeCount < form.totalCount;
+          breakdownRows.push({
+            rowType: 'صيغة',
+            parentKey: form.key,
+            label: form.key,
+            activeCount: form.activeCount,
+            totalCount: form.totalCount,
+            ayahsCount: form.ayahsCount,
+            sharePercent: form.sharePercent,
+            status: form.isKeyExcluded ? 'مُقصى' : partial ? 'إقصاء جزئي' : 'نشط',
+          });
+          const showWords =
+            form.words.length > 1 || (form.words.length === 1 && form.words[0].rawText !== form.key);
+          if (showWords) {
+            for (const w of form.words) {
+              breakdownRows.push({
+                rowType: 'لفظ قرآني',
+                parentKey: form.key,
+                label: w.rawText,
+                activeCount: w.activeCount,
+                totalCount: w.totalCount,
+                ayahsCount: null,
+                sharePercent: w.sharePercent,
+                status: w.isExcluded
+                  ? w.isKeyExcluded && !w.isRawFormExcluded
+                    ? 'مُقصى ضمن الصيغة'
+                    : 'مُقصى'
+                  : 'نشط',
+              });
+            }
+          }
+        }
+      }
+
+      const ayahRows = groupedAyahs.map((item) => {
+        const ayahData = ayahLookup.get(item.key);
+        const resolvedSurahName =
+          surahNamesMap.get(item.surah) || ayahData?.surahName || `سورة ${item.surah}`;
+        const excludedCount = Math.max(0, item.totalCount - item.activeCount);
+        const status =
+          item.totalCount > 0 && item.activeCount === 0
+            ? 'مُقصى'
+            : excludedCount > 0
+            ? 'إقصاء جزئي'
+            : 'نشط';
+        return {
+          surahNumber: item.surah,
+          surahName: resolvedSurahName,
+          ayahNumber: item.ayah,
+          activeCount: item.activeCount,
+          totalCount: item.totalCount,
+          excludedCount,
+          status,
+          textUthmani: ayahData?.textUthmani || '',
+        };
+      });
+
+      return buildFormOccurrencesExportPayload({
+        title,
+        riwayah,
+        isSpanMode,
+        totalItemsCount,
+        activeOccurrencesCount,
+        activeAyahsCount,
+        totalAyahsCount: groupedAyahs.length,
+        breakdownRows,
+        ayahRows,
+        scope: 'all',
+        mushaf: {
+          id: riwayah === 'warsh' ? 'madani' : 'kufi',
+          name: riwayah === 'warsh' ? 'المصحف المدني (ورش)' : 'المصحف الكوفي (حفص)',
+          riwayah,
+        },
+      });
+    };
+
+    return [
+      {
+        scope: 'all',
+        label: `جميع المواضع والآيات (${groupedAyahs.length})`,
+        count: groupedAyahs.length,
+        totalAvailableCount: groupedAyahs.length,
+        description: 'يصدّر جدول الصيغ والكلمات كاملًا مع جميع الآيات المطابقة دون اقتطاع الصفحات.',
+        buildPayload,
+      },
+    ];
+  }, [
+    breakdown,
+    groupedAyahs,
+    ayahLookup,
+    surahNamesMap,
+    title,
+    riwayah,
+    isSpanMode,
+    totalItemsCount,
+    activeOccurrencesCount,
+    activeAyahsCount,
+  ]);
+
   return (
     <Modal
       isOpen={isOpen}
@@ -475,14 +594,24 @@ export const FormOccurrencesModal: React.FC<FormOccurrencesModalProps> = ({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="إغلاق نافذة المواضع"
-          className="p-1.5 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#DED8C9]/50 dark:hover:bg-[#23302D] cursor-pointer shrink-0"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <ExportMenu
+            scopes={exportScopes}
+            defaultScope="all"
+            buttonLabel="تصدير"
+            fileName={`مواضع_${title}`}
+            variant="secondary"
+            size="sm"
+          />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="إغلاق نافذة المواضع"
+            className="p-1.5 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:bg-[#DED8C9]/50 dark:hover:bg-[#23302D] cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       {/* محتوى النافذة: جدول الصيغ والكلمات + قائمة الآيات */}

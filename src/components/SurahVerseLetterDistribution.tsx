@@ -26,11 +26,13 @@ import { ResearchCard } from './ui/ResearchCard';
 import { SectionHeader } from './ui/SectionHeader';
 import { SegmentedControl } from './ui/SegmentedControl';
 import { VerseNumberMedallion } from './ui/VerseNumberMedallion';
+import type { SurahVerseLettersExportSnapshot } from '../export';
 
 interface SurahVerseLetterDistributionProps {
   ayahs: QuranAyah[];
   surahName: string;
   surahNumber: number;
+  onExportStateChange?: (snapshot: SurahVerseLettersExportSnapshot) => void;
 }
 
 const DEFAULT_ARABIC_LETTERS = [
@@ -43,7 +45,8 @@ const DEFAULT_ARABIC_LETTERS = [
 export const SurahVerseLetterDistribution: React.FC<SurahVerseLetterDistributionProps> = ({
   ayahs,
   surahName,
-  surahNumber
+  surahNumber,
+  onExportStateChange
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
@@ -69,6 +72,32 @@ export const SurahVerseLetterDistribution: React.FC<SurahVerseLetterDistribution
   const analysis = useMemo(() => {
     return analyzeVerseLetterDistribution(ayahs, selectedLetter, sortBy, activeProfile);
   }, [ayahs, selectedLetter, sortBy, activeProfile]);
+
+  useEffect(() => {
+    if (!onExportStateChange) return;
+    onExportStateChange({
+      selectedLetter,
+      letterLabel: selectedLetter === 'ALL' ? 'الكل (كثافة الآية)' : `حرف «${selectedLetter}»`,
+      sortBy,
+      totalOccurrences: analysis.totalOccurrences,
+      versesWithLetter: analysis.versesWithLetter,
+      versesWithoutLetter: analysis.versesWithoutLetter,
+      maxOccurrenceInSingleVerse: analysis.maxOccurrenceInSingleVerse,
+      peakVerseNumber: analysis.peakVerseNumber,
+      averagePerVerse: analysis.averagePerVerse,
+      totalAyahs: ayahs.length,
+      items: analysis.items.map((item) => ({
+        verseNumber: item.verseNumber,
+        letterCount: item.letterCount,
+        totalLettersInVerse: item.totalLettersInVerse,
+        wordCount: item.wordCount,
+        analyticalUnitCount: item.analyticalUnitCount,
+        densityPercentage: item.densityPercentage,
+        textUthmani: item.textUthmani,
+        isPeak: item.isPeak,
+      })),
+    });
+  }, [onExportStateChange, analysis, selectedLetter, sortBy, ayahs.length]);
 
   // For long surahs (> 60 ayahs), paginate into 50-ayah segments when ordered sequentially
   const pageSize = 50;

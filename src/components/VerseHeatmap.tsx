@@ -42,6 +42,7 @@ import { SectionHeader } from './ui/SectionHeader';
 import { SegmentedControl } from './ui/SegmentedControl';
 import { ResearchButton } from './ui/ResearchButton';
 import { VerseNumberMedallion } from './ui/VerseNumberMedallion';
+import type { SurahVerseHeatmapExportSnapshot } from '../export';
 
 export interface VerseHeatmapProps {
   surah?: SurahData;
@@ -51,6 +52,7 @@ export interface VerseHeatmapProps {
   onSelectSurah?: (surah: SurahData) => void;
   allSurahs?: SurahData[];
   hideSurahSelector?: boolean;
+  onExportStateChange?: (snapshot: SurahVerseHeatmapExportSnapshot) => void;
 }
 
 export interface HeatmapPaletteStop {
@@ -151,7 +153,8 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
   onOpenInReader,
   onSelectSurah,
   allSurahs: propAllSurahs,
-  hideSurahSelector = false
+  hideSurahSelector = false,
+  onExportStateChange,
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
@@ -436,6 +439,49 @@ export const VerseHeatmap: React.FC<VerseHeatmapProps> = ({
   const currentMetricDef = useMemo(() => {
     return METRIC_OPTIONS.find(m => m.key === metricKey) || METRIC_OPTIONS[0];
   }, [metricKey, isSplitActive, isWawConjunction]);
+
+  useEffect(() => {
+    if (!onExportStateChange) return;
+    const mapItem = (it: VerseHeatmapItem) => ({
+      verseNumber: it.verseNumber,
+      juz: it.juz,
+      page: it.page,
+      metricValue: it.metricValue,
+      normalizedScore: it.normalizedScore,
+      intensityTier: it.intensityTier,
+      rankInSurah: it.rankInSurah,
+      percentile: it.percentile,
+      wordCount: it.wordCount,
+      analyticalUnitCount: it.analyticalUnitCount,
+      charCount: it.charCount,
+      lexicalDensity: it.lexicalDensity,
+      frequencyScore: it.frequencyScore,
+      avgFrequencyScore: it.avgFrequencyScore,
+      uniqueWordsCount: it.uniqueWordsCount,
+      topKeywordsCount: it.topKeywordsCount,
+      rareWordsCount: it.rareWordsCount,
+      textUthmani: it.textUthmani,
+    });
+    onExportStateChange({
+      metricKey,
+      metricLabel: currentMetricDef.label,
+      filterTier,
+      sortOrder,
+      totalVerses: analysis.totalVerses,
+      totalWords: analysis.totalWords,
+      totalAnalyticalUnits: analysis.totalAnalyticalUnits,
+      uniqueVocabularyCount: analysis.uniqueVocabularyCount,
+      minVal: analysis.minVal,
+      maxVal: analysis.maxVal,
+      avgVal: analysis.avgVal,
+      stdDev: analysis.stdDev,
+      peakVerseNumber: analysis.peakVerseNumber,
+      lowestVerseNumber: analysis.lowestVerseNumber,
+      topKeywords: analysis.topKeywords,
+      allItems: analysis.items.map(mapItem),
+      displayedItems: displayedItems.map(mapItem),
+    });
+  }, [onExportStateChange, analysis, displayedItems, metricKey, currentMetricDef.label, filterTier, sortOrder]);
 
   const activePaletteDef = useMemo(() => {
     return HEATMAP_PALETTES[palette] || HEATMAP_PALETTES.emerald;
