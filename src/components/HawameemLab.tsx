@@ -1,8 +1,4 @@
-import React, { useState, useMemo } from 'react';
-import {
-  Download,
-  Printer
-} from 'lucide-react';
+import React, { useMemo } from 'react';
 import { SurahData, LetterStatsData } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
@@ -15,6 +11,11 @@ import { HawameemHeatmap } from './HawameemHeatmap';
 import { HawameemCharts } from './HawameemCharts';
 import { HawameemMatrix } from './HawameemMatrix';
 import { HawameemOpenings } from './HawameemOpenings';
+import { ExportMenu } from './export/ExportMenu';
+import {
+  buildHawameemExportPayload,
+  type ExportScopeOption,
+} from '../export';
 import { ARABIC_LETTERS } from '../utils/arabic';
 
 interface HawameemLabProps {
@@ -38,11 +39,11 @@ const HawameemLabComponent: React.FC<HawameemLabProps> = ({
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
-  const { activeMushaf } = useQuranCorpus();
+  const { activeMushaf, activeMeta } = useQuranCorpus();
   const { activeProfile } = useStatisticalStandards();
   const useAnalyticalWords = isAnalyticalSplitActive(activeProfile);
 
-  const activeSubTab = view;
+  const activeSubTab: HawameemSubTab = (view as HawameemSubTab) || 'heatmap';
 
   const activeLetters = useMemo(() => {
     if (letterStats?.letters && letterStats.letters.length > 0) {
@@ -57,48 +58,46 @@ const HawameemLabComponent: React.FC<HawameemLabProps> = ({
     return computeHawameemReport(surahs, letterStats, useAnalyticalWords);
   }, [surahs, letterStats, useAnalyticalWords]);
 
-  // CSV Export for Hawameem
-  const handleExportCSV = () => {
-    const headers = [
-      'SurahNumber', 'SurahName', 'Verses', 'Words', 'Chars', 
-      'VocabDiversity', 'HaCount', 'HaPct', 'MeemCount', 'MeemPct', 'HaPlusMeemCount', 'HaPlusMeemPct',
-      ...activeLetters.map(c => `Letter_${c}`)
-    ];
+  const exportMushafMeta = useMemo(
+    () => ({
+      id: activeMushaf,
+      name: activeMeta?.name || (activeMushaf === 'madani' ? 'المصحف المدني' : 'المصحف الكوفي'),
+      riwayah: activeMeta?.riwayah,
+    }),
+    [activeMushaf, activeMeta?.name, activeMeta?.riwayah]
+  );
 
-    const rows = report.surahs.map(s => {
-      const lStat = report.hawameemLettersStats.find(x => x.surahNumber === s.number);
-      const row = [
-        s.number,
-        `"${s.name}"`,
-        s.totalAyahs,
-        s.totalWords,
-        s.totalChars,
-        s.vocabularyDiversity.toFixed(2),
-        lStat?.haCount || 0,
-        lStat?.haPercentage || 0,
-        lStat?.meemCount || 0,
-        lStat?.meemPercentage || 0,
-        lStat?.haPlusMeemCount || 0,
-        lStat?.haPlusMeemPercentage || 0,
-        ...activeLetters.map(c => lStat?.letterCounts[c] || 0)
-      ];
-      return row.join(',');
-    });
+  const exportStandardMeta = useMemo(
+    () => ({
+      id: activeProfile.id,
+      name: activeProfile.name,
+      hash: activeProfile.hash,
+    }),
+    [activeProfile.id, activeProfile.name, activeProfile.hash]
+  );
 
-    const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `hawameem_statistical_report_${activeMushaf}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
-  const handlePrint = () => {
-    window.print();
-  };
+  const exportScopes = useMemo<ExportScopeOption[]>(
+    () => [
+      {
+        scope: 'all',
+        label: 'كامل بيانات سور الحواميم السبع',
+        count: report.surahs.length,
+        totalAvailableCount: report.surahs.length,
+        description: 'يشمل الإحصاءات، الحروف، الانحرافات، مصفوفة التشابه (7×7)، القوافي، والفواتح بنصها الكامل.',
+        buildPayload: () =>
+          buildHawameemExportPayload({
+            report,
+            letterStats,
+            activeLetters,
+            activeSubTab,
+            useAnalyticalWords,
+            mushaf: exportMushafMeta,
+            statisticalStandard: exportStandardMeta,
+          }),
+      },
+    ],
+    [report, letterStats, activeLetters, activeSubTab, useAnalyticalWords, exportMushafMeta, exportStandardMeta]
+  );
 
   return (
     <div className="space-y-6 animate-fadeIn pb-12">
@@ -125,24 +124,15 @@ const HawameemLabComponent: React.FC<HawameemLabProps> = ({
 
           {/* Action Tools */}
           <div className="flex items-center gap-2 self-end lg:self-center">
-            <button
-              type="button"
-              onClick={handleExportCSV}
-              className="px-3 py-1.5 rounded-[6px] text-xs font-sans-arabic font-medium border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] hover:bg-[#F3EFE3] dark:bg-[#172322] dark:hover:bg-[#1E2D2C] text-[#0F1419] dark:text-[#F4F0E7] flex items-center gap-1.5 cursor-pointer transition-colors"
-              title="تصدير بيانات الحواميم إلى ملف CSV"
-            >
-              <Download className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A]" />
-              تصدير CSV
-            </button>
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="px-3 py-1.5 rounded-[6px] text-xs font-sans-arabic font-medium border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] hover:bg-[#F3EFE3] dark:bg-[#172322] dark:hover:bg-[#1E2D2C] text-[#0F1419] dark:text-[#F4F0E7] flex items-center gap-1.5 cursor-pointer transition-colors"
-              title="طباعة التقرير"
-            >
-              <Printer className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A]" />
-              طباعة
-            </button>
+            <ExportMenu
+              scopes={exportScopes}
+              defaultScope="all"
+              buttonLabel="تصدير النتائج"
+              fileName={`hawameem_${activeMushaf}`}
+              disabled={report.surahs.length === 0}
+              variant="secondary"
+              size="sm"
+            />
           </div>
         </div>
 

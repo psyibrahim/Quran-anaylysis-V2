@@ -12,7 +12,6 @@ import {
   Percent,
   ListOrdered,
   BookOpen,
-  Download,
   BarChart3,
   LayoutGrid,
   LayoutList,
@@ -29,8 +28,14 @@ import { LetterRankingModal } from './LetterRankingModal';
 import { CumulativeLetterDistribution } from './CumulativeLetterDistribution';
 import { PhoneticRadarAnalysis } from './PhoneticRadarAnalysis';
 import { LetterComparisonBarChart } from './LetterComparisonBarChart';
-import { exportLetterMatrixToCSV, exportDiacriticsMatrixToCSV } from '../utils/exportData';
 import { DiacriticsLab } from './DiacriticsLab';
+import { ExportMenu } from './export/ExportMenu';
+import {
+  buildLettersExtremesExportPayload,
+  buildLettersHeatmapExportPayload,
+  type ExportScopeOption,
+  type LetterExtremeStatItem,
+} from '../export';
 import { formatSurahName, NOORANI_LETTERS_SET, formatStatValue } from '../utils/arabic';
 import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { getHeatmapColorByPercentage, getHeatmapColorByRatio, getHeatmapStops } from '../design/heatmapPalette';
@@ -87,7 +92,7 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
   const [alphabetMetric, setAlphabetMetric] = useState<'count' | 'percentage'>('count');
   const [alphabetViewMode, setAlphabetViewMode] = useState<'cards' | 'table'>('cards');
   const [alphabetPresenceFilter, setAlphabetPresenceFilter] = useState<'all' | 'present' | 'absent'>('all');
-  const { corpus, activeMushaf } = useQuranCorpus();
+  const { corpus, activeMushaf, activeMeta } = useQuranCorpus();
   const [alphabetQuickLetter, setAlphabetQuickLetter] = useState<string | null>(null);
   const [alphabetTierFilter, setAlphabetTierFilter] = useState<number | null>(null);
   const [showAhzabComparison, setShowAhzabComparison] = useState<boolean>(false);
@@ -447,6 +452,255 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
     };
   }, [activeSubTab, letters, dynamicLetterStats, ahzabLetterStats, alphabetMetric, isLight]);
 
+  // Single source of truth for alphabet extremes filtering (shared by UI count, table, and export)
+  const filteredAlphabetLetters = useMemo(() => {
+    if (activeSubTab !== 'alphabet') return [];
+    const trimmedSearch = alphabetSearch.trim();
+    const isInvalidSearch = trimmedSearch ? parseSearchQuery(alphabetSearch).kind === 'invalid' : false;
+    const engine = trimmedSearch && !isInvalidSearch ? getSharedSearchEngine() : null;
+
+    return sortedLetters.filter((l) => {
+      const name = letterStats.letterNames[l] || l;
+      if (trimmedSearch) {
+        if (isInvalidSearch) return false;
+        if (
+          !engine!.isTextMatch(l, alphabetSearch, { mode: 'orthographic', dotlessSearch: false }) &&
+          !engine!.isTextMatch(name, alphabetSearch, { mode: 'orthographic', dotlessSearch: false })
+        ) {
+          return false;
+        }
+      }
+      if (alphabetQuickLetter && l !== alphabetQuickLetter) return false;
+      const stat = dynamicLetterStats[l];
+      if (!stat) return false;
+      if (alphabetPresenceFilter === 'present' && stat.surahsWithZero.length > 0) return false;
+      if (alphabetPresenceFilter === 'absent' && stat.surahsWithZero.length === 0) return false;
+      if (alphabetTierFilter !== null) {
+        if (alphabetTierFilter === 0) {
+          if (stat.surahsWithZero.length === 0) return false;
+        } else {
+          const stop = alphabetMetric === 'count'
+            ? getHeatmapColorByRatio(stat.maxCountSurah.count / 4011, isLight)
+            : getHeatmapColorByPercentage(stat.maxPctSurah.percentage, isLight);
+          if (stop.level !== alphabetTierFilter) return false;
+        }
+      }
+      return true;
+    });
+  }, [
+    activeSubTab,
+    sortedLetters,
+    letterStats.letterNames,
+    alphabetSearch,
+    alphabetQuickLetter,
+    dynamicLetterStats,
+    alphabetPresenceFilter,
+    alphabetTierFilter,
+    alphabetMetric,
+    isLight,
+  ]);
+
+  const exportMushafMeta = useMemo(
+    () => ({
+      id: activeMushaf,
+      name: activeMeta?.name || (activeMushaf === 'madani' ? 'المصحف المدني' : 'المصحف الكوفي'),
+      riwayah: activeMeta?.riwayah,
+    }),
+    [activeMushaf, activeMeta?.name, activeMeta?.riwayah]
+  );
+
+  const exportStandardMeta = useMemo(
+    () => ({
+      id: activeProfile.id,
+      name: activeProfile.name,
+      hash: activeProfile.hash,
+    }),
+    [activeProfile.id, activeProfile.name, activeProfile.hash]
+  );
+
+  const mergedLetterNames = useMemo(() => {
+    const names: Record<string, string> = { ...letterStats.letterNames };
+    for (const [k, v] of Object.entries(categoryNameMap)) {
+      if (typeof v === 'string' && v) names[k] = v;
+    }
+    return names;
+  }, [letterStats.letterNames, categoryNameMap]);
+
+  const hasHeatmapFilters = heatmapFilter !== 'all' || heatmapSortLetter !== null;
+  const hasAlphabetFilters =
+    alphabetSearch.trim().length > 0 ||
+    alphabetQuickLetter !== null ||
+    alphabetPresenceFilter !== 'all' ||
+    alphabetTierFilter !== null;
+
+  const alphabetSortLabel = useMemo(() => {
+    switch (alphabetSortOrder) {
+      case 'hijai': return 'هجائي';
+      case 'abjadi': return 'أبجدي مشرقي';
+      case 'abjadi_maghrebi': return 'أبجدي مغربي';
+      case 'noorani_frequency': return 'النورانية ثم التكرار';
+      case 'frequency_desc': return 'الأكثر شيوعاً تنازلياً';
+      case 'frequency_asc': return 'الأقل شيوعاً تصاعدياً';
+      case 'phonetic': return 'صوتي (الخليل بن أحمد)';
+      default: return alphabetSortOrder;
+    }
+  }, [alphabetSortOrder]);
+
+  const exportScopes = useMemo<ExportScopeOption[]>(() => {
+    if (activeSubTab === 'diacritics' || activeSubTab === 'phonetics') {
+      return [];
+    }
+
+    if (activeSubTab === 'alphabet') {
+      const buildExtremes = (syms: string[], scope: ExportScopeOption['scope']) => {
+        const items: LetterExtremeStatItem[] = syms
+          .map((l) => dynamicLetterStats[l])
+          .filter(Boolean);
+        return buildLettersExtremesExportPayload({
+          items,
+          letterStats,
+          totalAvailableCount: sortedLetters.length,
+          scope,
+          grandTotalLetters: alphabetSummary?.grandTotalLetters || 0,
+          mushaf: exportMushafMeta,
+          statisticalStandard: exportStandardMeta,
+          alphabetSortOrder: alphabetSortLabel,
+          metric: alphabetMetric,
+          presenceFilter: scope === 'all' ? 'all' : alphabetPresenceFilter,
+          tierFilter: scope === 'all' ? null : alphabetTierFilter,
+          searchQuery: scope === 'all' ? undefined : alphabetSearch,
+        });
+      };
+
+      const list: ExportScopeOption[] = [];
+      if (hasAlphabetFilters) {
+        list.push({
+          scope: 'filtered',
+          label: 'الحروف المطابقة للتصفية الحالية',
+          count: filteredAlphabetLetters.length,
+          totalAvailableCount: sortedLetters.length,
+          buildPayload: () => buildExtremes(filteredAlphabetLetters, 'filtered'),
+        });
+      }
+      list.push({
+        scope: 'all',
+        label: `جميع الفئات (${sortedLetters.length})`,
+        count: sortedLetters.length,
+        totalAvailableCount: sortedLetters.length,
+        buildPayload: () => buildExtremes(sortedLetters, 'all'),
+      });
+      return list;
+    }
+
+    // Heatmap tab (respects active filter, sort letter, and metric)
+    if (activeSubTab === 'heatmap') {
+      const buildHeatmap = (rows: SurahData[], scope: ExportScopeOption['scope']) =>
+        buildLettersHeatmapExportPayload({
+          surahs: rows,
+          totalAvailableCount: surahs.length,
+          scope,
+          letters: sortedLetters,
+          letterNames: mergedLetterNames,
+          metric: heatmapMetric,
+          mushaf: exportMushafMeta,
+          statisticalStandard: exportStandardMeta,
+          revelationFilter: scope === 'all' ? 'all' : heatmapFilter,
+          sortLetter: scope === 'all' ? null : heatmapSortLetter,
+          alphabetSortOrder: alphabetSortLabel,
+          subView: 'heatmap',
+        });
+
+      const list: ExportScopeOption[] = [];
+      if (hasHeatmapFilters) {
+        list.push({
+          scope: 'filtered',
+          label: 'السور المطابقة للتصفية والفرز',
+          count: heatmapSurahs.length,
+          totalAvailableCount: surahs.length,
+          buildPayload: () => buildHeatmap(heatmapSurahs, 'filtered'),
+        });
+      }
+      list.push({
+        scope: 'all',
+        label: `جميع السور (${surahs.length})`,
+        count: surahs.length,
+        totalAvailableCount: surahs.length,
+        buildPayload: () => buildHeatmap(surahs, 'all'),
+      });
+      return list;
+    }
+
+    // Comparator & Cumulative tabs: honestly export the full 114-surah letters matrix under active standard & mushaf
+    return [
+      {
+        scope: 'all',
+        label: `مصفوفة الحروف الكاملة (${surahs.length}×${sortedLetters.length})`,
+        count: surahs.length,
+        totalAvailableCount: surahs.length,
+        buildPayload: () =>
+          buildLettersHeatmapExportPayload({
+            surahs,
+            totalAvailableCount: surahs.length,
+            scope: 'all',
+            letters: sortedLetters,
+            letterNames: mergedLetterNames,
+            metric: heatmapMetric,
+            mushaf: exportMushafMeta,
+            statisticalStandard: exportStandardMeta,
+            revelationFilter: 'all',
+            sortLetter: null,
+            alphabetSortOrder: alphabetSortLabel,
+            subView: `${activeSubTab}-matrix`,
+          }),
+      },
+    ];
+  }, [
+    activeSubTab,
+    dynamicLetterStats,
+    letterStats,
+    sortedLetters,
+    alphabetSummary?.grandTotalLetters,
+    exportMushafMeta,
+    exportStandardMeta,
+    alphabetSortLabel,
+    alphabetMetric,
+    alphabetPresenceFilter,
+    alphabetTierFilter,
+    alphabetSearch,
+    hasAlphabetFilters,
+    filteredAlphabetLetters,
+    surahs,
+    mergedLetterNames,
+    heatmapMetric,
+    heatmapFilter,
+    heatmapSortLetter,
+    hasHeatmapFilters,
+    heatmapSurahs,
+  ]);
+
+  const exportDefaultScope: ExportScopeOption['scope'] =
+    activeSubTab === 'alphabet'
+      ? hasAlphabetFilters
+        ? 'filtered'
+        : 'all'
+      : activeSubTab === 'heatmap'
+      ? hasHeatmapFilters
+        ? 'filtered'
+        : 'all'
+      : 'all';
+
+  const exportButtonLabel =
+    activeSubTab === 'alphabet'
+      ? `تصدير القيم القصوى (${(hasAlphabetFilters ? filteredAlphabetLetters : sortedLetters).length})`
+      : activeSubTab === 'heatmap'
+      ? `تصدير المصفوفة (${(hasHeatmapFilters ? heatmapSurahs : surahs).length}×${sortedLetters.length})`
+      : 'تصدير مصفوفة الحروف';
+
+  const exportFileName =
+    activeSubTab === 'alphabet'
+      ? `القيم_القصوى_للحروف_${activeMushaf}_${activeProfile.id}`
+      : `مصفوفة_الحروف_${activeMushaf}_${activeProfile.id}`;
+
   // Single-hue sequential teal scale matching scholarly research instrument guidelines
   const getCellColor = (percentage: number, lightMode: boolean) => {
     return getHeatmapColorByPercentage(percentage, lightMode).className;
@@ -504,26 +758,16 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
         </div>
 
         {/* Action Controls Container */}
-        <div className="flex items-center gap-1.5 w-full lg:w-auto justify-start lg:justify-end shrink-0 flex-wrap min-w-0">
-          {/* Export Matrix CSV Button */}
-          <button
-            onClick={() => {
-              if (activeSubTab === 'diacritics') {
-                exportDiacriticsMatrixToCSV(surahs);
-              } else {
-                exportLetterMatrixToCSV(surahs, letterStats);
-              }
-            }}
-            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-[6px] text-xs font-mono font-bold transition-all border cursor-pointer shrink-0 bg-[var(--color-primary-soft)] hover:bg-[var(--color-primary)] text-[var(--color-primary)] hover:text-white border-[var(--color-border)] shadow-2xs"
-            title={activeSubTab === 'diacritics' ? "تصدير مصفوفة حركات التشكيل للـ 114 سورة كملف Excel / CSV" : `تصدير مصفوفة الحروف (${terminalCategoriesCount} فئة) للـ 114 سورة كملف Excel / CSV`}
-          >
-            <Download className="w-3.5 h-3.5 text-[var(--color-gold)] shrink-0" />
-            <span className="hidden sm:inline">
-              {activeSubTab === 'diacritics' ? 'تصدير حركات التشكيل (Excel)' : 'تصدير المصفوفة (Excel)'}
-            </span>
-            <span className="sm:hidden">تصدير Excel</span>
-          </button>
-        </div>
+        {activeSubTab !== 'diacritics' && activeSubTab !== 'phonetics' && (
+          <div className="flex items-center gap-1.5 w-full lg:w-auto justify-start lg:justify-end shrink-0 flex-wrap min-w-0">
+            <ExportMenu
+              scopes={exportScopes}
+              defaultScope={exportDefaultScope}
+              buttonLabel={exportButtonLabel}
+              fileName={exportFileName}
+            />
+          </div>
+        )}
       </div>
 
       {/* Active Statistical Standard Status Banner */}
@@ -1553,31 +1797,7 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
               </div>
 
               <div className="text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
-                عدد الحروف المطابقة حالياً: <strong className="font-mono text-[#0F1419] dark:text-[#F4F0E7]">{
-                  sortedLetters.filter(l => {
-                    const name = letterStats.letterNames[l] || l;
-                    if (alphabetSearch.trim()) {
-                      if (parseSearchQuery(alphabetSearch).kind === 'invalid') return false;
-                      if (!getSharedSearchEngine().isTextMatch(l, alphabetSearch, { mode: 'orthographic', dotlessSearch: false }) && !getSharedSearchEngine().isTextMatch(name, alphabetSearch, { mode: 'orthographic', dotlessSearch: false })) return false;
-                    }
-                    if (alphabetQuickLetter && l !== alphabetQuickLetter) return false;
-                    const stat = dynamicLetterStats[l];
-                    if (!stat) return false;
-                    if (alphabetPresenceFilter === 'present' && stat.surahsWithZero.length > 0) return false;
-                    if (alphabetPresenceFilter === 'absent' && stat.surahsWithZero.length === 0) return false;
-                    if (alphabetTierFilter !== null) {
-                      if (alphabetTierFilter === 0) {
-                        if (stat.surahsWithZero.length === 0) return false;
-                      } else {
-                        const stop = alphabetMetric === 'count'
-                          ? getHeatmapColorByRatio(stat.maxCountSurah.count / 4011, isLight)
-                          : getHeatmapColorByPercentage(stat.maxPctSurah.percentage, isLight);
-                        if (stop.level !== alphabetTierFilter) return false;
-                      }
-                    }
-                    return true;
-                  }).length
-                }</strong> من أصل {terminalCategoriesCount}
+                عدد الحروف المطابقة حالياً: <strong className="font-mono text-[#0F1419] dark:text-[#F4F0E7]">{filteredAlphabetLetters.length}</strong> من أصل {terminalCategoriesCount}
               </div>
             </div>
           </div>
@@ -1922,37 +2142,7 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#DED8C9] dark:divide-[#33433F] font-mono">
-                    {sortedLetters
-                      .filter(l => {
-                        const name = letterStats.letterNames[l] || l;
-                        const trimmedSearch = alphabetSearch.trim();
-                        const matchesSearch = !trimmedSearch || (
-                          parseSearchQuery(alphabetSearch).kind !== 'invalid' &&
-                          (getSharedSearchEngine().isTextMatch(l, alphabetSearch, { mode: 'orthographic', dotlessSearch: false }) || getSharedSearchEngine().isTextMatch(name, alphabetSearch, { mode: 'orthographic', dotlessSearch: false }))
-                        );
-                        if (!matchesSearch) return false;
-                        if (alphabetQuickLetter && l !== alphabetQuickLetter) return false;
-
-                        const stat = dynamicLetterStats[l];
-                        if (!stat) return false;
-
-                        if (alphabetPresenceFilter === 'present' && stat.surahsWithZero.length > 0) return false;
-                        if (alphabetPresenceFilter === 'absent' && stat.surahsWithZero.length === 0) return false;
-
-                        if (alphabetTierFilter !== null) {
-                          if (alphabetTierFilter === 0) {
-                            if (stat.surahsWithZero.length === 0) return false;
-                          } else {
-                            const stop = alphabetMetric === 'count'
-                              ? getHeatmapColorByRatio(stat.maxCountSurah.count / 4011, isLight)
-                              : getHeatmapColorByPercentage(stat.maxPctSurah.percentage, isLight);
-                            if (stop.level !== alphabetTierFilter) return false;
-                          }
-                        }
-
-                        return true;
-                      })
-                      .map((letter, idx) => {
+                    {filteredAlphabetLetters.map((letter, idx) => {
                         const stat = dynamicLetterStats[letter];
                         if (!stat) return null;
 

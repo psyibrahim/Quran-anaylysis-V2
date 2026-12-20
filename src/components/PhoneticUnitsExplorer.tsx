@@ -7,7 +7,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
-  Download,
   ExternalLink,
   Filter,
   HelpCircle,
@@ -20,7 +19,6 @@ import {
 } from 'lucide-react';
 import type { QuranAyah, QuranSurahCorpus, SurahData } from '../types';
 import {
-  buildPhoneticUnitsCsvContent,
   buildSurahVsCorpusComparisonRows,
   computePhoneticUnitsFilterFacets,
   DEFAULT_PHONETIC_UNITS_FILTER_STATE,
@@ -43,11 +41,12 @@ import {
   type RadarPauseMode,
 } from '../utils/phoneticUnitsAdapter';
 import type { PhoneticUnitKind } from '../utils/phoneticUnits';
-import { downloadFile } from '../utils/exportData';
 import { formatSurahName } from '../utils/arabic';
 import { parseSearchQuery } from '../search';
 import type { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
 import { SearchModeControl } from './search/SearchModeControl';
+import { ExportMenu } from './export/ExportMenu';
+import { buildPhoneticUnitsExportPayload, type ExportScopeOption } from '../export';
 
 interface PhoneticUnitsExplorerProps {
   viewModel: PhoneticUnitsRadarViewModel;
@@ -249,20 +248,85 @@ export const PhoneticUnitsExplorer: React.FC<PhoneticUnitsExplorerProps> = ({
     setPage(1);
   };
 
-  const handleExportUnitsCsv = () => {
-    if (!viewModel.isSupported) return;
-    const csv = buildPhoneticUnitsCsvContent(filteredUnits, {
-      surahNumber: surah.number,
-      surahName: surah.name,
-      riwayahLabel: viewModel.riwayahLabelArabic,
-      pauseMode: viewModel.appliedContext.pauseMode,
-      startMode: viewModel.appliedContext.startMode,
+  const activeFiltersMeta = useMemo(() => {
+    const meta: Record<string, string | number | boolean | string[] | null> = {};
+    if (filters.kind !== 'all') meta['تصنيف الوحدة'] = formatPhoneticKindLabel(filters.kind);
+    if (filters.realization !== 'all') {
+      meta['حالة النطق'] =
+        filters.realization === 'realized' ? 'متحققة صوتياً' : 'غير متحققة صوتياً';
+    }
+    if (filters.phoneme !== 'all') meta['الصوت المستنتج'] = filters.phoneme;
+    if (filters.orthographicBase !== 'all') meta['الحرف الأصلي'] = filters.orthographicBase;
+    if (filters.origin !== 'all') meta['القاعدة المفسرة'] = formatPhoneticOriginLabel(filters.origin);
+    if (filters.unresolvedReason !== 'all') meta['سبب عدم الحسم'] = filters.unresolvedReason;
+    if (filters.ghunnahFilter !== 'all') meta['تصفية الغنة'] = filters.ghunnahFilter;
+    if (filters.verseNumber !== 'all') meta['رقم الآية'] = filters.verseNumber;
+    if (filters.searchQuery.trim()) meta['نمط البحث'] = searchOptions.mode;
+    return meta;
+  }, [filters, searchOptions.mode]);
+
+  const exportScopes = useMemo<ExportScopeOption[]>(() => {
+    if (!viewModel.isSupported) return [];
+
+    const makePayload = (
+      records: PhoneticUnitExplorerRecord[],
+      scope: ExportScopeOption['scope']
+    ) =>
+      buildPhoneticUnitsExportPayload({
+        units: records,
+        totalAvailableCount: viewModel.units.length,
+        scope,
+        surahNumber: surah.number,
+        surahName: surah.name,
+        riwayahLabel: viewModel.riwayahLabelArabic,
+        pauseMode: viewModel.appliedContext.pauseMode,
+        startMode: viewModel.appliedContext.startMode,
+        activeFilters:
+          scope === 'all' ? undefined : (Object.keys(activeFiltersMeta).length > 0 ? activeFiltersMeta : undefined),
+        searchQuery: scope === 'all' ? undefined : filters.searchQuery,
+      });
+
+    const list: ExportScopeOption[] = [];
+    if (hasActiveFilters) {
+      list.push({
+        scope: 'filtered',
+        label: 'كل النتائج المطابقة للتصفية',
+        count: filteredUnits.length,
+        totalAvailableCount: viewModel.units.length,
+        buildPayload: () => makePayload(filteredUnits, 'filtered'),
+      });
+    }
+    list.push({
+      scope: 'all',
+      label: 'جميع وحدات السورة',
+      count: viewModel.units.length,
+      totalAvailableCount: viewModel.units.length,
+      buildPayload: () => makePayload(viewModel.units, 'all'),
     });
-    downloadFile(
-      `الوحدات_الصوتية_سورة_${surah.number}_${surah.name}_${viewModel.appliedContext.pauseMode}.csv`,
-      csv
-    );
-  };
+    list.push({
+      scope: 'current-page',
+      label: `الصفحة الظاهرة (${safePage}/${totalPages})`,
+      count: pagedUnits.length,
+      totalAvailableCount: viewModel.units.length,
+      buildPayload: () => makePayload(pagedUnits, 'current-page'),
+    });
+    return list;
+  }, [
+    viewModel.isSupported,
+    viewModel.units,
+    viewModel.riwayahLabelArabic,
+    viewModel.appliedContext.pauseMode,
+    viewModel.appliedContext.startMode,
+    surah.number,
+    surah.name,
+    hasActiveFilters,
+    filteredUnits,
+    pagedUnits,
+    safePage,
+    totalPages,
+    activeFiltersMeta,
+    filters.searchQuery,
+  ]);
 
   const pauseModeArabicLabel =
     pauseMode === 'verse_endings' ? 'الوقف على رؤوس الآي' : 'الوصل التام';
@@ -327,16 +391,12 @@ export const PhoneticUnitsExplorer: React.FC<PhoneticUnitsExplorerProps> = ({
                 <span>مقارنة بإجمالي المصحف</span>
               </button>
 
-              <button
-                type="button"
-                data-testid="phonetic-units-export-csv"
-                onClick={handleExportUnitsCsv}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-sans-arabic font-bold border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] hover:bg-[#EFEAE0] dark:bg-[#121C1B] dark:hover:bg-[#1E2D2C] text-[#0F1419] dark:text-[#F4F0E7] transition-colors cursor-pointer"
-                title="تصدير جدول النتائج المطابقة للتصفية الحالية"
-              >
-                <Download className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A]" />
-                <span>تصدير النتائج ({filteredUnits.length.toLocaleString()})</span>
-              </button>
+              <ExportMenu
+                scopes={exportScopes}
+                defaultScope={hasActiveFilters ? 'filtered' : 'all'}
+                buttonLabel={`تصدير النتائج (${filteredUnits.length.toLocaleString()})`}
+                fileName={`الوحدات_الصوتية_سورة_${surah.number}_${surah.name}_${viewModel.appliedContext.pauseMode}`}
+              />
             </div>
           )}
         </div>

@@ -1,6 +1,5 @@
 import React, { useState, useMemo } from 'react';
 import { 
-  Download, 
   Search, 
   ChevronUp, 
   ChevronDown, 
@@ -29,6 +28,7 @@ import {
 import { SurahData } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
+import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
 import { 
   formatSurahName, 
   formatStatValue, 
@@ -40,7 +40,12 @@ import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
 import { HighlightedQuranText } from './search/HighlightedQuranText';
 import { SearchModeControl } from './search/SearchModeControl';
-import { exportDiacriticsMatrixToCSV } from '../utils/exportData';
+import { ExportMenu } from './export/ExportMenu';
+import {
+  buildDiacriticsSurahsExportPayload,
+  buildDiacriticsVersesExportPayload,
+  type ExportScopeOption,
+} from '../export';
 import { 
   getHeatmapColorByPercentage, 
   getHeatmapColorByRatio, 
@@ -48,7 +53,6 @@ import {
 } from '../design/heatmapPalette';
 import { SectionHeader } from './ui/SectionHeader';
 import { ResearchCard } from './ui/ResearchCard';
-import { ResearchButton } from './ui/ResearchButton';
 import { SegmentedControl } from './ui/SegmentedControl';
 import { StatChip } from './ui/StatChip';
 import { VerseNumberMedallion } from './ui/VerseNumberMedallion';
@@ -100,7 +104,8 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
-  const { corpus, jumpToReaderVerse } = useQuranCorpus();
+  const { corpus, jumpToReaderVerse, activeMushaf, activeMeta } = useQuranCorpus();
+  const { activeProfile } = useStatisticalStandards();
 
   // Active sub-section tab
   const [activeTab, setActiveTab] = useState<DiacriticsTab>('spectrum');
@@ -257,9 +262,8 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
     return list;
   }, [surahs, filterType, search, matrixSearchParsed, sortBy, sortDirection, metricMode, searchEngine]);
 
-  const handleExportCSV = () => {
-    exportDiacriticsMatrixToCSV(surahs);
-  };
+  const hasMatrixFilters =
+    filterType !== 'all' || search.trim().length > 0;
 
   // Section 4: Current Surah data & Verses Diacritics Analysis
   const currentSurahMeta = useMemo(() => {
@@ -410,6 +414,152 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
     }
   };
 
+  const hasVerseFilters =
+    selectedDiacriticFilter !== 'all' || verseSearch.trim().length > 0;
+
+  const exportMushafMeta = useMemo(
+    () => ({
+      id: activeMushaf,
+      name: activeMeta?.name || (activeMushaf === 'madani' ? 'المصحف المدني' : 'المصحف الكوفي'),
+      riwayah: activeMeta?.riwayah,
+    }),
+    [activeMushaf, activeMeta?.name, activeMeta?.riwayah]
+  );
+
+  const exportStandardMeta = useMemo(
+    () => ({
+      id: activeProfile.id,
+      name: activeProfile.name,
+      hash: activeProfile.hash,
+    }),
+    [activeProfile.id, activeProfile.name, activeProfile.hash]
+  );
+
+  const diacriticMetricsMeta = useMemo(
+    () => DIACRITICS_CONFIG.map((c) => ({ key: c.key, name: c.name })),
+    []
+  );
+
+  const exportScopes = useMemo<ExportScopeOption[]>(() => {
+    if (activeTab === 'verses' && currentSurahMeta) {
+      const scriptHint: 'hafs' | 'warsh' = activeMushaf === 'madani' ? 'warsh' : 'hafs';
+      const buildVerses = (
+        rows: typeof verseAnalysisData,
+        scope: ExportScopeOption['scope']
+      ) =>
+        buildDiacriticsVersesExportPayload({
+          surahNumber: currentSurahMeta.number,
+          surahName: currentSurahMeta.name,
+          verses: rows,
+          totalAvailableCount: verseAnalysisData.length,
+          scope,
+          mushaf: exportMushafMeta,
+          scriptHint,
+          selectedDiacriticFilter: scope === 'all' ? 'all' : selectedDiacriticFilter,
+          verseSearch: scope === 'all' ? undefined : verseSearch,
+          searchMode: scope === 'all' ? undefined : unifiedSearch.searchMode,
+          sortBy: verseSortBy,
+          sortDirection: verseSortDirection,
+          metrics: diacriticMetricsMeta,
+        });
+
+      const list: ExportScopeOption[] = [];
+      if (hasVerseFilters) {
+        list.push({
+          scope: 'filtered',
+          label: 'الآيات المطابقة للتصفية الحالية',
+          count: filteredAndSortedVerses.length,
+          totalAvailableCount: verseAnalysisData.length,
+          buildPayload: () => buildVerses(filteredAndSortedVerses, 'filtered'),
+        });
+      }
+      list.push({
+        scope: 'all',
+        label: `جميع آيات ${formatSurahName(currentSurahMeta.name)}`,
+        count: verseAnalysisData.length,
+        totalAvailableCount: verseAnalysisData.length,
+        buildPayload: () => buildVerses(verseAnalysisData, 'all'),
+      });
+      return list;
+    }
+
+    const buildSurahs = (rows: SurahData[], scope: ExportScopeOption['scope']) =>
+      buildDiacriticsSurahsExportPayload({
+        surahs: rows,
+        totalAvailableCount: surahs.length,
+        scope,
+        mushaf: exportMushafMeta,
+        statisticalStandard: exportStandardMeta,
+        filterType: scope === 'all' ? 'all' : filterType,
+        searchQuery: scope === 'all' ? undefined : search,
+        sortBy: scope === 'all' ? 'number' : sortBy,
+        sortDirection: scope === 'all' ? 'asc' : sortDirection,
+        metricMode,
+        metrics: diacriticMetricsMeta,
+      });
+
+    const list: ExportScopeOption[] = [];
+    if (hasMatrixFilters) {
+      list.push({
+        scope: 'filtered',
+        label: 'السور المطابقة للتصفية والترتيب',
+        count: filteredSurahs.length,
+        totalAvailableCount: surahs.length,
+        buildPayload: () => buildSurahs(filteredSurahs, 'filtered'),
+      });
+    }
+    list.push({
+      scope: 'all',
+      label: `جميع السور (${surahs.length})`,
+      count: surahs.length,
+      totalAvailableCount: surahs.length,
+      buildPayload: () => buildSurahs(surahs, 'all'),
+    });
+    return list;
+  }, [
+    activeTab,
+    activeMushaf,
+    currentSurahMeta,
+    verseAnalysisData,
+    filteredAndSortedVerses,
+    hasVerseFilters,
+    selectedDiacriticFilter,
+    verseSearch,
+    unifiedSearch.searchMode,
+    verseSortBy,
+    verseSortDirection,
+    surahs,
+    filteredSurahs,
+    hasMatrixFilters,
+    filterType,
+    search,
+    sortBy,
+    sortDirection,
+    metricMode,
+    exportMushafMeta,
+    exportStandardMeta,
+    diacriticMetricsMeta,
+  ]);
+
+  const exportDefaultScope: ExportScopeOption['scope'] =
+    activeTab === 'verses'
+      ? hasVerseFilters
+        ? 'filtered'
+        : 'all'
+      : hasMatrixFilters
+      ? 'filtered'
+      : 'all';
+
+  const exportFileName =
+    activeTab === 'verses' && currentSurahMeta
+      ? `تشكيل_آيات_سورة_${currentSurahMeta.number}_${currentSurahMeta.name}_${activeMushaf}`
+      : `مصفوفة_التشكيل_والضبط_${activeMushaf}`;
+
+  const exportButtonLabel =
+    activeTab === 'verses'
+      ? `تصدير تحليل الآيات (${(hasVerseFilters ? filteredAndSortedVerses : verseAnalysisData).length})`
+      : `تصدير التشكيل (${(hasMatrixFilters ? filteredSurahs : surahs).length} سورة)`;
+
   return (
     <div className="w-full space-y-5 animate-in fade-in duration-200">
       {/* Top Academic Header */}
@@ -419,15 +569,12 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
         badge="الفونولوجيا والإعراب القرآني"
         action={
           <div className="flex items-center gap-2">
-            <ResearchButton
-              variant="secondary"
-              size="sm"
-              icon={<Download className="w-3.5 h-3.5 text-[#B8935F]" />}
-              onClick={handleExportCSV}
-              title="تصدير مصفوفة التشكيل لـ 114 سورة بصيغة CSV"
-            >
-              تصدير البيانات (CSV)
-            </ResearchButton>
+            <ExportMenu
+              scopes={exportScopes}
+              defaultScope={exportDefaultScope}
+              buttonLabel={exportButtonLabel}
+              fileName={exportFileName}
+            />
           </div>
         }
       />

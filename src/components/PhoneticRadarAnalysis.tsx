@@ -7,7 +7,6 @@ import {
   Info, 
   ChevronDown, 
   ChevronUp, 
-  Download, 
   ExternalLink, 
   BookOpen, 
   Scale, 
@@ -55,7 +54,6 @@ import {
   PhoneticMakhrajBarId,
   PhoneticRadarAndMakharijViewModel,
 } from '../utils/phoneticRadarAdapter';
-import { downloadFile } from '../utils/exportData';
 import { formatSurahName, getCleanSurahName } from '../utils/arabic';
 import {
   getSharedSearchEngine,
@@ -69,6 +67,11 @@ import { SearchModeControl } from './search/SearchModeControl';
 import { ManuscriptCorner } from './ui/ManuscriptCorner';
 import { SegmentedControl } from './ui/SegmentedControl';
 import { PhoneticUnitsExplorer } from './PhoneticUnitsExplorer';
+import { ExportMenu } from './export/ExportMenu';
+import {
+  buildPhoneticRadarExportPayload,
+  type ExportScopeOption,
+} from '../export';
 
 interface PhoneticRadarAnalysisProps {
   surahs: SurahData[];
@@ -344,9 +347,14 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
     }));
   }, [radarAnalysis]);
 
-  // Export Comprehensive Phonetics & Tajweed Data to CSV
-  const handleExportCSV = () => {
-    const exportRadar =
+  const hasTajweedFilters =
+    activeTab === 'tajweed' &&
+    (selectedEventCategory !== 'all' || eventSearchQuery.trim().length > 0);
+
+  const exportScopes = useMemo<ExportScopeOption[]>(() => {
+    if (activeTab === 'phonetic_units' || !currentSurah) return [];
+
+    const makeRadar = () =>
       radarAnalysis &&
       radarAnalysis.surahNumber === activeSurahNum &&
       radarAnalysis.riwayah === resolvedRiwayah &&
@@ -359,91 +367,91 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
             radarPauseMode: pauseMode,
           });
 
-    const radarRows =
-      exportRadar.isSupported && exportRadar.surah
-        ? (() => {
-            const s = exportRadar.surah;
-            const q = exportRadar.quranAverage;
-            const qAvail = exportRadar.corpusStatus.isAvailable && q !== null;
-            const fmtQ = (pct: number | null | undefined) =>
-              qAvail && pct !== null && pct !== undefined ? `${pct}%` : 'غير متاح';
+    const totalEvents = tajweedAnalysis.isSupported ? tajweedAnalysis.allEvents.length : 0;
+    const baseCountForScope = (eventsLen: number) => {
+      if (activeTab === 'tajweed') return eventsLen;
+      const radarCount = radarAnalysis?.isSupported
+        ? radarAnalysis.radarAxes.length + radarAnalysis.makharijBars.length
+        : 0;
+      return radarCount + eventsLen;
+    };
 
-            return [
-              ['=== أولاً: الصفات الذاتية للحروف ومخارجها (محرك الوحدات الصوتية) ==='],
-              ['الصفة / المخرج', 'التكرار بالسورة', 'المقام بالسورة', 'النسبة بالسورة (%)', 'المتوسط العام بالقرآن (%)'],
-              ['إجمالي الوحدات المصدرة', s.coverage.totalUnitsEmitted, '-', '-', qAvail && q ? `${q.coverage.totalUnitsEmitted} وحدة` : 'غير متاح'],
-              ['مقام الصفات الذاتية (الصوامت المحققة)', s.denominators.consonantUnits, s.denominators.consonantUnits, '100%', qAvail && q ? `${q.denominators.consonantUnits} وحدة` : 'غير متاح'],
-              ['مقام المخارج الحصرية الأربعة', s.denominators.makharijUnits, s.denominators.makharijUnits, '100%', qAvail && q ? `${q.denominators.makharijUnits} وحدة` : 'غير متاح'],
-              ['الوحدات غير المحسومة', s.coverage.unresolvedCount, s.coverage.totalUnitsEmitted, `${s.coverage.unresolvedPctOfEmitted}%`, qAvail && q ? `${q.coverage.unresolvedPctOfEmitted}%` : 'غير متاح'],
-              ['الوحدات المستبعدة', s.coverage.excludedCount, s.coverage.totalUnitsEmitted, '-', qAvail && q ? `${q.coverage.excludedCount} وحدة` : 'غير متاح'],
-              ...exportRadar.radarAxes.map((axis) => [
-                `${axis.labelArabic} ${axis.sublabelArabic}`,
-                axis.surahCount,
-                axis.surahDenominator,
-                `${axis.surahPct}%`,
-                fmtQ(axis.quranPct),
-              ]),
-              ...exportRadar.makharijBars.map((bar) => [
-                `مخرج ${bar.labelArabic}`,
-                bar.surahCount,
-                bar.surahDenominator,
-                `${bar.surahPct}%`,
-                fmtQ(bar.quranPct),
-              ]),
-              ['حروف اللين (مؤشر مستقل)', s.separateIndicators.leen.total, s.separateIndicators.leen.denominatorMakharij, `${s.separateIndicators.leen.percentageOfMakharij}%`, fmtQ(q?.separateIndicators.leen.percentageOfMakharij)],
-              ['الخيشوم / الغنة (متداخل غير حصري من الصوامت)', s.separateIndicators.khayshoom.realizedUnitsCount, s.separateIndicators.khayshoom.denominatorConsonants, `${s.separateIndicators.khayshoom.overlapPctOfConsonants}%`, fmtQ(q?.separateIndicators.khayshoom.overlapPctOfConsonants)],
-            ];
-          })()
-        : [
-            ['=== أولاً: الصفات الذاتية للحروف ومخارجها (محرك الوحدات الصوتية) ==='],
-            ['الحالة', 'غير متاح للرواية النشطة', exportRadar.riwayahLabelArabic, exportRadar.unsupportedReason || PHONETIC_UNITS_UNSUPPORTED_HAFS_ONLY_MESSAGE],
-          ];
+    const buildPayloadFor = (scope: ExportScopeOption['scope']) => {
+      const exportRadar = makeRadar();
+      const events =
+        scope === 'filtered'
+          ? filteredEvents
+          : tajweedAnalysis.isSupported
+          ? tajweedAnalysis.allEvents
+          : [];
 
-    const contextualRows = tajweedAnalysis.isSupported
-      ? [
-          ['=== ثانياً: الأحداث التجويدية السياقية المستخرجة من النص المشكول (Contextual Tajweed Events) ==='],
-          ['الحكم التجويدي', 'العدد بالسورة', 'النسبة ضمن بابه (%)', 'ملاحظات وتفصيل'],
-          ['قلقلة صغرى (سكون أصلي موصول)', tajweedAnalysis.qalqalah.sughra.count, `${tajweedAnalysis.qalqalah.sughra.percentage}%`, 'في وسط الكلمة أو وصل الكلام'],
-          ['قلقلة كبرى (موقوف عليه غير مشدد)', tajweedAnalysis.qalqalah.kubra.count, `${tajweedAnalysis.qalqalah.kubra.percentage}%`, 'عند الوقف على رأس الآية'],
-          ['قلقلة أكبر (مشدد موقوف عليه)', tajweedAnalysis.qalqalah.akbar.count, `${tajweedAnalysis.qalqalah.akbar.percentage}%`, 'عند الوقف على مشدد'],
-          ['إظهار حلقي (نون وتنوين)', tajweedAnalysis.noonTanween.izharHalqi.count, `${tajweedAnalysis.noonTanween.izharHalqi.percentage}%`, 'قبل حروف الحلق الستة'],
-          ['إدغام بغنة', tajweedAnalysis.noonTanween.idghamWithGhunnah.count, `${tajweedAnalysis.noonTanween.idghamWithGhunnah.percentage}%`, 'في حروف ينمو'],
-          ['إدغام بغير غنة', tajweedAnalysis.noonTanween.idghamWithoutGhunnah.count, `${tajweedAnalysis.noonTanween.idghamWithoutGhunnah.percentage}%`, 'في اللام والراء'],
-          ['إقلاب', tajweedAnalysis.noonTanween.iqlab.count, `${tajweedAnalysis.noonTanween.iqlab.percentage}%`, 'قبل الباء'],
-          ['إخفاء حقيقي', tajweedAnalysis.noonTanween.ikhfaHaqiqi.count, `${tajweedAnalysis.noonTanween.ikhfaHaqiqi.percentage}%`, 'في حروف الإخفاء الـ 15'],
-          ['إخفاء شفوي (ميم ساكنة)', tajweedAnalysis.meemSakinah.ikhfaShafawi.count, `${tajweedAnalysis.meemSakinah.ikhfaShafawi.percentage}%`, 'قبل الباء'],
-          ['إدغام متماثلين شفوي', tajweedAnalysis.meemSakinah.idghamShafawi.count, `${tajweedAnalysis.meemSakinah.idghamShafawi.percentage}%`, 'في ميم مثلها'],
-          ['إظهار شفوي', tajweedAnalysis.meemSakinah.izharShafawi.count, `${tajweedAnalysis.meemSakinah.izharShafawi.percentage}%`, 'قبل باقي الحروف'],
-          ['نون مشددة (أكمل غنة)', tajweedAnalysis.mushaddadGhunnah.noon.count, '-', 'غنة حركتان لازمة'],
-          ['ميم مشددة (أكمل غنة)', tajweedAnalysis.mushaddadGhunnah.meem.count, '-', 'غنة حركتان لازمة'],
-          ['مد طبيعي أصلي', tajweedAnalysis.madd.maddTabii.count, '-', 'حركتان دون همز أو سكون'],
-          ['مد متصل واجب', tajweedAnalysis.madd.maddMuttasil.count, '-', 'همز في نفس الكلمة'],
-          ['مد منفصل جائز', tajweedAnalysis.madd.maddMunfasil.count, '-', 'همز في الكلمة التالية'],
-          ['مد لازم', tajweedAnalysis.madd.maddLazim.count, '-', 'سكون أصلي أو شدة بعد المد'],
-          ['مد عارض للسكون', tajweedAnalysis.madd.maddAarid.count, '-', 'عند الوقف على رأس الآية'],
-          ['مد البدل', tajweedAnalysis.madd.maddBadal.count, '-', 'تقدم الهمز على حرف المد (حركتان)'],
-          ['مد العوض', tajweedAnalysis.madd.maddIwad.count, '-', 'عند الوقف على تنوين الفتح بألف مدية (حركتان)']
-        ]
-      : [
-          ['=== ثانياً: الأحداث التجويدية السياقية (Contextual Tajweed Events) ==='],
-          ['الحالة', 'غير متاح للرواية النشطة', riwayahCompatibility.labelArabic, tajweedAnalysis.unsupportedReason || 'التحليل التجويدي السياقي يدعم رواية حفص عن عاصم فقط حالياً']
-        ];
+      return buildPhoneticRadarExportPayload({
+        surahNumber: currentSurah.number,
+        surahName: currentSurah.name,
+        radarAnalysis: exportRadar,
+        tajweedAnalysis,
+        tajweedEvents: events,
+        totalTajweedEventsCount: totalEvents,
+        scope,
+        pauseMode,
+        activeTab: activeTab === 'tajweed' ? 'tajweed' : 'traits',
+        mushaf: {
+          id: activeMushaf,
+          name: activeMeta.name,
+          riwayah: activeMeta.riwayah,
+        },
+        riwayahLabel: exportRadar.riwayahLabelArabic || riwayahCompatibility.labelArabic,
+        selectedEventCategory: scope === 'all' ? 'all' : selectedEventCategory,
+        eventSearchQuery: scope === 'all' ? undefined : eventSearchQuery,
+        searchMode: scope === 'all' ? undefined : activeSearchOptions.mode,
+        unsupportedMessage: PHONETIC_UNITS_UNSUPPORTED_HAFS_ONLY_MESSAGE,
+      });
+    };
 
-    const rows = [
-      ['=== التقرير الصوتي والتجويدي الشامل بالسورة ==='],
-      ['السورة', currentSurah.number, currentSurah.name],
-      ['المصحف المعتمد', activeMeta.name, activeMushaf],
-      ['معزول عن المعايير الإحصائية الكتابية', exportRadar.appliedContext.isolatedFromStatisticalStandards ? 'نعم' : 'لا'],
-      ['نمط الوقف المطبق', exportRadar.isSupported || tajweedAnalysis.isSupported ? (pauseMode === 'verse_endings' ? 'الوقف على رؤوس الآي' : 'الوصل التام') : 'غير مطبق (الرواية غير مدعومة)'],
-      [''],
-      ...radarRows,
-      [''],
-      ...contextualRows
-    ];
+    const list: ExportScopeOption[] = [];
+    const totalAllCount = baseCountForScope(totalEvents);
 
-    const content = rows.map(r => r.join(',')).join('\r\n');
-    downloadFile(`Phonetic_Tajweed_Surah_${currentSurah.number}_${currentSurah.name}.csv`, content);
-  };
+    if (hasTajweedFilters) {
+      list.push({
+        scope: 'filtered',
+        label: 'الشواهد المطابقة للتصفية الحالية',
+        count: baseCountForScope(filteredEvents.length),
+        totalAvailableCount: totalAllCount,
+        buildPayload: () => buildPayloadFor('filtered'),
+      });
+    }
+
+    list.push({
+      scope: 'all',
+      label:
+        activeTab === 'tajweed'
+          ? 'جميع شواهد وأحكام التجويد بالسورة'
+          : 'التقرير الصوتي والتجويدي الكامل للسورة',
+      count: totalAllCount,
+      totalAvailableCount: totalAllCount,
+      buildPayload: () => buildPayloadFor('all'),
+    });
+
+    return list;
+  }, [
+    activeTab,
+    activeSurahNum,
+    activeMushaf,
+    activeMeta.name,
+    activeMeta.riwayah,
+    currentSurah,
+    corpus,
+    resolvedRiwayah,
+    pauseMode,
+    radarAnalysis,
+    tajweedAnalysis,
+    filteredEvents,
+    hasTajweedFilters,
+    riwayahCompatibility.labelArabic,
+    selectedEventCategory,
+    eventSearchQuery,
+    activeSearchOptions.mode,
+  ]);
 
   // Custom Radar Tick Component with horizontal badges
   const renderPolarAngleAxisTick = (props: any) => {
@@ -622,15 +630,15 @@ export const PhoneticRadarAnalysis: React.FC<PhoneticRadarAnalysisProps> = ({
               </button>
             )}
 
-            {/* Export CSV */}
-            <button
-              onClick={handleExportCSV}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-sans-arabic font-medium border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] hover:bg-[#F3EFE3] dark:bg-[#172322] dark:hover:bg-[#1E2D2C] text-[#0F1419] dark:text-[#F4F0E7] transition-colors cursor-pointer"
-              title="تصدير تقرير الصوتيات والتجويد كملف CSV شامل"
-            >
-              <Download className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#C5A16A]" />
-              <span>تصدير CSV</span>
-            </button>
+            {/* Unified Export Menu (hidden on phonetic_units tab where PhoneticUnitsExplorer provides its own) */}
+            {activeTab !== 'phonetic_units' && (
+              <ExportMenu
+                scopes={exportScopes}
+                defaultScope={hasTajweedFilters ? 'filtered' : 'all'}
+                buttonLabel="تصدير التقرير"
+                fileName={`الصوتيات_والتجويد_سورة_${currentSurah.number}_${currentSurah.name}_${pauseMode}`}
+              />
+            )}
 
             {/* Explainer Toggle */}
             <button

@@ -69,8 +69,9 @@ export interface MushafDifferenceToolbarProps {
   setViewMode: (mode: 'simplified' | 'advanced') => void;
 
   onOpenGlobalSearch: () => void;
-  onExportCSV: () => void;
-  onPrint: () => void;
+  exportControl?: React.ReactNode;
+  onExportCSV?: () => void;
+  onPrint?: () => void;
 }
 
 export const MushafDifferenceToolbar: React.FC<MushafDifferenceToolbarProps> = ({
@@ -102,6 +103,7 @@ export const MushafDifferenceToolbar: React.FC<MushafDifferenceToolbarProps> = (
   fontSize,
   setFontSize,
   onOpenGlobalSearch,
+  exportControl,
   onExportCSV,
   onPrint,
 }) => {
@@ -548,25 +550,35 @@ export const MushafDifferenceToolbar: React.FC<MushafDifferenceToolbarProps> = (
           {/* Bottom Actions Row */}
           <div className="flex items-center justify-between pt-1 text-xs">
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onExportCSV}
-                className="flex items-center gap-1 py-1 px-2.5 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7] cursor-pointer"
-                title="تصدير جدول فروق السورة الحالية كملف CSV"
-              >
-                <Download className="w-3 h-3 text-[#1A5C5C]" />
-                <span>تصدير CSV</span>
-              </button>
+              {exportControl ? (
+                exportControl
+              ) : (
+                <>
+                  {onExportCSV && (
+                    <button
+                      type="button"
+                      onClick={onExportCSV}
+                      className="flex items-center gap-1 py-1 px-2.5 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7] cursor-pointer"
+                      title="تصدير جدول فروق السورة الحالية كملف CSV"
+                    >
+                      <Download className="w-3 h-3 text-[#1A5C5C]" />
+                      <span>تصدير CSV</span>
+                    </button>
+                  )}
 
-              <button
-                type="button"
-                onClick={onPrint}
-                className="flex items-center gap-1 py-1 px-2.5 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7] cursor-pointer"
-                title="طباعة تقرير مقارنة السورة"
-              >
-                <Printer className="w-3 h-3 text-[#B8935F]" />
-                <span>طباعة التقرير</span>
-              </button>
+                  {onPrint && (
+                    <button
+                      type="button"
+                      onClick={onPrint}
+                      className="flex items-center gap-1 py-1 px-2.5 rounded-[5px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B] text-[#53605E] hover:text-[#0F1419] dark:text-[#B7C1BC] dark:hover:text-[#F4F0E7] cursor-pointer"
+                      title="طباعة تقرير مقارنة السورة"
+                    >
+                      <Printer className="w-3 h-3 text-[#B8935F]" />
+                      <span>طباعة التقرير</span>
+                    </button>
+                  )}
+                </>
+              )}
             </div>
 
             {hasActiveAdvancedSettings && (

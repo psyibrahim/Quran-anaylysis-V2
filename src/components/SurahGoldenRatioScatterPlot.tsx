@@ -3,7 +3,6 @@ import {
   Sparkles, 
   Search, 
   RotateCcw, 
-  Download, 
   ZoomIn, 
   ZoomOut, 
   Layers, 
@@ -28,7 +27,6 @@ import {
   calculateSpearmanCorrelation, 
   calculateLinearRegression, 
   getCorrelationInterpretation, 
-  generateScatterCSV, 
   CANONICAL_REVELATION_ORDER,
   DynamicScatterReferenceContext
 } from '../utils/scatterMetrics';
@@ -37,8 +35,14 @@ import {
   QuranGoldenRatioGlobalStats 
 } from '../utils/goldenRatioStats';
 import { PHI, PHI_INV } from '../utils/goldenRatio';
+import { useSafeQuranCorpus } from '../context/QuranCorpusContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
 import { isAnalyticalSplitActive } from '../utils/statisticalStandardsEngine';
+import { ExportMenu } from './export/ExportMenu';
+import {
+  buildScatterPlotExportPayload,
+  type ExportScopeOption,
+} from '../export';
 
 interface SurahGoldenRatioScatterPlotProps {
   surahs: SurahData[];
@@ -70,6 +74,7 @@ export const SurahGoldenRatioScatterPlot: React.FC<SurahGoldenRatioScatterPlotPr
   isDark
 }) => {
   const isLight = !isDark;
+  const corpusCtx = useSafeQuranCorpus();
   const { activeProfile } = useStatisticalStandards();
   const useAnalyticalUnits = isAnalyticalSplitActive(activeProfile);
 
@@ -337,24 +342,124 @@ export const SurahGoldenRatioScatterPlot: React.FC<SurahGoldenRatioScatterPlotPr
     return filteredPoints.filter(p => p.xRaw >= xMin && p.xRaw <= xMax && p.yRaw >= yMin && p.yRaw <= yMax).length;
   }, [filteredPoints, xMin, xMax, yMin, yMax]);
 
-  // CSV Export
-  const handleExportCSV = useCallback(() => {
-    const csvContent = generateScatterCSV(
-      filteredPoints.map(p => p.surah),
+  const hasActiveFilters =
+    revelationFilter !== 'all' ||
+    presetFilter !== 'all' ||
+    searchQuery.trim() !== '';
+
+  const exportMushafMeta = useMemo(() => {
+    if (!corpusCtx) return undefined;
+    return {
+      id: corpusCtx.activeMushaf,
+      name:
+        corpusCtx.activeMeta?.name ||
+        (corpusCtx.activeMushaf === 'madani' ? 'المصحف المدني' : 'المصحف الكوفي'),
+      riwayah: corpusCtx.activeMeta?.riwayah,
+    };
+  }, [corpusCtx]);
+
+  const exportStandardMeta = useMemo(
+    () => ({
+      id: activeProfile.id,
+      name: activeProfile.name,
+      hash: activeProfile.hash,
+    }),
+    [activeProfile.id, activeProfile.name, activeProfile.hash]
+  );
+
+  const buildPayloadForScope = useCallback(
+    (scope: 'filtered' | 'all') => {
+      const targetPoints = scope === 'all' ? allPoints : filteredPoints;
+      const targetX = targetPoints.map((p) => p.xRaw);
+      const targetY = targetPoints.map((p) => p.yRaw);
+      const targetPearson = scope === 'all' ? calculatePearsonCorrelation(targetX, targetY) : pearsonR;
+      const targetSpearman = scope === 'all' ? calculateSpearmanCorrelation(targetX, targetY) : spearmanRho;
+      const targetReg = scope === 'all' ? calculateLinearRegression(targetX, targetY) : regression;
+      const targetInterp = scope === 'all' ? getCorrelationInterpretation(targetPearson) : correlationInterpretation;
+      return buildScatterPlotExportPayload({
+        points: targetPoints,
+        totalAvailableCount: allPoints.length,
+        scope,
+        xDef,
+        yDef,
+        globalMeanWords,
+        globalMedianWords,
+        useAnalyticalUnits,
+        dynamicRefCtx,
+        pearsonR: targetPearson,
+        spearmanRho: targetSpearman,
+        regression: targetReg,
+        correlationStrengthAr: targetInterp.strengthAr,
+        correlationDirectionAr: targetInterp.directionAr,
+        showReferenceLines,
+        showRegressionLine,
+        enableJitter,
+        zoomLevel,
+        zoomFocus,
+        xMin,
+        xMax,
+        yMin,
+        yMax,
+        revelationFilter: scope === 'all' ? 'all' : revelationFilter,
+        presetFilter: scope === 'all' ? 'all' : presetFilter,
+        searchQuery: scope === 'all' ? undefined : searchQuery,
+        mushaf: exportMushafMeta,
+        statisticalStandard: exportStandardMeta,
+      });
+    },
+    [
+      allPoints,
+      filteredPoints,
+      pearsonR,
+      spearmanRho,
+      regression,
+      correlationInterpretation,
       xDef,
       yDef,
-      { meanWords: globalMeanWords, medianWords: globalMedianWords, useAnalyticalUnits }
-    );
-    const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `quran_scatter_${xDef.id}_vs_${yDef.id}_${filteredPoints.length}_surahs.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  }, [filteredPoints, xDef, yDef, globalMeanWords, globalMedianWords, useAnalyticalUnits]);
+      globalMeanWords,
+      globalMedianWords,
+      useAnalyticalUnits,
+      dynamicRefCtx,
+      showReferenceLines,
+      showRegressionLine,
+      enableJitter,
+      zoomLevel,
+      zoomFocus,
+      xMin,
+      xMax,
+      yMin,
+      yMax,
+      revelationFilter,
+      presetFilter,
+      searchQuery,
+      exportMushafMeta,
+      exportStandardMeta,
+    ]
+  );
+
+  const exportScopes = useMemo<ExportScopeOption[]>(() => {
+    const list: ExportScopeOption[] = [];
+    if (hasActiveFilters) {
+      list.push({
+        scope: 'filtered',
+        label: 'السور المطابقة للتصفية النشطة',
+        count: filteredPoints.length,
+        totalAvailableCount: allPoints.length,
+        disabled: filteredPoints.length === 0,
+        description: 'يشمل جميع النقاط المطابقة للفلاتر حتى خارج نافذة التكبير.',
+        buildPayload: () => buildPayloadForScope('filtered'),
+      });
+    }
+    list.push({
+      scope: 'all',
+      label: 'جميع سور المصحف',
+      count: allPoints.length,
+      totalAvailableCount: allPoints.length,
+      description: 'يشمل جميع النقاط وخطوط المرجع ومعادلات الانحدار لكامل السور.',
+      buildPayload: () => buildPayloadForScope('all'),
+    });
+    return list;
+  }, [hasActiveFilters, filteredPoints.length, allPoints.length, buildPayloadForScope]);
 
   // Reset all filters & view
   const handleResetAll = useCallback(() => {
@@ -630,20 +735,16 @@ export const SurahGoldenRatioScatterPlot: React.FC<SurahGoldenRatioScatterPlotPr
               <span>فض التراكب</span>
             </button>
 
-            {/* CSV Export */}
-            <button
-              type="button"
-              onClick={handleExportCSV}
-              className={`px-2 py-1 rounded text-[11px] font-semibold flex items-center gap-1 border cursor-pointer transition-colors ${
-                isLight 
-                  ? 'bg-[#1A5C5C] hover:bg-[#134747] text-white border-[#1A5C5C]' 
-                  : 'bg-[#2B7470] hover:bg-[#358A85] text-white border-[#2B7470]'
-              }`}
-              title="تصدير جدول النقاط الحالية إلى ملف CSV"
-            >
-              <Download className="w-3 h-3" />
-              <span>تصدير CSV</span>
-            </button>
+            {/* Unified Export Menu */}
+            <ExportMenu
+              scopes={exportScopes}
+              defaultScope={hasActiveFilters && filteredPoints.length > 0 ? 'filtered' : 'all'}
+              buttonLabel="تصدير النتائج"
+              fileName={`scatter_${xDef.id}_vs_${yDef.id}`}
+              disabled={allPoints.length === 0}
+              variant="secondary"
+              size="sm"
+            />
           </div>
         </div>
       </div>

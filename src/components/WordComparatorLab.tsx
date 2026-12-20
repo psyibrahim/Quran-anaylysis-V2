@@ -23,8 +23,6 @@ import {
 import {
   ComparisonVerseInspectionTarget,
   computeUnifiedWordComparison,
-  downloadCSVFile,
-  exportComparisonReportToCSV,
   getSharedSearchEngine,
   HighlightSpanInput,
   mapWhitespaceTokens,
@@ -47,7 +45,6 @@ import {
   Layers,
   Table as TableIcon,
   ArrowUpDown,
-  Download,
   BarChart3,
   ExternalLink,
   SplitSquareVertical,
@@ -69,6 +66,11 @@ import { Popover } from './overlay/Popover';
 import { LexicalHizbSimulator } from './LexicalHizbSimulator';
 import { LexicalSurahSimulator } from './LexicalSurahSimulator';
 import { ResearchLabShell, LabDrawer, ResearchLabNavItem } from './ui/ResearchLabShell';
+import { ExportMenu } from './export/ExportMenu';
+import {
+  buildWordComparatorExportPayload,
+  type ExportScopeOption,
+} from '../export';
 import { formatSurahName } from '../utils/arabic';
 
 interface WordComparatorLabProps {
@@ -1092,13 +1094,94 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
     }).catch(() => {});
   }, []);
 
-  // تنزيل التقرير الأكاديمي الشامل
-  const handleExportCSV = () => {
-    if (report.words.length === 0) return;
-    const csvContent = exportComparisonReportToCSV(report);
-    const fileName = `مقارنة_الألفاظ_${report.words.join('_')}_${new Date().toISOString().split('T')[0]}.csv`;
-    downloadCSVFile(csvContent, fileName);
-  };
+  // تجهيز خيارات التصدير الموحد (مع فصل الجداول والاستبعادات وعدم اقتطاع الشواهد)
+  const hasComparisonViewFilters =
+    verseFilterWord !== 'all' ||
+    variantFilter !== null ||
+    surahTableFilter !== 'all_matched' ||
+    surahSearchQuery.trim().length > 0;
+
+  const exportMushafMeta = useMemo(
+    () => ({
+      id: activeMushaf,
+      name: activeDataset.meta.name || (activeMushaf === 'madani' ? 'المصحف المدني' : 'المصحف الكوفي'),
+      riwayah: activeDataset.meta.riwayah,
+    }),
+    [activeMushaf, activeDataset.meta.name, activeDataset.meta.riwayah]
+  );
+
+  const exportStandardMeta = useMemo(
+    () => ({
+      id: activeProfile.id,
+      name: activeProfile.name,
+      hash: activeProfile.hash,
+    }),
+    [activeProfile.id, activeProfile.name, activeProfile.hash]
+  );
+
+  const exportScopes = useMemo<ExportScopeOption[]>(() => {
+    const buildForScope = (scope: 'filtered' | 'all') =>
+      buildWordComparatorExportPayload({
+        report,
+        filteredAyahs,
+        filteredSurahRows,
+        scope,
+        mushaf: exportMushafMeta,
+        statisticalStandard: exportStandardMeta,
+        searchMode,
+        orthographicRules,
+        mushafRasmRules,
+        excludedVariants,
+        excludedInstances,
+        activeTab,
+        surahTableFilter,
+        surahSearchQuery,
+        surahSortBy,
+        verseFilterWord,
+        variantFilter,
+      });
+
+    const list: ExportScopeOption[] = [];
+    if (hasComparisonViewFilters) {
+      list.push({
+        scope: 'filtered',
+        label: 'النتائج المطابقة للفلاتر النشطة',
+        count: filteredAyahs.length,
+        totalAvailableCount: report.matchingAyahs.length,
+        disabled: filteredAyahs.length === 0 && filteredSurahRows.length === 0,
+        description: `الشواهد: ${filteredAyahs.length} آية · السور: ${filteredSurahRows.length} سورة (يشمل كامل الفروق والاستبعادات).`,
+        buildPayload: () => buildForScope('filtered'),
+      });
+    }
+    list.push({
+      scope: 'all',
+      label: 'كامل نتائج المقارنة (دون تصفية العرض)',
+      count: report.matchingAyahs.length,
+      totalAvailableCount: report.matchingAyahs.length,
+      disabled: report.words.length === 0,
+      description: 'يشمل المجموعات والفروق والتزامن والصيغ واللواحق والسور والشواهد وسجل الاستبعادات.',
+      buildPayload: () => buildForScope('all'),
+    });
+    return list;
+  }, [
+    hasComparisonViewFilters,
+    report,
+    filteredAyahs,
+    filteredSurahRows,
+    exportMushafMeta,
+    exportStandardMeta,
+    searchMode,
+    orthographicRules,
+    mushafRasmRules,
+    excludedVariants,
+    excludedInstances,
+    activeTab,
+    surahTableFilter,
+    surahSearchQuery,
+    surahSortBy,
+    verseFilterWord,
+    variantFilter,
+  ]);
 
   // تجهيز بيانات مخطط التشتت البياني (Dispersion Chart)
   const dispersionChartData = useMemo(() => {
@@ -1842,15 +1925,15 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
           },
         ]}
         headerControls={
-          <button
-            type="button"
-            onClick={handleExportCSV}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[#1A5C5C] hover:bg-[#154848] dark:bg-[#2B7470] dark:hover:bg-[#235F5B] text-white text-xs font-bold transition-colors cursor-pointer shadow-2xs whitespace-nowrap"
-            title="تصدير تقرير أكاديمي كامل بصيغة CSV مع نصوص الشواهد"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>تصدير التقرير (CSV)</span>
-          </button>
+          <ExportMenu
+            scopes={exportScopes}
+            defaultScope={hasComparisonViewFilters && filteredAyahs.length > 0 ? 'filtered' : 'all'}
+            buttonLabel="تصدير النتائج"
+            fileName={`word_comparison_${activeMushaf}`}
+            disabled={report.words.length === 0}
+            variant="secondary"
+            size="sm"
+          />
         }
         topNotice={topNoticeNode}
         subBar={wordInputsSubBar}

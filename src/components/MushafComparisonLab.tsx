@@ -38,7 +38,11 @@ import {
 } from './MushafDifferenceToolbar';
 import { MushafVerseAnalysisCard } from './MushafVerseAnalysisCard';
 import { MushafGlobalDiffModal, GlobalDiffItem } from './MushafGlobalDiffModal';
-import { exportMushafDiffsToCSV, printFormattedReport, DiffExportRow } from '../utils/exportData';
+import { ExportMenu } from './export/ExportMenu';
+import {
+  buildMushafComparisonExportPayload,
+  type ExportScopeOption,
+} from '../export';
 import { formatSurahName } from '../utils/arabic';
 import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { MushafAyahCard, WordClickInfo } from './MushafAyahCard';
@@ -816,95 +820,112 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
       ? divergenceAnalysis.madaniWordDiffs.get(analyzedRange.selectedMadaniAyahs[0])
       : undefined;
 
-  // Export surah differences to CSV using unique V2 DifferenceUnits (no double counting)
-  const handleExportSurahDiffsCSV = () => {
-    const diffRows: DiffExportRow[] = [];
-    divergenceAnalysis.kufiShiftMap.forEach((shift, ayahNum) => {
-      const uniqueSubstantiveUnits = shift.differenceUnits.filter(
-        u => !u.facets.isPerformanceOnly && u.verificationStatus !== 'non_substantive' && u.primaryCategory !== 'verse_boundary'
-      );
-      const mAyahNums = shift.mappedNumbers || [ayahNum];
-      const kText = kufiCorpusSurah?.ayahs[ayahNum - 1]?.textUthmani || '';
-      const mText = mAyahNums.map(n => madaniCorpusSurah?.ayahs[n - 1]?.textUthmani || '').join(' ');
+  const hasComparisonFilters =
+    ayahFilter !== 'all' ||
+    isRangeActive ||
+    filterMode !== 'all' ||
+    activeSearchQuery.trim().length > 0;
 
-      if (uniqueSubstantiveUnits.length > 0 || shift.type !== 'exact') {
-        diffRows.push({
-          surahNumber: selectedSurahNum,
-          surahName: currentComparison.name,
-          ayahNumber: ayahNum,
-          diffType:
-            shift.type === 'split'
-              ? 'انقسام فواصل'
-              : shift.type === 'merged'
-              ? 'دمج فواصل'
-              : shift.type === 'shifted'
-              ? 'زحزحة ترقيم'
-              : 'فروق قراءات ورسم',
-          kufiText: kText,
-          madaniText: mText,
-          details:
-            uniqueSubstantiveUnits
-              .map(u => `${u.kufiText || '—'} ⟵ ${u.madaniText || '—'} (${u.verificationMeta.explanationAr})`)
-              .join(' ؛ ') || shift.description || '',
-        });
-      }
+  const filteredKufiAyahNumbers = useMemo(
+    () => filteredKufiAyahs.map((a) => a.numberInSurah),
+    [filteredKufiAyahs]
+  );
+
+  const filteredDivergentCount = useMemo(() => {
+    const allowed = new Set(filteredKufiAyahNumbers);
+    return divergenceAnalysis.divergentAyahNumbers.filter((n) => allowed.has(n)).length;
+  }, [filteredKufiAyahNumbers, divergenceAnalysis.divergentAyahNumbers]);
+
+  const comparisonExportScopes = useMemo<ExportScopeOption[]>(() => {
+    if (!currentComparison) return [];
+
+    const totalDiv = divergenceAnalysis.divergentAyahNumbers.length;
+    const kufiName = kufiDataset.meta?.name || 'المصحف الكوفي (حفص عن عاصم)';
+    const madaniName = madaniDataset.meta?.name || 'المصحف المدني (ورش عن نافع)';
+
+    const buildPayloadFor = (scope: ExportScopeOption['scope']) =>
+      buildMushafComparisonExportPayload({
+        surahNumber: selectedSurahNum,
+        surahName: currentComparison.name,
+        currentComparison,
+        divergenceAnalysis,
+        kufiCorpusSurah,
+        madaniCorpusSurah,
+        filteredKufiAyahNumbers,
+        comparisonList: scope === 'all' ? comparisonList : filteredList,
+        totalSurahsAvailable: comparisonList.length,
+        scope,
+        kufiMushafName: kufiName,
+        madaniMushafName: madaniName,
+        statisticalStandard: {
+          id: activeProfile.id,
+          name: activeProfile.name,
+          hash: activeProfile.hash,
+        },
+        comparisonStandardLabel,
+        ayahFilter: scope === 'all' ? 'all' : ayahFilter,
+        isRangeActive: scope === 'all' ? false : isRangeActive,
+        rangeStartAyah: scope === 'all' ? undefined : rangeStartAyah,
+        rangeEndAyah: scope === 'all' ? undefined : rangeEndAyah,
+        wordDiffDepth,
+        coloringMode,
+        searchQuery: scope === 'all' ? undefined : activeSearchQuery,
+        surahFilterMode: scope === 'all' ? 'all' : filterMode,
+      });
+
+    const list: ExportScopeOption[] = [];
+    if (hasComparisonFilters) {
+      list.push({
+        scope: 'filtered',
+        label: 'مواضع السورة المطابقة للتصفية والنطاق',
+        count: filteredDivergentCount,
+        totalAvailableCount: totalDiv,
+        buildPayload: () => buildPayloadFor('filtered'),
+      });
+    }
+    list.push({
+      scope: 'all',
+      label: `كامل مقارنة سورة ${formatSurahName(currentComparison.name)} (${totalDiv} موضع)`,
+      count: totalDiv,
+      totalAvailableCount: totalDiv,
+      buildPayload: () => buildPayloadFor('all'),
     });
+    return list;
+  }, [
+    currentComparison,
+    divergenceAnalysis,
+    kufiDataset.meta?.name,
+    madaniDataset.meta?.name,
+    selectedSurahNum,
+    kufiCorpusSurah,
+    madaniCorpusSurah,
+    filteredKufiAyahNumbers,
+    comparisonList,
+    filteredList,
+    activeProfile.id,
+    activeProfile.name,
+    activeProfile.hash,
+    comparisonStandardLabel,
+    ayahFilter,
+    isRangeActive,
+    rangeStartAyah,
+    rangeEndAyah,
+    wordDiffDepth,
+    coloringMode,
+    activeSearchQuery,
+    filterMode,
+    hasComparisonFilters,
+    filteredDivergentCount,
+  ]);
 
-    exportMushafDiffsToCSV(diffRows, `Surah_${selectedSurahNum}_${currentComparison.name}_Differences.csv`);
-  };
-
-  // Printable report
-  const handlePrintSurahComparison = () => {
-    const rowsHtml = divergenceAnalysis.divergentAyahNumbers.map((ayahNum, idx) => {
-      const kAyah = kufiCorpusSurah?.ayahs[ayahNum - 1];
-      const shift = divergenceAnalysis.kufiShiftMap.get(ayahNum);
-      const mAyahNums = shift?.mappedNumbers || [ayahNum];
-      const mText = mAyahNums.map(n => madaniCorpusSurah?.ayahs[n - 1]?.textUthmani || '').join(' ');
-      const uniqueSubstantiveUnits = (shift?.differenceUnits || []).filter(
-        u => !u.facets.isPerformanceOnly && u.verificationStatus !== 'non_substantive' && u.primaryCategory !== 'verse_boundary'
-      );
-
-      return `
-        <tr>
-          <td>${idx + 1}</td>
-          <td>آية ${ayahNum} (حفص)<br><span style="font-size:10px;color:#6F7F7B;">تقابل آية ${mAyahNums.join('، ')} (ورش)</span></td>
-          <td><span class="badge" style="background:#DCE9E5;color:#164B4B;">${shift?.badgeLabel || 'فروق فرش'}</span></td>
-          <td class="font-quran-hafs" style="color:#121C1B;">${kAyah?.textUthmani || ''}</td>
-          <td class="font-quran-warsh" style="color:#047857;">${mText}</td>
-          <td style="font-size:11px;color:#53605E;">${uniqueSubstantiveUnits.map(u => u.verificationMeta.explanationAr).filter(Boolean).join(' ؛ ') || shift?.description || ''}</td>
-        </tr>
-      `;
-    }).join('');
-
-    const html = `
-      <div style="margin-bottom:15px;padding:12px;background:#F8F6EF;border-radius:8px;border:1px solid #E2DDCF;font-size:13px;line-height:1.6;">
-        <strong>تقرير مقارنة ${formatSurahName(currentComparison.name)} (${currentComparison.isMeccan ? 'مكية' : 'مدنية'}):</strong><br>
-        • عدد الآيات: الكوفي (حفص) ${currentComparison.kufi.ayahs} آية | المدني (ورش) ${currentComparison.madani.ayahs} آية (الفارق: ${currentComparison.diff.ayahs} آية).<br>
-        • مواضع الاختلاف الكلية بالسورة: ${divergenceAnalysis.divergentAyahNumbers.length} موضع | فروق الكلمات والفرش: ${divergenceAnalysis.totalWordDifferences} كلمة.
-      </div>
-      <table>
-        <thead>
-          <tr>
-            <th style="width:30px;">#</th>
-            <th style="width:130px;">الآية والترقيم</th>
-            <th style="width:130px;">نوع الاختلاف</th>
-            <th>نص مصحف الكوفة (حفص)</th>
-            <th>نص مصحف المدينة (ورش)</th>
-            <th style="width:180px;">البيان والإيضاح</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${rowsHtml || '<tr><td colspan="6" style="text-align:center;">لا توجد فروق في هذه السورة، تطابق تام في فواصل الآي والفرش.</td></tr>'}
-        </tbody>
-      </table>
-    `;
-
-    printFormattedReport(
-      `مقارنة ${formatSurahName(currentComparison.name)} بين مصحفي الكوفة والمدينة`,
-      `حفص عن عاصم مقابل ورش عن نافع`,
-      html
-    );
-  };
+  const exportMenuElement = currentComparison ? (
+    <ExportMenu
+      scopes={comparisonExportScopes}
+      defaultScope={hasComparisonFilters ? 'filtered' : 'all'}
+      buttonLabel="تصدير المقارنة"
+      fileName={`مقارنة_سورة_${selectedSurahNum}_${currentComparison.name}_الكوفي_والمدني`}
+    />
+  ) : null;
 
   return (
     <div ref={rootRef} className="space-y-4 pb-12 animate-in fade-in duration-200">
@@ -919,15 +940,18 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
             </h2>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setIsGlobalSearchModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[#B8935F]/40 bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] text-xs font-bold hover:bg-[#B8935F]/20 cursor-pointer transition-colors shadow-2xs shrink-0"
-            title={`استعراض سجل الفروق الشامل والبحث في مواضع الاختلاف في الـ ${comparisonList.length} سورة`}
-          >
-            <Search className="w-3.5 h-3.5 shrink-0" />
-            <span>سجل الفروق الشامل · {comparisonList.length} سورة</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {exportMenuElement}
+            <button
+              type="button"
+              onClick={() => setIsGlobalSearchModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[#B8935F]/40 bg-[#F7F2E8] dark:bg-[#262118] text-[#8C6B37] dark:text-[#C5A16A] text-xs font-bold hover:bg-[#B8935F]/20 cursor-pointer transition-colors shadow-2xs shrink-0"
+              title={`استعراض سجل الفروق الشامل والبحث في مواضع الاختلاف في الـ ${comparisonList.length} سورة`}
+            >
+              <Search className="w-3.5 h-3.5 shrink-0" />
+              <span>سجل الفروق الشامل · {comparisonList.length} سورة</span>
+            </button>
+          </div>
         </div>
 
         <div className="mt-2.5 pt-2.5 border-t border-[#DED8C9]/70 dark:border-[#33433F]/70 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
@@ -1183,8 +1207,7 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
             viewMode={viewMode}
             setViewMode={setViewMode}
             onOpenGlobalSearch={() => setIsGlobalSearchModalOpen(true)}
-            onExportCSV={handleExportSurahDiffsCSV}
-            onPrint={handlePrintSurahComparison}
+            exportControl={exportMenuElement}
           />
 
           {/* Active Selected Ayah Bar with Dedicated Differences Action Button */}

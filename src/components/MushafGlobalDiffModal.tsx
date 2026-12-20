@@ -2,8 +2,6 @@ import React, { useState, useMemo, useEffect } from 'react';
 import {
   Search,
   X,
-  Download,
-  Printer,
   ExternalLink,
   SlidersHorizontal,
 } from 'lucide-react';
@@ -25,11 +23,15 @@ import {
   getVerificationStatusLabelAr,
   VerificationStatus,
 } from '../utils/mushafVerseDiff';
-import { exportMushafDiffsToCSV, printFormattedReport, DiffExportRow } from '../utils/exportData';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
 import { SearchModeControl } from './search/SearchModeControl';
 import { Modal } from './overlay/Modal';
+import { ExportMenu } from './export/ExportMenu';
+import {
+  buildMushafGlobalDiffExportPayload,
+  type ExportScopeOption,
+} from '../export';
 
 export interface GlobalDiffItem {
   id: string;
@@ -408,74 +410,72 @@ export const MushafGlobalDiffModal: React.FC<MushafGlobalDiffModalProps> = ({
     isComputing,
   ]);
 
+  const hasGlobalFilters =
+    selectedType !== 'all' ||
+    selectedVerificationFilter !== 'all' ||
+    selectedSurahFilter !== 'all' ||
+    activeSearchQuery.trim().length > 0;
+
+  const globalExportScopes = useMemo<ExportScopeOption[]>(() => {
+    const kufiName = kufiDataset?.meta?.name || 'المصحف الكوفي (حفص عن عاصم)';
+    const madaniName = madaniDataset?.meta?.name || 'المصحف المدني (ورش عن نافع)';
+
+    const makePayload = (rows: GlobalDiffItem[], scope: ExportScopeOption['scope']) =>
+      buildMushafGlobalDiffExportPayload({
+        items: rows,
+        totalAvailableCount: allGlobalDiffs.length,
+        scope,
+        kufiMushafName: kufiName,
+        madaniMushafName: madaniName,
+        selectedType: scope === 'all' ? 'all' : selectedType,
+        selectedVerificationFilter: scope === 'all' ? 'all' : selectedVerificationFilter,
+        selectedSurahFilter: scope === 'all' ? 'all' : selectedSurahFilter,
+        searchQuery: scope === 'all' ? undefined : activeSearchQuery,
+        searchMode: scope === 'all' ? undefined : activeSearchOptions.mode,
+      });
+
+    const list: ExportScopeOption[] = [];
+    if (hasGlobalFilters) {
+      list.push({
+        scope: 'filtered',
+        label: 'كل النتائج المطابقة للتصفية والبحث',
+        count: filteredItems.length,
+        totalAvailableCount: allGlobalDiffs.length,
+        buildPayload: () => makePayload(filteredItems, 'filtered'),
+      });
+    }
+    list.push({
+      scope: 'all',
+      label: `جميع مواضع الاختلاف بالقرآن (${allGlobalDiffs.length})`,
+      count: allGlobalDiffs.length,
+      totalAvailableCount: allGlobalDiffs.length,
+      buildPayload: () => makePayload(allGlobalDiffs, 'all'),
+    });
+    return list;
+  }, [
+    kufiDataset?.meta?.name,
+    madaniDataset?.meta?.name,
+    allGlobalDiffs,
+    filteredItems,
+    hasGlobalFilters,
+    selectedType,
+    selectedVerificationFilter,
+    selectedSurahFilter,
+    activeSearchQuery,
+    activeSearchOptions.mode,
+  ]);
+
   if (!isOpen) return null;
 
-  const handleExportCSV = () => {
-    const exportRows: DiffExportRow[] = filteredItems.map(item => ({
-      surahNumber: item.surahNumber,
-      surahName: item.surahName,
-      ayahNumber: item.kufiAyahNumber,
-      diffType: item.typeLabel,
-      kufiText: item.kufiSnippet || item.kufiFullText,
-      madaniText: item.madaniSnippet || item.madaniFullText,
-      details: item.explanation,
-    }));
-    exportMushafDiffsToCSV(
-      exportRows,
-      `Mushaf_Global_Differences_${filteredItems.length}_records.csv`
-    );
-  };
-
-  const handlePrintReport = () => {
-    const tableRowsHtml = filteredItems
-      .slice(0, 300)
-      .map(
-        (item, idx) => `
-      <tr>
-        <td>${idx + 1}</td>
-        <td><strong>${formatSurahName(item.surahName)}</strong> (آية ${item.kufiAyahNumber})</td>
-        <td><span class="badge" style="background:#DCE9E5;color:#164B4B;">${item.typeLabel}</span></td>
-        <td class="font-quran-hafs" style="color:#121C1B;">${item.kufiSnippet || item.kufiFullText}</td>
-        <td class="font-quran-warsh" style="color:#047857;">${item.madaniSnippet || item.madaniFullText}</td>
-        <td style="font-size:11px;color:#53605E;">${item.explanation}</td>
-      </tr>
-    `
-      )
-      .join('');
-
-    const htmlContent = `
-      <div style="margin-bottom:15px;padding:10px;background:#F8F6EF;border-radius:8px;border:1px solid #E2DDCF;font-size:13px;">
-        <strong>ملخص البحث والاستخراج:</strong>
-        تم العثور على <strong>${filteredItems.length}</strong> موضع اختلاف بين مصحف الكوفة (حفص) ومصحف المدينة (ورش) عبر القرآن الكريم.
-      </div>
-      <table>
-        <thead>
-          <tr>
-            <th style="width:40px;">#</th>
-            <th style="width:140px;">السورة والآية</th>
-            <th style="width:150px;">نوع الاختلاف</th>
-            <th>مصحف الكوفة (حفص)</th>
-            <th>مصحف المدينة (ورش)</th>
-            <th style="width:180px;">البيان والإيضاح</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${tableRowsHtml}
-        </tbody>
-      </table>
-      ${
-        filteredItems.length > 300
-          ? '<p style="margin-top:10px;color:#b91c1c;font-size:11px;">* تم عرض أول 300 موضع لضمان جودة وتناسق ملف الطباعة.</p>'
-          : ''
-      }
-    `;
-
-    printFormattedReport(
-      'معجم فروق المصاحف الشامل (حفص عن عاصم - ورش عن نافع)',
-      `إجمالي النتائج: ${filteredItems.length} موضع في القرآن الكريم`,
-      htmlContent
-    );
-  };
+  const globalExportMenu = (
+    <ExportMenu
+      scopes={globalExportScopes}
+      defaultScope={hasGlobalFilters ? 'filtered' : 'all'}
+      disabled={isComputing || (hasGlobalFilters ? filteredItems.length === 0 : allGlobalDiffs.length === 0)}
+      buttonLabel={`تصدير النتائج (${filteredItems.length})`}
+      fileName={`معجم_فروق_المصاحف_${filteredItems.length}_موضع`}
+    />
+  );
 
   return (
     <Modal
@@ -516,33 +516,9 @@ export const MushafGlobalDiffModal: React.FC<MushafGlobalDiffModalProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            onClick={handleExportCSV}
-            disabled={isComputing || filteredItems.length === 0}
-            className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
-              isLight
-                ? 'bg-[#FBF9F2] hover:bg-[#F0EDE1] border-[#DED8C9] text-[#0F1419]'
-                : 'bg-[#163330] hover:bg-[#1C423E] border-[#33433F] text-[#C5A16A]'
-            }`}
-            title="تصدير النتائج إلى ملف Excel / CSV"
-          >
-            <Download className="w-3.5 h-3.5 text-emerald-600" />
-            <span>تصدير Excel</span>
-          </button>
-
-          <button
-            onClick={handlePrintReport}
-            disabled={isComputing || filteredItems.length === 0}
-            className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
-              isLight
-                ? 'bg-[#FBF9F2] hover:bg-[#F0EDE1] border-[#DED8C9] text-[#0F1419]'
-                : 'bg-[#163330] hover:bg-[#1C423E] border-[#33433F] text-[#C5A16A]'
-            }`}
-            title="طباعة منسقة أو حفظ كـ PDF"
-          >
-            <Printer className="w-3.5 h-3.5 text-[#1A5C5C] dark:text-[#2B7470]" />
-            <span>طباعة / PDF</span>
-          </button>
+          <div className="hidden sm:flex items-center">
+            {globalExportMenu}
+          </div>
 
           <button
             type="button"
@@ -962,17 +938,9 @@ export const MushafGlobalDiffModal: React.FC<MushafGlobalDiffModalProps> = ({
           من إجمالي مواضع الاختلاف في القرآن الكريم.
         </div>
         <div className="flex items-center gap-2">
-          <button
-            onClick={handleExportCSV}
-            className={`sm:hidden flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border ${
-              isLight
-                ? 'bg-[#FBF9F2] border-[#DED8C9] text-[#0F1419]'
-                : 'bg-[#163330] border-[#33433F] text-[#C5A16A]'
-            }`}
-          >
-            <Download className="w-3.5 h-3.5 text-emerald-600" />
-            <span>تصدير Excel</span>
-          </button>
+          <div className="sm:hidden">
+            {globalExportMenu}
+          </div>
           <button
             onClick={onClose}
             className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
