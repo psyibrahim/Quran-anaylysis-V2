@@ -36,7 +36,10 @@ import {
 import { decomposeRasmClusters, matchRasmClusters } from './mushafRasmMatcher';
 import { parseSearchQuery } from './queryParser';
 import {
+  DEFAULT_DETACHED_WAW_SLICES,
+  DETACHED_WAW_GROUP_LABEL,
   findDetachedWawPrefixMatchesInText,
+  getRawSliceDiacriticMask,
   parseDetachedWawBoundaryQuery,
 } from './wawPrefixSearch';
 
@@ -94,6 +97,7 @@ export interface ClassifiedOccurrence {
 
 export interface GroupedSurfaceForm {
   surfaceForm: string;
+  isDetachedWawGroup?: boolean;
   totalCount: number;
   activeCount: number;
   excludedOccurrenceCount: number;
@@ -627,6 +631,21 @@ export interface SurfaceFormFilterOptions {
   orthographicRules?: Partial<OrthographicRulesConfig>;
   mushafRasmRules?: Partial<MushafRasmRulesConfig>;
   dotlessSearch?: boolean | CentralDotlessSearchOptions;
+  /** Optional explicit flag when evaluating the unified detached-waw group ('الواو المفصولة') */
+  isDetachedWawGroup?: boolean;
+  /** Optional raw matched slices present in the unified detached-waw group (e.g. ['وَ', 'وَّ']) */
+  detachedWawSlices?: readonly string[];
+}
+
+export function getDetachedWawGroupSlices(
+  group: Pick<GroupedSurfaceForm, 'isDetachedWawGroup' | 'activeOccurrences'>
+): string[] | undefined {
+  if (!group.isDetachedWawGroup) return undefined;
+  const set = new Set<string>();
+  for (let i = 0; i < group.activeOccurrences.length; i++) {
+    set.add(group.activeOccurrences[i].provenance.matchedSlice);
+  }
+  return Array.from(set);
 }
 
 /**
@@ -655,6 +674,9 @@ export function matchesSurfaceFormFilter(
     parsed.boundaryMode ??
     (parsed.isTrailingSpaceTerminated ? 'ends_at_word_boundary' : 'none');
 
+  const isUnifiedDetachedWaw =
+    options.isDetachedWawGroup === true || surfaceForm === DETACHED_WAW_GROUP_LABEL;
+
   if (
     parsed.terms.some((term, termIndex) =>
       parseDetachedWawBoundaryQuery(term, resolveBoundary(termIndex)) !== null
@@ -668,10 +690,23 @@ export function matchesSurfaceFormFilter(
           !effectiveDotless &&
           options.mode === 'orthographic' &&
           !orthoRules.ignoreDiacriticsAndMarks;
-        return (
+        if (isUnifiedDetachedWaw) {
+          if (!checkWrittenDiacritics || wawQuery.requiredDiacriticMask === 0) {
+            return true;
+          }
+          const req = wawQuery.requiredDiacriticMask;
+          const slices = options.detachedWawSlices ?? DEFAULT_DETACHED_WAW_SLICES;
+          return slices.some(
+            slice => (getRawSliceDiacriticMask(slice) & req) === req
+          );
+        }
+        if (
           findDetachedWawPrefixMatchesInText(surfaceForm, wawQuery, checkWrittenDiacritics)
             .length > 0
-        );
+        ) {
+          return true;
+        }
+        // Union with traditional word-final boundary match (e.g. أَوْ, هُوَ)
       }
       if (effectiveDotless) {
         const scopeWholeWord =
@@ -800,6 +835,7 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
   const effectiveBoundaryMode: SearchBoundaryMode = boundaryMode ?? 'none';
   const classificationCache = new Map<string, MatchClassification>();
   const formBuckets = new Map<string, ClassifiedOccurrence[]>();
+  const detachedWawGroupKeys = new Set<string>();
 
   const totalAyahsBeforeSet = new Set<string>();
   const totalSurahsBeforeSet = new Set<number>();
@@ -852,9 +888,21 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
     totalAyahsBeforeSet.add(metaKey);
     totalSurahsBeforeSet.add(match.surahNumber);
 
-    const bucket = formBuckets.get(surfaceSpan.surfaceForm) || [];
+    // ONLY structurally detached initial waw matches (wawPrefix === true) merge into
+    // «الواو المفصولة». Traditional word-final waw matches (e.g. أَوْ, هُوَ) keep their
+    // original Quranic surface forms.
+    const isDetachedWawMatch = match.wawPrefix === true;
+    const groupKey = isDetachedWawMatch
+      ? DETACHED_WAW_GROUP_LABEL
+      : surfaceSpan.surfaceForm;
+
+    if (isDetachedWawMatch) {
+      detachedWawGroupKeys.add(groupKey);
+    }
+
+    const bucket = formBuckets.get(groupKey) || [];
     bucket.push(classified);
-    formBuckets.set(surfaceSpan.surfaceForm, bucket);
+    formBuckets.set(groupKey, bucket);
   }
 
   const allGroups: GroupedSurfaceForm[] = [];
@@ -922,6 +970,7 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
 
     const group: GroupedSurfaceForm = {
       surfaceForm,
+      ...(detachedWawGroupKeys.has(surfaceForm) ? { isDetachedWawGroup: true } : {}),
       totalCount: occurrences.length,
       activeCount: activeOccurrences.length,
       excludedOccurrenceCount: occurrences.length - activeOccurrences.length,
@@ -958,6 +1007,8 @@ export function groupAndClassifyMatches(input: GroupAndClassifyInput): GroupedRe
           orthographicRules,
           mushafRasmRules,
           dotlessSearch,
+          isDetachedWawGroup: group.isDetachedWawGroup,
+          detachedWawSlices: getDetachedWawGroupSlices(group),
         })
       )
     : allGroups;

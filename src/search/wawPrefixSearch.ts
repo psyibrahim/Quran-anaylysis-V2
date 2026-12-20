@@ -28,6 +28,10 @@ const IGNORED_WAW_QUERY_MARKS = new Set<string>([
   '\uFEFF', '\u200E', '\u200F',
 ]);
 
+export const DETACHED_WAW_GROUP_LABEL = 'الواو المفصولة';
+
+export const DEFAULT_DETACHED_WAW_SLICES: readonly string[] = ['وَ', 'وَّ'];
+
 export interface DetachedWawBoundaryQuery {
   readonly requiredDiacriticMask: number;
 }

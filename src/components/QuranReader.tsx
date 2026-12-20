@@ -59,6 +59,7 @@ import {
   AyahMetaLookupEntry,
   FINGERPRINT_HIGHLIGHT_CLASS,
   getSharedSearchEngine,
+  getDetachedWawGroupSlices,
   groupAndClassifyMatches,
   HighlightSpanInput,
   matchesSurfaceFormFilter,
@@ -743,6 +744,8 @@ const QuranReaderComponent: React.FC<QuranReaderProps> = ({
           orthographicRules: unifiedSearch.orthographicRules,
           mushafRasmRules: unifiedSearch.mushafRasmRules,
           dotlessSearch: readerDotlessSearchOption,
+          isDetachedWawGroup: group.isDetachedWawGroup,
+          detachedWawSlices: getDetachedWawGroupSlices(group),
         })
       ),
     };

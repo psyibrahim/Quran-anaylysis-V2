@@ -121,6 +121,8 @@ export interface MatchProvenance {
   mode: SearchMode;
   query: string;
   termIndex?: number;
+  /** True when the match comes from the structurally detached initial Waw logical unit ('و ') */
+  wawPrefix?: boolean;
 }
 
 export interface CentralDotlessSearchOptions {

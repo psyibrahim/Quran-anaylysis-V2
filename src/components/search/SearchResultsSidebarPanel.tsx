@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import {
   buildContextualSnippet,
+  getDetachedWawGroupSlices,
   GroupedResultsSummary,
   GroupedSurfaceForm,
   matchesSurfaceFormFilter,
@@ -283,6 +284,8 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
         orthographicRules: activeOrthographicRules,
         mushafRasmRules: activeMushafRasmRules,
         dotlessSearch: activeDotlessSearch,
+        isDetachedWawGroup: group.isDetachedWawGroup,
+        detachedWawSlices: getDetachedWawGroupSlices(group),
       })
     );
   }, [
@@ -445,7 +448,13 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
             aria-expanded={isExpanded}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="font-quran font-cat-large-quran leading-snug text-[#0F1419] dark:text-[#F4F0E7] group-hover:text-[#1A5C5C] dark:group-hover:text-[#C5A16A] transition-colors truncate">
+              <span
+                className={`${
+                  group.isDetachedWawGroup
+                    ? 'font-sans-arabic text-sm font-bold'
+                    : 'font-quran font-cat-large-quran'
+                } leading-snug text-[#0F1419] dark:text-[#F4F0E7] group-hover:text-[#1A5C5C] dark:group-hover:text-[#C5A16A] transition-colors truncate`}
+              >
                 {group.surfaceForm}
               </span>
 
@@ -1175,7 +1184,13 @@ export const SearchResultsSidebarPanel: React.FC<SearchResultsSidebarPanelProps>
                   className="py-1.5 flex items-center justify-between gap-2 text-xs"
                 >
                   <div className="flex items-baseline gap-1.5 min-w-0">
-                    <span className="font-quran text-sm text-[#53605E] dark:text-[#A8BCB9] line-through truncate">
+                    <span
+                      className={`${
+                        exForm.isDetachedWawGroup
+                          ? 'font-sans-arabic font-bold'
+                          : 'font-quran'
+                      } text-sm text-[#53605E] dark:text-[#A8BCB9] line-through truncate`}
+                    >
                       {exForm.surfaceForm}
                     </span>
                     <span className="text-[11px] font-mono tabular-nums text-[#7B8885] shrink-0">
