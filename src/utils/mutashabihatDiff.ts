@@ -8,11 +8,35 @@ import {
 import { analyzeWawToken } from './statisticalStandardsEngine';
 
 /**
- * Regex matching trailing non-lexical Quranic waqf / sajdah / annotation marks
- * that may be glued to the end of a word token (e.g. in Warsh: وَوَحْيِنَاۖ or يَسْجُدُونَۖ۩).
- * Stripped ONLY when computing logical comparison & highlight boundaries; never mutates textUthmani.
+ * Explicit list of verified non-lexical Quranic marks present in Hafs / Warsh corpora
+ * that should be excluded from word alignment and diff highlight spans ONLY when standalone
+ * or trailing (never mutating textUthmani):
+ * - U+06D6 (ۖ)  صَلى / فاصلة وقف ورش (also precedes U+06E9 in Warsh sajdah tokens)
+ * - U+06D7 (ۗ)  قَلى
+ * - U+06D8 (ۘ)  ميم الوقف اللازم
+ * - U+06D9 (ۙ)  لا (عدم الوقف)
+ * - U+06DA (ۚ)  جيم الوقف الجائز
+ * - U+06DB (ۛ)  تعانق الوقف
+ * - U+06DC (ۜ)  علامة السكت عند استقلالها (تبقى محفوظة وسط الكلمة في 2:245 و7:69)
+ * - U+06DE (۞)  بداية ربع الحزب
+ * - U+06E9 (۩)  موضع السجدة
+ *
+ * Intentionally excludes U+0610–U+061A (0 occurrences; U+0618–U+061A are small vowel marks)
+ * and U+06DD (0 occurrences in both corpora).
  */
-const TRAILING_WAQF_MARKS_RE = /[\u06D6-\u06DC\u06DE\u06E9\u0610-\u061A]+$/;
+export const NON_LEXICAL_TRAILING_MARKS = [
+  '\u06D6',
+  '\u06D7',
+  '\u06D8',
+  '\u06D9',
+  '\u06DA',
+  '\u06DB',
+  '\u06DC',
+  '\u06DE',
+  '\u06E9',
+] as const;
+
+const TRAILING_WAQF_MARKS_RE = new RegExp(`[${NON_LEXICAL_TRAILING_MARKS.join('')}]+$`);
 
 export interface LogicalComparisonUnit {
   /** Verbatim slice from raw textUthmani */

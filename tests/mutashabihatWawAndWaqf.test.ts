@@ -10,6 +10,7 @@ import {
 import {
   buildLogicalComparisonUnits,
   comparePairLocations,
+  NON_LEXICAL_TRAILING_MARKS,
   normalizeTokenConservative,
 } from '../src/utils/mutashabihatDiff';
 import {
@@ -20,8 +21,8 @@ import {
 const hafs = rawHafs as unknown as QuranSurahCorpus[];
 const warsh = rawWarsh as unknown as QuranSurahCorpus[];
 
-const STANDALONE_WAQF_RE = /^[\u06D6-\u06DC\u06DE\u06E9\u0610-\u061A]+$/;
-const TRAILING_WAQF_RE = /[\u06D6-\u06DC\u06DE\u06E9\u0610-\u061A]+$/;
+const STANDALONE_WAQF_RE = new RegExp(`^[${NON_LEXICAL_TRAILING_MARKS.join('')}]+$`);
+const TRAILING_WAQF_RE = new RegExp(`[${NON_LEXICAL_TRAILING_MARKS.join('')}]+$`);
 
 describe('Mutashabihat Lab — Detached Waw & Waqf Exclusion Regression Suite', () => {
   test('1. Full-corpus UTF-16 slice & waqf exclusion invariants (Hafs & Warsh)', () => {
@@ -230,5 +231,71 @@ describe('Mutashabihat Lab — Detached Waw & Waqf Exclusion Regression Suite', 
     assert.strictEqual(wawSajdahUnits[0].text, 'وَ');
     assert.strictEqual(wawSajdahUnits[1].text, 'الَاصَالِ');
     assert.strictEqual(normalizeTokenConservative('ۖ۩'), '');
+  });
+
+  test('8. Quranic phonetic marks preserved (0 loss), U+06DC dual-role intact, and U+0610-U+061A not excluded blindly', () => {
+    // Explicit exclusion list must contain strictly the 9 verified non-lexical marks
+    assert.deepStrictEqual(
+      [...NON_LEXICAL_TRAILING_MARKS],
+      ['\u06D6', '\u06D7', '\u06D8', '\u06D9', '\u06DA', '\u06DB', '\u06DC', '\u06DE', '\u06E9']
+    );
+
+    // Mid-word U+06DC (sin over sad) must stay attached inside logical unit & UTF-16 highlight span
+    for (const [surah, ayahNum, expected] of [
+      [2, 245, 'وَيَبْصُۜطُ'],
+      [7, 69, 'بَصْۜطَةًۭ'],
+    ] as const) {
+      const loc = createQuranLocation(hafs, surah, ayahNum)!;
+      const units = buildLogicalComparisonUnits(loc.textUthmani);
+      const hit = units.find((u) => u.text === expected);
+      assert.ok(hit, `Hafs ${surah}:${ayahNum} must preserve ${expected} with U+06DC intact`);
+      assert.strictEqual(loc.textUthmani.slice(hit!.start, hit!.end), expected);
+    }
+
+    // All 5 standalone U+06DC sakt marks in Hafs must be excluded from units while remaining in textUthmani
+    for (const [surah, ayahNum] of [
+      [18, 1],
+      [36, 52],
+      [69, 28],
+      [75, 27],
+      [83, 14],
+    ] as const) {
+      const loc = createQuranLocation(hafs, surah, ayahNum)!;
+      assert.ok(loc.textUthmani.includes('\u06DC'), `${surah}:${ayahNum} must retain U+06DC in raw text`);
+      const units = buildLogicalComparisonUnits(loc.textUthmani);
+      assert.strictEqual(
+        units.some((u) => u.text.includes('\u06DC')),
+        false,
+        `${surah}:${ayahNum} standalone sakt mark U+06DC must be excluded from comparison units`
+      );
+    }
+
+    // All 8 small Quranic phonetic/orthographic marks must survive with zero loss across both corpora
+    const phoneticRe = /[\u06DF\u06E0\u06E2\u06E3\u06E5\u06E6\u06E7\u06E8]/;
+    for (const [name, corpus, expectedTotal] of [
+      ['Hafs', hafs, 8753],
+      ['Warsh', warsh, 4028],
+    ] as const) {
+      let rawCount = 0;
+      let unitCount = 0;
+      for (const surah of corpus) {
+        for (const ayah of surah.ayahs) {
+          for (const ch of ayah.textUthmani) if (phoneticRe.test(ch)) rawCount++;
+          for (const u of buildLogicalComparisonUnits(ayah.textUthmani)) {
+            for (const ch of u.text) if (phoneticRe.test(ch)) unitCount++;
+          }
+        }
+      }
+      assert.strictEqual(rawCount, expectedTotal, `${name} raw phonetic mark count mismatch`);
+      assert.strictEqual(unitCount, rawCount, `${name} must preserve 100% of phonetic/small-letter marks`);
+    }
+
+    // Small vowel marks U+0618–U+061A must NOT be stripped if ever attached to a token
+    for (const cp of ['\u0618', '\u0619', '\u061A']) {
+      const sample = `بِ${cp}`;
+      const units = buildLogicalComparisonUnits(sample);
+      assert.strictEqual(units.length, 1);
+      assert.strictEqual(units[0].text, sample);
+    }
   });
 });
