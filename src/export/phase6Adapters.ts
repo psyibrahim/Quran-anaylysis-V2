@@ -718,8 +718,8 @@ export function buildWordComparatorExportPayload(
       scope === 'filtered'
         ? 'النتائج المطابقة للفلاتر النشطة'
         : 'كامل نتائج المقارنة (قبل فلاتر العرض)',
-    exportedCount: activeAyahs.length,
-    totalAvailableCount: report.matchingAyahs.length,
+    exportedCount: activeAyahs.length > 0 ? activeAyahs.length : activeSurahRows.length,
+    totalAvailableCount: activeAyahs.length > 0 ? report.matchingAyahs.length : report.surahRows.length,
     notes,
   });
 

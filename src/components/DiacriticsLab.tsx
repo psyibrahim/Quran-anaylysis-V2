@@ -561,6 +561,7 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
         sortBy: scope === 'all' ? 'number' : sortBy,
         sortDirection: scope === 'all' ? 'asc' : sortDirection,
         metricMode,
+        showDensity,
         metrics: diacriticMetricsMeta,
       });
 
@@ -602,6 +603,7 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
     sortBy,
     sortDirection,
     metricMode,
+    showDensity,
     exportMushafMeta,
     exportStandardMeta,
     diacriticMetricsMeta,

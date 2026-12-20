@@ -614,6 +614,36 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
 
     if (activeTab === 'words') {
       if (!surahLexicalResult) return [];
+      const buildWordsPayload = (
+        lexResult: typeof surahLexicalResult,
+        scope: 'filtered' | 'all'
+      ) =>
+        buildSurahDetailWordsExportPayload({
+          surahNumber: surah.number,
+          surahName: surah.name,
+          normalizationLevel: effectiveNormLevel,
+          ttrCalculationMode: effectiveLexicalOptions.ttrCalculationMode,
+          splitUnitLabel,
+          displayTotalTokens: lexResult.displayTotalTokens,
+          displayUniqueWords: lexResult.displayUniqueWords,
+          activeTTR: lexResult.activeTTR,
+          guiraudIndex: lexResult.guiraudIndex,
+          herdanC: lexResult.herdanC,
+          avgWordLength: surah.avgWordLength,
+          totalOriginalTokens: lexResult.totalOriginalTokens,
+          totalFilteredTokens: lexResult.totalFilteredTokens,
+          uniqueFilteredWords: lexResult.uniqueFilteredWords,
+          excludedTokensCount: lexResult.excludedTokensCount,
+          topWordsLimit:
+            scope === 'all'
+              ? lexResult.uniqueFilteredWords
+              : effectiveLexicalOptions.topWordsCount,
+          topWords: lexResult.topWords,
+          mushaf: mushafMeta,
+          statisticalStandard: standardMeta,
+          scope,
+        });
+
       return [
         {
           scope: 'filtered',
@@ -621,28 +651,27 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
           count: surahLexicalResult.topWords.length,
           totalAvailableCount: surahLexicalResult.uniqueFilteredWords,
           description: 'تصدير الكلمات المعروضة ومؤشرات التنوع المعجمي والصيغ المدمجة',
-          buildPayload: () =>
-            buildSurahDetailWordsExportPayload({
-              surahNumber: surah.number,
-              surahName: surah.name,
-              normalizationLevel: effectiveNormLevel,
-              ttrCalculationMode: effectiveLexicalOptions.ttrCalculationMode,
-              splitUnitLabel,
-              displayTotalTokens: surahLexicalResult.displayTotalTokens,
-              displayUniqueWords: surahLexicalResult.displayUniqueWords,
-              activeTTR: surahLexicalResult.activeTTR,
-              guiraudIndex: surahLexicalResult.guiraudIndex,
-              herdanC: surahLexicalResult.herdanC,
-              avgWordLength: surah.avgWordLength,
-              totalOriginalTokens: surahLexicalResult.totalOriginalTokens,
-              totalFilteredTokens: surahLexicalResult.totalFilteredTokens,
-              uniqueFilteredWords: surahLexicalResult.uniqueFilteredWords,
-              excludedTokensCount: surahLexicalResult.excludedTokensCount,
-              topWordsLimit: effectiveLexicalOptions.topWordsCount,
-              topWords: surahLexicalResult.topWords,
-              mushaf: mushafMeta,
-              statisticalStandard: standardMeta,
-            }),
+          buildPayload: () => buildWordsPayload(surahLexicalResult, 'filtered'),
+        },
+        {
+          scope: 'all',
+          label: `كامل كلمات المعجم (${surahLexicalResult.uniqueFilteredWords} كلمة)`,
+          count: surahLexicalResult.uniqueFilteredWords,
+          totalAvailableCount: surahLexicalResult.uniqueFilteredWords,
+          description: 'تصدير جميع الكلمات المطابقة لإعدادات المعالجة الحالية دون حد topWords',
+          buildPayload: () => {
+            if (!currentCorpusSurah) {
+              return buildWordsPayload(surahLexicalResult, 'all');
+            }
+            const fullLex = analyzeSurahLexiconWithStandard(
+              surah.number,
+              currentCorpusSurah,
+              { ...effectiveLexicalOptions, topWordsCount: Number.MAX_SAFE_INTEGER },
+              activeProfile,
+              effectiveNormLevel
+            );
+            return buildWordsPayload(fullLex, 'all');
+          },
         },
       ];
     }
@@ -705,9 +734,9 @@ export const SurahDetailModal: React.FC<SurahDetailModalProps> = ({
     verseLettersSnap,
     verseHeatmapSnap,
     surahLexicalResult,
+    currentCorpusSurah,
     effectiveNormLevel,
-    effectiveLexicalOptions.ttrCalculationMode,
-    effectiveLexicalOptions.topWordsCount,
+    effectiveLexicalOptions,
     splitUnitLabel,
     verseLengthsSnap,
     goldenMetrics,

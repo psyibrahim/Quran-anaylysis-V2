@@ -1143,12 +1143,17 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
 
     const list: ExportScopeOption[] = [];
     if (hasComparisonViewFilters) {
+      const hasFilteredExportData = filteredAyahs.length > 0 || filteredSurahRows.length > 0;
+      const filteredExportCount =
+        filteredAyahs.length > 0 ? filteredAyahs.length : filteredSurahRows.length;
+      const filteredTotalCount =
+        filteredAyahs.length > 0 ? report.matchingAyahs.length : report.surahRows.length;
       list.push({
         scope: 'filtered',
         label: 'النتائج المطابقة للفلاتر النشطة',
-        count: filteredAyahs.length,
-        totalAvailableCount: report.matchingAyahs.length,
-        disabled: filteredAyahs.length === 0 && filteredSurahRows.length === 0,
+        count: filteredExportCount,
+        totalAvailableCount: filteredTotalCount,
+        disabled: !hasFilteredExportData,
         description: `الشواهد: ${filteredAyahs.length} آية · السور: ${filteredSurahRows.length} سورة (يشمل كامل الفروق والاستبعادات).`,
         buildPayload: () => buildForScope('filtered'),
       });
@@ -1927,7 +1932,7 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
         headerControls={
           <ExportMenu
             scopes={exportScopes}
-            defaultScope={hasComparisonViewFilters && filteredAyahs.length > 0 ? 'filtered' : 'all'}
+            defaultScope={hasComparisonViewFilters && (filteredAyahs.length > 0 || filteredSurahRows.length > 0) ? 'filtered' : 'all'}
             buttonLabel="تصدير النتائج"
             fileName={`word_comparison_${activeMushaf}`}
             disabled={report.words.length === 0}

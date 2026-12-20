@@ -1217,6 +1217,7 @@ export interface SurahDetailWordsExportInput {
   }>;
   mushaf?: ExportMushafMeta;
   statisticalStandard?: ExportStandardMeta;
+  scope?: ExportScope;
 }
 
 export function buildSurahDetailWordsExportPayload(
@@ -1234,10 +1235,14 @@ export function buildSurahDetailWordsExportPayload(
       : []
   );
 
+  const resolvedScope: ExportScope = input.scope ?? 'filtered';
   const seriesTables: ExportSectionTable[] = [
     {
       id: 'surah_top_words',
-      title: `الكلمات الأكثر تكراراً في ${formattedSurah} (${input.topWords.length})`,
+      title:
+        resolvedScope === 'all'
+          ? `كامل كلمات معجم ${formattedSurah} (${input.topWords.length})`
+          : `الكلمات الأكثر تكراراً في ${formattedSurah} (${input.topWords.length})`,
       totalAvailableRows: input.uniqueFilteredWords,
       columns: [
         { key: 'rank', label: 'الترتيب', type: 'integer' },
@@ -1291,7 +1296,7 @@ export function buildSurahDetailWordsExportPayload(
         ttrCalculationMode: input.ttrCalculationMode,
         topWordsLimit: input.topWordsLimit,
       },
-      scope: 'filtered',
+      scope: resolvedScope,
       exportedCount: input.topWords.length,
       totalAvailableCount: input.uniqueFilteredWords,
     }),

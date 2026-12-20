@@ -417,10 +417,14 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({
                 <span className="font-medium leading-snug">{status.message}</span>
               </div>
               {status.kind === 'success' && status.warnings.length > 0 && (
-                <div className="flex items-start gap-1.5 text-[10px] text-[#7A561E] dark:text-[#E7C992] pt-0.5">
-                  <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />
-                  <span>{status.warnings[0]}</span>
-                </div>
+                <ul className="space-y-1 max-h-36 overflow-y-auto pt-0.5 text-[10px] text-[#7A561E] dark:text-[#E7C992]">
+                  {status.warnings.map((warning, idx) => (
+                    <li key={idx} className="flex items-start gap-1.5 leading-snug">
+                      <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />
+                      <span>{warning}</span>
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
           )}

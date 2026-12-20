@@ -183,6 +183,7 @@ export interface DiacriticsSurahsExportInput {
   sortBy?: string;
   sortDirection?: 'asc' | 'desc';
   metricMode?: 'count' | 'percentage';
+  showDensity?: boolean;
   metrics?: DiacriticMetricMeta[];
 }
 
@@ -190,6 +191,9 @@ export function buildDiacriticsSurahsExportPayload(
   input: DiacriticsSurahsExportInput
 ): MatrixExportPayload {
   const metrics = input.metrics ?? DEFAULT_DIACRITIC_METRICS;
+  const showDensity = input.showDensity !== false;
+  const includeCounts = input.metricMode !== 'percentage';
+  const includePercentages = input.metricMode !== 'count';
 
   const rowMetaColumns: ExportColumn[] = [
     { key: 'surahNumber', label: 'رقم السورة', type: 'integer' },
@@ -199,24 +203,32 @@ export function buildDiacriticsSurahsExportPayload(
     { key: 'totalWords', label: 'عدد الكلمات', type: 'integer' },
     { key: 'totalChars', label: 'إجمالي الحروف', type: 'integer' },
     { key: 'diacriticsTotal', label: 'إجمالي الحركات وعلامات الضبط', type: 'integer' },
-    { key: 'densityChar', label: 'كثافة التشكيل (حركة/حرف)', type: 'number', precision: 3 },
-    { key: 'densityWord', label: 'كثافة التشكيل (حركة/كلمة)', type: 'number', precision: 2 },
+    ...(showDensity
+      ? [
+          { key: 'densityChar', label: 'كثافة التشكيل (حركة/حرف)', type: 'number' as const, precision: 3 },
+          { key: 'densityWord', label: 'كثافة التشكيل (حركة/كلمة)', type: 'number' as const, precision: 2 },
+        ]
+      : []),
   ];
 
   const valueColumns: ExportColumn[] = [];
   for (const m of metrics) {
-    valueColumns.push({
-      key: `${m.key}_count`,
-      label: `${m.name} (عدد)`,
-      type: 'integer',
-    });
-    valueColumns.push({
-      key: `${m.key}_pct`,
-      label: `${m.name} (%)`,
-      type: 'percent',
-      percentScale: '0-100',
-      precision: 2,
-    });
+    if (includeCounts) {
+      valueColumns.push({
+        key: `${m.key}_count`,
+        label: `${m.name} (عدد)`,
+        type: 'integer',
+      });
+    }
+    if (includePercentages) {
+      valueColumns.push({
+        key: `${m.key}_pct`,
+        label: `${m.name} (%)`,
+        type: 'percent',
+        percentScale: '0-100',
+        precision: 2,
+      });
+    }
   }
 
   const rows: ExportRow[] = input.surahs.map((s) => {
@@ -234,14 +246,21 @@ export function buildDiacriticsSurahsExportPayload(
       totalWords: s.totalWords,
       totalChars: s.totalChars,
       diacriticsTotal: total,
-      densityChar: Number((total / charDenom).toFixed(4)),
-      densityWord: Number((total / wordDenom).toFixed(3)),
     };
+
+    if (showDensity) {
+      row.densityChar = Number((total / charDenom).toFixed(4));
+      row.densityWord = Number((total / wordDenom).toFixed(3));
+    }
 
     for (const m of metrics) {
       const count = (d?.[m.key] as number) || 0;
-      row[`${m.key}_count`] = count;
-      row[`${m.key}_pct`] = total > 0 ? Number(((count / denom) * 100).toFixed(4)) : 0;
+      if (includeCounts) {
+        row[`${m.key}_count`] = count;
+      }
+      if (includePercentages) {
+        row[`${m.key}_pct`] = total > 0 ? Number(((count / denom) * 100).toFixed(4)) : 0;
+      }
     }
     return row;
   });
@@ -256,6 +275,7 @@ export function buildDiacriticsSurahsExportPayload(
   if (input.metricMode) {
     filters['وضع العرض'] = input.metricMode === 'percentage' ? 'نسبة مئوية' : 'عدد خام';
   }
+  filters['أعمدة الكثافة'] = showDensity ? 'مفعّلة' : 'مخفية';
 
   return {
     kind: 'matrix',

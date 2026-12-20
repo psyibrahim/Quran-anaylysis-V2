@@ -187,15 +187,17 @@ test('Phase 4 - DiacriticsLab surahs matrix respects Meccan filter, sort order, 
   assert.ok(matrixSheet);
   assert.equal(matrixSheet!.rowCount - 1, meccanSorted.length);
 
-  // Verify percentage cell scaled to 0..1 with % numFmt
+  // Verify percentage cell scaled to 0..1 with % numFmt (only _pct columns emitted when metricMode='percentage')
   const fathaCount = meccanSorted[0].diacritics.fatha;
   const total = meccanSorted[0].diacritics.total;
   const expectedPctFraction = fathaCount / total;
-  // rowMetaColumns = 9, fatha_count = col 10, fatha_pct = col 11
-  const pctCell = matrixSheet!.getCell(2, 11);
+  // rowMetaColumns = 9 (density shown by default), fatha_pct = col 10
+  const pctCell = matrixSheet!.getCell(2, 10);
   assert.equal(typeof pctCell.value, 'number');
   assert.ok(Math.abs((pctCell.value as number) - expectedPctFraction) < 1e-4);
   assert.ok(String(pctCell.numFmt || '').includes('%'));
+  assert.ok(!payload.valueColumns.some((c) => c.key.endsWith('_count')));
+  assert.ok(payload.valueColumns.every((c) => c.key.endsWith('_pct')));
 });
 
 test('Phase 4 - DiacriticsLab verses tab preserves verbatim Uthmanic marks and diacritic counts', async () => {

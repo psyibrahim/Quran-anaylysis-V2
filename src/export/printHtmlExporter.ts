@@ -43,7 +43,8 @@ function formatCellForPrint(value: ExportCellValue, column: ExportColumn): strin
     }
     if (column.type === 'percent') {
       const precision = column.precision ?? 2;
-      return `${Number(normalized.toFixed(precision)).toLocaleString('en-US')}%`;
+      const displayPct = column.percentScale === '0-100' ? normalized : normalized * 100;
+      return `${Number(displayPct.toFixed(precision)).toLocaleString('en-US')}%`;
     }
     const precision = column.precision;
     const formatted =
@@ -348,7 +349,13 @@ export function buildPrintableReportHtml(
   options?: PrintHtmlOptions
 ): PrintHtmlBundle {
   const tables = extractTablesFromPayload(payload);
-  const renderedRowCount = tables.reduce((acc, t) => acc + t.rows.length, 0);
+  const summaryOnlyTables = tables.filter((t) => t.printMode === 'summary-only');
+  const hasSummaryOnlyTables = summaryOnlyTables.length > 0;
+  const renderedRowCount = tables.reduce(
+    (acc, t) => acc + (t.printMode === 'summary-only' ? 0 : t.rows.length),
+    0
+  );
+  const omittedRowCount = summaryOnlyTables.reduce((acc, t) => acc + t.rows.length, 0);
   const maxCols = tables.reduce((max, t) => Math.max(max, t.columns.length), 0);
 
   const requestedOrientation = options?.orientation ?? 'auto';
@@ -356,6 +363,11 @@ export function buildPrintableReportHtml(
     requestedOrientation === 'auto' ? (maxCols > 7 ? 'landscape' : 'portrait') : requestedOrientation;
 
   const warnings: string[] = [];
+  if (hasSummaryOnlyTables) {
+    warnings.push(
+      `تم عرض ${summaryOnlyTables.length.toLocaleString('en-US')} جدول (${omittedRowCount.toLocaleString('en-US')} صف) كملخص للطباعة فقط (summary-only) للحفاظ على وضوح التقرير. الصفوف المطبوعة فعليًا: ${renderedRowCount.toLocaleString('en-US')}. للحصول على كامل البيانات دون اختصار استخدم CSV أو XLSX أو JSON.`
+    );
+  }
   const warningThreshold = options?.largeTableWarningThreshold ?? DEFAULT_LARGE_TABLE_WARNING;
   if (renderedRowCount > warningThreshold) {
     warnings.push(
@@ -395,7 +407,9 @@ export function buildPrintableReportHtml(
 
   const footerText =
     options?.footerNote ??
-    'أُنشئ هذا التقرير عبر منصة بصمة السور (للطباعة أو الحفظ بصيغة PDF عبر المتصفح) — دون اقتطاع للنتائج المصدّرة.';
+    (hasSummaryOnlyTables
+      ? 'أُنشئ هذا التقرير عبر منصة بصمة السور (للطباعة أو الحفظ بصيغة PDF عبر المتصفح) — عُرضت بعض الجداول الكبيرة كملخص للطباعة فقط؛ البيانات الكاملة متاحة في CSV / XLSX / JSON.'
+      : 'أُنشئ هذا التقرير عبر منصة بصمة السور (للطباعة أو الحفظ بصيغة PDF عبر المتصفح) — دون اقتطاع للنتائج المصدّرة.');
 
   const html = `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -785,7 +799,11 @@ export function buildPrintableReportHtml(
       ${subtitleHtml}
     </div>
     <div class="report-scope-badge">
-      ${escapeHtml(payload.metadata.exportedCount.toLocaleString('en-US'))} / ${escapeHtml(payload.metadata.totalAvailableCount.toLocaleString('en-US'))}
+      ${
+        hasSummaryOnlyTables
+          ? `${escapeHtml(renderedRowCount.toLocaleString('en-US'))} صف مطبوع / ${escapeHtml(omittedRowCount.toLocaleString('en-US'))} ملخّص`
+          : `${escapeHtml(payload.metadata.exportedCount.toLocaleString('en-US'))} / ${escapeHtml(payload.metadata.totalAvailableCount.toLocaleString('en-US'))}`
+      }
     </div>
   </header>
 
