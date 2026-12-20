@@ -121,13 +121,14 @@ test('1. Query Parser preserves trailing-space boundary across ALL search modes 
 
     const slashTrailingFirst = parseSearchQuery('الله /الرحمن', { mode });
     assert.equal(slashTrailingFirst.kind, 'multi_word');
-    assert.deepEqual(slashTrailingFirst.termBoundaryModes, ['ends_at_word_boundary', 'none']);
+    assert.deepEqual(slashTrailingFirst.termBoundaryModes, ['none', 'none']);
+    assert.equal(slashTrailingFirst.isTrailingSpaceTerminated, false);
     assert.equal(slashTrailingFirst.boundaryMode, 'none');
 
     const slashTrailingAll = parseSearchQuery('الله / الرحمن ', { mode });
     assert.equal(slashTrailingAll.kind, 'multi_word');
     assert.deepEqual(slashTrailingAll.termBoundaryModes, [
-      'ends_at_word_boundary',
+      'none',
       'ends_at_word_boundary',
     ]);
     assert.equal(slashTrailingAll.isTrailingSpaceTerminated, false);
@@ -360,18 +361,22 @@ test('4. Multi-word phrases with trailing space and "/" queries work consistentl
     assert.ok(withSpace[0].matchedSlice.includes('بسم الله'));
     assert.ok(!withSpace[0].matchedSlice.includes('اللهم'));
 
-    // Leading/cosmetic spaces around "/" without trailing space on segments behave identically,
-    // while per-segment trailing space selectively constrains that segment only
+    // Formatting spaces around "/" never trigger word boundaries; only trailing space on the full query constrains the last segment
     const slashNoSpace = engine.search('الله/الرحمن', { ...opts, reading: 'hafs' });
     const slashLeadingOnly = engine.search('   الله/   الرحمن', { ...opts, reading: 'hafs' });
+    const slashSpaced = engine.search('الله / الرحمن', { ...opts, reading: 'hafs' });
     assert.equal(slashLeadingOnly.totalMatches, slashNoSpace.totalMatches);
     assert.equal(slashLeadingOnly.uniqueAyahsCount, slashNoSpace.uniqueAyahsCount);
+    assert.equal(slashSpaced.totalMatches, slashNoSpace.totalMatches);
+    assert.equal(slashSpaced.uniqueAyahsCount, slashNoSpace.uniqueAyahsCount);
 
     const slashQalPlain = engine.search('الله/قال', { ...opts, reading: 'hafs' });
+    const slashQalSpaced = engine.search('الله / قال', { ...opts, reading: 'hafs' });
     const slashQalSecondEnd = engine.search('الله/قال ', { ...opts, reading: 'hafs' });
-    const slashQalBothEnd = engine.search('الله /قال ', { ...opts, reading: 'hafs' });
+    const slashQalSpacedEnd = engine.search('الله / قال ', { ...opts, reading: 'hafs' });
+    assert.equal(slashQalSpaced.totalMatches, slashQalPlain.totalMatches);
     assert.ok(slashQalSecondEnd.totalMatches < slashQalPlain.totalMatches);
-    assert.ok(slashQalBothEnd.totalMatches < slashQalSecondEnd.totalMatches);
+    assert.equal(slashQalSpacedEnd.totalMatches, slashQalSecondEnd.totalMatches);
   }
 });
 

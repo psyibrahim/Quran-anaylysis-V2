@@ -3328,6 +3328,11 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
               wordColorMap={wordColorMap}
               onOpenInReader={onOpenInReader}
               unifiedSearch={unifiedSearch}
+              mushaf={exportMushafMeta}
+              statisticalStandard={exportStandardMeta}
+              searchMode={searchMode}
+              excludedVariants={excludedVariants}
+              excludedInstances={excludedInstances}
             />
           ) : (
             <LexicalHizbSimulator
@@ -3335,6 +3340,11 @@ export const WordComparatorLab: React.FC<WordComparatorLabProps> = ({
               corpus={corpus}
               wordColorMap={wordColorMap}
               onOpenInReader={onOpenInReader}
+              mushaf={exportMushafMeta}
+              statisticalStandard={exportStandardMeta}
+              searchMode={searchMode}
+              excludedVariants={excludedVariants}
+              excludedInstances={excludedInstances}
             />
           )}
         </div>

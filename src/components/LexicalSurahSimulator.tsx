@@ -22,7 +22,7 @@ import {
   FileText,
   SlidersHorizontal
 } from 'lucide-react';
-import { WordComparisonReport, QuranSurahCorpus, WordAyahMatch, WordOccurItem } from '../types';
+import { WordComparisonReport, QuranSurahCorpus, WordAyahMatch, WordOccurItem, ExcludedWordInstance } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { 
   computeSurahFrequencyProfile, 
@@ -43,6 +43,13 @@ import {
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
 import { SearchModeControl } from './search/SearchModeControl';
 import { HighlightedQuranText } from './search/HighlightedQuranText';
+import { ExportMenu } from './export/ExportMenu';
+import {
+  buildLexicalSurahSimulatorExportPayload,
+  type ExportMushafMeta,
+  type ExportScopeOption,
+  type ExportStandardMeta,
+} from '../export';
 
 export interface LexicalSimulatorSearchOptions {
   mode: SearchMode;
@@ -66,6 +73,11 @@ interface LexicalSurahSimulatorProps {
   }>;
   onOpenInReader?: (surahNumber: number, verseNumber?: number) => void;
   unifiedSearch?: ReturnType<typeof useUnifiedSearchState>;
+  mushaf?: ExportMushafMeta;
+  statisticalStandard?: ExportStandardMeta;
+  searchMode?: SearchMode;
+  excludedVariants?: string[];
+  excludedInstances?: Record<string, ExcludedWordInstance>;
 }
 
 type AyahComparisonLayout = 'parallel' | 'sequential';
@@ -277,7 +289,12 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
   corpus,
   wordColorMap,
   onOpenInReader,
-  unifiedSearch: externalUnifiedSearch
+  unifiedSearch: externalUnifiedSearch,
+  mushaf,
+  statisticalStandard,
+  searchMode,
+  excludedVariants,
+  excludedInstances,
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
@@ -437,6 +454,85 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
 
   const modalSearchParsed = useMemo(() => parseSearchQuery(modalSearchQuery), [modalSearchQuery]);
 
+  const hiddenCurvesCount = useMemo(
+    () => summary.wordProfiles.filter((_, idx) => visibleWords[idx] === false).length,
+    [summary.wordProfiles, visibleWords]
+  );
+
+  const hasModalAyahFilter =
+    Boolean(inspectedSurahData) &&
+    (modalWordFilter !== 'all' || modalSearchQuery.trim().length > 0);
+
+  const hasSimulatorFilter = hiddenCurvesCount > 0 || hasModalAyahFilter;
+
+  const surahExportScopes = useMemo<ExportScopeOption[]>(() => {
+    const buildForScope = (scope: 'filtered' | 'all') =>
+      buildLexicalSurahSimulatorExportPayload({
+        report,
+        summary,
+        chartViewMode,
+        yCeiling,
+        visibleWords,
+        scope,
+        mushaf,
+        statisticalStandard,
+        searchMode: searchMode ?? unifiedSearch.searchMode,
+        excludedVariants,
+        excludedInstances,
+        inspectedSurah: inspectedSurahData
+          ? {
+              surahNumber: inspectedSurahData.surahNumber,
+              surahName: inspectedSurahData.surahName,
+              ayahs: scope === 'filtered' ? modalComparisonRows : inspectedSurahData.allAyahs,
+              totalAyahsInSurahModal: inspectedSurahData.allAyahs.length,
+              modalWordFilter: scope === 'filtered' ? modalWordFilter : 'all',
+              modalSearchQuery: scope === 'filtered' ? modalSearchQuery : undefined,
+            }
+          : null,
+      });
+
+    const list: ExportScopeOption[] = [];
+    if (hasSimulatorFilter) {
+      list.push({
+        scope: 'filtered',
+        label: 'البيانات المطابقة لحالة العرض الحالية',
+        count: 114,
+        totalAvailableCount: 114,
+        description: `يشمل 114 سورة للمنحنيات الظاهرة فقط (${summary.wordProfiles.length - hiddenCurvesCount}/${summary.wordProfiles.length})${
+          inspectedSurahData ? ` وشواهد سورة ${inspectedSurahData.surahName} المصفّاة (${modalComparisonRows.length})` : ''
+        }.`,
+        buildPayload: () => buildForScope('filtered'),
+      });
+    }
+    list.push({
+      scope: 'all',
+      label: 'كامل منحنيات السور الـ114',
+      count: 114,
+      totalAvailableCount: 114,
+      description: `يشمل جميع الألفاظ (${summary.wordProfiles.length}) وكامل منحنيات السور الـ114 والمقارنات الثنائية.`,
+      buildPayload: () => buildForScope('all'),
+    });
+    return list;
+  }, [
+    report,
+    summary,
+    chartViewMode,
+    yCeiling,
+    visibleWords,
+    mushaf,
+    statisticalStandard,
+    searchMode,
+    unifiedSearch.searchMode,
+    excludedVariants,
+    excludedInstances,
+    inspectedSurahData,
+    modalComparisonRows,
+    modalWordFilter,
+    modalSearchQuery,
+    hiddenCurvesCount,
+    hasSimulatorFilter,
+  ]);
+
   // Copy citation handler
   const handleCopyCitation = useCallback((ayah: WordAyahMatch) => {
     const citation = `«${ayah.textUthmani}» [سورة ${ayah.surahName}: ${ayah.verseNumber}]`;
@@ -494,30 +590,41 @@ export const LexicalSurahSimulator: React.FC<LexicalSurahSimulatorProps> = ({
             </span>
           </div>
 
-          {/* View Mode Switcher: Sequential (1-114) vs Two Halves (1-57 | 58-114) */}
-          <div className="inline-flex p-0.5 rounded-[6px] bg-[#EFECE2] dark:bg-[#0E1A19] border border-[#DED8C9] dark:border-[#235251] text-[11px] shrink-0">
-            <button
-              type="button"
-              onClick={() => setChartViewMode('sequential')}
-              className={`px-2.5 py-1 rounded-[4px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                chartViewMode === 'sequential'
-                  ? 'bg-[#1A5C5C] text-white shadow-2xs dark:bg-[#2B7470]'
-                  : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
-              }`}
-            >
-              العرض المتسلسل (1–114)
-            </button>
-            <button
-              type="button"
-              onClick={() => setChartViewMode('halves')}
-              className={`px-2.5 py-1 rounded-[4px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                chartViewMode === 'halves'
-                  ? 'bg-[#1A5C5C] text-white shadow-2xs dark:bg-[#2B7470]'
-                  : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
-              }`}
-            >
-              عرض النصفين (1–57 | 58–114)
-            </button>
+          {/* View Mode Switcher + Dedicated Simulator ExportMenu */}
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
+            <div className="inline-flex p-0.5 rounded-[6px] bg-[#EFECE2] dark:bg-[#0E1A19] border border-[#DED8C9] dark:border-[#235251] text-[11px] shrink-0">
+              <button
+                type="button"
+                onClick={() => setChartViewMode('sequential')}
+                className={`px-2.5 py-1 rounded-[4px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                  chartViewMode === 'sequential'
+                    ? 'bg-[#1A5C5C] text-white shadow-2xs dark:bg-[#2B7470]'
+                    : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                }`}
+              >
+                العرض المتسلسل (1–114)
+              </button>
+              <button
+                type="button"
+                onClick={() => setChartViewMode('halves')}
+                className={`px-2.5 py-1 rounded-[4px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                  chartViewMode === 'halves'
+                    ? 'bg-[#1A5C5C] text-white shadow-2xs dark:bg-[#2B7470]'
+                    : 'text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7]'
+                }`}
+              >
+                عرض النصفين (1–57 | 58–114)
+              </button>
+            </div>
+            <ExportMenu
+              scopes={surahExportScopes}
+              defaultScope={hasSimulatorFilter ? 'filtered' : 'all'}
+              buttonLabel="تصدير منحنيات السور (114)"
+              fileName={`lexical_surah_simulator_114_${mushaf?.id ?? 'hafs'}`}
+              disabled={summary.wordProfiles.length === 0}
+              variant="secondary"
+              size="sm"
+            />
           </div>
         </div>
 

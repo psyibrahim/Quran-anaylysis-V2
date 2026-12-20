@@ -29,13 +29,24 @@ import {
   exportMutashabihatData,
   importMutashabihatData,
   loadPersonalNotesForGroup,
+  loadAllPersonalNotes,
   addPersonalVerseNote,
   updatePersonalVerseNote,
   deletePersonalVerseNote,
   cloneGroupPersonalNotes,
 } from '../../utils/mutashabihatStorage';
 import { VerseCollectorPanel } from './VerseCollectorPanel';
-import { ComparisonStudioCanvas } from './ComparisonStudioCanvas';
+import {
+  ComparisonStudioCanvas,
+  type ComparisonViewExportState,
+} from './ComparisonStudioCanvas';
+import { ExportMenu } from '../export/ExportMenu';
+import {
+  buildMutashabihatCatalogExportPayload,
+  buildMutashabihatGroupComparisonExportPayload,
+  type ExportMushafMeta,
+  type ExportScopeOption,
+} from '../../export';
 import { ResearchCard } from '../ui/ResearchCard';
 import { ResearchButton } from '../ui/ResearchButton';
 import { SegmentedControl } from '../ui/SegmentedControl';
@@ -120,7 +131,7 @@ interface MutashabihatLabProps {
 }
 
 export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader }) => {
-  const { corpus, activeMushaf } = useQuranCorpus();
+  const { corpus, activeMushaf, activeMeta } = useQuranCorpus();
   const reading = activeMushaf === 'madani' ? 'warsh' : 'hafs';
 
   const unifiedSearch = useUnifiedSearchState('orthographic');
@@ -192,6 +203,14 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
   const [isMapOpen, setIsMapOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [collectorFocusNonce, setCollectorFocusNonce] = useState<number>(0);
+  const [comparisonViewState, setComparisonViewState] = useState<ComparisonViewExportState>({
+    viewMode: 'parallel',
+    showDiff: false,
+    isColoringMode: false,
+    referenceIndex: 0,
+    pairIdxA: 0,
+    pairIdxB: 1,
+  });
 
   // Group Switcher Dropdown State
   const [isGroupMenuOpen, setIsGroupMenuOpen] = useState<boolean>(false);
@@ -476,6 +495,116 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
     [filteredSwitcherGroups]
   );
 
+  const exportMushafMeta = useMemo<ExportMushafMeta>(
+    () => ({
+      id: activeMushaf,
+      name: activeMeta?.name || (activeMushaf === 'madani' ? 'المصحف المدني' : 'المصحف الكوفي'),
+      riwayah: activeMeta?.riwayah,
+    }),
+    [activeMushaf, activeMeta?.name, activeMeta?.riwayah]
+  );
+
+  const buildGroupedPersonalNotesMap = useCallback(() => {
+    const flat = loadAllPersonalNotes();
+    const grouped: Record<string, Record<string, PersonalVerseNote[]>> = {};
+    for (const [fullKey, notes] of Object.entries(flat)) {
+      const sep = fullKey.indexOf('::');
+      if (sep <= 0) continue;
+      const gId = fullKey.slice(0, sep);
+      const vKey = fullKey.slice(sep + 2);
+      if (!grouped[gId]) grouped[gId] = {};
+      grouped[gId][vKey] = notes;
+    }
+    return grouped;
+  }, []);
+
+  const labExportScopes = useMemo<ExportScopeOption[]>(() => {
+    const scopes: ExportScopeOption[] = [];
+    const hasFilter = groupFilterQuery.trim().length > 0;
+    const activePairCount =
+      comparisonViewState.viewMode === 'pair' && activeGroup.occurrences.length >= 2
+        ? 2
+        : activeGroup.occurrences.length;
+
+    if (activeGroup.occurrences.length > 0) {
+      scopes.push({
+        scope: 'selected',
+        label: `المقارنة النشطة: ${activeGroup.title}`,
+        count: activePairCount,
+        totalAvailableCount: activeGroup.occurrences.length,
+        description:
+          comparisonViewState.viewMode === 'pair' && activeGroup.occurrences.length >= 2
+            ? 'يصدّر المقارنة الثنائية النشطة مع الفروق والشواهد والتلوينات والملاحظات.'
+            : 'يصدّر جميع مواضع المجموعة النشطة والفروق والشواهد والتلوينات والملاحظات.',
+        buildPayload: () =>
+          buildMutashabihatGroupComparisonExportPayload({
+            group: activeGroup,
+            palette,
+            viewMode: comparisonViewState.viewMode,
+            showDiff: comparisonViewState.showDiff,
+            isColoringMode: comparisonViewState.isColoringMode,
+            referenceIndex: comparisonViewState.referenceIndex,
+            pairIdxA: comparisonViewState.pairIdxA,
+            pairIdxB: comparisonViewState.pairIdxB,
+            personalNotesByVerse,
+            mushaf: exportMushafMeta,
+            searchMode: unifiedSearch.searchMode,
+            scope: 'selected',
+          }),
+      });
+    }
+
+    if (hasFilter) {
+      scopes.push({
+        scope: 'filtered',
+        label: `المجموعات المطابقة للتصفية (${filteredSwitcherGroups.length})`,
+        count: filteredSwitcherGroups.length,
+        totalAvailableCount: allGroups.length,
+        description: 'يصدّر فهرس المجموعات المصفّاة ومواضعها وتوزيع التصنيفات والسور.',
+        buildPayload: () =>
+          buildMutashabihatCatalogExportPayload({
+            groups: filteredSwitcherGroups,
+            totalAvailableGroups: allGroups.length,
+            scope: 'filtered',
+            mushaf: exportMushafMeta,
+            searchMode: unifiedSearch.searchMode,
+            filterQuery: groupFilterQuery,
+            allPersonalNotesByGroup: buildGroupedPersonalNotesMap(),
+          }),
+      });
+    }
+
+    scopes.push({
+      scope: 'all',
+      label: `فهرس وإحصاءات جميع المجموعات (${allGroups.length})`,
+      count: allGroups.length,
+      totalAvailableCount: allGroups.length,
+      description: 'يشمل المجموعات الشخصية والمراجع التراثية وجميع المواضع والإحصاءات.',
+      buildPayload: () =>
+        buildMutashabihatCatalogExportPayload({
+          groups: allGroups,
+          totalAvailableGroups: allGroups.length,
+          scope: 'all',
+          mushaf: exportMushafMeta,
+          searchMode: unifiedSearch.searchMode,
+          allPersonalNotesByGroup: buildGroupedPersonalNotesMap(),
+        }),
+    });
+
+    return scopes;
+  }, [
+    groupFilterQuery,
+    comparisonViewState,
+    activeGroup,
+    palette,
+    personalNotesByVerse,
+    exportMushafMeta,
+    unifiedSearch.searchMode,
+    filteredSwitcherGroups,
+    allGroups,
+    buildGroupedPersonalNotesMap,
+  ]);
+
   return (
     <div className="w-full space-y-3 font-sans-arabic min-w-0" dir="rtl">
       {/* 1. Slim Studio Top Bar */}
@@ -610,16 +739,31 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
             <span>مجموعة جديدة</span>
           </ResearchButton>
 
+          <ExportMenu
+            scopes={labExportScopes}
+            defaultScope={
+              groupFilterQuery.trim().length > 0
+                ? 'filtered'
+                : activeGroup.occurrences.length > 0
+                  ? 'selected'
+                  : 'all'
+            }
+            buttonLabel="تصدير النتائج"
+            fileName={`mutashabihat_${activeMushaf}`}
+            variant="secondary"
+            size="sm"
+          />
+
           <ResearchButton
             type="button"
             variant="secondary"
             size="sm"
             onClick={() => setIsBackupModalOpen(true)}
             icon={<Download className="w-3.5 h-3.5" />}
-            title="تصدير واستيراد المجموعات والتلوينات"
+            title="نسخة احتياطية واستيراد JSON للمجموعات والتلوينات"
             className="bg-[#F1ECE0] dark:bg-[#142825] hover:bg-[#EDE8D8] dark:hover:bg-[#1B3330]"
           >
-            <span className="hidden sm:inline">تصدير / استيراد</span>
+            <span className="hidden sm:inline">نسخة احتياطية</span>
           </ResearchButton>
         </div>
       </ResearchCard>
@@ -661,6 +805,7 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
               onOpenInReader={onOpenInReader}
               onCollapse={() => setIsCollectorOpen(false)}
               focusNonce={collectorFocusNonce}
+              mushaf={exportMushafMeta}
             />
           </div>
         )}
@@ -692,6 +837,9 @@ export const MutashabihatLab: React.FC<MutashabihatLabProps> = ({ onOpenInReader
             onToggleCollector={() => setIsCollectorOpen((v) => !v)}
             isMapOpen={isMapOpen}
             onToggleMap={() => setIsMapOpen((v) => !v)}
+            mushaf={exportMushafMeta}
+            searchMode={unifiedSearch.searchMode}
+            onComparisonViewStateChange={setComparisonViewState}
           />
         </div>
       </div>

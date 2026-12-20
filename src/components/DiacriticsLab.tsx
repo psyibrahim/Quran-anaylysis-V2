@@ -42,6 +42,8 @@ import { HighlightedQuranText } from './search/HighlightedQuranText';
 import { SearchModeControl } from './search/SearchModeControl';
 import { ExportMenu } from './export/ExportMenu';
 import {
+  buildDiacriticsChartExportPayload,
+  buildDiacriticsSpectrumExportPayload,
   buildDiacriticsSurahsExportPayload,
   buildDiacriticsVersesExportPayload,
   type ExportScopeOption,
@@ -483,6 +485,70 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
       return list;
     }
 
+    if (activeTab === 'spectrum') {
+      const spectrumItems = DIACRITICS_CONFIG.map((cfg) => {
+        const count = aggregates.diacriticTotals[cfg.key] || 0;
+        const percentage =
+          aggregates.totalDiacritics > 0 ? (count / aggregates.totalDiacritics) * 100 : 0;
+        return {
+          key: cfg.key,
+          name: cfg.name,
+          symbol: cfg.symbol,
+          badge: cfg.badge,
+          desc: cfg.desc,
+          color: cfg.color,
+          count,
+          percentage,
+        };
+      });
+      return [
+        {
+          scope: 'all',
+          label: 'كامل طيف الحركات وعلامات الضبط (9 فئات)',
+          count: spectrumItems.length,
+          totalAvailableCount: spectrumItems.length,
+          description: 'يشمل المؤشرات الكلية الأربع وتوزيع الفئات الصوتية والإعرابية التسع.',
+          buildPayload: () =>
+            buildDiacriticsSpectrumExportPayload({
+              items: spectrumItems,
+              totalDiacritics: aggregates.totalDiacritics,
+              totalChars: aggregates.totalChars,
+              totalWords: aggregates.totalWords,
+              densityChar: aggregates.densityChar,
+              densityWord: aggregates.densityWord,
+              mostFrequentName: aggregates.mostFrequentConfig.name,
+              mostFrequentSymbol: aggregates.mostFrequentConfig.symbol,
+              mostFrequentCount: aggregates.mostFrequentCount,
+              mostFrequentPct: aggregates.mostFrequentPct,
+              mushaf: exportMushafMeta,
+              statisticalStandard: exportStandardMeta,
+              scope: 'all',
+            }),
+        },
+      ];
+    }
+
+    if (activeTab === 'chart') {
+      return [
+        {
+          scope: 'all',
+          label: `سلسلة الرسم البياني (${chartView === 'percentage' ? 'النسبة المئوية %' : 'التكرار المطلق'})`,
+          count: chartData.length,
+          totalAvailableCount: chartData.length,
+          description: 'يشمل ترتيب الحركات التنازلي والقيم الفعلية المعروضة وفق مقياس المحور النشط.',
+          buildPayload: () =>
+            buildDiacriticsChartExportPayload({
+              items: chartData,
+              chartView,
+              totalDiacritics: aggregates.totalDiacritics,
+              mushaf: exportMushafMeta,
+              statisticalStandard: exportStandardMeta,
+              scope: 'all',
+            }),
+        },
+      ];
+    }
+
     const buildSurahs = (rows: SurahData[], scope: ExportScopeOption['scope']) =>
       buildDiacriticsSurahsExportPayload({
         surahs: rows,
@@ -539,6 +605,9 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
     exportMushafMeta,
     exportStandardMeta,
     diacriticMetricsMeta,
+    aggregates,
+    chartData,
+    chartView,
   ]);
 
   const exportDefaultScope: ExportScopeOption['scope'] =
@@ -546,19 +615,29 @@ export const DiacriticsLab: React.FC<DiacriticsLabProps> = ({
       ? hasVerseFilters
         ? 'filtered'
         : 'all'
-      : hasMatrixFilters
-      ? 'filtered'
+      : activeTab === 'matrix'
+      ? hasMatrixFilters
+        ? 'filtered'
+        : 'all'
       : 'all';
 
   const exportFileName =
     activeTab === 'verses' && currentSurahMeta
       ? `تشكيل_آيات_سورة_${currentSurahMeta.number}_${currentSurahMeta.name}_${activeMushaf}`
+      : activeTab === 'spectrum'
+      ? `طيف_التشكيل_والضبط_${activeMushaf}`
+      : activeTab === 'chart'
+      ? `رسم_تدرج_التشكيل_${chartView}_${activeMushaf}`
       : `مصفوفة_التشكيل_والضبط_${activeMushaf}`;
 
   const exportButtonLabel =
     activeTab === 'verses'
       ? `تصدير تحليل الآيات (${(hasVerseFilters ? filteredAndSortedVerses : verseAnalysisData).length})`
-      : `تصدير التشكيل (${(hasMatrixFilters ? filteredSurahs : surahs).length} سورة)`;
+      : activeTab === 'spectrum'
+      ? `تصدير طيف الحركات (${DIACRITICS_CONFIG.length})`
+      : activeTab === 'chart'
+      ? `تصدير الرسم البياني (${chartView === 'percentage' ? '%' : 'عدد'})`
+      : `تصدير المصفوفة (${(hasMatrixFilters ? filteredSurahs : surahs).length} سورة)`;
 
   return (
     <div className="w-full space-y-5 animate-in fade-in duration-200">

@@ -93,7 +93,7 @@ function createModeOptions(
 
 const CONTROLLED_TEXT = 'الله بالله والله اللهم قال فقال وقال قالوا ان فان انكم';
 
-test('1. Multi-term "/" queries apply independent per-term trailing space boundaries on controlled text in BOTH modes', () => {
+test('1. Multi-term "/" queries treat spaces around "/" as formatting-only and apply trailing space only to the last term in BOTH modes', () => {
   for (const mode of ['orthographic', 'mushaf_rasm'] as const) {
     const opts = createModeOptions(mode, 'partial');
 
@@ -104,18 +104,18 @@ test('1. Multi-term "/" queries apply independent per-term trailing space bounda
     assert.deepEqual(q1Term0, ['الله', 'بالله', 'والله', 'اللهم']);
     assert.deepEqual(q1Term1, ['قال', 'فقال', 'وقال']);
 
-    // Case 2: 'الله /قال' -> 1st ends_at_word_boundary, 2nd partial (none)
+    // Case 2: 'الله /قال' -> spaces around '/' are formatting-only; BOTH partial (none)
     const q2 = engine.findMatchesInText(CONTROLLED_TEXT, 'الله /قال', opts);
     const q2Term0 = q2.filter(m => m.termIndex === 0).map(m => extractHostWord(CONTROLLED_TEXT, m.rawStart, m.rawEnd));
     const q2Term1 = q2.filter(m => m.termIndex === 1).map(m => extractHostWord(CONTROLLED_TEXT, m.rawStart, m.rawEnd));
-    assert.deepEqual(q2Term0, ['الله', 'بالله', 'والله']);
+    assert.deepEqual(q2Term0, ['الله', 'بالله', 'والله', 'اللهم']);
     assert.deepEqual(q2Term1, ['قال', 'فقال', 'وقال', 'قالوا']);
 
-    // Case 3: 'الله /قال ' -> both ends_at_word_boundary
+    // Case 3: 'الله /قال ' -> 1st partial (none), ONLY last term ends_at_word_boundary
     const q3 = engine.findMatchesInText(CONTROLLED_TEXT, 'الله /قال ', opts);
     const q3Term0 = q3.filter(m => m.termIndex === 0).map(m => extractHostWord(CONTROLLED_TEXT, m.rawStart, m.rawEnd));
     const q3Term1 = q3.filter(m => m.termIndex === 1).map(m => extractHostWord(CONTROLLED_TEXT, m.rawStart, m.rawEnd));
-    assert.deepEqual(q3Term0, ['الله', 'بالله', 'والله']);
+    assert.deepEqual(q3Term0, ['الله', 'بالله', 'والله', 'اللهم']);
     assert.deepEqual(q3Term1, ['قال', 'فقال', 'وقال']);
 
     // Case 4: 'الله/قال' -> both partial (none)
@@ -125,13 +125,13 @@ test('1. Multi-term "/" queries apply independent per-term trailing space bounda
     assert.deepEqual(q4Term0, ['الله', 'بالله', 'والله', 'اللهم']);
     assert.deepEqual(q4Term1, ['قال', 'فقال', 'وقال', 'قالوا']);
 
-    // Case 5: 'الله /قال /ان ' -> all three ends_at_word_boundary
+    // Case 5: 'الله /قال /ان ' -> first two partial (none), ONLY last term ends_at_word_boundary
     const q5 = engine.findMatchesInText(CONTROLLED_TEXT, 'الله /قال /ان ', opts);
     const q5Term0 = q5.filter(m => m.termIndex === 0).map(m => extractHostWord(CONTROLLED_TEXT, m.rawStart, m.rawEnd));
     const q5Term1 = q5.filter(m => m.termIndex === 1).map(m => extractHostWord(CONTROLLED_TEXT, m.rawStart, m.rawEnd));
     const q5Term2 = q5.filter(m => m.termIndex === 2).map(m => extractHostWord(CONTROLLED_TEXT, m.rawStart, m.rawEnd));
-    assert.deepEqual(q5Term0, ['الله', 'بالله', 'والله']);
-    assert.deepEqual(q5Term1, ['قال', 'فقال', 'وقال']);
+    assert.deepEqual(q5Term0, ['الله', 'بالله', 'والله', 'اللهم']);
+    assert.deepEqual(q5Term1, ['قال', 'فقال', 'وقال', 'قالوا']);
     assert.deepEqual(q5Term2, ['ان', 'فان']);
   }
 });
@@ -165,18 +165,18 @@ test('2. Real Hafs & Warsh corpus search proves independent per-term matches for
       assert.equal(r1T1.some(w => w.includes('قالوا')), false, `${reading}/${mode} r1 term1 rejects قالوا`);
       assert.ok(r1T1.some(w => w === 'فقال' || w === 'وقال'), `${reading}/${mode} r1 term1 allows prefix فقال/وقال`);
 
-      // Term 0 in r2 ('الله /قال') rejects اللهم; Term 1 allows قالوا
+      // Term 0 and Term 1 in r2 ('الله /قال') both stay partial (space before '/' is formatting-only)
       const r2T0 = wordsFor(r2, 0);
       const r2T1 = wordsFor(r2, 1);
-      assert.equal(r2T0.some(w => w.includes('اللهم')), false, `${reading}/${mode} r2 term0 rejects اللهم`);
+      assert.ok(r2T0.some(w => w.includes('اللهم')), `${reading}/${mode} r2 term0 keeps اللهم`);
       assert.ok(r2T0.some(w => w === 'بالله'), `${reading}/${mode} r2 term0 allows prefix بالله`);
       assert.ok(r2T1.some(w => w.includes('قالوا')), `${reading}/${mode} r2 term1 allows قالوا`);
       assert.ok(r2T1.some(w => w === 'فقال' || w === 'وقال'), `${reading}/${mode} r2 term1 allows prefix فقال/وقال`);
 
-      // r3 ('الله /قال ') rejects suffixes on BOTH terms while allowing prefixes on BOTH
+      // r3 ('الله /قال ') keeps term0 partial and rejects suffixes on last term only
       const r3T0 = wordsFor(r3, 0);
       const r3T1 = wordsFor(r3, 1);
-      assert.equal(r3T0.some(w => w.includes('اللهم')), false);
+      assert.ok(r3T0.some(w => w.includes('اللهم')));
       assert.ok(r3T0.some(w => w === 'بالله'));
       assert.equal(r3T1.some(w => w.includes('قالوا')), false);
       assert.ok(r3T1.some(w => w === 'فقال' || w === 'وقال'));
@@ -187,18 +187,19 @@ test('2. Real Hafs & Warsh corpus search proves independent per-term matches for
       assert.ok(r4T0.some(w => w.includes('اللهم')));
       assert.ok(r4T1.some(w => w.includes('قالوا')));
 
-      // Term 0 and Term 1 parity across isolated vs mixed boundary states
+      // Exact parity across formatting spaces around '/'
       assert.equal(r1T0.length, r4T0.length, `${reading}/${mode}: partial term0 unchanged by trailing space on term1`);
-      assert.equal(r2T1.length, r4T1.length, `${reading}/${mode}: partial term1 unchanged by trailing space on term0`);
-      assert.equal(r3T0.length, r2T0.length, `${reading}/${mode}: boundary term0 unaffected by term1`);
-      assert.equal(r3T1.length, r1T1.length, `${reading}/${mode}: boundary term1 unaffected by term0`);
+      assert.equal(r2T0.length, r4T0.length, `${reading}/${mode}: formatting space before '/' leaves term0 unchanged`);
+      assert.equal(r2T1.length, r4T1.length, `${reading}/${mode}: formatting space before '/' leaves term1 unchanged`);
+      assert.equal(r3T0.length, r4T0.length, `${reading}/${mode}: formatting space before '/' leaves term0 unchanged with trailing space`);
+      assert.equal(r3T1.length, r1T1.length, `${reading}/${mode}: boundary term1 matches regardless of space before '/'`);
 
-      // r5 ('الله /قال /ان ') enforces ends_at_word_boundary on all 3 terms
+      // r5 ('الله /قال /ان ') enforces ends_at_word_boundary ONLY on the last term ('ان')
       const r5T0 = wordsFor(r5, 0);
       const r5T1 = wordsFor(r5, 1);
       const r5T2 = wordsFor(r5, 2);
-      assert.equal(r5T0.some(w => w.includes('اللهم')), false);
-      assert.equal(r5T1.some(w => w.includes('قالوا')), false);
+      assert.ok(r5T0.some(w => w.includes('اللهم')));
+      assert.ok(r5T1.some(w => w.includes('قالوا')));
       assert.ok(r5T2.every(w => w.endsWith('ان')), `${reading}/${mode} r5 term2 every match ends with ان`);
       assert.ok(r5T2.some(w => w === 'فان' || w === 'وان'), `${reading}/${mode} r5 term2 allows prefixes فان/وان`);
       assert.equal(r5T2.some(w => w.includes('انهم') || w.includes('انكم')), false, `${reading}/${mode} r5 term2 rejects suffixes`);
@@ -237,17 +238,17 @@ test('3. Dynamic editing of trailing spaces in multi-term "/" queries updates ma
         expectedSig?: typeof baselinePlain;
       }> = [
         { query: 'الله/قال', expectT0Suffix: true, expectT1Suffix: true, expectedSig: baselinePlain },
-        { query: 'الله /قال', expectT0Suffix: false, expectT1Suffix: true, expectedSig: baselineFirst },
-        { query: 'الله /قال ', expectT0Suffix: false, expectT1Suffix: false, expectedSig: baselineBoth },
+        { query: 'الله /قال', expectT0Suffix: true, expectT1Suffix: true, expectedSig: baselineFirst },
+        { query: 'الله /قال ', expectT0Suffix: true, expectT1Suffix: false, expectedSig: baselineBoth },
         { query: 'الله/قال ', expectT0Suffix: true, expectT1Suffix: false, expectedSig: baselineSecond },
         { query: 'الله/قال', expectT0Suffix: true, expectT1Suffix: true, expectedSig: baselinePlain },
         { query: 'الله/قال ', expectT0Suffix: true, expectT1Suffix: false, expectedSig: baselineSecond },
-        { query: 'الله /قال ', expectT0Suffix: false, expectT1Suffix: false, expectedSig: baselineBoth },
-        { query: 'الله /قال', expectT0Suffix: false, expectT1Suffix: true, expectedSig: baselineFirst },
+        { query: 'الله /قال ', expectT0Suffix: true, expectT1Suffix: false, expectedSig: baselineBoth },
+        { query: 'الله /قال', expectT0Suffix: true, expectT1Suffix: true, expectedSig: baselineFirst },
         { query: 'الله/قال', expectT0Suffix: true, expectT1Suffix: true, expectedSig: baselinePlain },
         { query: 'الله/قال/ان', expectT0Suffix: true, expectT1Suffix: true, expectT2Suffix: true },
-        { query: 'الله /قال /ان ', expectT0Suffix: false, expectT1Suffix: false, expectT2Suffix: false },
-        { query: 'الله /قال/ان ', expectT0Suffix: false, expectT1Suffix: true, expectT2Suffix: false },
+        { query: 'الله /قال /ان ', expectT0Suffix: true, expectT1Suffix: true, expectT2Suffix: false },
+        { query: 'الله /قال/ان ', expectT0Suffix: true, expectT1Suffix: true, expectT2Suffix: false },
         { query: 'الله/قال/ان', expectT0Suffix: true, expectT1Suffix: true, expectT2Suffix: true },
       ];
 
@@ -343,7 +344,7 @@ test('4. Highlighting, grouping, comparisons, WordFrequencies, Breakdown, Phonet
       .findMatchesInText(sampleText, 'الله /قال', opts)
       .filter(m => m.termIndex === 1)
       .map(m => extractHostWord(sampleText, m.rawStart, m.rawEnd));
-    assert.deepEqual(h2Term0, ['بالله']);
+    assert.deepEqual(h2Term0, ['اللهم', 'بالله']);
     assert.deepEqual(h2Term1, ['قال', 'فقال', 'قالوا']);
 
     const h5Segments = buildHighlightSegments(
@@ -357,10 +358,22 @@ test('4. Highlighting, grouping, comparisons, WordFrequencies, Breakdown, Phonet
         .findMatchesInText(sampleText, 'الله /قال /ان ', opts)
         .some(m => {
           const w = extractHostWord(sampleText, m.rawStart, m.rawEnd);
-          return w === 'اللهم' || w === 'قالوا' || w === 'انكم';
+          return w === 'انكم';
         }),
-      false,
-      `${mode}: rejected suffix words never highlighted under 'الله /قال /ان '`
+      false
+    );
+    assert.equal(
+      engine
+        .findMatchesInText(sampleText, 'الله /قال /ان ', opts)
+        .some(m => extractHostWord(sampleText, m.rawStart, m.rawEnd) === 'اللهم'),
+      true
+    );
+    assert.equal(
+      engine
+        .findMatchesInText(sampleText, 'الله /قال /ان ', opts)
+        .some(m => extractHostWord(sampleText, m.rawStart, m.rawEnd) === 'قالوا'),
+      true,
+      `${mode}: earlier segment keeps suffix match under 'الله /قال /ان '`
     );
     assert.ok(highlightedWordTokens.includes('الله'));
     assert.ok(highlightedWordTokens.includes('قال'));
@@ -395,7 +408,7 @@ test('4. Highlighting, grouping, comparisons, WordFrequencies, Breakdown, Phonet
           }
         }
       }
-      assert.equal(buildLayeredHighlightSpans(aAllahumma, engine.findMatchesInText(aAllahumma, 'الله /قال', opts)).length, 0);
+      assert.ok(buildLayeredHighlightSpans(aAllahumma, engine.findMatchesInText(aAllahumma, 'الله /قال', opts)).length > 0);
       assert.ok(buildLayeredHighlightSpans(aAllahumma, engine.findMatchesInText(aAllahumma, 'الله/قال ', opts)).length > 0);
       assert.equal(buildLayeredHighlightSpans(aQalu, engine.findMatchesInText(aQalu, 'الله/قال ', opts)).length, 0);
       assert.ok(buildLayeredHighlightSpans(aQalu, engine.findMatchesInText(aQalu, 'الله /قال', opts)).length > 0);
@@ -407,7 +420,7 @@ test('4. Highlighting, grouping, comparisons, WordFrequencies, Breakdown, Phonet
   assert.equal(matchesSurfaceFormFilter('اللهم', 'الله/قال ', orthoPartial), true);
   assert.equal(matchesSurfaceFormFilter('قالوا', 'الله/قال ', orthoPartial), false);
   assert.equal(matchesSurfaceFormFilter('فقال', 'الله/قال ', orthoPartial), true);
-  assert.equal(matchesSurfaceFormFilter('اللهم', 'الله /قال', orthoPartial), false);
+  assert.equal(matchesSurfaceFormFilter('اللهم', 'الله /قال', orthoPartial), true);
   assert.equal(matchesSurfaceFormFilter('قالوا', 'الله /قال', orthoPartial), true);
   assert.equal(matchesSurfaceFormFilter('انكم', 'الله /قال /ان ', orthoPartial), false);
   assert.equal(matchesSurfaceFormFilter('فان', 'الله /قال /ان ', orthoPartial), true);
@@ -418,7 +431,7 @@ test('4. Highlighting, grouping, comparisons, WordFrequencies, Breakdown, Phonet
     orthographicRules: orthoPartial.orthographicRules,
     filterText: 'الله /قال',
   });
-  assert.equal(groupedQ1.forms.some(f => stripMarksAndWasl(f.surfaceForm).includes('اللهم')), false);
+  assert.ok(groupedQ1.forms.some(f => stripMarksAndWasl(f.surfaceForm).includes('اللهم')));
   assert.ok(groupedQ1.forms.some(f => stripMarksAndWasl(f.surfaceForm).includes('قالوا')));
 
   // C. Unified Word Comparison across Hafs
@@ -483,13 +496,13 @@ test('4. Highlighting, grouping, comparisons, WordFrequencies, Breakdown, Phonet
     );
 
     assert.ok(cmpPlain.singleStats[0].totalMatches > cmpSecondEnd.singleStats[0].totalMatches);
-    assert.ok(cmpPlain.singleStats[0].totalMatches > cmpFirstEnd.singleStats[0].totalMatches);
-    assert.ok(cmpSecondEnd.singleStats[0].totalMatches > cmpBothEnd.singleStats[0].totalMatches);
+    assert.equal(cmpPlain.singleStats[0].totalMatches, cmpFirstEnd.singleStats[0].totalMatches);
+    assert.equal(cmpSecondEnd.singleStats[0].totalMatches, cmpBothEnd.singleStats[0].totalMatches);
     assert.ok(cmpFirstEnd.singleStats[0].totalMatches > cmpBothEnd.singleStats[0].totalMatches);
     assert.equal(cmpThreeEnd.session?.queryGroups[0]?.items.length, 3);
     assert.deepEqual(
       cmpThreeEnd.session?.queryGroups[0]?.items.map(i => i.boundaryMode),
-      ['ends_at_word_boundary', 'ends_at_word_boundary', 'ends_at_word_boundary']
+      ['none', 'none', 'ends_at_word_boundary']
     );
 
     for (const [reading, corpus] of [['hafs', hafsCorpus], ['warsh', warshCorpus]] as const) {
@@ -552,12 +565,12 @@ test('4. Highlighting, grouping, comparisons, WordFrequencies, Breakdown, Phonet
     const wfFirstEnd = executeComprehensiveQuranSearch({ ...baseInput, query: 'الله /قال' });
     assert.equal(
       wfFirstEnd.entries.some(e => stripMarksAndWasl(e.primaryOriginalForm).includes('اللهم')),
-      false
+      true
     );
     assert.ok(wfFirstEnd.entries.some(e => stripMarksAndWasl(e.primaryOriginalForm).includes('قالوا')));
 
     const wfBothEnd = executeComprehensiveQuranSearch({ ...baseInput, query: 'الله /قال ' });
-    assert.equal(wfBothEnd.entries.some(e => stripMarksAndWasl(e.primaryOriginalForm).includes('اللهم')), false);
+    assert.equal(wfBothEnd.entries.some(e => stripMarksAndWasl(e.primaryOriginalForm).includes('اللهم')), true);
     assert.equal(wfBothEnd.entries.some(e => stripMarksAndWasl(e.primaryOriginalForm).includes('قالوا')), false);
 
     // Grouping mode 'partial': 'الله/قال ' vs 'الله /قال'
@@ -594,8 +607,8 @@ test('4. Highlighting, grouping, comparisons, WordFrequencies, Breakdown, Phonet
       directPartialFirstEnd.some(e =>
         normalizeForModeCheck(e.primaryOriginalForm, createModeOptions(mode)).includes('اللهم')
       ),
-      false,
-      `${mode}/partial direct filter 'الله /قال' excludes اللهم`
+      true,
+      `${mode}/partial direct filter 'الله /قال' retains اللهم`
     );
     assert.ok(
       directPartialFirstEnd.some(e =>
@@ -638,8 +651,8 @@ test('4. Highlighting, grouping, comparisons, WordFrequencies, Breakdown, Phonet
       directAffixesFirstEnd.some(e =>
         normalizeForModeCheck(e.primaryOriginalForm, createModeOptions(mode)).includes('انهم')
       ),
-      false,
-      `${mode}/affixes direct filter 'ان /الله' excludes انهم`
+      true,
+      `${mode}/affixes direct filter 'ان /الله' retains انهم`
     );
     assert.ok(
       directAffixesFirstEnd.some(e => {
@@ -664,10 +677,10 @@ test('4. Highlighting, grouping, comparisons, WordFrequencies, Breakdown, Phonet
     assert.equal(qSecondEnd.includes('قالوا'), false);
     assert.ok(qSecondEnd.some(k => k === 'فقال' || k === 'وقال'));
 
-    assert.equal(qFirstEnd.includes('اللهم'), false);
+    assert.equal(qFirstEnd.includes('اللهم'), true);
     assert.ok(qFirstEnd.includes('قالوا'));
 
-    assert.equal(qBothEnd.includes('اللهم'), false);
+    assert.equal(qBothEnd.includes('اللهم'), true);
     assert.equal(qBothEnd.includes('قالوا'), false);
   }
 
@@ -691,9 +704,9 @@ test('4. Highlighting, grouping, comparisons, WordFrequencies, Breakdown, Phonet
     const bBothEnd = evaluateWordBreakdownQuery(idx, 'الله /قال ', 'partial');
     assert.ok(bSecondEnd.allMatchedOccurrences.some(o => stripMarksAndWasl(o.rawText).includes('اللهم')));
     assert.equal(bSecondEnd.allMatchedOccurrences.some(o => stripMarksAndWasl(o.rawText).includes('قالوا')), false);
-    assert.equal(bFirstEnd.allMatchedOccurrences.some(o => stripMarksAndWasl(o.rawText).includes('اللهم')), false);
+    assert.equal(bFirstEnd.allMatchedOccurrences.some(o => stripMarksAndWasl(o.rawText).includes('اللهم')), true);
     assert.ok(bFirstEnd.allMatchedOccurrences.some(o => stripMarksAndWasl(o.rawText).includes('قالوا')));
-    assert.equal(bBothEnd.allMatchedOccurrences.some(o => stripMarksAndWasl(o.rawText).includes('اللهم')), false);
+    assert.equal(bBothEnd.allMatchedOccurrences.some(o => stripMarksAndWasl(o.rawText).includes('اللهم')), true);
     assert.equal(bBothEnd.allMatchedOccurrences.some(o => stripMarksAndWasl(o.rawText).includes('قالوا')), false);
   }
 
@@ -735,7 +748,7 @@ test('4. Highlighting, grouping, comparisons, WordFrequencies, Breakdown, Phonet
       { ...DEFAULT_PHONETIC_UNITS_FILTER_STATE, searchQuery: 'الله /قال' },
       orthoPartial
     ).map(u => u.id),
-    ['billah', 'faqal', 'qalu']
+    ['billah', 'allahumma', 'faqal', 'qalu']
   );
 
   // G. SahabaClusterWordsAnalysis custom search
@@ -785,7 +798,7 @@ test('4. Highlighting, grouping, comparisons, WordFrequencies, Breakdown, Phonet
     );
   assert.equal(hasVariant(sahabaSecondEnd, 'اللهم'), true);
   assert.equal(hasVariant(sahabaSecondEnd, 'قالوا'), false);
-  assert.equal(hasVariant(sahabaFirstEnd, 'اللهم'), false);
+  assert.equal(hasVariant(sahabaFirstEnd, 'اللهم'), true);
   assert.equal(hasVariant(sahabaFirstEnd, 'قالوا'), true);
 });
 
@@ -820,6 +833,106 @@ test('5. Preservation: whole_word remains independent on multi-term "/" queries 
             : normalizeForModeCheck(rawHost, wholeOpts);
         return w === 'الله' || w === 'قال';
       }));
+    }
+  }
+});
+
+test('6. Exact slash-spacing parity matrix (محمد/عيسى variants, multi-part trailing space, and non-slash queries) in BOTH modes & readings', () => {
+  const serializeMatches = (res: ReturnType<typeof engine.search>) =>
+    res.matches.map(m => ({
+      s: m.surahNumber,
+      a: m.ayahNumber,
+      start: m.rawMatchStart,
+      end: m.rawMatchEnd,
+      slice: m.matchedSlice,
+      term: m.query,
+      termIndex: m.termIndex,
+    }));
+
+  for (const mode of ['orthographic', 'mushaf_rasm'] as const) {
+    // 1. Parser contract for all requested queries
+    for (const q of ['محمد/عيسى', 'محمد / عيسى', 'محمد  /  عيسى']) {
+      const p = parseSearchQuery(q, { mode });
+      assert.equal(p.kind, 'multi_word');
+      assert.deepEqual(p.terms, ['محمد', 'عيسى']);
+      assert.deepEqual(p.termBoundaryModes, ['none', 'none']);
+      assert.equal(p.isTrailingSpaceTerminated, false);
+      assert.equal(p.boundaryMode, 'none');
+      assert.equal(normalizeQueryWhitespacePreservingBoundaries(q), 'محمد/عيسى');
+    }
+
+    const pTrail = parseSearchQuery('محمد / عيسى ', { mode });
+    assert.equal(pTrail.kind, 'multi_word');
+    assert.deepEqual(pTrail.terms, ['محمد', 'عيسى']);
+    assert.deepEqual(pTrail.termBoundaryModes, ['none', 'ends_at_word_boundary']);
+    assert.equal(pTrail.isTrailingSpaceTerminated, false);
+    assert.equal(pTrail.boundaryMode, 'none');
+    assert.equal(normalizeQueryWhitespacePreservingBoundaries('محمد / عيسى '), 'محمد/عيسى ');
+
+    const pThreeTrail = parseSearchQuery('محمد / عيسى / موسى ', { mode });
+    assert.deepEqual(pThreeTrail.terms, ['محمد', 'عيسى', 'موسى']);
+    assert.deepEqual(pThreeTrail.termBoundaryModes, ['none', 'none', 'ends_at_word_boundary']);
+    assert.equal(normalizeQueryWhitespacePreservingBoundaries('محمد / عيسى / موسى '), 'محمد/عيسى/موسى ');
+
+    // Non-slash queries remain completely unchanged
+    const pSingle = parseSearchQuery('محمد', { mode });
+    assert.equal(pSingle.isTrailingSpaceTerminated, false);
+    assert.equal(pSingle.boundaryMode, 'none');
+    assert.deepEqual(pSingle.termBoundaryModes, ['none']);
+
+    const pSingleTrail = parseSearchQuery('محمد ', { mode });
+    assert.equal(pSingleTrail.isTrailingSpaceTerminated, true);
+    assert.equal(pSingleTrail.boundaryMode, 'ends_at_word_boundary');
+    assert.deepEqual(pSingleTrail.termBoundaryModes, ['ends_at_word_boundary']);
+
+    const pPhrase = parseSearchQuery('بسم الله', { mode });
+    assert.equal(pPhrase.kind, 'phrase');
+    assert.equal(pPhrase.isTrailingSpaceTerminated, false);
+    assert.equal(pPhrase.boundaryMode, 'none');
+
+    const pPhraseTrail = parseSearchQuery('بسم الله ', { mode });
+    assert.equal(pPhraseTrail.kind, 'phrase');
+    assert.equal(pPhraseTrail.isTrailingSpaceTerminated, true);
+    assert.equal(pPhraseTrail.boundaryMode, 'ends_at_word_boundary');
+
+    // 2. Corpus search, term order, offsets, and highlight parity across Hafs & Warsh
+    const optsBase = createModeOptions(mode, 'partial');
+    for (const reading of ['hafs', 'warsh'] as const) {
+      const opts = { ...optsBase, reading };
+      const rTight = engine.search('محمد/عيسى', opts);
+      const rSpaced = engine.search('محمد / عيسى', opts);
+      const rMultiSpaced = engine.search('محمد  /  عيسى', opts);
+      const rSpacedEnd = engine.search('محمد / عيسى ', opts);
+      const rTightEnd = engine.search('محمد/عيسى ', opts);
+
+      assert.deepEqual(serializeMatches(rSpaced), serializeMatches(rTight));
+      assert.deepEqual(serializeMatches(rMultiSpaced), serializeMatches(rTight));
+      assert.deepEqual(
+        rSpaced.termResults.map(t => [t.term, t.termIndex, t.boundaryMode, t.totalMatches]),
+        rTight.termResults.map(t => [t.term, t.termIndex, t.boundaryMode, t.totalMatches])
+      );
+      assert.deepEqual(
+        rMultiSpaced.termResults.map(t => [t.term, t.termIndex, t.boundaryMode, t.totalMatches]),
+        rTight.termResults.map(t => [t.term, t.termIndex, t.boundaryMode, t.totalMatches])
+      );
+      assert.deepEqual(serializeMatches(rSpacedEnd), serializeMatches(rTightEnd));
+      assert.deepEqual(
+        rSpacedEnd.termResults.map(t => t.boundaryMode),
+        ['none', 'ends_at_word_boundary']
+      );
+
+      // Highlight span parity on a verse containing both/either name
+      const sampleAyah = (reading === 'hafs' ? hafsCorpus : warshCorpus)
+        .flatMap(s => s.ayahs)
+        .find(a => a.textUthmani.includes('مُحَمَّد'))!.textUthmani;
+      assert.deepEqual(
+        buildLayeredHighlightSpans(sampleAyah, engine.findMatchesInText(sampleAyah, 'محمد / عيسى', opts)),
+        buildLayeredHighlightSpans(sampleAyah, engine.findMatchesInText(sampleAyah, 'محمد/عيسى', opts))
+      );
+      assert.deepEqual(
+        buildLayeredHighlightSpans(sampleAyah, engine.findMatchesInText(sampleAyah, 'محمد  /  عيسى', opts)),
+        buildLayeredHighlightSpans(sampleAyah, engine.findMatchesInText(sampleAyah, 'محمد/عيسى', opts))
+      );
     }
   }
 });

@@ -21,3 +21,5 @@ export * from './phase9Adapters';
 export * from './phase10Adapters';
 export * from './phase11Adapters';
 export * from './phase12Adapters';
+export * from './phase13Adapters';
+export * from './phase14Adapters';

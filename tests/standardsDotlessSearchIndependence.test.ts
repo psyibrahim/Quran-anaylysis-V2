@@ -900,17 +900,28 @@ test('5. Partial search, phrases, trailing-space boundary, whole-word, multi-ter
   assert.equal(phraseTrail.length, 1);
   assert.equal(phraseTrail[0].matchedSlice, 'بِسْمِ ٱللَّهِ');
 
-  // Multi-term `/` with mixed per-term trailing space
+  // Multi-term `/` ignores formatting spaces around `/`
   const multi = findStandardsMatchesInText(
     'قُلْ فَلَمَّا بِسْمِ',
     'فل / تسم',
     DOTLESS_CATEGORIES_PROFILE
   );
-  assert.equal(multi.length, 2);
-  assert.equal(multi[0].termIndex, 0);
-  assert.equal(multi[0].matchedSlice, 'قُلْ');
-  assert.equal(multi[1].termIndex, 1);
-  assert.equal(multi[1].matchedSlice, 'بِسْمِ');
+  assert.equal(multi.length, 3);
+  assert.deepEqual(
+    multi.map((m) => `${m.termIndex}:${m.matchedSlice}`),
+    ['0:قُلْ', '0:فَلَ', '1:بِسْمِ']
+  );
+
+  // Multi-term `/` with full-query trailing space constrains only the last segment
+  const multiTrail = findStandardsMatchesInText(
+    'قُلْ فَلَمَّا بِسْمِ تَسْمَعُ',
+    'فل / تسم ',
+    DOTLESS_CATEGORIES_PROFILE
+  );
+  assert.deepEqual(
+    multiTrail.map((m) => `${m.termIndex}:${m.matchedSlice}`),
+    ['0:قُلْ', '0:فَلَ', '1:بِسْمِ']
+  );
 
   // Invalid trailing `/` strictly rejected
   const invalidRes = searchCorpusWithStandard(hafsCorpus, 'بسم /', DOTLESS_CATEGORIES_PROFILE);

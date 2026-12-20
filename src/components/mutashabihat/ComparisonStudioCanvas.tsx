@@ -64,6 +64,22 @@ import {
   ChevronRight,
   ChevronLeft,
 } from 'lucide-react';
+import { ExportMenu } from '../export/ExportMenu';
+import {
+  buildMutashabihatGroupComparisonExportPayload,
+  type ExportMushafMeta,
+  type ExportScopeOption,
+} from '../../export';
+import type { SearchMode } from '../../search';
+
+export interface ComparisonViewExportState {
+  viewMode: 'parallel' | 'pair';
+  showDiff: boolean;
+  isColoringMode: boolean;
+  referenceIndex: number;
+  pairIdxA: number;
+  pairIdxB: number;
+}
 
 interface ComparisonStudioCanvasProps {
   group: MutashabihatGroup;
@@ -90,6 +106,9 @@ interface ComparisonStudioCanvasProps {
   onToggleMap: () => void;
   initialShowDiff?: boolean;
   initialColoringMode?: boolean;
+  mushaf?: ExportMushafMeta;
+  searchMode?: SearchMode;
+  onComparisonViewStateChange?: (state: ComparisonViewExportState) => void;
 }
 
 const EMPTY_RANGES: WordHighlightRange[] = [];
@@ -127,6 +146,9 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
   onToggleMap,
   initialShowDiff = false,
   initialColoringMode = false,
+  mushaf,
+  searchMode,
+  onComparisonViewStateChange,
 }) => {
   // Default: Pure Uthmani text first (no diff, no manual coloring active until toggled)
   const [viewMode, setViewMode] = useState<'parallel' | 'pair'>('parallel');
@@ -278,6 +300,90 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
   );
   const locA = occurrences[safeIdxA];
   const locB = occurrences[safeIdxB];
+
+  useEffect(() => {
+    onComparisonViewStateChange?.({
+      viewMode,
+      showDiff,
+      isColoringMode,
+      referenceIndex: Math.max(0, effectiveRefIndex),
+      pairIdxA: safeIdxA,
+      pairIdxB: safeIdxB,
+    });
+  }, [
+    onComparisonViewStateChange,
+    viewMode,
+    showDiff,
+    isColoringMode,
+    effectiveRefIndex,
+    safeIdxA,
+    safeIdxB,
+  ]);
+
+  const comparisonExportScopes = useMemo<ExportScopeOption[]>(() => {
+    const isPairActive = viewMode === 'pair' && occurrences.length >= 2;
+    const list: ExportScopeOption[] = [];
+    if (isPairActive) {
+      list.push({
+        scope: 'selected',
+        label: 'المقارنة الثنائية الحالية (موضعان)',
+        count: 2,
+        totalAvailableCount: occurrences.length,
+        description: 'يشمل الموضعين النشطين والفروق والعبارات المشتركة والتلوينات والملاحظات.',
+        buildPayload: () =>
+          buildMutashabihatGroupComparisonExportPayload({
+            group,
+            palette,
+            viewMode: 'pair',
+            showDiff,
+            isColoringMode,
+            referenceIndex: Math.max(0, effectiveRefIndex),
+            pairIdxA: safeIdxA,
+            pairIdxB: safeIdxB,
+            personalNotesByVerse: resolvedNotesMap,
+            mushaf,
+            searchMode,
+            scope: 'selected',
+          }),
+      });
+    }
+    list.push({
+      scope: 'all',
+      label: `كامل المجموعة النشطة (${occurrences.length} مواضع)`,
+      count: occurrences.length,
+      totalAvailableCount: occurrences.length,
+      description: 'يشمل جميع المواضع والفروق والتلوينات اليدوية والملاحظات الشخصية وتسلسل المصحف.',
+      buildPayload: () =>
+        buildMutashabihatGroupComparisonExportPayload({
+          group,
+          palette,
+          viewMode: 'parallel',
+          showDiff,
+          isColoringMode,
+          referenceIndex: Math.max(0, effectiveRefIndex),
+          pairIdxA: safeIdxA,
+          pairIdxB: safeIdxB,
+          personalNotesByVerse: resolvedNotesMap,
+          mushaf,
+          searchMode,
+          scope: 'all',
+        }),
+    });
+    return list;
+  }, [
+    viewMode,
+    occurrences.length,
+    group,
+    palette,
+    showDiff,
+    isColoringMode,
+    effectiveRefIndex,
+    safeIdxA,
+    safeIdxB,
+    resolvedNotesMap,
+    mushaf,
+    searchMode,
+  ]);
 
   const handleSelectReferenceVerse = (idx: number) => {
     const target = occurrences[idx];
@@ -844,6 +950,18 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
             <MapPin className="w-3.5 h-3.5" />
             <span>مواضعها في المصحف</span>
           </button>
+
+          {/* Export active comparison */}
+          {occurrences.length > 0 && (
+            <ExportMenu
+              scopes={comparisonExportScopes}
+              defaultScope={viewMode === 'pair' && occurrences.length >= 2 ? 'selected' : 'all'}
+              buttonLabel="تصدير المقارنة"
+              fileName={`mutashabihat_compare_${group.id}`}
+              variant="quiet"
+              size="sm"
+            />
+          )}
 
           {/* Toggle Collector Sidebar (Desktop) */}
           {!isCollectorOpen && (
@@ -1658,6 +1776,8 @@ export const ComparisonStudioCanvas: React.FC<ComparisonStudioCanvasProps> = ({
       {isMapOpen && (
         <MushafPositionsSlot
           group={group}
+          mushaf={mushaf}
+          personalNotesByVerse={resolvedNotesMap}
           onOpenInReader={onOpenInReader}
           onClose={onToggleMap}
         />

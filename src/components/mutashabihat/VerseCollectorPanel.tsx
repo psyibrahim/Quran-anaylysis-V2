@@ -16,6 +16,12 @@ import { HighlightedQuranText } from '../search/HighlightedQuranText';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { formatSurahName } from '../../utils/arabic';
 import { Search, Plus, Check, BookOpen, PanelRightClose, X } from 'lucide-react';
+import { ExportMenu } from '../export/ExportMenu';
+import {
+  buildMutashabihatCollectorSearchExportPayload,
+  type ExportMushafMeta,
+  type ExportScopeOption,
+} from '../../export';
 
 interface UnifiedSearchBinding {
   searchMode: SearchMode;
@@ -57,6 +63,7 @@ interface VerseCollectorPanelProps {
   onOpenInReader?: (surahNumber: number, verseNumber?: number) => void;
   onCollapse?: () => void;
   focusNonce?: number;
+  mushaf?: ExportMushafMeta;
 }
 
 interface GroupedAyahMatch {
@@ -82,6 +89,7 @@ export const VerseCollectorPanel: React.FC<VerseCollectorPanelProps> = ({
   onOpenInReader,
   onCollapse,
   focusNonce,
+  mushaf,
 }) => {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const searchEngine = useMemo(() => getSharedSearchEngine(), []);
@@ -187,6 +195,41 @@ export const VerseCollectorPanel: React.FC<VerseCollectorPanelProps> = ({
     () => searchResults.items.slice(0, visibleLimit),
     [searchResults.items, visibleLimit]
   );
+
+  const collectorExportScopes = useMemo<ExportScopeOption[]>(() => [
+    {
+      scope: 'filtered',
+      label: `جميع النتائج المطابقة (${searchResults.items.length})`,
+      count: searchResults.items.length,
+      totalAvailableCount: searchResults.items.length,
+      description: 'يصدّر كامل الآيات المطابقة للبحث وليس المعروض منها فقط.',
+      buildPayload: () =>
+        buildMutashabihatCollectorSearchExportPayload({
+          items: searchResults.items.map((item) => ({
+            surahNumber: item.surahNumber,
+            ayahNumber: item.ayahNumber,
+            surahName: item.surahName,
+            rawText: item.rawText,
+            spansCount: item.spans.length,
+            inActiveGroup: activeVerseKeys.has(item.key),
+          })),
+          searchQuery: debouncedQuery,
+          searchMode: unifiedSearch.searchMode,
+          reading,
+          activeGroupTitle: activeGroup.title,
+          mushaf,
+          scope: 'filtered',
+        }),
+    },
+  ], [
+    searchResults.items,
+    activeVerseKeys,
+    debouncedQuery,
+    unifiedSearch.searchMode,
+    reading,
+    activeGroup.title,
+    mushaf,
+  ]);
 
   // Direct picker metadata
   const directSurahObj = useMemo(
@@ -308,11 +351,18 @@ export const VerseCollectorPanel: React.FC<VerseCollectorPanelProps> = ({
           </div>
         ) : (
           <>
-            <div className="px-3.5 py-2 bg-[#F1ECE0]/85 dark:bg-[#142825] flex items-center justify-between text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
-              <span className="tabular-nums">
+            <div className="px-3.5 py-2 bg-[#F1ECE0]/85 dark:bg-[#142825] flex items-center justify-between gap-2 text-[11px] text-[#53605E] dark:text-[#B7C1BC]">
+              <span className="tabular-nums truncate">
                 {searchResults.totalVerses} آية مطابقة
               </span>
-              <span>انقر للإضافة إلى المجموعة</span>
+              <ExportMenu
+                scopes={collectorExportScopes}
+                defaultScope="filtered"
+                buttonLabel="تصدير"
+                fileName={`mutashabihat_search_${reading}`}
+                variant="quiet"
+                size="sm"
+              />
             </div>
 
             {displayedResults.map((item) => {

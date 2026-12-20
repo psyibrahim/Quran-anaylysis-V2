@@ -354,15 +354,21 @@ test('Waw Prefix Search: preserves bare "و", other trailing-space queries, phra
     })
   );
 
-  // Multi-word '/' query mixing detached waw and normal word
-  const multi = engine.search('و / الله', { mode: 'orthographic', reading: 'hafs', surahFilter: [90], includeDetachedWaw: true });
+  // Multi-word '/' query: formatting space before '/' does NOT trigger detached-waw boundary
+  const multiSpaced = engine.search('و / الله', { mode: 'orthographic', reading: 'hafs', surahFilter: [90], includeDetachedWaw: true });
+  const multiTight = engine.search('و/الله', { mode: 'orthographic', reading: 'hafs', surahFilter: [90], includeDetachedWaw: true });
+  assert.equal(multiSpaced.totalMatches, multiTight.totalMatches);
+  assert.equal(multiSpaced.termResults[0].boundaryMode, 'none');
+
+  // Trailing space on the full query DOES activate detached-waw boundary on the last segment
+  const multi = engine.search('الله / و ', { mode: 'orthographic', reading: 'hafs', surahFilter: [90], includeDetachedWaw: true });
   assert.equal(multi.termResults.length, 2);
   const s90Waw = engine.search('و ', { mode: 'orthographic', reading: 'hafs', surahFilter: [90], includeDetachedWaw: true });
-  assert.equal(multi.termResults[0].totalMatches, s90Waw.totalMatches);
   assert.equal(
-    multi.termResults[1].totalMatches,
+    multi.termResults[0].totalMatches,
     engine.search('الله', { mode: 'orthographic', reading: 'hafs', surahFilter: [90] }).totalMatches
   );
+  assert.equal(multi.termResults[1].totalMatches, s90Waw.totalMatches);
 
   // Phrase query 'و ما' is unaffected
   const phrase = engine.search('و ما', { mode: 'orthographic', reading: 'hafs', surahFilter: [90] });
@@ -757,8 +763,9 @@ test('Waw Prefix Grouping: does NOT affect bare "و", normal queries, or non-waw
   assert.ok(bareWawGrouped.forms.length > 10);
   assert.equal(bareWawGrouped.forms.some(f => f.surfaceForm === 'الواو المفصولة'), false);
 
-  // Mixed multi-term query 'و / الله': detached waws merge into ONE form, while 'الله' forms remain separate
-  const mixedQuery = 'و / الله';
+  // Mixed multi-term query 'الله / و ': trailing space on the last segment activates detached-waw group,
+  // while 'الله' forms remain separate
+  const mixedQuery = 'الله / و ';
   const parsedMixed = parseSearchQuery(mixedQuery, { mode: 'orthographic' });
   const mixedRes = engine.search(mixedQuery, { mode: 'orthographic', reading: 'hafs', surahFilter: [2], includeDetachedWaw: true });
   const mixedGrouped = groupAndClassifyMatches({

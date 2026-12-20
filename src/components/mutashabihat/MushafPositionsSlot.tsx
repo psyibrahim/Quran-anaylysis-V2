@@ -1,10 +1,18 @@
 import React, { useMemo } from 'react';
-import { MutashabihatGroup } from '../../types/mutashabihat';
+import { MutashabihatGroup, PersonalVerseNote } from '../../types/mutashabihat';
 import { formatSurahName } from '../../utils/arabic';
 import { BookOpen, MapPin, X } from 'lucide-react';
+import { ExportMenu } from '../export/ExportMenu';
+import {
+  buildMutashabihatPositionsExportPayload,
+  type ExportMushafMeta,
+  type ExportScopeOption,
+} from '../../export';
 
 interface MushafPositionsSlotProps {
   group: MutashabihatGroup;
+  mushaf?: ExportMushafMeta;
+  personalNotesByVerse?: Record<string, PersonalVerseNote[]>;
   onOpenInReader?: (surahNumber: number, verseNumber?: number) => void;
   onClose: () => void;
 }
@@ -15,6 +23,8 @@ interface MushafPositionsSlotProps {
  */
 export const MushafPositionsSlot: React.FC<MushafPositionsSlotProps> = ({
   group,
+  mushaf,
+  personalNotesByVerse,
   onOpenInReader,
   onClose,
 }) => {
@@ -27,6 +37,22 @@ export const MushafPositionsSlot: React.FC<MushafPositionsSlotProps> = ({
   const uniqueSurahsCount = useMemo(() => {
     return new Set(orderedLocations.map((o) => o.surahNumber)).size;
   }, [orderedLocations]);
+
+  const positionsExportScopes = useMemo<ExportScopeOption[]>(() => [
+    {
+      scope: 'all',
+      label: `مواضع «${group.title}» بتسلسل المصحف`,
+      count: orderedLocations.length,
+      totalAvailableCount: orderedLocations.length,
+      description: 'مرتبة تصاعديًا برقم السورة ورقم الآية مع النص القرآني الحرفي.',
+      buildPayload: () =>
+        buildMutashabihatPositionsExportPayload({
+          group,
+          mushaf,
+          personalNotesByVerse,
+        }),
+    },
+  ], [group, mushaf, personalNotesByVerse, orderedLocations.length]);
 
   return (
     <section
@@ -45,14 +71,26 @@ export const MushafPositionsSlot: React.FC<MushafPositionsSlotProps> = ({
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          className="p-1 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#DED8C9]/40 dark:hover:bg-[#1D3531] transition-colors cursor-pointer"
-          title="إغلاق لوحة المواضع"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {orderedLocations.length > 0 && (
+            <ExportMenu
+              scopes={positionsExportScopes}
+              defaultScope="all"
+              buttonLabel="تصدير المواضع"
+              fileName={`mutashabihat_positions_${group.id}`}
+              variant="quiet"
+              size="sm"
+            />
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1 rounded-[6px] text-[#53605E] dark:text-[#B7C1BC] hover:text-[#0F1419] dark:hover:text-[#F4F0E7] hover:bg-[#DED8C9]/40 dark:hover:bg-[#1D3531] transition-colors cursor-pointer"
+            title="إغلاق لوحة المواضع"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       <div className="p-4 space-y-3">

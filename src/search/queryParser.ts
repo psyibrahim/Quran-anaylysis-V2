@@ -5,9 +5,11 @@
  * - Multiple words without '/'      -> 'phrase' (consecutive word sequence)
  * - Separated by '/'                -> 'multi_word' (independent queries; order & duplicates preserved)
  * - Empty segments around '/'       -> strictly rejected ('invalid', hasEmptySegments: true) with unified Arabic error in both modes
- * - Trailing-space boundary rule    -> trailing space activates 'ends_at_word_boundary' (isTrailingSpaceTerminated: true)
- *                                      ONLY for single-word / phrase queries without '/'; queries containing '/'
- *                                      always return top-level boundaryMode: 'none' & isTrailingSpaceTerminated: false in both modes
+ * - Trailing-space boundary rule    -> trailing space on the full raw query activates 'ends_at_word_boundary':
+ *                                      • without '/': sets top-level isTrailingSpaceTerminated: true & boundaryMode: 'ends_at_word_boundary'
+ *                                      • with '/': spaces surrounding '/' are formatting-only (never trigger word boundary);
+ *                                        only the last segment gets 'ends_at_word_boundary' when the full query ends with whitespace,
+ *                                        while top-level boundaryMode: 'none' & isTrailingSpaceTerminated: false stay preserved
  */
 
 import { ParsedSearchQuery, ParsedSearchTerm, SearchBoundaryMode, SearchMode } from './types';
@@ -38,10 +40,12 @@ export function parseSearchQuery(
   }
 
   if (trimmed.includes('/')) {
+    const queryEndsWithSpace = /\s$/.test(raw);
     const rawSegments = raw.split('/');
-    const parsedSegments: ParsedSearchTerm[] = rawSegments.map(seg => {
+    const parsedSegments: ParsedSearchTerm[] = rawSegments.map((seg, idx) => {
       const term = seg.replace(/\s+/g, ' ').trim();
-      const isTrailingSpaceTerminated = term.length > 0 && /\s$/.test(seg);
+      const isLastSegment = idx === rawSegments.length - 1;
+      const isTrailingSpaceTerminated = term.length > 0 && isLastSegment && queryEndsWithSpace;
       const boundaryMode: Exclude<SearchBoundaryMode, 'whole_word'> = isTrailingSpaceTerminated
         ? 'ends_at_word_boundary'
         : 'none';
@@ -123,11 +127,13 @@ export function parseSearchQuery(
 export function normalizeQueryWhitespacePreservingBoundaries(input: string): string {
   const s = input ?? '';
   if (s.includes('/')) {
-    return s
-      .split('/')
-      .map(seg => {
+    const queryEndsWithSpace = /\s$/.test(s);
+    const segments = s.split('/');
+    return segments
+      .map((seg, idx) => {
         const base = seg.replace(/\s+/g, ' ').trim();
-        return base.length > 0 && /\s$/.test(seg) ? `${base} ` : base;
+        const isLast = idx === segments.length - 1;
+        return base.length > 0 && isLast && queryEndsWithSpace ? `${base} ` : base;
       })
       .join('/');
   }

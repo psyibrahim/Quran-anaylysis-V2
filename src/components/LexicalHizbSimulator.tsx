@@ -13,7 +13,7 @@ import {
   Filter,
   X
 } from 'lucide-react';
-import { WordComparisonReport, QuranSurahCorpus } from '../types';
+import { WordComparisonReport, QuranSurahCorpus, ExcludedWordInstance } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { 
   computeHizbFrequencyProfile, 
@@ -23,6 +23,14 @@ import {
 } from '../utils/hizbFrequencyCalculator';
 import { formatSurahName } from '../utils/arabic';
 import { Modal } from './overlay/Modal';
+import { ExportMenu } from './export/ExportMenu';
+import {
+  buildLexicalHizbSimulatorExportPayload,
+  type ExportMushafMeta,
+  type ExportScopeOption,
+  type ExportStandardMeta,
+} from '../export';
+import type { SearchMode } from '../search';
 
 interface LexicalHizbSimulatorProps {
   report: WordComparisonReport;
@@ -38,13 +46,23 @@ interface LexicalHizbSimulatorProps {
     text: string;
   }>;
   onOpenInReader?: (surahNumber: number, verseNumber?: number) => void;
+  mushaf?: ExportMushafMeta;
+  statisticalStandard?: ExportStandardMeta;
+  searchMode?: SearchMode;
+  excludedVariants?: string[];
+  excludedInstances?: Record<string, ExcludedWordInstance>;
 }
 
 export const LexicalHizbSimulator: React.FC<LexicalHizbSimulatorProps> = ({
   report,
   corpus,
   wordColorMap,
-  onOpenInReader
+  onOpenInReader,
+  mushaf,
+  statisticalStandard,
+  searchMode,
+  excludedVariants,
+  excludedInstances,
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
@@ -108,6 +126,37 @@ export const LexicalHizbSimulator: React.FC<LexicalHizbSimulatorProps> = ({
     };
   }, [inspectingHizb, inspectingSlotIdx, summary]);
 
+  const hizbExportScopes = useMemo<ExportScopeOption[]>(() => [
+    {
+      scope: 'all',
+      label: 'كامل توزيع الأحزاب الستين',
+      count: 60,
+      totalAvailableCount: 60,
+      description: `يشمل جميع الألفاظ (${summary.wordProfiles.length}) وتوزيع الأحزاب الـ60 والمقارنات الثنائية وتفصيل السور والصيغ.`,
+      buildPayload: () =>
+        buildLexicalHizbSimulatorExportPayload({
+          report,
+          summary,
+          yCeiling,
+          scope: 'all',
+          mushaf,
+          statisticalStandard,
+          searchMode,
+          excludedVariants,
+          excludedInstances,
+        }),
+    },
+  ], [
+    report,
+    summary,
+    yCeiling,
+    mushaf,
+    statisticalStandard,
+    searchMode,
+    excludedVariants,
+    excludedInstances,
+  ]);
+
   return (
     <div className="space-y-6" dir="rtl">
       
@@ -133,13 +182,22 @@ export const LexicalHizbSimulator: React.FC<LexicalHizbSimulatorProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
             <div className="flex items-center gap-1.5 text-xs font-mono px-3 py-1.5 rounded-[6px] bg-[#F7F4EA] dark:bg-[#121C1B] border border-[#DED8C9] dark:border-[#33433F] text-[#53605E] dark:text-[#A8BCB9]">
               <span>الرواية النشطة:</span>
               <strong className="text-[#1A5C5C] dark:text-[#C5A16A]">
                 {report.scope === 'all' ? 'المتن كاملاً' : report.scope === 'meccan' ? 'المكي فقط' : 'المدني فقط'}
               </strong>
             </div>
+            <ExportMenu
+              scopes={hizbExportScopes}
+              defaultScope="all"
+              buttonLabel="تصدير توزيع الأحزاب (60)"
+              fileName={`lexical_hizb_simulator_60_${mushaf?.id ?? 'hafs'}`}
+              disabled={summary.wordProfiles.length === 0}
+              variant="secondary"
+              size="sm"
+            />
           </div>
         </div>
 
