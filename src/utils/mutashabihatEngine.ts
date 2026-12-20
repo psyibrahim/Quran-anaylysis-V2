@@ -12,12 +12,14 @@ import {
   MorphologicalAnalysis
 } from '../types/mutashabihat';
 import { QURAN_60_AHZAB } from '../data/quranHizbBoundaries';
-import { 
-  normalizeTokenForComparison, 
-  normalizeTokenConservative, 
-  normalizeTokenExpanded, 
-  tokenizeQuranText 
+import {
+  normalizeTokenForComparison,
+  normalizeTokenConservative,
+  normalizeTokenExpanded,
+  tokenizeQuranText,
+  buildLogicalComparisonUnits,
 } from './mutashabihatDiff';
+import { analyzeWawToken } from './statisticalStandardsEngine';
 
 /**
  * Calculate the exact Hizb (1 to 60) for a given surah number and ayah number.
@@ -437,7 +439,7 @@ export interface DualDetectionResult {
  */
 export function detectQuranicDual(w: string, rawWord?: string): DualDetectionResult {
   if (!w) return { isDual: false, dualType: 'none', confidence: 'unmodified' };
-  const stripped = stripCoordinationPrefix(w);
+  const stripped = stripCoordinationPrefix(w, rawWord);
 
   // 1. Dual numerals and pronouns
   if (stripped === 'اثنين' || stripped === 'اثنتين' || stripped === 'الاثنين' || stripped === 'الاثنتين' ||
@@ -509,29 +511,44 @@ export function detectQuranicDual(w: string, rawWord?: string): DualDetectionRes
 
 /**
  * Remove coordinating conjunction prefix (و/ف) ONLY when supported by decisive linguistic evidence.
+ * - For leading Waw (و): delegates directly to `analyzeWawToken` (single source of truth).
+ * - For leading Fa (ف): preserves existing conservative protection & closed-class/definite rules.
  * Never strips radical root letters (e.g. وجوه، ودود، وقود، وعيد، وراءكم، فواكه، فاسق، فتنة، فاطر، والده، الوالدين، وهن).
  */
-export function stripCoordinationPrefix(w: string): string {
+export function stripCoordinationPrefix(w: string, rawWord?: string): string {
   if (!w) return '';
 
   // 1. Radical Waw and Fa protections: NEVER STRIP!
-  if (RADICAL_WAW_FA_STEMS.has(w) || 
-      w.startsWith('والد') || 
-      w.startsWith('فالق') || 
-      w.startsWith('فواكه') || 
-      w.startsWith('فاسق') || 
-      w.startsWith('فتنة') || 
+  if (RADICAL_WAW_FA_STEMS.has(w) ||
+      w.startsWith('والد') ||
+      w.startsWith('فالق') ||
+      w.startsWith('فواكه') ||
+      w.startsWith('فاسق') ||
+      w.startsWith('فتنة') ||
       w.startsWith('فاطر')) {
     return w;
   }
 
-  // 2. Closed-class unambiguous coordinated particles
+  // 2. Leading Waw (و): unified structural analyzer (single source of truth)
+  if (w.startsWith('و')) {
+    const candidate = rawWord || w;
+    const analysis = analyzeWawToken(candidate);
+    if (analysis.wawPrefix && analysis.segments.length === 2) {
+      const bodyNorm = normalizeTokenConservative(analysis.segments[1]);
+      if (bodyNorm.length > 0 && !RADICAL_WAW_FA_STEMS.has(bodyNorm) && !bodyNorm.startsWith('والد')) {
+        return bodyNorm;
+      }
+    }
+    return w;
+  }
+
+  // 3. Closed-class unambiguous coordinated particles (ف)
   if (COORDINATED_PARTICLES.has(w)) {
     return w.slice(1);
   }
 
-  // 3. Definite article preceded by coordination (والـ / فالـ)
-  if ((w.startsWith('وال') || w.startsWith('فال')) && w.length >= 5) {
+  // 4. Definite article preceded by Fa coordination (فالـ)
+  if (w.startsWith('فال') && w.length >= 5) {
     const remainder = w.slice(1);
     if (!RADICAL_WAW_FA_STEMS.has(remainder) && !remainder.startsWith('والد')) {
       return remainder;
@@ -548,7 +565,7 @@ export function stripCoordinationPrefix(w: string): string {
  */
 export function stemNounToken(w: string, rawWord?: string): string {
   if (!w) return '';
-  const stripped = stripCoordinationPrefix(w);
+  const stripped = stripCoordinationPrefix(w, rawWord);
 
   // 1. Dual protection: DUALS MUST NEVER BE STRIPPED TO SINGULAR!
   const dualCheck = detectQuranicDual(stripped, rawWord);
@@ -615,8 +632,8 @@ export function analyzeQuranWordToken(rawWord: string): QuranWordLayers & QuranW
   const suffixes: string[] = [];
   const attachedPronouns: string[] = [];
 
-  // 1. Controlled Coordination Analysis
-  const strippedCoord = stripCoordinationPrefix(conservative);
+  // 1. Controlled Coordination Analysis (uses analyzeWawToken via stripCoordinationPrefix)
+  const strippedCoord = stripCoordinationPrefix(conservative, rawWord);
   if (strippedCoord !== conservative) {
     coordPrefix = conservative[0] as 'و' | 'ف';
     coordConfidence = 'confident';
@@ -756,31 +773,39 @@ export function discoverCorpusMutashabihat(
 } {
   let totalIndexedVerses = 0;
 
-  // 1. Exact phrase maps (for openings, middle phrases)
-  const exactPhraseMap = new Map<string, Array<{ surah: number; verse: number; rawPhrase: string; pos: 'start' | 'mid' | 'end' }>>();
+  // 1. Exact phrase maps (for openings, middle phrases) — indexed by lexical logical body units
+  const exactPhraseMap = new Map<string, Array<{ surah: number; verse: number; rawPhrase: string; pos: 'start' | 'mid' | 'end'; hasWawPrefix: boolean }>>();
 
-  // 2. Wildcard 1-substitution map
+  // 2. Wildcard 1-substitution map — indexed by lexical logical body units
   const wildcardMap = new Map<string, Array<{ surah: number; verse: number; rawPhrase: string; maskedWord: string }>>();
 
-  // 3. Structural verse endings map: ending prefix of 3-4 words -> occurrences with final word
-  const structuralEndingMap = new Map<string, Array<{ surah: number; verse: number; rawPhrase: string; finalWord: string; fullNormEnding: string }>>();
+  // 3. Structural verse endings map: ending prefix of 3-4 lexical units -> occurrences with final unit
+  const structuralEndingMap = new Map<string, Array<{ surah: number; verse: number; rawPhrase: string; finalWord: string; fullNormEnding: string; hasWawVarianceToken: boolean }>>();
 
   // 4. Order variation map: content words inverted pair signature (e.g. الجنة <-> النار)
   const orderVariationMap = new Map<string, Array<{ surah: number; verse: number; order: string; rawPhrase: string }>>();
 
-  // Scan all verses
+  // Scan all verses using logical comparison units (waqf excluded, waw_prefix isolated from lexical body)
   for (const surah of corpus) {
     for (const ayah of surah.ayahs) {
       totalIndexedVerses++;
-      const words = tokenizeQuranText(ayah.textUthmani || ayah.textSimple);
-      if (words.length < minWords) continue;
+      const text = ayah.textUthmani || ayah.textSimple;
+      const logicalUnits = buildLogicalComparisonUnits(text);
+      const bodyUnits = logicalUnits.filter(u => u.kind !== 'waw_prefix');
+      if (bodyUnits.length < minWords) continue;
 
-      const normTokens = words.map(normalizeTokenForComparison);
+      const normTokens = bodyUnits.map(u => u.normalized);
+
+      const getAuthenticPhraseSlice = (startIdx: number, endIdxExclusive: number): string => {
+        const first = bodyUnits[startIdx];
+        const last = bodyUnits[endIdxExclusive - 1];
+        if (!first || !last) return '';
+        return text.slice(first.parentStart, last.parentEnd).trim();
+      };
 
       // A. Extract Openings (start)
-      const maxLen = Math.min(words.length, maxWords);
+      const maxLen = Math.min(bodyUnits.length, maxWords);
       for (let len = minWords; len <= maxLen; len++) {
-        const slice = words.slice(0, len);
         const normKey = normTokens.slice(0, len).join(' ');
         if (normKey.length < 8) continue;
 
@@ -789,13 +814,19 @@ export function discoverCorpusMutashabihat(
         }
         const list = exactPhraseMap.get(normKey)!;
         if (!list.some(item => item.surah === surah.number && item.verse === ayah.numberInSurah)) {
-          list.push({ surah: surah.number, verse: ayah.numberInSurah, rawPhrase: slice.join(' '), pos: 'start' });
+          list.push({
+            surah: surah.number,
+            verse: ayah.numberInSurah,
+            rawPhrase: getAuthenticPhraseSlice(0, len),
+            pos: 'start',
+            hasWawPrefix: bodyUnits.slice(0, len).some(u => u.hasDetachedWaw),
+          });
         }
       }
 
-      // B. Extract Verse Endings (فواصل الآيات): analyze last 4-5 words
-      if (words.length >= 4) {
-        const end4Slice = words.slice(-4);
+      // B. Extract Verse Endings (فواصل الآيات): analyze last 4 lexical units
+      if (bodyUnits.length >= 4) {
+        const end4Units = bodyUnits.slice(-4);
         const end4Norm = normTokens.slice(-4);
         const endingPrefix = end4Norm.slice(0, 3).join(' ');
         const finalWord = end4Norm[3];
@@ -809,15 +840,16 @@ export function discoverCorpusMutashabihat(
           list.push({
             surah: surah.number,
             verse: ayah.numberInSurah,
-            rawPhrase: end4Slice.join(' '),
+            rawPhrase: getAuthenticPhraseSlice(bodyUnits.length - 4, bodyUnits.length),
             finalWord,
-            fullNormEnding
+            fullNormEnding,
+            hasWawVarianceToken: end4Units.some(u => u.hasDetachedWaw),
           });
         }
       }
 
-      // C. Wildcard 1-substitution scanner (for opening 4-5 words)
-      const subWindow = Math.min(words.length, 5);
+      // C. Wildcard 1-substitution scanner (for opening 4-5 lexical units)
+      const subWindow = Math.min(bodyUnits.length, 5);
       if (subWindow >= 4) {
         for (let maskIdx = 1; maskIdx < subWindow - 1; maskIdx++) {
           const patternParts = normTokens.slice(0, subWindow);
@@ -833,20 +865,20 @@ export function discoverCorpusMutashabihat(
             list.push({
               surah: surah.number,
               verse: ayah.numberInSurah,
-              rawPhrase: words.slice(0, subWindow).join(' '),
-              maskedWord
+              rawPhrase: getAuthenticPhraseSlice(0, subWindow),
+              maskedWord,
             });
           }
         }
       }
 
-      // D. Order variation scanner: Content-word inversion pairs
+      // D. Order variation scanner: Content-word inversion pairs (already waw-separated via analyzeWawToken)
       // Excludes functional prepositions and particles to avoid false positives (e.g. 5:32 vs 5:78)
       const contentTokens: Array<{ raw: string; norm: string; stem: string; idx: number }> = [];
-      normTokens.forEach((nw, idx) => {
-        const stem = stemNounToken(nw);
-        if (nw.length >= 3 && !FUNCTIONAL_PARTICLES.has(nw) && !FUNCTIONAL_PARTICLES.has(stem)) {
-          contentTokens.push({ raw: words[idx], norm: nw, stem, idx });
+      bodyUnits.forEach((unit, idx) => {
+        const stem = stemNounToken(unit.normalized, unit.text);
+        if (unit.normalized.length >= 3 && !FUNCTIONAL_PARTICLES.has(unit.normalized) && !FUNCTIONAL_PARTICLES.has(stem)) {
+          contentTokens.push({ raw: text.slice(unit.parentStart, unit.parentEnd), norm: unit.normalized, stem, idx });
         }
       });
 
@@ -857,7 +889,7 @@ export function discoverCorpusMutashabihat(
           if (c2.idx - c1.idx <= 2 && c1.stem !== c2.stem) {
             const pairKey = [c1.stem, c2.stem].sort().join('<->');
             const order = `${c1.stem}->${c2.stem}`;
-            const phrase = words.slice(c1.idx, c2.idx + 1).join(' ');
+            const phrase = getAuthenticPhraseSlice(c1.idx, c2.idx + 1);
 
             if (!orderVariationMap.has(pairKey)) {
               orderVariationMap.set(pairKey, []);
@@ -868,7 +900,7 @@ export function discoverCorpusMutashabihat(
                 surah: surah.number,
                 verse: ayah.numberInSurah,
                 order,
-                rawPhrase: phrase
+                rawPhrase: phrase,
               });
             }
           }
@@ -1030,7 +1062,7 @@ export function discoverCorpusMutashabihat(
   });
 
   // 4. Process Exact Openings
-  const exactCandidates: Array<{ key: string; list: Array<{ surah: number; verse: number; rawPhrase: string; pos: 'start' | 'mid' | 'end' }> }> = [];
+  const exactCandidates: Array<{ key: string; list: Array<{ surah: number; verse: number; rawPhrase: string; pos: 'start' | 'mid' | 'end'; hasWawPrefix: boolean }> }> = [];
   exactPhraseMap.forEach((list, key) => {
     if (list.length >= 2 && list.length <= 12) {
       exactCandidates.push({ key, list });
@@ -1065,6 +1097,9 @@ export function discoverCorpusMutashabihat(
     if (validLocations.length >= 2) {
       const pos = cand.list[0].pos;
       const cat: SimilarityCategory = pos === 'start' ? 'verse_opening' : 'exact';
+      const hasWawVariance =
+        cand.list.some(item => item.hasWawPrefix) &&
+        cand.list.some(item => !item.hasWawPrefix);
 
       if (cat === 'verse_opening' && statsByCategory.verse_opening >= 6) continue;
       if (cat === 'exact' && statsByCategory.exact >= 5) continue;
@@ -1076,8 +1111,14 @@ export function discoverCorpusMutashabihat(
         category: cat,
         source: 'engine',
         isApproved: false,
-        description: `اكتشف المحرك تطابقاً لفظياً في ${validLocations.length} مواضع عبر ${surahSet.size} سور.`,
-        differencesSummary: pos === 'start' ? 'تطابق فواتح الآيات مع استمرار السياق بمفردات مختلفة.' : 'تطابق تام في نص العبارة.',
+        description: hasWawVariance
+          ? `اكتشف المحرك تطابقاً في جسم الألفاظ في ${validLocations.length} مواضع عبر ${surahSet.size} سور (مع اختلاف الواو البادئة).`
+          : `اكتشف المحرك تطابقاً لفظياً في ${validLocations.length} مواضع عبر ${surahSet.size} سور.`,
+        differencesSummary: hasWawVariance
+          ? 'تطابق في جسم الكلمات مع زيادة/حذف الواو البادئة المفصولة في بعض المواضع.'
+          : pos === 'start'
+            ? 'تطابق فواتح الآيات مع استمرار السياق بمفردات مختلفة.'
+            : 'تطابق تام في نص العبارة.',
         occurrences: validLocations,
         surahs: Array.from(surahSet).sort((a, b) => a - b),
         createdAt: new Date().toISOString(),

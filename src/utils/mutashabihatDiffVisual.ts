@@ -1,16 +1,22 @@
 import {
+  DiffLogicalUnitKind,
   DiffToken,
   DiffTokenStatus,
   QuranLocation,
   UnifiedHighlightRole,
 } from '../types/mutashabihat';
-import { comparePairLocations } from './mutashabihatDiff';
+import {
+  buildLogicalComparisonUnits,
+  comparePairLocations,
+} from './mutashabihatDiff';
 import { formatSurahName } from './arabic';
 
 export type VisualDiffRole = UnifiedHighlightRole;
 
 export interface VisualDiffWord {
   tokenIndex: number;
+  unitIndex?: number;
+  kind?: DiffLogicalUnitKind;
   text: string;
   role: VisualDiffRole;
   /** Exact UTF-16 [start, end) range inside the unmodified textUthmani string */
@@ -61,67 +67,91 @@ function formatLocationLabel(loc: QuranLocation): string {
   return `${formatSurahName(loc.surahName)} ${loc.verseNumber}`;
 }
 
+function buildDiffTitle(
+  kind: DiffLogicalUnitKind,
+  status: DiffTokenStatus,
+  isReference: boolean,
+  partnerLabel?: string,
+  partnerWord?: string
+): string {
+  const isWaw = kind === 'waw_prefix';
+  const subjectShared = isWaw
+    ? 'واو بادئة مشتركة مطابقة'
+    : kind === 'word_body'
+      ? 'جسم الكلمة مشترك مطابق'
+      : 'لفظ مشترك مطابق';
+
+  if (status === 'shared') return subjectShared;
+
+  const prefixLabel = isWaw ? 'واو بادئة ' : kind === 'word_body' ? 'جسم كلمة ' : '';
+  if (status === 'deleted' || (isReference && (status === 'added' || status === 'substituted'))) {
+    if (status === 'substituted' && partnerWord) {
+      return partnerLabel
+        ? `${prefixLabel}موجود في الآية المرجعية وغائب عن ${partnerLabel} (ورد بدله: «${partnerWord}»)`
+        : `${prefixLabel}موجود في الآية المرجعية وغائب عن الآية المقارنة (ورد بدله: «${partnerWord}»)`;
+    }
+    return partnerLabel
+      ? `${prefixLabel}موجود في الآية المرجعية ومحذوف من ${partnerLabel}`
+      : `${prefixLabel}موجود في الآية المرجعية ومحذوف من الآية المقارنة`;
+  }
+
+  if (status === 'substituted' && partnerWord) {
+    return partnerLabel
+      ? `${prefixLabel}زائد في الآية المقارنة وغائب عن ${partnerLabel} (ورد بدل: «${partnerWord}»)`
+      : `${prefixLabel}زائد في الآية المقارنة وغائب عن الآية المرجعية (ورد بدل: «${partnerWord}»)`;
+  }
+  return partnerLabel
+    ? `${prefixLabel}زائد عن الآية المرجعية (${partnerLabel})`
+    : `${prefixLabel}زائد عن الآية المرجعية`;
+}
+
 function mapComparedTokensToVisualWords(
   textUthmani: string,
   tokens: DiffToken[],
   isReference: boolean,
   partnerLabel?: string
 ): VisualDiffWord[] {
-  const utf16Ranges = mapUthmaniTokensToUtf16Ranges(textUthmani);
+  const fallbackRanges = mapUthmaniTokensToUtf16Ranges(textUthmani);
   const results: VisualDiffWord[] = [];
 
   for (const tok of tokens) {
-    const range = utf16Ranges[tok.tokenIndex];
-    if (!range) continue;
+    let start: number;
+    let end: number;
+    let text: string;
+
+    if (typeof tok.start === 'number' && typeof tok.end === 'number' && tok.end > tok.start) {
+      start = tok.start;
+      end = tok.end;
+      text = textUthmani.slice(start, end);
+    } else {
+      const range = fallbackRanges[tok.tokenIndex];
+      if (!range) continue;
+      start = range.start;
+      end = range.end;
+      text = range.text;
+    }
 
     let role: VisualDiffRole | null = null;
-    let title = '';
-
     if (tok.status === 'shared') {
       role = 'shared';
-      title = 'لفظ مشترك مطابق';
     } else if (tok.status === 'deleted') {
       role = 'deleted';
-      title = partnerLabel
-        ? `موجود في الآية المرجعية ومحذوف من ${partnerLabel}`
-        : 'موجود في الآية المرجعية ومحذوف من الآية المقارنة';
     } else if (tok.status === 'added' || tok.status === 'substituted') {
-      if (isReference) {
-        // Word in reference verse that is absent from compared verse (omitted or replaced) => deleted
-        role = 'deleted';
-        if (tok.status === 'substituted' && tok.partnerWord) {
-          title = partnerLabel
-            ? `موجود في الآية المرجعية وغائب عن ${partnerLabel} (ورد بدله: «${tok.partnerWord}»)`
-            : `موجود في الآية المرجعية وغائب عن الآية المقارنة (ورد بدله: «${tok.partnerWord}»)`;
-        } else {
-          title = partnerLabel
-            ? `موجود في الآية المرجعية ومحذوف من ${partnerLabel}`
-            : 'موجود في الآية المرجعية ومحذوف من الآية المقارنة';
-        }
-      } else {
-        // Word in compared verse that is absent from reference verse (extra or replacing) => added
-        role = 'added';
-        if (tok.status === 'substituted' && tok.partnerWord) {
-          title = partnerLabel
-            ? `زائد في الآية المقارنة وغائب عن ${partnerLabel} (ورد بدل: «${tok.partnerWord}»)`
-            : `زائد في الآية المقارنة وغائب عن الآية المرجعية (ورد بدل: «${tok.partnerWord}»)`;
-        } else {
-          title = partnerLabel
-            ? `زائد عن الآية المرجعية (${partnerLabel})`
-            : 'زائد عن الآية المرجعية';
-        }
-      }
+      role = isReference ? 'deleted' : 'added';
     }
 
     if (!role) continue;
 
+    const kind: DiffLogicalUnitKind = tok.kind || 'word';
     results.push({
       tokenIndex: tok.tokenIndex,
-      text: range.text,
+      unitIndex: tok.unitIndex,
+      kind,
+      text,
       role,
-      start: range.start,
-      end: range.end,
-      title,
+      start,
+      end,
+      title: buildDiffTitle(kind, tok.status, isReference, partnerLabel, tok.partnerWord),
     });
   }
 
@@ -131,7 +161,8 @@ function mapComparedTokensToVisualWords(
 /**
  * Pairwise visual diff mapping (Option A):
  * locA is treated as the reference verse; locB is compared against locA.
- * Does NOT alter mutashabihatDiff.ts output.
+ * Emits independent VisualDiffWord spans for detached waw prefixes and their word bodies,
+ * while excluding zero-normalized waqf marks.
  */
 export function buildPairVisualDiff(
   locA: QuranLocation,
@@ -151,10 +182,12 @@ export function buildPairVisualDiff(
 /**
  * Parallel visual diff mapping anchored to a configurable reference verse (default: occurrences[0]):
  * - Every other verse (idx !== safeRefIndex) is compared pairwise against occurrences[safeRefIndex].
- * - For the reference verse, per-word statuses across all pairwise comparisons are merged
+ * - For the reference verse, per-logical-unit statuses across all pairwise comparisons are merged
  *   deterministically into a SINGLE non-overlapping role within the 3 unified criteria:
  *     1) 'deleted' if absent from at least one compared verse (omitted or replaced)
  *     2) else 'shared' if matched across all compared verses
+ * - Detached waw prefixes and word bodies are tracked independently by `unitIndex`,
+ *   while waqf marks are excluded from diff highlighting.
  */
 export function buildAnchoredParallelVisualDiff(
   occurrences: QuranLocation[],
@@ -170,17 +203,16 @@ export function buildAnchoredParallelVisualDiff(
       : 0;
 
   const refLoc = occurrences[safeRefIndex];
-  const refRanges = mapUthmaniTokensToUtf16Ranges(refLoc.textUthmani);
+  const refUnits = buildLogicalComparisonUnits(refLoc.textUthmani);
   const refLabel = formatLocationLabel(refLoc);
 
-  // Track per-word statuses for the reference verse across all comparisons with non-reference verses
-  interface RefWordAccumulator {
+  interface RefUnitAccumulator {
     deletedIn: string[];
     replacedIn: Array<{ partnerWord: string; verseLabel: string }>;
     statuses: DiffTokenStatus[];
   }
 
-  const refAccumulators: RefWordAccumulator[] = refRanges.map(() => ({
+  const refAccumulators: RefUnitAccumulator[] = refUnits.map(() => ({
     deletedIn: [],
     replacedIn: [],
     statuses: [],
@@ -195,7 +227,6 @@ export function buildAnchoredParallelVisualDiff(
     const targetLabel = formatLocationLabel(targetLoc);
     const pair = comparePairLocations(refLoc, targetLoc);
 
-    // Compared verse visual words come directly from pair.tokensB
     perLocationWords[idx] = mapComparedTokensToVisualWords(
       targetLoc.textUthmani,
       pair.tokensB,
@@ -203,16 +234,14 @@ export function buildAnchoredParallelVisualDiff(
       refLabel
     );
 
-    // Accumulate reference verse word statuses deterministically
     for (const tokA of pair.tokensA) {
-      const acc = refAccumulators[tokA.tokenIndex];
+      const accIdx = typeof tokA.unitIndex === 'number' ? tokA.unitIndex : -1;
+      const acc = accIdx >= 0 ? refAccumulators[accIdx] : undefined;
       if (!acc) continue;
       acc.statuses.push(tokA.status);
       if (tokA.status === 'added' || tokA.status === 'deleted') {
-        // Unmatched token in reference verse => omitted in targetLoc
         acc.deletedIn.push(targetLabel);
       } else if (tokA.status === 'substituted') {
-        // Reference word absent from targetLoc (replaced by partnerWord)
         acc.replacedIn.push({
           partnerWord: tokA.partnerWord || '',
           verseLabel: targetLabel,
@@ -221,39 +250,48 @@ export function buildAnchoredParallelVisualDiff(
     }
   }
 
-  // Deterministically resolve each word of the reference verse to exactly ONE role ('deleted' or 'shared')
-  perLocationWords[safeRefIndex] = refRanges.map((range, wIdx) => {
-    const acc = refAccumulators[wIdx];
+  perLocationWords[safeRefIndex] = refUnits.map((unit, uIdx) => {
+    const acc = refAccumulators[uIdx];
+    const isWaw = unit.kind === 'waw_prefix';
+    const prefixLabel = isWaw ? 'واو بادئة: ' : unit.kind === 'word_body' ? 'جسم الكلمة: ' : '';
 
     if (acc.deletedIn.length > 0 || acc.replacedIn.length > 0) {
       const parts: string[] = [];
       if (acc.deletedIn.length > 0) {
-        parts.push(`محذوف من: ${acc.deletedIn.join('، ')}`);
+        parts.push(`${prefixLabel}محذوف من: ${acc.deletedIn.join('، ')}`);
       }
       if (acc.replacedIn.length > 0) {
         parts.push(
-          `غائب عن: ${acc.replacedIn
+          `${prefixLabel}غائب عن: ${acc.replacedIn
             .map((s) => (s.partnerWord ? `${s.verseLabel} (ورد بدله: «${s.partnerWord}»)` : s.verseLabel))
             .join('، ')}`
         );
       }
       return {
-        tokenIndex: range.tokenIndex,
-        text: range.text,
+        tokenIndex: unit.tokenIndex,
+        unitIndex: unit.unitIndex,
+        kind: unit.kind,
+        text: unit.text,
         role: 'deleted',
-        start: range.start,
-        end: range.end,
+        start: unit.start,
+        end: unit.end,
         title: parts.join(' · '),
       };
     }
 
     return {
-      tokenIndex: range.tokenIndex,
-      text: range.text,
+      tokenIndex: unit.tokenIndex,
+      unitIndex: unit.unitIndex,
+      kind: unit.kind,
+      text: unit.text,
       role: 'shared',
-      start: range.start,
-      end: range.end,
-      title: 'لفظ مشترك مطابق في جميع المواضع',
+      start: unit.start,
+      end: unit.end,
+      title: isWaw
+        ? 'واو بادئة مشتركة في جميع المواضع'
+        : unit.kind === 'word_body'
+          ? 'جسم الكلمة مشترك في جميع المواضع'
+          : 'لفظ مشترك مطابق في جميع المواضع',
     };
   });
 

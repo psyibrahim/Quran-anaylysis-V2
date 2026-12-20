@@ -10,6 +10,7 @@ import {
   isDarkThemeActive,
   subscribeHighlightLayoutChange,
 } from '../../search/cssHighlightRegistry';
+import { DiffLogicalUnitKind } from '../../types/mutashabihat';
 import { VisualDiffRole, VisualDiffWord } from '../../utils/mutashabihatDiffVisual';
 import { getUnifiedHighlightStyle } from '../../utils/mutashabihatColorEngine';
 
@@ -26,6 +27,10 @@ interface DiffVisualRect {
   height: number;
   role: VisualDiffRole;
   tokenIndex: number;
+  unitIndex?: number;
+  kind?: DiffLogicalUnitKind;
+  start: number;
+  end: number;
   isDark: boolean;
 }
 
@@ -52,6 +57,10 @@ function areDiffRectsEqual(a: DiffVisualRect[], b: DiffVisualRect[]): boolean {
     if (
       r1.role !== r2.role ||
       r1.tokenIndex !== r2.tokenIndex ||
+      r1.unitIndex !== r2.unitIndex ||
+      r1.kind !== r2.kind ||
+      r1.start !== r2.start ||
+      r1.end !== r2.end ||
       r1.isDark !== r2.isDark ||
       Math.abs(r1.left - r2.left) > 0.05 ||
       Math.abs(r1.top - r2.top) > 0.05 ||
@@ -170,6 +179,10 @@ export const DiffHighlightedQuranText: React.FC<DiffHighlightedQuranTextProps> =
           height: Math.max(1, rect.height - vInset * 2),
           role: word.role,
           tokenIndex: word.tokenIndex,
+          unitIndex: word.unitIndex,
+          kind: word.kind,
+          start: word.start,
+          end: word.end,
           isDark: dark,
         });
       }
@@ -247,9 +260,12 @@ export const DiffHighlightedQuranText: React.FC<DiffHighlightedQuranTextProps> =
       <span aria-hidden="true" style={{ pointerEvents: 'none' }}>
         {diffRects.map((rect, idx) => (
           <span
-            key={`${rect.tokenIndex}-${rect.role}-${idx}`}
+            key={`${rect.tokenIndex}-${rect.unitIndex ?? idx}-${rect.kind ?? 'word'}-${rect.role}-${idx}`}
             data-testid={`diff-bg-${rect.role}`}
             data-diff-role={rect.role}
+            data-diff-kind={rect.kind ?? 'word'}
+            data-utf16-start={rect.start}
+            data-utf16-end={rect.end}
             style={{
               position: 'absolute',
               zIndex: -1,

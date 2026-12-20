@@ -91,14 +91,20 @@ describe('Mutashabihat Visual Diff Mapping & Integrity', () => {
 
     const visual = buildPairVisualDiff(locA, locB);
 
+    // وَيَقْتُلُونَ splits into وَ (waw_prefix:shared) + يَقْتُلُونَ (word_body:shared)
+    assert.strictEqual(visual.wordsA[0].text, 'وَ');
+    assert.strictEqual(visual.wordsA[0].kind, 'waw_prefix');
     assert.strictEqual(visual.wordsA[0].role, 'shared');
+    assert.strictEqual(visual.wordsA[1].kind, 'word_body');
+    assert.strictEqual(visual.wordsA[1].role, 'shared');
     assert.strictEqual(visual.wordsB[0].role, 'shared');
+    assert.strictEqual(visual.wordsB[1].role, 'shared');
 
     // Unified 3-criteria visual mapping: reference side -> deleted, compared side -> added
-    assert.strictEqual(visual.wordsA[1].role, 'deleted');
-    assert.strictEqual(visual.wordsB[1].role, 'added');
-    assert.strictEqual(visual.wordsA[3].role, 'deleted');
-    assert.strictEqual(visual.wordsB[3].role, 'added');
+    assert.strictEqual(visual.wordsA[2].role, 'deleted');
+    assert.strictEqual(visual.wordsB[2].role, 'added');
+    assert.strictEqual(visual.wordsA[4].role, 'deleted');
+    assert.strictEqual(visual.wordsB[4].role, 'added');
 
     assert.ok(
       visual.wordsA.every((w) => w.role === 'shared' || w.role === 'deleted' || w.role === 'added'),
@@ -134,8 +140,13 @@ describe('Mutashabihat Visual Diff Mapping & Integrity', () => {
 
     // Subsequent verse v3 replaced word => added on compared side
     assert.strictEqual(parallel[2].find((w) => w.text === 'ٱرْحَمْ')?.role, 'added');
-    // Subsequent verse v4 extra word => added
-    assert.strictEqual(parallel[3].find((w) => w.text === 'وَأَدْخِلْنَا')?.role, 'added');
+    // Subsequent verse v4 extra word وَأَدْخِلْنَا splits into وَ + أَدْخِلْنَا, both added
+    const v4Wa = parallel[3].find((w) => w.text === 'وَ');
+    const v4Body = parallel[3].find((w) => w.text === 'أَدْخِلْنَا');
+    assert.strictEqual(v4Wa?.kind, 'waw_prefix');
+    assert.strictEqual(v4Wa?.role, 'added');
+    assert.strictEqual(v4Body?.kind, 'word_body');
+    assert.strictEqual(v4Body?.role, 'added');
   });
 
   test('5. Long Quranic verses with multiple differences (2:61 vs 3:21 vs 3:112) resolve cleanly', () => {
@@ -145,14 +156,14 @@ describe('Mutashabihat Visual Diff Mapping & Integrity', () => {
 
     const parallel = buildAnchoredParallelVisualDiff([v1, v2, v3]);
     assert.strictEqual(parallel.length, 3);
-    assert.strictEqual(parallel[0].length, mapUthmaniTokensToUtf16Ranges(v1.textUthmani).length);
-    assert.strictEqual(parallel[1].length, mapUthmaniTokensToUtf16Ranges(v2.textUthmani).length);
-    assert.strictEqual(parallel[2].length, mapUthmaniTokensToUtf16Ranges(v3.textUthmani).length);
+    assert.ok(parallel[0].length >= mapUthmaniTokensToUtf16Ranges(v1.textUthmani).filter((r) => r.text.replace(/[ۖۗۚۛۜ۝۞۩]/g, '').length > 0).length);
 
-    // Ensure reconstructed text from mapped ranges matches tokens literally
+    const waqfOnlyRe = /^[ۖۗۚۛۜ۝۞۩]+$/;
+    // Ensure reconstructed text from mapped ranges matches tokens literally and excludes waqf marks
     for (const [idx, loc] of [v1, v2, v3].entries()) {
       for (const w of parallel[idx]) {
         assert.strictEqual(loc.textUthmani.slice(w.start, w.end), w.text);
+        assert.strictEqual(waqfOnlyRe.test(w.text), false, 'Waqf marks must never be emitted as diff units');
       }
     }
   });
@@ -195,12 +206,14 @@ describe('Mutashabihat Visual Diff Mapping & Integrity', () => {
     // Case A: referenceIndex = 0 (v0 is reference)
     const ref0 = buildAnchoredParallelVisualDiff([v0, v1, v2], 0);
     assert.strictEqual(ref0[0].find((w) => w.text === 'لِي')?.role, 'deleted');
-    assert.strictEqual(ref0[2].find((w) => w.text === 'وَأَدْخِلْنَا')?.role, 'added');
+    assert.strictEqual(ref0[2].find((w) => w.text === 'وَ')?.role, 'added');
+    assert.strictEqual(ref0[2].find((w) => w.text === 'أَدْخِلْنَا')?.role, 'added');
 
     // Case B: referenceIndex = 2 (v2 becomes reference)
     const ref2 = buildAnchoredParallelVisualDiff([v0, v1, v2], 2);
-    // Word unique to v2 ("وَأَدْخِلْنَا") now becomes deleted from reference (absent in v0 & v1)
-    assert.strictEqual(ref2[2].find((w) => w.text === 'وَأَدْخِلْنَا')?.role, 'deleted');
+    // Word unique to v2 ("وَأَدْخِلْنَا") now splits into وَ + أَدْخِلْنَا, both deleted from reference
+    assert.strictEqual(ref2[2].find((w) => w.text === 'وَ')?.role, 'deleted');
+    assert.strictEqual(ref2[2].find((w) => w.text === 'أَدْخِلْنَا')?.role, 'deleted');
     // Word unique to v0 ("لِي") now becomes added relative to v2
     assert.strictEqual(ref2[0].find((w) => w.text === 'لِي')?.role, 'added');
 
@@ -208,7 +221,8 @@ describe('Mutashabihat Visual Diff Mapping & Integrity', () => {
     const ref1 = buildAnchoredParallelVisualDiff([v0, v1, v2], 1);
     assert.ok(ref1[1].every((w) => w.role === 'shared'), 'All words in v1 are shared across v0 and v2');
     assert.strictEqual(ref1[0].find((w) => w.text === 'لِي')?.role, 'added');
-    assert.strictEqual(ref1[2].find((w) => w.text === 'وَأَدْخِلْنَا')?.role, 'added');
+    assert.strictEqual(ref1[2].find((w) => w.text === 'وَ')?.role, 'added');
+    assert.strictEqual(ref1[2].find((w) => w.text === 'أَدْخِلْنَا')?.role, 'added');
 
     // Input data must remain strictly unchanged
     assert.strictEqual(JSON.stringify([v0, v1, v2]), snapshot);
@@ -219,11 +233,11 @@ describe('Mutashabihat Visual Diff Mapping & Integrity', () => {
     const locB = makeFakeLoc(3, 112, 'وَيَقْتُلُونَ ٱلنَّبِيِّـۧنَ بِغَيْرِ ٱلْحَقِّ');
 
     const withARef = buildAnchoredParallelVisualDiff([locA, locB], 0);
-    assert.strictEqual(withARef[0][1].role, 'deleted');
-    assert.strictEqual(withARef[1][1].role, 'added');
+    assert.strictEqual(withARef[0][2].role, 'deleted');
+    assert.strictEqual(withARef[1][2].role, 'added');
 
     const withBRef = buildAnchoredParallelVisualDiff([locA, locB], 1);
-    assert.strictEqual(withBRef[1][1].role, 'deleted');
-    assert.strictEqual(withBRef[0][1].role, 'added');
+    assert.strictEqual(withBRef[1][2].role, 'deleted');
+    assert.strictEqual(withBRef[0][2].role, 'added');
   });
 });

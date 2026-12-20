@@ -195,6 +195,8 @@ export interface ReviewRecord {
 
 export type DiffTokenStatus = 'shared' | 'substituted' | 'added' | 'deleted';
 
+export type DiffLogicalUnitKind = 'word' | 'waw_prefix' | 'word_body';
+
 export interface DiffToken {
   text: string;
   normalized: string;
@@ -202,6 +204,11 @@ export interface DiffToken {
   tokenIndex: number;
   partnerWord?: string;
   symbolTag?: string; // [+] | [-] | [≠] | [=]
+  unitIndex?: number;
+  kind?: DiffLogicalUnitKind;
+  /** Exact UTF-16 [start, end) range inside raw textUthmani */
+  start?: number;
+  end?: number;
 }
 
 export interface LocationDiffAnalysis {
