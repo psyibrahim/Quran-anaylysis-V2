@@ -676,13 +676,21 @@ interface Level1ComparisonPanelProps {
   currentConfig: Level1StandardConfig;
   customProfiles: Level1StandardProfile[];
   isDark: boolean;
+  profileAId?: string;
+  profileBId?: string;
+  onProfileAChange?: (id: string) => void;
+  onProfileBChange?: (id: string) => void;
 }
 
 export const Level1ComparisonPanel: React.FC<Level1ComparisonPanelProps> = ({
   corpus,
   currentConfig,
   customProfiles,
-  isDark
+  isDark,
+  profileAId: controlledProfileAId,
+  profileBId: controlledProfileBId,
+  onProfileAChange,
+  onProfileBChange,
 }) => {
   const allProfiles = useMemo(
     () => [
@@ -702,8 +710,18 @@ export const Level1ComparisonPanel: React.FC<Level1ComparisonPanelProps> = ({
     [customProfiles, currentConfig]
   );
 
-  const [profileAId, setProfileAId] = useState<string>('preset_classic_rawiy');
-  const [profileBId, setProfileBId] = useState<string>('preset_rawiy_prev_segment');
+  const [localProfileAId, setLocalProfileAId] = useState<string>('preset_classic_rawiy');
+  const [localProfileBId, setLocalProfileBId] = useState<string>('preset_rawiy_prev_segment');
+  const profileAId = controlledProfileAId ?? localProfileAId;
+  const profileBId = controlledProfileBId ?? localProfileBId;
+  const setProfileAId = (id: string) => {
+    setLocalProfileAId(id);
+    onProfileAChange?.(id);
+  };
+  const setProfileBId = (id: string) => {
+    setLocalProfileBId(id);
+    onProfileBChange?.(id);
+  };
   const [expandedKeyA, setExpandedKeyA] = useState<string>('ن');
 
   const configA = useMemo(
@@ -906,6 +924,8 @@ interface Level1SimilarityPanelProps {
   config: Level1StandardConfig;
   isDark: boolean;
   onSelectSurah: (surahNumber: number) => void;
+  limit?: 10 | 20;
+  onLimitChange?: (limit: 10 | 20) => void;
 }
 
 export const Level1SimilarityPanel: React.FC<Level1SimilarityPanelProps> = ({
@@ -913,9 +933,16 @@ export const Level1SimilarityPanel: React.FC<Level1SimilarityPanelProps> = ({
   selectedSurahNumber,
   config,
   isDark,
-  onSelectSurah
+  onSelectSurah,
+  limit: controlledLimit,
+  onLimitChange,
 }) => {
-  const [limit, setLimit] = useState<10 | 20>(10);
+  const [localLimit, setLocalLimit] = useState<10 | 20>(10);
+  const limit = controlledLimit ?? localLimit;
+  const setLimit = (n: 10 | 20) => {
+    setLocalLimit(n);
+    onLimitChange?.(n);
+  };
 
   const topSimilar = useMemo(
     () => getTopLevel1SimilarSurahs(corpus, selectedSurahNumber, config, limit),

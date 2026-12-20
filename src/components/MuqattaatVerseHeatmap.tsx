@@ -1,8 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useTheme } from '../context/ThemeContext';
 import { SurahData, QuranAyah, LetterStatsData } from '../types';
 import { MuqattaatSurahMeta } from '../utils/surahFamilies';
 import { ARABIC_LETTER_NAMES, formatSurahName } from '../utils/arabic';
+import type { MuqattaatHeatmapExportState } from '../export';
 import {
   getSharedSearchEngine,
   MushafRasmRulesConfig,
@@ -36,6 +37,7 @@ interface MuqattaatVerseHeatmapProps {
   letterStats?: LetterStatsData;
   onOpenInReader?: (surahNumber: number, ayahNumber?: number) => void;
   unifiedSearch?: ReturnType<typeof useUnifiedSearchState>;
+  onExportStateChange?: (state: MuqattaatHeatmapExportState) => void;
 }
 
 export interface MuqattaatSearchOptions {
@@ -100,7 +102,8 @@ export const MuqattaatVerseHeatmap: React.FC<MuqattaatVerseHeatmapProps> = ({
   ayahs,
   letterStats,
   onOpenInReader,
-  unifiedSearch: externalUnifiedSearch
+  unifiedSearch: externalUnifiedSearch,
+  onExportStateChange
 }) => {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
@@ -358,6 +361,36 @@ export const MuqattaatVerseHeatmap: React.FC<MuqattaatVerseHeatmapProps> = ({
 
     return list;
   }, [versesData, listSearch, activeSearchOptions, listSort, selectedLetter, metricMode]);
+
+  useEffect(() => {
+    if (!onExportStateChange) return;
+    onExportStateChange({
+      surahNumber: muqattaatMeta.surahNumber,
+      versesData,
+      filteredVerseList,
+      quartersDistribution,
+      surahLetterRankings,
+      openingLettersOverview,
+      selectedLetter,
+      metricMode,
+      listSearch,
+      listSort,
+      searchMode: unifiedSearch.searchMode,
+    });
+  }, [
+    onExportStateChange,
+    muqattaatMeta.surahNumber,
+    versesData,
+    filteredVerseList,
+    quartersDistribution,
+    surahLetterRankings,
+    openingLettersOverview,
+    selectedLetter,
+    metricMode,
+    listSearch,
+    listSort,
+    unifiedSearch.searchMode,
+  ]);
 
   // Heatmap cell color generator using the unified 7-stop palette (from LettersLab)
   const getCellBgClass = (val: number, maxVal: number) => {

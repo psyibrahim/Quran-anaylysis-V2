@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { useQuranCorpus } from '../context/QuranCorpusContext';
 import { useTheme } from '../context/ThemeContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
@@ -10,6 +10,12 @@ import {
 } from '../utils/surahFamilies';
 import { HawameemLab } from './HawameemLab';
 import { MuqattaatVerseHeatmap } from './MuqattaatVerseHeatmap';
+import { ExportMenu } from './export/ExportMenu';
+import {
+  buildOpeningsAndFamiliesExportPayload,
+  type ExportScopeOption,
+  type MuqattaatHeatmapExportState,
+} from '../export';
 import {
   Sparkles,
   Layers,
@@ -37,7 +43,7 @@ const OpeningsAndFamiliesLabComponent: React.FC<OpeningsAndFamiliesLabProps> = (
   onCompareWith
 }) => {
   const { theme } = useTheme();
-  const { corpus } = useQuranCorpus();
+  const { corpus, activeMeta } = useQuranCorpus();
   const { activeProfile } = useStatisticalStandards();
   const isSplitActive = isAnalyticalSplitActive(activeProfile);
   const isDark = theme === 'dark';
@@ -47,6 +53,10 @@ const OpeningsAndFamiliesLabComponent: React.FC<OpeningsAndFamiliesLabProps> = (
   const [selectedMuqattaatSurah, setSelectedMuqattaatSurah] = useState<number>(2); // Al-Baqarah
   const [selectedFamilyId, setSelectedFamilyId] = useState<string>('musabbihat');
   const [muqattaatSearch, setMuqattaatSearch] = useState<string>('');
+  const [heatmapExportState, setHeatmapExportState] = useState<MuqattaatHeatmapExportState | null>(null);
+  const handleHeatmapExportState = useCallback((state: MuqattaatHeatmapExportState) => {
+    setHeatmapExportState(state);
+  }, []);
 
   // Selected Muqatta'at Surah Metadata
   const currentMuqattaat = useMemo(() => {
@@ -140,6 +150,167 @@ const OpeningsAndFamiliesLabComponent: React.FC<OpeningsAndFamiliesLabProps> = (
     });
   }, [muqattaatSearch, muqattaatSearchParsed]);
 
+  const nonHawameemFamilies = useMemo(
+    () => SURAH_FAMILIES.filter(f => f.id !== 'hawameem'),
+    []
+  );
+
+  const exportScopes = useMemo<ExportScopeOption[]>(() => {
+    if (activeMainTab === 'hawameem') return [];
+
+    const mushafMeta = {
+      id: activeMeta.id,
+      name: activeMeta.canonicalName,
+      riwayah: activeMeta.id,
+    };
+    const standardMeta = {
+      id: activeProfile.id,
+      name: activeProfile.name,
+      hash: activeProfile.hash,
+    };
+
+    if (activeMainTab === 'muqattaat') {
+      const hm = heatmapExportState && heatmapExportState.surahNumber === currentMuqattaat.surahNumber
+        ? heatmapExportState
+        : null;
+      const totalVerses = hm ? hm.versesData.length : MUQATTAAT_SURAHS.length;
+      const filteredVerses = hm ? hm.filteredVerseList.length : filteredMuqattaat.length;
+      const hasActiveFilter =
+        muqattaatSearch.trim().length > 0 ||
+        Boolean(hm && (hm.listSearch.trim().length > 0 || hm.selectedLetter !== 'all'));
+
+      const scopes: ExportScopeOption[] = [
+        {
+          scope: 'all',
+          label: `النتائج الكاملة (${formatSurahName(currentSurahData.name)} + الـ 29 سورة)`,
+          count: totalVerses,
+          totalAvailableCount: totalVerses,
+          description: 'يشمل دليل السور الـ 29 وحروف الفاتحة وترتيب الـ 28 حرفاً والأرباع وخريطة الآيات كاملة.',
+          buildPayload: () =>
+            buildOpeningsAndFamiliesExportPayload({
+              activeTab: 'muqattaat',
+              scope: 'all',
+              mushaf: mushafMeta,
+              statisticalStandard: standardMeta,
+              surahs,
+              allMuqattaat: MUQATTAAT_SURAHS,
+              filteredMuqattaat,
+              muqattaatSearch,
+              muqattaatSearchMode: hm?.searchMode ?? 'orthographic',
+              selectedMuqattaat: currentMuqattaat,
+              selectedSurahData: currentSurahData,
+              openingLettersStats,
+              heatmapState: hm,
+              nonHawameemFamilies,
+              selectedFamily: currentFamily,
+            }),
+        },
+      ];
+
+      if (hasActiveFilter) {
+        scopes.unshift({
+          scope: 'filtered',
+          label: 'النتائج المفلترة حسب البحث الحالي',
+          count: filteredVerses,
+          totalAvailableCount: totalVerses,
+          description: 'يعكس البحث النشط في دليل الفواتح وقائمة آيات الخريطة الحرارية والترتيب المختار.',
+          buildPayload: () =>
+            buildOpeningsAndFamiliesExportPayload({
+              activeTab: 'muqattaat',
+              scope: 'filtered',
+              mushaf: mushafMeta,
+              statisticalStandard: standardMeta,
+              surahs,
+              allMuqattaat: MUQATTAAT_SURAHS,
+              filteredMuqattaat,
+              muqattaatSearch,
+              muqattaatSearchMode: hm?.searchMode ?? 'orthographic',
+              selectedMuqattaat: currentMuqattaat,
+              selectedSurahData: currentSurahData,
+              openingLettersStats,
+              heatmapState: hm,
+              nonHawameemFamilies,
+              selectedFamily: currentFamily,
+            }),
+        });
+      }
+
+      return scopes;
+    }
+
+    // families tab (strictly excludes hawameem)
+    const allFamilySurahsCount = nonHawameemFamilies.reduce(
+      (acc, f) => acc + f.surahNumbers.length,
+      0
+    );
+    return [
+      {
+        scope: 'selected',
+        label: `العائلة المختارة (${currentFamily.name})`,
+        count: familyStats.count,
+        totalAvailableCount: allFamilySurahsCount,
+        description: 'ملخص وتفصيل سور العائلة النشطة حالياً فقط.',
+        buildPayload: () =>
+          buildOpeningsAndFamiliesExportPayload({
+            activeTab: 'families',
+            scope: 'selected',
+            mushaf: mushafMeta,
+            statisticalStandard: standardMeta,
+            surahs,
+            allMuqattaat: MUQATTAAT_SURAHS,
+            filteredMuqattaat,
+            muqattaatSearch,
+            muqattaatSearchMode: 'orthographic',
+            selectedMuqattaat: currentMuqattaat,
+            selectedSurahData: currentSurahData,
+            openingLettersStats,
+            heatmapState: null,
+            nonHawameemFamilies,
+            selectedFamily: currentFamily,
+          }),
+      },
+      {
+        scope: 'all',
+        label: `جميع العوائل (${nonHawameemFamilies.length} عوائل — دون الحواميم)`,
+        count: allFamilySurahsCount,
+        totalAvailableCount: allFamilySurahsCount,
+        description: 'تصدير جميع العوائل عدا الحواميم السبع لتجنّب تكرار تصدير HawameemLab.',
+        buildPayload: () =>
+          buildOpeningsAndFamiliesExportPayload({
+            activeTab: 'families',
+            scope: 'all',
+            mushaf: mushafMeta,
+            statisticalStandard: standardMeta,
+            surahs,
+            allMuqattaat: MUQATTAAT_SURAHS,
+            filteredMuqattaat,
+            muqattaatSearch,
+            muqattaatSearchMode: 'orthographic',
+            selectedMuqattaat: currentMuqattaat,
+            selectedSurahData: currentSurahData,
+            openingLettersStats,
+            heatmapState: null,
+            nonHawameemFamilies,
+            selectedFamily: currentFamily,
+          }),
+      },
+    ];
+  }, [
+    activeMainTab,
+    activeMeta,
+    activeProfile,
+    currentFamily,
+    currentMuqattaat,
+    currentSurahData,
+    familyStats.count,
+    filteredMuqattaat,
+    heatmapExportState,
+    muqattaatSearch,
+    nonHawameemFamilies,
+    openingLettersStats,
+    surahs,
+  ]);
+
   return (
     <div className="w-full space-y-5 animate-fadeIn">
       {/* Header Banner */}
@@ -169,41 +340,46 @@ const OpeningsAndFamiliesLabComponent: React.FC<OpeningsAndFamiliesLabProps> = (
             </div>
           </div>
 
-          {/* Navigation Controls */}
-          <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
-            <button
-              onClick={() => setActiveMainTab('muqattaat')}
-              className={`px-3 py-1.5 rounded-[4px] text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                activeMainTab === 'muqattaat'
-                  ? 'bg-[#1A5C5C] text-white shadow-xs'
-                  : isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-[#B7C1BC] hover:text-[#F4F0E7]'
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5 text-[#C5A16A]" />
-              فواتح الحروف الـ 29
-            </button>
-            <button
-              onClick={() => setActiveMainTab('hawameem')}
-              className={`px-3 py-1.5 rounded-[4px] text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                activeMainTab === 'hawameem'
-                  ? 'bg-[#1A5C5C] text-white shadow-xs'
-                  : isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-[#B7C1BC] hover:text-[#F4F0E7]'
-              }`}
-            >
-              <Flame className="w-3.5 h-3.5 text-[#C5A16A]" />
-              عائلة الحواميم السبع (آل حم)
-            </button>
-            <button
-              onClick={() => setActiveMainTab('families')}
-              className={`px-3 py-1.5 rounded-[4px] text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                activeMainTab === 'families'
-                  ? 'bg-[#1A5C5C] text-white shadow-xs'
-                  : isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-[#B7C1BC] hover:text-[#F4F0E7]'
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5 text-[#C5A16A]" />
-              عوائل السور (المسبحات، الطواسين...)
-            </button>
+          {/* Navigation Controls + Unified Export (hidden on hawameem tab to avoid duplicating HawameemLab's own ExportMenu) */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-[6px] border border-[#DED8C9] dark:border-[#33433F] bg-[#F7F4EA] dark:bg-[#121C1B]">
+              <button
+                onClick={() => setActiveMainTab('muqattaat')}
+                className={`px-3 py-1.5 rounded-[4px] text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                  activeMainTab === 'muqattaat'
+                    ? 'bg-[#1A5C5C] text-white shadow-xs'
+                    : isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-[#B7C1BC] hover:text-[#F4F0E7]'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#C5A16A]" />
+                فواتح الحروف الـ 29
+              </button>
+              <button
+                onClick={() => setActiveMainTab('hawameem')}
+                className={`px-3 py-1.5 rounded-[4px] text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                  activeMainTab === 'hawameem'
+                    ? 'bg-[#1A5C5C] text-white shadow-xs'
+                    : isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-[#B7C1BC] hover:text-[#F4F0E7]'
+                }`}
+              >
+                <Flame className="w-3.5 h-3.5 text-[#C5A16A]" />
+                عائلة الحواميم السبع (آل حم)
+              </button>
+              <button
+                onClick={() => setActiveMainTab('families')}
+                className={`px-3 py-1.5 rounded-[4px] text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                  activeMainTab === 'families'
+                    ? 'bg-[#1A5C5C] text-white shadow-xs'
+                    : isLight ? 'text-[#53605E] hover:text-[#0F1419]' : 'text-[#B7C1BC] hover:text-[#F4F0E7]'
+                }`}
+              >
+                <Layers className="w-3.5 h-3.5 text-[#C5A16A]" />
+                عوائل السور (المسبحات، الطواسين...)
+              </button>
+            </div>
+            {activeMainTab !== 'hawameem' && (
+              <ExportMenu scopes={exportScopes} variant="secondary" size="sm" />
+            )}
           </div>
         </div>
       </div>
@@ -426,6 +602,7 @@ const OpeningsAndFamiliesLabComponent: React.FC<OpeningsAndFamiliesLabProps> = (
               ayahs={currentSurahCorpus?.ayahs || []}
               letterStats={letterStats}
               onOpenInReader={onOpenInReader}
+              onExportStateChange={handleHeatmapExportState}
             />
           </div>
         </div>

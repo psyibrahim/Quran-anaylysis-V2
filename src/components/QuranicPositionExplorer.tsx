@@ -44,6 +44,12 @@ import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
 import { HighlightedQuranText } from './search/HighlightedQuranText';
 import { SearchModeControl } from './search/SearchModeControl';
 import { ResearchCard } from './ui/ResearchCard';
+import { ExportMenu } from './export/ExportMenu';
+import {
+  buildQuranicPositionExportPayload,
+  MAX_FULL_RANGE_EXPORT_ITEMS,
+  type ExportScopeOption,
+} from '../export';
 
 type ExplorerSearchMode = 'char' | 'word' | 'word-text' | 'verse' | 'range';
 type SearchScope = 'quran' | 'surah';
@@ -792,6 +798,192 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
     handleSearchVerse
   ]);
 
+  const exportScopes = useMemo<ExportScopeOption[]>(() => {
+    const mushafMeta = {
+      id: activeMushaf,
+      name: activeMeta.canonicalName,
+      riwayah: activeMushaf,
+    };
+    const standardMeta = {
+      id: activeProfile.id,
+      name: activeProfile.name,
+      hash: activeProfile.hash,
+    };
+    const selectedSurahName = activeSurahBounds?.surahName ?? '';
+    const indexTotals = {
+      totalVerses: index.totalVerses,
+      totalWords: index.totalWords,
+      totalChars: index.totalChars,
+    };
+
+    const resolveFullRange = () => {
+      if (!rangeResult || !activeRange) {
+        return { fullRangeItems: null, rangeTruncatedReason: null };
+      }
+      if (rangeResult.totalCount <= rangeResult.items.length) {
+        return { fullRangeItems: rangeResult.items, rangeTruncatedReason: null };
+      }
+      if (rangeResult.totalCount > MAX_FULL_RANGE_EXPORT_ITEMS) {
+        const capped =
+          activeRange.scope === 'surah' && activeRange.surahNumber
+            ? index.getRangeInSurah(
+                activeRange.surahNumber,
+                activeRange.type,
+                activeRange.start,
+                activeRange.end,
+                1,
+                MAX_FULL_RANGE_EXPORT_ITEMS
+              )
+            : index.getRange(
+                activeRange.type,
+                activeRange.start,
+                activeRange.end,
+                1,
+                MAX_FULL_RANGE_EXPORT_ITEMS
+              );
+        return {
+          fullRangeItems: capped?.items ?? rangeResult.items,
+          rangeTruncatedReason: `نظراً لضخامة النطاق (${rangeResult.totalCount.toLocaleString('en-US')} عنصر)، تم تصدير أول ${MAX_FULL_RANGE_EXPORT_ITEMS.toLocaleString('en-US')} عنصر تفصيلي مع كامل توزيع السور الـ ${rangeResult.surahsSpanned.length} دون اقتطاع في الملخص.`,
+        };
+      }
+      const full =
+        activeRange.scope === 'surah' && activeRange.surahNumber
+          ? index.getRangeInSurah(
+              activeRange.surahNumber,
+              activeRange.type,
+              activeRange.start,
+              activeRange.end,
+              1,
+              rangeResult.totalCount
+            )
+          : index.getRange(
+              activeRange.type,
+              activeRange.start,
+              activeRange.end,
+              1,
+              rangeResult.totalCount
+            );
+      return { fullRangeItems: full?.items ?? rangeResult.items, rangeTruncatedReason: null };
+    };
+
+    const buildForScope = (scope: 'all' | 'filtered') => {
+      const { fullRangeItems, rangeTruncatedReason } = resolveFullRange();
+      return buildQuranicPositionExportPayload({
+        mode,
+        searchScope,
+        scope,
+        selectedSurahNumber,
+        selectedSurahName,
+        mushaf: mushafMeta,
+        statisticalStandard: standardMeta,
+        indexTotals,
+        surahBounds: index.surahBounds,
+        surahVersesList,
+        filteredSurahVerses,
+        surahVerseFilter,
+        charResult,
+        wordResult,
+        wordSearchResult: wordSearchResult
+          ? {
+              query: wordSearchResult.query,
+              matchType: wordSearchResult.matchType,
+              searchMode: unifiedSearch.searchMode,
+              totalOccurrences: wordSearchResult.totalOccurrences,
+              uniquePositionsCount: wordSearchResult.uniquePositionsCount,
+              uniqueAyahsCount: wordSearchResult.uniqueAyahsCount,
+              items: wordSearchResult.items,
+              allScopeItemsCount: wordSearchResult.allScopeItems.length,
+              termResults: wordSearchResult.termResults,
+              excludedTermIndices: excludedPositionTermIndices,
+              focusedTermIndex: focusedPositionTermIndex,
+            }
+          : null,
+        verseResult,
+        rangeResult,
+        fullRangeItems,
+        rangeTruncatedReason,
+      });
+    };
+
+    const activeCount =
+      mode === 'word-text' && wordSearchResult
+        ? wordSearchResult.items.length
+        : mode === 'range' && rangeResult
+        ? rangeResult.totalCount
+        : mode === 'char' && charResult
+        ? 1
+        : mode === 'word' && wordResult
+        ? 1
+        : mode === 'verse' && verseResult
+        ? 1
+        : searchScope === 'surah'
+        ? filteredSurahVerses.length
+        : index.surahBounds.length;
+
+    const totalAvail =
+      mode === 'word-text' && wordSearchResult
+        ? wordSearchResult.allScopeItems.length
+        : searchScope === 'surah'
+        ? surahVersesList.length
+        : index.surahBounds.length;
+
+    const scopes: ExportScopeOption[] = [
+      {
+        scope: 'all',
+        label:
+          searchScope === 'surah'
+            ? `النتائج النشطة + آيات ${formatSurahName(selectedSurahName)}`
+            : 'النتائج النشطة كاملة + حدود السور الـ 114',
+        count: activeCount,
+        totalAvailableCount: Math.max(activeCount, totalAvail),
+        description: 'يشمل جميع النتائج المطابقة دون اقتطاع الصفحات مع حفظ النص القرآني حرفياً.',
+        buildPayload: () => buildForScope('all'),
+      },
+    ];
+
+    const hasFilteredView =
+      (mode === 'word-text' &&
+        Boolean(
+          wordSearchResult &&
+            (excludedPositionTermIndices.length > 0 || focusedPositionTermIndex !== null)
+        )) ||
+      (searchScope === 'surah' && surahVerseFilter.trim().length > 0);
+
+    if (hasFilteredView) {
+      scopes.unshift({
+        scope: 'filtered',
+        label: 'النتائج المفلترة الحالية فقط',
+        count: mode === 'word-text' && wordSearchResult ? wordSearchResult.items.length : filteredSurahVerses.length,
+        totalAvailableCount: Math.max(activeCount, totalAvail),
+        description: 'يعكس الفلاتر والاستبعادات والتركيز النشط حالياً دون الجداول المرجعية الكاملة.',
+        buildPayload: () => buildForScope('filtered'),
+      });
+    }
+
+    return scopes;
+  }, [
+    activeMeta.canonicalName,
+    activeMushaf,
+    activeProfile,
+    activeRange,
+    activeSurahBounds?.surahName,
+    charResult,
+    excludedPositionTermIndices,
+    filteredSurahVerses,
+    focusedPositionTermIndex,
+    index,
+    mode,
+    rangeResult,
+    searchScope,
+    selectedSurahNumber,
+    surahVerseFilter,
+    surahVersesList,
+    unifiedSearch.searchMode,
+    verseResult,
+    wordResult,
+    wordSearchResult,
+  ]);
+
   return (
     <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 space-y-6 select-text" dir="rtl">
       
@@ -846,6 +1038,8 @@ export const QuranicPositionExplorer: React.FC<QuranicPositionExplorerProps> = (
                 {activeProfile.hash}
               </span>
             </div>
+
+            <ExportMenu scopes={exportScopes} variant="secondary" size="sm" />
           </div>
         </div>
       </ResearchCard>

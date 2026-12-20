@@ -1,7 +1,7 @@
 // src/components/SahabaClustersView.tsx
 // غرفة العناقيد السبعة الكبرى (تحزيب الصحابة المأثور واستقلال الفاتحة ووضع سورة ق)
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useCallback } from 'react';
 import {
   Layers,
   Sparkles,
@@ -25,11 +25,27 @@ import { getEffectiveSurahsAndStats } from '../utils/statisticalStandardsIntegra
 import { ClusteringMethodologyExplainer } from './ClusteringMethodologyExplainer';
 import { SahabaClustersCharts } from './SahabaClustersCharts';
 import { SahabaLetterHeatmap } from './SahabaLetterHeatmap';
-import { SahabaClusterWordsAnalysis } from './SahabaClusterWordsAnalysis';
+import {
+  SahabaClusterWordsAnalysis,
+  computeSahabaClustersAnalysis,
+  buildSurahsTokenizationMap,
+  resolveEffectiveLexicalOptions,
+  type ClusterLexicalAnalysisResult,
+} from './SahabaClusterWordsAnalysis';
+import {
+  DEFAULT_LEXICAL_OPTIONS,
+  type LexicalFilterOptions,
+  type LexicalNormalizationLevel,
+} from '../utils/lexicalFilters';
 import { formatSurahName } from '../utils/arabic';
 import { getSharedSearchEngine, parseSearchQuery } from '../search';
 import { LabDrawer, ResearchLabNavItem } from './ui/ResearchLabShell';
 import { getHeatmapColorByRatio, getHeatmapStops } from '../design/heatmapPalette';
+import { ExportMenu } from './export/ExportMenu';
+import {
+  buildSahabaClustersExportPayload,
+  type ExportScopeOption,
+} from '../export';
 
 interface SahabaClustersViewProps {
   surahs: SurahData[];
@@ -58,7 +74,7 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
-  const { corpus, letterStats: ctxLetterStats, macroStats: ctxMacroStats, activeMushaf } = useQuranCorpus();
+  const { corpus, letterStats: ctxLetterStats, macroStats: ctxMacroStats, activeMushaf, activeMeta } = useQuranCorpus();
   const { activeProfile, isBaselineActive } = useStatisticalStandards();
   const letterStats = useMemo(() => {
     if (propsLetterStats) return propsLetterStats;
@@ -71,6 +87,22 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
   const [isMethodologyDrawerOpen, setIsMethodologyDrawerOpen] = useState<boolean>(false);
   const [inspectedClusterId, setInspectedClusterId] = useState<number | null>(null);
   const [drawerSurahQuery, setDrawerSurahQuery] = useState<string>('');
+  const lexicalExportStateRef = useRef<{
+    results: ClusterLexicalAnalysisResult[];
+    options: LexicalFilterOptions;
+    normLevel: LexicalNormalizationLevel;
+  } | null>(null);
+
+  const handleLexicalExportStateChange = useCallback(
+    (state: {
+      results: ClusterLexicalAnalysisResult[];
+      options: LexicalFilterOptions;
+      normLevel: LexicalNormalizationLevel;
+    }) => {
+      lexicalExportStateRef.current = state;
+    },
+    []
+  );
 
   const categoryCount = useMemo(() => getTerminalCategories(activeProfile).length, [activeProfile]);
 
@@ -209,6 +241,104 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
           ? 'التجانس الحرفي (1 - √JSD)'
           : 'عدد السور في العنقود';
 
+  const exportMushafMeta = useMemo(
+    () => ({
+      id: activeMushaf,
+      name: activeMeta?.name || (activeMushaf === 'madani' ? 'المصحف المدني' : 'المصحف الكوفي'),
+      riwayah: activeMeta?.riwayah,
+    }),
+    [activeMushaf, activeMeta?.name, activeMeta?.riwayah]
+  );
+
+  const exportStandardMeta = useMemo(
+    () => ({
+      id: activeProfile.id,
+      name: activeProfile.name,
+      hash: activeProfile.hash,
+    }),
+    [activeProfile.id, activeProfile.name, activeProfile.hash]
+  );
+
+  const exportScopes = useMemo<ExportScopeOption[]>(() => {
+    const buildForScope = (scope: 'all' | 'selected') => () => {
+      const syncedState = activeView === 'lexical' ? lexicalExportStateRef.current : null;
+      let lexicalResults: ClusterLexicalAnalysisResult[];
+      let lexicalOptions: LexicalFilterOptions;
+      let effectiveNormLevel: LexicalNormalizationLevel;
+
+      if (syncedState && syncedState.results.length > 0) {
+        lexicalResults = syncedState.results;
+        lexicalOptions = syncedState.options;
+        effectiveNormLevel = syncedState.normLevel;
+      } else {
+        lexicalOptions = resolveEffectiveLexicalOptions(DEFAULT_LEXICAL_OPTIONS, activeProfile);
+        effectiveNormLevel = 'L3';
+        const surahsTokenMap = buildSurahsTokenizationMap(corpus, activeProfile);
+        lexicalResults = computeSahabaClustersAnalysis({
+          surahs,
+          surahsTokenMap,
+          effectiveLexicalOptions: lexicalOptions,
+          activeProfile,
+          effectiveNormLevel,
+        });
+      }
+
+      return buildSahabaClustersExportPayload({
+        clustersStats,
+        fatihahSurah,
+        allSurahs: surahs,
+        letterStats,
+        lexicalResults,
+        lexicalOptions,
+        effectiveNormLevel,
+        activeView,
+        focusedClusterId,
+        useAnalyticalWords,
+        mushaf: exportMushafMeta,
+        statisticalStandard: exportStandardMeta,
+        scope,
+      });
+    };
+
+    const scopes: ExportScopeOption[] = [];
+    if (focusedClusterId !== null) {
+      const focused = clustersStats.find(c => c.clusterDef.id === focusedClusterId);
+      if (focused) {
+        scopes.push({
+          scope: 'selected',
+          label: `${focused.clusterDef.name} فقط`,
+          count: focused.totalSurahs,
+          totalAvailableCount: surahs.length,
+          description: 'يصدّر بيانات العنقود المحدد فقط شاملة السور وكثافة الحروف والتنوع المعجمي.',
+          buildPayload: buildForScope('selected'),
+        });
+      }
+    }
+
+    scopes.push({
+      scope: 'all',
+      label: `كامل العناقيد السبعة والفاتحة (${surahs.length} سورة)`,
+      count: surahs.length,
+      totalAvailableCount: surahs.length,
+      description: 'يفصل ملخص العناقيد، وخريطة الـ 114 سورة، وكثافة الحروف، والتنوع المعجمي (HD-D/MTLD)، والكلمات العليا في جداول مستقلة.',
+      buildPayload: buildForScope('all'),
+    });
+
+    return scopes;
+  }, [
+    activeView,
+    activeProfile,
+    corpus,
+    surahs,
+    clustersStats,
+    fatihahSurah,
+    letterStats,
+    focusedClusterId,
+    useAnalyticalWords,
+    exportMushafMeta,
+    exportStandardMeta,
+  ]);
+
   return (
     <div className="space-y-3 w-full max-w-full min-w-0">
       {/* Compact Room Header (Letter Extremes visual discipline) */}
@@ -292,6 +422,7 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
               <span>المنهجية</span>
             </button>
 
+            <ExportMenu scopes={exportScopes} variant="secondary" size="sm" />
           </div>
         </div>
       </header>
@@ -818,6 +949,7 @@ export const SahabaClustersView: React.FC<SahabaClustersViewProps> = ({
             <SahabaClusterWordsAnalysis
               surahs={surahs}
               onSelectSurah={onSelectSurah}
+              onLexicalExportStateChange={handleLexicalExportStateChange}
             />
           )}
 

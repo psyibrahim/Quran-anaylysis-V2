@@ -15,3 +15,6 @@ export * from './downloadHelper';
 export * from './labAdapters';
 export * from './phase5Adapters';
 export * from './phase6Adapters';
+export * from './phase7Adapters';
+export * from './phase8Adapters';
+export * from './phase9Adapters';

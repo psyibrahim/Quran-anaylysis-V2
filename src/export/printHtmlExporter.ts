@@ -84,32 +84,68 @@ function resolveFontUrl(path: string, assetBaseUrl?: string): string {
   return `${trimmedBase}${normalizedPath}`;
 }
 
-function buildSectionTableHtml(table: ExportSectionTable, tableIndex: number): string {
-  const headerCells = table.columns
-    .map((col) => {
-      const unitSuffix =
-        col.unit && col.unit.trim().length > 0 && !col.label.includes(col.unit)
-          ? ` <span class="col-unit">(${escapeHtml(col.unit)})</span>`
-          : '';
-      return `<th scope="col">${escapeHtml(col.label)}${unitSuffix}</th>`;
-    })
-    .join('');
+const WIDE_TABLE_BAND_THRESHOLD = 17;
+const MAX_DATA_COLS_PER_BAND = 10;
 
-  const bodyRows =
-    table.rows.length > 0
-      ? table.rows
-          .map((row) => {
-            const cells = table.columns
-              .map((col) => {
-                const cls = getColumnCellClass(col);
-                const clsAttr = cls ? ` class="${cls}"` : '';
-                return `<td${clsAttr}>${formatCellForPrint(row[col.key], col)}</td>`;
-              })
-              .join('');
-            return `<tr>${cells}</tr>`;
-          })
-          .join('')
-      : `<tr><td colspan="${Math.max(1, table.columns.length)}" class="empty-cell">لا توجد سجلات مطابقة لهذا القسم.</td></tr>`;
+interface TableColumnBand {
+  columns: ExportColumn[];
+  bandIndex: number;
+  bandTotal: number;
+  dataColStart: number;
+  dataColEnd: number;
+  totalDataCols: number;
+}
+
+function splitColumnsIntoReadableBands(columns: ExportColumn[]): TableColumnBand[] {
+  if (columns.length < WIDE_TABLE_BAND_THRESHOLD) {
+    return [
+      {
+        columns,
+        bandIndex: 0,
+        bandTotal: 1,
+        dataColStart: 1,
+        dataColEnd: columns.length,
+        totalDataCols: columns.length,
+      },
+    ];
+  }
+
+  // Repeat leading identifying columns (e.g., surah number + surah name) on every band
+  const canRepeatTwo =
+    columns.length >= 4 &&
+    (columns[0].type === 'integer' || columns[0].type === 'text') &&
+    (columns[1].type === 'integer' || columns[1].type === 'text');
+  const idColCount = canRepeatTwo ? 2 : 1;
+
+  const idColumns = columns.slice(0, idColCount);
+  const dataColumns = columns.slice(idColCount);
+
+  const bandCount = Math.max(1, Math.ceil(dataColumns.length / MAX_DATA_COLS_PER_BAND));
+  const balancedBandSize = Math.ceil(dataColumns.length / bandCount);
+
+  const bands: TableColumnBand[] = [];
+  for (let i = 0; i < dataColumns.length; i += balancedBandSize) {
+    const slice = dataColumns.slice(i, i + balancedBandSize);
+    bands.push({
+      columns: [...idColumns, ...slice],
+      bandIndex: bands.length,
+      bandTotal: bandCount,
+      dataColStart: i + 1,
+      dataColEnd: i + slice.length,
+      totalDataCols: dataColumns.length,
+    });
+  }
+
+  return bands.map((band) => ({ ...band, bandTotal: bands.length }));
+}
+
+function buildSectionTableHtml(table: ExportSectionTable, tableIndex: number): string {
+  // Hide programmatic identifier keys (e.g. totalVerses, avgHaPct) in print ONLY.
+  // CSV and JSON keep `key` intact for programmatic consumption.
+  const visibleColumns =
+    table.id === 'summary_metrics'
+      ? table.columns.filter((col) => col.key !== 'key')
+      : table.columns;
 
   const descHtml = table.description
     ? `<p class="section-desc">${escapeHtml(table.description)}</p>`
@@ -120,28 +156,108 @@ function buildSectionTableHtml(table: ExportSectionTable, tableIndex: number): s
       ? `${table.rows.length.toLocaleString('en-US')} من ${table.totalAvailableRows.toLocaleString('en-US')}`
       : `${table.rows.length.toLocaleString('en-US')}`;
 
-  const densityClass =
-    table.columns.length >= 24
-      ? 'data-table wide-matrix'
-      : table.columns.length >= 16
-      ? 'data-table medium-wide'
-      : 'data-table';
-
-  return `
-    <section class="report-section" data-table-index="${tableIndex}" data-table-id="${escapeHtml(table.id)}">
+  // For ultra-wide giant matrices (e.g. 114×114), render a readable summary box in print
+  // instead of an unreadable multi-thousand-cell grid. Full data stays intact in CSV/XLSX/JSON.
+  if (table.printMode === 'summary-only') {
+    const noticeText =
+      table.printSummaryNotice ||
+      `يحتوي هذا الجدول على ${table.rows.length.toLocaleString('en-US')} صف × ${visibleColumns.length.toLocaleString('en-US')} عمود (${(table.rows.length * visibleColumns.length).toLocaleString('en-US')} خلية)، ولذلك عُرض كملخص مقروء عند الطباعة حفاظًا على وضوح التقرير. للحصول على البيانات الكاملة دون أي اختصار، استخدم التصدير بصيغة CSV أو XLSX أو JSON.`;
+    return `
+    <section class="report-section" data-table-index="${tableIndex}" data-table-id="${escapeHtml(table.id)}" data-print-mode="summary-only">
       <div class="section-heading">
         <h2>${escapeHtml(table.title)}</h2>
-        <span class="section-count">عدد الصفوف: ${countNote}</span>
+        <div class="section-meta-right">
+          <span class="section-bands-note">ملخص للطباعة فقط — البيانات الكاملة في CSV / XLSX / JSON</span>
+          <span class="section-count">الأبعاد: ${table.rows.length.toLocaleString('en-US')} × ${visibleColumns.length.toLocaleString('en-US')}</span>
+        </div>
       </div>
       ${descHtml}
-      <table class="${densityClass}">
-        <thead>
-          <tr>${headerCells}</tr>
-        </thead>
-        <tbody>
-          ${bodyRows}
-        </tbody>
-      </table>
+      <div class="print-summary-notice" role="note">
+        <strong>تنبيه الطباعة:</strong> ${escapeHtml(noticeText)}
+      </div>
+    </section>
+  `;
+  }
+
+  const bands = splitColumnsIntoReadableBands(visibleColumns);
+  const keepBandTogether = table.rows.length > 0 && table.rows.length <= 25;
+
+  const bandsHtml = bands
+    .map((band) => {
+      const headerCells = band.columns
+        .map((col) => {
+          const unitSuffix =
+            col.unit && col.unit.trim().length > 0 && !col.label.includes(col.unit)
+              ? ` <span class="col-unit">(${escapeHtml(col.unit)})</span>`
+              : '';
+          return `<th scope="col">${escapeHtml(col.label)}${unitSuffix}</th>`;
+        })
+        .join('');
+
+      const bodyRows =
+        table.rows.length > 0
+          ? table.rows
+              .map((row) => {
+                const cells = band.columns
+                  .map((col) => {
+                    const cls = getColumnCellClass(col);
+                    const clsAttr = cls ? ` class="${cls}"` : '';
+                    return `<td${clsAttr}>${formatCellForPrint(row[col.key], col)}</td>`;
+                  })
+                  .join('');
+                return `<tr>${cells}</tr>`;
+              })
+              .join('')
+          : `<tr><td colspan="${Math.max(1, band.columns.length)}" class="empty-cell">لا توجد سجلات مطابقة لهذا القسم.</td></tr>`;
+
+      const densityClass =
+        band.columns.length >= 14 ? 'data-table medium-wide' : 'data-table';
+
+      const bandHeadingHtml =
+        band.bandTotal > 1
+          ? `<div class="band-heading">الجزء ${band.bandIndex + 1} من ${band.bandTotal} — الأعمدة التفصيلية ${band.dataColStart} إلى ${band.dataColEnd} من ${band.totalDataCols}</div>`
+          : '';
+
+      const bandClasses = [
+        'table-band',
+        band.bandIndex > 0 ? 'table-band-continued' : '',
+        keepBandTogether ? 'band-keep-together' : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+
+      return `
+        <div class="${bandClasses}" data-band-index="${band.bandIndex}" data-band-total="${band.bandTotal}">
+          ${bandHeadingHtml}
+          <table class="${densityClass}">
+            <thead>
+              <tr>${headerCells}</tr>
+            </thead>
+            <tbody>
+              ${bodyRows}
+            </tbody>
+          </table>
+        </div>
+      `;
+    })
+    .join('\n');
+
+  const bandsNote =
+    bands.length > 1
+      ? `<span class="section-bands-note">مقسّم إلى ${bands.length} أجزاء لسهولة القراءة والطباعة الكاملة</span>`
+      : '';
+
+  return `
+    <section class="report-section" data-table-index="${tableIndex}" data-table-id="${escapeHtml(table.id)}" data-band-count="${bands.length}">
+      <div class="section-heading">
+        <h2>${escapeHtml(table.title)}</h2>
+        <div class="section-meta-right">
+          ${bandsNote}
+          <span class="section-count">عدد الصفوف: ${countNote}</span>
+        </div>
+      </div>
+      ${descHtml}
+      ${bandsHtml}
     </section>
   `;
 }
@@ -383,6 +499,12 @@ export function buildPrintableReportHtml(
       font-size: 10.2px;
     }
 
+    .meta-item {
+      min-width: 0;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
     .meta-label {
       font-weight: 700;
       color: #1A5C5C;
@@ -390,6 +512,7 @@ export function buildPrintableReportHtml(
 
     .meta-value {
       color: #121C1B;
+      overflow-wrap: anywhere;
     }
 
     .report-section {
@@ -424,10 +547,50 @@ export function buildPrintableReportHtml(
       page-break-after: avoid;
     }
 
+    .section-meta-right {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .section-bands-note {
+      font-size: 9.2px;
+      color: #8C6B37;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
     .section-count {
       font-size: 10px;
       color: #53605E;
       white-space: nowrap;
+    }
+
+    .table-band {
+      margin-bottom: 10px;
+    }
+
+    .table-band-continued {
+      margin-top: 12px;
+    }
+
+    .band-keep-together {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .band-heading {
+      font-size: 9.5px;
+      font-weight: 700;
+      color: #1A5C5C;
+      background: #F4EFE3;
+      border: 1px solid #DED8C9;
+      border-bottom: 0;
+      padding: 4px 8px;
+      break-after: avoid;
+      page-break-after: avoid;
     }
 
     .section-desc {
@@ -436,6 +599,18 @@ export function buildPrintableReportHtml(
       color: #53605E;
       break-after: avoid;
       page-break-after: avoid;
+    }
+
+    .print-summary-notice {
+      border: 1px solid #C9B387;
+      background: #FBF7EC;
+      color: #3D3321;
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 10.2px;
+      line-height: 1.65;
+      break-inside: avoid;
+      page-break-inside: avoid;
     }
 
     .cards-grid {
@@ -519,58 +694,22 @@ export function buildPrintableReportHtml(
     }
 
     table.data-table.medium-wide {
-      font-size: 8.5px;
+      font-size: 8.8px;
     }
 
     table.data-table.medium-wide th,
     table.data-table.medium-wide td {
-      padding: 3px 3px;
+      padding: 3px 4px;
     }
 
     table.data-table.medium-wide th {
       min-width: 0;
-      font-size: 7.8px;
-      line-height: 1.3;
+      font-size: 8.4px;
+      line-height: 1.35;
     }
 
     table.data-table.medium-wide .num-cell {
-      font-size: 7.8px;
-    }
-
-    table.data-table.wide-matrix {
-      font-size: 7.2px;
-      table-layout: fixed;
-    }
-
-    table.data-table.wide-matrix th,
-    table.data-table.wide-matrix td {
-      padding: 2.5px 1.5px;
-      overflow-wrap: normal;
-      word-break: normal;
-    }
-
-    table.data-table.wide-matrix th {
-      min-width: 0;
-      font-size: 7px;
-      line-height: 1.25;
-      text-align: center;
-    }
-
-    table.data-table.wide-matrix td:nth-child(2),
-    table.data-table.wide-matrix th:nth-child(2) {
-      width: 52px;
-      text-align: right;
-    }
-
-    table.data-table.wide-matrix td:nth-child(1),
-    table.data-table.wide-matrix th:nth-child(1) {
-      width: 24px;
-    }
-
-    table.data-table.wide-matrix .num-cell {
-      font-size: 6.2px;
-      white-space: nowrap;
-      padding: 2.5px 1px;
+      font-size: 8.4px;
     }
 
     .col-unit {

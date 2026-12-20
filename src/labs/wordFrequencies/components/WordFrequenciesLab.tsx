@@ -17,6 +17,11 @@ import { getWordTokenizationLabel } from '../../../utils/statisticalStandardsEng
 import { useUnifiedSearchState } from '../../../hooks/useUnifiedSearchState';
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
 import { SearchModeControl } from '../../../components/search/SearchModeControl';
+import { ExportMenu } from '../../../components/export/ExportMenu';
+import {
+  buildWordFrequenciesExportPayload,
+  type ExportScopeOption,
+} from '../../../export';
 import {
   ExtendedRelationCriterion,
   FrequencyLevel,
@@ -1140,6 +1145,200 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
 
   const topFamilyGroup = activeFamilyGroups[0];
 
+  const exportScopes = useMemo<ExportScopeOption[]>(() => {
+    const relationLabels: Record<ExtendedRelationCriterion, string> = {
+      equal: 'تساوي التكرار',
+      half: 'نصف التكرار',
+      double: 'ضعف التكرار',
+      ratio: 'نسبة مخصصة',
+      complement: 'التكملة العددية',
+      near: 'تقارب عددي',
+      cooccurrence: 'المصاحبة في الآيات',
+      compare: 'مقارنة بين كلمتين',
+    };
+
+    const getSurahName = (num: number) => surahNamesMap.get(num) ?? `سورة ${num}`;
+
+    const sessionExclList: Array<{ type: string; label: string; detail?: string }> = [];
+    if (sessionExclusions.excludedKeys.size > 0) {
+      sessionExclList.push({
+        type: 'session_key',
+        label: 'مفاتيح مستبعدة في الجلسة',
+        detail: Array.from(sessionExclusions.excludedKeys).join('، '),
+      });
+    }
+    if (sessionExclusions.excludedRawForms.size > 0) {
+      sessionExclList.push({
+        type: 'session_raw_form',
+        label: 'أشكال قرآنية مستبعدة في الجلسة',
+        detail: Array.from(sessionExclusions.excludedRawForms).join('، '),
+      });
+    }
+    if (sessionExclusions.excludedOccurrenceIds.size > 0) {
+      sessionExclList.push({
+        type: 'session_occurrence',
+        label: 'مواضع فردية مستبعدة في الجلسة',
+        detail: `${sessionExclusions.excludedOccurrenceIds.size} موضعاً مستبعداً`,
+      });
+    }
+
+    const buildForScope = (scope: 'all' | 'filtered') =>
+      buildWordFrequenciesExportPayload({
+        activeSection,
+        scope,
+        riwayah,
+        level,
+        policyId: activeRepository.policyId,
+        appliedPolicy,
+        searchMode: unifiedSearch.searchMode,
+        groupingMode,
+        tokenizationStrategyLabel: getWordTokenizationLabel(activeTokenizationStrategy),
+        totalAyahs: activeRepository.registry.totalAyahs,
+        totalWords: activeRepository.totalWords,
+        uniqueKeysCount: activeRepository.uniqueKeysCount,
+        surahNameByNumber: getSurahName,
+        sessionExclusions: sessionExclList,
+        topWordsLimit,
+        distributionSummary,
+        familyGroups: activeFamilyGroups,
+        wordRecords: activeRepository.sortedByCountDesc,
+        collisionGroups: activeRepository.collisionGroups,
+        explorerSubmittedQuery,
+        selectedFamilyGroup,
+        explorerForms: explorerDisplayForms.map(f => ({
+          id: f.id,
+          key: f.key,
+          kind: f.kind,
+          count: f.count,
+          isExcluded: excludedExplorerFormKeys.has(f.key),
+          occurrencesCount: f.spanItems.length || f.matchedOccurrences.length,
+        })),
+        explorerRawForms: explorerMergedRawForms,
+        explorerOccurrences: explorerUnifiedRows.map(row => ({
+          rowKey: row.rowKey,
+          surah: row.surah,
+          ayah: row.ayah,
+          wordOrderLabel: row.wordOrderLabel,
+          rawText: row.rawText,
+          kind: row.legacyOcc ? 'single_word' : 'phrase',
+        })),
+        explorerActiveCount,
+        explorerActiveFormsCount,
+        explorerTotalFormsCount,
+        explorerExcludedFormKeys: Array.from(excludedExplorerFormKeys),
+        explorerExcludedItemIndices: Array.from(excludedExplorerItemIndices),
+        relationCriterion,
+        relationCriterionLabel: relationLabels[relationCriterion] ?? relationCriterion,
+        relationQuery: comprehensiveSubmittedQuery,
+        compareQuery: compareSubmittedQuery,
+        relationTargetTotalCount,
+        effectiveRelationTargetCount,
+        effectiveNumericTolerance,
+        ratioDirection,
+        ratioFactor,
+        complementTarget,
+        cooccurrenceSortBy,
+        cooccurrenceExcludeParticles,
+        relationExcludedFormKeys: Array.from(excludedRelationFormKeys),
+        compareExcludedFormKeys: Array.from(excludedCompareFormKeys),
+        numericRelationResult,
+        cooccurrenceResult,
+        twoWordComparisonResult,
+      });
+
+    if (activeSection === 'overview') {
+      return [
+        {
+          scope: 'all',
+          label: 'البيانات الكاملة للنظرة العامة',
+          count: activeFamilyGroups.length,
+          totalAvailableCount: activeFamilyGroups.length,
+          description: 'توزيع الفئات + جميع الصيغ المجمّعة + جميع الأشكال اللفظية + مجموعات الدمج الإملائي.',
+          buildPayload: () => buildForScope('all'),
+        },
+        {
+          scope: 'filtered',
+          label: `الحد المعروض حالياً (أعلى ${Math.min(topWordsLimit, activeFamilyGroups.length)} صيغة)`,
+          count: Math.min(topWordsLimit, activeFamilyGroups.length),
+          totalAvailableCount: activeFamilyGroups.length,
+          description: 'توزيع الفئات + أعلى الصيغ والأشكال اللفظية ضمن حد العرض المختار حالياً.',
+          buildPayload: () => buildForScope('filtered'),
+        },
+      ];
+    }
+
+    if (activeSection === 'explorer') {
+      return [
+        {
+          scope: 'all',
+          label: 'جميع مواضع المستكشف (دون اقتطاع صفحات)',
+          count: explorerUnifiedRows.length,
+          totalAvailableCount: explorerUnifiedRows.length,
+          description: 'يشمل جميع الصيغ المطابقة والأشكال القرآنية الأصلية وكافة المواضع عبر كل الصفحات.',
+          buildPayload: () => buildForScope('all'),
+        },
+      ];
+    }
+
+    const relCount =
+      relationCriterion === 'cooccurrence'
+        ? cooccurrenceResult?.matches.length ?? 0
+        : relationCriterion === 'compare'
+        ? Math.max(1, twoWordComparisonResult?.sharedOccurrences.length ?? 0)
+        : numericRelationResult?.matches.length ?? 0;
+
+    return [
+      {
+        scope: 'all',
+        label: `نتائج العلاقات الترددية (${relationLabels[relationCriterion] ?? relationCriterion})`,
+        count: relCount,
+        totalAvailableCount: relCount,
+        description: 'يصدّر النتائج الكاملة وفق المعيار والفلاتر والاستبعادات النشطة حالياً.',
+        buildPayload: () => buildForScope('all'),
+      },
+    ];
+  }, [
+    activeFamilyGroups,
+    activeRepository,
+    activeSection,
+    activeTokenizationStrategy,
+    appliedPolicy,
+    compareSubmittedQuery,
+    complementTarget,
+    comprehensiveSubmittedQuery,
+    cooccurrenceExcludeParticles,
+    cooccurrenceResult,
+    cooccurrenceSortBy,
+    distributionSummary,
+    effectiveNumericTolerance,
+    effectiveRelationTargetCount,
+    excludedCompareFormKeys,
+    excludedExplorerFormKeys,
+    excludedExplorerItemIndices,
+    excludedRelationFormKeys,
+    explorerActiveCount,
+    explorerActiveFormsCount,
+    explorerDisplayForms,
+    explorerMergedRawForms,
+    explorerSubmittedQuery,
+    explorerTotalFormsCount,
+    explorerUnifiedRows,
+    groupingMode,
+    level,
+    numericRelationResult,
+    ratioDirection,
+    ratioFactor,
+    relationCriterion,
+    relationTargetTotalCount,
+    riwayah,
+    selectedFamilyGroup,
+    sessionExclusions,
+    surahNamesMap,
+    topWordsLimit,
+    twoWordComparisonResult,
+    unifiedSearch.searchMode,
+  ]);
+
   const inspectWord = (key: string, targetSection: LabSection = 'explorer') => {
     setOccurrencesPage(1);
     if (targetSection === 'relations') {
@@ -1611,6 +1810,7 @@ export const WordFrequenciesLab: React.FC<WordFrequenciesLabProps> = ({
               buttonLabel="إعدادات التطبيع"
               compact
             />
+            <ExportMenu scopes={exportScopes} variant="secondary" size="sm" />
           </div>
         </div>
 

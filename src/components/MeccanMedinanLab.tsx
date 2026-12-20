@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   BarChart3
 } from 'lucide-react';
@@ -16,7 +16,13 @@ import {
 } from 'recharts';
 import { ManuscriptCorner } from './ui/ManuscriptCorner';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
+import { useSafeQuranCorpus } from '../context/QuranCorpusContext';
 import { isAnalyticalSplitActive, getWordTokenizationLabel } from '../utils/statisticalStandardsEngine';
+import { ExportMenu } from './export/ExportMenu';
+import {
+  buildMeccanMedinanExportPayload,
+  type ExportScopeOption,
+} from '../export';
 
 interface MeccanMedinanLabProps {
   macroStats: MacroStatsData;
@@ -30,7 +36,11 @@ const MeccanMedinanLabComponent: React.FC<MeccanMedinanLabProps> = ({
   const { theme } = useTheme();
   const isLight = theme === 'light';
   const { activeProfile } = useStatisticalStandards();
+  const corpusCtx = useSafeQuranCorpus();
+  const activeMushaf = corpusCtx?.activeMushaf ?? 'kufi';
+  const activeMeta = corpusCtx?.activeMeta;
   const isSplitActive = isAnalyticalSplitActive(activeProfile);
+  const tokenizationLabel = getWordTokenizationLabel(activeProfile.wordRules.tokenizationStrategy);
   const { meccan, medinan } = macroStats;
 
   const mecWords = isSplitActive ? (meccan.totalAnalyticalUnits ?? meccan.totalWords) : meccan.totalWords;
@@ -46,6 +56,60 @@ const MeccanMedinanLabComponent: React.FC<MeccanMedinanLabProps> = ({
   const meccanSurahsSharePct = Number(((meccan.surahsCount / totalSurahsCount) * 100).toFixed(1));
   const ayahLengthRatio = mecAvgAyah > 0 ? Number((medAvgAyah / mecAvgAyah).toFixed(2)) : 0;
   const activeCategoryCount = letterStats.letters.length;
+
+  const exportMushafMeta = useMemo(
+    () => ({
+      id: activeMushaf,
+      name: activeMeta?.name || (activeMushaf === 'madani' ? 'المصحف المدني' : 'المصحف الكوفي'),
+      riwayah: activeMeta?.riwayah,
+    }),
+    [activeMushaf, activeMeta?.name, activeMeta?.riwayah]
+  );
+
+  const exportStandardMeta = useMemo(
+    () => ({
+      id: activeProfile.id,
+      name: activeProfile.name,
+      hash: activeProfile.hash,
+    }),
+    [activeProfile.id, activeProfile.name, activeProfile.hash]
+  );
+
+  const totalExportRows =
+    8 +
+    letterStats.letters.length +
+    (meccan.topRhymes?.length ?? 0) +
+    (medinan.topRhymes?.length ?? 0);
+
+  const exportScopes = useMemo<ExportScopeOption[]>(
+    () => [
+      {
+        scope: 'all',
+        label: 'كامل المقارنة المكية والمدنية',
+        count: totalExportRows,
+        totalAvailableCount: totalExportRows,
+        description: 'يشمل المؤشرات الكلية، القوافي المكية، القوافي المدنية، ومقارنة جميع الفئات الحرفية.',
+        buildPayload: () =>
+          buildMeccanMedinanExportPayload({
+            macroStats,
+            letterStats,
+            mushaf: exportMushafMeta,
+            statisticalStandard: exportStandardMeta,
+            isSplitActive,
+            tokenizationLabel,
+          }),
+      },
+    ],
+    [
+      macroStats,
+      letterStats,
+      exportMushafMeta,
+      exportStandardMeta,
+      isSplitActive,
+      tokenizationLabel,
+      totalExportRows,
+    ]
+  );
 
   // Prepare letter difference comparison data
   const lettersComparisonData = letterStats.letters.map(letter => {
@@ -107,19 +171,19 @@ const MeccanMedinanLabComponent: React.FC<MeccanMedinanLabProps> = ({
     <div className="space-y-4">
       
       {/* Header */}
-      <div className="relative p-3.5 sm:p-4 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] flex items-center justify-between transition-colors">
+      <div className="relative p-3.5 sm:p-4 rounded-[8px] border border-[#DED8C9] dark:border-[#33433F] bg-[#FBF9F2] dark:bg-[#172322] flex flex-wrap items-center justify-between gap-3 transition-colors">
         <ManuscriptCorner position="top-right" />
         <ManuscriptCorner position="top-left" />
         <ManuscriptCorner position="bottom-right" />
         <ManuscriptCorner position="bottom-left" />
 
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-[6px] border border-[#1A5C5C]/30 bg-[#1A5C5C]/10 dark:bg-[#2B7470]/15 text-[#1A5C5C] dark:text-[#C5A16A] flex items-center justify-center">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-[6px] border border-[#1A5C5C]/30 bg-[#1A5C5C]/10 dark:bg-[#2B7470]/15 text-[#1A5C5C] dark:text-[#C5A16A] flex items-center justify-center shrink-0">
             <BarChart3 className="w-4 h-4" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="w-1.5 h-3.5 bg-[#1A5C5C] dark:bg-[#2B7470] rounded-xs" />
+              <span className="w-1.5 h-3.5 bg-[#1A5C5C] dark:bg-[#2B7470] rounded-xs shrink-0" />
               <h2 className="text-base font-bold font-heading text-[#0F1419] dark:text-[#F4F0E7]">
                 المختبر الإحصائي الكلي: المقارنة بين المكي والمدني
               </h2>
@@ -130,6 +194,13 @@ const MeccanMedinanLabComponent: React.FC<MeccanMedinanLabProps> = ({
           </div>
         </div>
 
+        <div className="shrink-0">
+          <ExportMenu
+            scopes={exportScopes}
+            variant="secondary"
+            size="sm"
+          />
+        </div>
       </div>
 
       {/* Macro Metric Cards */}

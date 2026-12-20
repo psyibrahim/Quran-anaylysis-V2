@@ -20,13 +20,21 @@ import {
   analyzeCorpusLevel1WithConfig,
   analyzeSurahLevel1WithConfig,
   cloneLevel1Config,
+  compareLevel1Standards,
+  computeLevel1SimilarityMatrix,
   createCustomLevel1Profile,
   getLevel1ConfigHash,
+  getTopLevel1SimilarSurahs,
   loadLevel1StandardsStorage,
   matchesRibbonVerseItem,
   matchesVerseEndingText,
   saveLevel1StandardsStorage
 } from '../utils/verseEndingsLevel1Engine';
+import { ExportMenu } from './export/ExportMenu';
+import {
+  buildVerseEndingsExportPayload,
+  type ExportScopeOption,
+} from '../export';
 import { formatSurahName } from '../utils/arabic';
 import { parseSearchQuery } from '../search';
 import { useUnifiedSearchState } from '../hooks/useUnifiedSearchState';
@@ -98,7 +106,7 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
   onOpenInReader,
   unifiedSearch: externalUnifiedSearch
 }) => {
-  const { corpus, surahs, activeMushaf } = useQuranCorpus();
+  const { corpus, surahs, activeMushaf, activeMeta } = useQuranCorpus();
   const { theme } = useTheme();
   const isDark = theme === 'dark';
   const isLight = !isDark;
@@ -126,6 +134,11 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
 
   // On-demand Calibration Modal for Level 1 Studio
   const [isCalibrationModalOpen, setIsCalibrationModalOpen] = useState<boolean>(false);
+
+  // Lifted panel controls so exports match visible A/B comparison & similarity limit exactly
+  const [compareProfileAId, setCompareProfileAId] = useState<string>('preset_classic_rawiy');
+  const [compareProfileBId, setCompareProfileBId] = useState<string>('preset_rawiy_prev_segment');
+  const [similarityLimit, setSimilarityLimit] = useState<10 | 20>(10);
 
   // View modes (Cards vs Table) inspired by Maximum Letter Values Room
   const [ribbonViewMode, setRibbonViewMode] = useState<'cards' | 'table'>('cards');
@@ -851,6 +864,283 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
   const totalCount = isRawiyLevel && level1SurahAnalysis ? level1SurahAnalysis.totalVerses : analysis.totalVerses;
   const unclassifiedCount = isRawiyLevel && level1SurahAnalysis ? level1SurahAnalysis.totalUnclassified : analysis.totalUnclassified;
 
+  const exportMushafMeta = useMemo(
+    () => ({
+      id: activeMushaf,
+      name: activeMeta?.name || (activeMushaf === 'madani' ? 'المصحف المدني' : 'المصحف الكوفي'),
+      riwayah: activeMeta?.riwayah,
+    }),
+    [activeMushaf, activeMeta?.name, activeMeta?.riwayah]
+  );
+
+  const exportStandardMeta = useMemo(
+    () => ({
+      id: isRawiyLevel ? level1Storage.activeProfileId : 'level2_phonetic_fixed',
+      name: isRawiyLevel ? activeLevel1ProfileName : 'التصنيف الصوتي الدقيق الثابت',
+      hash: isRawiyLevel ? activeLevel1Hash : undefined,
+    }),
+    [isRawiyLevel, level1Storage.activeProfileId, activeLevel1ProfileName, activeLevel1Hash]
+  );
+
+  const exportScopes = useMemo<ExportScopeOption[]>(() => {
+    const buildForScope = (scope: 'all' | 'filtered') => {
+      let level1ComparisonData:
+        | {
+            profileAName: string;
+            profileBName: string;
+            comparison: ReturnType<typeof compareLevel1Standards>;
+            isCrossStream: boolean;
+          }
+        | undefined;
+      let level1SimilarityData:
+        | {
+            limit: 10 | 20;
+            topSimilar: ReturnType<typeof getTopLevel1SimilarSurahs>;
+            matrixBundle: ReturnType<typeof computeLevel1SimilarityMatrix>;
+          }
+        | undefined;
+
+      if (activeSubTab === 'level1-compare' && isRawiyLevel) {
+        const allCompareProfiles = [
+          ...BUILT_IN_LEVEL1_PRESETS,
+          ...level1Storage.customProfiles,
+          {
+            id: '__active_studio__',
+            name: 'الإعداد النشط الحالي في المختبر',
+            config: level1Config,
+          },
+        ];
+        const pA = allCompareProfiles.find((p) => p.id === compareProfileAId) || BUILT_IN_LEVEL1_PRESETS[0];
+        const pB = allCompareProfiles.find((p) => p.id === compareProfileBId) || BUILT_IN_LEVEL1_PRESETS[1];
+        const getBasis = (cfg: Level1StandardConfig) =>
+          cfg.groupingCriterion === 'last_2_chars' ||
+          cfg.groupingCriterion === 'last_3_chars' ||
+          cfg.groupingCriterion === 'last_4_chars' ||
+          cfg.groupingCriterion === 'full_word_ending' ||
+          (cfg.groupingCriterion === 'custom' && cfg.customParams.basis === 'orthographic')
+            ? 'orthographic'
+            : 'phonological';
+
+        level1ComparisonData = {
+          profileAName: pA.name,
+          profileBName: pB.name,
+          comparison: compareLevel1Standards(corpus, pA.config, pB.config),
+          isCrossStream: getBasis(pA.config) !== getBasis(pB.config),
+        };
+      }
+
+      if (activeSubTab === 'level1-similarity' && isRawiyLevel) {
+        level1SimilarityData = {
+          limit: similarityLimit,
+          topSimilar: getTopLevel1SimilarSurahs(corpus, selectedSurahNumber, level1Config, similarityLimit),
+          matrixBundle: computeLevel1SimilarityMatrix(corpus, level1Config),
+        };
+      }
+
+      return buildVerseEndingsExportPayload({
+        activeSubTab,
+        analysisLevel,
+        scope,
+        mushaf: exportMushafMeta,
+        statisticalStandard: exportStandardMeta,
+        selectedSurahNumber,
+        level1Config,
+        level1ProfileName: activeLevel1ProfileName,
+        level1ConfigHash: activeLevel1Hash,
+        surahPhoneticAnalysis: analysis,
+        level1SurahAnalysis,
+        corpusPhoneticAnalysis: corpusAnalysis,
+        level1CorpusAnalysis,
+        filteredSurahVerses,
+        filteredPhoneticCorpusCategories: filteredPhoneticCategories,
+        filteredLevel1CorpusCategories,
+        atlasBaseRows,
+        filteredAtlasRows: filteredAtlas,
+        level1ComparisonData,
+        level1SimilarityData,
+        searchMode: unifiedSearch.searchMode,
+        ribbonTierFilter,
+        ribbonCategoryFilter,
+        ribbonVerseSearch,
+        corpusTierFilter,
+        corpusSearch,
+        corpusSort,
+        atlasTierFilter,
+        atlasFilter,
+        atlasSearch,
+        atlasSort,
+        corpusSurahs: corpus,
+      });
+    };
+
+    if (activeSubTab === 'ribbon') {
+      const fullCount =
+        isRawiyLevel && level1SurahAnalysis
+          ? level1SurahAnalysis.items.length
+          : analysis.verseEndings.length;
+      const isFiltered =
+        filteredSurahVerses.length < fullCount ||
+        ribbonTierFilter !== null ||
+        Boolean(ribbonCategoryFilter) ||
+        ribbonVerseSearch.trim().length > 0;
+      const opts: ExportScopeOption[] = [];
+      if (isFiltered) {
+        opts.push({
+          scope: 'filtered',
+          label: `الآيات المطابقة للتصفية (${formatSurahName(analysis.surahName)})`,
+          count: filteredSurahVerses.length,
+          totalAvailableCount: fullCount,
+          description: 'يتضمن جميع الآيات المطابقة للبحث/الفئة مع النص القرآني الكامل.',
+          buildPayload: () => buildForScope('filtered'),
+        });
+      }
+      opts.push({
+        scope: 'all',
+        label: `جميع آيات ${formatSurahName(analysis.surahName)}`,
+        count: fullCount,
+        totalAvailableCount: fullCount,
+        description: 'يشمل جميع فواصل السورة مع النص القرآني الحرفي والآيات غير المصنّفة إن وجدت.',
+        buildPayload: () => buildForScope('all'),
+      });
+      return opts;
+    }
+
+    if (activeSubTab === 'distribution') {
+      const count = isRawiyLevel && level1SurahAnalysis
+        ? level1SurahAnalysis.categories.length
+        : analysis.exactEndings.length;
+      return [
+        {
+          scope: 'all',
+          label: `توزيع الفئات في ${formatSurahName(analysis.surahName)}`,
+          count,
+          totalAvailableCount: count,
+          description: 'يشمل جميع الفئات ونقاط التحول والآيات غير المصنّفة إن وجدت.',
+          buildPayload: () => buildForScope('all'),
+        },
+      ];
+    }
+
+    if (activeSubTab === 'corpus-index') {
+      const fullCount = isRawiyLevel ? level1CorpusAnalysis.totalCategories : corpusAnalysis.totalCategories;
+      const filteredCount = isRawiyLevel
+        ? filteredLevel1CorpusCategories.length
+        : filteredPhoneticCategories.length;
+      const isFiltered =
+        filteredCount < fullCount ||
+        corpusTierFilter !== null ||
+        corpusSearch.trim().length > 0;
+      const opts: ExportScopeOption[] = [];
+      if (isFiltered) {
+        opts.push({
+          scope: 'filtered',
+          label: 'الفئات المطابقة للتصفية في المصحف',
+          count: filteredCount,
+          totalAvailableCount: fullCount,
+          description: 'فئات الفهرس المطابقة للبحث والتصفية اللونية النشطة.',
+          buildPayload: () => buildForScope('filtered'),
+        });
+      }
+      opts.push({
+        scope: 'all',
+        label: 'كامل فهرس الفواصل في المصحف',
+        count: fullCount,
+        totalAvailableCount: fullCount,
+        description: 'جميع الفئات في المصحف مع الآيات غير المصنّفة في جدول مستقل.',
+        buildPayload: () => buildForScope('all'),
+      });
+      return opts;
+    }
+
+    if (activeSubTab === 'atlas') {
+      const fullCount = atlasBaseRows.length;
+      const isFiltered =
+        filteredAtlas.length < fullCount ||
+        atlasTierFilter !== null ||
+        atlasFilter !== 'all' ||
+        atlasSearch.trim().length > 0;
+      const opts: ExportScopeOption[] = [];
+      if (isFiltered) {
+        opts.push({
+          scope: 'filtered',
+          label: 'السور المطابقة للتصفية في الأطلس',
+          count: filteredAtlas.length,
+          totalAvailableCount: fullCount,
+          buildPayload: () => buildForScope('filtered'),
+        });
+      }
+      opts.push({
+        scope: 'all',
+        label: `أطلس فواصل السور كاملاً (${fullCount} سورة)`,
+        count: fullCount,
+        totalAvailableCount: fullCount,
+        buildPayload: () => buildForScope('all'),
+      });
+      return opts;
+    }
+
+    if (activeSubTab === 'level1-compare') {
+      const count = level1CorpusAnalysis.totalCategories;
+      return [
+        {
+          scope: 'all',
+          label: 'تقرير مقارنة المعيارين (أ مقابل ب)',
+          count,
+          totalAvailableCount: count,
+          description: 'يصدّر جدول انقسام الفئات بالكامل مع حفظ عدد الآيات.',
+          buildPayload: () => buildForScope('all'),
+        },
+      ];
+    }
+
+    // level1-similarity
+    return [
+      {
+        scope: 'all',
+        label: `أقرب ${similarityLimit} سور وأعلى الأزواج تشابهاً`,
+        count: similarityLimit,
+        totalAvailableCount: Math.max(similarityLimit, corpus.length - 1),
+        description: `يتضمن أقرب ${similarityLimit} سور إلى ${formatSurahName(analysis.surahName)} وكافة الأزواج ≥ 50%.`,
+        buildPayload: () => buildForScope('all'),
+      },
+    ];
+  }, [
+    activeSubTab,
+    analysisLevel,
+    isRawiyLevel,
+    exportMushafMeta,
+    exportStandardMeta,
+    selectedSurahNumber,
+    level1Config,
+    level1Storage.customProfiles,
+    activeLevel1ProfileName,
+    activeLevel1Hash,
+    analysis,
+    level1SurahAnalysis,
+    corpusAnalysis,
+    level1CorpusAnalysis,
+    filteredSurahVerses,
+    filteredPhoneticCategories,
+    filteredLevel1CorpusCategories,
+    atlasBaseRows,
+    filteredAtlas,
+    unifiedSearch.searchMode,
+    ribbonTierFilter,
+    ribbonCategoryFilter,
+    ribbonVerseSearch,
+    corpusTierFilter,
+    corpusSearch,
+    corpusSort,
+    atlasTierFilter,
+    atlasFilter,
+    atlasSearch,
+    atlasSort,
+    corpus,
+    compareProfileAId,
+    compareProfileBId,
+    similarityLimit,
+  ]);
+
   return (
     <div className="w-full max-w-full min-w-0 animate-fadeIn">
       <div className="flex flex-col xl:flex-row items-start gap-4 w-full max-w-full min-w-0">
@@ -1110,6 +1400,11 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
               </div>
 
               <div className="flex items-center gap-2 flex-wrap shrink-0">
+                <ExportMenu
+                  scopes={exportScopes}
+                  variant="secondary"
+                  size="sm"
+                />
                 {isRawiyLevel && (
                   <button
                     type="button"
@@ -2950,6 +3245,10 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
               currentConfig={level1Config}
               customProfiles={level1Storage.customProfiles}
               isDark={isDark}
+              profileAId={compareProfileAId}
+              profileBId={compareProfileBId}
+              onProfileAChange={setCompareProfileAId}
+              onProfileBChange={setCompareProfileBId}
             />
           )}
 
@@ -2963,6 +3262,8 @@ const VerseEndingsLabComponent: React.FC<VerseEndingsLabProps> = ({
               config={level1Config}
               isDark={isDark}
               onSelectSurah={handleSelectSurahNumber}
+              limit={similarityLimit}
+              onLimitChange={setSimilarityLimit}
             />
           )}
         </section>

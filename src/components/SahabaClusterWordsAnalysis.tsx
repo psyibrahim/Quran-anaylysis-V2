@@ -1,7 +1,7 @@
 // src/components/SahabaClusterWordsAnalysis.tsx
 // التنوع المعجمي وبصمة الكلمات عبر العناقيد السبعة (HD-D, MTLD, Entropy, Hapax_V, L3/L5)
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   BarChart,
   Bar,
@@ -62,6 +62,11 @@ interface SahabaClusterWordsAnalysisProps {
   surahs: SurahData[];
   onSelectSurah?: (surah: SurahData) => void;
   onOpenInReader?: (surahNumber: number) => void;
+  onLexicalExportStateChange?: (state: {
+    results: ClusterLexicalAnalysisResult[];
+    options: LexicalFilterOptions;
+    normLevel: LexicalNormalizationLevel;
+  }) => void;
 }
 
 export interface ClusterTopWord extends WordFrequencyItem {
@@ -829,6 +834,7 @@ export function searchCustomWordInClusters(params: {
 export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProps> = ({
   surahs,
   onOpenInReader,
+  onLexicalExportStateChange,
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
@@ -893,6 +899,14 @@ export const SahabaClusterWordsAnalysis: React.FC<SahabaClusterWordsAnalysisProp
       }),
     [surahs, surahsRawTokens, effectiveLexicalOptions, activeProfile, effectiveNormLevel]
   );
+
+  useEffect(() => {
+    onLexicalExportStateChange?.({
+      results: clustersAnalysisData,
+      options: effectiveLexicalOptions,
+      normLevel: effectiveNormLevel,
+    });
+  }, [onLexicalExportStateChange, clustersAnalysisData, effectiveLexicalOptions, effectiveNormLevel]);
 
   const customWordClusterResults = useMemo(
     () =>

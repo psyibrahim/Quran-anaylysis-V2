@@ -53,6 +53,11 @@ import { ResearchCard } from './ui/ResearchCard';
 import { ResearchButton } from './ui/ResearchButton';
 import { SegmentedControl } from './ui/SegmentedControl';
 import { ResearchLabShell, LabDrawer, ResearchLabNavItem } from './ui/ResearchLabShell';
+import { ExportMenu } from './export/ExportMenu';
+import {
+  buildSimilarityMatrixExportPayload,
+  type ExportScopeOption,
+} from '../export';
 
 export interface CellData {
   i: number; // 0-indexed row (Surah A - 1)
@@ -656,6 +661,99 @@ export const D3SimilarityHeatmap: React.FC<D3SimilarityHeatmapProps> = ({
   const hoveredRowIdx = hoveredCell ? activeIndices.indexOf(hoveredCell.i) : -1;
   const hoveredColIdx = hoveredCell ? activeIndices.indexOf(hoveredCell.j) : -1;
 
+  const exportMushafMeta = useMemo(
+    () => ({
+      id: effectiveMushafType,
+      name:
+        corpusCtx?.activeMeta?.name ||
+        (effectiveMushafType === 'madani' ? 'المصحف المدني' : 'المصحف الكوفي'),
+      riwayah: corpusCtx?.activeMeta?.riwayah,
+    }),
+    [effectiveMushafType, corpusCtx?.activeMeta?.name, corpusCtx?.activeMeta?.riwayah]
+  );
+
+  const exportStandardMeta = useMemo(
+    () => ({
+      id: activeProfile.id,
+      name: activeProfile.name,
+      hash: activeProfile.hash,
+    }),
+    [activeProfile.id, activeProfile.name, activeProfile.hash]
+  );
+
+  const exportScopes = useMemo<ExportScopeOption[]>(() => {
+    const canExport = !isCalculating && Array.isArray(computedMatrix) && computedMatrix.length > 0;
+    const pinnedPair = selectedIntersection
+      ? {
+          surahA: selectedIntersection.surahA,
+          surahB: selectedIntersection.surahB,
+          percentage: Number(selectedIntersection.percentage.toFixed(2)),
+        }
+      : null;
+
+    const buildForScope = (scope: 'all' | 'filtered') => () =>
+      buildSimilarityMatrixExportPayload({
+        surahs,
+        activeSurahs,
+        activeIndices,
+        matrix: computedMatrix || [],
+        criterionId: activeCriterion,
+        criterionLabel: currentCriterionDef.label,
+        criterionFormula: currentCriterionDef.formula,
+        filterType,
+        minThreshold,
+        activeView,
+        pinnedPair,
+        categoryCount: effectiveCategoryCount,
+        scope,
+        mushaf: exportMushafMeta,
+        statisticalStandard: exportStandardMeta,
+        normalizeCell: (raw, crit) => normalizeSimilarityValue(raw, crit, false),
+      });
+
+    const scopes: ExportScopeOption[] = [];
+    if (filterType !== 'all') {
+      const labelFilter = filterType === 'Meccan' ? 'السور المكية فقط' : 'السور المدنية فقط';
+      scopes.push({
+        scope: 'filtered',
+        label: `مصفوفة ${labelFilter} (${activeSurahs.length}×${activeSurahs.length})`,
+        count: activeSurahs.length,
+        totalAvailableCount: surahs.length,
+        description: 'يصدّر المصفوفة الفرعية المطابقة لتصفية العهد كاملة دون اختصار في CSV/XLSX/JSON، وملخصًا مقروءًا في الطباعة.',
+        buildPayload: buildForScope('filtered'),
+        disabled: !canExport,
+      });
+    }
+
+    scopes.push({
+      scope: 'all',
+      label: `كامل المصفوفة (${surahs.length}×${surahs.length})`,
+      count: surahs.length,
+      totalAvailableCount: surahs.length,
+      description: 'يصدّر المصفوفة الكاملة (12,996 خلية) دون أي اختصار في CSV وXLSX وJSON، مع ملخص إحصائي وتوزيع شرائح وأعلى/أدنى 25 زوجًا في الطباعة.',
+      buildPayload: buildForScope('all'),
+      disabled: !canExport,
+    });
+
+    return scopes;
+  }, [
+    isCalculating,
+    computedMatrix,
+    selectedIntersection,
+    surahs,
+    activeSurahs,
+    activeIndices,
+    activeCriterion,
+    currentCriterionDef.label,
+    currentCriterionDef.formula,
+    filterType,
+    minThreshold,
+    activeView,
+    effectiveCategoryCount,
+    exportMushafMeta,
+    exportStandardMeta,
+  ]);
+
   const matrixNavItems: ResearchLabNavItem[] = [
     {
       id: 'matrix',
@@ -693,6 +791,14 @@ export const D3SimilarityHeatmap: React.FC<D3SimilarityHeatmapProps> = ({
         activeNavId={activeView}
         onSelectNav={(id) => setActiveView(id as 'matrix' | 'summary')}
         sidebarFooter="انقر على أي خلية داخل المصفوفة لتثبيت السورتين في الفاحص، واستخدم «شرح المعيار النشط» للاطلاع على المعادلات والمحاذير."
+        headerControls={
+          <ExportMenu
+            scopes={exportScopes}
+            disabled={isCalculating || !computedMatrix || computedMatrix.length === 0}
+            variant="secondary"
+            size="sm"
+          />
+        }
         drawerActions={[
           {
             id: 'criterion-explainer',

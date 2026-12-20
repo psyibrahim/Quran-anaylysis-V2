@@ -288,12 +288,18 @@ function addStyledTableSheet(
     },
   });
 
-  // Set columns & widths
-  const headerLabels = columns.map(getColumnHeaderLabel);
+  // Set columns & widths (guard Row-1 headers against formula injection like CSV)
+  const rawHeaderLabels = columns.map(getColumnHeaderLabel);
+  const guardedHeaderFlags = rawHeaderLabels.map(
+    (label) => options.guardFormulaInjection && isFormulaInjectionRisk(label)
+  );
+  const headerLabels = rawHeaderLabels.map((label, idx) =>
+    guardedHeaderFlags[idx] ? `'${label}` : label
+  );
   ws.columns = columns.map((col, idx) => ({
     header: headerLabels[idx],
     key: col.key,
-    width: estimateColumnWidth(col, rows, headerLabels[idx]),
+    width: estimateColumnWidth(col, rows, rawHeaderLabels[idx]),
   }));
 
   // Style Header Row (Row 1)
@@ -301,6 +307,9 @@ function addStyledTableSheet(
   headerRow.height = 24;
   headerRow.eachCell({ includeEmpty: true }, (cell, colNumber) => {
     const col = columns[colNumber - 1];
+    if (guardedHeaderFlags[colNumber - 1]) {
+      cell.numFmt = '@';
+    }
     cell.fill = {
       type: 'pattern',
       pattern: 'solid',

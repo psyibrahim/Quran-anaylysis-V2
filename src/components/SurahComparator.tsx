@@ -27,6 +27,11 @@ import { ResearchCard } from './ui/ResearchCard';
 import { SectionHeader } from './ui/SectionHeader';
 import { SegmentedControl } from './ui/SegmentedControl';
 import { ResearchButton } from './ui/ResearchButton';
+import { ExportMenu } from './export/ExportMenu';
+import {
+  buildSurahComparatorExportPayload,
+  type ExportScopeOption,
+} from '../export';
 import {
   MAX_COMPARATOR_SURAHS,
   COMPARATOR_PALETTE,
@@ -597,7 +602,7 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
   const [letterSearch, setLetterSearch] = useState<string>('');
 
   // Access Quran corpus for deep lexical analysis
-  const { corpus, letterStats: corpusLetterStats } = useQuranCorpus();
+  const { corpus, letterStats: corpusLetterStats, activeMushaf, activeMeta } = useQuranCorpus();
   const { activeProfile } = useStatisticalStandards();
   const isSplitActive = isAnalyticalSplitActive(activeProfile);
   const tokenizationLabel = getWordTokenizationLabel(activeProfile.wordRules.tokenizationStrategy);
@@ -804,20 +809,24 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
     });
   }, [selectedSurahs, radarMetric, activeRadarSequence]);
 
-  // Letters comparison data with variance and dominant surah
-  const lettersComparisonData = useMemo(() => {
-    const allRows = buildLettersComparisonData({
+  // All letters comparison data (unfiltered) with variance and dominant surah
+  const allLettersComparisonRows = useMemo(() => {
+    return buildLettersComparisonData({
       activeLetters,
       selectedSurahs,
       sortOption,
       letterSearch: '',
     });
+  }, [selectedSurahs, activeLetters, sortOption]);
+
+  // Filtered letters comparison data
+  const lettersComparisonData = useMemo(() => {
     return filterComparatorLetterRows(
-      allRows,
+      allLettersComparisonRows,
       letterSearch,
       loadActiveOrthographicRules()
     );
-  }, [selectedSurahs, activeLetters, sortOption, letterSearch]);
+  }, [allLettersComparisonRows, letterSearch]);
 
   // Dynamic Lexical Analysis for selected Surahs based on activeProfile.wordRules, L3/L5 & user-configured criteria
   const surahLexicalResults = useMemo(() => {
@@ -839,6 +848,130 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
     if (activeView !== 'words' || surahLexicalResults.length === 0) return [];
     return computeSharedVocabulary(surahLexicalResults, selectedSurahs, 8);
   }, [surahLexicalResults, selectedSurahs, activeView]);
+
+  const exportMushafMeta = useMemo(
+    () => ({
+      id: activeMushaf,
+      name: activeMeta?.name || (activeMushaf === 'madani' ? 'المصحف المدني' : 'المصحف الكوفي'),
+      riwayah: activeMeta?.riwayah,
+    }),
+    [activeMushaf, activeMeta?.name, activeMeta?.riwayah]
+  );
+
+  const exportStandardMeta = useMemo(
+    () => ({
+      id: activeProfile.id,
+      name: activeProfile.name,
+      hash: activeProfile.hash,
+    }),
+    [activeProfile.id, activeProfile.name, activeProfile.hash]
+  );
+
+  const exportScopes = useMemo<ExportScopeOption[]>(() => {
+    const buildForScope = (scope: 'all' | 'filtered') => {
+      // Lazily compute lexical analysis on export when not on words tab
+      const lexicalForExport =
+        activeView === 'words' && surahLexicalResults.length === selectedSurahs.length
+          ? surahLexicalResults
+          : selectedSurahs.map((surah) => {
+              const corpusSurah = corpus.find((c) => c.number === surah.number);
+              return analyzeSurahLexiconWithStandard(
+                surah.number,
+                corpusSurah,
+                effectiveLexicalOptions,
+                activeProfile,
+                effectiveNormLevel
+              );
+            });
+      const sharedForExport =
+        activeView === 'words' && surahLexicalResults.length === selectedSurahs.length
+          ? sharedWords
+          : computeSharedVocabulary(lexicalForExport, selectedSurahs, 8);
+
+      return buildSurahComparatorExportPayload({
+        selectedSurahs,
+        pairwiseSimilarities,
+        averageSimilarity,
+        activeLetters,
+        allLetterRows: allLettersComparisonRows,
+        filteredLetterRows: lettersComparisonData,
+        surahLexicalResults: lexicalForExport,
+        sharedWords: sharedForExport,
+        activeView,
+        letterViewMode,
+        letterSearch,
+        sortOption,
+        radarMetric,
+        radarLetterOrder,
+        lexicalOptions: effectiveLexicalOptions,
+        effectiveNormLevel,
+        isSplitActive,
+        tokenizationLabel,
+        scope,
+        mushaf: exportMushafMeta,
+        statisticalStandard: exportStandardMeta,
+        activeRadarSequence,
+      });
+    };
+
+    const hasLetterFilter =
+      letterSearch.trim().length > 0 &&
+      lettersComparisonData.length < allLettersComparisonRows.length;
+
+    const allRhymesCount = selectedSurahs.reduce(
+      (sum, s) => sum + (s.ayahs?.verseEndings?.length ?? 0),
+      0
+    );
+    const totalAllCount =
+      selectedSurahs.length + allLettersComparisonRows.length + allRhymesCount;
+
+    const list: ExportScopeOption[] = [];
+    if (hasLetterFilter) {
+      list.push({
+        scope: 'filtered',
+        label: `الحروف المطابقة للتصفية «${letterSearch.trim()}»`,
+        count: lettersComparisonData.length,
+        totalAvailableCount: allLettersComparisonRows.length,
+        description: 'يتضمن الحروف المطابقة للبحث مع ملخص السور والتشابه والمعجم والفواصل.',
+        buildPayload: () => buildForScope('filtered'),
+      });
+    }
+
+    list.push({
+      scope: 'all',
+      label: `كامل مقارنة السور المختارة (${selectedSurahs.length} سور)`,
+      count: totalAllCount,
+      totalAvailableCount: totalAllCount,
+      description: 'يشمل ملخص السور، التشابه الكوزيني، جميع الحروف، المعجم المشترك، الألفاظ العليا، وكامل الفواصل.',
+      buildPayload: () => buildForScope('all'),
+    });
+
+    return list;
+  }, [
+    activeView,
+    surahLexicalResults,
+    sharedWords,
+    selectedSurahs,
+    corpus,
+    effectiveLexicalOptions,
+    activeProfile,
+    effectiveNormLevel,
+    pairwiseSimilarities,
+    averageSimilarity,
+    activeLetters,
+    allLettersComparisonRows,
+    lettersComparisonData,
+    letterViewMode,
+    letterSearch,
+    sortOption,
+    radarMetric,
+    radarLetterOrder,
+    isSplitActive,
+    tokenizationLabel,
+    exportMushafMeta,
+    exportStandardMeta,
+    activeRadarSequence,
+  ]);
 
   const resolveSafePair = (pair: [number, number], count: number): [number, number] => {
     const safeA = pair[0] >= 0 && pair[0] < count ? pair[0] : 0;
@@ -980,6 +1113,11 @@ const SurahComparatorComponent: React.FC<SurahComparatorProps> = ({
         sidebarFooter={`يمكنك مقارنة 2 إلى ${MAX_COMPARATOR_SURAHS} سور معاً وتعديل فلاتر المفردات من الدرج الجانبي دون تشتيت.`}
         headerControls={
           <div className="flex flex-wrap items-center gap-2">
+            <ExportMenu
+              scopes={exportScopes}
+              variant="secondary"
+              size="sm"
+            />
             <ComparatorPresetsDropdown
               onSelectPreset={setPreset}
               isLight={isLight}

@@ -63,6 +63,10 @@ export interface ExportSectionTable {
   rows: ExportRow[];
   /** Total rows available in this section before any scope narrowing */
   totalAvailableRows?: number;
+  /** Optional print rendering mode: 'summary-only' avoids dumping unreadable giant matrices (e.g. 114×114) to PDF while CSV/XLSX/JSON remain 100% full */
+  printMode?: 'full' | 'summary-only';
+  /** Clear user-facing Arabic explanation shown in print HTML when printMode is 'summary-only' */
+  printSummaryNotice?: string;
 }
 
 export interface ExportMushafMeta {

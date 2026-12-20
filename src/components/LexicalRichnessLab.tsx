@@ -8,7 +8,9 @@ import {
   isWawConjunctionActive
 } from '../utils/statisticalStandardsEngine';
 import {
-  ZipfTierPoint
+  ZipfTierPoint,
+  computeGlobalQuranLexicon,
+  resolveLexicalProfile,
 } from '../utils/lexicalMetrics';
 import {
   DEFAULT_LEXICAL_OPTIONS,
@@ -24,6 +26,11 @@ import { LexicalNormalizationExplainer } from './LexicalNormalizationExplainer';
 import { LEXICAL_NORMALIZATION_LEVELS } from '../utils/lexicalNormalizationMeta';
 import { useLexicalWorker } from '../hooks/useLexicalWorker';
 import { ResearchLabShell, LabDrawer, ResearchLabNavItem } from './ui/ResearchLabShell';
+import { ExportMenu } from './export/ExportMenu';
+import {
+  buildLexicalRichnessExportPayload,
+  type ExportScopeOption,
+} from '../export';
 import {
   TrendingDown,
   Sparkles,
@@ -54,7 +61,7 @@ interface LexicalRichnessLabProps {
 }
 
 const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSelectSurah }) => {
-  const { corpus, surahs, activeMushaf } = useQuranCorpus();
+  const { corpus, surahs, activeMushaf, activeMeta } = useQuranCorpus();
   const { theme } = useTheme();
   const { activeProfile, isBaselineActive } = useStatisticalStandards();
 
@@ -214,6 +221,136 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
   const activeFilterCount =
     (excludeStopwords ? 1 : 0) + (isLemmatizationAllowed && !effectiveUnifyLemmas ? 1 : 0);
 
+  const exportMushafMeta = useMemo(
+    () => ({
+      id: activeMushaf,
+      name: activeMeta?.name || (activeMushaf === 'madani' ? 'المصحف المدني' : 'المصحف الكوفي'),
+      riwayah: activeMeta?.riwayah,
+    }),
+    [activeMushaf, activeMeta?.name, activeMeta?.riwayah]
+  );
+
+  const exportStandardMeta = useMemo(
+    () => ({
+      id: activeProfile.id,
+      name: activeProfile.name,
+      hash: activeProfile.hash,
+    }),
+    [activeProfile.id, activeProfile.name, activeProfile.hash]
+  );
+
+  const exportScopes = useMemo<ExportScopeOption[]>(() => {
+    const resolveFreshGlobalLexicon = () => {
+      if (
+        activeTab === 'ttr-atlas' &&
+        !isWorkerCalculating &&
+        globalLexicon &&
+        globalLexicon.surahRankings.length === corpus.length
+      ) {
+        return globalLexicon;
+      }
+      const resolvedProfile = resolveLexicalProfile(
+        activeProfile ?? activeProfile.wordRules.tokenizationStrategy
+      );
+      return computeGlobalQuranLexicon(
+        corpus,
+        excludeStopwords,
+        effectiveUnifyLemmas,
+        activeMushaf,
+        resolvedProfile
+      );
+    };
+
+    const buildForScope = (scope: 'all' | 'filtered') => () => {
+      const freshGlobal = resolveFreshGlobalLexicon();
+      const displayedZipfTiers =
+        zipfDisplayRange === 'all'
+          ? distinctTiers
+          : distinctTiers.filter(
+              t => t.rankPositionStart <= parseInt(zipfDisplayRange, 10) || t.rank <= parseInt(zipfDisplayRange, 10)
+            );
+      const filteredAtlas =
+        activeTab === 'ttr-atlas' && atlasSearch.trim().length > 0
+          ? filteredRankings
+          : freshGlobal.surahRankings;
+
+      return buildLexicalRichnessExportPayload({
+        analysis,
+        globalLexicon: freshGlobal,
+        distinctTiers,
+        displayedZipfTiers,
+        filteredAtlasRankings: filteredAtlas,
+        activeTab,
+        excludeStopwords,
+        effectiveUnifyLemmas,
+        effectiveNormLevel: effectiveNormLevelForModal,
+        tokenizationLabel,
+        zipfScaleMode,
+        zipfDisplayRange,
+        atlasSearch,
+        scope,
+        mushaf: exportMushafMeta,
+        statisticalStandard: exportStandardMeta,
+      });
+    };
+
+    const hasActiveTabFilter =
+      (activeTab === 'zipf' && zipfDisplayRange !== 'all') ||
+      (activeTab === 'ttr-atlas' && atlasSearch.trim().length > 0);
+
+    const scopes: ExportScopeOption[] = [];
+    if (hasActiveTabFilter) {
+      const filterCount =
+        activeTab === 'ttr-atlas'
+          ? filteredRankings.length
+          : distinctTiers.filter(
+              t => t.rankPositionStart <= parseInt(zipfDisplayRange, 10) || t.rank <= parseInt(zipfDisplayRange, 10)
+            ).length;
+      const filterTotal = activeTab === 'ttr-atlas' ? (globalLexicon?.surahRankings.length ?? corpus.length) : distinctTiers.length;
+      scopes.push({
+        scope: 'filtered',
+        label:
+          activeTab === 'ttr-atlas'
+            ? `نتائج بحث الأطلس الحالية (${filterCount})`
+            : `نطاق زيف الظاهر (أول ${zipfDisplayRange} رتبة)`,
+        count: filterCount,
+        totalAvailableCount: filterTotal,
+        description: 'يحترم التصفية الظاهرة في التبويب النشط مع تضمين بقية الجداول البحثية كاملة.',
+        buildPayload: buildForScope('filtered'),
+      });
+    }
+
+    scopes.push({
+      scope: 'all',
+      label: `كامل التحليل + أطلس TTR (${corpus.length} سورة)`,
+      count: distinctTiers.length + corpus.length,
+      totalAvailableCount: distinctTiers.length + corpus.length,
+      description: 'يصدّر منحنى زيف كاملًا، وأعلى المفردات تواترًا، وأطلس TTR لـ 114 سورة (يُحسب تلقائيًا عند الطلب).',
+      buildPayload: buildForScope('all'),
+    });
+
+    return scopes;
+  }, [
+    activeTab,
+    isWorkerCalculating,
+    globalLexicon,
+    corpus,
+    activeProfile,
+    excludeStopwords,
+    effectiveUnifyLemmas,
+    activeMushaf,
+    zipfDisplayRange,
+    distinctTiers,
+    atlasSearch,
+    filteredRankings,
+    analysis,
+    effectiveNormLevelForModal,
+    tokenizationLabel,
+    zipfScaleMode,
+    exportMushafMeta,
+    exportStandardMeta,
+  ]);
+
   const lexicalNavItems: ResearchLabNavItem[] = [
     {
       id: 'zipf',
@@ -277,7 +414,7 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
         onSelectNav={(id) => setActiveTab(id as 'zipf' | 'ttr-atlas' | 'top-words')}
         sidebarTitle="محاور المختبر"
         headerControls={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <label
               htmlFor="lexical-surah-select"
               className={`text-xs font-medium whitespace-nowrap ${
@@ -306,6 +443,7 @@ const LexicalRichnessLabComponent: React.FC<LexicalRichnessLabProps> = ({ onSele
                 );
               })}
             </select>
+            <ExportMenu scopes={exportScopes} variant="secondary" size="sm" />
           </div>
         }
         drawerActions={[

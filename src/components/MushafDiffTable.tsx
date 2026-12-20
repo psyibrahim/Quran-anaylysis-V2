@@ -11,6 +11,11 @@ import { useTheme } from '../context/ThemeContext';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { formatSurahName } from '../utils/arabic';
 import { getSharedSearchEngine, parseSearchQuery } from '../search';
+import { ExportMenu } from './export/ExportMenu';
+import {
+  buildMushafDiffTableExportPayload,
+  type ExportScopeOption,
+} from '../export';
 
 export interface MushafDiffTableProps {
   onOpenSurah?: (surahNumber: number) => void;
@@ -96,6 +101,74 @@ export const MushafDiffTable: React.FC<MushafDiffTableProps> = ({ onOpenSurah })
     }
   };
 
+  const exportStandardMeta = useMemo(
+    () => ({
+      id: activeProfile.id,
+      name: activeProfile.name,
+      hash: activeProfile.hash,
+    }),
+    [activeProfile.id, activeProfile.name, activeProfile.hash]
+  );
+
+  const exportScopes = useMemo<ExportScopeOption[]>(() => {
+    const hasSearch = activeTableSearch.trim().length > 0;
+    const scopes: ExportScopeOption[] = [
+      {
+        scope: 'selected',
+        label: 'السور المختلفة في الآيات فقط',
+        count: differingSurahs.length,
+        totalAvailableCount: comparisonList.length,
+        description: 'يصدّر فقط السور التي يختلف عدد آياتها بين المصحف الكوفي والمدني مع ملخص الفروق الكلية.',
+        buildPayload: () =>
+          buildMushafDiffTableExportPayload({
+            allSurahsComparison: comparisonList,
+            differingSurahs,
+            filteredDifferingSurahs: filteredSurahs,
+            searchQuery: activeTableSearch,
+            scope: 'selected',
+            statisticalStandard: exportStandardMeta,
+          }),
+      },
+      {
+        scope: 'all',
+        label: `جميع السور (${comparisonList.length})`,
+        count: comparisonList.length,
+        totalAvailableCount: comparisonList.length,
+        description: 'يصدّر مقارنة المصحفين لجميع سور القرآن الكريم مع تطبيق المعيار الإحصائي النشط نفسه على المصحفين.',
+        buildPayload: () =>
+          buildMushafDiffTableExportPayload({
+            allSurahsComparison: comparisonList,
+            differingSurahs,
+            filteredDifferingSurahs: filteredSurahs,
+            searchQuery: activeTableSearch,
+            scope: 'all',
+            statisticalStandard: exportStandardMeta,
+          }),
+      },
+    ];
+
+    if (hasSearch) {
+      scopes.unshift({
+        scope: 'filtered',
+        label: 'السور المختلفة المطابقة للبحث',
+        count: filteredSurahs.length,
+        totalAvailableCount: comparisonList.length,
+        description: `النتائج المطابقة لبحث «${activeTableSearch.trim()}» داخل السور المختلفة.`,
+        buildPayload: () =>
+          buildMushafDiffTableExportPayload({
+            allSurahsComparison: comparisonList,
+            differingSurahs,
+            filteredDifferingSurahs: filteredSurahs,
+            searchQuery: activeTableSearch,
+            scope: 'filtered',
+            statisticalStandard: exportStandardMeta,
+          }),
+      });
+    }
+
+    return scopes;
+  }, [comparisonList, differingSurahs, filteredSurahs, activeTableSearch, exportStandardMeta]);
+
   return (
     <div className="space-y-4 w-full max-w-full min-w-0">
       
@@ -141,6 +214,7 @@ export const MushafDiffTable: React.FC<MushafDiffTableProps> = ({ onOpenSurah })
                 );
               })()}
             </div>
+            <ExportMenu scopes={exportScopes} variant="secondary" size="sm" />
           </div>
         </div>
       </div>

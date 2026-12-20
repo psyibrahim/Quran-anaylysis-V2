@@ -26,6 +26,11 @@ import { formatSurahName } from '../utils/arabic';
 import { ResearchCard } from './ui/ResearchCard';
 import { SectionHeader } from './ui/SectionHeader';
 import { SegmentedControl } from './ui/SegmentedControl';
+import { ExportMenu } from './export/ExportMenu';
+import {
+  buildClosestSurahsExportPayload,
+  type ExportScopeOption,
+} from '../export';
 
 interface SurahSimilarityExplorerProps {
   baseSurah: SurahData;
@@ -128,6 +133,111 @@ export const SurahSimilarityExplorer: React.FC<SurahSimilarityExplorerProps> = (
     };
   };
 
+  const exportMushafMeta = useMemo(
+    () => ({
+      id: corpusContext?.activeMushaf ?? 'kufi',
+      name:
+        corpusContext?.activeMeta?.name ||
+        (corpusContext?.activeMushaf === 'madani' ? 'المصحف المدني' : 'المصحف الكوفي'),
+      riwayah: corpusContext?.activeMeta?.riwayah,
+    }),
+    [corpusContext?.activeMushaf, corpusContext?.activeMeta?.name, corpusContext?.activeMeta?.riwayah]
+  );
+
+  const exportStandardMeta = useMemo(
+    () => ({
+      id: activeProfile.id,
+      name: activeProfile.name,
+      hash: activeProfile.hash,
+    }),
+    [activeProfile.id, activeProfile.name, activeProfile.hash]
+  );
+
+  const exportScopes = useMemo<ExportScopeOption[]>(() => {
+    const computeFullPayload = (scope: 'filtered' | 'all') => () => {
+      const fullRanked = getClosestSurahsByCriterion(baseSurah, allSurahs, selectedCriterion, {
+        filterRevelation,
+        limit: allSurahs.length,
+        similarityMatrix: effectiveMatrix ?? undefined,
+        categorySymbols,
+        mushaf: corpusContext?.activeMushaf,
+        profile: activeProfile,
+      });
+      const validRanked = fullRanked.filter(r => r.isValid !== false);
+      const divergentList = [...validRanked].reverse().slice(0, 10);
+
+      return buildClosestSurahsExportPayload({
+        baseSurah,
+        criterionId: selectedCriterion,
+        criterionLabel: activeCriterionDef.label,
+        criterionFormula: activeCriterionDef.formula,
+        filterRevelation,
+        displayCount,
+        displayedResults: closestResults,
+        allRankedResults: fullRanked,
+        divergentResults: divergentList,
+        getBreakdown: (target) => {
+          const bd = getPairwiseBreakdown(target);
+          return {
+            lettersSim: bd.lettersSim,
+            phoneticsSim: bd.phoneticsSim,
+            endingsSim: bd.endingsSim,
+            diacriticsSim: bd.diacriticsSim,
+            cadenceSim: bd.cadenceSim,
+            vocabSim: bd.vocabSim,
+            vocabValid: bd.vocabValid !== false,
+            sharedWordsCount: bd.sharedWordsCount ?? 0,
+            topEnding: bd.topEnding || '',
+            rawTtrTarget: bd.rawTtrTarget ?? 0,
+            guiraudTarget: bd.guiraudTarget ?? 0,
+          };
+        },
+        scope,
+        mushaf: exportMushafMeta,
+        statisticalStandard: exportStandardMeta,
+      });
+    };
+
+    const candidateCount =
+      filterRevelation === 'all'
+        ? allSurahs.length - 1
+        : allSurahs.filter(s => s.number !== baseSurah.number && (filterRevelation === 'meccan' ? s.isMeccan : !s.isMeccan)).length;
+
+    return [
+      {
+        scope: 'filtered',
+        label: `أقرب ${closestResults.length} سور معروضة + أكثر 10 تباينًا`,
+        count: closestResults.length,
+        totalAvailableCount: candidateCount,
+        description: 'يصدّر النتائج الظاهرة حاليًا مع جدول منفصل لأكثر 10 سور تباينًا وتفصيل الأبعاد الستة.',
+        buildPayload: computeFullPayload('filtered'),
+      },
+      {
+        scope: 'all',
+        label: `جميع السور المفحوصة (${candidateCount}) + أكثر 10 تباينًا`,
+        count: candidateCount,
+        totalAvailableCount: candidateCount,
+        description: 'يصدّر الترتيب الكامل لجميع السور المرشحة ضمن التصفية النشطة مع تفصيل الأبعاد الستة.',
+        buildPayload: computeFullPayload('all'),
+      },
+    ];
+  }, [
+    baseSurah,
+    allSurahs,
+    selectedCriterion,
+    activeCriterionDef.label,
+    activeCriterionDef.formula,
+    filterRevelation,
+    displayCount,
+    closestResults,
+    effectiveMatrix,
+    categorySymbols,
+    corpusContext?.activeMushaf,
+    activeProfile,
+    exportMushafMeta,
+    exportStandardMeta,
+  ]);
+
   return (
     <div className="space-y-4">
       {/* Criteria Selection, Quick Filters & Active Criterion Summary */}
@@ -157,6 +267,7 @@ export const SurahSimilarityExplorer: React.FC<SurahSimilarityExplorerProps> = (
                 value={String(displayCount) as '5' | '10'}
                 onChange={(val) => setDisplayCount(val === '10' ? 10 : 5)}
               />
+              <ExportMenu scopes={exportScopes} variant="secondary" size="sm" />
             </div>
           }
         />
