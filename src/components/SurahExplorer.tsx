@@ -35,9 +35,15 @@ import { ResearchButton } from './ui/ResearchButton';
 import { SegmentedControl } from './ui/SegmentedControl';
 import { SurahCard } from './SurahCard';
 import { useTheme } from '../context/ThemeContext';
+import { useSafeQuranCorpus } from '../context/QuranCorpusContext';
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
 import { isAnalyticalSplitActive } from '../utils/statisticalStandardsEngine';
 import { getHeatmapColorByPercentage, getHeatmapColorByRatio } from '../design/heatmapPalette';
+import { ExportMenu } from './export/ExportMenu';
+import {
+  buildSurahExplorerExportPayload,
+  type ExportScopeOption,
+} from '../export';
 
 interface SurahExplorerProps {
   surahs: SurahData[];
@@ -62,6 +68,7 @@ const SurahExplorerComponent: React.FC<SurahExplorerProps> = ({
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
+  const corpusContext = useSafeQuranCorpus();
   const { activeProfile } = useStatisticalStandards();
   const isSplitActive = isAnalyticalSplitActive(activeProfile);
   const getWords = (s: SurahData) => (isSplitActive ? (s.totalAnalyticalUnits ?? s.totalWords) : s.totalWords);
@@ -263,6 +270,79 @@ const SurahExplorerComponent: React.FC<SurahExplorerProps> = ({
     const c = SAHABA_CLUSTERS.find(cl => cl.id === filterCluster);
     return c ? `عنقود ${c.id} (${c.traditionalLabel})` : null;
   }, [filterCluster]);
+
+  const exportScopes = useMemo<ExportScopeOption[]>(() => {
+    const mushafMeta = {
+      id: corpusContext?.activeMushaf ?? 'kufi',
+      name:
+        corpusContext?.activeMeta?.canonicalName ||
+        corpusContext?.activeMeta?.name ||
+        (corpusContext?.activeMushaf === 'madani' ? 'المصحف المدني' : 'المصحف الكوفي'),
+      riwayah: corpusContext?.activeMeta?.riwayah,
+    };
+    const standardMeta = {
+      id: activeProfile.id,
+      name: activeProfile.name,
+      hash: activeProfile.hash,
+    };
+    const buildFor = (scope: 'filtered' | 'all') => () =>
+      buildSurahExplorerExportPayload({
+        scope,
+        mushaf: mushafMeta,
+        statisticalStandard: standardMeta,
+        isSplitActive,
+        allSurahs: surahs,
+        filteredSurahs,
+        searchTerm: activeSearchTerm,
+        filterType,
+        lengthFilter,
+        featureFilter,
+        filterCluster,
+        sortBy,
+        spectrumMetric,
+      });
+
+    const list: ExportScopeOption[] = [];
+    if (isAnyFilterActive) {
+      list.push({
+        scope: 'filtered',
+        label: `النتائج المصفّاة والمرَتّبة (${filteredSurahs.length} سورة)`,
+        description: 'يحترم البحث والتصفية والفرز النشط مع ورقة الآيات الحرفية وتوزيع العناقيد.',
+        count: filteredSurahs.length,
+        totalAvailableCount: surahs.length,
+        disabled: filteredSurahs.length === 0,
+        buildPayload: buildFor('filtered'),
+      });
+    }
+    list.push({
+      scope: 'all',
+      label: `جميع السور (${surahs.length} سورة)`,
+      description: 'يصدّر كامل السور بالترتيب المصحفي مع مؤشراتها وأقصر وأطول آية حرفياً.',
+      count: surahs.length,
+      totalAvailableCount: surahs.length,
+      buildPayload: buildFor('all'),
+    });
+    return list;
+  }, [
+    corpusContext?.activeMushaf,
+    corpusContext?.activeMeta?.canonicalName,
+    corpusContext?.activeMeta?.name,
+    corpusContext?.activeMeta?.riwayah,
+    activeProfile.id,
+    activeProfile.name,
+    activeProfile.hash,
+    isSplitActive,
+    surahs,
+    filteredSurahs,
+    activeSearchTerm,
+    filterType,
+    lengthFilter,
+    featureFilter,
+    filterCluster,
+    sortBy,
+    spectrumMetric,
+    isAnyFilterActive,
+  ]);
 
   return (
     <div className="space-y-4 select-none pb-32 w-full max-w-full min-w-0">
@@ -628,6 +708,9 @@ const SurahExplorerComponent: React.FC<SurahExplorerProps> = ({
                 { value: 'table', label: 'جدول', icon: <List className="w-3.5 h-3.5" /> },
               ]}
             />
+
+            {/* زر التصدير الموحد */}
+            <ExportMenu scopes={exportScopes} variant="secondary" size="sm" />
 
             {/* زر لوحة الإحصاءات */}
             {onOpenDashboard && (

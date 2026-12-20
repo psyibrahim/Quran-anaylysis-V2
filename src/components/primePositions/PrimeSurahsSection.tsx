@@ -32,6 +32,8 @@ interface PrimeSurahsSectionProps {
   onRevelationFilterChange?: (filter: 'all' | 'meccan' | 'medinan') => void;
   searchText?: string;
   onSearchTextChange?: (text: string) => void;
+  quickSurahNumber?: number | null;
+  onQuickSurahNumberChange?: (num: number | null) => void;
   hideInlineFilters?: boolean;
 }
 
@@ -47,6 +49,8 @@ export const PrimeSurahsSection: React.FC<PrimeSurahsSectionProps> = ({
   onRevelationFilterChange,
   searchText: controlledSearchText,
   onSearchTextChange,
+  quickSurahNumber: controlledQuickSurahNumber,
+  onQuickSurahNumberChange,
   hideInlineFilters = false,
 }) => {
   const { isLight } = useTheme();
@@ -55,17 +59,20 @@ export const PrimeSurahsSection: React.FC<PrimeSurahsSectionProps> = ({
   const [internalRevFilter, setInternalRevFilter] = useState<'all' | 'meccan' | 'medinan'>('all');
   const [internalSearchText, setInternalSearchText] = useState('');
   const [viewMode, setViewMode] = useState<SurahViewMode>('cards');
-  const [quickSurahNumber, setQuickSurahNumber] = useState<number | null>(null);
+  const [internalQuickSurahNumber, setInternalQuickSurahNumber] = useState<number | null>(null);
 
   const sortBy = controlledSortBy ?? internalSortBy;
   const sortDir = controlledSortDir ?? internalSortDir;
   const revelationFilter = controlledRevFilter ?? internalRevFilter;
   const searchText = controlledSearchText ?? internalSearchText;
+  const quickSurahNumber =
+    controlledQuickSurahNumber !== undefined ? controlledQuickSurahNumber : internalQuickSurahNumber;
 
   const setSortBy = onSortByChange ?? setInternalSortBy;
   const setSortDir = onSortDirChange ?? setInternalSortDir;
   const setRevelationFilter = onRevelationFilterChange ?? setInternalRevFilter;
   const setSearchText = onSearchTextChange ?? setInternalSearchText;
+  const setQuickSurahNumber = onQuickSurahNumberChange ?? setInternalQuickSurahNumber;
 
   const primeSurahs = useMemo(() => extractPrimeSurahs(index), [index]);
 

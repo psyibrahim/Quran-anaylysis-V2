@@ -37,6 +37,7 @@ import { ChartMidpointMarker } from './ChartMidpointMarker';
 import { ResearchCard } from './ui/ResearchCard';
 import { SegmentedControl, SegmentOption } from './ui/SegmentedControl';
 import { SearchField } from './ui/SearchField';
+import type { LettersCumulativeExportSnapshot } from '../export/phase11Adapters';
 
 // Tooltip synchronizer components that propagate active chart touch & mouse positions to the state
 const MushafTooltipSync = React.memo(({ active, payload, label, onSync }: any) => {
@@ -87,12 +88,14 @@ interface CumulativeLetterDistributionProps {
   surahs: SurahData[];
   letterStats: LetterStatsData;
   onSelectSurah?: (surah: SurahData) => void;
+  onExportStateChange?: (snapshot: LettersCumulativeExportSnapshot) => void;
 }
 
 export const CumulativeLetterDistribution: React.FC<CumulativeLetterDistributionProps> = ({
   surahs,
   letterStats,
-  onSelectSurah
+  onSelectSurah,
+  onExportStateChange
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
@@ -532,6 +535,90 @@ export const CumulativeLetterDistribution: React.FC<CumulativeLetterDistribution
       };
     });
   }, [activeSurahs, activeLetters]);
+
+  // Emit exact live cumulative/Pareto/accumulation snapshot for unified ExportMenu
+  useEffect(() => {
+    if (!onExportStateChange) return;
+    onExportStateChange({
+      chartMode,
+      metricMode,
+      orderMode,
+      activeSurahs: activeSurahs.map(s => ({
+        number: s.number,
+        name: s.name,
+        revelationType: s.revelationType,
+        totalChars: s.totalChars,
+      })),
+      activeLetters,
+      cumulativeAlphabetData,
+      concentrationStats: concentrationStats.map(st => {
+        const totalLetters =
+          activeLetters.reduce((acc, l) => acc + (st.surah.letters?.plainCounts?.[l] || 0), 0) ||
+          st.surah.letters?.totalLettersPlain ||
+          st.surah.totalChars ||
+          0;
+        return {
+          surahNumber: st.surah.number,
+          surahName: st.surah.name,
+          totalLetters,
+          distinctCount: st.distinctCount,
+          p50Letters: st.p50Letters,
+          p50Chars: st.p50Chars,
+          p80Letters: st.p80Letters,
+          p80Chars: st.p80Chars,
+        };
+      }),
+      accumulationLetter,
+      accumulationLetterName: letterStats?.letterNames?.[accumulationLetter] || accumulationLetter,
+      accumulationLetterSummary,
+      midpointSurah: midpointSurah
+        ? {
+            number: midpointSurah.number,
+            rawName: midpointSurah.rawName,
+            cumulativeTotal: midpointSurah.cumulativeTotal,
+          }
+        : null,
+      mushafAccumulationData: mushafAccumulationData.map(d => ({
+        number: d.number,
+        rawName: d.rawName,
+        type: d.type,
+        countInSurah: d.countInSurah,
+        pctInSurah: d.pctInSurah,
+        cumulativeTotal: d.cumulativeTotal,
+      })),
+      filteredMushafSurahs: filteredMushafSurahs.map(d => ({
+        number: d.number,
+        rawName: d.rawName,
+        type: d.type,
+        countInSurah: d.countInSurah,
+        pctInSurah: d.pctInSurah,
+        cumulativeTotal: d.cumulativeTotal,
+      })),
+      surahSearchQuery,
+      surahCategoryFilter,
+      inspectedSurahNumber,
+      inspectedRankIndex,
+    });
+  }, [
+    onExportStateChange,
+    chartMode,
+    metricMode,
+    orderMode,
+    activeSurahs,
+    activeLetters,
+    cumulativeAlphabetData,
+    concentrationStats,
+    accumulationLetter,
+    letterStats,
+    accumulationLetterSummary,
+    midpointSurah,
+    mushafAccumulationData,
+    filteredMushafSurahs,
+    surahSearchQuery,
+    surahCategoryFilter,
+    inspectedSurahNumber,
+    inspectedRankIndex,
+  ]);
 
   // Sync callbacks
   const handleSyncSurah = useCallback((num: number) => {

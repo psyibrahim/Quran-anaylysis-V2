@@ -26,6 +26,7 @@ import { ARABIC_LETTER_NAMES, ARABIC_LETTERS, ABJAD_HAWWAZ_LETTERS, formatSurahN
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
 import { getTerminalCategories } from '../utils/statisticalStandardsEngine';
 import { COMPARATOR_PALETTE, ComparatorPaletteEntry } from '../utils/comparatorHelpers';
+import type { LettersComparatorExportSnapshot } from '../export/phase11Adapters';
 
 export interface LetterComparisonBarChartProps {
   surahs: SurahData[];
@@ -42,6 +43,7 @@ export interface LetterComparisonBarChartProps {
   paletteA?: ComparatorPaletteEntry;
   paletteB?: ComparatorPaletteEntry;
   hideSurahSelectors?: boolean;
+  onExportStateChange?: (snapshot: LettersComparatorExportSnapshot) => void;
 }
 
 export type ComparisonMetric = 'percentage' | 'count' | 'difference';
@@ -84,7 +86,8 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
   paletteB,
   hideSurahSelectors = false,
   onSelectSurah,
-  onOpenInReader
+  onOpenInReader,
+  onExportStateChange
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
@@ -292,6 +295,86 @@ export const LetterComparisonBarChart: React.FC<LetterComparisonBarChartProps> =
       sharedAbsent
     };
   }, [comparisonData]);
+
+  // Emit exact live comparison snapshot for unified ExportMenu
+  useEffect(() => {
+    if (!onExportStateChange || !surahA || !surahB) return;
+    onExportStateChange({
+      surahA: {
+        number: surahA.number,
+        name: surahA.name,
+        revelationType: surahA.revelationType,
+        totalAyahs: surahA.totalAyahs,
+        totalWords: surahA.totalWords,
+        totalChars: surahA.totalChars,
+      },
+      surahB: {
+        number: surahB.number,
+        name: surahB.name,
+        revelationType: surahB.revelationType,
+        totalAyahs: surahB.totalAyahs,
+        totalWords: surahB.totalWords,
+        totalChars: surahB.totalChars,
+      },
+      metric,
+      sortOrder,
+      similarityScore,
+      lettersCount: letters.length,
+      rows: comparisonData.map(d => ({
+        letter: d.letter,
+        letterName: d.letterName,
+        countA: d.countA,
+        pctA: d.pctA,
+        countB: d.countB,
+        pctB: d.pctB,
+        countDiff: d.countDiff,
+        pctDiff: d.pctDiff,
+        absPctDiff: d.absPctDiff,
+        favorsSurahA: d.favorsSurahA,
+        favorsSurahB: d.favorsSurahB,
+        isEqual: d.isEqual,
+      })),
+      highlights: statsHighlights
+        ? {
+            topA: statsHighlights.topA
+              ? {
+                  letter: statsHighlights.topA.letter,
+                  letterName: statsHighlights.topA.letterName,
+                  countA: statsHighlights.topA.countA,
+                  pctA: statsHighlights.topA.pctA,
+                  countB: statsHighlights.topA.countB,
+                  pctB: statsHighlights.topA.pctB,
+                  countDiff: statsHighlights.topA.countDiff,
+                  pctDiff: statsHighlights.topA.pctDiff,
+                  absPctDiff: statsHighlights.topA.absPctDiff,
+                  favorsSurahA: statsHighlights.topA.favorsSurahA,
+                  favorsSurahB: statsHighlights.topA.favorsSurahB,
+                  isEqual: statsHighlights.topA.isEqual,
+                }
+              : null,
+            topB: statsHighlights.topB
+              ? {
+                  letter: statsHighlights.topB.letter,
+                  letterName: statsHighlights.topB.letterName,
+                  countA: statsHighlights.topB.countA,
+                  pctA: statsHighlights.topB.pctA,
+                  countB: statsHighlights.topB.countB,
+                  pctB: statsHighlights.topB.pctB,
+                  countDiff: statsHighlights.topB.countDiff,
+                  pctDiff: statsHighlights.topB.pctDiff,
+                  absPctDiff: statsHighlights.topB.absPctDiff,
+                  favorsSurahA: statsHighlights.topB.favorsSurahA,
+                  favorsSurahB: statsHighlights.topB.favorsSurahB,
+                  isEqual: statsHighlights.topB.isEqual,
+                }
+              : null,
+            absentInA: statsHighlights.absentInA,
+            absentInB: statsHighlights.absentInB,
+            sharedAbsent: statsHighlights.sharedAbsent,
+          }
+        : null,
+    });
+  }, [onExportStateChange, surahA, surahB, metric, sortOrder, similarityScore, letters.length, comparisonData, statsHighlights]);
 
   // Custom Tooltip for Clustered Bar Chart
   const CustomChartTooltip = ({ active, payload }: any) => {

@@ -11,11 +11,26 @@ import {
 } from 'lucide-react';
 import { useQuranCorpus } from '../../context/QuranCorpusContext';
 import { useStatisticalStandards } from '../../context/StatisticalStandardsContext';
+import { useTheme } from '../../context/ThemeContext';
+import { getHeatmapColorByPercentage } from '../../design/heatmapPalette';
+import { getSharedSearchEngine } from '../../search';
 import { getCachedQuranicPositionIndex } from '../../utils/quranicPositionIndex';
 import {
+  assessHierarchicalRepetition,
+  assessSmallSampleSensitivity,
+  computePrimeDistribution,
   DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG,
+  describeEvaluationDenominator,
+  evaluateHypothesis,
+  evaluateNumericalRelation,
+  extractPrimeLetters,
+  extractPrimeSurahs,
+  extractPrimeVerses,
+  extractPrimeWords,
+  formatHypothesisStatement,
   getPropertiesForElementKind,
   HypothesisDefinition,
+  loadSavedHypothesesDetailed,
   NumericPropertyKey,
   PrimeCoordinateMode,
   PrimeElementKind,
@@ -24,6 +39,12 @@ import {
   RelationQueryConfig,
 } from '../../utils/primePositionsEngine';
 import { formatSurahName } from '../../utils/arabic';
+import { ExportMenu } from '../export/ExportMenu';
+import {
+  buildPrimePositionsExportPayload,
+  type ExportScopeOption,
+} from '../../export';
+import { formatRelationQuestion } from './relationDescriptions';
 import { PrimeSurahsSection, SurahSortKey } from './PrimeSurahsSection';
 import { PrimeVersesSection, VersesViewMode } from './PrimeVersesSection';
 import { PrimeWordsSection, WordsViewMode } from './PrimeWordsSection';
@@ -69,8 +90,9 @@ function getSectionIcon(section: PrimeLabSection): React.ReactNode {
 export const PrimePositionsLab: React.FC<PrimePositionsLabProps> = ({
   onOpenInReader,
 }) => {
-  const { corpus, activeMeta, jumpToReaderVerse } = useQuranCorpus();
+  const { corpus, activeMeta, activeMushaf, jumpToReaderVerse } = useQuranCorpus();
   const { activeProfile } = useStatisticalStandards();
+  const { isLight } = useTheme();
 
   // Reuse the canonical cached QuranicPositionIndex directly
   const index = useMemo(
@@ -92,6 +114,7 @@ export const PrimePositionsLab: React.FC<PrimePositionsLabProps> = ({
   const [surahRevelation, setSurahRevelation] = useState<'all' | 'meccan' | 'medinan'>('all');
   const [surahSortBy, setSurahSortBy] = useState<SurahSortKey>('number');
   const [surahSortDir, setSurahSortDir] = useState<'asc' | 'desc'>('asc');
+  const [surahQuickNumber, setSurahQuickNumber] = useState<number | null>(null);
 
   // Section 2: Verses
   const [versesViewMode, setVersesViewMode] = useState<VersesViewMode>('list');
@@ -111,6 +134,10 @@ export const PrimePositionsLab: React.FC<PrimePositionsLabProps> = ({
   const [distFilter, setDistFilter] = useState<DistFilter>('all');
   const [distSortBy, setDistSortBy] = useState<DistSortKey>('surah');
   const [distSortDir, setDistSortDir] = useState<'asc' | 'desc'>('asc');
+  const [distTierFilter, setDistTierFilter] = useState<number | null>(null);
+  const [distSmallSampleThreshold, setDistSmallSampleThreshold] = useState<number>(
+    DEFAULT_SMALL_SAMPLE_THRESHOLD_CONFIG.threshold
+  );
 
   // Tool B: Relations Detector (Draft + Committed preserved across navigation)
   const [relElementKind, setRelElementKind] = useState<PrimeElementKind>('word');
@@ -237,6 +264,565 @@ export const PrimePositionsLab: React.FC<PrimePositionsLabProps> = ({
     hypDraft.coordinateMode,
   ]);
 
+  const exportMushafMeta = useMemo(
+    () => ({
+      id: activeMushaf,
+      name: activeMeta.canonicalName || activeMeta.name,
+      riwayah: activeMeta.riwayah,
+    }),
+    [activeMushaf, activeMeta.canonicalName, activeMeta.name, activeMeta.riwayah]
+  );
+
+  const exportStandardMeta = useMemo(
+    () => ({
+      id: activeProfile.id,
+      name: activeProfile.name,
+      hash: activeProfile.hash,
+    }),
+    [activeProfile.id, activeProfile.name, activeProfile.hash]
+  );
+
+  const surahNameLookup = useMemo(
+    () => (num: number) => {
+      const b = index.getSurahBounds(num);
+      return b ? formatSurahName(b.surahName) : `السورة ${num}`;
+    },
+    [index]
+  );
+
+  const exportScopes = useMemo<ExportScopeOption[]>(() => {
+    const baseCommon = {
+      activeSection,
+      mushaf: exportMushafMeta,
+      statisticalStandard: exportStandardMeta,
+      index,
+    };
+
+    if (activeSection === 'surahs') {
+      const allItems = extractPrimeSurahs(index);
+      const q = surahSearch.trim();
+      const engine = q && !/^\d+$/.test(q) ? getSharedSearchEngine() : null;
+      const mult = surahSortDir === 'asc' ? 1 : -1;
+      const filteredItems = allItems
+        .filter((item) => {
+          if (surahQuickNumber !== null && item.surahNumber !== surahQuickNumber) return false;
+          if (surahRevelation === 'meccan' && !item.bounds.isMeccan) return false;
+          if (surahRevelation === 'medinan' && item.bounds.isMeccan) return false;
+          if (q) {
+            if (/^\d+$/.test(q)) {
+              if (String(item.surahNumber) !== q) return false;
+            } else if (engine) {
+              const cleanName = formatSurahName(item.bounds.surahName);
+              if (
+                !engine.isTextMatch(cleanName, surahSearch, { mode: 'orthographic', dotlessSearch: false }) &&
+                !engine.isTextMatch(item.bounds.surahName, surahSearch, { mode: 'orthographic', dotlessSearch: false })
+              ) {
+                return false;
+              }
+            }
+          }
+          return true;
+        })
+        .sort((a, b) => {
+          switch (surahSortBy) {
+            case 'verses':
+              return (a.bounds.totalVerses - b.bounds.totalVerses) * mult;
+            case 'words':
+              return (a.bounds.totalWords - b.bounds.totalWords) * mult;
+            case 'chars':
+              return (a.bounds.totalChars - b.bounds.totalChars) * mult;
+            default:
+              return (a.surahNumber - b.surahNumber) * mult;
+          }
+        });
+
+      const hasFilter =
+        surahQuickNumber !== null || surahRevelation !== 'all' || Boolean(q) || surahSortBy !== 'number' || surahSortDir !== 'asc';
+      const state = {
+        allItems,
+        filteredItems,
+        searchText: surahSearch,
+        revelationFilter: surahRevelation,
+        quickSurahNumber: surahQuickNumber,
+        sortBy: surahSortBy,
+        sortDir: surahSortDir,
+      };
+      const scopes: ExportScopeOption[] = [];
+      if (hasFilter) {
+        scopes.push({
+          scope: 'filtered',
+          label: `السور الأولية المصفّاة (${filteredItems.length})`,
+          count: filteredItems.length,
+          totalAvailableCount: allItems.length,
+          disabled: filteredItems.length === 0,
+          buildPayload: () =>
+            buildPrimePositionsExportPayload({ ...baseCommon, scope: 'filtered', surahsState: state }),
+        });
+      }
+      scopes.push({
+        scope: 'all',
+        label: `جميع السور الأولية (${allItems.length})`,
+        count: allItems.length,
+        totalAvailableCount: allItems.length,
+        buildPayload: () =>
+          buildPrimePositionsExportPayload({ ...baseCommon, scope: 'all', surahsState: state }),
+      });
+      return scopes;
+    }
+
+    if (activeSection === 'verses') {
+      const allItems = extractPrimeVerses(index, sharedScope, sharedCoordinateMode, sharedSurahNumber);
+      const q = versesFilter.trim();
+      const filteredItems = !q
+        ? allItems
+        : /^\d+$/.test(q)
+          ? allItems.filter((it) => {
+              const n = parseInt(q, 10);
+              return (
+                it.localPosition === n ||
+                it.globalPosition === n ||
+                it.verse.verseNumberInSurah === n ||
+                it.verse.surahNumber === n
+              );
+            })
+          : (() => {
+              const engine = getSharedSearchEngine();
+              return allItems.filter(
+                (it) =>
+                  engine.isTextMatch(it.verse.textUthmani, versesFilter, { mode: 'orthographic', dotlessSearch: false }) ||
+                  engine.isTextMatch(formatSurahName(it.verse.surahName), versesFilter, { mode: 'orthographic', dotlessSearch: false })
+              );
+            })();
+
+      const state = {
+        scope: sharedScope,
+        surahNumber: sharedSurahNumber,
+        coordinateMode: sharedCoordinateMode,
+        viewMode: versesViewMode,
+        filterText: versesFilter,
+        allItems,
+        filteredItems,
+      };
+      const scopes: ExportScopeOption[] = [];
+      if (q) {
+        scopes.push({
+          scope: 'filtered',
+          label: `الآيات المصفّاة (${filteredItems.length})`,
+          count: filteredItems.length,
+          totalAvailableCount: allItems.length,
+          disabled: filteredItems.length === 0,
+          buildPayload: () =>
+            buildPrimePositionsExportPayload({ ...baseCommon, scope: 'filtered', versesState: state }),
+        });
+      }
+      scopes.push({
+        scope: 'all',
+        label: `جميع الآيات الأولية بالنطاق (${allItems.length})`,
+        count: allItems.length,
+        totalAvailableCount: allItems.length,
+        disabled: allItems.length === 0,
+        buildPayload: () =>
+          buildPrimePositionsExportPayload({ ...baseCommon, scope: 'all', versesState: state }),
+      });
+      return scopes;
+    }
+
+    if (activeSection === 'words') {
+      const allItems = extractPrimeWords(index, sharedScope, sharedCoordinateMode, sharedSurahNumber);
+      const q = wordsFilter.trim();
+      const filteredItems = allItems.filter((it) => {
+        if (sharedScope === 'quran' && wordsSurahFilter > 0 && it.word.surahNumber !== wordsSurahFilter) {
+          return false;
+        }
+        if (!q) return true;
+        if (/^\d+$/.test(q)) {
+          const n = parseInt(q, 10);
+          return it.localPosition === n || it.globalPosition === n || it.verse.verseNumberInSurah === n;
+        }
+        const engine = getSharedSearchEngine();
+        return (
+          engine.isTextMatch(it.word.token, wordsFilter, { mode: 'orthographic', dotlessSearch: false }) ||
+          engine.isTextMatch(it.word.normalizedText, wordsFilter, { mode: 'orthographic', dotlessSearch: false }) ||
+          engine.isTextMatch(it.word.canonicalText, wordsFilter, { mode: 'orthographic', dotlessSearch: false }) ||
+          engine.isTextMatch(formatSurahName(it.verse.surahName), wordsFilter, { mode: 'orthographic', dotlessSearch: false })
+        );
+      });
+      const hasFilter = Boolean(q) || (sharedScope === 'quran' && wordsSurahFilter > 0);
+      const state = {
+        scope: sharedScope,
+        surahNumber: sharedSurahNumber,
+        coordinateMode: sharedCoordinateMode,
+        viewMode: wordsViewMode,
+        filterText: wordsFilter,
+        surahFilter: wordsSurahFilter,
+        allItems,
+        filteredItems,
+      };
+      const scopes: ExportScopeOption[] = [];
+      if (hasFilter) {
+        scopes.push({
+          scope: 'filtered',
+          label: `الكلمات المصفّاة (${filteredItems.length})`,
+          count: filteredItems.length,
+          totalAvailableCount: allItems.length,
+          disabled: filteredItems.length === 0,
+          buildPayload: () =>
+            buildPrimePositionsExportPayload({ ...baseCommon, scope: 'filtered', wordsState: state }),
+        });
+      }
+      scopes.push({
+        scope: 'all',
+        label: `جميع الكلمات الأولية بالنطاق (${allItems.length})`,
+        count: allItems.length,
+        totalAvailableCount: allItems.length,
+        disabled: allItems.length === 0,
+        buildPayload: () =>
+          buildPrimePositionsExportPayload({ ...baseCommon, scope: 'all', wordsState: state }),
+      });
+      return scopes;
+    }
+
+    if (activeSection === 'letters') {
+      const allItems = extractPrimeLetters(index, sharedScope, sharedCoordinateMode, sharedSurahNumber);
+      const q = lettersFilter.trim();
+      const engine = q && !/^\d+$/.test(q) ? getSharedSearchEngine() : null;
+      const filteredItems = allItems.filter((it) => {
+        if (lettersCanonical !== 'all' && it.letter.canonical !== lettersCanonical) return false;
+        if (!q) return true;
+        if (/^\d+$/.test(q)) {
+          const n = parseInt(q, 10);
+          return it.localPosition === n || it.globalPosition === n || it.verse.verseNumberInSurah === n;
+        }
+        if (!engine) return true;
+        return (
+          engine.isTextMatch(it.letter.grapheme, lettersFilter, { mode: 'orthographic', dotlessSearch: false }) ||
+          engine.isTextMatch(it.letter.canonical, lettersFilter, { mode: 'orthographic', dotlessSearch: false }) ||
+          engine.isTextMatch(it.letter.letterName, lettersFilter, { mode: 'orthographic', dotlessSearch: false }) ||
+          engine.isTextMatch(it.word.token, lettersFilter, { mode: 'orthographic', dotlessSearch: false }) ||
+          engine.isTextMatch(formatSurahName(it.verse.surahName), lettersFilter, { mode: 'orthographic', dotlessSearch: false })
+        );
+      });
+      const hasFilter = lettersCanonical !== 'all' || Boolean(q);
+      const state = {
+        scope: sharedScope,
+        surahNumber: sharedSurahNumber,
+        coordinateMode: sharedCoordinateMode,
+        selectedCanonical: lettersCanonical,
+        filterText: lettersFilter,
+        allItems,
+        filteredItems,
+      };
+      const scopes: ExportScopeOption[] = [];
+      if (hasFilter) {
+        scopes.push({
+          scope: 'filtered',
+          label: `الوحدات الحرفية المصفّاة (${filteredItems.length})`,
+          count: filteredItems.length,
+          totalAvailableCount: allItems.length,
+          disabled: filteredItems.length === 0,
+          buildPayload: () =>
+            buildPrimePositionsExportPayload({ ...baseCommon, scope: 'filtered', lettersState: state }),
+        });
+      }
+      scopes.push({
+        scope: 'all',
+        label: `جميع الوحدات الحرفية بالنطاق (${allItems.length})`,
+        count: allItems.length,
+        totalAvailableCount: allItems.length,
+        disabled: allItems.length === 0,
+        buildPayload: () =>
+          buildPrimePositionsExportPayload({ ...baseCommon, scope: 'all', lettersState: state }),
+      });
+      return scopes;
+    }
+
+    if (activeSection === 'distribution') {
+      const summary = computePrimeDistribution(index, distElementKind, sharedCoordinateMode);
+      const mult = distSortDir === 'asc' ? 1 : -1;
+      const filteredRows = [...summary.rows]
+        .filter((r) => {
+          if (distFilter === 'prime-surahs' && !r.isSurahNumberPrime) return false;
+          if (distFilter === 'meccan' && !r.isMeccan) return false;
+          if (distFilter === 'medinan' && r.isMeccan) return false;
+          if (distTierFilter !== null) {
+            if (getHeatmapColorByPercentage(r.percentage, isLight).level !== distTierFilter) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => {
+          switch (distSortBy) {
+            case 'count':
+              return (a.primeCount - b.primeCount) * mult;
+            case 'percentage':
+              return (a.percentage - b.percentage) * mult;
+            case 'total':
+              return (a.totalInSurah - b.totalInSurah) * mult;
+            default:
+              return (a.surahNumber - b.surahNumber) * mult;
+          }
+        });
+      const hasFilter = distFilter !== 'all' || distTierFilter !== null || distSortBy !== 'surah' || distSortDir !== 'asc';
+      const state = {
+        elementKind: distElementKind,
+        coordinateMode: sharedCoordinateMode,
+        filterMode: distFilter,
+        tierFilter: distTierFilter,
+        resolveTierLevel: (pct: number) => getHeatmapColorByPercentage(pct, isLight).level,
+        sortBy: distSortBy,
+        sortDir: distSortDir,
+        smallSampleThreshold: distSmallSampleThreshold,
+        summary,
+        filteredRows,
+      };
+      const scopes: ExportScopeOption[] = [];
+      if (hasFilter) {
+        scopes.push({
+          scope: 'filtered',
+          label: `السور المصفّاة في التوزيع (${filteredRows.length})`,
+          count: filteredRows.length,
+          totalAvailableCount: summary.rows.length,
+          disabled: filteredRows.length === 0,
+          buildPayload: () =>
+            buildPrimePositionsExportPayload({ ...baseCommon, scope: 'filtered', distributionState: state }),
+        });
+      }
+      scopes.push({
+        scope: 'all',
+        label: `جميع السور في خريطة التوزيع (${summary.rows.length})`,
+        count: summary.rows.length,
+        totalAvailableCount: summary.rows.length,
+        buildPayload: () =>
+          buildPrimePositionsExportPayload({ ...baseCommon, scope: 'all', distributionState: state }),
+      });
+      return scopes;
+    }
+
+    if (activeSection === 'relations') {
+      const quickCounts = evaluateNumericalRelation(index, relCommittedConfig, { collectBucket: 'none' });
+      const activeTabCount =
+        relResultTab === 'matched' ? quickCounts.matchedCount : quickCounts.unmatchedCount;
+      const draftConfig: RelationQueryConfig = {
+        elementKind: relElementKind,
+        scope: relScope,
+        surahNumber: relScope === 'surah' ? relSurahNumber : undefined,
+        coordinateMode: relCoordinateMode,
+        onlyPrimePositioned: relOnlyPrime,
+        propertyA: relPropertyA,
+        propertyB: relPropertyB,
+        operator: relOperator,
+      };
+      const hasPendingDraftChanges =
+        draftConfig.elementKind !== relCommittedConfig.elementKind ||
+        draftConfig.scope !== relCommittedConfig.scope ||
+        (draftConfig.surahNumber ?? 1) !== (relCommittedConfig.surahNumber ?? 1) ||
+        draftConfig.coordinateMode !== relCommittedConfig.coordinateMode ||
+        draftConfig.onlyPrimePositioned !== relCommittedConfig.onlyPrimePositioned ||
+        draftConfig.propertyA !== relCommittedConfig.propertyA ||
+        draftConfig.propertyB !== relCommittedConfig.propertyB ||
+        draftConfig.operator !== relCommittedConfig.operator;
+
+      const buildRelations = (scope: 'filtered' | 'all') => () => {
+        const evaluation = evaluateNumericalRelation(index, relCommittedConfig, {
+          collectBucket: 'all',
+          includeContextSnippet: true,
+          includeBaselineComparison: true,
+        });
+        const formulation = formatRelationQuestion(relCommittedConfig, surahNameLookup);
+        const denominator = describeEvaluationDenominator({
+          onlyPrimePositioned: relCommittedConfig.onlyPrimePositioned,
+          totalCount: evaluation.totalCount,
+          matchedCount: evaluation.matchedCount,
+          rate: evaluation.matchPercentage,
+        });
+        const smallSampleAssessments = [
+          assessSmallSampleSensitivity(evaluation.totalCount, relSmallSampleThreshold, 'المجموعة المفحوصة'),
+          ...(evaluation.baselineComparison
+            ? [
+                assessSmallSampleSensitivity(
+                  evaluation.baselineComparison.primeGroup.totalCount,
+                  relSmallSampleThreshold,
+                  'المواضع الأولية'
+                ),
+                assessSmallSampleSensitivity(
+                  evaluation.baselineComparison.nonPrimeGroup.totalCount,
+                  relSmallSampleThreshold,
+                  'المواضع غير الأولية'
+                ),
+              ]
+            : []),
+        ];
+        const hierarchyAssessment = assessHierarchicalRepetition(relCommittedConfig.elementKind, [
+          relCommittedConfig.propertyA,
+          relCommittedConfig.propertyB,
+        ]);
+
+        return buildPrimePositionsExportPayload({
+          ...baseCommon,
+          scope,
+          relationsState: {
+            draftConfig,
+            committedConfig: relCommittedConfig,
+            hasPendingDraftChanges,
+            resultTab: relResultTab,
+            showBaselineComparison: relShowBaselineComparison,
+            smallSampleThreshold: relSmallSampleThreshold,
+            formulationSentence: formulation.fullSentence,
+            mathFormula: formulation.mathFormula,
+            denominatorLabel: denominator.denominatorLabel,
+            evaluation,
+            baselineComparison: evaluation.baselineComparison,
+            smallSampleAssessments,
+            hierarchyAssessment,
+          },
+        });
+      };
+
+      return [
+        {
+          scope: 'filtered',
+          label:
+            relResultTab === 'matched'
+              ? `التبويب النشط: المتطابقة (${activeTabCount})`
+              : `التبويب النشط: غير المتطابقة (${activeTabCount})`,
+          description: 'يتضمن تدقيق الاستقلال المنطقي والمقارنة المرجعية منفصلين عن الحالات.',
+          count: Math.max(activeTabCount, 0),
+          totalAvailableCount: quickCounts.totalCount,
+          disabled: quickCounts.totalCount === 0,
+          buildPayload: buildRelations('filtered'),
+        },
+        {
+          scope: 'all',
+          label: `كامل نتائج العلاقة (${quickCounts.totalCount})`,
+          description: 'يصدّر المتطابقة وغير المتطابقة والتدقيق المنطقي وخط الأساس في أوراق منفصلة.',
+          count: quickCounts.totalCount,
+          totalAvailableCount: quickCounts.totalCount,
+          disabled: quickCounts.totalCount === 0,
+          buildPayload: buildRelations('all'),
+        },
+      ];
+    }
+
+    // activeSection === 'hypotheses'
+    const quickHyp = evaluateHypothesis(index, hypCommitted, { collectBucket: 'none' });
+    const activeCaseCount = hypCaseTab === 'matched' ? quickHyp.matchedCount : quickHyp.failedCount;
+    const hasPendingDraftChanges = JSON.stringify(hypDraft) !== JSON.stringify(hypCommitted);
+
+    const buildHypotheses = (scope: 'filtered' | 'all') => () => {
+      const evaluation = evaluateHypothesis(index, hypCommitted, {
+        collectBucket: 'all',
+        includeContextSnippet: true,
+        includeBaselineComparison: true,
+      });
+      const statementText = formatHypothesisStatement(hypCommitted, surahNameLookup);
+      const denominator = describeEvaluationDenominator({
+        onlyPrimePositioned: hypCommitted.onlyPrimePositioned,
+        totalCount: evaluation.totalEvaluated,
+        matchedCount: evaluation.matchedCount,
+        rate: evaluation.matchRate,
+      });
+      const smallSampleAssessment = assessSmallSampleSensitivity(
+        evaluation.totalEvaluated,
+        hypSmallSampleThreshold,
+        'مجتمع الفرضية'
+      );
+      const propKeys = hypCommitted.conditions.flatMap((c) =>
+        c.targetProperty ? [c.property, c.targetProperty] : [c.property]
+      );
+      const hierarchyAssessment = assessHierarchicalRepetition(hypCommitted.elementKind, propKeys);
+      const savedReport = loadSavedHypothesesDetailed();
+
+      return buildPrimePositionsExportPayload({
+        ...baseCommon,
+        scope,
+        hypothesesState: {
+          draft: hypDraft,
+          committed: hypCommitted,
+          hasPendingDraftChanges,
+          caseTab: hypCaseTab,
+          showBaselineComparison: hypShowBaselineComparison,
+          smallSampleThreshold: hypSmallSampleThreshold,
+          statementText,
+          denominatorLabel: denominator.denominatorLabel,
+          evaluation,
+          baselineComparison: evaluation.baselineComparison,
+          smallSampleAssessment,
+          hierarchyAssessment,
+          savedHypotheses: savedReport.entries,
+          savedLoadNotice: savedReport.errorMessage ?? null,
+        },
+      });
+    };
+
+    return [
+      {
+        scope: 'filtered',
+        label:
+          hypCaseTab === 'matched'
+            ? `التبويب النشط: المحققة (${activeCaseCount})`
+            : `التبويب النشط: المخالفة (${activeCaseCount})`,
+        description: 'يفصل الفرضيات المستقلة عن الدائرية والتحصيلية ويضم الشروط والتدقيق والمحفوظات.',
+        count: Math.max(activeCaseCount, 0),
+        totalAvailableCount: quickHyp.totalEvaluated,
+        disabled: quickHyp.totalEvaluated === 0,
+        buildPayload: buildHypotheses('filtered'),
+      },
+      {
+        scope: 'all',
+        label: `كامل نتائج الفرضية والمحفوظات (${quickHyp.totalEvaluated})`,
+        description: 'يصدّر المحققة والمخالفة والشروط والتدقيق وخط الأساس والمحفوظات مفصولة حسب الاستقلال.',
+        count: quickHyp.totalEvaluated,
+        totalAvailableCount: quickHyp.totalEvaluated,
+        disabled: quickHyp.totalEvaluated === 0,
+        buildPayload: buildHypotheses('all'),
+      },
+    ];
+  }, [
+    activeSection,
+    exportMushafMeta,
+    exportStandardMeta,
+    index,
+    isLight,
+    surahNameLookup,
+    surahSearch,
+    surahRevelation,
+    surahSortBy,
+    surahSortDir,
+    surahQuickNumber,
+    sharedScope,
+    sharedSurahNumber,
+    sharedCoordinateMode,
+    versesViewMode,
+    versesFilter,
+    wordsViewMode,
+    wordsFilter,
+    wordsSurahFilter,
+    lettersCanonical,
+    lettersFilter,
+    distElementKind,
+    distFilter,
+    distSortBy,
+    distSortDir,
+    distTierFilter,
+    distSmallSampleThreshold,
+    relElementKind,
+    relScope,
+    relSurahNumber,
+    relCoordinateMode,
+    relOnlyPrime,
+    relPropertyA,
+    relPropertyB,
+    relOperator,
+    relCommittedConfig,
+    relResultTab,
+    relShowBaselineComparison,
+    relSmallSampleThreshold,
+    hypDraft,
+    hypCommitted,
+    hypCaseTab,
+    hypShowBaselineComparison,
+    hypSmallSampleThreshold,
+  ]);
+
   return (
     <div
       className="space-y-4 text-[#0F1419] dark:text-[#F4F0E7] select-text w-full max-w-full min-w-0"
@@ -285,6 +871,7 @@ export const PrimePositionsLab: React.FC<PrimePositionsLabProps> = ({
             >
               {activeMeta.name} · <span className="font-mono">{activeProfile.hash}</span>
             </span>
+            <ExportMenu scopes={exportScopes} variant="secondary" size="sm" />
           </div>
         </div>
 
@@ -333,6 +920,8 @@ export const PrimePositionsLab: React.FC<PrimePositionsLabProps> = ({
             onRevelationFilterChange={setSurahRevelation}
             searchText={surahSearch}
             onSearchTextChange={setSurahSearch}
+            quickSurahNumber={surahQuickNumber}
+            onQuickSurahNumberChange={setSurahQuickNumber}
           />
         )}
 
@@ -404,6 +993,10 @@ export const PrimePositionsLab: React.FC<PrimePositionsLabProps> = ({
             onSortByChange={setDistSortBy}
             sortDir={distSortDir}
             onSortDirChange={setDistSortDir}
+            tierFilter={distTierFilter}
+            onTierFilterChange={setDistTierFilter}
+            smallSampleThreshold={distSmallSampleThreshold}
+            onSmallSampleThresholdChange={setDistSmallSampleThreshold}
           />
         )}
 

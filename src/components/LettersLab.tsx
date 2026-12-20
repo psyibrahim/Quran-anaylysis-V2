@@ -31,10 +31,14 @@ import { LetterComparisonBarChart } from './LetterComparisonBarChart';
 import { DiacriticsLab } from './DiacriticsLab';
 import { ExportMenu } from './export/ExportMenu';
 import {
+  buildLettersComparatorExportPayload,
+  buildLettersCumulativeExportPayload,
   buildLettersExtremesExportPayload,
   buildLettersHeatmapExportPayload,
   type ExportScopeOption,
   type LetterExtremeStatItem,
+  type LettersComparatorExportSnapshot,
+  type LettersCumulativeExportSnapshot,
 } from '../export';
 import { formatSurahName, NOORANI_LETTERS_SET, formatStatValue } from '../utils/arabic';
 import { getSharedSearchEngine, parseSearchQuery } from '../search';
@@ -97,6 +101,8 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
   const [alphabetTierFilter, setAlphabetTierFilter] = useState<number | null>(null);
   const [showAhzabComparison, setShowAhzabComparison] = useState<boolean>(false);
   const [selectedHizbIndex, setSelectedHizbIndex] = useState<number>(1);
+  const [comparatorExportState, setComparatorExportState] = useState<LettersComparatorExportSnapshot | null>(null);
+  const [cumulativeExportState, setCumulativeExportState] = useState<LettersCumulativeExportSnapshot | null>(null);
 
   const [rankingModalLetter, setRankingModalLetter] = useState<string | null>(null);
 
@@ -630,30 +636,89 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
       return list;
     }
 
-    // Comparator & Cumulative tabs: honestly export the full 114-surah letters matrix under active standard & mushaf
-    return [
-      {
-        scope: 'all',
-        label: `مصفوفة الحروف الكاملة (${surahs.length}×${sortedLetters.length})`,
-        count: surahs.length,
-        totalAvailableCount: surahs.length,
-        buildPayload: () =>
-          buildLettersHeatmapExportPayload({
-            surahs,
-            totalAvailableCount: surahs.length,
-            scope: 'all',
-            letters: sortedLetters,
-            letterNames: mergedLetterNames,
-            metric: heatmapMetric,
-            mushaf: exportMushafMeta,
-            statisticalStandard: exportStandardMeta,
-            revelationFilter: 'all',
-            sortLetter: null,
-            alphabetSortOrder: alphabetSortLabel,
-            subView: `${activeSubTab}-matrix`,
-          }),
-      },
-    ];
+    // Comparator tab: export the exact live two-surah comparison chart, differences, cosine similarity & highlights
+    if (activeSubTab === 'comparator') {
+      if (!comparatorExportState) return [];
+      const labelA = formatSurahName(comparatorExportState.surahA.name);
+      const labelB = formatSurahName(comparatorExportState.surahB.name);
+      return [
+        {
+          scope: 'all',
+          label: `مقارنة ${labelA} مقابل ${labelB} (${comparatorExportState.rows.length} فئة)`,
+          count: comparatorExportState.rows.length,
+          totalAvailableCount: comparatorExportState.rows.length,
+          description: 'يصدّر ملخص السورتين، مقارنة تكرار ونسب وفروق الحروف، تشابه جيب التمام، وأبرز الفروقات والغيابات.',
+          buildPayload: () =>
+            buildLettersComparatorExportPayload({
+              snapshot: comparatorExportState,
+              mushaf: exportMushafMeta,
+              statisticalStandard: exportStandardMeta,
+            }),
+        },
+      ];
+    }
+
+    // Cumulative tab: export the exact live Pareto curve/concentration OR 114-surah accumulation series
+    if (activeSubTab === 'cumulative') {
+      if (!cumulativeExportState) return [];
+      if (cumulativeExportState.chartMode === 'mushaf-accumulation') {
+        const hasAccumFilters =
+          cumulativeExportState.surahSearchQuery.trim().length > 0 ||
+          cumulativeExportState.surahCategoryFilter !== 'all';
+        const list: ExportScopeOption[] = [];
+        if (hasAccumFilters) {
+          list.push({
+            scope: 'filtered',
+            label: `السور المصفّاة لتراكم حرف «${cumulativeExportState.accumulationLetter}» (${cumulativeExportState.filteredMushafSurahs.length})`,
+            count: cumulativeExportState.filteredMushafSurahs.length,
+            totalAvailableCount: cumulativeExportState.mushafAccumulationData.length,
+            description: 'يحترم البحث وتصفية فئة السور النشطة مع حفظ المجموع التراكمي الكلي.',
+            buildPayload: () =>
+              buildLettersCumulativeExportPayload({
+                snapshot: cumulativeExportState,
+                scope: 'filtered',
+                mushaf: exportMushafMeta,
+                statisticalStandard: exportStandardMeta,
+              }),
+          });
+        }
+        list.push({
+          scope: 'all',
+          label: `تراكم حرف «${cumulativeExportState.accumulationLetter}» عبر ${cumulativeExportState.mushafAccumulationData.length} سورة`,
+          count: cumulativeExportState.mushafAccumulationData.length,
+          totalAvailableCount: cumulativeExportState.mushafAccumulationData.length,
+          description: 'يصدّر ملخص التراكم الكلي وسورة المنتصف (50%) وسلسلة السور الـ 114 كاملة.',
+          buildPayload: () =>
+            buildLettersCumulativeExportPayload({
+              snapshot: cumulativeExportState,
+              scope: 'all',
+              mushaf: exportMushafMeta,
+              statisticalStandard: exportStandardMeta,
+            }),
+        });
+        return list;
+      }
+
+      const curveLen = cumulativeExportState.cumulativeAlphabetData.length;
+      return [
+        {
+          scope: 'all',
+          label: `منحنى التراكم وباريتو (${curveLen} رتبة · ${cumulativeExportState.activeSurahs.length} ${cumulativeExportState.activeSurahs.length === 1 ? 'سورة' : 'سور'})`,
+          count: curveLen,
+          totalAvailableCount: curveLen,
+          description: 'يصدّر مؤشرات التركز (P50/P80) وسلسلة المنحنى التراكمي الفعلية بنفس الترتيب والمقياس النشطين.',
+          buildPayload: () =>
+            buildLettersCumulativeExportPayload({
+              snapshot: cumulativeExportState,
+              scope: 'all',
+              mushaf: exportMushafMeta,
+              statisticalStandard: exportStandardMeta,
+            }),
+        },
+      ];
+    }
+
+    return [];
   }, [
     activeSubTab,
     dynamicLetterStats,
@@ -676,7 +741,16 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
     heatmapSortLetter,
     hasHeatmapFilters,
     heatmapSurahs,
+    comparatorExportState,
+    cumulativeExportState,
   ]);
+
+  const hasCumulativeAccumFilters = Boolean(
+    cumulativeExportState &&
+      cumulativeExportState.chartMode === 'mushaf-accumulation' &&
+      (cumulativeExportState.surahSearchQuery.trim().length > 0 ||
+        cumulativeExportState.surahCategoryFilter !== 'all')
+  );
 
   const exportDefaultScope: ExportScopeOption['scope'] =
     activeSubTab === 'alphabet'
@@ -687,6 +761,8 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
       ? hasHeatmapFilters
         ? 'filtered'
         : 'all'
+      : activeSubTab === 'cumulative' && hasCumulativeAccumFilters
+      ? 'filtered'
       : 'all';
 
   const exportButtonLabel =
@@ -694,11 +770,25 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
       ? `تصدير القيم القصوى (${(hasAlphabetFilters ? filteredAlphabetLetters : sortedLetters).length})`
       : activeSubTab === 'heatmap'
       ? `تصدير المصفوفة (${(hasHeatmapFilters ? heatmapSurahs : surahs).length}×${sortedLetters.length})`
+      : activeSubTab === 'comparator'
+      ? comparatorExportState
+        ? `تصدير المقارنة (${comparatorExportState.rows.length} فئة)`
+        : 'تصدير المقارنة'
+      : activeSubTab === 'cumulative'
+      ? cumulativeExportState?.chartMode === 'mushaf-accumulation'
+        ? `تصدير تراكم «${cumulativeExportState.accumulationLetter}»`
+        : 'تصدير منحنى التراكم'
       : 'تصدير مصفوفة الحروف';
 
   const exportFileName =
     activeSubTab === 'alphabet'
       ? `القيم_القصوى_للحروف_${activeMushaf}_${activeProfile.id}`
+      : activeSubTab === 'comparator' && comparatorExportState
+      ? `مقارنة_حروف_${comparatorExportState.surahA.number}_${comparatorExportState.surahB.number}_${activeMushaf}_${activeProfile.id}`
+      : activeSubTab === 'cumulative' && cumulativeExportState
+      ? cumulativeExportState.chartMode === 'mushaf-accumulation'
+        ? `تراكم_حرف_${cumulativeExportState.accumulationLetter}_${activeMushaf}_${activeProfile.id}`
+        : `منحنى_التراكم_وباريتو_${activeMushaf}_${activeProfile.id}`
       : `مصفوفة_الحروف_${activeMushaf}_${activeProfile.id}`;
 
   // Single-hue sequential teal scale matching scholarly research instrument guidelines
@@ -1064,6 +1154,7 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
           letterStats={letterStats}
           onSelectSurah={onSelectSurah}
           onOpenInReader={onOpenInReader}
+          onExportStateChange={setComparatorExportState}
         />
       )}
 
@@ -2328,6 +2419,7 @@ const LettersLabComponent: React.FC<LettersLabProps> = ({
           surahs={surahs}
           letterStats={letterStats}
           onSelectSurah={onSelectSurah}
+          onExportStateChange={setCumulativeExportState}
         />
       )}
 

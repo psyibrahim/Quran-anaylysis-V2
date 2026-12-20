@@ -21,6 +21,7 @@ import {
   type SurahDivergenceAnalysis,
   type VerificationStatus,
 } from '../utils/mushafVerseDiff';
+import { formatSurahName } from '../utils/arabic';
 import { createExportMetadata } from './exportMetadata';
 import type {
   AnalyticsExportPayload,
@@ -527,9 +528,10 @@ export function buildMushafComparisonExportPayload(
   }
 
   // Summary table
+  const formattedSurahTitle = formatSurahName(input.surahName);
   const summaryTable: ExportSectionTable = {
     id: 'comparison_summary',
-    title: `ملخص مقارنة سورة ${input.surahName}`,
+    title: `ملخص مقارنة ${formattedSurahTitle}`,
     columns: [
       { key: 'metric', label: 'المؤشر', type: 'text', align: 'start' },
       { key: 'kufiValue', label: 'الكوفي (حفص)', type: 'number', precision: 3 },
@@ -703,7 +705,7 @@ export function buildMushafComparisonExportPayload(
 
   return {
     kind: 'comparison',
-    comparisonCriterion: `مقارنة ${input.kufiMushafName} مقابل ${input.madaniMushafName} — سورة ${input.surahName} (${input.surahNumber})`,
+    comparisonCriterion: `مقارنة ${input.kufiMushafName} مقابل ${input.madaniMushafName} — ${formattedSurahTitle} (${input.surahNumber})`,
     parties: [
       {
         id: 'kufi',
@@ -728,7 +730,7 @@ export function buildMushafComparisonExportPayload(
       labId: 'mushaf-comparison',
       labName: 'مختبر مقارنة المصحفين (الكوفي والمدني)',
       subView: `surah-${input.surahNumber}`,
-      reportTitle: `مقارنة سورة ${input.surahName} بين الكوفي (حفص) والمدني (ورش)`,
+      reportTitle: `مقارنة ${formattedSurahTitle} بين الكوفي (حفص) والمدني (ورش)`,
       reportSubtitle: input.comparisonStandardLabel
         ? `تطبيق المعيار: ${input.comparisonStandardLabel}`
         : undefined,
@@ -749,6 +751,9 @@ export function buildMushafComparisonExportPayload(
       totalAvailableCount: divergenceAnalysis.divergentAyahNumbers.length,
       notes: [
         'تُفصل الفروق الجوهرية (V2 DifferenceUnits) عن الاستبعادات الأدائية والترميزية وفواصل الآي دون ازدواجية في العد.',
+        ...(ayahDiffRows.length === 0
+          ? ['لا توجد مواضع اختلاف في النطاق المصدّر؛ تم تضمين ملخص المقارنة والإحصاءات الكلية دون اختلاق صفوف اختلاف.']
+          : []),
       ],
     }),
     summaryTable,

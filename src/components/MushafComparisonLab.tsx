@@ -885,9 +885,16 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
     }
     list.push({
       scope: 'all',
-      label: `كامل مقارنة سورة ${formatSurahName(currentComparison.name)} (${totalDiv} موضع)`,
-      count: totalDiv,
-      totalAvailableCount: totalDiv,
+      label:
+        totalDiv > 0
+          ? `كامل مقارنة ${formatSurahName(currentComparison.name)} (${totalDiv} موضع)`
+          : `ملخص مقارنة ${formatSurahName(currentComparison.name)} (0 فروق)`,
+      count: totalDiv > 0 ? totalDiv : 1,
+      totalAvailableCount: totalDiv > 0 ? totalDiv : 1,
+      description:
+        totalDiv === 0
+          ? 'لا توجد مواضع اختلاف في هذه السورة؛ سيُصدَّر ملخص المقارنة والإحصاءات العامة دون اختلاق صفوف اختلاف.'
+          : undefined,
       buildPayload: () => buildPayloadFor('all'),
     });
     return list;
@@ -923,7 +930,7 @@ const MushafComparisonLabComponent: React.FC<MushafComparisonLabProps> = ({
       scopes={comparisonExportScopes}
       defaultScope={hasComparisonFilters ? 'filtered' : 'all'}
       buttonLabel="تصدير المقارنة"
-      fileName={`مقارنة_سورة_${selectedSurahNum}_${currentComparison.name}_الكوفي_والمدني`}
+      fileName={`مقارنة_${selectedSurahNum}_${formatSurahName(currentComparison.name)}_الكوفي_والمدني`}
     />
   ) : null;
 

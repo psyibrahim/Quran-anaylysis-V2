@@ -49,6 +49,10 @@ interface PrimeDistributionMapProps {
   hideInlineFilters?: boolean;
   initialSmallSampleThreshold?: number;
   initialTierFilter?: number | null;
+  tierFilter?: number | null;
+  onTierFilterChange?: (tier: number | null) => void;
+  smallSampleThreshold?: number;
+  onSmallSampleThresholdChange?: (threshold: number) => void;
 }
 
 /**
@@ -88,6 +92,10 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
   hideInlineFilters = false,
   initialSmallSampleThreshold,
   initialTierFilter = null,
+  tierFilter: controlledTierFilter,
+  onTierFilterChange,
+  smallSampleThreshold: controlledSmallSampleThreshold,
+  onSmallSampleThresholdChange,
 }) => {
   const { isLight } = useTheme();
   const [internalElementKind, setInternalElementKind] = useState<Exclude<PrimeElementKind, 'surah'>>('word');
@@ -95,9 +103,9 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
   const [internalSortBy, setInternalSortBy] = useState<DistSortKey>('surah');
   const [internalSortDir, setInternalSortDir] = useState<'asc' | 'desc'>('asc');
   const [internalFilterMode, setInternalFilterMode] = useState<DistFilter>('all');
-  const [tierFilter, setTierFilter] = useState<number | null>(initialTierFilter);
+  const [internalTierFilter, setInternalTierFilter] = useState<number | null>(initialTierFilter);
   const [viewMode, setViewMode] = useState<DistViewMode>('table');
-  const [smallSampleThreshold, setSmallSampleThreshold] = useState<number>(() =>
+  const [internalSmallSampleThreshold, setInternalSmallSampleThreshold] = useState<number>(() =>
     normalizeSmallSampleThreshold(initialSmallSampleThreshold)
   );
 
@@ -111,6 +119,13 @@ export const PrimeDistributionMap: React.FC<PrimeDistributionMapProps> = ({
   const setSortDir = onSortDirChange ?? setInternalSortDir;
   const filterMode = controlledFilterMode ?? internalFilterMode;
   const setFilterMode = onFilterModeChange ?? setInternalFilterMode;
+  const tierFilter = controlledTierFilter !== undefined ? controlledTierFilter : internalTierFilter;
+  const setTierFilter = onTierFilterChange ?? setInternalTierFilter;
+  const smallSampleThreshold =
+    controlledSmallSampleThreshold !== undefined
+      ? controlledSmallSampleThreshold
+      : internalSmallSampleThreshold;
+  const setSmallSampleThreshold = onSmallSampleThresholdChange ?? setInternalSmallSampleThreshold;
 
   const summary = useMemo(
     () => computePrimeDistribution(index, elementKind, coordinateMode),

@@ -21,6 +21,11 @@ import { ResearchCard } from './ui/ResearchCard';
 
 import { useStatisticalStandards } from '../context/StatisticalStandardsContext';
 import { isAnalyticalSplitActive, getWordTokenizationLabel } from '../utils/statisticalStandardsEngine';
+import { ExportMenu } from './export/ExportMenu';
+import {
+  buildDashboardExportPayload,
+  type ExportScopeOption,
+} from '../export';
 
 interface DashboardProps {
   surahs?: SurahData[];
@@ -40,11 +45,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onNavigateTab,
 }) => {
   const { theme } = useTheme();
-  const { 
-    surahs: corpusSurahs, 
-    letterStats: corpusLetterStats, 
-    macroStats: corpusMacroStats, 
-    activeMeta 
+  const {
+    corpus,
+    surahs: corpusSurahs,
+    letterStats: corpusLetterStats,
+    macroStats: corpusMacroStats,
+    activeMeta,
+    activeMushaf,
   } = useQuranCorpus();
   const { activeProfile, isBaselineActive } = useStatisticalStandards();
 
@@ -129,6 +136,68 @@ export const Dashboard: React.FC<DashboardProps> = ({
     return [...effectiveSurahs].sort((a, b) => getSurahWordValue(a) - getSurahWordValue(b)).slice(0, 5);
   }, [effectiveSurahs, isSplitActive]);
 
+  const exportScopes = useMemo<ExportScopeOption[]>(() => {
+    const buildFor = (scope: 'filtered' | 'all') => () =>
+      buildDashboardExportPayload({
+        scope,
+        mushaf: {
+          id: activeMushaf,
+          name: activeMeta.canonicalName || activeMeta.name,
+          riwayah: activeMeta.riwayah,
+        },
+        statisticalStandard: {
+          id: activeProfile.id,
+          name: activeProfile.name,
+          hash: activeProfile.hash,
+        },
+        activeProfile,
+        isBaselineActive,
+        countSystem: activeMeta.countSystem,
+        surahs: effectiveSurahs,
+        letterStats: effectiveLetterStats,
+        macroStats: effectiveMacroStats,
+        corpus,
+        topLettersLimit,
+      });
+
+    const list: ExportScopeOption[] = [];
+    if (topLettersLimit < totalLettersCount) {
+      const filteredCount = Math.min(topLettersLimit, sortedLetters.length);
+      list.push({
+        scope: 'filtered',
+        label: `العرض الحالي (أعلى ${filteredCount} حرفاً/فئة)`,
+        description: 'يشمل المؤشرات الكلية، المقارنة المكية/المدنية، أطوال الآيات، والحروف المعروضة حالياً.',
+        count: filteredCount,
+        totalAvailableCount: sortedLetters.length,
+        buildPayload: buildFor('filtered'),
+      });
+    }
+    list.push({
+      scope: 'all',
+      label: `التقرير الكامل (جميع الفئات: ${sortedLetters.length})`,
+      description: 'يشمل المؤشرات الكلية، المقارنة المكية/المدنية، أطوال الآيات، وجميع الحروف والفئات.',
+      count: sortedLetters.length,
+      totalAvailableCount: sortedLetters.length,
+      buildPayload: buildFor('all'),
+    });
+    return list;
+  }, [
+    activeMushaf,
+    activeMeta.canonicalName,
+    activeMeta.name,
+    activeMeta.riwayah,
+    activeMeta.countSystem,
+    activeProfile,
+    isBaselineActive,
+    effectiveSurahs,
+    effectiveLetterStats,
+    effectiveMacroStats,
+    corpus,
+    topLettersLimit,
+    totalLettersCount,
+    sortedLetters.length,
+  ]);
+
   return (
     <div className="w-full space-y-6 pb-32 select-none">
       
@@ -160,9 +229,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </p>
           </div>
 
-          {/* Action Buttons: Explorer */}
-          {onNavigateTab && (
-            <div className="flex items-center gap-2 self-start md:self-auto shrink-0 flex-wrap">
+          {/* Action Buttons: Export & Explorer */}
+          <div className="flex items-center gap-2 self-start md:self-auto shrink-0 flex-wrap">
+            <ExportMenu scopes={exportScopes} variant="secondary" size="sm" />
+            {onNavigateTab && (
               <button
                 type="button"
                 onClick={() => onNavigateTab('explorer')}
@@ -172,8 +242,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <span>فهرس السور الـ 114</span>
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </ResearchCard>
 
